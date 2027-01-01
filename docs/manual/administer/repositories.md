@@ -104,7 +104,7 @@ Pin rules, package ownership and these members have no field: change the **Store
 | Member | What it sets |
 |---|---|
 | `local.packageOwnership` | `enforce` (default with package names): after the first publish only owners, `manage` holders and administrators change a name |
-| `local.autoClaim` | Whether a first publish claims the name; on with package names |
+| `local.autoClaim` | Whether a name's first version claims it; on with package names |
 | `priorityMember` | A local or remote member asked first in every virtual repository |
 | `virtual.mergedMetadataTtlSeconds` | Lifetime of merged documents |
 | `remote.connectTimeoutMs`, `readTimeoutMs` | Upstream request timeouts |

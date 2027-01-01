@@ -823,6 +823,66 @@ func TestR_STOR_022_Check9ReplaysThePlatformsJournalOfARemoval(t *testing.T) {
 	}
 }
 
+// misnamesFiles is the test format whose files' paths name another package than their versions'.
+type misnamesFiles struct{ testformat.Format }
+
+func (m misnamesFiles) Classify(p formats.Path) formats.PathInfo {
+	info := m.Format.Classify(p)
+	if info.Kind == formats.Content && info.Package != "" {
+		info.Package = "right-pad"
+	}
+	return info
+}
+
+// signatureTakesVersion is the test format whose version goes with its signature file, which belongs to no version.
+type signatureTakesVersion struct{ testformat.Format }
+
+func (signatureTakesVersion) OnItemsRemoved(ctx context.Context, _ formats.Tx, e formats.ItemsEvent) error {
+	pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, "left-pad", "left-pad")
+	if err != nil {
+		return err
+	}
+	live, err := e.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	for _, v := range live {
+		if err := e.Packages.TrashOrDeleteVersion(ctx, v.ID, e.Reason != "trash"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// TestR_STOR_023_Check9HoldsATrashedFileToItsVersionsPackage: what a restore brings back has the name the platform checks and claims it by
+// (R-REPO-023). A format whose local repositories take claims fails check 9 where a file's path names another package than its version's
+// row, and where a removal takes a version and the trash holds no file of one. Unit, the test format's change cases, milliseconds.
+func TestR_STOR_023_Check9HoldsATrashedFileToItsVersionsPackage(t *testing.T) {
+	fx := sharedFixture()
+	claims := testformat.With(testformat.ChecksShadowing)
+	if got := checkMessages(claims, fx, formattest.CheckRevision); got != "" {
+		t.Fatalf("the test format with claims fails check 9: %q", got)
+	}
+	if got := checkMessages(misnamesFiles{claims}, fx, formattest.CheckRevision); !strings.Contains(got, `belongs to a version of "left-pad" and its path names the package "right-pad"`) {
+		t.Errorf("a file that names another package passes: %q", got)
+	}
+	const sig = "left-pad/-/left-pad-1.0.0.tgz.sig"
+	fx.Changes = []formattest.ChangeCase{{
+		Name: "removal of a signature", Package: "left-pad",
+		Seed: func(h *formattest.Host) error {
+			if err := testformat.Publish(context.Background(), h, "left-pad", "1.0.0"); err != nil {
+				return err
+			}
+			h.PutItem(sig, "application/pgp-signature", testformat.SignatureSample())
+			return nil
+		},
+		Do: func(ctx context.Context, h *formattest.Host) error { return h.Remove(ctx, nil, "delete", sig) },
+	}}
+	if got := checkMessages(signatureTakesVersion{claims}, fx, formattest.CheckRevision); !strings.Contains(got, "none of its files belongs to a version") {
+		t.Errorf("a trash without a file of a version passes: %q", got)
+	}
+}
+
 // fillInspecting gives a remote adapter the fill hook of formats.FillInspector.
 type fillInspecting struct {
 	formats.RemoteAdapter

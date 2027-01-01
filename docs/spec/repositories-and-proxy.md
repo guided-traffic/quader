@@ -1764,7 +1764,8 @@ patterns.
 - With `local.autoClaim: true` (default (proposed) for formats that support claims), the first
   deploy of a package name that no claim of that repository covers creates an exact claim with
   scope `members` in the same transaction. The first deploy is the write that brings the repository's first
-  version of the name that is no upstream's (R-REPO-048), whatever copies of fetched versions it holds. Claims are not removed when packages are deleted: the
+  version of the name that is no upstream's (R-REPO-048), whatever copies of fetched versions it holds: a first publish, a first own copy
+  and a restore of a first own version ([storage.md](storage.md) R-STOR-019, R-STOR-023). Claims are not removed when packages are deleted: the
   deleted case is exactly when protection matters. Patterns are stored in the folded form of the format's name rule.
   A repository holds at most 1,000 manual and, counted apart, 10,000 automatic claims, and a manual claim is never refused for the
   number of automatic ones. At the automatic limit the claim is not created, the deploy proceeds, its audit event records
@@ -1775,7 +1776,8 @@ patterns.
 - **A copy of a version that a remote fetched creates no automatic claim** where it keeps its name and version, in any format and however
   many copies lie between: the name is the upstream's, not the repository's own. The virtual repositories above keep asking their remote
   members for the name's other versions, and the copy keeps its public findings (R-VULN-010). The copy's audit event records
-  `claim: fetched`. A version that was published or uploaded, or that is copied under another name or tag, claims as a deploy does. Whoever wants
+  `claim: fetched`. A version that was published or uploaded, or that is copied under another name or tag, claims as a deploy does. The restore of such a
+  copy claims nothing either. Whoever wants
   only the copied versions served claims the name by hand
   ([Q-REPO-5380](#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name)).
 - An auto claim MUST NOT take a name from another repository. When a claim of another repository

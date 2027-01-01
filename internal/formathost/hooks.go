@@ -267,8 +267,8 @@ func (h *Hooks) OnItemsRemoved(ctx context.Context, tx meta.Tx, e items.RemovedE
 var _ items.Restorer = (*Hooks)(nil)
 
 // OnItemsRestored implements [items.Restorer]: the format's optional restore hook (formats.ItemsRestorer, storage.md R-STOR-023) with
-// the reason "restore", in the restoring transaction, then the attestation work of the restored files (Q-SIG-507). A format without a
-// restore hook keeps no state for a restored file.
+// the reason "restore", in the restoring transaction, then the claim of the name ([Hooks.claimRestored]) and the attestation work of the
+// restored files (Q-SIG-507). A format without a restore hook keeps no state for a restored file.
 func (h *Hooks) OnItemsRestored(ctx context.Context, tx meta.Tx, e items.RestoredEvent) error {
 	f, ok := h.d.lookup(e.Repo.Format)
 	if !ok {
@@ -277,11 +277,30 @@ func (h *Hooks) OnItemsRestored(ctx context.Context, tx meta.Tx, e items.Restore
 	if err := h.formatRestored(ctx, tx, f, e); err != nil {
 		return err
 	}
+	if err := h.claimRestored(ctx, tx, e); err != nil {
+		return err
+	}
 	ids := make([]int64, len(e.Items))
 	for i, it := range e.Items {
 		ids[i] = it.Item.ID
 	}
 	return h.attestationsArrived(ctx, tx, f, ids, true)
+}
+
+// claimRestored makes the auto claim of a restored unit's package name as a first publish's, for the restore's caller, in every format
+// (R-REPO-023): the routing claims a name that is the repository's own, and confirms at the commit what the shadowing check read. What it
+// answers refuses no restore; a name the format's rule or a claim's length refuses skips the unit with its code, as it refuses a publish. A
+// backup's replay claims nothing: its journal holds the claims.
+func (h *Hooks) claimRestored(ctx context.Context, tx meta.Tx, e items.RestoredEvent) error {
+	if e.Claim == nil || e.Replay {
+		return nil
+	}
+	if h.d.AutoClaim == nil {
+		return errs.E(errs.Internal, errs.CodeInternal, "The auto claim is not wired on this replica; the restore is refused.")
+	}
+	by := repository.Caller{Actor: e.By, Source: e.Source, Endpoint: e.Endpoint}
+	_, err := h.d.AutoClaim.AutoClaimTx(ctx, tx, e.Claim.Repo, e.Claim.Package, e.Claim.Origin, by, e.Claim.Basis)
+	return err
 }
 
 func (h *Hooks) formatRestored(ctx context.Context, tx meta.Tx, f formats.Format, e items.RestoredEvent) error {

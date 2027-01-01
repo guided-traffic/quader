@@ -24,12 +24,13 @@ type fakeAutoClaim struct {
 	origin repository.NameOrigin
 	by     repository.Caller
 	asked  int
+	err    error
 }
 
 func (a *fakeAutoClaim) AutoClaimTx(_ context.Context, _ meta.Tx, repo repository.Repository, name string, origin repository.NameOrigin, by repository.Caller, _ repository.ShadowBasis) (repository.AutoClaimResult, error) {
 	a.repo, a.name, a.origin, a.by = repo, name, origin, by
 	a.asked++
-	return repository.AutoClaimResult{}, nil
+	return repository.AutoClaimResult{}, a.err
 }
 
 // TestR_STOR_019_ACopyDecidesPackageOwnershipForItsCaller: the writer of a copy's target decides the ownership of R-AUTHZ-018 on the

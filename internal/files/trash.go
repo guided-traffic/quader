@@ -471,11 +471,12 @@ func (s *Service) runRestore(ctx context.Context, c Caller, store TrashStore, re
 	if err != nil {
 		return items.RestoreResult{}, err
 	}
-	allowed, shadow, shadowed, err := s.shadowTrash(ctx, c, store, allowed, refused)
+	checked, err := s.shadowTrash(ctx, c, store, allowed, refused)
 	if err != nil {
 		return items.RestoreResult{}, err
 	}
-	msgs = append(msgs, shadowed...)
+	allowed = checked.allowed
+	msgs = append(msgs, checked.skipped...)
 	res := items.RestoreResult{Messages: []items.CopyMessage{}}
 	for _, m := range msgs {
 		res.Messages = append(res.Messages, m)
@@ -485,7 +486,7 @@ func (s *Service) runRestore(ctx context.Context, c Caller, store TrashStore, re
 		return res, nil
 	}
 	out, err := store.Restore(ctx, items.RestoreSpec{
-		Units: allowed, Overwrite: req.Overwrite, Shadow: shadow, Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
+		Units: allowed, Overwrite: req.Overwrite, Shadow: checked.shadow, Claims: checked.claims, Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
 		Job: job, Extra: hold,
 	})
 	if err != nil {
@@ -536,65 +537,72 @@ func (s *Service) admitTrash(ctx context.Context, units []items.TrashUnit) ([]it
 	return allowed, msgs, nil
 }
 
-// shadowTrash runs the shadowing check of R-REPO-048 for every unit that gives its local repository, whose format holds claims, the
-// first version of a package name again, or the first one that is the repository's own while it holds none but an upstream's
-// (R-STOR-023), once per name and origin, with the caller in the publisher's place and the path of the first file of the name's first unit
-// (Q-STOR-8240): a name the check refuses skips its units; a unit that passes carries what the restore records.
-// refused keeps the names the check refused for the later batches of a job's attempt, which skip their units with the first answer and ask
-// nothing (Q-STOR-8300); nil for a request, whose units are all here.
-func (s *Service) shadowTrash(ctx context.Context, c Caller, store TrashStore, units []items.TrashUnit, refused map[nameOf]ShadowResult) (
-	[]items.TrashUnit, map[string]items.ShadowNote, []items.CopyMessage, error,
-) {
+// shadowedTrash is what shadowTrash decided: the units that may come back, by their Key what a restore records of a name's shadowing and
+// what the unit claims, and a message per file of a skipped unit.
+type shadowedTrash struct {
+	allowed []items.TrashUnit
+	shadow  map[string]items.ShadowNote
+	claims  map[string]items.RestoreClaim
+	skipped []items.CopyMessage
+}
+
+// shadowTrash runs the shadowing check of R-REPO-048 for every unit that gives its local repository, whose format holds claims, the first
+// version of a package name again, or the first one that is the repository's own while it holds none but an upstream's (R-STOR-023), once
+// per name and origin, with the caller in the publisher's place and the path of the first file of the name's first unit (Q-STOR-8240); the
+// name is the unit's or its files' version's (items.TrashUnit.Name). A name the check refuses skips its units; a unit that passes carries
+// what the restore records and the claim of its name, which the routing makes for the repository's own and confirms for every one against
+// what the check read (R-REPO-023). refused keeps the names the check refused for the later batches of a job's attempt, which skip their
+// units with the first answer and ask nothing (Q-STOR-8300); nil for a request, whose units are all here.
+func (s *Service) shadowTrash(ctx context.Context, c Caller, store TrashStore, units []items.TrashUnit, refused map[nameOf]ShadowResult) (shadowedTrash, error) {
 	names := map[int64][]string{}
 	repos := map[int64]repository.Repository{}
 	for _, u := range units {
-		if u.Package == "" || u.Repo.Class != string(repository.Local) {
+		if u.Name() == "" || u.Repo.Class != string(repository.Local) {
 			continue
 		}
 		if _, ok := repos[u.Repo.ID]; !ok {
 			repo, err := s.repos.ByID(ctx, u.Repo.ID)
 			if err != nil {
-				return nil, nil, nil, err
+				return shadowedTrash{}, err
 			}
 			repos[u.Repo.ID] = repo
 		}
 		if s.facts(repos[u.Repo.ID]).Claims {
-			names[u.Repo.ID] = append(names[u.Repo.ID], u.Package)
+			names[u.Repo.ID] = append(names[u.Repo.ID], u.Name())
 		}
 	}
 	if len(names) == 0 {
-		return units, nil, nil, nil
+		return shadowedTrash{allowed: units}, nil
 	}
 	seam, ok := s.formats.(CopyShadowing)
 	if !ok {
-		return nil, nil, nil, errs.E(errs.Internal, errs.CodeInternal, "The shadowing check of a restore is not wired on this replica; the restore is refused.")
+		return shadowedTrash{}, errs.E(errs.Internal, errs.CodeInternal, "The shadowing check of a restore is not wired on this replica; the restore is refused.")
 	}
 	live := map[int64]map[string]items.LiveVersions{}
 	for id, ns := range names {
 		l, err := store.LivePackages(ctx, id, ns)
 		if err != nil {
-			return nil, nil, nil, err
+			return shadowedTrash{}, err
 		}
 		live[id] = l
 	}
 	checked := map[nameOf]ShadowResult{}
 	maps.Copy(checked, refused)
-	shadow := map[string]items.ShadowNote{}
-	var allowed []items.TrashUnit
-	var msgs []items.CopyMessage
+	out := shadowedTrash{shadow: map[string]items.ShadowNote{}, claims: map[string]items.RestoreClaim{}}
 	for _, u := range units {
 		repo, claims := repos[u.Repo.ID]
-		held, own := live[u.Repo.ID][u.Package], u.RestoresOwn()
-		if !claims || u.Package == "" || held.Own || held.Held && !own || !s.facts(repo).Claims {
-			allowed = append(allowed, u)
+		name := u.Name()
+		held, own := live[u.Repo.ID][name], u.RestoresOwn()
+		if !claims || name == "" || held.Own || held.Held && !own || !s.facts(repo).Claims {
+			out.allowed = append(out.allowed, u)
 			continue
 		}
-		key := nameOf{name: u.Repo.Name.String() + "/" + u.Package, origin: nameOrigin(!own)}
+		key := nameOf{name: u.Repo.Name.String() + "/" + name, origin: u.NameOrigin()}
 		res, ok := checked[key]
 		if !ok {
 			var err error
-			if res, err = seam.CopyShadowCheck(ctx, repo, c.Access.Index(), c.Subject, u.Package, u.Files[0].Path, key.origin); err != nil {
-				return nil, nil, nil, err
+			if res, err = seam.CopyShadowCheck(ctx, repo, c.Access.Index(), c.Subject, name, u.Files[0].Path, key.origin); err != nil {
+				return shadowedTrash{}, err
 			}
 			checked[key] = res
 			if !res.Proceed && refused != nil {
@@ -602,19 +610,20 @@ func (s *Service) shadowTrash(ctx context.Context, c Caller, store TrashStore, u
 			}
 		}
 		if !res.Proceed {
-			code, text := errs.CodeShadowCheckUnavailable, "Whether a remote repository serves "+u.Package+" could not be determined; retry later."
+			code, text := errs.CodeShadowCheckUnavailable, "Whether a remote repository serves "+name+" could not be determined; retry later."
 			if e, ok := errs.As(res.Refusal); ok {
 				code, text = e.Code, e.Detail
 			}
-			msgs = append(msgs, trashSkipped(u, u.Files[0].Path, code, text)...)
+			out.skipped = append(out.skipped, trashSkipped(u, u.Files[0].Path, code, text)...)
 			continue
 		}
 		if len(res.Shadowed) > 0 || res.Undetermined {
-			shadow[u.Key] = items.ShadowNote{Package: u.Package, Shadowed: res.Shadowed, Undetermined: res.Undetermined}
+			out.shadow[u.Key] = items.ShadowNote{Package: name, Shadowed: res.Shadowed, Undetermined: res.Undetermined}
 		}
-		allowed = append(allowed, u)
+		out.claims[u.Key] = items.RestoreClaim{Repo: repo, Package: name, Origin: key.origin, Basis: res.Basis}
+		out.allowed = append(out.allowed, u)
 	}
-	return allowed, shadow, msgs, nil
+	return out, nil
 }
 
 // trashSkipped reports a unit skipped before the transaction: the file the reason concerns with the code, every other file with it.

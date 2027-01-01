@@ -3600,9 +3600,12 @@ format's removal and restore the item store journals, and their replay withholds
 [journal.go](../../internal/items/journal.go)). Tests: unit
 `TestR_STOR_023_ARestoreTakesWholeUnits`, `TestR_STOR_023_ARemovalsFilesAreCutIntoEntriesOnTheLastFileOfEachSlice`,
 `TestR_STOR_023_AQueuedRestoreIsOneJobPerRequestAndCaller`, `TestR_STOR_023_ARestoreHandsTheShadowingCheckItsFirstFilesPath`,
+`TestR_STOR_023_ARestoredUnitCarriesTheClaimOfItsName`, `TestR_STOR_023_AUnitClaimsForTheVersionsThatComeBack`,
+`TestR_STOR_023_ARestoredUnitClaimsItsNameForTheCaller`,
 `TestR_AUTHZ_016_ATrashRequestTellsNothingOfAHiddenRepository`; the format contract's
 kit, check 9, replays a removal's entry and its restore for every format (milliseconds a format, no client); integration `TestR_STOR_023_RestoreAndPermanentRemoval` (`files`, about 2.3 s, eleven files of at most
 five bytes), `TestR_STOR_023_ARestoredNpmVersionIsListedAgain` (`npm`, about 3.5 s with the replica's start, two publishes),
+three subtests of `TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish` (`npm`, the claim of a restored name),
 a subtest of `TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers` (`apkvirtual`, 0.4 s, three packages of about 600 bytes),
 `TestR_NPM_047_APostRestoreShowsEveryVersionAsTheSourceDid` (`npm`, about 10 s, 14 tarballs of a few hundred bytes) and
 `TestR_STOR_023_ARestoredPackageFileStaysServedAfterABackupsReplay` (`deblocal`, about 2.5 s, one package).
@@ -3665,6 +3668,13 @@ flowchart LR
     says, with the audit event in the restore transaction.
   - Without this check, a restore would bring back a name that a claim no longer covers, past the
     check its publish would meet now.
+- **Automatic claim.** The first version of its own that a restore gives a repository claims the name as a first publish does
+  ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023), with the caller of the restore; a repository with automatic claims
+  off claims nothing, and the restored copy of an upstream's version claims nothing. The claim is made in the restore's transaction
+  ([Q-STOR-192670](#q-stor-192670--a-restore-claims-the-name-it-gives-a-repository-as-a-first-publish-does)). A change of the configuration
+  the check read, committed before the restore, answers `503 shadow_check_unavailable` with `Retry-After` and brings nothing back, as for
+  a copy; the job restores such a batch entry by entry, each checked again. The name is the package's of the version a restored file
+  belongs to, so a format whose trash entries are single files is checked and claims as every other.
 - Restoring a trash operation restores exactly the items one delete call removed, so a folder
   comes back as it was. The audit records `artifact.restored` per file, and a permanent removal
   `artifact.purged` per file (Q-STOR-748).
@@ -17175,6 +17185,30 @@ in every write-only buffer, by one type. A flush whose wait ends returns the con
 counts unwritten logs one warning per buffer with their number; there is no metric, since a counter raised at the exit is not scraped.
 **Applied in the spec:** R-STOR-015, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-012 and R-REPO-049,
 [architecture.md](architecture.md) R-ARCH-024.
+
+### Q-STOR-192670 · A restore claims the name it gives a repository as a first publish does
+
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-RESTORECLAIM-1) — selected from the options below; it stands until
+the owner objects. **Built:** `shadowTrash` of [trash.go](../../internal/files/trash.go), `RestoreSpec.Claims` and `claimOf` of
+[restore.go](../../internal/items/restore.go) with the name of `TrashUnit.Name`, `claimRestored` of
+[hooks.go](../../internal/formathost/hooks.go). Tests: unit `TestR_STOR_023_ARestoredUnitCarriesTheClaimOfItsName`,
+`TestR_STOR_023_ATrashedFileIsCheckedByItsVersionsPackage`, `TestR_STOR_023_AUnitClaimsForTheVersionsThatComeBack`,
+`TestR_STOR_023_ARestoredUnitClaimsItsNameForTheCaller`; the formats' kit, check 9 (`trashedNames`); integration, subtests of
+`TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish` (`npm`) and of `TestR_TF_020_AVirtualRepository` (`terraformvirtual`).
+
+Context: a repository that claims names by itself (`local.autoClaim`) claims a name with its first own version. A restore can bring that
+version as a publish and a copy can, and asks the same check before it (R-REPO-048).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The restore claims the name in its transaction, for its caller (chosen) | The setting holds for every way an own version arrives; one rule, one place for all formats; the switch is a person's way out | A name whose claim a person took away is claimed again with a restore while the setting is on |
+| (b) A restore claims nothing | Nothing to build | The setting covers a publish and a copy and not a restore |
+| (c) A restore claims, except a name whose claim a person took away | That person's act stands | A record of every claim taken away, with a migration, for a case nobody has shown |
+
+**Choice:** (a). The claim follows the origin of what comes back: an own version claims, the copy of an upstream's version claims nothing and has
+only its check confirmed at the commit, as a copy has. What the claim answers (`disabled`, `covered`, `skipped`, `limit`, `fetched`)
+refuses no restore. A backup's replay claims nothing: the journal holds the claims themselves. **Applied in the spec:** R-STOR-023,
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023.
 
 ## What this does not cover
 

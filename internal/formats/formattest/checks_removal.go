@@ -6,6 +6,8 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+
+	"github.com/guided-traffic/quader/internal/formats"
 )
 
 // The second half of check 9 (R-ARCH-009, R-ARCH-015, R-STOR-018): what a change leaves for the readers that are no request of the
@@ -24,7 +26,9 @@ import (
 //     ("delete", "trash", "move", and "purge" of what the trash took): each takes the same files and the same versions, so what hangs
 //     on a removed file (a
 //     provenance file, a .mod, a signature, the tags of a manifest) follows it into the same removal whatever its reason (storage.md
-//     Q-STOR-744); and the restore of the trash brings every file and version back (R-STOR-023);
+//     Q-STOR-744); and the restore of the trash brings every file and version back (R-STOR-023). In a format whose local repositories
+//     take claims, a trashed file of a version names that version's package, by its path or by its version's row alone, and a trash that
+//     took versions holds a file of one: the restore checks and claims the name it reads there;
 //   - the replay of the platform's journal, which records the removals of every format (storage.md Q-STOR-792):
 //     each removal's entry names the files its first event took with their digests, and on a fresh Host after the seed, which stands
 //     for a backup from before the change, the replay takes without a request into the trash the files it holds live with those digests
@@ -219,6 +223,7 @@ func (r *run) restoreTrash(what string, h *Host, name string, removals [][]strin
 	for _, rm := range removals {
 		paths = append(paths, rm...)
 	}
+	r.trashedNames(what, h, paths, gone(versions, h.liveVersions(name)))
 	if err := h.Restore(context.Background(), nil, paths...); err != nil {
 		r.failf("%s: the restore of the trash fails: %v (R-STOR-023)", what, err)
 		return
@@ -228,6 +233,32 @@ func (r *run) restoreTrash(what string, h *Host, name string, removals [][]strin
 	}
 	if missing := gone(versions, h.liveVersions(name)); len(missing) > 0 {
 		r.failf("%s: the restore of the trash leaves the versions %v of %q removed (R-STOR-023)", what, missing, name)
+	}
+}
+
+// trashedNames holds the files a restore of paths brings back on h to the name the platform checks and claims them by (R-STOR-023,
+// R-REPO-023): the path's package is the one of the file's version or none, and of the versions the trash took one has a file.
+func (r *run) trashedNames(what string, h *Host, paths, took []string) {
+	if !r.d.PinsAndClaims || !r.d.PackageNames {
+		return
+	}
+	linked := 0
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, rec := range h.restorable(paths) {
+		v := h.vers[rec.version]
+		if v == nil {
+			continue
+		}
+		linked++
+		want := h.pkgByID[v.pkg].name
+		if got := r.f.Classify(formats.Path{Path: rec.ref.Path}).Package; got != "" && got != want {
+			r.failf("%s: the trashed file %s belongs to a version of %q and its path names the package %q: a restore checks and claims another name than it brings back (R-STOR-023)",
+				what, rec.ref.Path, want, got)
+		}
+	}
+	if len(took) > 0 && linked == 0 {
+		r.failf("%s: the trash took the versions %v and none of its files belongs to a version: a restore has no name to check and claim (R-STOR-023)", what, took)
 	}
 }
 

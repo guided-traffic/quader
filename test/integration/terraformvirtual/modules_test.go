@@ -22,6 +22,8 @@ import (
 // over tf-c and tf-modules, the stub as registry.terraform.io; tf-all, whose tf-remote reaches the stub on its own port. The first publish of the stub's module into tf-c is the first case's, and the merge's local version builds on it.
 func (e *venv) remoteModules(t *testing.T) {
 	t.Run("R-REPO-048 a first version of a module the remote member's upstream serves needs manage", e.shadowsRemote)
+	t.Run("R-STOR-023 a restore of a module the remote member's upstream serves needs manage", e.restoreShadowsRemote)
+	t.Run("R-STOR-023 a restore claims the name of the module it brings back", e.restoreClaims)
 	t.Run("R-TF-020 the lists of a local and a remote member are merged, the local member's version first", e.localAndRemote)
 	t.Run("R-TF-017 a version only the remote member has is its stored archive at the virtual repository's address", e.remoteArchive)
 	t.Run("R-TF-017 no location of the remote member's upstream reaches the client", e.noLocationPassed)
@@ -71,6 +73,64 @@ func (e *venv) shadowsRemote(t *testing.T) {
 		project+"/"+rC)
 	if !strings.Contains(details, `"virtual": "`+project+`/`+rMods+`"`) || !strings.Contains(details, `"remote": "`+project+`/`+rModules+`"`) {
 		t.Errorf("repository.remote_package_shadowed of tf-c: %q", details)
+	}
+}
+
+// trash deletes a file or a folder of a repository into the trash can as mia and answers how a person restores it.
+func (e *venv) trash(t *testing.T, repo, file string) func(token string) string {
+	t.Helper()
+	if a := e.st.Do(e.r, http.MethodDelete, "/files/"+project+"/"+repo+"/"+file, e.mia, nil); a.Status != http.StatusNoContent {
+		t.Fatalf("the deletion of %s: %d %s", file, a.Status, a.Body)
+	}
+	return func(token string) string {
+		t.Helper()
+		a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", token,
+			map[string]any{"source": map[string]string{"repository": project + "/" + repo, "path": file}})
+		if a.Status != http.StatusOK {
+			t.Fatalf("the restore of %s: %d %s", file, a.Status, a.Body)
+		}
+		return string(a.Body)
+	}
+}
+
+// restoreShadowsRemote: tf-c's one version of the stub's module is restored from the trash can. The restore of alice, who holds deploy and
+// delete and no manage, skips the archive with shadows_remote_package, as her first publish is refused; mia's brings the version back.
+func (e *venv) restoreShadowsRemote(t *testing.T) {
+	restore := e.trash(t, rC, "modules/"+stubModule+"/0.9.0/archive.tar.gz")
+	if body := restore(e.alice); !strings.Contains(body, "shadows_remote_package") {
+		t.Errorf("a developer's restore: %s, want shadows_remote_package", body)
+	}
+	if status, vs := e.moduleVersions(t, rC, stubModule); status != http.StatusNotFound {
+		t.Fatalf("tf-c after the refused restore: %d %v, want 404", status, vs)
+	}
+	body := restore(e.mia)
+	if status, vs := e.moduleVersions(t, rC, stubModule); status != http.StatusOK || !slices.Equal(vs, []string{"0.9.0"}) {
+		t.Fatalf("tf-c after a maintainer's restore: %d %v, want 0.9.0: %s", status, vs, body)
+	}
+}
+
+// restoreClaims: tf-claims claims its names by itself. The restore of its two versions of a module whose claim was removed, two entries of
+// one name beside a remote member that does not serve it, claims the name once, and the listing shows the claim as an automatic one.
+func (e *venv) restoreClaims(t *testing.T) {
+	const mod = "acme/restored/aws"
+	for _, ver := range []string{"1.0.0", "1.1.0"} {
+		e.mustPublish(t, rClaims, mod, ver, fixture(t, "module.tar.gz"))
+	}
+	restore := e.trash(t, rClaims, "modules/"+mod)
+	e.st.Exec(`DELETE FROM namespace_claims WHERE pattern = $1`, mod)
+	body := restore(e.mia)
+	if status, vs := e.moduleVersions(t, rClaims, mod); status != http.StatusOK || !slices.Equal(vs, []string{"1.1.0", "1.0.0"}) {
+		t.Fatalf("tf-claims after the restore: %d %v, want both versions: %s", status, vs, body)
+	}
+	a := e.st.Do(e.r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+rClaims+"/claims?include=auto", e.mia, nil)
+	var got struct {
+		Claims []struct{ Pattern, Source string }
+	}
+	if err := json.Unmarshal(a.Body, &got); err != nil || a.Status != http.StatusOK {
+		t.Fatalf("the claims of tf-claims: %d %s", a.Status, a.Body)
+	}
+	if len(got.Claims) != 1 || got.Claims[0].Pattern != mod || got.Claims[0].Source != "auto" {
+		t.Errorf("the claims after the restore: %+v, want %s as automatic: %s", got.Claims, mod, body)
 	}
 }
 

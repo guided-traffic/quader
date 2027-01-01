@@ -3,6 +3,7 @@
 package npm
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
 	"strings"
@@ -22,9 +23,9 @@ func (r *renv) ownedByToo(rep *testenv.Replica, repo, name string) {
 
 // TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish: a name a local repository holds only as copies of versions the remote
 // beside it fetched is not its own yet, so its first version that is none runs the shadowing check and claims the name as a first publish
-// does, a publish as well as the copy of a version published elsewhere, which the target's copier does not see, and the restore of an own one; further copies of fetched
-// versions pass as before, and a name with an own version is not checked again (R-REPO-023). The refusal says so. One web and one worker
-// replica, about a dozen tarballs of a few hundred bytes, about 3 s past the stack.
+// does, a publish as well as the copy of a version published elsewhere, which the target's copier does not see, and the restore of an own one, where the repository claims names by itself;
+// further copies and restores of fetched versions claim nothing and pass as before, and a name with an own version is not checked again (R-REPO-023). The refusal says so. One web and one worker
+// replica, under twenty tarballs of a few hundred bytes, about 4 s past the stack.
 func TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish(t *testing.T) {
 	r := newRemoteEnv(t, remoteOptions{})
 	rep := r.start(1)[0]
@@ -99,34 +100,69 @@ func TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish(t *testing.T)
 		r.publishTo(rep, rLocal, r.tokA, pkg{Name: name, Version: "1.0.2"})
 	})
 
-	t.Run("R_STOR_023 a restore of an own version", func(t *testing.T) {
-		r := r.at(t)
-		const name = "acme-restored"
-		for _, v := range []string{"1.0.0", "2.0.0"} {
-			if err := r.stub.Publish(name, v, nil); err != nil {
-				t.Fatal(err)
-			}
+	// restore brings a tarball of a repository back from the trash can as the token's holder and returns the answer.
+	restore := func(t *testing.T, repo, tgz, token string) string {
+		t.Helper()
+		a := r.st.Do(rep, http.MethodPost, "/api/v1/trash-can/restorations", token, map[string]any{"source": map[string]any{"repository": "it/" + repo, "path": tgz}})
+		if a.Status != http.StatusOK {
+			t.Fatalf("the restore: %d %s", a.Status, a.Body)
 		}
-		r.publishTo(rep, rLocal, r.tokL, pkg{Name: name, Version: "1.0.1"})
-		r.ownedByToo(rep, rLocal, name)
-		tgz := name + "/-/" + name + "-1.0.1.tgz"
-		if a := r.st.Do(rep, http.MethodDelete, "/files/it/"+rLocal+"/"+tgz, r.tokL, nil); a.Status != http.StatusNoContent {
+		return string(a.Body)
+	}
+	remove := func(t *testing.T, repo, tgz string) {
+		t.Helper()
+		if a := r.st.Do(rep, http.MethodDelete, "/files/it/"+repo+"/"+tgz, r.tokL, nil); a.Status != http.StatusNoContent {
 			t.Fatalf("the deletion: %d %s", a.Status, a.Body)
 		}
-		r.copyFetched(rep, r.tokL, name, "1.0.0", rLocal)
-		restore := func(token string) string {
-			t.Helper()
-			a := r.st.Do(rep, http.MethodPost, "/api/v1/trash-can/restorations", token, map[string]any{"source": map[string]any{"repository": "it/" + rLocal, "path": tgz}})
-			if a.Status != http.StatusOK {
-				t.Fatalf("the restore: %d %s", a.Status, a.Body)
+	}
+	for repo, want := range map[string]int64{rLocal: 0, rClaims: 1} {
+		t.Run("R_STOR_023 a restore of an own version into "+repo, func(t *testing.T) {
+			r := r.at(t)
+			name := "acme-restored-" + repo
+			for _, v := range []string{"1.0.0", "2.0.0"} {
+				if err := r.stub.Publish(name, v, nil); err != nil {
+					t.Fatal(err)
+				}
 			}
-			return string(a.Body)
-		}
-		if body := restore(r.tokA); !strings.Contains(body, "shadows_remote_package") || r.versions(rLocal, name) != 1 {
-			t.Fatalf("a deploy holder's restore: %s, %d versions", body, r.versions(rLocal, name))
-		}
-		if body := restore(r.tokL); strings.Contains(body, "shadows_remote_package") || r.versions(rLocal, name) != 2 {
-			t.Fatalf("a manage holder's restore: %s, %d versions", body, r.versions(rLocal, name))
+			r.publishTo(rep, repo, r.tokL, pkg{Name: name, Version: "1.0.1"})
+			r.ownedByToo(rep, repo, name)
+			tgz := name + "/-/" + name + "-1.0.1.tgz"
+			remove(t, repo, tgz)
+			r.st.Exec(`DELETE FROM namespace_claims WHERE pattern = $1`, name)
+			r.copyFetched(rep, r.tokL, name, "1.0.0", repo)
+			if body := restore(t, repo, tgz, r.tokA); !strings.Contains(body, "shadows_remote_package") || r.versions(repo, name) != 1 || r.claims(repo, name) != 0 {
+				t.Fatalf("a deploy holder's restore: %s, %d versions, %d claims", body, r.versions(repo, name), r.claims(repo, name))
+			}
+			if body := restore(t, repo, tgz, r.tokL); strings.Contains(body, "shadows_remote_package") || r.versions(repo, name) != 2 {
+				t.Fatalf("a manage holder's restore: %s, %d versions", body, r.versions(repo, name))
+			}
+			a := r.st.Do(rep, http.MethodGet, "/api/v1/projects/it/repositories/"+repo+"/claims?include=auto", r.tokL, nil)
+			var got struct {
+				Claims []struct{ Pattern, Source string }
+			}
+			if err := json.Unmarshal(a.Body, &got); err != nil || a.Status != http.StatusOK {
+				t.Fatalf("the claims: %d %s", a.Status, a.Body)
+			}
+			var listed int64
+			for _, c := range got.Claims {
+				if c.Pattern == name && c.Source == "auto" {
+					listed++
+				}
+			}
+			if n := r.claims(repo, name); n != want || listed != want {
+				t.Errorf("%d claims of the restored name, %d listed as automatic, want %d", n, listed, want)
+			}
+		})
+	}
+
+	t.Run("R_STOR_023 a restore of an upstream's version", func(t *testing.T) {
+		r := r.at(t)
+		const name = "acme-fetched-again"
+		r.copiedBeside(rep, name, "1.0.0", "2.0.0")
+		tgz := name + "/-/" + name + "-1.0.0.tgz"
+		remove(t, rClaims, tgz)
+		if body := restore(t, rClaims, tgz, r.tokL); r.versions(rClaims, name) != 1 || r.claims(rClaims, name) != 0 {
+			t.Errorf("the restore: %s, %d versions, %d claims", body, r.versions(rClaims, name), r.claims(rClaims, name))
 		}
 	})
 }

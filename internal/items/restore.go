@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The trash can's listing, restore and permanent removal (storage.md R-STOR-023, Q-STOR-747, Q-STOR-748, Q-STOR-767). What a request
@@ -65,6 +66,8 @@ type TrashFile struct {
 	Generated bool
 	// OwnVersion says that the file belongs to a version that is no upstream's (package_versions.upstream).
 	OwnVersion bool
+	// Package is the package of the version the file belongs to, "" for a file of no version.
+	Package string
 	// Operation is the deletion the file lies in: the unit's, but for a unit the replay completed from others (withNamed).
 	Operation string
 }
@@ -76,14 +79,36 @@ type TrashUnit struct {
 	Key       string
 	Repo      RepoRef
 	Operation string
-	// Package is the package the files belong to, "" for a file of no package.
+	// Package is the package the files were grouped by, "" for a unit of one file; Name is the one the unit brings back.
 	Package string
 	Files   []TrashFile
+}
+
+// Name is the package name the unit brings back: the one its files were grouped by, else the one of the version a file belongs to. A
+// format whose files are fetched one by one has units of single files, which no name groups. "" for a file of no package.
+func (u TrashUnit) Name() string {
+	if u.Package != "" {
+		return u.Package
+	}
+	for _, f := range u.Files {
+		if f.Package != "" {
+			return f.Package
+		}
+	}
+	return ""
 }
 
 // RestoresOwn reports whether the unit brings back a version that is the repository's own, no upstream's a copy had brought (R-REPO-048).
 func (u TrashUnit) RestoresOwn() bool {
 	return slices.ContainsFunc(u.Files, func(f TrashFile) bool { return f.OwnVersion })
+}
+
+// NameOrigin is whose name the unit brings back: the repository's own, or an upstream's (R-REPO-023).
+func (u TrashUnit) NameOrigin() repository.NameOrigin {
+	if u.RestoresOwn() {
+		return repository.OwnName
+	}
+	return repository.FetchedName
 }
 
 // TrashPlan is a request's units in the order of their deletion and path.
@@ -179,7 +204,8 @@ func (s *Store) cutUnits(files []q.TrashedFilesOfOperationsRow, repoOf map[strin
 			plan.Units = append(plan.Units, TrashUnit{Key: key, Repo: repo, Operation: f.Operation, Package: pkg})
 		}
 		plan.Units[i].Files = append(plan.Units[i].Files, TrashFile{
-			ID: f.ID, Path: f.Path, SHA256: f.BlobSha256, Size: f.Size, Version: f.VersionID, Generated: f.Generated, OwnVersion: f.OwnVersion, Operation: f.Operation,
+			ID: f.ID, Path: f.Path, SHA256: f.BlobSha256, Size: f.Size, Version: f.VersionID, Generated: f.Generated, OwnVersion: f.OwnVersion, Package: f.Package,
+			Operation: f.Operation,
 		})
 		if seeds == nil || seeds[f.ID] {
 			taken[key] = true
@@ -206,8 +232,22 @@ type RestoredEvent struct {
 	Actor  string
 	By     audit.Actor
 	Source audit.Source
+	// Endpoint names the door the restore came through, "" for a job.
+	Endpoint string
 	// Replay marks a restore a backup's replay repeats: the source made it, so the hook refuses nothing of the format's own.
 	Replay bool
+	// Claim is what the unit claims, nil for a unit whose name was not checked.
+	Claim *RestoreClaim
+}
+
+// RestoreClaim is a restored unit's claim of its package name (R-STOR-023, R-REPO-023): the repository the unit comes back to, the name,
+// whose name the unit brings, and the membership the shadowing check read, which the claim's pre-commit step confirms
+// (repository.Routing.AutoClaim).
+type RestoreClaim struct {
+	Repo    repository.Repository
+	Package string
+	Origin  repository.NameOrigin
+	Basis   repository.ShadowBasis
 }
 
 // Restorer is an optional interface of [Hooks]: OnItemsRestored runs in a restore's transaction after the files and their version rows
@@ -238,7 +278,9 @@ type RestoreSpec struct {
 	Overwrite bool
 	// Shadow is what the shadowing check let pass for a unit (by its Key), recorded as repository.remote_package_shadowed in the unit's
 	// savepoint (R-REPO-048); absent for a unit that needed no check.
-	Shadow   map[string]ShadowNote
+	Shadow map[string]ShadowNote
+	// Claims is what a unit claims (by its Key); absent for a unit that needed no check.
+	Claims   map[string]RestoreClaim
 	Actor    audit.Actor
 	Source   audit.Source
 	Endpoint string
@@ -249,6 +291,16 @@ type RestoreSpec struct {
 	// replay is the lift of a backup's replay (Q-STOR-792): it writes no entry of the revocation journal, since the entry it replays
 	// stands in the journal already.
 	replay bool
+}
+
+// claimOf is the claim of a unit as it comes back: where its own versions stayed in the trash can, what is left brings an upstream's name.
+func (spec RestoreSpec) claimOf(u TrashUnit) *RestoreClaim {
+	c, ok := spec.Claims[u.Key]
+	if !ok {
+		return nil
+	}
+	c.Origin = u.NameOrigin()
+	return &c
 }
 
 // RestoreResult counts what a restore did: the files back where they were, the files of skipped units, and a message per skipped file.
@@ -378,7 +430,10 @@ func (s *Store) restoreUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 	if err := s.untrashVersions(ctx, qs, versions); err != nil {
 		return 0, nil, err
 	}
-	ev := RestoredEvent{Repo: u.Repo, Operation: u.Operation, Actor: actorID(spec.Actor), By: spec.Actor, Source: spec.Source, Replay: spec.replay}
+	ev := RestoredEvent{
+		Repo: u.Repo, Operation: u.Operation, Actor: actorID(spec.Actor), By: spec.Actor, Source: spec.Source, Endpoint: spec.Endpoint,
+		Replay: spec.replay, Claim: spec.claimOf(u),
+	}
 	for _, r := range back {
 		it := Removed{Item: Ref{ID: r.ID, Repo: u.Repo, Path: r.Path}, Size: r.Size, Version: r.VersionID}
 		copy(it.Digest[:], r.BlobSha256)

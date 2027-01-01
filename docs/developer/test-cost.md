@@ -13988,3 +13988,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/formattest` | `TestR_STOR_019_TheKitHoldsACopysPathToTheNameIndexer`; check 31 asks Conda's `NameIndexer` once | under 0.05 s | two tarballs of a few bytes | none measurable |
 
 With 25 formats the same: one call in check 31 for a format whose remotes keep indexes beside their packages.
+
+## 905. What the claim of a restored name adds (SRF-RESTORECLAIM-1, 2027-01-01)
+
+Measured on a development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files`, `internal/items`, `internal/formathost` | `TestR_STOR_023_ARestoredUnitCarriesTheClaimOfItsName`, `TestR_STOR_023_ATrashedFileIsCheckedByItsVersionsPackage`, `TestR_STOR_023_AUnitClaimsForTheVersionsThatComeBack`, `TestR_STOR_023_ARestoredUnitClaimsItsNameForTheCaller` | under 0.01 s | ten rows in memory | none measurable |
+| Integration, `npm` | two subtests more in `TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish` | 3.0 s, beside other runs | five tarballs of a few hundred bytes | about 3 s in the leg of `npm` |
+| Kit, `internal/formats/formattest` | `trashedNames` in check 9, over the trash the check makes already; its own test `TestR_STOR_023_Check9HoldsATrashedFileToItsVersionsPackage` | 0.07 s | the test format's cases | none measurable |
+| Integration, `terraformvirtual` | two subtests more in `TestR_TF_020_AVirtualRepository` | 0.7 s and 1.2 s, beside other runs | one module archive of a few hundred bytes, published twice; two repositories more | about 2 s in the leg of `terraformvirtual` |
+
+With 25 formats the same: the host claims for every format, and the formats' kit holds each format with claims to naming the package of a
+trashed file.

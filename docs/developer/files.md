@@ -389,8 +389,8 @@ flowchart TD
   P --> D["planTrash, decideTrash: deploy and delete<br/>on every path, else 403;<br/>a hidden repository's units left out"]
   D -- "more than max_sync_items" --> J["job trash-restore<br/>(RestoreJob: plan again, batches)"]
   A -- "a remote to probe, no engine here" --> J
-  D --> A["admitTrash (patterns, quota),<br/>shadowTrash (first version, claims)"]
-  A --> R["Store.Restore: LockPackages for all units,<br/>then per unit LockRemoval, withoutRepublished,<br/>clearPath, UntrashItems, UntrashVersions, OnItemsRestored"]
+  D --> A["admitTrash (patterns, quota),<br/>shadowTrash (first version, its claim)"]
+  A --> R["Store.Restore: LockPackages for all units,<br/>then per unit LockRemoval, withoutRepublished,<br/>clearPath, UntrashItems, UntrashVersions,<br/>OnItemsRestored, the name's claim"]
 ```
 
 - `cutUnits` keys a file by its deletion and the package `Options.Units` gives its path (Q-STOR-767); a seed id selects its unit.
@@ -398,6 +398,12 @@ flowchart TD
   the trash through `removeRows` with an operation of cause `overwrite`.
 - The hook is `Restorer.OnItemsRestored` (`formathost.Hooks` calls the format's `ItemsRestorer`); wrappers pass it on with `RestorerOf`,
   and `vuln/evaluate` evaluates the restored versions again (Q-STOR-769).
+- `shadowTrash` gives each unit it checked an `items.RestoreClaim` (`RestoreSpec.Claims`): the repository, the name and the check's basis.
+  The name is `TrashUnit.Name`: the package the files were grouped by, else the one of a file's version (`TrashFile.Package`), for a format
+  whose units are single files.
+  `restoreUnit` sets its origin by the versions that come back, and `Hooks.claimRestored` hands it to the seam `AutoClaim` after the format's
+  hook, for every format ([Q-STOR-192670](../spec/storage.md#q-stor-192670--a-restore-claims-the-name-it-gives-a-repository-as-a-first-publish-does)).
+  The claim's pre-commit step confirms the basis, so a configuration changed since the check fails the transaction.
 - `PurgeTrash` takes the package rows of each transaction's units first, as the restore does, purges whole units with `purgeRows` (`LockRemoval`, then the items, then `OnItemsRemoved`) and records `artifact.purged`; `items.EmptyTrash` (the job `trash-purge`) purges every
   operation as the expiry does and records nothing per file.
 - `decideTrash` takes the operation's right (`mayRestore`, `mayRemove`) and drops a refused unit when `seesTrashed` says that the caller may

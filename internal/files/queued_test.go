@@ -3,6 +3,7 @@ package files
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"testing"
 
@@ -132,6 +133,9 @@ type trashFake struct {
 	units []items.TrashUnit
 	sync  int
 	ran   []items.TrashUnit
+	// live is what the repository holds of each package, and claims what each restored unit carried.
+	live   map[string]items.LiveVersions
+	claims map[string]items.RestoreClaim
 }
 
 var _ TrashStore = (*trashFake)(nil)
@@ -151,6 +155,10 @@ func (s *trashFake) PlanTrash(_ context.Context, sel items.TrashSelection) (item
 
 func (s *trashFake) Restore(_ context.Context, spec items.RestoreSpec) (items.RestoreResult, error) {
 	s.ran = append(s.ran, spec.Units...)
+	if s.claims == nil {
+		s.claims = map[string]items.RestoreClaim{}
+	}
+	maps.Copy(s.claims, spec.Claims)
 	return items.RestoreResult{Restored: len(spec.Units)}, nil
 }
 
@@ -167,8 +175,8 @@ func (*trashFake) TrashEntries(context.Context, items.TrashEntriesQuery) ([]item
 	return nil, nil
 }
 
-func (*trashFake) LivePackages(context.Context, int64, []string) (map[string]items.LiveVersions, error) {
-	return nil, nil
+func (s *trashFake) LivePackages(context.Context, int64, []string) (map[string]items.LiveVersions, error) {
+	return s.live, nil
 }
 
 // trashed is a service whose trash can holds the files own/01 to own/50 of the repository "open" (ids firstOwn+1 to firstOwn+50) and secret/60 and
@@ -327,6 +335,90 @@ type progressed struct{ done, total int64 }
 func (p *progressed) SaveProgress(_ context.Context, done, total int64, _ jobs.Unit) error {
 	p.done, p.total = done, total
 	return nil
+}
+
+// TestR_STOR_023_ARestoredUnitCarriesTheClaimOfItsName: a unit whose name the shadowing check let pass carries the claim of the name with
+// its origin, the repository's own or an upstream's; one the check refused is not restored, and one whose name the repository holds already
+// was not checked and carries none (R-REPO-023). Unit tier, six entries in memory, microseconds.
+func TestR_STOR_023_ARestoredUnitCarriesTheClaimOfItsName(t *testing.T) {
+	unit := func(key, pkg string, own bool) items.TrashUnit {
+		return items.TrashUnit{
+			Key: key, Repo: items.RepoRef{ID: 2, Name: qr("open"), Class: "local"}, Operation: "op", Package: pkg,
+			Files: []items.TrashFile{{ID: 1, Path: "a/" + key, OwnVersion: own}},
+		}
+	}
+	st := &trashFake{
+		sync: 100,
+		units: []items.TrashUnit{
+			unit("first", "vue", true), unit("beside-copies", "react", true), unit("fetched", "svelte", false),
+			unit("refused", "lodash", true), unit("held", "ember", true), unit("fetched-again", "react", false),
+		},
+		live: map[string]items.LiveVersions{"react": {Held: true}, "ember": {Held: true, Own: true}},
+	}
+	svc, _ := heldSource(t, items.Item{ID: 1}, nil, func(r *repository.Repository) { r.Format = "claims" }, false,
+		func(o *Options) { o.Items, o.Formats = st, &shadowSeam{asked: map[string]int{}} })
+	if _, err := svc.RestoreTrash(t.Context(), askerOf(anna, &rights{}), TrashRestoreRequest{Selection: items.TrashSelection{Operation: "op"}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.ran) != 5 {
+		t.Fatalf("restored %+v, want every unit but the refused one", st.ran)
+	}
+	type claim struct {
+		name   string
+		origin repository.NameOrigin
+	}
+	got := map[string]claim{}
+	for key, c := range st.claims {
+		if c.Repo.Name != qr("open") {
+			t.Errorf("%s claims in %s", key, c.Repo.Name)
+		}
+		got[key] = claim{c.Package, c.Origin}
+	}
+	want := map[string]claim{
+		"first": {"vue", repository.OwnName}, "beside-copies": {"react", repository.OwnName}, "fetched": {"svelte", repository.FetchedName},
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("the claims are %v, want %v", got, want)
+	}
+}
+
+// TestR_STOR_023_ATrashedFileIsCheckedByItsVersionsPackage: an entry that is a single file, as a format whose files are fetched one by one
+// has them, is checked and claims by the package of the version the file belongs to, once for two files of one name; a file of no version
+// has no name and is not asked about (R-REPO-023). Unit tier, four entries in memory, microseconds.
+func TestR_STOR_023_ATrashedFileIsCheckedByItsVersionsPackage(t *testing.T) {
+	unit := func(key, pkg string) items.TrashUnit {
+		return items.TrashUnit{
+			Key: key, Repo: items.RepoRef{ID: 2, Name: qr("open"), Class: "local"}, Operation: "op",
+			Files: []items.TrashFile{{ID: 1, Path: "a/" + key, OwnVersion: pkg != "", Package: pkg}},
+		}
+	}
+	st := &trashFake{sync: 100, units: []items.TrashUnit{
+		unit("linux.zip", "acme/null"), unit("darwin.zip", "acme/null"), unit("refused.zip", "lodash"), unit("notes.txt", ""),
+	}}
+	seam := &shadowSeam{asked: map[string]int{}}
+	svc, _ := heldSource(t, items.Item{ID: 1}, nil, func(r *repository.Repository) { r.Format = "claims" }, false,
+		func(o *Options) { o.Items, o.Formats = st, seam })
+	if _, err := svc.RestoreTrash(t.Context(), askerOf(anna, &rights{}), TrashRestoreRequest{Selection: items.TrashSelection{Operation: "op"}}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"a/linux.zip", "a/refused.zip"}; !slices.Equal(seam.paths, want) {
+		t.Errorf("the check was handed %q, want %q: once per name", seam.paths, want)
+	}
+	var came []string
+	for _, u := range st.ran {
+		came = append(came, u.Key)
+	}
+	if want := []string{"linux.zip", "darwin.zip", "notes.txt"}; !slices.Equal(came, want) {
+		t.Errorf("restored %q, want %q", came, want)
+	}
+	for _, key := range []string{"linux.zip", "darwin.zip"} {
+		if c, ok := st.claims[key]; !ok || c.Package != "acme/null" || c.Origin != repository.OwnName {
+			t.Errorf("%s claims %q (%v), want acme/null as the repository's own", key, c.Package, c.Origin)
+		}
+	}
+	if len(st.claims) != 2 {
+		t.Errorf("%d claims, want the two files' alone", len(st.claims))
+	}
 }
 
 // TestR_STOR_023_ARestoreJobKeepsARefusedNameRefused: an attempt of the job asks the shadowing check once for a name it refuses, whose

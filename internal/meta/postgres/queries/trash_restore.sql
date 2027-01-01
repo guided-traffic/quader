@@ -82,11 +82,13 @@ SELECT i.id, i.repo_id, i.trash_operation::text AS operation, (i.path COLLATE "C
 -- Every trashed file of the operations: what a restore or a permanent removal cuts into units. In path order, what Quader generated
 -- after what it was generated from: a restore that replaces a file clears that file's path first, whose removal takes the generated files
 -- beside it along (NuGet's PDBs, Q-NUGET-262). own_version says that the file belongs to a version that is no upstream's
--- (R-REPO-048). trash: reads the trashed rows.
+-- (R-REPO-048), package names that version's package, empty for a file of no version. trash: reads the trashed rows.
 SELECT i.id, i.repo_id, i.trash_operation::text AS operation, (i.path COLLATE "C")::text AS path, i.blob_sha256,
        COALESCE(i.size, 0)::bigint AS size, COALESCE(i.version_id, 0)::bigint AS version_id, i.generated,
-       EXISTS (SELECT 1 FROM package_versions v WHERE v.id = i.version_id AND NOT v.upstream) AS own_version
+       COALESCE(NOT v.upstream, false)::boolean AS own_version, COALESCE(p.name, '')::text AS package
   FROM items i
+  LEFT JOIN package_versions v ON v.id = i.version_id
+  LEFT JOIN packages p ON p.id = v.package_id
  WHERE i.trash_operation = ANY(sqlc.arg(ids)::text[]::uuid[]) AND i.trashed_at IS NOT NULL AND i.kind = 'file'
  ORDER BY i.trash_operation, i.generated, i.path COLLATE "C", i.id;
 

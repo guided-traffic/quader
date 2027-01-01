@@ -6,7 +6,7 @@
 // on a host bound to the virtual repository) and a publish through the virtual repository with its gate and the claims of its members;
 // and a virtual repository over a local member and a remote member that serves the stub's modules (R-TF-017): the merged list, the
 // archive of a version only the remote has, a location the remote cannot fetch that still never reaches the client, and the shadowing
-// check of a first publish.
+// check of a first publish and of a restore, whose trash entry is one file (storage.md R-STOR-023), with the claim a restore makes.
 // The merge's source rule, the left-out members and the documents' shapes are the unit tests' and the kit's (check 5); the remote
 // members read the counting stub of test/terraformstub in the test process, as in the area terraformremote.
 //
@@ -53,6 +53,10 @@ const (
 	rC       = "tf-c"
 	rModules = "tf-modules"
 	rMods    = "tf-mods"
+
+	// rClaims is a local repository that claims its names by itself, beside tf-modules in the virtual repository rBeside.
+	rClaims = "tf-claims"
+	rBeside = "tf-beside"
 
 	// rFirst is a second remote of the stub's modules, as registry.opentofu.org; rTwin the virtual repository over it and tf-modules, in
 	// that order (Q-TF-87).
@@ -123,6 +127,7 @@ func newEnv(t *testing.T) *venv {
 	// tf-c holds modules only, so it needs no signing key and is written as a row; like tf-a and tf-b it claims no name by itself, so
 	// that it may hold a module its remote member serves too.
 	e.st.Repository(rC, "local", "terraform", `{"local":{"autoClaim":false}}`)
+	e.st.Repository(rClaims, "local", "terraform", `{"local":{"autoClaim":true}}`)
 	alice, carol, mia, ops := e.st.User("alice"), e.st.User("carol"), e.st.User("mia"), e.st.User("ops")
 	e.st.Bind("admin", ops)
 	// The roles of the project reach the repositories the test creates after the start: alice is a developer (read and deploy), carol
@@ -130,6 +135,8 @@ func newEnv(t *testing.T) *venv {
 	e.st.Member(project, alice, "developer")
 	e.st.Member(project, carol, "reader")
 	e.st.Member(project, mia, "maintainer")
+	// A restore asks deploy and delete: with both alice may restore into tf-c, and holds no manage there.
+	e.st.Policy("tf-restore", []string{"delete"}, []string{rC}, alice)
 	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	e.alice, e.carol, e.mia = e.st.Token(alice, scope.Default()), e.st.Token(carol, scope.Default()), e.st.Token(mia, scope.Default())
 	e.r = e.st.Start(t, testenv.ReplicaOptions{
@@ -150,6 +157,9 @@ func newEnv(t *testing.T) *venv {
 		"virtual": map[string]any{"members": []string{rC, rModules}, "deployTarget": rC},
 	})
 	e.create(map[string]any{
+		"key": rBeside, "class": "virtual", "format": "terraform", "virtual": map[string]any{"members": []string{rClaims, rModules}},
+	})
+	e.create(map[string]any{
 		"key": rTwin, "class": "virtual", "format": "terraform", "virtual": map[string]any{"members": []string{rFirst, rModules}},
 	})
 	e.create(map[string]any{
@@ -159,7 +169,7 @@ func newEnv(t *testing.T) *venv {
 	// The replica of the role all learns of the repositories through the change feed; a publish that ran while it did would be told that
 	// the configuration changed under it.
 	deadline := time.Now().Add(10 * time.Second)
-	for _, v := range []string{rMods, rTwin, rVirtual} {
+	for _, v := range []string{rMods, rBeside, rTwin, rVirtual} {
 		for e.get(e.carol, v, ".well-known/terraform.json").Status != http.StatusOK {
 			if time.Now().After(deadline) {
 				t.Fatalf("the replica did not learn of the virtual repository %s within 10 s", v)
