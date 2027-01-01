@@ -46,7 +46,7 @@ type nameServers struct {
 	// upstream asks a remote member's upstream for the index sets of a NameIndexer, has it renew a stored index that is due, and says how
 	// those stand.
 	upstream *nameIndexes
-	// wait bounds a publish's wait for an unread scope's fill (nameServersWait in the product).
+	// wait bounds a publish's wait for an unread scope's fill, or for the upstream's answers (nameServersWait in the product).
 	wait time.Duration
 	// globalOffline says that no remote repository may contact its upstream now (R-REPO-031, the remote engine's GlobalOffline); nil
 	// is never.
@@ -113,7 +113,7 @@ func (n nameServers) ServesName(ctx context.Context, c virtual.Caller, x virtual
 	case ix == nil:
 		return n.byRows(ctx, ns, x, q, as)
 	case as.Mode == virtual.AskPublish:
-		return n.besidePackages(ctx, ns, ix, x, q, time.Now().Add(n.wait))
+		return n.besidePackages(ctx, ns, ix, x, q)
 	}
 	// A configuration change has the directories asked by Held; here it takes the names a stored index lists.
 	a, err := ns.ServesName(ctx, n.h, q)
@@ -157,10 +157,10 @@ func (n nameServers) indexer(r repository.Repository) formats.NameIndexer {
 // neither, each at most once, and then sets and rows are read once more: a set that is still unread then, or a scope unread for another
 // reason, is undetermined at once, since no fill is queued that a wait could see end.
 // What a reading decides is look's to say; one that decides nothing and names no set is made once more, since a reading that finds a stored
-// index lost names it only then.
-func (n nameServers) besidePackages(ctx context.Context, ns formats.NameServer, ix formats.NameIndexer, x virtual.Exposure, q formats.NameQuery, end time.Time,
+// index lost names it only then. nameServersWait begins when the upstream is first asked: reading what is stored takes none of it.
+func (n nameServers) besidePackages(ctx context.Context, ns formats.NameServer, ix formats.NameIndexer, x virtual.Exposure, q formats.NameQuery,
 ) (virtual.ProbeResult, error) {
-	got := map[setKey]setAnswer{}
+	got, end := map[setKey]setAnswer{}, time.Time{}
 	for again := false; ; {
 		r, err := n.look(ctx, ns, ix, x, q, got, n.upstream.states(x.Remote), false)
 		switch {
@@ -175,6 +175,9 @@ func (n nameServers) besidePackages(ctx context.Context, ns formats.NameServer, 
 			continue
 		}
 		again = false
+		if end.IsZero() {
+			end = time.Now().Add(n.wait)
+		}
 		answers, delivered, err := n.upstream.ask(ctx, x, q.Name, r.left, end)
 		switch {
 		case err != nil || answers == nil && delivered:

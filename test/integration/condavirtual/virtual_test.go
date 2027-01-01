@@ -65,8 +65,8 @@ func path(s condatest.Spec) string {
 // build on each other (R-CONDA-017, R-CONDA-019, R-CONDA-016).
 //
 //   - Before anybody read the remote member: dave's first upload of a name its upstream lists in another subdir than the upload's is
-//     refused, the index of every subdir of the catalogue fetched for the check; a further first upload asks nothing, but for a subdir
-//     outside the catalogue, once.
+//     refused, the index of every platform the check compares with fetched for it; a further first upload asks nothing, but for a
+//     subdir outside that list, once.
 //   - Uploads through the virtual repository land in its deploy target, the local member: acme-hello, which the remote serves too, past
 //     the shadowing check of a holder of manage, and a noarch acme-tool, of which the remote serves a linux-64 build (R-CONDA-019).
 //   - The noarch shard index lists acme-hello with the local member's shard and not the remote's, the remote's acme-other, and not
@@ -116,9 +116,10 @@ func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) 
 			{"a name the upstream lists in noarch, into a subdir it lacks", "linux-aarch64", upOther.Name, http.StatusForbidden, map[string][3]int{
 				"noarch": {2, 0, 0}, "linux-64": {2, 0, 0}, "win-64": {2, 0, 0}, // a probe and a fetch
 				"linux-aarch64": {1, 1, 1}, "linux-ppc64le": {1, 1, 1}, "osx-64": {1, 1, 1}, "osx-arm64": {1, 1, 1},
+				"linux-s390x": {1, 1, 1}, "linux-riscv64": {1, 1, 1}, "linux-armv7l": {1, 1, 1}, "win-32": {1, 1, 1}, "win-arm64": {1, 1, 1},
 			}},
 			{"a name the upstream lists for another platform", "osx-64", upWin.Name, http.StatusForbidden, nil},
-			{"a name the upstream lists nowhere, into a subdir outside the catalogue", "freebsd-64", "acme-house", http.StatusCreated, map[string][3]int{
+			{"a name the upstream lists nowhere, into a subdir outside the list", "freebsd-64", "acme-house", http.StatusCreated, map[string][3]int{
 				"freebsd-64": {1, 1, 1},
 			}},
 			{"the next name into that subdir", "freebsd-64", "acme-house-tools", http.StatusCreated, nil},
@@ -342,13 +343,13 @@ func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) 
 				t.Fatalf("the %s index: %d %.300s", subdir, a.Status, a.Body)
 			}
 		}
-		// The five subdirs of the catalogue the channel lacks, three indexes each, one read of a stored index after them and
-		// one more request for each of the five.
+		// The ten subdirs of the check the channel lacks, three indexes each, one read of a stored index after them and
+		// one more request for each of the ten.
 		for _, c := range []struct {
 			name          string
 			status, asked int
 		}{
-			{"acme-sparse", http.StatusCreated, 5*3 + 1 + 5},
+			{"acme-sparse", http.StatusCreated, 10*3 + 1 + 10},
 			{upTool.Name, http.StatusForbidden, 0},
 			{"acme-sparse-tools", http.StatusCreated, 0},
 		} {

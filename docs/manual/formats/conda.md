@@ -44,10 +44,10 @@ repository's page does the same: it asks for the file and its **Subdir** (`noarc
 A version's summary, license and links are those of the file published last. When that file is deleted, the version shows those of the file
 before it, until it is restored from the trash.
 
-The first upload of a name is compared with the package lists of the remote members that stand beside the repository in a virtual one.
-Whichever subdir the file goes to, these lists are read: `noarch`, the platforms Quader knows (`linux-64`, `linux-aarch64`,
-`linux-ppc64le`, `osx-64`, `osx-arm64`, `win-64`) and the upload's own subdir. A list not stored yet is fetched first, so the first
-upload can take seconds. A stored list counts at whatever age.
+The first upload of a name is compared with package lists of the remote members beside the repository in a virtual one. The check always
+reads `noarch`, `linux-64`, `linux-aarch64`, `linux-ppc64le`, `linux-s390x`, `linux-riscv64`, `linux-armv7l`, `osx-64`, `osx-arm64`,
+`win-64`, `win-32`, `win-arm64` and the upload's own subdir. A name the upstream lists for another platform alone is not compared. A list
+not stored yet, or due to be renewed, is fetched first, which can take seconds.
 
 ### Copy or move a version to another channel
 

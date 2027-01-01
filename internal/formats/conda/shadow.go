@@ -21,8 +21,8 @@ var (
 // has no document per package, so the check reads the versions the remote holds, also those its upstream no longer lists (R-REPO-029,
 // Q-CONDA-46), and the indexes it stores, each subdir's shard index, or its classic index where it stores no shard index. A name none of
 // them names is open while the remote stores no index of a subdir a first publish has to have read, whichever subdir the publish goes to
-// (checkedSubdirs, Q-CONDA-8170), or the index the check reads of a subdir is lost: the check then has the remote fetch it (NameIndexes,
-// Q-CONDA-36240). A further subdir is not asked (H-4110), and a stored index that is due is renewed first. An index that cannot be read hides no other
+// (checkedSubdirs, Q-CONDA-8170, Q-CONDA-109760), or the index the check reads of a subdir is lost: the check then has the remote fetch it
+// (NameIndexes, Q-CONDA-36240). A further subdir is not asked (H-4110), and a stored index that is due is renewed first. An index that cannot be read hides no other
 // subdir's name; no other index of its subdir is read in its place, which may be older. Where the remote cannot fetch it, or it is not
 // lost, its error is the answer. An offline remote serves what it stores, and a question without a path names no subdir; a
 // path that is no package file's leaves the name open. A name is compared as written (R-CONDA-003). The view settings of the virtual repository name no scope:
@@ -109,10 +109,17 @@ func (remoteAdapter) NameIndexes(ctx context.Context, h formats.Host, q formats.
 	return sets, nil
 }
 
-// checkedSubdirs are the subdirs a name's first publish is compared with: its own, then noarch and the platforms of the catalogue. Only the
-// first publish of a name is compared, and a channel names no small list of its subdirs.
+// checkedPlatforms are the subdirs every first publish of a name is compared with: those of the catalogue, then the further ones for which
+// conda-forge, or two of the public channels read on 2026-12-31, hold packages (Q-CONDA-109760). The catalogue reads none of these: each
+// entry would cost every lookup a request.
+func checkedPlatforms() []string {
+	return append(catalogueSubdirs(), "linux-s390x", "linux-riscv64", "linux-armv7l", "win-32", "win-arm64")
+}
+
+// checkedSubdirs are the subdirs a name's first publish is compared with: its own, then checkedPlatforms. Only the first publish of a name
+// is compared, and a channel names no small list of its subdirs.
 func checkedSubdirs(own string) []string {
-	return append([]string{own}, slices.DeleteFunc(catalogueSubdirs(), func(sd string) bool { return sd == own })...)
+	return append([]string{own}, slices.DeleteFunc(checkedPlatforms(), func(sd string) bool { return sd == own })...)
 }
 
 // indexSets are the indexes of each subdir of checkedSubdirs, with the index the check reads of it (indexesToRead) among the stored indexes

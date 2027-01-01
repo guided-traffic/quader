@@ -23,7 +23,7 @@ import (
 // core merges nothing of the class virtual, whose handlers choose each name's member (virtual.go).
 func conformance() formattest.Fixture {
 	storedOfEverySubdir := func() (out []string) {
-		for _, sd := range catalogueSubdirs() {
+		for _, sd := range checkedPlatforms() {
 			out = append(out, sd+"/"+FileRepodata)
 		}
 		return out
@@ -69,7 +69,7 @@ func conformance() formattest.Fixture {
 		OptionNames: optionNames(),
 		NameAnswers: &formattest.NamesFixture{ // check 42
 			Seed: func(h *formattest.Host) error {
-				for _, sd := range catalogueSubdirs() {
+				for _, sd := range checkedPlatforms() {
 					h.FormatData(ID).(*twin).storeDocument(h.Ref().ID, sd+"/"+FileRepodata, []byte(`{"packages":{},"packages.conda":{}}`))
 				}
 				return nil

@@ -13453,3 +13453,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders, `new-conda-remote` | one state more, `test-left-out` | about 1 s | answered by the route | about 1 s in one leg of `ui-layout` |
 
 With 25 formats the same: the stage is Conda's alone.
+
+## 855. What the wider shadowing check of a Conda remote adds (SRF-CONDACHECKCLASSIC-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | two cases more in `TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream`, seconds of waiting on a fake clock | under 0.01 s | none | none measurable |
+| Unit, `internal/formats/conda` | the same cases of `TestR_CONDA_016_AFirstPublishHasEverySubdirRead` over twelve subdirs | under 0.01 s | twelve indexes of under a kilobyte | none measurable |
+| Integration, area `condavirtual` | the first uploads of `TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember` ask the stub for five subdirs more | 35 small requests more | `404` and `403` answers | none measurable |
+
+With 25 formats the same: the platforms are Conda's alone.

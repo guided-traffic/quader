@@ -408,7 +408,7 @@ func dirExposure(t *testing.T, version int64, notFoundSeconds int) virtual.Expos
 // for the directory's indexes in turn; the first that is there is stored by the system, at nobody's charge, and its rows decide; none is
 // not served; a doubt, a failed fetch and the end of the wait are undetermined, and a replica without the remote engine asks nobody
 // (R-REPO-048). A stored index that the reading finds lost is asked for by the same publish, once. A question without a path asks no
-// upstream. Milliseconds, no data.
+// upstream. The wait is the upstream's alone. Milliseconds on a fake clock, no data.
 func TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream(t *testing.T) {
 	const served, not, open = virtual.Served, virtual.NotServed, virtual.Undetermined
 	ask := func(ctx context.Context, t *testing.T, u *dirUpstream, path string) (virtual.ProbeResult, error) {
@@ -475,6 +475,16 @@ func TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream(t *testing.T) {
 		if _, err := ask(t.Context(), t, u, "d"); !errs.IsUpstreamElsewhere(err) {
 			t.Errorf("%v, want the error that sends the write to a replica that can ask", err)
 		}
+	})
+	t.Run("the reading of what is stored takes none of the upstream's time", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			s := &dirNameServer{lists: map[string]bool{"d": true}, between: func() { time.Sleep(4 * time.Second) }}
+			u := &dirUpstream{s: s, has: map[string]virtual.ProbeOutcome{"d/v2": served}, took: map[string]time.Duration{"d/v2": 3 * time.Second}}
+			start := time.Now()
+			if pr, err := ask(t.Context(), t, u, "d"); err != nil || pr.Outcome != served || time.Since(start) != 7*time.Second {
+				t.Errorf("%+v %v after %s, want %v after 7s", pr, err, time.Since(start), served)
+			}
+		})
 	})
 	t.Run("an upstream that does not answer", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {

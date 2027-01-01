@@ -117,7 +117,7 @@ func unreadOf(sets []formats.IndexSet, err error) ([][]formats.Path, error) {
 }
 
 // TestR_CONDA_016_AFirstPublishHasEverySubdirRead: whichever subdir an upload goes to, the shadowing check leaves its name open until the
-// remote stores an index of the upload's subdir, of noarch and of every platform of the catalogue, and names the indexes of those it
+// remote stores an index of the upload's subdir, of noarch and of the eleven platforms, and names the indexes of those it
 // lacks; a stored index of any subdir that lists the name serves it at once. An offline remote and a question without a path name none
 // and are settled; a path that is no package file's names none and is not (R-CONDA-016, R-REPO-048). A stored shard index is read once for
 // all checks. Milliseconds, indexes of under a kilobyte.
@@ -130,7 +130,10 @@ func TestR_CONDA_016_AFirstPublishHasEverySubdirRead(t *testing.T) {
 		}
 		return &portHost{st: tw}
 	}
-	all := catalogueSubdirs()
+	all := []string{
+		noarch, "linux-64", "linux-aarch64", "linux-ppc64le", "osx-64", "osx-arm64", "win-64",
+		"linux-s390x", "linux-riscv64", "linux-armv7l", "win-32", "win-arm64",
+	}
 	for what, c := range map[string]struct {
 		h             *portHost
 		q             formats.NameQuery
@@ -140,21 +143,21 @@ func TestR_CONDA_016_AFirstPublishHasEverySubdirRead(t *testing.T) {
 		"an upload to a platform": {
 			storing(),
 			formats.NameQuery{Path: upload},
-			[]string{"linux-64", noarch, "linux-aarch64", "linux-ppc64le", "osx-64", "osx-arm64", "win-64"},
+			append([]string{"linux-64"}, without(all, "linux-64")...),
 			false, false,
 		},
 		"an upload to noarch": {storing(), formats.NameQuery{Path: "noarch/mine-1.0-0.tar.bz2"}, all, false, false},
-		"an upload to a subdir outside the catalogue": {
+		"an upload to a subdir outside the list": {
 			storing(), formats.NameQuery{Path: "freebsd-64/mine-1.0-0.conda"}, append([]string{"freebsd-64"}, all...), false, false,
 		},
 		"two subdirs stored": {
 			storing(noarch, "linux-64"),
 			formats.NameQuery{Path: upload},
-			[]string{"linux-aarch64", "linux-ppc64le", "osx-64", "osx-arm64", "win-64"},
+			without(without(all, noarch), "linux-64"),
 			false, false,
 		},
 		"every subdir stored":                   {storing(all...), formats.NameQuery{Path: upload}, nil, false, true},
-		"a name another subdir lists":           {storing("osx-arm64"), formats.NameQuery{Name: "acme-osx-arm64", Path: "osx-arm64/mine-1.0-0.conda"}, without(all, "osx-arm64"), true, true},
+		"a name another subdir lists":           {storing("win-arm64"), formats.NameQuery{Name: "acme-win-arm64", Path: upload}, append([]string{"linux-64"}, without(without(all, "win-arm64"), "linux-64")...), true, true},
 		"a remote that is offline":              {storing(), formats.NameQuery{Path: upload, Offline: true}, nil, false, true},
 		"a name an offline remote's index has":  {storing(noarch), formats.NameQuery{Name: "acme-noarch", Path: upload, Offline: true}, nil, true, true},
 		"a configuration change, of no path":    {storing(), formats.NameQuery{}, nil, false, true},
@@ -197,7 +200,7 @@ func TestR_CONDA_016_AFirstPublishHasEverySubdirRead(t *testing.T) {
 		h.st.(*twin).storeDocument(repo, "linux-64/"+file, nil)
 		got, err := unreadOf(remoteAdapter{}.NameIndexes(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "mine", Path: upload}))
 		if err != nil || len(got) != len(all)-1 || slices.Equal(got[0], indexSet("linux-64")) {
-			t.Errorf("with the %s of linux-64 stored: %v, %v; want the other six subdirs", file, got, err)
+			t.Errorf("with the %s of linux-64 stored: %v, %v; want the other subdirs of the list", file, got, err)
 		}
 	}
 }
@@ -267,7 +270,7 @@ func TestR_CONDA_016_ALostIndexIsAskedOfTheUpstreamAgain(t *testing.T) {
 	lostShards := noarch + "/" + FileShardIndex
 	for what, c := range map[string]struct {
 		lost          string // the path of the lost index
-		beside        string // a stored index beside the shard index of every subdir of the catalogue
+		beside        string // a stored index beside the shard index of every platform of checkedPlatforms
 		q             formats.NameQuery
 		unread        string // the subdir whose indexes are named
 		served, fails bool
@@ -284,7 +287,7 @@ func TestR_CONDA_016_ALostIndexIsAskedOfTheUpstreamAgain(t *testing.T) {
 	} {
 		t.Run(what, func(t *testing.T) {
 			tw := newTwin()
-			for _, sd := range catalogueSubdirs() {
+			for _, sd := range checkedPlatforms() {
 				tw.storeDocument(repo, sd+"/"+FileShardIndex, shardIndexOf(t, sd, "acme-"+sd))
 			}
 			if c.beside != "" {
@@ -341,7 +344,7 @@ func (s *changingStore) RemoteIndexes(ctx context.Context, repoID int64) ([]rows
 func TestR_CONDA_016_AnIndexStoredWhileALostOneIsReadSettlesNothing(t *testing.T) {
 	const repo = int64(7)
 	tw := newTwin()
-	for _, sd := range catalogueSubdirs() {
+	for _, sd := range checkedPlatforms() {
 		if sd != noarch {
 			tw.storeDocument(repo, sd+"/"+FileShardIndex, shardIndexOf(t, sd, "acme-"+sd))
 		}

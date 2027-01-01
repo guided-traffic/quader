@@ -2180,8 +2180,8 @@ upstream ([formats/debian.md](formats/debian.md) Q-DEB-300, [formats/rpm.md](for
 A format whose indexes stand beside the packages, one set per directory, names the sets a publish has to have read and of which R stores
 none (`NameIndexer`, [ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read), which amends
 ADR-940): apk the sets of the published path's directory and of the directories R names (R-APK-019), Conda those of `noarch`, of the
-platforms Quader knows and of the published path's subdir. The check asks the upstream for each such set itself, within the same 10 s and
-four sets at a time: step 5's probe of each index of the set in turn, which names no package, stores nothing and reads no negative entry;
+platforms Quader knows and of the published path's subdir. The check asks the upstream for each such set itself, within 10 s and
+four sets at a time; for a publish the 10 s begin when the upstream is asked, so that reading what R stores takes none of them: step 5's probe of each index of the set in turn, which names no package, stores nothing and reads no negative entry;
 the first that is there is fetched and stored through R as the system's fill, with R's verification, bounds and charges. A `403` without
 `Retry-After` does not end the asking of a set: the next index is asked. A set of which every index is `404`, `410` or `403` is one the
 upstream lacks if R reads the upstream with the same credential after the asking's last `403`, by another set's index or else by one probe
