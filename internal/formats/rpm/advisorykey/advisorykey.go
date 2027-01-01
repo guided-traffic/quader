@@ -145,8 +145,9 @@ func ReleaseOf(qualifier string) (string, bool) {
 	return qualifier, qualifier == tumbleweed
 }
 
-// Major is the major release an <EVR>'s release names: the digits after the last "el" that follows a "." or a "+" ("503.el9" is 9,
-// "611.54.6.el9_7" is 9, "3.module+el8.9.0+1234+abcd" is 8); false for a release that names none (a package rebuilt for no enterprise
+// Major is the major release an <EVR>'s release names: the digits after the last "el" that follows a ".", a "+" or a "_" ("503.el9" is 9,
+// "611.54.6.el9_7" is 9, a module build's "3.module+el8.9.0+1234+abcd" and, as AlmaLinux writes it, "9.module_el8.10.0+4249+5ffd6db7" are
+// 8); false for a release that names none (a package rebuilt for no enterprise
 // release, H-4003).
 func Major(evr string) (string, bool) {
 	cut := strings.LastIndexByte(evr, '-')
@@ -155,7 +156,7 @@ func Major(evr string) (string, bool) {
 	}
 	release := evr[cut+1:]
 	for i := len(release) - 2; i > 0; i-- {
-		if release[i] != 'e' || release[i+1] != 'l' || (release[i-1] != '.' && release[i-1] != '+') {
+		if release[i] != 'e' || release[i+1] != 'l' || !strings.ContainsRune(".+_", rune(release[i-1])) {
 			continue
 		}
 		j := i + 2

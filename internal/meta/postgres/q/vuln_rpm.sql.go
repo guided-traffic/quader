@@ -172,7 +172,7 @@ func (q *Queries) VulnRPMMissVersions(ctx context.Context, arg VulnRPMMissVersio
 
 const vulnRPMRepositoryFacts = `-- name: VulnRPMRepositoryFacts :many
 SELECT DISTINCT p.repo_id::bigint AS repo_id, i.parent_path::text AS dir,
-       COALESCE(substring(pv.version FROM '[.+]el[0-9].*$'), '')::text AS evr_end, COALESCE(r.config -> 'remote' ->> 'url', '')::text AS upstream,
+       COALESCE(substring(pv.version FROM '[.+_]el[0-9].*$'), '')::text AS evr_end, COALESCE(r.config -> 'remote' ->> 'url', '')::text AS upstream,
        COALESCE(r.config -> 'rpm' ->> 'distribution', '')::text AS distribution
   FROM packages p
   JOIN repositories r ON r.id = p.repo_id AND r.format = 'rpm' AND r.class <> 'virtual'
@@ -191,7 +191,7 @@ type VulnRPMRepositoryFactsRow struct {
 }
 
 // What the live packages of the RPM repositories say of their releases, by repository (R-VULN-021, Q-VULN-346): the directories that hold one
-// and the end of the <EVR>s from the first ".el" or "+el" with a number on, each pair once; a repository that holds none is absent.
+// and the end of the <EVR>s from the first ".el", "+el" or "_el" with a number on, each pair once; a repository that holds none is absent.
 func (q *Queries) VulnRPMRepositoryFacts(ctx context.Context, repoIds []int64) ([]VulnRPMRepositoryFactsRow, error) {
 	rows, err := q.db.Query(ctx, vulnRPMRepositoryFacts, repoIds)
 	if err != nil {

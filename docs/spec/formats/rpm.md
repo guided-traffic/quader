@@ -1541,13 +1541,13 @@ Acceptance criteria (unit unless another tier is named):
 Priority: **P2** · Covers: quader-only
 
 Built (2026-12-18, package RPM-9; openSUSE 2026-12-26, package GAP-21b; the setting 2027-01-01, package SRF-RPMDISTRONAME-1; Rocky Linux's
-epochs 2027-01-01, package SRF-ROCKYEPOCH-1): the format names its three ecosystems and a repository's by its setting or its
+epochs 2027-01-01, package SRF-ROCKYEPOCH-1; the module builds 2027-01-01, package SRF-ALMAMODULES-1): the format names its three ecosystems and a repository's by its setting or its
 upstream through the contract's `RepositoryEcosystems`
 ([ADR-714](../../decisions.md#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository),
 [vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-386). The adapter is [vuln.go](../../../internal/formats/rpm/vuln.go), the
 keys are [advisorykey](../../../internal/formats/rpm/advisorykey/advisorykey.go), the stored side is `RPMKeys` and `OpenSUSEKeys` of
 [keys_rpm.go](../../../internal/vuln/evaluate/keys_rpm.go). Tests: unit `TestR_RPM_027_*` against real records, cut to what they show,
-`TestR_VULN_009_ARockyPackageIsMatchedByBothStoredPaths`, `TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt` and `TestR_VULN_039_AnRPMVersionWaitsForDataThatIsNotComplete`; integration
+`TestR_VULN_009_ARockyPackageIsMatchedByBothStoredPaths`, `TestR_VULN_009_ABuildARecordNamesAsFixedIsNotAffectedByIt`, `TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt` and `TestR_VULN_039_AnRPMVersionWaitsForDataThatIsNotComplete`; integration
 `TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease` with the setting's subtest, `TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths`
 and the archives of `TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes`.
 
@@ -1561,7 +1561,7 @@ and the archives of `TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServ
 | Upstream host, also in `public_upstreams` | `dl.rockylinux.org` | `repo.almalinux.org` | `downloadcontentcdn.opensuse.org`, `download.opensuse.org` |
 | OSV's ecosystem of an entry [V-live] | `Rocky Linux:9` | `AlmaLinux:10` | `openSUSE:Leap 15.6`, `openSUSE:Tumbleweed` |
 | An entry names | a binary package | a binary package | a source package, with the binaries of the update (Q-RPM-13830) |
-| A stored package's release | the major release in its own release: `.el9`, `.el10_1` | the same | the one its path names: `leap/15.6`, `tumbleweed` (Q-RPM-13840) |
+| A stored package's release | the major release in its own release: `.el9`, `.el10_1`, a module build's `.module+el8…` | the same, a module build's `.module_el8…` | the one its path names: `leap/15.6`, `tumbleweed` (Q-RPM-13840) |
 | Key | `9/kernel-core` | `10/kernel-core` | `Leap 15.6/netty` |
 | Versions compared | `<EVR>`, a record's one-digit epoch read as the stored package's where that has two digits and ends in it (Q-RPM-100050) | `<EVR>` | without the epoch (Q-RPM-13850) |
 | Severity in the records | yes | none | none |
@@ -1575,6 +1575,9 @@ and the archives of `TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServ
 - **No release.** A package of a matched repository that names no release, or one the complete data has no entry of, says `no_release`, and
   so does a repository that holds only such packages (Q-RPM-13860). openSUSE's packages name theirs by their path alone, also in a local
   repository: `leap/15.6/x86_64/…`.
+- **Modules.** A package of a module is compared with every record of its name in its release, whatever the stream
+  ([H-5284](#h-5284--a-module-build-can-carry-a-finding-of-another-streams-fix)). In Rocky Linux and AlmaLinux a build that a record names as
+  fixed is not affected by that record (Q-RPM-100060).
 - **Before a fetch** the `<EVR>` is read from the remote's row of the path, else from the file name (Q-RPM-83, Q-RPM-9830), and openSUSE's
   release from the path. A file with neither is checked as it is stored, before its first byte is sent
   ([Q-RPM-85330](#q-rpm-85330--the-rules-and-the-check-of-a-remotes-package-go-by-its-row-else-by-its-header)). A block on the file name's version refuses nothing yet: the
@@ -1591,13 +1594,18 @@ Acceptance criteria:
 - Unit: a stored `bind 32:9.11.36-16.el8_10.16` is affected by a record of `Rocky Linux:8` that says fixed `2:9.11.36-18.el8_10` and by one
   that says `32:9.11.36-18.el8_10`, as a stored version and before its fetch; the finding shows `32:9.11.36-18.el8_10`. In AlmaLinux's order
   `32:` stays above `2:`.
+- Unit: a stored `nginx 1:1.24.0-3.module_el8.10.0+4182+…` is affected by a record of `AlmaLinux:8` that says fixed
+  `1:1.24.0-3.module_el8.10.0+4384+…`, and the fixed build is not.
+- Unit: of two builds of one package that one record of Rocky Linux names as fixed, neither is affected by it; an older build is, and another
+  record with a later fix affects both.
 - Unit: an entry of openSUSE is kept as one entry per listed binary in its release; a path below `repositories/` or `non-oss/` names no
   release.
 - Integration (the `vuln` area): a remote of the stub declared as `dl.rockylinux.org` reports the finding of a test advisory.
 - Integration (the `vuln` area): a local repository and a remote of a mirror have the finding while `rpm.distribution` is `rocky`, and none
   without it; the write that takes it away is recorded with `block: lifted`.
 - Integration (the `vuln` area): in a remote of openSUSE's downloads a binary below the fixed version has a finding, the one at the fixed
-  version and the same package in another release have none, and a package below `repositories/` says `no_release`.
+  version and the same package in another release have none, and a package below `repositories/` says `no_release`. A remote of AlmaLinux
+  that holds a module build alone counts as checked.
 
 ### R-RPM-028 · Malware, quotas, cleanup and dependencies
 Priority: **P2** · Covers: quader-only
@@ -5193,6 +5201,30 @@ a fix. AlmaLinux's records name the whole epoch [V-live, 2026-12-31].
 
 **Applied in the spec:** R-RPM-027, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-009, R-VULN-011.
 
+### Q-RPM-100060 · A module build is compared with every record of its name, and a build a record names as fixed is fixed by it
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-ALMAMODULES-1) — selected from the options below; it stands until
+the owner objects. **Built:** `Major` of [advisorykey.go](../../../internal/formats/rpm/advisorykey/advisorykey.go), `buildAdapter` of
+[vuln.go](../../../internal/formats/rpm/vuln.go) through `match.ExactFix`, `fixedBy` of
+[engine.go](../../../internal/vuln/evaluate/engine.go).
+
+Context: a module holds several streams of one package (`nginx:1.20`, `nginx:1.24`). OSV's records name the stream in their summary only, and
+a stored package names none: its release carries a build number and a context that streams share. A record of a module names the builds of
+several contexts as fixed, whose releases differ in a hash, so rpm's order may put one fixed build below another
+[V-live, 2026-12-31].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every record of the name, each fixed version by itself | Nothing is missed | A record flags a build it names as fixed itself |
+| **(b) As (a), and a build a record names as fixed for its name is not affected by that record (chosen)** | Nothing is missed, and the record's own word holds | A fix of another stream still shows as a finding (H-5284) |
+| (c) Only the records whose summary names a stream of the version's first number | Fewer findings | Rests on free text, and a stream whose version moves on is missed |
+| (d) The stream of the package from the upstream's `modules.yaml`, the record's from its summary | The right form of the question | Free text as a key, a column and a parse per remote |
+| (e) Module builds are not matched | No finding of another stream | nginx, Node.js and PostgreSQL of these distributions are not checked |
+
+**Choice:** (b), for Rocky Linux and AlmaLinux. The rule goes by record: another record that names a later fix still affects the build.
+
+**Applied in the spec:** R-RPM-027, H-5284, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-009, R-VULN-011.
+
 ## What this does not cover
 
 ### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
@@ -5218,6 +5250,17 @@ Two limits stay inside the match, and the UI does not show them: a record of ope
 epoch rose within a release is compared by the rest of its version (Q-RPM-13850). What makes it real: a team that runs packages of one of
 these rows, or rebuilds public packages locally. A setting that names the wrong distribution gives findings of that
 distribution and none of the right one: a package its advisories do not name reads as checked, without a finding.
+
+### H-5284 · A module build can carry a finding of another stream's fix
+
+Component: the matching of Rocky Linux's and AlmaLinux's packages (R-RPM-027, Q-RPM-100060). Subject: a package of a module
+(`….module+el8…`, `….module_el8…`) in a repository of one of the two. Live. OSV's records name the module's stream only in their summary and
+the stored package carries none, so a module build is compared with every record of its name in its release. A build of `nginx:1.20` is below
+the fixed version of a record about `nginx:1.24` and gets that finding, whether or not its stream is affected. No finding that a record of the name states is missed by it.
+
+No severity blocks by itself ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-015): the finding is open, counts in the report
+and the grade, and a dismissal lifts it; a repository refuses the version only when a triager blocks it. What would end it: the stream of the
+stored package from the upstream's module metadata, and the stream of the record from a field OSV does not have today.
 
 ### H-4004 · A release past its end moves to an archive host
 

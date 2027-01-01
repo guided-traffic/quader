@@ -11,8 +11,8 @@ package match
 // or the evaluation returns for the same input raises it: a sync run that finds vuln_source_state.matcher_version of an ecosystem lower
 // than this constant requests the full evaluation of that ecosystem and stores the constant.
 // 2 compares a version of versions[] by the format's order (Q-VULN-2530), 3 reads an epoch of Rocky Linux's records by its last digit
-// (formats/rpm.md Q-RPM-100050).
-const MatcherVersion = 3
+// (formats/rpm.md Q-RPM-100050), 4 keys AlmaLinux's module builds and takes a build a record names as fixed for fixed by it (Q-RPM-100060).
+const MatcherVersion = 4
 
 // Adapter is what the matcher needs of a format: its ecosystem, its normalization of advisory names and versions and its
 // version order. It has the method set of formats.VulnerabilityAdapter (R-VULN-009).
@@ -68,6 +68,14 @@ type EcosystemAdapter interface {
 type FixedShower interface {
 	// FixedFor returns the fixed version of an advisory as a finding of the stored version shows it, both normalized.
 	FixedFor(stored, fixed string) string
+}
+
+// ExactFix is the optional part of an [Adapter] whose advisories name as a fixed version one build in full, its version and its release: a
+// stored version equal to it in the adapter's order is that build. A record that names several fixed builds of a package, one of each
+// variant it is built in, lists an entry for each, and the order between them says nothing of the fix.
+type ExactFix interface {
+	// FixIsABuild reports whether a version a record names as fixed is fixed by that record, whatever its other entries of the package say.
+	FixIsABuild() bool
 }
 
 // Result is what [Affects] says about one stored version and one affected entry.

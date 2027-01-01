@@ -122,6 +122,32 @@ func TestR_RPM_027_ARockyRecordWithACutEpochMatches(t *testing.T) {
 	}
 }
 
+// TestR_RPM_027_AnAlmaLinuxModuleBuildIsMatched: AlmaLinux writes a module build as .module_el8 (ALSA-2026:100747, nginx:1.24). An older
+// build of the name is affected, the fixed build is not; a build of another stream below it is, which is the gap H-5284. Unit,
+// microseconds, one record of 300 bytes.
+func TestR_RPM_027_AnAlmaLinuxModuleBuildIsMatched(t *testing.T) {
+	rec, err := osv.Decode([]byte(`{"id":"ALSA-2026:100747","modified":"2026-12-01T12:00:00Z","affected":[{"package":{"ecosystem":"AlmaLinux:8",
+		"name":"nginx"},"ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"},
+		{"fixed":"1:1.24.0-3.module_el8.10.0+4384+8a1ec6ac.9.alma.2"}]}]}]}`), advisorykey.AlmaLinux, &Format{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for evr, want := range map[string]bool{
+		"1:1.24.0-3.module_el8.10.0+4182+ca797750.1.alma.1": true,  // an older build of the stream
+		"1:1.24.0-3.module_el8.10.0+4384+8a1ec6ac.9.alma.2": false, // the fix
+		"1:1.20.1-1.module_el8.10.0+4178+777e1f0f.1.alma.2": true,  // nginx:1.20, another stream
+	} {
+		if got := affects(t, rec, "nginx", evr); got != want {
+			t.Errorf("nginx %s: affected = %v, want %v", evr, got, want)
+		}
+	}
+	for ecosystem, want := range map[string]bool{advisorykey.RockyLinux: true, advisorykey.AlmaLinux: true, advisorykey.OpenSUSE: false} {
+		if x, ok := (&Format{}).AdapterOf(ecosystem).(match.ExactFix); ok != want || ok && !x.FixIsABuild() {
+			t.Errorf("%s: a fixed version names one build: %v, want %v", ecosystem, ok, want)
+		}
+	}
+}
+
 // TestR_RPM_027_ARepositoryIsMatchedInTheEcosystemItsSettingsOrItsUpstreamName (Q-RPM-85340): the distribution of the settings decides in a
 // local and a remote repository, then a remote's host; a repository neither names is in none, and a virtual one has no setting. An entry of
 // the plain ecosystem and one of a qualifier that is no release are refused.

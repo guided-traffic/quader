@@ -2,7 +2,7 @@ package advisorykey
 
 import "testing"
 
-// The major release a stored package's release names (formats/rpm.md R-RPM-027): the digits after the last ".el" or "+el".
+// The major release a stored package's release names (formats/rpm.md R-RPM-027): the digits after the last ".el", "+el" or "_el".
 func TestR_RPM_027_APackageIsKeyedByTheMajorReleaseItsReleaseNames(t *testing.T) {
 	for _, c := range []struct {
 		evr, key string
@@ -13,8 +13,13 @@ func TestR_RPM_027_APackageIsKeyedByTheMajorReleaseItsReleaseNames(t *testing.T)
 		{"6.12.0-55.el10", "10/kernel-core"},
 		{"6.12.0-55.el10_1", "10/kernel-core"},
 		{"1.2-3.module+el8.9.0+1234+abcd", "8/kernel-core"},
+		{"12.22-9.module_el8.10.0+4249+5ffd6db7", "8/kernel-core"}, // AlmaLinux's spelling of a module build
+		{"1:22.23.4-2.module_el9.9.0+346+1a8e7d65", "9/kernel-core"},
+		{"1.14.1-9.module_el8.10.0+4171+d7eec01b.alma.1", "8/kernel-core"},
 		{"2.0-1.fc41", ""},
 		{"2.0-1.cell9", ""},
+		{"2.0-1.model9", ""},
+		{"2.0-1.module_el", ""},
 		{"2.0", ""},
 		{"2.0-1.el", ""},
 	} {

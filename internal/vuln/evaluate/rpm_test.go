@@ -57,3 +57,44 @@ func TestR_VULN_009_ARockyPackageIsMatchedByBothStoredPaths(t *testing.T) {
 		}
 	}
 }
+
+// TestR_VULN_009_ABuildARecordNamesAsFixedIsNotAffectedByIt (formats/rpm.md R-RPM-027, Q-RPM-100060): a record of Rocky Linux names two
+// builds of a module's package as fixed, one of them below the other in rpm's order. Neither is affected by it, every older build is, and
+// another record still counts. Unit, microseconds, strings.
+func TestR_VULN_009_ABuildARecordNamesAsFixedIsNotAffectedByIt(t *testing.T) {
+	const (
+		name, key    = "perl-DBI", "8/perl-DBI"
+		upper, lower = "1.641-12.module+el8.10.0+40428+64a2217e", "1.641-12.module+el8.10.0+40428+f1d2b26f"
+		older        = "1.641-10.module+el8.9.0+1520+f1d2b26f"
+	)
+	record := []store.AffectedRow{rpmRow("RLSA-2026:99210", key, upper), rpmRow("RLSA-2026:99210", key, lower)}
+	later := append(slices.Clone(record), rpmRow("RLSA-2026:99999", key, "1.641-13.module+el8.10.0+50000+00000000"))
+	for _, c := range []struct {
+		what, evr string
+		rows      []store.AffectedRow
+		want      []string
+	}{
+		{"the lower fixed build", lower, record, nil},
+		{"the upper fixed build", upper, record, nil},
+		{"an older build", older, record, []string{"RLSA-2026:99210"}},
+		{"a fixed build below another record's fix", lower, later, []string{"RLSA-2026:99999"}},
+	} {
+		for path, found := range rpmPaths(t, c.rows, name, c.evr) {
+			if got := sortedIDs(found); !slices.Equal(got, c.want) {
+				t.Errorf("%s, %s: %v, want %v", c.what, path, got, c.want)
+			}
+		}
+	}
+	// A cut epoch names the build too (Q-RPM-100050).
+	cut := []store.AffectedRow{rpmRow("RLSA-1", "8/bind", "2:9-2.el8+b"), rpmRow("RLSA-1", "8/bind", "2:9-2.el8+a")}
+	for path, found := range rpmPaths(t, cut, "bind", "32:9-2.el8+a") {
+		if len(found) != 0 {
+			t.Errorf("a fixed build whose epoch the record cuts, %s: %v", path, found)
+		}
+	}
+	// An ecosystem whose fixed versions are not builds: each entry is asked by itself.
+	var st stats
+	if got := matchVersion(rpm.New(), groupAffected(record)[key], lower, &st); len(got) != 1 {
+		t.Errorf("an adapter without ExactFix: %v, want the finding of the entry", got)
+	}
+}

@@ -4398,6 +4398,7 @@ The optional interfaces of a vulnerability adapter lie in `internal/vuln/match`,
 | `BinariesAdapter` | the advisory decoder | the binary packages an entry lists ([ADR-922](../decisions.md#adr-922--the-format-contract-gains-the-binaries-an-advisorys-entry-lists)) |
 | `EcosystemAdapter` | the composition root, for the evaluation | the adapter of one of a format's ecosystems ([Q-RPM-100050](formats/rpm.md#q-rpm-100050--a-rocky-linux-records-one-digit-epoch-is-read-as-the-packages-two-digit-one)) |
 | `FixedShower` | the evaluation | an advisory's fixed version as a finding shows it (Q-RPM-100050) |
+| `ExactFix` | the evaluation | that a fixed version is one build, which its record fixes whatever its other entries say ([Q-RPM-100060](formats/rpm.md#q-rpm-100060--a-module-build-is-compared-with-every-record-of-its-name-and-a-build-a-record-names-as-fixed-is-fixed-by-it)) |
 
 A behaviour that every format answers, and whose default is a correct answer for a format without it, is a method with that default
 in `Base` or `RemoteBase` instead (`ExpectsType`, `BeforeArtifact`, `UpstreamQuery`). The rule for adding to the contract is in

@@ -118,17 +118,15 @@ only its cached packages.
 
 ### Size the cache for large roots
 
-Such metadata are cut at the request. A replica keeps a cut file only up to an eighth of
-`config.cache.rendition_bytes`; above it every request cuts again. Set it to eight times the largest cut
-file (every package kept):
+Such metadata are cut at the request; a replica keeps a cut file up to an eighth of
+`config.cache.rendition_bytes`. Set it to eight times the largest cut file (every package kept):
 
 | Root | Packages | Largest cut file | Budget that keeps it |
 |---|---|---|---|
 | Rocky Linux 9 AppStream | 7,852 | `filelists`, 12.4 MB | about 100 MB |
-| Rocky Linux 9 BaseOS | 1,887 | `primary`, 10.9 MB | about 87 MB |
 | EPEL 9 | 26,820 | `filelists`, 17.6 MB | about 141 MB |
 
-The default of 256 MiB keeps all three; every format and endpoint shares it. More needs a larger
+The default of 256 MiB keeps both; every format and endpoint shares it. More needs a larger
 `packages.resources.limits.memory`. A cut of EPEL's size holds about 150 MiB of heap;
 a replica makes three at a time. Against `503 server_busy`, add `packages` replicas or memory
 ([Scale the roles](../operate/maintenance.md#scale-the-roles)).
@@ -148,6 +146,8 @@ its packages were built for: another's advisories miss findings.
 A package of no release with advisories reads **No release**, as below openSUSE's `repositories/` and `non-oss/`; other repositories
 read **Not scanned**. AlmaLinux's and openSUSE's [advisories](../security/vulnerabilities.md) state no severity: **Unknown**.
 Rocky Linux's fixed versions carry your package's epoch.
+
+A module's package (`.module_el8`) is compared with every advisory of its name: dismiss a finding whose fix is another stream's.
 
 Until Quader has read a folder's metadata, a package is stored first, then its own name and version decide: every package of a remote with
 [delivery rules](../security/remote-curation.md), else one a vulnerability blocks or whose file name says no version.

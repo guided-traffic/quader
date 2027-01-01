@@ -14931,3 +14931,15 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Unit, `vuln/evaluate`, `app` | `TestR_VULN_009_ARockyPackageIsMatchedByBothStoredPaths`; the order of each ecosystem in `TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRepository` | under 0.01 s | strings | none measurable |
 
 With 25 formats the same: a format without an adapter per ecosystem is asked nothing more.
+
+## 992. What the module builds of AlmaLinux and Rocky Linux add (SRF-ALMAMODULES-1, 2027-01-01)
+
+Measured on the two development machines beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `formats/rpm`, `formats/rpm/advisorykey` | `TestR_RPM_027_AnAlmaLinuxModuleBuildIsMatched`, five rows of `TestR_RPM_027_APackageIsKeyedByTheMajorReleaseItsReleaseNames` | under 0.01 s | a record of 300 bytes, strings | none measurable |
+| Unit, `vuln/evaluate` | `TestR_VULN_009_ABuildARecordNamesAsFixedIsNotAffectedByIt` | under 0.01 s | strings | none measurable |
+| Integration, `vulnfindings` | a remote of AlmaLinux with one package version in `TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths` | within the test's 1.4 s | rows | under a second on the area's shard |
+
+With 25 formats the same: an adapter that says nothing of its fixed versions is asked nothing more.

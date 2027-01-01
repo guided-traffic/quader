@@ -79,11 +79,11 @@ func (e *env) coverage(token, repo string) string {
 // R-VULN-009, R-VULN-021, R-VULN-039 (formats/rpm.md R-RPM-027, Q-RPM-13840 to Q-RPM-13860): a remote of openSUSE's downloads is matched
 // against the advisories of `openSUSE` in the release the path of each file names, without the epoch of the stored version; a file fetched
 // for the first time is judged by the release of its path. A package below a project's repository, and one of a remote of Rocky Linux whose
-// release names no enterprise release, is matched by nothing, and the list and the summary say so.
+// release names no enterprise release, is matched by nothing, and the list and the summary say so; a module build of AlmaLinux names its release.
 //
 // Integration, in process against the stack; rows inserted directly, no package bytes.
 func TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths(t *testing.T) {
-	remotes := map[string]string{"rpm-opensuse": opensuseURL, "rpm-projects": opensuseURL, "rpm-rocky": "https://dl.rockylinux.org/pub/rocky/"}
+	remotes := map[string]string{"rpm-opensuse": opensuseURL, "rpm-projects": opensuseURL, "rpm-rocky": "https://dl.rockylinux.org/pub/rocky/", "rpm-alma": "https://repo.almalinux.org/almalinux/"}
 	var reader string
 	e := newEnvSeeded(t, func(st *testenv.Stack) {
 		for name, url := range remotes {
@@ -97,12 +97,15 @@ func TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths(t *test
 
 	e.setComplete(rpmkey.OpenSUSE, true)
 	e.setComplete(rpmkey.RockyLinux, true)
+	e.setComplete(rpmkey.AlmaLinux, true)
 	e.addAdvisory(rpmkey.OpenSUSE, "SUSE-SU-2026:9001-1", "", "vulnerability", "unknown")
 	e.addAffected(rpmkey.OpenSUSE, "SUSE-SU-2026:9001-1", 0, "Leap 15.6/libquadertest1", fixedRange("ECOSYSTEM", "1.0-150600.2.1"), nil, false, nil)
 	e.addAdvisory(rpmkey.OpenSUSE, "MAL-2026-9003", "", "malicious", "critical")
 	e.addAffected(rpmkey.OpenSUSE, "MAL-2026-9003", 0, "Tumbleweed/quader-test-mal", everyVersionRange, nil, true, nil)
 	e.addAdvisory(rpmkey.RockyLinux, "RLSA-2026:9001", "", "vulnerability", "high")
 	e.addAffected(rpmkey.RockyLinux, "RLSA-2026:9001", 0, "9/quader-test-rpm", fixedRange("ECOSYSTEM", "1.0-2.el9"), nil, false, nil)
+	e.addAdvisory(rpmkey.AlmaLinux, "ALSA-2026:9001", "", "vulnerability", "unknown")
+	e.addAffected(rpmkey.AlmaLinux, "ALSA-2026:9001", 0, "8/quader-test-other", fixedRange("ECOSYSTEM", "1.0-2.el8"), nil, false, nil)
 
 	const leap = "update/leap/15.6/oss/x86_64/"
 	e.addFile("rpm-opensuse", "libquadertest1", "1.0-150600.1.1", leap+"libquadertest1-1.0-150600.1.1.x86_64.rpm")
@@ -112,6 +115,7 @@ func TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths(t *test
 	e.addFile("rpm-opensuse", "quader-test-old", "1.0-1.1", "update/leap/42.3/oss/x86_64/quader-test-old-1.0-1.1.x86_64.rpm")
 	e.addFile("rpm-projects", "libquadertest1", "1.0-150600.1.1", "repositories/devel/leap/15.6/x86_64/libquadertest1-1.0-150600.1.1.x86_64.rpm")
 	e.addFile("rpm-rocky", "quader-test-rpm", "1.0-1", "9/extras/x86_64/os/Packages/q/quader-test-rpm-1.0-1.x86_64.rpm")
+	e.addFile("rpm-alma", "quader-test-rpm", "1.0-1.module_el8.10.0+1+a", "8/AppStream/x86_64/os/Packages/quader-test-rpm-1.0-1.module_el8.10.0+1+a.x86_64.rpm")
 	for name := range remotes {
 		e.rescan(name)
 	}
@@ -126,7 +130,7 @@ func TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths(t *test
 	if got := e.checkStates(reader, "rpm-opensuse"); got["libquadertest1"] != string(vuln.CheckChecked) || got["quader-test-old"] != none {
 		t.Errorf("the list of the openSUSE remote says %v, want a release without an advisory as %s", got, none)
 	}
-	for repo, want := range map[string]string{"rpm-opensuse": "checked", "rpm-projects": "[{" + none + "}]", "rpm-rocky": "[{" + none + "}]"} {
+	for repo, want := range map[string]string{"rpm-opensuse": "checked", "rpm-alma": "checked", "rpm-projects": "[{" + none + "}]", "rpm-rocky": "[{" + none + "}]"} {
 		if got := e.coverage(reader, repo); got != want {
 			t.Errorf("the summary counts %s as %s, want %s", repo, got, want)
 		}

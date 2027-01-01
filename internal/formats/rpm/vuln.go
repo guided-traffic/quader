@@ -25,6 +25,8 @@ var (
 	_ vmatch.BinariesAdapter       = (*Format)(nil)
 	_ vmatch.EcosystemAdapter      = (*Format)(nil)
 	_ vmatch.FixedShower           = rockyAdapter{}
+	_ vmatch.ExactFix              = buildAdapter{}
+	_ vmatch.ExactFix              = rockyAdapter{}
 )
 
 // Ecosystem implements [formats.VulnerabilityAdapter]: the first of [Format.Ecosystems].
@@ -94,13 +96,25 @@ func (*Format) CompareVersions(a, b string) (int, error) {
 
 var errNoVersion = errors.New("rpm: not an RPM version")
 
-// AdapterOf implements [vmatch.EcosystemAdapter]: Rocky Linux's records are compared in an order of their own, the others' in rpm's.
+// AdapterOf implements [vmatch.EcosystemAdapter]: Rocky Linux's records are compared in an order of their own, the others' in rpm's, and a
+// fixed version of Rocky Linux and AlmaLinux is one build.
 func (f *Format) AdapterOf(ecosystem string) vmatch.Adapter {
-	if ecosystem == advisorykey.RockyLinux {
-		return rockyAdapter{f}
+	switch ecosystem {
+	case advisorykey.RockyLinux:
+		return rockyAdapter{buildAdapter{f}}
+	case advisorykey.AlmaLinux:
+		return buildAdapter{f}
 	}
 	return f
 }
+
+// buildAdapter is the adapter of AlmaLinux. A record of AlmaLinux or Rocky Linux names each fixed build of a package by its whole <EVR>; one
+// of a module names the builds of several streams or contexts, whose releases differ in a hash alone ("…+40428+64a2217e" and
+// "…+40428+f1d2b26f" of perl-DBI), so one fixed build may stand below another (Q-RPM-100060).
+type buildAdapter struct{ *Format }
+
+// FixIsABuild implements [vmatch.ExactFix].
+func (buildAdapter) FixIsABuild() bool { return true }
 
 // rockyAdapter is the adapter of Rocky Linux. OSV's records of it name an epoch of two digits by its last digit (RLSA-2026:93925 says
 // 2:9.11.36-18.el8_10 of bind, whose epoch is 32), so an epoch of two digits and its last digit count as equal, whichever of the two names
@@ -109,7 +123,7 @@ func (f *Format) AdapterOf(ecosystem string) vmatch.Adapter {
 // Three epochs that end alike, 2, 12 and 22, have no order among them here; a range of these records holds one fixed version and is asked
 // about one stored version, so no three meet. The order is wrong for a name whose epoch rises by a multiple of ten within one release; none
 // has.
-type rockyAdapter struct{ *Format }
+type rockyAdapter struct{ buildAdapter }
 
 // CompareVersions implements [formats.VulnerabilityAdapter] with the order of [rockyAdapter].
 func (r rockyAdapter) CompareVersions(a, b string) (int, error) {

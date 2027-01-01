@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"time"
 
@@ -149,6 +150,9 @@ type nameAdvisories struct {
 	entries []affEntry
 	// prepared is true once prepare ran.
 	prepared bool
+	// builds are the fixed versions of the name by the record that names them, of the records that name more than one; set by prepare where
+	// a fixed version is one build (match.ExactFix).
+	builds map[string][]string
 	// withdrawn is the set of canonical identifiers whose every entry for the name is withdrawn.
 	withdrawn map[string]bool
 	// live is the set of canonical identifiers that have a non-withdrawn entry for the name, with the kind (malicious when
@@ -202,16 +206,53 @@ func (na *nameAdvisories) prepare(a match.Adapter) {
 	for i, p := range match.PrepareAll(a, entries) {
 		live[i].prepared = p
 	}
+	if x, ok := a.(match.ExactFix); !ok || !x.FixIsABuild() {
+		return
+	}
+	na.builds = map[string][]string{}
+	for _, e := range live {
+		na.builds[e.row.RecordID] = append(na.builds[e.row.RecordID], e.row.Entry.Fixed...)
+	}
+	for record, fixed := range na.builds {
+		slices.Sort(fixed) // a record repeats an entry for each architecture or package list
+		if fixed = slices.Compact(fixed); len(fixed) > 1 {
+			na.builds[record] = fixed
+		} else {
+			delete(na.builds, record)
+		}
+	}
+}
+
+// fixedBy answers whether a record names the version as one of several fixed builds; each record is compared once.
+func (na *nameAdvisories) fixedBy(a match.Adapter, version string) func(record string) bool {
+	known := map[string]bool{}
+	return func(record string) bool {
+		builds := na.builds[record]
+		if len(builds) == 0 {
+			return false
+		}
+		named, asked := known[record]
+		if !asked {
+			named = slices.ContainsFunc(builds, func(fixed string) bool {
+				c, err := a.CompareVersions(version, fixed)
+				return err == nil && c == 0
+			})
+			known[record] = named
+		}
+		return named
+	}
 }
 
 // matchVersion evaluates one stored version against the entries of its name with the format's own order (R-VULN-009): the
-// canonical advisories that affect it, and the number of ranges the order could not evaluate.
+// canonical advisories that affect it, and the number of ranges the order could not evaluate. Where a fixed version is one build
+// (match.ExactFix), a record that names the version as fixed does not affect it by another of its entries.
 func matchVersion(a match.Adapter, na *nameAdvisories, version string, st *stats) map[string]*matched {
 	out := map[string]*matched{}
 	if na == nil {
 		return out
 	}
 	na.prepare(a)
+	fixed := na.fixedBy(a, version)
 	for _, e := range na.entries {
 		r := e.row
 		if e.prepared == nil {
@@ -222,7 +263,7 @@ func matchVersion(a match.Adapter, na *nameAdvisories, version string, st *stats
 		if r.RangesInvalid {
 			st.unevaluable++
 		}
-		if !res.Affected {
+		if !res.Affected || fixed(r.RecordID) {
 			continue
 		}
 		m := out[r.CanonicalID]
