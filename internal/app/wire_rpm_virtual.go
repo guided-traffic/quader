@@ -17,7 +17,7 @@ import (
 // rpmVirtualRepos reads a virtual RPM repository from the repository model for the build of its metadata (formats/rpm.md R-RPM-019,
 // R-RPM-021). The members and the packages they may serve are those of stored configuration, never of a caller.
 type rpmVirtualRepos struct {
-	a  *App
+	indexSource
 	st *rpmdata.Store
 }
 

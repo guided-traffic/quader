@@ -27,6 +27,7 @@ import (
 // replaced, the revisions and the published events.
 type twin struct {
 	mu        sync.Mutex
+	claims    string // the digest of the stored claims
 	records   map[int64]rows.Record
 	order     []int64
 	shards    []twinShard
@@ -596,7 +597,7 @@ func (t *twin) RequestBuild(_ context.Context, repoID int64, subdir string) erro
 	return run(repoID, subdir)
 }
 
-func (t *twin) ClaimsFingerprint(context.Context) (string, error) { return "", nil }
+func (t *twin) ClaimsFingerprint(context.Context) (string, error) { return t.claims, nil }
 
 func (t *twin) IndexedNames(_ context.Context, repoID int64) ([]rows.IndexedName, error) {
 	t.mu.Lock()
@@ -655,6 +656,8 @@ func (s hostSource) BuildRepository(_ context.Context, id int64, subdir string) 
 	}
 	return out, true, nil
 }
+
+func (hostSource) CatchUp(context.Context) error { return nil }
 
 // proceedResolver lets every first version through the shadowing check.
 type proceedResolver struct{ formattest.Resolver }

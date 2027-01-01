@@ -42,7 +42,7 @@ func (a *App) startCondaIndex(ports map[formats.ID]any) {
 	if !ok {
 		return
 	}
-	src := condaBuildSource{a: a}
+	src := condaBuildSource{indexSource{a}}
 	interval := a.cfg.Conda.VirtualIndexInterval
 	a.condaIndex.set(func(ctx context.Context, run *jobs.Run) error {
 		var args condadata.IndexJobArgs
@@ -59,7 +59,7 @@ func (a *App) startCondaIndex(ports map[formats.ID]any) {
 
 // condaBuildSource reads a Conda repository for a build from the repository model: the members and the claims of stored configuration,
 // never of a caller (formats/conda.md Q-CONDA-56).
-type condaBuildSource struct{ a *App }
+type condaBuildSource struct{ indexSource }
 
 var _ condaformat.BuildSource = condaBuildSource{}
 

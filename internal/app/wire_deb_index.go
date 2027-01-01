@@ -27,7 +27,7 @@ func (a *App) startDebIndexer(ports map[formats.ID]any) {
 	obs := a.indexObserver(debformat.ID)
 	remote, _ := a.debRemote.get()
 	a.debIndexer.set(&debdata.Indexer{
-		Observe: obs, Remote: remote, Virtual: debVirtualRepos{a: a, st: st}, Local: debMemberIndexes{a: a},
+		Observe: obs, Remote: remote, Virtual: debVirtualRepos{indexSource: indexSource{a}, st: st}, Local: debMemberIndexes{a: a},
 		VirtualInterval: a.cfg.Deb.VirtualIndexInterval,
 		Store:           st,
 		Publisher: func() indexjob.Port {

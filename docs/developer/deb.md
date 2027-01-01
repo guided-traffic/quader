@@ -618,6 +618,7 @@ those of `deb.suites` alone (`memberInput`, Q-DEB-76400):
 
 | Step | Where |
 |---|---|
+| Read the repository and the claims' digest as they are stored now, between two catch-ups of the replica (Q-DEB-90140) | `readVirtual`, `indexbuild.ReadCurrent` |
 | Read the inputs in one transaction: the suites, the local members' published generations and their files | `VirtualStore.VirtualInputs` ([virtual_store.go](../../internal/formatdata/deb/virtual_store.go)) |
 | For each member in the order of the routing: a local member's generation, or a remote member's verified release (`fetchRelease` through the background upstream, then the rules of R-DEB-025) | `memberInput`, `remoteMember`, `admitRelease` |
 | Fingerprint of the repositories' serving versions (`virtualState` of [virtual_state.go](../../internal/app/virtual_state.go), shared with RPM), the claim revisions, the keys and the members' records, with the held files the member still holds and each remote member's cache state; equal to the last one, with no failed build and no change of the row since: commit the check time and stop | `checkKey`, `stillHeld`, `CacheState`, `fingerprintOf`, `suiteUnchanged`, `RecordCheck` |

@@ -146,7 +146,7 @@ func (x *Indexer) databaseNow(ctx context.Context) (time.Time, error) {
 func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) error {
 	args = args.Normalized()
 	if x.Virtual != nil {
-		vr, ok, err := x.Virtual.Virtual(ctx, repoID)
+		vr, ok, err := x.readVirtual(ctx, repoID)
 		if err != nil {
 			return err
 		}

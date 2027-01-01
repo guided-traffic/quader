@@ -16,6 +16,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/indexbuild"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -277,23 +278,20 @@ func lacksMember(b rows.Build, ms []mstate) bool {
 	})
 }
 
-// readRepo reads the repository of a run and the configuration its build is named after; ok is false for one that serves no build. The
-// replica's copies are caught up twice (Q-GEMS-38930): before the repository is read, so that a run holds the change that asked for it,
-// and after the claims' digest, so that no name is decided by claims older than the digest. A claim stored later asked for a run of its own,
-// which finds another digest, unless it is a global claim of a repository outside the build that is withdrawn before the run ends (H-5279).
+// readRepo reads the repository of a run and the configuration its build is named after, as they are stored when it runs
+// (indexbuild.ReadCurrent, Q-GEMS-38930); ok is false for one that serves no build. A claim stored later asked for a run of its own, which
+// finds another digest, unless it is a global claim of a repository outside the build that is withdrawn before the run ends (H-5279).
 func readRepo(ctx context.Context, st Store, src BuildSource, repoID int64) (r BuildRepo, cfg string, ok bool, err error) {
-	if err := src.CatchUp(ctx); err != nil {
-		return BuildRepo{}, "", false, err
-	}
-	r, ok, err = src.BuildRepository(ctx, repoID)
-	if err != nil || !ok || !r.serves() {
-		return BuildRepo{}, "", false, err
-	}
-	claims, err := st.ClaimsFingerprint(ctx, r.ClaimRepos)
-	if err != nil {
-		return BuildRepo{}, "", false, err
-	}
-	return r, configOf(r, claims), true, src.CatchUp(ctx)
+	err = indexbuild.ReadCurrent(ctx, src, func(ctx context.Context) (bool, error) {
+		if r, ok, err = src.BuildRepository(ctx, repoID); err != nil || !ok || !r.serves() {
+			ok = false
+			return false, err
+		}
+		claims, err := st.ClaimsFingerprint(ctx, r.ClaimRepos)
+		cfg = configOf(r, claims)
+		return true, err
+	})
+	return r, cfg, ok && err == nil, err
 }
 
 // RunIndex is the job rubygems-index of a repository at the time now (R-GEMS-020): the build of a virtual repository's or a filtered

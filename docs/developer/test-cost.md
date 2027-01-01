@@ -15449,3 +15449,14 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration | the owners of another spelling, the effective read of it and the warning's count in `rubygemslocal` | 0.17 s, 0.05 s and 0.12 s | two gems of a few hundred bytes | its shard: 0.3 s |
 
 With 25 formats: the rule is tested once; a format that declares a `Fold` adds one case of its own.
+
+## 1037. What index builds that read the stored configuration add (SRF-ROUTINGCURRENT-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit | the order of a build's reads in `indexbuild` (five cases), Debian's and RPM's build over a recording fake | under 0.01 s | none | the unit job: none measurable |
+| Unit | three subtests of `TestR_CONDA_018_ARunDecidesByTheClaimsItsBuildIsNamedAfter` | 0.08 s | two members of a few records | the unit job: none measurable |
+
+A run reads the change log's epochs twice (Conda: per subdir). With 25 formats: a format whose build routes names adds one case.

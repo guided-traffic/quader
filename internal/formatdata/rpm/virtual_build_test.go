@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/workmem"
@@ -42,6 +43,46 @@ func (memberFiles) Virtual(context.Context, int64) (VirtualRepo, bool, error) {
 
 func (memberFiles) Allowed(context.Context, int64, string) (map[string]bool, error) {
 	return map[string]bool{"os/a": true, "os/b": true}, nil
+}
+
+func (memberFiles) CatchUp(context.Context) error { return nil }
+
+// readOrder records what a build reads of the repository model and, as the store's runner, of the claims; its second catch-up ends the
+// build.
+type readOrder struct {
+	memberFiles
+	steps []string
+}
+
+var errCaughtUpTwice = errors.New("the second catch-up")
+
+func (r *readOrder) CatchUp(context.Context) error {
+	r.steps = append(r.steps, "catch up")
+	if len(r.steps) > 1 {
+		return errCaughtUpTwice
+	}
+	return nil
+}
+
+func (r *readOrder) Virtual(context.Context, int64) (VirtualRepo, bool, error) {
+	r.steps = append(r.steps, "repository")
+	return VirtualRepo{Ref: items.RepoRef{ID: 9, Class: "virtual"}}, true, nil
+}
+
+func (r *readOrder) InTx(context.Context, func(meta.Tx) error) error {
+	r.steps = append(r.steps, "database")
+	return nil
+}
+
+// TestR_RPM_021_ABuildReadsTheRepositoryAndTheDigestBetweenTwoCatchUps: the replica has applied every change stored before the build read
+// the repository, and every one stored before it read the claims' digest when it decides the first name. Unit tier, no data, microseconds.
+func TestR_RPM_021_ABuildReadsTheRepositoryAndTheDigestBetweenTwoCatchUps(t *testing.T) {
+	order := &readOrder{}
+	x := &Indexer{Store: &Store{o: Options{DB: order}}, Virtual: order}
+	err := x.buildVirtual(t.Context(), buildRepo{ref: items.RepoRef{ID: 9, Class: "virtual"}}, indexjob.Args{})
+	if want := []string{"catch up", "repository", "database", "catch up"}; !errors.Is(err, errCaughtUpTwice) || !slices.Equal(order.steps, want) {
+		t.Errorf("the build read %q and ended with %v, want %q and %v", order.steps, err, want, errCaughtUpTwice)
+	}
 }
 
 // virtualOf is the build of a virtual repository os/all over the local members a and b, whose top holds the files given, named by their

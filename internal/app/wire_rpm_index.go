@@ -48,7 +48,7 @@ func (a *App) startRPMIndexer(ports map[formats.ID]any) {
 		Remote: a.rpmRemoteParse(st),
 		// A virtual repository's build (R-RPM-021): its members from the repository model, its local members' files through the item
 		// store, its remote members' roots read as a request reads them.
-		Virtual: rpmVirtualRepos{a: a, st: st}, Members: rpmMemberFiles{a: a}, VirtualInterval: a.cfg.RPM.VirtualIndexInterval,
+		Virtual: rpmVirtualRepos{indexSource: indexSource{a}, st: st}, Members: rpmMemberFiles{a: a}, VirtualInterval: a.cfg.RPM.VirtualIndexInterval,
 		Snapshot: func(ctx context.Context, up discover.Upstream, repoID int64, root string) ([]byte, error) {
 			return rpmformat.SnapshotRoot(ctx, st, up, repoID, root)
 		},

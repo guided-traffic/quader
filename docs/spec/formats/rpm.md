@@ -1297,6 +1297,8 @@ repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/f
   members are merged, as a local build does (R-RPM-012): a key withdrawn meanwhile signs nothing, and the record names the keys that signed
   ([Q-DEB-63060](debian.md#q-deb-63060--a-merge-opens-its-signing-keys-after-the-last-member)). Besides the triggers above, a change of the virtual or of a
   member, a claim and a key change enqueue the build at once; a change of only a description or notes enqueues none.
+- A build uses the members, settings and claims stored when it runs, on whichever replica, and decides no name by claims older than the
+  digest it records ([Q-RPM-98720](#q-rpm-98720--a-build-reads-its-repository-and-the-claims-as-they-are-stored-when-it-runs)).
 - **The reindex** (R-REPO-016) of a virtual repository is this build, full: every root is merged, signed and published again whether or
   not its inputs changed, and it answers `202` with the job `rpm-index`, as a local repository's does. A remote answers `400`.
 
@@ -5290,6 +5292,23 @@ which nothing came fails as any request. A list in a compression Quader does not
 **Applied in the spec:** R-RPM-018, H-4986. Code: [probe_package_list.go](../../../internal/formats/rpm/probe_package_list.go). Tests:
 `TestR_RPM_018_TheConnectionTestReadsThePackageList`, `TestR_RPM_018_AListStillArrivingAsItsTimeEndsPasses`, integration `rpmremote`, a case
 R-RPM-018 of `connection-test.spec.ts`.
+
+### Q-RPM-98720 · A build reads its repository and the claims as they are stored when it runs
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-ROUTINGCURRENT-1) — selected from the options below; it stands
+until the owner objects. **Built:** `readVirtual` of
+[virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `ReadCurrent` of [current.go](../../../internal/formats/indexbuild/current.go),
+`CatchUp` of [wire_index_source.go](../../../internal/app/wire_index_source.go). Test: unit `TestR_RPM_021_ABuildReadsTheRepositoryAndTheDigestBetweenTwoCatchUps`.
+
+Context: as for Debian ([Q-DEB-90140](debian.md#q-deb-90140--a-build-reads-its-repository-and-the-claims-as-they-are-stored-when-it-runs)):
+any replica may run the build a change asked for, the members and the routing come from its copies, the claims' digest from the database.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Debian's order: catch up, read the repository and the digest, catch up (chosen) | One rule and one function | Two short reads of the epochs per run; the digest is read before the roots, also where no root is due |
+| (b) The digest stays beside the merge, with a catch-up of its own | No digest where no root is due | A second order to keep right |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-021.
 
 ## What this does not cover
 

@@ -19,7 +19,7 @@ import (
 // debVirtualRepos reads a virtual Debian repository from the repository model for the build of its indexes (R-DEB-025). The members and
 // the packages they may serve are those of stored configuration, never of a caller (Q-DEB-19).
 type debVirtualRepos struct {
-	a  *App
+	indexSource
 	st *debdata.Store
 }
 

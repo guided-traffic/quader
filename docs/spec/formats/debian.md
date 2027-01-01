@@ -1750,6 +1750,8 @@ Priority: **P2** · Covers: PKG-DEB-023
   suite's last build failed or its keys changed since the generation: it then publishes. The
   record, and a failure's `<member>`, name each member as `virtual.members` writes it (`debian`, `upstream/debian`), so no two
   members share one.
+- A build uses the members, settings and claims stored when it runs, on whichever replica, and decides no name by claims older than the
+  digest it records ([Q-DEB-90140](#q-deb-90140--a-build-reads-its-repository-and-the-claims-as-they-are-stored-when-it-runs)).
 - Each index file is merged as a stream (R-DEB-025); no build holds a whole index in memory.
 - The keys are opened after the members are merged, as a local build does (R-DEB-010): a key withdrawn meanwhile signs nothing, and the
   recorded inputs name the keys that signed ([Q-DEB-63060](#q-deb-63060--a-merge-opens-its-signing-keys-after-the-last-member)).
@@ -1766,7 +1768,7 @@ Acceptance criteria:
   suite `debian` never stored: the build fails with `member_unavailable: debian` and the previous generation is served.
 - Unit (`formatdata/deb`, `TestR_DEB_026_TheKeysThatSignAMergeAreThoseAfterIt`, `TestR_DEB_026_AnUnchangedSuiteRecordsItsCheckOnly`): a key
   withdrawn or replaced during the merge; which build records its check only. `TestR_DEB_016_AKeyWithdrawnWhileABuildWaitsSignsNothing`: the
-  same during the wait for the clock.
+  same during the wait for the clock. `TestR_DEB_026_ABuildReadsTheRepositoryBetweenTwoCatchUps`: the order of a build's reads.
 
 ### R-DEB-027 · Virtual repository: reads, the gate and member paths
 Priority: **P2** · Covers: PKG-DEB-023
@@ -6777,6 +6779,26 @@ date passed while it was stored.
 [enqueue.go](../../../internal/formatdata/deb/enqueue.go), `debRepositoryHook` of [wire_deb_virtual.go](../../../internal/app/wire_deb_virtual.go).
 Tests: `TestR_DEB_019_OnlyReleasesWithinTheirDateKeepTheirMark`, `TestR_DEB_019_AnOutageTakesNoMark` (unit),
 `TestR_DEB_019_ARemoteOfAnArchiveServesReleasesPastTheirValidUntil` (integration `debremote`).
+
+### Q-DEB-90140 · A build reads its repository and the claims as they are stored when it runs
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-ROUTINGCURRENT-1) — selected from the options below; it stands
+until the owner objects. **Built:** `readVirtual` of
+[virtual_build.go](../../../internal/formatdata/deb/virtual_build.go), `ReadCurrent` of [current.go](../../../internal/formats/indexbuild/current.go),
+`CatchUp` of [wire_index_source.go](../../../internal/app/wire_index_source.go). Test: unit `TestR_DEB_026_ABuildReadsTheRepositoryBetweenTwoCatchUps`.
+
+Context: a change of the members, the settings or the claims enqueues the build in its own transaction, and any replica may run it. The
+build reads the members, the settings and the claims that route a name from the replica's copies, which follow the change log
+(R-ARCH-018), and the digest of the claims, which the suite's inputs record, from the database.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The build asks the change log for what was committed, before it reads the repository and again after the digest (chosen) | The change that asked for the build is in it, and no name is decided by claims older than the digest | Two short reads of the epochs per run, one for a local repository |
+| (b) The digest is taken from the replica's copy of the claims | One read for both | A replica that lags finds the suite unchanged, and the change waits for the next refresh |
+| (c) The build of a change starts a few seconds later | Nothing to read | Every change waits, and a replica that lags longer is not covered |
+
+**Choice:** (a), one function for every format whose build routes names. A replica that cannot read the change log fails the run, and the job
+tries again. **Applied in the spec:** R-DEB-026.
 
 ## What this does not cover
 

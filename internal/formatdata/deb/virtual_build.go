@@ -80,8 +80,9 @@ type VirtualRepo struct {
 
 // VirtualRepos looks a virtual repository up and answers which members serve a package name, on stored configuration only: the patterns,
 // the pin rules, the claims and the priority members (R-REPO-019 steps 2, 3 and 5), never the caller (Q-DEB-19). Allowed names the
-// members by their full names (VirtualMember.Name).
+// members by their full names (VirtualMember.Name). CatchUp returns once both answer from every change stored before the call.
 type VirtualRepos interface {
+	indexbuild.Catcher
 	Virtual(ctx context.Context, id int64) (VirtualRepo, bool, error)
 	Allowed(ctx context.Context, id int64, name string) (map[string]bool, error)
 }
@@ -161,6 +162,16 @@ func mergedDates(inputs json.RawMessage) map[string]time.Time {
 		out[name] = d.UTC()
 	}
 	return out
+}
+
+// readVirtual reads a virtual repository for its build, its members, settings and the claims' digest as they are stored when the build runs
+// (indexbuild.ReadCurrent, Q-DEB-90140); ok is false for an id that names none.
+func (x *Indexer) readVirtual(ctx context.Context, repoID int64) (vr VirtualRepo, ok bool, err error) {
+	err = indexbuild.ReadCurrent(ctx, x.Virtual, func(ctx context.Context) (bool, error) {
+		vr, ok, err = x.Virtual.Virtual(ctx, repoID)
+		return ok, err
+	})
+	return vr, ok, err
 }
 
 func (x *Indexer) snapshotVirtual(ctx context.Context, vr VirtualRepo) (rows.VirtualInputs, error) {

@@ -95,8 +95,10 @@ type VirtualRepo struct {
 }
 
 // VirtualRepos looks a virtual repository up and answers which members serve a package name on stored configuration only: the patterns,
-// the pin rules, the claims (R-REPO-019 steps 2, 3 and 5), never a caller. Allowed names the members by VirtualMember.Name.
+// the pin rules, the claims (R-REPO-019 steps 2, 3 and 5), never a caller. Allowed names the members by VirtualMember.Name. CatchUp returns
+// once both answer from every change stored before the call.
 type VirtualRepos interface {
+	indexbuild.Catcher
 	Virtual(ctx context.Context, id int64) (VirtualRepo, bool, error)
 	Allowed(ctx context.Context, id int64, name string) (map[string]bool, error)
 }
@@ -116,13 +118,26 @@ type memberInput struct {
 
 func (in memberInput) local() bool { return in.up == nil }
 
+// readVirtual reads a virtual repository for its build and the digest of the claims its roots are named after, as they are stored when the
+// build runs (indexbuild.ReadCurrent, Q-RPM-98720); ok is false for an id that names none.
+func (x *Indexer) readVirtual(ctx context.Context, repoID int64) (vr VirtualRepo, claims string, ok bool, err error) {
+	err = indexbuild.ReadCurrent(ctx, x.Virtual, func(ctx context.Context) (bool, error) {
+		if vr, ok, err = x.Virtual.Virtual(ctx, repoID); err != nil || !ok {
+			return false, err
+		}
+		claims, err = x.Store.claimsFingerprint(ctx)
+		return true, err
+	})
+	return vr, claims, ok, err
+}
+
 // buildVirtual builds the roots of a virtual repository (R-RPM-019): its local members' published roots and its rpm.paths. A root no
 // longer served is retired as a root that left a local repository's depth (Q-RPM-46).
 func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjob.Args) error {
 	if x.Virtual == nil {
 		return errors.New("rpm: this process builds no virtual repository")
 	}
-	vr, ok, err := x.Virtual.Virtual(ctx, repo.ref.ID)
+	vr, claims, ok, err := x.readVirtual(ctx, repo.ref.ID)
 	if err != nil || !ok {
 		return err
 	}
@@ -164,10 +179,6 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 	next, first := x.retireRoots(ctx, repo, retire, time.UnixMicro(nowUs).UTC())
 	if len(todo) == 0 {
 		return x.enqueueRetired(ctx, repo, next, first)
-	}
-	claims, err := x.Store.claimsFingerprint(ctx)
-	if err != nil {
-		return cmpOr(first, err)
 	}
 	vb := &virtualBuild{
 		x: x, vr: vr, published: published, members: members[repo.ref.ID], allowed: map[string]map[string]bool{}, ups: map[int64]discover.Upstream{},

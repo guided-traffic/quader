@@ -2858,8 +2858,8 @@ one platform. A build at a content address stands beside its platform's own file
 ### Q-GEMS-38930 · A run catches its replica up before it reads the repository and after it read the claims' digest
 
 Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMROUTINGSTALE-1) — selected from the options below; it stands
-until the owner objects. Built: `readRepo` of [build.go](../../../internal/formats/rubygems/build.go), `CatchUp` of
-[reader.go](../../../internal/repository/reader.go). Tests: unit `TestR_GEMS_020_ARunDecidesByTheClaimsItsBuildIsNamedAfter`; the
+until the owner objects. Built: `readRepo` of [build.go](../../../internal/formats/rubygems/build.go), `ReadCurrent` of
+[current.go](../../../internal/formats/indexbuild/current.go), `CatchUp` of [reader.go](../../../internal/repository/reader.go). Tests: unit `TestR_GEMS_020_ARunDecidesByTheClaimsItsBuildIsNamedAfter`; the
 integration set `rubygemsvirtual` runs one replica and shows the build a claim asks for, not the catch-up.
 
 Context: a change of the settings or the claims enqueues the build in its own transaction, and any replica may run it. The run reads the

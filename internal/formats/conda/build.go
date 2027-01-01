@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
+	"github.com/guided-traffic/quader/internal/formats/indexbuild"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/workmem"
@@ -49,6 +50,8 @@ type BuildSource interface {
 	// BuildRepository is the repository of the id as the build of the subdir sees it; ok is false for an id that names no Conda
 	// repository.
 	BuildRepository(ctx context.Context, repoID int64, subdir string) (r BuildRepo, ok bool, err error)
+	// CatchUp returns once what BuildRepository and BuildRepo.KeepsPackage answer from holds every change stored before the call.
+	CatchUp(ctx context.Context) error
 }
 
 // BuildRepo is a repository a build is for.
@@ -78,6 +81,12 @@ func NestedServing(rq *formats.Request) []string {
 		out = append(out, n.ID+":"+strconv.FormatInt(n.Serving, 10))
 	}
 	return out
+}
+
+// builds reports whether the repository has a built index of the subdir: a virtual repository whose patterns admit it and a remote under
+// delivery rules, which without them serves its stored index as it is.
+func (r BuildRepo) builds(subdir string) bool {
+	return subdir != "" && (r.Ref.Class == formats.Virtual && r.Admitted || r.Ref.Class == formats.Remote && r.Rules != nil)
 }
 
 // BuildMember is a member of a virtual repository's build.
@@ -205,41 +214,45 @@ func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, subd
 		subdirs = []string{""}
 	}
 	for _, subdir := range subdirs {
-		r, ok, err := src.BuildRepository(ctx, repoID, subdir)
-		if err != nil || !ok {
-			return err
-		}
+		r, claims, ok, err := readRepo(ctx, st, src, repoID, subdir)
 		switch {
+		case err != nil || !ok:
+			return err
 		case r.Ref.Class == formats.Local:
 			if !reindex {
 				return nil
 			}
 			return reindexLocal(ctx, st, repoID)
-		case subdir == "":
-			return nil
+		case !r.builds(subdir):
+			continue
 		}
-		if err := buildSubdir(ctx, st, r, subdir, reindex, interval); err != nil {
+		if err := buildSubdir(ctx, st, r, claims, subdir, reindex, interval); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// buildSubdir builds the classic index of one subdir of a virtual repository or a filtered remote, unless it is current.
-func buildSubdir(ctx context.Context, st Store, r BuildRepo, subdir string, reindex bool, interval time.Duration) error {
-	if r.Ref.Class == formats.Virtual && !r.Admitted {
-		return nil
-	}
+// readRepo reads the repository as the build of the subdir sees it and, where it builds one, the digest of the claims the build is named
+// after, as they are stored when the run reads them (indexbuild.ReadCurrent, Q-CONDA-125220); ok is false for an id that names no Conda
+// repository.
+func readRepo(ctx context.Context, st Store, src BuildSource, repoID int64, subdir string) (r BuildRepo, claims string, ok bool, err error) {
+	err = indexbuild.ReadCurrent(ctx, src, func(ctx context.Context) (bool, error) {
+		if r, ok, err = src.BuildRepository(ctx, repoID, subdir); err != nil || !ok || !r.builds(subdir) {
+			return false, err
+		}
+		claims, err = st.ClaimsFingerprint(ctx)
+		return true, err
+	})
+	return r, claims, ok, err
+}
+
+// buildSubdir builds the classic index of one subdir of a virtual repository or a filtered remote, unless it is current. claims is the
+// digest of the claims r was read with (readRepo).
+func buildSubdir(ctx context.Context, st Store, r BuildRepo, claims, subdir string, reindex bool, interval time.Duration) error {
 	members := buildOrder(r.Members)
 	if r.Ref.Class == formats.Remote {
-		if r.Rules == nil {
-			return nil // a remote without rules serves its stored index as it is
-		}
 		members = []BuildMember{{Ref: r.Ref, Serving: r.Serving, Rules: r.Rules}}
-	}
-	claims, err := st.ClaimsFingerprint(ctx)
-	if err != nil {
-		return err
 	}
 	states, err := readStates(ctx, st, members, subdir)
 	if err != nil {

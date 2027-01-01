@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/deb/index"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
@@ -226,6 +227,39 @@ func (namedIndexes) Virtual(context.Context, int64) (VirtualRepo, bool, error) {
 
 func (namedIndexes) Allowed(context.Context, int64, string) (map[string]bool, error) {
 	return map[string]bool{"os/team-deb-local": true, "os/team-deb-extra": true}, nil
+}
+
+func (namedIndexes) CatchUp(context.Context) error { return nil }
+
+// readOrder records what a build reads of the repository model; its second catch-up ends the build.
+type readOrder struct {
+	namedIndexes
+	steps []string
+}
+
+var errCaughtUpTwice = errors.New("the second catch-up")
+
+func (r *readOrder) CatchUp(context.Context) error {
+	r.steps = append(r.steps, "catch up")
+	if len(r.steps) > 1 {
+		return errCaughtUpTwice
+	}
+	return nil
+}
+
+func (r *readOrder) Virtual(context.Context, int64) (VirtualRepo, bool, error) {
+	r.steps = append(r.steps, "repository and digest")
+	return VirtualRepo{Ref: items.RepoRef{ID: 9, Class: "virtual"}}, true, nil
+}
+
+// TestR_DEB_026_ABuildReadsTheRepositoryBetweenTwoCatchUps: the replica has applied every change stored before the build read the
+// repository, and every one stored before it read the claims' digest when it decides the first name. Unit tier, no data, microseconds.
+func TestR_DEB_026_ABuildReadsTheRepositoryBetweenTwoCatchUps(t *testing.T) {
+	order := &readOrder{}
+	err := (&Indexer{Virtual: order}).Build(t.Context(), 9, indexjob.Args{})
+	if want := []string{"catch up", "repository and digest", "catch up"}; !errors.Is(err, errCaughtUpTwice) || !slices.Equal(order.steps, want) {
+		t.Errorf("the build read %q and ended with %v, want %q and %v", order.steps, err, want, errCaughtUpTwice)
+	}
 }
 
 // TestR_EP_018_TheMergedIndexOfAVirtualRepositoryNamesNoMember: the Filename of every paragraph of a merged index is

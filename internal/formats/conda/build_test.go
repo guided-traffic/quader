@@ -31,8 +31,18 @@ type buildFixture struct {
 	claimed string
 }
 
+// fakeSource is the repository model of the replica that runs the job; behind applies what is stored and the replica has not seen yet.
 type fakeSource struct {
-	repos map[int64]BuildRepo
+	repos  map[int64]BuildRepo
+	behind func()
+}
+
+func (s *fakeSource) CatchUp(context.Context) error {
+	if s.behind != nil {
+		s.behind()
+		s.behind = nil
+	}
+	return nil
 }
 
 func (s *fakeSource) BuildRepository(_ context.Context, id int64, _ string) (BuildRepo, bool, error) {
@@ -303,4 +313,73 @@ func TestR_CONDA_018_AReindexWritesALocalRepositorysShardsAgain(t *testing.T) {
 	if now, _ := fx.t.Revision(ctx, 10); now.Revision <= rev.Revision {
 		t.Errorf("the revision is %d, was %d: the reindex did not raise it", now.Revision, rev.Revision)
 	}
+}
+
+// claimedMeanwhile is the twin with a claim stored while a run reads the claims' digest: the digest holds it.
+type claimedMeanwhile struct {
+	*twin
+	commit func()
+}
+
+func (c *claimedMeanwhile) ClaimsFingerprint(ctx context.Context) (string, error) {
+	if c.commit != nil {
+		c.commit()
+		c.commit = nil
+	}
+	return c.twin.ClaimsFingerprint(ctx)
+}
+
+// TestR_CONDA_018_ARunDecidesByTheClaimsItsBuildIsNamedAfter: a build names the claims it is made under, so its run takes no name by older
+// ones, whether the claim was stored before the run started or while it read the claims' digest; and a run that a change of the settings
+// asked for reads that change. Unit, the twin, two packages of under a kilobyte, milliseconds.
+func TestR_CONDA_018_ARunDecidesByTheClaimsItsBuildIsNamedAfter(t *testing.T) {
+	up := condatest.Spec{Name: "acme-other", Version: "1.0", Build: "py_0", Noarch: "python"}
+	setup := func(t *testing.T) *buildFixture {
+		fx := newBuildFixture(t, []condatest.Spec{{Name: "acme-hello", Version: "1.0.0", Build: "py_0", Noarch: "python"}}, []condatest.Spec{up})
+		fx.run(t, noarch, false)
+		if got, _ := fx.files(t, noarch); !slices.Contains(got, condatest.FileName(up)) {
+			t.Fatalf("the first build lists %v, want acme-other", got)
+		}
+		return fx
+	}
+	// claim stores a claim that keeps acme-other from the remote member.
+	claim := func(fx *buildFixture) func() {
+		return func() {
+			fx.t.claims = "claimed"
+			fx.src.behind = func() { fx.claimed = "acme-other" }
+		}
+	}
+	check := func(t *testing.T, fx *buildFixture, st Store) {
+		t.Helper()
+		if err := RunIndex(t.Context(), st, fx.src, 30, []string{noarch}, false, 0); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := fx.files(t, noarch); slices.Contains(got, condatest.FileName(up)) {
+			t.Errorf("the build after the claim lists %v, want no acme-other", got)
+		}
+	}
+	t.Run("a claim stored before the run", func(t *testing.T) {
+		fx := setup(t)
+		claim(fx)()
+		check(t, fx, fx.t)
+	})
+	t.Run("a claim stored while the run reads the digest", func(t *testing.T) {
+		fx := setup(t)
+		check(t, fx, &claimedMeanwhile{twin: fx.t, commit: claim(fx)})
+	})
+	t.Run("a change of the settings", func(t *testing.T) {
+		fx := setup(t)
+		before, _, _ := fx.t.Build(t.Context(), 30, noarch)
+		fx.src.behind = func() {
+			r := fx.src.repos[30]
+			r.Serving++
+			fx.src.repos[30] = r
+		}
+		if err := RunIndex(t.Context(), fx.t, fx.src, 30, []string{noarch}, false, 0); err != nil {
+			t.Fatal(err)
+		}
+		if after, _, _ := fx.t.Build(t.Context(), 30, noarch); after.Fingerprint == before.Fingerprint {
+			t.Error("the run left the build of the settings before the change")
+		}
+	})
 }

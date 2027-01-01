@@ -20767,10 +20767,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-117 questions on [spec/formats/conda.md](spec/formats/conda.md).
+118 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 117 questions</summary>
+<summary>Q-CONDA: 118 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20891,6 +20891,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-109760](spec/formats/conda.md#q-conda-109760--the-shadowing-check-compares-a-name-with-noarch-and-eleven-platforms) | The shadowing check compares a name with `noarch` and eleven platforms | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-CONDA-111830](spec/formats/conda.md#q-conda-111830--a-shard-index-is-charged-wherever-it-is-read-and-wherever-it-is-written) | A shard index is charged wherever it is read and wherever it is written | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-CONDA-111840](spec/formats/conda.md#q-conda-111840--a-filtered-index-sends-its-status-with-its-first-byte-and-a-storage-that-fails-is-not-the-upstream) | A filtered index sends its status with its first byte, and a storage that fails is not the upstream | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-CONDA-125220](spec/formats/conda.md#q-conda-125220--a-build-reads-its-repository-and-the-claims-as-they-are-stored-when-it-runs) | A build reads its repository and the claims as they are stored when it runs | Decided by the development agent on 2027-01-01 | (a) The run catches the replica up before it reads the repository and after the digest, for each subdir | — |
 
 </details>
 
@@ -21222,10 +21223,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-188 questions on [spec/formats/debian.md](spec/formats/debian.md).
+189 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 188 questions</summary>
+<summary>Q-DEB: 189 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21416,6 +21417,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-76730](spec/formats/debian.md#q-deb-76730--every-writer-of-a-package-files-coordinates-holds-the-packages-row-first) | Every writer of a package file's coordinates holds the package's row first | Decided by the development agent on 2027-01-01 (SRF-DEBREMOVELOCK-1) | (a) The package's row first, on every way; a removal locks the file's row too before it reads the suites, into the trash can as for good | — |
 | [Q-DEB-76740](spec/formats/debian.md#q-deb-76740--a-suite-taken-away-keeps-its-row-while-a-file-in-the-trash-can-names-it) | A suite taken away keeps its row while a file in the trash can names it | Decided by the development agent on 2027-01-01 (SRF-DEBTRASHCOORD-1) | (a) The recalculation deletes the suite's row where no coordinate names it, and else empties it: no generation, not published, nothing due | — |
 | [Q-DEB-76760](spec/formats/debian.md#q-deb-76760--the-gate-of-an-offline-remotes-package-file-waits-for-no-parse) | The gate of an offline remote's package file waits for no parse | Decided by the development agent on 2027-01-01 (SRF-DEBOFFLINEPARSE-1) | (a) The gate asks for no parse while the remote is offline, decided as the remote engine decides it | — |
+| [Q-DEB-90140](spec/formats/debian.md#q-deb-90140--a-build-reads-its-repository-and-the-claims-as-they-are-stored-when-it-runs) | A build reads its repository and the claims as they are stored when it runs | Decided by the development agent on 2027-01-01 | (a), one function for every format whose build routes names. | — |
 | [Q-DEB-91000](spec/formats/debian.md#q-deb-91000--switching-acceptexpiredreleases-off-leaves-the-mark-to-the-stored-releases-within-their-date) | Switching `acceptExpiredReleases` off leaves the mark to the stored releases within their date | Decided by the development agent on 2027-01-01 (SRF-DEBEXPIREDOFF-1) | (a) The job judges the date of each stored release first and withdraws the mark of those past it | — |
 
 </details>
@@ -24323,10 +24325,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-154 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+155 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 154 questions</summary>
+<summary>Q-RPM: 155 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24480,6 +24482,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-72130](spec/formats/rpm.md#q-rpm-72130--the-roots-row-is-raised-in-the-commit-step) | The root's row is raised in the commit step | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-RPM-85330](spec/formats/rpm.md#q-rpm-85330--the-rules-and-the-check-of-a-remotes-package-go-by-its-row-else-by-its-header) | The rules and the check of a remote's package go by its row, else by its header | Decided by the development agent on 2027-01-01 | (a) and (c). | — |
 | [Q-RPM-85340](spec/formats/rpm.md#q-rpm-85340--a-setting-names-the-distribution-of-an-rpm-repository) | A setting names the distribution of an RPM repository | Decided by the development agent on 2027-01-01 | (a) in each row. | [ADR-714](#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository) |
+| [Q-RPM-98720](spec/formats/rpm.md#q-rpm-98720--a-build-reads-its-repository-and-the-claims-as-they-are-stored-when-it-runs) | A build reads its repository and the claims as they are stored when it runs | Decided by the development agent on 2027-01-01 | (a) Debian's order: catch up, read the repository and the digest, catch up | — |
 | [Q-RPM-99680](spec/formats/rpm.md#q-rpm-99680--the-connection-test-reads-the-package-list) | The connection test reads the package list | Decided by the development agent on 2027-01-01 | (a) in each. | — |
 | [Q-RPM-100050](spec/formats/rpm.md#q-rpm-100050--a-rocky-linux-records-one-digit-epoch-is-read-as-the-packages-two-digit-one) | A Rocky Linux record's one-digit epoch is read as the package's two-digit one | Decided by the development agent on 2027-01-01 | (c), for Rocky Linux alone. | — |
 | [Q-RPM-100060](spec/formats/rpm.md#q-rpm-100060--a-module-build-is-compared-with-every-record-of-its-name-and-a-build-a-record-names-as-fixed-is-fixed-by-it) | A module build is compared with every record of its name, and a build a record names as fixed is fixed by it | Decided by the development agent on 2027-01-01 | (b), for Rocky Linux and AlmaLinux. | — |

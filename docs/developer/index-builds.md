@@ -23,8 +23,8 @@ flowchart TB
   UI -->|"GET …/reindex answers:<br/>offer the rebuild (Q-UI-2405)"| RX["api/v1 reindex.go<br/>reindexerOf, OwnIndexer"]
 ```
 
-Shared: the rules without a database in the leaf `indexbuild` (time, retention, outcomes, the `waitFor` parser); the frame in
-`indexjob` (Q-REPO-657); the state route, its panel and the metrics. The format's own: its job kind, its unit table with the shared
+Shared: the rules without a database in the leaf `indexbuild` (time, retention, outcomes, the `waitFor` parser, the order of a
+build's reads); the frame in `indexjob` (Q-REPO-657); the state route, its panel and the metrics. The format's own: its job kind, its unit table with the shared
 columns (`change_seq`, `built_seq`, `dirty_since`, `generation`, `state`, `reason`, `published_at`) and the statements on it, the
 rendering and the signing.
 
@@ -63,6 +63,7 @@ build has published in between, the hold is gone, but the item at hand is still 
 | [retention.go](../../internal/formats/indexbuild/retention.go) | `Generation`, `Retain`: the current generation, the superseded ones younger than the keep period and the `KeptSuperseded` (3) newest stay |
 | [outcome.go](../../internal/formats/indexbuild/outcome.go) | `OutcomePublished`, `OutcomeUnchanged`, `OutcomeFailed`: the values of the label `outcome` |
 | [waitfor.go](../../internal/formats/indexbuild/waitfor.go) | `ParseWaitFor`: `<unit>:<changeSeq>[,…]`, cut at the last `:` (a unit may hold `/` or be empty), at most `MaxWaitFor` (64) |
+| [current.go](../../internal/formats/indexbuild/current.go) | `ReadCurrent`: a build reads its repository and the claims' digest between two catch-ups of the replica. Conda, Debian, RPM and RubyGems call it; [app/wire_index_source.go](../../internal/app/wire_index_source.go) is the `Catcher` of all four |
 | [indexjob/frame.go](../../internal/formatdata/indexjob/frame.go) | `DedupKey` (`index:<repository id>`), `Args` (`full`, `reindex`), `DeclareKind` (queue `index`, coalesced, 5 attempts, 30 min; every format's index job, Q-ARCH-1513), `Spec`, `Enqueue`, `EnqueueFull` (a restore's: upgrades a waiting partial build), `Reindex` (upgrades a waiting build, meets a waiting or running reindex as a conflict), `Target` (a run's repository and arguments) |
 | [indexjob/raise.go](../../internal/formatdata/indexjob/raise.go) | `Raiser`: a change adds its units in its transaction; the pre-commit step (`meta.StageRepositoryRows`) raises them per repository in id order, enqueues the build and runs the readers of the numbers; rewound with a savepoint. `GoesBy` names a repository whose settings the change goes by: the stage before (`meta.StageRepositorySettings`) shares the settings' lock of all of them in one call, in id order, and `Settle` holds the write to what they say then |
 | [indexjob/units.go](../../internal/formatdata/indexjob/units.go) | `StateOf` (pending, current, failed), `FailedSeq` (the number a failed build is recorded under, Q-REPO-111790), `Wait` (the `waitFor` poll, every 250 ms; a number above the unit's `change_seq` ends it at once, Q-API-628, and so does a `failed` unit while `BuildDue` finds no job of the repository that runs or is due, Q-API-28600), `Snapshot` (the build's `REPEATABLE READ`), `MicrosTime`, `ReasonNoSigningKey`, `ReasonMemberWithheld` |

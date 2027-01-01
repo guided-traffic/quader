@@ -52,14 +52,14 @@ func (a *App) startRubyGemsIndex(ports map[formats.ID]any) {
 		if err != nil {
 			return err
 		}
-		return rubygemsformat.RunIndex(ctx, st, rubygemsBuildSource{a: a, jobID: run.ID}, id, args.Full, time.Now())
+		return rubygemsformat.RunIndex(ctx, st, rubygemsBuildSource{indexSource: indexSource{a}, jobID: run.ID}, id, args.Full, time.Now())
 	})
 }
 
 // rubygemsBuildSource reads a RubyGems repository for a build from the repository model: its members, settings and claims of stored
 // configuration, never of a caller. jobID is the run's, which a fetch from a member's upstream is logged and counted with.
 type rubygemsBuildSource struct {
-	a     *App
+	indexSource
 	jobID string
 }
 
@@ -108,15 +108,6 @@ func (s rubygemsBuildSource) BuildRepository(ctx context.Context, id int64) (rub
 		return true, nil
 	}
 	return out, true, nil
-}
-
-// CatchUp implements [rubygemsformat.BuildSource].
-func (s rubygemsBuildSource) CatchUp(ctx context.Context) error {
-	rd := part[repositoryArea](s.a.parts).snapshot
-	if rd == nil {
-		return fmt.Errorf("rubygems: this replica has no repository reader")
-	}
-	return rd.CatchUp(ctx)
 }
 
 // rubygemsHook holds the RubyGems data port the process's hooks take a repository's change through, registered once like debHook and

@@ -7756,6 +7756,9 @@ flowchart LR
     build gives its files back, waits 15 s, 30 s, 1, 2 and 4 minutes at the most in each attempt of its job and builds again after each wait; one build of a replica waits
     at a time. Its reason is `spool_busy` when none of them found room, and `spool_too_small`, without a wait, when one file is larger than
     the whole spool.
+  - **The order of a build's reads** where it routes names (Conda, Debian, RPM, RubyGems): the replica catches up with the stored
+    configuration, the build reads the repository and the digest of the claims, and the replica catches up again
+    ([Q-DEB-90140](formats/debian.md#q-deb-90140--a-build-reads-its-repository-and-the-claims-as-they-are-stored-when-it-runs)).
   - **The publication** through the item store's port (Q-STOR-182), one transaction per build; RPM publishes each root in a transaction
     of its own ([formats/rpm.md](formats/rpm.md) Q-RPM-47).
   - **The withheld index after a restore** ([Q-ARCH-1534](architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)): where a restore's replay
@@ -7768,7 +7771,8 @@ flowchart LR
 
 Acceptance criteria:
 
-- Unit (the shared leaf): the time rule against a clock and a key's earliest signature; the retention rule over generations; the answer of a
+- Unit (the shared leaf): the time rule against a clock and a key's earliest signature; the retention rule over generations; the order of a
+  build's reads and a catch-up that fails (`TestR_REPO_081_ABuildReadsItsRepositoryBetweenTwoCatchUps`); the answer of a
   withheld index, with and without a failed build. An architecture test fails a format that raises units and withholds none.
 - Integration: Debian's existing build cases pass unchanged on the shared parts; RPM's `rpmlocal` cases use them. `postgres`,
   `TestR_REPO_081_AFailedFullBuildSaysSo`: a reindex without a key and one whose keys do not read, for a unit without changes of each format;

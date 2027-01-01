@@ -33,6 +33,8 @@ func (memberIndexes) Allowed(context.Context, int64, string) (map[string]bool, e
 	return map[string]bool{"deb-local": true}, nil
 }
 
+func (memberIndexes) CatchUp(context.Context) error { return nil }
+
 // virtualOfOne is the virtual repository web/apt over the local member deb-local, whose suite stable lists one package.
 func virtualOfOne(t *testing.T) (VirtualRepo, rows.VirtualInputs, memberIndexes) {
 	t.Helper()

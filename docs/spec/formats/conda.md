@@ -1072,6 +1072,9 @@ sequenceDiagram
   request asks for one and waits for it up to 50 s [I], below conda's read timeout of 60 s [V-doc], then answers `503` with `Retry-After`;
   a state whose build failed answers `503` with the reason at once. A request that is merged (below) waits for no build and reads the
   members as it finds them.
+- **As stored when it runs**: a run reads the members, rules and claims of a subdir as they are stored then, on whichever replica, and
+  decides no name by claims older than those of the build's fingerprint
+  ([Q-CONDA-125220](#q-conda-125220--a-build-reads-its-repository-and-the-claims-as-they-are-stored-when-it-runs)).
 - **Who gets the build** (Q-CONDA-57, Q-CONDA-8280): a caller whose members are the build's and who reads each of them whole. A caller whose
   read of a member depends on the name, a caller who may not read a member, a request a member was left out of, and a read of Quader's own
   get the members' indexes merged at the request (H-4130): each record from the member the request's choice takes its name from, a name
@@ -1095,7 +1098,8 @@ Acceptance criteria:
   member's (`TestR_CONDA_018_AMergeLeavesOutWhatDoesNotRead`); a record with `name` twice,
   `Name` beside `name`, another `version`, `build`, `subdir` or `fn`, a `url`, `urls`; a member read from its rows gives the bytes its
   document gave. Unit (`conda`): the build's
-  choice over a local and a remote member's stored indexes; a local repository's reindex.
+  choice over a local and a remote member's stored indexes; a local repository's reindex; a claim or a setting stored while the replica
+  is behind, before the run and during it.
 
 ### R-CONDA-019 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: PKG-CONDA-004, PKG-CONDA-012
@@ -3868,6 +3872,24 @@ read's errors only a refusal of the document or a bound it crosses is `502 upstr
 refusal; every other error is passed on as it came. A storage that does not answer when the document is opened is
 `503 object_store_unavailable` with `Retry-After` (R-STOR-036).
 **Applied in the spec:** R-CONDA-013, R-CONDA-015.
+
+### Q-CONDA-125220 · A build reads its repository and the claims as they are stored when it runs
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-ROUTINGCURRENT-1) — selected from the options below; it stands
+until the owner objects. **Built:** `readRepo` of
+[build.go](../../../internal/formats/conda/build.go), `ReadCurrent` of [current.go](../../../internal/formats/indexbuild/current.go),
+`CatchUp` of [wire_index_source.go](../../../internal/app/wire_index_source.go). Test: unit `TestR_CONDA_018_ARunDecidesByTheClaimsItsBuildIsNamedAfter`.
+
+Context: any replica may run the job. It reads the members, the rules and the claims that choose a name's member from the replica's
+copies, and the digest of the claims, which is part of the build's fingerprint, from the database
+([Q-DEB-90140](debian.md#q-deb-90140--a-build-reads-its-repository-and-the-claims-as-they-are-stored-when-it-runs)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The run catches the replica up before it reads the repository and after the digest, for each subdir (chosen) | A build holds what its fingerprint says, however long the subdirs before it took | Two short reads of the epochs per subdir |
+| (b) Once per run, for all subdirs | Two reads per run | The last subdir of a long run is built by the state of its start |
+
+**Choice:** (a). A subdir the repository does not build is not caught up a second time. **Applied in the spec:** R-CONDA-018.
 
 ## What this does not cover
 
