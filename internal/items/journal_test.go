@@ -90,6 +90,47 @@ func TestR_STOR_023_ARemovalsFilesAreCutIntoEntriesOnTheLastFileOfEachSlice(t *t
 	}
 }
 
+// The bounds of an entry count a path as JSON writes it, so the entries of a version stay within what the audit writer takes whatever
+// characters its paths hold (storage.md R-STOR-023, Q-STOR-805), and pathBytes is that length. Unit, 400 KB in memory, milliseconds.
+func TestR_STOR_023_AnEntryIsBoundedByTheBytesItIsWrittenWith(t *testing.T) {
+	files := make([]entryFile, 400)
+	for i := range files {
+		p := fmt.Sprintf("d/%04d", i)
+		p += strings.Repeat("&", 500) + strings.Repeat("x", 500-len(p))
+		files[i] = entryFile{EntryFile: EntryFile{Path: p, SHA256: strings.Repeat("ab", 32)}, version: 1}
+	}
+	out, err := cutEntries(true, FilesEntry{Repository: 7}, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := 0
+	for i, raw := range out {
+		if len(raw) > audit.MaxDocument {
+			t.Errorf("the entry on file %d is %d bytes, the audit writer takes %d", i, len(raw), audit.MaxDocument)
+		}
+		var e FilesEntry
+		if raw != nil && json.Unmarshal(raw, &e) != nil {
+			t.Fatalf("the entry on file %d is no entry", i)
+		}
+		named += len(e.Files)
+	}
+	if named != len(files) {
+		t.Errorf("the entries name %d files of %d", named, len(files))
+	}
+
+	for _, p := range []string{
+		"", "a/b-1.0.tgz", "a&b", "a<b>c", `a"b\c`, "a\u2028b\u2029c", "\u00e4\u00f6\u00fc/\u20ac/\U0001F4E6", "a\u2027b", "a\nb\tc\rd\be\ff", "a\x01\x1f\x7f", "a\xe9\xff",
+	} {
+		raw, err := json.Marshal(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := pathBytes(p), len(raw)-2; got != want {
+			t.Errorf("pathBytes(%q) = %d, JSON writes %d", p, got, want)
+		}
+	}
+}
+
 // A platform entry is a claim, not a fact (ha-and-helm.md R-HA-054): one that is no {repository, operation, files} with ids and
 // digests, that names more files than a removal writes, or a restore's that names no deletion, is skipped as malformed before the
 // replay reads anything; a well-formed one passes.

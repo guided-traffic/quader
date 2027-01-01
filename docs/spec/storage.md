@@ -15610,7 +15610,7 @@ Status: **Decided by the development agent** on 2026-12-15 (package LO-40) — s
 objects. Closes H-3672. **Built**: `cutWithin`, `filesSum`, `partOf` and `decodeEntry` of [journal.go](../../internal/items/journal.go),
 the replayer's groups of [parts.go](../../internal/journal/replay/parts.go)
 ([backup-and-restore.md](backup-and-restore.md#q-bak-138--the-replay-applies-an-entry-cut-into-parts-once-it-holds-every-part) Q-BAK-138);
-unit `TestR_STOR_022_AVersionCutIntoPartsIsReplayedWhole`.
+unit `TestR_STOR_022_AVersionCutIntoPartsIsReplayedWhole`, `TestR_STOR_023_AnEntryIsBoundedByTheBytesItIsWrittenWith`.
 
 Context: an entry stays below the audit writer's 1 MiB, so a version of more than 10,000 files or 960 KiB of paths (some 5,000 files of
 a Hugging Face model) was cut into entries the replay applied one by one, and the hook that takes a commit's files together (R-HF-036)
@@ -15624,9 +15624,10 @@ refused each: a restore from an older backup served the removed commit again.
 
 **Choice:** (a). The parts of one version are written in one transaction, so only the entries of that transaction lie between them. A
 group is keyed by the repository, the operation, the principal and the sums; the last part closes at the version's end, so an entry
-belongs to one group at most. At most 800 parts carry a group (8 million files, or 750 MiB of paths); a version beyond that is journaled
-in entries of its own as before. No format stores one: a Hugging Face commit refuses a listing of more than 100,000 files (R-HF-016). A move's removal is cut and
-replayed the same way (Q-STOR-801).
+belongs to one group at most. The bounds count a path as JSON writes it. At most 800 parts carry a group
+(8 million files, or 750 MiB of paths); a version beyond that is journaled in entries of its own as before. No format stores one: a
+Hugging Face commit refuses a listing of more than 100,000 files (R-HF-016). A move's removal is cut and replayed the same way
+(Q-STOR-801).
 
 ```mermaid
 flowchart LR

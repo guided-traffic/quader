@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -41,7 +42,7 @@ import (
 // format's storage hook a version's files together, as the removal did (Q-STOR-800): an entry closes at the end of the first version
 // that reaches journalFiles files or about journalBytes of paths. Only a version beyond maxEntryFiles or maxEntryBytes is cut inside,
 // into parts that name each other (Q-STOR-805), which the replay withholds together; the parts' sums take at most maxParts × 67 bytes
-// beside the paths, so an entry stays below the audit writer's limit of 1 MiB.
+// beside the paths, so an entry stays below the audit writer's limit (audit.MaxDocument). The bytes are those JSON writes ([pathBytes]).
 const (
 	journalFiles  = 1000
 	journalBytes  = 256 << 10
@@ -187,14 +188,14 @@ func cutWithin(b entryBounds, on bool, base FilesEntry, files []entryFile) ([]js
 	}
 	for k, i := range order {
 		f := files[i]
-		if len(cur) > 0 && (len(cur)+1 > b.maxFiles || size+len(f.Path)+entryFileSize > b.maxBytes) {
+		if len(cur) > 0 && (len(cur)+1 > b.maxFiles || size+pathBytes(f.Path)+entryFileSize > b.maxBytes) {
 			if group < 0 && f.version != 0 && files[order[k-1]].version == f.version {
 				group, groups = groups, groups+1 // the cut falls inside f's version: the entries it spans are one group's parts
 			}
 			flush(order[k-1])
 		}
 		cur = append(cur, f.EntryFile)
-		size += len(f.Path) + entryFileSize
+		size += pathBytes(f.Path) + entryFileSize
 		last := k+1 == len(order)
 		versionEnds := last || f.version == 0 || files[order[k+1]].version != f.version
 		if last || versionEnds && (group >= 0 || len(cur) >= b.files || size >= b.bytes) {
@@ -225,6 +226,24 @@ func cutWithin(b entryBounds, on bool, base FilesEntry, files []entryFile) ([]js
 		out[c.carrier] = raw
 	}
 	return out, nil
+}
+
+// pathBytes is the length of p as json.Marshal writes it, without the quotes: a quote, a backslash and the control characters with a
+// short escape take two bytes, another control character, &, <, >, U+2028 and U+2029 six.
+func pathBytes(p string) int {
+	const short, long = len(`\n`), len(`\u0000`)
+	n := 0
+	for _, r := range p {
+		switch {
+		case r == '"', r == '\\', r == '\b', r == '\f', r == '\n', r == '\r', r == '\t':
+			n += short
+		case r < ' ', r == '&', r == '<', r == '>', r == '\u2028', r == '\u2029':
+			n += long
+		default:
+			n += utf8.RuneLen(r) // three for a byte that is no UTF-8, written as U+FFFD
+		}
+	}
+	return n
 }
 
 // filesSum is the SHA-256 of a part's files, in hex: the sum each part of a group carries for every part (Q-STOR-805).

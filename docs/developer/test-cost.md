@@ -13676,3 +13676,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `conventions`, `signatures` | one more document of `TestR_ARCH_028_StorableIsWhatJsonbTakes`, one more batch of `TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow` | under 0.1 s | bytes | none measurable |
 
 With 25 formats the same: the rule and the store know no format.
+
+## 876. What an entry of the removal journal cut by its written bytes adds (SRF-JOURNALBYTES-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/items` | `TestR_STOR_023_AnEntryIsBoundedByTheBytesItIsWrittenWith` | 0.02 s | 400 paths of 1,000 bytes, in memory | none measurable |
+
+With 25 formats the same: the journal knows no format.
