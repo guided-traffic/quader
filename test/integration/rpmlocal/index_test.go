@@ -47,14 +47,14 @@ type unit struct {
 	SignedBy     []string `json:"signedBy"`
 }
 
-// units reads the index state, waiting for the root r to reach seq when r is set.
+// units reads the index state, waiting for the root r to reach seq when r is set. A read the handler's bound cut is asked again.
 func (e *env) units(r string, seq int64) []unit {
 	e.t.Helper()
 	p := "/index"
 	if r != "" {
 		p += "?waitFor=" + url.QueryEscape(r+":"+strconv.FormatInt(seq, 10))
 	}
-	a := e.st.Do(e.r, http.MethodGet, e.api(p), e.tokC, nil)
+	a, _ := e.st.DoSetup(e.r, http.MethodGet, e.api(p), e.tokC, nil)
 	if a.Status != http.StatusOK {
 		e.t.Fatalf("index state = %d %s", a.Status, a.Body)
 	}

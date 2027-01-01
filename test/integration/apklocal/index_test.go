@@ -64,12 +64,13 @@ type unit struct {
 	} `json:"apk"`
 }
 
-// waitDir reads the index state with waitFor until the directory published its current change_seq and returns its unit.
+// waitDir reads the index state with waitFor until the directory published its current change_seq and returns its unit. A read the
+// handler's bound cut is asked again.
 func (e *env) waitDir(dir string) unit {
 	e.t.Helper()
 	seq := e.dirSeq(dir)
 	for range 20 {
-		a := e.st.Do(e.r, http.MethodGet, e.api("/index?waitFor="+dir+":"+strconv.FormatInt(seq, 10)), e.tokC, nil)
+		a, _ := e.st.DoSetup(e.r, http.MethodGet, e.api("/index?waitFor="+dir+":"+strconv.FormatInt(seq, 10)), e.tokC, nil)
 		if a.Status != http.StatusOK {
 			e.t.Fatalf("index state = %d %s", a.Status, a.Body)
 		}

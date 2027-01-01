@@ -207,14 +207,14 @@ func (e *env) put(repo, p string, body []byte) testenv.Answer {
 	return e.st.Do(e.r, http.MethodPut, "/api/apk/"+project+"/"+repo+"/"+p, e.admin, body, "Content-Type", "application/octet-stream")
 }
 
-// waitDir waits until the local member published the directory's current change.
+// waitDir waits until the local member published the directory's current change. A read the handler's bound cut is asked again.
 func (e *env) waitDir(dir string) {
 	e.t.Helper()
 	seq := e.st.Number(`SELECT COALESCE(max(d.change_seq), 0) FROM apk_index_dirs d JOIN repositories r ON r.id = d.repo_id
 		WHERE r.key = $1 AND d.dir = $2`, local, dir)
 	path := "/api/v1/projects/" + project + "/repositories/" + local + "/index?waitFor=" + dir + ":" + strconv.FormatInt(seq, 10)
 	for range 20 {
-		a := e.st.Do(e.r, http.MethodGet, path, e.admin, nil)
+		a, _ := e.st.DoSetup(e.r, http.MethodGet, path, e.admin, nil)
 		var body struct {
 			Units []struct {
 				Unit         string `json:"unit"`
