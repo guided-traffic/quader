@@ -2403,9 +2403,12 @@ describe("Whose a Bastion's state is (R-BAS-137, R-UI-240)", () => {
 
   it('R-UI-240 the open list: silent first, then out of step, then by name; what a replica holds alone stands at it alone', async () => {
     browserStorage.clear('local');
-    const c = (replica: string, over: Partial<Bastion['contacts'][number]> = {}) => sampleBastionContact({ replica, release: '0.426.1', ...over });
+    // One time for what every replica sent: whichever is heard last moves nothing here.
+    const at = inDays(-1 / 1440);
+    const c = (replica: string, over: Partial<Bastion['contacts'][number]> = {}) => sampleBastionContact({ replica, release: '0.426.1', contactAt: at, ...over });
     const own = (replica: string, state: State = 'per_replica', over: Partial<Report> = {}): Report =>
       held(replica, state, {
+        reportedAt: at,
         limited: 3,
         blocked: 1,
         cache: { shared: false, bytes: 7.1 * GB, capacityBytes: 7.5 * GB, hits: 0, misses: 0, evictions: 0, protectedBytes: 0 },
@@ -2452,7 +2455,8 @@ describe("Whose a Bastion's state is (R-BAS-137, R-UI-240)", () => {
   });
 
   it('R-UI-240 of 34 replicas 20 stand in the open list, a silent one among them, and Show all 34 grows the page', async () => {
-    const many = Array.from({ length: 34 }, (_, i) => sampleBastionContact({ replica: `r-${i}`, ...(i === 33 ? { contactAt: inDays(-1) } : {}) }));
+    const at = inDays(-1 / 1440);
+    const many = Array.from({ length: 34 }, (_, i) => sampleBastionContact({ replica: `r-${i}`, contactAt: i === 33 ? inDays(-1) : at }));
     const { fixture, root } = await show([sampleBastion({ contacts: many })]);
     const names = (): string[] => [...section(root, 'partners').querySelectorAll('[data-testid="bastion-replica"] th > span:first-child')].map((n) => text(n));
     expect(names()).toHaveLength(20);
@@ -2464,11 +2468,12 @@ describe("Whose a Bastion's state is (R-BAS-137, R-UI-240)", () => {
   });
 
   it('R-UI-240 the earlier replicas stand behind one closed line with their number and their time, no line without one, and no warning opens it', async () => {
+    const at = inDays(-1 / 1440);
     const gone = Array.from({ length: 20 }, (_, i) => sampleBastionContact({ replica: `old-${i}`, presence: 'earlier', contactAt: inDays(-(i + 1) / 24), release: '0.425.0' }));
     const count = { count: 24, from: '2026-12-24T09:00:00Z', to: '2026-12-30T09:00:00Z' };
     const bastions = [
       // Two versions: Replicas warns and opens, the fold in it does not.
-      sampleBastion({ contacts: [sampleBastionContact(), sampleBastionContact({ replica: 'b', release: '0.14.2' }), ...gone], earlierReplicas: count }),
+      sampleBastion({ contacts: [sampleBastionContact({ contactAt: at }), sampleBastionContact({ replica: 'b', release: '0.14.2', contactAt: at }), ...gone], earlierReplicas: count }),
       sampleBastion({ id: 'b-2', name: 'edge' }),
       sampleBastion({ id: 'b-3', name: 'empty', contacts: gone, earlierReplicas: { ...count, count: 1, from: count.to } }),
     ];
