@@ -5792,7 +5792,10 @@ own and no tree across the repositories of a project.
   and so never name the token ([Q-UI-1336](#q-ui-1336--a-command-keeps-its-credential-off-the-command-line-where-the-client-can-and-says-so-where-it-cannot)). A file of a disabled
   repository, which answers every download 404 (R-REPO-005), has no **Download**, no download address and no download with `curl`;
   one muted sentence says why where the address stood, and its folder's rows have no address to copy and no image or version a
-  button **Pull** or **Install** ([Q-UI-965](#q-ui-965--a-disabled-repository-offers-no-download-address-or-command-and-says-why-once)). **Properties** in **Details**, before the
+  button **Pull** or **Install** ([Q-UI-965](#q-ui-965--a-disabled-repository-offers-no-download-address-or-command-and-says-why-once)). So
+  does a remote's file whose name another repository claims (`notServed`), which who manages the remote is shown: the sentence says why and
+  what helps, **Delete** stays, and **Copy to…** is not offered
+  ([Q-REPO-739](repositories-and-proxy.md#q-repo-739--the-stored-files-of-a-globally-claimed-name-are-served-to-nobody-and-shown-to-who-manages-the-remote)). **Properties** in **Details**, before the
   downloads: the block of every file, folder and version, with **Edit properties** for a holder of `annotate`
   ([Q-UI-1840](#q-ui-1840--properties-stand-in-details-the-same-block-for-a-file-a-folder-and-a-version), R-API-026). **Effective permissions** in **Details**
   ([Q-UI-1904](#q-ui-1904--a-files-details-list-who-holds-which-permission-on-it-for-a-reader-of-the-policies-or-a-manager-of-it)), after

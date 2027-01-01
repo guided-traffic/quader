@@ -47457,6 +47457,12 @@ components:
             credential of its own. Any other address is told only at the file in the remote repository, to a caller who manages that
             repository or reads its configuration (`repositories:read-config`, or an Owner of its project); null for every other reader
             and at a copy (Q-CUR-344, Q-CUR-93310).
+        notServed:
+          type: string
+          enum: [claimed]
+          description: |
+            Why the remote serves the file to no client although it is stored: `claimed`, a global claim of another repository covers its
+            name (R-REPO-023, Q-REPO-739). Present for a file of a remote addressed directly, to who manages it; absent for every other file.
         downloadUrl:
           type: string
           description: Files only, on the endpoint that serves files; absent where the caller is told of none (endpoints.md Q-EP-65420).

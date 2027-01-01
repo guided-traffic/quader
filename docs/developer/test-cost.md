@@ -15837,3 +15837,16 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Renders | One state each of the signature report, the findings and the settings an auditor reads, at 1,440 and 390 px, the auditor's settings in the German pass too | the auditor's settings 7.8 s as a whole, the other two not timed alone | none | the legs `ui-layout` as much |
 
 With 25 formats the same: a block has no format.
+
+## 1068. What the reason on a claimed file's page adds (SRF-FILEWHY-1, 2027-01-01)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files` | `TestR_REPO_023_AFileAClaimKeepsSaysSoToWhoManagesTheRemote`: seven reads of a store of two paths | under 0.01 s | none | none measurable |
+| Unit, `internal/api/v1` | `TestR_REPO_023_TheReadOfAFileSaysThatAClaimKeepsIt`: three reads | under 0.01 s | none | none measurable |
+| Unit, `web` | The file's page with and without the reason | 0.2 s | literals | none measurable |
+| Renders | `files-file-claimed`: one screen as one kind of user at 1,440 and 390 px, in both languages | 4 s per language | none | the legs `ui-layout` as much |
+
+With 25 formats the same: a claim has no format's code.

@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -115,7 +116,12 @@ func (memberItems) Attestation(_ context.Context, repo int64, path string) ([]by
 // repository has one (ruled).
 func memberServer(t *testing.T, st SignatureStore, ruled ...int64) *Server {
 	t.Helper()
-	repos := sigRepos()
+	return itemServer(t, sigRepos(), files.Options{Items: memberItems{}}, st, ruled...)
+}
+
+// itemServer is memberServer over the repositories and the files service of the options.
+func itemServer(t *testing.T, repos packagesReader, o files.Options, st SignatureStore, ruled ...int64) *Server {
+	t.Helper()
 	local := repos.repos["npm-local"]
 	local.Lifecycle = repository.Active // only an active member answers a read
 	repos.repos["npm-all"] = repository.Assemble(repos.repos["npm-all"], []repository.Repository{local, repos.repos["npmjs"]}, nil, 0)
@@ -133,7 +139,8 @@ func memberServer(t *testing.T, st SignatureStore, ruled ...int64) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := files.New(files.Options{Items: memberItems{}, Repos: repos, Formats: registeredSeam{}})
+	o.Repos, o.Formats = repos, registeredSeam{}
+	svc, err := files.New(o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,6 +192,57 @@ func TestR_EP_018_AnAnswerOnAFileNamesTheAddressedRepository(t *testing.T) {
 				t.Errorf("rules %v: the attestation through %s: %d %s, want %d", rules, repo, w.Code, w.Body, want)
 			}
 		}
+	}
+}
+
+// claimedRemote holds memberFile in the remote npmjs, whose router refuses the name of refused as a global claim of another repository does.
+type claimedRemote struct {
+	memberItems
+	refused string
+}
+
+func (c claimedRemote) Live(ctx context.Context, ref items.RepoRef, path string) (items.Item, bool, error) {
+	if ref.ID != 2 {
+		return items.Item{}, false, nil
+	}
+	it, found, err := c.memberItems.Live(ctx, items.RepoRef{ID: 1}, path)
+	it.RepoID, it.Repository.Key = 2, "npmjs"
+	return it, found, err
+}
+
+func (claimedRemote) Route(_ context.Context, v repository.Repository, _ repository.RouteRequest) (repository.Route, error) {
+	return repository.Route{Admitted: true, Members: v.Members()}, nil
+}
+
+func (c claimedRemote) RemoteRefused(_ context.Context, _ repository.Repository, name string, _ *repository.Repository) (bool, error) {
+	return name == c.refused, nil
+}
+
+func (c claimedRemote) RefusesSome(context.Context, repository.Repository) (bool, error) {
+	return c.refused != "", nil
+}
+
+// TestR_REPO_023_TheReadOfAFileSaysThatAClaimKeepsIt: a Maintainer's read of a stored file of a remote has notServed `claimed` where a
+// global claim covers the name, and no member notServed where the claim covers another name or there is none. Unit, no payload.
+func TestR_REPO_023_TheReadOfAFileSaysThatAClaimKeepsIt(t *testing.T) {
+	for refused, want := range map[string]any{"ui": "claimed", "left-pad": nil, "": nil} {
+		t.Run("R-REPO-023 a claim of "+cmp.Or(refused, "no name"), func(t *testing.T) {
+			repos, held := sigRepos(), claimedRemote{refused: refused}
+			remote := repos.repos["npmjs"]
+			remote.Name.Project = "web"
+			repos.repos["npmjs"] = remote
+			s := itemServer(t, repos, files.Options{Items: held, Router: held}, newFakeSigStore())
+			w := onEndpoint(t, false, func(w http.ResponseWriter, r *http.Request) {
+				s.GetItem(w, r, "web", "npmjs", gen.GetItemParams{Path: ptr(memberFile)})
+			})
+			var doc map[string]any
+			if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &doc) != nil {
+				t.Fatalf("%d %s", w.Code, w.Body)
+			}
+			if got, present := doc["notServed"]; got != want || present != (want != nil) {
+				t.Errorf("notServed = %v (present: %v), want %v", got, present, want)
+			}
+		})
 	}
 }
 

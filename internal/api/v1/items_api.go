@@ -140,6 +140,9 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 		out.Cleanup, err = itemCleanup(r.Context(), s.itemMarksOf(), it)
 		markShown(out.Cleanup, c.Subject, repoKey)
 	}
+	if err == nil && it.Kind == items.KindFile {
+		out.NotServed, err = notServed(r.Context(), svc, c, repoKey, path)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -148,13 +151,25 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 }
 
 // itemRep is a file's or a folder's description with the members only the management API answers: cleanup of a file a cleanup rule
-// scheduled for deletion (storage.md Q-STOR-798), label of a file its upstream names by a content address, and pathNames of the folders on
-// its path whose names are hashes (file_labels.go).
+// scheduled for deletion (storage.md Q-STOR-798), label of a file its upstream names by a content address, pathNames of the folders on
+// its path whose names are hashes (file_labels.go), and notServed of a file that no client gets.
 type itemRep struct {
 	edge.ItemView
 	Label     *string                `json:"label,omitempty"`
 	PathNames []pathNameRep          `json:"pathNames,omitempty"`
 	Cleanup   *gen.ScheduledDeletion `json:"cleanup,omitempty"`
+	NotServed *gen.ItemNotServed     `json:"notServed,omitempty"`
+}
+
+// notServed is why the addressed repository serves the stored file to no client, told to who manages it (Q-REPO-739); nil for a file that
+// is served and for every other caller. A listing does not carry it: it would ask for each name of a page.
+func notServed(ctx context.Context, svc *files.Service, c files.Caller, repo qname.Repo, path string) (*gen.ItemNotServed, error) {
+	claimed, err := svc.KeptByClaim(ctx, c, repo, path)
+	if err != nil || !claimed {
+		return nil, err
+	}
+	why := gen.ItemNotServedClaimed
+	return &why, nil
 }
 
 // DeleteItem implements DELETE /api/v1/repositories/{repoKey}/items (R-STOR-018).

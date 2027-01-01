@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -385,6 +386,29 @@ func (s *Service) ClaimKeeps(remote repository.Repository, via *repository.Repos
 		}
 		return k.refuses(ctx, pkg)
 	}
+}
+
+// KeptByClaim reports of one file that [Service.ItemInfo] described, whether a global claim keeps it from every client of the addressed
+// repository: of a stored file of a remote addressed directly, and only to who manages the remote, the one caller the file is shown to
+// there (Q-REPO-739). The question is the one of the road that serves, so the answer is what a download finds.
+func (s *Service) KeptByClaim(ctx context.Context, c Caller, repoKey qname.Repo, path string) (bool, error) {
+	repo, err := s.repos.ByName(ctx, repoKey)
+	if err != nil || repo.Class != repository.Remote {
+		return false, err
+	}
+	k := s.keptFrom(c, repo, nil, serves)
+	if !k.manages(ctx) {
+		return false, nil
+	}
+	if err := k.loadClaims(ctx); err != nil || !k.claimed {
+		return false, err
+	}
+	pc := s.classify(repo, path, false)
+	name := cmp.Or(pc.Package, pc.RoutingName)
+	if name == "" {
+		return false, nil
+	}
+	return k.refuses(ctx, name)
 }
 
 // folderProbe is the most files a folder of no package is read for one that is shown. A folder whose first folderProbe files are all kept

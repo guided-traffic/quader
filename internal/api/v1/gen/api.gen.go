@@ -5071,6 +5071,21 @@ func (e ItemKind) Valid() bool {
 	}
 }
 
+// Defines values for ItemNotServed.
+const (
+	ItemNotServedClaimed ItemNotServed = "claimed"
+)
+
+// Valid indicates whether the value is a known member of the ItemNotServed enum.
+func (e ItemNotServed) Valid() bool {
+	switch e {
+	case ItemNotServedClaimed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for JobErrorCode.
 const (
 	JobErrorCodeAttemptsExhausted JobErrorCode = "attempts_exhausted"
@@ -23212,6 +23227,10 @@ type Item struct {
 	MediaType *string `json:"mediaType,omitempty"`
 	Modified  Stamp   `json:"modified"`
 
+	// NotServed Why the remote serves the file to no client although it is stored: `claimed`, a global claim of another repository covers its
+	// name (R-REPO-023, Q-REPO-739). Present for a file of a remote addressed directly, to who manages it; absent for every other file.
+	NotServed *ItemNotServed `json:"notServed,omitempty"`
+
 	// Package The package and version the file belongs to, as the file search names it (R-STOR-016, Q-API-573); null for a file of none (a
 	// generic file, an image's layer), for a folder, and in the answer of a deploy by `PUT /files/`.
 	Package *FilePackage `json:"package"`
@@ -23253,6 +23272,10 @@ type ItemContentStatus string
 
 // ItemKind defines model for Item.Kind.
 type ItemKind string
+
+// ItemNotServed Why the remote serves the file to no client although it is stored: `claimed`, a global claim of another repository covers its
+// name (R-REPO-023, Q-REPO-739). Present for a file of a remote addressed directly, to who manages it; absent for every other file.
+type ItemNotServed string
 
 // ItemProperties The properties of a file or folder (R-STOR-020).
 type ItemProperties struct {

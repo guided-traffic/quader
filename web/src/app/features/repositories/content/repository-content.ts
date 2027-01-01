@@ -740,13 +740,20 @@ export class RepositoryContent {
 
   /**
    * **Copy to…** of a file or a folder below the root (R-UI-011, R-UI-013): for a signed-in reader of a local repository or a remote's
-   * cache that is neither disabled nor a system repository; whether a target exists the dialog finds out, by the caller's `deploy`.
+   * cache that is neither disabled nor a system repository, and not for a file a claim keeps, which no copy reads (Q-REPO-739); whether a
+   * target exists the dialog finds out, by the caller's `deploy`.
    * **Move to…** where the caller may also delete here, in a local repository only (R-STOR-019).
    */
   protected readonly copyable = computed(() => {
     const r = this.repository();
     return (
-      !!r && this.session.state() === 'authenticated' && r.class !== 'virtual' && !this.disabled() && !this.systemRepo() && this.path() !== ''
+      !!r &&
+      this.session.state() === 'authenticated' &&
+      r.class !== 'virtual' &&
+      !this.disabled() &&
+      !this.systemRepo() &&
+      this.path() !== '' &&
+      !this.item()?.notServed
     );
   });
   protected readonly movable = computed(() => this.copyable() && this.repository()?.class === 'local' && this.permissions().delete);

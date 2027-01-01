@@ -108,7 +108,7 @@ therefore which source a client's `npm install` trusts. It has four properties t
 - **A global claim is a separate privilege.** A `global` claim is in effect in every virtual repository of the format and, with
   `proxy.claims.remote_refusal`, at every remote repository: also for the files a remote stored before the claim, which `/files/`, a
   deploy by checksum and a generic virtual repository serve to nobody, an administrator included; the item API shows them on the remote
-  to a holder of `manage`, so that `delete` can remove them (Q-REPO-738, Q-REPO-739), and so do the package screens and the suggestions,
+  to a holder of `manage`, with the reason, so that `delete` can remove them (Q-REPO-738, Q-REPO-739), and so do the package screens and the suggestions,
   which also show a name to the reader of a virtual repository whose pin rules lead the name to the remote (Q-REPO-18850). The vulnerability
   findings follow the package screens (Q-VULN-51170), the malware finds and the lists of the signatures the item API (Q-MAL-26850).
   A file of no package is covered by its routing name,

@@ -494,6 +494,47 @@ func TestR_REPO_023_APinRuleServesAClaimedNameThroughItsVirtualRepository(t *tes
 	}
 }
 
+// TestR_REPO_023_AFileAClaimKeepsSaysSoToWhoManagesTheRemote: of a file that a global claim keeps, who manages the remote reads the
+// description, is told that the claim keeps it, and finds nothing at its download; of the file beside it nothing is said and the download
+// finds it. A reader and a system subject are told nothing, and through a virtual repository nobody is, also where its pin rule serves
+// the name. Unit tier, no bodies.
+func TestR_REPO_023_AFileAClaimKeepsSaysSoToWhoManagesTheRemote(t *testing.T) {
+	manages := caller2(&manager{access: &access{allow: true}, decides: true})
+	reader := caller2(&manager{access: &access{allow: true}})
+	system := Caller{Access: &manager{access: &access{allow: true}}, Subject: authz.Subject{Kind: "system"}}
+	for _, tc := range []struct {
+		name, repo, path              string
+		c                             Caller
+		pinned                        string
+		described, downloaded, claims bool
+	}{
+		{"who manages the remote", "pkg-remote", keptFile, manages, "", true, false, true},
+		{"who manages the remote, where a pin rule serves the name elsewhere", "pkg-remote", keptFile, manages, "pkg-all", true, false, true},
+		{"who manages the remote, of a free name", "pkg-remote", shownFile, manages, "", true, true, false},
+		{"a reader", "pkg-remote", keptFile, reader, "", false, false, false},
+		{"a system subject", "pkg-remote", keptFile, system, "", false, false, false},
+		{"through a virtual repository", "pkg-all", keptFile, manages, "", false, false, false},
+		{"through a virtual repository whose pin rule names the remote", "pkg-all", keptFile, manages, "pkg-all", true, true, false},
+	} {
+		t.Run("R-REPO-023 "+tc.name, func(t *testing.T) {
+			svc := keptFixture(t, Options{Router: claimRouter{pinned: tc.pinned}, Formats: &keptSeam{}})
+			_, described := svc.ItemInfo(t.Context(), tc.c, qr(tc.repo), tc.path)
+			_, downloaded := svc.Stat(t.Context(), tc.c, qr(tc.repo), repository.Cleaned{Path: tc.path})
+			for road, r := range map[string]struct {
+				err  error
+				want bool
+			}{"the description": {described, tc.described}, "the download": {downloaded, tc.downloaded}} {
+				if r.want && r.err != nil || !r.want && errs.KindOf(r.err) != errs.NotFound {
+					t.Errorf("%s: %v, want it found: %v", road, r.err, r.want)
+				}
+			}
+			if got, err := svc.KeptByClaim(t.Context(), tc.c, qr(tc.repo), tc.path); err != nil || got != tc.claims {
+				t.Errorf("kept by a claim: %v (%v), want %v", got, err, tc.claims)
+			}
+		})
+	}
+}
+
 // TestR_EP_014_TheExposureIsAskedForTheAddressedRepository: a member of a virtual repository of its own format is asked with the rules of
 // the virtual one, read in the member's own names; one of another format, whose rules name paths, is not asked, and neither is a repository on an endpoint without rules.
 func TestR_EP_014_TheExposureIsAskedForTheAddressedRepository(t *testing.T) {

@@ -30071,7 +30071,7 @@
     <unit id="files.delete.confirm">
       <notes>
         <note category="location">src/app/features/packages/conan-delete-act.ts:119</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:927</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:934</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -43070,7 +43070,7 @@
     </unit>
     <unit id="files.file-actions">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:753</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:760</note>
       </notes>
       <segment>
         <source>More actions for this file</source>
@@ -43078,7 +43078,7 @@
     </unit>
     <unit id="files.copy.pending">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:769</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:776</note>
       </notes>
       <segment>
         <source>The operation goes on in the background.</source>
@@ -43086,7 +43086,7 @@
     </unit>
     <unit id="files.moved">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:771</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:778</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> moved to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -43094,7 +43094,7 @@
     </unit>
     <unit id="files.copied">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:774</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:781</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> copied to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -43102,7 +43102,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:784</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:791</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -43110,7 +43110,7 @@
     </unit>
     <unit id="files.delete.folder-many-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:900</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:907</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items.</source>
@@ -43118,7 +43118,7 @@
     </unit>
     <unit id="files.delete.folder-one-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:902</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:909</note>
       </notes>
       <segment>
         <source>The folder holds 1 item.</source>
@@ -43126,7 +43126,7 @@
     </unit>
     <unit id="files.delete.folder-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:903</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:910</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items.</source>
@@ -43134,7 +43134,7 @@
     </unit>
     <unit id="files.delete.mirror">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:920</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:927</note>
       </notes>
       <segment>
         <source>This repository mirrors its upstream: the mirror&apos;s next pass fetches again what it covers. To keep it out, narrow what the mirror covers.</source>
@@ -43142,7 +43142,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:925</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:932</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="shown"/>?</source>
@@ -43150,7 +43150,7 @@
     </unit>
     <unit id="files.delete.mirror-settings">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:930</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:937</note>
       </notes>
       <segment>
         <source>Change what the mirror covers</source>
@@ -43158,8 +43158,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:938</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:948</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:945</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:955</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="shown"/> deleted.</source>
@@ -43167,7 +43167,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:949</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:956</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>
@@ -43329,7 +43329,7 @@
     <unit id="files.details">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-files.ts:120</note>
-        <note category="location">src/app/views/files/file-view.ts:203</note>
+        <note category="location">src/app/views/files/file-view.ts:207</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -102424,10 +102424,18 @@
         <source>The repository is disabled: nobody can download this file until it is enabled again.</source>
       </segment>
     </unit>
+    <unit id="files.claimed-note">
+      <notes>
+        <note category="location">src/app/views/files/file-view.ts:73,74</note>
+      </notes>
+      <segment>
+        <source>This remote serves this file to no client: another repository claims its name. You see it because you manage the remote. Delete it, or have the claim changed.</source>
+      </segment>
+    </unit>
     <unit id="files.download-address">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:75,76</note>
-        <note category="location">src/app/views/files/file-view.ts:373</note>
+        <note category="location">src/app/views/files/file-view.ts:79,80</note>
+        <note category="location">src/app/views/files/file-view.ts:377</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:238,239</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:643</note>
       </notes>
@@ -102437,7 +102445,7 @@
     </unit>
     <unit id="files.fact.size">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:81,82</note>
+        <note category="location">src/app/views/files/file-view.ts:85,86</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -102445,7 +102453,7 @@
     </unit>
     <unit id="files.fact.media">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:83,84</note>
+        <note category="location">src/app/views/files/file-view.ts:87,88</note>
       </notes>
       <segment>
         <source>Media type</source>
@@ -102453,7 +102461,7 @@
     </unit>
     <unit id="files.fact.created">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:91,93</note>
+        <note category="location">src/app/views/files/file-view.ts:95,97</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -102461,8 +102469,8 @@
     </unit>
     <unit id="files.by">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:95</note>
-        <note category="location">src/app/views/files/file-view.ts:102</note>
+        <note category="location">src/app/views/files/file-view.ts:99</note>
+        <note category="location">src/app/views/files/file-view.ts:106</note>
       </notes>
       <segment>
         <source>by</source>
@@ -102470,7 +102478,7 @@
     </unit>
     <unit id="files.fact.modified">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:98,100</note>
+        <note category="location">src/app/views/files/file-view.ts:102,104</note>
       </notes>
       <segment>
         <source>Last changed</source>
@@ -102478,7 +102486,7 @@
     </unit>
     <unit id="files.fact.version">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:107,108</note>
+        <note category="location">src/app/views/files/file-view.ts:111,112</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -102486,7 +102494,7 @@
     </unit>
     <unit id="files.fact.content">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:113,115</note>
+        <note category="location">src/app/views/files/file-view.ts:117,119</note>
       </notes>
       <segment>
         <source>Content</source>
@@ -102494,7 +102502,7 @@
     </unit>
     <unit id="files.content.missing">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:117,118</note>
+        <note category="location">src/app/views/files/file-view.ts:121,122</note>
       </notes>
       <segment>
         <source>The stored content is missing.</source>
@@ -102502,7 +102510,7 @@
     </unit>
     <unit id="files.content.corrupt">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:119,121</note>
+        <note category="location">src/app/views/files/file-view.ts:123,125</note>
       </notes>
       <segment>
         <source>The stored content failed its checksum.</source>
@@ -102510,7 +102518,7 @@
     </unit>
     <unit id="files.fact.malware">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:125,126</note>
+        <note category="location">src/app/views/files/file-view.ts:129,130</note>
       </notes>
       <segment>
         <source>Malware scan</source>
@@ -102518,7 +102526,7 @@
     </unit>
     <unit id="files.fact.signature">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:130,131</note>
+        <note category="location">src/app/views/files/file-view.ts:134,135</note>
       </notes>
       <segment>
         <source>Signature</source>
@@ -102526,7 +102534,7 @@
     </unit>
     <unit id="sig.gate.refused-here">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:138,139</note>
+        <note category="location">src/app/views/files/file-view.ts:142,143</note>
         <note category="location">src/app/views/packages/package-version-view.html:670,671</note>
         <note category="location">src/app/views/packages/package-version-view.html:738,739</note>
         <note category="location">src/app/views/packages/package-version-view.html:798,799</note>
@@ -102542,8 +102550,8 @@
     </unit>
     <unit id="files.signatures.loading">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:153,155</note>
-        <note category="location">src/app/views/files/file-view.ts:193,195</note>
+        <note category="location">src/app/views/files/file-view.ts:157,159</note>
+        <note category="location">src/app/views/files/file-view.ts:197,199</note>
         <note category="location">src/app/views/packages/version-signatures.ts:51,54</note>
       </notes>
       <segment>
@@ -102552,7 +102560,7 @@
     </unit>
     <unit id="files.fact.cleanup">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:160,161</note>
+        <note category="location">src/app/views/files/file-view.ts:164,165</note>
       </notes>
       <segment>
         <source>Cleanup</source>
@@ -102560,7 +102568,7 @@
     </unit>
     <unit id="files.fact.signature-of">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:164,165</note>
+        <note category="location">src/app/views/files/file-view.ts:168,169</note>
       </notes>
       <segment>
         <source>Signature of</source>
@@ -102568,7 +102576,7 @@
     </unit>
     <unit id="files.signatures">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:175,176</note>
+        <note category="location">src/app/views/files/file-view.ts:179,180</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -102576,7 +102584,7 @@
     </unit>
     <unit id="files.checksums">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:220,221</note>
+        <note category="location">src/app/views/files/file-view.ts:224,225</note>
       </notes>
       <segment>
         <source>Checksums</source>
@@ -102584,7 +102592,7 @@
     </unit>
     <unit id="files.details-hint-checksums">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:268</note>
+        <note category="location">src/app/views/files/file-view.ts:272</note>
       </notes>
       <segment>
         <source>Every checksum of the file.</source>
@@ -102592,7 +102600,7 @@
     </unit>
     <unit id="files.signatures-hint-no-publisher">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:331</note>
+        <note category="location">src/app/views/files/file-view.ts:335</note>
       </notes>
       <segment>
         <source>No signature of the publisher, and where the file came from.</source>
@@ -102600,7 +102608,7 @@
     </unit>
     <unit id="files.signatures-hint">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:332</note>
+        <note category="location">src/app/views/files/file-view.ts:336</note>
       </notes>
       <segment>
         <source>Who signed the file, whether a trust anchor knows the signer, and where the file came from.</source>
@@ -102608,7 +102616,7 @@
     </unit>
     <unit id="files.copy-download-address">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:374</note>
+        <note category="location">src/app/views/files/file-view.ts:378</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:644</note>
       </notes>
       <segment>
@@ -102617,7 +102625,7 @@
     </unit>
     <unit id="files.copy-digest">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:376</note>
+        <note category="location">src/app/views/files/file-view.ts:380</note>
       </notes>
       <segment>
         <source>Copy <ph id="0" equiv="checksum" disp="name"/></source>
@@ -102642,8 +102650,8 @@
     </unit>
     <unit id="files.download">
       <notes>
-        <note category="location">src/app/views/files/files-head.ts:98,99</note>
-        <note category="location">src/app/views/files/files-head.ts:104,105</note>
+        <note category="location">src/app/views/files/files-head.ts:99,100</note>
+        <note category="location">src/app/views/files/files-head.ts:105,106</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -102651,7 +102659,7 @@
     </unit>
     <unit id="files.trail.between">
       <notes>
-        <note category="location">src/app/views/files/files-head.ts:154</note>
+        <note category="location">src/app/views/files/files-head.ts:155</note>
       </notes>
       <segment>
         <source>Show the folders in between</source>
@@ -102659,7 +102667,7 @@
     </unit>
     <unit id="files.copy-path">
       <notes>
-        <note category="location">src/app/views/files/files-head.ts:155</note>
+        <note category="location">src/app/views/files/files-head.ts:156</note>
       </notes>
       <segment>
         <source>Copy path</source>

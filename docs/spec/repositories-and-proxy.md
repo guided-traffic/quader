@@ -1878,7 +1878,8 @@ patterns.
   looking it up as written would miss the claim on its folded form (Q-REPO-123). The same holds for the files the remote stored of the
   name ([Q-REPO-739](#q-repo-739--the-stored-files-of-a-globally-claimed-name-are-served-to-nobody-and-shown-to-who-manages-the-remote)):
   `/files/`, its folder index, the checksum files and a deploy by checksum answer every caller, an administrator included, as if they
-  were not stored; the management item API shows them on the remote itself to a holder of `manage`, so that `delete` can remove them. The
+  were not stored; the management item API shows them on the remote itself to a holder of `manage`, so that `delete` can remove them, and
+  the read of such a file says `notServed: claimed`. The
   package list, a package's pages and the suggestions follow the same rule
   ([Q-REPO-18850](#q-repo-18850--the-package-screens-show-a-claimed-name-of-a-remote-to-who-manages-it-and-where-a-pin-rule-serves-it)), and
   so do the vulnerability findings
@@ -16899,6 +16900,12 @@ where none of them is, the folder is hidden. A folder with a shown file only aft
 answers at its own path; showing a folder nothing was found in would say that something is kept there. A file of no package is asked by
 its routing name ([formats/nuget.md](formats/nuget.md) Q-NUGET-266). **Applied in the spec:** R-REPO-023,
 R-REPO-005.
+
+The file's read says so in `notServed: claimed`, to who manages the remote alone, and its page shows the reason in place of **Download**
+and the address. It speaks of the remote, not of every repository: a virtual repository whose pin rule names the remote still serves the
+file. It does not name the claiming repository, which the reader may not be allowed to read, and a folder's listing does not carry the
+member, which would ask for each name of a page. Code: `KeptByClaim` of [kept.go](../../internal/files/kept.go). Tests:
+`TestR_REPO_023_AFileAClaimKeepsSaysSoToWhoManagesTheRemote`, `TestR_REPO_023_TheReadOfAFileSaysThatAClaimKeepsIt` (unit, milliseconds).
 
 ### Q-REPO-18850 · The package screens show a claimed name of a remote to who manages it, and where a pin rule serves it
 

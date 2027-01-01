@@ -98,6 +98,8 @@ flowchart LR
 
 - **The road.** `serves` hands out content or answers a client, so the claim refuses everyone; `shows` is a read of the management API on
   the repository addressed directly. `Hold` answers the error of a missing path for a kept file, because an empty code reads as "served".
+- **The reason.** `getItem` asks `KeptByClaim` of the one file it describes and answers `notServed: claimed` to who manages the remote
+  (Q-REPO-739).
 - **Folders.** A folder of no package above kept files is probed (`emptied`): at most `folderProbe` (200) files, stopping at the first
   shown one, and only while a claim of the format or a withheld file above it can hide something.
 - **Cost.** Nothing is read where nothing can be kept: the three parts load once per request and repository; the exposure asks one

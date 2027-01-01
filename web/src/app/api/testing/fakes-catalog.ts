@@ -1521,6 +1521,8 @@ export interface FakeNode {
   readonly package?: Item['package'];
   /** A cleanup rule's mark of a generic file, in its read and its folder's row (storage.md Q-STOR-798); absent is none. */
   readonly cleanup?: Item['cleanup'];
+  /** Why no client gets the file, as the read of who manages the remote says it (Q-REPO-739); absent is a file that is served. */
+  readonly notServed?: Item['notServed'];
 }
 
 @Injectable()
@@ -1580,6 +1582,7 @@ export class FakeFilesApi extends FilesApi {
             contentUrl: `${repositoryUrl(repository)}/content/${node.path}`,
             ...(node.malware ? { malware: node.malware } : {}),
             ...(node.cleanup ? { cleanup: node.cleanup } : {}),
+            ...(node.notServed ? { notServed: node.notServed } : {}),
           }
         : {
             explicit: true,

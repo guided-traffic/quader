@@ -12,6 +12,7 @@ import { earlierImages, earlierImagesAll, earlierImagesBlock, earlierImagesNone 
 import { ociKinds, wasmFacts } from './oci-kinds';
 import { chartProvenance } from './oci-kinds';
 import {
+  cachedSources,
   Kind,
   kinds,
   ansibleNotesPackage,
@@ -6838,6 +6839,18 @@ async function* disabledFile(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * A remote's stored file whose name another repository claims, as who manages the remote reads it (Q-REPO-739), answered in the browser:
+ * the reason in place of the address, no **Download**, and **Delete**.
+ */
+async function* claimedFile(page: Page): AsyncGenerator<string> {
+  const item = `**/api/v1/projects/${mainProject}/repositories/${cachedSources.npmCache}/items?**`;
+  await reloadWith<'Item'>(page, item, { notServed: 'claimed' });
+  await expect(page.locator('main [data-testid="file-claimed"]')).toBeVisible();
+  yield '';
+  await page.unroute(item);
+}
+
+/**
  * A version that no repository serves (Q-UI-965): every repository that holds it is disabled, or virtual and reaching it only through
  * a disabled member, as the details' `available` says (R-API-029), answered in the browser. The install panel offers no command and
  * names the disabled repository; the **Files** tab offers no **Download** and has no column for it.
@@ -8683,6 +8696,7 @@ export const screens: readonly Screen[] = [
   { id: 'files-file-long', path: `${P}/repositories/assets/files/${deepFolder}/sprite-with-every-icon-of-the-design-system-for-the-customer-portal.svg`, kinds: ['plain'] },
   { id: 'files-npm', path: `${P}/repositories/npm-internal/files/@acme/ui-kit/-`, kinds: all },
   // An npm version's file with its Download and its acts, in German too: the longest labels of the row (FU-7's leftover).
+  { id: 'files-file-claimed', path: `${P}/repositories/${cachedSources.npmCache}/files/${cachedNpm.name}/-/${cachedNpm.name}-${cachedNpm.version}.tgz`, kinds: ['power'], walk: claimedFile, only: narrowAndWide, de: true },
   { id: 'files-npm-file', path: `${P}/repositories/npm-internal/files/@acme/ui-kit/-/ui-kit-1.1.0.tgz`, kinds: owners, de: true },
   { id: 'files-oci', path: `${P}/repositories/images/files`, kinds: ['plain'] },
   // A file of a system repository (R-UI-193): what only an administrator reaches.

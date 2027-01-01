@@ -189,12 +189,12 @@ export class RepositoryFile {
   protected readonly curl = computed(() => `quader_curl --fail ${shellQuote(this.item().itemUrl)}`);
   /** A file of a system repository: its downloads answer 404, so there is no download with curl (Q-UI-898). */
   private readonly system = systemClosed(() => this.item().repository);
-  /** The download with curl; none for a file of a system repository, which answers it 404 (Q-UI-898). */
+  /** The download with curl; none for a file of a system repository or one a claim keeps, which answer it 404 (Q-UI-898, Q-REPO-739). */
   protected readonly downloadCurl = computed(() => {
     const url = this.item().downloadUrl;
     // A generic file's download commands are the panel of Download, the server's for every client (R-GENERIC-017).
     if (this.format() === 'generic') return '';
-    return url && !this.system() && !this.disabled()
+    return url && !this.item().notServed && !this.system() && !this.disabled()
       ? `quader_curl --fail --location --output ${shellQuote(savedName(this.name()))} ${shellQuote(url)}`
       : '';
   });

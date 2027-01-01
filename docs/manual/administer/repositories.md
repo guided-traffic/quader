@@ -84,9 +84,9 @@ A public package could replace an internal namesake.
 
 | Defence | What it does |
 |---|---|
-| Namespace claim of a local repository | A claimed name resolves only from the claimant: in the virtual repositories containing it, or format-wide and refused at its remotes, whose stored copies only their managers see |
+| Namespace claim of a local repository | A claimed name resolves only from the claimant: in virtual repositories containing it, or format-wide and refused at its remotes, whose stored copies only their managers see, with the reason |
 | Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`), also of one held as fetched copies. Any change that shadows (claim removal, delete, Debian suite, RPM path) lists names first, audited, also those [not checked](../operate/limitations.md#remote-repositories-and-bastions) |
-| Pin rule of a virtual repository | Names come only from the listed members |
+| Pin rule of a virtual repository | Names come only from listed members |
 
 A claim or pin rule on `nginx` or `library/nginx` covers both only for Docker Hub members.
 

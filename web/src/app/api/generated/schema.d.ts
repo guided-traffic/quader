@@ -22026,6 +22026,12 @@ export interface components {
              *     and at a copy (Q-CUR-344, Q-CUR-93310).
              */
             upstreamUrl: string | null;
+            /**
+             * @description Why the remote serves the file to no client although it is stored: `claimed`, a global claim of another repository covers its
+             *     name (R-REPO-023, Q-REPO-739). Present for a file of a remote addressed directly, to who manages it; absent for every other file.
+             * @enum {string}
+             */
+            notServed?: "claimed";
             /** @description Files only, on the endpoint that serves files; absent where the caller is told of none (endpoints.md Q-EP-65420). */
             downloadUrl?: string;
             /** @description Files only. The relative URL of the content route of the file (`/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}`), which the session cookie authenticates on the role `api`; the UI's downloads use it (R-API-025, Q-UI-106). */

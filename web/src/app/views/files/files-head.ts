@@ -74,8 +74,9 @@ import { HashDetails, checksumsOf } from '../../shared/ui/hash-details';
         <div class="file-actions">
           <!-- A file the malware scan's gate or the repository's signature gate refuses here offers no download: the fact Malware
                scan or Signature says why (Q-UI-882, R-SIG-074). Nor does a file of a system repository, whose downloads by path answer
-               404 to every caller, nor a file of a disabled repository; the file's view says why (Q-UI-898, Q-UI-899, Q-UI-965). -->
-          @if (it.contentUrl && it.malware?.refused !== true && it.signatures?.refused !== true && !closed()) {
+               404 to every caller, nor a file of a disabled repository, nor one a claim keeps from every client; the file's view
+               says why (Q-UI-898, Q-UI-899, Q-UI-965, Q-REPO-739). -->
+          @if (it.contentUrl && !it.notServed && it.malware?.refused !== true && it.signatures?.refused !== true && !closed()) {
             @if (generic()) {
               <!-- Download in the browser is the main act; the chevron opens the address and the clients' commands, each with the
                    check of the download as its second line (R-GENERIC-017, Q-UI-1330). A refused file has neither: the commands

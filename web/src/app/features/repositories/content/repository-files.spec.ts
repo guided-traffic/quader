@@ -485,6 +485,30 @@ describe('The files of a repository', () => {
     }
   });
 
+  it('R-REPO-023 R-UI-010 a file that a claim keeps from every client says so to who manages the remote, and offers Delete alone', async () => {
+    const path = '@team-a/ui/-/ui-1.4.0.tgz';
+    for (const notServed of ['claimed', undefined] as const) {
+      const { root, fixture } = await open('npm-local', path, (files) => files.tree.set('web/npm-local', [{ path, kind: 'file', size: 4096, notServed }]));
+      const note = root.querySelector('[data-testid="file-claimed"]');
+      const acts = text(root.querySelector('.file-actions')!);
+      expect(acts).toContain('Delete');
+      expect(acts.includes('Download')).toBe(!notServed);
+      expect(root.querySelector('.file-address') !== null).toBe(!notServed);
+      expect(root.querySelector('[data-testid="file-acts"]') !== null).toBe(!notServed);
+      root.querySelector<HTMLButtonElement>('quader-disclosure.details button[aria-expanded="false"]')?.click();
+      await settle(fixture);
+      expect([...root.querySelectorAll('pre.code-block')].filter((e) => e.textContent?.includes('--output'))).toHaveLength(notServed ? 0 : 1);
+      if (!notServed) {
+        expect(note).toBeNull();
+        continue;
+      }
+      expect(text(note!)).toBe(
+        'This remote serves this file to no client: another repository claims its name. You see it because you manage the remote. Delete it, or have the claim changed.',
+      );
+      await expectAccessible(root);
+    }
+  });
+
   it('R-UI-010 R-UI-193 a folder of a disabled repository offers no file address to copy, and has no column for it', async () => {
     const { root } = await open('generic-local', undefined, (_, catalog) => {
       catalog.repositories = catalog.repositories.map((r) => (r.key === 'generic-local' ? { ...r, disabled: true } : r));

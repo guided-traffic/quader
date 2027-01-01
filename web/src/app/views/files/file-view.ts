@@ -67,6 +67,10 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
       } @else if (disabled()) {
         <!-- A disabled repository answers every download 404 (R-REPO-005): no address, no Download, one sentence (Q-UI-965). -->
         <p class="content-note system-note" data-testid="file-disabled" i18n="@@files.disabled-note">The repository is disabled: nobody can download this file until it is enabled again.</p>
+      } @else if (it.notServed === 'claimed') {
+        <!-- A claim keeps the file from every client of the remote, and who manages it is the one reader it is shown to (Q-REPO-739): no
+             address, no Download, the reason and what helps. -->
+        <p class="content-note system-note" data-testid="file-claimed" i18n="@@files.claimed-note">This remote serves this file to no client: another repository claims its name. You see it because you manage the remote. Delete it, or have the claim changed.</p>
       } @else if ((format() !== 'generic' || refused()) && it.downloadUrl; as url) {
         <!-- A generic file's address stands in the panel of Download, beside its clients' commands (R-GENERIC-017, Q-UI-1331); a
              package format's raw file has no clients of its own for a path, and a refused file no Download, so its address stays
