@@ -4590,7 +4590,7 @@ the repository pins one Node (`web/.nvmrc`).
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The host's npm | Run `npm install --package-lock-only` locally | No container | Differs per machine; contradicts one version per tool |
-| (b) The npm bundled in the pinned Node image, in a container, against the stub in a container | `tools/versions.env` pins `E2E_CLIENTS_NODE_IMAGE` by digest, with a tag equal to `web/.nvmrc`; a script resolves with `--package-lock-only --ignore-scripts` on a throwaway Docker network and CA; a Go test checks the committed lockfile against the corpus without Node | One writer, pinned once; reproducible on any machine with Docker; offline | Needs Docker for regeneration |
+| (b) The npm bundled in the pinned Node image, in a container, against the stub in a container | `tools/versions.env` pins `NODE_BUILD_IMAGE` by digest, with a tag equal to `web/.nvmrc`; a script resolves with `--package-lock-only --ignore-scripts` on a throwaway Docker network and CA; a Go test checks the committed lockfile against the corpus without Node | One writer, pinned once; reproducible on any machine with Docker; offline | Needs Docker for regeneration |
 | (c) A separately pinned npm installed into the image | Install an exact npm version at run time | Independent of the Node image's bundled npm | A second pin for the same tool family and a network fetch at generation time |
 
 **Choice:** (b). The script `perf/npm/reference.sh` refuses an image whose Node version differs

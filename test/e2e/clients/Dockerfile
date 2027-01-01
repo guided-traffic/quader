@@ -4,7 +4,7 @@
 # deploy/dev/e2e.sh. Not baked in: the dev CA (the pod mounts it, NODE_EXTRA_CA_CERTS names it) and any
 # credential.
 #
-#   NODE_IMAGE  E2E_CLIENTS_NODE_IMAGE of tools/versions.env (the tag is web/.nvmrc; make versions-check)
+#   NODE_IMAGE  NODE_BUILD_IMAGE of tools/versions.env, which builds the user interface too (the tag is web/.nvmrc; make versions-check)
 #   CURL_VERSION, JQ_VERSION   E2E_CLIENTS_CURL_VERSION, E2E_CLIENTS_JQ_VERSION: the exact apt versions of the two tools the
 #               exchange step of the reference pipeline (R-CI-028) runs
 #   --build-context fwd=<dir>   a directory with the static forwarder fwd-linux-<arch> (build.sh builds it)

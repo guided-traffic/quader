@@ -151,7 +151,7 @@ make npm-reference          # builds the stub image, resolves, overwrites the tw
 ```
 
 It needs Docker and Go, not a cluster and not the internet: the script starts the stub image on a throwaway Docker
-network with a throwaway CA and runs `npm` from `E2E_CLIENTS_NODE_IMAGE` ([tools/versions.env](../tools/versions.env),
+network with a throwaway CA and runs `npm` from `NODE_BUILD_IMAGE` ([tools/versions.env](../tools/versions.env),
 the Node of `web/.nvmrc`; the script refuses an image whose version differs) with the stub as its registry.
 The writer is therefore always that image's npm (11.21.3 at Node 26.14.0), never a host npm.
 

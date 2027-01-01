@@ -10,7 +10,7 @@
 #   forwarder  no: the images do not carry test/e2e/clients/fwd, so a change of the forwarder does not rebuild them
 npm          dir        test/e2e/clients
 npm          images     quader-e2e-clients
-npm          pins       E2E_CLIENTS_NODE_IMAGE E2E_CLIENTS_CURL_VERSION E2E_CLIENTS_JQ_VERSION
+npm          pins       NODE_BUILD_IMAGE E2E_CLIENTS_CURL_VERSION E2E_CLIENTS_JQ_VERSION
 npm          scripts    apt-install.sh fetch.sh
 
 nuget        dir        test/e2e/nugetclients

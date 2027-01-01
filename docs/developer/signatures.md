@@ -807,7 +807,7 @@ adds no test: nothing here runs in seconds. The defects it found are listed at t
 - **The token:** a user with the binding `admin` and a personal access token inserted the way `testenv.Stack.Token` writes one, with
   `admin: true` in its scope (without it the token has the user's rights without the administrator's).
 - **The clients** ran in containers and reached Quader as `host.docker.internal`: Debian 13 with cosign, notation, crane, gpg and curl;
-  the pinned images of the end-to-end sets for npm (`E2E_CLIENTS_NODE_IMAGE`), the .NET SDK (`E2E_NUGETCLIENTS_SDK_IMAGE`), Docker
+  the pinned images of the end-to-end sets for npm (`NODE_BUILD_IMAGE`), the .NET SDK (`E2E_NUGETCLIENTS_SDK_IMAGE`), Docker
   (`E2E_OCICLIENTS_DOCKER_IMAGE`, Docker in Docker with Quader's CA under `/etc/docker/certs.d/host.docker.internal:27443/ca.crt`), Ansible
   (`E2E_ANSIBLECLIENTS_CORE221_IMAGE` with `pip install ansible-core==2.21.6`) and apt (`E2E_APTCLIENTS_DEBIAN13_IMAGE`).
 - **Kubernetes:** a kind cluster of one node (`DEV_KIND_NODE_IMAGE`) with a kubeconfig file of its own, whose containerd reads

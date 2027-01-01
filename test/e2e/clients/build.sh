@@ -12,7 +12,7 @@ set -euo pipefail
 
 image="${1:-quader-e2e-clients:$DEV_TAG}"
 arch="${QUADER_E2E_CLIENTS_ARCH:-$(arch)}"
-for v in E2E_CLIENTS_NODE_IMAGE E2E_CLIENTS_CURL_VERSION E2E_CLIENTS_JQ_VERSION; do
+for v in NODE_BUILD_IMAGE E2E_CLIENTS_CURL_VERSION E2E_CLIENTS_JQ_VERSION; do
   [ -n "${!v:-}" ] || die "$v is not set in tools/versions.env"
 done
 command -v docker >/dev/null 2>&1 || die "docker is required"
@@ -22,9 +22,9 @@ trap 'rm -rf "$build"' EXIT
 log "building the forwarder for linux/$arch"
 (cd "$REPO_ROOT" && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -o "$build/fwd-linux-$arch" ./test/e2e/clients/fwd)
 image_ci_context "$build/ci"
-log "building $image on $E2E_CLIENTS_NODE_IMAGE"
+log "building $image on $NODE_BUILD_IMAGE"
 docker buildx build --load --label quader.build=e2e-image --platform "linux/$arch" \
-  --build-arg NODE_IMAGE="$E2E_CLIENTS_NODE_IMAGE" \
+  --build-arg NODE_IMAGE="$NODE_BUILD_IMAGE" \
   --build-arg CURL_VERSION="$E2E_CLIENTS_CURL_VERSION" --build-arg JQ_VERSION="$E2E_CLIENTS_JQ_VERSION" --build-context "fwd=$build" --build-context "ci=$build/ci" \
   -f "$REPO_ROOT/test/e2e/clients/Dockerfile" -t "$image" "$REPO_ROOT/test/e2e/clients"
 # The images the tags named before are untagged now; the label (the Makefile's E2E_IMAGE_BUILD_LABEL) keeps the prune to them.

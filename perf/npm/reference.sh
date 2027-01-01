@@ -4,7 +4,7 @@
 # against the corpus without Docker (Q-ARCH-1107).
 #
 # package.json comes from the synthetic corpus (npmstub reference). The lockfile is resolved by the npm
-# bundled in the pinned Node image (E2E_CLIENTS_NODE_IMAGE in tools/versions.env) against the counting
+# bundled in the pinned Node image (NODE_BUILD_IMAGE in tools/versions.env) against the counting
 # test upstream (image NPM_STUB_IMAGE, `make npm-stub-image`), which runs on a throwaway Docker network
 # behind a throwaway CA. `--package-lock-only --ignore-scripts` resolves without installing anything. The
 # stub writes the tarball addresses of the dev profile's npm-all repository into its documents
@@ -24,8 +24,8 @@ command -v docker >/dev/null 2>&1 || { echo "reference.sh: docker is required" >
 
 # One Node: the image tag carries web/.nvmrc's version.
 nvmrc="$(tr -d '[:space:]' < "$repo/web/.nvmrc")"
-tag="${E2E_CLIENTS_NODE_IMAGE#*:}"; tag="${tag%%@*}"
-[ "${tag%%-*}" = "$nvmrc" ] || { echo "reference.sh: E2E_CLIENTS_NODE_IMAGE has Node ${tag%%-*}, web/.nvmrc pins $nvmrc" >&2; exit 1; }
+tag="${NODE_BUILD_IMAGE#*:}"; tag="${tag%%@*}"
+[ "${tag%%-*}" = "$nvmrc" ] || { echo "reference.sh: NODE_BUILD_IMAGE has Node ${tag%%-*}, web/.nvmrc pins $nvmrc" >&2; exit 1; }
 
 ref="$repo/perf/npm/reference"
 work="$repo/.out/npm-reference"
@@ -50,7 +50,7 @@ done
 [ -s "$work/ca/ca.crt" ] || { docker logs "$stub" >&2; echo "reference.sh: the stub did not start" >&2; exit 1; }
 
 docker run --rm --network "$net" --user "$(id -u):$(id -g)" -e HOME=/tmp -e NODE_EXTRA_CA_CERTS=/ca/ca.crt \
-  -v "$work/ca:/ca:ro" -v "$work/project:/project" -w /project "$E2E_CLIENTS_NODE_IMAGE" \
+  -v "$work/ca:/ca:ro" -v "$work/project:/project" -w /project "$NODE_BUILD_IMAGE" \
   sh -c 'echo "npm $(npm --version) on Node $(node --version)" && npm install --package-lock-only --ignore-scripts --no-audit --no-fund --no-update-notifier --loglevel=error --cache /tmp/npm-cache --registry https://npmstub:8443/'
 
 mkdir -p "$ref"

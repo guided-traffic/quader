@@ -37,7 +37,7 @@ func tiedSets(t *testing.T, pins []renovatePin) []tiedPins {
 	node := renovateUpdate{manager: "nvm", datasource: "node-version", file: "web/.nvmrc", name: "node", current: "26.0.0"}
 	sets := []tiedPins{
 		{"Go version", pinned("go.mod", "GO_BUILD_IMAGE")},
-		{"Node.js", append(pinned("NODE_BUILD_IMAGE", "E2E_CLIENTS_NODE_IMAGE"), node)},
+		{"Node.js", append(pinned("NODE_BUILD_IMAGE"), node)},
 		{"syft and grype", append(pinned("SYFT_VERSION", "SYFT_IMAGE"), module("cmd/quader-grype/go.mod", "github.com/anchore/syft"))},
 		{"PostgreSQL", pinned("INTEGRATION_POSTGRES_IMAGE", "DEV_CNPG_POSTGRES_IMAGE")},
 		{".NET SDK (NuGet tests)", pinned("NUGETVECTORS_SDK_IMAGE", "E2E_NUGETCLIENTS_SDK_IMAGE")},

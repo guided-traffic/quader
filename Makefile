@@ -709,7 +709,7 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	tools/sbom-generator/check-pins.sh || fail=1; \
 	tools/check-server-pins.sh || fail=1; \
 	tools/check-docs-search-pins.sh || fail=1; \
-	node test/e2e/clients/check-pins.mjs "$(NODE_VERSION)" "$(E2E_CLIENTS_NODE_IMAGE)" "$(E2E_CLIENTS_CURL_VERSION)" "$(E2E_CLIENTS_JQ_VERSION)" || fail=1; \
+	node test/e2e/clients/check-pins.mjs "$(E2E_CLIENTS_CURL_VERSION)" "$(E2E_CLIENTS_JQ_VERSION)" || fail=1; \
 	node test/e2e/nugetclients/check-pins.mjs "$(E2E_NUGETCLIENTS_SDK_IMAGE)" "$(NUGETVECTORS_SDK_IMAGE)" "$(E2E_NUGETCLIENTS_MONO_VERSION)" "$(E2E_NUGETCLIENTS_NUGET_EXE_VERSION)" "$(E2E_NUGETCLIENTS_NUGET_EXE_SHA256)" "$(E2E_NUGETCLIENTS_JQ_VERSION)" "$(E2E_NUGETCLIENTS_SDK8_IMAGE)" "$(E2E_NUGETCLIENTS_SDK9_IMAGE)" "$(E2E_NUGETCLIENTS_DOTNET_SYMBOL_VERSION)" "$(E2E_NUGETCLIENTS_DOTNET_SYMBOL_SHA256)" || fail=1; \
 	node test/e2e/ociclients/check-pins.mjs "$(E2E_OCICLIENTS_DOCKER_IMAGE)" "$(E2E_OCICLIENTS_PODMAN_IMAGE)" "$(E2E_OCICLIENTS_COSIGN_IMAGE)" "$(E2E_OCICLIENTS_DMR_VERSION)" "$(E2E_OCICLIENTS_DMR_SUM)" || fail=1; \
 	node test/e2e/aptclients/check-pins.mjs "$(E2E_APTCLIENTS_DEBIAN13_IMAGE)" "$(E2E_APTCLIENTS_DEBIAN12_IMAGE)" "$(E2E_APTCLIENTS_UBUNTU2404_IMAGE)" "$(E2E_APTCLIENTS_UBUNTU2204_IMAGE)" || fail=1; \

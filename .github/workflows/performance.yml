@@ -4080,7 +4080,7 @@ jobs:
         run: |
           set -euo pipefail
           [ "$(uname -m)" = "x86_64" ] || { echo "::error::the dev profile needs an amd64 runner (or qemu), got $(uname -m)"; exit 1; }
-          echo "kind $KIND_VERSION, kubectl $KUBECTL_VERSION, helm $HELM_VERSION, clients Node image $E2E_CLIENTS_NODE_IMAGE, NuGet SDK $E2E_NUGETCLIENTS_SDK_IMAGE"
+          echo "kind $KIND_VERSION, kubectl $KUBECTL_VERSION, helm $HELM_VERSION, Node image $NODE_BUILD_IMAGE, NuGet SDK $E2E_NUGETCLIENTS_SDK_IMAGE"
           kind version
           kubectl version --client
           helm version --short

@@ -3609,7 +3609,7 @@ sessions' runs) [V] unless marked [I].
 | Unit, `internal/formats/vsx` | six `TestR_VSX_010_*` and `TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAsTheGallerys` against the in-memory twin; the kit gains 15 content cases, three documents and a listing of the delivery fixture, the same three in the held case | each under 0.01 s, the kit 0.47 s (0.23 s to 0.29 s before); the package 0.7 s, with race and coverage 11.9 s (8.0 s in §105, a run beside other sessions) [V] | `.vsix` files of a few hundred bytes from `vsxtest`; the rows of three versions built in the test | the job `unit tests`: about 1 s [I] |
 | Integration, `test/integration/vsxremote` | `TestR_VSX_010_TheRESTAPIAnswersAsTheiaAndOvsxAsk` (four cases); `TestR_VSX_002_And_R_VSX_011_*` asks four refusals in place of three `404`s | 2.6 s and 3.5 s in two runs, of which about 1 s starts the stack in process; the package 15.6 s [V] | the counting stub: three versions of one extension, a README of 8 bytes; a remote of a repository of the same stack through an `httptest` forwarder; no request to open-vsx.org | the job `integration`: about 3 s [I] |
 
-ovsx ran once and is no test: ovsx 1.5.0 in the pinned image `E2E_CLIENTS_NODE_IMAGE` fetched the newest version, a pinned one and one
+ovsx ran once and is no test: ovsx 1.5.0 in the pinned image `NODE_BUILD_IMAGE` fetched the newest version, a pinned one and one
 target platform against a stack of its own, each `.vsix` byte-equal to the stub's (the section of [vsx.md](vsx.md) on Open VSX's read API).
 No e2e leg, no client image, no render. With 25 formats the cost stays the format's own.
 
@@ -13654,3 +13654,14 @@ Measured on the development machine (`darwin/arm64`) under the load of other run
 
 The end-to-end legs gain nothing: a trace without the DOM's snapshots and the requests is smaller than one with them. With 25 formats the
 same: the journeys of every format take their configuration and their sign-in from one place.
+
+## 874. What the check of the image pins adds (SRF-NODEPINONE-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestAnImageHasOnePin` | under 0.01 s | `tools/versions.env` | none measurable |
+
+With 25 formats the same: one file is read once. The image of the npm clients is named by its pins, so the leg `e2e (npm)` builds it anew
+once.

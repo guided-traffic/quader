@@ -538,7 +538,7 @@ func TestClientImagesALegBuildsWhatTheCacheHasLost(t *testing.T) {
 	t.Parallel()
 	root := clientTree(t)
 	absent := filepath.Join(t.TempDir(), "absent.tar")
-	base := pinValue(t, "E2E_CLIENTS_NODE_IMAGE")
+	base := pinValue(t, "NODE_BUILD_IMAGE")
 	r := runClientImages(t, root, nil, "load", "npm", absent, absent+".failure")
 	want := []string{"docker pull --quiet " + base, "build.sh"}
 	if r.status != 0 || strings.Join(r.calls, "|") != strings.Join(want, "|") {
@@ -596,7 +596,7 @@ func TestClientImagesAFailedBuildNamesTheFetch(t *testing.T) {
 			"fetch: npm ci of the npm clients (registry.npmjs.org) failed in 3 attempts of at most 180 s each (1: no end within 180 s; 2: exit 1; 3: exit 1)",
 		},
 		{"a build that names no fetch", []string{"STUB_BUILD=2"}, "the build failed with exit 2 and named no fetch; its output is above"},
-		{"a base image's pull", []string{"STUB_PULL=1"}, "fetch: the pull of the base image " + pinValue(t, "E2E_CLIENTS_NODE_IMAGE") + " failed in 3 attempts of at most 180 s each (1: exit 1; 2: exit 1; 3: exit 1)"},
+		{"a base image's pull", []string{"STUB_PULL=1"}, "fetch: the pull of the base image " + pinValue(t, "NODE_BUILD_IMAGE") + " failed in 3 attempts of at most 180 s each (1: exit 1; 2: exit 1; 3: exit 1)"},
 		{"the save", []string{"STUB_SAVE=1"}, ""},
 	}
 	for _, c := range cases {

@@ -1476,9 +1476,9 @@ test/e2e/clients/
   check-pins.mjs       what make versions-check verifies about all of the above
 ```
 
-- **The pins live once.** The versions are `package.json` and its lockfile; the Node.js image is
-  `E2E_CLIENTS_NODE_IMAGE` in [tools/versions.env](../../tools/versions.env), a digest-pinned tag that starts with the
-  version of `web/.nvmrc`. `make versions-check` runs `check-pins.mjs`: the tag follows `web/.nvmrc`, every alias is
+- **The pins live once.** The versions are `package.json` and its lockfile. The clients' image is built on the Node.js image that builds
+  the user interface (`NODE_BUILD_IMAGE` in [tools/versions.env](../../tools/versions.env)), whose tag `make versions-check` holds to
+  `web/.nvmrc`. The same target runs `check-pins.mjs`: every alias is
   `npm:<package>@x.y.z` (no range), the lockfile resolves each alias to exactly that package and version, and every
   alias has a wrapper and every wrapper a pin. Renovate groups the aliases as "npm clients" and opens no major for them
   ([renovate.json](../../renovate.json)); changing the rows is an edit of the spec table and of `package.json`.
@@ -6134,7 +6134,7 @@ name it: `QUADER_E2E_RUN='^TestOCI_R_STOR_071_ClientsCheckALink$' make e2e SET=o
   assertion on `replicas`. Names carry `unique(...)`. Selectors are roles and labels, scoped (`getByRole('dialog')`,
   `getByRole('group', { name })`), because the page behind a dialog keeps its fields.
 - **A new client row.** Edit the table of R-NPM-045, add the alias to `test/e2e/clients/package.json`, regenerate the
-  lockfile with the pinned Node image (`docker run --rm -v "$PWD/test/e2e/clients:/w" -w /w <E2E_CLIENTS_NODE_IMAGE>
+  lockfile with the pinned Node image (`docker run --rm -v "$PWD/test/e2e/clients:/w" -w /w <NODE_BUILD_IMAGE>
   npm install --package-lock-only --ignore-scripts`), add `bin/<alias>`, add it to `npmGateRows`, run `make versions-check`
   and `make npm-clients-image`.
 - **A new e2e check.** Put it in the file of its exit criterion, name the subtest `R-… E0.x …`, and fail
