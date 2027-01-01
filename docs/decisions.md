@@ -17908,6 +17908,29 @@ which documents a remote stores: it would renew indexes outside the question's s
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048; [architecture.md](spec/architecture.md) R-ARCH-008,
 R-ARCH-009, R-ARCH-010, R-ARCH-025.
 
+### ADR-954 · A question for a name can ask for the rows there are alone
+
+**Status:** Decided by the development agent on 2027-01-01, building package SRF-SHADOWSCOPEWIDEN-1
+([Q-REPO-205360](spec/repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)); it stands
+until the owner objects. An addition: `ContractVersion` stays 44.
+
+**Context.** A virtual repository that serves more of its remote members asks which of the local names a remote member serves now and did not
+serve before. The answer for the scope before the change comes from what is stored. `NameServer.ServesName` has a fetch or a parse queued for
+every index of the scope that is unread, also for an offline remote, and would do so for a scope that is given up.
+
+**Decision.** `NameQuery` has the field `StoredOnly`: the format answers from the rows there are and queues no fill, no parse and no renewal.
+The host takes only `Served` from the answer. The catalogue has the fact `Facts.NameScope`, the settings by which a virtual repository of the
+format serves its remote members, with `Entry.ScopeOf`, which reads them with their defaults, and `Scope`.
+
+**Consequences.** CRAN, Debian, Helm and RPM ask for the field before they queue; apk and Conda queue nothing. Kit check 42 asks a remote
+that has read nothing twice, and fails a format that queues for the second question. `internal/formats/testdata/contract.txt` records the names.
+
+**Alternatives considered.** A method of its own beside `ServesName`: a second reading of the same rows in every format. The host recording
+what a format queues, to drop it: the ports queue in their own transactions.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048; [architecture.md](spec/architecture.md) R-ARCH-008,
+R-ARCH-009, R-ARCH-010, R-ARCH-025.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -23710,10 +23733,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-456 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+457 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 456 questions</summary>
+<summary>Q-REPO: 457 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24173,6 +24196,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-179180](spec/repositories-and-proxy.md#q-repo-179180--a-batch-is-evaluated-whole-before-it-asks-a-remote-member-and-asks-once) | A batch is evaluated whole before it asks a remote member, and asks once | Decided by the development agent on 2026-12-31 (package SRF-SHADOWBATCHROUNDS-1) | (a) A run evaluates every entry and collects the questions; what it answers is decided at its end | — |
 | [Q-REPO-192010](spec/repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served) | The check renews a stored index before it answers "not served" | Decided by the development agent on 2026-12-31 (package SRF-SHADOWINDEXAGE-1) | — | [ADR-953](#adr-953--a-name-server-names-the-documents-its-answer-rests-on) |
 | [Q-REPO-192540](spec/repositories-and-proxy.md#q-repo-192540--an-answer-to-the-settings-before-a-change-is-not-stored-for-the-shadowing-check) | An answer to the settings before a change is not stored for the shadowing check | Decided by the development agent on 2027-01-01 (package SRF-FETCHACROSSCHANGE-1) | (a) The fill, the renewal and a `404` of a format with a `NameServer` compare the configuration version their request was built from with the repository's, under the lock Q-REPO-85600 shares; an older one is refused while an invalidation of all the repository stores is on record | — |
+| [Q-REPO-205360](spec/repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first) | A virtual repository that serves more of its remote members asks first | Decided by the development agent on 2027-01-01 (package SRF-SHADOWSCOPEWIDEN-1) | — | [ADR-954](#adr-954--a-question-for-a-name-can-ask-for-the-rows-there-are-alone) |
 
 </details>
 

@@ -43,7 +43,10 @@ type shadowQuestion struct {
 	docPath string
 	// scope is the candidate's (repository.ShadowCandidate.Scope).
 	scope string
-	keys  []repository.ShadowKey
+	// former is the virtual repository as it was before a change that widens its scope, with that scope (repository.ShadowCandidate.Former);
+	// without one its Scope is "".
+	former repository.FormerScope
+	keys   []repository.ShadowKey
 	// locals are the local members of the virtual repository that hold the name.
 	locals []repository.Repository
 	// answer is 0 while the question is open.
@@ -68,7 +71,8 @@ type shadowTask struct {
 // once, and the asking ends at end (Q-REPO-45760). A question beyond a count and a replica without the remote engine answer
 // ShadowUnchecked, an undetermined probe ShadowLate or ShadowFailed by its reason. One without an answer at end is ShadowLate where a
 // remote member was waited for on its account, ShadowUnsettled where the index a job reads was, ShadowUnread where nothing got to it; the end of ctx itself fails the check. A probe stores nothing; an index set that is found is
-// stored through the remote member, as at a publish.
+// stored through the remote member, as at a publish. A name served where the change widens the scope of the virtual repository is looked up
+// in the scope before it (dropFormer), which is no probe and counts among no bound but the end.
 func (r *Resolver) ShadowAnswers(ctx context.Context, cands []repository.ShadowCandidate, end time.Time) (map[repository.ShadowKey]repository.ShadowAnswer, error) {
 	since := time.Now()
 	asking, stop := askUntil(ctx, end)
@@ -77,6 +81,9 @@ func (r *Resolver) ShadowAnswers(ctx context.Context, cands []repository.ShadowC
 	open, err := r.askStored(asking, qs)
 	if err == nil {
 		err = r.probeAll(ctx, asking, allot(open), Asking{Mode: AskUntil, Since: since, End: end})
+	}
+	if err == nil {
+		err = r.dropFormer(asking, qs)
 	}
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
@@ -266,6 +273,26 @@ func (t *shadowTask) askHeld(ctx context.Context, end time.Time) {
 	}
 }
 
+// dropFormer answers "not served" for a name that is served now and that a row of the remote member lists in the scope of the virtual
+// repository before the change: the local name stood in front of it there already (Q-REPO-205360). It goes by the rows there are and starts
+// nothing, and only a name they list is taken off, so a former scope that was never read, a read that fails and the end of the asking leave
+// the name served.
+func (r *Resolver) dropFormer(asking context.Context, qs []*shadowQuestion) error {
+	var wider []*shadowQuestion
+	for _, q := range qs {
+		if q.answer == repository.ShadowServed && q.former.Scope != "" && q.docPath == "" {
+			wider = append(wider, q)
+		}
+	}
+	return inParallel(asking, r.o.Log, wider, func(q *shadowQuestion) error {
+		x := Exposure{Virtual: q.former.Virtual, Remote: q.x.Remote}
+		if res, err := r.o.Names.ServesName(asking, Caller{}, x, q.name, Asking{Mode: AskRows}); err == nil && res.Outcome == Served {
+			q.answer = repository.ShadowNotServed
+		}
+		return nil
+	})
+}
+
 // uncheckedBy is the answer for a name whose remote member's probe is undetermined.
 func uncheckedBy(w Why) repository.ShadowAnswer {
 	switch w {
@@ -351,14 +378,14 @@ func (r *Resolver) shadowQuestions(cands []repository.ShadowCandidate) []*shadow
 	at := map[string]*shadowQuestion{}
 	for _, cd := range cands {
 		for _, rem := range cd.Remotes {
-			path, asks := "", false
+			path, asks, former := "", false, cd.Former[rem.NumericID()]
 			if r.o.Documents != nil {
 				path, asks = r.o.Documents(rem.Format, cd.Name)
 			}
 			id := rem.Name.String() + "\x00" + cd.Name
 			if path == "" {
-				// Two entries of a batch can hold the virtual repository in two scopes.
-				id += "\x00" + cd.Virtual.Name.String() + "\x00" + cd.Scope
+				// Two entries of a batch can hold the virtual repository in two scopes, or widen it from two.
+				id += "\x00" + cd.Virtual.Name.String() + "\x00" + cd.Scope + "\x00" + former.Scope
 			}
 			as := cd.StoredAs(rem)
 			if as.Row == nil {
@@ -367,7 +394,7 @@ func (r *Resolver) shadowQuestions(cands []repository.ShadowCandidate) []*shadow
 			}
 			q, ok := at[id]
 			if !ok {
-				q = &shadowQuestion{x: Exposure{Virtual: cd.Virtual}, name: cd.Name, docPath: path, scope: cd.Scope}
+				q = &shadowQuestion{x: Exposure{Virtual: cd.Virtual}, name: cd.Name, docPath: path, scope: cd.Scope, former: former}
 				switch {
 				case r.o.Documents == nil:
 					q.answer = repository.ShadowUnchecked

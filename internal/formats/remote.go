@@ -571,7 +571,9 @@ type NameRenewer interface {
 // reference and its format settings, from which the format reads the suites, components and architectures it serves) and the normalized
 // name. Offline says that the remote may not contact its upstream now: its offline mode or the global switch (R-REPO-030, R-REPO-031).
 // Path is the path the write stores, a publish's, a copy's or a restore's, and for a configuration change that of the first file a local
-// member holds of the name; "" for a question that names no file.
+// member holds of the name; "" for a question that names no file. StoredOnly says that the rows there are answer alone: the format queues no
+// fill, no parse and no renewal for the question, whatever it finds unread or due. The check asks so what the remote served in the scope a
+// virtual repository had before a change, and takes only a name that is served from the answer (R-REPO-048, ADR-954).
 type NameQuery struct {
 	Remote         RepoRef
 	RemoteSettings json.RawMessage
@@ -581,6 +583,7 @@ type NameQuery struct {
 	Name           string
 	Offline        bool
 	Path           string
+	StoredOnly     bool
 }
 
 // FolderDocument is the optional interface of a [RemoteAdapter] whose package document is the folder of the version entries below it

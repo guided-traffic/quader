@@ -72,7 +72,7 @@ func (a remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats
 		}
 		switch lost, unread := c.unread(lists); {
 		case lost && !q.Offline:
-			return none, st.QueueIndexFill(ctx, q.Remote.ID)
+			return none, queueFill(ctx, st, q)
 		case unread != nil:
 			return none, unread
 		}
@@ -81,13 +81,21 @@ func (a remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats
 	case q.Offline:
 		return formats.NameAnswer{Known: true}, nil
 	case !hasSourceIndex(lists):
-		return none, st.QueueIndexFill(ctx, q.Remote.ID)
+		return none, queueFill(ctx, st, q)
 	}
 	out := formats.NameAnswer{Known: true}
 	for _, l := range lists {
 		out.Rests = append(out.Rests, formats.Path{Path: l.Path})
 	}
 	return out, nil
+}
+
+// queueFill queues the fill of the remote's index, but for a question of stored rows alone.
+func queueFill(ctx context.Context, st Store, q formats.NameQuery) error {
+	if q.StoredOnly {
+		return nil
+	}
+	return st.QueueIndexFill(ctx, q.Remote.ID)
 }
 
 // listCheck asks the stored lists of a remote for one name, each list once.

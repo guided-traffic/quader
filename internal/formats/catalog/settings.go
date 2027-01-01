@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -273,6 +274,100 @@ func checkUpstreamEvidence(f Facts) error {
 		}
 	}
 	return nil
+}
+
+// Scope is what a virtual repository serves of its remote members, by the members of [Facts.NameScope]: each list sorted and without
+// repeats, the default of the schema where the repository sets none.
+type Scope map[string][]string
+
+// nameScopeDefaults are the defaults of [Facts.NameScope]. It refuses a member that SettingsSchema does not declare at its top level, for
+// the class virtual, as a list of strings with a default, one twice, or any on a format without the class virtual.
+func nameScopeDefaults(f Facts) (Scope, error) {
+	if len(f.NameScope) == 0 {
+		return nil, nil //nolint:nilnil // a format that declares none has no scope
+	}
+	if !slices.Contains(f.Classes, Virtual) {
+		return nil, fmt.Errorf("%q: NameScope names settings of a virtual repository, and the format has no class virtual", f.ID)
+	}
+	type list struct {
+		Type  string `json:"type"`
+		Items struct {
+			Type string `json:"type"`
+		} `json:"items"`
+		Classes []Class   `json:"x-quader-classes"`
+		Default *[]string `json:"default"`
+	}
+	var decl struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	if err := json.Unmarshal(f.SettingsSchema, &decl); err != nil {
+		return nil, fmt.Errorf("%q: NameScope needs a settings schema: %w", f.ID, err)
+	}
+	out := make(Scope, len(f.NameScope))
+	for _, name := range f.NameScope {
+		if _, twice := out[name]; twice {
+			return nil, fmt.Errorf("%q: NameScope names %q twice", f.ID, name)
+		}
+		var p list
+		switch err := json.Unmarshal([]byte(cmp.Or(string(decl.Properties[name]), "{}")), &p); {
+		case err != nil, p.Type != "array", p.Items.Type != "string", p.Default == nil:
+			return nil, fmt.Errorf("%q: NameScope names %q, which the settings schema does not declare as a list of strings with a default", f.ID, name)
+		case len(p.Classes) > 0 && !slices.Contains(p.Classes, Virtual):
+			return nil, fmt.Errorf("%q: NameScope names %q, which the settings schema does not declare for the class virtual", f.ID, name)
+		}
+		out[name] = listSet(*p.Default)
+	}
+	return out, nil
+}
+
+// listSet is a list sorted and without repeats, never nil.
+func listSet(list []string) []string {
+	out := append([]string{}, list...)
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// ScopeOf is the scope of a virtual repository with this value of the format's settings member, nil for a format without
+// [Facts.NameScope]. A list that does not decode counts as absent: only a row written around the service has one.
+func (e Entry) ScopeOf(member json.RawMessage) Scope {
+	if e.scope == nil {
+		return nil
+	}
+	m, _ := settingMembers(member)
+	out := make(Scope, len(e.scope))
+	for name, def := range e.scope {
+		var list []string
+		if json.Unmarshal([]byte(cmp.Or(string(m[name]), "null")), &list) != nil || list == nil {
+			out[name] = def
+			continue
+		}
+		out[name] = listSet(list)
+	}
+	return out
+}
+
+// Wider reports whether s serves something of a list that before does not.
+func (s Scope) Wider(before Scope) bool {
+	for name, list := range s {
+		for _, v := range list {
+			if !slices.Contains(before[name], v) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// String is one text per scope, "" for none.
+func (s Scope) String() string {
+	if len(s) == 0 {
+		return ""
+	}
+	b, err := json.Marshal(map[string][]string(s))
+	if err != nil {
+		return "" // unreachable: lists of strings encode
+	}
+	return string(b)
 }
 
 // UpstreamEvidenceChanged reports whether a member of [Facts.UpstreamEvidence] differs between two values of the format's settings member

@@ -23,14 +23,29 @@ func (npmNames) Normalize(name string) (string, bool) { return name, name != "" 
 // against it because the repository model cannot import the npm format.
 func npmCatalog() *catalog.Registry {
 	r := catalog.NewRegistry()
-	r.Register(catalog.Entry{Facts: catalog.Facts{
-		ID: "npmlike", Classes: []Class{Local, Remote, Virtual}, Layout: "npmlike", ProtocolBasePath: "/api/npmlike/{project}/{key}/",
-		PatternSubject: SubjectName, PackageNames: true, PriorityMembers: true, PinsAndClaims: true,
-	}, Names: npmNames{}})
+	r.Register(scopedEntry("npmlike"))
 	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "pathfmt", Classes: []Class{Local, Remote, Virtual}, Layout: "pathfmt", ProtocolBasePath: "/files/{project}/{key}/",
 		PatternSubject: SubjectPath,
 	}})
+	return r
+}
+
+// scopedEntry is a format with package names whose virtual repositories serve their remote members by two lists, as Debian's do.
+func scopedEntry(id catalog.ID) catalog.Entry {
+	return catalog.Entry{Facts: catalog.Facts{
+		ID: id, Classes: []Class{Local, Remote, Virtual}, Layout: string(id), ProtocolBasePath: "/api/" + string(id) + "/{project}/{key}/",
+		PatternSubject: SubjectName, PackageNames: true, PriorityMembers: true, PinsAndClaims: true,
+		SettingsSchema: []byte(`{"type":"object","additionalProperties":false,"properties":{"label":{"type":"string"},
+			"suites":{"type":"array","default":[],"items":{"type":"string"}},"components":{"type":"array","default":["main"],"items":{"type":"string"}}}}`),
+		NameScope: []string{"suites", "components"},
+	}, Names: npmNames{}}
+}
+
+// scopedCatalog is a catalog of that format alone.
+func scopedCatalog(id catalog.ID) *catalog.Registry {
+	r := catalog.NewRegistry()
+	r.Register(scopedEntry(id))
 	return r
 }
 

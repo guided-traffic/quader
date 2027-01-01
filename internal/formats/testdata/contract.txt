@@ -535,6 +535,7 @@ formats.NameQuery: field Offline bool
 formats.NameQuery: field Path string
 formats.NameQuery: field Remote RepoRef
 formats.NameQuery: field RemoteSettings json.RawMessage
+formats.NameQuery: field StoredOnly bool
 formats.NameQuery: field Upstream string
 formats.NameQuery: field Via RepoRef
 formats.NameQuery: field ViaSettings json.RawMessage
@@ -1528,6 +1529,7 @@ catalog.Entry: field VersionOrder VersionOrder
 catalog.Entry: method EcosystemOf(Class, string) string
 catalog.Entry: method HasSettings() bool
 catalog.Entry: method RuleVersions() VersionCanon
+catalog.Entry: method ScopeOf(json.RawMessage) Scope
 catalog.Entry: method UpstreamEvidenceChanged(json.RawMessage, json.RawMessage) bool
 catalog.Entry: method UpstreamEvidenceKey(json.RawMessage) string
 catalog.Entry: method ValidateSettings(Class, json.RawMessage) []SettingViolation
@@ -1557,6 +1559,7 @@ catalog.Facts: field ID ID
 catalog.Facts: field Layout string
 catalog.Facts: field LowerCasePaths bool
 catalog.Facts: field MatrixParameters bool
+catalog.Facts: field NameScope []string
 catalog.Facts: field Namespaces *NamespaceRule
 catalog.Facts: field NoPackageDocument string
 catalog.Facts: field OwnershipDefault string
@@ -1650,6 +1653,9 @@ catalog.Registry: method VersionOrderOf(string) (VersionOrder, bool)
 catalog.RequestKind: type string
 catalog.Rewrite: field Pattern string
 catalog.Rewrite: field Replacement string
+catalog.Scope: method String() string
+catalog.Scope: method Wider(Scope) bool
+catalog.Scope: type map[string][]string
 catalog.SettingRule: field Allowed []string
 catalog.SettingRule: field Kind string
 catalog.SettingRule: field Max *int64

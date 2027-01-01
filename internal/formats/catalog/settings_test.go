@@ -203,3 +203,77 @@ func TestR_REPO_011_UpstreamEvidenceNamesTopLevelSettingsOfARemote(t *testing.T)
 		t.Error("a format without UpstreamEvidence reports a change or names a key")
 	}
 }
+
+// scopeSchema declares lists a virtual repository serves its remote members by, and what is none.
+const scopeSchema = `{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "suites":     {"type": "array", "default": [], "x-quader-classes": ["virtual"], "items": {"type": "string"}},
+    "components": {"type": "array", "default": ["main"], "items": {"type": "string"}},
+    "kept":       {"type": "array", "default": [], "x-quader-classes": ["remote"], "items": {"type": "string"}},
+    "free":       {"type": "array", "x-quader-classes": ["virtual"], "items": {"type": "string"}},
+    "sizes":      {"type": "array", "default": [], "x-quader-classes": ["virtual"], "items": {"type": "integer"}},
+    "label":      {"type": "string", "default": "", "x-quader-classes": ["virtual"]}
+  }
+}`
+
+// TestR_REPO_048_NameScopeNamesListsOfAVirtualRepository: a format declares as NameScope only lists of strings its settings schema gives a
+// virtual repository, each once and with a default. The scope of a settings value has the defaults filled in and knows no order, and only an
+// entry it has more is wider. Unit, no data.
+func TestR_REPO_048_NameScopeNamesListsOfAVirtualRepository(t *testing.T) {
+	entry := func(classes []Class, scope ...string) Entry {
+		e := valid("fmt")
+		e.Classes, e.SettingsSchema, e.NameScope = classes, []byte(scopeSchema), scope
+		return e
+	}
+	all := []Class{Local, Remote, Virtual}
+	noSchema := entry(all, "suites")
+	noSchema.SettingsSchema = nil
+	for name, e := range map[string]Entry{
+		"a member the schema lacks":      entry(all, "archs"),
+		"a list without a default":       entry(all, "free"),
+		"a list of numbers":              entry(all, "sizes"),
+		"a member that is no list":       entry(all, "label"),
+		"a list of another class":        entry(all, "kept"),
+		"a member twice":                 entry(all, "suites", "suites"),
+		"a format without class virtual": entry([]Class{Local, Remote}, "components"),
+		"no schema":                      noSchema,
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Fatal("Register accepted the declaration")
+				}
+			}()
+			NewRegistry().Register(e)
+		})
+	}
+	r := NewRegistry()
+	r.Register(entry(all, "suites", "components"))
+	e, _ := r.Lookup("fmt")
+	for _, c := range []struct {
+		before, after string
+		same, wider   bool
+	}{
+		{``, `{"suites":["a"]}`, false, true},
+		{`{"suites":["a"]}`, `{"suites":["a","b"]}`, false, true},
+		{`{"suites":["a"]}`, `{"suites":["b"]}`, false, true},
+		{`{"suites":["a","b"]}`, `{"suites":["b"]}`, false, false},
+		{`{"suites":["a","b"]}`, `{"suites":["b","a"]}`, true, false},
+		{`{"suites":["a"]}`, `{"suites":["a"],"components":["main"]}`, true, false},
+		{`{"suites":["a"]}`, `{"suites":["a"],"components":["contrib"]}`, false, true},
+		{`{"suites":["a"]}`, `{"suites":["a"],"label":"x","kept":["y"]}`, true, false},
+	} {
+		before, after := e.ScopeOf([]byte(c.before)), e.ScopeOf([]byte(c.after))
+		if got := before.String() == after.String(); got != c.same {
+			t.Errorf("%s → %s: the same scope %t, want %t", c.before, c.after, got, c.same)
+		}
+		if got := after.Wider(before); got != c.wider {
+			t.Errorf("%s → %s: wider %t, want %t", c.before, c.after, got, c.wider)
+		}
+	}
+	if got := valid("other").ScopeOf([]byte(`{"suites":["a"]}`)); got != nil || got.String() != "" || got.Wider(nil) {
+		t.Errorf("a format without NameScope has the scope %v", got)
+	}
+}

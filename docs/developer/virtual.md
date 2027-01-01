@@ -627,7 +627,14 @@ stored disabled and that the write does not enable. One the write enables is rec
 read it while it is disabled ([Q-REPO-142090](../spec/repositories-and-proxy.md#q-repo-142090--the-check-of-a-change-that-enables-a-remote-has-its-index-read-while-it-is-disabled); [mirror.md](mirror.md#background-fetches-outside-a-pass)). A write that gives a remote member another `remote.url` gets a baseline in which the
 remote takes no part (`shadowBase.apart`), so every name in front of it is a candidate; `ShadowKey` holds the remote's configuration
 version, so an answer decides only a candidate whose remote holds the version the answer was asked under (Q-REPO-8380), and the scope of the
-virtual repository, its settings of the format (`scopeOf`), so an answer in one scope decides no name in another.
+virtual repository, the settings its format names in `Facts.NameScope` with their defaults (`scopeOf`), so an answer in one scope decides no
+name in another.
+
+A write that adds an entry to a list of that scope (`widerScope`) gets a baseline too, and keeps the remotes that stood behind the local
+member before as candidates, each with `Former`, the virtual repository and its scope as they were. `Former` is part of `ShadowKey`. The
+engine asks in the new scope; a name served there is looked up in the former one by `AskRows` (`dropFormer`), which the host asks with
+`NameQuery.StoredOnly`: rows alone, no wait and no job. A row there takes the name off
+([Q-REPO-205360](../spec/repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)).
 
 An entry of a batch leaves its question, and its refusal without a confirmation, in the `shadowBatch` of its caller and goes on. The end of
 the run (`batchFailure.end`, for a delete `BatchDeleteTx`) answers the refusals, then asks for all entries at once (`shadowAsk.parts`, each

@@ -15,6 +15,7 @@ var _ formats.NameServer = remoteAdapter{}
 // is unknown: the fill of its index is queued, and the engine asks again until the fill has read it (R-REPO-048, at most 10 s). An offline
 // remote fetches nothing and serves only what it stores: without an index it does not serve the name, and nothing is queued
 // (Q-ARCH-1470). An answer that the name is not served rests on the stored index, which the engine renews first when it is due.
+// A question of stored rows alone queues nothing (formats.NameQuery.StoredOnly).
 func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
 	st, err := portOf(h.FormatData(ID))
 	if err != nil {
@@ -30,6 +31,8 @@ func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.N
 		return formats.NameAnswer{Known: true}, nil
 	case known:
 		return formats.NameAnswer{Known: true, Rests: []formats.Path{{Path: fileIndex}}}, nil
+	case q.StoredOnly:
+		return formats.NameAnswer{}, nil
 	}
 	return formats.NameAnswer{}, st.QueueIndexFill(ctx, q.Remote.ID)
 }

@@ -115,6 +115,10 @@ const (
 	// RenewsOffline lets it name the document of an offline remote: check 42 (R-REPO-048).
 	RestsOnNothing Defect = "rests-on-nothing"
 	RenewsOffline  Defect = "renews-offline"
+	// QueuesForStoredRows lets that remote queue a fill for a question of stored rows alone, and QueuesNothing none for an ordinary one:
+	// check 42.
+	QueuesForStoredRows Defect = "queues-for-stored-rows"
+	QueuesNothing       Defect = "queues-nothing"
 	// AdminReadsPackages lets the tag route, which is an Admin route, answer with the
 	// bytes of a stored package: check 7. Only the kinds that serve content, and
 	// Volatile, may return package-derived bytes.
@@ -1400,10 +1404,22 @@ type namingRemote struct{ remoteAdapter }
 // StoredIndex is the document the answers of a remote with ClaimsNoDocument rest on.
 const StoredIndex = "index.json"
 
+// UnreadIndex is the data port of a remote with ClaimsNoDocument that has not read its index: the fills it had queued.
+type UnreadIndex struct {
+	Store
+	Fills int
+}
+
 var _ formats.NameServer = namingRemote{}
 
 // ServesName implements formats.NameServer: the test format's remote serves no name, by the document StoredIndex.
-func (n namingRemote) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
+func (n namingRemote) ServesName(_ context.Context, h formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
+	if u, unread := h.FormatData(ID).(*UnreadIndex); unread {
+		if !q.StoredOnly && !n.f.has(string(QueuesNothing)) || q.StoredOnly && n.f.has(string(QueuesForStoredRows)) {
+			u.Fills++
+		}
+		return formats.NameAnswer{}, nil
+	}
 	a := formats.NameAnswer{Known: true}
 	if q.Offline && !n.f.has(string(RenewsOffline)) || n.f.has(string(RestsOnNothing)) {
 		return a, nil

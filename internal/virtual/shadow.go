@@ -128,6 +128,9 @@ const (
 	AskStored
 	// AskUntil asks and waits until End, for a configuration change.
 	AskUntil
+	// AskRows reads the rows there are once and has nothing fetched, parsed or renewed: a name they list is served, every other one is
+	// undetermined.
+	AskRows
 )
 
 // HeldName is a package name a local member holds, with the path of the first file it holds of it, "" for none.

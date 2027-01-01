@@ -126,6 +126,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			// (R-RPM-001).
 			OwnershipDefault: catalog.OwnershipEnforce,
 			SettingsSchema:   settingsSchema,
+			NameScope:        []string{"paths"}, // scopeRoots reads it (R-RPM-018)
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           names{},

@@ -235,6 +235,9 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   are confirmed unchecked, also where another entry of the same batch asks the member as it is stored ([Q-REPO-8370](../spec/repositories-and-proxy.md#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)).
   Another upstream address of a remote member asks for every name a local member serves in front of it
   ([Q-REPO-8380](../spec/repositories-and-proxy.md#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)).
+  A Debian virtual repository that serves a further suite, component or architecture of its remote members, and an RPM one that serves a
+  further path, asks for the held names a remote member serves there and served nowhere in what was served before
+  ([Q-REPO-205360](../spec/repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)).
 - **A remote nobody has used yet is asked too.** Where a format's indexes stand beside the packages and the remote stored none of a
   directory the format names for the publish, the upstream is asked for it: apk names the upload's directory and the directories the remote
   names, Conda `noarch`, the platforms Quader knows and the upload's subdir. A configuration change asks the same for each name a local

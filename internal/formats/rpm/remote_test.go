@@ -15,6 +15,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
@@ -505,5 +506,19 @@ func TestR_RPM_016_AnOfflineRemotesMissIsNoAnswerOfItsUpstream(t *testing.T) {
 	}
 	if err := FetchRoot(context.Background(), twinOf(h), up, h.Ref().ID, "other"); err == nil || errs.IsUpstreamNotFound(err) {
 		t.Errorf("a root the offline remote does not store: %v; want an error that says nothing of the upstream", err)
+	}
+}
+
+// TestR_REPO_048_TheNameScopeIsWhatTheNameServerReads: the scope the shadowing check compares, by the setting the descriptor declares
+// (catalog.Facts.NameScope), is the one a question reads: no root for a repository that sets none. No data.
+func TestR_REPO_048_TheNameScopeIsWhatTheNameServerReads(t *testing.T) {
+	r := catalog.NewRegistry()
+	r.Register(formats.CatalogEntry(New()))
+	e, _ := r.Lookup(string(ID))
+	for _, member := range []string{"", `{"paths":["10/AppStream","10/BaseOS"]}`} {
+		want := append([]string{}, scopeRoots(formats.NameQuery{ViaSettings: json.RawMessage(member)})...)
+		if got := e.ScopeOf(json.RawMessage(member))["paths"]; !slices.Equal(got, want) || got == nil {
+			t.Errorf("%s: compared %q, read %q", member, got, want)
+		}
 	}
 }

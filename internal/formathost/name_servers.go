@@ -105,6 +105,9 @@ func (n nameServers) ServesName(ctx context.Context, c virtual.Caller, x virtual
 	}
 	q := n.query(x)
 	q.Name, q.Path = name, c.Publish
+	if as.Mode == virtual.AskRows {
+		return n.rowsAlone(ctx, ns, q)
+	}
 	ix := n.indexer(x.Remote)
 	switch {
 	case ix == nil:
@@ -121,6 +124,16 @@ func (n nameServers) ServesName(ctx context.Context, c virtual.Caller, x virtual
 		return virtual.ProbeResult{Outcome: virtual.Served}, nil
 	}
 	return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
+}
+
+// rowsAlone is the answer of the rows there are (virtual.AskRows): the format queues nothing, and a name they do not list is undetermined.
+func (n nameServers) rowsAlone(ctx context.Context, ns formats.NameServer, q formats.NameQuery) (virtual.ProbeResult, error) {
+	q.StoredOnly = true
+	a, err := ns.ServesName(ctx, n.h, q)
+	if err != nil || !a.Served {
+		return undecided(), err
+	}
+	return virtual.ProbeResult{Outcome: virtual.Served}, nil
 }
 
 // query is the question to the format of the pair x, without a name and a path.

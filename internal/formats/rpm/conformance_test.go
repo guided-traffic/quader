@@ -190,6 +190,15 @@ func conformance() formattest.Fixture {
 			},
 			Query:  formats.NameQuery{Name: "mine", ViaSettings: json.RawMessage(`{"paths":["` + remoteRoot + `"]}`)},
 			Stored: []string{repoMDPath(remoteRoot)},
+			Unread: &formattest.UnreadNames{
+				Seed: func(h *formattest.Host) error { // parsed before, and its repomd.xml renewed since
+					tw := twinOf(h)
+					tw.remote.roots = map[string]rows.RemoteRoot{rootKey(h.Ref().ID, remoteRoot): {Root: remoteRoot}}
+					tw.remote.later = []string{remoteRoot}
+					return nil
+				},
+				Queued: func(h *formattest.Host) int { tw := twinOf(h); return len(tw.remote.parses) + len(tw.remote.renewals) },
+			},
 		},
 		Scripts:    scriptsFixture(), // check 40
 		Signatures: signatureCases(),

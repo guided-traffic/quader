@@ -24,7 +24,8 @@ var (
 // remote to fetch and parse what is missing through the background path, so a retry decides, and the caller gets
 // shadow_check_unavailable until then, unless each index that keeps the scope open was parsed before (NameAnswer.Former): those names
 // answer until the parse of the renewed release ended. An offline remote serves only what it stores (R-REPO-048 step 3, Q-DEB-300): a scope of which it
-// stores no unparsed index is known, and only a stored index waits for its parse, which needs no upstream.
+// stores no unparsed index is known, and only a stored index waits for its parse, which needs no upstream. A question of stored rows alone
+// asks for no fetch and no parse (formats.NameQuery.StoredOnly).
 func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
 	var none formats.NameAnswer
 	st, err := storeOf(h.FormatData(ID))
@@ -52,6 +53,9 @@ func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.N
 	}
 	for _, f := range a.Former {
 		out.Former = append(out.Former, formats.FormerList{Path: formats.Path{Path: f.Path}, ParsedAt: f.ParsedAt})
+	}
+	if q.StoredOnly {
+		return out, nil
 	}
 	if _, err := st.EnsureParsed(ctx, scope); err != nil {
 		return none, err

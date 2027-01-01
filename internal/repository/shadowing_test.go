@@ -541,10 +541,120 @@ func TestR_REPO_048_AnAnswerCountsForTheScopeItWasAskedIn(t *testing.T) {
 		{"the same scope", 7, stable, false},
 		{"another member list, the same scope", 8, stable, false},
 		{"another setting beside the format's", 8, `{"npmlike":{"suites":["stable"]},"description":"x"}`, false},
+		{"another setting of the format, a default written out", 8, `{"npmlike":{"suites":["stable"],"components":["main"],"label":"x"}}`, false},
 		{"a wider scope", 8, wider, true},
 	} {
 		if again := len(unanswered(asked(c.version, c.config), answers)) > 0; again != c.again {
 			t.Errorf("%s: asked again %v, want %v", c.name, again, c.again)
+		}
+	}
+}
+
+// scopeRows is shadowRows with the settings of inner's format.
+func scopeRows(member string, off ...int64) *snapshot {
+	sr := snapshotRows{projects: map[string]string{"": "it"}, rels: map[int64]*virtualRel{
+		rowInner: {members: []relRef{{rowLocal, "team-local"}, {rowRemote, "upstream"}}},
+		rowOuter: {members: []relRef{{rowInner, "inner"}, {rowOther, "other"}}},
+	}}
+	for _, r := range []q.Repository{
+		{ID: rowLocal, Key: "team-local", Class: string(Local)},
+		{ID: rowRemote, Key: "upstream", Class: string(Remote)},
+		{ID: rowOther, Key: "other", Class: string(Remote)},
+		{ID: rowInner, Key: "inner", Class: string(Virtual)},
+		{ID: rowOuter, Key: "outer", Class: string(Virtual)},
+	} {
+		doc := map[string]json.RawMessage{}
+		if r.ID == rowInner && member != "" {
+			doc["npmlike"] = json.RawMessage(member)
+		}
+		if slices.Contains(off, r.ID) {
+			doc["disabled"] = json.RawMessage("true")
+		}
+		r.Config, _ = json.Marshal(doc)
+		r.Format, r.Lifecycle, r.ConfigVersion = "npmlike", string(Active), 7
+		sr.rows = append(sr.rows, r)
+	}
+	snap, _ := buildSnapshot(sr, npmCatalog(), slog.New(slog.DiscardHandler))
+	return snap
+}
+
+// TestR_REPO_048_AWiderScopeAsksAboutTheNamesOfTheLocalMembers: a virtual repository that serves more of its remote members asks them about
+// the names its local members hold, in the scope after the change and with the one before it, also a remote member that stood behind the
+// local one before; the virtual repository above it keeps its own scope and asks nothing. A change that adds no entry to a list asks
+// nothing (Q-REPO-205360). The candidates are those of shadowCandidates. Milliseconds, no data.
+func TestR_REPO_048_AWiderScopeAsksAboutTheNamesOfTheLocalMembers(t *testing.T) {
+	const stable = `{"suites":["stable"]}`
+	const scope, former = `{"components":["main"],"suites":["stable","testing"]}`, `{"components":["main"],"suites":["stable"]}`
+	for _, c := range []struct {
+		name          string
+		before, after string
+		off           []int64
+		want          []string
+	}{
+		{"one suite more", stable, `{"suites":["testing","stable"]}`, nil, []string{"inner: upstream " + scope + " " + former}},
+		{"the first suite", ``, stable, nil, []string{"inner: upstream " + former + ` {"components":["main"],"suites":[]}`}},
+		{"a component beside the default", stable, `{"suites":["stable"],"components":["main","contrib"]}`, nil, []string{
+			`inner: upstream {"components":["contrib","main"],"suites":["stable"]} ` + former,
+		}},
+		{"another suite in place of one", stable, `{"suites":["testing"]}`, nil, []string{`inner: upstream {"components":["main"],"suites":["testing"]} ` + former}},
+		{"one suite less", `{"suites":["stable","testing"]}`, stable, nil, nil},
+		{"another order", `{"suites":["stable","testing"]}`, `{"suites":["testing","stable"]}`, nil, nil},
+		{"another label and the default written out", stable, `{"suites":["stable"],"label":"x","components":["main"]}`, nil, nil},
+		{"a virtual repository that is switched on has no scope before", stable, `{"suites":["stable","testing"]}`, []int64{rowInner}, []string{
+			"inner: upstream " + scope + " ", "outer: upstream other " + `{"components":["main"],"suites":[]}` + " ",
+		}},
+	} {
+		t.Run("R-REPO-048 "+c.name, func(t *testing.T) {
+			before, after := scopeRows(c.before, c.off...), scopeRows(c.after)
+			s := &Service{cat: npmCatalog()}
+			cands, err := s.shadowCandidates(t.Context(), q.New(heldNames{names: []string{"left-pad"}}), &shadowBase{before: before}, after,
+				buildClaimIndex(nil, slog.New(slog.DiscardHandler)), shadowScope{changed: []int64{rowInner}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, cd := range cands {
+				line, was := cd.Virtual.Name.Key+":", ""
+				for _, r := range cd.Remotes {
+					line, was = line+" "+r.Name.Key, cd.Key(r).Former
+				}
+				got = append(got, line+" "+cd.Scope+" "+was)
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("asked\n%q, want\n%q", got, c.want)
+			}
+			// An update reads the routing only where one of the lists gains an entry.
+			doc := func(member string) *Document {
+				return &Document{Class: Virtual, Format: "deb", Settings: Settings{Deb: json.RawMessage(member)}}
+			}
+			if got := (&Service{cat: scopedCatalog("deb")}).widerScope(doc(c.before), doc(c.after)); got != (c.want != nil) {
+				t.Errorf("widens %v, want %v", got, c.want != nil)
+			}
+		})
+	}
+}
+
+// TestR_REPO_048_TwoEntriesThatWidenAScopeAskForThemselves: where one entry of a batch widens a scope from A to B and the next from B to C,
+// neither answer decides the other's names (Q-REPO-205360). Microseconds, no data.
+func TestR_REPO_048_TwoEntriesThatWidenAScopeAskForThemselves(t *testing.T) {
+	a, b, c := scopeRows(`{"suites":["a"]}`), scopeRows(`{"suites":["a","b"]}`), scopeRows(`{"suites":["a","b","c"]}`)
+	asked := func(before, after *snapshot) []ShadowCandidate {
+		s := &Service{cat: npmCatalog()}
+		cands, err := s.shadowCandidates(t.Context(), q.New(heldNames{names: []string{"left-pad"}}), &shadowBase{before: before}, after,
+			buildClaimIndex(nil, slog.New(slog.DiscardHandler)), shadowScope{changed: []int64{rowInner}})
+		if err != nil || len(cands) != 1 {
+			t.Fatalf("%v %v", cands, err)
+		}
+		return cands
+	}
+	first, second, both := asked(a, b), asked(b, c), asked(a, c)
+	answers := map[ShadowKey]ShadowAnswer{first[0].Key(first[0].Remotes[0]): ShadowNotServed}
+	for name, x := range map[string]struct {
+		cands []ShadowCandidate
+		again bool
+	}{"the first entry": {first, false}, "the second entry": {second, true}, "one change of both": {both, true}} {
+		if again := len(unanswered(x.cands, answers)) > 0; again != x.again {
+			t.Errorf("%s: asked again %v, want %v", name, again, x.again)
 		}
 	}
 }

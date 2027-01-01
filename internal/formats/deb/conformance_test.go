@@ -168,6 +168,10 @@ func conformance(t testing.TB) formattest.Fixture {
 			Seed:   func(*formattest.Host) error { return nil },
 			Query:  formats.NameQuery{Name: "mine"},
 			Stored: []string{"dists/stable/InRelease"},
+			Unread: &formattest.UnreadNames{
+				Edit:   func(o *formattest.HostOptions) { o.Data = &namesPort{} },
+				Queued: func(h *formattest.Host) int { p := h.FormatData(ID).(*namesPort); return p.ensured + len(p.renewed) },
+			},
 		},
 		Signatures: signatureCases(t),
 		GateCases:  gateCases(),

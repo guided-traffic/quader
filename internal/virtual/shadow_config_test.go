@@ -762,3 +762,117 @@ func TestR_REPO_048_AnAnswerIsNotSharedWithARemoteMemberThatIsNotAsked(t *testin
 		}
 	}
 }
+
+// scopedServer is a name server that serves a name in a scope by a row; a scope it has not read leaves the name open. It counts the
+// questions by the scope and what they may do.
+type scopedServer struct {
+	*indexServer
+	listed map[string][]string // the names by scope
+
+	mu        sync.Mutex
+	questions map[string]map[virtual.AskMode]int
+	fail      bool // an answer of rows alone fails
+}
+
+func (s *scopedServer) ServesName(_ context.Context, _ virtual.Caller, x virtual.Exposure, name string, as virtual.Asking) (virtual.ProbeResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	scope := string(x.Virtual.Config)
+	if s.questions[scope] == nil {
+		s.questions[scope] = map[virtual.AskMode]int{}
+	}
+	s.questions[scope][as.Mode]++
+	names, read := s.listed[scope]
+	switch {
+	case s.fail && as.Mode == virtual.AskRows:
+		return virtual.ProbeResult{}, errors.New("the rows cannot be read")
+	case slices.Contains(names, name):
+		return virtual.ProbeResult{Outcome: virtual.Served}, nil
+	case !read, as.Mode == virtual.AskRows:
+		return virtual.ProbeResult{Outcome: virtual.Undetermined}, nil
+	}
+	return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
+}
+
+// TestR_REPO_048_ANameServedInTheFormerScopeIsNotAskedAbout: where a virtual repository serves more of a remote member than before, a name
+// the member serves now is shadowed unless a stored row listed it in the scope before the change; that scope is read from the rows there
+// are alone, and only for a name that is served now. A scope before it that was never read, or that cannot be read, takes no name off
+// (Q-REPO-205360). A scope the change leaves alone and two changes of one batch ask for themselves. Milliseconds, no data.
+func TestR_REPO_048_ANameServedInTheFormerScopeIsNotAskedAbout(t *testing.T) {
+	const a, b, c = `"a"`, `"ab"`, `"abc"`
+	listed := map[string][]string{a: {"old"}, b: {"old", "gained"}, c: {"old", "gained", "late"}}
+	in := func(scope string) repository.Repository {
+		v := vt.VirtualRepo(5, "all", 7200, nil, local, remote)
+		v.Config = []byte(scope)
+		return v
+	}
+	cand := func(name, scope, former string) repository.ShadowCandidate {
+		cd := repository.ShadowCandidate{
+			Virtual: in(scope), Scope: scope, Local: local, Name: name, Remotes: []repository.Repository{remote}, AsStored: asStored(remote),
+		}
+		if former != "" {
+			cd.Former = map[int64]repository.FormerScope{idRemote: {Virtual: in(former), Scope: former}}
+		}
+		return cd
+	}
+	const served, not = repository.ShadowServed, repository.ShadowNotServed
+	for _, tc := range []struct {
+		name  string
+		cands []repository.ShadowCandidate
+		drop  string // a scope the remote has not read
+		fail  bool
+		want  []repository.ShadowAnswer
+		rows  map[string]int // the reads of rows alone by scope
+	}{
+		{
+			"served in both, in the new one alone, in none",
+			[]repository.ShadowCandidate{cand("old", b, a), cand("gained", b, a), cand("free", b, a)},
+			"", false,
+			[]repository.ShadowAnswer{not, served, not},
+			map[string]int{a: 2},
+		},
+		{"the former scope was never read", []repository.ShadowCandidate{cand("old", b, a)}, a, false, []repository.ShadowAnswer{served}, map[string]int{a: 1}},
+		{"the former scope cannot be read", []repository.ShadowCandidate{cand("old", b, a)}, "", true, []repository.ShadowAnswer{served}, map[string]int{a: 1}},
+		{"a remote member new to the pair", []repository.ShadowCandidate{cand("old", b, "")}, "", false, []repository.ShadowAnswer{served}, map[string]int{}},
+		{
+			"two entries of a batch, from a to b and from b to c",
+			[]repository.ShadowCandidate{cand("gained", b, a), cand("gained", c, b), cand("gained", c, a)},
+			"", false,
+			[]repository.ShadowAnswer{served, not, served},
+			map[string]int{a: 2, b: 1},
+		},
+	} {
+		t.Run("R-REPO-048 "+tc.name, func(t *testing.T) {
+			s := &scopedServer{listed: maps.Clone(listed), questions: map[string]map[virtual.AskMode]int{}, fail: tc.fail}
+			delete(s.listed, tc.drop)
+			r, err := virtual.New(virtual.Options{
+				Router: &vt.Router{}, Decider: vt.NewDecider(t, specs("read"), grants()), Locals: vt.NewRows(), Remotes: vt.NewRemote(), Names: s,
+				Documents: func(string, string) (string, bool) { return "", true },
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			answers, err := r.ShadowAnswers(t.Context(), tc.cands, time.Now().Add(time.Minute))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, cd := range tc.cands {
+				if got := answers[cd.Key(remote)]; got != tc.want[i] {
+					t.Errorf("%s from %s to %s answered %v, want %v", cd.Name, cd.Former[idRemote].Scope, cd.Scope, got, tc.want[i])
+				}
+			}
+			rows := map[string]int{}
+			for scope, modes := range s.questions {
+				if n := modes[virtual.AskRows]; n > 0 {
+					rows[scope] = n
+				}
+				if former := scope == a && len(modes) > 1; former {
+					t.Errorf("the former scope was asked %v, want its rows alone", modes)
+				}
+			}
+			if !maps.Equal(rows, tc.rows) {
+				t.Errorf("read rows alone %v, want %v", rows, tc.rows)
+			}
+		})
+	}
+}

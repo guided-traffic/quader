@@ -279,6 +279,13 @@ type Facts struct {
 	// its settings, or that holds a stored document to the value now in force itself (Debian's, RPM's and apk's keys, Q-REPO-721).
 	// Register refuses a name that is no member of SettingsSchema, and the list on a format without the class remote.
 	UpstreamEvidence []string
+	// NameScope are the members of the format's settings member from which its name server reads what a virtual repository serves of its
+	// remote members (Debian's deb.suites, deb.components and deb.architectures, RPM's rpm.paths): each a list of strings, whose default in
+	// SettingsSchema stands where a repository sets none. An update that adds an entry to one of them opens names of the remote members, so
+	// the shadowing check asks about the names of the local members (repositories-and-proxy.md R-REPO-048, Q-REPO-205360). Nil for a format
+	// whose virtual repositories serve a remote member whole. Register refuses a member the schema does not declare as a list of strings
+	// with a default for the class virtual, one twice, and the list on a format without that class.
+	NameScope []string
 	// RefusedKeys are the repository keys the format's clients read as a part of its protocol, so that a repository of the format
 	// cannot carry one: Conda's subdirs ("noarch", "linux-64"), which conda strips from the end of a channel URL (formats/conda.md
 	// Q-CONDA-18). A repository of the format is not created with one: 422 reserved_name with RefusedKeysReason (R-REPO-002).
@@ -678,6 +685,8 @@ type Entry struct {
 
 	// settings is the compiled SettingsSchema, filled by Register.
 	settings *settingsSchema
+	// scope holds the default of each member of NameScope, filled by Register.
+	scope Scope
 }
 
 // ProbeAnswer is the answer the upstream test received for its probe (R-REPO-024): any status, the registry's Bearer challenge
@@ -850,6 +859,10 @@ func (r *Registry) Register(e Entry) {
 	if err := checkUpstreamEvidence(e.Facts); err != nil {
 		panic(fmt.Sprintf("catalog: %v", err))
 	}
+	scope, err := nameScopeDefaults(e.Facts)
+	if err != nil {
+		panic(fmt.Sprintf("catalog: %v", err))
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.frozen {
@@ -879,11 +892,12 @@ func (r *Registry) Register(e Entry) {
 	e.BoundPaths = slices.Clone(e.BoundPaths)
 	e.RefusedKeys = slices.Clone(e.RefusedKeys)
 	e.UpstreamEvidence = slices.Clone(e.UpstreamEvidence)
+	e.NameScope = slices.Clone(e.NameScope)
 	e.UpstreamPresets = clonePresets(e.UpstreamPresets)
 	e.Bastion.ReplayHeaders = slices.Clone(e.Bastion.ReplayHeaders)
 	e.Bastion.ReadWithBody = slices.Clone(e.Bastion.ReadWithBody)
 	e.Bastion.PairedDocuments = slices.Clone(e.Bastion.PairedDocuments)
-	e.settings = compiled
+	e.settings, e.scope = compiled, scope
 	r.by[e.ID] = e
 }
 

@@ -262,18 +262,15 @@ func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, na
 // rows of its snapshot yet; the check then asks rpm-remote-parse to fetch and parse what is missing through the background path, so that a
 // retry decides, unless each such root was parsed before (NameAnswer.Former): those names answer until the parse of the renewed repomd.xml
 // ended. An offline remote serves only what it stores (R-REPO-048 step 3, Q-RPM-200, Q-RPM-201): a package file of the name it
-// holds serves it, and a root it stores no index of serves nothing; a stored index waits for its parse, which needs no upstream.
+// holds serves it, and a root it stores no index of serves nothing; a stored index waits for its parse, which needs no upstream. A question
+// of stored rows alone asks for no fetch and no parse (formats.NameQuery.StoredOnly).
 func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
 	var none formats.NameAnswer
 	st, err := remotePortOf(h.FormatData(ID))
 	if err != nil {
 		return none, err
 	}
-	var via struct {
-		Paths []string `json:"paths"`
-	}
-	_ = json.Unmarshal(q.ViaSettings, &via) //nolint:errcheck // the service validated the member; one written around it lists no root
-	roots := via.Paths
+	roots := scopeRoots(q)
 	if len(roots) == 0 {
 		return formats.NameAnswer{Known: true}, nil
 	}
@@ -320,6 +317,9 @@ func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.N
 			out.Former = append(out.Former, formats.FormerList{Path: formats.Path{Path: repoMDPath(r)}, ParsedAt: state[r].ParsedAt})
 		}
 	}
+	if q.StoredOnly {
+		return out, nil
+	}
 	// The parse of a repomd.xml no snapshot was taken of takes the snapshot first.
 	renewed := slices.DeleteFunc(slices.Clone(missing), func(r string) bool { return !state[r].Renewed })
 	if len(renewed) > 0 {
@@ -328,6 +328,15 @@ func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.N
 		}
 	}
 	return out, st.EnqueueRemoteParse(ctx, nil, q.Remote.ID, missing)
+}
+
+// scopeRoots are the roots the virtual repository of a question serves of its remote members (rpm.paths).
+func scopeRoots(q formats.NameQuery) []string {
+	var via struct {
+		Paths []string `json:"paths"`
+	}
+	_ = json.Unmarshal(q.ViaSettings, &via) //nolint:errcheck // the service validated the member; one written around it lists no root
+	return via.Paths
 }
 
 // RenewNames implements [formats.NameRenewer]: rpm-remote-parse asks for the repomd.xml of each root among docs again and parses what it

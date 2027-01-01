@@ -2410,7 +2410,8 @@ type NameRenewer interface {
 // remote names, the virtual repository through which it would serve the name (its reference and its format settings, from which the
 // format reads the suites, components and architectures it serves), the normalized name, whether the remote may not contact its upstream
 // now (its offline mode or the global switch), and the path the write stores, a publish's, a copy's or a restore's, "" for a
-// configuration change, which has none.
+// configuration change, which has none. StoredOnly says that the rows there are answer alone: the format queues no fill, no parse and no
+// renewal for the question (ADR-954).
 type NameQuery struct {
 	Remote         RepoRef
 	RemoteSettings json.RawMessage
@@ -2420,6 +2421,7 @@ type NameQuery struct {
 	Name           string
 	Offline        bool
 	Path           string
+	StoredOnly     bool
 }
 
 // FolderDocument: an optional interface of a RemoteAdapter whose package document is the folder of the version entries below it
@@ -5317,7 +5319,9 @@ built in [checks_nameanswers.go](../../internal/formats/formattest/checks_namean
 
 42. Name answers, for a format with a `NameServer`: over a remote that stores an index of the scope, a name no index lists is answered known
     and not served, and the answer names the documents it rests on, one at least and none the remote does not store; the answer of the
-    same remote offline names none. Skipped by a format without the interface. In process, one question each, milliseconds.
+    same remote offline names none. Over a remote that has read nothing, an ordinary question has what is missing queued and one with
+    `NameQuery.StoredOnly` has nothing queued (ADR-954); a format with a `NameIndexer` queues nothing and gives no such remote. Skipped by a
+    format without the interface. In process, one question each, milliseconds.
 
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a

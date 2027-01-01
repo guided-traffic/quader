@@ -30,10 +30,15 @@ type unreadNameServer struct {
 	served bool
 	fail   bool
 	asked  atomic.Int32
+	// queued counts the questions that may have something queued.
+	queued atomic.Int32
 }
 
-func (s *unreadNameServer) ServesName(context.Context, formats.Host, formats.NameQuery) (formats.NameAnswer, error) {
+func (s *unreadNameServer) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
 	n := s.asked.Add(1)
+	if !q.StoredOnly {
+		s.queued.Add(1)
+	}
 	if s.fail {
 		return formats.NameAnswer{}, errors.New("the rows do not read")
 	}
@@ -98,6 +103,24 @@ func TestR_REPO_048_TheCheckWaitsForTheFillOfAnUnreadIndex(t *testing.T) {
 					t.Errorf("%+v %v after %s and %d questions, want undetermined at the end given, %s", pr, err, time.Since(start), s.asked.Load(), c.wait)
 				}
 			})
+		}
+	})
+	t.Run("a question of the rows alone asks once, has nothing queued and takes a served name alone", func(t *testing.T) {
+		for _, c := range []struct {
+			s    *unreadNameServer
+			want virtual.ProbeOutcome
+		}{
+			{&unreadNameServer{served: true}, virtual.Served},
+			{&unreadNameServer{}, virtual.Undetermined},
+			{&unreadNameServer{unread: 1 << 30}, virtual.Undetermined},
+			{&unreadNameServer{fail: true}, virtual.Undetermined},
+		} {
+			n := rowServers(c.s, time.Hour)
+			n.renewals = func(formats.ID) formats.NameRenewer { panic("a renewal was asked for") }
+			pr, err := n.ServesName(t.Context(), virtual.Caller{}, x, "acme-app", virtual.Asking{Mode: virtual.AskRows})
+			if pr.Outcome != c.want || (err != nil) != c.s.fail || c.s.asked.Load() != 1 || c.s.queued.Load() != 0 {
+				t.Errorf("%+v %v after %d questions, %d of which may queue; want %v after one", pr, err, c.s.asked.Load(), c.s.queued.Load(), c.want)
+			}
 		}
 	})
 	t.Run("a failing answer is not waited on", func(t *testing.T) {

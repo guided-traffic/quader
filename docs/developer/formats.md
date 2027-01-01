@@ -1375,6 +1375,14 @@ and writes its row there.
    lists a stored document names, it implements `formats.NameRenewer`, whose `RenewNames` queues the format's parse job with the
    documents to renew, and names in `Former` the lists that wait for their parse with the time of their last one. **Held:** kit check 42, by
    its `NameAnswers` fixture. **Not held:** a `Former` that is always empty; a first publish then waits for the parse.
+   A question with `NameQuery.StoredOnly` queues nothing, whatever it finds unread ([ADR-954](../decisions.md#adr-954--a-question-for-a-name-can-ask-for-the-rows-there-are-alone)). **Held:** kit check 42, by the
+   fixture's `Unread`, which counts what the format queues; a format with a `NameIndexer` queues nothing at all and has none.
+   Where a virtual repository's settings say what it serves of its remote members (Debian's suites, components and architectures, RPM's
+   paths), name them in `Facts.NameScope`: lists of strings for the class `virtual`, each with a `default` in the settings schema, which
+   `Register` checks. A change that adds an entry then asks about the local names
+   ([Q-REPO-205360](../spec/repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)). Give the format the unit case that the scope of an empty member is what its name server reads
+   (`TestR_REPO_048_TheNameScopeIsWhatTheNameServerReads` of Debian and RPM). **Not held:** a list the format's name server reads and does not name:
+   widening it asks nothing, and an answer in one value of it counts for another.
    Where its upstream's documents say which versions it offers, the remote adapter implements `formats.VersionLister` in its
    `upstream_versions.go` (R-REPO-079): `ListedVersions` reads what its `PrepareFill` returned as `Prepared.Data` (return the parsed list
    there, not only the rows `OnFill` writes) and says `Partial` for a document of some versions, `Every` for one of every package and a

@@ -57,6 +57,7 @@ func conformance() formattest.Fixture {
 				return nil
 			},
 			Query: formats.NameQuery{Name: "mine"}, Stored: []string{"src/contrib/" + FilePackages},
+			Unread: &formattest.UnreadNames{Queued: func(h *formattest.Host) int { return len(h.FormatData(ID).(*twin).fills) }},
 		},
 		Rejects: []string{
 			"src/contrib//acmehello_1.0.0.tar.gz", "acmehello_1.0.0.tar.gz", "src/acmehello_1.0.0.tar.gz", "src/contrib/../x.tar.gz",

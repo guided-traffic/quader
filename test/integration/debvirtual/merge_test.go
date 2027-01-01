@@ -4,6 +4,8 @@ package debvirtual
 
 import (
 	"encoding/json"
+	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -115,6 +117,42 @@ func (e *venv) suitesOfTheLocalMember() {
 	list := e.packages(plain, "stable", e.admin)
 	if _, ok := find(list, "quader-hello", ""); !ok {
 		e.t.Errorf("stable of %s, now named, lists no package of the remote member: %d packages", plain, len(list))
+	}
+	e.t.Run("R-REPO-048 a suite more asks about the names of the local member", func(t *testing.T) {
+		e := e.at(t)
+		e.asksForAWiderScope(repo + "/" + plain)
+	})
+}
+
+// asksForAWiderScope names testing in the virtual repository at path beside stable, whose local member holds a package of each kind: one the
+// remote member serves in both suites, one it has in testing alone and one it lacks. The second alone is asked about; confirmed, the suite is
+// stored, and what narrows the scope again asks nothing (Q-REPO-205360).
+func (e *venv) asksForAWiderScope(path string) {
+	e.t.Helper()
+	for _, name := range []string{"quader-hello", "quader-newpkg"} {
+		if a := e.upload(rLocal, e.admin, name, "9.0-1", "stable"); a.Status != 201 {
+			e.t.Fatalf("upload %s = %d %s", name, a.Status, a.Body)
+		}
+	}
+	suites := func(query string, suites ...string) testenv.Answer {
+		return e.st.Do(e.r, "PATCH", path+query, e.admin, map[string]any{"deb": map[string]any{"suites": suites}},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+	}
+	var got struct {
+		Code                string
+		Shadowed, Unchecked []string
+		Confirmation        string
+	}
+	a := suites("", "stable", "testing")
+	if err := json.Unmarshal(a.Body, &got); err != nil || a.Status != 409 || got.Code != "shadowing_unconfirmed" ||
+		!slices.Equal(got.Shadowed, []string{"quader-newpkg"}) || len(got.Unchecked) != 0 {
+		e.t.Fatalf("name testing: %d %s, want 409 shadowing_unconfirmed for quader-newpkg alone", a.Status, a.Body)
+	}
+	if a := suites("?confirmShadowing="+url.QueryEscape(got.Confirmation), "stable", "testing"); a.Status != 200 {
+		e.t.Fatalf("name testing, confirmed: %d %s", a.Status, a.Body)
+	}
+	if a := suites("", "stable"); a.Status != 200 {
+		e.t.Errorf("name stable alone again: %d %s", a.Status, a.Body)
 	}
 }
 

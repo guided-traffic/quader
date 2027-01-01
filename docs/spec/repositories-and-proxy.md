@@ -2287,6 +2287,7 @@ members of a virtual repository hold when the change can move that virtual repos
 |---|---|
 | A local repository added to a virtual repository with remote members, a virtual repository created with both, or one that lists both switched on | Each held name that a remote member serves |
 | A remote member added, or switched on again, also a well-known repository of the project `upstream`; the patterns or pin rules of the virtual repository, or a local member's patterns, widened | Each held name that a remote member now serves beside the local one |
+| A virtual repository that serves more of its remote members: a Debian one with a further suite, component or architecture (`deb.suites`, `deb.components`, `deb.architectures`), an RPM one with a further path (`rpm.paths`) ([Q-REPO-205360](#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)) | Each held name that a remote member serves in what is served now and did not serve in what was served before |
 | A remote member that takes part, also a well-known registry, is given another upstream address (`remote.url`; for a registry `setUpstreamRepositoryAddress` and `resetUpstreamRepositoryAddress`) ([Q-REPO-8380](#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)) | Each held name a local member serves in front of it. The new upstream is asked only once its address is stored, so each is unchecked |
 | A local repository whose exact claim of a name joins a virtual repository where another repository's claim covers it | The name: the more specific claim now decides it (no question to a remote member) |
 | A claim removed, or narrowed from `global` to `members` (`PUT …/claims`, R-REPO-023) | Each held name it covered that a remote member now serves beside the local one; each name another local member now serves where the claim decided it (no question) |
@@ -2316,6 +2317,13 @@ sequenceDiagram
   now and did not before (a claim that kept it out is gone). A virtual repository that was disabled before the change displaced nothing
   then: switching it on is checked as its creation with its members is, also for names that were confirmed before it was switched off
   ([Q-REPO-8390](#q-repo-8390--a-virtual-repository-that-is-switched-on-is-asked-about-as-one-created-with-its-members)).
+- A virtual repository that serves more of its remote members asks about every held name in the scope after the change. A name a
+  remote member serves there is not listed where a parsed row lists it in the scope before the change too: the local name stood in
+  front of it there already. The scope before is read from the rows Quader has, whatever their age and whatever invalidation covers
+  them, as every answer "served" is, without a request and without a job; a suite or path of it that was never read keeps the name
+  listed. A change that adds nothing to a list (one entry less, another order, a default written out, a label, a compression) asks
+  nothing, and a virtual repository that lists the changed one keeps its own scope and asks nothing for it
+  ([Q-REPO-205360](#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)).
 - A write of claims looks at the virtual repositories that list the repository and, where the lost claim was `global`, at every
   virtual repository of the format, and only at the names a lost pattern covers; a delete looks at the same, for all the repository's
   claims, and at the virtual repositories its detach takes it out of. **Switch all on** asks once, over the names of every
@@ -2370,8 +2378,9 @@ sequenceDiagram
 - Another address counts the remote as new: every name a local member serves in front of it is asked about again, whatever decided it
   before, and no confirmation given before covers it, since the address is part of what a value counts for.
   In a batch an answer counts for the remote as it was asked; an entry that changes a remote an earlier entry was asked about asks
-  for itself. An answer of a `NameServer` counts for the scope of the virtual repository it was asked in: an entry, or a change another
-  request stores meanwhile, that gives the virtual repository another scope is asked about in that one. A disabled remote takes no part, so its address is stored without a question; the change that enables it asks with the stored
+  for itself. An answer of a `NameServer` counts for the scope of the virtual repository it was asked in, and for the scope before the change
+  where that widens it: an entry, or a change another request stores meanwhile, that gives the virtual repository another scope is asked
+  about in that one. The scope is what the format's settings say is served of the remote members, no other setting. A disabled remote takes no part, so its address is stored without a question; the change that enables it asks with the stored
   address, and its names are compared at that try or a later one.
 - A change with names that shadow or are unchecked answers `409 shadowing_unconfirmed`, stores nothing, and lists them in
   `shadowed` and `unchecked` (every name, each list sorted), `uncheckedLate`, how many of the unchecked names are late,
@@ -2407,7 +2416,8 @@ sequenceDiagram
   registry beside the local packages (its button **Switch on**), or the other members where a claim kept the names (claims saved, or the
   delete of their repository). For another upstream address `detail` also says that the new upstream was not asked, and the dialog how to
   have it asked first ([Q-REPO-131470](#q-repo-131470--the-question-of-a-change-that-shadows-has-one-wording-for-every-configuration-change)).
-- Not checked: a write of the product (the reconcile, R-REPO-067), switching off, a claim added (the warning `claim_overlaps` marks one that overlaps), every member of a remote member's
+- Not checked: a write of the product (the reconcile, R-REPO-067), switching off, a virtual repository that serves less of its remote
+  members, a claim added (the warning `claim_overlaps` marks one that overlaps), every member of a remote member's
   `remote` section but `url`, and its format settings (another credential, header, client certificate or format setting can open other
   names of the same upstream; another outbound proxy or source network is another way to the same address; the next
   check reads the remote's indexes again with the new credential and headers), and a change of a remote's
@@ -19180,6 +19190,42 @@ replaced where it lies: neither changes a configuration version.
 
 **Applied in the spec:** R-REPO-011, R-REPO-029, R-REPO-048.
 
+### Q-REPO-205360 · A virtual repository that serves more of its remote members asks first
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-SHADOWSCOPEWIDEN-1) — selected from the options below; it stands
+until the owner objects. **Built:** `NameScope` and `Scope` of [catalog.go](../../internal/formats/catalog/catalog.go) and
+[settings.go](../../internal/formats/catalog/settings.go), `widerScope`, `scopeOf` and `formerScope` of
+[shadowing.go](../../internal/repository/shadowing.go), `dropFormer` of [shadow_config.go](../../internal/virtual/shadow_config.go),
+`rowsAlone` of [name_servers.go](../../internal/formathost/name_servers.go), `NameQuery.StoredOnly` of
+[remote.go](../../internal/formats/remote.go) (ADR-954). Tests: `TestR_REPO_048_AWiderScopeAsksAboutTheNamesOfTheLocalMembers`,
+`TestR_REPO_048_TwoEntriesThatWidenAScopeAskForThemselves`, `TestR_REPO_048_ANameServedInTheFormerScopeIsNotAskedAbout`,
+`TestR_REPO_048_NameScopeNamesListsOfAVirtualRepository`, `TestR_REPO_048_TheNameScopeIsWhatTheNameServerReads` (Debian, RPM), kit check 42
+(unit), a subtest of `TestR_DEB_025_TheIndexMergesTheMembersAndIsSignedWithItsOwnKey` (integration, `debvirtual`).
+
+Context: a Debian or RPM virtual repository says in its settings what it serves of its remote members, and the shadowing check asks a remote
+member in that scope (Q-REPO-270). A further suite can hold a package whose name a local member holds, which is served from then on.
+
+| Question | Chosen | Not chosen |
+|---|---|---|
+| Which settings count | A fact of the format, `NameScope`, which `Register` checks against the settings schema: Debian's `suites`, `components` and `architectures`, RPM's `paths` | Names written into the check: a new format is forgotten silently. The format's whole settings: a changed label would ask |
+| When it asks | A list gains an entry, defaults filled in, order aside | Every change of a list: one entry less opens no name |
+| What was decided before | A name is asked in the new scope, and one the remote member serves there is looked up in the scope before the change, in the rows Quader has. A row of it there: not listed | All names again, as for another address: a manager confirms unread what was confirmed before. The added part alone: suites × components × architectures leave no part to ask in, and a name in an old and a new suite would be listed |
+| What the look into the former scope may do | Read. It waits for nothing, renews nothing and has nothing fetched or parsed; what it does not find leaves the name listed | The question of the new scope: it would have suites fetched for a scope that is given up |
+| What the caller reads | The same `409 shadowing_unconfirmed` with its lists | A cause of its own: another screen state for no fact the caller lacks |
+
+- **The bounds stay**: one pair per remote member and name in the new scope, 50 probes, 10 s, three runs. The look into the former scope
+  counts among none of them but the time. A new suite that is not parsed when the time ends leaves its names unsettled; its job goes on, and
+  the change sent again compares them.
+- **A batch** whose entries widen one virtual repository twice asks for each step.
+- **A confirmation** names no scope: it counts per virtual repository, local member, remote member and address
+  ([Q-REPO-53370](#q-repo-53370--a-confirmation-covers-the-names-its-sender-was-shown-in-whichever-list-and-answer)), so a value sent
+  again with a further widening confirms the names it was shown for in front of the same members.
+- **A name the remote member gained** in the former scope after the local name was decided reads as decided before, as at every other
+  configuration change (H-10).
+
+**Applied in the spec:** R-REPO-048, H-10; [architecture.md](architecture.md) R-ARCH-008, R-ARCH-009;
+[formats/debian.md](formats/debian.md) R-DEB-023, [formats/rpm.md](formats/rpm.md) R-RPM-018.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -19253,7 +19299,8 @@ remains, live with the MVP:
   change that lets a local member serve names in front of a remote member or another repository's claim answers 409 with those names
   until the caller confirms it, and each confirmed name is audited; so do switching on a well-known repository, removing or
   narrowing a claim, and deleting the repository that holds it ([Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)).
-  Another upstream address of a remote member asks too ([Q-REPO-8380](#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)).
+  Another upstream address of a remote member asks too ([Q-REPO-8380](#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)),
+  and so does a virtual repository that serves more suites, components, architectures or paths of its remote members ([Q-REPO-205360](#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)).
   What stays, confirmed unchecked: names beyond the 50 probes of an asking, except those of a remote whose stored index answers for them
   ([H-5204](#h-5204--the-shadowing-check-goes-by-an-index-as-it-is-stored-where-it-cannot-be-renewed)), an Alpine or Conda name also where the directories of other
   names came first; names no remote member answered, or Quader did not get to, within the check's time; names of a remote

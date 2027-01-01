@@ -1465,6 +1465,8 @@ CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, su
   (R-REPO-048): an upload does not wait for the parse. A stored release past its period is renewed first at a configuration change; a
   publish queues the renewal (R-REPO-048). A name that exists only in a suite V's settings do not name, or in a component or
   architecture V does not serve, is not served through V and does not block the upload.
+- **A further suite, component or architecture** in V's settings asks about the names V's local members hold: one R serves in the new scope
+  and no parsed row lists in the scope before ([Q-REPO-205360](../repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)).
 - **The same check of an offline remote** (R-REPO-048 step 3). It serves what it stores and asks no upstream, so V's settings say what the
   scope is and the stored files say what is known of it
   ([Q-DEB-300](#q-deb-300--an-offline-remotes-scope-is-settled-by-the-indexes-it-stores),

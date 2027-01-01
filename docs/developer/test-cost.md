@@ -13372,3 +13372,20 @@ Measured on the second development machine (`darwin/arm64`), the integration tes
 
 No end-to-end case: a client reads a merged index as before. With 25 formats the same: the forms read which setting names what a remote
 member serves, and a format that has such a setting adds one line there.
+
+## 849. What the question of a wider scope adds (SRF-SHADOWSCOPEWIDEN-1, 2027-01-01)
+
+The unit tests were measured on the development machine, the integration test on the second one with its stack in Docker there, beside
+other runs (both `darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_048_AWiderScopeAsksAboutTheNamesOfTheLocalMembers`, `…_TwoEntriesThatWidenAScopeAskForThemselves`, one case of `…_AnAnswerCountsForTheScopeItWasAskedIn` | 0.02 s together | names in memory | none measurable |
+| Unit, `internal/virtual` | `TestR_REPO_048_ANameServedInTheFormerScopeIsNotAskedAbout` | below 0.01 s | none | none measurable |
+| Unit, `internal/formathost` | a subtest of `TestR_REPO_048_TheCheckWaitsForTheFillOfAnUnreadIndex`: a question of the rows alone | below 0.01 s | none | none measurable |
+| Unit, `internal/formats/catalog`, `deb`, `rpm` | `TestR_REPO_048_NameScopeNamesListsOfAVirtualRepository`, `TestR_REPO_048_TheNameScopeIsWhatTheNameServerReads` | below 0.01 s each | none | none measurable |
+| Unit, `internal/formats/*` | kit check 42: one question more for CRAN, Debian, Helm and RPM, two defects more in its self-test | below 0.1 s, the self-test | indexes of one or two entries | none measurable |
+| Integration, area `debvirtual` | a subtest of `TestR_DEB_025_TheIndexMergesTheMembersAndIsSignedWithItsOwnKey`, on its stack: two uploads, a suite more refused, confirmed and taken back | 0.6 s | two packages of a few hundred bytes | the `integration` leg 0.6 s |
+
+No end-to-end case: no client does anything different. With 25 formats: one question of kit check 42, milliseconds, for each format with a
+`NameServer`, and nothing in another format's leg.

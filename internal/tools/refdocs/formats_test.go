@@ -90,6 +90,7 @@ var notShown = map[string]map[string]string{
 		"Bastion":                   "facts a Bastion reads in its handshake, an inner detail of bastion.md",
 		"RedirectsHeldToHosts":      "how a remote follows a redirect; the format's own page says it",
 		"UpstreamEvidence":          "the settings whose change drops a remote's documents; the format's own page says which",
+		"NameScope":                 "the settings whose further entry asks about shadowed names; the format's own page says which",
 	},
 	"Descriptor": {
 		"ContractVersion":        "the contract version, equal for every format",

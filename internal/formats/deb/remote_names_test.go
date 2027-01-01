@@ -3,11 +3,13 @@ package deb
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
@@ -71,5 +73,18 @@ func TestR_DEB_023_AnAnswerNamesItsReleasesAndTheIndexesParsedBefore(t *testing.
 	if err := (remoteAdapter{}).RenewNames(t.Context(), h, q, docs); err != nil || !slices.Equal(p.renewed, []string{"dists/stable", "dists/testing"}) ||
 		!slices.Equal(p.scope.Suites, []string{"stable", "testing"}) {
 		t.Errorf("the renewal of %v in the suites %v, %v; want both directories", p.renewed, p.scope.Suites, err)
+	}
+}
+
+// TestR_REPO_048_TheNameScopeIsWhatTheNameServerReads: the scope the shadowing check compares, by the settings the descriptor declares
+// (catalog.Facts.NameScope), is the one a question reads, for a repository that sets nothing as for one that sets every list. No data.
+func TestR_REPO_048_TheNameScopeIsWhatTheNameServerReads(t *testing.T) {
+	e := entry(t)
+	for _, member := range []string{"", `{"suites":["stable","testing"],"components":["contrib"],"architectures":["riscv64"],"label":"x"}`} {
+		read := nameScope(formats.NameQuery{ViaSettings: json.RawMessage(member)})
+		want := catalog.Scope{"suites": append([]string{}, read.Suites...), "components": read.Components, "architectures": read.Architectures}
+		if got := e.ScopeOf(json.RawMessage(member)); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: compared %v, read %v", member, got, want)
+		}
 	}
 }

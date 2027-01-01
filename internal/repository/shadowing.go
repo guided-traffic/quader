@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -22,7 +23,8 @@ import (
 // runs in the virtual engine; a configuration change can make the same shadowing without a publish: a local repository added to a
 // virtual repository with remote members, a remote member added or switched on beside a local one (a well-known repository of the
 // project upstream too) or given another upstream address, a virtual repository switched on, the patterns of a virtual or local
-// repository widened, a local repository whose exact claims join a virtual repository in which another repository's claim decided those
+// repository widened, a virtual repository that serves more suites, components, architectures or paths of its remote members, a local
+// repository whose exact claims join a virtual repository in which another repository's claim decided those
 // names, and a claim removed or narrowed that kept a name to its repository, also by the delete of that repository (Q-REPO-530). The
 // write computes, in its own transaction, the names of the local members that the change lets another member serve beside them or lets
 // them serve in front of what served them; whether a remote member serves a name is asked outside every transaction (ShadowGuard), and
@@ -55,12 +57,21 @@ type ShadowCandidate struct {
 	ClaimedBy []qname.Repo
 	// AsStored are the remote members by ID as they may be asked, whatever the format asks them for (Q-REPO-8370).
 	AsStored map[int64]AskedAs
-	// Scope is the scope a name server answers the name in: the virtual repository's settings of its format, as the change leaves them
-	// (Q-REPO-270).
+	// Scope is the scope a name server answers the name in: the settings of the virtual repository's format that say what it serves of its
+	// remote members, as the change leaves them (Q-REPO-270, Q-REPO-205360).
 	Scope string
+	// Former are, of the remote members by ID that stood behind the local member before a change that widens the scope, the virtual repository
+	// and its scope as they were: a name such a member served in the former scope was decided then.
+	Former map[int64]FormerScope
 
 	// change is the repository whose change the candidate is due to: the event's change.
 	change qname.Repo
+}
+
+// FormerScope is a virtual repository as it was before a change that widens its scope, with that scope.
+type FormerScope struct {
+	Virtual Repository
+	Scope   string
 }
 
 // AskedAs is a remote member as it may be asked: its stored row, switched on. Row is nil for one that is neither asked nor read, and
@@ -78,11 +89,14 @@ func (c ShadowCandidate) StoredAs(r Repository) AskedAs { return c.AsStored[r.Nu
 // repository is named by its key, not its id: a create that rolled back to ask runs again under a new id (a sequence is not rolled
 // back), and its answers must still be found. Version is the configuration version of the remote member as the candidate holds it: an
 // answer decides only a candidate whose remote member holds the version the answer was asked under (Q-REPO-8380). Scope is the candidate's:
-// an answer in one scope of the virtual repository decides no name in another. It is no version, because the delete of a member is one more
-// version of the virtual repository, and a batch-delete that refuses one key would ask about the names of the others again.
+// an answer in one scope of the virtual repository decides no name in another. Former is the scope the remote member was asked in before a
+// change that widens it, "" for none: what it served there is not asked about, so two such changes ask for themselves. Scope is no
+// version, because the delete of a member is one more version of the virtual repository, and a batch-delete that refuses one key would
+// ask about the names of the others again.
 type ShadowKey struct {
 	Virtual qname.Repo
 	Scope   string
+	Former  string
 	Remote  int64
 	Version int64
 	Name    string
@@ -91,7 +105,7 @@ type ShadowKey struct {
 // Key is the key of the candidate's question to its remote member r, one of Remotes. It is the only place a key is built, so the guard,
 // the look-up of an answer and the findings agree on it.
 func (c ShadowCandidate) Key(r Repository) ShadowKey {
-	return ShadowKey{Virtual: c.Virtual.Name, Scope: c.Scope, Remote: r.NumericID(), Version: r.Version, Name: c.Name}
+	return ShadowKey{Virtual: c.Virtual.Name, Scope: c.Scope, Former: c.Former[r.NumericID()].Scope, Remote: r.NumericID(), Version: r.Version, Name: c.Name}
 }
 
 // ShadowAnswer is the guard's answer to one question.
@@ -416,6 +430,14 @@ func shadowRelevant(c Caller, class Class, changes []string, member bool) bool {
 	return slices.ContainsFunc(changes, func(ch string) bool { return slices.Contains(routing, ch) })
 }
 
+// widerScope reports whether an update has a virtual repository serve more of its remote members than before: a list of its format's scope
+// (catalog.Facts.NameScope) gains an entry, the defaults filled in. Another order, a list cut short and every other setting open no name.
+func (s *Service) widerScope(cur, nd *Document) bool {
+	e, known := s.cat.Lookup(nd.Format)
+	m, member := formatMemberOf(nd.Format)
+	return known && member && nd.Class == Virtual && e.ScopeOf(m.read(&nd.Settings)).Wider(e.ScopeOf(m.read(&cur.Settings)))
+}
+
 // shadowBase is the routing before a write that can move a virtual repository's routing: the snapshot the write's transaction saw
 // before it, nil for a repository the write creates, and the claims before it for a write of claims (nil: the write keeps them).
 type shadowBase struct {
@@ -460,13 +482,13 @@ const (
 )
 
 // shadowBaseline reads the routing before an update of a repository of class with these changed members; nil when the update
-// cannot move a virtual repository's routing and does not put another upstream behind its local members (readdressed: the update gives a
-// remote that is on after it another address). A write of a well-known registry's address by a person is asked about as another remote's
-// is; the address a release of Quader brings has nobody to ask (Q-REPO-8380). The routing is read
+// cannot move a virtual repository's routing, does not have it serve more of its remote members (wider) and does not put another upstream
+// behind its local members (readdressed: the update gives a remote that is on after it another address). A write of a well-known registry's
+// address by a person is asked about as another remote's is; the address a release of Quader brings has nobody to ask (Q-REPO-8380). The routing is read
 // under the lock of virtual membership (heldSerial), so another change that is compared has committed or waits.
-func (s *Service) shadowBaseline(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, class Class, changes []string, id int64, readdressed bool) (*shadowBase, error) {
+func (s *Service) shadowBaseline(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, class Class, changes []string, id int64, wider, readdressed bool) (*shadowBase, error) {
 	readdressed = readdressed && (!c.product.on || c.product.reason != ReasonCatalog)
-	relevant := readdressed || shadowRelevant(c, class, changes, true)
+	relevant := readdressed || wider && !c.product.on || shadowRelevant(c, class, changes, true)
 	if relevant && class != Virtual {
 		member, err := qs.RepositoryIsMember(ctx, id)
 		if err != nil {
@@ -610,7 +632,8 @@ func (s *Service) shadowCandidates(ctx context.Context, qs *q.Queries, base *sha
 		if !ok || !info.PinsAndClaims || !info.PackageNames || v.virt == nil || v.Disabled || v.Lifecycle != Active {
 			continue
 		}
-		prev, scope := routedBefore(base, v.rid), scopeOf(v)
+		prev, scope := routedBefore(base, v.rid), scopeOf(info, v)
+		former := formerScope(info, prev, scope)
 		for _, l := range v.virt.members {
 			if l.Class != Local || l.takesNoPart() {
 				continue
@@ -627,8 +650,8 @@ func (s *Service) shadowCandidates(ctx context.Context, qs *q.Queries, base *sha
 				if sc.names != nil && !sc.names(n) {
 					continue
 				}
-				if cd, ok := s.candidate(idx, bidx, before, after, v, prev, l, n); ok {
-					cd.change, cd.Scope = changeOf(cd, sc.changed, after.nameOf(via[v.rid])), scope
+				if cd, ok := s.candidate(idx, bidx, before, after, v, prev, former, l, n); ok {
+					cd.change, cd.Scope = changeOf(cd, sc.changed, after.nameOf(via[v.rid])), scope.String()
 					out = append(out, cd)
 				}
 			}
@@ -637,14 +660,24 @@ func (s *Service) shadowCandidates(ctx context.Context, qs *q.Queries, base *sha
 	return out, nil
 }
 
-// scopeOf are the settings of a virtual repository's format as they are stored, which a name server takes its scope from
+// scopeOf is what the virtual repository v of the format serves of its remote members, as a name server reads it of the stored settings
 // (ShadowCandidate.Scope).
-func scopeOf(v Repository) string {
+func scopeOf(format catalog.Entry, v Repository) catalog.Scope {
 	var doc map[string]json.RawMessage
-	if json.Unmarshal(v.Config, &doc) != nil {
-		return ""
+	_ = json.Unmarshal(v.Config, &doc) //nolint:errcheck // a stored document decodes; of one that does not, no name server reads a setting either
+	return format.ScopeOf(doc[v.Format])
+}
+
+// formerScope is prev with its scope where scope, the one after the change, serves more; nil where it does not and without a prev.
+func formerScope(format catalog.Entry, prev *Repository, scope catalog.Scope) *FormerScope {
+	if prev == nil {
+		return nil
 	}
-	return string(doc[v.Format])
+	was := scopeOf(format, *prev)
+	if !scope.Wider(was) {
+		return nil
+	}
+	return &FormerScope{Virtual: *prev, Scope: was.String()}
 }
 
 // routedBefore is the virtual repository id as the snapshot before the change holds it, nil where it had no routing then: a create, and
@@ -713,8 +746,11 @@ func changeOf(cd ShadowCandidate, changed []int64, via qname.Repo) qname.Repo {
 // and bidx the claims before the change. What l serves the name in front of is what v would resolve it from without l
 // (displaced): the remote members, and the repositories whose claim decides it. A name l served before keeps out what l displaced
 // then, and adds the remote members that serve it beside l now and did not then (a claim that kept them out was removed or
-// narrowed). A name l did not serve before adds the repositories whose claim decided it then and no longer does.
-func (s *Service) candidate(idx, bidx *claimIndex, before, after *snapshot, v Repository, prev *Repository, l Repository, n string) (ShadowCandidate, bool) {
+// narrowed). A name l did not serve before adds the repositories whose claim decided it then and no longer does. Where the change widens the
+// scope of v (former), the remote members displaced then stay, with the scope they were asked in: they may serve the name in what is new.
+func (s *Service) candidate(idx, bidx *claimIndex, before, after *snapshot, v Repository, prev *Repository, former *FormerScope, l Repository, n string,
+) (ShadowCandidate, bool) {
+	var formers map[int64]FormerScope
 	now := routeOf(s.cat, idx, false, after.nameOf, v, RouteRequest{Name: n})
 	if !serves(now, l.rid) {
 		return ShadowCandidate{}, false
@@ -724,14 +760,23 @@ func (s *Service) candidate(idx, bidx *claimIndex, before, after *snapshot, v Re
 		was := routeOf(s.cat, bidx, false, before.nameOf, *prev, RouteRequest{Name: n})
 		if serves(was, l.rid) {
 			wasRemotes, wasClaimants := s.displaced(bidx, before, *prev, l, n, was)
-			remotes = slices.DeleteFunc(remotes, func(r Repository) bool { return hasRepo(wasRemotes, r.rid) })
+			remotes = slices.DeleteFunc(remotes, func(r Repository) bool {
+				if former == nil || !hasRepo(wasRemotes, r.rid) {
+					return hasRepo(wasRemotes, r.rid)
+				}
+				if formers == nil {
+					formers = map[int64]FormerScope{}
+				}
+				formers[r.rid] = *former
+				return false
+			})
 			claimants = slices.DeleteFunc(claimants, func(c qname.Repo) bool { return slices.Contains(wasClaimants, c) })
 			remotes = append(remotes, joined(now, was, remotes)...)
 		} else {
 			claimants = append(claimants, claimsLost(now, was, l.Name, claimants)...)
 		}
 	}
-	cd := ShadowCandidate{Virtual: v, Local: l, Name: n, Remotes: remotes, ClaimedBy: claimants}
+	cd := ShadowCandidate{Virtual: v, Local: l, Name: n, Remotes: remotes, Former: formers, ClaimedBy: claimants}
 	return cd, len(cd.Remotes) > 0 || len(cd.ClaimedBy) > 0
 }
 
