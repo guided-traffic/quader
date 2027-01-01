@@ -14679,3 +14679,15 @@ Measured [V].
 | Integration, `repository` | one case more of `TestR_REPO_048_FirstPublishMeetsAConfigurationChange`: names covered by an automatic claim, by a manual prefix, by a claim of the same transaction and by none | 0.2 s | three repositories, four names | 0.2 s in `integration` |
 
 With 25 formats the same: claims are the repository's, whatever its format.
+
+## 968. What the virtual repositories shown with a claimed package add (SRF-PINREADERS-1, 2027-01-01)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/packages/view` | `TestR_REPO_023_AClaimedNameOfARemoteIsShownWhereAPinRuleLeavesItToTheRemote` | milliseconds | literals | none measurable |
+| Unit, `internal/vuln/report` | one case more of `TestR_VULN_019_AClaimedNameOfARemoteIsWithheld` | milliseconds | literals | none measurable |
+| Integration, `search` | the repositories shown in the list, the versions and a version's page, in the existing case; one virtual repository more | 12 requests, about 0.6 s | no row more but the repository's | about 0.6 s in `integration` |
+
+With 25 formats the same: a claim decides by the name, whatever the format.

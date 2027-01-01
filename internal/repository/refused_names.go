@@ -30,6 +30,12 @@ type NameRange struct{ Low, High string }
 // Empty reports whether no name is refused.
 func (r RefusedNames) Empty() bool { return len(r.Factors) == 0 }
 
+// MayRefuse reports whether the name is one of Exact or starts with one of Prefixes, as every refused name is: a name it denies needs no
+// question to the factors.
+func (r RefusedNames) MayRefuse(name string) bool {
+	return slices.Contains(r.Exact, name) || slices.ContainsFunc(r.Prefixes, func(p NameRange) bool { return p.Low <= name && name < p.High })
+}
+
 // Restrict adds the factors to a row decision of the repository.
 func (r RefusedNames) Restrict(f rowfilter.Repo) rowfilter.Repo {
 	for _, factor := range r.Factors {

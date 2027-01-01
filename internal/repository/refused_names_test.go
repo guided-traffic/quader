@@ -72,7 +72,7 @@ func TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses(t *testing.T) {
 				if refused := !rows.Allows(n, ""); refused != want {
 					t.Errorf("%s: refused %v, want %v", n, refused, want)
 				}
-				if canonical, _ := c.remote.Spellings(n); want && !covered(got, canonical) {
+				if canonical, _ := c.remote.Spellings(n); want && !got.MayRefuse(canonical) {
 					t.Errorf("%s is refused and no statement looks for %s", n, canonical)
 				}
 			}
@@ -143,18 +143,4 @@ func TestR_REPO_023_TheRefusedNamesAgreeWithTheRemoteForEveryPairOfPinRules(t *t
 			}
 		}
 	}
-}
-
-func covered(r RefusedNames, name string) bool {
-	for _, n := range r.Exact {
-		if n == name {
-			return true
-		}
-	}
-	for _, p := range r.Prefixes {
-		if name >= p.Low && name < p.High {
-			return true
-		}
-	}
-	return false
 }

@@ -35749,8 +35749,9 @@ type VulnerabilityFinding struct {
 	Version string              `json:"version"`
 }
 
-// VulnerabilityFindingDetail A finding with its advisory, the readable virtual repositories whose effective member list contains its repository, for
-// a block set in triage the principal and time that set it, and the history (R-VULN-020).
+// VulnerabilityFindingDetail A finding with its advisory, the readable virtual repositories whose effective member list contains its repository, without
+// one that refuses the package's name to a remote under a global claim (Q-REPO-18850), for a block set in triage the principal
+// and time that set it, and the history (R-VULN-020).
 type VulnerabilityFindingDetail struct {
 	// Advisory One advisory (R-VULN-020). `details` is Markdown from an untrusted source and has to be rendered through the sanitizer (R-UI-008).
 	Advisory VulnerabilityAdvisory `json:"advisory"`

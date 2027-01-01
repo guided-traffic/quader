@@ -100,6 +100,63 @@ func (s *Service) refusedOf(ctx context.Context, topo Topology, ids []int64, man
 	return found, nil
 }
 
+// Through says whether a virtual repository refuses what a remote below it stored of a name (Q-REPO-18850): of a name a global claim
+// covers, every one does but one whose pin rule leaves the name to the remote. It reads the claims on the first question about a remote and keeps
+// what it read, for one request. A nil Through refuses nothing.
+type Through struct {
+	claims Claims
+	topo   Topology
+	// asks says whether a remote can hold a refused name at all; nil asks for every one.
+	asks  func(remote int64) bool
+	names map[int64]repository.RefusedNames
+	rows  map[throughKey]*rowfilter.Evaluator
+}
+
+type throughKey struct{ remote, virtual int64 }
+
+// NewThrough returns the question over the claims and the topology; nil claims refuse nothing.
+func NewThrough(claims Claims, topo Topology) *Through {
+	if claims == nil {
+		return nil
+	}
+	return &Through{claims: claims, topo: topo, names: map[int64]repository.RefusedNames{}, rows: map[throughKey]*rowfilter.Evaluator{}}
+}
+
+// Refuses reports whether the virtual repository refuses the member's packages of the name. A member that is no remote repository is
+// refused no name.
+func (t *Through) Refuses(ctx context.Context, virtual, member int64, name string) (bool, error) {
+	if t == nil {
+		return false, nil
+	}
+	remote, _ := t.topo.Repository(member)
+	if remote.Class != repository.Remote || t.asks != nil && !t.asks(member) {
+		return false, nil
+	}
+	names, known := t.names[member]
+	if !known {
+		var err error
+		if names, err = t.claims.RefusedNames(ctx, remote, nil); err != nil {
+			return false, err
+		}
+		t.names[member] = names
+	}
+	if names.Empty() || !names.MayRefuse(name) {
+		return false, nil
+	}
+	key := throughKey{member, virtual}
+	rows := t.rows[key]
+	if rows == nil {
+		v, _ := t.topo.Repository(virtual)
+		left, err := t.claims.RefusedNames(ctx, remote, []repository.Repository{v})
+		if err != nil {
+			return false, err
+		}
+		rows = left.Restrict(rowfilter.All()).Evaluator()
+		t.rows[key] = rows
+	}
+	return !rows.Allows(name, ""), nil
+}
+
 // refuse narrows the row decision of each repository by the names the claims refuse it.
 func (sc *Scope) refuse(refused refusedIn) {
 	for id, r := range refused {

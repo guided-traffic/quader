@@ -167,6 +167,8 @@ type Scope struct {
 	// packageRead says whether the caller may read every version of a package of a repository the statements decide with a compiled
 	// filter without a version expression: the repository's patterns admit the name and the decision point allows the package.
 	packageRead func(repoID int64, name string) bool
+	// through says which virtual repositories refuse what a remote stored of a claimed name (claimed.go); nil refuses none.
+	through *Through
 	// hold is the question of the serve point of stored content whether a download of the file would be served to the caller now
 	// (WithHold); nil asks nothing.
 	hold Hold
@@ -210,19 +212,27 @@ func (sc Scope) Repos() []int64 {
 // Topology returns the topology the scope was built on.
 func (sc Scope) Topology() Topology { return sc.topo }
 
-// holders returns the repositories that show a version held by the physical
+// holders returns the repositories that show a version of the package held by the physical
 // repositories: those, and the virtual repositories of the same format that contain them
-// and that the caller may read. A generic virtual repository whose member is of another
+// and that the caller may read, without one that refuses the name of every such member
+// (repositories-and-proxy.md Q-REPO-18850). A generic virtual repository whose member is of another
 // format serves that member's stored files by path, never its packages to the format's
 // clients (formats/generic.md R-GENERIC-027), so it holds no version. Local repositories
 // come first, then remote, then virtual; each group is sorted.
-func (sc Scope) holders(physical []int64) []int64 {
+func (sc Scope) holders(ctx context.Context, name string, physical []int64) ([]int64, error) {
 	set := map[int64]bool{}
 	for _, id := range physical {
 		set[id] = true
 		held, _ := sc.topo.Repository(id)
 		for _, v := range sc.topo.Containers(id) {
-			if vr, _ := sc.topo.Repository(v); sc.virtualReadable[v] && vr.Format == held.Format {
+			if vr, _ := sc.topo.Repository(v); set[v] || !sc.virtualReadable[v] || vr.Format != held.Format {
+				continue
+			}
+			refused, err := sc.through.Refuses(ctx, v, id, name)
+			if err != nil {
+				return nil, err
+			}
+			if !refused {
 				set[v] = true
 			}
 		}
@@ -247,7 +257,13 @@ func (sc Scope) holders(physical []int64) []int64 {
 		}
 		return sc.topo.Less(out[i], out[j])
 	})
-	return out
+	return out, nil
+}
+
+// holderNames are the names of the repositories of holders.
+func (sc Scope) holderNames(ctx context.Context, name string, physical []int64) ([]qname.Repo, error) {
+	ids, err := sc.holders(ctx, name, physical)
+	return sc.topo.Names(ids), err
 }
 
 // ScopeRequest narrows the rows the scope has to decide one by one: the statements
@@ -316,6 +332,13 @@ func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, 
 		return Scope{}, err
 	}
 	sc.refuse(refused)
+	if sc.through = NewThrough(s.claims, topo); sc.through != nil {
+		// Of a remote the caller does not manage it is known whether it stores a refused name.
+		sc.through.asks = func(id int64) bool {
+			_, stores := refused[id]
+			return stores || r.Decides != nil && r.Decides(id)
+		}
+	}
 	sc.readableJSON = sc.readable.JSON()
 	if len(rowIDs) == 0 {
 		return sc, nil
@@ -1002,7 +1025,9 @@ func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListPar
 		for _, v := range vs {
 			held = append(held, v.RepoID)
 		}
-		pkgs[i].Repositories = sc.topo.Names(sc.holders(held))
+		if pkgs[i].Repositories, err = sc.holderNames(ctx, pkgs[i].Key, held); err != nil {
+			return nil, err
+		}
 	}
 	if err := namedLatest(ctx, s.adapters, sc.topo, picks, func(ctx context.Context, pkgIDs []int64, versions []string) ([]q.PackageViewVersionsRow, error) {
 		return s.versionRows(ctx, sc, pkgIDs, versions, false, withheld)
@@ -1220,9 +1245,9 @@ func upstreamGoneOf(sc Scope, rows []q.PackageViewVersionsRow, only []int64) *ti
 
 // holderEntries are the repositories that show a version, from its rows: each physical repository with its oldest row's date and how
 // the version arrived there, and each virtual repository that contains one with the oldest of its members' (a virtual repository holds
-// nothing of its own). marks are the marks of the rows' copies by row id (HolderMarker): a physical repository carries those of its own
+// nothing of its own), those it refuses the name left out. marks are the marks of the rows' copies by row id (HolderMarker): a physical repository carries those of its own
 // rows, a virtual one those of its members' rows, whose copies it serves (formats/terraform.md Q-TF-109).
-func holderEntries(sc Scope, rows []q.PackageViewVersionsRow, marks map[int64][]string) []RepositoryEntry {
+func holderEntries(ctx context.Context, sc Scope, name string, rows []q.PackageViewVersionsRow, marks map[int64][]string) ([]RepositoryEntry, error) {
 	oldest := map[int64]q.PackageViewVersionsRow{}
 	ids := map[int64][]int64{}
 	var held []int64
@@ -1233,21 +1258,29 @@ func holderEntries(sc Scope, rows []q.PackageViewVersionsRow, marks map[int64][]
 			oldest[r.RepoID] = r
 		}
 	}
+	holders, err := sc.holders(ctx, name, held)
+	if err != nil {
+		return nil, err
+	}
 	var out []RepositoryEntry
-	for _, id := range sc.holders(held) {
+	for _, id := range holders {
 		class, _ := sc.topo.Class(id)
 		r, ok := oldest[id]
-		if !ok {
-			for _, m := range sc.topo.Members(id) {
-				if o, found := oldest[m]; found && (!ok || o.CreatedAt.Time.Before(r.CreatedAt.Time)) {
-					r, ok = o, true
-				}
-			}
-		}
 		copies := ids[id]
 		if class == repository.Virtual {
-			copies = nil
 			for _, m := range sc.topo.Members(id) {
+				o, found := oldest[m]
+				if !found {
+					continue
+				}
+				if refused, err := sc.through.Refuses(ctx, id, m, name); err != nil {
+					return nil, err
+				} else if refused {
+					continue
+				}
+				if !ok || o.CreatedAt.Time.Before(r.CreatedAt.Time) {
+					r, ok = o, true
+				}
 				copies = append(copies, ids[m]...)
 			}
 		}
@@ -1260,7 +1293,7 @@ func holderEntries(sc Scope, rows []q.PackageViewVersionsRow, marks map[int64][]
 		}
 		out = append(out, e)
 	}
-	return out
+	return out, nil
 }
 
 // marksOf is the sorted union of the marks of the rows, nil for none.
@@ -1466,9 +1499,13 @@ func (s *Service) Versions(ctx context.Context, sc Scope, format, name string, f
 			continue // removed between the two reads; the next request is right
 		}
 		files, shown := g.primary().SizeBytes, g.shown(only)
+		holders, err := sc.holderNames(ctx, name, g.repoIDs())
+		if err != nil {
+			return nil, true, err
+		}
 		out = append(out, VersionSummary{
 			Version: k.version, Prerelease: pre(k.version), PublishedAt: shown.CreatedAt.Time, ArrivedBy: arrivalOf(shown),
-			UpstreamGoneAt: upstreamGoneOf(sc, g.rows, only), SizeBytes: &files, Repositories: sc.topo.Names(sc.holders(g.repoIDs())), DownloadCount: g.downloads(),
+			UpstreamGoneAt: upstreamGoneOf(sc, g.rows, only), SizeBytes: &files, Repositories: holders, DownloadCount: g.downloads(),
 			LastDownloadedAt: g.lastDownload(), Unranked: k.unranked,
 			VersionID: g.primary().VersionID, Repo: sc.topo.Name(g.primary().RepoID), ShownID: shown.VersionID,
 		})
@@ -2018,7 +2055,9 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 			return VersionDetail{}, false, err
 		}
 	}
-	d.Repositories = holderEntries(sc, g.rows, marks)
+	if d.Repositories, err = holderEntries(ctx, sc, name, g.rows, marks); err != nil {
+		return VersionDetail{}, false, err
+	}
 	// The visible versions are read when the format asks about one (npm's dist-tags): a format that does not ask reads none of them, so
 	// the detail of one tag of an image with many costs no read of every tag (Q-OCI-267).
 	var visible map[string]bool

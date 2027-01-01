@@ -161,7 +161,7 @@ func (c *acmeClaimed) RefusedNames(_ context.Context, remote repository.Reposito
 	if slices.ContainsFunc(through, func(v repository.Repository) bool { return v.Name == qr("npm-pins") }) {
 		factor = append(factor, rowfilter.Set{NameInclude: "^@acme/pinned$"})
 	}
-	return repository.RefusedNames{Factors: [][]rowfilter.Set{factor}}, c.err
+	return repository.RefusedNames{Factors: [][]rowfilter.Set{factor}, Prefixes: []repository.NameRange{{Low: "@acme/", High: "@acme0"}}}, c.err
 }
 
 // TestR_VULN_019_AClaimedNameOfARemoteIsWithheld: of a name a global claim covers, the scope of a findings list, count, grade and export
@@ -229,6 +229,29 @@ func TestR_VULN_019_AClaimedNameOfARemoteIsWithheld(t *testing.T) {
 			}
 		})
 	}
+	t.Run("R-VULN-019 a finding's page names the virtual repositories that do not refuse its package's name", func(t *testing.T) {
+		plain := repository.Assemble(npm("31", "npm-plain", repository.Virtual), []repository.Repository{remote, local}, nil, 0)
+		s := &Service{claims: &acmeClaimed{}}
+		sc := Scope{snap: newSnapshot([]repository.Repository{remote, local, pins, plain}), virtual: map[int64]bool{30: true, 31: true}}
+		for _, c := range []struct {
+			repo int64
+			name string
+			want []qname.Repo
+		}{
+			{21, "@acme/x", nil},
+			{21, "@acme/pinned", []qname.Repo{qr("npm-pins")}},
+			{21, "free", []qname.Repo{qr("npm-pins"), qr("npm-plain")}},
+			{22, "@acme/x", []qname.Repo{qr("npm-plain")}},
+		} {
+			if got, err := s.virtualsOf(context.Background(), sc, c.repo, c.name); err != nil || !slices.Equal(got, c.want) {
+				t.Errorf("%s of %d is shown in %v, %v, want %v", c.name, c.repo, got, err, c.want)
+			}
+		}
+		s.claims = &acmeClaimed{err: errors.New("down")}
+		if _, err := s.virtualsOf(context.Background(), sc, 21, "@acme/x"); err == nil {
+			t.Error("the error was swallowed: the page would name a repository that refuses the package")
+		}
+	})
 	t.Run("R-VULN-019 claims that cannot be read fail the scope", func(t *testing.T) {
 		s := &Service{claims: &acmeClaimed{err: errors.New("down")}}
 		if err := s.withhold(context.Background(), &Scope{snap: sn, Readable: []int64{21}}, Caller{}, nil, nil); err == nil {

@@ -64,7 +64,8 @@ func fallbackAdvisory(r store.Row) store.Advisory {
 	return store.Advisory{Advisory: a, CVSSScore: r.CVSSScore, KnownExploitedAddedAt: r.KnownExploitedAddedAt}
 }
 
-// Detail is one finding with its advisory, the readable virtual repositories that show it and its history.
+// Detail is one finding with its advisory, the readable virtual repositories that contain its repository and do not refuse its package's
+// name, and its history.
 type Detail struct {
 	Finding             Finding
 	Advisory            Advisory
@@ -91,8 +92,12 @@ func (s *Service) Detail(ctx context.Context, sc Scope, id string) (Detail, bool
 	if err != nil {
 		return Detail{}, false, err
 	}
+	virtuals, err := s.virtualsOf(ctx, sc, row.RepoID, row.Package)
+	if err != nil {
+		return Detail{}, false, err
+	}
 	return Detail{
-		Finding: s.findings(sc.snap, rows)[0], Advisory: s.advisoryView(adv), VirtualRepositories: sc.VirtualContaining(row.RepoID), History: hist,
+		Finding: s.findings(sc.snap, rows)[0], Advisory: s.advisoryView(adv), VirtualRepositories: virtuals, History: hist,
 	}, true, nil
 }
 

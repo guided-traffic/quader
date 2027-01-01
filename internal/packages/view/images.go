@@ -91,7 +91,7 @@ func (s *Service) Images(ctx context.Context, sc Scope, format, name string, f V
 		any, err := s.anyVersion(ctx, sc, a, hs, name, withheld)
 		return []VersionSummary{}, nil, any, err
 	}
-	out, err := s.imageSummaries(ctx, sc, a, format, hs, w, entries, f)
+	out, err := s.imageSummaries(ctx, sc, a, format, name, hs, w, entries, f)
 	return out, next, true, err
 }
 
@@ -310,7 +310,7 @@ func earlier(x, y pageKey) bool {
 // imageSummaries builds the entries of a page: the leading version's summary (its rows, its size), the content's digest, its other
 // versions in the order of the versions, the repositories that hold any of them and the downloads of the content, and with
 // VersionFilter.WithKind the kind of the leading version.
-func (s *Service) imageSummaries(ctx context.Context, sc Scope, a Adapter, format string, hs []q.PackageViewHoldersRow, w *walk,
+func (s *Service) imageSummaries(ctx context.Context, sc Scope, a Adapter, format, name string, hs []q.PackageViewHoldersRow, w *walk,
 	entries []imageCandidate, f VersionFilter,
 ) ([]VersionSummary, error) {
 	if len(entries) == 0 {
@@ -349,11 +349,19 @@ func (s *Service) imageSummaries(ctx context.Context, sc Scope, a Adapter, forma
 		if !ok {
 			continue // removed between the reads; the next request is right
 		}
+		held := g.repoIDs()
+		if e.digest != nil {
+			held = facts.holders[string(e.digest)]
+		}
+		holders, err := sc.holderNames(ctx, name, held)
+		if err != nil {
+			return nil, err
+		}
 		files, shown := g.primary().SizeBytes, g.shown(only)
 		v := VersionSummary{
 			Version: e.key.version, Prerelease: a.Prerelease(e.key.version), PublishedAt: shown.CreatedAt.Time, ArrivedBy: arrivalOf(shown),
 			UpstreamGoneAt: upstreamGoneOf(sc, g.rows, only), SizeBytes: &files,
-			Repositories: sc.topo.Names(sc.holders(g.repoIDs())), DownloadCount: g.downloads(), LastDownloadedAt: g.lastDownload(),
+			Repositories: holders, DownloadCount: g.downloads(), LastDownloadedAt: g.lastDownload(),
 			Unranked: e.key.unranked, Aliases: []string{}, VersionID: g.primary().VersionID, Repo: sc.topo.Name(g.primary().RepoID),
 			ShownID: shown.VersionID,
 		}
@@ -361,7 +369,6 @@ func (s *Service) imageSummaries(ctx context.Context, sc Scope, a Adapter, forma
 			d := string(e.digest)
 			v.Digest = "sha256:" + hex.EncodeToString(e.digest)
 			v.Aliases, v.AliasesMore = facts.others(d, e.key.version, e.holding)
-			v.Repositories = sc.topo.Names(sc.holders(facts.holders[d]))
 			v.DownloadCount, v.LastDownloadedAt = facts.downloads[d].n, facts.downloads[d].last
 		}
 		out = append(out, v)

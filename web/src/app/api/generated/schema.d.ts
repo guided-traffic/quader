@@ -28531,8 +28531,9 @@ export interface components {
             } | null;
         };
         /**
-         * @description A finding with its advisory, the readable virtual repositories whose effective member list contains its repository, for
-         *     a block set in triage the principal and time that set it, and the history (R-VULN-020).
+         * @description A finding with its advisory, the readable virtual repositories whose effective member list contains its repository, without
+         *     one that refuses the package's name to a remote under a global claim (Q-REPO-18850), for a block set in triage the principal
+         *     and time that set it, and the history (R-VULN-020).
          */
         VulnerabilityFindingDetail: {
             finding: components["schemas"]["VulnerabilityFinding"];

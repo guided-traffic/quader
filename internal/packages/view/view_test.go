@@ -2,6 +2,7 @@ package view
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/rowfilter"
 )
 
 func TestR_API_029_PackageIDRoundTrips(t *testing.T) {
@@ -54,7 +56,7 @@ func TestR_API_029_ParseIDRefusesWhatIsNoID(t *testing.T) {
 // testIDs are the database IDs the unit tests give their repositories.
 var testIDs = map[string]string{
 	"npm-a": "1", "npm-b": "2", "npm-remote": "3", "npm-inner": "4", "npm-outer": "5", "npm-empty": "6", "npm-all": "7", "npm-secret": "8",
-	"files": "9", "tf-tls": "10", "tf-plain": "11", "tf-all": "12", "tf-safe": "13",
+	"files": "9", "tf-tls": "10", "tf-plain": "11", "tf-all": "12", "tf-safe": "13", "npm-pins": "14", "npm-plain": "15",
 }
 
 func repoOf(key string, class repository.Class) repository.Repository {
@@ -134,11 +136,98 @@ func TestR_API_029_HoldersShowOnlyReadableVirtualRepositories(t *testing.T) {
 	hidden := repository.Assemble(repoOf("npm-secret", repository.Virtual), []repository.Repository{a}, nil, 0)
 	topo := NewTopology([]repository.Repository{a, c, inner, hidden})
 	sc := Scope{topo: topo, virtualReadable: map[int64]bool{idOf(topo, "npm-all"): true}}
-	if got := sc.holders(idsOf(topo, "npm-remote", "npm-a")); !slices.Equal(got, idsOf(topo, "npm-a", "npm-remote", "npm-all")) {
+	if got := heldBy(t, sc, "left-pad", idsOf(topo, "npm-remote", "npm-a")); !slices.Equal(got, idsOf(topo, "npm-a", "npm-remote", "npm-all")) {
 		t.Fatalf("%v", got)
 	}
-	if got := sc.holders(idsOf(topo, "npm-a")); slices.Contains(got, idOf(topo, "npm-secret")) {
+	if got := heldBy(t, sc, "left-pad", idsOf(topo, "npm-a")); slices.Contains(got, idOf(topo, "npm-secret")) {
 		t.Fatalf("a virtual repository the caller may not read is shown: %v", got)
+	}
+}
+
+func heldBy(t *testing.T, sc Scope, name string, physical []int64) []int64 {
+	t.Helper()
+	got, err := sc.holders(context.Background(), name, physical)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func entriesOf(t *testing.T, sc Scope, name string, rows []q.PackageViewVersionsRow, marks map[int64][]string) []RepositoryEntry {
+	t.Helper()
+	got, err := holderEntries(context.Background(), sc, name, rows, marks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// acmeClaimed is a global claim of @acme/* that a pin rule of npm-pins leaves to the remote. asked counts the questions.
+type acmeClaimed struct {
+	asked int
+	err   error
+}
+
+func (c *acmeClaimed) RefusedNames(_ context.Context, _ repository.Repository, through []repository.Repository) (repository.RefusedNames, error) {
+	c.asked++
+	factor := []rowfilter.Set{{NameExclude: "^@acme/"}}
+	if slices.ContainsFunc(through, func(v repository.Repository) bool { return v.Name == qr("npm-pins") }) {
+		factor = append(factor, rowfilter.Set{NameInclude: "^@acme/"})
+	}
+	return repository.RefusedNames{Factors: [][]rowfilter.Set{factor}, Prefixes: []repository.NameRange{{Low: "@acme/", High: "@acme0"}}}, c.err
+}
+
+// TestR_REPO_023_AClaimedNameOfARemoteIsShownWhereAPinRuleLeavesItToTheRemote: what a remote stored of a claimed name is shown in the virtual
+// repository whose pin rule leaves the name to the remote, not in one without (Q-REPO-18850); where a local member holds the name too, both
+// show it, the one without the rule with the local copy's date. The claims are read once per remote and virtual repository, and for a remote
+// that stores no such name not at all.
+func TestR_REPO_023_AClaimedNameOfARemoteIsShownWhereAPinRuleLeavesItToTheRemote(t *testing.T) {
+	local, remote := repoOf("npm-a", repository.Local), repoOf("npm-remote", repository.Remote)
+	members := []repository.Repository{local, remote}
+	pins := repository.Assemble(repoOf("npm-pins", repository.Virtual), members, nil, 0)
+	plain := repository.Assemble(repoOf("npm-plain", repository.Virtual), members, nil, 0)
+	topo := NewTopology([]repository.Repository{local, remote, pins, plain})
+	claims := &acmeClaimed{}
+	sc := Scope{topo: topo, virtualReadable: map[int64]bool{idOf(topo, "npm-pins"): true, idOf(topo, "npm-plain"): true}, through: NewThrough(claims, topo)}
+	for range 2 {
+		for _, c := range []struct {
+			name       string
+			held, want []string
+		}{
+			{"@acme/x", []string{"npm-remote"}, []string{"npm-remote", "npm-pins"}},
+			{"@acme/x", []string{"npm-remote", "npm-a"}, []string{"npm-a", "npm-remote", "npm-pins", "npm-plain"}},
+			{"free", []string{"npm-remote"}, []string{"npm-remote", "npm-pins", "npm-plain"}},
+		} {
+			if got := heldBy(t, sc, c.name, idsOf(topo, c.held...)); !slices.Equal(got, idsOf(topo, c.want...)) {
+				t.Errorf("%s of %v is shown in %v, want %v", c.name, c.held, topo.Names(got), c.want)
+			}
+		}
+	}
+	if claims.asked != 3 {
+		t.Errorf("the claims were read %d times, want once for the remote and once for each virtual repository", claims.asked)
+	}
+
+	day := func(d int) pgtype.Timestamptz {
+		return pgtype.Timestamptz{Time: time.Date(2026, 5, d, 0, 0, 0, 0, time.UTC), Valid: true}
+	}
+	rows := []q.PackageViewVersionsRow{
+		{VersionID: 1, RepoID: idOf(topo, "npm-remote"), CreatedAt: day(1)}, {VersionID: 2, RepoID: idOf(topo, "npm-a"), CreatedAt: day(2)},
+	}
+	for _, e := range entriesOf(t, sc, "@acme/x", rows, nil) {
+		if want := map[string]int{"npm-a": 2, "npm-remote": 1, "npm-pins": 1, "npm-plain": 2}[e.Repo.Key]; e.PublishedAt.Day() != want {
+			t.Errorf("%s shows the version of day %d, want %d", e.Repo.Key, e.PublishedAt.Day(), want)
+		}
+	}
+
+	claims = &acmeClaimed{}
+	sc.through = NewThrough(claims, topo)
+	sc.through.asks = func(int64) bool { return false }
+	if heldBy(t, sc, "free", idsOf(topo, "npm-remote")); claims.asked != 0 {
+		t.Errorf("the claims were read %d times for a remote that stores no claimed name", claims.asked)
+	}
+	sc.through = NewThrough(&acmeClaimed{err: errors.New("down")}, topo)
+	if _, err := sc.holders(context.Background(), "@acme/x", idsOf(topo, "npm-remote")); err == nil {
+		t.Error("the error was swallowed: the page would name a repository that refuses the package")
 	}
 }
 
@@ -160,7 +249,7 @@ func TestR_API_029_EachHolderSaysHowTheVersionArrivedThere(t *testing.T) {
 	}
 	got := map[string]Arrival{}
 	dates := map[string]time.Time{}
-	for _, e := range holderEntries(sc, rows, nil) {
+	for _, e := range entriesOf(t, sc, "left-pad", rows, nil) {
 		got[e.Repo.Key], dates[e.Repo.Key] = e.ArrivedBy, e.PublishedAt
 	}
 	want := map[string]Arrival{"npm-remote": ArrivalFetch, "npm-a": ArrivalCopy, "npm-b": ArrivalUpload, "npm-all": ArrivalFetch}
@@ -191,7 +280,7 @@ func TestR_STOR_041_EachHolderNamesTheRowsWhoseMarksAreItsOwn(t *testing.T) {
 		{VersionID: 9, RepoID: idOf(topo, "npm-a"), ArrivedBy: "upload", CreatedAt: day(3)},
 	}
 	got := map[string][]int64{}
-	for _, e := range holderEntries(sc, rows, nil) {
+	for _, e := range entriesOf(t, sc, "left-pad", rows, nil) {
 		got[e.Repo.Key] = e.VersionIDs
 	}
 	want := map[string][]int64{"npm-remote": {7}, "npm-a": {8, 9}, "npm-all": nil}
@@ -223,7 +312,7 @@ func TestR_TF_017_EachHolderCarriesTheMarksOfItsOwnCopy(t *testing.T) {
 		{VersionID: 8, RepoID: idOf(topo, "tf-plain"), ArrivedBy: "fetch", CreatedAt: day(2)},
 	}
 	got := map[string][]string{}
-	for _, e := range holderEntries(sc, rows, map[int64][]string{8: {"unencryptedSource"}}) {
+	for _, e := range entriesOf(t, sc, "left-pad", rows, map[int64][]string{8: {"unencryptedSource"}}) {
 		got[e.Repo.Key] = e.Marks
 	}
 	want := map[string][]string{"tf-tls": nil, "tf-plain": {"unencryptedSource"}, "tf-all": {"unencryptedSource"}, "tf-safe": nil}
@@ -248,7 +337,7 @@ func TestR_GENERIC_027_AGenericVirtualHoldsNoVersionOfItsMembers(t *testing.T) {
 	generic := repository.Assemble(files, []repository.Repository{a}, nil, 0)
 	topo := NewTopology([]repository.Repository{a, all, generic})
 	sc := Scope{topo: topo, virtualReadable: map[int64]bool{idOf(topo, "npm-all"): true, idOf(topo, "files"): true}}
-	if got := sc.holders(idsOf(topo, "npm-a")); !slices.Equal(got, idsOf(topo, "npm-a", "npm-all")) {
+	if got := heldBy(t, sc, "left-pad", idsOf(topo, "npm-a")); !slices.Equal(got, idsOf(topo, "npm-a", "npm-all")) {
 		t.Fatalf("holders %v, want npm-a and npm-all", topo.Names(got))
 	}
 }

@@ -387,15 +387,24 @@ func (sc Scope) forCaller(f store.Filter) store.Filter {
 	return f
 }
 
-// VirtualContaining returns the readable virtual repositories whose effective member list contains the repository, sorted by name.
-func (sc Scope) VirtualContaining(repo int64) []qname.Repo {
+// virtualsOf returns the readable virtual repositories whose effective member list contains the repository, sorted by name, without
+// those that refuse the repository's packages of the name (view.Through, repositories-and-proxy.md Q-REPO-18850).
+func (s *Service) virtualsOf(ctx context.Context, sc Scope, repo int64, name string) ([]qname.Repo, error) {
+	through := view.NewThrough(s.claims, sc.snap.Topo)
 	var out []int64
 	for _, v := range sc.snap.Topo.Containers(repo) {
-		if sc.virtual[v] {
+		if !sc.virtual[v] {
+			continue
+		}
+		refused, err := through.Refuses(ctx, v, repo, name)
+		if err != nil {
+			return nil, err
+		}
+		if !refused {
 			out = append(out, v)
 		}
 	}
-	return sc.snap.Topo.Names(out)
+	return sc.snap.Topo.Names(out), nil
 }
 
 // ExpandFor maps the repositories of a filter to the physical repositories they stand for. A virtual repository the caller

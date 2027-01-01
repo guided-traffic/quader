@@ -16847,7 +16847,8 @@ R-REPO-005.
 Status: **Decided by the development agent on 2026-12-26** (package SRF-CLAIMVIEW-1, SR-206) — selected from the options below; it stands
 until the owner objects. **Built:** `RefusedNames` of [refused_names.go](../../internal/repository/refused_names.go), `refusedOf` of
 [claimed.go](../../internal/packages/view/claimed.go). Tests: `TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses` (unit),
-`TestR_REPO_023_ThePackageScreensLeaveOutAClaimedNameOfARemote` (integration, area `search`).
+`TestR_REPO_023_ThePackageScreensLeaveOutAClaimedNameOfARemote` (integration, area `search`),
+`TestR_REPO_023_AClaimedNameOfARemoteIsShownWhereAPinRuleLeavesItToTheRemote` (unit).
 
 Context: Q-REPO-739 hid the files a remote stored of a globally claimed name. The package list, the package's pages and the suggestions
 still named the package to every reader of the remote.
@@ -16866,8 +16867,9 @@ still named the package to every reader of the remote.
 | reads a virtual repository whose pin rule names the remote for the name | yes: that repository serves it |
 | everybody else | as not stored: in no list, count or suggestion, its pages `404` |
 
-A package another repository holds as well stays, without the remote's versions. One statement by index asks first whether the remote stores
-any such name, so a remote that stores none, the usual case, is read as before.
+A package another repository holds as well stays, without the remote's versions. Of such a name, a virtual repository is shown with the
+remote's package only where its pin rule leaves the name to the remote, unless another member of it holds the package (`Through`). One
+statement by index asks first whether the remote stores any such name, so a remote that stores none, the usual case, is read as before.
 **Applied in the spec:** R-REPO-023; [api-and-ui.md](api-and-ui.md) R-API-029, R-API-061.
 
 ### Q-REPO-742 · The smallest document limit applies, and an artifact's stays the repository's
