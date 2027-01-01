@@ -13,7 +13,7 @@ Quader answers a refusal with `{"error": …, "code": …}`, whose first 200 byt
 | 409 | `composer_too_many_versions` | The package holds 20,000 versions, the most its metadata lists | Delete versions nobody installs |
 | 413 | `payload_too_large` | The archive is larger than the upload limit of the repository | Leave out what the package does not need with `archive.exclude`; ask an administrator about the limit |
 | 422 | `composer_invalid_name`, `composer_invalid_version` | The path names no Composer package or version, or a dev version | Upload a tagged version at `<vendor>/<package>/<version>.zip` |
-| 422 | `composer_invalid_archive` | The zip holds no `composer.json` Composer would read, at its root or in its only folder | Write the archive with `composer archive` |
+| 422 | `composer_invalid_archive` | The zip holds no `composer.json` Composer would read, at its root or in its only folder, or its entry in the package's document would not stay 4 KiB below 1 MiB | Write the archive with `composer archive`; shorten the text the message speaks of |
 | 422 | `composer_archive_mismatch` | The archive's `composer.json` names another package or version than the path | Upload it at the path the detail names |
 | 429 | `rate_limited` | Too many requests, or too many rejected credentials from your address | Wait for the period of `Retry-After` |
 | 502 | `upstream_error` | The upstream answered with an error or is no Composer 2 repository, and nothing is cached | Retry later; tell an administrator when it persists |

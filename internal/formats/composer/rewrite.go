@@ -23,8 +23,9 @@ import (
 //	upstream entry ─▶ name, version, stability, dist (zip or tar, absolute http or https) ─▶ remoteEntry ─▶ rewriteEntry ─▶ minified
 //	                  └─ left out: name, version, stability, no_dist, dist_type, dist_url (the counter's reasons)
 
-// maxEntryBytes bounds one entry of an upstream document as read and as expanded: the version's row keeps it whole (at most 2 MiB).
-const maxEntryBytes = 1 << 20
+// maxEntryBytes bounds one entry of an upstream document as read and as expanded: the version's row keeps it whole (at most 2 MiB). An
+// upload and a copy out of a remote are held to it as well, less entryRoom (R-COMPOSER-010, R-COMPOSER-013). A variable for the tests.
+var maxEntryBytes = 1 << 20
 
 // The bounds of an upstream document as expanded (R-COMPOSER-005, Q-COMPOSER-56): a minified version names only what differs from the one
 // before, so a document of kilobytes can stand for gigabytes of entries. The largest read of Packagist expands to 50,803 members

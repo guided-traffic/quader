@@ -195,6 +195,10 @@ func readArchive(ctx context.Context, sp formats.Spooled, name, v string, lim un
 	return a, nil
 }
 
+// entryRoom is what a document adds to the members an upload keeps, at most (entryOf): the name, the version's two spellings, two times, the
+// package named in an abandoned one's place, and the dist with the archive's address.
+const entryRoom = 4 << 10
+
 // maxReadmeFile bounds the README's name a version keeps: a longer one is not kept.
 const maxReadmeFile = 256
 
@@ -213,7 +217,8 @@ func readReadme(ctx context.Context, ra io.ReaderAt, size int64, lim untrusted.L
 }
 
 // keptMembers is the stored form of an entry's members (Q-COMPOSER-15): every member but name, which the row holds, and time rewritten
-// in UTC, as RFC 3339 to the second (R-COMPOSER-005).
+// in UTC, as RFC 3339 to the second (R-COMPOSER-005). An entry that leaves a document no room below the most a remote reads of one is
+// refused (R-COMPOSER-010).
 func keptMembers(ms minify.Entry) ([]byte, error) {
 	out := make(minify.Entry, 0, len(ms))
 	for _, m := range ms {
@@ -240,7 +245,13 @@ func keptMembers(ms minify.Entry) ([]byte, error) {
 	if len(out) == 0 {
 		return []byte("{}"), nil
 	}
-	return out.AppendJSON(nil), nil
+	kept := out.AppendJSON(nil)
+	if len(kept) > maxEntryBytes-entryRoom {
+		return nil, errs.E(errs.Unprocessable, errs.CodeComposerInvalidArchive,
+			"The archive's composer.json is refused: its entry in the package's document would not stay "+strconv.Itoa(entryRoom>>10)+" KiB below "+
+				strconv.Itoa(maxEntryBytes>>20)+" MiB. The characters <, > and & take six bytes each there.")
+	}
+	return kept, nil
 }
 
 // upload checks and stores a version (R-COMPOSER-009, R-COMPOSER-011): the name and the version of the path, deploy on the archive and the

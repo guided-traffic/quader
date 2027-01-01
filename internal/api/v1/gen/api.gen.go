@@ -2553,6 +2553,7 @@ const (
 	CopyCodeBlobUnreadable            CopyCode = "blob_unreadable"
 	CopyCodeCargoNameTaken            CopyCode = "cargo_name_taken"
 	CopyCodeCargoVersionExists        CopyCode = "cargo_version_exists"
+	CopyCodeComposerInvalidArchive    CopyCode = "composer_invalid_archive"
 	CopyCodeComposerTooManyVersions   CopyCode = "composer_too_many_versions"
 	CopyCodeComposerVersionExists     CopyCode = "composer_version_exists"
 	CopyCodeConanNotCached            CopyCode = "conan_not_cached"
@@ -2653,6 +2654,8 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeCargoNameTaken:
 		return true
 	case CopyCodeCargoVersionExists:
+		return true
+	case CopyCodeComposerInvalidArchive:
 		return true
 	case CopyCodeComposerTooManyVersions:
 		return true

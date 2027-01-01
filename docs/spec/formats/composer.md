@@ -277,7 +277,9 @@ unit `TestR_COMPOSER_005_TheVersionsOfAListAreBoundedTogether`, `TestR_COMPOSER_
   document, charged to the replica's memory guard before they are built (R-ARCH-005). The document Quader writes is at most 64 MiB in
   every class, refused past it with a sentence that names the package and the bound, and charged as it grows until it is sent
   (Q-COMPOSER-28910). Without room the answer is `503 server_busy`. A local does not sum its entries as expanded: a package whose versions
-  unfold to more than 64 MiB is served by the local and refused by a remote in front of it.
+  unfold to more than 64 MiB is served by the local and refused by a remote in front of it. A remote writes its own `dist` into an entry
+  it read, so an entry read at its bound can be longer as the remote serves it; a remote in front of that remote then refuses the package.
+  A version copied out of a remote is held to the upload's bound of an entry (R-COMPOSER-010).
 
 Acceptance criteria:
 
@@ -427,7 +429,9 @@ the upload that reads it, [upload.go](../../../internal/formats/composer/upload.
 - **`composer.json`** is found as Composer finds it [V-doc]: at the archive's root, else in its only top-level directory, entries such as
   `__MACOSX/` and `.DS_Store` ignored; none, or more than one top-level entry without a root file, is refused `422` with Composer's
   sentence. A second spelling of the one found (`Composer.json` beside it) refuses the archive; one in another folder does not
-  (Q-ARCH-1586). It is UTF-8 JSON of at most 1 MiB within R-ARCH-028's JSON bounds, an object, no key named twice in one object. Every
+  (Q-ARCH-1586). It is UTF-8 JSON of at most 1 MiB within R-ARCH-028's JSON bounds, an object, no key named twice in one object. Its
+  entry as a document writes it, with `<`, `>` and `&` as six bytes each, must stay 4 KiB below 1 MiB, the most a remote reads of one entry
+  (R-COMPOSER-005); a longer one is refused with `422 composer_invalid_archive`. Every
   refusal of this requirement, a bound of the untrusted reader included, is `422 composer_invalid_archive`.
 - **Checked** (Composer's `ValidatingArrayLoader` [V-doc], Q-COMPOSER-33) on `version` and the members the entry keeps (Q-COMPOSER-15):
   the loader's errors refuse the archive naming each member in Composer's words (`name : must be present`, `require.acme/lib : invalid
@@ -450,6 +454,9 @@ Acceptance criteria:
   top-level entries without a root file refused; `Composer.json` beside `composer.json` refused, `Tests/Composer.json` not; a `composer.json` of 1 MiB + 1 byte refused (Composer 2.11.4's `ZipTest` cases rebuilt
   in the test); each kind of bad member named (its `ValidatingArrayLoaderTest` providers as tables). Archives built in the test, under
   1 KB each.
+- Unit (`composer`), the bound of an entry lowered: a longer entry refused and nothing stored
+  (`TestR_COMPOSER_010_AnEntryTooLongForADocumentIsRefusedAtTheUpload`); the largest one admitted, with the longest name, version,
+  replacement and address, read by a remote (`TestR_COMPOSER_015_ARemoteReadsWhatALocalRenders`).
 
 ### R-COMPOSER-011 · A version is uploaded once
 Priority: **P2** · Covers: PKG-COMPOSER-005
@@ -517,7 +524,8 @@ deleted and its version promoted into a local, unit `TestR_COMPOSER_016_AFilledA
   cannot be moved back there. The target's checks are an upload's: its claim, the bound of 20,000 versions
   (`composer_too_many_versions`) and R-COMPOSER-011's once (`composer_version_exists`); the audit event names `copiedFrom`. A remote's stored version copied into a local keeps its entry but
   for `dist`, which the local writes, and `source` and `notification-url`, which no entry of Quader carries (a promotion of what a remote
-  fetched). An archive the fill marked `composer.unread` is not copied (R-COMPOSER-016). What the entry says is not compared with the
+  fetched). That entry has the bound of an upload's (R-COMPOSER-010), its `time` not counted; a longer one is not copied, with
+  `422 composer_invalid_archive`. An archive the fill marked `composer.unread` is not copied (R-COMPOSER-016). What the entry says is not compared with the
   `composer.json` inside ([H-5049](../../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)).
 - **A remote's archive** deleted is gone for good (R-STOR-018, no trash can): the row that names it, found by the archive's SHA-256,
   becomes the version's tombstone, and the next request fetches and stores the archive again with the row live; the upstream decides
@@ -526,6 +534,8 @@ deleted and its version promoted into a local, unit `TestR_COMPOSER_016_AFilledA
 
 Acceptance criteria:
 
+- Unit (`composer`), the bound of an entry lowered: a remote's version with a longer entry is not copied and nothing is stored; the
+  longest one an upload admits is copied and read by a remote (`TestR_COMPOSER_013_ACopyOutOfARemoteIsHeldToTheEntrysBound`).
 - Integration (`composerlocal`): delete, the documents without the version, restore with the same `shasum`; a copy to a second local
   serves the same bytes at its address.
 - Integration (`composerremote`): a remote's archive deleted leaves the tombstone and is fetched again once; a remote's version copied

@@ -323,6 +323,7 @@ export function copyRefusals(): Record<CopyCode, string> {
     ansible_version_tombstoned: $localize`:@@copy.refusal.ansible-version-tombstoned:This version was deleted in the target; its number is not taken again until an administrator allows it.`,
     cargo_name_taken: $localize`:@@copy.refusal.cargo-name-taken:The target holds this crate, or held it, under another spelling of its name.`,
     cargo_version_exists: $localize`:@@copy.refusal.cargo-version-exists:The target holds this crate version with another file, or held it.`,
+    composer_invalid_archive: $localize`:@@copy.refusal.composer-invalid-archive:The version's entry would be too large for the package's metadata in the target. The limit is Quader's own; no setting raises it. The technical details name it.`,
     composer_too_many_versions: $localize`:@@copy.refusal.composer-too-many-versions:The target's package holds the most versions its metadata can list.`,
     composer_version_exists: $localize`:@@copy.refusal.composer-version-exists:The target holds this package version with another archive, or held it.`,
     conan_not_cached: $localize`:@@copy.refusal.conan-not-cached:The remote lacks a file of a revision and could not fetch it; copy the folder of a revision it holds whole.`,

@@ -38781,6 +38781,7 @@ components:
             - ansible_version_tombstoned
             - cargo_name_taken
             - cargo_version_exists
+            - composer_invalid_archive
             - composer_too_many_versions
             - composer_version_exists
             - conan_not_cached

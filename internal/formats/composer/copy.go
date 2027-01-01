@@ -3,6 +3,7 @@ package composer
 import (
 	"bytes"
 	"context"
+	"strconv"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -71,8 +72,8 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 //
 // The bytes and the entry do not change, so the target's dist names its own address with the same SHA-1 as reference and shasum, and
 // every composer.lock that pinned the version holds against the target too. A remote's stored version (VersionClosure) keeps its entry
-// but for the members a local writes itself: its dist names the local's address with the archive's SHA-1. A move leaves the source the
-// version's tombstone (OnItemsRemoved, reason move).
+// but for the members a local writes itself: its dist names the local's address with the archive's SHA-1; an entry past the upload's bound
+// (R-COMPOSER-010) is not copied. A move leaves the source the version's tombstone (OnItemsRemoved, reason move).
 func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
 	if e.Version == "" {
 		return nil
@@ -156,6 +157,10 @@ func (f *Format) storeCopied(ctx context.Context, tx formats.Tx, st Store, e for
 		if entry, err = promotedEntry(src.Entry, f.limits()); err != nil {
 			return err
 		}
+		if len(entry) > maxEntryBytes-entryRoom+timeRoom {
+			return errs.E(errs.Unprocessable, errs.CodeComposerInvalidArchive, e.Package+" "+e.Version+" is not copied: its entry in the package's "+
+				"document would not stay "+strconv.Itoa(entryRoom>>10)+" KiB below "+strconv.Itoa(maxEntryBytes>>20)+" MiB.")
+		}
 	}
 	kept := src.Entry
 	if entry != nil {
@@ -182,6 +187,10 @@ func (f *Format) storeCopied(ctx context.Context, tx formats.Tx, st Store, e for
 		Actor: e.Actor, Claim: claim, CopiedFrom: e.Source.Name.String(),
 	})
 }
+
+// timeRoom is what a document adds to an entry without a time (entryOf). The entry of a remote in front of another Quader has the time that
+// one added, so a copy may be longer by it than an upload: the longest entry an upload admits is copied.
+const timeRoom = len(`,"time":"2006-01-02T15:04:05+00:00"`)
 
 // copiedArchive picks a unit's archive, the copy of the source version's lead.
 func copiedArchive(e formats.CopyEvent) *formats.CopiedItem {
