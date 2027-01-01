@@ -18633,10 +18633,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-555 questions on [spec/architecture.md](spec/architecture.md).
+556 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 555 questions</summary>
+<summary>Q-ARCH: 556 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19195,6 +19195,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-219290](spec/architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to) | An archive is held to one ratio as a whole, whatever is done with what it unpacks to | Decided by the development agent on 2027-01-01 (package SRF-RATIOSLACK-1) | (b) 64 MiB, a bound of `Limits`; (a) The ratio against the archive's whole length | — |
 | [Q-ARCH-219300](spec/architecture.md#q-arch-219300--a-decoder-charges-what-it-is-about-to-allocate-by-itself) | A decoder charges what it is about to allocate by itself | Decided by the development agent on 2026-12-25 | (a) In the shared decoders, for every format; (a) In the shared decoders, for every format | — |
 | [Q-ARCH-219790](spec/architecture.md#q-arch-219790--a-change-of-a-setting-that-waits-says-which-kind-of-thing-is-being-changed) | A change of a setting that waits says which kind of thing is being changed | Decided by the development agent on 2027-01-01 | (a) The words of Q-ARCH-48850 for each kind of thing | — |
+| [Q-ARCH-220150](spec/architecture.md#q-arch-220150--a-readers-count-bound-is-not-enforced-at-the-upload) | A reader's count bound is not enforced at the upload | Decided by the development agent on 2027-01-01 | (a) No refusal at the upload. | — |
 
 </details>
 

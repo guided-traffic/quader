@@ -8524,6 +8524,14 @@ Priority: **MVP** · Covers: quader-only
   those of [Q-ARCH-1583](#q-arch-1583--a-pypi-page-is-read-up-to-100000-files-a-terraform-list-up-to-20000-versions). `strings.Split` or `bytes.Split` of a whole text at its line feeds in a
   format's code fails the architecture test, outside a list with a reason per entry
   ([Q-ARCH-1556](#q-arch-1556--an-architecture-test-keeps-a-whole-text-from-being-split-before-it-is-counted)).
+- **What Quader writes and what Quader reads.** These bounds hold what a remote reads of an upstream, another Quader included. A local, a
+  virtual and a remote do not count an upload against a reader's bound: a repository past one is served to its own clients, and a remote
+  in front of it answers `502` with the bound's name ([remote-curation.md](remote-curation.md) R-CUR-034,
+  [Q-ARCH-220150](#q-arch-220150--a-readers-count-bound-is-not-enforced-at-the-upload)). A writer is held to the reader's number where one
+  upload or one file reaches it, where the reader would pass over it without a word, or where both sides bound the same thing:
+  Cargo's index line ([formats/cargo.md](formats/cargo.md) R-CARGO-010), Hex's registry resource ([formats/hex.md](formats/hex.md)
+  R-HEX-004), OCI's page of referrers ([formats/oci.md](formats/oci.md) R-OCI-016), RubyGems' `versions` line
+  ([formats/rubygems.md](formats/rubygems.md) R-GEMS-005). A reader's bound stands at least twice above the largest real document known.
 - These limits bind entries whose content is read into memory. A format MAY add a streaming pass
   that only counts entries and sums their sizes without keeping content, for example to record
   npm's `dist.unpackedSize`. That pass uses the format's own finite limits, declared on its spec
@@ -24376,6 +24384,24 @@ The commit grace waits for a committing request alone. A request whose client is
 when its handler returns, and a connection its handler took over, are not held. **Applied in the spec:** R-ARCH-024 step 5. Code:
 `holdFlushing`, `cutAll` of [server.go](../../internal/httpserver/server.go). Tested by
 `TestR_ARCH_024_AnAnswerCutAfterItsHandlerReturnedIsCounted` (unit).
+
+### Q-ARCH-220150 · A reader's count bound is not enforced at the upload
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-LINEBOUNDS-1) — selected from the options below; it stands until the
+owner objects. R-ARCH-028.
+
+Context: a remote reads another Quader's repository as it reads any upstream, within its format's bounds of entries, values and bytes. The
+repository it reads renders its index from its rows, whose number no upload bounds in most formats.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) No refusal at the upload; past a bound the reader answers `502` and names it (chosen)** | A local serves its own clients whatever it holds; the failure is loud | A remote in front of a repository of that size serves less than the repository |
+| (b) `409` at the upload that would pass the reader's count | The two sides agree | A statement at every upload for a size nobody is known to have; a local refuses what its own clients read |
+| (c) Every reader's bound raised to what a writer can write | The two sides agree | The bound protects the reader from any upstream, and most writers have none |
+
+**Choice:** (a) No refusal at the upload. A count at every upload would guard a case nobody is known to reach, and would forbid a local what
+its own clients read without trouble. The reader's bound is what protects the reader, and it stays. Where one upload or one file reaches a
+bound, or the reader would say nothing, the writer holds it instead (R-ARCH-028). **Applied in the spec:** R-ARCH-028.
 
 ## What this does not cover
 

@@ -29,7 +29,7 @@ flowchart TD
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-The group **Upstream** of the creation form and the settings page:
+**Upstream** (creation form, settings page):
 
 | Part | What it does |
 |---|---|
@@ -40,7 +40,7 @@ The group **Upstream** of the creation form and the settings page:
 | **Upstream details** | **Further hosts**, each with **Receives the credential** (then one host or `*.example.com`, never `*.com`); **Metadata cache period in seconds**, **Negative cache period in seconds** and **Largest file in bytes** (empty: the installation's limit); [**Requests to the upstream per minute, at most**](download-limits.md#an-upstreams-limit-per-minute); [**Start the download when a version is asked for**](remote-downloads.md#downloads-a-client-only-asked-about); [**Outbound proxy**](outbound-proxies.md); on the settings page **Offline** |
 | **Offline** | The upstream is not contacted; stored content is served, anything else answers `404 not_cached_offline` |
 
-The upstream can be another Quader's repository of any class. Its Ansible roles need its host under
+The upstream can be any repository of another Quader; content past its format's bounds answers `502`. Its Ansible roles need its host under
 [**Further hosts**](../formats/ansible-collections.md#roles-from-a-galaxy).
 
 A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). Cache
