@@ -10,3 +10,6 @@ ALTER TABLE gomod_sumdb_records
 ALTER TABLE gomod_sumdb_heads
     DROP CONSTRAINT gomod_sumdb_heads_key_check,
     ADD CONSTRAINT gomod_sumdb_heads_key_check CHECK (octet_length(key) BETWEEN 1 AND 2600);
+
+-- No statement reads this index of 00286 (formats/helm.md Q-HELM-901).
+DROP INDEX helm_versions_files_unread;

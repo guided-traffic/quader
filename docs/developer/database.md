@@ -1682,9 +1682,10 @@ through `tf_doc_pages_names` in a materialized step, since its generic plan othe
 cut at 64 KiB and why an archive was not read to its end; NULL while unread; a CHECK bounds the text at 1 MiB) and
 `oci_manifests.chart_layer` (the digest of a chart's content layer, NULL for every other manifest), and fills `chart_layer` of the chart
 manifests stored before from their `blobs` ([formats/oci.md](../spec/formats/oci.md) Q-OCI-348, Q-OCI-349;
-[formats/helm.md](../spec/formats/helm.md) Q-HELM-42). The partial indexes `oci_manifests_chart_unread` (asked by the commit of a blob,
-`OCIChartWaiting`, and walked by the task `describe`) empties as the job `oci-describe` reads the stored archives. No statement asks
-`helm_versions_files_unread` since an upload and a remote's fill read every chart themselves (Q-HELM-901). A view reads the column and never the archive. Expand phase only.
+[formats/helm.md](../spec/formats/helm.md) Q-HELM-42). The partial index `oci_manifests_chart_unread` (asked by the commit of a blob,
+`OCIChartWaiting`, and walked by the task `describe`) empties as the job `oci-describe` reads the stored archives. An upload and a
+remote's fill read every Helm chart themselves (Q-HELM-901), so 00424 drops `helm_versions_files_unread`. A view reads the column and never
+the archive. Expand phase only.
 
 ## A version the upstream no longer offers (00289)
 
@@ -2731,9 +2732,10 @@ and a change of it makes the image's stored grade due (`package_grade_due_image`
 `db_digest` says only what is due. The table stays transient for backups. Expand phase only, nothing is filled: a row stored before the step
 counts as not detected until its next detection.
 
-## The longest identity of a Go checksum database (00424)
+## The longest identity of a Go checksum database, and an index that goes (00424)
 
 [00424_sumdb_key_bound](../../internal/meta/postgres/migrations/00424_sumdb_key_bound.sql) bounds `gomod_sumdb_records.database` and
 `gomod_sumdb_heads.key` at 2,600 bytes, room for a post-quantum key
 ([Q-GO-36600](../spec/formats/go.md#q-go-36600--the-setting-of-a-checksum-database-holds-2600-characters)); the second is a primary key, whose
-entries hold at most 2,704 bytes. Expand phase only, no row changes.
+entries hold at most 2,704 bytes. It also drops `helm_versions_files_unread` (00286), which no statement reads. Expand phase only, no row
+changes.
