@@ -129,7 +129,7 @@ func (c *Custody) OnCreated(ctx context.Context, tx meta.Tx, repoID int64, ref, 
 	if err != nil {
 		return err
 	}
-	m, err := generate(f.Kind, ownerOf(repo.Ref), now)
+	m, err := generate(ctx, f.Kind, ownerOf(repo.Ref), now)
 	if err != nil {
 		return err
 	}
@@ -147,8 +147,26 @@ func (c *Custody) OnCreated(ctx context.Context, tx meta.Tx, repoID int64, ref, 
 	return nil
 }
 
-// generate makes a key at the database's time now: created an hour before it.
-func generate(k Kind, owner Owner, now time.Time) (Material, error) {
+// gated is a [Kind] whose generation costs processor time worth a wait: the gate has one place for each key made at once in the process.
+// A kind without it, whose key costs next to nothing, never stands behind another's.
+type gated interface{ gate() chan struct{} }
+
+// generate makes a key at the database's time now: created an hour before it. Behind a kind's gate it waits for a place, and a caller
+// whose context ends meanwhile gets that context's cause and no key. It may run in the transaction that creates the repository: who holds
+// a place asks for nothing a waiter holds.
+func generate(ctx context.Context, k Kind, owner Owner, now time.Time) (Material, error) {
+	if g, ok := k.(gated); ok {
+		places := g.gate()
+		select {
+		case places <- struct{}{}:
+			defer func() { <-places }()
+		case <-ctx.Done():
+		}
+		// Asked after the wait: a place that came free as the context ended is given back unused.
+		if ctx.Err() != nil {
+			return Material{}, context.Cause(ctx)
+		}
+	}
 	return k.Generate(owner, now.Add(-keyLead), now)
 }
 
@@ -332,7 +350,7 @@ func (c *Custody) nextMaterial(ctx context.Context, in NewKey) (Material, error)
 	var m Material
 	var err error
 	if in.Generate {
-		m, err = generate(kind, owner, now)
+		m, err = generate(ctx, kind, owner, now)
 	} else {
 		m, err = kind.Import(owner, in.Armored, in.Passphrase, now)
 	}

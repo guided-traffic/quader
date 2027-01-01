@@ -14476,3 +14476,13 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `signing` | a change of a remote's upstream in the existing case of a file's receipt | one request | none | none measurable |
 
 With 25 formats the same: the answer is the engine's, whatever the format.
+
+## 949. What the gate around an RSA key adds (SRF-KEYGENBOUND-1, 2027-01-01)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repokeys` | `TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate`, over the fake kind: no key is made | 0.02 s | none | none measurable |
+
+With 25 formats the same: the gate belongs to the kind of key.

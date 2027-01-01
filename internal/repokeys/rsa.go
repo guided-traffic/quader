@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"hash"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -44,6 +45,12 @@ const maxPBKDF2Iterations = 1_000_000
 // burst of imports costs one derivation's CPU at a time, never one per request.
 var pbkdf2Gate = make(chan struct{}, 1)
 
+// generateGate bounds the RSA keys the process makes at once: one for every two processors the runtime uses, at least one, so the others
+// serve (Q-REPO-206130). The search for the primes takes a processor until it has them, whether or not anybody still waits for the key. A
+// place is held for that search alone. A key took 0.4 s at the median and up to 1.4 s on the development machine (2027-01-01, go1.27.5,
+// nine keys).
+var generateGate = make(chan struct{}, max(1, runtime.GOMAXPROCS(0)/2))
+
 // rsaAlgorithm is the algorithm number the column holds for an RSA key, the number OpenPGP gives RSA, so that the panel names both
 // kinds' RSA keys one way.
 const rsaAlgorithm = 1
@@ -60,6 +67,8 @@ var rsaFingerprint = regexp.MustCompile(`^[0-9a-f]{64}$`)
 func (rsaKind) Name() string { return KindRSA }
 
 func (rsaKind) ValidFingerprint(text string) bool { return rsaFingerprint.MatchString(text) }
+
+func (rsaKind) gate() chan struct{} { return generateGate }
 
 func (rsaKind) Generate(owner Owner, created, _ time.Time) (Material, error) {
 	key, err := rsa.GenerateKey(rand.Reader, RSAGenerateBits)

@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta"
 )
 
 // watchedKind is the fake kind that notes each generation: whether a transaction was open meanwhile, and the secret it returned.
@@ -117,6 +119,144 @@ func TestR_REPO_080_AKeyMadeForNothingIsCleared(t *testing.T) {
 		}
 		if got := states(t, c, cosignLocal); got != "primary" {
 			t.Errorf("states %q", got)
+		}
+	})
+}
+
+// gatedKind is the fake kind whose generation is costly: at most cap(places) run at once. It counts the generations that run and that were
+// begun, reports each to began when that is set, and holds each until hold is closed. asked is told of every caller who comes to the gate.
+type gatedKind struct {
+	fakeKind
+	places         chan struct{}
+	asked          chan struct{}
+	began          chan struct{}
+	hold           chan struct{}
+	running, calls atomic.Int32
+	over           atomic.Bool
+	err            error
+}
+
+func (k *gatedKind) gate() chan struct{} {
+	if k.asked != nil {
+		k.asked <- struct{}{}
+	}
+	return k.places
+}
+
+func (k *gatedKind) Generate(o Owner, created, now time.Time) (Material, error) {
+	k.calls.Add(1)
+	if int(k.running.Add(1)) > cap(k.places) {
+		k.over.Store(true)
+	}
+	defer k.running.Add(-1)
+	if k.began != nil {
+		k.began <- struct{}{}
+	}
+	if k.hold != nil {
+		<-k.hold
+	}
+	if k.err != nil {
+		return Material{}, k.err
+	}
+	return k.fakeKind.Generate(o, created, now)
+}
+
+// TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate: a kind whose keys cost processor time makes no more of them at once than its gate has
+// places, for the first key of a repository and for a next one alike, and everybody who waits gets a key. A caller who gives up while it
+// waits gets its own reason and no key. A place is given back however the generation ends, and a kind without a gate waits for none.
+func TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate(t *testing.T) {
+	now := time.Date(2027, 1, 1, 8, 0, 0, 0, time.UTC)
+	t.Run("more callers than places", func(t *testing.T) {
+		k := &gatedKind{places: make(chan struct{}, 2), began: make(chan struct{}), hold: make(chan struct{})}
+		done := make(chan error)
+		for range 6 {
+			go func() {
+				m, err := generate(context.Background(), k, Owner{}, now)
+				if err == nil && len(m.Secret) == 0 {
+					err = errors.New("no key")
+				}
+				done <- err
+			}()
+		}
+		<-k.began
+		<-k.began
+		select {
+		case <-k.began:
+			t.Error("a third key is begun beside the two the gate has places for")
+		case <-time.After(20 * time.Millisecond):
+		}
+		close(k.hold)
+		for got := 0; got < 6; {
+			select {
+			case <-k.began:
+			case err := <-done:
+				got++
+				if err != nil {
+					t.Error(err)
+				}
+			}
+		}
+		if k.over.Load() || k.calls.Load() != 6 || len(k.places) != 0 {
+			t.Errorf("more than the gate lets through: %v, %d keys made, %d places kept", k.over.Load(), k.calls.Load(), len(k.places))
+		}
+	})
+	t.Run("a repository's first and next key wait too", func(t *testing.T) {
+		c, _, _ := setupWatched(t)
+		k := &gatedKind{places: make(chan struct{}, 1), asked: make(chan struct{})}
+		k.places <- struct{}{}
+		f, _ := Declared("test-cosign")
+		f.Kind = k
+		if err := Bind("test-cosign", f); err != nil {
+			t.Fatal(err)
+		}
+		reason := errors.New("the request is over")
+		for name, act := range map[string]func(context.Context) error{
+			"first": func(ctx context.Context) error {
+				return c.o.DB.InTx(ctx, func(tx meta.Tx) error { return c.OnCreated(ctx, tx, cosignVirtual, "", "virtual") })
+			},
+			"next": func(ctx context.Context) error {
+				_, err := c.CreateNext(ctx, NewKey{RepoID: cosignLocal, Generate: true})
+				return err
+			},
+		} {
+			ctx, cancel := context.WithCancelCause(context.Background())
+			ended := make(chan error, 1)
+			go func() { ended <- act(ctx) }()
+			select {
+			case err := <-ended:
+				t.Errorf("%s: answered with every place taken: %v", name, err)
+			case <-k.asked:
+				cancel(reason)
+				if err := <-ended; !errors.Is(err, reason) {
+					t.Errorf("%s: a caller who gave up = %v", name, err)
+				}
+			}
+			cancel(nil)
+		}
+		if k.calls.Load() != 0 {
+			t.Errorf("%d keys made for callers who gave up", k.calls.Load())
+		}
+		<-k.places
+		k.asked = nil
+		generateNext(t, c, cosignLocal)
+		if len(k.places) != 0 {
+			t.Error("the place was not given back")
+		}
+	})
+	t.Run("a failed generation gives its place back", func(t *testing.T) {
+		k := &gatedKind{places: make(chan struct{}, 1), err: errors.New("no random source")}
+		for range 2 {
+			if _, err := generate(context.Background(), k, Owner{}, now); !errors.Is(err, k.err) {
+				t.Fatalf("a generation that fails = %v", err)
+			}
+		}
+	})
+	t.Run("the kinds", func(t *testing.T) {
+		if g, ok := Kind(rsaKind{}).(gated); !ok || cap(g.gate()) < 1 {
+			t.Error("an RSA key is made behind no gate")
+		}
+		if _, ok := Kind(openPGP{}).(gated); ok {
+			t.Error("an Ed25519 key waits behind a gate")
 		}
 	})
 }

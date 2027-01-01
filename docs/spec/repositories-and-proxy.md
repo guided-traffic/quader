@@ -7621,7 +7621,7 @@ stateDiagram-v2
   | Step | Held |
   |---|---|
   | 1. The repository is read and, for a key to generate, the state of its keys; what they refuse is refused, and no key is made | nothing after the read |
-  | 2. The key is generated, or the import opened, which costs processor time on the replica that answers | no transaction, no lock, no database connection |
+  | 2. The key is generated, or the import opened, which costs processor time on the replica that answers; at most half of its processors, and at least one, make RSA keys at once, and a request beyond that waits ([Q-REPO-206130](#q-repo-206130--rsa-keys-are-made-behind-one-gate-per-process)) | no transaction, no lock, no database connection |
   | 3. The state is checked again, the key stored, the format's index marked changed, the event recorded | the repository's row, in one transaction |
 
   Of two requests at once, both may make a key; one stores its own, the other answers 409 `signing_key_state`. A request that
@@ -19300,6 +19300,42 @@ in the spec:** R-ARCH-012, R-REPO-011, R-BAS-058 (kit check 19), R-NPM-013. Code
 [checks_bastion.go](../../internal/formats/formattest/checks_bastion.go). Tests:
 `TestR_ARCH_012_AFormatKeysWhatItServesByTheServingVersion`, `TestR_ANS_017_TheValidatorFollowsTheServingVersion`, and the validator
 cases of npm, NuGet, Conda, CRAN and Helm.
+
+### Q-REPO-206130 · RSA keys are made behind one gate per process
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-KEYGENBOUND-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: an RSA key of 4,096 bits costs processor time, and the search for its primes cannot be interrupted. Alpine and Hex repositories
+have such keys: the first is made when the repository is created, a next one on request (R-REPO-080).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A gate around the generation, as wide as half of the processors the process uses and at least one; a waiter leaves with its context (chosen)** | A replica keeps processors for the downloads it serves; who leaves the queue costs nothing; the form the README renderer has | A burst of creations waits in turn |
+| (b) The first key is made before the transaction that creates the repository | No transaction is open meanwhile | Another service's contract ([Q-REPO-273](#q-repo-273--a-formats-data-port-adds-rows-in-the-transaction-that-creates-its-repository)); [Q-REPO-61160](#q-repo-61160--a-next-key-is-made-before-the-transaction-that-stores-it) keeps the first key there |
+| (c) No gate, a sentence on the security page | Nothing to build | Right only if a key costs next to nothing |
+
+**Choice:** (a). The gate is the process's, shared by every project. It bounds processor time and not the number of requests, whose time
+`api.handler_timeout` ends ([api-and-ui.md](api-and-ui.md) R-API-017).
+
+```mermaid
+flowchart LR
+  A["create an Alpine or Hex<br/>repository, or a next key"] --> G{"a place free?"}
+  G -- yes --> K["make the key,<br/>give the place back"]
+  G -- no --> W["wait"]
+  W -- "a place" --> K
+  W -- "the request ends" --> E["no key; a creation<br/>is rolled back"]
+```
+
+- **Ed25519 keys** (Debian, RPM) cost next to nothing and pass no gate.
+- **The first key waits inside the transaction that creates its repository**, where it is made, and the wait holds what that
+  transaction holds: its database connection, the project's row shared and, for a virtual repository, the lock of virtual membership.
+  Another change of virtual membership, whatever its format, waits behind it until the request has its place or ends
+  (`api.handler_timeout`). Who holds a place asks for nothing a waiter holds, so no two wait for each other. A next key waits with
+  nothing held.
+
+**Applied in the spec:** R-REPO-080. Code: `generateGate` of [rsa.go](../../internal/repokeys/rsa.go), `gated` and `generate` of
+[custody.go](../../internal/repokeys/custody.go). Test: `TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate` (unit).
 
 ## What this does not cover
 
