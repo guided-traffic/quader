@@ -14106,3 +14106,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/auth/token` | `TestR_OPS_013_TheLogScrubberHidesEveryTokenType` | under 0.1 s | none | none measurable |
 
 With 25 formats the same: a token knows no format.
+
+## 916. What the scrubbed columns of an audit event add (SRF-AUDITCOLUMNS-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/audit`, `internal/observability` | `TestR_OPS_013_TheColumnsAreScrubbed`, `TestR_OPS_013_ARepositoryKeepsItsNameInTheTrail`; four more cases of `TestR_AUTH_047_ProviderTokensAreScrubbed` | under 0.1 s | kilobytes | none measurable |
+
+With 25 formats the same: a column knows no format.

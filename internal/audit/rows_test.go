@@ -311,3 +311,87 @@ func TestR_HA_054_AJournalEntryIsStoredAsItsProducerWroteIt(t *testing.T) {
 		t.Errorf("an entry above the bound: %d bytes, %v, want ErrInvalidEvent", len(e), err)
 	}
 }
+
+// TestR_OPS_013_TheColumnsAreScrubbed: a token in a text or a name of an event reaches no column, whole, across the cut of a column or
+// with a byte the column cannot hold in it; the free text passes every rule of the scrubber, a name only those that know a token by its
+// form, so that a group called "Basic Developers" keeps its name. Unit, microseconds, kilobytes.
+func TestR_OPS_013_TheColumnsAreScrubbed(t *testing.T) {
+	const body = "Zy9xKq3LmNpQrStU"
+	quader, provider := "qdr_pat_"+body, "glpat"+"-"+body
+	columns := func(s string) (texts, names map[string]string) {
+		t.Helper()
+		r, err := toRow(EventType{Name: "rtest.x"}, Event{
+			Actor: Actor{Kind: "ci", Name: s, CI: &CIJob{
+				Issuer: s, RepositoryID: s, RepositoryPath: s, Ref: s, Environment: s, PipelineID: s, JobID: s, TriggeredBy: s,
+			}},
+			Source: Source{UserAgent: s}, Subject: Subject{Kind: "group", ID: s, Name: s},
+			Repository: s, Project: s, Path: s, Endpoint: s, Reason: s,
+		}, "id", time.Now(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ci := r.ActorCI
+		return map[string]string{"user_agent": r.UserAgent, "path": r.Path, "endpoint": r.Endpoint, "reason": r.Reason}, map[string]string{
+			"actor_name": r.ActorName, "resource_id": r.ResourceID, "resource_name": r.ResourceName, "repository": r.Repository,
+			"project": r.Project, "issuer": ci.Issuer, "repositoryId": ci.RepositoryID, "repositoryPath": ci.RepositoryPath, "ref": ci.Ref,
+			"environment": ci.Environment, "pipelineId": ci.PipelineID, "jobId": ci.JobID, "triggeredBy": ci.TriggeredBy,
+		}
+	}
+	for name, s := range map[string]string{
+		"a Quader token":                 "x/" + quader + "/y",
+		"a token in the Hub spelling":    "x/hf_" + "qdrpat" + body,
+		"a provider's token":             "x/" + provider,
+		"a token across the short cut":   strings.Repeat("/", maxText-len("qdr_pat_")-10) + quader,
+		"a token across the long cut":    strings.Repeat("/", maxLongTxt-len("qdr_pat_")-10) + quader,
+		"a token with a NUL in its type": "qdr_p\x00at_" + body,
+	} {
+		texts, names := columns(s)
+		for _, columns := range []map[string]string{texts, names} {
+			for column, got := range columns {
+				if strings.Contains(got, body[:5]) {
+					t.Errorf("%s: %s keeps its body: …%s", name, column, got[max(0, len(got)-40):])
+				}
+			}
+		}
+	}
+	texts, names := columns("Basic Developers")
+	for column, got := range texts {
+		if got != "Basic "+observability.RedactedValue {
+			t.Errorf("%s = %q, want every rule of the scrubber", column, got)
+		}
+	}
+	for column, got := range names {
+		if got != "Basic Developers" {
+			t.Errorf("%s = %q, want the name as it is", column, got)
+		}
+	}
+	r, err := toRow(EventType{Name: "rtest.x"}, Event{Actor: Actor{Kind: "user"}, Subject: Subject{Kind: "repository", Name: "p" + quader + "/r"}}, "id", time.Now(), "")
+	if err != nil || strings.Contains(r.Repository+r.Project, body[:5]) {
+		t.Errorf("a repository taken from the subject reads %q of project %q (%v)", r.Repository, r.Project, err)
+	}
+}
+
+// TestR_OPS_013_ARepositoryKeepsItsNameInTheTrail: a repository's qualified name and a project's key are stored as they are, also where
+// a token's form stands in them: the Bastion's feed and the formats find the events of a repository by the column. Unit, microseconds,
+// bytes.
+func TestR_OPS_013_ARepositoryKeepsItsNameInTheTrail(t *testing.T) {
+	for _, name := range []string{"web/qdr_pat_images", "web/hf_" + "qdrpatmodels", "web/ghp" + "_pages_mirror", "glpat" + "-mirror-packages/npm"} {
+		project, _, _ := strings.Cut(name, "/")
+		for from, ev := range map[string]Event{
+			"the repository":   {Repository: name},
+			"both":             {Repository: name, Project: project},
+			"the subject":      {Subject: Subject{Kind: "repository", ID: "01900000-0000-7000-8000-000000000001", Name: name}},
+			"the subject's ID": {Subject: Subject{Kind: "repository", ID: name}},
+		} {
+			ev.Actor = Actor{Kind: "user"}
+			r, err := toRow(EventType{Name: "rtest.x"}, ev, "id", time.Now(), "")
+			if err != nil || r.Repository != name || r.Project != project {
+				t.Errorf("%s from %s reads %q of project %q (%v)", name, from, r.Repository, r.Project, err)
+			}
+		}
+		r, err := toRow(EventType{Name: "rtest.x"}, Event{Actor: Actor{Kind: "user"}, Project: project}, "id", time.Now(), "")
+		if err != nil || r.Project != project {
+			t.Errorf("the project %s reads %q (%v)", project, r.Project, err)
+		}
+	}
+}

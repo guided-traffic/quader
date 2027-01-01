@@ -131,6 +131,9 @@ store (U+0000, bytes that are no UTF-8) fails the change. Producers keep secrets
 | Text of a change | Scrubbed | Read by |
 |---|---|---|
 | The event's details, their log copy and export | yes | people, other systems |
+| The event's user agent, path, endpoint and reason | yes | people, other systems |
+| The event's names: who acted, what it concerns, the CI job | tokens only ([Q-OPS-34420](../spec/operations-and-observability.md#q-ops-34420--a-name-in-an-audit-event-passes-the-token-rules-alone)) | people, other systems |
+| The event's repository and project | stored as named when they are a qualified name and a project's key, else tokens only | people, other systems, the Bastion's feed |
 | The journal entry in `revocation_outbox` and in the bucket | no | the shipper, the replay |
 | The lines and the stored report of a replay | yes (`emit` of [replayer.go](../../internal/journal/replay/replayer.go)) | whoever runs the restore |
 
@@ -141,8 +144,9 @@ What a restore trusts of that journal is on [backup-and-restore.md](backup-and-r
 
 ## What the writer does with attacker-influenced text
 
-The user agent and the path of an event come from the request. The writer cuts each text column to 1 or 4 KiB on a character
-boundary and removes NUL bytes, so a hostile header cannot make a row large or make the insert fail. An actor or token ID that is not a
+The user agent and the path of an event come from the request. The writer removes NUL bytes, hides secrets as
+the table above says and cuts each text column to 1 or 4 KiB on a character boundary, so a hostile header cannot make a row large or make
+the insert fail. An actor or token ID that is not a
 UUID is not stored in the `uuid` column; the actor's name is. A client address is stored only when it parses as an IP address.
 In the details, U+0000, bytes that are no UTF-8 and half a surrogate pair become U+FFFD, so a refused request cannot keep itself out of
 the trail by its path ([row.go](../../internal/audit/row.go), `toRow`;
@@ -176,7 +180,7 @@ The check of a Bastion writes `token.rejected` with the caller's address and the
 
 - [H-23](../spec/authorization.md#h-23--allowed-downloads-are-not-attributable-by-default): allowed downloads are not attributable by default.
 - [H-3630](data-and-secret-flow.md#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle-or-an-audit-event): a secret
-  the scrubber does not recognise is stored in an event's details.
+  the scrubber does not recognise is stored in an event.
 
 ### H-5064 · A download that leaves out the first byte or is cut writes no download event
 

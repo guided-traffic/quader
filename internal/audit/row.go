@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
@@ -80,25 +81,26 @@ func toRow(t EventType, ev Event, id string, at time.Time, replica string) (row,
 	r := row{
 		ID: id, Action: t.Name, Category: string(t.Category), Replica: clip(replica, maxText),
 		ActorType: actorType(ev.Actor.Kind),
-		ActorName: clip(ev.Actor.Name, maxText), AuthMethod: clip(ev.Actor.AuthMethod, maxText),
+		ActorName: clipName(ev.Actor.Name, maxText), AuthMethod: clip(ev.Actor.AuthMethod, maxText),
 		ActorID: uuidOrEmpty(ev.Actor.ID), TokenID: uuidOrEmpty(ev.Actor.TokenID), ActorCI: clipJob(ev.Actor.CI),
-		SourceIP: addrOrEmpty(ev.Source.ClientAddr), UserAgent: clip(ev.Source.UserAgent, maxLongTxt),
-		TraceID: clip(ev.Source.TraceID, maxText), Endpoint: clip(ev.Endpoint, maxText),
-		ResourceType: clip(ev.Subject.Kind, maxText), ResourceID: clip(firstNonEmpty(ev.Subject.ID, ev.Subject.Name), maxText),
-		ResourceName: clip(ev.Subject.Name, maxText),
-		Repository:   clip(ev.Repository, maxText), Project: clip(ev.Project, maxText), Path: clip(ev.Path, maxLongTxt), Reason: clip(ev.Reason, maxText),
+		SourceIP: addrOrEmpty(ev.Source.ClientAddr), UserAgent: clipText(ev.Source.UserAgent, maxLongTxt),
+		TraceID: clip(ev.Source.TraceID, maxText), Endpoint: clipText(ev.Endpoint, maxText),
+		ResourceType: clip(ev.Subject.Kind, maxText), ResourceID: clipName(firstNonEmpty(ev.Subject.ID, ev.Subject.Name), maxText),
+		ResourceName: clipName(ev.Subject.Name, maxText),
+		Repository:   repositoryName(ev.Repository), Project: projectKey(ev.Project), Path: clipText(ev.Path, maxLongTxt),
+		Reason: clipText(ev.Reason, maxText),
 	}
 	if !at.IsZero() {
 		r.At = at.UTC().Format(time.RFC3339Nano)
 	}
 	if r.Repository == "" && ev.Subject.Kind == "repository" {
-		r.Repository = clip(firstNonEmpty(ev.Subject.Name, ev.Subject.ID), maxText)
+		r.Repository = repositoryName(firstNonEmpty(ev.Subject.Name, ev.Subject.ID))
 	}
 	if r.Project == "" {
 		// A repository is recorded by its qualified name <project>/<key>: the project column follows it
 		// (Q-AUTHZ-209).
 		if project, _, ok := strings.Cut(r.Repository, "/"); ok {
-			r.Project = clip(project, maxText)
+			r.Project = project
 		}
 	}
 	if r.ActorType == "" {
@@ -196,12 +198,38 @@ func addrOrEmpty(s string) string {
 	return ""
 }
 
-// clip cuts s to at most n bytes on a rune boundary and removes NUL, which
-// PostgreSQL text cannot hold.
-func clip(s string, n int) string {
-	if strings.IndexByte(s, 0) >= 0 {
-		s = strings.ReplaceAll(s, "\x00", "")
+// clipText is clip for a free text of the event: it passes every rule of the scrubber first (R-OPS-013 rule 8). NUL goes before, as a
+// secret with one inside would be whole again in the column, and the cut comes last, as it could leave the start of a secret.
+func clipText(s string, n int) string { return clip(observability.Scrub(withoutNUL(s)), n) }
+
+// clipName is clipText for a name: it passes the rules that know a token by its own form alone, so that a group called "Basic
+// Developers" keeps its name.
+func clipName(s string, n int) string { return clip(observability.ScrubTokens(withoutNUL(s)), n) }
+
+// repositoryName is the text of the repository column. A qualified name is stored as it is, as an ID is: the Bastion's feed, the formats
+// and the filters of the trail find the events of a repository by it, and two names the token rules hide alike would be one. Any other
+// text of a producer is a name as every other.
+func repositoryName(s string) string {
+	if _, err := qname.ParseRepo(s); err == nil {
+		return s
 	}
+	return clipName(s, maxText)
+}
+
+// projectKey is repositoryName for the project column.
+func projectKey(s string) string {
+	if qname.ValidProjectKey(s) {
+		return s
+	}
+	return clipName(s, maxText)
+}
+
+// withoutNUL removes NUL, which PostgreSQL text cannot hold.
+func withoutNUL(s string) string { return strings.ReplaceAll(s, "\x00", "") }
+
+// clip cuts s to at most n bytes on a rune boundary and removes NUL.
+func clip(s string, n int) string {
+	s = withoutNUL(s)
 	if len(s) <= n {
 		return s
 	}

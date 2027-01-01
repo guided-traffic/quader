@@ -12,9 +12,9 @@ func clipJob(j *CIJob) *CIJob {
 		return nil
 	}
 	return &CIJob{
-		Issuer: clip(j.Issuer, maxText), RepositoryID: clip(j.RepositoryID, maxText), RepositoryPath: clip(j.RepositoryPath, maxText),
-		Ref: clip(j.Ref, maxText), Environment: clip(j.Environment, maxText), PipelineID: clip(j.PipelineID, maxText),
-		JobID: clip(j.JobID, maxText), TriggeredBy: clip(j.TriggeredBy, maxText),
+		Issuer: clipName(j.Issuer, maxText), RepositoryID: clipName(j.RepositoryID, maxText), RepositoryPath: clipName(j.RepositoryPath, maxText),
+		Ref: clipName(j.Ref, maxText), Environment: clipName(j.Environment, maxText), PipelineID: clipName(j.PipelineID, maxText),
+		JobID: clipName(j.JobID, maxText), TriggeredBy: clipName(j.TriggeredBy, maxText),
 	}
 }
 

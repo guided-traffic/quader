@@ -158,7 +158,8 @@ func NewScrubber(queryParams []string) *Scrubber {
 		// A token in the Hub spelling (R-AUTH-022, ADR-368), hf_qdr<type><rest>, by the same rule: up to four characters stay readable.
 		hubToken: regexp.MustCompile(`hf_qdr(` + types + `)[0-9A-Za-z]{5,}`),
 		bearer:   regexp.MustCompile(`(?i)\bBearer\s+[^\s",;]+`),
-		basic:    regexp.MustCompile(`(?i)\bBasic\s+[A-Za-z0-9+/=_\-]{8,}`),
+		// A value whose middle the token rules hid before is redacted whole.
+		basic: regexp.MustCompile(`(?i)\bBasic\s+(?:[A-Za-z0-9+/=_\-]*` + regexp.QuoteMeta(RedactedValue) + `[A-Za-z0-9+/=_\-]*|[A-Za-z0-9+/=_\-]{8,})`),
 		// The user information of a URL runs from "//" to the last "@" before
 		// the authority ends (the first "/", "?", "#", "<", ">" or whitespace).
 		// The class is greedy, so a password with an unencoded "@", a "'" or
@@ -206,27 +207,37 @@ var defaultScrubber = NewScrubber(DefaultQueryParams())
 // Scrub removes secrets from s with the default query parameter list.
 func Scrub(s string) string { return defaultScrubber.String(s) }
 
-// String removes secrets from s.
-func (s *Scrubber) String(in string) string {
-	if in == "" {
-		return in
-	}
-	out := in
+// ScrubTokens removes from s what the scrubber knows as a token by its own form: Quader's tokens in both spellings and those of the
+// providers a user connects. It is for a name (a group, a repository, a branch), in which the words Basic and Bearer, an "@" or a "?"
+// mean nothing (R-OPS-013 rule 8); free text takes [Scrub].
+func ScrubTokens(s string) string { return defaultScrubber.tokens(s) }
+
+// tokens applies the rules that know a token by its own form, whatever stands around it.
+func (s *Scrubber) tokens(out string) string {
 	if strings.Contains(out, "qdr_") {
 		out = s.token.ReplaceAllString(out, "qdr_${1}${2}${3}_"+RedactedValue)
 	}
 	if strings.Contains(out, "hf_qdr") {
 		out = s.hubToken.ReplaceAllString(out, "hf_qdr${1}"+RedactedValue)
 	}
+	if strings.Contains(out, "gh") || strings.Contains(out, "_pat_") || strings.Contains(out, "glpat-") || strings.Contains(out, "ATATT") {
+		out = s.provider.ReplaceAllString(out, "${1}"+RedactedValue)
+	}
+	return out
+}
+
+// String removes secrets from s.
+func (s *Scrubber) String(in string) string {
+	if in == "" {
+		return in
+	}
+	out := s.tokens(in)
 	if len(out) >= 6 {
 		out = s.bearer.ReplaceAllString(out, "Bearer "+RedactedValue)
 		out = s.basic.ReplaceAllString(out, "Basic "+RedactedValue)
 	}
 	if strings.Contains(out, "@") {
 		out = s.userinfo.ReplaceAllStringFunc(out, s.redactUserinfo)
-	}
-	if strings.Contains(out, "gh") || strings.Contains(out, "_pat_") || strings.Contains(out, "glpat-") || strings.Contains(out, "ATATT") {
-		out = s.provider.ReplaceAllString(out, "${1}"+RedactedValue)
 	}
 	if strings.Contains(out, "/auth/cli/") {
 		out = s.cliPoll.ReplaceAllString(out, "${1}"+RedactedValue)

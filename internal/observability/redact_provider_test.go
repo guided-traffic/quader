@@ -22,6 +22,19 @@ func TestR_AUTH_047_ProviderTokensAreScrubbed(t *testing.T) {
 			t.Errorf("ScrubJSON(%q) = %s, %v", tok, js, err)
 		}
 	}
+	// A token inside a credential hides no part of the rule around it, and ScrubTokens knows the token alone.
+	for in, want := range map[string]string{
+		"Basic glpat-" + secret[:20] + "+tail==":           "Basic " + RedactedValue,
+		"Bearer glpat-" + secret[:20] + "+tail":            "Bearer " + RedactedValue,
+		"https://u:glpat-" + secret[:20] + "+t@h.example/": "https://u:" + RedactedValue + "@h.example/",
+	} {
+		if got := Scrub(in); got != want {
+			t.Errorf("Scrub(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := ScrubTokens("Basic Developers of glpat-" + secret[:20] + "?token=x"); got != "Basic Developers of glpat-"+RedactedValue+"?token=x" {
+		t.Errorf("ScrubTokens = %q", got)
+	}
 	cb := Scrub("GET /auth/connect/forge/callback?code=abcdef123456&state=xyz")
 	if strings.Contains(cb, "abcdef123456") || strings.Contains(cb, "xyz") {
 		t.Errorf("callback query kept: %q", cb)

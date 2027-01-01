@@ -2364,11 +2364,18 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
    connection test, Q-REPO-489). The functions of `internal/observability` build every such address
    (`ScrubURL`, `ScrubHandedURL`, `ScrubRequestURL`, `ScrubURLPath`), and a log field `url` takes its value from one of
    them (the check `CheckURLLogFields` of [internal/archtest](../../internal/archtest/urlfield.go)).
-8. **Audit details.** The audit writer runs the same scrubber over every string value and every member's name of an event's details
-   before it stores them (`scrubbed` of [row.go](../../internal/audit/row.go)); a value the scrubber does not recognise stays
-   ([H-3630](../security/data-and-secret-flow.md#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle-or-an-audit-event)). The event's journal entry
-   ([ha-and-helm.md](ha-and-helm.md) R-HA-054) is not scrubbed: it is stored as its producer wrote it, and its producer leaves secrets out.
-   What a replay prints and reports passes the scrubber ([Q-OPS-5530](#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it)).
+8. **Audit events.** The audit writer runs the same scrubber over every string value and every member's name of an event's details and
+   over its user agent, path, endpoint and reason before it stores them ([row.go](../../internal/audit/row.go)). The names of the event
+   (who acted, what it concerns, the CI job) pass the rules that know a token by its form, so that a group called "Basic Developers"
+   keeps its name ([Q-OPS-34420](#q-ops-34420--a-name-in-an-audit-event-passes-the-token-rules-alone)). The repository and the project
+   are stored as they are named when they are a repository's qualified name and a project's key: the Bastion's feed and the formats
+   find the events of a repository by that name. Any other text in the two passes the token rules. A member's name in the details
+   passes every rule, as a value does. In the log copy every text of the event passes every rule, a name too, as each string of a log
+   record does. A value the scrubber does not recognise stays
+   ([H-3630](../security/data-and-secret-flow.md#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle-or-an-audit-event)).
+   The event's journal entry ([ha-and-helm.md](ha-and-helm.md) R-HA-054) is not scrubbed: it is stored as its producer wrote it, and
+   its producer leaves secrets out. What a replay prints and reports passes the scrubber
+   ([Q-OPS-5530](#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it)).
 9. **Stored failure texts.** A record that keeps the error text of another system's answer or of a transport passes the scrubber where
    the row is written, whichever producer made the text: a job's error (the worker), the signature database's failure, an image
    scan's failure detail, a blob copy's last error, a backup run's error and report. Of a JSON record (`ScrubJSON`, the audit details of
@@ -9193,6 +9200,27 @@ whatever the scrape is configured to add. The log has the ID of a principal or a
 is `anonymous`, a caller known by its certificate `certificate`. Nothing is said of a caller below half: it is not why the spool is full.
 
 **Applied in the spec:** R-OPS-008 (the table of series), R-STOR-004, [ha-and-helm.md](ha-and-helm.md) R-HA-045.
+
+### Q-OPS-34420 · A name in an audit event passes the token rules alone
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-AUDITCOLUMNS-1) — selected from the options below; it stands
+until the owner objects. **Built:** `clipText`, `clipName`, `repositoryName` and `projectKey` of
+[row.go](../../internal/audit/row.go), `ScrubTokens` of [redact.go](../../internal/observability/redact.go). **Test:**
+`TestR_OPS_013_TheColumnsAreScrubbed`, `TestR_OPS_013_ARepositoryKeepsItsNameInTheTrail` (unit, `internal/audit`).
+
+Context: the columns of an event hold text a caller chooses, the user agent and the path, and the names of what people create.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The free text passes every rule of the scrubber, a name only those that know a token by its own form (chosen)** | No column holds a token; a name an auditor looks for reads as it is | A password typed as a name stays, as it does in the table of the thing itself |
+| (b) Every column passes every rule | One rule | A group called "Basic Developers" reads `Basic [REDACTED]` |
+| (c) The details alone | Names and paths as they came | The table and an export hold what the log hides |
+
+**Choice:** (a). The scrubber runs before a column is cut to its length, as a cut could leave the start of a token, and after a NUL is
+removed. The IDs stay as they are, so a hidden name joins no two subjects that have one. Two subjects an event names by name
+alone, whose names the token rules hide alike, read the same, and the trail's filter by such a name finds neither. A repository's
+qualified name and a project's key are identifiers like the IDs and stay too: the Bastion's feed, the formats and the filters find
+events by them. **Applied in the spec:** R-OPS-013 rule 8.
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 

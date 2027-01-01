@@ -525,14 +525,14 @@ The gaps of the spec pages whose mechanism this page describes:
 
 ### H-3630 · A credential of an unknown shape in free text reaches a support bundle or an audit event
 
-Component: the redaction of a bundle ([redact.go](../../internal/support/redact.go), Q-OPS-489) and the scrubber of an audit event's details
-(`scrubbed` of [row.go](../../internal/audit/row.go), R-OPS-013). Subject: whoever receives a bundle from the administrator; whoever reads
+Component: the redaction of a bundle ([redact.go](../../internal/support/redact.go), Q-OPS-489) and the scrubber of an audit event
+([row.go](../../internal/audit/row.go), R-OPS-013). Subject: whoever receives a bundle from the administrator; whoever reads
 `audit_event` or an export of it. Live today for any free text these hold:
 
 | Where | Which text | What stays |
 |---|---|---|
 | A support bundle | a log record, a goroutine dump, a metric's label value, a source's error, a statement of `pg_stat_statements` (where `slowQueries` is asked and the extension installed) | a secret that has none of the shapes the redaction knows and stands without a key that names a secret |
-| An audit event's details | a string a producer puts into `details`; a journal entry is not scrubbed (H-5096) | what the log scrubber alone does not know: a bare password, a hash, a third-party token without a scheme, the first parameter of a form body quoted in a text, which has no `?`, `&` or `;` before its name; a key is not judged by its name there; a token in a key's text is hidden |
+| An audit event | a string a producer puts into `details`, the user agent and the path of a request, a name (of which only tokens are hidden); a journal entry is not scrubbed (H-5096) | what the log scrubber alone does not know: a bare password, a hash, a third-party token without a scheme, the first parameter of a form body quoted in a text, which has no `?`, `&` or `;` before its name; a key is not judged by its name there; a token in a key's text is hidden |
 
 What makes it real: for a bundle, a password an upstream echoes in an error message without `password=`, or a literal in a slow statement;
 for the audit trail, a producer change that adds a field with such a value. The manifest of a bundle lists every file so the administrator
