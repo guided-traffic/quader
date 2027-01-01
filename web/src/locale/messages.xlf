@@ -91283,7 +91283,7 @@
     </unit>
     <unit id="code.window.command">
       <notes>
-        <note category="location">src/app/shared/code/code-window.ts:81</note>
+        <note category="location">src/app/shared/code/code-window.ts:83</note>
       </notes>
       <segment>
         <source>Command, <ph id="0" equiv="title" disp="this.title()"/></source>
@@ -91291,7 +91291,7 @@
     </unit>
     <unit id="code.window.file">
       <notes>
-        <note category="location">src/app/shared/code/code-window.ts:81</note>
+        <note category="location">src/app/shared/code/code-window.ts:83</note>
       </notes>
       <segment>
         <source>File <ph id="0" equiv="file" disp="this.title()"/></source>
@@ -91299,7 +91299,7 @@
     </unit>
     <unit id="code.window.download">
       <notes>
-        <note category="location">src/app/shared/code/code-window.ts:83</note>
+        <note category="location">src/app/shared/code/code-window.ts:85</note>
       </notes>
       <segment>
         <source>Download <ph id="0" equiv="file" disp="this.fileName() ?? &apos;&apos;"/></source>
@@ -91307,7 +91307,7 @@
     </unit>
     <unit id="code.mark.value">
       <notes>
-        <note category="location">src/app/shared/code/code-window.ts:139</note>
+        <note category="location">src/app/shared/code/code-window.ts:141</note>
       </notes>
       <segment>
         <source>Replace with your own value</source>
@@ -91315,7 +91315,7 @@
     </unit>
     <unit id="code.mark.token">
       <notes>
-        <note category="location">src/app/shared/code/code-window.ts:140</note>
+        <note category="location">src/app/shared/code/code-window.ts:142</note>
       </notes>
       <segment>
         <source>Your token goes here</source>

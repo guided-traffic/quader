@@ -14348,3 +14348,13 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Web unit | `R-UI-047 a dialog another test opened in another language is built afresh …` (`templates.spec.ts`) | under 0.1 s | two words | the job `web`: none measurable |
 
 With 25 formats the same: the setup of the unit tests is shared.
+
+## 938. What a held word in a narrow snippet window adds (R-UI-121, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Layout fixture | `R-UI-121 a held word longer than the line breaks in a narrow window …`, `R-UI-121 a marked value of a narrow window …` (`layout-checks.spec.ts`) in Chromium, Firefox and WebKit | 0.7 to 2.2 s and 0.3 to 0.6 s in each engine | one fixture page at seven widths, one at one | the job `ui-layout-fixtures`: about 3 s |
+
+With 25 formats the same: the window is shared code, tested without a format's snippets.

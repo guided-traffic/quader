@@ -164,6 +164,23 @@ quader-code-window {
     white-space: nowrap;
   }
 
+  // Narrower than the room before a line and 32 characters, a window may have a line shorter than a word it holds together: the word
+  // starts a line of its own and breaks only where it is longer than that line, so it never ends past the window's edge. A window of a
+  // phone's whole width (350 px at 390) has that room: 9.5 characters of numbers and indent, 32 of the word, the paddings.
+  @container (max-width: 21.75rem) {
+    .keep.long {
+      display: inline-block;
+      max-inline-size: 100%;
+      text-indent: 0;
+      white-space: inherit;
+    }
+
+    // A chip is as high as one in the line: its padding and its dashed line stay inside the line's height.
+    .keep.long:is(.k-value, .k-token) {
+      line-height: 1.2;
+    }
+  }
+
   // A language's own words (Python's) take the command's colour, a called function's name the flag's: one colour per role of a piece.
   .k-command,
   .k-keyword {

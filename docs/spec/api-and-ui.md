@@ -10112,7 +10112,8 @@ The owner chose the design on 2026-11-20 (W-27, [Q-UI-800](#q-ui-800--set-up-cli
   a flag, its strings, numbers, comments and keyword arguments; what follows a value of a YAML file as a comment has a comment's
   colour, and a `#` in the value the value's. The parts the server names as the reader's (`marks`, R-API-030) are marked: where the token goes as a chip, what
   the reader replaces tinted, dashed underneath and in italics, each with a title. A long line wraps with an indent of two
-  characters under itself (Q-UI-486) and never inside a flag, a mark or a token's reference (up to 32 characters each); an address
+  characters under itself (Q-UI-486) and never inside a word, a flag, a mark or a token's reference (up to 32 characters each) that fits
+  a line: one longer than a narrow window's line starts a line of its own and breaks there, so it never ends past the window's edge; an address
   breaks after its slashes, in an XML element's text too, and an XML line may break after an opening tag before the element's text,
   so a long `<url>` never leaves its first row empty. Nothing in a window scrolls sideways at 390 px. The copy button copies the text exactly; the numbers
   and the prompts are no part of it. A window shows no window controls and no name or logo of an editor or a terminal product.

@@ -353,6 +353,53 @@ test.describe('the copy buttons of a column of fields and windows stand on one l
   });
 });
 
+test.describe('a word a snippet holds together stays inside the window (R-UI-121)', () => {
+  // The job of a provisioning choice at 390 px: `uses: hashicorp/setup-terraform@v3   # example`, as code-window.ts draws it, in the
+  // width the project's card leaves the window, and in wider ones where the word fits a line.
+  const windowCss = (): string =>
+    compile(join(web, 'src', 'app', 'shared', 'code', 'code-window.scss'), { loadPaths: [join(web, 'src', 'styles')] }).css;
+  const words = ['hashicorp/setup-terraform@v3', '--no-provenance-verification'];
+  const body = (width: number): string =>
+    `<section style="inline-size: ${width}px"><quader-code-window class="editor" style="--code-gutter: 6.5ch; --code-number: 4.5ch"><figure class="window"><pre class="code">` +
+    words
+      .map((w) => `<span class="line"><span class="k-plain">      </span><span class="k-punct">- </span><span class="k-key keep">uses</span><span class="k-punct">: </span><span class="k-plain keep long">${w}</span><span class="k-plain">   </span><span class="k-comment"># example</span></span>`)
+      .join('\n') +
+    '</pre></figure></quader-code-window></section>';
+  /** How many lines each word stands on. */
+  const rows = (page: Page): Promise<number[]> =>
+    page.locator('.long').evaluateAll((words) => words.map((w) => {
+      const range = document.createRange();
+      range.selectNodeContents(w);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    }));
+
+  test('R-UI-121 a held word longer than the line breaks in a narrow window instead of ending past its edge, and stays whole where it fits', async ({ page }) => {
+    for (const width of [180, 240, 268]) {
+      const found = await check(page, body(width), windowCss(), true);
+      expect(describe(found.filter((f) => ['card-overflow', 'cut'].includes(f.check))), `${width} px`).toEqual(describe([]));
+      expect(await rows(page), `${width} px`).not.toContain(1);
+      // What a reader selects and copies by hand is the snippet's text still.
+      const copied = await page.evaluate(() => {
+        getSelection()!.selectAllChildren(document.querySelector('.line')!);
+        return getSelection()!.toString();
+      });
+      expect(copied.trim(), `${width} px`).toBe(`- uses: ${words[0]}   # example`);
+    }
+    for (const width of [340, 347, 349, 700]) {
+      const found = await check(page, body(width), windowCss(), true);
+      expect(describe(found.filter((f) => ['card-overflow', 'cut'].includes(f.check))), `${width} px`).toEqual(describe([]));
+      expect(await rows(page), `${width} px`).toEqual([1, 1]);
+    }
+  });
+
+  test('R-UI-121 a marked value of a narrow window stands in a line as high as the others', async ({ page }) => {
+    const chip = '<span class="line"><span class="k-command">conan upload </span><span class="k-value keep long">acme-hello/1.0.0</span></span>';
+    await check(page, body(340).replace('</pre>', `\n${chip}<span class="line">x</span></pre>`), windowCss(), true);
+    const heights = await page.locator('.line').evaluateAll((lines) => lines.slice(-2).map((l) => Math.round(l.getBoundingClientRect().height)));
+    expect(heights[0]).toBe(heights[1]);
+  });
+});
+
 test.describe('the stacked lists of facts of one panel share their value column (the owner, 2026-11-29)', () => {
   // The mirror status at 390 px in German (2026-12-03): groups under their headings, each list as wide as its own longest term.
   const groups = (css: string): string =>

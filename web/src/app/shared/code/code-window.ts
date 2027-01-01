@@ -11,7 +11,7 @@ const TERMINAL_TITLES: Readonly<Record<string, string>> = { shell: 'shell', powe
  * and the copy button in its bar; a command is a terminal window, each command after its prompt. The window is light paper in the
  * light scheme and dark ink in the dark one, with the syntax colours of its language (`code-syntax.ts`); what the reader replaces
  * and where the token goes are marked. A long line wraps with a hanging indent and never inside a flag, a mark or a token's
- * reference, so nothing scrolls sideways. The copy button copies the text exactly as it is; the prompts and the numbers are drawn by
+ * reference that fits a line, so nothing scrolls sideways. The copy button copies the text exactly as it is; the prompts and the numbers are drawn by
  * the stylesheet and are no part of it. A window of the editor or the terminal of no product: no window dots, no logo.
  *
  * Secrets (R-UI-043): the text may hold a token the page wrote into it; it is only displayed and copied, never stored.
@@ -41,7 +41,7 @@ const TERMINAL_TITLES: Readonly<Record<string, string>> = { shell: 'shell', powe
           <quader-copy-button [value]="content()" [label]="copyLabel()" [quiet]="true" />
         </span>
       </div>
-      <pre class="code" translate="no" tabindex="0" [attr.data-snippet]="snippetId()" [style.--lines]="shownLines()">@for (line of lines(); track $index) {<span class="line" [attr.data-prompt]="line.prompt || null">@for (s of line.segments; track $index) {@if (s.breakBefore) {<wbr />}<span [class]="'k-' + s.kind" [class.keep]="s.keep" [attr.title]="markTitle(s.kind)">@for (p of s.pieces; track $index) {@if (s.pieces.length > 1 && p.length <= keepMax) {<span class="keep">{{ p }}</span>} @else {{{ p }}}@if (!$last) {<wbr />}}</span>}</span>{{ $last ? ending() : newline }}}</pre>
+      <pre class="code" translate="no" tabindex="0" [attr.data-snippet]="snippetId()" [style.--lines]="shownLines()">@for (line of lines(); track $index) {<span class="line" [attr.data-prompt]="line.prompt || null">@for (s of line.segments; track $index) {@if (s.breakBefore) {<wbr />}<span [class]="'k-' + s.kind" [class.keep]="s.keep" [class.long]="s.keep && s.text.length > shortMax" [attr.title]="markTitle(s.kind)">@for (p of s.pieces; track $index) {@if (s.pieces.length > 1 && p.length <= keepMax) {<span class="keep" [class.long]="p.length > shortMax">{{ p }}</span>} @else {{{ p }}}@if (!$last) {<wbr />}}</span>}</span>{{ $last ? ending() : newline }}}</pre>
     </figure>
   `,
   styleUrl: './code-window.scss',
@@ -72,6 +72,8 @@ export class CodeWindow {
   protected readonly terminal = computed(() => this.fileName() === null);
   /** An address breaks after a slash, not at a hyphen of a key: each of its pieces up to this length is held on one line. */
   protected readonly keepMax = KEEP_MAX;
+  /** A word up to this length fits every window's line; a longer one may break in a narrow window whose line is shorter (`long`). */
+  protected readonly shortMax = 12;
   protected readonly lines = computed(() => {
     const language = this.terminal() && !COMMAND_LANGUAGES.includes(this.language()) ? 'shell' : this.language();
     return highlight(this.content(), language, this.marks());
