@@ -3,9 +3,14 @@
 package ocilocal
 
 import (
+	"archive/tar"
+	"bytes"
 	"context"
 	"encoding/hex"
+	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/meta"
@@ -84,5 +89,57 @@ func TestR_SIG_025_ASignatureManifestASecondTagNamesStays(t *testing.T) {
 	}
 	if e.itemCount(repoLocal, sig.path()) != 1 || e.itemCount(repoLocal, "app/_tags/keep") != 1 {
 		t.Error("the manifest a second tag names went")
+	}
+}
+
+// TestR_SIG_063_AnArchiveUnderASignaturesTypeIsJudgedByTheGate: the gate is on, and two manifests of the older cosign layout are pushed, one
+// under an image's .sig tag and one under a tag of its own, both with an image config and a layer of the simple-signing type. The one whose
+// layer is a payload is an attachment: a reader pulls it by tag and by digest without a signature. The one whose layer is an archive is
+// an artifact: both pulls are refused. Integration, about 1 s, two layers of at most 2 KiB.
+func TestR_SIG_063_AnArchiveUnderASignaturesTypeIsJudgedByTheGate(t *testing.T) {
+	e := newEnv(t)
+	path := "/api/v1/projects/" + project + "/repositories/" + repoLocal
+	cur := e.st.Do(e.r, http.MethodGet, path, e.tokAdmin, nil)
+	if a := e.st.Do(e.r, http.MethodPatch, path, e.tokAdmin, []byte(`{"signatures":{"onlyVerified":true}}`),
+		"Content-Type", "application/merge-patch+json", "If-Match", cur.Header.Get("ETag")); a.Status != http.StatusOK {
+		t.Fatalf("the gate: %d %s", a.Status, a.Body)
+	}
+	push := func(tag, layer string) (digest string) {
+		t.Helper()
+		cfg := `{"architecture":"","os":"","config":{},"rootfs":{"type":"layers","diff_ids":["` + dg(sha256Of(layer)) + `"]}}`
+		for _, b := range []string{cfg, layer} {
+			if a := e.v2(http.MethodPost, "app", "blobs/uploads/?digest="+url.QueryEscape(dg(sha256Of(b))), b, "application/octet-stream"); a.Status != http.StatusCreated {
+				t.Fatalf("a blob of %s: %d %s", tag, a.Status, a.Body)
+			}
+		}
+		body := fmt.Sprintf(`{"schemaVersion":2,"mediaType":%q,"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":%d},`+
+			`"layers":[{"mediaType":"application/vnd.dev.cosign.simplesigning.v1+json","digest":%q,"size":%d}]}`,
+			manifest, dg(sha256Of(cfg)), len(cfg), dg(sha256Of(layer)), len(layer))
+		if a := e.v2(http.MethodPut, "app", "manifests/"+tag, body, manifest); a.Status != http.StatusCreated {
+			t.Fatalf("the push of %s: %d %s", tag, a.Status, a.Body)
+		}
+		return dg(sha256Of(body))
+	}
+	var archive bytes.Buffer
+	tw := tar.NewWriter(&archive)
+	if err := tw.WriteHeader(&tar.Header{Name: "file", Mode: 0o644, Size: 4}); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = tw.Write([]byte("text"))
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	sigTag := "sha256-" + strings.Repeat("ab", 32) + ".sig"
+	signature := push(sigTag, `{"critical":{"type":"cosign container image signature"},"optional":null}`)
+	image := push("1.0", archive.String())
+	for _, ref := range []string{sigTag, signature} {
+		if a := e.v2As(e.tokRead, http.MethodGet, "app", "manifests/"+ref, "", ""); a.Status != http.StatusOK {
+			t.Errorf("the signature manifest by %s: %d %s", ref, a.Status, a.Body)
+		}
+	}
+	for _, ref := range []string{"1.0", image} {
+		if a := e.v2As(e.tokRead, http.MethodGet, "app", "manifests/"+ref, "", ""); a.Status != http.StatusForbidden {
+			t.Errorf("an archive under a signature's type by %s: %d %s, want 403", ref, a.Status, a.Body)
+		}
 	}
 }

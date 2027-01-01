@@ -74,14 +74,14 @@ func (s *Store) PutManifest(ctx context.Context, tx meta.Tx, in rows.ManifestInp
 	if err := qs.OCIPutManifest(ctx, q.OCIPutManifestParams{
 		RepoID: in.RepoID, Name: in.Name, Digest: in.Digest[:], MediaType: in.MediaType, ArtifactType: in.ArtifactType,
 		Subject: subject, Size: in.Size, ContentSize: in.ContentSize, Annotations: annotations, AnnotationsCut: in.AnnotationsCut,
-		Attachment: in.Attachment, Receipt: in.Receipt, Image: in.Image, CacheConfigUnread: cacheConfig, ConfigDigest: configDigest, Blobs: nilIfEmpty(in.Blobs), ConfigFacts: nilIfEmpty(in.ConfigFacts),
+		Attachment: in.Attachment, Receipt: in.Receipt, Image: in.Image, LayersUnread: in.LayersUnread, CacheConfigUnread: cacheConfig, ConfigDigest: configDigest, Blobs: nilIfEmpty(in.Blobs), ConfigFacts: nilIfEmpty(in.ConfigFacts),
 		ChartLayer: chartLayer, ChartFiles: nilIfEmpty(in.ChartFiles),
 	}); err != nil {
 		return err
 	}
 	// A manifest whose configuration, or whose chart's content layer, the repository holds already and that was stored without reading it
-	// (a remote's manifest a mirror stores after its blobs, a manifest whose config another of the name names) queues its read here
-	// (R-OCI-040, Q-OCI-271, Q-OCI-348, Q-OCI-5740). The job reads what the row still lacks.
+	// (a remote's manifest a mirror stores after its blobs, a manifest whose config another of the name names), or that waits for layers the
+	// repository holds, queues its read here (R-OCI-040, Q-OCI-271, Q-OCI-348, Q-OCI-5740, R-SIG-063). The job reads what the row still lacks.
 	if err := s.queueStoredReads(ctx, tx, qs, in); err != nil {
 		return err
 	}
@@ -123,8 +123,8 @@ func (s *Store) PutManifest(ctx context.Context, tx meta.Tx, in rows.ManifestInp
 	return nil
 }
 
-// queueStoredReads queues oci-describe of a manifest just recorded when a blob it waits for, its configuration, its chart's content layer
-// or its build cache's config, is stored already.
+// queueStoredReads queues oci-describe of a manifest just recorded when a blob it waits for, its configuration, its chart's content layer,
+// its build cache's config or a layer of its, is stored already.
 func (s *Store) queueStoredReads(ctx context.Context, tx meta.Tx, qs *q.Queries, in rows.ManifestInput) error {
 	if s.o.Jobs == nil {
 		return nil
@@ -138,6 +138,13 @@ func (s *Store) queueStoredReads(ctx context.Context, tx meta.Tx, qs *q.Queries,
 	}
 	if in.CacheConfigUnread != nil {
 		paths = append(paths, blobPath(in.Name, *in.CacheConfigUnread))
+	}
+	if in.LayersUnread {
+		for _, r := range in.References {
+			if r.Kind == rows.KindBlob {
+				paths = append(paths, blobPath(in.Name, r.Target))
+			}
+		}
 	}
 	if len(paths) == 0 {
 		return nil
@@ -176,8 +183,8 @@ func (s *Store) CopyManifests(ctx context.Context, tx meta.Tx, in rows.ManifestC
 	return s.queueUnreadCopies(ctx, tx, qs, in.ToRepoID, in.ToName, digests)
 }
 
-// queueUnreadCopies queues oci-describe in the target of every copied manifest whose configuration, chart's README and values or build
-// cache's config the source had not read: the job reads them from the target's own items (Q-OCI-348). One whose blob the target does not hold is done at once.
+// queueUnreadCopies queues oci-describe in the target of every copied manifest whose configuration, chart's README and values, build
+// cache's config or layers the source had not read: the job reads them from the target's own items (Q-OCI-348). One whose blob the target does not hold is done at once.
 func (s *Store) queueUnreadCopies(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID int64, name string, digests [][]byte) error {
 	if s.o.Jobs == nil {
 		return nil
@@ -243,7 +250,7 @@ func manifestRow(m q.OCIGetManifestRow) rows.Manifest {
 	out := rows.Manifest{
 		RepoID: m.RepoID, Name: m.Name, MediaType: m.MediaType, ArtifactType: m.ArtifactType.String, Size: m.Size,
 		ContentSize: m.ContentSize, Annotations: m.Annotations, AnnotationsCut: m.AnnotationsCut, CreatedAt: m.CreatedAt.Time,
-		Attachment: m.Attachment, Receipt: m.Receipt, Image: m.Image,
+		Attachment: m.Attachment, Receipt: m.Receipt, Image: m.Image, LayersUnread: m.LayersUnread,
 	}
 	copy(out.Digest[:], m.Digest)
 	if len(m.Subject) == 32 {
@@ -273,23 +280,50 @@ func (s *Store) Manifest(ctx context.Context, repoID int64, name string, digest 
 	return out, found, err
 }
 
-// LayerOfTypes reads the first layer a manifest's row records of one of the media types.
-func (s *Store) LayerOfTypes(ctx context.Context, tx meta.Tx, repoID int64, name string, digest [32]byte, mediaTypes []string) (rows.BlobDescriptor, bool, error) {
-	var out rows.BlobDescriptor
-	found := false
+// ServeFacts reads the first layer a manifest's row records of one of the media types, and whether the manifest waits for its layers.
+func (s *Store) ServeFacts(ctx context.Context, tx meta.Tx, repoID int64, name string, digest [32]byte, mediaTypes []string) (rows.ServeFacts, error) {
+	var out rows.ServeFacts
 	err := s.read(ctx, tx, func(qs *q.Queries) error {
-		out, found = rows.BlobDescriptor{}, false
-		l, err := qs.OCIManifestLayerOfTypes(ctx, q.OCIManifestLayerOfTypesParams{RepoID: repoID, Name: name, Digest: digest[:], MediaTypes: mediaTypes})
+		out = rows.ServeFacts{}
+		f, err := qs.OCIServeFacts(ctx, q.OCIServeFactsParams{RepoID: repoID, Name: name, Digest: digest[:], MediaTypes: mediaTypes})
 		if postgres.IsNoRows(err) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		out, found = rows.BlobDescriptor{Digest: l.Digest, MediaType: l.MediaType}, true
+		out.LayersUnread = f.LayersUnread
+		if f.Digest != "" {
+			out.Layer = &rows.BlobDescriptor{Digest: f.Digest, MediaType: f.MediaType}
+		}
 		return nil
 	})
-	return out, found, err
+	return out, err
+}
+
+// WaitingLayers reads the digests of the layers a manifest waits for, in its order; none for one that does not wait (R-SIG-063).
+func (s *Store) WaitingLayers(ctx context.Context, repoID int64, name string, digest [32]byte) ([]string, error) {
+	var out []string
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		out = out[:0]
+		ls, err := qs.OCIWaitingLayers(ctx, q.OCIWaitingLayersParams{RepoID: repoID, Name: name, Digest: digest[:]})
+		for _, l := range ls {
+			out = append(out, l.Digest)
+		}
+		return err
+	})
+	return out, err
+}
+
+// SettleLayers records what the layers of a waiting manifest say: an attachment, or an artifact and an image (R-SIG-063).
+func (s *Store) SettleLayers(ctx context.Context, repoID int64, name string, digest [32]byte, attachment bool) error {
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		return qs.OCISettleLayers(ctx, q.OCISettleLayersParams{RepoID: repoID, Name: name, Digest: digest[:], Attachment: attachment})
+	})
 }
 
 // References lists what a manifest names.
@@ -435,7 +469,7 @@ func nilIfEmpty(raw json.RawMessage) json.RawMessage {
 
 // QueueBlobReads queues, in the transaction that commits a blob, the job oci-describe of every manifest of the name that names the blob
 // as a configuration not read yet (R-OCI-040, Q-OCI-271), as a chart's content layer whose README and values are not read yet
-// (R-OCI-042, Q-OCI-348) or as a build cache's config not read yet (Q-OCI-5740). A data port without a queue queues nothing.
+// (R-OCI-042, Q-OCI-348), as a build cache's config not read yet (Q-OCI-5740) or as a layer it waits for (R-SIG-063). A data port without a queue queues nothing.
 func (s *Store) QueueBlobReads(ctx context.Context, tx meta.Tx, repoID int64, name string, blob [32]byte) error {
 	if s.o.Jobs == nil {
 		return nil
@@ -456,7 +490,11 @@ func (s *Store) QueueBlobReads(ctx context.Context, tx meta.Tx, repoID int64, na
 	if err != nil {
 		return err
 	}
-	for _, d := range slices.Concat(waiting, charts, caches) {
+	layers, err := qs.OCILayersWaiting(ctx, q.OCILayersWaitingParams{RepoID: repoID, Name: name, Layer: blob[:]})
+	if err != nil {
+		return err
+	}
+	for _, d := range slices.Concat(waiting, charts, caches, layers) {
 		if m, ok := digestOf(d); ok {
 			if _, err := s.queueDescribe(ctx, tx, repoID, name, m, 0); err != nil {
 				return err

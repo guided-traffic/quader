@@ -14,27 +14,30 @@ import (
 // layers its row records, before it is served, copied or restored.
 
 // foreignRefusal is the refusal of a stored manifest whose row records a foreign layer, nil for one that records none. With a
-// transaction it reads in it.
-func foreignRefusal(ctx context.Context, st Store, tx formats.Tx, repoID int64, name string, digest [32]byte) error {
-	l, found, err := st.LayerOfTypes(ctx, tx, repoID, name, digest, manifest.ForeignMediaTypes())
-	if err != nil || !found {
-		return err
+// transaction it reads in it. waits says that the manifest waits for its layers to be read (rows.ServeFacts).
+func foreignRefusal(ctx context.Context, st Store, tx formats.Tx, repoID int64, name string, digest [32]byte) (waits bool, err error) {
+	facts, err := st.ServeFacts(ctx, tx, repoID, name, digest, manifest.ForeignMediaTypes())
+	if err != nil {
+		return false, err
 	}
-	return manifest.ForeignLayerError(l.Digest, l.MediaType)
+	if facts.Layer != nil {
+		return false, manifest.ForeignLayerError(facts.Layer.Digest, facts.Layer.MediaType)
+	}
+	return facts.LayersUnread, nil
 }
 
 // refuseForeignImage refuses a stored manifest about to be served that names a foreign layer: a local repository answers as its push
-// would (400 MANIFEST_INVALID), a remote as its fill would (502). It asks the data port one statement.
-func refuseForeignImage(ctx context.Context, rq *formats.Request, name string, digest [32]byte) error {
+// would (400 MANIFEST_INVALID), a remote as its fill would (502). It asks the data port one statement, whose answer waits it hands on.
+func refuseForeignImage(ctx context.Context, rq *formats.Request, name string, digest [32]byte) (waits bool, err error) {
 	st, err := storeOf(rq.Host)
 	if err != nil {
-		return err
+		return false, err
 	}
-	refusal := foreignRefusal(ctx, st, nil, rq.RepoRef().ID, name, digest)
+	waits, refusal := foreignRefusal(ctx, st, nil, rq.RepoRef().ID, name, digest)
 	if refusal != nil && rq.Repo.Class == formats.Remote && errs.KindOf(refusal) == errs.Invalid {
-		return upstreamRefused(refusal)
+		return false, upstreamRefused(refusal)
 	}
-	return refusal
+	return waits, refusal
 }
 
 // upstreamRefused is a manifest of an upstream the parser refused: a bad upstream document, 502 with MANIFEST_INVALID and the parser's

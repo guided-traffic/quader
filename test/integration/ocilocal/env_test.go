@@ -64,8 +64,10 @@ type env struct {
 	tokAdmin string
 	// tokEvict holds delete on the remote repoCache, tokManage manage without delete: the cache deletion asks for delete (Q-REPO-505).
 	tokEvict, tokManage string
-	store               *ocidata.Store
-	events              *captured
+	// tokRead holds read alone on the local repository.
+	tokRead string
+	store   *ocidata.Store
+	events  *captured
 	// registry are the registry tokens of the restore test (v2), by replica and image name.
 	registry map[string]string
 }
@@ -106,9 +108,11 @@ func newEnv(t *testing.T, extra ...string) *env {
 	st.Repository(repoUnused, "remote", "oci", `{"remote":{"url":"https://registry.example/","cache":{"unusedRetentionHours":48}}}`)
 	st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
 		SELECT v.id, 0, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, repoVirtual, repoLocal)
-	evictor, manager := st.User("evictor"), st.User("manager")
+	evictor, manager, reader := st.User("evictor"), st.User("manager"), st.User("reader")
 	st.Policy("cache-evictors", []string{"read", "delete"}, []string{repoCache}, evictor)
 	st.Policy("cache-managers", []string{"read", "manage"}, []string{repoCache}, manager)
+	st.Policy("image-readers", []string{"read"}, []string{repoLocal}, reader)
+	e.tokRead = st.Token(reader, scope.Scope{Inherit: true})
 	e.tokEvict = st.Token(evictor, scope.Scope{Inherit: true})
 	e.tokManage = st.Token(manager, scope.Scope{Inherit: true})
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1"})
@@ -184,15 +188,15 @@ func (e *env) manifestOf(repo, name, body, mediaType string, subject *[32]byte, 
 
 // rowOf writes the rows of a manifest through the data port, in a transaction, as the commit hook of a push does (PutManifest dedupes
 // the references and bounds the annotations). The facts the format recognises at the commit are taken from the manifest's bytes as the
-// hook takes them: an attachment by R-SIG-063 and an image to scan by R-VULN-033. A body that is no manifest (a test's placeholder
-// bytes) records neither.
+// hook takes them: an attachment by R-SIG-063 and an image to scan by R-VULN-033, the layers of a signature manifest read as documents.
+// A body that is no manifest (a test's placeholder bytes) records neither.
 func (e *env) rowOf(repo string, im image, body, mediaType string, subject *[32]byte, artifactType string, size int64, refs ...ref) {
 	e.t.Helper()
 	in := rows.ManifestInput{Manifest: rows.Manifest{
 		RepoID: e.repoID(repo), Name: im.name, Digest: im.digest, MediaType: mediaType, ArtifactType: artifactType, Subject: subject, Size: size,
 	}}
 	if m, err := ocimanifest.Parse([]byte(body), mediaType, untrusted.Limits{DocumentBytes: oci.MaxDocumentBytes}); err == nil {
-		in.Attachment, in.Image = oci.IsAttachment(m), oci.IsImage(m, ocimanifest.CacheConfigUnread)
+		in.Attachment, in.Image = oci.IsAttachment(m, ocimanifest.LayersDocuments), oci.IsImage(m, ocimanifest.CacheConfigUnread, ocimanifest.LayersDocuments)
 	}
 	for _, r := range refs {
 		in.References = append(in.References, rows.Reference{Target: r.target, Kind: r.kind})

@@ -60,8 +60,11 @@ type Manifest struct {
 	Receipt bool
 	// Image says the format recognised the manifest by its content as a container image a runtime may run (vulnerability-scanning.md
 	// R-VULN-033): the image scanning scans it, and nothing else.
-	Image     bool
-	CreatedAt time.Time
+	Image bool
+	// LayersUnread says that the manifest has the media types of an attachment under an image's config and that its layers, whose bytes
+	// decide, were not read yet (signatures.md R-SIG-063). Until then Image is true and Attachment false.
+	LayersUnread bool
+	CreatedAt    time.Time
 	// ConfigDigest is the digest of an image's configuration (R-OCI-040); nil for an index and for a config of another kind.
 	ConfigDigest *[32]byte
 	// CacheConfigUnread is the digest of BuildKit's cache config whose bytes decide whether the manifest is an image and were not read yet;
@@ -98,7 +101,16 @@ type ManifestKey struct {
 // indexes of the name that list it, whose passing signature passes it too.
 type GateFacts struct {
 	Attachment bool
-	Indexes    [][32]byte
+	// LayersUnread is [Manifest].LayersUnread: what the manifest is, is known once its layers were read.
+	LayersUnread bool
+	Indexes      [][32]byte
+}
+
+// ServeFacts is what the format asks of a stored manifest before it serves, copies or restores it: the first layer of one of the media
+// types asked for (formats/oci.md R-OCI-056), nil for none, and whether the manifest waits for its layers ([Manifest].LayersUnread).
+type ServeFacts struct {
+	Layer        *BlobDescriptor
+	LayersUnread bool
 }
 
 // ManifestInput is a manifest to record in the transaction that writes its item, with the references it names.

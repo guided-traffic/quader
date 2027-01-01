@@ -271,7 +271,9 @@ func (f *Format) digestSteps(ctx context.Context, rq *formats.Request, name, dig
 		steps = append(steps, step{m, get(m)})
 	}
 	for _, m := range remotes {
-		steps = append(steps, step{m, func(w http.ResponseWriter) error { return f.serveCached(ctx, m.rq, w, name, digest, l) }})
+		steps = append(steps, step{m, func(w http.ResponseWriter) error {
+			return f.serveCached(ctx, m.rq, w, name, digest, l, withFetch && m.pm.MayFill)
+		}})
 	}
 	if withFetch {
 		for _, m := range remotes {
@@ -284,8 +286,9 @@ func (f *Format) digestSteps(ctx context.Context, rq *formats.Request, name, dig
 }
 
 // serveCached serves what the cache of a remote member holds at the path of the digest, without a request to the upstream. The caller's
-// read of the item is decided on the canonical spelling of the name (Q-OCI-279). An item that is not cached is a miss.
-func (f *Format) serveCached(ctx context.Context, mrq *formats.Request, w http.ResponseWriter, client, digest string, l lookup) error {
+// read of the item is decided on the canonical spelling of the name (Q-OCI-279). An item that is not cached is a miss. With fetch the
+// layers a cached manifest waits for are fetched before the gates judge it (R-SIG-063).
+func (f *Format) serveCached(ctx context.Context, mrq *formats.Request, w http.ResponseWriter, client, digest string, l lookup, fetch bool) error {
 	allowed, err := readable(ctx, mrq, client, []string{digest}, l.pathOf)
 	if err != nil {
 		return err
@@ -296,6 +299,7 @@ func (f *Format) serveCached(ctx context.Context, mrq *formats.Request, w http.R
 	if hidden, err := viewOf(mrq).hiddenDigest(ctx, remoteName(mrq, client), digest); err != nil || hidden {
 		return cmp.Or(err, l.unknown())
 	}
+	ctx = withLayerReader(ctx, mrq, fetch)
 	it, ok, err := mrq.Host.Remote().Cached(ctx, mrq, formats.Path{Path: l.pathOf(remoteName(mrq, client), digest)})
 	if err != nil {
 		return err
@@ -309,7 +313,7 @@ func (f *Format) serveCached(ctx context.Context, mrq *formats.Request, w http.R
 		if err := manifestUndelivered(ctx, mrq, remoteName(mrq, client), digest, rules.KindArtifact); err != nil {
 			return err
 		}
-		if err := refuseForeignImage(ctx, mrq, remoteName(mrq, client), sum); err != nil {
+		if err := readBeforeServe(ctx, mrq, remoteName(mrq, client), sum); err != nil {
 			return err
 		}
 		if err := refuseBlockedImage(ctx, mrq, remoteName(mrq, client), sum); err != nil {

@@ -3,6 +3,8 @@
 package ociremote
 
 import (
+	"archive/tar"
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -18,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/ocistub"
@@ -312,7 +315,8 @@ func TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked(t *testing.T
 	signed := func(name string) (subject, sigManifest, sigLayer string) {
 		subject, _ = e.stub.PutArtifact(name, "1.0", "application/vnd.oci.image.config.v1+json", []byte(`{"os":"linux"}`),
 			"application/vnd.oci.image.layer.v1.tar", []byte("the layer of "+name))
-		sigManifest, layers := e.stub.PutLayers(name, ocistub.FallbackTag(subject)+".sig", "application/vnd.oci.image.config.v1+json", []byte(`{}`),
+		// Under an image's config the read of the manifest would fetch the layer with it (R-SIG-063).
+		sigManifest, layers := e.stub.PutLayers(name, ocistub.FallbackTag(subject)+".sig", "application/vnd.oci.empty.v1+json", []byte(`{}`),
 			s.layer(t, name, subject))
 		return subject, sigManifest, layers[0]
 	}
@@ -427,4 +431,87 @@ func TestR_SIG_026_ASignatureTheReferrersTagListsIsCheckedOnceItsManifestIsStore
 	if n := e.stub.Counts().ManifestGets("acme/fetched", fetchedRefs[1]); n != 0 {
 		t.Errorf("the manifest beyond the fetch's bound was asked %d times, want 0", n)
 	}
+}
+
+// TestR_SIG_063_ARemotesSignatureObjectIsReadBeforeItIsAnswered: a remote whose gate is on has never seen four manifests of the older cosign
+// layout, each an image config over one layer of the simple-signing type. The two whose layer is a payload are answered at the first
+// request, one by its .sig tag and one by its digest, and the layer was fetched from the upstream for it, once; the two whose layer is an
+// archive are refused. At a remote whose signatures are fetched in the background, no client asks for the .sig manifest: the job reads the
+// layer the fetch stored after it, and its row is an attachment. Integration, about 3 s, five layers of at most 2 KiB.
+func TestR_SIG_063_ARemotesSignatureObjectIsReadBeforeItIsAnswered(t *testing.T) {
+	env := []string{"QUADER_JOBS_POLL_INTERVAL=200ms"}
+	e := newEnv(t, options{env: env})
+	const gated = "oci-gated"
+	e.repo(gated, e.run.URL, "none", 300, map[string]any{"pattern": ocistub.LoopbackRealmHost, "sendCredentials": false},
+		map[string]any{"pattern": ocistub.LoopbackCDNHost, "sendCredentials": false})
+	e.st.Exec(`UPDATE repositories SET config = jsonb_set(jsonb_set(config, '{signatures}', '{"onlyVerified": true, "fetch": false}'), '{remote,downloadOnProbe}', 'false')
+		WHERE key = $1`, gated)
+	gina := e.st.User("gina")
+	e.st.Policy("gated-readers", []string{"read"}, []string{gated}, gina)
+	reader := e.st.Token(gina, scope.Default())
+
+	var archive bytes.Buffer
+	tw := tar.NewWriter(&archive)
+	if err := tw.WriteHeader(&tar.Header{Name: "file", Mode: 0o644, Size: 4}); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = tw.Write([]byte("text"))
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	put := func(name, tag string, layer []byte) (manifest, layerDigest string) {
+		return e.stub.PutArtifact(name, tag, "application/vnd.oci.image.config.v1+json", []byte(`{"config":{"Labels":{"of":"`+name+tag+`"}}}`),
+			"application/vnd.dev.cosign.simplesigning.v1+json", layer)
+	}
+	sigTag := "sha256-" + strings.Repeat("ab", 32) + ".sig"
+	payload := func(name string) []byte {
+		return []byte(`{"critical":{"identity":{"docker-reference":"` + name + `"},"type":"cosign container image signature"},"optional":null}`)
+	}
+	_, byTag := put("acme/bytag", sigTag, payload("bytag"))
+	signature, byDigest := put("acme/bydigest", sigTag, payload("bydigest"))
+	put("acme/archive", "1.0", archive.Bytes())
+	image, _ := put("acme/archive", "2.0", archive.Bytes())
+	subject, ok := e.stub.Digest("acme/signed", "1.0")
+	if !ok {
+		t.Fatal("the stub has no acme/signed:1.0")
+	}
+	fetched, _ := put("acme/signed", ocistub.FallbackTag(subject)+".sig", payload("signed"))
+
+	web := e.start(1)[0]
+	e.st.Start(t, testenv.ReplicaOptions{Name: "worker-1", Role: "worker", DialOverride: e.dial, Env: env})
+	e.stub.Reset()
+	for _, c := range []struct{ path, layer string }{
+		{"acme/bytag/manifests/" + sigTag, byTag}, {"acme/bydigest/manifests/" + signature, byDigest},
+	} {
+		for range 2 {
+			if a := e.doAs(web, reader, "pull", http.MethodGet, gated, c.path); a.Status != http.StatusOK {
+				t.Fatalf("the signature manifest %s: %d %s", c.path, a.Status, a.Body)
+			}
+			if n := e.stub.Counts().BlobFetches(c.layer); n != 1 {
+				t.Fatalf("the layer of %s was fetched %d times once it was answered, want 1", c.path, n)
+			}
+		}
+	}
+	for _, ref := range []string{"1.0", image} {
+		if a := e.doAs(web, reader, "pull", http.MethodGet, gated, "acme/archive/manifests/"+ref); a.Status != http.StatusForbidden {
+			t.Errorf("an archive under a signature's type by %s: %d %s, want 403", ref, a.Status, a.Body)
+		}
+	}
+
+	if a := e.doAs(web, e.admin, "pull", http.MethodGet, rAnon, "acme/signed/manifests/1.0"); a.Status != http.StatusOK {
+		t.Fatalf("the pull whose signatures are fetched: %d %s", a.Status, a.Body)
+	}
+	row := func() string {
+		return e.st.Text(`SELECT COALESCE((SELECT format('attachment %s, image %s, unread %s', m.attachment, m.image, m.layers_unread)
+			FROM oci_manifests m JOIN repositories r ON r.id = m.repo_id WHERE r.key = $1 AND m.digest = decode($2, 'hex')), 'none')`,
+			rAnon, strings.TrimPrefix(fetched, "sha256:"))
+	}
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("the fetched signature manifest's row: %s", row())
+		}
+	})
+	eventually(t, 20*time.Second, "the job has read the layer the background fetch stored", func() bool {
+		return row() == "attachment t, image f, unread f"
+	})
 }

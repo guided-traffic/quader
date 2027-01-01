@@ -3791,7 +3791,7 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
 
 | Format | `GateArtifact` (`Covering`) | `GateAttachment` | `GateSignatureFile` | `GateNone` |
 |---|---|---|---|---|
-| OCI | a manifest or an index that is no attachment (each index of the name in the repository that lists it, R-OCI-007's references) | a manifest every layer of which has a media type R-SIG-023 recognises as a signature, an attestation or an SBOM; an index whose every entry is such a manifest's descriptor with an `artifactType` of R-SIG-023 and no platform (a referrers tag's index) | — | layers, configs, every other blob |
+| OCI | a manifest or an index that is no attachment (each index of the name in the repository that lists it, R-OCI-007's references) | a manifest every layer of which has a media type R-SIG-023 recognises as a signature, an attestation or an SBOM, and under an image config no layer an archive; an index whose every entry is such a manifest's descriptor with an `artifactType` of R-SIG-023 and no platform (a referrers tag's index) | — | layers, configs, every other blob |
 | npm | a tarball | — | the provenance bundle `<name>/-/<basename>-<version>.sigstore` | — |
 | NuGet | a `.nupkg`; a `.snupkg` (the `.nupkg` of the same id and version in the repository) | — | — | — |
 | Debian | — (the setting is not applicable, R-SIG-061) | — | — | every item |
@@ -3824,12 +3824,24 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
   | `artifactType` | absent, or a type of R-SIG-023 |
   | config | a type of R-SIG-023, the empty config `application/vnd.oci.empty.v1+json`, or an image config (cosign's older layout, Docker's attestation manifests) |
   | every layer | a type of R-SIG-023: Notation's JWS and COSE, a Sigstore bundle (`…bundle+json`, `…bundle.v0.<n>+json`), cosign's simple signing, DSSE, in-toto, the SBOM types |
+  | the layers under an image config | at least one and at most 128, read by Quader, and none is empty or begins as an archive: gzip, Zstandard, bzip2, xz, a tar header, a block of zero bytes |
   | at least one of them | names a type of R-SIG-023 |
 
   One layer of any other type (an image layer of any compression, `application/vnd.docker.image.rootfs.diff.tar`, a type nobody knows)
-  makes the manifest an artifact the gate judges. No runtime unpacks a layer of R-SIG-023's types (Docker Engine pulls layers of the
-  `application/vnd.oci.image.` and `application/vnd.docker.` families, containerd unpacks `application/vnd.oci.image.layer.*` and Docker's
-  rootfs types), so an attachment holds nothing a runtime runs; the rule does not depend on what a client tolerates. The row "every other
+  makes the manifest an artifact the gate judges. A layer's media type is the pusher's word. So under an image's config the first
+  512 bytes of every layer decide
+  ([Q-SIG-96210](#q-sig-96210--under-an-images-config-the-bytes-of-the-layers-tell-an-attachment)), and Quader reads them before the
+  manifest passes:
+
+  | The manifest came by | Its layers are read |
+  |---|---|
+  | a push, a virtual repository's included | from the repository, before the commit |
+  | a remote's fill | by the request for the manifest, which fetches the layers the repository lacks with the caller's right to fill and limits, before it is answered |
+  | a mirror pass, a background download, the fetch of signatures, a copy | by the job `oci-describe` once they are stored |
+
+  Until then the manifest is an artifact the gate judges and an image the scanning holds (`oci_manifests.layers_unread`). An empty layer is no
+  document: a manifest under an image's configuration with an empty layer, or with no layer, is an image. Under the empty
+  config or a config of R-SIG-023 the types decide alone. The row "every other
   artifact type" of R-SIG-023 is no attachment here: a Helm chart pushed with a `subject` is an artifact. A subject is not required: the
   older layout's `.sig` and Docker's attestation manifests carry none, and a manifest that passes as an attachment opens nothing its blobs
   fetched by digest would not (H-1196).
@@ -3861,8 +3873,9 @@ Built (package 1): `formats.SignatureAdapter.Gate`, `GateKind`, `GateItem`, `Gat
 9, not to 10, because stage 2 was not built then ([Q-SIG-132](#q-sig-132--the-contract-rises-to-version-9-and-signatureverdicts-gains-refuse)).
 Every format on `main` implements it as the table says; NuGet, npm and Ansible Galaxy name what they derive or store as documents
 `GateNone` ([Q-SIG-143](#q-sig-143--what-a-format-derives-or-stores-as-a-document-is-gatenone)); OCI records `oci_manifests.attachment` at
-the commit (`oci.IsAttachment`, migration 00102; recognised by what it holds since migration 00168, which recomputed the stored rows) and
-reads it with the indexes that list a manifest (`Store.GateFacts`). Kit check 18 has
+the commit (`oci.IsAttachment`; `oci_manifests.layers_unread` of migration 00429 while its layers wait) and
+reads it with the indexes that list a manifest (`Store.GateFacts`). `Gate` itself settles a manifest that waits, for the request it judges
+([attachment_layers.go](../../internal/formats/oci/attachment_layers.go)); a judgement without a request, as the preview's, takes it for an artifact. Kit check 18 has
 `Fixture.GateCases` and the defects `GatesAttachment` and `PassesArtifact`; a format without signatures is held to `GateNone` over every
 content case. Every role that holds the gate asks the format, through the format host it has; the role `api` does since 2026-12-27
 ([Q-SIG-20770](#q-sig-20770--every-role-that-holds-the-gate-binds-the-classification-to-the-format-host-it-builds)).
@@ -3880,6 +3893,13 @@ Acceptance criteria:
   with a layer of an unknown type, a type that only begins like a bundle's and an index whose entry names a platform; the carriers of every
   scheme (Notation JWS and COSE, a bundle, the older `.sig`, `.att` and `.sbom`, cosign's OCI 1.1 referrer, Docker's attestation manifest,
   an SPDX referrer, a referrers tag's index) stay attachments. Kit check 18's OCI cases hold such an image pushed by tag as `GateArtifact`.
+- Unit (`internal/formats/oci`, `TestR_SIG_063_UnderAnImageConfigTheLayersBytesDecide`,
+  `TestR_SIG_063_CosignsOlderLayoutIsAnAttachmentOnceItsLayersAreRead`, and `internal/formats/oci/manifest`, milliseconds): what begins as
+  an archive; a manifest under an image config with its layers unread, read as documents and read as an archive; what cosign's older layout
+  and Docker's builder write.
+- Integration (about 4 s in all, layers of at most 2 KiB): `ocilocal`, `TestR_SIG_063_AnArchiveUnderASignaturesTypeIsJudgedByTheGate`;
+  `ociremote`, `TestR_SIG_063_ARemotesSignatureObjectIsReadBeforeItIsAnswered`: a signature object never seen is answered at the first
+  request, its layer fetched before.
 - Unit (`internal/signatures/gate`, `TestR_SIG_063_ASignatureFilePassesOnlyWhenTheVerifierReadIt`, milliseconds): a signature file the
   verifier did not read is refused as `missing`, one whose check is to come is pending, one it read passes, at a download and in the
   preview; `internal/formats/generic`: a shell script named `.cose.sig` or `.jws.sig` is of the scheme `unknown`. Integration (area
@@ -6261,6 +6281,9 @@ Context: a signature covers a manifest's digest; `cosign sign` of a tag signs th
 **Revised on 2026-11-30** (the security read before the beta): the content is recognised by what it holds, every layer of a type of
 R-SIG-023, and no longer by the absence of a listed image layer type, under which a runnable image with an uncompressed Docker layer and a
 signature's `artifactType` passed the gate and the image scanning (R-SIG-063's table; migration 00168 recomputed the stored rows).
+
+**Revised on 2027-01-01** by [Q-SIG-96210](#q-sig-96210--under-an-images-config-the-bytes-of-the-layers-tell-an-attachment): under an
+image's config the layers' first bytes decide beside their types.
 
 ### Q-SIG-83 · A virtual repository: its own gate and the holding member's, each in its own scope
 
@@ -10730,6 +10753,39 @@ over a key of the installation that refutes it. The named key's identifier stays
 that verified it, so a block of either matches. **Applied in the spec:** R-SIG-006, R-SIG-012, R-SIG-016, R-SIG-039; Q-SIG-8751, Q-SIG-14380. Code: `checkKeySignature` of
 [integrity.go](../../internal/signatures/scheme/sigstore/integrity.go), `publicKeyKnows` of [trust.go](../../internal/signatures/trust/trust.go),
 `decide` of [job/trust.go](../../internal/signatures/job/trust.go), `recheckRefuted` of [anchors.go](../../internal/signatures/store/anchors.go).
+
+### Q-SIG-96210 · Under an image's config the bytes of the layers tell an attachment
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-ATTACHEDIMAGE-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: cosign's older layout and a build's attestation manifest carry an image's config. They must pass the gate and the scanning
+without a signature and a scan; an image must not. The config, its platform and an index's annotations are the pusher's words, and a pull
+by digest carries neither a tag nor a subject.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Exempt only what the config proves to be none | No layer is read | It proves nothing under an image's config: either an image stays exempt or the real objects are refused. Kept for every other config |
+| (b) The layers' first bytes decide; until Quader has read them the manifest is an artifact and an image (chosen) | The content decides and not the pusher's word; a signature, an attestation or an SBOM is a JSON, XML or text document and begins as no archive | One short read per layer at a push, a fetch of the layers before a remote's first answer, a column |
+| (c) Scan the manifest and let an empty result stand | No new rule | The scan reads no layer of these types, so every real object would end failed and be held; the gate reads no scan |
+| (d) Exempt only where another manifest names it as an attachment | No layer is read | A pull by digest names no reference |
+| (e) Require the layer to be what its type says | The narrowest | The output of a tool Quader has not seen would be refused as an unsigned image that cannot be scanned |
+
+**Choice:** (b).
+
+| Point | Rule |
+|---|---|
+| The bound | 128 layers, room for the signatures of one image, each a layer; a manifest with more is an image |
+| The direction | a waiting row is settled once, as an attachment or as an image; a digest's bytes do not change |
+| The fetch of a remote | within the caller's right to fill, the delivery rules and the limits; a layer that cannot be read leaves the row waiting, and both gates judge it |
+| A layer that cannot be read | a request stops at the first one; the job reads on, and a later layer that is an archive makes the manifest an image |
+| No document | an empty layer, and a manifest without a layer |
+| Where the installation's vulnerability scanning is off and the repository has no signature gate | nothing is fetched for the answer |
+
+**Applied in the spec:** R-SIG-063, R-VULN-033, [formats/oci.md](formats/oci.md) R-OCI-007. Built:
+[layerhead.go](../../internal/formats/oci/manifest/layerhead.go), [attachment_layers.go](../../internal/formats/oci/attachment_layers.go),
+`describeLayers` of [describe.go](../../internal/formatdata/oci/describe.go), migration
+[00429](../../internal/meta/postgres/migrations/00429_oci_layers_unread.sql).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

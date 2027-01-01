@@ -46,6 +46,7 @@ func blobReaders() map[string]string {
 		"oci.Store.describeCacheConfig":  "the job that describes an image",
 		"oci.Store.describeChart":        "the job that describes an image",
 		"oci.Store.describeConfig":       "the job that describes an image",
+		"oci.Store.layerHead":            "the job that describes an image",
 		"ollama.Store.StoredFile":        "the package screens",
 		"pub.Store.StoredListing":        "the fill of an archive: the remote's stored listing",
 		"pypi.Store.StoredPage":          "the copy and the yank a remote's fill records: the remote's stored project page",

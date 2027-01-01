@@ -4,6 +4,7 @@ package ocivirtual
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -320,6 +321,22 @@ func TestR_OCI_028_ALayerARemoteMemberCachedIsLinkedIntoTheTargetAndNotUploadedA
 	}
 	if got := e.pull(rLocal, "app", "2").Header.Get("Docker-Content-Digest"); got != im.digest() {
 		t.Errorf("docker-local app:2 = %s, want %s", got, im.digest())
+	}
+
+	// An index pushed through the virtual repository names an attestation manifest hub-a cached: it is linked with its layer, which was read
+	// before (R-SIG-063).
+	attestation, _ := e.stubA.PutArtifact("app", "attestation", "application/vnd.oci.image.config.v1+json", []byte(`{"os":"unknown"}`),
+		"application/vnd.in-toto+json", []byte(`{"_type":"https://in-toto.io/Statement/v1"}`))
+	size := len(e.pull(rVirtual, "app", "attestation").Body)
+	index := fmt.Appendf(nil, `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[`+
+		`{"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":%q,"size":%d,"platform":{"architecture":"unknown","os":"unknown"}}]}`, attestation, size)
+	if a := e.do(e.writer, "pull,push", http.MethodPut, rVirtual, "app/manifests/3", index, "Content-Type", "application/vnd.oci.image.index.v1+json"); a.Status != http.StatusCreated {
+		t.Fatalf("the index: %d %s", a.Status, a.Body)
+	}
+	if got := e.st.Text(`SELECT format('attachment %s, image %s, unread %s', m.attachment, m.image, m.layers_unread) FROM oci_manifests m
+		JOIN repositories r ON r.id = m.repo_id WHERE r.key = $1 AND m.digest = decode($2, 'hex')`,
+		rLocal, strings.TrimPrefix(attestation, "sha256:")); got != "attachment t, image f, unread f" {
+		t.Errorf("the linked attestation manifest's row in docker-local: %s", got)
 	}
 }
 

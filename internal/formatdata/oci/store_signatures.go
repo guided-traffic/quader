@@ -63,7 +63,7 @@ func (s *Store) GateFacts(ctx context.Context, repoID int64, keys []rows.Manifes
 			if !ok || !asked[k] {
 				continue
 			}
-			f := rows.GateFacts{Attachment: r.Attachment}
+			f := rows.GateFacts{Attachment: r.Attachment, LayersUnread: r.LayersUnread}
 			for _, raw := range r.Indexes {
 				if idx, ok := digestOf(raw); ok {
 					f.Indexes = append(f.Indexes, idx)

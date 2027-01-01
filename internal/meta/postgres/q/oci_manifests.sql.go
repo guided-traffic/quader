@@ -221,9 +221,9 @@ func (q *Queries) OCIConfigWaiting(ctx context.Context, arg OCIConfigWaitingPara
 
 const oCICopyManifests = `-- name: OCICopyManifests :execrows
 INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
-                           attachment, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
+                           attachment, image, layers_unread, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
 SELECT $1::bigint, $2::text, m.digest, m.media_type, m.artifact_type, m.subject, m.size, m.content_size,
-       m.annotations, m.annotations_cut, m.attachment, m.image, m.cache_config_unread, m.config_digest, m.blobs, m.config_facts,
+       m.annotations, m.annotations_cut, m.attachment, m.image, m.layers_unread, m.cache_config_unread, m.config_digest, m.blobs, m.config_facts,
        m.chart_layer, m.chart_files
   FROM oci_manifests m
  WHERE m.repo_id = $3::bigint AND m.name = $4::text AND m.digest = ANY($5::bytea[])
@@ -239,8 +239,8 @@ type OCICopyManifestsParams struct {
 }
 
 // The rows of the manifests a copy linked into another repository or under another name (formats/oci.md R-OCI-059, Q-OCI-337): each row
-// as the source records it, under the target's repository and name. A row is a function of the manifest's bytes and of the config's
-// the source read, which are the target's bytes too; a manifest the target records already keeps its row, and the untagged mark is the
+// as the source records it, under the target's repository and name. A row is a function of the manifest's bytes and of the config's and
+// the layers' the source read, which are the target's bytes too; a manifest the target records already keeps its row, and the untagged mark is the
 // target's sweep's to set. A chart's README and values go with its row (Q-OCI-348). The mark of Quader's own attestation (receipt) stays
 // behind: it says that Quader wrote the row in the repository that holds it.
 func (q *Queries) OCICopyManifests(ctx context.Context, arg OCICopyManifestsParams) (int64, error) {
@@ -303,7 +303,8 @@ SELECT m.config_digest, (m.config_facts IS NULL)::boolean AS facts_unread,
        COALESCE((SELECT i.size FROM items i
                   WHERE m.cache_config_unread IS NOT NULL
                     AND i.repo_id = m.repo_id AND i.path = m.name || '/_blobs/sha256:' || encode(m.cache_config_unread, 'hex')
-                    AND i.kind = 'file' AND i.trashed_at IS NULL), -1)::bigint AS cache_config_size
+                    AND i.kind = 'file' AND i.trashed_at IS NULL), -1)::bigint AS cache_config_size,
+       m.layers_unread
   FROM oci_manifests m
  WHERE m.repo_id = $1::bigint AND m.name = $2::text AND m.digest = $3::bytea
 `
@@ -324,12 +325,13 @@ type OCIDescribeTargetRow struct {
 	ChartSize         int64
 	CacheConfigUnread []byte
 	CacheConfigSize   int64
+	LayersUnread      bool
 }
 
 // What the job oci-describe reads of a manifest (R-OCI-040, Q-OCI-271): its configuration's digest and media type and whether it is
 // read, and the stored size of the configuration's item under the name (-1 for one the repository does not hold); for a Helm chart
 // (R-OCI-042, Q-OCI-348) the same of its content layer, and for a manifest that waits for a build cache's config (Q-OCI-5740) that
-// config's digest and stored size.
+// config's digest and stored size; and whether the manifest waits for its layers (signatures.md R-SIG-063).
 func (q *Queries) OCIDescribeTarget(ctx context.Context, arg OCIDescribeTargetParams) ([]OCIDescribeTargetRow, error) {
 	rows, err := q.db.Query(ctx, oCIDescribeTarget, arg.RepoID, arg.Name, arg.Digest)
 	if err != nil {
@@ -349,6 +351,7 @@ func (q *Queries) OCIDescribeTarget(ctx context.Context, arg OCIDescribeTargetPa
 			&i.ChartSize,
 			&i.CacheConfigUnread,
 			&i.CacheConfigSize,
+			&i.LayersUnread,
 		); err != nil {
 			return nil, err
 		}
@@ -524,7 +527,7 @@ func (q *Queries) OCIFindVersions(ctx context.Context, arg OCIFindVersionsParams
 }
 
 const oCIGateFacts = `-- name: OCIGateFacts :many
-SELECT m.name::text AS name, m.digest, m.attachment,
+SELECT m.name::text AS name, m.digest, m.attachment, m.layers_unread,
        COALESCE((SELECT array_agg(r.manifest ORDER BY r.manifest)
                    FROM oci_references r
                   WHERE r.repo_id = m.repo_id AND r.name = m.name AND r.target = m.digest AND r.kind = 'manifest'), '{}')::bytea[] AS indexes
@@ -539,14 +542,15 @@ type OCIGateFactsParams struct {
 }
 
 type OCIGateFactsRow struct {
-	Name       string
-	Digest     []byte
-	Attachment bool
-	Indexes    [][]byte
+	Name         string
+	Digest       []byte
+	Attachment   bool
+	LayersUnread bool
+	Indexes      [][]byte
 }
 
 // What the signature gate asks of manifests of image names of a repository (signatures.md R-SIG-063): whether each is an attachment the
-// format recognised at its commit, and the indexes of the name that list it. The rows of every asked name and every asked digest come
+// format recognised or waits for its layers to say so, and the indexes of the name that list it. The rows of every asked name and every asked digest come
 // back, and the caller keeps the pairs it asked for; a manifest that is not recorded has no row.
 func (q *Queries) OCIGateFacts(ctx context.Context, arg OCIGateFactsParams) ([]OCIGateFactsRow, error) {
 	rows, err := q.db.Query(ctx, oCIGateFacts, arg.RepoID, arg.Digests, arg.Names)
@@ -561,11 +565,49 @@ func (q *Queries) OCIGateFacts(ctx context.Context, arg OCIGateFactsParams) ([]O
 			&i.Name,
 			&i.Digest,
 			&i.Attachment,
+			&i.LayersUnread,
 			&i.Indexes,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const oCILayersWaiting = `-- name: OCILayersWaiting :many
+SELECT m.digest FROM oci_manifests m
+ WHERE m.repo_id = $1::bigint AND m.name = $2::text AND m.layers_unread
+   AND EXISTS (SELECT 1 FROM oci_references r
+                WHERE r.repo_id = m.repo_id AND r.name = m.name AND r.manifest = m.digest AND r.target = $3::bytea)
+ ORDER BY m.digest
+ LIMIT 64
+`
+
+type OCILayersWaitingParams struct {
+	RepoID int64
+	Name   string
+	Layer  []byte
+}
+
+// The manifests of the name that wait for their layers to be read and name the blob (signatures.md R-SIG-063): the fourth question of every
+// commit of a blob, answered from the partial index of such manifests.
+func (q *Queries) OCILayersWaiting(ctx context.Context, arg OCILayersWaitingParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, oCILayersWaiting, arg.RepoID, arg.Name, arg.Layer)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var digest []byte
+		if err := rows.Scan(&digest); err != nil {
+			return nil, err
+		}
+		items = append(items, digest)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -763,33 +805,37 @@ func (q *Queries) OCIPutConfigFacts(ctx context.Context, arg OCIPutConfigFactsPa
 const oCIPutManifest = `-- name: OCIPutManifest :exec
 
 INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
-                           attachment, receipt, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
+                           attachment, receipt, image, layers_unread, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
 VALUES (
   $1::bigint, $2::text, $3::bytea, $4::text,
   NULLIF($5::text, ''), $6::bytea, $7::bigint, $8::bigint,
   $9::jsonb, $10::boolean, $11::boolean, $12::boolean, $13::boolean,
-  $14::bytea, $15::bytea, $16::jsonb,
-  COALESCE($17::jsonb,
+  $14::boolean,
+  $15::bytea, $16::bytea, $17::jsonb,
+  COALESCE($18::jsonb,
            (SELECT s.config_facts FROM oci_manifests s
              WHERE s.repo_id = $1::bigint AND s.name = $2::text
-               AND s.config_digest = $15::bytea AND s.config_facts IS NOT NULL
+               AND s.config_digest = $16::bytea AND s.config_facts IS NOT NULL
              LIMIT 1)),
-  $18::bytea,
-  COALESCE($19::jsonb,
+  $19::bytea,
+  COALESCE($20::jsonb,
            (SELECT s.chart_files FROM oci_manifests s
              WHERE s.repo_id = $1::bigint AND s.name = $2::text
-               AND s.chart_layer = $18::bytea AND s.chart_files IS NOT NULL
+               AND s.chart_layer = $19::bytea AND s.chart_files IS NOT NULL
              LIMIT 1))
 )
 ON CONFLICT (repo_id, name, digest) DO UPDATE
    SET config_facts = COALESCE(oci_manifests.config_facts, EXCLUDED.config_facts),
        chart_files = COALESCE(oci_manifests.chart_files, EXCLUDED.chart_files),
        receipt = oci_manifests.receipt OR EXCLUDED.receipt,
-       image = CASE WHEN oci_manifests.cache_config_unread IS NULL THEN oci_manifests.image ELSE EXCLUDED.image END,
+       image = CASE WHEN oci_manifests.cache_config_unread IS NULL AND NOT oci_manifests.layers_unread THEN oci_manifests.image ELSE EXCLUDED.image END,
+       attachment = CASE WHEN oci_manifests.layers_unread THEN EXCLUDED.attachment ELSE oci_manifests.attachment END,
+       layers_unread = oci_manifests.layers_unread AND EXCLUDED.layers_unread,
        cache_config_unread = CASE WHEN oci_manifests.cache_config_unread IS NULL THEN NULL ELSE EXCLUDED.cache_config_unread END
  WHERE (oci_manifests.config_facts IS NULL AND EXCLUDED.config_facts IS NOT NULL)
     OR (oci_manifests.chart_files IS NULL AND EXCLUDED.chart_files IS NOT NULL)
     OR (oci_manifests.cache_config_unread IS NOT NULL AND EXCLUDED.cache_config_unread IS NULL)
+    OR (oci_manifests.layers_unread AND NOT EXCLUDED.layers_unread)
     OR (EXCLUDED.receipt AND NOT oci_manifests.receipt)
 `
 
@@ -807,6 +853,7 @@ type OCIPutManifestParams struct {
 	Attachment        bool
 	Receipt           bool
 	Image             bool
+	LayersUnread      bool
 	CacheConfigUnread []byte
 	ConfigDigest      []byte
 	Blobs             json.RawMessage
@@ -823,7 +870,8 @@ type OCIPutManifestParams struct {
 // configuration that another manifest of the name names was read already when that one's was: its facts are a function of the config's
 // bytes, so they are taken over. A Helm chart's README and values (chart_files, Q-OCI-348) are kept and taken over the same way, by the
 // digest of its content layer. A row that waits for a build cache's config (cache_config_unread, Q-OCI-5740) takes what a later push read
-// of it. The mark of Quader's own attestation (receipt, signatures.md R-SIG-054) is set and never taken back.
+// of it, and one that waits for its layers (layers_unread, signatures.md R-SIG-063) what a later push read of them; a row that does not wait
+// keeps what it is. The mark of Quader's own attestation (receipt, signatures.md R-SIG-054) is set and never taken back.
 func (q *Queries) OCIPutManifest(ctx context.Context, arg OCIPutManifestParams) error {
 	_, err := q.db.Exec(ctx, oCIPutManifest,
 		arg.RepoID,
@@ -839,6 +887,7 @@ func (q *Queries) OCIPutManifest(ctx context.Context, arg OCIPutManifestParams) 
 		arg.Attachment,
 		arg.Receipt,
 		arg.Image,
+		arg.LayersUnread,
 		arg.CacheConfigUnread,
 		arg.ConfigDigest,
 		arg.Blobs,
@@ -901,6 +950,31 @@ type OCISetIndexContentSizeParams struct {
 func (q *Queries) OCISetIndexContentSize(ctx context.Context, arg OCISetIndexContentSizeParams) error {
 	_, err := q.db.Exec(ctx, oCISetIndexContentSize,
 		arg.OwnSize,
+		arg.RepoID,
+		arg.Name,
+		arg.Digest,
+	)
+	return err
+}
+
+const oCISettleLayers = `-- name: OCISettleLayers :exec
+UPDATE oci_manifests
+   SET attachment = $1::boolean, image = NOT $1::boolean, layers_unread = false
+ WHERE repo_id = $2::bigint AND name = $3::text AND digest = $4::bytea AND layers_unread
+`
+
+type OCISettleLayersParams struct {
+	Attachment bool
+	RepoID     int64
+	Name       string
+	Digest     []byte
+}
+
+// Records what the layers of a waiting manifest say (signatures.md R-SIG-063): an attachment, or an artifact and an image. A row that does
+// not wait keeps what it is.
+func (q *Queries) OCISettleLayers(ctx context.Context, arg OCISettleLayersParams) error {
+	_, err := q.db.Exec(ctx, oCISettleLayers,
+		arg.Attachment,
 		arg.RepoID,
 		arg.Name,
 		arg.Digest,
@@ -1218,7 +1292,12 @@ SELECT i.id, m.repo_id, m.name::text AS name, m.digest
      OR (m.cache_config_unread IS NOT NULL
          AND EXISTS (SELECT 1 FROM items c
                       WHERE c.repo_id = m.repo_id AND c.path = m.name || '/_blobs/sha256:' || encode(m.cache_config_unread, 'hex')
-                        AND c.kind = 'file' AND c.trashed_at IS NULL)))
+                        AND c.kind = 'file' AND c.trashed_at IS NULL))
+     OR (m.layers_unread
+         AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(m.blobs -> 'layers') AS l(layer)
+                          WHERE NOT EXISTS (SELECT 1 FROM items c
+                                             WHERE c.repo_id = m.repo_id AND c.path = m.name || '/_blobs/' || (l.layer ->> 'digest')
+                                               AND c.kind = 'file' AND c.trashed_at IS NULL))))
  ORDER BY i.id
  LIMIT $2::int
 `
@@ -1238,7 +1317,7 @@ type OCIUndescribedManifestsRow struct {
 // The manifests after the cursor (by the id of the manifest's item) that the job oci-describe has to describe, at most row_limit of them
 // (the task describe, R-OCI-040, Q-OCI-271), in local and remote repositories alike: a manifest whose configuration is stored and not
 // read, a Helm chart whose content layer is stored and whose README and values are not read (Q-OCI-349), or a manifest that waits for a
-// build cache's config that is stored (Q-OCI-5740), answered from the partial indexes of such manifests; a blob the repository does not hold is no candidate, since nothing could read it without a request to an
+// build cache's config that is stored (Q-OCI-5740) or for its layers, which are all stored (signatures.md R-SIG-063), answered from the partial indexes of such manifests; a blob the repository does not hold is no candidate, since nothing could read it without a request to an
 // upstream.
 func (q *Queries) OCIUndescribedManifests(ctx context.Context, arg OCIUndescribedManifestsParams) ([]OCIUndescribedManifestsRow, error) {
 	rows, err := q.db.Query(ctx, oCIUndescribedManifests, arg.After, arg.RowLimit)
@@ -1269,7 +1348,7 @@ const oCIUnreadAmong = `-- name: OCIUnreadAmong :many
 SELECT digest FROM oci_manifests
  WHERE repo_id = $1::bigint AND name = $2::text AND digest = ANY($3::bytea[])
    AND ((config_digest IS NOT NULL AND config_facts IS NULL) OR (chart_layer IS NOT NULL AND chart_files IS NULL)
-        OR cache_config_unread IS NOT NULL)
+        OR cache_config_unread IS NOT NULL OR layers_unread)
  ORDER BY digest
 `
 
@@ -1279,7 +1358,7 @@ type OCIUnreadAmongParams struct {
 	Digests [][]byte
 }
 
-// The manifests among the digests of the name whose configuration, chart's README and values or build cache's config are not read yet:
+// The manifests among the digests of the name whose configuration, chart's README and values, build cache's config or layers are not read yet:
 // those a copy took over unread, for which it queues oci-describe in the target (Q-OCI-348, Q-OCI-5740).
 func (q *Queries) OCIUnreadAmong(ctx context.Context, arg OCIUnreadAmongParams) ([][]byte, error) {
 	rows, err := q.db.Query(ctx, oCIUnreadAmong, arg.RepoID, arg.Name, arg.Digests)
@@ -1389,6 +1468,50 @@ func (q *Queries) OCIViewDeprecated(ctx context.Context, arg OCIViewDeprecatedPa
 			return nil, err
 		}
 		items = append(items, version_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const oCIWaitingLayers = `-- name: OCIWaitingLayers :many
+SELECT (l.layer ->> 'digest')::text AS digest,
+       COALESCE((SELECT i.size FROM items i
+                  WHERE i.repo_id = m.repo_id AND i.path = m.name || '/_blobs/' || (l.layer ->> 'digest')
+                    AND i.kind = 'file' AND i.trashed_at IS NULL), -1)::bigint AS size
+  FROM oci_manifests m
+ CROSS JOIN LATERAL jsonb_array_elements(m.blobs -> 'layers') WITH ORDINALITY AS l(layer, n)
+ WHERE m.repo_id = $1::bigint AND m.name = $2::text AND m.digest = $3::bytea AND m.layers_unread
+ ORDER BY l.n
+`
+
+type OCIWaitingLayersParams struct {
+	RepoID int64
+	Name   string
+	Digest []byte
+}
+
+type OCIWaitingLayersRow struct {
+	Digest string
+	Size   int64
+}
+
+// The layers of a manifest that waits for them (signatures.md R-SIG-063), in its order, each with the stored size of its item under the
+// name (-1 for one the repository does not hold). No row for a manifest that does not wait.
+func (q *Queries) OCIWaitingLayers(ctx context.Context, arg OCIWaitingLayersParams) ([]OCIWaitingLayersRow, error) {
+	rows, err := q.db.Query(ctx, oCIWaitingLayers, arg.RepoID, arg.Name, arg.Digest)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OCIWaitingLayersRow{}
+	for rows.Next() {
+		var i OCIWaitingLayersRow
+		if err := rows.Scan(&i.Digest, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

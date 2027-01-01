@@ -18,8 +18,8 @@ import (
 // (R-OCI-059, R-STOR-119): a pull through the target answers the same digest, the target lists the referrer and the .sig tag, the copy
 // makes no request of the object store, and a dry run of a caller without deploy on the target lists forbidden for every item and changes
 // nothing. A platform whose build cache's config the source has not read yet still waits in the target, and its job is queued there
-// (R-OCI-053). Quader's own receipt of the index stays behind with its bundle, whatever names it. In process, one replica, thirteen items of
-// a few hundred bytes, about 2 s past the stack.
+// (R-OCI-053), and so does a signature manifest whose layers it has not read (R-SIG-063). Quader's own receipt of the index stays behind
+// with its bundle, whatever names it. In process, one replica, thirteen items of a few hundred bytes, about 2 s past the stack.
 func TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures(t *testing.T) {
 	f := newOCIFixture(t)
 	f.r.createRepository("oci-release", map[string]any{"format": "oci"})
@@ -51,13 +51,15 @@ func TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures(t *testing.T) {
 		ociCT, cfg, sizeOf(cfg), payload, sizeOf(payload), ociIndexCT, index, len(idx)))
 	wantOCI(t, f.push("writer", "app", shaOf(referrer), referrer, ociCT), http.StatusCreated, "")
 	sigTag := "sha256-" + strings.TrimPrefix(index, "sha256:") + ".sig"
-	wantOCI(t, f.push("writer", "app", sigTag, ociManifest(cfg, payload), ociCT), http.StatusCreated, "")
+	signature := []byte(fmt.Sprintf(`{"schemaVersion":2,"mediaType":%q,"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":%d},`+
+		`"layers":[{"mediaType":"application/vnd.dev.cosign.simplesigning.v1+json","digest":%q,"size":%d}]}`, ociCT, cfg, sizeOf(cfg), payload, sizeOf(payload)))
+	wantOCI(t, f.push("writer", "app", sigTag, signature, ociCT), http.StatusCreated, "")
 
 	// The two signatures as the signature detector records them (R-SIG-004): one per carrier manifest, attached to the referrer's item
 	// and to the .sig tag's item under the name app; no detector runs here.
 	for _, a := range []struct{ carrier, location, source string }{
 		{shaOf(referrer), "app/_manifests/" + shaOf(referrer), "referrer"},
-		{shaOf(ociManifest(cfg, payload)), "app/_tags/" + sigTag, "cosign_tag"},
+		{shaOf(signature), "app/_tags/" + sigTag, "cosign_tag"},
 	} {
 		f.e.exec(`WITH o AS (INSERT INTO signature_objects (sha256, scheme, item_blob, size) VALUES (decode($1, 'hex'), 'cosign-legacy', decode($1, 'hex'), 100)
 		                     ON CONFLICT (sha256) DO UPDATE SET size = 100 RETURNING sha256),
@@ -104,6 +106,11 @@ func TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures(t *testing.T) {
 	// As a remote records a manifest before its config; a push never leaves one unread.
 	f.e.exec(`UPDATE oci_manifests SET image = true, cache_config_unread = decode($1, 'hex') WHERE digest = decode($2, 'hex')`,
 		strings.TrimPrefix(cfg, "sha256:"), strings.TrimPrefix(kids[0], "sha256:"))
+	sig := strings.TrimPrefix(shaOf(signature), "sha256:")
+	if n := f.count(`SELECT count(*) FROM oci_manifests WHERE digest = decode($1, 'hex') AND attachment AND NOT image AND NOT layers_unread`, sig); n != 1 {
+		t.Errorf("the pushed .sig manifest is recorded %d times as an attachment whose layers are read, want once", n)
+	}
+	f.e.exec(`UPDATE oci_manifests SET attachment = false, image = true, layers_unread = true WHERE digest = decode($1, 'hex')`, sig)
 
 	gets, puts := f.r.obj.gets.Load(), f.r.obj.puts.Load()
 	res = f.r.postJSON("writer", copyRoute, map[string]any{"target": "it/oci-release"})
@@ -183,6 +190,11 @@ func TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures(t *testing.T) {
 		JOIN job j ON j.kind = 'oci-describe' AND j.state = 'queued' AND (j.args->>'repoId')::bigint = m.repo_id AND j.args->>'manifest' = encode(m.digest, 'hex')
 		WHERE r.key = 'oci-release' AND m.image AND m.cache_config_unread = decode($1, 'hex')`, strings.TrimPrefix(cfg, "sha256:")); n != 1 {
 		t.Errorf("%d copied manifests wait for their config with a queued job in the target, want the one that waited in the source", n)
+	}
+	if n := f.count(`SELECT count(*) FROM oci_manifests m JOIN repositories r ON r.id = m.repo_id
+		JOIN job j ON j.kind = 'oci-describe' AND j.state = 'queued' AND (j.args->>'repoId')::bigint = m.repo_id AND j.args->>'manifest' = encode(m.digest, 'hex')
+		WHERE r.key = 'oci-release' AND m.image AND NOT m.attachment AND m.layers_unread AND m.digest = decode($1, 'hex')`, sig); n != 1 {
+		t.Errorf("%d copied manifests wait for their layers with a queued job in the target, want the one that waited in the source", n)
 	}
 }
 

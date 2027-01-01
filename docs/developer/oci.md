@@ -246,7 +246,7 @@ checks the shape of the type, every descriptor (digest, size as a plain integer 
 bytes. `References()` lists each target once with its kind and first platform, every one a target the repository must hold: an index entry is a manifest only
 when `IsManifestType` says so, else a blob without a platform (a build cache's layers and config, R-OCI-053). A descriptor whose `Descriptor.Foreign`
 (the media type alone, never `urls`) holds makes `Parse` refuse with `ForeignLayerError` (R-OCI-056); a stored row is checked at the serve, copy and
-restore by `foreignRefusal` and `refuseForeignImage` of [foreign.go](../../internal/formats/oci/foreign.go) through the data port's `LayerOfTypes`; the fixtures of BuildKit's two cache forms are [testdata/buildcache](../../internal/formats/oci/manifest/testdata/buildcache/README.md). `RowAnnotations` cuts the annotations to
+restore by `foreignRefusal` and `refuseForeignImage` of [foreign.go](../../internal/formats/oci/foreign.go) through the data port's `ServeFacts`, which also says whether the manifest waits for its layers (`readBeforeServe` of [attachment_layers.go](../../internal/formats/oci/attachment_layers.go)); the fixtures of BuildKit's two cache forms are [testdata/buildcache](../../internal/formats/oci/manifest/testdata/buildcache/README.md). `RowAnnotations` cuts the annotations to
 the bound of the column (sums are saturated; the text is counted as jsonb prints it, to the byte, so the database's `CHECK` holds at exactly 65,536 bytes: the integration test stores the boundary).
 Fuzz targets: `FuzzR_OCI_020_Parse`, `FuzzR_ARCH_028_Inspect`, `FuzzR_OCI_031_Compare`.
 
@@ -982,7 +982,7 @@ configuration (`config_digest`) and what the reader read of it (`config_facts`, 
 repository before it commits (`pushed.config`, written by `manifestInput`); a remote's fill writes the row with the configuration unread,
 and the commit of the config blob, whatever stores it (a fill, a mirror's download, a download ahead, a mount), queues the data port's
 job `oci-describe` for the manifests that wait for it (`OnCommit` → `QueueBlobReads`, one read each of the partial indexes
-`oci_manifests_config_unread`, `oci_manifests_chart_unread` and `oci_manifests_cache_config_unread`); `PutManifest` queues it for a manifest whose config is stored already. The job
+`oci_manifests_config_unread`, `oci_manifests_chart_unread`, `oci_manifests_cache_config_unread` and `oci_manifests_layers_unread`); `PutManifest` queues it for a manifest whose config is stored already. The job
 ([describe.go](../../internal/formatdata/oci/describe.go)) reads the repository's own item of the config (`manifest.ReadStoredConfig`,
 `OCIPutConfigFacts`); `readsConfig` decides whether one is left. The task `describe` queues it for every manifest left (`QueueUndescribed`, `OCIUndescribedManifests`, by the id of the
 manifest's item). `OCIPutManifest` takes a configuration another row of the name read already, and a row recorded again keeps what it holds
@@ -992,6 +992,10 @@ and takes a configuration's facts it lacks. A configuration not read shows `not-
 The same job ends the wait of a build cache whose manifest came before its config (`cache_config_unread`, `describeCacheConfig`,
 `OCIPutCacheConfigRead`): it reads the names of the config's top level (`manifest.ReadStoredCacheConfig`), clears the mark and sets `image`
 false when they name no root filesystem. The flag never goes the other way (R-OCI-053, Q-OCI-5740).
+
+And it settles a manifest of a signature's media types under an image's config (`layers_unread`, `describeLayers`, `OCISettleLayers`) whose
+layers came without a client's request: [signatures.md](signatures.md#an-attachment-under-an-images-config-r-sig-063) has the whole road.
+The job reads a layer's first 512 bytes by a ranged read.
 
 A Helm chart's README and values take the same road (Q-OCI-348): `chart_layer` names the content layer, `chart_files` holds
 `chartarchive.Docs` as JSON. The push reads the layer the repository holds (`pushed.chart`, `readStoredChart`), the job reads one stored

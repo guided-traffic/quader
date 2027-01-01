@@ -25,7 +25,7 @@ func (t *twin) GateFacts(_ context.Context, repoID int64, keys []rows.ManifestKe
 		if !ok {
 			continue
 		}
-		f := rows.GateFacts{Attachment: m.Attachment}
+		f := rows.GateFacts{Attachment: m.Attachment, LayersUnread: m.LayersUnread}
 		for mk, refs := range t.refs {
 			if mk.repo != repoID || mk.name != k.Name {
 				continue
@@ -75,22 +75,22 @@ func TestR_SIG_063_AnAttachmentIsRecognisedByItsContent(t *testing.T) {
 	for name, body := range map[string][]byte{
 		"a Notation referrer": notation, "a cosign 3 bundle": bundle, "an older .sig manifest": oldSig, "an SPDX referrer": spdx,
 	} {
-		if !IsAttachment(parsed(t, body, ctImage)) {
+		if !IsAttachment(parsed(t, body, ctImage), manifest.LayersDocuments) {
 			t.Errorf("%s is not recognised as an attachment", name)
 		}
 	}
-	if !IsAttachment(parsed(t, referrersTagIndex(artifactNotation, notation), ctIndex)) {
+	if !IsAttachment(parsed(t, referrersTagIndex(artifactNotation, notation), ctIndex), manifest.LayersDocuments) {
 		t.Error("a referrers tag's index is not recognised as an attachment")
 	}
 	image := signatureManifest("", imageConfig, seedSubject(), nil, layer)
 	helm := signatureManifest("", descOf("application/vnd.cncf.helm.config.v1+json", seedConfig), seedSubject(), nil,
 		descOf("application/vnd.cncf.helm.chart.content.v1.tar+gzip", seedLayer))
 	for name, body := range map[string][]byte{"an image with a subject": image, "a Helm chart with a subject": helm} {
-		if IsAttachment(parsed(t, body, ctImage)) {
+		if IsAttachment(parsed(t, body, ctImage), manifest.LayersDocuments) {
 			t.Errorf("%s is recognised as an attachment", name)
 		}
 	}
-	if IsAttachment(parsed(t, indexOf(seedDigest+" linux/amd64"), ctIndex)) {
+	if IsAttachment(parsed(t, indexOf(seedDigest+" linux/amd64"), ctIndex), manifest.LayersDocuments) {
 		t.Error("an index that lists images is recognised as an attachment")
 	}
 }
@@ -100,8 +100,9 @@ func TestR_SIG_063_AnAttachmentIsRecognisedByItsContent(t *testing.T) {
 // artifact the gate judges and an image the scanning scans (Q-SIG-82, Q-VULN-269), unless its config is the empty descriptor
 // (R-VULN-059); so is one with a layer of a type nobody knows, an
 // image config under a signature's artifact type without signature layers, and an index whose entries name a platform. The real
-// carriers of every scheme R-SIG-023 reads stay attachments and are never an image to scan. Unit, milliseconds, manifests built by the
-// test.
+// carriers of every scheme R-SIG-023 reads stay attachments and are never an image to scan, those under an image config once their layers
+// were read as documents. Under an image config a layer of each of these types that is not read, or begins as an archive, makes an artifact
+// and an image. Unit, milliseconds, manifests built by the test.
 func TestR_SIG_063_ARunnableImageNeverPassesAsAnAttachment(t *testing.T) {
 	imageConfig := descOf(manifest.MediaTypeImageConfig, seedConfig)
 	dockerConfig := descOf(manifest.MediaTypeDockerConfig, seedConfig)
@@ -121,29 +122,40 @@ func TestR_SIG_063_ARunnableImageNeverPassesAsAnAttachment(t *testing.T) {
 			"with a Docker config and an in-toto": signatureManifest("", dockerConfig, nil, nil, descOf("application/vnd.in-toto+json", sigDSSE), layer),
 		} {
 			m := parsed(t, body, ctImage)
-			if IsAttachment(m) {
+			if IsAttachment(m, manifest.LayersDocuments) {
 				t.Errorf("an image with a %s layer %s is recognised as an attachment", layerType, name)
 			}
 			// Under the empty config the gate judges it and the scanning leaves it, whatever its layers (R-VULN-059).
-			if wantImage := name != "under a Sigstore bundle's type"; IsImage(m, manifest.CacheConfigUnread) != wantImage {
+			if wantImage := name != "under a Sigstore bundle's type"; IsImage(m, manifest.CacheConfigUnread, manifest.LayersUnread) != wantImage {
 				t.Errorf("an image with a %s layer %s: an image to scan %v, want %v", layerType, name, !wantImage, wantImage)
 			}
 		}
 	}
+	for _, layerType := range append(attachmentTypes(), sigstoreBundlePrefix+"+json", sigstoreBundlePrefix+".v0.3+json") {
+		for _, config := range []sigDesc{imageConfig, dockerConfig} {
+			m := parsed(t, signatureManifest("", config, nil, nil, descOf(layerType, seedLayer)), ctImage)
+			for _, layers := range []manifest.Layers{manifest.LayersUnread, manifest.LayersArchive} {
+				if IsAttachment(m, layers) || !IsImage(m, manifest.CacheConfigUnread, layers) {
+					t.Errorf("a %s layer under %s, read as %d: attachment %v, image %v; want an artifact and an image", layerType,
+						config.MediaType, layers, IsAttachment(m, layers), IsImage(m, manifest.CacheConfigUnread, layers))
+				}
+			}
+		}
+	}
 	unknown := signatureManifest(artifactCosignSig, imageConfig, nil, nil, simple, descOf("application/x-unknown", seedLayer))
-	if IsAttachment(parsed(t, unknown, ctImage)) {
+	if IsAttachment(parsed(t, unknown, ctImage), manifest.LayersDocuments) {
 		t.Error("a signature manifest with a layer of an unknown type is recognised as an attachment")
 	}
 	lookalike := signatureManifest("application/vnd.dev.sigstore.bundle.v9.tar+gzip", emptyConfig, nil, nil,
 		descOf("application/vnd.dev.sigstore.bundle.v9.tar+gzip", seedLayer))
-	if IsAttachment(parsed(t, lookalike, ctImage)) {
+	if IsAttachment(parsed(t, lookalike, ctImage), manifest.LayersDocuments) {
 		t.Error("a type that only begins like a Sigstore bundle's is recognised as an attachment")
 	}
 	notation := signatureManifest(artifactNotation, emptyConfig, seedSubject(), nil, descOf(layerJWS, sigEnvelope))
 	withPlatform := []byte(`{"schemaVersion":2,"mediaType":"` + ctIndex + `","manifests":[{"mediaType":"` + ctImage + `","digest":"` +
 		sha(notation) + `","size":` + strconv.Itoa(len(notation)) + `,"artifactType":"` + artifactNotation +
 		`","platform":{"os":"linux","architecture":"amd64"}}]}`)
-	if IsAttachment(parsed(t, withPlatform, ctIndex)) {
+	if IsAttachment(parsed(t, withPlatform, ctIndex), manifest.LayersDocuments) {
 		t.Error("an index whose entry names a platform is recognised as an attachment")
 	}
 
@@ -167,15 +179,58 @@ func TestR_SIG_063_ARunnableImageNeverPassesAsAnAttachment(t *testing.T) {
 	}
 	for name, body := range carriers {
 		m := parsed(t, body, ctImage)
-		if !IsAttachment(m) {
+		if !IsAttachment(m, manifest.LayersDocuments) {
 			t.Errorf("%s is not recognised as an attachment", name)
 		}
-		if IsImage(m, manifest.CacheConfigUnread) {
+		if IsImage(m, manifest.CacheConfigUnread, manifest.LayersDocuments) {
 			t.Errorf("%s is an image to scan", name)
 		}
 	}
-	if !IsAttachment(parsed(t, referrersTagIndex(artifactNotation, notation), ctIndex)) {
+	if !IsAttachment(parsed(t, referrersTagIndex(artifactNotation, notation), ctIndex), manifest.LayersDocuments) {
 		t.Error("a referrers tag's index is not recognised as an attachment")
+	}
+}
+
+// TestR_SIG_063_UnderAnImageConfigTheLayersBytesDecide: a manifest under an image config whose layers have the types of R-SIG-023 waits for
+// its layers; read as documents it is an attachment, Docker's recorded attestation manifest too. Under the empty config and a config of
+// R-SIG-023 the types decide alone and nothing waits. More layers than are read are an image's. Unit, milliseconds, manifests built by the
+// test and one recorded.
+func TestR_SIG_063_UnderAnImageConfigTheLayersBytesDecide(t *testing.T) {
+	imageConfig, simple := descOf(manifest.MediaTypeImageConfig, seedConfig), descOf(layerSimpleSigning, sigPayload1)
+	layers := make([]sigDesc, manifest.MaxAttachmentLayers+1)
+	for i := range layers {
+		layers[i] = simple
+	}
+	for _, c := range []struct {
+		what             string
+		body             []byte
+		waits, documents bool // waits for its layers; an attachment once they were read as documents
+	}{
+		{"the older layout of a signature", signatureManifest("", imageConfig, nil, nil, simple), true, true},
+		{"the recorded attestation manifest", readAttestationFixture(t, "ubuntu-26.10-amd64-attestation.json"), true, true},
+		{"as many layers as are read", signatureManifest("", imageConfig, nil, nil, layers[1:]...), true, true},
+		{"one layer more", signatureManifest("", imageConfig, nil, nil, layers...), false, false},
+		{"an image's layer beside", signatureManifest("", imageConfig, nil, nil, simple, descOf("application/vnd.oci.image.layer.v1.tar", seedLayer)), false, false},
+	} {
+		m := parsed(t, c.body, ctImage)
+		for layers, attachment := range map[manifest.Layers]bool{
+			manifest.LayersUnread: false, manifest.LayersArchive: false, manifest.LayersDocuments: c.documents,
+		} {
+			row := manifestInput(1, "app", m, nil, manifest.CacheConfigUnread, layers)
+			if waits := c.waits && layers == manifest.LayersUnread; row.Attachment != attachment || row.Image == attachment || row.LayersUnread != waits {
+				t.Errorf("%s, read as %d: attachment %v, image %v, waits %v; want %v, %v, %v", c.what, layers,
+					row.Attachment, row.Image, row.LayersUnread, attachment, !attachment, waits)
+			}
+		}
+	}
+	for what, config := range map[string]sigDesc{"the empty config": emptyConfig, "a signature's config": descOf(artifactNotation, seedConfig)} {
+		m := parsed(t, signatureManifest("", config, seedSubject(), nil, descOf(layerJWS, sigEnvelope)), ctImage)
+		for _, layers := range []manifest.Layers{manifest.LayersUnread, manifest.LayersArchive, manifest.LayersDocuments} {
+			if row := manifestInput(1, "app", m, nil, manifest.CacheConfigUnread, layers); !row.Attachment || row.Image || row.LayersUnread {
+				t.Errorf("under %s, read as %d: attachment %v, image %v, waits %v; want an attachment by its types", what, layers,
+					row.Attachment, row.Image, row.LayersUnread)
+			}
+		}
 	}
 }
 
@@ -206,7 +261,7 @@ func TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns(t *testing.T) {
 		images["a "+layerType+" layer under a foreign config"] = signatureManifest("", foreign, nil, nil, descOf(layerType, seedLayer))
 	}
 	for name, body := range images {
-		if !IsImage(parsed(t, body, ctImage), manifest.CacheConfigUnread) {
+		if !IsImage(parsed(t, body, ctImage), manifest.CacheConfigUnread, manifest.LayersUnread) {
 			t.Errorf("%s is not an image to scan", name)
 		}
 	}
@@ -218,11 +273,11 @@ func TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns(t *testing.T) {
 		"an EROFS layer under the empty config": signatureManifest("", emptyConfig, nil, nil, descOf("application/vnd.erofs.layer.v1", seedLayer)),
 	}
 	for name, body := range others {
-		if IsImage(parsed(t, body, ctImage), manifest.CacheConfigUnread) {
+		if IsImage(parsed(t, body, ctImage), manifest.CacheConfigUnread, manifest.LayersUnread) {
 			t.Errorf("%s is an image to scan", name)
 		}
 	}
-	if IsImage(parsed(t, indexOf(seedDigest+" linux/amd64"), ctIndex), manifest.CacheConfigUnread) {
+	if IsImage(parsed(t, indexOf(seedDigest+" linux/amd64"), ctIndex), manifest.CacheConfigUnread, manifest.LayersUnread) {
 		t.Error("an index is an image to scan")
 	}
 }
@@ -268,6 +323,15 @@ func gateCases() []formattest.GateCase {
 		h.PutItem(BlobPath("app", sha(sigEnvelope)), "application/octet-stream", sigEnvelope)
 		return pushManifest(h, "app/manifests/"+sha(notation), notation)
 	}
+	payload := []byte(`{"critical":{"type":"cosign container image signature"},"optional":null}`)
+	older := signatureManifest("", descOf(manifest.MediaTypeImageConfig, seedConfig), nil, nil, descOf(layerSimpleSigning, payload))
+	withOlder := func(h *formattest.Host) error {
+		if err := seed(h); err != nil {
+			return err
+		}
+		h.PutItem(BlobPath("app", sha(payload)), "application/octet-stream", payload)
+		return pushManifest(h, "app/manifests/"+sha(older), older)
+	}
 	return []formattest.GateCase{
 		{Name: "a manifest by tag is an artifact", Seed: seed, Path: TagPath("app", "1"), Want: formats.GateArtifact},
 		{Name: "a manifest by digest is an artifact", Seed: seed, Path: ManifestPath("app", seedDigest), Want: formats.GateArtifact, Attested: true},
@@ -280,6 +344,10 @@ func gateCases() []formattest.GateCase {
 			Want: formats.GateArtifact,
 		},
 		{Name: "a Notation referrer is an attachment", Seed: withReferrer, Path: ManifestPath("app", sha(notation)), Want: formats.GateAttachment},
+		{
+			Name: "a signature of cosign's older layout is an attachment once its layers are read", Seed: withOlder,
+			Path: ManifestPath("app", sha(older)), Want: formats.GateAttachment,
+		},
 		{Name: "a layer is none", Seed: seed, Path: BlobPath("app", sha(seedLayer)), Want: formats.GateNone},
 	}
 }

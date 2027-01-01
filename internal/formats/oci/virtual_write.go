@@ -157,12 +157,13 @@ func (f *Format) linkManifest(ctx context.Context, orq, trq *formats.Request, st
 	if err := f.linkFromMembers(ctx, orq, trq, st, name, live, child, depth+1); err != nil {
 		return err
 	}
-	skipped, shadow, err := f.shadowCheck(ctx, trq, name, ownVersions(live, "", child))
+	layers := readStoredLayers(ctx, trq, name, child)
+	skipped, shadow, err := f.shadowCheck(ctx, trq, name, ownVersions(live, "", child, layers))
 	if err != nil {
 		return err
 	}
 	return f.linkItem(ctx, orq, trq, name, ManifestPath(name, digest), child.MediaType,
-		&manifestCommit{&pushed{name: name, m: child, shadowSkipped: skipped, shadow: shadow}})
+		&manifestCommit{&pushed{name: name, m: child, shadowSkipped: skipped, shadow: shadow, layers: layers}})
 }
 
 // parseMember reads the manifest a member answered with, as a push is read (its parse charged to the memory guard, Q-ARCH-1080), and

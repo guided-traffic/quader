@@ -1433,7 +1433,8 @@ counts. Rows of an earlier release record no issuer and read as before.
 R-SIG-073):
 
 - `oci_manifests.attachment`: the OCI format recognised the manifest at its commit by its content as a carrier of signatures, attestations or
-  SBOMs (`oci.IsAttachment`: every layer of a type of R-SIG-023); the gate passes it. Migration 00168 recomputed the rows of before from
+  SBOMs (`oci.IsAttachment`: every layer of a type of R-SIG-023, and under an image's config read and no archive,
+  [00429](#the-layers-an-attachment-waits-for-00429)); the gate passes it. Migration 00168 recomputed the rows of before from
   their `blobs`, and a row whose blobs do not prove it reads false and is judged as an artifact.
 - `oci_manifests.image` (migration 00168): the manifest is a container image the image scanning scans (`oci.IsImage`, R-VULN-033). The rows
   of before were set from their `blobs`; a row without them is an image (scanned, fail closed).
@@ -2486,6 +2487,25 @@ An index row holds 2,704 bytes, and what does not compress counts in full.
 the digest of BuildKit's cache config that a remote's manifest names and the repository did not hold at the commit; NULL for every other row. A
 check allows it on an image's row only (`image`), and the partial index of the same name holds the rows that wait. `OCICacheConfigWaiting` asks
 it at a blob's commit; `OCIPutCacheConfigRead` clears it and sets `image`; a copy carries it. Expand phase only, nothing is filled.
+
+## The layers an attachment waits for (00429)
+
+[00429_oci_layers_unread](../../internal/meta/postgres/migrations/00429_oci_layers_unread.sql) adds `oci_manifests.layers_unread`
+([Q-SIG-96210](../spec/signatures.md#q-sig-96210--under-an-images-config-the-bytes-of-the-layers-tell-an-attachment)): every layer has a
+signature's, an attestation's or an SBOM's type, the config is an image's, and the layers were not read yet. A check allows it only on a row
+with `image` and without `attachment`, and the partial index of the same name holds the rows that wait. The stored attachments under an
+image's config are made to wait, and the task `describe` settles them; one of no layer, of more than 128 or whose row does not keep them
+all is an image at once.
+
+| Statement | When |
+|---|---|
+| `OCIPutManifest` | writes the flag; a later commit that read the layers settles a waiting row |
+| `OCILayersWaiting` | a blob's commit asks which manifests wait for it |
+| `OCIWaitingLayers`, `OCISettleLayers` | a request and the job read the layers' digests and record the answer |
+| `OCIServeFacts` | every read of a stored manifest, with the foreign layers' question |
+| `OCICopyManifests`, `OCIUnreadAmong` | a copy carries the flag and queues the job |
+
+Expand phase only.
 
 ## The length of the malware limits' fingerprint (00369)
 

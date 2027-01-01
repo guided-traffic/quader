@@ -220,7 +220,7 @@ func (f *Format) commitManifestItem(ctx context.Context, tx formats.Tx, c format
 			return err
 		}
 		// The tag names this manifest already and only its item was gone (commitTag): the push gives the name nothing new.
-		first, ownFirst := len(live) == 0, !p.again && ownVersions(live, "", p.m) == 0
+		first, ownFirst := len(live) == 0, !p.again && ownVersions(live, "", p.m, p.layers) == 0
 		if ownFirst && p.shadowSkipped {
 			return retryShadow(p.name)
 		}
@@ -249,7 +249,7 @@ func putManifest(ctx context.Context, tx formats.Tx, st Store, pw formats.Packag
 	if err := checkReferences(ctx, st, tx, repoID, p.name, p.m); err != nil {
 		return err
 	}
-	in := manifestInput(repoID, p.name, p.m, p.config, p.cache)
+	in := manifestInput(repoID, p.name, p.m, p.config, p.cache, p.layers)
 	in.ChartFiles, in.Receipt = p.chart, p.receipt
 	if err := st.PutManifest(ctx, tx, in); err != nil {
 		return err
@@ -316,12 +316,14 @@ func portOf(data any) (Store, error) {
 // caller read it (facts nil: not read yet), and a Helm chart's content layer, whose README and values the caller sets when it read them
 // (R-OCI-042, Q-OCI-348). The artifact type is the row's (manifest.RowArtifactType): a build cache's index is known
 // by it as its image manifest is (R-OCI-053). cache is what the caller read of a build cache's config; a manifest whose bytes decide it and
-// were not read is an image that names the config it waits for (Q-OCI-5740).
-func manifestInput(repoID int64, name string, m *manifest.Manifest, facts []byte, cache manifest.CacheConfig) rows.ManifestInput {
+// were not read is an image that names the config it waits for (Q-OCI-5740). layers is what the caller read of the layers; a manifest
+// whose layers decide it and were not read is an artifact and an image that waits for them (R-SIG-063).
+func manifestInput(repoID int64, name string, m *manifest.Manifest, facts []byte, cache manifest.CacheConfig, layers manifest.Layers) rows.ManifestInput {
 	annotations, cut := m.RowAnnotations(manifest.MaxAnnotationBytes)
 	in := rows.ManifestInput{Manifest: rows.Manifest{
 		RepoID: repoID, Name: name, Digest: m.Sum, MediaType: m.MediaType, ArtifactType: manifest.RowArtifactType(m),
-		Size: m.Size, ContentSize: m.ContentSize(), Annotations: annotations, AnnotationsCut: cut, Attachment: IsAttachment(m), Image: IsImage(m, cache),
+		Size: m.Size, ContentSize: m.ContentSize(), Annotations: annotations, AnnotationsCut: cut,
+		Attachment: IsAttachment(m, layers), Image: IsImage(m, cache, layers), LayersUnread: layers == manifest.LayersUnread && waitsForLayers(m),
 	}}
 	if cache == manifest.CacheConfigUnread && waitsForCacheConfig(m) {
 		if d, ok := manifest.ParseDigest(m.Config.Digest); ok {

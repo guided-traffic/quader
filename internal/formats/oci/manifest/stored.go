@@ -32,23 +32,37 @@ func ImageBlobs(m *Manifest) []byte {
 		c := desc(*m.Config)
 		out.Config = &c
 	}
-	used := 512
-	for i, l := range m.Layers {
-		d := desc(l)
-		// The JSON of a descriptor: its strings quoted (the parser admits no character json escapes in a digest or a media type; a path
-		// may need them, up to six bytes a character) and its keys and number.
-		used += len(d.Digest) + len(d.MediaType) + 6*len(d.Path) + 100
-		if i >= rows.MaxLayers || used > maxBlobsJSON {
-			out.More = len(m.Layers) - i
-			break
-		}
-		out.Layers = append(out.Layers, d)
+	keep := keptLayers(m)
+	for _, l := range m.Layers[:keep] {
+		out.Layers = append(out.Layers, desc(l))
 	}
+	out.More = len(m.Layers) - keep
 	raw, err := json.Marshal(out)
 	if err != nil {
 		return nil
 	}
 	return raw
+}
+
+// keptLayers is how many of its layers, in order, the JSON of an image manifest's blobs holds (ImageBlobs).
+func keptLayers(m *Manifest) int {
+	used := 512
+	for i, l := range m.Layers {
+		path, _ := clipTo(l.Path, rows.MaxLayerPath)
+		// The JSON of a descriptor: its strings quoted (the parser admits no character json escapes in a digest or a media type; a path
+		// may need them, up to six bytes a character) and its keys and number.
+		used += len(l.Digest) + len(l.MediaType) + 6*len(path) + 100
+		if i >= rows.MaxLayers || used > maxBlobsJSON {
+			return i
+		}
+	}
+	return len(m.Layers)
+}
+
+// LayersReadable reports whether the layers of a manifest under an image's config are read: at least one and at most MaxAttachmentLayers,
+// each kept with the manifest's row, from which a later read takes them.
+func LayersReadable(m *Manifest) bool {
+	return len(m.Layers) > 0 && len(m.Layers) <= MaxAttachmentLayers && keptLayers(m) == len(m.Layers)
 }
 
 // ConfigDigest is the digest of an image's or a chart's configuration the manifest names, ok false for a manifest whose config no

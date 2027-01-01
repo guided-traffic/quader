@@ -18,7 +18,9 @@ import (
 //
 // What passes without a signature is recognised by what it holds, never by what it lacks (Q-SIG-82): every layer of an attachment has a
 // media type of R-SIG-023, so one layer of another type (an image layer of any compression, a type nobody knows) makes the manifest an
-// artifact the gate judges. No runtime unpacks a layer of those types, so an attachment holds nothing a runtime runs.
+// artifact the gate judges. A layer's type is the pusher's word, so under an image's config the
+// first bytes of every layer decide as well (manifest.BeginsAsArchive), and a manifest whose layers Quader has not read is an artifact and
+// an image (attachment_layers.go).
 
 // attachmentTypes are the artifact, config and layer media types R-SIG-023 recognises as a signature, an attestation or an SBOM, besides
 // a Sigstore bundle's (isSigstoreBundleType). The row "every other artifact type" of R-SIG-023 is not among them: a Helm chart pushed
@@ -70,13 +72,35 @@ func isAttachmentType(t string) bool {
 	return base != "" && (isSigstoreBundleType(base) || slices.Contains(attachmentTypes(), base))
 }
 
-// IsAttachment reports whether a parsed manifest is a carrier of signatures, attestations or SBOMs by its content (R-SIG-063). Every
-// condition is a statement about what the manifest holds:
+// IsAttachment reports whether a parsed manifest is a carrier of signatures, attestations or SBOMs by its content (R-SIG-063). layers is
+// what is known of its layers, which matters under an image's config alone. Every condition is a statement about what the manifest holds:
 //   - an image manifest whose artifact type, when it has one, is an attachment type; whose config is an attachment type, the empty
-//     config or an image config; whose every layer has an attachment type; and of which at least one of these names an attachment type;
+//     config or an image config; whose every layer has an attachment type; and of which at least one of these names an attachment type.
+//     Under an image config it has a layer, its layers were read, and none is empty or begins as an archive;
 //   - an index that lists at least one manifest, every entry an image manifest with an attachment artifact type and no platform (a
 //     referrers tag's index): a client that resolves a platform finds none in it, and an entry it fetches is judged on its own.
-func IsAttachment(m *manifest.Manifest) bool {
+func IsAttachment(m *manifest.Manifest, layers manifest.Layers) bool {
+	return attachmentTypesOnly(m) && (!layersDecide(m) || layers == manifest.LayersDocuments && manifest.LayersReadable(m))
+}
+
+// layersDecide reports whether a manifest names an image's config: there the first bytes of its layers decide beside their types, and one
+// without a layer is no attachment.
+func layersDecide(m *manifest.Manifest) bool {
+	if m.Type != manifest.TypeImage || m.Config == nil {
+		return false
+	}
+	base := baseType(m.Config.MediaType)
+	return base == manifest.MediaTypeImageConfig || base == manifest.MediaTypeDockerConfig
+}
+
+// waitsForLayers reports whether only the bytes of its layers decide that a manifest is an attachment: it is an artifact and an image
+// while they are not read.
+func waitsForLayers(m *manifest.Manifest) bool {
+	return attachmentTypesOnly(m) && layersDecide(m) && manifest.LayersReadable(m)
+}
+
+// attachmentTypesOnly is IsAttachment by the media types alone.
+func attachmentTypesOnly(m *manifest.Manifest) bool {
 	if m == nil {
 		return false
 	}
@@ -132,9 +156,10 @@ func attachmentIndex(m *manifest.Manifest) bool {
 // once it was read and names no root filesystem (formats/oci.md R-OCI-053: the layers are a build's, read by `--cache-from`). config says
 // what is known of the latter; while it is not read, the manifest is an image. A model's config (R-OCI-047), whose layers may
 // be application/vnd.docker.ai.*, leaves a manifest out only while no layer is a root filesystem's (rootfsLayerType), and an artifactType
-// never does: it is the pusher's word, and no runtime reads it (Q-OCI-364). A modelcar carries an image config and is an image.
-func IsImage(m *manifest.Manifest, config manifest.CacheConfig) bool {
-	if m == nil || m.Type != manifest.TypeImage || IsAttachment(m) {
+// never does: it is the pusher's word, and no runtime reads it (Q-OCI-364). A modelcar carries an image config and is an image. layers is
+// what is known of the layers, as IsAttachment takes it.
+func IsImage(m *manifest.Manifest, config manifest.CacheConfig, layers manifest.Layers) bool {
+	if m == nil || m.Type != manifest.TypeImage || IsAttachment(m, layers) {
 		return false
 	}
 	unpacked, oci := runtimeLayerType, m.MediaType == manifest.MediaTypeImageManifest
@@ -156,7 +181,7 @@ func IsImage(m *manifest.Manifest, config manifest.CacheConfig) bool {
 // waitsForCacheConfig reports whether only the bytes of its cache config decide that a manifest is no image (Q-OCI-5740): it is one while
 // they are not read and would be none once they are a cache's.
 func waitsForCacheConfig(m *manifest.Manifest) bool {
-	return IsImage(m, manifest.CacheConfigUnread) && !IsImage(m, manifest.CacheConfigCache)
+	return IsImage(m, manifest.CacheConfigUnread, manifest.LayersUnread) && !IsImage(m, manifest.CacheConfigCache, manifest.LayersUnread)
 }
 
 // runtimeLegacyTypes are the types Docker Engine takes for an image's config or layer from registries that served no better one.
@@ -184,7 +209,8 @@ func rootfsLayerType(t string) bool {
 }
 
 // Gate implements formats.SignatureAdapter (R-SIG-063). The facts of the manifests come from the format's data port in one read; a
-// manifest that is not recorded is an artifact with nothing that covers it (fail closed).
+// manifest that is not recorded is an artifact with nothing that covers it (fail closed). One that waits for its layers is read for the
+// request it is served to before it is judged (settleForGate).
 func (signatureAdapter) Gate(ctx context.Context, h formats.Host, repo formats.RepoRef, items []formats.GateItem) ([]formats.GateSubject, error) {
 	out := make([]formats.GateSubject, len(items))
 	keys := make([]rows.ManifestKey, 0, len(items))
@@ -208,6 +234,15 @@ func (signatureAdapter) Gate(ctx context.Context, h formats.Host, repo formats.R
 	facts, err := st.GateFacts(ctx, repo.ID, keys)
 	if err != nil {
 		return nil, err
+	}
+	tried, err := settleForGate(ctx, repo.ID, facts)
+	if err != nil {
+		return nil, err
+	}
+	if tried {
+		if facts, err = st.GateFacts(ctx, repo.ID, keys); err != nil {
+			return nil, err
+		}
 	}
 	for n, k := range keys {
 		f, ok := facts[k]

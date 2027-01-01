@@ -228,7 +228,8 @@ the commit (`oci_manifests.image`, [R-VULN-033](../spec/vulnerability-scanning.m
 | a Docker manifest (`application/vnd.docker.distribution.manifest.v2+json`) | by its config's type and its layers alone: no config takes it out |
 | other bytes than `{}` under the empty or the cache config's type, over a layer a runtime unpacks | yes: a holder of `deploy` or a remote's upstream writes the type, so it exempts nothing |
 | a cache config a remote has not stored yet | held as an image until the job `oci-describe` read it once |
-| every layer a signature, attestation or SBOM type ([R-SIG-063](../spec/signatures.md#r-sig-063--what-the-gate-judges-the-format-names-it)) | no: no runtime unpacks such a layer |
+| every layer a signature, attestation or SBOM type ([R-SIG-063](../spec/signatures.md#r-sig-063--what-the-gate-judges-the-format-names-it)), under the empty config or a config of such a type | no: its layers are no root filesystem's |
+| the same under an image's config (cosign's older layout, a build's attestation manifest) | no, once Quader has read the layers and none begins as an archive; until then, and with an archive, yes: the scan ends `layer_format` |
 | config and layers of other types (a Helm chart, a Flux artifact) | no: no runtime runs it |
 | an index | no: each platform image is scanned and blocked on its own |
 
@@ -534,6 +535,7 @@ Subject: images pulled by the nodes below. Of this list only the comparison in t
 | A runtime whose operator configured other layer processors or layer types | whatever these make of the layer | Dormant: no default names one | The operator's configuration |
 | A runtime that compares no diff ID | what it unpacks itself, held to nothing | Dormant: every runtime run on 2026-12-25 compares the diff IDs; an image whose configuration names none ends the scan with `manifest_invalid`, so it never reads as clean | An older version or another runtime |
 | A runtime that unpacks an OCI manifest under the empty or the cache config although that config names no root filesystem | the layers, by their media types alone | Dormant: the runtimes refuse both configs | An older version or another runtime |
+| A runtime that unpacks a stream Quader does not take for an archive | a layer under a signature's type | Dormant: Quader's list holds every stream its image scanning unpacks | Another decompressor |
 
 ### H-4853 · What the analyser does not find in the files it read
 

@@ -4,19 +4,22 @@
 
 -- name: OCIGetManifest :one
 -- The row of a manifest of an image name (R-OCI-007).
-SELECT repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut, created_at, attachment, receipt, image
+SELECT repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut, created_at, attachment, receipt, image, layers_unread
 FROM oci_manifests
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND digest = sqlc.arg(digest)::bytea;
 
--- name: OCIManifestLayerOfTypes :one
--- The first layer an image manifest's row records whose media type is one of the given (R-OCI-056, Q-OCI-346): a manifest stored with
--- a foreign layer is served, copied and restored by no path. No row for a manifest that records none, or that is not recorded.
-SELECT (l ->> 'digest')::text AS digest, (l ->> 'mediaType')::text AS media_type
+-- name: OCIServeFacts :one
+-- The first layer an image manifest's row records whose media type is one of the given (R-OCI-056, Q-OCI-346), an empty digest for none: a
+-- manifest stored with a foreign layer is served, copied and restored by no path; and whether the manifest waits for its layers
+-- (signatures.md R-SIG-063). No row for a manifest that is not recorded.
+SELECT m.layers_unread, COALESCE(f.digest, '')::text AS digest, COALESCE(f.media_type, '')::text AS media_type
 FROM oci_manifests m
-CROSS JOIN LATERAL jsonb_array_elements(COALESCE(m.blobs -> 'layers', '[]'::jsonb)) AS l
-WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = sqlc.arg(name)::text AND m.digest = sqlc.arg(digest)::bytea
-  AND l ->> 'mediaType' = ANY (sqlc.arg(media_types)::text[])
-LIMIT 1;
+LEFT JOIN LATERAL (
+  SELECT l ->> 'digest' AS digest, l ->> 'mediaType' AS media_type
+  FROM jsonb_array_elements(COALESCE(m.blobs -> 'layers', '[]'::jsonb)) AS l
+  WHERE l ->> 'mediaType' = ANY (sqlc.arg(media_types)::text[])
+  LIMIT 1) f ON true
+WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = sqlc.arg(name)::text AND m.digest = sqlc.arg(digest)::bytea;
 
 -- name: OCIListReferences :many
 -- What a manifest names: its manifests and blobs (R-OCI-007).
@@ -47,7 +50,7 @@ LIMIT 1;
 -- name: OCIListReferrers :many
 -- The manifests whose subject is the digest, in digest order after the cursor, optionally of one artifact type (R-OCI-016).
 -- A NULL cursor starts at the first digest. A manifest in the trash can keeps its row (R-OCI-007) and is not listed.
-SELECT repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut, created_at, attachment, receipt, image
+SELECT repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut, created_at, attachment, receipt, image, layers_unread
 FROM oci_manifests
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND subject = sqlc.arg(subject)::bytea
   AND (sqlc.arg(artifact_type)::text = '' OR artifact_type = sqlc.arg(artifact_type)::text)

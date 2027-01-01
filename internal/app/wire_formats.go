@@ -573,8 +573,9 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		ociOpts.Signatures = fetches
 	}
 	if blobs != nil {
-		// The job oci-describe reads a stored manifest's configuration and a chart's content layer (R-OCI-040, R-OCI-042).
-		ociOpts.Blobs = ansibleBlobReader{blobs}
+		// The job oci-describe reads a stored manifest's configuration and a chart's content layer (R-OCI-040, R-OCI-042), and the first
+		// bytes of the layers a manifest waits for (R-SIG-063).
+		ociOpts.Blobs = rubygemsBlobReader{blobs}
 	}
 	// The description of a stored manifest (R-OCI-040), queued by the commit of a config blob or a manifest; a restore stores nothing.
 	if queue != nil {

@@ -34,8 +34,8 @@ type Options struct {
 	Actor func(ctx context.Context) audit.Actor
 	// Signatures queues the background fetch of a remote's signatures (signatures.md R-SIG-026); nil queues nothing.
 	Signatures SignatureFetchQueue
-	// Blobs opens a stored blob by its digest, verified as it is read: the configuration and a chart's content layer the job oci-describe
-	// reads (R-OCI-040, R-OCI-042). Nil opens none: the job then fails for good.
+	// Blobs opens a stored blob by its digest: the configuration and a chart's content layer the job oci-describe reads (R-OCI-040,
+	// R-OCI-042), and the first bytes of the layers a manifest waits for (signatures.md R-SIG-063). Nil opens none: the job then fails for good.
 	Blobs BlobOpener
 	// Jobs queues the job oci-describe (describe.go) in the transaction of a commit; nil queues none (a restore stores nothing).
 	Jobs Jobs
@@ -47,9 +47,10 @@ type Options struct {
 	DeclaredUntaggedRetention time.Duration
 }
 
-// BlobOpener opens a stored blob by its SHA-256 and size.
+// BlobOpener opens a stored blob by its SHA-256 and size: whole and verified as it is read, or n bytes from off, unverified (R-STOR-013).
 type BlobOpener interface {
 	Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
+	OpenRange(ctx context.Context, sha256 [32]byte, size, off, n int64) (io.ReadCloser, error)
 }
 
 // SignatureFetchQueue is the queue of the background fetch of a remote's signatures; *fetch.Queue of internal/signatures/fetch

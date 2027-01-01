@@ -113,14 +113,24 @@ func pushedOf(name string) map[string]pushed {
 	return out
 }
 
-// v2 asks the registry about an image name of the local repository, with one token per name and replica.
+// v2 asks the registry about an image name of the local repository as the administrator.
 func (e *env) v2(method, name, path, body, mediaType string) testenv.Answer {
 	e.t.Helper()
-	key := e.r.Name + " " + name
+	return e.v2As(e.tokAdmin, method, name, path, body, mediaType)
+}
+
+// v2As is v2 as the holder of an access token, with one registry token per caller, name and replica.
+func (e *env) v2As(caller, method, name, path, body, mediaType string) testenv.Answer {
+	e.t.Helper()
+	key := e.r.Name + " " + name + " " + caller
 	if e.registry[key] == "" {
-		q := url.Values{"scope": {"repository:" + project + "/" + repoLocal + "/" + name + ":pull,push,delete"}}
+		actions := ":pull,push,delete"
+		if caller == e.tokRead {
+			actions = ":pull"
+		}
+		q := url.Values{"scope": {"repository:" + project + "/" + repoLocal + "/" + name + actions}}
 		var token struct{ Token string }
-		if a := e.st.Do(e.r, http.MethodGet, "/v2/_token?"+q.Encode(), e.tokAdmin, nil); a.Status != 200 || json.Unmarshal(a.Body, &token) != nil {
+		if a := e.st.Do(e.r, http.MethodGet, "/v2/_token?"+q.Encode(), caller, nil); a.Status != 200 || json.Unmarshal(a.Body, &token) != nil {
 			e.t.Fatalf("the registry token: %d %s", a.Status, a.Body)
 		}
 		e.registry[key] = token.Token

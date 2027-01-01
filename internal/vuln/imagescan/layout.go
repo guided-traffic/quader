@@ -6,7 +6,6 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
-	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -20,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/syncwrite"
 )
@@ -493,7 +493,7 @@ func traverses(name string) bool {
 	return slices.Contains(strings.Split(strings.ReplaceAll(name, "\\", "/"), "/"), "..")
 }
 
-// decompressor opens a gzip or zstd stream by its magic bytes and passes anything else through as a plain tar, but a layer that begins as
+// decompressor opens a gzip or zstd stream by its magic bytes (manifest.StreamOf) and passes anything else through as a plain tar, but a layer that begins as
 // a stream a runtime unpacks and the analyser does not: its tar would hide the files that run (Q-VULN-400). A zstd stream decodes with a
 // window of at most 64 MiB (untrusted.MaxWindow, architecture.md R-ARCH-028); left is what the layers may still decompress to, which the
 // caller counts.
@@ -502,35 +502,28 @@ func decompressor(ctx context.Context, br *bufio.Reader, at string, left int64) 
 	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, nil, err
 	}
-	magic := string(peeked)
-	switch {
-	case strings.HasPrefix(magic, "\x1f\x8b"):
+	switch manifest.StreamOf(peeked) {
+	case manifest.StreamGzip:
 		zr, err := gzip.NewReader(br)
 		if err != nil {
 			return nil, nil, err
 		}
 		return zr, func() { _ = zr.Close() }, nil
-	case strings.HasPrefix(magic, "\x28\xb5\x2f\xfd"):
+	case manifest.StreamZstd:
 		// Never less than the window: the decoder holds a frame's window to this bound too, and a small layer may declare one of 8 MiB.
 		zr, err := untrusted.NewZstdReaderMax(ctx, br, max(left, untrusted.MaxWindow))
 		return zr, func() {}, err
-	case len(peeked) >= 4 && binary.LittleEndian.Uint32(peeked)&0xFFFFFFF0 == 0x184D2A50:
+	case manifest.StreamZstdSkippable:
 		return nil, nil, &ScanError{Code: CodeLayerFormat, Terminal: true, Detail: at + " begins with a Zstandard skippable frame. A " +
 			"runtime may unpack such a layer as Zstandard while the analyser reads it as a plain tar, so the scan would not see the files that " +
 			"run. A Zstandard layer that begins with a data frame is scanned."}
-	case beginsBzip2(magic):
+	case manifest.StreamBzip2:
 		return nil, nil, foreignStream(at, "a bzip2")
-	case strings.HasPrefix(magic, "\xfd7zXZ\x00"):
+	case manifest.StreamXZ:
 		return nil, nil, foreignStream(at, "an xz")
+	case manifest.StreamNone:
 	}
 	return br, func() {}, nil
-}
-
-// beginsBzip2 reports whether a layer begins with all a bzip2 reader asks for: BZh, the level and the mark of a block or of the stream's
-// end. A tar whose first file is named BZh… begins with the first three bytes alone and is a plain tar.
-func beginsBzip2(magic string) bool {
-	return len(magic) >= 10 && strings.HasPrefix(magic, "BZh") && magic[3] >= '1' && magic[3] <= '9' &&
-		(magic[4:10] == "\x31\x41\x59\x26\x53\x59" || magic[4:10] == "\x17\x72\x45\x38\x50\x90")
 }
 
 // foreignStream is the end of a scan whose layer begins as a stream a runtime may unpack and the analyser does not.

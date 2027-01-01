@@ -150,7 +150,7 @@ func (f *Format) commitAttestationReferrer(ctx context.Context, tx formats.Tx, c
 	if err := checkReferences(ctx, st, tx, c.Repo.ID, p.name, p.m); err != nil {
 		return err
 	}
-	in := manifestInput(c.Repo.ID, p.name, p.m, nil, manifest.CacheConfigUnread)
+	in := manifestInput(c.Repo.ID, p.name, p.m, nil, manifest.CacheConfigUnread, manifest.LayersUnread)
 	in.Receipt = true
 	if err := st.PutManifest(ctx, tx, in); err != nil {
 		return err

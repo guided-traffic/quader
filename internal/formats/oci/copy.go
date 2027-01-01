@@ -132,7 +132,7 @@ func (w *closureWalk) walk(ctx context.Context, root [32]byte) error {
 // attachment tag; one that the copied tag or an index names is content and goes along.
 func (w *closureWalk) edges(ctx context.Context, m rows.Manifest) ([][32]byte, error) {
 	var next [][32]byte
-	if err := foreignRefusal(ctx, w.st, nil, w.repo.ID, w.name, m.Digest); err != nil {
+	if _, err := foreignRefusal(ctx, w.st, nil, w.repo.ID, w.name, m.Digest); err != nil {
 		if errs.KindOf(err) != errs.Invalid {
 			return nil, err
 		}

@@ -22,5 +22,4 @@ What the recording shows:
   alone takes it for an image.
 - Its one layer is of the media type `application/vnd.in-toto+json`, annotation `in-toto.io/predicate-type:
   https://spdx.dev/Document`, 3,770,413 bytes: an SPDX document in an in-toto statement, not a tar stream. The layer is not kept
-  here: its media type, in the manifest, is what the recognition reads, and its bytes are what an unpack refuses with
-  `layer_format`.
+  here: the recognition reads its media type, in the manifest, and that its first bytes begin no archive (R-SIG-063).

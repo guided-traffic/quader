@@ -149,6 +149,7 @@ func missing(err error, mk func() error) error {
 func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	client, ref := rq.Params.Get("name"), rq.Params.Get("reference")
 	name := remoteName(rq, client)
+	ctx = withLayerReader(ctx, rq, true)
 	read := []formats.Action{formats.ActionRead}
 	if strings.Contains(ref, ":") {
 		if !ValidDigest(ref) {
@@ -163,7 +164,7 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 			return cmp.Or(err, errManifestUnknown())
 		}
 		if sum, ok := manifest.ParseDigest(ref); ok {
-			if err := refuseForeignImage(ctx, rq, name, sum); err != nil {
+			if err := readBeforeServe(ctx, rq, name, sum); err != nil {
 				return err
 			}
 			if err := heldDigest(ctx, rq, name, sum); err != nil {
@@ -207,7 +208,7 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 	if doc.Status.Negative {
 		return missing(errs.E(errs.NotFound, errs.CodeNotFound, "", errs.WithHeader("Cache-Status", doc.Status.Header)), errManifestUnknown)
 	}
-	if err := refuseForeignImage(ctx, rq, name, doc.Digest); err != nil {
+	if err := readBeforeServe(ctx, rq, name, doc.Digest); err != nil {
 		return err
 	}
 	if err := refuseBlockedImage(ctx, rq, name, doc.Digest); err != nil {

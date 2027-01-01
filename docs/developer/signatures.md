@@ -362,6 +362,30 @@ package 2's ([below](#stage-3-package-2-releases-previews-and-the-api-built)); t
    a pending check or a due fetch waits; else the first reason of `blocked`, `invalid`, `not_chosen`, `untrusted`, `not_checked`, else
    `missing`.
 
+### An attachment under an image's config (R-SIG-063)
+
+A manifest whose every layer has a signature's, an attestation's or an SBOM's media type, under an image's config, is an attachment once its
+layers' first 512 bytes were read and none is empty or begins as an archive (`manifest.BeginsAsArchive`, the list of streams the image scanning
+unpacks by, `manifest.StreamOf`); without a layer it is an image. Until then `oci_manifests.layers_unread` holds and the row is an artifact and an image.
+
+```mermaid
+flowchart LR
+  push[push, link of a virtual push] -->|readStoredLayers| settled
+  fill[fill of a remote, migration 00429] --> waiting
+  copy[copy of a waiting row] --> waiting
+  waiting -->|a request: readBeforeServe, settleForGate, a remote fetches what it lacks| settled
+  waiting -->|a layer's commit or the task describe: oci-describe, describeLayers| settled
+  settled[attachment, or artifact and image]
+```
+
+| Point | Where |
+|---|---|
+| The rule | `IsAttachment`, `IsImage`, `waitsForLayers` of [signatures_gate.go](../../internal/formats/oci/signatures_gate.go); [layerhead.go](../../internal/formats/oci/manifest/layerhead.go) |
+| A request | [attachment_layers.go](../../internal/formats/oci/attachment_layers.go): the request travels in the context (`withLayerReader`), because the engine stores and judges a remote's manifest by digest in one call; each request tries a manifest once and stops at the first layer it cannot read |
+| The image block | asks after `readBeforeServe`, which settles only while the image scanning is on |
+| A judgement without a request (the preview, `/files/`) | reads nothing and takes a waiting manifest for an artifact |
+| The job | `describeLayers` of [describe.go](../../internal/formatdata/oci/describe.go); it reads on past a layer the repository lacks |
+
 ### The combined decision (R-SIG-069)
 
 Both serve points build a `gate.Serve` from what the item lookup read: the malware gate's `Decide` (pure), the vulnerability block the

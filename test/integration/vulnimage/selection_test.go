@@ -110,8 +110,13 @@ func (s *selection) platformImage(name, arch string) map[string]any {
 // returns its descriptor in an index, with Docker's annotations and the platform unknown/unknown.
 func (s *selection) attestation(name, image string) map[string]any {
 	s.t.Helper()
-	statement := []byte(`{"_type":"https://in-toto.io/Statement/v0.1","predicateType":"https://spdx.dev/Document","subject":[{"name":"` + name +
-		`","digest":{"sha256":"` + strings.TrimPrefix(image, "sha256:") + `"}}],"predicate":{}}`)
+	return s.attestationOf(name, image, []byte(`{"_type":"https://in-toto.io/Statement/v0.1","predicateType":"https://spdx.dev/Document","subject":[{"name":"`+name+
+		`","digest":{"sha256":"`+strings.TrimPrefix(image, "sha256:")+`"}}],"predicate":{}}`))
+}
+
+// attestationOf is attestation with the bytes of its layer.
+func (s *selection) attestationOf(name, image string, statement []byte) map[string]any {
+	s.t.Helper()
 	cfg := []byte(`{"architecture":"unknown","os":"unknown","config":{},"rootfs":{"type":"layers","diff_ids":["` + digestOf(statement) + `"]}}`)
 	s.pushBlob(name, cfg)
 	s.pushBlob(name, statement)
@@ -217,6 +222,16 @@ func TestR_VULN_034_AnImageIsItsPlatformImagesAndAnAttestationIsNoImageToScan(t 
 		t.Fatalf("the package list grades the image %+v, want S, evaluated", g)
 	}
 
+	// A child whose layers are not read yet is no platform image of the tag, in the version view and in the list (R-SIG-063).
+	s.st.Exec(`UPDATE oci_manifests SET attachment = false, image = true, layers_unread = true
+		WHERE repo_id = $1 AND name = 'library/ubuntu' AND digest = decode($2, 'hex')`, s.repoID, strings.TrimPrefix(attestations[0], "sha256:"))
+	if r := s.versionReport("library/ubuntu", "1.0").Repositories[0]; r.Evaluation != "evaluated" || len(r.Images) != 2 {
+		t.Errorf("with a child whose layers are not read the evaluation is %q over %d images, want evaluated over 2", r.Evaluation, len(r.Images))
+	}
+	if g := s.listGrade("library/ubuntu"); g == nil || g.Evaluation != "evaluated" {
+		t.Errorf("with a child whose layers are not read the package list grades the image %+v, want evaluated", g)
+	}
+
 	// A platform the index names that the repository does not store, as a remote whose client pulled one platform holds the others.
 	unfetched := strings.Repeat("ab", 32)
 	s.st.Exec(`INSERT INTO oci_references (repo_id, name, manifest, target, kind, platform)
@@ -240,7 +255,8 @@ func TestR_VULN_034_AnImageIsItsPlatformImagesAndAnAttestationIsNoImageToScan(t 
 // digest, and an attestation manifest pass by themselves, since neither is an image to scan; a platform image is refused with
 // vulnerability_data_missing, told it is not scanned yet, until its detection has finished, and served after; the version view of the tag
 // says the same. A replica whose image scanning is off (R-VULN-044, Q-VULN-344) reads the same image as not covered in the version view and
-// serves its pull, because the report and the gate read the one import of the configuration. Integration, about 4 s, bytes.
+// serves its pull, because the report and the gate read the one import of the configuration. A manifest of an attestation's media types
+// whose layer is an archive is an image like any other (R-SIG-063): it is refused until it is scanned. Integration, about 4 s, bytes.
 func TestR_VULN_015_AnIndexAndAnAttestationPassTheGateAndThePlatformImageIsGated(t *testing.T) {
 	s := newSelectionWith(t, `{"vulnerabilities":{"onMissingData":"block"}}`)
 	images, attestations := s.multiPlatform("library/ubuntu")
@@ -265,6 +281,10 @@ func TestR_VULN_015_AnIndexAndAnAttestationPassTheGateAndThePlatformImageIsGated
 	if a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), `"DENIED"`) ||
 		!strings.Contains(string(a.Body), "has not been scanned for vulnerabilities yet") || strings.Contains(string(a.Body), "advisory data") {
 		t.Fatalf("a platform image not scanned yet: %d %s %v", a.Status, a.Body, a.Header)
+	}
+	archive := s.attestationOf("library/ubuntu", images[0], layerTar(s.t))["digest"].(string)
+	if a := pull(archive, manifestType); a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "has not been scanned for vulnerabilities yet") {
+		t.Fatalf("an attestation's media types over an archive: %d %s", a.Status, a.Body)
 	}
 	// The version view says what the pull says: blocked, the image not scanned yet.
 	if r := s.versionReport("library/ubuntu", "1.0").Repositories[0]; !r.Blocked || r.MissingData != "image_not_scanned" {

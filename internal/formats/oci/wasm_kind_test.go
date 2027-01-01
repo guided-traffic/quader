@@ -17,8 +17,8 @@ func TestR_OCI_054_BothWasmLayoutsAreKindWasm(t *testing.T) {
 			t.Fatal(err)
 		}
 		m := parsed(t, b, ctImage)
-		in := manifestInput(1, "wasm/greeter", m, nil, manifest.CacheConfigUnread)
-		if IsImage(m, manifest.CacheConfigUnread) || in.Image {
+		in := manifestInput(1, "wasm/greeter", m, nil, manifest.CacheConfigUnread, manifest.LayersUnread)
+		if IsImage(m, manifest.CacheConfigUnread, manifest.LayersUnread) || in.Image {
 			t.Errorf("%s: an image to scan", file)
 		}
 		if !manifest.IsWasm(in.ArtifactType) {

@@ -66,7 +66,7 @@ func restoredWhole(ctx context.Context, tx formats.Tx, st Store, repoID int64, n
 	}
 	var needs []need
 	for _, d := range sortedDigests(g.manifests) {
-		if err := foreignRefusal(ctx, st, tx, repoID, name, d); err != nil {
+		if _, err := foreignRefusal(ctx, st, tx, repoID, name, d); err != nil {
 			return err
 		}
 		refs, err := st.References(ctx, tx, repoID, name, d)

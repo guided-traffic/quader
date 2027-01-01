@@ -39,7 +39,7 @@ func TestR_OCI_053_ABuildCacheIsNoImage(t *testing.T) {
 			{"not read yet", manifest.CacheConfigUnread, true, &sum, "image"},
 			{"another blob", manifest.CacheConfigOther, true, nil, "image"},
 		} {
-			in := manifestInput(1, "app", m, nil, tc.cache)
+			in := manifestInput(1, "app", m, nil, tc.cache, manifest.LayersUnread)
 			if in.Image != tc.image || !reflect.DeepEqual(in.CacheConfigUnread, tc.unread) {
 				t.Errorf("%q, %s: an image %v, waits for %x; want %v, %x", dir, tc.name, in.Image, in.CacheConfigUnread, tc.image, tc.unread)
 			}
@@ -50,7 +50,7 @@ func TestR_OCI_053_ABuildCacheIsNoImage(t *testing.T) {
 	}
 	// Without a layer a runtime unpacks nothing waits: the manifest is no image whatever its config holds.
 	bare := manifestInput(1, "app", parsed(t, signatureManifest("", descOf(manifest.MediaTypeBuildCacheConfig, seedConfig), nil, nil,
-		descOf("application/vnd.example.note", seedLayer)), ctImage), nil, manifest.CacheConfigUnread)
+		descOf("application/vnd.example.note", seedLayer)), ctImage), nil, manifest.CacheConfigUnread, manifest.LayersUnread)
 	if bare.Image || bare.CacheConfigUnread != nil {
 		t.Errorf("a cache config over a layer no runtime reads: an image %v, waits for %x", bare.Image, bare.CacheConfigUnread)
 	}
@@ -85,7 +85,7 @@ func TestR_VULN_059_AConfigLeavesAManifestOutByItsBytes(t *testing.T) {
 		{"another type, whatever was read of a cache", signatureManifest("", descOf("application/vnd.example.config+json", configuration), nil, nil, layer), manifest.CacheConfigCache, true},
 	} {
 		m := parsed(t, tc.body, ctImage)
-		in := manifestInput(1, "app", m, nil, tc.cache)
+		in := manifestInput(1, "app", m, nil, tc.cache, manifest.LayersUnread)
 		if in.Image != tc.image || in.CacheConfigUnread != nil {
 			t.Errorf("%s: an image %v, waits for %x; want %v and no wait", tc.name, in.Image, in.CacheConfigUnread, tc.image)
 		}
@@ -148,7 +148,7 @@ func TestR_VULN_059_OnlyAnOCIManifestIsLeftOutByItsConfig(t *testing.T) {
 	)
 	for _, tc := range rows {
 		m := parsed(t, tc.body, tc.contentType)
-		in := manifestInput(1, "app", m, nil, tc.cache)
+		in := manifestInput(1, "app", m, nil, tc.cache, manifest.LayersUnread)
 		if in.Image != tc.image || in.CacheConfigUnread != nil {
 			t.Errorf("%s: an image %v, waits for %x; want %v and no wait", tc.name, in.Image, in.CacheConfigUnread, tc.image)
 		}
@@ -165,10 +165,10 @@ func TestR_OCI_053_BothFormsOfABuildCacheAreKindBuildCache(t *testing.T) {
 	for _, fx := range []struct{ file, contentType string }{{"manifest.json", ctImage}, {"index.json", ctIndex}, {"list.json", manifest.MediaTypeDockerList}} {
 		m := parsed(t, cacheFixture(t, fx.file), fx.contentType)
 		cache := manifest.ReadCacheConfig(cacheFixture(t, "cache-config.json"))
-		if !manifest.BuildCache(m) || IsImage(m, cache) {
-			t.Errorf("%s: a build cache %v, an image %v", fx.file, manifest.BuildCache(m), IsImage(m, cache))
+		if !manifest.BuildCache(m) || IsImage(m, cache, manifest.LayersUnread) {
+			t.Errorf("%s: a build cache %v, an image %v", fx.file, manifest.BuildCache(m), IsImage(m, cache, manifest.LayersUnread))
 		}
-		in := manifestInput(1, "app", m, nil, cache)
+		in := manifestInput(1, "app", m, nil, cache, manifest.LayersUnread)
 		if in.ArtifactType != manifest.MediaTypeBuildCacheConfig {
 			t.Errorf("%s: the row's artifact type is %q", fx.file, in.ArtifactType)
 		}

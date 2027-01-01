@@ -8,12 +8,13 @@
 -- whose layers a runtime unpacks. An index, a chart, a signature, an attestation and an SBOM are left out by what they hold, never by a
 -- subject or an artifact type a runnable image could carry as well. VulnImageManifests and VulnImageGradeScans count the children of an
 -- index by the same column, and VulnImageVerdict lets what it leaves out pass the missing-data rule of a pull. A remote that passes
--- artifacts through (remote.cache.storeArtifacts false) keeps no layer to scan and is left out (R-REPO-044, Q-REPO-617).
+-- artifacts through (remote.cache.storeArtifacts false) keeps no layer to scan and is left out (R-REPO-044, Q-REPO-617). A manifest that
+-- waits for its layers (layers_unread, signatures.md R-SIG-063) is left out until they say what it is; its pull is held meanwhile.
 INSERT INTO vuln_image_scan (repo_id, name, digest, not_before, tool)
 SELECT m.repo_id, m.name, m.digest, now() + make_interval(secs => sqlc.arg(delay_seconds)::float8), sqlc.arg(tool)::text
   FROM oci_manifests m
   JOIN repositories r ON r.id = m.repo_id
- WHERE r.format = 'oci' AND r.class IN ('local', 'remote') AND r.lifecycle = 'active' AND m.image
+ WHERE r.format = 'oci' AND r.class IN ('local', 'remote') AND r.lifecycle = 'active' AND m.image AND NOT m.layers_unread
    AND COALESCE((r.config -> 'remote' -> 'cache' ->> 'storeArtifacts')::boolean, true)
    AND NOT EXISTS (SELECT 1 FROM vuln_image_scan s WHERE s.repo_id = m.repo_id AND s.name = m.name AND s.digest = m.digest)
  LIMIT sqlc.arg(max_rows)::int
@@ -347,8 +348,9 @@ SELECT COALESCE(blk.id::text, '')::text AS finding_id, COALESCE(blk.advisory_id,
 -- R-VULN-015): the version views of the report (R-VULN-020). The tag
 -- item's blob is the manifest it points at (R-OCI-007); the tag of a remote repository is its cache entry (R-OCI-036). For an index these
 -- are its platform images (Q-VULN-269): the children the repository stores that VulnImageDiscover's selection scans. A child that is an
--- attachment (Docker's attestation manifest, platform unknown/unknown) is no image of the tag, and a child a remote has not fetched is not
--- in the repository and has nothing to check. An index has no scan row of its own and stands alone only while no platform image is stored.
+-- attachment (Docker's attestation manifest, platform unknown/unknown) is no image of the tag, nor is one that waits for its layers
+-- (layers_unread, signatures.md R-SIG-063), and a child a remote has not fetched is not in the repository and has nothing to check. An
+-- index has no scan row of its own and stands alone only while no platform image is stored.
 -- The times, the code and the kind are those of VulnImageGradeScans: the version page and the lists read one state (Q-VULN-274).
 WITH tagged AS (
     SELECT p.repo_id, p.name, i.blob_sha256 AS digest, ''::text AS platform
@@ -367,7 +369,7 @@ WITH tagged AS (
       FROM tagged t
       JOIN oci_references r ON r.repo_id = t.repo_id AND r.name = t.name AND r.manifest = t.digest AND r.kind = 'manifest'
       JOIN oci_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
-     WHERE c.image
+     WHERE c.image AND NOT c.layers_unread
 )
 SELECT g.repo_id::bigint AS repo_id, ('sha256:' || encode(g.digest, 'hex'))::text AS digest, g.platform::text AS platform,
        COALESCE(s.state, '')::text AS state, COALESCE(s.error_code, '')::text AS error_code,
@@ -456,7 +458,7 @@ WITH wanted AS (
       FROM tagged t
       JOIN oci_references r ON r.repo_id = t.repo_id AND r.name = t.name AND r.manifest = t.digest AND r.kind = 'manifest'
       JOIN oci_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
-     WHERE c.image
+     WHERE c.image AND NOT c.layers_unread
 )
 SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS version, ('sha256:' || encode(g.digest, 'hex'))::text AS digest,
        g.platform::text AS platform, COALESCE(s.state, '')::text AS state,

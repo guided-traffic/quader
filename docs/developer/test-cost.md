@@ -14954,3 +14954,21 @@ Measured on the two development machines beside other runs (`darwin/arm64`) [V].
 | Integration, `vulnfindings` | a second advisory in `TestR_VULN_012_AChangedRangeThatNoLongerCoversTheVersionResolvesTheFinding`, written again with no entry | within the test's 0.7 s | rows | under a second on the area's shard |
 
 With 25 formats the same: an adapter without notices is asked nothing more.
+
+## 994. What reading the layers of an attachment under an image's config adds (SRF-ATTACHEDIMAGE-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/oci/manifest`, `internal/formats/oci` | the recogniser's table, the rule, the push, the remote's read before both gates and by a digest it does not hold, the recorded manifests, one gate case of the kit | under 0.1 s | bytes, in memory; recordings of 2 KB | none measurable |
+| Integration, `ocilocal` | `TestR_SIG_063_AnArchiveUnderASignaturesTypeIsJudgedByTheGate` | 2 to 6 s, most of it the start of the stack | two manifests, layers of at most 2 KiB | the `integration` leg 2 s |
+| Integration, `ociremote` | `TestR_SIG_063_ARemotesSignatureObjectIsReadBeforeItIsAnswered` | 3 s with the start of the stack | five manifests, layers of at most 2 KiB | the `integration` leg 3 s |
+| Unit, `internal/formatdata/oci` | `TestR_SIG_063_TheJobReadsTheFirstBytesOfALayer` | microseconds | at most 512 bytes, in memory | none measurable |
+| Integration, `oci` | `TestR_SIG_063_TheJobReadsOnPastALayerTheRepositoryLacks`, without a replica | under 1 s | two manifest rows, layers of bytes | the `integration` leg 1 s |
+| Integration, `postgres` | eight manifest rows and the step's statement in `TestOCIMigrations` | under 0.1 s | rows of bytes, one of 129 layers | none measurable |
+| Integration, `vulnimage` | one waiting child more in `TestR_VULN_034_AnImageIsItsPlatformImagesAndAnAttestationIsNoImageToScan` | under 0.2 s | none more | none measurable |
+| Integration, `vulnimage`, `oci` | one manifest more in `TestR_VULN_015_AnIndexAndAnAttestationPassTheGateAndThePlatformImageIsGated` and in `TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds` | under 0.2 s each | a layer of 2 KiB, one of bytes | under 0.5 s |
+| Integration, `ocivirtual`, `files` | an index that names an attestation manifest a member holds, in `TestR_OCI_028_ALayerARemoteMemberCachedIsLinkedIntoTheTargetAndNotUploadedAgain`; the `.sig` manifest waits for its layers in `TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures` | under 0.2 s each | bytes | under 0.5 s |
+
+With 25 formats the same: the rule is OCI's. No end-to-end case is added.

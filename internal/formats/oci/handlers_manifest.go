@@ -169,7 +169,8 @@ func (f *Format) handleManifestGet(ctx context.Context, rq *formats.Request, w h
 	if !found || it.Folder || len(it.Digests.SHA256) != 32 {
 		return errManifestUnknown()
 	}
-	if err := refuseForeignImage(ctx, rq, name, [32]byte(it.Digests.SHA256)); err != nil {
+	ctx = withLayerReader(ctx, rq, false)
+	if err := readBeforeServe(ctx, rq, name, [32]byte(it.Digests.SHA256)); err != nil {
 		return err
 	}
 	if err := refuseBlockedImage(ctx, rq, name, [32]byte(it.Digests.SHA256)); err != nil {
@@ -231,6 +232,8 @@ type pushed struct {
 	chart []byte
 	// cache is what the reader read of a build cache's config before the commit (Q-OCI-5740).
 	cache manifest.CacheConfig
+	// layers is what the reader read of the layers of a manifest under an image's config before the commit (R-SIG-063).
+	layers manifest.Layers
 	// receipt says that the manifest is Quader's own attestation of an image, whose lost row is written again (RecordStored); a push
 	// leaves it false (rows.Manifest.Receipt).
 	receipt bool
@@ -343,7 +346,8 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 	if err := checkReferences(ctx, st, nil, repo.ID, name, m); err != nil {
 		return err
 	}
-	own, again, err := ownBefore(ctx, rq, path, tag, live, m)
+	layers := readStoredLayers(ctx, rq, name, m)
+	own, again, err := ownBefore(ctx, rq, path, tag, live, m, layers)
 	if err != nil {
 		return err
 	}
@@ -354,6 +358,7 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 	p := &pushed{
 		name: name, tag: tag, m: m, shadowSkipped: skipped, shadow: shadow, again: again && !byDigest,
 		config: readStoredConfig(ctx, rq, name, m), chart: readStoredChart(ctx, rq, name, m), cache: readStoredCacheConfig(ctx, rq, name, m),
+		layers: layers,
 	}
 	if byDigest {
 		var done formats.Committed
@@ -571,8 +576,8 @@ func checkReferences(ctx context.Context, st Store, tx formats.Tx, repoID int64,
 
 // ownVersions is how many versions of its own the repository holds for a push of m, tag "" for one by digest (formats.OwnVersions). An
 // attachment pushed beside an image, a signature or an SBOM, is a write to the name and no version of it: what it counts is every version.
-func ownVersions(live []formats.VersionRow, tag string, m *manifest.Manifest) int {
-	if IsAttachmentTag(tag) || tag == "" && IsAttachment(m) {
+func ownVersions(live []formats.VersionRow, tag string, m *manifest.Manifest, layers manifest.Layers) int {
+	if IsAttachmentTag(tag) || tag == "" && IsAttachment(m, layers) {
 		return len(live)
 	}
 	return formats.OwnVersions(live)
@@ -580,8 +585,8 @@ func ownVersions(live []formats.VersionRow, tag string, m *manifest.Manifest) in
 
 // ownBefore is ownVersions for a push of m to path. The push of what a copy of the upstream's image brought (again) stores nothing, so it
 // is no first version: there every version counts.
-func ownBefore(ctx context.Context, rq *formats.Request, path, tag string, live []formats.VersionRow, m *manifest.Manifest) (own int, again bool, err error) {
-	if own = ownVersions(live, tag, m); own > 0 || len(live) == 0 {
+func ownBefore(ctx context.Context, rq *formats.Request, path, tag string, live []formats.VersionRow, m *manifest.Manifest, layers manifest.Layers) (own int, again bool, err error) {
+	if own = ownVersions(live, tag, m, layers); own > 0 || len(live) == 0 {
 		return own, false, nil
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: path})

@@ -23361,7 +23361,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-343](spec/formats/oci.md#q-oci-343--a-mark-and-an-exception-on-a-cached-tag-name-its-cache-entry) | A mark and an exception on a cached tag name its cache entry | Decided by the development agent on 2026-12-15 | (a) A third column `entry_id` on `cleanup_marks` and `cleanup_exceptions`, deleted with the entry | — |
 | [Q-OCI-344](spec/formats/oci.md#q-oci-344--an-image-with-a-foreign-layer-is-refused-and-foreign-is-the-media-type) | An image with a foreign layer is refused, and foreign is the media type | Decided by the owner on 2026-12-15 | — | — |
 | [Q-OCI-345](spec/formats/oci.md#q-oci-345--an-index-keeps-its-platforms-only-the-one-with-a-foreign-layer-is-refused) | An index keeps its platforms; only the one with a foreign layer is refused | Decided by the development agent on 2026-12-15 | (a) Refuse the platform manifest only | — |
-| [Q-OCI-346](spec/formats/oci.md#q-oci-346--what-is-stored-already-is-refused-by-the-layers-its-row-records) | What is stored already is refused by the layers its row records | Decided by the development agent on 2026-12-15 | (a), query `OCIManifestLayerOfTypes` over `oci_manifests.blobs`. | — |
+| [Q-OCI-346](spec/formats/oci.md#q-oci-346--what-is-stored-already-is-refused-by-the-layers-its-row-records) | What is stored already is refused by the layers its row records | Decided by the development agent on 2026-12-15 | (a), query `OCIServeFacts` over `oci_manifests.blobs`. | — |
 | [Q-OCI-347](spec/formats/oci.md#q-oci-347--a-bastion-passes-the-refusal-through-and-keeps-nothing-of-it) | A Bastion passes the refusal through and keeps nothing of it | Decided by the development agent on 2026-12-15 | — | — |
 | [Q-OCI-348](spec/formats/oci.md#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row) | A chart's README and values are read once and kept with the manifest's row | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
 | [Q-OCI-349](spec/formats/oci.md#q-oci-349--a-chart-stored-before-its-text-was-kept-is-read-by-the-task-describe-not-by-its-page) | A chart stored before its text was kept is read by the task describe, not by its page | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
@@ -24452,10 +24452,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-336 questions on [spec/signatures.md](spec/signatures.md).
+337 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 336 questions</summary>
+<summary>Q-SIG: 337 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24795,6 +24795,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-81550](spec/signatures.md#q-sig-81550--a-first-attachment-in-a-remote-with-upstream-keys-has-the-signature-checked-again) | A first attachment in a remote with upstream keys has the signature checked again | Decided by the development agent on 2027-01-01 (package SRF-ATTACHKEYSRECHECK-1) | (a), at discovery's priority. | — |
 | [Q-SIG-95510](spec/signatures.md#q-sig-95510--the-event-of-an-anchors-change-says-whether-it-narrows) | The event of an anchor's change says whether it narrows | Decided by the development agent on 2027-01-01 (package SRF-ANCHORFEED-1) | (a) The event says `narrows` and shows the restrictions; the feed reads the word | — |
 | [Q-SIG-95520](spec/signatures.md#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone) | A hint orders the keys and never decides alone | Decided by the development agent on 2027-01-01 (package SRF-SIGHINTSAME-1) | (a) of each: | — |
+| [Q-SIG-96210](spec/signatures.md#q-sig-96210--under-an-images-config-the-bytes-of-the-layers-tell-an-attachment) | Under an image's config the bytes of the layers tell an attachment | Decided by the development agent on 2027-01-01 (package SRF-ATTACHEDIMAGE-1) | (b) The layers' first bytes decide; until Quader has read them the manifest is an artifact and an image | — |
 
 </details>
 

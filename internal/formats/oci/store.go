@@ -37,10 +37,16 @@ type Store interface {
 
 	// Manifest reads the row of a manifest; found is false for one that is not recorded.
 	Manifest(ctx context.Context, repoID int64, name string, digest [32]byte) (m rows.Manifest, found bool, err error)
-	// LayerOfTypes reads the first layer the row of an image manifest records whose media type is one of mediaTypes (its digest and
-	// media type); found is false for a manifest that records none, or that is not recorded. The format asks it for the foreign media
-	// types before it serves, copies or restores a stored manifest (R-OCI-056, Q-OCI-346). With a transaction it reads in it.
-	LayerOfTypes(ctx context.Context, tx formats.Tx, repoID int64, name string, digest [32]byte, mediaTypes []string) (layer rows.BlobDescriptor, found bool, err error)
+	// ServeFacts reads the first layer the row of an image manifest records whose media type is one of mediaTypes and whether the
+	// manifest waits for its layers; zero for one that is not recorded. The format asks it for the foreign media types before it serves,
+	// copies or restores a stored manifest (R-OCI-056, Q-OCI-346). With a transaction it reads in it.
+	ServeFacts(ctx context.Context, tx formats.Tx, repoID int64, name string, digest [32]byte, mediaTypes []string) (rows.ServeFacts, error)
+	// WaitingLayers reads the digests of the layers a manifest waits for (rows.Manifest.LayersUnread), in its order; none for a manifest
+	// that does not wait.
+	WaitingLayers(ctx context.Context, repoID int64, name string, digest [32]byte) ([]string, error)
+	// SettleLayers records what the layers of a waiting manifest say: an attachment, or an artifact and an image (R-SIG-063). One that does
+	// not wait keeps what it is.
+	SettleLayers(ctx context.Context, repoID int64, name string, digest [32]byte, attachment bool) error
 	// References lists what a manifest names. With a transaction it reads in it.
 	References(ctx context.Context, tx formats.Tx, repoID int64, name string, manifest [32]byte) ([]rows.Reference, error)
 	// ReferencedBy lists the manifests of the name that name target, those in the trash can included: the check of a deletion that
@@ -85,7 +91,7 @@ type Store interface {
 	ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error)
 	// QueueBlobReads queues, in the transaction that commits a blob, the job oci-describe of every manifest of the name that names the
 	// blob as an image's or a chart's configuration not read yet (R-OCI-040, R-OCI-042, Q-OCI-271), or as a chart's content layer whose
-	// README and values are not read yet (Q-OCI-348); a blob no such manifest waits for queues nothing.
+	// README and values are not read yet (Q-OCI-348), or as a layer whose bytes decide what it is (R-SIG-063); a blob no such manifest waits for queues nothing.
 	QueueBlobReads(ctx context.Context, tx formats.Tx, repoID int64, name string, blob [32]byte) error
 	// TagSizes reads, for the tags with the given version ids, what the size of the image each points at is made of: the content
 	// size of its manifest and, for an index, its children and the ones the repository holds (R-OCI-031, Q-OCI-221). One read for

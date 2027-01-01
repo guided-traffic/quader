@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"io/fs"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -138,6 +139,63 @@ func TestOCIMigrations(t *testing.T) {
 		mustExec(t, admin, "DELETE FROM quader.repositories WHERE id = $1", repo)
 		if n := f.count("oci_manifests", "repo_id = $1", repo); n != 0 {
 			t.Errorf("%d manifests of a deleted repository", n)
+		}
+	})
+
+	// The rows the step finds as attachments: one under an image's config is an image then, which waits where its layers can be read.
+	t.Run("R-SIG-063 a stored attachment under an image's config is an image until its layers are read", func(t *testing.T) {
+		f := f.at(t)
+		repo := f.repo("oci-layers", "oci", "local")
+		steps, err := postgres.EmbeddedSteps()
+		if err != nil {
+			t.Fatal(err)
+		}
+		update := ""
+		for _, s := range steps {
+			if strings.HasSuffix(s.Name, "_oci_layers_unread") {
+				update = regexp.MustCompile(`(?s)UPDATE oci_manifests m.*?;\n\n`).FindString(s.SQL)
+			}
+		}
+		if update == "" {
+			t.Fatal("the step that lets the stored attachments wait for their layers holds no update")
+		}
+		const (
+			image, index = "application/vnd.oci.image.manifest.v1+json", "application/vnd.oci.image.index.v1+json"
+			imageConfig  = "application/vnd.oci.image.config.v1+json"
+			signature    = "application/vnd.dev.cosign.artifact.sig.v1+json"
+			was          = "attachment true, image false, waits false"
+			waits        = "attachment false, image true, waits true"
+			settled      = "attachment false, image true, waits false"
+		)
+		rows := []struct {
+			name, mediaType, config string
+			layers, more            int
+			want                    string
+		}{
+			{"one-layer", image, imageConfig, 1, 0, waits},
+			{"docker-config", image, "Application/vnd.docker.container.image.v1+json; a=b", 1, 0, waits},
+			{"most-layers", image, imageConfig, 128, 0, waits},
+			{"more-layers", image, imageConfig, 129, 0, settled},
+			{"layers-not-kept", image, imageConfig, 1, 1, settled},
+			{"no-layer", image, imageConfig, 0, 0, settled},
+			{"signature-config", image, signature, 1, 0, was},
+			{"index", index, "", 0, 0, was},
+		}
+		for i, r := range rows {
+			mustExec(t, admin, `INSERT INTO quader.oci_manifests (repo_id, name, digest, media_type, size, attachment, blobs)
+				VALUES ($1, $2, decode(lpad(to_hex($3::int), 64, '0'), 'hex'), $4, 1, true,
+				        CASE WHEN $5::text <> '' THEN jsonb_build_object('config', jsonb_build_object('mediaType', $5::text), 'more', $7::int,
+				             'layers', (SELECT COALESCE(jsonb_agg(jsonb_build_object('digest', n)), '[]'::jsonb) FROM generate_series(1, $6::int) AS n)) END)`,
+				repo, r.name, i+1, r.mediaType, r.config, r.layers, r.more)
+		}
+		mustExec(t, admin, "SET search_path TO "+schemaName)
+		defer mustExec(t, admin, "RESET search_path")
+		mustExec(t, admin, update)
+		for _, r := range rows {
+			if got := scalar[string](t, admin, `SELECT 'attachment ' || attachment || ', image ' || image || ', waits ' || layers_unread
+				FROM quader.oci_manifests WHERE repo_id = $1 AND name = $2`, repo, r.name); got != r.want {
+				t.Errorf("%s: %s, want %s", r.name, got, r.want)
+			}
 		}
 	})
 

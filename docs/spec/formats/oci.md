@@ -449,7 +449,9 @@ ALTER TABLE remote_cache_entries ADD COLUMN media_type text CHECK (length(media_
   [Q-SIG-82](../signatures.md#q-sig-82--oci-the-gate-is-on-manifests-an-index-covers-its-children-and-an-attachment-is-known-by-its-content)):
   `oci_manifests.attachment boolean NOT NULL DEFAULT false`, set by the hook that records a manifest when every layer has a media type of
   R-SIG-023 (its config and `artifactType` as R-SIG-063's table says), or for an index whose every entry is such a manifest's descriptor
-  with an `artifactType` of R-SIG-023 and no platform. A repository's signature gate passes such a manifest and judges every other manifest
+  with an `artifactType` of R-SIG-023 and no platform. Under an image's config its layers are read first;
+  `oci_manifests.layers_unread boolean NOT NULL DEFAULT false` marks a manifest whose layers are not
+  ([Q-SIG-96210](../signatures.md#q-sig-96210--under-an-images-config-the-bytes-of-the-layers-tell-an-attachment)). A repository's signature gate passes such a manifest and judges every other manifest
   as an artifact, by its own signatures and those of the indexes of the name that list it; a tag's name decides nothing. Beside it,
   `oci_manifests.image` says the manifest is a container image the image scanning scans
   ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-033).
@@ -2620,7 +2622,7 @@ Priority: **P2** · Covers: PKG-DOCKER-036
 
 Status: **Built** (OC-1; refusal since LO-120, 2026-12-15): `Descriptor.Foreign` and `ForeignLayerError` of
 [manifest.go](../../../internal/formats/oci/manifest/manifest.go), read by `Parse`; the stored side in
-[foreign.go](../../../internal/formats/oci/foreign.go) (`LayerOfTypes` of the data port). No code path of the format requests a
+[foreign.go](../../../internal/formats/oci/foreign.go) (`ServeFacts` of the data port). No code path of the format requests a
 descriptor's `urls`.
 
 By the owner's rule (2026-12-15): no client is sent to an address outside Quader; a download is answered from what Quader holds.
@@ -6518,7 +6520,7 @@ cleanup job.
 | (b) Parse the stored manifest at each serve | Sees every descriptor | Reads the manifest's bytes from the object store before every answer |
 | (c) Mark the rows by a migration | One read | A migration and a job the brief rules out; a restore from an older backup would bring unmarked rows back |
 
-**Choice:** (a), query `OCIManifestLayerOfTypes` over `oci_manifests.blobs`. A local pull costs no statement more (the second item
+**Choice:** (a), query `OCIServeFacts` over `oci_manifests.blobs`. A local pull costs no statement more (the second item
 lookup of the serve was folded into the first); a remote's pull and each copied or restored manifest one more.
 
 - **Pull:** local 400, a remote's cache 502, a virtual repository answers what its member answers.

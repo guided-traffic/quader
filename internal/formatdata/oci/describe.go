@@ -21,8 +21,9 @@ import (
 // The description of a stored manifest (formats/oci.md R-OCI-040, R-OCI-042, Q-OCI-271, Q-OCI-348): the job oci-describe reads a
 // configuration that is not read yet and whose blob the repository holds, and a Helm chart's content layer whose README and values are
 // not read yet and which the repository holds, and records what the readers read with the manifest's row. Of a build cache's config that is
-// not read yet it records only whether it is a cache's, which decides whether the manifest is an image to scan (Q-OCI-5740). It reads only what the
-// repository holds, never an upstream: a remote's manifest is stored before its blobs, and a mirror's download and a download ahead store
+// not read yet it records only whether it is a cache's, which decides whether the manifest is an image to scan (Q-OCI-5740), and of the
+// layers a manifest waits for only whether one begins as an archive, which decides whether it is an attachment (signatures.md R-SIG-063). It
+// reads only what the repository holds, never an upstream: a remote's manifest is stored before its blobs, and a mirror's download and a download ahead store
 // them without a client's fetch.
 //
 // The commit of a blob queues it for the manifests that wait for it (QueueBlobReads), the commit of a manifest whose blobs are stored
@@ -111,7 +112,8 @@ func readsConfig(t q.OCIDescribeTargetRow) bool {
 }
 
 // Describe describes one stored manifest of an image name (R-OCI-040, R-OCI-042): its configuration and a chart's README and values, read
-// from the repository's own items, each while its row lacks it, and the build cache's config the row waits for. A blob store that fails is an error, and the job tries again; content
+// from the repository's own items, each while its row lacks it, and the build cache's config or the layers the row waits for. A blob store
+// that fails is an error, and the job tries again; content
 // the reader refuses is recorded as such and not read again.
 func (s *Store) Describe(ctx context.Context, repoID int64, name string, digest [32]byte) error {
 	if s.o.Blobs == nil {
@@ -144,7 +146,54 @@ func (s *Store) Describe(ctx context.Context, repoID int64, name string, digest 
 			return describeErr(err)
 		}
 	}
+	if t.LayersUnread {
+		if err := s.describeLayers(ctx, repoID, name, digest); err != nil {
+			return describeErr(err)
+		}
+	}
 	return nil
+}
+
+// describeLayers reads the heads of the layers a manifest waits for and ends its wait: an attachment when none begins as an archive, an
+// artifact and an image when one does or is empty (R-SIG-063). It reads on past a layer the repository lacks; while it lacks one and no
+// stored one is an archive, the manifest waits on.
+func (s *Store) describeLayers(ctx context.Context, repoID int64, name string, digest [32]byte) error {
+	var layers []q.OCIWaitingLayersRow
+	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
+		layers, err = qs.OCIWaitingLayers(ctx, q.OCIWaitingLayersParams{RepoID: repoID, Name: name, Digest: digest[:]})
+		return err
+	}); err != nil || len(layers) == 0 {
+		return err
+	}
+	var failed error
+	read := manifest.ReadLayers(len(layers), func(i int) ([]byte, bool) {
+		b, held, err := s.layerHead(ctx, layers[i])
+		if failed == nil {
+			failed = err
+		}
+		return b, held && err == nil
+	})
+	if read == manifest.LayersUnread {
+		return failed
+	}
+	return s.SettleLayers(ctx, repoID, name, digest, read == manifest.LayersDocuments)
+}
+
+// layerHead reads the first bytes of a layer, and no more of it from the store; held is false for one the repository does not hold.
+func (s *Store) layerHead(ctx context.Context, l q.OCIWaitingLayersRow) (b []byte, held bool, err error) {
+	d, ok := manifest.ParseDigest(l.Digest)
+	if !ok || l.Size < 0 {
+		return nil, false, nil
+	}
+	if l.Size == 0 {
+		return nil, true, nil
+	}
+	r, err := s.o.Blobs.OpenRange(ctx, d, l.Size, 0, min(l.Size, manifest.LayerHeadBytes))
+	if err != nil {
+		return nil, true, err
+	}
+	b, err = manifest.ReadLayerHead(r)
+	return b, true, err
 }
 
 // readsCacheConfig says whether the job reads a build cache's config: one the manifest waits for and the repository holds.

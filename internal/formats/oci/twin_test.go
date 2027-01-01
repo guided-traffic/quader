@@ -140,7 +140,11 @@ func (t *twin) PutManifest(_ context.Context, tx formats.Tx, in rows.ManifestInp
 	k := mkey{in.RepoID, in.Name, in.Digest}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if _, ok := t.manifests[k]; ok {
+	if m, ok := t.manifests[k]; ok {
+		if m.LayersUnread && !in.LayersUnread {
+			m.Attachment, m.Image, m.LayersUnread = in.Attachment, in.Image, false
+			t.manifests[k] = m
+		}
 		return nil
 	}
 	stored := in.Manifest
@@ -186,23 +190,55 @@ func (t *twin) Manifest(_ context.Context, repo int64, name string, d [32]byte) 
 	return m, ok, nil
 }
 
-// LayerOfTypes reads the layers of the row's blobs, as the port's statement does.
-func (t *twin) LayerOfTypes(_ context.Context, _ formats.Tx, repo int64, name string, d [32]byte, mediaTypes []string) (rows.BlobDescriptor, bool, error) {
-	t.note("LayerOfTypes")
+// ServeFacts reads the layers of the row's blobs, as the port's statement does.
+func (t *twin) ServeFacts(_ context.Context, _ formats.Tx, repo int64, name string, d [32]byte, mediaTypes []string) (rows.ServeFacts, error) {
+	t.note("ServeFacts")
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	var ib rows.ImageBlobs
-	if m, ok := t.manifests[mkey{repo, name, d}]; !ok || len(m.Blobs) == 0 || json.Unmarshal(m.Blobs, &ib) != nil {
-		return rows.BlobDescriptor{}, false, nil
-	}
-	for _, l := range ib.Layers {
-		for _, mt := range mediaTypes {
-			if l.MediaType == mt {
-				return rows.BlobDescriptor{Digest: l.Digest, MediaType: l.MediaType}, true, nil
-			}
+	m := t.manifests[mkey{repo, name, d}]
+	out := rows.ServeFacts{LayersUnread: m.LayersUnread}
+	for _, l := range layersOf(m) {
+		if out.Layer == nil && slices.Contains(mediaTypes, l.MediaType) {
+			out.Layer = &rows.BlobDescriptor{Digest: l.Digest, MediaType: l.MediaType}
 		}
 	}
-	return rows.BlobDescriptor{}, false, nil
+	return out, nil
+}
+
+// layersOf are the layers a row keeps.
+func layersOf(m rows.Manifest) []rows.BlobDescriptor {
+	var ib rows.ImageBlobs
+	if len(m.Blobs) == 0 || json.Unmarshal(m.Blobs, &ib) != nil {
+		return nil
+	}
+	return ib.Layers
+}
+
+func (t *twin) WaitingLayers(_ context.Context, repo int64, name string, d [32]byte) ([]string, error) {
+	t.note("WaitingLayers")
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	m := t.manifests[mkey{repo, name, d}]
+	if !m.LayersUnread {
+		return nil, nil
+	}
+	var out []string
+	for _, l := range layersOf(m) {
+		out = append(out, l.Digest)
+	}
+	return out, nil
+}
+
+func (t *twin) SettleLayers(_ context.Context, repo int64, name string, d [32]byte, attachment bool) error {
+	t.note("SettleLayers")
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := mkey{repo, name, d}
+	if m, ok := t.manifests[k]; ok && m.LayersUnread {
+		m.Attachment, m.Image, m.LayersUnread = attachment, !attachment, false
+		t.manifests[k] = m
+	}
+	return nil
 }
 
 func (t *twin) References(_ context.Context, _ formats.Tx, repo int64, name string, d [32]byte) ([]rows.Reference, error) {

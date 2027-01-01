@@ -10,7 +10,7 @@ import (
 // What Quader's receipt attestation of an image is about (signatures.md R-SIG-044, R-SIG-051, Q-SIG-181): every top-level manifest or
 // index, one a tag names or one pulled by digest that no stored index of the name lists, stored by a push or a remote's fill. A platform
 // manifest an index lists is not attested of its own (the index's attestation commits to its digest), and neither is a carrier of
-// signatures, attestations or SBOMs (oci_manifests.attachment, R-SIG-063), a layer, a config, a tag item or the tags list. The judgement
+// signatures, attestations or SBOMs (oci_manifests.attachment, R-SIG-063) or a manifest that waits for its layers to say so, a layer, a config, a tag item or the tags list. The judgement
 // is made when the job signs, so that an index pushed after its children takes them out (Q-SIG-181). The statement names the image, the
 // manifest's media type, and the verdicts of the blobs the image consists of.
 
@@ -48,7 +48,7 @@ func (signatureAdapter) AttestationSubjects(ctx context.Context, h formats.Host,
 	}
 	for n, k := range keys {
 		f, ok := facts[k]
-		if !ok || f.Attachment || len(f.Indexes) > 0 {
+		if !ok || f.Attachment || f.LayersUnread || len(f.Indexes) > 0 {
 			continue
 		}
 		m, found, err := st.Manifest(ctx, repo.ID, k.Name, k.Digest)

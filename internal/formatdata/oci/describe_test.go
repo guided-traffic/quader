@@ -2,6 +2,10 @@ package oci
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"io"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
@@ -58,6 +62,34 @@ func TestR_OCI_042_TheDescriptionReadsAStoredChartsContentLayer(t *testing.T) {
 	} {
 		if got := readsChart(c.row); got != c.want {
 			t.Errorf("%s: reads %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+// rangedBlobs answers a ranged open alone and notes what was asked for.
+type rangedBlobs struct{ size, off, n int64 }
+
+func (*rangedBlobs) Open(context.Context, [32]byte, int64) (io.ReadCloser, error) {
+	return nil, errors.New("a whole blob was opened")
+}
+
+func (b *rangedBlobs) OpenRange(_ context.Context, _ [32]byte, size, off, n int64) (io.ReadCloser, error) {
+	b.size, b.off, b.n = size, off, n
+	return io.NopCloser(bytes.NewReader(make([]byte, n))), nil
+}
+
+// TestR_SIG_063_TheJobReadsTheFirstBytesOfALayer: the job oci-describe asks the store for a layer's first 512 bytes, for all of a shorter
+// one, and for nothing of an empty one or one the repository lacks. Unit, microseconds.
+func TestR_SIG_063_TheJobReadsTheFirstBytesOfALayer(t *testing.T) {
+	for size, want := range map[int64]int64{1 << 30: manifest.LayerHeadBytes, 90: 90, 0: 0, -1: 0} {
+		blobs := &rangedBlobs{}
+		s := &Store{o: Options{Blobs: blobs}}
+		b, held, err := s.layerHead(t.Context(), q.OCIWaitingLayersRow{Digest: "sha256:" + strings.Repeat("ab", 32), Size: size})
+		if err != nil || held != (size >= 0) || int64(len(b)) != want {
+			t.Errorf("a layer of %d bytes: %d read, held %v, %v; want %d", size, len(b), held, err, want)
+		}
+		if blobs.n != want || blobs.off != 0 || want > 0 && blobs.size != size {
+			t.Errorf("a layer of %d bytes: asked for %d bytes from %d of %d, want the first %d", size, blobs.n, blobs.off, blobs.size, want)
 		}
 	}
 }

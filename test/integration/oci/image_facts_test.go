@@ -139,8 +139,9 @@ func TestR_OCI_040_AnImagesFactsStandOnItsPageForWhoMayReadItsConfig(t *testing.
 // job oci-describe that ended after its attempts) shows no configuration; the task describe, which a worker queues when it starts,
 // queues the job oci-describe for it, which reads the stored configuration and completes the row without a client's request (R-OCI-040,
 // Q-OCI-271); a run over the described store queues nothing. Each run is followed through its states until it succeeds, so a loaded
-// host waits while the maintenance queue's one slot is taken and a run that errs fails at once (testenv.Stack.WaitJob). One web replica
-// and one worker, one push of a few bytes; about 3 s.
+// host waits while the maintenance queue's one slot is taken and a run that errs fails at once (testenv.Stack.WaitJob). The same run
+// settles a signature manifest whose stored layers were not read (R-SIG-063). One web replica and one worker, two pushes of a few bytes;
+// about 3 s.
 func TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds(t *testing.T) {
 	p := newProto(t, protoOptions{replicas: 1})
 	cfg := []byte(`{"architecture":"amd64","os":"linux","config":{"Env":["MODE=old"],"Labels":{"org.opencontainers.image.title":"old"}}}`)
@@ -154,6 +155,22 @@ func TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds
 	want(t, p.pushImage(p.as("admin"), repoLocal, "facts/old", "1.0", img), http.StatusCreated, "")
 	// The row as a configuration the job did not read leaves it.
 	p.st.Exec(`UPDATE oci_manifests SET config_facts = NULL WHERE name = 'facts/old'`)
+
+	// A signature manifest whose stored layers were not read.
+	payload := []byte(`{"critical":{"type":"cosign container image signature"},"optional":null}`)
+	m, _ = json.Marshal(map[string]any{
+		"schemaVersion": 2, "mediaType": manifestType,
+		"config": map[string]any{"mediaType": "application/vnd.oci.image.config.v1+json", "digest": digestOf([]byte(`{}`)), "size": 2},
+		"layers": []any{map[string]any{"mediaType": "application/vnd.dev.cosign.simplesigning.v1+json", "digest": digestOf(payload), "size": len(payload)}},
+	})
+	want(t, p.pushImage(p.as("admin"), repoLocal, "facts/signature", "1.0", image{config: []byte(`{}`), layers: [][]byte{payload}, manifest: m}), http.StatusCreated, "")
+	attachment := func() string {
+		return p.st.Text(`SELECT format('%s %s %s', attachment, image, layers_unread) FROM oci_manifests WHERE name = 'facts/signature'`)
+	}
+	if got := attachment(); got != "t f f" {
+		t.Fatalf("the pushed signature manifest is %q as attachment, image, unread, want an attachment", got)
+	}
+	p.st.Exec(`UPDATE oci_manifests SET attachment = false, image = true, layers_unread = true WHERE name = 'facts/signature'`)
 
 	id := view.ID("oci", "facts/old")
 	metadata := func() map[string]any {
@@ -171,10 +188,13 @@ func TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds
 
 	// The worker's start queues the run of describe (one row: the kind coalesces), which queues oci-describe for the row.
 	p.st.Start(t, testenv.ReplicaOptions{Name: "worker", Role: "worker"})
-	if queued := describeRun(t, p.st, p.st.Text(`SELECT id::text FROM job WHERE kind = 'describe' ORDER BY created_at LIMIT 1`)); queued != 1 {
-		t.Fatalf("the run at the worker's start queued %d jobs oci-describe, want 1 for the configuration left unread", queued)
+	if queued := describeRun(t, p.st, p.st.Text(`SELECT id::text FROM job WHERE kind = 'describe' ORDER BY created_at LIMIT 1`)); queued != 2 {
+		t.Fatalf("the run at the worker's start queued %d jobs oci-describe, want 2: the configuration and the layers left unread", queued)
 	}
 	p.st.WaitJobsOfKind(t, "oci-describe")
+	if got := attachment(); got != "t f f" {
+		t.Errorf("the signature manifest is %q as attachment, image, unread after the run, want an attachment", got)
+	}
 	configs, _ = metadata()["configs"].(map[string]any)
 	c, _ := configs[img.digest()].(map[string]any)
 	image, _ := c["image"].(map[string]any)

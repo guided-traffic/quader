@@ -106,6 +106,10 @@ func heldDigest(ctx context.Context, rq *formats.Request, name string, sum [32]b
 				return missing(err, errManifestUnknown)
 			}
 		}
+		// What was stored just now may wait for its layers, whose bytes say whether it is an image (R-SIG-063).
+		if _, err := settleLayers(ctx, name, sum); err != nil {
+			return err
+		}
 		if refusal = refuseBlockedImage(ctx, rq, name, sum); refusal == nil {
 			return nil
 		}
