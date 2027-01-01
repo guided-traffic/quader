@@ -50,3 +50,6 @@ output-options:
     # quader_default_theme, the installation's theme (api-and-ui.md R-UI-294).
     - getSystemTheme
     - putSystemTheme
+    # quader_release_check, the switch of the check for newer versions (operations-and-observability.md R-OPS-1080).
+    - getReleaseCheck
+    - putReleaseCheck

@@ -2,9 +2,9 @@
 
 Status: built (TFP-3 to TFP-8): the provider, its client and the shared rules of every resource; `quader_project`,
 `quader_project_member`, `quader_repository` with its generated format blocks and write-only password, `quader_project_policy`,
-`quader_project_ci_mapping` and `quader_ci_mapping`; the data sources `quader_project`, `quader_repository`,
-`quader_repository_defaults`, `quader_ci_issuer`, `quader_ci_pick` and `quader_format`; the release and the generated documentation
-(below); the module `quader-project` with its release archive and the provisioning snippet; and the marker of what a pipeline writes
+`quader_project_ci_mapping`, `quader_ci_mapping`, `quader_default_theme` and `quader_release_check`; the data sources
+`quader_project`, `quader_repository`, `quader_repository_defaults`, `quader_ci_issuer`, `quader_ci_pick` and `quader_format`; the
+release and the generated documentation (below); the module `quader-project` with its release archive and the provisioning snippet; and the marker of what a pipeline writes
 (below). Requirements: [terraform-provider.md](../spec/terraform-provider.md).
 
 ## What to have in your head first
@@ -38,7 +38,7 @@ flowchart LR
 | [api.go](../../internal/tfprovider/api.go) | `api`, `newAPI` (TLS from `ca_file`, no redirect followed), `Do` with the retries, `Quader-Authz-Min-Epoch` and the one resend after `authz_epoch_unknown` (Q-TFP-13), `resent` (the answer is one to a repeated request), `retryAfter`, `backoffFor` (Q-TFP-14); `prepare` sets `Quader-Managed-By: terraform` on every request (R-TFP-013) |
 | [rules.go](../../internal/tfprovider/rules.go) | `newIdempotencyKey`, `setETag` and `etagOf` (private state, Q-TFP-16), `gone` (a refresh's 404), `waitJob` (a 202's job) |
 | [diag.go](../../internal/tfprovider/diag.go) | `diagnose`: a problem to diagnostics; `attrs` maps a pointer of `errors[]` to an attribute path; the 401, the 403 `ci_token_restricted`, the 412 with `currentEtag`, the 409 of a value the Helm values declare; `answer.own`: a 412 that may answer the provider's own repeat (Q-TFP-7810) |
-| [marker.go](../../internal/tfprovider/marker.go) | `managed_by_pipeline` of every resource (Q-TFP-7800): `marks` (the answer's header), `planMarker`, `writesMarker`, `markedAfter` |
+| [marker.go](../../internal/tfprovider/marker.go) | `managed_by_pipeline` of every resource whose object the server marks, so of all but `quader_release_check` (Q-TFP-7800): `marks` (the answer's header), `planMarker`, `writesMarker`, `markedAfter` |
 | [project.go](../../internal/tfprovider/project.go) | `quader_project`: replace with `If-Match`, then `/visibility` with the new ETag |
 | [project_data.go](../../internal/tfprovider/project_data.go) | data source `quader_project` |
 | [member.go](../../internal/tfprovider/member.go), [members.go](../../internal/tfprovider/members.go) | `quader_project_member`; the member list read once per project and run, every page of it, forgotten by a write |
@@ -48,6 +48,7 @@ flowchart LR
 | [policy.go](../../internal/tfprovider/policy.go) | `quader_project_policy`: create, merge patch of the description, the resource set and the entries, import `<project>/<name>`; `expandActions`, the server's presets; `mapping_entries`, the `read` entries the saves of CI mappings wrote, which `mappingsKept` keeps in a write (Q-TFP-17370) |
 | [ci_mapping.go](../../internal/tfprovider/ci_mapping.go) | `quader_project_ci_mapping` and `quader_ci_mapping`, one type with `project` set or not: `mappingSchema`, the five operations of either tier, replace with `If-Match`, import `<project>/<issuer>/<name>` or `<issuer>/<name>`; `matchForm`, `conditionValidator` |
 | [theme.go](../../internal/tfprovider/theme.go) | `quader_default_theme`, the installation's theme (api-and-ui.md R-UI-294): `PUT`, then `GET /api/v1/system/theme`; the import ID `default_theme`; a destroy only forgets it; a theme the Helm values declare answers the values' 409 |
+| [release_check.go](../../internal/tfprovider/release_check.go) | `quader_release_check`, the daily look for a newer version (operations-and-observability.md R-OPS-1080): `PUT`, then `GET /api/v1/system/release-check`; the import ID `release_check`; a destroy only forgets it; the values' 409 is an error at `enabled` (`wholeValue` of [diag.go](../../internal/tfprovider/diag.go)); what the check found is no attribute (Q-TFP-30630) |
 | [ci_issuer_data.go](../../internal/tfprovider/ci_issuer_data.go) | data source `quader_ci_issuer` |
 | [ci_pick_data.go](../../internal/tfprovider/ci_pick_data.go) | data source `quader_ci_pick`: `conditions:from-pick` of the project's route with `project`, else the system's; `match` in the server's form |
 | [format_data.go](../../internal/tfprovider/format_data.go) | data source `quader_format`: one format of `GET /api/v1/formats` (public, Q-AUTHZ-450) |

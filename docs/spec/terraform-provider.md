@@ -76,6 +76,7 @@ member its create and its replace take, so a refresh finds drift and an import f
 | `quader_policy`, `quader_role_binding` | global policies, role bindings | read gives every input | a role binding is never written by a CI token (Q-AUTHZ-446) | later, static token only for bindings |
 | `quader_ci_issuer` | CI issuers | read gives every input but the request flag `validate` | usually declared in the values; never written by a CI token (Q-AUTHZ-446) | later, static token only |
 | `quader_default_theme` | `GET\|PUT /api/v1/system/theme` ([api-and-ui.md](api-and-ui.md) R-UI-294) | one value; read gives every input; `PUT` sets it and is idempotent; `409 managed_by_config` while the values declare it | an ETag (the last write wins, as in the admin area) | first |
+| `quader_release_check` | `GET\|PUT /api/v1/system/release-check` ([operations-and-observability.md](operations-and-observability.md) R-OPS-1080) | one value, `enabled`; read gives it; `PUT` sets it and is idempotent; `409 managed_by_config` while the values declare it | an ETag (the last write wins, as in the admin area) | first |
 | limits, quotas, exposure rules, endpoints, webhooks, the other instance settings, delivery rules, signature anchors, well-known repositories | their pages | mostly ETag and full reads | delivery rules and signature anchors have no read of one item and no ETag | later |
 
 ## Configuration as code
@@ -230,7 +231,7 @@ flowchart LR
 
 | Rule | Behaviour |
 |---|---|
-| Identity | each resource's `id` is its import ID: `<projectKey>`, `<projectKey>/<repoKey>`, `<projectKey>/<principalRef>`, `<projectKey>/<name>` for a project policy, `<projectKey>/<issuer>/<name>` for a project CI mapping, `<issuer>/<name>` for a system CI mapping, `default_theme` for the installation's theme; `terraform import` and an `import` block take it |
+| Identity | each resource's `id` is its import ID: `<projectKey>`, `<projectKey>/<repoKey>`, `<projectKey>/<principalRef>`, `<projectKey>/<name>` for a project policy, `<projectKey>/<issuer>/<name>` for a project CI mapping, `<issuer>/<name>` for a system CI mapping, `default_theme` for the installation's theme, `release_check` for the check for newer versions; `terraform import` and an `import` block take it |
 | Create | sends `Idempotency-Key`, a UUID kept for the retries of that one create, so a retry after a lost answer creates one resource (R-API-014); an answer without an ETag is followed by one read |
 | Update | a merge patch of the changed attributes, or the resource's replace where it has no patch, with the ETag of the last read as `If-Match` (R-API-012), kept in private state ([Q-TFP-6](#q-tfp-6--updates-are-merge-patches-of-what-changed-guarded-by-the-etag-of-the-last-read)); without a kept ETag nothing is sent ([Q-TFP-16](#q-tfp-16--an-update-without-a-kept-etag-is-not-sent)) |
 | `412` | the diagnostic "changed outside Terraform since the last refresh; run plan again" with `currentEtag`; no retry. After a request the provider itself repeated, the object is read again: as planned, the update succeeded; otherwise the diagnostic ([Q-TFP-7810](#q-tfp-7810--a-412-after-the-providers-own-repeat-is-a-success-when-the-object-is-as-planned)) |
@@ -1353,6 +1354,27 @@ API's `null` means the system's bound and no limit. Terraform cannot tell a `nul
 
 **Applied in the spec:** R-TFP-007. Code: `zeroIsNull` of [fields.go](../../internal/tfprovider/fields.go). Tests:
 `TestR_TFP_007_ZeroIsTheLimitsNull`, `TestR_TFP_007_ANullWithoutADefaultNeedsItsSentence`, area `tfprovider`.
+
+### Q-TFP-30630 · The check for newer versions is a resource with its switch alone
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-TFRELEASECHECK-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: `GET /api/v1/system/release-check` answers the switch and, beside it, what the last check found (R-OPS-1080). The installation has
+one such switch, which has a value from the first start on.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `quader_release_check` with `enabled` alone; a destroy only forgets it; a declared switch is an error at `enabled` (chosen) | the code holds what a person decides | a plan changes only when the switch does; the same form as `quader_default_theme` | the newest version is not at hand in the code |
+| (b) The versions found as computed attributes too | an output can show them | one request answers both | they change without anybody's plan, so a refresh shows a difference nobody made |
+| (c) A destroy turns the check on again, the value of an installation nobody set | the code leaves no trace | | removing a line of code would start requests to the internet |
+
+**Choice:** (a). Turning something on is an act that stands in the code, never the side effect of a removal. Who wants the versions reads the
+dashboard or the API.
+
+**Applied in the spec:** R-OPS-1080 and [What a pipeline provisions](#what-a-pipeline-provisions). Code:
+[release_check.go](../../internal/tfprovider/release_check.go). Tests: `TestR_OPS_1080_TheProviderSetsTheReleaseCheck`,
+`TestR_OPS_1080_TerraformTurnsTheReleaseCheck` (`tfprovider`).
 
 ## What this does not cover
 

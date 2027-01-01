@@ -21,6 +21,10 @@ func valuesCodes() []string {
 // attrs maps the JSON pointer of a problem's errors[] entry, a member of the request body, to the resource's attribute.
 type attrs map[string]path.Path
 
+// wholeValue is the JSON pointer of the whole body: the attribute under it gets the 409 of a value the Helm values declare, where a
+// resource is one value.
+const wholeValue = ""
+
 // answer is what a diagnostic is made of: the operation, the status and the body of the server's answer.
 type answer struct {
 	op     string // what the provider did, for example "create the project web"
@@ -93,9 +97,14 @@ func diagnose(diags *diag.Diagnostics, a answer, fields attrs) {
 		diags.AddError("Local packages would shadow names; confirm them with confirm_shadowing", shadowing(a))
 		return
 	case a.status == http.StatusConflict && slices.Contains(valuesCodes(), p.Code):
-		diags.AddError("Declared in the installation's Helm values",
-			fmt.Sprintf("Quader refused to %s (%s): the Helm values declare it, and what they declare is changed there, not by Terraform. %s",
-				a.op, p.Code, detail))
+		const title = "Declared in the installation's Helm values"
+		text := fmt.Sprintf("Quader refused to %s (%s): the Helm values declare it, and what they declare is changed there, not by Terraform. %s",
+			a.op, p.Code, detail)
+		if at, ok := fields[wholeValue]; ok {
+			diags.AddAttributeError(at, title, text)
+			return
+		}
+		diags.AddError(title, text)
 		return
 	}
 	summary := fmt.Sprintf("%s (%s)", p.Title, p.Code)

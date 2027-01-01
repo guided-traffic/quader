@@ -51,8 +51,9 @@ outbound proxy of the scope **Everything else**, if you have one ([Outbound prox
 
 | Where | How | Then |
 |---|---|---|
-| The chart's values | `config.system.release_check: never` *(example)* | Wins; read-only in the admin area and the API; `daily` keeps it on |
+| The chart's values | `config.system.release_check: never` *(example)* | Wins; read-only in the admin area, the API and Terraform; `daily` keeps it on |
 | **Admin area › Settings › General › Check for newer versions** | **Look for a newer version of Quader once a day**, **Save changes** | Off: nothing is fetched. On: a check runs at once |
+| Terraform | `resource "quader_release_check" "this" { enabled = false }` *(example)* | As the admin area; a change there lasts until the next apply, and destroying the resource leaves the switch as it is |
 
 | The card says | What to do |
 |---|---|

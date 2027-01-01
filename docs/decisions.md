@@ -25289,10 +25289,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TFP
 
-42 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
+43 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
 
 <details>
-<summary>Q-TFP: 42 questions</summary>
+<summary>Q-TFP: 43 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25338,6 +25338,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TFP-7810](spec/terraform-provider.md#q-tfp-7810--a-412-after-the-providers-own-repeat-is-a-success-when-the-object-is-as-planned) | A `412` after the provider's own repeat is a success when the object is as planned | Decided by the development agent on 2026-12-28 | (a) After a `412` to a request the provider had sent before, it reads the object and compares it with the plan | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
 | [Q-TFP-17370](spec/terraform-provider.md#q-tfp-17370--the-entry-a-mapping-writes-into-its-policy-is-no-change-of-the-policys-plan) | The entry a mapping writes into its policy is no change of the policy's plan | Decided by the development agent on 2026-12-31 | (a) The policy's resource leaves an entry of a CI mapping with exactly `read` out of `entries`, shows it in the computed `mapping_entries` and keeps it when it writes | — |
 | [Q-TFP-27900](spec/terraform-provider.md#q-tfp-27900--0-is-the-null-of-a-limit-whose-default-is-a-number) | `0` is the null of a limit whose default is a number | Decided by the development agent on 2026-12-31 | (a) `0` stands for the API's `null` | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
+| [Q-TFP-30630](spec/terraform-provider.md#q-tfp-30630--the-check-for-newer-versions-is-a-resource-with-its-switch-alone) | The check for newer versions is a resource with its switch alone | Decided by the development agent on 2027-01-01 | (a) `quader_release_check` with `enabled` alone; a destroy only forgets it; a declared switch is an error at `enabled` | — |
 
 </details>
 

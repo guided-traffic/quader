@@ -13584,3 +13584,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `goremote` | one read of a version's details in a step that stored it | within the step's 0.46 s | none | none measurable |
 
 With 25 formats the same: only Go has a checksum database.
+
+## 868. What the check for newer versions in the Terraform provider adds (SRF-TFRELEASECHECK-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`), under load [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tfprovider` | `TestR_OPS_1080_TheProviderSetsTheReleaseCheck` | 0.06 s | answers of 0.3 KB | none measurable |
+| Integration, `tfprovider` | `TestR_OPS_1080_TerraformTurnsTheReleaseCheck`: an installation of its own, two applies, an import, a destroy, and an apply at a second replica that is refused | 4.6 s | none stored | the area's leg about 5 s |
+
+With 25 formats the same: the check knows no format.

@@ -243,7 +243,7 @@ a worker reads the public chart repository's index once a day, and the dashboard
 | What is sent | One `GET` with `User-Agent: quader`: no version, no installation ID, no name. The host sees the address the request comes from and when. With tracing on and a propagator configured, the trace headers of every outbound request too |
 | What comes back | Foreign text: at most 8 MiB, its YAML nodes counted before a tree is built, two fields of one chart's entries read by strict forms. No address in it is followed or shown, and nothing is installed |
 | What a forged index can do | Show a wrong newest version. The release notes' link is made by Quader and leads to its own releases |
-| Turn it off | `config.system.release_check: never`, or **Settings › General › Check for newer versions** (`settings:write`, audited as `system.release_check_changed`) |
+| Turn it off | `config.system.release_check: never`, **Settings › General › Check for newer versions** or Terraform's `quader_release_check` (`settings:write`, audited as `system.release_check_changed`) |
 
 ## The contact address for registries that ask
 

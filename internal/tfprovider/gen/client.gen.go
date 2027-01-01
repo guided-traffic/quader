@@ -1164,6 +1164,39 @@ func (e ProjectRole) Valid() bool {
 	}
 }
 
+// Defines values for ReleaseCheckState.
+const (
+	ReleaseCheckStateAhead           ReleaseCheckState = "ahead"
+	ReleaseCheckStateDevelopment     ReleaseCheckState = "development"
+	ReleaseCheckStateFailed          ReleaseCheckState = "failed"
+	ReleaseCheckStateNewest          ReleaseCheckState = "newest"
+	ReleaseCheckStateOff             ReleaseCheckState = "off"
+	ReleaseCheckStatePending         ReleaseCheckState = "pending"
+	ReleaseCheckStateUpdateAvailable ReleaseCheckState = "update_available"
+)
+
+// Valid indicates whether the value is a known member of the ReleaseCheckState enum.
+func (e ReleaseCheckState) Valid() bool {
+	switch e {
+	case ReleaseCheckStateAhead:
+		return true
+	case ReleaseCheckStateDevelopment:
+		return true
+	case ReleaseCheckStateFailed:
+		return true
+	case ReleaseCheckStateNewest:
+		return true
+	case ReleaseCheckStateOff:
+		return true
+	case ReleaseCheckStatePending:
+		return true
+	case ReleaseCheckStateUpdateAvailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RemoteSettingsAuthMode.
 const (
 	RemoteSettingsAuthModeBasic  RemoteSettingsAuthMode = "basic"
@@ -2941,6 +2974,18 @@ type MirrorSettings struct {
 // MirrorSettingsDiscovery How the pass discovers names (R-REPO-051); `auto` tries feed, listing and names in that order.
 type MirrorSettingsDiscovery string
 
+// NewestRelease defines model for NewestRelease.
+type NewestRelease struct {
+	// NotesUrl The address of its release notes, made by Quader from the version; no address is taken from the index.
+	NotesUrl string `json:"notesUrl"`
+
+	// ReleasedAt When the release was published; `null` when the index names no time.
+	ReleasedAt *time.Time `json:"releasedAt"`
+
+	// Version The release tag, `v` and the number.
+	Version string `json:"version"`
+}
+
 // NpmSettings The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document
 // of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember`
 // fails on any difference between the two. A setting that does not apply to the class of the repository
@@ -3425,6 +3470,53 @@ type RegistryPresetChoice struct {
 
 	// Url The upstream URL as R-REPO-024 normalizes it.
 	Url string `json:"url"`
+}
+
+// ReleaseCheck defines model for ReleaseCheck.
+type ReleaseCheck struct {
+	// CheckedAt When the last check ended, successful or not; `null` before the first one and while the check is off.
+	CheckedAt *time.Time `json:"checkedAt"`
+
+	// Declared Set while the configuration declares the switch (`system.release_check`, the Helm value `config.system.release_check`): it is
+	// then read-only, and a `PUT` answers `409 managed_by_config` (R-API-037).
+	Declared bool `json:"declared"`
+
+	// Enabled Whether the daily check runs.
+	Enabled bool `json:"enabled"`
+
+	// HttpStatus The status of the answer while `reason` is `http_status`.
+	HttpStatus *int `json:"httpStatus"`
+
+	// Newest The newest released version the last successful check found; `null` while none did or the check is off.
+	Newest *NewestRelease `json:"newest"`
+
+	// Reason Why the last check failed, `null` when it did not: a reason of a failed connection as in a connection test (R-UI-288:
+	// `egress_denied`, `proxy_unknown`, `name_not_found`, `resolver_timeout`, `resolver_failed`, `connection_refused`,
+	// `unreachable`, `proxy_refused`, `timeout`, `certificate_…`, `proxy_certificate_untrusted`, `tls_failed`,
+	// `source_network_unavailable`, `response_head_too_large`, `request_failed`), `http_status` (the repository answered
+	// `httpStatus`), `too_large` (the index is larger than Quader reads) or `unreadable` (the answer lists no released version).
+	Reason  *string `json:"reason"`
+	Running struct {
+		// BuiltAt The time of the release's commit; `null` for a build that carries none.
+		BuiltAt  *time.Time `json:"builtAt"`
+		Revision string     `json:"revision"`
+
+		// Version The version of the replica that answers, `v` and the number, or `dev`.
+		Version string `json:"version"`
+	} `json:"running"`
+
+	// State `newest`: this version is the newest released one. `update_available`: a newer one is released. `ahead`: this version is
+	// newer than every version the chart repository listed at the last check. `development`: this build is no release.
+	State ReleaseCheckState `json:"state"`
+}
+
+// ReleaseCheckState `newest`: this version is the newest released one. `update_available`: a newer one is released. `ahead`: this version is
+// newer than every version the chart repository listed at the last check. `development`: this build is no release.
+type ReleaseCheckState string
+
+// ReleaseCheckInput defines model for ReleaseCheckInput.
+type ReleaseCheckInput struct {
+	Enabled bool `json:"enabled"`
 }
 
 // RemoteExtraHost defines model for RemoteExtraHost.
@@ -4833,6 +4925,9 @@ type UpdateRepositoryApplicationMergePatchPlusJSONRequestBody UpdateRepositoryAp
 // SetProjectVisibilityJSONRequestBody defines body for SetProjectVisibility for application/json ContentType.
 type SetProjectVisibilityJSONRequestBody = ProjectVisibilityRequest
 
+// PutReleaseCheckJSONRequestBody defines body for PutReleaseCheck for application/json ContentType.
+type PutReleaseCheckJSONRequestBody = ReleaseCheckInput
+
 // PutSystemThemeJSONRequestBody defines body for PutSystemTheme for application/json ContentType.
 type PutSystemThemeJSONRequestBody = ThemeSettingInput
 
@@ -5810,6 +5905,41 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/system/jobs/{id} (the `GetJob` operationId).
 	GetJob(ctx context.Context, id JobId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetReleaseCheck The running and the newest released version
+	//
+	// The version of the replica that answers and the newest released version of Quader, as the last daily look at the public Helm
+	// chart repository found it (R-OPS-1080). `state` says how the two stand, or why nothing is known: `off` (the check is turned
+	// off), `pending` (not looked up yet), `failed` (the last look-up failed for `reason`; the newest version is the one an earlier
+	// look-up found, or `null`). This read asks nobody: it returns what is stored, from PostgreSQL (R-API-052). To look now, run the
+	// task `release-check` (`POST /api/v1/system/tasks/release-check/run`).
+	//
+	// Corresponds with GET /api/v1/system/release-check (the `GetReleaseCheck` operationId).
+	GetReleaseCheck(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutReleaseCheckWithBody Turn the check for newer versions on or off
+	//
+	// Turns the daily look at the public chart repository on or off (R-OPS-1080). Off, Quader fetches nothing for it. Turned on, a
+	// check is queued at once. While the configuration declares the switch (`system.release_check`), the answer is
+	// `409 managed_by_config` and nothing changes (R-API-037). Writes `system.release_check_changed`, and only when the switch
+	// changed. Refused in read-only maintenance mode like every other write.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/system/release-check (the `PutReleaseCheck` operationId).
+	PutReleaseCheckWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutReleaseCheck Turn the check for newer versions on or off
+	//
+	// Turns the daily look at the public chart repository on or off (R-OPS-1080). Off, Quader fetches nothing for it. Turned on, a
+	// check is queued at once. While the configuration declares the switch (`system.release_check`), the answer is
+	// `409 managed_by_config` and nothing changes (R-API-037). Writes `system.release_check_changed`, and only when the switch
+	// changed. Refused in read-only maintenance mode like every other write.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/system/release-check (the `PutReleaseCheck` operationId).
+	PutReleaseCheck(ctx context.Context, body PutReleaseCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSystemTheme The installation's theme
 	//
@@ -6940,6 +7070,71 @@ func (c *Client) SetProjectVisibility(ctx context.Context, projectKey ProjectKey
 // Corresponds with GET /api/v1/system/jobs/{id} (the `GetJob` operationId).
 func (c *Client) GetJob(ctx context.Context, id JobId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetJobRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetReleaseCheck The running and the newest released version
+//
+// The version of the replica that answers and the newest released version of Quader, as the last daily look at the public Helm
+// chart repository found it (R-OPS-1080). `state` says how the two stand, or why nothing is known: `off` (the check is turned
+// off), `pending` (not looked up yet), `failed` (the last look-up failed for `reason`; the newest version is the one an earlier
+// look-up found, or `null`). This read asks nobody: it returns what is stored, from PostgreSQL (R-API-052). To look now, run the
+// task `release-check` (`POST /api/v1/system/tasks/release-check/run`).
+//
+// Corresponds with GET /api/v1/system/release-check (the `GetReleaseCheck` operationId).
+func (c *Client) GetReleaseCheck(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetReleaseCheckRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutReleaseCheckWithBody Turn the check for newer versions on or off
+//
+// Turns the daily look at the public chart repository on or off (R-OPS-1080). Off, Quader fetches nothing for it. Turned on, a
+// check is queued at once. While the configuration declares the switch (`system.release_check`), the answer is
+// `409 managed_by_config` and nothing changes (R-API-037). Writes `system.release_check_changed`, and only when the switch
+// changed. Refused in read-only maintenance mode like every other write.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/system/release-check (the `PutReleaseCheck` operationId).
+func (c *Client) PutReleaseCheckWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutReleaseCheckRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutReleaseCheck Turn the check for newer versions on or off
+//
+// Turns the daily look at the public chart repository on or off (R-OPS-1080). Off, Quader fetches nothing for it. Turned on, a
+// check is queued at once. While the configuration declares the switch (`system.release_check`), the answer is
+// `409 managed_by_config` and nothing changes (R-API-037). Writes `system.release_check_changed`, and only when the switch
+// changed. Refused in read-only maintenance mode like every other write.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/system/release-check (the `PutReleaseCheck` operationId).
+func (c *Client) PutReleaseCheck(ctx context.Context, body PutReleaseCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutReleaseCheckRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8910,6 +9105,73 @@ func NewGetJobRequest(server string, id JobId) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetReleaseCheckRequest constructs an http.Request for the GetReleaseCheck method
+func NewGetReleaseCheckRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/system/release-check")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutReleaseCheckRequest calls the generic PutReleaseCheck builder with application/json body
+func NewPutReleaseCheckRequest(server string, body PutReleaseCheckJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutReleaseCheckRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutReleaseCheckRequestWithBody constructs an http.Request for the PutReleaseCheck method, with any body, and a specified content type
+func NewPutReleaseCheckRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/system/release-check")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetSystemThemeRequest constructs an http.Request for the GetSystemTheme method
 func NewGetSystemThemeRequest(server string) (*http.Request, error) {
 	var err error
@@ -9732,6 +9994,43 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/system/jobs/{id} (the `GetJob` operationId).
 	GetJobWithResponse(ctx context.Context, id JobId, reqEditors ...RequestEditorFn) (*GetJobResponse, error)
+
+	// GetReleaseCheckWithResponse The running and the newest released version
+	//
+	// The version of the replica that answers and the newest released version of Quader, as the last daily look at the public Helm
+	// chart repository found it (R-OPS-1080). `state` says how the two stand, or why nothing is known: `off` (the check is turned
+	// off), `pending` (not looked up yet), `failed` (the last look-up failed for `reason`; the newest version is the one an earlier
+	// look-up found, or `null`). This read asks nobody: it returns what is stored, from PostgreSQL (R-API-052). To look now, run the
+	// task `release-check` (`POST /api/v1/system/tasks/release-check/run`).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/system/release-check (the `GetReleaseCheck` operationId).
+	GetReleaseCheckWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetReleaseCheckResponse, error)
+
+	// PutReleaseCheckWithBodyWithResponse Turn the check for newer versions on or off
+	//
+	// Turns the daily look at the public chart repository on or off (R-OPS-1080). Off, Quader fetches nothing for it. Turned on, a
+	// check is queued at once. While the configuration declares the switch (`system.release_check`), the answer is
+	// `409 managed_by_config` and nothing changes (R-API-037). Writes `system.release_check_changed`, and only when the switch
+	// changed. Refused in read-only maintenance mode like every other write.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/system/release-check (the `PutReleaseCheck` operationId).
+	PutReleaseCheckWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutReleaseCheckResponse, error)
+
+	// PutReleaseCheckWithResponse Turn the check for newer versions on or off
+	//
+	// Turns the daily look at the public chart repository on or off (R-OPS-1080). Off, Quader fetches nothing for it. Turned on, a
+	// check is queued at once. While the configuration declares the switch (`system.release_check`), the answer is
+	// `409 managed_by_config` and nothing changes (R-API-037). Writes `system.release_check_changed`, and only when the switch
+	// changed. Refused in read-only maintenance mode like every other write.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/system/release-check (the `PutReleaseCheck` operationId).
+	PutReleaseCheckWithResponse(ctx context.Context, body PutReleaseCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*PutReleaseCheckResponse, error)
 
 	// GetSystemThemeWithResponse The installation's theme
 	//
@@ -13929,6 +14228,246 @@ func (r GetJobResponse) ContentType() string {
 	return ""
 }
 
+// GetReleaseCheckResponse401Headers the declared response headers of an HTTP 401 response for GetReleaseCheck
+type GetReleaseCheckResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// GetReleaseCheckResponse429Headers the declared response headers of an HTTP 429 response for GetReleaseCheck
+type GetReleaseCheckResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// GetReleaseCheckResponse503Headers the declared response headers of an HTTP 503 response for GetReleaseCheck
+type GetReleaseCheckResponse503Headers struct {
+	RetryAfter *int
+}
+
+type GetReleaseCheckResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ReleaseCheck
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetReleaseCheckResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetReleaseCheckResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetReleaseCheckResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetReleaseCheckResponse) GetJSON200() *ReleaseCheck {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetReleaseCheckResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetReleaseCheckResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GetReleaseCheckResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetReleaseCheckResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetReleaseCheckResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetReleaseCheckResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetReleaseCheckResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetReleaseCheckResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetReleaseCheckResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PutReleaseCheckResponse401Headers the declared response headers of an HTTP 401 response for PutReleaseCheck
+type PutReleaseCheckResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// PutReleaseCheckResponse409Headers the declared response headers of an HTTP 409 response for PutReleaseCheck
+type PutReleaseCheckResponse409Headers struct {
+	RetryAfter *int
+}
+
+// PutReleaseCheckResponse429Headers the declared response headers of an HTTP 429 response for PutReleaseCheck
+type PutReleaseCheckResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// PutReleaseCheckResponse503Headers the declared response headers of an HTTP 503 response for PutReleaseCheck
+type PutReleaseCheckResponse503Headers struct {
+	RetryAfter *int
+}
+
+type PutReleaseCheckResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ReleaseCheck
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *PayloadTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *PutReleaseCheckResponse401Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *PutReleaseCheckResponse409Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *PutReleaseCheckResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *PutReleaseCheckResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutReleaseCheckResponse) GetJSON200() *ReleaseCheck {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutReleaseCheckResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutReleaseCheckResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutReleaseCheckResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PutReleaseCheckResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r PutReleaseCheckResponse) GetApplicationproblemJSON413() *PayloadTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r PutReleaseCheckResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r PutReleaseCheckResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r PutReleaseCheckResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r PutReleaseCheckResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutReleaseCheckResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutReleaseCheckResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutReleaseCheckResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutReleaseCheckResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutReleaseCheckResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetSystemThemeResponse429Headers the declared response headers of an HTTP 429 response for GetSystemTheme
 type GetSystemThemeResponse429Headers struct {
 	RateLimit       *string
@@ -15173,6 +15712,61 @@ func (c *ClientWithResponses) GetJobWithResponse(ctx context.Context, id JobId, 
 		return nil, err
 	}
 	return ParseGetJobResponse(rsp)
+}
+
+// GetReleaseCheckWithResponse The running and the newest released version
+//
+// The version of the replica that answers and the newest released version of Quader, as the last daily look at the public Helm
+// chart repository found it (R-OPS-1080). `state` says how the two stand, or why nothing is known: `off` (the check is turned
+// off), `pending` (not looked up yet), `failed` (the last look-up failed for `reason`; the newest version is the one an earlier
+// look-up found, or `null`). This read asks nobody: it returns what is stored, from PostgreSQL (R-API-052). To look now, run the
+// task `release-check` (`POST /api/v1/system/tasks/release-check/run`).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/system/release-check (the `GetReleaseCheck` operationId).
+func (c *ClientWithResponses) GetReleaseCheckWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetReleaseCheckResponse, error) {
+	rsp, err := c.GetReleaseCheck(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetReleaseCheckResponse(rsp)
+}
+
+// PutReleaseCheckWithBodyWithResponse Turn the check for newer versions on or off
+//
+// Turns the daily look at the public chart repository on or off (R-OPS-1080). Off, Quader fetches nothing for it. Turned on, a
+// check is queued at once. While the configuration declares the switch (`system.release_check`), the answer is
+// `409 managed_by_config` and nothing changes (R-API-037). Writes `system.release_check_changed`, and only when the switch
+// changed. Refused in read-only maintenance mode like every other write.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/system/release-check (the `PutReleaseCheck` operationId).
+func (c *ClientWithResponses) PutReleaseCheckWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutReleaseCheckResponse, error) {
+	rsp, err := c.PutReleaseCheckWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutReleaseCheckResponse(rsp)
+}
+
+// PutReleaseCheckWithResponse Turn the check for newer versions on or off
+//
+// Turns the daily look at the public chart repository on or off (R-OPS-1080). Off, Quader fetches nothing for it. Turned on, a
+// check is queued at once. While the configuration declares the switch (`system.release_check`), the answer is
+// `409 managed_by_config` and nothing changes (R-API-037). Writes `system.release_check_changed`, and only when the switch
+// changed. Refused in read-only maintenance mode like every other write.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/system/release-check (the `PutReleaseCheck` operationId).
+func (c *ClientWithResponses) PutReleaseCheckWithResponse(ctx context.Context, body PutReleaseCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*PutReleaseCheckResponse, error) {
+	rsp, err := c.PutReleaseCheck(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutReleaseCheckResponse(rsp)
 }
 
 // GetSystemThemeWithResponse The installation's theme
@@ -19882,6 +20476,267 @@ func ParseGetJobResponse(rsp *http.Response) (*GetJobResponse, error) {
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers GetJobResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetReleaseCheckResponse parses an HTTP response from a GetReleaseCheckWithResponse call
+func ParseGetReleaseCheckResponse(rsp *http.Response) (*GetReleaseCheckResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetReleaseCheckResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ReleaseCheck
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers GetReleaseCheckResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers GetReleaseCheckResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetReleaseCheckResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutReleaseCheckResponse parses an HTTP response from a PutReleaseCheckWithResponse call
+func ParsePutReleaseCheckResponse(rsp *http.Response) (*PutReleaseCheckResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutReleaseCheckResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ReleaseCheck
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers PutReleaseCheckResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 409:
+		var headers PutReleaseCheckResponse409Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 429:
+		var headers PutReleaseCheckResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers PutReleaseCheckResponse503Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {

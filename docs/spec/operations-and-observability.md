@@ -931,7 +931,7 @@ Quader installs nothing.
 | Request | One `GET` without a body or a query, `User-Agent: quader`: no version, no installation ID. Purpose `release_check`: the address policy, the outbound proxy of `system`, 30 s in all, a redirect on the index's host only |
 | Reading | At most 8 MiB, and a YAML tree of at most 256 MiB by its count of nodes, judged before it is built. Of the chart `quader` two fields: `version`, only a plain `x.y.z` (a pre-release is never offered), and `created`. No address of the index is followed; the link to the release notes is made from the version |
 | Result | `system_state`, so every replica answers the same: when the last attempt was, by which version, why it failed, the newest version found. A failed attempt keeps the version found before, writes one `WARN` and is not tried again before the next day |
-| Switch | `system.release_check` (`daily`, `never`) wins and is read-only elsewhere (`409 managed_by_config`); empty, the administrator's switch under **Settings › General**; **on until changed**. Off, nothing is fetched. `system.release_check_changed` records a change |
+| Switch | `system.release_check` (`daily`, `never`) wins and is read-only elsewhere (`409 managed_by_config`); empty, the administrator's switch under **Settings › General**; **on until changed**. The Terraform provider sets it with `quader_release_check`. Off, nothing is fetched. `system.release_check_changed` records a change |
 
 `GET /api/v1/system/release-check` (`settings:read`) answers the stored state and asks nobody; `PUT` with `{"enabled": false}`
 (`settings:write`) turns the switch. `state` is one of:
@@ -950,7 +950,9 @@ reads "could not be checked" once a day. Quader has no metric and no alert for i
 
 **Acceptance criteria:** the request a stub of the chart repository receives carries no header but `User-Agent: quader` and
 `Accept-Encoding`; what a worker found, the other replicas answer; a `502` gives `failed` with `http_status` and keeps the version found
-before; turned off, the task's run asks nobody (`TestR_OPS_1080_TheReleaseCheckAcrossReplicas`). Pre-releases, malformed entries, another
+before; turned off, the task's run asks nobody (`TestR_OPS_1080_TheReleaseCheckAcrossReplicas`). Terraform turns the check on and off without
+a change left to plan, a destroy leaves the switch, and a declared one is an error at `enabled`
+(`TestR_OPS_1080_TerraformTurnsTheReleaseCheck`). Pre-releases, malformed entries, another
 chart's entries and an index over a bound are unit tests of [releasecheck](../../internal/releasecheck).
 
 ### R-OPS-005 · External base URL and forwarded hosts

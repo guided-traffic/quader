@@ -4161,7 +4161,7 @@ settings screens (R-UI-031 to R-UI-034) call:
 | Banner | `GET`, `PUT /api/v1/system/banner` | [operations-and-observability.md](operations-and-observability.md) |
 | Maintenance (read-only) mode | `GET`, `PUT /api/v1/system/maintenance` | [operations-and-observability.md](operations-and-observability.md) |
 | The installation's theme (Cold, Warm), declared by YAML `ui.default_theme` or set here and by Terraform's `quader_default_theme` | `GET`, `PUT /api/v1/system/theme` | R-UI-294 |
-| The daily check for newer versions, declared by YAML `system.release_check` or set here | `GET`, `PUT /api/v1/system/release-check` | [operations-and-observability.md](operations-and-observability.md) R-OPS-1080 |
+| The daily check for newer versions, declared by YAML `system.release_check` or set here and by Terraform's `quader_release_check` | `GET`, `PUT /api/v1/system/release-check` | [operations-and-observability.md](operations-and-observability.md) R-OPS-1080 |
 | The contact address for the public registries that ask every client for one | `GET`, `PUT /api/v1/system/upstream-contact` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-11280 |
 | The assistant: its model endpoint, its docs search, its limits per user | `GET`, `PATCH /api/v1/settings/agent`; the test `POST /api/v1/settings/agent/test` | [agent.md](agent.md) R-AGENT-001, R-AGENT-009, R-AGENT-020 |
 
