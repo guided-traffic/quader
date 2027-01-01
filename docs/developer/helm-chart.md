@@ -784,11 +784,17 @@ backup restore runs the clean-up itself), `static` needs the `journalReader` of 
 
 ## The values reference
 
-The values block of [R-HA-031](../spec/ha-and-helm.md) is the reference; `TestR_HA_031_ValuesReference` ([values_reference_test.go](../../test/chart/values_reference_test.go))
-holds it to [values.yaml](../../deploy/helm/quader/values.yaml): every key of values.yaml is in the block with the same default, every key of the
-block is in values.yaml unless the feature that owns it is not rendered yet (`unbuiltPrefixes` in the test: the chart-created
-Gateway, `contentOrigin`, `bootstrap`, Service tuning, the extension points, and the keys under `config`), and
-[values.schema.json](../../deploy/helm/quader/values.schema.json) declares every key. A value added to the chart is added to the block in the
+Each chart's values stand whole in a block of the specification, which a test ([values_reference_test.go](../../test/chart/values_reference_test.go))
+holds to its `values.yaml`:
+
+| Chart | Block | Test |
+|---|---|---|
+| [quader](../../deploy/helm/quader/values.yaml) | [R-HA-031](../spec/ha-and-helm.md) | `TestR_HA_031_ValuesReference` |
+| [quader-bastion](../../deploy/helm/quader-bastion/values.yaml) | [R-BAS-046](../spec/bastion.md) | `TestR_BAS_046_ValuesReference` |
+
+Every key of values.yaml is in the block with the same default, every key of the
+block is in values.yaml unless the feature that owns it is not rendered yet (`unbuiltPrefixes` in the test: of `quader` `contentOrigin`, `bootstrap`
+and the keys under `config`; of `quader-bastion` none), and `values.schema.json` declares every key. A value added to the chart is added to the block in the
 same change; a feature that arrives takes its prefix out of `unbuiltPrefixes`.
 
 ## The PrometheusRule
@@ -1127,7 +1133,7 @@ other chart tests:
 |---|---|
 | `TestR_BAS_045_RequiredValuesRenderTheResources` | the required values give a Deployment with two replicas, PDB, Ingress with the edge-limit annotations, NetworkPolicy and no Secret, Role, RoleBinding or PVC (in every set); the names; every validation row names its values |
 | `TestR_BAS_045_HAProxyAnnotationsArePinnedToTheLocalControllerVersion` | the annotation names against the controller version of the local profile |
-| `TestR_BAS_046_ValuesReferenceIsTheSpecBlock` | the key set of `helm show values` equals the block parsed from `docs/spec/bastion.md` (the block is a copy of `values.yaml`) |
+| `TestR_BAS_046_ValuesReference` | the keys and defaults of `values.yaml` equal the block of `docs/spec/bastion.md`, and the schema declares each ([The values reference](#the-values-reference)) |
 | `TestR_BAS_002_ConfigurationOnlyThroughTheChart` | the ConfigMap and its mount, every `config` value in the file, the managed keys, Secret mounts without `subPath`, no Secret in the environment, managed keys refused, the checksum changes with a `config` value and not with the token Secret |
 | `TestR_BAS_025_ReplicasAreRenderedIntoTheConfiguration` | `bastion.replicas` is `replicaCount`, or `autoscaling.maxReplicas` with an HPA and no `replicas` field; `bastion.min_replicas` is `replicaCount`, or `autoscaling.minReplicas` |
 | `TestR_BAS_045_TheClientAddressNeedsTheTrustedProxiesBehindTheIngress` | the render fails without `config.server.trusted_proxies` while the Ingress is on, names the value, passes with the Ingress off and with a list |

@@ -291,59 +291,6 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 	})
 }
 
-// TestR_BAS_046_ValuesReferenceIsTheSpecBlock (R-BAS-046): helm show values has the key set of the values
-// block of the spec page.
-func TestR_BAS_046_ValuesReferenceIsTheSpecBlock(t *testing.T) {
-	t.Parallel()
-	spec, err := os.ReadFile(filepath.Join(repoRoot, "docs", "spec", "bastion.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(string(spec), "\n")
-	var block []string
-	state := 0
-	for _, l := range lines {
-		switch {
-		case state == 0 && strings.Contains(l, "<summary>deploy/helm/quader-bastion/values.yaml</summary>"):
-			state = 1
-		case state == 1 && strings.HasPrefix(l, "```yaml"):
-			state = 2
-		case state == 2 && strings.HasPrefix(l, "```"):
-			state = 3
-		case state == 2:
-			block = append(block, l)
-		}
-	}
-	if state != 3 || len(block) < 100 {
-		t.Fatalf("the values block of docs/spec/bastion.md was not found (state %d, %d lines)", state, len(block))
-	}
-	t.Run("the key set of helm show values equals the spec block", func(t *testing.T) {
-		t.Parallel()
-		out, stderr, err := helm(t, "show", "values", bastionDir())
-		if err != nil {
-			t.Fatalf("%v\n%s", err, stderr)
-		}
-		got, want := sortedLeaves(t, out), sortedLeaves(t, strings.Join(block, "\n"))
-		if strings.Join(got, "\n") != strings.Join(want, "\n") {
-			seen := map[string]int{}
-			for _, g := range got {
-				seen[g]++
-			}
-			for _, w := range want {
-				seen[w]--
-			}
-			for k, n := range seen {
-				if n > 0 {
-					t.Errorf("values.yaml has %s, the spec block does not", k)
-				}
-				if n < 0 {
-					t.Errorf("the spec block has %s, values.yaml does not", k)
-				}
-			}
-		}
-	})
-}
-
 // TestR_BAS_002_ConfigurationOnlyThroughTheChart (R-BAS-002): config is rendered to /etc/quader/quader.yaml in
 // <fullname>-config with the chart-managed keys; a managed key is refused; the checksum annotation rolls the
 // pods on a config change and not on a token Secret; the token is a mounted file.

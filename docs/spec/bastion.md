@@ -3508,7 +3508,8 @@ one password Secret with `usernameKey: ""`), and `secrets.valkey.existingSecret`
 
 Every value of `quader-bastion` with its default. The block below is the chart's `values.yaml`: every value is its default, and
 a value is commented only where its name does not say its meaning, unit, range or consequence, with an `example:` where the
-default is empty (owner, 2026-11-04: no content-free comments). Keys under `config`
+default is empty (owner, 2026-11-04: no content-free comments). `TestR_BAS_046_ValuesReference` (chart tier, milliseconds) holds the
+block's keys and values to the chart's. Keys under `config`
 are the Bastion's configuration file (R-BAS-001); the chart-managed keys (`server.tls`, `bastion.main.token_file`,
 `bastion.main.ca_file`, `bastion.signing_key_file`, `bastion.cache.encryption_key_file`, `bastion.cache.volume.dir` and `persistent`, `bastion.cache.bucket.ca_file`,
 `bastion.cache.bucket.credentials.access_key_id_file` and `secret_access_key_file`, `bastion.replicas`, `bastion.min_replicas`, `bastion.edge_limit`, the Valkey secret files
@@ -3821,8 +3822,8 @@ ingress:
 
 edgeLimit:                              # stage 1 of the blocking; HAProxy Ingress counts HTTP requests, also on a kept-alive connection; rendered into bastion.edge_limit and reported to the main installation
   enabled: true
-  requestsPerSecond: 1000               # per address, in the last second, no burst; keep it above the signed-in flood figure of the Bastion's registration, which the card warns about
-  connections: 256                      # per address: requests in flight at once
+  requestsPerSecond: 2500               # per address, in the last second, no burst: a warm dotnet restore of 1,000 packages is 2,001; keep it above the signed-in flood figure of the Bastion's registration, which the card warns about
+  connections: 1024                     # per address: requests in flight at once, one replica's server.max_in_flight: a cold dotnet restore holds one per package
   exemptCIDRs: []                       # addresses the ingress does not limit (limit-whitelist); example: ["198.51.100.0/24"]
 
 # ── Network policy: ingress rules only, each rule with its port ─────────────
@@ -5562,7 +5563,7 @@ Priority: **P1** · Covers: quader-only
 Acceptance criteria:
 
 - Chart render tests: the PrometheusRule holds `QuaderBastionHandoverFailing` scoped to the release; no value of either chart is added
-  (`TestR_BAS_041_PrometheusRuleAlerts`, `TestR_BAS_046_ValuesReferenceIsTheSpecBlock`).
+  (`TestR_BAS_041_PrometheusRuleAlerts`, `TestR_BAS_046_ValuesReference`).
 
 *As built on 2026-11-23, the Bastion's chart (package 3):* the alert in [_rules.tpl](../../deploy/helm/quader-bastion/templates/_rules.tpl)
 with its two promtool cases in [rules_test.yaml](../../deploy/helm/quader-bastion/tests/rules_test.yaml) and its name in the list of

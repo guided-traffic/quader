@@ -14025,3 +14025,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/archtest` | `TestR_HA_029_EveryKeyIsReadByTheBinaryThatLoadsIt` | 0.8 s beside the typed load of the tree, which other checks make already | a fixture module of seven small files | the same in the unit job |
 
 With 25 formats one pass more over the syntax of their packages, which are loaded already.
+
+## 908. What the comparison of the Bastion's values with the specification adds (SRF-SPECVALUESDRIFT-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Chart, `test/chart` | `TestR_BAS_046_ValuesReference`, in place of a comparison of the keys alone | 0.01 s, no render and no `helm` | the chart's `values.yaml` and its schema, the block of the page | nothing measurable |
+
+With 25 formats the same.
