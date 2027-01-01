@@ -84,7 +84,7 @@ import { attestedFiles, signedFile, signedImage, signedVersions, weakGem } from 
 import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './receipts';
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
-import { boundRepository, boundSetup, ciSnippetTerraform, fetchedProviderDocs, keyRotation, storedSourceKeys, upstreamSignature } from './terraform';
+import { boundRepository, boundSetup, boundSetupWithoutLogin, ciSnippetTerraform, fetchedProviderDocs, keyRotation, storedSourceKeys, upstreamSignature } from './terraform';
 import { conanRevisionRule, revisionsTicked } from './conan-cleanup';
 import { ollamaCacheRule, ollamaCachePreview } from './ollama-cleanup';
 import { ollamaCached, ollamaCloudModel, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRemoteTerms, ollamaRepos, ollamaSetup } from './ollama';
@@ -8728,6 +8728,8 @@ export const screens: readonly Screen[] = [
   // A Terraform repository bound to no host: the sentence of how one is bound, and the publish (R-TF-012); then as a bound host answers.
   { id: 'setup-terraform-local', path: `${O}/repositories/modules/setup`, kinds: all, de: true },
   { id: 'setup-terraform-bound', path: `${O}/repositories/modules/setup`, kinds: ['power'], walk: boundSetup, de: true },
+  // The same where the host's endpoint does not offer the client's own login: no fold of it (formats/terraform.md Q-TF-35560).
+  { id: 'setup-terraform-bound-without-login', path: `${O}/repositories/modules/setup`, kinds: ['power'], walk: boundSetupWithoutLogin, de: true },
   // A remote of the Terraform Registry: the network mirror and the credentials of its host, a provider by its origin address (R-TF-015).
   { id: 'setup-terraform-remote', path: `${O}/repositories/terraform-registry/setup`, kinds: ['power'], de: true },
   // A Hugging Face remote: the endpoint and the token in the environment of hf, huggingface_hub and llama.cpp (formats/huggingface.md R-HF-013).

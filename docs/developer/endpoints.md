@@ -164,8 +164,9 @@ Q-EP-113). Where the default endpoint has no `ui`, `warnEndpoint` logs a warning
 
 **Browser logins** (spec Q-AUTH-3980): `Endpoint.BrowserLoginRefusal` ([endpoint.go](../../internal/httpserver/endpoint.go)) is the one
 place that says whether the endpoint offers npm's web login and the device grant, and why not: it names no page, takes no `pat` or only bound
-tokens. `OffersCodeLogin` adds `api` in the configured surface for Terraform's login. The stage, the two login starts and the discovery
-document read these, so a new browser login asks them too.
+tokens. `OffersCodeLogin` adds `api` in the configured surface for Terraform's login. The stage, the two login starts, the discovery
+document and the Terraform setup (`codeLogin` of [clients_host.go](../../internal/api/v1/clients_host.go)) read these, so a new browser login
+asks them too.
 
 **Host-root binding** (R-EP-006): `RequestInfo.RootRepository` (`httpserver.RootRepository(ctx)`) is `host_roots[host]`, a
 qualified name `<projectKey>/<repoKey>` (Q-EP-76); a wildcard host binds nothing, and `wildcard_root` is an unknown key. The

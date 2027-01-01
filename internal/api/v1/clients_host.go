@@ -202,6 +202,19 @@ func (s *Server) boundHost(ctx context.Context, h clientsHost, repo qname.Repo) 
 	return httpserver.BoundHostOf(*h.other, s.o.Packages.AdditionalBaseURLs, repo)
 }
 
+// codeLogin reports whether the endpoint of the addresses offers the login a client starts itself and a person approves in the browser
+// (R-AUTH-036); false where there are no addresses and through a Bastion, which offers no login.
+func (h clientsHost) codeLogin(ctx context.Context) bool {
+	switch {
+	case h.none, SubjectFrom(ctx).Bastion != "":
+		return false
+	case h.other != nil:
+		return httpserver.OffersCodeLoginOf(*h.other)
+	}
+	ep := httpserver.EndpointFrom(ctx)
+	return ep != nil && ep.OffersCodeLogin()
+}
+
 // endpoint is the name of the endpoint of the addresses, and rules whether it serves under exposure rules (R-EP-012); "" and false where
 // there are no addresses.
 func (h clientsHost) endpoint(ctx context.Context) (name string, rules bool) {

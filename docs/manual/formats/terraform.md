@@ -41,14 +41,14 @@ terraform {
 
 A host with a port takes no variable; **Set up client** then shows the `credentials` block for `~/.terraformrc` or `~/.tofurc`. Other modules and providers, such as `hashicorp/aws`, still come from their own registries; a local repository's guide names the project's virtual repository for them.
 
-Or let the client log in through the browser ([From a command-line tool](../use/access-tokens.md#from-a-command-line-tool-through-the-browser)):
+Where the host offers it, let the client log in through the browser ([From a command-line tool](../use/access-tokens.md#from-a-command-line-tool-through-the-browser)):
 
 ```sh
 mkdir -p ~/.terraform.d                    # Terraform saves the token only into an existing directory
 terraform login tf.nordwind-logistik.de    # example; tofu login likewise
 ```
 
-When the token has run out, `init` finds no modules or providers at the host of a repository that is not public, as without a token; at a public one it is refused with `401`. Log in again: the new token replaces the old one.
+When the token has run out, `init` finds no modules or providers at the host of a repository that is not public, as without a token; at a public one it is refused with `401`. Log in again, or set a new token: it replaces the old one.
 
 ## Install and publish
 

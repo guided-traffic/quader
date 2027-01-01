@@ -1208,9 +1208,11 @@ func (r *run) setupForm(id, form string, data formats.SetupData) {
 	variable.TokenVariable = "QUADER_TOKEN"
 	for _, d := range []formats.SetupData{data, variable, anonymous} {
 		for _, host := range boundHosts() {
-			d.BoundHost = host
-			if err := tp.Execute(&bytes.Buffer{}, d); err != nil {
-				r.failf("setup template %q does not execute over SetupData (anonymous %v, bound host %q): %v", id, d.Anonymous, host, err)
+			for _, login := range []bool{false, true} { // an endpoint with and without the client's own login (SetupData.CodeLogin)
+				d.BoundHost, d.CodeLogin = host, login
+				if err := tp.Execute(&bytes.Buffer{}, d); err != nil {
+					r.failf("setup template %q does not execute over SetupData (anonymous %v, bound host %q, login %v): %v", id, d.Anonymous, host, login, err)
+				}
 			}
 		}
 	}

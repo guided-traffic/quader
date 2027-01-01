@@ -184,6 +184,13 @@ func (e *Endpoint) OffersCodeLogin() bool {
 	return e.OffersBrowserLogin() && slices.Contains(e.configured, config.SurfaceAPI)
 }
 
+// OffersCodeLoginOf is [Endpoint.OffersCodeLogin] of an endpoint of the installation as the configuration resolves it, for an answer that
+// names another endpoint than the request's own (endpoints.md Q-EP-64020).
+func OffersCodeLoginOf(cfg config.ResolvedEndpoint) bool {
+	e, err := NewEndpoint(cfg, nil)
+	return err == nil && e.OffersCodeLogin() // an error is not reachable: the process started with this configuration
+}
+
 // ExposureMode is "all" or "rules" (R-EP-012).
 func (e *Endpoint) ExposureMode() string { return e.exposure }
 

@@ -25178,10 +25178,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-99 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+100 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 99 questions</summary>
+<summary>Q-TF: 100 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25284,6 +25284,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-15420](spec/formats/terraform.md#q-tf-15420--a-remotes-zip-is-covered-only-while-the-stored-sha256sums-names-it) | A remote's zip is covered only while the stored SHA256SUMS names it | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-TF-22290](spec/formats/terraform.md#q-tf-22290--a-source-key-reads-only-what-its-allow-list-names) | A source key reads only what its allow-list names | Decided by the development agent on 2026-12-27 | (a) and (a). | — |
 | [Q-TF-22300](spec/formats/terraform.md#q-tf-22300--a-wider-allow-list-asks-for-its-key-again) | A wider allow-list asks for its key again | Decided by the development agent on 2026-12-27 | (a), for that key alone. | — |
+| [Q-TF-35560](spec/formats/terraform.md#q-tf-35560--the-setup-and-the-guide-name-the-clients-login-where-the-hosts-endpoint-offers-it) | The setup and the guide name the client's login where the host's endpoint offers it | Decided by the development agent on 2027-01-01 | (a) The endpoint the shown address lies on decides, for the snippet and for the guide; a class's guide, which names no host, names the login | — |
 
 </details>
 

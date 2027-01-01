@@ -239,6 +239,10 @@ type SetupData struct {
 	// R-OLL-019). The API resolves the host only for a format whose templates or guide name this field; false otherwise and
 	// when the name does not resolve.
 	BoundHostPrivate bool
+	// CodeLogin is true when the endpoint the addresses lie on offers the authorization code login (identity-and-authentication.md
+	// R-AUTH-036), the login a client starts itself and a person approves in the browser. False for a Bastion, which offers no login; true
+	// in a guide that names no repository, as no host is named there either.
+	CodeLogin bool
 	// LocalPrefixes are the prefixes, as the format cuts them ([PackagePrefixer]), of the packages the repository's local members hold
 	// that the reader may read: the repository's own for a local repository, its local members' for a virtual one (formats/go.md
 	// R-GO-018: GONOSUMDB). Distinct, in the order of the packages' names, at most the format's maximum. The API reads them only for a

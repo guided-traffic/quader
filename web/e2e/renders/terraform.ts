@@ -109,6 +109,25 @@ export async function* boundSetup(page: Page): AsyncGenerator<string> {
   await page.unroute(repositoryRead);
 }
 
+/** The same page for a host whose endpoint does not offer the client's own login: the variable and the credentials block, no fold of a login (Q-TF-35560). */
+export async function* boundSetupWithoutLogin(page: Page): AsyncGenerator<string> {
+  const url = '**/api/v1/projects/*/repositories/*/client-setup*';
+  await page.route(url, (route) =>
+    route.request().method() === 'GET'
+      ? amend<'ClientSetup'>(route, (body) => {
+          const answer = bound(body);
+          return { ...answer, snippets: answer.snippets.filter((s) => s.id !== `${answer.client}.configure.login`) };
+        })
+      : route.fallback(),
+  );
+  await bindHost(page);
+  await page.reload();
+  await expect(page.locator('main quader-setup-snippet pre', { hasText: tokenVariable }).first()).toBeVisible();
+  yield '';
+  await page.unroute(url);
+  await page.unroute(repositoryRead);
+}
+
 /** The page of the repository: as the profile answers it, bound to no host, with its signing key; then as a bound host answers it. */
 export async function* boundRepository(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="no-bound-host"]')).toBeVisible();

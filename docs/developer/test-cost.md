@@ -13595,3 +13595,15 @@ Measured on the second development machine (`darwin/arm64`), under load [V].
 | Integration, `tfprovider` | `TestR_OPS_1080_TerraformTurnsTheReleaseCheck`: an installation of its own, two applies, an import, a destroy, and an apply at a second replica that is refused | 4.6 s | none stored | the area's leg about 5 s |
 
 With 25 formats the same: the check knows no format.
+
+## 869. What the Terraform login in the setup by the host's offer adds (SRF-TFLOGINFOLD-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_TF_012_TheGuideNamesTheLoginWhereTheHostOffersIt`, one rendering more in `TestR_TF_012_TheSetupOfATerraformRepository`, four cases more in `TestR_EP_005_TheClientSetupNamesAHostThatServesPackages` | under 0.1 s | text | none measurable |
+| The kit, checks of the setup and the guide, every format | each template and section also with the login offered | milliseconds a format | text | below 0.1 s in the unit leg |
+| Renders, nightly | the screen `setup-terraform-bound-without-login`, one profile, English and German | 3.3 s a language | none | 7 s in the part that renders it |
+
+With 25 formats the kit's doubling stays milliseconds a format; the rest is Terraform's alone.

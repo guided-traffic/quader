@@ -24,8 +24,9 @@ import (
 // TestR_EP_005_TheClientSetupNamesAHostThatServesPackages: the addresses of the client setup and of the guides lie on the endpoint of
 // the request where it serves the family of the format's address, else on the first one of the installation that does, one that shows
 // every repository before one with exposure rules, and `host` says which (endpoints.md Q-EP-64020). A caller who may not be told of
-// another endpoint gets no address; `personalTokens` says whether the named one takes a token a reader creates for himself. One format of
-// each family: the address is built in one place. No database; milliseconds.
+// another endpoint gets no address; `personalTokens` says whether the named one takes a token a reader creates for himself. The setup and
+// the guide of Terraform name the client's own login where the endpoint of the address offers it (Q-TF-35560). One format of each family:
+// the address is built in one place. No database; milliseconds.
 func TestR_EP_005_TheClientSetupNamesAHostThatServesPackages(t *testing.T) {
 	endpoint := func(host, exposure string, surface ...string) config.ResolvedEndpoint {
 		return config.ResolvedEndpoint{
@@ -47,6 +48,12 @@ func TestR_EP_005_TheClientSetupNamesAHostThatServesPackages(t *testing.T) {
 	issued.TokenTypes = []string{"sat", "cit"}
 	boundOnly.TokenTypes, boundOnly.BoundTokensOnly = []string{"pat", "sat"}, true
 	own := endpoint("clients.example.com:8443", config.ExposureAll, "api", "packages")
+	// A bound host that asks everyone to sign in, on an endpoint that offers the login a client starts itself (R-AUTH-036) and on one that
+	// does not, because it takes only tokens bound to it.
+	login := bound
+	login.Surface, login.TokenTypes, login.PageLinks, login.Anonymous = []string{"api", "packages"}, []string{"pat"}, true, false
+	noLogin := login
+	noLogin.BoundTokensOnly = true
 	shared := endpoint("shared.example.com", config.ExposureRules, "api")
 
 	user := func(endpoints ...string) func(*http.Request) (httpcaller.Principal, error) {
@@ -64,6 +71,7 @@ func TestR_EP_005_TheClientSetupNamesAHostThatServesPackages(t *testing.T) {
 	visitor := func(*http.Request) (httpcaller.Principal, error) { return httpcaller.AnonymousPrincipal(), nil }
 
 	const elsewhere, nowhere = "https://clients.example.com:8443/api/cargo/it/crates/", ""
+	const tfElsewhere = "https://clients.example.com:8443/api/terraform/it/tf-local/"
 	for _, c := range []struct {
 		name    string
 		page    config.ResolvedEndpoint
@@ -144,8 +152,22 @@ func TestR_EP_005_TheClientSetupNamesAHostThatServesPackages(t *testing.T) {
 			"a host the clients' endpoint binds", page,
 			[]config.ResolvedEndpoint{bound},
 			user(), "tf-local", "terraform", true,
-			"https://clients.example.com:8443/api/terraform/it/tf-local/", `{"name":"clients.example.com:8443","personalTokens":true,"publishLeftOut":false}`, true, false,
+			tfElsewhere, `{"name":"clients.example.com:8443","personalTokens":true,"publishLeftOut":false}`, true, false,
 		},
+		{
+			"a host the clients' endpoint binds, with the client's own login", page,
+			[]config.ResolvedEndpoint{login},
+			user(), "tf-local", "terraform", true,
+			tfElsewhere, `{"name":"clients.example.com:8443","personalTokens":true,"publishLeftOut":false}`, true, false,
+		},
+		{
+			"a host the clients' endpoint binds, without that login", page,
+			[]config.ResolvedEndpoint{noLogin},
+			user(), "tf-local", "terraform", true,
+			tfElsewhere, `{"name":"clients.example.com:8443","personalTokens":false,"publishLeftOut":false}`, true, false,
+		},
+		{"a host the page's own endpoint binds, with the client's own login", login, nil, user(), "tf-local", "terraform", true, tfElsewhere, `null`, true, false},
+		{"a host the page's own endpoint binds, without that login", noLogin, nil, user(), "tf-local", "terraform", true, tfElsewhere, `null`, true, false},
 	} {
 		t.Run("R-EP-005 "+c.name, func(t *testing.T) {
 			ep, err := httpserver.NewEndpoint(c.page, nil)
@@ -208,6 +230,9 @@ func TestR_EP_005_TheClientSetupNamesAHostThatServesPackages(t *testing.T) {
 				}
 				if c.repo == "tf-local" && !strings.Contains(w.Body.String(), "tf.example.com:8443/") {
 					t.Errorf("%s does not name the bound host: %s", path, w.Body)
+				}
+				if got := strings.Contains(w.Body.String(), "terraform login tf.example.com:8443"); got != strings.HasSuffix(c.name, ", with the client's own login") {
+					t.Errorf("%s names the client's own login: %v\n%s", path, got, w.Body)
 				}
 				if c.address == "" && strings.Contains(w.Body.String(), "clients.example.com") {
 					t.Errorf("%s names another endpoint's host: %s", path, w.Body)

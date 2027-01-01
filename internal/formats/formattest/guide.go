@@ -198,11 +198,15 @@ func (r *run) guideVariants(class formats.Class, client string) []formats.GuideD
 			}
 		}
 	}
+	for _, d := range out { // the same where the endpoint offers the client's own login (SetupData.CodeLogin)
+		d.CodeLogin = true
+		out = append(out, d)
+	}
 	return out
 }
 
 func variantName(d formats.GuideData) string {
-	return fmt.Sprintf("repository %q, publish target %q, anonymous %v, exposure rules %v, certificate addresses %d, bound host %q, project virtual %q", d.Repository, d.PublishTarget, d.Anonymous, d.ExposureRules, len(d.CertificateURLs), d.BoundHost, d.ProjectVirtual)
+	return fmt.Sprintf("repository %q, publish target %q, anonymous %v, exposure rules %v, certificate addresses %d, bound host %q, project virtual %q, login %v", d.Repository, d.PublishTarget, d.Anonymous, d.ExposureRules, len(d.CertificateURLs), d.BoundHost, d.ProjectVirtual, d.CodeLogin)
 }
 
 var fence = regexp.MustCompile("^\\s*(```|~~~)")

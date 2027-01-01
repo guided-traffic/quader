@@ -720,7 +720,9 @@ The setup of a Terraform repository, for the clients `terraform` and `tofu`, in 
 
 1. The token: `export TF_TOKEN_<host>=…` (shell), `$env:TF_TOKEN_<host> = …` (PowerShell), `set TF_TOKEN_<host>=…` (cmd); or
    `terraform login <host>` (`tofu login <host>`) behind a fold of its own
-   ([Q-TF-93](#q-tf-93--the-setup-offers-the-clients-login-of-the-host-as-a-fold-beside-the-variable)); or the
+   ([Q-TF-93](#q-tf-93--the-setup-offers-the-clients-login-of-the-host-as-a-fold-beside-the-variable)), shown where the endpoint of the
+   host offers the login (R-AUTH-036,
+   [Q-TF-35560](#q-tf-35560--the-setup-and-the-guide-name-the-clients-login-where-the-hosts-endpoint-offers-it)); or the
    `credentials "<host>"` block of `~/.terraformrc` or `%APPDATA%\terraform.rc` (Terraform), `~/.tofurc` or `%APPDATA%\tofu.rc`
    (OpenTofu).
 2. A module: `module "network" { source = "<host>/acme/network/aws" version = "~> 1.2" }`.
@@ -756,8 +758,11 @@ Acceptance criteria:
   `TestR_TF_012_TheSetupOfATerraformRepository` (unit, the API's rendering); the CI snippet's job runs `terraform init -input=false`
   after the export of R-TF-009 in all three kinds (`stages: [provision]`, the image `hashicorp/terraform` with its entrypoint cleared).
 - **Built** (FC-30): `<client>.configure.login` renders `terraform login <host>` or `tofu login <host>` for a bound host whose
-  repository needs a credential, shown behind the fold "With terraform login" ("With tofu login") after the variable's forms
-  (`loginTemplate` of [setup.go](../../../internal/formats/terraform/setup.go); `TestR_TF_012_TheSetupOfATerraformRepository`).
+  repository needs a credential and whose endpoint offers the login (`SetupData.CodeLogin`), shown behind the fold "With terraform login"
+  ("With tofu login") after the variable's forms; the guide names the login by the same condition (`loginTemplate` of
+  [setup.go](../../../internal/formats/terraform/setup.go); `TestR_TF_012_TheSetupOfATerraformRepository`,
+  `TestR_TF_012_TheGuideNamesTheLoginWhereTheHostOffersIt`; the endpoint asked:
+  `TestR_EP_005_TheClientSetupNamesAHostThatServesPackages`).
 - **Built** (TF-5, step 3 and the provider's publish): `<client>.install.provider` writes the provider's requirement into
   `versions.tf`, its local name the last segment of its address through the core's placeholder `<package-leaf>`
   ([Q-TF-36](#q-tf-36--a-providers-local-name-is-the-last-segment-of-its-address-written-by-a-placeholder-of-the-core)), and
@@ -2832,6 +2837,25 @@ the other shells and the credentials block behind folds (Q-TF-35).
 | (c) Only in the guide | No snippet | Nothing on the page changes | Not found where people set up the client |
 
 **Choice:** (a). **Applied in the spec:** R-TF-012, Q-TF-35.
+
+### Q-TF-35560 · The setup and the guide name the client's login where the host's endpoint offers it
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-TFLOGINFOLD-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: an endpoint offers the authorization code login (R-AUTH-036) where it names a page of the web interface, takes a personal token
+bound to no endpoint and serves the management API. The discovery document of a bound host names the login by that condition (Q-TF-91), and
+the address a setup shows may lie on another endpoint than the page's (Q-EP-64020).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The endpoint the shown address lies on decides, for the snippet and for the guide; a class's guide, which names no host, names the login (chosen) | the page and the discovery document say the same | a reader is shown only what the host answers | one field more in the data of a template |
+| (b) The endpoint the page is read on decides | one look at the request | | the page's endpoint offers the login while the host's does not, in the common setup of a host of its own for clients |
+| (c) The fold always stands, with a sentence that the host may not offer it | no condition | | the reader has to try |
+
+**Choice:** (a). Without the login the variable and the `credentials` block stand as they are; neither needs it.
+
+**Applied in the spec:** R-TF-012. Code: `codeLogin` of [clients_host.go](../../../internal/api/v1/clients_host.go).
 
 ### Q-TF-88 · A submodule and an example are views of the version, addressed by their directory
 

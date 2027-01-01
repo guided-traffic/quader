@@ -1390,6 +1390,7 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 			RequiresAuth: requiresAuth, AsksCredential: requiresAuth, Bastion: bastion, BoundHost: boundHost, CIAudience: ciAudience(ps, bastion),
 			BoundHostPrivate: readsPrivacy(templates, nil) && boundHostPrivate(ctx, resolveBoundHost, boundHost),
 			LocalPrefixes:    s.setupLocalPrefixes(r, ps, f, repo, templates), Facts: facts.Facts,
+			CodeLogin:  !bastion && host.codeLogin(ctx),
 			PublicKey:  s.setupPublicKey(ctx, templates, nil, repo.NumericID()),
 			UpstreamOn: setupUpstreamOn(ctx, ps.Reader, acc, host, repo.Format, bastion, requiresAuth, creds == credNone, templates, nil),
 		},

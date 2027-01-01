@@ -3710,6 +3710,8 @@ type SetupTemplate struct {
 // ADR-290).
 // BoundHost is the host the endpoint of the request binds to the repository (host_roots, endpoints.md R-EP-006), with ":<port>" when
 // that host's base URL has a port other than its scheme's default, "" when none is bound (formats/terraform.md R-TF-012, ADR-346).
+// CodeLogin is true where the endpoint the addresses lie on offers the authorization code login (identity-and-authentication.md R-AUTH-036),
+// false for a Bastion and true in a guide that names no repository (formats/terraform.md Q-TF-35560). An addition: the version stays.
 // formats.HostVariable(prefix, host) is the name of the variable Terraform and OpenTofu read a host's token from (TF_TOKEN_<host>:
 // "." as "_", "-" as "__", punycode), "" for a host with a port; formats.SetupFuncs() holds it as the template function hostvar of
 // every setup template and guide section (ADR-346), and formats.HostPort(url) as hostport: a URL's host with its port, the name of a

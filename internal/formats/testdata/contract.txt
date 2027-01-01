@@ -924,6 +924,7 @@ formats.SetupData: field Bastion bool
 formats.SetupData: field BoundHost string
 formats.SetupData: field BoundHostPrivate bool
 formats.SetupData: field CIAudience string
+formats.SetupData: field CodeLogin bool
 formats.SetupData: field Endpoint string
 formats.SetupData: field Facts map[string]string
 formats.SetupData: field ImagePrefix string

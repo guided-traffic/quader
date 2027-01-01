@@ -61,9 +61,10 @@ func tokenEnv(set, ref, comment string, sayNotes bool) string {
 
 // loginTemplate is the second way to the token of the bound host (R-TF-009, Q-TF-93): the client's own login, which opens the approval page
 // in the browser and stores the token it is handed in its credentials file (R-AUTH-036). It needs no token the reader created first; a
-// repository open to anonymous readers needs none at all, and without a bound host there is nothing to log in to.
+// repository open to anonymous readers needs none at all, without a bound host there is nothing to log in to, and a host whose endpoint
+// does not offer the login names none in its discovery document (Q-TF-91, Q-TF-35560).
 func loginTemplate(client string) string {
-	return `{{if and .BoundHost .RequiresAuth}}` + client + ` login {{.BoundHost}}
+	return `{{if and .BoundHost .RequiresAuth .CodeLogin}}` + client + ` login {{.BoundHost}}
 {{end}}`
 }
 

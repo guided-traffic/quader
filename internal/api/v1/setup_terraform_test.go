@@ -3,6 +3,7 @@ package v1
 import (
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -39,7 +40,7 @@ func TestR_TF_012_TheSetupOfATerraformRepository(t *testing.T) {
 	repoData := func(host string) formats.SetupData {
 		return formats.SetupData{
 			RegistryURL: registry, Repository: "infra/tf-local", Project: "infra", Key: "tf-local", Endpoint: "default", RequiresAuth: true,
-			BoundHost: host,
+			BoundHost: host, CodeLogin: true,
 		}
 	}
 	// render is the setup page of a repository: no package, the examples in place.
@@ -101,6 +102,13 @@ func TestR_TF_012_TheSetupOfATerraformRepository(t *testing.T) {
 		"tofu.publish.module":   publish,
 		"tofu.publish.provider": publishProvider,
 	})
+	// A host whose endpoint does not offer the client's own login (Q-TF-35560): every other way to the token, and no login to run.
+	offered := render(terraform.ClientTerraform, credEnv, "tf-registry.example.com")
+	delete(offered, "terraform.configure.login")
+	noLogin := repoData("tf-registry.example.com")
+	noLogin.CodeLogin = false
+	want("a bound host without the login", renderData(terraform.ClientTerraform, credEnv, noLogin), offered)
+
 	anonymous := render(terraform.ClientTerraform, credNone, "tf-registry.example.com")
 	// a reader without a credential is not offered a publish by the page (MayPublish)
 	delete(anonymous, "terraform.publish.module")
@@ -179,4 +187,40 @@ func TestR_TF_012_TheSetupOfATerraformRepository(t *testing.T) {
 			"      version = \"3.2.4\"\n    }\n  }\n}\n",
 		"tofu.install.mirror-init": "tofu init\n",
 	})
+}
+
+// TestR_TF_012_TheGuideNamesTheLoginWhereTheHostOffersIt: the guide of both clients names the client's own login, as a way to the token
+// and as what to do when the token ran out, only where the endpoint offers it (formats/terraform.md Q-TF-35560); a list stays a list and a
+// table a table without it. Unit: the guide's sections executed, no server; microseconds.
+func TestR_TF_012_TheGuideNamesTheLoginWhereTheHostOffersIt(t *testing.T) {
+	for _, client := range []string{terraform.ClientTerraform, terraform.ClientTofu} {
+		for _, offered := range []bool{true, false} {
+			data := formats.GuideData{
+				SetupData: formats.SetupData{
+					RegistryURL: "https://quader.example.com/api/terraform/infra/tf-local/", Repository: "infra/tf-local", Project: "infra",
+					Key: "tf-local", RequiresAuth: true, BoundHost: "tf.example.com", CodeLogin: offered,
+				},
+				Class: formats.Local, Client: client,
+			}
+			for _, sec := range (terraform.Format{}).Guide() {
+				if !slices.Contains(sec.Classes, formats.Local) || len(sec.Clients) > 0 && !slices.Contains(sec.Clients, client) {
+					continue
+				}
+				text, err := formats.ExecuteGuide(sec, data)
+				if err != nil {
+					t.Fatal(err)
+				}
+				names := sec.Topic == formats.GuideAuthenticate || sec.Topic == formats.GuideTroubleshooting
+				if got := strings.Contains(text, "terraform login"); got != (offered && names) {
+					t.Errorf("%s, login offered %v: %s names the login: %v\n%s", client, offered, sec.ID, got, text)
+				}
+				if items := strings.Count(text, "\n- "); sec.Topic == formats.GuideAuthenticate && items != map[bool]int{true: 3, false: 2}[offered] {
+					t.Errorf("%s, login offered %v: %d ways to the token\n%s", client, offered, items, text)
+				}
+				if sec.Topic == formats.GuideAuthenticate && !strings.Contains(text, ".\n\nUse a token") || strings.Contains(text, "|\n\n|") {
+					t.Errorf("%s, login offered %v: the blocks of %s run together or fall apart\n%s", client, offered, sec.ID, text)
+				}
+			}
+		}
+	}
 }
