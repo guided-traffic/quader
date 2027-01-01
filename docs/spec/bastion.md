@@ -7805,7 +7805,9 @@ Priority: **P1** · Covers: quader-only
   image scans' outcome, the runtimes its versions declare with the digest of the lines of the end-of-life data that have ended
   ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-056: a line's end renders the packages that declare a runtime again on its
   day, with no other write, and every Debian package, whose versions name the releases of their suites), and a Hugging Face model's stored documents that name its commits and declare their sizes
-  ([Q-BAS-566](#q-bas-566--a-hugging-face-models-stored-documents-that-name-its-commits-are-part-of-its-fingerprint)), never a time of a check; a generic repository's: its files with their blobs, verdicts and releases and the
+  ([Q-BAS-566](#q-bas-566--a-hugging-face-models-stored-documents-that-name-its-commits-are-part-of-its-fingerprint)),
+  what a remote's delivery rules and the open requests say of the package ([Q-BAS-167100](#q-bas-167100--a-packages-fingerprint-reads-the-delivery-rules-that-name-it)),
+  never a time of a check; a generic repository's: its files with their blobs, verdicts and releases and the
   signatures of each with their trust (H-2328); with the package's index entry and a salt of what changes every document at once (the
   public set, `docs`, the base URL, the main installation's own addresses (`server.base_url`, `server.additional_base_urls`, the further
   endpoints'), in whatever order they are configured, the README renderer's policy, the builder's revision). Apart from it the same statement reads the
@@ -7899,6 +7901,10 @@ Acceptance criteria:
   interface is on starts a run), `TestR_BAS_105_AContactWithANewBaseURLStartsTheBuilder` (the signal `bastion_base_url` starts a run,
   0.01 s, no data), `TestR_BAS_105_AFindingChangeStartsTheBuilder` (the signal `vuln_findings` starts a run, 0.01 s, no data), and
   `Drift` in `TestR_BAS_104_NothingIsBuiltWhileTheDefaultEndpointRefusesAnonymousRequests`, milliseconds.
+- Integration (area `bastion`, inside `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch`,
+  [catalogue_delivery_test.go](../../test/integration/bastion/catalogue_delivery_test.go)): a rule that blocks a stored version of a
+  public remote changes the version's anonymous answer and the package's fingerprint, and its removal brings both back; a rule or a
+  request of one name changes that package's fingerprint and no other's, a rule of a section those of its remote.
 - Integration (area `bastion`, inside `TestR_BAS_101_TheBatchReadCutsInTheDatabase`): a piece keeps the unit's signature objects and takes
   its fingerprint, and the last write leaves none where another writer wrote the unit. The chart's rule tests: `QuaderBastionCatalogueFailing`.
 - Integration (area `bastion`, inside `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`,
@@ -22586,3 +22592,20 @@ the bound of a document.
 **Choice:** (a). Lists left out have no alert: nothing is wrong that an operator can mend. **Applied in the spec:** R-BAS-104, R-BAS-105,
 [ha-and-helm.md](ha-and-helm.md) R-HA-045. Code: `Options.Losses` of [builder.go](../../internal/bastionmain/catalogue/builder.go),
 `CountCatalogueLosses` of [metrics.go](../../internal/bastionmain/metrics.go).
+
+### Q-BAS-167100 · A package's fingerprint reads the delivery rules that name it
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-BASTIONRULELATE-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-BAS-105, [remote-curation.md](remote-curation.md) R-CUR-001, R-CUR-014, R-CUR-015. A version's document says through which
+repositories a client gets it, and a remote's rules and the requests for an allow decide that without a change of the package.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The remote's mode, its rules of sections, the rules of the package's own name, and whether a request holds its versions back (chosen) | A rule of one name renders one package; a run reads it in the statement it has | A rule of a section renders every package of its remote, also those its pattern does not match |
+| (b) The revision of the repository's rules | One column | A rule of one name renders every package of the remote |
+| (c) A write of a rule raises the package's revision | The fingerprint stays as it is | A section names no package, and the revision is that of the package's own content |
+
+**Choice:** (a). A rule's write starts a run after 5 s, as every change of a repository does. **Applied in the spec:** R-BAS-105.
+Code: `BastionCataloguePackageFacts` of [bastion_catalogue.sql](../../internal/meta/postgres/queries/bastion_catalogue.sql).

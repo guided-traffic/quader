@@ -338,6 +338,12 @@ func (q *Queries) BastionCatalogueLiveUnits(ctx context.Context, bastionID strin
 }
 
 const bastionCataloguePackageFacts = `-- name: BastionCataloguePackageFacts :many
+WITH delivery AS MATERIALIZED (
+  SELECT d.id AS repo_id,
+         md5(COALESCE(d.config -> 'remote' -> 'delivery' ->> 'mode', '') || ' '
+             || COALESCE((SELECT string_agg(s.pattern || ' ' || s.effect, ',' ORDER BY s.pattern)
+                            FROM remote_delivery_rules s WHERE s.repo_id = d.id AND s.kind = 'section'), '')) AS sections
+    FROM repositories d WHERE d.class = 'remote')
 SELECT r.format, p.name,
        md5(string_agg(
          p.id::text || '/' || p.rev_seq::text || '/' ||
@@ -394,7 +400,19 @@ SELECT r.format, p.name,
                     WHERE r.format = 'huggingface' AND e.repo_id = p.repo_id AND e.kind = 'metadata'
                       AND (e.path IN ('api/models/' || p.name, 'api/models/' || p.name || '/refs')
                            OR (e.path >= ('api/models/' || p.name || '/revision/') COLLATE "C" AND e.path < ('api/models/' || p.name || '/revision0') COLLATE "C")
-                           OR (e.path >= ('api/models/' || p.name || '/tree/') COLLATE "C" AND e.path < ('api/models/' || p.name || '/tree0') COLLATE "C"))), ''),
+                           OR (e.path >= ('api/models/' || p.name || '/tree/') COLLATE "C" AND e.path < ('api/models/' || p.name || '/tree0') COLLATE "C"))), '')
+         || '/' || COALESCE(dl.sections, '') || '/' ||
+         COALESCE((SELECT string_agg(dr.kind || ' ' || COALESCE(dr.version, '') || ' ' || dr.effect || ' ' || COALESCE(dr.from_version, '') || ' '
+                                     || COALESCE(dr.to_version, '') || ' ' || dr.to_inclusive::text, ',' ORDER BY dr.name, dr.kind, dr.version)
+                     FROM remote_delivery_rules dr
+                    WHERE dl.repo_id IS NOT NULL AND dr.repo_id = p.repo_id
+                      AND dr.name = ANY(CASE WHEN r.format = 'oci' THEN ARRAY[p.name, 'library/' || p.name, regexp_replace(p.name, '^library/', '')]
+                                             ELSE ARRAY[p.name] END)), '')
+         || CASE WHEN dl.repo_id IS NOT NULL
+                  AND (EXISTS (SELECT 1 FROM remote_delivery_requests dq
+                                WHERE dq.repo_id = p.repo_id AND dq.name = p.name AND dq.state = 'open' AND dq.askers > 0)
+                       OR EXISTS (SELECT 1 FROM remote_examinations dx
+                                   WHERE dx.repo_id = p.repo_id AND dx.name = p.name AND dx.request_id IS NOT NULL)) THEN ' asked' ELSE '' END,
          '|' ORDER BY p.id)) AS fingerprint,
        md5(string_agg(COALESCE(fl.checks, ''), '|' ORDER BY p.id)) AS checks,
        md5(string_agg(COALESCE((SELECT string_agg(encode(vs.digest, 'hex') || ' ' || COALESCE(extract(epoch FROM vs.scanned_at)::text, '')
@@ -402,6 +420,7 @@ SELECT r.format, p.name,
                                   FROM vuln_image_scan vs WHERE vs.repo_id = p.repo_id AND vs.name = p.name), ''),
                       '|' ORDER BY p.id)) AS scans
   FROM packages p JOIN repositories r ON r.id = p.repo_id
+  LEFT JOIN delivery dl ON dl.repo_id = p.repo_id
   -- The files of the package's versions in one pass: their verdicts and releases for the fingerprint, their checks apart.
   LEFT JOIN LATERAL (
     SELECT string_agg(encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' ' || COALESCE(ms.model_by_name, '') || ' ' || COALESCE(ms.signature, '') || ' '
@@ -447,6 +466,10 @@ type BastionCataloguePackageFactsRow struct {
 // and the versions' states carry (malware-scanning.md Q-MAL-133): a change of checks alone renders those again, nothing else.
 // scans is apart from both: when each image of the package was scanned and against which database, which only the versions' states carry
 // (Q-BAS-44950). A package matched by name has none: its check is as old as its ecosystem's advisory data (vuln_source_state).
+// What a remote's delivery rules say of the package is in the fingerprint too (Q-BAS-167100): the repository's mode and its rules of
+// sections, which may name any package of it, the rules of the package's own name, in either spelling of an image of Docker Hub
+// (formats/oci.md Q-OCI-279), and whether a request's examination keeps its undelivered versions (R-CUR-015), so a rule of one name
+// renders one package.
 func (q *Queries) BastionCataloguePackageFacts(ctx context.Context) ([]BastionCataloguePackageFactsRow, error) {
 	rows, err := q.db.Query(ctx, bastionCataloguePackageFacts)
 	if err != nil {

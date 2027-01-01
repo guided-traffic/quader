@@ -371,6 +371,7 @@ func TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch(t *testing.T) 
 	}
 	w.namesGradesAndTheFormOfATime(docs)
 	w.projectView(docs, &hide)
+	w.theRulesOfARemoteReachTheCatalogue()
 	w.documentationFollowsTheWikiAndTheSwitch(&docsOn)
 
 	// A level lowered to private: what fell out is deleted.

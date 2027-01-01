@@ -19843,10 +19843,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-567 questions on [spec/bastion.md](spec/bastion.md).
+568 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 567 questions</summary>
+<summary>Q-BAS: 568 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20416,6 +20416,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-166510](spec/bastion.md#q-bas-166510--scripts-left-out-of-a-catalogue-are-named-as-the-scripts-and-the-scripts-held-by-their-file) | Scripts left out of a catalogue are named as the scripts, and the scripts held by their file | Decided by the development agent on 2027-01-01 (package SRF-BASTIONSCRIPTLABEL-1) | (a) `omitted` has the word `scripts` of its own; the page says that they do not fit and where they are shown; above the scripts of one file of several stands "Scripts of" and its path | — |
 | [Q-BAS-166520](spec/bastion.md#q-bas-166520--the-builder-writes-a-unit-in-pieces-and-the-catalogue-has-no-bound-over-all) | The builder writes a unit in pieces, and the catalogue has no bound over all | Decided by the development agent on 2027-01-01 (package SRF-CATALOGUETOTAL-1) | (a) No bound over all; a unit is written about 8 MiB raw at a time, its lists, its deletions and its fingerprint last | — |
 | [Q-BAS-166521](spec/bastion.md#q-bas-166521--what-the-builder-loses-is-counted-per-registration) | What the builder loses is counted per registration | Decided by the development agent on 2027-01-01 (package SRF-CATALOGUETOTAL-1) | (a) Two counters by registration at the worker, failed units and lists left out; an alert for units that fail run after run | — |
+| [Q-BAS-167100](spec/bastion.md#q-bas-167100--a-packages-fingerprint-reads-the-delivery-rules-that-name-it) | A package's fingerprint reads the delivery rules that name it | Decided by the development agent on 2027-01-01 (package SRF-BASTIONRULELATE-1) | (a) The remote's mode, its rules of sections, the rules of the package's own name, and whether a request holds its versions back | — |
 | [Q-BAS-167130](spec/bastion.md#q-bas-167130--the-limits-of-a-bastion-are-watched-at-the-main-installation-and-not-enforced-there) | The limits of a Bastion are watched at the main installation and not enforced there | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>

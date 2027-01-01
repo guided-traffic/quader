@@ -53,15 +53,16 @@ var settingsReaders = map[string][]reading{
 	"ListOutboundProxies":         {{serving, "the list and the replicas' snapshot"}},
 
 	// Access and distribution.
-	"AuthzBuildRepositories":    {{serving, "the replicas' grant index"}},
-	"EndpointsRepositoryByName": {{serving, "ExposureService.Check; the replacement of a rule takes the id, format and class from it"}},
-	"BastionGatedRepositories":  {{serving, "the content feed of a Bastion"}},
-	"MalwareScanListenerBlob":   {{serving, "the scan listener"}},
-	"MalwareSweepBatch":         {{job, "malware-scan"}},
-	"MalwareSweepStale":         {{job, "malware-scan"}},
-	"GetLiveItem":               {{serving, "the item of a download"}},
-	"GetLiveItems":              {{serving, "the files a copy asks the source's gates about"}},
-	"live_item()":               {{serving, "GetLiveItem, GetLiveItems"}},
+	"AuthzBuildRepositories":       {{serving, "the replicas' grant index"}},
+	"EndpointsRepositoryByName":    {{serving, "ExposureService.Check; the replacement of a rule takes the id, format and class from it"}},
+	"BastionGatedRepositories":     {{serving, "the content feed of a Bastion"}},
+	"MalwareScanListenerBlob":      {{serving, "the scan listener"}},
+	"MalwareSweepBatch":            {{job, "malware-scan"}},
+	"MalwareSweepStale":            {{job, "malware-scan"}},
+	"BastionCataloguePackageFacts": {{job, "bastion-catalogue"}},
+	"GetLiveItem":                  {{serving, "the item of a download"}},
+	"GetLiveItems":                 {{serving, "the files a copy asks the source's gates about"}},
+	"live_item()":                  {{serving, "GetLiveItem, GetLiveItems"}},
 
 	// The remote's cache, delivery and downloads.
 	"ProxyRepositoryKeyShare":         {{afterLock, "fetcher.holdRepository, Store.PutRemoteRoot"}},

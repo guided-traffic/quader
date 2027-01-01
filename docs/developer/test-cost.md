@@ -15933,3 +15933,13 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `bastion` | a piece in the store, and a last write after another writer's, in the database the case has | milliseconds | one document of 5 bytes | none measurable |
 
 With 25 formats the same: the builder has one writer for every format. No measurement of a large catalogue was made.
+
+## 1076. What the delivery rules in the catalogue's fingerprint add (SRF-BASTIONRULELATE-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `bastion` | the rules and a request of a remote's package, in the world of the catalogue's case | 0.7 s | two tarballs of the npm stub | `integration (bastion)` 0.7 s |
+
+With 25 formats the same: one statement reads the rules of every format.
