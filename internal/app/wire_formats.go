@@ -194,7 +194,11 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		a.startSignatureFetch(in)
 	}
 	ociStore, _ := ports[ociformat.ID].(*ocidata.Store)
-	return formatPortsArea{bindings: b, views: formathost.NewViewAdapters(formats.List(), b), scripts: formathost.NewPackageScripts(formats.List(), b, in.db), oci: ociStore, keys: keys}, nil
+	ollamaStore, _ := ports[ollamaformat.ID].(*ollamadata.Store)
+	return formatPortsArea{
+		bindings: b, views: formathost.NewViewAdapters(formats.List(), b), scripts: formathost.NewPackageScripts(formats.List(), b, in.db),
+		oci: ociStore, ollama: ollamaStore, keys: keys,
+	}, nil
 }
 
 // startTerraformReindex builds the handlers of the jobs terraform-reindex, terraform-resign and terraform-provider-docs

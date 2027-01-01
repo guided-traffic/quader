@@ -111,7 +111,7 @@ func (s *Server) refusalsPage(ctx context.Context, sv SignatureServices, lq List
 	}
 	out := Page[gen.SignatureRefusal]{Items: []gen.SignatureRefusal{}, NextCursor: next}
 	for _, f := range rows {
-		seen, err := sc.visible(ctx, sc.holderItems(ctx, []signatures.Holder{f.Holder}))
+		seen, err := sc.visibleHolders(ctx, []signatures.Holder{f.Holder})
 		if err != nil {
 			return Page[gen.SignatureRefusal]{}, err
 		}

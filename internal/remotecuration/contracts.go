@@ -102,6 +102,9 @@ type Rules interface {
 	// Package decides a package as a whole, for a request that names no version (a package document, a version or tag list):
 	// delivered when the package level allows it or a version rule of the package allows (R-CUR-001, "the package's decision").
 	Package(name string) Decision
+	// NarrowsVersions reports whether the rules decide the package's versions apart from the package: a rule for a version, or a range of
+	// the package's allow. Without one every version is decided as the package is.
+	NarrowsVersions(name string) bool
 }
 
 // DeliverAll is the stub [Decider] and its [Rules]: every package and version is delivered, as a repository without rules in the default
@@ -116,6 +119,9 @@ func (DeliverAll) Decide(string, string) Decision { return Delivered() }
 
 // Package answers delivered.
 func (DeliverAll) Package(string) Decision { return Delivered() }
+
+// NarrowsVersions answers that no version is decided apart from its package.
+func (DeliverAll) NarrowsVersions(string) bool { return false }
 
 // State is the state of a row of a repository's download queue (R-CUR-011).
 type State string

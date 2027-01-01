@@ -6,7 +6,9 @@ import (
 	"sync"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
+	"github.com/guided-traffic/quader/internal/errs"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
+	ollamaformat "github.com/guided-traffic/quader/internal/formats/ollama"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
@@ -78,11 +80,36 @@ func (a *App) buildRequests() (*requests.Service, *retention.Service, error) {
 		Lookup: catalogueLookup{a},
 		// The rules say what of a request's examination a caller who may not decide does not see (Q-CUR-283).
 		Decider: part[deliveryRulesArea](a.parts).decider,
+		// Of an image and a model, whose files are stored by their digest, what no delivered tag holds (Q-CUR-108150).
+		Content: withheldContent(part[formatPortsArea](a.parts), repos),
 	})
 	if err != nil {
 		return nil, nil, err
 	}
 	return req, ret, nil
+}
+
+// withheldContent reads what no delivered tag holds through the data port of the repository's format; every other format's files name their
+// version. A port that is missing is an error, never an answer that nothing is withheld.
+func withheldContent(ports formatPortsArea, repos repository.Reader) requests.ContentReader {
+	return func(ctx context.Context, tx meta.Tx, repoID int64, names []string, withheld func(name, version string) bool) (map[string][]string, error) {
+		repo, err := repos.ByID(ctx, repoID)
+		if errs.KindOf(err) == errs.NotFound {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case repo.Format == string(ociformat.ID) && ports.oci != nil:
+			return ports.oci.WithheldContent(ctx, tx, repoID, names, withheld)
+		case repo.Format == string(ollamaformat.ID) && ports.ollama != nil:
+			return ports.ollama.WithheldContent(ctx, tx, repoID, names, withheld)
+		case repo.Format == string(ociformat.ID) || repo.Format == string(ollamaformat.ID):
+			return nil, errors.New("app: what no delivered tag holds cannot be read: the format " + repo.Format + " has no data port")
+		}
+		return nil, nil
+	}
 }
 
 // examinedReader reads what the requests' examinations keep from a caller who may not decide (Q-CUR-283), for the package view and

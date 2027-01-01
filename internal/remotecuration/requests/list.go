@@ -199,7 +199,8 @@ func (s *Service) Open(ctx context.Context, repoID, name string, versions []stri
 // Withheld implements [remotecuration.WithheldReader] (R-CUR-015, Q-CUR-283): what the requests' examinations keep, in the remote
 // repositories given, from a caller who may not decide them. The pending names are those of an open entry a person asks in and of an
 // examination row of a request; of each, the versions the repository stores and the rules do not deliver, with their ids, and the files an
-// examination row names of them. Two statements, and one more per repository with a pending name, in one transaction.
+// examination row names of them, and the files that name no version and that no delivered version holds (Q-CUR-108150), which a
+// transaction of its own reads at the first question about one. Two statements, and per repository with a pending name one more.
 func (s *Service) Withheld(ctx context.Context, repoIDs []int64) (map[int64]rc.Withheld, error) {
 	out := map[int64]rc.Withheld{}
 	if len(repoIDs) == 0 {
@@ -235,33 +236,56 @@ func (s *Service) Withheld(ctx context.Context, repoIDs []int64) (map[int64]rc.W
 			if err != nil {
 				return err
 			}
-			versions := map[string][]string{}
-			for _, v := range stored {
-				versions[v.Name] = append(versions[v.Name], v.Version)
-			}
 			rules, err := dec.Rules(ctx, strconv.FormatInt(id, 10))
 			if err != nil {
 				return err
 			}
-			w := rc.NewWithheld(names, versions, func(name, version string) bool {
-				if version == "" {
-					return rules.Package(name).Delivered
-				}
-				return rules.Decide(name, version).Delivered
-			})
-			for _, v := range stored {
-				w.AddID(v.Name, v.Version, v.VersionID)
-			}
-			for _, x := range examined {
-				if x.RepoID == id {
-					w.AddPaths(x.Name, x.Version, x.Files)
-				}
-			}
-			out[id] = w
+			out[id] = s.withheldOf(id, names, stored, examined, rules)
 		}
 		return nil
 	})
 	return out, err
+}
+
+// withheldOf is what is withheld of a repository's pending names: stored are their stored versions, examined the examination rows, of
+// which those of the repository count. What no delivered version holds is read at the first question about it ([rc.Withheld.SetContent]).
+func (s *Service) withheldOf(repoID int64, names []string, stored []q.CatalogueStoredVersionsRow, examined []q.DeliveryRequestsExaminedRow, rules rc.Rules) rc.Withheld {
+	versions := map[string][]string{}
+	for _, v := range stored {
+		versions[v.Name] = append(versions[v.Name], v.Version)
+	}
+	w := rc.NewWithheld(names, versions, func(name, version string) bool {
+		if version == "" {
+			return rules.Package(name).Delivered
+		}
+		return rules.Decide(name, version).Delivered
+	})
+	for _, v := range stored {
+		w.AddID(v.Name, v.Version, v.VersionID)
+	}
+	for _, x := range examined {
+		if x.RepoID == repoID {
+			w.AddPaths(x.Name, x.Version, x.Files)
+		}
+	}
+	return s.withContent(repoID, w, rules)
+}
+
+// withContent gives the set the reader of its content. Of a package withheld whole everything is withheld by its name, and where the rules
+// decide no version apart from the package every version is delivered, so neither is read.
+func (s *Service) withContent(repoID int64, w rc.Withheld, rules rc.Rules) rc.Withheld {
+	names := slices.DeleteFunc(w.Names(), func(name string) bool { return w.Package(name) || !rules.NarrowsVersions(name) })
+	if s.o.Content == nil || len(names) == 0 {
+		return w
+	}
+	withheld := w.Version
+	return w.SetContent(func(ctx context.Context) (held map[string][]string, err error) {
+		err = s.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+			held, err = s.o.Content(ctx, tx, repoID, names, withheld)
+			return err
+		})
+		return held, err
+	})
 }
 
 func uniqueSorted(in []string) []string {

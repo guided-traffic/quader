@@ -246,3 +246,12 @@ SELECT pv.version, i.path
 -- name: RemoteRepositoryExists :one
 -- Whether a repository row exists, for the replay of a discard.
 SELECT EXISTS (SELECT 1 FROM repositories WHERE id = sqlc.arg(repo_id)::bigint)::bool;
+
+-- name: DeliveryRequestsTagEntries :many
+-- The tag entries a remote repository of images or models holds of the names, whatever their state: also one whose content a run is still
+-- fetching, which is no version of the package screens yet. The delivered ones start the walk of what
+-- is shown (OCIWithheldContent, OllamaWithheldContent; the index remote_cache_entries_tag answers it).
+SELECT e.tag_name::text AS name, e.tag::text AS tag, e.blob_sha256::bytea AS digest
+  FROM remote_cache_entries e
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = ANY(sqlc.arg(names)::text[])
+   AND e.kind = 'metadata' AND e.variant = '' AND e.blob_sha256 IS NOT NULL;

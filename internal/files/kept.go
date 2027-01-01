@@ -222,8 +222,8 @@ func (k *kept) clear(ctx context.Context, rows []items.Child, shown []bool) erro
 	return nil
 }
 
-// named reports whether an examination or a claim keeps the entry at the path: a file of a withheld version (a document of the package: of
-// a package withheld whole), an entry of a refused name, a folder its format places in a package withheld whole, and a folder of no
+// named reports whether an examination or a claim keeps the entry at the path: a file of a withheld version, one that names no version and
+// that no delivered version holds (a document of the package: of a package withheld whole), an entry of a refused name, a folder its format places in a package withheld whole, and a folder of no
 // package that holds nothing but such files.
 func (k *kept) named(ctx context.Context, path string, folder bool) (bool, error) {
 	if k.withheld.Empty() && !k.claims {
@@ -236,12 +236,20 @@ func (k *kept) named(ctx context.Context, path string, folder bool) (bool, error
 				return refused, err
 			}
 		}
-		if !folder || !k.claimed && !k.withheld.Above(path) {
+		if !folder {
 			return false, nil
+		}
+		if !k.claimed {
+			if above, err := k.withheld.Above(ctx, path); err != nil || !above {
+				return false, err
+			}
 		}
 		return k.emptied(ctx, path)
 	}
 	if !folder {
+		if held, err := k.withheld.Content(ctx, path); err != nil || held {
+			return held, err
+		}
 		return k.version(ctx, pc.Package, pc.Version)
 	}
 	if refused, err := k.refuses(ctx, pc.Package); err != nil || refused || k.withheld.Empty() {

@@ -201,6 +201,8 @@ func (r refusing) Decide(_, version string) remotecuration.Decision {
 
 func (r refusing) Package(string) remotecuration.Decision { return remotecuration.Delivered() }
 
+func (r refusing) NarrowsVersions(string) bool { return len(r) > 0 }
+
 // unreadable is a decider whose rules cannot be read.
 type unreadable struct{}
 

@@ -1635,14 +1635,15 @@ CREATE INDEX remote_delivery_request_askers_principal ON remote_delivery_request
   | the tab **Upstream** (R-CUR-009) | the stored versions and verdicts of a hit and of a lookup leave out what the examination stored; its rows are not `queued` |
   | the packages API and the package page (R-API-081) | an examined version not listed; a package with no delivered version not found |
   | the suggestions of the search field (R-API-061) | a package with no delivered version not suggested; another marked by its delivered versions |
-  | the files view, its search, a download through the API (R-API-025, R-UI-010) | the examined files not listed and answered `404`; a folder that holds nothing else not listed |
-  | the findings lists, their counts, badges and export, a search hit's grade ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019) | a finding of a withheld version (of an image, of its tag's manifests) neither listed nor counted; read alone it answers `404` |
-  | the malware finds and a blob's status ([malware-scanning.md](malware-scanning.md) R-MAL-022), the signature findings, the refused downloads, the gate's preview and releases, a signature's original ([signatures.md](signatures.md) R-SIG-034, R-SIG-038, R-SIG-072, R-SIG-073) | the file of a withheld version neither listed nor counted; content held only by such files answers `404` |
+  | the files view, its search, a download through the API (R-API-025, R-UI-010) | the examined files, and of an image or a model what no delivered tag holds, not listed and answered `404`; a folder that holds nothing else not listed |
+  | the findings lists, their counts, badges and export, a search hit's grade ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019) | a finding of a withheld version (of an image, of the manifests no delivered tag holds) neither listed nor counted; read alone it answers `404` |
+  | the malware finds and a blob's status ([malware-scanning.md](malware-scanning.md) R-MAL-022), the signature findings, the refused downloads, the gate's preview and releases, a signature's original ([signatures.md](signatures.md) R-SIG-034, R-SIG-038, R-SIG-072, R-SIG-073) | the file of a withheld version, and of an image or a model what no delivered tag holds, neither listed nor counted; content held only by such files answers `404` |
 
   What is withheld is what an open entry with an asker, or a request's examination row, names and the rules do not deliver: of its name
   every stored version that is not delivered (also one its examination is still writing), and the package itself while none of its
   versions is delivered. An allow delivers it and it shows; a decline discards it. A download ahead by a person (origin `person`,
-  R-CUR-014) stays visible as before.
+  R-CUR-014) stays visible as before. Of an image and a model, whose manifests and blobs name no tag, what no delivered tag holds is
+  withheld too ([Q-CUR-108150](#q-cur-108150--of-an-image-with-a-request-what-no-delivered-tag-holds-is-withheld)).
 - **Allow** (`POST delivery-requests/{id}/allow`, `{"as": "asked" | "package", "downloadEveryVersion": false, "note"?}`): writes the rule of
   the subject (`allow`, `request_id` set; `as: package` widens a version's entry to its package), sets the entry `allowed`, and starts the
   download at once: nothing more where the examination stored the version (it is delivered from that moment), else a row of origin `allow`
@@ -3128,8 +3129,7 @@ Made in the same change as this page, each named in a decision block below or on
   [api-and-ui.md](api-and-ui.md) R-UI-214 and Q-UI-2154; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019 and
   Q-VULN-374; [../security/remote-curation.md](../security/remote-curation.md) narrows H-3701.
 - [Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)
-  (2026-12-24): R-CUR-015 (the row of the malware finds and the signatures' lists);
-  [../security/remote-curation.md](../security/remote-curation.md) records H-5032.
+  (2026-12-24): R-CUR-015 (the row of the malware finds and the signatures' lists).
 - R-CUR-034 to R-CUR-036 (2026-12-20, plan DL-WHY): R-CUR-011 (the classes, the step `parse`, the retries), R-CUR-012 (the row's
   failure), R-CUR-018 (the failure's cell and the opened row); [api-and-ui.md](api-and-ui.md) R-UI-299, Q-UI-2460 and Q-UI-2461;
   [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-086 and Q-REPO-696; [operations-and-observability.md](operations-and-observability.md)
@@ -3143,6 +3143,8 @@ Made in the same change as this page, each named in a decision block below or on
   R-OPS-051 and R-OPS-052 (the unit's failure); [../security/remote-curation.md](../security/remote-curation.md) closes H-4583.
 - Q-CUR-46470 (2026-12-30): R-CUR-034 (a reader's refusal, a moved path, an integrity check's answer) and the words of `content_refused` and
   `upstream_moved`; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040.
+- Q-CUR-108150 (2027-01-01): R-CUR-015 (the rows of the files view, the findings and the malware finds); [formats/oci.md](formats/oci.md)
+  R-OCI-038, [formats/ollama.md](formats/ollama.md) R-OLL-016.
 - The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
   sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become
   `remote.mirror.include`.
@@ -5618,7 +5620,8 @@ R-CUR-015; [api-and-ui.md](api-and-ui.md) R-API-081, Q-UI-2152. Code: `Withheld`
 ([Q-API-632](api-and-ui.md#q-api-632--the-suggestions-leave-out-by-id-what-a-requests-examination-withholds));
 the malware finds and the lists of the signatures on 2026-12-24
 ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)):
-`withholds` of [malware_scope_kept.go](../../internal/api/v1/malware_scope_kept.go).
+`withholds` of [malware_scope_kept.go](../../internal/api/v1/malware_scope_kept.go). What names no version is withheld where no delivered
+version holds it ([Q-CUR-108150](#q-cur-108150--of-an-image-with-a-request-what-no-delivered-tag-holds-is-withheld)).
 
 ### Q-CUR-284 · A refused examination is stored as a code
 
@@ -8005,6 +8008,45 @@ states an administrator must see. The repository's limit is not written, since t
 The sentence of a wait that was the row's last attempt leaves out what the next attempt does (`lastWaitSentence` of
 [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts)): "The repository's settings limit how many requests
 a minute it sends its upstream, and none was free."
+
+### Q-CUR-108150 · Of an image with a request, what no delivered tag holds is withheld
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-IMAGEWITHHELD-1) — selected from the options below; it stands until the
+owner objects. Code: `SetContent`, `Content` and `ContentOf` of [withheld.go](../../internal/remotecuration/withheld.go), `withContent` of
+[list.go](../../internal/remotecuration/requests/list.go), `WithheldContent` of [oci](../../internal/formatdata/oci/withheld.go) and
+[ollama](../../internal/formatdata/ollama/withheld.go). Tests: `TestR_CUR_015_WhatNamesNoVersionIsWithheldUnlessADeliveredVersionHoldsIt`,
+`TestR_CUR_015_ContentIsReadAtTheFirstQuestion`, `TestR_CUR_015_ContentNobodyCanReadIsAnError`, `TestR_CUR_015_WhatNoDeliveredTagHolds`,
+`TestR_CUR_015_WhatOnlyAWaitingTagHoldsIsTheDecidersAlone`.
+
+Context: a version that waits for a decision is the deciders' alone
+([Q-CUR-283](#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has)). An image and a model store their
+manifests and blobs under a digest: the path names the package and no tag.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Show what a delivered tag holds and withhold the rest, read from the reference tables (chosen) | Q-CUR-283 for files without a version, one set for every view, and the registry's rule for a manifest by its digest (R-OCI-038) | A view names nothing a pull would not get, whichever way content lost its tag | A statement per format, read by the views that show files; an untagged manifest is withheld while the request stands |
+| (b) Decide such a file by its package: withheld while no tag of it is delivered | No read | Nothing to build | One delivered tag shows what the waiting one holds |
+| (c) Withhold what the examination recorded as its files | No statement per format | One source for every format | The record names layers another tag shares, is bounded, and is missing for a tag stored before the request |
+| (d) Refuse a blob by its digest unless a delivered tag holds it | Decides the protocol too ([H-1724](../security/remote-curation.md#h-1724--a-blob-of-a-refused-tag-can-be-fetched-by-its-digest-when-the-image-is-partly-allowed)) | One rule for views and pulls | A walk of the references at every blob a client pulls |
+| (e) Withhold what withheld tags hold and no other tag does | A request changes nothing else | Nothing a reader listed before goes | What no tag holds is shown: the image a waiting tag named before its stored document was renewed |
+
+Choice: (a). Rationale: the references say which tag holds which content, so what a delivered tag holds stays shown. What no
+delivered tag holds is what the registry refuses by its digest, so a view shows no more than a pull gets.
+
+| Held by | A reader who does not decide |
+|---|---|
+| a delivered tag of the name, whatever else holds it: the tag's manifest, those of its platforms, their configs and layers, what is attached to them | is shown it |
+| withheld tags alone | gets `404`, and no row or count |
+| no tag: what a tag named before it moved, a manifest fetched by its digest alone | gets `404`, and no row or count, as the registry refuses that manifest by its digest |
+
+This holds for a name with a request whose tags the rules decide one by one: a rule for a tag, or a range of the image's allow. Where
+the rules deliver every tag of the name nothing is withheld by content, and a name withheld whole is withheld by its name. A tag the
+upstream no longer offers still holds what it held. The set is read at the first question about such a file, by the files view, the
+malware finds, the signatures' lists and the findings lists, and never for a caller who decides. Every other format's files name
+their version. The repository's used bytes count what waits, for every reader:
+[H-3701](../security/remote-curation.md#h-3701--an-asker-learns-of-its-examination-through-what-the-examination-is-not).
+**Applied in the spec:** R-CUR-015; [formats/oci.md](formats/oci.md) R-OCI-038, [formats/ollama.md](formats/ollama.md) R-OLL-016,
+[malware-scanning.md](malware-scanning.md) Q-MAL-178, [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-374.
 
 ## What this does not cover
 

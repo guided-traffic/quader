@@ -173,3 +173,101 @@ func (q *Queries) OCIExposureRemoteTags(ctx context.Context, arg OCIExposureRemo
 	}
 	return items, nil
 }
+
+const oCIWithheldContent = `-- name: OCIWithheldContent :many
+WITH RECURSIVE tagged AS (
+    SELECT unnest($1::text[]) AS name, unnest($2::bytea[]) AS digest, unnest($3::boolean[]) AS withheld
+), attached AS MATERIALIZED (
+    SELECT m.name::text AS name, m.subject, m.digest, NULL::text AS path
+      FROM oci_manifests m
+     WHERE m.repo_id = $4::bigint AND m.name = ANY($5::text[]) AND m.subject IS NOT NULL
+    UNION ALL
+    SELECT e.tag_name::text, decode(substr(e.tag, 8, 64), 'hex'), e.blob_sha256, e.path::text
+      FROM remote_cache_entries e
+     WHERE e.repo_id = $4::bigint AND e.tag_name = ANY($5::text[])
+       AND e.kind = 'metadata' AND e.variant = '' AND e.blob_sha256 IS NOT NULL
+       AND e.tag ~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
+), edge AS MATERIALIZED (
+    SELECT r.name::text AS name, r.manifest AS holder, r.target AS digest, r.kind::text AS kind
+      FROM oci_references r
+     WHERE r.repo_id = $4::bigint AND r.name = ANY($5::text[])
+    UNION ALL
+    SELECT a.name, a.subject, a.digest, 'manifest'
+      FROM attached a
+     WHERE NOT EXISTS (SELECT 1 FROM tagged t WHERE t.withheld AND t.name = a.name AND t.digest = a.digest)
+), shown AS (
+    SELECT t.name, t.digest, 'manifest'::text AS kind FROM tagged t WHERE NOT t.withheld
+    UNION
+    SELECT s.name, e.digest, e.kind
+      FROM shown s
+      JOIN edge e ON e.name = s.name AND e.holder = s.digest
+     WHERE s.kind = 'manifest'
+), stored AS (
+    SELECT n.name, i.path::text AS path
+      FROM unnest($5::text[]) AS n(name)
+     CROSS JOIN unnest(ARRAY['/_manifests', '/_blobs']) AS f(folder)
+      JOIN items i ON i.repo_id = $4::bigint AND i.parent_path = n.name || f.folder AND i.kind = 'file' AND i.trashed_at IS NULL
+    UNION
+    SELECT m.name::text, m.name || '/_manifests/sha256:' || encode(m.digest, 'hex')
+      FROM oci_manifests m
+     WHERE m.repo_id = $4::bigint AND m.name = ANY($5::text[])
+)
+SELECT c.name::text AS name, c.path::text AS path
+  FROM stored c
+ WHERE NOT EXISTS (
+           SELECT 1 FROM shown s
+            WHERE s.name || CASE s.kind WHEN 'manifest' THEN '/_manifests/sha256:' ELSE '/_blobs/sha256:' END || encode(s.digest, 'hex') = c.path)
+UNION ALL
+SELECT a.name, a.path
+  FROM attached a
+ WHERE a.path IS NOT NULL
+   AND NOT (EXISTS (SELECT 1 FROM shown s WHERE s.kind = 'manifest' AND s.name = a.name AND s.digest = a.subject)
+            AND EXISTS (SELECT 1 FROM shown s WHERE s.kind = 'manifest' AND s.name = a.name AND s.digest = a.digest))
+ ORDER BY 1, 2
+`
+
+type OCIWithheldContentParams struct {
+	TagNames []string
+	Digests  [][]byte
+	Withheld []bool
+	RepoID   int64
+	Names    []string
+}
+
+type OCIWithheldContentRow struct {
+	Name string
+	Path string
+}
+
+// The files of a remote's images that name no tag and that no delivered tag holds, by item path (remote-curation.md Q-CUR-108150): of the
+// names, the stored manifests and blobs, the recorded manifests and the attachment tags, without what a delivered tag holds. tag_names,
+// digests and withheld are parallel arrays, one entry per tag that is no attachment tag, with the manifest it names. A tag holds its
+// manifest, what an index lists, every configuration and layer, and what is attached to one of these manifests: a referrer by its subject,
+// and what an attachment tag (sha256-<hex of the subject>) names. What a withheld tag names itself is no attachment of another tag's
+// manifest. An attachment tag is shown with its subject and the manifest it names. The references and attachments of the names are read
+// once, whatever the depth of the walk.
+func (q *Queries) OCIWithheldContent(ctx context.Context, arg OCIWithheldContentParams) ([]OCIWithheldContentRow, error) {
+	rows, err := q.db.Query(ctx, oCIWithheldContent,
+		arg.TagNames,
+		arg.Digests,
+		arg.Withheld,
+		arg.RepoID,
+		arg.Names,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OCIWithheldContentRow{}
+	for rows.Next() {
+		var i OCIWithheldContentRow
+		if err := rows.Scan(&i.Name, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

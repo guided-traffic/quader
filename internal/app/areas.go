@@ -24,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/files"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
+	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -137,6 +138,8 @@ type formatPortsArea struct {
 	scripts  *formathost.PackageScripts
 	// oci is the OCI data port, which holds the installation's retention of untagged manifests (GET and PUT /api/v1/settings/oci).
 	oci *ocidata.Store
+	// ollama is the Ollama data port, which the requests ask what no delivered tag holds (Q-CUR-108150), as they ask oci.
+	ollama *ollamadata.Store
 	// keys is the custody of the repositories' signing keys (R-REPO-080).
 	keys *repokeys.Custody
 }

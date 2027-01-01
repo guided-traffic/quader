@@ -5,16 +5,13 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/rowfilter"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 )
-
-// imageDigests reads the digests of the manifests that only the given tags of images stand for in a repository
-// (store.API.WithheldImageDigests).
-type imageDigests func(ctx context.Context, repoID int64, tags []store.NameVersion) ([]store.NameVersion, error)
 
 // refusedPackages answers packages of the repositories, by their ID, that the claims may refuse them: each one the request can meet, and
 // others beside it.
@@ -67,7 +64,7 @@ func refusedNames(names ...string) refusedPackages {
 // decide: what a request's examination keeps (withholdExamined) and the names a global claim refuses the remote (withholdClaimed). Their
 // findings are in no list, count, grade and export, and their versions are no holders of a package view. The anonymous subject decides
 // nothing.
-func (s *Service) withhold(ctx context.Context, sc *Scope, c Caller, images imageDigests, packages refusedPackages) error {
+func (s *Service) withhold(ctx context.Context, sc *Scope, c Caller, packages refusedPackages) error {
 	var remotes []int64
 	for _, id := range sc.Readable {
 		if class, _ := sc.snap.Topo.Class(id); class == repository.Remote && (c.Decides == nil || c.Anonymous || !c.Decides(id)) {
@@ -77,7 +74,7 @@ func (s *Service) withhold(ctx context.Context, sc *Scope, c Caller, images imag
 	if len(remotes) == 0 {
 		return nil
 	}
-	if err := s.withholdExamined(ctx, sc, remotes, images); err != nil {
+	if err := s.withholdExamined(ctx, sc, remotes); err != nil {
 		return err
 	}
 	return s.withholdClaimed(ctx, sc, remotes, packages)
@@ -85,9 +82,9 @@ func (s *Service) withhold(ctx context.Context, sc *Scope, c Caller, images imag
 
 // withholdExamined takes away what a request's examination keeps from who does not decide (remote-curation.md R-CUR-015, Q-CUR-283), read
 // by the reader the package view asks: a withheld version, and a package withheld whole. An image's findings name the manifest, not the
-// tag (R-VULN-037): of a tag withheld while another tag of its name is shown, the manifests only withheld tags stand for are withheld as
-// versions too (images).
-func (s *Service) withholdExamined(ctx context.Context, sc *Scope, remotes []int64, images imageDigests) error {
+// tag (R-VULN-037): of a tag withheld while another tag of its name is shown, the manifests no delivered tag holds are withheld as
+// versions too (Q-CUR-108150).
+func (s *Service) withholdExamined(ctx context.Context, sc *Scope, remotes []int64) error {
 	if s.withheld == nil {
 		return nil
 	}
@@ -101,7 +98,6 @@ func (s *Service) withholdExamined(ctx context.Context, sc *Scope, remotes []int
 			continue
 		}
 		r, _ := sc.snap.Repository(id)
-		var tags []store.NameVersion
 		for _, name := range w.Names() {
 			if w.Package(name) {
 				sc.WithheldPackages = append(sc.WithheldPackages, store.PackageEntry(id, name))
@@ -109,18 +105,18 @@ func (s *Service) withholdExamined(ctx context.Context, sc *Scope, remotes []int
 			}
 			for _, v := range w.Versions(name) {
 				sc.WithheldRows = append(sc.WithheldRows, store.RowEntry(id, name, v))
-				if r.Format == imageFormat {
-					tags = append(tags, store.NameVersion{Name: name, Version: v})
-				}
 			}
-		}
-		if len(tags) > 0 {
-			digests, err := images(ctx, id, tags)
+			if r.Format != imageFormat {
+				continue
+			}
+			content, err := w.ContentOf(ctx, name)
 			if err != nil {
 				return err
 			}
-			for _, d := range digests {
-				sc.WithheldRows = append(sc.WithheldRows, store.RowEntry(id, d.Name, d.Version))
+			for _, p := range content {
+				if digest, ok := strings.CutPrefix(p, name+"/_manifests/"); ok {
+					sc.WithheldRows = append(sc.WithheldRows, store.RowEntry(id, name, digest))
+				}
 			}
 		}
 	}

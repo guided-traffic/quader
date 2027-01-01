@@ -1932,6 +1932,9 @@ search field, a code the screen says in its language ([Q-CUR-166](../remote-cura
   that is no version of the tag order (`latest`, `main`) lies outside it (Q-CUR-223): `docker pull` without a tag is refused until
   `latest` is switched on by a version rule of its own. A tag that moves upstream delivers what it names when it
   is read.
+- **Of an image with a request** a reader who does not decide is shown a manifest, a layer or an attachment only while a delivered
+  tag holds it. What a waiting tag holds alone, and what no tag holds any more, is the deciders' until the decision
+  ([Q-CUR-108150](../remote-curation.md#q-cur-108150--of-an-image-with-a-request-what-no-delivered-tag-holds-is-withheld)).
 - **One version's download** is the probe's content (R-REPO-065, Q-OCI-224): the tag's manifest; of an index the manifests of
   `oci.platforms` with their attestations; their configs and layers.
 - **Documents:** the tags list (the stored list and the pass-through pages of R-OCI-024) lists the delivered tags, filtered by the format on

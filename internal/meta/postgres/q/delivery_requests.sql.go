@@ -666,6 +666,47 @@ func (q *Queries) DeliveryRequestsPrune(ctx context.Context, arg DeliveryRequest
 	return result.RowsAffected(), nil
 }
 
+const deliveryRequestsTagEntries = `-- name: DeliveryRequestsTagEntries :many
+SELECT e.tag_name::text AS name, e.tag::text AS tag, e.blob_sha256::bytea AS digest
+  FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.tag_name = ANY($2::text[])
+   AND e.kind = 'metadata' AND e.variant = '' AND e.blob_sha256 IS NOT NULL
+`
+
+type DeliveryRequestsTagEntriesParams struct {
+	RepoID int64
+	Names  []string
+}
+
+type DeliveryRequestsTagEntriesRow struct {
+	Name   string
+	Tag    string
+	Digest []byte
+}
+
+// The tag entries a remote repository of images or models holds of the names, whatever their state: also one whose content a run is still
+// fetching, which is no version of the package screens yet. The delivered ones start the walk of what
+// is shown (OCIWithheldContent, OllamaWithheldContent; the index remote_cache_entries_tag answers it).
+func (q *Queries) DeliveryRequestsTagEntries(ctx context.Context, arg DeliveryRequestsTagEntriesParams) ([]DeliveryRequestsTagEntriesRow, error) {
+	rows, err := q.db.Query(ctx, deliveryRequestsTagEntries, arg.RepoID, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeliveryRequestsTagEntriesRow{}
+	for rows.Next() {
+		var i DeliveryRequestsTagEntriesRow
+		if err := rows.Scan(&i.Name, &i.Tag, &i.Digest); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const remoteDownloadBulkInsertOf = `-- name: RemoteDownloadBulkInsertOf :one
 INSERT INTO remote_download_bulks (id, repo_id, level, subject, max_versions, max_bytes, include_prereleases, state, started_by, origin,
                                    request_id, ticket)

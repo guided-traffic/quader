@@ -77,6 +77,8 @@ func (d deliversOnly) Package(string) remotecuration.Decision {
 	return remotecuration.Decision{}
 }
 
+func (d deliversOnly) NarrowsVersions(string) bool { return true }
+
 // unreadableRules is a decider whose rules cannot be read, as a replica's whose snapshot is not there.
 type unreadableRules struct{}
 

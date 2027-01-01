@@ -37,29 +37,23 @@ func withholdFixture(asked *[]int64, readErr error) (*Service, *Snapshot) {
 		if readErr != nil {
 			return nil, readErr
 		}
+		// Of app, no delivered tag holds the manifest abc and the layer.
+		app := rc.NewWithheld([]string{"app"}, map[string][]string{"app": {"latest", "rc"}}, deliver)
+		app = app.SetContent(func(context.Context) (map[string][]string, error) {
+			return map[string][]string{"app": {"app/_manifests/sha256:abc", "app/_blobs/sha256:def"}}, nil
+		})
 		return map[int64]rc.Withheld{
 			21: rc.NewWithheld([]string{"whole", "part"}, map[string][]string{"whole": {"1.0.0"}, "part": {"1.0.0", "2.0.0-RC.1", "2.0.0-rc.1"}}, deliver),
-			23: rc.NewWithheld([]string{"app"}, map[string][]string{"app": {"latest", "rc"}}, deliver),
+			23: app,
 		}, nil
 	}
 	return &Service{cfg: Config{MaxScopeRows: 1000}, withheld: reader}, newSnapshot(repos)
 }
 
-// digestsOf answers the manifest only the tag rc of app stands for.
-func digestsOf(calls *int) imageDigests {
-	return func(_ context.Context, repoID int64, tags []store.NameVersion) ([]store.NameVersion, error) {
-		*calls++
-		if repoID != 23 || !slices.Equal(tags, []store.NameVersion{{Name: "app", Version: "rc"}}) {
-			return nil, errors.New("asked for the digests of other tags")
-		}
-		return []store.NameVersion{{Name: "app", Version: "sha256:abc"}}, nil
-	}
-}
-
 // TestR_VULN_019_TheFindingsOfAnExaminationAreTheDecidersAlone: the scope of a findings list, count, grade and export takes away what a
 // request's examination withholds from a caller who does not decide the remote's requests (remote-curation.md R-CUR-015, Q-CUR-283), read
 // by the package view's reader for the remotes the caller reads: a package withheld whole by its name, a withheld version by its name and
-// each stored spelling of the version (the statements compare exactly, R-HA-013), and of an image the manifest only withheld tags stand for. A decider of the remote, the anonymous subject and a
+// each stored spelling of the version (the statements compare exactly, R-HA-013), and of an image the manifest no delivered tag holds. A decider of the remote, the anonymous subject and a
 // report without a reader are told apart; a package view loses the withheld version as a holder. Milliseconds, no database.
 func TestR_VULN_019_TheFindingsOfAnExaminationAreTheDecidersAlone(t *testing.T) {
 	cands := []store.Candidate{
@@ -68,23 +62,22 @@ func TestR_VULN_019_TheFindingsOfAnExaminationAreTheDecidersAlone(t *testing.T) 
 		{RepoID: 22, Package: "part", Version: "2.0.0-RC.1"},
 		{RepoID: 21, Package: "whole", Version: "1.0.0"},
 	}
-	scope := func(t *testing.T, c Caller, withWhole bool, readErr error) (Scope, []int64, int, error) {
+	scope := func(t *testing.T, c Caller, withWhole bool, readErr error) (Scope, []int64, error) {
 		t.Helper()
 		var asked []int64
-		var calls int
 		s, sn := withholdFixture(&asked, readErr)
 		c.Reads = readsAll{}
 		sc, err := s.build(sn, c, nil, withWhole, func([]int64, int) ([]store.Candidate, error) { return cands, nil }, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = s.withhold(context.Background(), &sc, c, digestsOf(&calls), nil)
-		return sc, asked, calls, err
+		err = s.withhold(context.Background(), &sc, c, nil)
+		return sc, asked, err
 	}
 	wantRows := []string{"21\x1fpart\x1f2.0.0-RC.1", "21\x1fpart\x1f2.0.0-rc.1", "23\x1fapp\x1frc", "23\x1fapp\x1fsha256:abc"}
 
 	t.Run("R-VULN-019 a reader who decides nothing reads no finding of what the examinations withhold", func(t *testing.T) {
-		sc, asked, calls, err := scope(t, Caller{}, false, nil)
+		sc, asked, err := scope(t, Caller{}, false, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -97,15 +90,12 @@ func TestR_VULN_019_TheFindingsOfAnExaminationAreTheDecidersAlone(t *testing.T) 
 		if !slices.Equal(sc.WithheldRows, wantRows) {
 			t.Errorf("withheld rows %q, want %q", sc.WithheldRows, wantRows)
 		}
-		if calls != 1 {
-			t.Errorf("the digests were read %d times, want once for the image remote", calls)
-		}
 		if len(sc.Whole) != 3 {
 			t.Errorf("whole %v: the withholding takes away in the statements, it does not change what is read whole", sc.Whole)
 		}
 	})
 	t.Run("R-VULN-019 a decider of npm-remote reads its findings, not those oci-remote withholds", func(t *testing.T) {
-		sc, asked, _, err := scope(t, Caller{Decides: func(id int64) bool { return id == 21 }}, false, nil)
+		sc, asked, err := scope(t, Caller{Decides: func(id int64) bool { return id == 21 }}, false, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -114,19 +104,19 @@ func TestR_VULN_019_TheFindingsOfAnExaminationAreTheDecidersAlone(t *testing.T) 
 		}
 	})
 	t.Run("R-VULN-019 an administrator decides every remote and the reader is not asked", func(t *testing.T) {
-		sc, asked, calls, err := scope(t, Caller{Decides: func(int64) bool { return true }}, false, nil)
-		if err != nil || len(asked) != 0 || calls != 0 || len(sc.WithheldRows)+len(sc.WithheldPackages) != 0 {
-			t.Errorf("asked %v, digests %d, scope %+v, err %v", asked, calls, sc.Scope, err)
+		sc, asked, err := scope(t, Caller{Decides: func(int64) bool { return true }}, false, nil)
+		if err != nil || len(asked) != 0 || len(sc.WithheldRows)+len(sc.WithheldPackages) != 0 {
+			t.Errorf("asked %v, scope %+v, err %v", asked, sc.Scope, err)
 		}
 	})
 	t.Run("R-VULN-019 the anonymous subject decides nothing", func(t *testing.T) {
-		sc, _, _, err := scope(t, Caller{Anonymous: true, Decides: func(int64) bool { return true }}, false, nil)
+		sc, _, err := scope(t, Caller{Anonymous: true, Decides: func(int64) bool { return true }}, false, nil)
 		if err != nil || !slices.Equal(sc.WithheldRows, wantRows) || len(sc.WithheldPackages) != 1 {
 			t.Errorf("scope %+v, err %v", sc.Scope, err)
 		}
 	})
 	t.Run("R-VULN-019 a package view loses the withheld versions as holders, not the same version of another repository", func(t *testing.T) {
-		sc, _, _, err := scope(t, Caller{}, true, nil)
+		sc, _, err := scope(t, Caller{}, true, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -140,10 +130,10 @@ func TestR_VULN_019_TheFindingsOfAnExaminationAreTheDecidersAlone(t *testing.T) 
 		s, sn := withholdFixture(&asked, nil)
 		s.withheld = nil
 		sc := Scope{snap: sn, Readable: []int64{21, 22, 23}, Holders: cands}
-		if err := s.withhold(context.Background(), &sc, Caller{}, nil, nil); err != nil || len(sc.Holders) != len(cands) || len(sc.WithheldRows) != 0 {
+		if err := s.withhold(context.Background(), &sc, Caller{}, nil); err != nil || len(sc.Holders) != len(cands) || len(sc.WithheldRows) != 0 {
 			t.Errorf("scope %+v, err %v", sc, err)
 		}
-		if _, _, _, err := scope(t, Caller{}, false, errors.New("down")); err == nil {
+		if _, _, err := scope(t, Caller{}, false, errors.New("down")); err == nil {
 			t.Error("a reader's error was swallowed: the list would show what it withholds")
 		}
 	})
@@ -206,7 +196,7 @@ func TestR_VULN_019_AClaimedNameOfARemoteIsWithheld(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = s.withhold(context.Background(), &sc, c.caller, nil, func(_ context.Context, refused map[int64]repository.RefusedNames) ([]store.Pair, error) {
+			err = s.withhold(context.Background(), &sc, c.caller, func(_ context.Context, refused map[int64]repository.RefusedNames) ([]store.Pair, error) {
 				if len(refused) != 1 {
 					t.Errorf("the packages of %d repositories were asked for, want the remote's", len(refused))
 				}
@@ -254,7 +244,7 @@ func TestR_VULN_019_AClaimedNameOfARemoteIsWithheld(t *testing.T) {
 	})
 	t.Run("R-VULN-019 claims that cannot be read fail the scope", func(t *testing.T) {
 		s := &Service{claims: &acmeClaimed{err: errors.New("down")}}
-		if err := s.withhold(context.Background(), &Scope{snap: sn, Readable: []int64{21}}, Caller{}, nil, nil); err == nil {
+		if err := s.withhold(context.Background(), &Scope{snap: sn, Readable: []int64{21}}, Caller{}, nil); err == nil {
 			t.Error("the error was swallowed: the list would show a claimed name")
 		}
 	})

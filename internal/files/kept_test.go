@@ -86,17 +86,21 @@ func (m *manager) PathsAllowed(ctx context.Context, base authz.Coordinate, a aut
 
 // TestR_CUR_015_TheFilesViewWithholdsWhatAnExaminationStored: of a remote, a caller who may not decide its requests is not listed what
 // a request's examination stored and the rules do not deliver (Q-CUR-283): the version's file, the folders of a package withheld whole,
-// and the scope's folder that holds nothing else; a delivered version and a folder that holds one stay. A decider and a system subject
-// are listed everything. Unit, microseconds, an item store of four paths.
+// and the scope's folder that holds nothing else, and a file that names no version where no delivered version holds it (Q-CUR-108150); a
+// delivered version, a file it shares and a folder that holds one stay. A decider and a system subject
+// are listed everything. Unit, microseconds, an item store of six paths.
 func TestR_CUR_015_TheFilesViewWithholdsWhatAnExaminationStored(t *testing.T) {
 	withheld := func(context.Context, []int64) (map[int64]rc.Withheld, error) {
 		w := rc.NewWithheld([]string{"@acme/b", "@corp/c"}, map[string][]string{"@acme/b": {"1.0.0"}, "@corp/c": {"0.9.0", "1.0.0"}},
 			func(name, version string) bool { return name == "@corp/c" && version == "0.9.0" })
 		w.AddPaths("@acme/b", "1.0.0", []string{"@acme/b/-/b-1.0.0.tgz"})
 		w.AddPaths("@corp/c", "1.0.0", []string{"@corp/c/-/c-1.0.0.tgz"})
+		w = w.SetContent(func(context.Context) (map[string][]string, error) {
+			return map[string][]string{"@corp/c": {"@corp/c/blobs/own"}}, nil
+		})
 		return map[int64]rc.Withheld{9: w}, nil
 	}
-	st := &subtree{files: []string{"@acme/b/-/b-1.0.0.tgz", "@corp/c/-/c-0.9.0.tgz", "@corp/c/-/c-1.0.0.tgz", "left-pad/-/left-pad-1.3.0.tgz"}}
+	st := &subtree{files: []string{"@acme/b/-/b-1.0.0.tgz", "@corp/c/blobs/own", "@corp/c/blobs/shared", "@corp/c/-/c-0.9.0.tgz", "@corp/c/-/c-1.0.0.tgz", "left-pad/-/left-pad-1.3.0.tgz"}}
 	remote := repository.Repository{ID: "9", Name: qr("npm-remote"), Class: repository.Remote, Format: "pkgfmt"}
 	svc, err := New(Options{Items: st, Formats: &scopedSeam{}, Repos: repos{"npm-remote": remote}, Examined: withheld})
 	if err != nil {
@@ -111,16 +115,18 @@ func TestR_CUR_015_TheFilesViewWithholdsWhatAnExaminationStored(t *testing.T) {
 		{Abs: "@corp/c/-/c-0.9.0.tgz", Kind: items.KindFile},
 		{Abs: "@corp/c/-/c-1.0.0.tgz", Kind: items.KindFile},
 		{Abs: "left-pad/-/left-pad-1.3.0.tgz", Kind: items.KindFile},
+		{Abs: "@corp/c/blobs/own", Kind: items.KindFile},
+		{Abs: "@corp/c/blobs/shared", Kind: items.KindFile},
 	}
-	reader := []bool{false, false, false, true, true, true, false, true}
+	reader := []bool{false, false, false, true, true, true, false, true, false, true}
 	for _, tc := range []struct {
 		name string
 		c    Caller
 		want []bool
 	}{
 		{"a reader who may not decide", caller2(&manager{access: &access{allow: true}}), reader},
-		{"a decider", caller2(&manager{access: &access{allow: true}, decides: true}), []bool{true, true, true, true, true, true, true, true}},
-		{"a system subject", Caller{Access: &manager{access: &access{allow: true}}, Subject: authz.Subject{Kind: "system"}}, []bool{true, true, true, true, true, true, true, true}},
+		{"a decider", caller2(&manager{access: &access{allow: true}, decides: true}), slices.Repeat([]bool{true}, len(entries))},
+		{"a system subject", Caller{Access: &manager{access: &access{allow: true}}, Subject: authz.Subject{Kind: "system"}}, slices.Repeat([]bool{true}, len(entries))},
 	} {
 		t.Run("R-CUR-015 "+tc.name, func(t *testing.T) {
 			got, err := svc.visibleRows(context.Background(), svc.keptFrom(tc.c, remote, nil, shows), false, entries)

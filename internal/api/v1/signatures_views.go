@@ -978,7 +978,7 @@ func (s *Server) signatureHoldersSeen(ctx context.Context, sv SignatureServices,
 	if err != nil {
 		return ctx, 0, err
 	}
-	seen, err := sc.visible(ctx, sc.holderItems(ctx, holders))
+	seen, err := sc.visibleHolders(ctx, holders)
 	return ctx, len(seen), err
 }
 
@@ -989,6 +989,28 @@ func holderRepos(holders []signatures.Holder) []malware.Holder {
 		out = append(out, malware.Holder{RepoID: h.RepoID, ProjectKey: h.ProjectKey, RepoKey: h.RepoKey})
 	}
 	return out
+}
+
+// visibleHolders are the items of the holders the scope may see; an attachment held without its subject is withheld where no delivered
+// version holds the attachment (Q-CUR-108150).
+func (sc *malwareScope) visibleHolders(ctx context.Context, holders []signatures.Holder) ([]malware.Item, error) {
+	shown := make([]signatures.Holder, 0, len(holders))
+	for _, h := range holders {
+		if h.Path == "" {
+			w, err := sc.kept.of(ctx, h.RepoID)
+			if err != nil {
+				return nil, err
+			}
+			location, _, _ := strings.Cut(h.Location, "#")
+			if held, err := w.Content(ctx, location); err != nil {
+				return nil, err
+			} else if held {
+				continue
+			}
+		}
+		shown = append(shown, h)
+	}
+	return sc.visible(ctx, sc.holderItems(ctx, shown))
 }
 
 // holderItems are holders as malware's scope decides items; a holder without a path in a repository read only in part is left out, any

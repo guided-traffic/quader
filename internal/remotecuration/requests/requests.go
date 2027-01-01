@@ -122,7 +122,14 @@ type Options struct {
 	// Decider is the delivery rules of the replica's snapshot, which say what an examination withholds (Q-CUR-283); rules
 	// that cannot be read are the read's error (Q-CUR-110). nil delivers everything, so nothing is withheld.
 	Decider rc.Decider
+	// Content reads what no delivered version of the names holds (Q-CUR-108150); nil: every file names its version.
+	Content ContentReader
 }
+
+// ContentReader answers, of the names in a remote repository, the files that name no version and that no version withheld does not report
+// holds, by name: an image's manifests and layers, which are stored by their digest. A format whose files name their version, and a
+// repository that is gone, have none.
+type ContentReader func(ctx context.Context, tx meta.Tx, repoID int64, names []string, withheld func(name, version string) bool) (map[string][]string, error)
 
 // Service is the requests' service.
 type Service struct {

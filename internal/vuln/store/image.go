@@ -457,23 +457,6 @@ func (a *API) ImageGradeCounts(ctx context.Context, sc Scope, pairs []NameVersio
 	return out, err
 }
 
-// WithheldImageDigests returns, per name, the digests ("sha256:<hex>") of the manifests the given tags of images stand for in a repository
-// and no other tag of the name does: the versions of the findings of tags a request's examination withholds (remote-curation.md
-// Q-CUR-283), whose findings name the manifest and not the tag (R-VULN-037). One statement however many tags.
-func (a *API) WithheldImageDigests(ctx context.Context, repoID int64, pairs []NameVersion) ([]NameVersion, error) {
-	names, tags := split(pairs)
-	var rows []q.VulnWithheldImageDigestsRow
-	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
-		rows, err = q.New(db).VulnWithheldImageDigests(ctx, q.VulnWithheldImageDigestsParams{RepoID: repoID, Names: names, Tags: tags})
-		return err
-	})
-	out := make([]NameVersion, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, NameVersion{Name: r.Name, Version: r.Digest})
-	}
-	return out, err
-}
-
 // TagManifest is a manifest a tag stands for in a repository, with how far it is scanned: the facts of a tag's grade.
 type TagManifest struct {
 	Name, Tag string

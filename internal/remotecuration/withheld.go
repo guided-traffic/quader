@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // Withheld is what a request's examination keeps, in one remote repository, from a caller who may not decide the repository's requests
@@ -14,6 +15,40 @@ import (
 type Withheld struct {
 	names   map[string]*withheldName
 	deliver func(name, version string) bool
+	// content are the files of the pending names that name no version and that no delivered version holds ([Withheld.SetContent]); nil:
+	// there are none.
+	content *withheldContent
+}
+
+// withheldContent is read at the first question about it and then kept, its error too: what could not be read is never answered as shown.
+type withheldContent struct {
+	read  func(ctx context.Context) (map[string][]string, error)
+	once  sync.Once
+	err   error
+	paths map[string]bool
+	// of are the paths by the name they belong to, sorted.
+	of map[string][]string
+}
+
+// load reads the content once.
+func (c *withheldContent) load(ctx context.Context) error {
+	c.once.Do(func() {
+		held, err := c.read(ctx)
+		if c.err = err; err != nil {
+			return
+		}
+		c.paths, c.of = map[string]bool{}, map[string][]string{}
+		for name, paths := range held {
+			for _, p := range paths {
+				p = strings.Trim(p, "/")
+				c.paths[p] = true
+				c.of[name] = append(c.of[name], p)
+			}
+			slices.Sort(c.of[name])
+			c.of[name] = slices.Compact(c.of[name])
+		}
+	})
+	return c.err
 }
 
 type withheldName struct {
@@ -61,6 +96,37 @@ func (w Withheld) AddPaths(name, version string, paths []string) {
 	}
 }
 
+// SetContent returns the set with the reader of the files of its names that name no version and that no delivered version holds: an image's
+// manifests and layers, which are stored by their digest (Q-CUR-108150). The reader runs at the first question about such a file and at
+// most once.
+func (w Withheld) SetContent(read func(ctx context.Context) (map[string][]string, error)) Withheld {
+	w.content = &withheldContent{read: read}
+	return w
+}
+
+// Content reports whether the file at the path names no version and no delivered version of its name holds it. An error says that it
+// could not be read, never that the file is shown.
+func (w Withheld) Content(ctx context.Context, path string) (bool, error) {
+	if w.content == nil {
+		return false, nil
+	}
+	if err := w.content.load(ctx); err != nil {
+		return false, err
+	}
+	return w.content.paths[strings.Trim(path, "/")], nil
+}
+
+// ContentOf are the files of a pending name that name no version and that no delivered version holds, sorted.
+func (w Withheld) ContentOf(ctx context.Context, name string) ([]string, error) {
+	if w.content == nil {
+		return nil, nil
+	}
+	if err := w.content.load(ctx); err != nil {
+		return nil, err
+	}
+	return w.content.of[name], nil
+}
+
 // AddID records the id of a stored version of a pending name, where the version is withheld ([Withheld.IDs]): the id
 // package_version_listing gives it, for a remote tag the negative id of its cache entry.
 func (w Withheld) AddID(name, version string, id int64) {
@@ -79,21 +145,31 @@ func (w Withheld) IDs() []int64 {
 	return out
 }
 
-// Above reports whether a folder holds a file an examination stored of a withheld version, at any depth: whether it holds anything
-// else decides whether it is shown. The repository's root ("") is always shown and is above nothing.
-func (w Withheld) Above(folder string) bool {
+// Above reports whether a folder holds a file an examination stored of a withheld version, or one that no delivered version holds, at any
+// depth: whether it holds anything else decides whether it is shown. The repository's root ("") is always shown and is above nothing.
+func (w Withheld) Above(ctx context.Context, folder string) (bool, error) {
 	folder = strings.Trim(folder, "/")
 	if folder == "" {
-		return false
+		return false, nil
 	}
+	in := func(path string) bool { return strings.HasPrefix(strings.TrimPrefix(path, "/"), folder+"/") }
 	for _, n := range w.names {
-		for _, p := range n.paths {
-			if strings.HasPrefix(strings.TrimPrefix(p, "/"), folder+"/") {
-				return true
-			}
+		if slices.ContainsFunc(n.paths, in) {
+			return true, nil
 		}
 	}
-	return false
+	if w.content == nil {
+		return false, nil
+	}
+	if err := w.content.load(ctx); err != nil {
+		return false, err
+	}
+	for p := range w.content.paths {
+		if in(p) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // Empty reports whether nothing is withheld.

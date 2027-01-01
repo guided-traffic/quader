@@ -467,7 +467,7 @@ type VulnFindingFoldsPendingRow struct {
 //	withheld_rows, withheld_packages
 //	        what a caller who may not decide a remote's requests is not shown of it: what a request's examination keeps
 //	        (remote-curation.md Q-CUR-283) and the packages a global claim refuses it (repositories-and-proxy.md Q-REPO-18850): "<repository id>\x1f<package name>\x1f<version in lower case>" per withheld version (of an image, also the
-//	        digest of a manifest only withheld tags stand for) and "<repository id>\x1f<package name>" per package withheld whole.
+//	        digest of a manifest no delivered tag holds) and "<repository id>\x1f<package name>" per package withheld whole.
 //	        They take away from the three lists above, never add; both are empty for a decider, an administrator and the system.
 //
 // A repository in neither list contributes no row. The filters narrow what a request asks about and never widen it.

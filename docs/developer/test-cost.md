@@ -15473,3 +15473,16 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Web unit, `status-badge-looks.spec.ts` | the same cases without the glyph | as before | none | none |
 
 With 25 formats the same: a badge's state is the same for every format.
+
+## 1039. What withholding the content no delivered tag holds adds (SRF-IMAGEWITHHELD-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/remotecuration` with `requests`, `internal/app`, `internal/files`, `internal/api/v1`, `internal/packages/view`, `internal/vuln/report` | `TestR_CUR_015_WhatNamesNoVersionIsWithheldUnlessADeliveredVersionHoldsIt`, `TestR_CUR_015_ContentIsReadAtTheFirstQuestion`, `TestR_CUR_015_ContentNobodyCanReadIsAnError`; a path of its own and a shared one in the tests of the files view, the malware finds and the findings lists | under 0.1 s | rows in memory | none measurable |
+| Integration, `oci` | `TestR_CUR_015_WhatNoDeliveredTagHolds`, five cases, without a replica | 1 to 5 s, the start of the stack | rows of 24 manifests and their layers | the `integration` leg 1 s |
+| Integration, `ociremote` | `TestR_CUR_015_WhatOnlyAWaitingTagHoldsIsTheDecidersAlone` | 3 s, up to 17 s on a full host | two tags, blobs of at most 8 KiB | the `integration` leg 3 s |
+| Integration, `ollamaremote` | `TestR_CUR_015_WhatOnlyAWaitingTagHoldsIsTheDecidersAlone` | 3 s | two tags, layers of bytes | the `integration` leg 3 s |
+
+With 25 formats the same: only a format that stores its files under their digest has a statement. No end-to-end case is added.

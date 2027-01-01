@@ -338,7 +338,7 @@ func (s *Service) Scope(ctx context.Context, sn *Snapshot, c Caller, f store.Fil
 	if err != nil {
 		return Scope{}, err
 	}
-	err = s.withhold(ctx, &sc, c, s.st.WithheldImageDigests, s.refusedFindings(f))
+	err = s.withhold(ctx, &sc, c, s.refusedFindings(f))
 	return sc, err
 }
 
@@ -364,7 +364,7 @@ func (s *Service) PackageScope(ctx context.Context, sn *Snapshot, c Caller, form
 	if err != nil {
 		return Scope{}, err
 	}
-	err = s.withhold(ctx, &sc, c, s.st.WithheldImageDigests, refusedNames(name))
+	err = s.withhold(ctx, &sc, c, refusedNames(name))
 	return sc, err
 }
 

@@ -110,7 +110,7 @@ An npm tag such as `latest` stands as a badge on its version's row; **Filter ver
 2. Where you may download it, select **Request** for a version, or **Request every version**, and say why.
 3. Follow the request under **Your requests**: **Waiting for a decision**, **Allowed** or **Declined** with the reason. **Withdraw** takes back an open one.
 
-Quader usually fetches and scans it at once, on your download budget; you see it once allowed.
+Quader usually fetches and scans it at once, on your download budget; you see it, layers included, once allowed.
 
 ## Allow and block
 
@@ -120,11 +120,11 @@ Quader usually fetches and scans it at once, on your download budget; you see it
 |---|---|
 | **Requests** | Every open request with its notes, refused clients and examination; **Allow…** writes a rule if the upstream has the package; **Decline…** takes a reason and discards what was fetched |
 | A version's switch | On delivers the version. Quader writes a rule only where your choice differs from the package's, and removes it when you switch back |
-| The package's switch | Decides every version without a setting of its own, future ones included; asks before it resets those |
+| The package's switch | Decides every version without a setting of its own, future ones included; asks before resetting those |
 | **Limit versions…** | Delivers a range: from a version on, up to one (**included** or **below it**), or between two |
 | **Rules** | The rules and notes; adds a name-pattern rule, removes rules |
 
-Versions compare in the format's own order. A tag such as an image's `latest` lies outside every range:
+Versions compare in the format's order. A tag such as an image's `latest` lies outside every range:
 switch it on in its row if clients pull it. Downloading ahead and keeping in sync:
 [Downloads into a remote's cache](../administer/remote-downloads.md).
 

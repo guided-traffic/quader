@@ -105,7 +105,7 @@ func (s *Server) signatureFindingsPage(ctx context.Context, sv SignatureServices
 	}
 	out := Page[gen.SignatureFinding]{Items: []gen.SignatureFinding{}, NextCursor: next}
 	for _, f := range finds {
-		seen, err := sc.visible(ctx, sc.holderItems(ctx, f.Holders))
+		seen, err := sc.visibleHolders(ctx, f.Holders)
 		if err != nil {
 			return Page[gen.SignatureFinding]{}, err
 		}

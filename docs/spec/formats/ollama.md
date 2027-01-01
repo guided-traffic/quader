@@ -729,6 +729,9 @@ tags only a lookup lists …".
   ([remote-curation.md](../remote-curation.md) R-CUR-024, Q-OLL-68). Hugging Face's preset answers `latest` with its default quantisation,
   so a repository's name without a tag is found [V-live 2026-12-18: `hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF`, asked in lower case,
   answered after a redirect on the same host].
+- **Of a model with a request** a reader who does not decide is shown a manifest, a list's children, a config or a layer only while a
+  delivered tag holds it. What a waiting tag holds alone, and what no tag holds any more, is the deciders' until the decision
+  ([Q-CUR-108150](../remote-curation.md#q-cur-108150--of-an-image-with-a-request-what-no-delivered-tag-holds-is-withheld)).
 - **A tag whose manifest the reader refuses** (R-OLL-004) is there, and the lookup says what is wrong with it: a lookup of that tag, or
   of a name of which nothing else is known, answers 502 `upstream_failed` with the reader's reason; in a list the tag's row carries the
   reason (`refused` of the API) and offers no download; a download of it fails with the reason

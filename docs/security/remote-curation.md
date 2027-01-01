@@ -361,15 +361,16 @@ sequenceDiagram
   | the tab Upstream | the stored versions and verdicts, rows `queued` of origin `request` | `storedOf`, `packageRow` |
   | the packages API, package page, embedded documents | the versions, and the package while none is delivered (a row filter) | `Scope.withhold` |
   | the search field's suggestions | the same, by the versions' ids | `view.Suggest` (Q-API-632) |
-  | the files view, its search, a download through the API, a checksum file | the files, and a folder that holds nothing else (its first 200 files are read) | `files.keptFrom` |
-  | the findings lists, detail, summary, trend, export, advisory page, version and package reports, the list's and a hit's grades, badges | the findings of a withheld version (of an image, its tag's manifests no other tag stands for), not listed and not counted | `report.withhold` (R-VULN-019, Q-VULN-374) |
-  | the malware finds, a blob's status, the file named in the scan controller's queue and the oldest checks; the signature findings, the refused downloads, the gate's preview and releases, a signature's original | the files of a withheld version, not listed and not counted; content held only by them answers `404` | `malwareScope.withholds` (R-MAL-022, Q-MAL-178) |
+  | the files view, its search, a download through the API, a checksum file | the files, of an image or a model also what no delivered tag holds, and a folder that holds nothing else (its first 200 files are read) | `files.keptFrom` |
+  | the findings lists, detail, summary, trend, export, advisory page, version and package reports, the list's and a hit's grades, badges | the findings of a withheld version (of an image, the manifests no delivered tag holds), not listed and not counted | `report.withhold` (R-VULN-019, Q-VULN-374) |
+  | the malware finds, a blob's status, the file named in the scan controller's queue and the oldest checks; the signature findings, the refused downloads, the gate's preview and releases, a signature's original | the files of a withheld version, of an image or a model also what no delivered tag holds, not listed and not counted; content held only by them answers `404` | `malwareScope.withholds` (R-MAL-022, Q-MAL-178) |
 
   What is withheld is read per request from the open entries with an asker and the requests' examination rows, the stored versions
   of their names and the files their examinations recorded, against the rules of the answering replica; a system subject and a
-  decider read everything. What still tells an asker of its examination:
-  [H-3701](#h-3701--an-asker-learns-of-its-examination-through-what-the-examination-is-not) and, for images,
-  [H-5032](#h-5032--a-layer-of-a-withheld-tag-is-shown-while-another-tag-of-its-image-is-delivered).
+  decider read everything. A manifest and a blob of an image or a model are stored under their digest and name no tag: of a name with a request
+  whose tags the rules decide one by one, a reader who does not decide is shown them only while a delivered tag of the name holds them,
+  directly, through an index or as an attachment ([Q-CUR-108150](../spec/remote-curation.md#q-cur-108150--of-an-image-with-a-request-what-no-delivered-tag-holds-is-withheld)). What still tells
+  an asker of its examination: [H-3701](#h-3701--an-asker-learns-of-its-examination-through-what-the-examination-is-not).
 
 ## The link to a provider's own search
 
@@ -435,7 +436,9 @@ Component: the delivery rules for OCI (R-OCI-038, Q-CUR-10). Subject: an image o
 blocked) or with a range of versions of its allow (R-CUR-026, Q-CUR-230: a tag outside the range is refused like a blocked one). Live since the delivery rules are built. A blob by digest is delivered when some version of the image is, because a blob names no tag; a client
 that knows the digest of a layer of a refused tag fetches it, through the remote and from the upstream. Manifests by digest are decided by
 the stored tags that name them, so a client cannot pull the refused tag's image as a whole. What makes it real: a layer that a refused tag
-holds and an allowed one does not, and a client that learned its digest elsewhere; the signature gate made the same cut (H-1196). A
+holds and an allowed one does not, and a client that learned its digest elsewhere; the signature gate made the same cut (H-1196). Of a tag
+that waits for a decision Quader names no such digest to a reader who does not decide
+([Q-CUR-108150](../spec/remote-curation.md#q-cur-108150--of-an-image-with-a-request-what-no-delivered-tag-holds-is-withheld)). A
 referrers tag (`sha256-<hex of a manifest>`) is no version since [Q-CUR-160](../spec/remote-curation.md#q-cur-160--an-oci-referrers-tag-is-no-version-it-follows-its-subject):
 it is decided by the manifest it names, as that manifest by digest is, and adds nothing to this gap.
 
@@ -579,18 +582,20 @@ link, and an operator that logs searches per visitor.
 Component: the examination at once of a request (R-CUR-015, Q-CUR-283). Subject: a reader of a remote in mode `onlyAllowed` whose
 upstream is private, with `remote.delivery.examineOnRequest` on (the default). Live. The entry, the queue, the tab Upstream, the packages
 API, the suggestions, the files view and the findings lists (vulnerabilities, malware, signatures) keep what the examination found
-from the asker; three channels stay:
+from the asker; four channels stay:
 
 | Channel | What it tells | Why it stays |
 |---|---|---|
 | the asker's own usage (`GET /api/v1/users/me/usage`, R-LIM-034) | a background download and its bytes, charged to the asker in the repository | a person's charges are shown to that person |
 | a client's request for the examined version | `malware_found` before `not_allowed_in_repository` where the stored copy has malware (Q-CUR-7) | the finding comes first so nobody asks for malware |
 | the packages list sorted by grade (`sort=grade`, Q-UI-373) | a package whose stored grade names a withheld version sorts as one without a grade, so a reader sees that a version newer than the latest it sees was graded | the stored grade is computed once for every caller (R-VULN-038); a grade per caller would grade at every read |
+| the repository's used bytes, and its project's (`GET …/storage-quota`) | that something was stored and how many bytes, to every reader of the repository: the figure counts what waits for a decision | it is the repository's real use and the figure the quota acts on; a figure per reader would differ from what the quota refuses at |
 
 Each answers one guess per entry, at most 20 open entries per person and repository, each an audited entry the deciders see.
 Turning `examineOnRequest` off on such a remote closes it, at the cost of the verdicts before a decision. What makes it real: a private
 registry whose names are confidential to its deciders, and an asker who reads their own usage or a client's error to probe it. The
-owner kept all three channels on 2026-12-15 ("(a) Alle drei lassen").
+owner kept the first three channels on 2026-12-15 ("(a) Alle drei lassen"); the fourth stays by the decision of 2027-01-01
+([Q-CUR-108150](../spec/remote-curation.md#q-cur-108150--of-an-image-with-a-request-what-no-delivered-tag-holds-is-withheld)).
 
 ### H-4261 · A Helm index the catalogue cannot keep is read whole at each call
 
@@ -662,22 +667,6 @@ a hidden entry is told, but:
 
 Each answers one guess, or a structure the upstream shows anyone. What makes it real: a private registry whose namespaces are confidential
 to some of the remote's readers, or a manager who hands out a narrowed token of their own to hide names from its holder.
-
-### H-5032 · A layer of a withheld tag is shown while another tag of its image is delivered
-
-Component: `Classify` of the OCI and Ollama formats and `Withheld.Version`
-([withheld.go](../../internal/remotecuration/withheld.go)), asked by the files view and by malware's scope (Q-MAL-178). Subject: an image
-of a remote with one delivered tag and an open request for another. Live. A manifest and a blob are stored under a digest, which names the
-image and no tag, so they are withheld only while no tag of the image is delivered. Until the decision a reader who does not decide is
-shown:
-
-| Surface | What shows |
-|---|---|
-| the files view | the withheld tag's manifests and layers, by their digests |
-| the malware finds, the signature lists | a verdict on one of them, by its digest |
-
-The tag itself stays withheld, and so do its vulnerability findings, which ask the tags that stand for a manifest (Q-VULN-374). What makes
-it real: a reader who compares the digests before and after an ask, and learns that the upstream has the tag.
 
 ### H-5042 · A receipt issued before the rule keeps the address it names
 

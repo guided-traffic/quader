@@ -1,6 +1,7 @@
 package view
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -16,7 +17,10 @@ import (
 func TestR_CUR_015_ThePackageViewWithholdsWhatAnExaminationStored(t *testing.T) {
 	deliver := func(name, version string) bool { return name == "@acme/b" && version == "0.9.0" }
 	w := rc.NewWithheld([]string{"@acme/b", "@acme/typo", "@acme/c"},
-		map[string][]string{"@acme/b": {"0.9.0", "1.0.0-RC1"}, "@acme/c": {"2.0.0"}}, deliver)
+		map[string][]string{"@acme/b": {"0.9.0", "1.0.0-RC1"}, "@acme/c": {"2.0.0"}}, deliver).SetContent(func(context.Context) (map[string][]string, error) {
+		t.Error("the package view read what no delivered version holds, which it does not show")
+		return nil, nil
+	})
 	own := rowfilter.All().And([]rowfilter.Set{{NameExclude: "^internal-"}})
 	sc := Scope{whole: []int64{1, 3}, compiled: []int64{2}, readable: rowfilter.Filter{2: own}}
 	sc.withhold(map[int64]rc.Withheld{1: w, 2: w})

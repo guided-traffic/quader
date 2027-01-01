@@ -113,3 +113,35 @@ DELETE FROM ollama_listed_tags
 -- name: OllamaForgetListedTags :exec
 -- Forgets the list of a name whose page answered that ollama.com does not have the model.
 DELETE FROM ollama_listed_tags WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text;
+
+-- name: OllamaWithheldContent :many
+-- The files of a remote's models that name no tag and that no delivered tag holds, by item path (remote-curation.md Q-CUR-108150): of the
+-- names, the stored manifests and blobs and the recorded manifests, without what a delivered tag holds. tag_names and digests are parallel
+-- arrays, one entry per delivered tag with the manifest it names. A tag holds its manifest, and a config, a layer or a list's child, which
+-- are blobs of the model; a child holds its own files. A child a client asked for as a manifest is stored as one too, so it is named by
+-- both paths.
+WITH RECURSIVE shown AS (
+    SELECT t.name, t.digest, 'manifest'::text AS kind
+      FROM (SELECT unnest(sqlc.arg(tag_names)::text[]) AS name, unnest(sqlc.arg(digests)::bytea[]) AS digest) t
+    UNION
+    SELECT s.name, r.target, r.kind::text
+      FROM shown s
+      JOIN ollama_references r ON r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = s.name AND r.manifest = s.digest
+     WHERE s.kind <> 'blob'
+), stored AS (
+    SELECT n.name, i.path::text AS path
+      FROM unnest(sqlc.arg(names)::text[]) AS n(name)
+     CROSS JOIN unnest(ARRAY['/_manifests', '/_blobs']) AS f(folder)
+      JOIN items i ON i.repo_id = sqlc.arg(repo_id)::bigint AND i.parent_path = n.name || f.folder AND i.kind = 'file' AND i.trashed_at IS NULL
+    UNION
+    SELECT m.name::text, m.name || '/_manifests/sha256:' || encode(m.digest, 'hex')
+      FROM ollama_manifests m
+     WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = ANY(sqlc.arg(names)::text[])
+)
+SELECT c.name::text AS name, c.path::text AS path
+  FROM stored c
+ WHERE c.path NOT IN (
+           SELECT s.name || '/_manifests/sha256:' || encode(s.digest, 'hex') FROM shown s WHERE s.kind <> 'blob'
+           UNION ALL
+           SELECT s.name || '/_blobs/sha256:' || encode(s.digest, 'hex') FROM shown s WHERE s.kind <> 'manifest')
+ ORDER BY 1, 2;

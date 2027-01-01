@@ -323,3 +323,73 @@ func (q *Queries) OllamaUpdateSealedRemoteKey(ctx context.Context, arg OllamaUpd
 	_, err := q.db.Exec(ctx, ollamaUpdateSealedRemoteKey, arg.Sealed, arg.RepoID)
 	return err
 }
+
+const ollamaWithheldContent = `-- name: OllamaWithheldContent :many
+WITH RECURSIVE shown AS (
+    SELECT t.name, t.digest, 'manifest'::text AS kind
+      FROM (SELECT unnest($1::text[]) AS name, unnest($2::bytea[]) AS digest) t
+    UNION
+    SELECT s.name, r.target, r.kind::text
+      FROM shown s
+      JOIN ollama_references r ON r.repo_id = $3::bigint AND r.name = s.name AND r.manifest = s.digest
+     WHERE s.kind <> 'blob'
+), stored AS (
+    SELECT n.name, i.path::text AS path
+      FROM unnest($4::text[]) AS n(name)
+     CROSS JOIN unnest(ARRAY['/_manifests', '/_blobs']) AS f(folder)
+      JOIN items i ON i.repo_id = $3::bigint AND i.parent_path = n.name || f.folder AND i.kind = 'file' AND i.trashed_at IS NULL
+    UNION
+    SELECT m.name::text, m.name || '/_manifests/sha256:' || encode(m.digest, 'hex')
+      FROM ollama_manifests m
+     WHERE m.repo_id = $3::bigint AND m.name = ANY($4::text[])
+)
+SELECT c.name::text AS name, c.path::text AS path
+  FROM stored c
+ WHERE c.path NOT IN (
+           SELECT s.name || '/_manifests/sha256:' || encode(s.digest, 'hex') FROM shown s WHERE s.kind <> 'blob'
+           UNION ALL
+           SELECT s.name || '/_blobs/sha256:' || encode(s.digest, 'hex') FROM shown s WHERE s.kind <> 'manifest')
+ ORDER BY 1, 2
+`
+
+type OllamaWithheldContentParams struct {
+	TagNames []string
+	Digests  [][]byte
+	RepoID   int64
+	Names    []string
+}
+
+type OllamaWithheldContentRow struct {
+	Name string
+	Path string
+}
+
+// The files of a remote's models that name no tag and that no delivered tag holds, by item path (remote-curation.md Q-CUR-108150): of the
+// names, the stored manifests and blobs and the recorded manifests, without what a delivered tag holds. tag_names and digests are parallel
+// arrays, one entry per delivered tag with the manifest it names. A tag holds its manifest, and a config, a layer or a list's child, which
+// are blobs of the model; a child holds its own files. A child a client asked for as a manifest is stored as one too, so it is named by
+// both paths.
+func (q *Queries) OllamaWithheldContent(ctx context.Context, arg OllamaWithheldContentParams) ([]OllamaWithheldContentRow, error) {
+	rows, err := q.db.Query(ctx, ollamaWithheldContent,
+		arg.TagNames,
+		arg.Digests,
+		arg.RepoID,
+		arg.Names,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OllamaWithheldContentRow{}
+	for rows.Next() {
+		var i OllamaWithheldContentRow
+		if err := rows.Scan(&i.Name, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
