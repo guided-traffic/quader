@@ -58,9 +58,10 @@ type Evaluator interface {
 	// OnCommit linked the item to its version (R-VULN-011): one indexed query, findings inserted in the same
 	// transaction. An error rolls the commit back.
 	OnVersionCommitted(ctx context.Context, tx meta.Tx, ev CommittedVersion) error
-	// OnVersionsRemoved resolves the open findings of the removed versions with reason version_removed, in the removing
-	// transaction (R-VULN-011). The ids are package_versions.id values.
-	OnVersionsRemoved(ctx context.Context, tx meta.Tx, versionIDs []int64) error
+	// VersionsRemoving is called in a removing transaction before the format's hook, with the versions of the removed files
+	// (package_versions.id). after is called once that hook has run: it resolves the findings of those versions that are not stored any
+	// more, with reason version_removed (R-VULN-011); nil where no finding is open.
+	VersionsRemoving(ctx context.Context, tx meta.Tx, versionIDs []int64) (after func(context.Context) error, err error)
 	// EvaluateMiss returns the block the miss would carry once fetched, without storing anything: a finding of the
 	// version in the repository that resolved with version_removed while blocked counts as blocked (R-VULN-015). The
 	// zero Block is no block; Block.Provisional and Block.Assumed say that the stored file may be judged otherwise.

@@ -12,8 +12,8 @@ import (
 )
 
 // Hooks wraps the storage hooks of the item store with the evaluation (R-VULN-011): after the format's OnCommit linked the
-// item to its version, the version is evaluated in the commit's transaction; before the format's OnItemsRemoved removes the
-// version rows, the findings of the removed versions resolve in the removing transaction. A nil evaluator returns inner.
+// item to its version, the version is evaluated in the commit's transaction; after the format's OnItemsRemoved decided which
+// versions are still stored, the findings of the others resolve in the removing transaction. A nil evaluator returns inner.
 func Hooks(inner items.Hooks, ev vuln.Evaluator) items.Hooks {
 	if ev == nil {
 		return inner
@@ -46,7 +46,8 @@ func (h *hooks) OnCommit(ctx context.Context, tx meta.Tx, e items.CommitEvent) e
 	})
 }
 
-// OnItemsRemoved implements [items.Hooks].
+// OnItemsRemoved implements [items.Hooks]. The findings are read before the format's hook, since a version row it deletes takes their link
+// to the version along.
 func (h *hooks) OnItemsRemoved(ctx context.Context, tx meta.Tx, e items.RemovedEvent) error {
 	var ids []int64
 	seen := map[int64]bool{}
@@ -56,12 +57,17 @@ func (h *hooks) OnItemsRemoved(ctx context.Context, tx meta.Tx, e items.RemovedE
 			ids = append(ids, r.Version)
 		}
 	}
+	var resolve func(context.Context) error
 	if len(ids) > 0 {
-		if err := h.ev.OnVersionsRemoved(ctx, tx, ids); err != nil {
+		var err error
+		if resolve, err = h.ev.VersionsRemoving(ctx, tx, ids); err != nil {
 			return err
 		}
 	}
-	return h.inner.OnItemsRemoved(ctx, tx, e)
+	if err := h.inner.OnItemsRemoved(ctx, tx, e); err != nil || resolve == nil {
+		return err
+	}
+	return resolve(ctx)
 }
 
 // VersionClosure implements [items.CopyHooks] by handing the call to the wrapped hooks.
@@ -77,7 +83,7 @@ func (h *hooks) KeptByMove(ctx context.Context, tx meta.Tx, repo items.RepoRef, 
 // OnItemsRestored implements [items.Restorer]: after the format's restore hook, the restored versions are evaluated again in the
 // restoring transaction, as a publish of them is (storage.md R-STOR-023): their findings resolved with version_removed when they went to
 // the trash, and a restore that left them resolved would serve a blocked version unblocked. A companion file is passed over by the
-// evaluation, which evaluates a version by its lead item.
+// evaluation where the version's lead item is live.
 func (h *hooks) OnItemsRestored(ctx context.Context, tx meta.Tx, e items.RestoredEvent) error {
 	if err := items.RestorerOf(h.inner).OnItemsRestored(ctx, tx, e); err != nil {
 		return err

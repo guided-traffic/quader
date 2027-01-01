@@ -42,7 +42,9 @@ func (e *evaluatorPort) OnVersionCommitted(context.Context, meta.Tx, vuln.Commit
 	return nil
 }
 
-func (e *evaluatorPort) OnVersionsRemoved(context.Context, meta.Tx, []int64) error { return nil }
+func (e *evaluatorPort) VersionsRemoving(context.Context, meta.Tx, []int64) (func(context.Context) error, error) {
+	return nil, nil
+}
 
 func (e *evaluatorPort) EvaluateMiss(_ context.Context, m vuln.Miss) (vuln.Block, error) {
 	e.mu.Lock()

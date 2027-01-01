@@ -123,7 +123,7 @@ func affectedRows(rows []q.VulnAffectedForNamesRow) []AffectedRow {
 type StoredVersion struct {
 	RepoID, PackageID, VersionID int64
 	Name, Version                string
-	// LeadItemID is the version's lead item, 0 for none; set by ItemVersion only.
+	// LeadItemID is the version's live lead item, 0 for none or one in the trash can; set by ItemVersion only.
 	LeadItemID int64
 	// Fetched marks a version of a local repository that a copy brought files of out of a remote (package_versions.fetched, R-VULN-010).
 	Fetched bool
@@ -412,12 +412,19 @@ func (e *Eval) Resolve(ctx context.Context, ids []string, reason vuln.ResolvedRe
 	return out, nil
 }
 
-// ResolveRemovedVersions resolves the findings of the versions that have no stored item left, with version_removed.
-func (e *Eval) ResolveRemovedVersions(ctx context.Context, versionIDs []int64) ([]Resolved, error) {
-	if len(versionIDs) == 0 {
-		return nil, nil
+// FindingsOfVersions returns the ids of the findings of the versions that are not resolved.
+func (e *Eval) FindingsOfVersions(ctx context.Context, versionIDs []int64) ([]string, error) {
+	ids, err := e.qs.VulnFindingsOfVersions(ctx, versionIDs)
+	if err != nil {
+		return nil, fmt.Errorf("findings of versions: %w", err)
 	}
-	rows, err := e.qs.VulnResolveRemovedVersions(ctx, versionIDs)
+	return ids, nil
+}
+
+// ResolveRemovedVersions resolves, of the findings of ids and those of the versions, the ones whose version is not stored any more, with
+// version_removed.
+func (e *Eval) ResolveRemovedVersions(ctx context.Context, ids []string, versionIDs []int64) ([]Resolved, error) {
+	rows, err := e.qs.VulnResolveRemovedVersions(ctx, q.VulnResolveRemovedVersionsParams{Ids: ids, VersionIds: versionIDs})
 	if err != nil {
 		return nil, fmt.Errorf("resolve removed versions: %w", err)
 	}

@@ -31,7 +31,7 @@ Select **Vulnerabilities** in a project's side bar.
 
 | Part | What it shows |
 |---|---|
-| Severity bar | The open findings (needs triage, confirmed, blocked) from **Critical** to **Unknown**; each segment filters the list |
+| Severity bar | The open findings (needs triage, confirmed, blocked) from **Critical** to **Unknown**; segments filter the list |
 | **Malicious**, **Needs triage**, **Blocked versions** | Filter the list |
 | **About these counts** | Which repositories are scanned, hold only internal names, wait for data or are not covered; *Advisory data not current* |
 | Trend | Open findings per day over 30, 90 or 365 days; **Show as table** for numbers |
@@ -55,7 +55,7 @@ repository.
 | **Confirmed** | **Block downloads**, **Dismiss**, **Mark as needs triage** |
 | **Blocked** | **Lift block**, **Dismiss** |
 | **Dismissed** | **Confirm**, **Mark as needs triage** |
-| **Resolved** | None: set when the version is no longer affected, the advisory is withdrawn, the version is removed or scanning is off; reopened if it returns |
+| **Resolved** | None: the version is no longer affected, the advisory withdrawn, the version removed (with its last file or its archive) or scanning off; reopened if it returns |
 
 **Dismiss** takes a reason (**Not exploitable**, **False positive**, **Risk accepted**, **Mitigated elsewhere**, **Test code only**); a
 comment (up to 4,000 characters) stays in the history. **Change status** changes ticked rows and reports each result.
@@ -98,8 +98,8 @@ An unchecked format keeps N/A, with **runtime end of life** beside it once that 
 `kubeVersion`, Terraform's `required_version`, Conda's Python. A NuGet target such as `net6.0` whose release ended runs on .NET 10,
 uncapped; its card says so.
 
-An image's details name the scanner, its version, the scan's database and today's, and **How current** it is: its platform
-scanned longest ago decides. A package's grade is computed from today's advisories.
+An image's details name the scanner, its version, the scan's database and today's, and **How current** it is: its oldest
+platform scan decides. A package's grade is computed from today's advisories.
 A version in several repositories shows the worst grade, a package in a list its latest version's.
 
 ## A version's tab Vulnerabilities

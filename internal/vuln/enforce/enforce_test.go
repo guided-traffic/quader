@@ -47,7 +47,11 @@ type evaluator struct {
 func (e *evaluator) OnVersionCommitted(context.Context, meta.Tx, vuln.CommittedVersion) error {
 	return nil
 }
-func (e *evaluator) OnVersionsRemoved(context.Context, meta.Tx, []int64) error { return nil }
+
+func (e *evaluator) VersionsRemoving(context.Context, meta.Tx, []int64) (func(context.Context) error, error) {
+	return nil, nil
+}
+
 func (e *evaluator) EvaluateMiss(_ context.Context, m vuln.Miss) (vuln.Block, error) {
 	e.calls = append(e.calls, m)
 	return e.block, e.err

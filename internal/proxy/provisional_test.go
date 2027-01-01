@@ -26,7 +26,11 @@ type provisionalMiss struct{ provisional, assumed bool }
 func (provisionalMiss) OnVersionCommitted(context.Context, meta.Tx, vuln.CommittedVersion) error {
 	return nil
 }
-func (provisionalMiss) OnVersionsRemoved(context.Context, meta.Tx, []int64) error { return nil }
+
+func (provisionalMiss) VersionsRemoving(context.Context, meta.Tx, []int64) (func(context.Context) error, error) {
+	return nil, nil
+}
+
 func (m provisionalMiss) EvaluateMiss(context.Context, vuln.Miss) (vuln.Block, error) {
 	if m.assumed {
 		return vuln.Block{Reason: vuln.BlockTriage, AdvisoryID: "RLSA-2026:1234", Enforced: true, Assumed: true}, nil

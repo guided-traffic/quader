@@ -494,20 +494,30 @@ func TestR_VULN_010_ScopeOfARemote(t *testing.T) {
 	}
 }
 
-type recorder struct{ calls []string }
+// recorder is an evaluator that records its calls; noneOpen says that no finding of a removed version is open.
+type recorder struct {
+	calls    []string
+	noneOpen bool
+}
 
 func (r *recorder) OnVersionCommitted(_ context.Context, _ meta.Tx, c vuln.CommittedVersion) error {
 	r.calls = append(r.calls, "committed:"+string(c.Trigger)+":"+c.Repo.Key+":"+strconv.FormatInt(c.ItemID, 10))
 	return nil
 }
 
-func (r *recorder) OnVersionsRemoved(_ context.Context, _ meta.Tx, ids []int64) error {
+func (r *recorder) VersionsRemoving(_ context.Context, _ meta.Tx, ids []int64) (func(context.Context) error, error) {
 	s := make([]string, len(ids))
 	for i, id := range ids {
 		s[i] = strconv.FormatInt(id, 10)
 	}
-	r.calls = append(r.calls, "removed:"+strings.Join(s, ","))
-	return nil
+	r.calls = append(r.calls, "removing:"+strings.Join(s, ","))
+	if r.noneOpen {
+		return nil, nil
+	}
+	return func(context.Context) error {
+		r.calls = append(r.calls, "resolve")
+		return nil
+	}, nil
 }
 
 func (r *recorder) EvaluateMiss(context.Context, vuln.Miss) (vuln.Block, error) {
@@ -529,8 +539,8 @@ func (h innerHooks) OnItemsRemoved(context.Context, meta.Tx, items.RemovedEvent)
 	return h.err
 }
 
-// R-VULN-011: the evaluation of a commit runs after the format's OnCommit and only when it succeeded; the resolution of a
-// removal runs before the format's OnItemsRemoved removes the version rows, once per distinct version.
+// R-VULN-011: the evaluation of a commit runs after the format's OnCommit and only when it succeeded; a removal reads the findings of its
+// versions, each once, before the format's OnItemsRemoved and resolves after it, when it succeeded and a finding was open.
 func TestR_VULN_011_HooksOrder(t *testing.T) {
 	log := &recorder{}
 	h := Hooks(innerHooks{log: log}, log)
@@ -549,9 +559,17 @@ func TestR_VULN_011_HooksOrder(t *testing.T) {
 	if err := h.OnItemsRemoved(ctx, nil, items.RemovedEvent{Repo: repo, Items: []items.Removed{{Version: 0}}}); err != nil {
 		t.Fatal(err)
 	}
-	want := "inner:commit committed:publish:npm-local:3 inner:commit committed:fill:npm-local:4 removed:5,6 inner:removed inner:removed"
+	want := "inner:commit committed:publish:npm-local:3 inner:commit committed:fill:npm-local:4 removing:5,6 inner:removed resolve inner:removed"
 	if got := strings.Join(log.calls, " "); got != want {
 		t.Errorf("calls\n got %s\nwant %s", got, want)
+	}
+
+	none := &recorder{noneOpen: true}
+	if err := Hooks(innerHooks{log: none}, none).OnItemsRemoved(ctx, nil, removed); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(none.calls, " "); got != "removing:5,6 inner:removed" {
+		t.Errorf("a removal without an open finding: %s", got)
 	}
 
 	failing := &recorder{}
@@ -561,6 +579,12 @@ func TestR_VULN_011_HooksOrder(t *testing.T) {
 	}
 	if got := strings.Join(failing.calls, " "); got != "inner:commit" {
 		t.Errorf("a refused commit was evaluated: %s", got)
+	}
+	if err := h.OnItemsRemoved(ctx, nil, removed); err == nil {
+		t.Error("the error of the format's removal hook was swallowed")
+	}
+	if got := strings.Join(failing.calls, " "); got != "inner:commit removing:5,6 inner:removed" {
+		t.Errorf("a refused removal resolved findings: %s", got)
 	}
 	var inner items.Hooks = items.NoHooks{}
 	if got := Hooks(inner, nil); got != inner {

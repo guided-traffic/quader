@@ -421,7 +421,7 @@ WITH n AS (
       JOIN repositories r ON r.id = $2::bigint
      WHERE i.id = $3::bigint
        AND pv.trashed_at IS NULL
-       AND (pv.lead_item_id IS NULL OR pv.lead_item_id = i.id)
+       AND NOT EXISTS (SELECT 1 FROM items l WHERE l.id = pv.lead_item_id AND l.id <> i.id AND l.trashed_at IS NULL)
        AND r.lifecycle = 'active' AND r.class <> 'virtual'
        AND (r.config #> '{vulnerabilities,enabled}') IS DISTINCT FROM 'false'::jsonb
 ), claimed AS (
@@ -486,7 +486,7 @@ type VulnClaimedMatchesForItemRow struct {
 // The claimed-name matches of the commit hook, written with its reads (Q-VULN-384): when a claim may make the item's name internal,
 // one row per canonical advisory that has a non-withdrawn entry for the name, with the kind malicious when such a record is. "May"
 // is wider than the claims rule of R-VULN-010, never narrower: the repository is active, not virtual and does not turn the scanning
-// off, the item leads its version, and a pending auto claim of the transaction (pending) or a claim of a local repository of the
+// off, no other live item leads its version, and a pending auto claim of the transaction (pending) or a claim of a local repository of the
 // ecosystem's formats that does not set matchPublicAdvisories always passes the prefilter of VulnClaimHolders, read with its two arms.
 // The caller decides with the rule and compares: inserted is what it undoes when the rule says otherwise, stale whether the prune has
 // rows to remove.
@@ -1186,6 +1186,34 @@ func (q *Queries) VulnFindingsOfRepoNames(ctx context.Context, arg VulnFindingsO
 	return items, nil
 }
 
+const vulnFindingsOfVersions = `-- name: VulnFindingsOfVersions :many
+SELECT f.id::text AS id
+  FROM vuln_finding f
+ WHERE f.version_id = ANY($1::bigint[]) AND f.status <> 'resolved'
+`
+
+// The findings of the versions that are not resolved, read before a removal's format hook: a version row it deletes clears their version_id.
+// vuln_finding_version_id serves it.
+func (q *Queries) VulnFindingsOfVersions(ctx context.Context, versionIds []int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, vulnFindingsOfVersions, versionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vulnGroupNames = `-- name: VulnGroupNames :many
 SELECT DISTINCT a.name::text AS name
   FROM vuln_advisory v
@@ -1351,10 +1379,11 @@ func (q *Queries) VulnInsertFindingEvent(ctx context.Context, arg VulnInsertFind
 
 const vulnItemVersion = `-- name: VulnItemVersion :many
 SELECT pv.id::bigint AS version_id, p.id::bigint AS package_id, p.name::text AS name, pv.version::text AS version,
-       COALESCE(pv.lead_item_id, 0)::bigint AS lead_item_id, pv.fetched
+       COALESCE(l.id, 0)::bigint AS lead_item_id, pv.fetched
   FROM items i
   JOIN package_versions pv ON pv.id = i.version_id
   JOIN packages p ON p.id = pv.package_id
+  LEFT JOIN items l ON l.id = pv.lead_item_id AND l.trashed_at IS NULL
  WHERE i.id = $1::bigint
    AND pv.trashed_at IS NULL
 `
@@ -1369,7 +1398,8 @@ type VulnItemVersionRow struct {
 }
 
 // The version an item of a commit belongs to (items.version_id, set by the format's OnCommit): the name and the normalized
-// version. No row for an item that belongs to no version, or whose version is trashed.
+// version. No row for an item that belongs to no version, or whose version is trashed. A lead item in the trash can leads nothing: each
+// file that joins the version or comes back to it is then evaluated (R-VULN-011).
 func (q *Queries) VulnItemVersion(ctx context.Context, itemID int64) ([]VulnItemVersionRow, error) {
 	rows, err := q.db.Query(ctx, vulnItemVersion, itemID)
 	if err != nil {
@@ -1765,12 +1795,9 @@ func (q *Queries) VulnResolveFindings(ctx context.Context, arg VulnResolveFindin
 const vulnResolveRemovedVersions = `-- name: VulnResolveRemovedVersions :many
 WITH old AS (
     SELECT f.id, f.status FROM vuln_finding f
-     WHERE f.version_id = ANY($1::bigint[]) AND f.status <> 'resolved'  -- vuln_finding_version_id serves the lookup
-       AND NOT EXISTS (SELECT 1 FROM package_versions pv
-                        WHERE pv.id = f.version_id
-                          AND (EXISTS (SELECT 1 FROM items l WHERE l.id = pv.lead_item_id AND l.trashed_at IS NULL)
-                               OR (pv.lead_item_id IS NULL AND EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id AND i.kind = 'file'
-                                                                                              AND i.trashed_at IS NULL))))
+     WHERE (f.id = ANY($1::text[]::uuid[]) OR f.version_id = ANY($2::bigint[]))
+       AND f.status <> 'resolved'
+       AND NOT EXISTS (SELECT 1 FROM package_versions pv WHERE pv.id = f.version_id AND pv.trashed_at IS NULL)
        FOR UPDATE OF f
 )
 UPDATE vuln_finding f
@@ -1781,17 +1808,21 @@ UPDATE vuln_finding f
 RETURNING f.id::text AS id, old.status::text AS old_status
 `
 
+type VulnResolveRemovedVersionsParams struct {
+	Ids        []string
+	VersionIds []int64
+}
+
 type VulnResolveRemovedVersionsRow struct {
 	ID        string
 	OldStatus string
 }
 
-// Removal of versions (R-VULN-011): the findings of a version whose lead item is gone resolve with version_removed. The hook runs
-// before the format deletes the version row, in the removing transaction, when the removed items are gone already. A version
-// that keeps its lead item (a removed companion file only) keeps its findings; one without a lead item is removed when it has
-// no file left.
-func (q *Queries) VulnResolveRemovedVersions(ctx context.Context, versionIds []int64) ([]VulnResolveRemovedVersionsRow, error) {
-	rows, err := q.db.Query(ctx, vulnResolveRemovedVersions, versionIds)
+// Removal of versions (R-VULN-011), after the format's hook, which decides whether a version whose file went is still stored: of the
+// findings read before it (ids) and those of the versions, the ones whose version row is trashed or deleted resolve with version_removed.
+// A version that is stored keeps its findings, whichever of its files went.
+func (q *Queries) VulnResolveRemovedVersions(ctx context.Context, arg VulnResolveRemovedVersionsParams) ([]VulnResolveRemovedVersionsRow, error) {
+	rows, err := q.db.Query(ctx, vulnResolveRemovedVersions, arg.Ids, arg.VersionIds)
 	if err != nil {
 		return nil, err
 	}

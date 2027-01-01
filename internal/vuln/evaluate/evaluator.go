@@ -217,26 +217,32 @@ func joinsOwn(c vuln.CommittedVersion, ver store.StoredVersion, ofVersion []stor
 	return c.Copied && ver.Fetched && !slices.ContainsFunc(ofVersion, func(f store.Finding) bool { return f.Status != vuln.StatusResolved })
 }
 
-// OnVersionsRemoved implements [vuln.Evaluator]: the findings of the versions that went (delete, unpublish, cache eviction)
-// resolve with version_removed, in the removing transaction (R-VULN-011). It runs before the format removes the version rows,
-// so that the findings still point to them; a version whose lead item is still stored keeps its findings. A resolved finding
-// keeps its identity: the version fetched again re-detects it with the earlier status.
-func (s *Service) OnVersionsRemoved(ctx context.Context, tx meta.Tx, versionIDs []int64) error {
+// VersionsRemoving implements [vuln.Evaluator]: it reads the open findings of the versions a file is removed from, and after resolves
+// those whose version the format's hook took (delete, unpublish, cache eviction) with version_removed, in the removing transaction
+// (R-VULN-011, Q-VULN-93710). A version that is still stored keeps its findings, whichever of its files went. A resolved finding keeps its
+// identity: the version stored again re-detects it with the earlier status.
+func (s *Service) VersionsRemoving(ctx context.Context, tx meta.Tx, versionIDs []int64) (after func(context.Context) error, err error) {
 	if len(versionIDs) == 0 {
-		return nil
+		return nil, nil
 	}
 	ev, err := store.EvalOf(tx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	done, err := ev.ResolveRemovedVersions(ctx, versionIDs)
-	if err != nil {
-		return err
+	open, err := ev.FindingsOfVersions(ctx, versionIDs)
+	if err != nil || len(open) == 0 {
+		return nil, err
 	}
-	if len(done) > 0 {
-		s.changed(tx, 0)
-	}
-	return s.resolvedEvents(ctx, ev, done, vuln.ResolvedVersionRemoved)
+	return func(ctx context.Context) error {
+		done, err := ev.ResolveRemovedVersions(ctx, open, versionIDs)
+		if err != nil {
+			return err
+		}
+		if len(done) > 0 {
+			s.changed(tx, 0)
+		}
+		return s.resolvedEvents(ctx, ev, done, vuln.ResolvedVersionRemoved)
+	}, nil
 }
 
 // EvaluateMiss implements [vuln.Evaluator]: the block a remote miss would carry once it was fetched, with nothing written
@@ -371,7 +377,7 @@ func holdsEvictedBlocks(complete, notSyncedSinceRestore bool) bool {
 	return !complete || notSyncedSinceRestore
 }
 
-// isEvictedBlock is the shape a blocked finding takes when its version is evicted (OnVersionsRemoved), and the shape the replay of
+// isEvictedBlock is the shape a blocked finding takes when its version is evicted (VersionsRemoving), and the shape the replay of
 // a block gives a finding whose version the restored repository does not store (Q-VULN-131).
 func isEvictedBlock(f *store.Finding) bool {
 	return f.Status == vuln.StatusResolved && f.ResolvedReason == vuln.ResolvedVersionRemoved && f.BeforeResolution == vuln.StatusBlocked

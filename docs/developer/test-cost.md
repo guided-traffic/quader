@@ -15673,3 +15673,15 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `vulnimage` | `TestR_VULN_034_AnImageIsItsPlatformImagesAndAnAttestationIsNoImageToScan`: six tags more in one question | 1.1 s | manifests of 1 KB | the area's shard as much |
 
 With 25 formats the same: the statements are the images'.
+
+## 1056. What a removed file of a version adds (SRF-LEADREMOVED-2, 2027-01-01)
+
+Measured on a development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `vulnfindings` | `TestR_VULN_011_ARemovedFileLeavesTheFindingOfAStoredVersion` | 1.3 s with its stack | two wheels of a few hundred bytes | its own area |
+| Integration, `vulnfindings` | `TestR_VULN_011_AFindingEndsWithItsVersionsRow` | 2.2 s with its stack | four versions, one advisory row | its own area |
+| Unit, `internal/vuln/evaluate` | two cases more in `TestR_VULN_011_HooksOrder` | milliseconds | none | none |
+
+The rule is the scanning's, the same for every format: with 25 formats the same.

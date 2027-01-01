@@ -511,12 +511,11 @@ func TestR_VULN_012_TheHistoryDoesNotGrowByModificationsOrByAFlappingCache(t *te
 	evict := func() {
 		t.Helper()
 		id := e.st.Number(`SELECT pv.id FROM package_versions pv JOIN packages p ON p.id = pv.package_id WHERE p.name = 'quader-test-flap'`)
-		if err := db.InTx(context.Background(), func(tx meta.Tx) error { return svc.OnVersionsRemoved(context.Background(), tx, []int64{id}) }); err != nil {
-			t.Fatal(err)
-		}
+		e.removal(svc, db, []int64{id}, `DELETE FROM package_versions WHERE id = $1`, id)
 	}
 	for range 3 {
 		evict()
+		e.addVersion("npm-vendor", "quader-test-flap", "1.0.0")
 		e.rescan("npm-vendor")
 	}
 	if got := e.history("npm-vendor", "quader-test-flap", "1.0.0"); got != "detected,redetected" {
@@ -524,6 +523,7 @@ func TestR_VULN_012_TheHistoryDoesNotGrowByModificationsOrByAFlappingCache(t *te
 	}
 	// A resolution that lasted stays in the history.
 	evict()
+	e.addVersion("npm-vendor", "quader-test-flap", "1.0.0")
 	e.st.Exec(`UPDATE vuln_finding_event SET at = now() - interval '2 hours' WHERE change = 'resolved'`)
 	e.rescan("npm-vendor")
 	if got := e.history("npm-vendor", "quader-test-flap", "1.0.0"); got != "detected,redetected,resolved,redetected" {
