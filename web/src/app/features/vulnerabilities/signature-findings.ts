@@ -124,13 +124,12 @@ export function findingKindWord(kind: SignatureFindingKind): string {
                   ><quader-parts-text [value]="path" [marks]="identityMarks" [keep]="artifactVersion(f)"
                 /></span>
               }
-              <span class="finding-reason finding-text">
-                @if (f.block; as b) {
-                  <span translate="no">{{ b.reason }}</span>
-                } @else {
-                  {{ reasonText(f.reason) }}
-                }
-              </span>
+              <!-- A blocked signer's finding gives the administrator's reason to who is told it (Q-SIG-138360), else the check's own. -->
+              @if (f.block?.reason; as reason) {
+                <span class="finding-reason finding-text" translate="no">{{ reason }}</span>
+              } @else if (reasonText(f.reason); as reason) {
+                <span class="finding-reason finding-text">{{ reason }}</span>
+              }
               <span class="secondary finding-text"
                 ><a [routerLink]="repositoryLink(f.firstRepository)" translate="no">{{ f.firstRepository }}</a
                 >@if (f.repositoryCount > 1) {&ngsp;<span i18n="@@sig.findings.more-repositories">and {{ f.repositoryCount - 1 }}&nbsp;more</span>}</span

@@ -10,15 +10,22 @@
       <span>{{ debSentence }}</span>
     } @else {
       @if (blockedBy(); as block) {
-        <!-- The badge falls because an administrator blocked the signer, whatever anchor knows it (R-SIG-020): the block decides. -->
+        <!-- The badge falls because an administrator blocked the signer, whatever anchor knows it (R-SIG-020): the block decides. Its
+             reason is the company's: a reader from outside gets none, and the sentence ends with the date (Q-SIG-138360). -->
         <span data-testid="signature-blocked-sentence"
-          >@if (block.matches) {<ng-container i18n="@@sig.sentence.blocked"
+          >@if (block.reason === null) {@if (block.matches) {<ng-container i18n="@@sig.sentence.blocked-plain"
+            >The signature matches the content, but an administrator blocked its signer on
+            <time [attr.datetime]="block.createdAt">{{ block.createdAt | time: 'date' }}</time>.</ng-container
+          >} @else {<ng-container i18n="@@sig.sentence.blocked-unchecked-plain"
+            >An administrator blocked the signer of this signature on
+            <time [attr.datetime]="block.createdAt">{{ block.createdAt | time: 'date' }}</time>.</ng-container
+          >}} @else {@if (block.matches) {<ng-container i18n="@@sig.sentence.blocked"
             >The signature matches the content, but an administrator blocked its signer on
             <time [attr.datetime]="block.createdAt">{{ block.createdAt | time: 'date' }}</time>:</ng-container
           >&ngsp;} @else {<ng-container i18n="@@sig.sentence.blocked-unchecked"
             >An administrator blocked the signer of this signature on
             <time [attr.datetime]="block.createdAt">{{ block.createdAt | time: 'date' }}</time>:</ng-container
-          >&ngsp;}<span translate="no">{{ block.reason }}</span></span
+          >&ngsp;}<span translate="no">{{ block.reason }}</span>}</span
         >
       } @else {
         <span>{{ sentence() }}</span>
@@ -118,7 +125,11 @@
       </p>
       @if (e.trust?.block; as block) {
         <p class="sig-sentence" data-testid="signature-block">
-          <span i18n="@@sig.blocked">Blocked by an administrator on <time [attr.datetime]="block.createdAt">{{ block.createdAt | time: 'date' }}</time>:</span>&ngsp;<span translate="no">{{ block.reason }}</span>
+          @if (block.reason; as reason) {
+            <span i18n="@@sig.blocked">Blocked by an administrator on <time [attr.datetime]="block.createdAt">{{ block.createdAt | time: 'date' }}</time>:</span>&ngsp;<span translate="no">{{ reason }}</span>
+          } @else {
+            <span i18n="@@sig.blocked-plain">Blocked by an administrator on <time [attr.datetime]="block.createdAt">{{ block.createdAt | time: 'date' }}</time>.</span>
+          }
         </p>
       } @else {
         <p class="sig-sentence">{{ entrySentence(e) }}</p>

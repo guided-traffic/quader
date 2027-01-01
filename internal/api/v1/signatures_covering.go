@@ -79,7 +79,7 @@ func (s *Server) coveringEntry(ctx context.Context, sv SignatureServices, repoID
 	c.State, c.UntrustedReason = gen.SignatureBadgeState(badge.State), untrustedReasonOf(badge)
 	var ss sigSubjects
 	ss.add(d.SHA256, d.Path, "")
-	sigs, atts := sigEntries(views, ss, func(int64) string { return shown.String() })
+	sigs, atts := sigEntries(views, ss, func(int64) string { return shown.String() }, internalCaller(ctx))
 	c.Signatures = append(sigs, atts...)
 	return c, nil
 }

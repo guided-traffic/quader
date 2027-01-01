@@ -30956,12 +30956,17 @@ type SignatureBadgeState string
 
 // SignatureBlock A blocked signer (R-SIG-020).
 type SignatureBlock struct {
-	CreatedAt time.Time          `json:"createdAt"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CreatedBy `<kind>:<name>` of the principal who made the block; null without a principal record, and for a caller who is not internal or
+	// asks through a Bastion (Q-SIG-138360).
 	CreatedBy *string            `json:"createdBy"`
 	Id        int64              `json:"id"`
 	Issuer    *string            `json:"issuer"`
 	Kind      SignatureBlockKind `json:"kind"`
-	Reason    string             `json:"reason"`
+
+	// Reason The administrator's words; null for a caller who is not internal or asks through a Bastion (Q-SIG-138360).
+	Reason *string `json:"reason"`
 
 	// Signatures The number of signatures it matches in the installation's scope.
 	Signatures int64  `json:"signatures"`
@@ -30976,12 +30981,14 @@ type SignatureBlockList struct {
 	Items []SignatureBlock `json:"items"`
 }
 
-// SignatureBlockRef The block that matches the signer, shown as "Blocked by an administrator on <date>; <reason>" (R-SIG-020).
+// SignatureBlockRef The block that matches the signer, shown as "Blocked by an administrator on <date>", with the reason where the caller is told it (R-SIG-020).
 type SignatureBlockRef struct {
 	CreatedAt time.Time          `json:"createdAt"`
 	Id        int64              `json:"id"`
 	Kind      SignatureBlockKind `json:"kind"`
-	Reason    string             `json:"reason"`
+
+	// Reason The administrator's words; null for a caller who is not internal or asks through a Bastion (Q-SIG-138360).
+	Reason *string `json:"reason"`
 }
 
 // SignatureCertificateCI The claims of a CI job a Sigstore certificate carries in Fulcio's extensions (R-SIG-005): what the certificate says, which

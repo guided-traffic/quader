@@ -1303,10 +1303,15 @@ identity), which acts at once on all its signatures.
   write, `settings:read` to read).
 - It raises the anchor epoch; the trust job sets `blocked` on every trust row of a matching signature in every scope, whatever anchors know
   it (R-SIG-012); the badge falls to **Signed · signer blocked** and the details say "Blocked by an administrator on <date>: <reason>".
+- **The reason is the company's.** A caller who is not internal, or asks through a Bastion, reads that the signer is blocked, by what and
+  since when; `reason`, and `createdBy` in the list of blocks, are `null` ([Q-SIG-138360](#q-sig-138360--why-a-signer-is-blocked-is-told-to-an-internal-caller-only)).
 - A block holds in every scope: no project anchor lifts it. Lifting a block recomputes.
 - Blocked signatures stand on the page Signatures under Security audit (R-SIG-038).
 
-Acceptance criteria: those of R-SIG-012; and integration (area `signatures`, about 1 s): an Owner's block answers 403; and integration in
+Acceptance criteria: those of R-SIG-012; and integration (area `signatures`, about 1 s): an Owner's block answers 403; and the signature
+of a public repository, its finding and the list of blocks tell the reason to an internal auditor and `null` to an external one and without
+a credential (in `TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors`); unit
+(`TestR_SIG_020_ABlockNamesWhoAndWhyToInternalCallersOnly`); and integration in
 process (`TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun`, under a second, one row): a batch of the trust job that writes
 a row naming a block while the block's removal has deleted it and not committed waits, is rolled back and continued; neither fails, and
 the next run reads the signature untrusted.
@@ -1319,7 +1324,7 @@ Priority: **P1** · Covers: quader-only
 | Action | Who |
 |---|---|
 | Read the signatures and the origin of an artifact | whoever may read the artifact's metadata in the repository: `read` on it, `content:metadata-read` |
-| List the anchors of the installation and the shipped ones, the blocks, the switch | `settings:read`: `admin`, `security-admin`, `auditor` |
+| List the anchors of the installation and the shipped ones, the blocks, the switch | `settings:read`: `admin`, `security-admin`, `auditor`; who blocked a signer and why only for an internal account (R-SIG-020) |
 | Write an anchor of the installation, switch a shipped one, block a signer, change the switch | `security-settings:write`: `admin`, `security-admin`; adding or changing an anchor, lifting a block and the switch with a recent authentication, removing an anchor and blocking a signer without ([Q-API-1400](api-and-ui.md#q-api-1400--a-write-that-adds-trust-a-route-or-a-key-asks-for-a-recent-sign-in-a-write-that-takes-one-away-does-not)) |
 | List every project's anchors and remove one | read: `settings:read`; remove: `security-settings:write` |
 | A project's anchors | read: the project's members (their names and fingerprints are what a member sees at a signature; the number of signatures an anchor of the installation knows is `null` to them, Q-SIG-2080); write: the project's Owner while the switch is on, and a holder of `security-settings:write`; adding and changing with a recent authentication |
@@ -11053,6 +11058,27 @@ time an authority proved. **Applied in the spec:** R-SIG-015, R-SIG-036, R-SIG-0
 [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql), `SignatureImpactByAnchors` of
 [signature_releases.sql](../../internal/meta/postgres/queries/signature_releases.sql), `lost` of
 [impact.go](../../internal/signatures/gate/impact.go).
+
+### Q-SIG-138360 · Why a signer is blocked is told to an internal caller only
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-BLOCKREASON-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: a block's reason is an administrator's free text and can name a supplier, a ticket or an incident. It stands at every signature of
+the signer, in public repositories too.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The reason to an internal caller at the main installation's own door, every other caller reads the block without it (chosen) | The rule of a release's reason ([Q-MAL-179](malware-scanning.md#q-mal-179--who-released-a-file-and-why-is-told-to-an-internal-caller-only)); a colleague still reads why | An external auditor reads it in the audit log alone |
+| (b) The dialog tells the administrator that everybody reads the reason | No code | The useful reason is the one not to write |
+| (c) Two fields, one for the public | Each reader gets words | A second text to keep for a case few installations have |
+
+**Choice:** (a), for the block at a signature, at a finding and in the list of blocks, where `createdBy` is withheld too. Kind, time and the
+verdict stay for everybody. On the screens the sentence ends after the date, a finding shows what its signer's verdict is, and the list
+leaves the lines out; the dialog **Block signer** says who reads the reason. The audit log keeps name and reason. The Bastion's catalogue is
+built from the anonymous answer, so it holds no reason; the form of its documents stays. **Applied in the spec:** R-SIG-020, R-SIG-021;
+R-BAS-106 ([bastion.md](bastion.md)). Code: `sigBlockRef` of [signatures_views.go](../../internal/api/v1/signatures_views.go),
+`signatureBlockRep` of [signatures_api.go](../../internal/api/v1/signatures_api.go).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

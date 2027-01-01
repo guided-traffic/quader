@@ -55299,7 +55299,7 @@ components:
       type: object
       additionalProperties: false
       required: [id, kind, reason, createdAt]
-      description: The block that matches the signer, shown as "Blocked by an administrator on <date>; <reason>" (R-SIG-020).
+      description: The block that matches the signer, shown as "Blocked by an administrator on <date>", with the reason where the caller is told it (R-SIG-020).
       properties:
         id:
           type: integer
@@ -55307,7 +55307,8 @@ components:
         kind:
           $ref: "#/components/schemas/SignatureBlockKind"
         reason:
-          type: string
+          type: [string, "null"]
+          description: The administrator's words; null for a caller who is not internal or asks through a Bastion (Q-SIG-138360).
         createdAt:
           type: string
           format: date-time
@@ -56467,12 +56468,16 @@ components:
         issuer:
           type: [string, "null"]
         reason:
-          type: string
+          type: [string, "null"]
+          description: The administrator's words; null for a caller who is not internal or asks through a Bastion (Q-SIG-138360).
         createdAt:
           type: string
           format: date-time
         createdBy:
           type: [string, "null"]
+          description: |
+            `<kind>:<name>` of the principal who made the block; null without a principal record, and for a caller who is not internal or
+            asks through a Bastion (Q-SIG-138360).
         signatures:
           type: integer
           format: int64

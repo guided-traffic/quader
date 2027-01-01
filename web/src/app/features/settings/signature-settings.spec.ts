@@ -164,6 +164,15 @@ describe('Admin area › Settings › Signatures (R-SIG-036)', () => {
     expect(api.calls).toEqual([{ op: 'deleteBlock', body: { id: 3 } }]);
   });
 
+  it('R-SIG-020 a block told without its reason and its maker has a line for neither', async () => {
+    const { root } = await render(ADMIN, (fake) => {
+      fake.blockList = [signatureBlock({ reason: null, createdBy: null })];
+    });
+    expect(text(root.querySelector('.block-value')!)).not.toBe('');
+    expect(root.querySelector('.block-reason')).toBeNull();
+    expect(text(root)).not.toContain('null');
+  });
+
   it('R-SIG-017 shows where the public root comes from, its last confirmation and its last failure', async () => {
     const { root } = await render(ADMIN, (fake) => {
       fake.current = signatureSettings({ trustRoot: { source: 'refreshed', refresh: true, fetchedAt: '2026-11-21T04:17:00Z', checkedAt: '2026-12-20T04:17:00Z', tufVersion: 14, heldRootVersion: null, heldNpmKeysVersion: null, lastError: 'tuf: timeout', lastErrorAt: '2026-12-21T04:18:00Z' } });

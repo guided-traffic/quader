@@ -101,4 +101,20 @@ describe('The page Signatures under Security audit (R-SIG-038)', () => {
     expect(rows[1]).toContain('The key was copied.');
     await expectAccessible(root);
   });
+
+  it('R-SIG-020 a blocked signer told without the reason has the check\'s reason where it has one, and no line otherwise', async () => {
+    const block = { id: 3, kind: 'fingerprint' as const, reason: null, createdAt: '2026-11-21T09:30:00Z' };
+    const { root } = await renderScreen(SignatureFindings, {
+      setup: (get) => {
+        (get(SignaturesApi) as FakeSignaturesApi).items = [
+          signatureFinding(['web/files-internal'], { id: 42, kind: 'blocked', reason: null, block }),
+          signatureFinding(['web/files-internal'], { id: 43, kind: 'blocked', block }),
+        ];
+      },
+    });
+    const rows = [...root.querySelectorAll('tbody tr')];
+    expect(text(rows[0]!)).toContain('Blocked signer');
+    expect(rows[0]!.querySelector('.finding-reason')).toBeNull();
+    expect(text(rows[1]!.querySelector('.finding-reason')!)).toBe("the content's digest differs from the signed one");
+  });
 });

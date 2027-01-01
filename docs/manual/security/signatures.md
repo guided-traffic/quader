@@ -25,7 +25,7 @@ Otherwise: **Not checked yet**, **Could not be checked** (retried daily), **Sche
 
 After a remote's **Upstream keys** change, unmatched signatures are checked again; matched ones stay.
 
-The tab **Signatures** names the origin, to your company the uploader, and each signature's signer, time, certificate, anchor and CI job
+The tab **Signatures** names the origin, to your company the uploader and a block's reason, and each signature's signer, time, certificate, anchor and CI job
 (**Published from**). A virtual repository lists each readable member.
 
 | Format | What is checked |
@@ -56,7 +56,7 @@ The tab **Signatures** names the origin, to your company the uploader, and each 
 something asks first, with numbers. Its managers and settings readers see the accepted anchors, every reader the decision.
 
 A refused download gets `signature_not_verified`; the version's page shows why, its tab **Files** says **Refused here**.
-An unsigned Ansible collection offers its publishers **Add signature**. An image is decided
+An unsigned Ansible collection offers publishers **Add signature**. An image is decided
 per platform: a passing one is served by digest. During a check the client retries.
 An image's pushers may read it unsigned to sign it, audited. Holders of `vulnerabilities:triage` can
 **Release for this repository** with a reason; it holds until withdrawn, even with its signer blocked.
@@ -123,7 +123,7 @@ cosign 3 with your CA's certificate writes a format neither `cosign verify` nor 
 
 **Project owners may add trust anchors for their project** (off by default): under
 **Settings › Trust anchors**, at most 32. They judge the project's repositories and its virtual
-repositories' members, from when they are listed or moved in.
+repositories' members, from when listed or moved in.
 **Block signer** (fingerprint, key ID or issuer and serial as under **Key identifiers**, or identity; with reason) makes its signatures
 **Signed · signer blocked**. **Withdraw these releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off counts refusals first.
 Ending a timestamping authority [holds downloads](../operate/limitations.md#a-timestamping-authority-that-ends) for minutes.
@@ -131,7 +131,7 @@ Ending a timestamping authority [holds downloads](../operate/limitations.md#a-ti
 ## Signing identity
 
 One key with your CA's code-signing certificate signs local npm versions and receipts.
-In the Helm values (`signing.identity.existingSecret`, or `certManager`) or here:
+In Helm (`signing.identity.existingSecret`, or `certManager`) or here:
 
 1. **Create signing key** with a common name and the installation's address; the key never leaves Quader.
    **More options** offers P-384; only the default P-256 signs npm packages. Your CA's key may be RSA.

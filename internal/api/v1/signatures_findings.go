@@ -129,7 +129,7 @@ func (s *Server) signatureFindingRep(ctx context.Context, f signatures.Finding, 
 		Id: f.SignatureID, Kind: gen.SignatureFindingKind(f.Kind), Scheme: gen.SignatureScheme(f.Scheme), Role: gen.SignatureRole(f.Role),
 		Reason: optionalText(f.Reason), Signer: optionalText(who.Subject), Identity: optionalText(who.Identity), Issuer: optionalText(who.Issuer),
 		KeyId: optionalText(who.KeyID), Subject: hex.EncodeToString(f.Subject[:]), SubjectName: optionalText(f.SubjectName),
-		FoundAt: f.FoundAt, Block: sigBlockRef(f.Block), Items: []gen.SignatureFindingItem{}, Repositories: []string{},
+		FoundAt: f.FoundAt, Block: sigBlockRef(f.Block, internalCaller(ctx)), Items: []gen.SignatureFindingItem{}, Repositories: []string{},
 	}
 	if out.Scheme == "" {
 		out.Scheme = gen.SignatureScheme(signatures.SchemeUnknown)

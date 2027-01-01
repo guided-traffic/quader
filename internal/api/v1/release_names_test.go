@@ -46,20 +46,63 @@ func TestR_MAL_021_R_SIG_070_AReleaseNamesWhoAndWhyToInternalCallersOnly(t *test
 				for member, v := range c.kept {
 					want[member] = v
 				}
-				b, err := json.Marshal(c.rep)
-				var doc map[string]any
-				if err == nil {
-					err = json.Unmarshal(b, &doc)
+				wantMembers(t, c.rep, want)
+			})
+		}
+	}
+}
+
+// TestR_SIG_020_ABlockNamesWhoAndWhyToInternalCallersOnly: a block tells its reason, and in the administrator's list who made it, to an
+// internal caller at the main installation's own door; for every other caller both are null, and the block, its kind and its time stay,
+// on a signature, on a finding and in the list. Unit, microseconds.
+func TestR_SIG_020_ABlockNamesWhoAndWhyToInternalCallersOnly(t *testing.T) {
+	const who, why = "user:olga", "Left the build machine, ticket OPS-4711."
+	block := &signatures.BlockRecord{
+		ID: 7, Kind: "fingerprint", Value: "AB12", Reason: why, CreatedBy: who, CreatedAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC),
+	}
+	s := New(Options{})
+	for _, caller := range namesFor {
+		ctx := caller.ctx(t.Context())
+		names := internalCaller(ctx)
+		for what, c := range map[string]struct {
+			rep  any
+			kept map[string]any
+		}{
+			"a signature's block": {sigTrustRep(&signatures.Trust{State: "blocked", Block: block}, names).Block, nil},
+			"a finding's block":   {s.signatureFindingRep(ctx, signatures.Finding{Kind: "blocked", Block: block}, []malware.Item{{ProjectKey: "web", RepoKey: "assets"}}).Block, nil},
+			"a block of the list": {signatureBlockRep(*block, names), map[string]any{"value": "AB12", "createdBy": nil}},
+		} {
+			t.Run(what+" for "+caller.name, func(t *testing.T) {
+				want := map[string]any{"id": 7.0, "kind": "fingerprint", "reason": nil, "createdAt": "2026-12-01T09:00:00Z"}
+				for member, v := range c.kept {
+					want[member] = v
 				}
-				if err != nil {
-					t.Fatal(err)
-				}
-				for member, v := range want {
-					if got, present := doc[member]; !present || got != v {
-						t.Errorf("%s = %v (present: %v), want %v", member, got, present, v)
+				if caller.names {
+					want["reason"] = why
+					if _, listed := c.kept["createdBy"]; listed {
+						want["createdBy"] = who
 					}
 				}
+				wantMembers(t, c.rep, want)
 			})
+		}
+	}
+}
+
+// wantMembers fails for every member of want that the JSON of rep does not hold with that value; a null member must be present.
+func wantMembers(t *testing.T, rep any, want map[string]any) {
+	t.Helper()
+	b, err := json.Marshal(rep)
+	var doc map[string]any
+	if err == nil {
+		err = json.Unmarshal(b, &doc)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	for member, v := range want {
+		if got, present := doc[member]; !present || got != v {
+			t.Errorf("%s = %v (present: %v), want %v", member, got, present, v)
 		}
 	}
 }

@@ -454,12 +454,12 @@ func TestR_SIG_080_AnEntryShowsThePublisherStatementItsCheckHeldItTo(t *testing.
 		Identity:  identity,
 		Publisher: json.RawMessage(`{"kind":"GitHub","repository":"acme/tools","workflow":"release.yml","environment":null}`),
 	})
-	e := sigEntry(v, sigSubject{}, func(int64) string { return "" })
+	e := sigEntry(v, sigSubject{}, func(int64) string { return "" }, true)
 	if e.Scheme != gen.SignatureSchemePep740 || e.Publisher == nil || (*e.Publisher)["kind"] != "GitHub" || (*e.Publisher)["repository"] != "acme/tools" {
 		t.Fatalf("scheme %s, publisher %v", e.Scheme, e.Publisher)
 	}
 	v.Signature.Signer = mustJSON(signatures.Signer{Identity: identity})
-	if e := sigEntry(v, sigSubject{}, func(int64) string { return "" }); e.Publisher != nil {
+	if e := sigEntry(v, sigSubject{}, func(int64) string { return "" }, true); e.Publisher != nil {
 		t.Fatalf("a signature without a statement shows %v", *e.Publisher)
 	}
 }

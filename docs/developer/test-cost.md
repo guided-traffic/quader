@@ -15824,3 +15824,16 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Integration, `backup` | `TestR_HA_054_AnAccountYoungerThanTheBackupComesBackDisabled`: one source and its copy, eleven accounts, two replays and four forged entries | 4.3 s, most of it the two databases | rows alone | the leg `integration (backup)` as much |
 
 With 25 formats the same: accounts have no format.
+
+## 1067. What the audience of a block's reason adds (SRF-BLOCKREASON-1, 2027-01-01)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_SIG_020_ABlockNamesWhoAndWhyToInternalCallersOnly`: three answers for four callers | under 0.01 s | literals | none measurable |
+| Integration, `signatures` | `blockReasonIsTheCompanys`, a step of `TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors`: one more file with its signature, seven reads | about 1 s | 26 bytes and a signature | the area's shard as much |
+| Unit, `web` | The report, a finding and the list of blocks without a reason: four screens rendered | 0.2 s | literals | none measurable |
+| Renders | One state each of the signature report, the findings and the settings an auditor reads, at 1,440 and 390 px, the auditor's settings in the German pass too | the auditor's settings 7.8 s as a whole, the other two not timed alone | none | the legs `ui-layout` as much |
+
+With 25 formats the same: a block has no format.

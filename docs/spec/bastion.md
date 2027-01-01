@@ -7906,6 +7906,7 @@ Every JSON document passes the strip (`catalogue.Prepare`, W-35's B.10) before i
 | `downloadCount`, `downloads`, `lastDownloadAt`, `lastDownloadedAt` | taken out ([Q-BAS-358](#q-bas-358--no-document-carries-a-download-count)) |
 | `releasedBy` | `null` |
 | `origin` of a signature, a decoded receipt's included | `kind` and `at` stay; `principalKind`, `principalName` and the CI job's claims (`ci`) are `null`; `upstreamUrl` only as below. The main installation's anonymous answer names nobody already ([Q-SIG-2240](signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file)); the strip holds it a second time and also nulls the kind of account a receipt states, so its details at a Bastion read "Uploaded" while its bytes state the kind ([Q-SIG-2254](signatures.md#q-sig-2254--the-bastions-strip-stays-as-a-second-hold)) |
+| the `reason` of a signer's block | nothing: the main installation gives the builder, an anonymous caller, `null` ([Q-SIG-138360](signatures.md#q-sig-138360--why-a-signer-is-blocked-is-told-to-an-internal-caller-only)) |
 | `uploader` (a Maven snapshot's earlier builds) | taken out; the anonymous answer carries none already |
 | `upstreamUrl`, `fetchedFrom` | stays only when its host is one of the formats' well-known public registries (the remote presets: Docker Hub, Quay, ghcr.io, GitLab, npmjs.com, nuget.org, Galaxy, …), `null` otherwise |
 | a trust anchor (`id`, `title`, `scope`) | `title` goes unless `scope` is `shipped`; the state words stay |

@@ -27493,12 +27493,13 @@ export interface components {
             title: string;
             scope: components["schemas"]["SignatureAnchorScope"];
         };
-        /** @description The block that matches the signer, shown as "Blocked by an administrator on <date>; <reason>" (R-SIG-020). */
+        /** @description The block that matches the signer, shown as "Blocked by an administrator on <date>", with the reason where the caller is told it (R-SIG-020). */
         SignatureBlockRef: {
             /** Format: int64 */
             id: number;
             kind: components["schemas"]["SignatureBlockKind"];
-            reason: string;
+            /** @description The administrator's words; null for a caller who is not internal or asks through a Bastion (Q-SIG-138360). */
+            reason: string | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -28221,9 +28222,14 @@ export interface components {
             kind: components["schemas"]["SignatureBlockKind"];
             value: string;
             issuer: string | null;
-            reason: string;
+            /** @description The administrator's words; null for a caller who is not internal or asks through a Bastion (Q-SIG-138360). */
+            reason: string | null;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * @description `<kind>:<name>` of the principal who made the block; null without a principal record, and for a caller who is not internal or
+             *     asks through a Bastion (Q-SIG-138360).
+             */
             createdBy: string | null;
             /**
              * Format: int64

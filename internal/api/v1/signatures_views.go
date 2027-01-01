@@ -157,7 +157,7 @@ func (s *Server) toldHolders(ctx context.Context, addressed qname.Repo, holders 
 
 // sigEntries renders the views of one entry: the signatures of the roles publisher, provenance and registry, and apart the
 // attestations (R-SIG-024), each in role order, then by the time Quader received it.
-func sigEntries(views []signatures.View, ss sigSubjects, names func(int64) string) (sigs, atts []gen.SignatureEntry) {
+func sigEntries(views []signatures.View, ss sigSubjects, repoName func(int64) string, names bool) (sigs, atts []gen.SignatureEntry) {
 	sorted := slices.Clone(views)
 	slices.SortStableFunc(sorted, func(a, b signatures.View) int {
 		return cmp.Or(cmp.Compare(roleOrder(a.Signature.Role), roleOrder(b.Signature.Role)),
@@ -165,7 +165,7 @@ func sigEntries(views []signatures.View, ss sigSubjects, names func(int64) strin
 	})
 	sigs, atts = []gen.SignatureEntry{}, []gen.SignatureEntry{}
 	for _, v := range sorted {
-		e := sigEntry(v, ss.of(v.Signature.Subject), names)
+		e := sigEntry(v, ss.of(v.Signature.Subject), repoName, names)
 		if v.Signature.Role == signatures.RoleAttestation {
 			atts = append(atts, e)
 			continue
@@ -183,8 +183,8 @@ func optionalStrings(v []string) *[]string {
 }
 
 // sigEntry renders one signature. The signer's JSON is the read's (signatures.Signer); a document that does not decode leaves the
-// claims out and keeps the verdict.
-func sigEntry(v signatures.View, subj sigSubject, names func(int64) string) gen.SignatureEntry {
+// claims out and keeps the verdict. names tells whether the answer may hold a block's reason (internalCaller).
+func sigEntry(v signatures.View, subj sigSubject, repoName func(int64) string, names bool) gen.SignatureEntry {
 	sg := v.Signature
 	var who signatures.Signer
 	if len(sg.Signer) > 0 {
@@ -193,7 +193,7 @@ func sigEntry(v signatures.View, subj sigSubject, names func(int64) string) gen.
 	e := gen.SignatureEntry{
 		Id: sg.ID, Role: gen.SignatureRole(sg.Role), Scheme: gen.SignatureScheme(cmp.Or(v.Scheme, signatures.SchemeUnknown)),
 		State: gen.SignatureIntegrityState(sg.State), Reason: optionalText(sg.Reason), Detail: optionalText(who.Detail),
-		Trust: sigTrustRep(v.Trust), Signer: optionalText(who.Subject), Issuer: optionalText(who.Issuer), Identity: optionalText(who.Identity),
+		Trust: sigTrustRep(v.Trust, names), Signer: optionalText(who.Subject), Issuer: optionalText(who.Issuer), Identity: optionalText(who.Identity),
 		OidcIssuer: optionalText(who.OIDCIssuer), AlternativeNames: optionalStrings(who.AlternativeNames), Serial: optionalText(who.Serial),
 		Chain: optionalStrings(who.Chain), Ci: sigCIRep(who.CI), KeyIds: append([]string{}, sg.KeyIDs...), KeyId: optionalText(who.KeyID),
 		Fingerprint: optionalText(who.Fingerprint), Algorithm: optionalText(who.Algorithm), HashAlgorithm: optionalText(who.HashAlgorithm),
@@ -243,11 +243,11 @@ func sigEntry(v signatures.View, subj sigSubject, names func(int64) string) gen.
 	}
 	atts := slices.Clone(v.Attachments)
 	slices.SortFunc(atts, func(a, b signatures.Attachment) int {
-		return cmp.Or(strings.Compare(names(a.RepoID), names(b.RepoID)), strings.Compare(a.Location, b.Location))
+		return cmp.Or(strings.Compare(repoName(a.RepoID), repoName(b.RepoID)), strings.Compare(a.Location, b.Location))
 	})
 	for _, a := range atts {
 		e.Attachments = append(e.Attachments, gen.SignatureAttachment{
-			Repository: names(a.RepoID), Source: gen.SignatureAttachmentSource(a.Source), Location: a.Location, Name: optionalText(a.Name),
+			Repository: repoName(a.RepoID), Source: gen.SignatureAttachmentSource(a.Source), Location: a.Location, Name: optionalText(a.Name),
 		})
 	}
 	if len(e.Attachments) > 0 {
@@ -257,7 +257,7 @@ func sigEntry(v signatures.View, subj sigSubject, names func(int64) string) gen.
 	return e
 }
 
-func sigTrustRep(t *signatures.Trust) *gen.SignatureTrust {
+func sigTrustRep(t *signatures.Trust, names bool) *gen.SignatureTrust {
 	if t == nil {
 		return nil
 	}
@@ -267,15 +267,17 @@ func sigTrustRep(t *signatures.Trust) *gen.SignatureTrust {
 	for _, a := range t.Anchors {
 		out.Anchors = append(out.Anchors, gen.SignatureAnchorRef{Id: a.ID, Title: a.Title, Scope: gen.SignatureAnchorScope(a.Scope)})
 	}
-	out.Block = sigBlockRef(t.Block)
+	out.Block = sigBlockRef(t.Block, names)
 	return out
 }
 
-func sigBlockRef(b *signatures.BlockRecord) *gen.SignatureBlockRef {
+// sigBlockRef is the block of a signer as a reader of the signature is told it: the administrator's words where names is set
+// (internalCaller, Q-SIG-138360), and that the signer is blocked, by what and since when for everybody.
+func sigBlockRef(b *signatures.BlockRecord, names bool) *gen.SignatureBlockRef {
 	if b == nil {
 		return nil
 	}
-	return &gen.SignatureBlockRef{Id: b.ID, Kind: gen.SignatureBlockKind(b.Kind), Reason: b.Reason, CreatedAt: b.CreatedAt}
+	return &gen.SignatureBlockRef{Id: b.ID, Kind: gen.SignatureBlockKind(b.Kind), Reason: nameFor(names, b.Reason), CreatedAt: b.CreatedAt}
 }
 
 func sigCIRep(c *signatures.SignerCI) *gen.SignatureCertificateCI {
@@ -662,7 +664,7 @@ func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices,
 	}
 	badge := signatures.Badge(countedOf(views))
 	rep.State, rep.UntrustedReason, rep.Stale = gen.SignatureBadgeState(badge.State), untrustedReasonOf(badge), badge.Stale
-	rep.Signatures, rep.Attestations = sigEntries(views, ss, func(id int64) string { return shown.names(id).String() })
+	rep.Signatures, rep.Attestations = sigEntries(views, ss, func(id int64) string { return shown.names(id).String() }, internalCaller(ctx))
 	pending, err := sv.Store.ReceiptPending(ctx, ss.items)
 	if err != nil {
 		return rep, err
@@ -898,7 +900,7 @@ func (s *Server) fileSignatureReport(ctx context.Context, sv SignatureServices, 
 	}
 	badge := signatures.Badge(countedOf(views))
 	out.State, out.UntrustedReason, out.Stale = gen.SignatureBadgeState(badge.State), untrustedReasonOf(badge), badge.Stale
-	out.Signatures, out.Attestations = sigEntries(views, ss, func(int64) string { return shown.String() })
+	out.Signatures, out.Attestations = sigEntries(views, ss, func(int64) string { return shown.String() }, internalCaller(ctx))
 	if told[repo.NumericID()] {
 		if out.ReceiptPending, err = sv.Store.ReceiptPending(ctx, []int64{it.ID}); err != nil {
 			return out, err

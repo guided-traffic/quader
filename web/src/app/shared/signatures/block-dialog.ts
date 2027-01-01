@@ -46,7 +46,7 @@ export const BLOCK_RELEASES_SHOWN = 5;
         <quader-text-field width="full" i18n-label="@@sig.block.value" label="Value" name="value" [(value)]="value" [required]="true" [refusal]="error()" pointer="/value" [hint]="valueHint()" />
         <quader-agent-mark [on]="marks.has('value')" />
         <quader-text-field width="full" type="textarea" i18n-label="@@sig.block.reason" label="Reason" name="reason" [(value)]="reason" [required]="true" [refusal]="error()" pointer="/reason"
-          i18n-hint="@@sig.block.reason-hint" hint="Shown at every signature of this signer." />
+          i18n-hint="@@sig.block.reason-hint" hint="Shown to people of your company at every signature of this signer. Others read only that the signer is blocked." />
         <quader-agent-mark [on]="marks.has('reason')" />
         <p class="hint" i18n="@@sig.block.effect">The block acts at once on every signature of this signer, in every project.</p>
         <!-- What the block refuses in the repositories that serve only verified artifacts (R-SIG-071, R-SIG-074): asked before it is

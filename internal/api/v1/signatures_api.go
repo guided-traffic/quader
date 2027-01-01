@@ -700,10 +700,11 @@ func (s *Server) ownerWhileSwitchOn(ctx context.Context, sv SignatureServices) e
 
 // ---- blocks (R-SIG-020)
 
-func signatureBlockRep(b signatures.BlockRecord) gen.SignatureBlock {
+// signatureBlockRep is a block of the administrator's list: who made it and why where names is set (internalCaller, Q-SIG-138360).
+func signatureBlockRep(b signatures.BlockRecord, names bool) gen.SignatureBlock {
 	return gen.SignatureBlock{
-		Id: b.ID, Kind: gen.SignatureBlockKind(b.Kind), Value: b.Value, Issuer: optionalText(b.Issuer), Reason: b.Reason,
-		CreatedAt: b.CreatedAt, CreatedBy: optionalText(b.CreatedBy), Signatures: b.Signatures,
+		Id: b.ID, Kind: gen.SignatureBlockKind(b.Kind), Value: b.Value, Issuer: optionalText(b.Issuer), Reason: nameFor(names, b.Reason),
+		CreatedAt: b.CreatedAt, CreatedBy: nameFor(names, b.CreatedBy), Signatures: b.Signatures,
 	}
 }
 
@@ -720,7 +721,7 @@ func (s *Server) ListSignatureBlocks(w http.ResponseWriter, r *http.Request) {
 	}
 	out := gen.SignatureBlockList{Items: make([]gen.SignatureBlock, 0, len(list))}
 	for _, b := range list {
-		out.Items = append(out.Items, signatureBlockRep(b))
+		out.Items = append(out.Items, signatureBlockRep(b, internalCaller(r.Context())))
 	}
 	writeJSON(w, r, http.StatusOK, out)
 }
@@ -778,7 +779,7 @@ func (s *Server) CreateSignatureBlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Location", location(r, "/api/v1/signatures/blocks/"+strconv.FormatInt(b.ID, 10)))
-	writeJSON(w, r, http.StatusCreated, signatureBlockRep(b))
+	writeJSON(w, r, http.StatusCreated, signatureBlockRep(b, internalCaller(r.Context())))
 }
 
 // DeleteSignatureBlock implements DELETE /api/v1/signatures/blocks/{id}.

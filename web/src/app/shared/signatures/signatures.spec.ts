@@ -324,6 +324,19 @@ describe('The details of the signatures (R-SIG-035)', () => {
     );
   });
 
+  it('R-SIG-020 a reader the reason is not told reads that the signer is blocked and since when', async () => {
+    const block = { id: 3, kind: 'fingerprint' as const, reason: null, createdAt: '2026-11-21T09:30:00Z' };
+    const trust = { state: 'blocked' as const, anchors: [], block, computedAt: '2026-11-21T09:31:00Z', stale: false };
+    for (const [state, sentence] of [
+      ['valid', 'The signature matches the content, but an administrator blocked its signer on 21.11.2026 (Sat.).'],
+      ['no_key', 'An administrator blocked the signer of this signature on 21.11.2026 (Sat.).'],
+    ] as const) {
+      const root = await report(repositoryReport({ state: 'untrusted', untrustedReason: 'signer_blocked', signatures: [sigstoreEntry({ state, trust })] }));
+      expect(text(root.querySelector('[data-testid="signature-blocked-sentence"]')!)).toBe(sentence);
+      expect(text(root.querySelector('[data-testid="signature-block"]')!)).toBe('Blocked by an administrator on 21.11.2026 (Sat.).');
+    }
+  });
+
   it('R-SIG-007 a signature past the end date its signer set reads expired, whichever anchor knows its signer', async () => {
     const block = { id: 3, kind: 'fingerprint' as const, reason: 'The key was copied.', createdAt: '2026-11-21T09:30:00Z' };
     const trust = { anchors: [{ id: 7, title: 'Company CA', scope: 'installation' as const }], computedAt: '2026-11-21T09:31:00Z', stale: false };

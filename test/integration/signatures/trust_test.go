@@ -38,14 +38,15 @@ import (
 //	owen   the Owner of web
 //	mia    a member of web (developer)
 //	dave   holds no grant
+//	pia    an external auditor
 //
-// web/files-internal and ops/files are generic local repositories of two projects.
+// web/files-internal and ops/files are generic local repositories of two projects; ops and its files are public.
 type trustEnv struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokRita, tokOlga, tokOwen, tokMia, tokDave string
+	tokRita, tokOlga, tokOwen, tokMia, tokDave, tokPia string
 }
 
 // at is the trustEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -68,6 +69,11 @@ func newTrustEnv(t *testing.T) *trustEnv {
 	st.Repository("web/files-internal", "local", "generic", `{}`)
 	st.Project("ops")
 	st.RepositoryIn("ops", "files", "local", "generic", `{}`)
+	st.Exec("UPDATE project SET visibility = 'public' WHERE key = 'ops'")
+	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = 'files'")
+	pia := st.User("pia")
+	st.Bind("auditor", pia)
+	st.Exec("UPDATE app_user SET external = true WHERE principal_id = $1::uuid", pia.ID)
 	st.Member("web", owen, "owner")
 	st.Member("web", mia, "developer")
 	e := &trustEnv{t: t, st: st}
@@ -76,6 +82,7 @@ func newTrustEnv(t *testing.T) *trustEnv {
 	e.tokOwen = st.Token(owen, scope.Scope{Inherit: true, Admin: true})
 	e.tokMia = st.Token(mia, scope.Default())
 	e.tokDave = st.Token(dave, scope.Default())
+	e.tokPia = st.Token(pia, scope.Scope{Inherit: true, System: []string{"settings:read", "content:metadata-read"}})
 	env := []string{"QUADER_API_RATE_LIMITS_ENABLED=false", "QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_CLUSTER_EPOCH_POLL_INTERVAL=500ms"}
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web1", Env: env})
 	st.Start(t, testenv.ReplicaOptions{Name: "worker1", Role: "worker", Env: env})
@@ -197,10 +204,87 @@ const installationTrust = `SELECT t.state FROM signature_trust t JOIN signatures
 	JOIN items i ON i.blob_sha256 = s.subject_sha256 JOIN repositories r ON r.id = i.repo_id
 	WHERE r.key = $1 AND i.path = $2 AND t.project_id IS NULL`
 
+// blockReasonIsTheCompanys reads a blocked signature of a public repository, its finding and the list of blocks as each kind of reader:
+// an internal account is told the block's reason, and who made it in the list; a caller without a credential and an external account are
+// told the block, its kind and its time (R-SIG-020).
+func (e *trustEnv) blockReasonIsTheCompanys(k releaseKey, block int64) {
+	e.t.Helper()
+	file := []byte("a tool everybody may fetch")
+	e.put(e.tokRita, "ops/files/tool.bin", file)
+	e.put(e.tokRita, "ops/files/tool.bin.asc", k.sign(e.t, file))
+	e.waitFor("the block of the public file's signer", installationTrust, "blocked", "files", "tool.bin")
+	type ref struct {
+		ID        int64     `json:"id"`
+		Kind      string    `json:"kind"`
+		Reason    *string   `json:"reason"`
+		CreatedBy *string   `json:"createdBy"`
+		CreatedAt time.Time `json:"createdAt"`
+	}
+	told := func(what string, r *ref, reason, createdBy string) {
+		e.t.Helper()
+		switch {
+		case r == nil:
+			e.t.Errorf("%s: no block", what)
+		case r.ID != block || r.Kind != "fingerprint" || r.CreatedAt.IsZero():
+			e.t.Errorf("%s: block %d, kind %q, created %s, want block %d of a fingerprint with its time", what, r.ID, r.Kind, r.CreatedAt, block)
+		case deref(r.Reason) != reason || deref(r.CreatedBy) != createdBy:
+			e.t.Errorf("%s: reason %q, created by %q, want %q and %q", what, deref(r.Reason), deref(r.CreatedBy), reason, createdBy)
+		}
+	}
+	const null = "null"
+	for _, c := range []struct{ who, token, reason, createdBy string }{
+		{"a caller without a credential", "", null, null},
+		{"an external auditor", e.tokPia, null, null},
+		{"an internal auditor", e.tokOlga, "the key left the build machine", "user:rita"},
+	} {
+		var report struct {
+			Signatures []struct {
+				Trust struct {
+					Block *ref `json:"block"`
+				} `json:"trust"`
+			} `json:"signatures"`
+		}
+		a := e.call("GET", "/api/v1/projects/ops/repositories/files/signatures?path=tool.bin", c.token, nil, http.StatusOK)
+		if err := json.Unmarshal(a.Body, &report); err != nil || len(report.Signatures) != 1 {
+			e.t.Fatalf("the signatures told to %s: %v: %s", c.who, err, a.Body)
+		}
+		told("the signature read by "+c.who, report.Signatures[0].Trust.Block, c.reason, null)
+		if c.token == "" {
+			continue
+		}
+		var findings struct {
+			Items []struct {
+				Block *ref `json:"block"`
+			} `json:"items"`
+		}
+		a = e.call("GET", "/api/v1/signatures/findings?kind=blocked&repository=ops/files", c.token, nil, http.StatusOK)
+		if err := json.Unmarshal(a.Body, &findings); err != nil || len(findings.Items) != 1 {
+			e.t.Fatalf("the findings told to %s: %v: %s", c.who, err, a.Body)
+		}
+		told("the finding read by "+c.who, findings.Items[0].Block, c.reason, null)
+		var blocks struct {
+			Items []*ref `json:"items"`
+		}
+		a = e.call("GET", "/api/v1/signatures/blocks", c.token, nil, http.StatusOK)
+		if err := json.Unmarshal(a.Body, &blocks); err != nil || len(blocks.Items) != 1 {
+			e.t.Fatalf("the blocks told to %s: %v: %s", c.who, err, a.Body)
+		}
+		told("the list of blocks read by "+c.who, blocks.Items[0], c.reason, c.createdBy)
+	}
+}
+
+// deref is the text, or "null" for none.
+func deref(s *string) string {
+	if s == nil {
+		return "null"
+	}
+	return *s
+}
+
 // TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors: a signature the hooks recorded is checked by the job on the worker
 // (no_key without an anchor); an OpenPGP anchor added through the API makes it valid and internal within one run of the trust job, a
-// block of its fingerprint blocked and the badge "signer blocked", the block lifted internal again (R-SIG-011, R-SIG-012, R-SIG-020);
-// a row removed is found again by discovery; a file replaced by other bytes makes its signature invalid, which the security dashboard's
+// block of its fingerprint blocked and the badge "signer blocked", with the reason told to internal accounts alone, the block lifted
+// internal again (R-SIG-011, R-SIG-012, R-SIG-020); a row removed is found again by discovery; a file replaced by other bytes makes its signature invalid, which the security dashboard's
 // list shows (R-SIG-038). Integration, about 4 s, files of a kilobyte.
 func TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors(t *testing.T) {
 	e := newTrustEnv(t)
@@ -250,6 +334,7 @@ func TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors(t *testing.T)
 		if err := json.Unmarshal(b.Body, &block); err != nil {
 			t.Fatal(err)
 		}
+		e.blockReasonIsTheCompanys(k, block.ID)
 		e.call("DELETE", "/api/v1/signatures/blocks/"+strconv.FormatInt(block.ID, 10), e.tokRita, nil, http.StatusNoContent)
 		e.waitFor("the block lifted", installationTrust, "internal", "files-internal", "tools/tool.tar.gz")
 		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action IN ('signature.signer.blocked', 'signature.signer.unblocked')`); n != 2 {

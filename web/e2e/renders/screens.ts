@@ -5786,7 +5786,8 @@ async function openTechnical(page: Page): Promise<void> {
 /**
  * The tab **Signatures** of the versions of one package in every state (R-SIG-009, R-SIG-035): Verified · public with npm's registry
  * signature and a provenance, its technical details opened, Verified · internal, a blocked signer, an invalid provenance, one that
- * waits and none; the blocked signer again with a signature no key has checked (Q-SIG-66870), answered in the browser.
+ * waits and none; the blocked signer again with a signature no key has checked (Q-SIG-66870), and as a reader outside the company is
+ * told it, without the administrator's reason (Q-SIG-138360), both answered in the browser.
  */
 async function* signatureVersions(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="signature-entry"]').first()).toBeVisible();
@@ -5816,8 +5817,18 @@ async function* signatureVersions(page: Page): AsyncGenerator<string> {
   }));
   await expect(page.locator('main [data-testid="signature-blocked-sentence"]')).toBeVisible();
   yield 'blocked-unchecked';
+  await reloadWith<'SignatureVersionReport'>(page, blocked, (b) => ({
+    ...b,
+    repositories: b.repositories.map((r) => ({ ...r, signatures: r.signatures.map(withoutReason) })),
+  }));
+  await expect(page.locator('main [data-testid="signature-blocked-sentence"]')).toBeVisible();
+  yield 'blocked-external';
   await page.unroute(blocked);
 }
+
+/** A signature whose block comes without its reason, as an external account is told it. */
+const withoutReason = (e: Schema<'SignatureEntry'>): Schema<'SignatureEntry'> =>
+  e.trust?.block ? { ...e, trust: { ...e.trust, block: { ...e.trust.block, reason: null } } } : e;
 
 /** A signature whose check failed (R-SIG-009): the tab **Signatures**, then its file. The seed's waiting signature is changed in the browser. */
 async function* signatureCheckFailed(page: Page): AsyncGenerator<string> {
@@ -6085,6 +6096,18 @@ const withExpired = (items: readonly Schema<'SignatureAnchor'>[], key: string): 
 const withSuspended = (items: readonly Schema<'SignatureAnchor'>[], key: string): Schema<'SignatureAnchor'>[] =>
   items.map((a) => (a.key === key ? { ...a, enabled: false, applied: false, suspendedAt: '2026-12-30T21:14:00Z' } : a));
 
+/** The settings as an auditor reads them, then the blocks as an external one does: neither who blocked nor why (Q-SIG-138360). */
+async function* signatureSettingsRead(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main quader-anchor-table tbody tr').first()).toBeVisible();
+  yield '';
+  const blocks = '**/api/v1/signatures/blocks';
+  await reloadWith<'SignatureBlockList'>(page, blocks, (b) => ({ items: b.items.map((i) => ({ ...i, reason: null, createdBy: null })) }));
+  await signatureBlocks(page).locator('button.toggle').first().click();
+  await expect(signatureBlocks(page).locator('tbody tr').first()).toBeVisible();
+  yield 'external';
+  await page.unroute(blocks);
+}
+
 /**
  * **Settings › Signatures** (R-SIG-036): as seeded (anchors of every kind and scope, the switch on, a block), the closed sections opened,
  * the form of each kind of anchor with a CA's More options, the form of a block, the impact of a removal and of a block; an anchor
@@ -6348,7 +6371,10 @@ async function* signaturesSection(page: Page): AsyncGenerator<string> {
   yield 'fetch-off';
 }
 
-/** The dashboard's view **Signatures** (R-SIG-038): the findings, the drawer, a filter of a kind, and the empty list. */
+/**
+ * The dashboard's view **Signatures** (R-SIG-038): the findings, the drawer, a filter of a kind, the blocked signer without the
+ * administrator's reason (Q-SIG-138360), and the empty list.
+ */
 async function* signatureFindings(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main tbody tr').first()).toBeVisible();
   yield '';
@@ -6363,6 +6389,13 @@ async function* signatureFindings(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main .list-filters .chip-row')).toBeVisible();
   await expect(page.locator('main tbody tr').first()).toBeVisible();
   yield 'blocked';
+  await reloadWith<'SignatureFindingPage'>(page, '**/api/v1/signatures/findings?**', (b) => ({
+    ...b,
+    items: b.items.map((f) => (f.block ? { ...f, block: { ...f.block, reason: null } } : f)),
+  }));
+  await expect(page.locator('main tbody tr').first()).toBeVisible();
+  yield 'external';
+  await page.unroute('**/api/v1/signatures/findings?**');
   await page.route('**/api/v1/signatures/findings?**', (route) => answer<'SignatureFindingPage'>(route, { items: [], nextCursor: null }));
   await page.goto('/ui/security/signatures');
   await expect(page.getByText(ui('sig.findings.empty', locale))).toBeVisible();
@@ -8727,6 +8760,7 @@ export const screens: readonly Screen[] = [
     kinds: ['plain'],
     walk: signatureVersions,
     de: true,
+    states: { 'blocked-external': { widths: narrowAndWide } },
   },
   {
     id: 'package-version-signature-check-failed',
@@ -8785,7 +8819,7 @@ export const screens: readonly Screen[] = [
     de: true,
   },
   // The page Signatures under Security audit (R-SIG-038, Q-UI-1005): invalid signatures and blocked signers; an administrator sees the same.
-  { id: 'security-signatures', path: '/ui/security/signatures', kinds: ['auditor'], de: true, walk: signatureFindings, tables: 'quader-signature-findings > quader-data-table' },
+  { id: 'security-signatures', path: '/ui/security/signatures', kinds: ['auditor'], de: true, walk: signatureFindings, tables: 'quader-signature-findings > quader-data-table', states: { external: { widths: narrowAndWide } } },
   // The refused downloads and the releases of the gates (R-SIG-074), with the release's dialog for both who triage.
   { id: 'security-signature-refusals', path: '/ui/security/signatures', kinds: auditors, walk: refusalsWalk, de: true },
   // Set up client of a repository (R-UI-120): every format and class of the seed, the long keys, and a public repository signed out.
@@ -9622,7 +9656,7 @@ export const screens: readonly Screen[] = [
   // The global offline mode (R-UI-034, Q-UI-2094): off, the confirmation, on with its reason, on by the configuration.
   { id: 'admin-settings-storage-offline', path: '/ui/admin/settings/storage', kinds: admins, walk: storageOffline, de: true },
   // <<< download-links
-  { id: 'admin-settings-signatures-read', path: '/ui/admin/settings/signatures', kinds: ['auditor'] },
+  { id: 'admin-settings-signatures-read', path: '/ui/admin/settings/signatures', kinds: ['auditor'], walk: signatureSettingsRead, de: true, states: { external: { widths: narrowAndWide } } },
   // The section Signing identity in each state of R-SIG-056: with the controls of security-settings:write, and read-only.
   { id: 'admin-settings-signing', path: '/ui/admin/settings/signatures', kinds: [...admins, 'auditor'], walk: signingIdentity, de: ['admin'] },
   // A server's failure in the screen's own words, its English text folded under Technical details (R-UI-214): one state each, opened,
