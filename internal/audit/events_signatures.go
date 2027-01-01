@@ -12,7 +12,8 @@ const (
 	// EventSignatureAnchorCreated: an anchor of any scope was created (R-SIG-015, R-SIG-018).
 	EventSignatureAnchorCreated = "signature.anchor.created"
 	// EventSignatureAnchorUpdated: an anchor changed. Journaled unless the change only adds (switched on, material added, a restriction
-	// loosened, a title or a note): the replay cuts the anchor to what it and the state after the change both hold.
+	// loosened, a title or a note): the replay cuts the anchor to what it and the state after the change both hold. narrows is true when the
+	// anchor was on and the change did not only add: the Bastion's feed reads it.
 	EventSignatureAnchorUpdated = "signature.anchor.updated"
 	// EventSignatureAnchorRemoved: an anchor was removed. Journaled: the replay removes it again.
 	EventSignatureAnchorRemoved = "signature.anchor.removed"
@@ -50,7 +51,11 @@ func init() {
 	fingerprints := `"fingerprints":{"type":"array","maxItems":64,"items":{"type":"object"}}`
 	scope := `"scope":{"type":"string","enum":["shipped","configuration","installation","project"]}`
 	anchorState := `{"type":"object","properties":{"title":{"type":"string"},"enabled":{"type":"boolean"},"note":{"type":"string"},` +
-		fingerprints + `,"suspendedAt":{"type":"string"}},"required":["title","enabled"],"additionalProperties":false}`
+		fingerprints + `,"suspendedAt":{"type":"string"},` +
+		`"use":{"type":"string","enum":["codeSigning","timestamping"]},` +
+		`"subject":{"type":"object","maxProperties":4,"additionalProperties":{"type":"string","maxLength":256}},` +
+		`"subjectAltNames":{"type":"array","maxItems":16,"items":{"type":"string","maxLength":512}},` +
+		`"keyIds":{"type":"array","maxItems":256,"items":{"type":"string"}}},"required":["title","enabled"],"additionalProperties":false}`
 	Register(EventType{
 		Name: EventSignatureInvalid, Category: CategoryContent, Mode: Transactional,
 		Schema: `{"type":"object","properties":{"object":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
@@ -67,8 +72,8 @@ func init() {
 	})
 	Register(EventType{
 		Name: EventSignatureAnchorUpdated, Category: CategoryConfig, Mode: Transactional, Journal: JournalRevocation, Entry: EntryOptional,
-		Schema: `{"type":"object","properties":{"id":{"type":"integer"},"before":` + anchorState + `,"after":` + anchorState + `},` +
-			`"required":["id","before","after"],"additionalProperties":false}`,
+		Schema: `{"type":"object","properties":{"id":{"type":"integer"},"before":` + anchorState + `,"after":` + anchorState + `,` +
+			`"narrows":{"type":"boolean"}},"required":["id","before","after","narrows"],"additionalProperties":false}`,
 	})
 	Register(EventType{
 		Name: EventSignatureAnchorRemoved, Category: CategoryConfig, Mode: Transactional, Journal: JournalRevocation,

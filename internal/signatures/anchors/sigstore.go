@@ -6,6 +6,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -41,10 +42,26 @@ func checkSigstore(m *SigstoreMaterial, c checking) (*Parsed, error) {
 	}
 	describes := []Fingerprint{{Kind: "sigstore", Value: m.TrustRoot, Subject: issuer + " " + identity}}
 	if m.TrustRoot == TrustRootOwn {
+		doc, err := OneSpelling(m.TrustedRoot)
+		if err != nil {
+			return nil, refuse("/sigstore/trustedRoot", errs.ReasonTrustedRoot, "the trusted root is no JSON document: "+err.Error())
+		}
 		out.TrustedRoot = append([]byte(nil), m.TrustedRoot...)
-		describes = append(describes, Fingerprint{Kind: "sha256", Value: sha256Hex(m.TrustedRoot), Subject: "trusted_root.json"})
+		describes = append(describes, Fingerprint{Kind: "sha256", Value: sha256Hex(doc), Subject: "trusted_root.json"})
 	}
 	return &Parsed{Sigstore: out, Describes: describes}, nil
+}
+
+// OneSpelling is a JSON document without insignificant blanks and with the members of its objects by name: two documents of one value are
+// equal in it. PostgreSQL's jsonb spells a stored document its own way, so a fingerprint or a comparison of bytes needs it.
+func OneSpelling(doc json.RawMessage) ([]byte, error) {
+	dec := json.NewDecoder(bytes.NewReader(doc))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, err
+	}
+	return json.Marshal(v)
 }
 
 // sigstoreIssuer checks the issuer: an absolute HTTPS URL with a host; "" (any issuer) is refused on save.

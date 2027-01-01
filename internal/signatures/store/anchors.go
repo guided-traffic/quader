@@ -415,28 +415,65 @@ func (s *Store) patched(cur anchorRow, p signatures.AnchorPatch) (anchorRow, err
 	return next, nil
 }
 
-// updatedEvent is the event of a change of an anchor; a state a restore's mark stood on names it, because the row does not after the
-// change that ends it (Q-SIG-66850).
-func updatedEvent(actor audit.Actor, cur, next anchorRow, projectKey string) audit.Event {
-	state := func(a anchorRow) map[string]any {
-		out := map[string]any{
-			"title": a.Title, "enabled": a.Enabled, "note": a.Note,
-			"fingerprints": fingerprintsOf(a.Kind, storedMaterial(a.Material)),
-		}
-		if !a.SuspendedAt.IsZero() {
-			out["suspendedAt"] = a.SuspendedAt.UTC()
-		}
+// maxEventKeyIDs is the most key IDs a state of the event signature.anchor.updated shows.
+const maxEventKeyIDs = 256
+
+// eventState is an anchor before or after a change as the event shows it: its texts, its switch, the fingerprints and what its material
+// restricts, each where it is set; KeyIDs are an OpenPGP anchor's, its subkeys' among them.
+type eventState struct {
+	Title        string                `json:"title"`
+	Enabled      bool                  `json:"enabled"`
+	Note         string                `json:"note"`
+	Fingerprints []anchors.Fingerprint `json:"fingerprints"`
+	// SuspendedAt is the mark a restore left: the row does not hold it after the change that ends it (Q-SIG-66850).
+	SuspendedAt     time.Time         `json:"suspendedAt,omitzero"`
+	Use             string            `json:"use,omitempty"`
+	Subject         map[string]string `json:"subject,omitempty"`
+	SubjectAltNames []string          `json:"subjectAltNames,omitempty"`
+	KeyIDs          []string          `json:"keyIds,omitempty"`
+}
+
+// eventStateOf is the state of a; one whose material does not read shows no restriction and no key ID.
+func eventStateOf(a anchorRow) eventState {
+	out := eventState{Title: a.Title, Enabled: a.Enabled, Note: a.Note, SuspendedAt: a.SuspendedAt.UTC()}
+	c := readAnchor(a.Kind, a.Material)
+	if c == nil {
+		out.Fingerprints = fingerprintsOf(a.Kind, storedMaterial(a.Material))
 		return out
 	}
+	out.Fingerprints = c.parsed.Describes
+	if ca := c.material.CA; ca != nil {
+		out.Use, out.Subject, out.SubjectAltNames = ca.Use, ca.Subject, ca.SubjectAltNames
+	}
+	for _, cert := range c.parsed.OpenPGP {
+		out.KeyIDs = append(out.KeyIDs, cert.KeyIDs...)
+	}
+	return out
+}
+
+// boundKeyIDs leaves the key IDs out of both states where one has more than maxEventKeyIDs: a part of them, or one side alone, would read as
+// a difference.
+func boundKeyIDs(before, after *eventState) {
+	if max(len(before.KeyIDs), len(after.KeyIDs)) > maxEventKeyIDs {
+		before.KeyIDs, after.KeyIDs = nil, nil
+	}
+}
+
+// updatedEvent is the event of a change of an anchor. One comparison, [onlyAdds], decides whether the change is journaled and whether it
+// narrows, which the Bastion's feed reads.
+func updatedEvent(actor audit.Actor, cur, next anchorRow, projectKey string) audit.Event {
+	before, after := eventStateOf(cur), eventStateOf(next)
+	boundKeyIDs(&before, &after)
+	journaled := AnchorState{Enabled: next.Enabled, Material: next.Material}
+	adds := onlyAdds(cur.Kind, AnchorState{Enabled: cur.Enabled, Material: cur.Material}, journaled)
 	ev := audit.Event{
 		Type: audit.EventSignatureAnchorUpdated, Actor: actor, Outcome: audit.Success, Project: projectKey,
 		Subject: audit.Subject{Kind: "signature_anchor", ID: idText(cur.ID), Name: cur.Key},
-		Details: details(map[string]any{"id": cur.ID, "before": state(cur), "after": state(next)}),
+		Details: details(map[string]any{"id": cur.ID, "before": before, "after": after, "narrows": cur.Enabled && !adds}),
 	}
-	after := AnchorState{Enabled: next.Enabled, Material: next.Material}
-	if !onlyAdds(cur.Kind, AnchorState{Enabled: cur.Enabled, Material: cur.Material}, after) {
+	if !adds {
 		ev.Journal = details(AnchorUpdatedEntry{
-			ID: cur.ID, Scope: cur.Scope, Key: cur.Key, ProjectID: cur.ProjectID, ProjectKey: projectKey, Kind: cur.Kind, After: after,
+			ID: cur.ID, Scope: cur.Scope, Key: cur.Key, ProjectID: cur.ProjectID, ProjectKey: projectKey, Kind: cur.Kind, After: journaled,
 		})
 	}
 	return ev

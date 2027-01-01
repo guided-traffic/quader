@@ -86,3 +86,43 @@ func TestR_SIG_041_ADecisionEndsTheMarkOfASuspendedAnchor(t *testing.T) {
 		t.Error("a release's own material switched the suspended anchor on or ended its mark")
 	}
 }
+
+// TestR_SIG_018_TheChangesOfADeclaredAnchorAreRecorded: the anchors of the Helm values write the events an administrator's do: one that is
+// declared, tightened and no longer declared writes one event each, of which the last two are journaled and the tightening says that it
+// narrows; the same declaration again writes nothing. Integration, area signatures, milliseconds after the stack, one row and one certificate.
+func TestR_SIG_018_TheChangesOfADeclaredAnchorAreRecorded(t *testing.T) {
+	e := newEpochEnv(t, 0)
+	ctx := context.Background()
+	rec, err := audit.New(audit.Options{DB: e.db, Replica: "sigepoch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := sigstore.New(sigstore.Options{Runner: e.db, Audit: rec})
+	pem := caPEM(t)
+	declared := func(names ...string) []sigstore.Declaration {
+		return []sigstore.Declaration{{
+			Key: "build-ca", Title: "Build CA", Kind: anchors.KindCA, Material: anchors.Material{CA: &anchors.CAMaterial{Certificates: pem, SubjectAltNames: names}},
+		}}
+	}
+	want := ""
+	for _, c := range []struct {
+		name string
+		list []sigstore.Declaration
+		adds string // the event of the step, its narrows, and the journal entries of its type
+	}{
+		{"declared", declared(), "signature.anchor.created - 0\n"},
+		{"the same again", declared(), ""},
+		{"tightened", declared("build.example.com"), "signature.anchor.updated true 1\n"},
+		{"no longer declared", nil, "signature.anchor.removed - 1\n"},
+	} {
+		if err := e.db.InTx(ctx, func(tx meta.Tx) error { return s.ApplyConfiguration(ctx, tx, sigstore.ConfigurationActor(), c.list) }); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		want += c.adds
+		if got := e.st.Text(`SELECT COALESCE(string_agg(ev.action || ' ' || COALESCE(ev.details->>'narrows', '-') || ' ' ||
+			(SELECT count(*) FROM revocation_outbox o WHERE o.event = ev.action) || E'\n', '' ORDER BY ev.occurred_at, ev.id), '')
+			FROM audit_event ev WHERE ev.action LIKE 'signature.anchor.%'`); got != want {
+			t.Errorf("%s: the events read\n%swant\n%s", c.name, got, want)
+		}
+	}
+}

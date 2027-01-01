@@ -14801,3 +14801,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `vsxremote` | one case of `TestR_VSX_007_And_R_VSX_008_TheGalleryAnswersAsCodeServerAsks` | 0.2 s beside the stack | one archive of a few kilobytes | its own area |
 
 With 25 formats the same: the gate is the host's and is tested there once, with no format's client.
+
+## 979. What the event of an anchor's change and the replay's recheck add (SRF-ANCHORFEED-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/store` | `TestR_SIG_039_TheEventOfATightenedAnchorSaysSo`, `TestR_SIG_039_TheEventShowsWhatAnAnchorRestricts`; `narrows` in every case of `TestR_SIG_039_AChangeIsJournaledUnlessItOnlyAdds` | 0.3 s with the race detector | keys and certificates of the test | none measurable |
+| Unit, `internal/signatures/anchors`, `internal/bastionmain` | an own trust root in another spelling; the rows of an anchor's change in the feed's table | under 0.01 s | literals | none measurable |
+| Integration, `backup` | `TestR_SIG_041_WhatTheReplayTakesFromAnAnchorAsksAgainForInvalidVerdicts` | 0.3 s after the stack | five anchors and one signature as rows | the `integration` leg under 1 s |
+| Integration, `signatures` | `TestR_SIG_018_TheChangesOfADeclaredAnchorAreRecorded` | 0.3 s after the stack | one anchor, one certificate | the `integration` leg under 1 s |
+
+With 25 formats the same: no test names a format.

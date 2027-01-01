@@ -1,7 +1,6 @@
 package bastionmain
 
 import (
-	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -578,36 +577,16 @@ func mapGated(FeedEvent, *detailsDoc, string) []rawEntry {
 	return []rawEntry{{kind: iface.FeedContent, gated: true}}
 }
 
-// anchorStateDoc is what the mapping reads of an anchor's state in signature.anchor.updated.
-type anchorStateDoc struct {
-	Enabled      bool              `json:"enabled"`
-	Fingerprints []json.RawMessage `json:"fingerprints"`
-}
-
-// mapAnchorUpdated: a change narrows the gates when the anchor was on and is switched off or loses a fingerprint as the event shows it; any
-// other change yields none. The journal compares the whole material instead (signatures.md R-SIG-039). A pair that does not read is read
-// as a narrowing.
+// mapAnchorUpdated: a change narrows the gates when its event says so (narrows, signatures.md R-SIG-039). Details that do not read or do
+// not say it are read as a narrowing.
 func mapAnchorUpdated(ev FeedEvent, d *detailsDoc, endpoint string) []rawEntry {
-	var before, after anchorStateDoc
-	if json.Unmarshal(d.Before, &before) != nil || json.Unmarshal(d.After, &after) != nil {
-		return mapGated(ev, d, endpoint)
+	var doc struct {
+		Narrows *bool `json:"narrows"`
 	}
-	if !before.Enabled {
+	if json.Unmarshal(ev.Details, &doc) == nil && doc.Narrows != nil && !*doc.Narrows {
 		return nil
 	}
-	if !after.Enabled {
-		return mapGated(ev, d, endpoint)
-	}
-	kept := map[string]bool{}
-	for _, f := range after.Fingerprints {
-		kept[compactJSON(f)] = true
-	}
-	for _, f := range before.Fingerprints {
-		if !kept[compactJSON(f)] {
-			return mapGated(ev, d, endpoint)
-		}
-	}
-	return nil
+	return mapGated(ev, d, endpoint)
 }
 
 // mapTrustRootUpdated: a refresh that took something from the public Sigstore root or npm's keys narrows the gates as an anchor's change
@@ -643,15 +622,6 @@ func mapProjectAnchorsOff(ev FeedEvent, d *detailsDoc, endpoint string) []rawEnt
 		return mapGated(ev, d, endpoint)
 	}
 	return nil
-}
-
-// compactJSON is a JSON value without insignificant spaces, so that two renderings of one fingerprint compare equal.
-func compactJSON(raw json.RawMessage) string {
-	var b bytes.Buffer
-	if json.Compact(&b, raw) != nil {
-		return string(raw)
-	}
-	return b.String()
 }
 
 // mapEvent maps one audit event to the entries it yields (the table of R-BAS-015): none for an event that

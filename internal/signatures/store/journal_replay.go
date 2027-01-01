@@ -33,7 +33,8 @@ import (
 //
 // An anchor added after t is lost, which narrows, and so is a release granted after t. The trust rows are transient: the trust job recomputes every one after the restore
 // (R-SIG-041). A platform restore keeps them, so an anchor the replay wrote and a block it added carry the epoch of that write, by which
-// the gate leaves older rows out (R-SIG-066). The replay writes no audit event (Q-AUTHZ-232).
+// the gate leaves older rows out (R-SIG-066), and the invalid verdicts that what an anchor lost may have decided are due ([replayedFrom]).
+// The replay writes no audit event (Q-AUTHZ-232).
 
 func init() {
 	journal.Register(journal.Handler{Domain: "signatures", Events: []string{audit.EventSignatureAnchorRemoved}, Apply: replayAnchorRemoved})
@@ -51,6 +52,18 @@ func replayed(ctx context.Context, qs *q.Queries, tx meta.Tx, env journal.Env) (
 		return 0, err
 	}
 	return epoch, env.Notify(tx, cluster.AreaSignatureAnchors, 1, map[string]int64{"epoch": epoch})
+}
+
+// replayedFrom is replayed for an anchor of scope the replay removed or took material from: the invalid verdicts that material may have
+// decided are due again in the entry's transaction, as at the change itself (recheckInvalid). A project's anchor decides none. No job is
+// woken: no worker runs beside the replay, and the task signature-verify takes the due rows.
+func replayedFrom(ctx context.Context, qs *q.Queries, tx meta.Tx, env journal.Env, scope string) (int64, error) {
+	epoch, err := replayed(ctx, qs, tx, env)
+	if err != nil || scope == anchors.ScopeProject {
+		return epoch, err
+	}
+	_, err = qs.SignatureRecheckInvalid(ctx)
+	return epoch, err
 }
 
 func replayAnchorRemoved(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
@@ -72,7 +85,7 @@ func replayAnchorRemoved(ctx context.Context, tx meta.Tx, env journal.Env, o jou
 	if n == 0 {
 		return o.Result(journal.AlreadyInEffect, subject), nil
 	}
-	if _, err := replayed(ctx, qs, tx, env); err != nil {
+	if _, err := replayedFrom(ctx, qs, tx, env, e.Scope); err != nil {
 		return journal.Result{}, err
 	}
 	return o.Result(journal.Applied, subject), nil
@@ -111,7 +124,7 @@ func replayAnchorUpdated(ctx context.Context, tx meta.Tx, env journal.Env, o jou
 		}); err != nil {
 			return journal.Result{}, err
 		}
-		epoch, err := replayed(ctx, qs, tx, env)
+		epoch, err := replayedFrom(ctx, qs, tx, env, cur.Scope)
 		if err != nil {
 			return journal.Result{}, err
 		}
@@ -156,7 +169,7 @@ func replayShippedSwitch(ctx context.Context, qs *q.Queries, tx meta.Tx, env jou
 	}); err != nil {
 		return r, err
 	}
-	epoch, err := replayed(ctx, qs, tx, env)
+	epoch, err := replayedFrom(ctx, qs, tx, env, anchors.ScopeShipped)
 	if err != nil {
 		return r, err
 	}

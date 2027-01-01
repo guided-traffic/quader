@@ -335,3 +335,63 @@ func TestR_SIG_041_AnEntryNamesTheAnchorOfItsProject(t *testing.T) {
 		ID: id, Scope: anchors.ScopeProject, Key: "release", ProjectID: acme, ProjectKey: "acme",
 	}, journal.AlreadyInEffect)
 }
+
+// TestR_SIG_041_WhatTheReplayTakesFromAnAnchorAsksAgainForInvalidVerdicts: an anchor of the installation the replay removes, cuts or switches
+// off makes the invalid verdicts due that its material may have decided, as the change itself did (R-SIG-016); an entry that changes nothing
+// and one of a project's anchor make none due. No job is queued: the task signature-verify takes the due row. Integration, area backup, under
+// a second, five anchors, two public keys and one signature as rows.
+func TestR_SIG_041_WhatTheReplayTakesFromAnAnchorAsksAgainForInvalidVerdicts(t *testing.T) {
+	tw := newTwin(t)
+	db := tw.open(tw.src)
+	web := db.text("INSERT INTO project (id, key, display_name) VALUES (gen_random_uuid(), 'web', 'web') RETURNING id::text")
+	db.exec(`INSERT INTO signature_objects (sha256, scheme, raw, size) VALUES (sha256('bundle'::bytea), 'sigstore-bundle', 'bundle'::bytea, 6)`)
+	db.exec(`INSERT INTO signatures (object_sha256, subject_sha256, role, state, reason, due)
+		VALUES (sha256('bundle'::bytea), sha256('file'::bytea), 'attestation', 'invalid', 'signature_mismatch', false)`)
+	kept, gone := publicKeyEntry(t), publicKeyEntry(t)
+	material := func(ks ...anchors.PublicKeyEntry) json.RawMessage {
+		return sigEntry(t, anchors.Material{PublicKey: &anchors.PublicKeyMaterial{Keys: ks}})
+	}
+	anchor := func(scope, project, key string) int64 {
+		return db.number(`INSERT INTO signature_anchors (scope, project_id, key, title, kind, material)
+			VALUES ($1, NULLIF($2, '')::uuid, $3, $3, 'public-key', $4::jsonb) RETURNING id`, scope, project, key, string(material(kept, gone)))
+	}
+	removed := func(scope, project, key string) []byte {
+		return sigEntry(t, sigstore.AnchorRemovedEntry{ID: anchor(scope, project, key), Scope: scope, ProjectID: project, Key: key})
+	}
+	updated := func(scope, project, key string, after sigstore.AnchorState) []byte {
+		return sigEntry(t, sigstore.AnchorUpdatedEntry{
+			ID: anchor(scope, project, key), Scope: scope, ProjectID: project, Key: key, Kind: anchors.KindPublicKey, After: after,
+		})
+	}
+	cut, off := sigstore.AnchorState{Enabled: true, Material: material(kept)}, sigstore.AnchorState{Material: material(kept, gone)}
+	for _, c := range []struct {
+		name, event string
+		entry       []byte
+		due         int64
+	}{
+		{"a project's anchor removed", audit.EventSignatureAnchorRemoved, removed(anchors.ScopeProject, web, "removed"), 0},
+		{"a project's anchor cut", audit.EventSignatureAnchorUpdated, updated(anchors.ScopeProject, web, "cut", cut), 0},
+		{"an anchor removed", audit.EventSignatureAnchorRemoved, removed(anchors.ScopeInstallation, "", "removed"), 1},
+		{"an anchor cut", audit.EventSignatureAnchorUpdated, updated(anchors.ScopeInstallation, "", "cut", cut), 1},
+		{"a shipped anchor switched off", audit.EventSignatureAnchorUpdated, updated(anchors.ScopeShipped, "", shipped.KeyNPMJS, off), 1},
+	} {
+		store := newMemStore()
+		handWritten(t, store, c.event, c.entry)
+		for _, pass := range []struct {
+			outcome journal.Outcome
+			due     int64
+		}{{journal.Applied, c.due}, {journal.AlreadyInEffect, 0}} {
+			db.exec(`UPDATE signatures SET due = false, attempts = 3`)
+			sum, printed := db.replay(store, time.Now().Add(-time.Minute), nil)
+			if len(sum.Results) != 1 || sum.Results[0].Outcome != pass.outcome {
+				t.Errorf("%s: want %s\n%s", c.name, pass.outcome, printed)
+			}
+			if n := db.number(`SELECT count(*) FROM signatures WHERE due AND state = 'invalid' AND attempts = 0`); n != pass.due {
+				t.Errorf("%s, %s: %d invalid verdicts due, want %d", c.name, pass.outcome, n, pass.due)
+			}
+		}
+	}
+	if n := db.number(`SELECT count(*) FROM job WHERE kind LIKE 'signature-%'`); n != 0 {
+		t.Errorf("%d jobs queued by the replay", n)
+	}
+}

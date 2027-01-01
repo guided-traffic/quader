@@ -423,9 +423,25 @@ func TestR_SIG_015_SigstoreAnchor(t *testing.T) {
 		Issuer: gitlab, IdentityPattern: `ci@.+`, TrustRoot: TrustRootOwn,
 		TrustedRoot: own,
 	}}, now)
-	if err != nil || p.Sigstore.Pattern.MatchString("xci@a") || len(p.Describes) != 2 || p.Describes[1].Value != sha256Hex(own) ||
+	if err != nil || p.Sigstore.Pattern.MatchString("xci@a") || len(p.Describes) != 2 || len(p.Describes[1].Value) != 64 ||
 		string(p.Sigstore.TrustedRoot) != string(own) {
 		t.Fatalf("an own root: %v, %+v", err, p)
+	}
+	// The database gives the document back in another spelling: blanks, and the members in an order of its own.
+	var members map[string]any
+	if err := json.Unmarshal(own, &members); err != nil {
+		t.Fatal(err)
+	}
+	respelt, err := json.MarshalIndent(members, "", " ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Equal(respelt, own) {
+		t.Fatal("the document is spelled alike")
+	}
+	again, err := Parse(KindSigstore, Material{Sigstore: &SigstoreMaterial{Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn, TrustedRoot: respelt}})
+	if err != nil || again.Describes[1].Value != p.Describes[1].Value {
+		t.Errorf("the fingerprint of an own root changes with its spelling: %+v, %+v, %v", p.Describes, again.Describes, err)
 	}
 }
 

@@ -965,7 +965,8 @@ CREATE TABLE signature_anchors (
 | **Public key** (`public-key`) | 1 to 32 PEM public keys ([Q-SIG-513](#q-sig-513--a-public-key-anchor-holds-up-to-32-keys)), each with an optional `keyid` (npm's `SHA256:<base64>`) and `expires` | each parses as ECDSA P-256 to P-521, RSA of 2048 to 8192 bits (a shorter one answers `weak_key`), or Ed25519 |
 | **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the private Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), names no timestamp authority of the public root under another chain (below), holds no RSA key above 8192 bits, in a certificate or of a log, and is at most 512 KiB ([Q-SIG-66880](#q-sig-66880--a-private-sigstores-trusted-root-has-at-most-512-kib)) |
 
-- **What every anchor shows:** its title, its kind, its scope, the fingerprints of its material, the expiry of its certificates and keys,
+- **What every anchor shows:** its title, its kind, its scope, the fingerprints of its material (an own trust root's is the SHA-256 of the
+  document without blanks and with its members by name, so that it is one however the document is spelled), the expiry of its certificates and keys,
   whether it is switched on, and the number of signatures it knows (read from `signature_trust.anchor_ids`): in the installation's scope,
   for a project's anchor in its project's.
 - An anchor's material is public data: no secret is accepted (a PEM block of a private key, an OpenPGP secret key answer 422
@@ -2193,7 +2194,7 @@ Priority: **P1** · Covers: quader-only
 |---|---|---|---|---|
 | `signature.invalid` | T | — | a check made a signature `invalid` | `object`, `subject`, `scheme`, `role`, `reason`, `signer`, `repositories` (up to 100) and their count |
 | `signature.anchor.created` | T | — | an anchor of any scope was created | `id`, `scope`, `project`, `kind`, `title`, `fingerprints` |
-| `signature.anchor.updated` | T | unless it only adds (below) | an anchor changed | `id`, `before`, `after` (each with `suspendedAt` while a restore's mark stands, [Q-SIG-66850](#q-sig-66850--an-anchor-a-restore-suspended-is-marked-until-somebody-decides-about-it)) |
+| `signature.anchor.updated` | T | unless it only adds (below) | an anchor changed | `id`, `narrows`, `before`, `after` (each with `suspendedAt` while a restore's mark stands, [Q-SIG-66850](#q-sig-66850--an-anchor-a-restore-suspended-is-marked-until-somebody-decides-about-it)) |
 | `signature.anchor.removed` | T | yes | an anchor was removed | `id`, `scope`, `project`, `fingerprints` |
 | `signature.settings.changed` | T | when switched off | the switch changed | `before`, `after` |
 | `signature.signer.blocked` | T | yes | a block was added | `id`, `kind`, `value`, `reason` |
@@ -2210,6 +2211,11 @@ the note changes. Every other change carries an entry with the state after it: a
 other content, a restriction set, tightened or changed, an earlier expiry, another Sigstore member, and material that does not read on
 either side. The entry holds the anchor's `id`, `scope`, `key` and `kind`, and of a project's anchor the project's ID and key. So does a
 removal's, with the fingerprints in place of the kind and the state.
+
+**`narrows`** is true when the anchor was on and the change did not only add ([Q-SIG-95510](#q-sig-95510--the-event-of-an-anchors-change-says-whether-it-narrows)). The
+states show the fingerprints and what the material restricts: a CA anchor's `use`, `subject` and `subjectAltNames`, an OpenPGP anchor's
+`keyIds`, its subkeys' among them, up to 256. Where a certificate changed in another way under the same fingerprint, or holds more key IDs, the
+two states can read equal and `narrows` tells.
 
 **A refresh of the public root is journaled** when the stored root or npm's keys lost or changed an entry (R-SIG-066), or when it let a kept
 version go (R-SIG-017). The entry holds the TUF version, the version of the newest TUF root the refresh verified or knew kept, `letGo` (the kept
@@ -2336,6 +2342,9 @@ Priority: **P1** · Covers: quader-only
   ([Q-HA-77310](ha-and-helm.md#q-ha-77310--suspended-is-said-by-the-run-that-switched-the-object-off)). One that was switched on again since
   is suspended again. The mark ends with a decision about the anchor: it is switched
   on or gets other material, by an administrator, an Owner or the Helm values. No replay and no release of Quader ends it.
+
+  An anchor the replay took material from, switched off or removed makes the invalid verdicts due that its material may have decided, as the
+  change itself did (R-SIG-016); a project's anchor decides none.
 
   An entry whose ID names an anchor of another scope, project, key or kind is `subject unknown`; a removal of one is `already in effect`.
   A line names the anchor as `acme/release` for a project's and `release (installation)`, `(configuration)` or `(shipped)` for the others. The
@@ -4689,8 +4698,8 @@ must alarm is that clients get `503` because the checks do not keep up:
 
 **The Bastion's feed** ([bastion.md](bastion.md) R-BAS-015;
 [Q-SIG-94](#q-sig-94--the-bastion-learns-a-narrowing-as-content-entries-for-the-gated-repositories)): `signature.release.withdrawn` yields
-`content` for its repository and its virtual repositories; stage 1's `signature.anchor.removed`, `signature.anchor.updated` that switched an
-anchor off or took a fingerprint from it, `signature.settings.changed` with the journal flag, `signature.signer.blocked`, and
+`content` for its repository and its virtual repositories; stage 1's `signature.anchor.removed`, `signature.anchor.updated` with
+`narrows`, `signature.settings.changed` with the journal flag, `signature.signer.blocked`, and
 `signature.trust_root.updated` whose `narrowed` names a document (Q-SIG-8430), yield `content` for every repository whose gate is on when the feed is read, and their virtual repositories; a gate switched on is a `repository.narrowed`, which yields `content` already.
 
 Built (package 1): `signature.download_refused` (asynchronous, deduplicated a minute per repository, path and client address; a pending
@@ -4699,10 +4708,10 @@ answer is recorded with the reason `pending` as the malware gate records its own
 gate, the alert `QuaderSignatureGatePending` with its `promtool` test. Built (package 2): the two release events (`signature.release.granted`
 in the grant's transaction, `signature.release.withdrawn` with its journal entry `{"repoId", "repository", "sha256"}`), and the Bastion's feed
 ([feed.go](../../internal/bastionmain/feed.go)): a withdrawal is `content` of its repository; `signature.anchor.removed` and
-`signature.signer.blocked`, `signature.anchor.updated` that switched an anchor off or took a fingerprint from it, and
+`signature.signer.blocked`, `signature.anchor.updated` with `narrows`, and
 `signature.settings.changed` that switched project anchors off are `content` of every repository whose member `signatures.onlyVerified` is
 true when the feed is read (`BastionGatedRepositories`), and of the virtual repositories above them; with no gated repository the entry is
-dropped. The feed reads the audit event, whose details say whether an update narrowed; details that do not read are read as a narrowing.
+dropped. The feed reads the audit event; details that do not read or do not say whether an update narrowed are read as a narrowing.
 Built (the owner's trace of 2026-11-22, Q-SIG-211): `signature.download_by_writer` and `quader_signatures_downloads_by_writer_total`, written
 by `Gate.WriterRead` ([gate.go](../../internal/signatures/gate/gate.go)) through the same asynchronous buffer as the refusal's event.
 
@@ -10642,6 +10651,27 @@ Context: a signature is stored once for all repositories (Q-SIG-21), and its che
 [signatures.sql](../../internal/meta/postgres/queries/signatures.sql) and `SignatureCopyPartAttachments` of
 [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql), called by `Record` of
 [store.go](../../internal/signatures/store/store.go) and `AddParts` of [checks.go](../../internal/signatures/store/checks.go).
+
+### Q-SIG-95510 · The event of an anchor's change says whether it narrows
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-ANCHORFEED-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: a Bastion drops the answers it keeps for the gated repositories when trust narrows, and learns that from the event of the change.
+What an anchor restricts is more than its fingerprints.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The event says `narrows` and shows the restrictions; the feed reads the word (chosen) | One comparison decides the journal, the replay and the feed | One member more in the event |
+| (b) The event shows the restrictions, the feed compares them | No word in the event | A second comparison, which does not know the material |
+| (c) Every change of the material counts as a narrowing | No comparison | Answers dropped after harmless changes |
+
+**Choice:** (a). The comparison is that of
+[Q-SIG-8420](#q-sig-8420--an-anchors-change-is-journaled-unless-it-only-adds-and-the-replay-cuts-the-anchor): what is journaled of an anchor
+that was on narrows. An anchor that was off decides nothing, so its change narrows nothing. A state with more than 256 key IDs would show
+a part of them, so then neither state shows any. **Applied in the spec:** R-SIG-039, R-SIG-041, R-SIG-075; R-BAS-015
+([bastion.md](bastion.md)). Code: `updatedEvent` of [anchors.go](../../internal/signatures/store/anchors.go), `mapAnchorUpdated` of
+[feed.go](../../internal/bastionmain/feed.go).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

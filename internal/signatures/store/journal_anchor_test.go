@@ -62,6 +62,23 @@ func caPEM(t *testing.T) string {
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 }
 
+// armored is the armored public certificate of e.
+func armored(t *testing.T, e *pgp.Entity) string {
+	t.Helper()
+	var b bytes.Buffer
+	w, err := armor.Encode(&b, pgp.PublicKeyType, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Serialize(w); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.String() + "\n"
+}
+
 // pgpPublic is a new OpenPGP certificate twice: as it was made, and with one more user ID, under the same fingerprint.
 func pgpPublic(t *testing.T) (made, changed string) {
 	t.Helper()
@@ -72,25 +89,11 @@ func pgpPublic(t *testing.T) (made, changed string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := func() string {
-		var b bytes.Buffer
-		w, err := armor.Encode(&b, pgp.PublicKeyType, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := e.Serialize(w); err != nil {
-			t.Fatal(err)
-		}
-		if err := w.Close(); err != nil {
-			t.Fatal(err)
-		}
-		return b.String() + "\n"
-	}
-	made = text()
+	made = armored(t, e)
 	if err := e.AddUserId("Release two", "", "two@example.com", cfg); err != nil {
 		t.Fatal(err)
 	}
-	return made, text()
+	return made, armored(t, e)
 }
 
 // samples makes the materials of these tests: keys, CA certificates and OpenPGP certificates of its own.
@@ -185,14 +188,23 @@ func mustRaw(t *testing.T, v any) json.RawMessage {
 func switchedOn(m json.RawMessage) AnchorState  { return AnchorState{Enabled: true, Material: m} }
 func switchedOff(m json.RawMessage) AnchorState { return AnchorState{Material: m} }
 
-// journaled is the entry the change from before to after writes, false for none.
+// journaled is the entry the change from before to after writes, false for none. Its event narrows when the anchor was on and there is an
+// entry.
 func journaled(t *testing.T, kind string, before, after AnchorState) (AnchorUpdatedEntry, bool) {
 	t.Helper()
 	row := func(s AnchorState) anchorRow {
 		return anchorRow{ID: 7, Scope: anchors.ScopeProject, ProjectID: "p-1", Key: "release-key", Kind: kind, Enabled: s.Enabled, Material: s.Material}
 	}
 	ev := updatedEvent(audit.Actor{}, row(before), row(after), "acme")
-	var e AnchorUpdatedEntry
+	var (
+		e   AnchorUpdatedEntry
+		doc struct {
+			Narrows *bool `json:"narrows"`
+		}
+	)
+	if err := json.Unmarshal(ev.Details, &doc); err != nil || doc.Narrows == nil || *doc.Narrows != (before.Enabled && len(ev.Journal) > 0) {
+		t.Errorf("the event of an anchor that was on: %v, with an entry of %d bytes, reads %s, %v", before.Enabled, len(ev.Journal), ev.Details, err)
+	}
 	if len(ev.Journal) == 0 {
 		return e, false
 	}

@@ -393,7 +393,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `settings.visibility.changed` | with the change | `after`, `before` |
 | `signature.anchor.created` | with the change | `fingerprints`, `id`, `kind`, `project`, `scope`, `title` |
 | `signature.anchor.removed` | with the change | `fingerprints`, `id`, `project`, `scope` |
-| `signature.anchor.updated` | with the change | `after`, `before`, `id` |
+| `signature.anchor.updated` | with the change | `after`, `before`, `id`, `narrows` |
 | `signature.settings.changed` | with the change | `after`, `before` |
 | `signature.signer.blocked` | with the change | `id`, `issuer`, `kind`, `reason`, `value` |
 | `signature.signer.unblocked` | with the change | `id`, `issuer`, `kind`, `value` |

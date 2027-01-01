@@ -385,20 +385,10 @@ func (c *anchorContent) sameIdentity(o *anchorContent) bool {
 
 // sameJSON reports whether two documents are equal as JSON values; two absent ones are.
 func sameJSON(a, b json.RawMessage) bool {
-	value := func(raw json.RawMessage) (string, bool) {
-		if len(raw) == 0 {
-			return "", true
-		}
-		dec := json.NewDecoder(bytes.NewReader(raw))
-		dec.UseNumber()
-		var v any
-		if err := dec.Decode(&v); err != nil {
-			return "", false
-		}
-		out, err := json.Marshal(v)
-		return string(out), err == nil
+	if len(a) == 0 || len(b) == 0 {
+		return len(a) == len(b)
 	}
-	va, oka := value(a)
-	vb, okb := value(b)
-	return oka && okb && va == vb
+	va, erra := anchors.OneSpelling(a)
+	vb, errb := anchors.OneSpelling(b)
+	return erra == nil && errb == nil && bytes.Equal(va, vb)
 }

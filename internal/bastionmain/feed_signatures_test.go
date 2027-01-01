@@ -9,18 +9,20 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 )
 
+// tightenedAnchor is the details TestR_SIG_039_TheEventOfATightenedAnchorSaysSo (internal/signatures/store) holds the writer to.
+const tightenedAnchor = `{"after":{"title":"Build CA","enabled":true,"note":"","fingerprints":[{"kind":"sha256","value":"ab12","subject":"CN=Test CA","notAfter":"2031-06-01T12:00:00Z"}],"subjectAltNames":["build.example.com"]},"before":{"title":"Build CA","enabled":true,"note":"","fingerprints":[{"kind":"sha256","value":"ab12","subject":"CN=Test CA","notAfter":"2031-06-01T12:00:00Z"}]},"id":7,"narrows":true}`
+
 // TestR_SIG_075_TheGatesNarrowingsAreContentEntries: a withdrawn release is the content of its repository (and the virtual ones above it);
-// a removed anchor, a block, an anchor switched off or losing a fingerprint, project anchors switched off and a refresh of the public trust
-// roots that took something away, or whose details do not read, are the content of every
-// repository whose gate is on when the feed is read; a change of an anchor that only widens or renames and switching project anchors on
-// yield none; with no gated repository the entry is dropped (R-SIG-075, Q-SIG-94). Unit, milliseconds.
+// a removed anchor, a block, a change of an anchor that narrows, project anchors switched off and a refresh of the public trust roots that
+// took something away, or whose details do not read, are the content of every repository whose gate is on when the feed is read; a change of
+// an anchor that says it does not narrow and switching project anchors on yield none; with no gated repository the entry is dropped
+// (R-SIG-075, Q-SIG-94). Unit, milliseconds.
 func TestR_SIG_075_TheGatesNarrowingsAreContentEntries(t *testing.T) {
 	gated := []rawEntry{{kind: iface.FeedContent, gated: true}}
 	if got := mapEvent(FeedEvent{Action: audit.EventSignatureReleaseWithdrawn, Repository: "web/files-internal"}, "default"); !reflect.DeepEqual(got,
 		[]rawEntry{{kind: iface.FeedContent, repository: "web/files-internal"}}) {
 		t.Errorf("a withdrawn release = %+v", got)
 	}
-	fp := `[{"kind":"openpgp","value":"C1F3"}]`
 	for _, c := range []struct {
 		name    string
 		action  string
@@ -29,11 +31,14 @@ func TestR_SIG_075_TheGatesNarrowingsAreContentEntries(t *testing.T) {
 	}{
 		{"an anchor removed", audit.EventSignatureAnchorRemoved, `{}`, gated},
 		{"a signer blocked", audit.EventSignatureSignerBlocked, `{}`, gated},
-		{"an anchor switched off", audit.EventSignatureAnchorUpdated, `{"before":{"enabled":true,"fingerprints":` + fp + `},"after":{"enabled":false,"fingerprints":` + fp + `}}`, gated},
-		{"an anchor losing a fingerprint", audit.EventSignatureAnchorUpdated, `{"before":{"enabled":true,"fingerprints":` + fp + `},"after":{"enabled":true,"fingerprints":[]}}`, gated},
-		{"an anchor renamed", audit.EventSignatureAnchorUpdated, `{"before":{"enabled":true,"title":"a","fingerprints":` + fp + `},"after":{"enabled":true,"title":"b","fingerprints": ` + fp + `}}`, nil},
-		{"an anchor switched on", audit.EventSignatureAnchorUpdated, `{"before":{"enabled":false},"after":{"enabled":true}}`, nil},
-		{"an anchor's change that does not read", audit.EventSignatureAnchorUpdated, `{"before":7}`, gated},
+		{"an anchor's change that narrows", audit.EventSignatureAnchorUpdated, `{"id":7,"before":{"enabled":true},"after":{"enabled":true},"narrows":true}`, gated},
+		{"an anchor that got a restriction", audit.EventSignatureAnchorUpdated, tightenedAnchor, gated},
+		{"an anchor's change that does not narrow", audit.EventSignatureAnchorUpdated, `{"id":7,"before":{"enabled":true},"after":{"enabled":false},"narrows":false}`, nil},
+		{"an anchor's change that does not say it", audit.EventSignatureAnchorUpdated, `{"id":7,"before":{"enabled":true},"after":{"enabled":true}}`, gated},
+		{"an anchor's change that says null", audit.EventSignatureAnchorUpdated, `{"narrows":null}`, gated},
+		{"an anchor's change that says it in another way", audit.EventSignatureAnchorUpdated, `{"narrows":"false"}`, gated},
+		{"an anchor's change that does not read", audit.EventSignatureAnchorUpdated, `{"narrows":false`, gated},
+		{"an anchor's change without details", audit.EventSignatureAnchorUpdated, ``, gated},
 		{"project anchors off", audit.EventSignatureSettingsChanged, `{"before":{"projectAnchors":true},"after":{"projectAnchors":false}}`, gated},
 		{"project anchors on", audit.EventSignatureSettingsChanged, `{"before":{"projectAnchors":false},"after":{"projectAnchors":true}}`, nil},
 		{"a refresh that took a log from the public root", audit.EventSignatureTrustRootUpdated, `{"tufVersion":13,"targets":["trusted_root.json"],"narrowed":["trusted_root.json"]}`, gated},
