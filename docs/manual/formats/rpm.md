@@ -142,11 +142,12 @@ A remote of these hosts is checked against its distribution's advisories, each p
 | `dl.rockylinux.org` (Rocky Linux), `repo.almalinux.org` (AlmaLinux) | by the version: `5.14.0-503.el9` is 9 |
 | `downloadcontentcdn.opensuse.org`, `download.opensuse.org` (openSUSE) | by the path: `leap/15.6`, `tumbleweed` |
 
-Another mirror or a local repository is checked once **Distribution**, in the advanced settings, names one of them. Name the one
-the packages were built for: a package another's advisories do not name shows no finding.
+Another mirror or a local repository is checked once **Distribution** (advanced settings) names the one
+its packages were built for: another's advisories miss findings.
 
 A package of no release with advisories reads **No release**, as below openSUSE's `repositories/` and `non-oss/`; other repositories
 read **Not scanned**. AlmaLinux's and openSUSE's [advisories](../security/vulnerabilities.md) state no severity: **Unknown**.
+Rocky Linux's fixed versions carry your package's epoch.
 
 Until Quader has read a folder's metadata, a package is stored first, then its own name and version decide: every package of a remote with
 [delivery rules](../security/remote-curation.md), else one a vulnerability blocks or whose file name says no version.

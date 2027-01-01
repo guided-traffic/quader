@@ -239,7 +239,20 @@ func matchVersion(a match.Adapter, na *nameAdvisories, version string, st *stats
 			m.Kind = advisory.KindMalicious
 		}
 		m.FixAvailable = m.FixAvailable || res.FixAvailable
-		m.Fixed = union(m.Fixed, r.Entry.Fixed)
+		m.Fixed = union(m.Fixed, shownFixed(a, version, r.Entry.Fixed))
+	}
+	return out
+}
+
+// shownFixed are an entry's fixed versions as a finding of the version shows them (match.FixedShower).
+func shownFixed(a match.Adapter, version string, fixed []string) []string {
+	shower, ok := a.(match.FixedShower)
+	if !ok {
+		return fixed
+	}
+	out := make([]string, len(fixed))
+	for i, f := range fixed {
+		out[i] = shower.FixedFor(version, f)
 	}
 	return out
 }

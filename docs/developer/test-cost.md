@@ -14920,3 +14920,14 @@ With 25 formats: one word per template that names a file, which check 8 asks for
 | Unit, `internal/formats/hex/tarball` | three cases more in `TestR_HEX_005_BoundsAreMarked`, and the full stop of each bound's sentence | under 0.01 s | tarballs of a few hundred bytes | none measurable |
 
 With 25 formats the same: a new format's command goes through the same rule.
+
+## 991. What the epochs of Rocky Linux's advisories add (SRF-ROCKYEPOCH-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `formats/rpm`, `formats/rpm/advisorykey` | `TestR_RPM_027_ARockyRecordWithACutEpochMatches`, `TestR_RPM_027_AnEpochIsAlignedOnlyWhereItWasCut` | under 0.01 s | two records of 300 bytes, strings | none measurable |
+| Unit, `vuln/evaluate`, `app` | `TestR_VULN_009_ARockyPackageIsMatchedByBothStoredPaths`; the order of each ecosystem in `TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRepository` | under 0.01 s | strings | none measurable |
+
+With 25 formats the same: a format without an adapter per ecosystem is asked nothing more.

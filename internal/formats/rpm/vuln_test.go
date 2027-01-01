@@ -76,12 +76,49 @@ func TestR_RPM_027_ARockyAdvisoryMatchesAPackageOfItsReleaseBelowTheFixedVersion
 // versionOf is the stored form of an <EVR>.
 func versionOf(evr string) string { v, _ := versionCanon{}.Canonical(evr); return v }
 
-// TestR_RPM_027_AnAlmaLinuxAdvisoryWithoutEpochMeetsTheStoredVersion: AlmaLinux writes no epoch; its entries of a release are keyed alike.
+// TestR_RPM_027_AnAlmaLinuxAdvisoryWithoutEpochMeetsTheStoredVersion: AlmaLinux writes no epoch of 0; its entries of a release are keyed alike.
 func TestR_RPM_027_AnAlmaLinuxAdvisoryWithoutEpochMeetsTheStoredVersion(t *testing.T) {
 	rec := decodeFixture(t, "ALSA-2026_A009.json", advisorykey.AlmaLinux)
 	if !affects(t, rec, "kernel-core", "5.14.0-503.el9") || affects(t, rec, "kernel-core", "5.14.0-611.54.6.el9_7") ||
 		!affects(t, rec, "kernel", "5.14.0-611.54.5.el9_7") {
 		t.Errorf("AlmaLinux's entries of release 9: %+v", rec.Advisory.Affected)
+	}
+}
+
+// TestR_RPM_027_ARockyRecordWithACutEpochMatches (Q-RPM-100050): OSV's records of Rocky Linux name an epoch of two digits by its last
+// digit (RLSA-2026:93925 says 2 of bind's 32). That spelling and the whole epoch give one answer, and only for Rocky Linux. Unit,
+// microseconds, two records of 300 bytes.
+func TestR_RPM_027_ARockyRecordWithACutEpochMatches(t *testing.T) {
+	rocky := (&Format{}).AdapterOf(advisorykey.RockyLinux)
+	for _, fixed := range []string{"2:9.11.36-18.el8_10", "32:9.11.36-18.el8_10"} {
+		rec, err := osv.Decode([]byte(`{"id":"RLSA-2026:93925","modified":"2026-11-13T12:00:00Z","affected":[{"package":{"ecosystem":"Rocky Linux:8",
+			"name":"bind"},"ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"`+fixed+`"}]}]}]}`), advisorykey.RockyLinux, &Format{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for evr, want := range map[string]bool{"32:9.11.36-16.el8_10.16": true, "32:9.11.36-18.el8_10": false, "32:9.11.36-19.el8_10": false} {
+			key, ok := advisorykey.KeyOf("bind", evr)
+			got := false
+			for _, e := range rec.Advisory.Affected {
+				got = got || e.Name == key && match.Affects(rocky, e, versionOf(evr)).Affected
+			}
+			if !ok || got != want {
+				t.Errorf("bind %s, fixed in %s: affected = %v (%v), want %v", evr, fixed, got, ok, want)
+			}
+		}
+	}
+	if c, err := rocky.CompareVersions("2:9.11.36-18.el8_10", "32:9.11.36-16.el8_10.16"); err != nil || c <= 0 {
+		t.Errorf("Rocky Linux: 2: against 32: = %d, %v; want the later release above, whichever side is cut", c, err)
+	}
+	if _, err := rocky.CompareVersions("10:1-1.el8", ""); err == nil {
+		t.Error("Rocky Linux: no version has an order")
+	}
+	// AlmaLinux's records name the whole epoch: 32: is above 2:.
+	if c, err := (&Format{}).AdapterOf(advisorykey.AlmaLinux).CompareVersions("32:9.11.36-16.el8_10.16", "2:9.11.36-18.el8_10"); err != nil || c <= 0 {
+		t.Errorf("AlmaLinux: 32: against 2: = %d, %v; want above", c, err)
+	}
+	if got := rocky.(match.FixedShower).FixedFor("32:9.11.36-16.el8_10.16", "2:9.11.36-18.el8_10"); got != "32:9.11.36-18.el8_10" {
+		t.Errorf("shown fixed version = %q", got)
 	}
 }
 

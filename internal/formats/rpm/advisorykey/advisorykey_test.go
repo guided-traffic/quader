@@ -73,3 +73,26 @@ func TestR_RPM_027_AnOpenSUSEPackageStandsInTheReleaseItsPathNames(t *testing.T)
 		t.Errorf("a package of Rocky Linux: %q, %q, %v", key, version, ok)
 	}
 }
+
+// TestR_RPM_027_AnEpochIsAlignedOnlyWhereItWasCut (Q-RPM-100050): a one-digit epoch of a record becomes the package's where that has two
+// digits and ends in it, and nothing else changes. Unit, microseconds, strings.
+func TestR_RPM_027_AnEpochIsAlignedOnlyWhereItWasCut(t *testing.T) {
+	for _, c := range []struct{ stored, advisory, want string }{
+		{"32:9.11-16.el8", "2:9.11-18.el8", "32:9.11-18.el8"},
+		{"15:6.2.0-1.el8", "5:6.2.0-2.el8", "15:6.2.0-2.el8"},
+		{"10:1.02-1.el9", "1.02-2.el9", "10:1.02-2.el9"}, // the last digit of 10 is 0, which is not written
+		{"10:1.02-1.el9", "0:1.02-2.el9", "10:1.02-2.el9"},
+		{"32:9.11-16.el8", "32:9.11-18.el8", "32:9.11-18.el8"}, // a record that names the whole epoch
+		{"32:9.11-16.el8", "3:9.11-18.el8", "3:9.11-18.el8"},   // not its last digit
+		{"32:9.11-16.el8", "12:9.11-18.el8", "12:9.11-18.el8"}, // two digits are no cut
+		{"2:9.11-16.el8", "32:9.11-18.el8", "32:9.11-18.el8"},  // the record's epoch is never read as the shorter one
+		{"02:9.11-16.el8", "2:9.11-18.el8", "2:9.11-18.el8"},   // 02 is 2
+		{"9:1-1.el8", "10:1-1.el8", "10:1-1.el8"},
+		{"2:1-1.el8", "1:1-2.el8", "1:1-2.el8"},
+		{"1-1.el8", "1-2.el8", "1-2.el8"},
+	} {
+		if got := AlignEpoch(c.stored, c.advisory); got != c.want {
+			t.Errorf("AlignEpoch(%q, %q) = %q, want %q", c.stored, c.advisory, got, c.want)
+		}
+	}
+}

@@ -46,6 +46,12 @@ func TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRepository(t *testing.T) {
 			t.Errorf("the sync has no adapter of %s", name)
 		}
 	}
+	// Each is compared in the order of its own records (formats/rpm.md Q-RPM-100050).
+	for name, want := range map[string]int{"Rocky Linux": -1, "AlmaLinux": 1, "openSUSE": 1} {
+		if got, err := by[name].Adapter.CompareVersions("32:1.0-1.el8", "2:1.0-2.el8"); err != nil || got != want {
+			t.Errorf("%s: a one-digit epoch against one of two digits = %d, %v; want %d", name, got, err, want)
+		}
+	}
 	if e := by["Debian"]; e.Keys != evaluate.DebianKeys || e.Repositories != nil {
 		t.Errorf("Debian: %+v", e)
 	}

@@ -4390,9 +4390,15 @@ tables and the three numbers to `CapabilitiesOf`.
 | `RevisionDeletion` (of a `VersionLister`) | `Revisions` | the single revisions the 404 or 410 of a document took with it, marked in the format's rows; what a stored document says of them is the format's `OnFill` | R-REPO-079, [Q-REPO-727](repositories-and-proxy.md#q-repo-727--a-format-marks-the-single-revisions-a-deleted-document-took-with-it), [ADR-915](../decisions.md#adr-915--the-format-contract-gains-the-deletion-of-single-revisions) |
 | `ViewRefresher` | `Refresh` | the pages a remote's screens show the upstream's state of a package from, which a screen's read renews in the background past their period | R-REPO-027, [Q-REPO-625](repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background), [Q-REPO-627](repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from) |
 
-One optional interface of the contract lies outside this package: `match.QualifiedAdapter`, of a vulnerability adapter whose advisories
-name a package in a release (Debian), which the advisory decoder asserts
-([ADR-338](../decisions.md#adr-338--the-format-contract-gains-the-optional-qualifiedadapter-of-an-ecosystem-whose-advisories-name-a-release)).
+The optional interfaces of a vulnerability adapter lie in `internal/vuln/match`, outside this package:
+
+| Interface | Asked by | What it says |
+|---|---|---|
+| `QualifiedAdapter` | the advisory decoder | the package an advisory names in a release ([ADR-338](../decisions.md#adr-338--the-format-contract-gains-the-optional-qualifiedadapter-of-an-ecosystem-whose-advisories-name-a-release)) |
+| `BinariesAdapter` | the advisory decoder | the binary packages an entry lists ([ADR-922](../decisions.md#adr-922--the-format-contract-gains-the-binaries-an-advisorys-entry-lists)) |
+| `EcosystemAdapter` | the composition root, for the evaluation | the adapter of one of a format's ecosystems ([Q-RPM-100050](formats/rpm.md#q-rpm-100050--a-rocky-linux-records-one-digit-epoch-is-read-as-the-packages-two-digit-one)) |
+| `FixedShower` | the evaluation | an advisory's fixed version as a finding shows it (Q-RPM-100050) |
+
 A behaviour that every format answers, and whose default is a correct answer for a format without it, is a method with that default
 in `Base` or `RemoteBase` instead (`ExpectsType`, `BeforeArtifact`, `UpstreamQuery`). The rule for adding to the contract is in
 R-ARCH-025.

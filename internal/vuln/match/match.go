@@ -8,10 +8,11 @@
 package match
 
 // MatcherVersion is the version of the matching rules (R-VULN-011 vuln.matcher_version). Any change of what [Affects]
-// returns for the same input raises it: a sync run that finds vuln_source_state.matcher_version of an ecosystem lower
+// or the evaluation returns for the same input raises it: a sync run that finds vuln_source_state.matcher_version of an ecosystem lower
 // than this constant requests the full evaluation of that ecosystem and stores the constant.
-// 2 compares a version of versions[] by the format's order (Q-VULN-2530).
-const MatcherVersion = 2
+// 2 compares a version of versions[] by the format's order (Q-VULN-2530), 3 reads an epoch of Rocky Linux's records by its last digit
+// (formats/rpm.md Q-RPM-100050).
+const MatcherVersion = 3
 
 // Adapter is what the matcher needs of a format: its ecosystem, its normalization of advisory names and versions and its
 // version order. It has the method set of formats.VulnerabilityAdapter (R-VULN-009).
@@ -53,6 +54,20 @@ type BinariesAdapter interface {
 	// AdvisoryBinaries reads the binaries of an entry's ecosystem_specific, in a stable order; listed is false for an ecosystem whose
 	// entries name the packages themselves.
 	AdvisoryBinaries(ecosystem string, specific []byte) (binaries []Binary, listed bool)
+}
+
+// EcosystemAdapter is the optional part of the [Adapter] of a format with several ecosystems whose records are not all read alike. The
+// evaluation takes the adapter of each ecosystem from it; the import keeps the format's own, so what is stored of a record does not depend
+// on it.
+type EcosystemAdapter interface {
+	// AdapterOf returns the adapter the stored versions of the ecosystem are matched with.
+	AdapterOf(ecosystem string) Adapter
+}
+
+// FixedShower is the optional part of an [Adapter] whose advisories may spell a fixed version otherwise than the format's clients do.
+type FixedShower interface {
+	// FixedFor returns the fixed version of an advisory as a finding of the stored version shows it, both normalized.
+	FixedFor(stored, fixed string) string
 }
 
 // Result is what [Affects] says about one stored version and one affected entry.

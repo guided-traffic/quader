@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/evaluate"
+	"github.com/guided-traffic/quader/internal/vuln/match"
 )
 
 // The wiring of the evaluation of the vulnerability scanning (docs/developer/vulnerabilities.md): the service
@@ -40,7 +41,8 @@ func vulnKeys(ecosystem string) evaluate.Keys {
 
 // vulnEcosystems lists the ecosystems of the registered formats that have the vulnerability adapter, each with the IDs of the
 // formats that store its packages. The adapter is the format's own, taken by structural typing (match.Adapter). A format with several
-// ecosystems (formats.RepositoryEcosystems, ADR-714) names each, and each matches the repositories its RepositoryEcosystem gives it.
+// ecosystems (formats.RepositoryEcosystems, ADR-714) names each, and each matches the repositories its RepositoryEcosystem gives it, with the
+// adapter the format gives it (match.EcosystemAdapter).
 func vulnEcosystems() []evaluate.Ecosystem {
 	byName := map[string]*evaluate.Ecosystem{}
 	for _, f := range formats.List() {
@@ -57,6 +59,9 @@ func vulnEcosystems() []evaluate.Ecosystem {
 			e := byName[name]
 			if e == nil {
 				e = &evaluate.Ecosystem{Name: name, Adapter: adapter, Keys: vulnKeys(name)}
+				if of, ok := adapter.(match.EcosystemAdapter); ok {
+					e.Adapter = of.AdapterOf(name)
+				}
 				if r := caps.RepositoryEcosystems; r != nil {
 					e.Repositories = func(class repository.Class, upstreamURL string, document []byte) (matched, named bool) {
 						eco, named := r.RepositoryEcosystem(class, upstreamURL, document)

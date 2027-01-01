@@ -1540,13 +1540,14 @@ Acceptance criteria (unit unless another tier is named):
 ### R-RPM-027 · Advisories
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-18, package RPM-9; openSUSE 2026-12-26, package GAP-21b; the setting 2027-01-01, package SRF-RPMDISTRONAME-1): the format
-names its three ecosystems and a repository's by its setting or its upstream through the contract's `RepositoryEcosystems`
+Built (2026-12-18, package RPM-9; openSUSE 2026-12-26, package GAP-21b; the setting 2027-01-01, package SRF-RPMDISTRONAME-1; Rocky Linux's
+epochs 2027-01-01, package SRF-ROCKYEPOCH-1): the format names its three ecosystems and a repository's by its setting or its
+upstream through the contract's `RepositoryEcosystems`
 ([ADR-714](../../decisions.md#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository),
 [vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-386). The adapter is [vuln.go](../../../internal/formats/rpm/vuln.go), the
 keys are [advisorykey](../../../internal/formats/rpm/advisorykey/advisorykey.go), the stored side is `RPMKeys` and `OpenSUSEKeys` of
 [keys_rpm.go](../../../internal/vuln/evaluate/keys_rpm.go). Tests: unit `TestR_RPM_027_*` against real records, cut to what they show,
-`TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt` and `TestR_VULN_039_AnRPMVersionWaitsForDataThatIsNotComplete`; integration
+`TestR_VULN_009_ARockyPackageIsMatchedByBothStoredPaths`, `TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt` and `TestR_VULN_039_AnRPMVersionWaitsForDataThatIsNotComplete`; integration
 `TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease` with the setting's subtest, `TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths`
 and the archives of `TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes`.
 
@@ -1562,7 +1563,7 @@ and the archives of `TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServ
 | An entry names | a binary package | a binary package | a source package, with the binaries of the update (Q-RPM-13830) |
 | A stored package's release | the major release in its own release: `.el9`, `.el10_1` | the same | the one its path names: `leap/15.6`, `tumbleweed` (Q-RPM-13840) |
 | Key | `9/kernel-core` | `10/kernel-core` | `Leap 15.6/netty` |
-| Versions compared | `<EVR>` | `<EVR>` | without the epoch (Q-RPM-13850) |
+| Versions compared | `<EVR>`, a record's one-digit epoch read as the stored package's where that has two digits and ends in it (Q-RPM-100050) | `<EVR>` | without the epoch (Q-RPM-13850) |
 | Severity in the records | yes | none | none |
 | Licence | CC-BY 4.0 (Q-RPM-84) | MIT | CC-BY 4.0 (Q-RPM-13820) |
 
@@ -1587,6 +1588,9 @@ Acceptance criteria:
 
 - Unit (`formats/rpm`): an advisory of `Rocky Linux:9` for `kernel-core` matches the stored `kernel-core-0:5.14.0-503.el9` below its
   fixed version and not `kernel-core-0:6.12.0-55.el10`.
+- Unit: a stored `bind 32:9.11.36-16.el8_10.16` is affected by a record of `Rocky Linux:8` that says fixed `2:9.11.36-18.el8_10` and by one
+  that says `32:9.11.36-18.el8_10`, as a stored version and before its fetch; the finding shows `32:9.11.36-18.el8_10`. In AlmaLinux's order
+  `32:` stays above `2:`.
 - Unit: an entry of openSUSE is kept as one entry per listed binary in its release; a path below `repositories/` or `non-oss/` names no
   release.
 - Integration (the `vuln` area): a remote of the stub declared as `dl.rockylinux.org` reports the finding of a test advisory.
@@ -5164,6 +5168,30 @@ Context: the host of a remote's upstream names its distribution. A mirror on ano
 
 **Applied in the spec:** R-RPM-027, H-4003, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-002, R-VULN-009, R-VULN-010,
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-061.
+
+### Q-RPM-100050 · A Rocky Linux record's one-digit epoch is read as the package's two-digit one
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-ROCKYEPOCH-1) — selected from the options below; it stands until
+the owner objects. **Built:** `AlignEpoch` of [advisorykey.go](../../../internal/formats/rpm/advisorykey/advisorykey.go), `AdapterOf` of
+[vuln.go](../../../internal/formats/rpm/vuln.go) through `match.EcosystemAdapter` and `match.FixedShower`.
+
+Context: OSV's records of Rocky Linux name an epoch of two digits by its last digit: 2 for bind's 32; 5, 7 and 8 for qemu-kvm's 15, 17
+and 18 [V-live, 2026-12-31]. Rocky Linux's own errata and packages say 32. In rpm's order every package with such an epoch is above such
+a fix. AlmaLinux's records name the whole epoch [V-live, 2026-12-31].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Compare by the last digit on both sides | Small | Wrong for good once an epoch crosses a ten |
+| (b) Leave the epoch out, as openSUSE (Q-RPM-13850) | One rule | Rocky Linux's records carry epochs that rose within a release (podman, skopeo), which would be lost |
+| **(c) Where one epoch has two digits and the other is its last digit, they count as equal (chosen)** | Only the shortened epoch's own case; plain rpm order for a record that names the whole epoch | One case is read wrong: epochs N and N+10k of one name in one release |
+| (d) Another source of Rocky Linux's records | The whole epoch | A new source |
+
+**Choice:** (c), for Rocky Linux alone. No package of Rocky Linux 8, 9 or 10 has the case (c) reads wrong [V, its indexes of 2026-12-31].
+
+- **The finding** shows the fixed version with the stored package's epoch, which dnf knows; the advisory's page keeps the record's words.
+- **Nothing stored of a record changes**: the rule is in the order of the evaluation, not in the import.
+
+**Applied in the spec:** R-RPM-027, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-009, R-VULN-011.
 
 ## What this does not cover
 

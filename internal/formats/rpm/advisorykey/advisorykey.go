@@ -201,10 +201,31 @@ func Released(ecosystem, upstreamURL, path, evr string, has func(release string)
 
 // WithoutEpoch is an <EVR> without its epoch, the form openSUSE's records name a version in (Q-RPM-13850).
 func WithoutEpoch(evr string) string {
-	if epoch, rest, ok := strings.Cut(evr, ":"); ok && digits(epoch) {
-		return rest
+	_, rest := cutEpoch(evr)
+	return rest
+}
+
+// AlignEpoch is an advisory's <EVR> with the epoch of the stored package where that has two digits or more and the advisory names its last
+// digit alone, as OSV's records of Rocky Linux do (Q-RPM-100050); any other advisory's as it is. No epoch is 0.
+func AlignEpoch(stored, advisory string) string {
+	epoch, _ := cutEpoch(stored)
+	last, rest := cutEpoch(advisory)
+	if len(epoch) < 2 || len(last) != 1 || !strings.HasSuffix(epoch, last) {
+		return advisory
 	}
-	return evr
+	return epoch + ":" + rest
+}
+
+// cutEpoch splits an <EVR> into its epoch, without leading zeros and "0" when it names none, and the rest.
+func cutEpoch(evr string) (epoch, rest string) {
+	epoch, rest, ok := strings.Cut(evr, ":")
+	if !ok || !digits(epoch) {
+		return "0", evr
+	}
+	if epoch = strings.TrimLeft(epoch, "0"); epoch == "" {
+		epoch = "0"
+	}
+	return epoch, rest
 }
 
 // pointRelease reports whether s is a release of the form "15.6": two numbers of one to four digits.

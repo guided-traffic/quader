@@ -1836,7 +1836,9 @@ match.BinariesAdapter: embedded QualifiedAdapter
 match.BinariesAdapter: method AdvisoryBinaries(string, []byte) ([]Binary, bool)
 match.Binary: field Fixed string
 match.Binary: field Name string
+match.EcosystemAdapter: method AdapterOf(string) Adapter
 match.Entry: method Affects(string) Result
+match.FixedShower: method FixedFor(string, string) string
 match.QualifiedAdapter: embedded Adapter
 match.QualifiedAdapter: method AdvisoryQualifiedName(string, string) (string, bool)
 match.Result: field Affected bool

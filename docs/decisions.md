@@ -24287,10 +24287,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-150 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+151 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 150 questions</summary>
+<summary>Q-RPM: 151 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24444,6 +24444,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-72130](spec/formats/rpm.md#q-rpm-72130--the-roots-row-is-raised-in-the-commit-step) | The root's row is raised in the commit step | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-RPM-85330](spec/formats/rpm.md#q-rpm-85330--the-rules-and-the-check-of-a-remotes-package-go-by-its-row-else-by-its-header) | The rules and the check of a remote's package go by its row, else by its header | Decided by the development agent on 2027-01-01 | (a) and (c). | — |
 | [Q-RPM-85340](spec/formats/rpm.md#q-rpm-85340--a-setting-names-the-distribution-of-an-rpm-repository) | A setting names the distribution of an RPM repository | Decided by the development agent on 2027-01-01 | (a) in each row. | [ADR-714](#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository) |
+| [Q-RPM-100050](spec/formats/rpm.md#q-rpm-100050--a-rocky-linux-records-one-digit-epoch-is-read-as-the-packages-two-digit-one) | A Rocky Linux record's one-digit epoch is read as the package's two-digit one | Decided by the development agent on 2027-01-01 | (c), for Rocky Linux alone. | — |
 
 </details>
 
