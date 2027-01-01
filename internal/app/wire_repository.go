@@ -48,9 +48,10 @@ func (a *App) wireRepository(_ context.Context, in infra, ex exposureArea) (repo
 		// The identity hook ends the repository's service accounts before the row goes (R-AUTH-046, wire_identity.go).
 		// The sync hook moves the syncs' next runs forward when the interval is lowered (R-CUR-027, wire_remote_downloads.go).
 		// The RPM hook takes a change of a local repository's folder depth (formats/rpm.md R-RPM-002, wire_rpm_index.go).
+		// The key hook gives a preset that signs what it serves its first key when it is switched on (Q-REPO-249560, wire_repokeys.go).
 		// The RubyGems hook asks for the index builds a change calls for (formats/rubygems.md R-GEMS-020, wire_rubygems_index.go).
 		Hooks: repository.MultiHooks(authz.NewSettingsHook(in.rec), authz.NewExposureHook(ex.rules), authz.NewPolicyHook(in.changes), ownershipHook(), debRepositoryHook{}, rpmRepositoryHook{},
-			rubygemsRepositoryHook{}, evaluate.NewRepositoryHook(in.queue), repositoryAccountsHook(in), syncIntervalHook{}),
+			rubygemsRepositoryHook{}, evaluate.NewRepositoryHook(in.queue), repositoryAccountsHook(in), syncIntervalHook{}, presetKeyHook{}),
 	})
 	if err != nil {
 		return repositoryArea{}, err

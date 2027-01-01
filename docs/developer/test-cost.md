@@ -16168,3 +16168,12 @@ With 25 formats: a format whose copy may move a version adds a case of its own, 
 | Integration, `conventions` | `TestR_STOR_003_EveryKeyHoldsItsLongestTexts` reads the `bytea` keys and the arrays under a GIN index too | under 0.1 s more | four rows of at most 2 KB more | none measurable |
 
 With 25 formats the same, but for the kit's milliseconds for each.
+
+## 1096. What the first key of a preset adds (SRF-HEXPMKEY-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repokeys`, `internal/repository`, `internal/app`, `internal/formats/hex` | `TestR_REPO_080_ASwitchedOnRepositoryWithoutAKeyGetsItsFirst` over the fake kind, `TestR_REPO_080_ASwitchOnWaitsForTheRepositoriesThatAreOff`, `TestR_REPO_080_NoRepositoryTheProductSwitchesOnNeedsAKey`, `TestR_HEX_006_ARepositoryWithoutAKeySaysSo` | under 0.02 s each | no key is made; documents of bytes | none measurable |
+| Integration, `repokeys` | `TestR_REPO_080_APresetHasItsKeyOnceItIsSwitchedOn`: three RSA keys, one reconcile | 12.6 s on a loaded host, 3.5 s of it the two cases, the rest its stack, replica and reconcile | rows | at most 13 s in the shard of `repokeys` |
+
+With 25 formats the same: the key is the custody's, and one preset shows it.

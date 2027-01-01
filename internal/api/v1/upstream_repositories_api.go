@@ -403,7 +403,7 @@ func (s *Server) upstreamLevel(w http.ResponseWriter, r *http.Request) (string, 
 
 // SwitchOnAllUpstreamRepositories implements POST /api/v1/upstream-repositories/switch-on-all.
 func (s *Server) SwitchOnAllUpstreamRepositories(w http.ResponseWriter, r *http.Request, params gen.SwitchOnAllUpstreamRepositoriesParams) {
-	s.upstreamBulk(w, r, nil, confirmed(params.ConfirmShadowing), func(ctx context.Context, tx meta.Tx, svc *repository.Service, c repository.Caller) ([]repository.UpstreamItem, string, error) {
+	s.upstreamBulk(w, r, nil, confirmed(params.ConfirmShadowing), (*repository.Service).HoldSwitchOnAll, func(ctx context.Context, tx meta.Tx, svc *repository.Service, c repository.Caller) ([]repository.UpstreamItem, string, error) {
 		return svc.SwitchOnAllUpstreamTx(ctx, tx, c)
 	})
 }
@@ -428,15 +428,16 @@ func (s *Server) SetAllUpstreamRepositoriesVisibility(w http.ResponseWriter, r *
 		httpserver.Problem(w, r, err)
 		return
 	}
-	s.upstreamBulk(w, r, body, "", func(ctx context.Context, tx meta.Tx, svc *repository.Service, c repository.Caller) ([]repository.UpstreamItem, string, error) {
+	s.upstreamBulk(w, r, body, "", nil, func(ctx context.Context, tx meta.Tx, svc *repository.Service, c repository.Caller) ([]repository.UpstreamItem, string, error) {
 		return svc.SetAllUpstreamVisibilityTx(ctx, tx, c, level)
 	})
 }
 
 // upstreamBulk runs a bulk operation in the transaction of its Idempotency-Key (R-API-014, Q-API-361): all or nothing, answered with
 // the repositories it changed and its bulk ID. confirm is the request's confirmShadowing: a run whose shadowing check asks the
-// remote members rolls back, the Idempotency-Key included, and runs again once they answered (R-REPO-048).
-func (s *Server) upstreamBulk(w http.ResponseWriter, r *http.Request, body []byte, confirm string,
+// remote members rolls back, the Idempotency-Key included, and runs again once they answered (R-REPO-048). hold, nil for none, is what the
+// operation waits for before each run's transaction (Q-REPO-249560).
+func (s *Server) upstreamBulk(w http.ResponseWriter, r *http.Request, body []byte, confirm string, hold func(*repository.Service) repository.Hold,
 	run func(ctx context.Context, tx meta.Tx, svc *repository.Service, c repository.Caller) ([]repository.UpstreamItem, string, error),
 ) {
 	svc, err := s.repositoryService()
@@ -453,7 +454,7 @@ func (s *Server) upstreamBulk(w http.ResponseWriter, r *http.Request, body []byt
 	}
 	c.ConfirmShadowing = confirm
 	err = svc.WithShadowing(r.Context(), c, func(c repository.Caller) error {
-		return s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+		op := IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 			items, bulkID, err := run(ctx, tx, svc, c)
 			if err != nil {
 				return Outcome{}, err
@@ -466,7 +467,11 @@ func (s *Server) upstreamBulk(w http.ResponseWriter, r *http.Request, body []byt
 			}
 			out["items"] = list
 			return Outcome{Status: http.StatusOK, Body: out}, nil
-		}})
+		}}
+		if hold != nil {
+			op.Hold = hold(svc)
+		}
+		return s.idem.Do(w, r, body, op)
 	})
 	if err != nil {
 		httpserver.Problem(w, r, err)

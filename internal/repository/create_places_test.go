@@ -6,7 +6,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -124,6 +126,50 @@ func TestR_REPO_080_AWriteWaitsForEveryRepositoryItCreates(t *testing.T) {
 			t.Errorf("%v, %q, want %q", err, *got, want)
 		}
 	})
+}
+
+// TestR_REPO_080_ASwitchOnWaitsForTheRepositoriesThatAreOff: a write that switches on a preset waits for its place when the preset is
+// switched off, whose key it may make (Q-REPO-249560), and for no other; the switching on of all waits for every one that is off. A
+// database that does not answer ends the write before anything is waited for.
+func TestR_REPO_080_ASwitchOnWaitsForTheRepositoriesThatAreOff(t *testing.T) {
+	s := &Service{cat: catalog.Default()}
+	rows := []q.Repository{
+		{Key: "a-on", Class: "remote", Format: "hex", Config: []byte(`{}`)},
+		{Key: "b-off", Class: "remote", Format: "hex", Config: []byte(`{"disabled":true}`)},
+		{Key: "c-off", Class: "remote", Format: "npm", Config: []byte(`{"disabled":true}`)},
+	}
+	for key, want := range map[string][]string{
+		"a-on": nil, "absent": nil, "c-off": nil,
+		"b-off": {"wait hex remote", "give hex remote"},
+		"":      {"wait hex remote", "give hex remote"},
+	} {
+		got := recordPlaces(t, "", "hex")
+		_, give, err := hold(context.Background(), s.switchedOff(rows, key))
+		if err != nil {
+			t.Fatal(err)
+		}
+		give()
+		if !slices.Equal(*got, want) {
+			t.Errorf("%q: %q, want %q", key, *got, want)
+		}
+	}
+	got := recordPlaces(t, "", "hex")
+	s.run = noteRunner{got: got}
+	for name, write := range map[string]func() error{
+		"the switch": func() error {
+			_, err := s.SetUpstreamState(context.Background(), Caller{}, "b-off", true)
+			return err
+		},
+		"the switch of all": func() error {
+			_, _, err := s.HoldSwitchOnAll()(context.Background())
+			return err
+		},
+	} {
+		*got = nil
+		if err := write(); !errors.Is(err, errNoDatabase) || !slices.Equal(*got, []string{"transaction under "}) {
+			t.Errorf("%s: %v, %q, want the read that failed alone", name, err, *got)
+		}
+	}
 }
 
 func TestCreatePlaceRegisteredTwicePanics(t *testing.T) {

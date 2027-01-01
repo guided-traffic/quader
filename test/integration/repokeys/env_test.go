@@ -74,6 +74,13 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t, c.st = t, e.st.For(t)
+	return &c
+}
+
 func (e *env) add(name string, p testenv.Person, sc scope.Scope) {
 	e.who[name] = p
 	e.tok[name] = e.st.Token(p, sc)

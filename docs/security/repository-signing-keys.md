@@ -24,7 +24,7 @@ can make every client of the repository accept an index of their choosing. This 
 ```mermaid
 flowchart LR
   M[manager, API] -->|create, promote, retire, reinstate| C[custody internal/repokeys]
-  H[create hook] -->|first key| C
+  H[create hook; a preset switched on] -->|first key| C
   C -->|sealed private key| DB[(repo_signing_keys)]
   C -->|journaled promote, retire| J[(journal, object store)]
   J -->|replay after a restore: withhold, never erase| C
@@ -44,6 +44,7 @@ flowchart LR
 | Fetch RPM's `repomd.xml.key` of a root | `read` on the repository | nothing; the same bytes as `signing-key.asc` | none |
 | Fetch Alpine's `-/keys/` and a key file | `read` on the repository | nothing; the list names the primary's and the next key's file, a file is one PEM public key, the SHA-256 as its ETag | none |
 | Create the first key | the creation of the repository (`repositories:write-config` or project Owner) | the custody's hook generates the primary key in the creating transaction, so a repository with keys (local, virtual, a declaring format's remote) never exists without one | `repository.signing_key.created` |
+| Create the first key of a preset | switching on the repository of the project `upstream` (`repositories:write-config`) | the key is made in the transaction that switches it on, once; a repository that holds a key in any state gets none, so a withheld key is never replaced unseen ([Q-REPO-249560](../spec/repositories-and-proxy.md#q-repo-249560--a-preset-gets-its-first-key-from-the-act-that-switches-it-on)) | `repository.signing_key.created`, by who switched it on |
 | Create the next key (generate or import) | `manage`; a session after a recent sign-in (R-API-007) | a `next` key; the format's index is marked changed | `repository.signing_key.created` |
 | Promote | `manage` | the next key becomes primary; the old primary is retired and its private key erased | `repository.signing_key.promoted` (journaled) |
 | Retire the next key | `manage` | the next key is retired, its private key erased | `repository.signing_key.retired` (journaled) |
@@ -73,7 +74,8 @@ of a restore (below).
   generated with no transaction open, so neither a database connection nor the repository's row is held meanwhile, and its secret is
   cleared where it is not stored
   ([Q-REPO-61160](../spec/repositories-and-proxy.md#q-repo-61160--a-next-key-is-made-before-the-transaction-that-stores-it)). A
-  repository's first key is generated inside the transaction that creates the repository, and the creation waits for its turn before that
+  repository's first key is generated inside the transaction that creates the repository (a preset's inside the one that switches it on),
+  and that write waits for its turn before that
   transaction opens, so who waits holds no lock and no connection
   ([Q-REPO-234540](../spec/repositories-and-proxy.md#q-repo-234540--a-creation-has-the-place-of-its-first-key-before-its-transaction-opens)).
 - **Sealing.** The secret key is stored in `repo_signing_keys.private_key`, sealed with the stored-secret key ring (AES-256-GCM) under the

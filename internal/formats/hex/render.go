@@ -251,8 +251,11 @@ func signFile(ctx context.Context, st Store, repoID int64, pem, payload []byte) 
 	return registry.File(payload, sig), nil
 }
 
+// errNoSigningKey is the answer of a repository without a primary key, which a restore can leave (R-REPO-080): 503 and no 404, which a client
+// reads as a package the repository does not have.
 func errNoSigningKey() error {
-	return errs.E(errs.Internal, errs.CodeInternal, "The repository has no signing key.")
+	return errs.E(errs.Unavailable, errs.CodeUnavailable, "The repository has no signing key in use, so it cannot sign its registry. Whoever "+
+		"manages the repository reinstates its key or adds and promotes a new one in the repository's settings.")
 }
 
 // handlePublicKey is GET and HEAD of public_key (R-HEX-006, Q-HEX-10): the primary key's PEM to a caller who may read the repository.

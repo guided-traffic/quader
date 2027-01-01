@@ -2,10 +2,13 @@ package repokeys
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta"
 )
 
 // The repositories of a test format that declares keys for its remotes (formats.SigningKeys.Remotes), beside setup's.
@@ -75,5 +78,52 @@ func TestR_HEX_006_ARemoteOfADeclaringFormatGetsItsKeyAndAnyOtherRemoteNone(t *t
 	create(t, c, remotesLocal, "local")
 	if got := states(t, c, remotesLocal); got != "primary" {
 		t.Errorf("the declaring format's local holds %q", got)
+	}
+}
+
+// TestR_REPO_080_ASwitchedOnRepositoryWithoutAKeyGetsItsFirst: a repository that never had a key gets its primary key when it is switched
+// on, recorded and once, with the format's creation hook; one that holds a key in any state, a withheld one included, and one without
+// signing keys get nothing (Q-REPO-249560). A costly key is made in the place reserved before the transaction or not at all.
+func TestR_REPO_080_ASwitchedOnRepositoryWithoutAKeyGetsItsFirst(t *testing.T) {
+	c, d := setupRemotes(t)
+	on := func(ctx context.Context, id int64) error {
+		return c.o.DB.InTx(ctx, func(tx meta.Tx) error { return c.OnSwitchedOn(ctx, tx, id) })
+	}
+	for range 2 {
+		if err := on(t.Context(), remotesRemote); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := states(t, c, remotesRemote); got != "primary" || !slices.Equal(d.created, []string{"101 remote"}) {
+		t.Errorf("keys %q, the format's creation hook ran for %v; want one primary key and one run", got, d.created)
+	}
+	if len(d.events) != 1 || d.events[0].Type != audit.EventRepoSigningKeyCreated || d.events[0].Subject.Name != "p/hex-remote" {
+		t.Errorf("events %+v, want the key's creation once", d.events)
+	}
+	d.rows[0].State = StateWithheld
+	for _, id := range []int64{remotesRemote, cosignRemote, plainLocal, 999} {
+		if err := on(t.Context(), id); err != nil {
+			t.Errorf("repository %d: %v", id, err)
+		}
+	}
+	if len(d.rows) != 1 || d.rows[0].State != StateWithheld {
+		t.Errorf("rows %+v, want the withheld key alone", d.rows)
+	}
+
+	f, _ := Declared("test-remotes")
+	f.Kind = &gatedKind{places: make(chan struct{}, 1)}
+	if err := Bind("test-remotes", f); err != nil {
+		t.Fatal(err)
+	}
+	if err := on(t.Context(), remotesLocal); !errors.Is(err, errNoPlace) || len(d.rows) != 1 {
+		t.Errorf("without a place: %v, %d rows", err, len(d.rows))
+	}
+	held, give, err := ReservePlace(t.Context(), "test-remotes", "local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer give()
+	if err := on(held, remotesLocal); err != nil || states(t, c, remotesLocal) != "primary" {
+		t.Errorf("in its place: %v, keys %q", err, states(t, c, remotesLocal))
 	}
 }

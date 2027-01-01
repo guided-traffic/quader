@@ -2716,7 +2716,9 @@ repository of another project) holds `wellknown.Kind` and `wellknown.State`, der
 
 - **Switching on** (`setUpstreamRepositoryState` with `{"state": "on"}`, R-REPO-073) sets `disabled: false` and, when it is null,
   `first_switched_on_at`, raises `config_version`, records `repository.updated` with `changes.disabled` and `reason: switched_on`,
-  and notifies `repo_config` in its transaction, so every replica serves it within the bound of R-REPO-049 (2 s). Where virtual
+  and notifies `repo_config` in its transaction, so every replica serves it within the bound of R-REPO-049 (2 s). A preset whose format
+  signs what it serves (hex.pm's) gets its signing key in that transaction, the first time
+  ([Q-REPO-249560](#q-repo-249560--a-preset-gets-its-first-key-from-the-act-that-switches-it-on)). Where virtual
   repositories list it beside local members, it asks first, as adding a remote member does (R-REPO-048 "Configuration changes";
   **Switch all on** once over all it switches on). It leaves the
   levels as they are; a preset repository nobody lowered is `internal` (Q-REPO-388), so this one switch makes it readable by every
@@ -7667,7 +7669,7 @@ beside the archtest's shared load).
 
 ```mermaid
 stateDiagram-v2
-  [*] --> primary: create hook (local, virtual; remote where declared)
+  [*] --> primary: create hook (local, virtual; remote where declared), or a preset switched on
   [*] --> next: create the next key (generate, import)
   next --> primary: promote
   primary --> retired: promote (the old primary)
@@ -7685,7 +7687,9 @@ stateDiagram-v2
   openpgp, rotation: announce}`, Alpine `{kind: rsa, rotation: co-sign}`. A repository of such a format gets its primary key in the transaction that creates it (one create hook
   of the platform for every declaring format, where Debian registered its own, Q-REPO-273). A remote passes its upstream's signatures
   through and has none, unless its format also declares **`remotes`**: a remote that signs what it renders itself (Hex,
-  [Q-HEX-4](formats/hex.md#q-hex-4--a-remote-of-a-format-that-declares-it-gets-a-signing-key)) gets its key as a local does.
+  [Q-HEX-4](formats/hex.md#q-hex-4--a-remote-of-a-format-that-declares-it-gets-a-signing-key)) gets its key as a local does, and a preset
+  of the project `upstream` in the transaction that switches it on
+  ([Q-REPO-249560](#q-repo-249560--a-preset-gets-its-first-key-from-the-act-that-switches-it-on)).
 - **One custody** (`internal/repokeys`, the table `repo_signing_keys`, which replaces `deb_signing_keys` and takes its keys as
   retired, [Q-REPO-641](#q-repo-641--the-migration-takes-debians-keys-as-retired)): each key with its repository,
   kind, fingerprint, algorithm, size, creation time, `bound_since`, state (`primary`, `next`, `withheld`, `retired`), origin (`generated`,
@@ -19776,6 +19780,43 @@ and claimed as a first publish ([Q-REPO-8610](#q-repo-8610--the-first-version-th
 
 **Choice:** (a) in each. **Applied in the spec:** R-REPO-003, R-REPO-048 (also "Configuration changes"), [storage.md](storage.md)
 R-STOR-019, [authorization.md](authorization.md) R-AUTHZ-007, [api-and-ui.md](api-and-ui.md) R-API-085; [repository-model.md](../security/repository-model.md).
+
+### Q-REPO-249560 · A preset gets its first key from the act that switches it on
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-HEXPMKEY-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: `quader migrate` creates the preset repositories of the project `upstream` switched off (R-REPO-066), and it reads the
+configuration alone, never the key ring (R-REPO-077). A repository of a format that signs what it serves has a key before it serves
+(R-REPO-080). Of the presets that is hex.pm's: a remote of every other format passes its upstream's signatures on or has none, and an
+Ollama remote's key, which signs a request and nothing served, comes at its first use
+([Q-OLL-29](formats/ollama.md#q-oll-29--a-remote-written-without-its-key-gets-it-at-its-first-use)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The change that switches it on makes the key, in its transaction (chosen)** | No moment in which it serves without a key; the row's lock makes two replicas one writer; the audit trail names who switched it on; a preset nobody uses has no key | The one change that takes the processor time of a key |
+| (b) A task of a replica looks for repositories without a key | One place, whatever wrote the repository | A preset switched on before the task ran serves nothing; the maker is the system |
+| (c) The first read makes it | Nothing until it is needed | A reader's request writes, and waits for the key |
+| (d) The migration gets the key ring | A key from the creation | The Job reads a secret it has no other use for |
+
+**Choice:** (a). Two acts switch a preset on, its own switch and **Switch all on** (R-REPO-068), and both pass the update of the repository
+service. A patch and a batch change no state in this project (R-REPO-069), the reconcile and a restore's replay switch none on, and the
+configuration's accounts (R-REPO-077) leave the switch alone.
+
+- **Only a repository that never had a key gets one.** One that holds a key in any state gets none: a key a restore's replay withheld waits
+  for whoever manages the repository (R-REPO-080). Switched off and on again, it keeps its key.
+- **The place is taken before the transaction** ([Q-REPO-234540](#q-repo-234540--a-creation-has-the-place-of-its-first-key-before-its-transaction-opens)):
+  the switching on of a preset that is off waits for it, and no other change does.
+- **A system repository is on from its creation**, so none is of a format with keys; a test holds the catalogue to it.
+- **A Hex repository without a primary key**, which a restore can leave, answers its registry and `public_key` with `503 unavailable` and
+  says what is missing and who mends it. Not `404`: a client would read that as a package that does not exist.
+
+**Applied in the spec:** R-REPO-068, R-REPO-080, [formats/hex.md](formats/hex.md) R-HEX-006. Code: `OnSwitchedOn` of
+[custody.go](../../internal/repokeys/custody.go), `holdSwitchOn` of [create_places.go](../../internal/repository/create_places.go),
+`presetKeyHook` of [wire_repokeys.go](../../internal/app/wire_repokeys.go), `errNoSigningKey` of
+[render.go](../../internal/formats/hex/render.go). Tests: `TestR_REPO_080_ASwitchedOnRepositoryWithoutAKeyGetsItsFirst`,
+`TestR_REPO_080_ASwitchOnWaitsForTheRepositoriesThatAreOff`, `TestR_REPO_080_NoRepositoryTheProductSwitchesOnNeedsAKey`,
+`TestR_HEX_006_ARepositoryWithoutAKeySaysSo` (unit), `TestR_REPO_080_APresetHasItsKeyOnceItIsSwitchedOn` (integration, `repokeys`).
 
 ## What this does not cover
 

@@ -13,9 +13,9 @@ type gated interface{ gate() chan struct{} }
 // heldPlace is the context key of the gate whose place the context's owner holds.
 type heldPlace struct{}
 
-// errNoPlace is the answer of a creation that reserved no place for its key. It is a fault of the program: a road to a creation that does
-// not pass [ReservePlace].
-var errNoPlace = errors.New("repokeys: the creation of a repository reserved no place to make its key")
+// errNoPlace is the answer of a write that comes to a first key and reserved no place for it. It is a fault of the program: a road to a
+// creation, or to the switching on of a preset, that does not pass [ReservePlace].
+var errNoPlace = errors.New("repokeys: the write that makes the first key of a repository reserved no place for it")
 
 // holdsPlace reports whether ctx carries a place of the gate.
 func holdsPlace(ctx context.Context, places chan struct{}) bool {

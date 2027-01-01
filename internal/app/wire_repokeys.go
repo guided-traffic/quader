@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/repokeys"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
 // keyedPort is what the data port of a format that declares signing keys (formats.Descriptor.SigningKeys) implements: its part of a
@@ -133,6 +134,30 @@ func bindKeyFormats(ports map[formats.ID]any) ([]formats.ID, error) {
 		ids = append(ids, d.ID)
 	}
 	return ids, nil
+}
+
+// presetKeyHook gives a repository of the project upstream its first key in the transaction that switches it on, when it has none
+// (Q-REPO-249560): `quader migrate` creates the presets switched off, without the key ring. Every other repository has its key from the
+// creation hook. It follows the custody composed last, as that hook does.
+type presetKeyHook struct{}
+
+var _ repository.Hooks = presetKeyHook{}
+
+// OnUpdated implements [repository.Hooks].
+func (presetKeyHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository.Caller, before, after repository.Repository) error {
+	if !before.Disabled || after.Disabled || !wellknown.IsProject(after.Name.Project) {
+		return nil
+	}
+	c := repokeys.Last()
+	if c == nil {
+		return fmt.Errorf("formats: the signing-key custody is not composed")
+	}
+	return c.OnSwitchedOn(ctx, tx, after.NumericID())
+}
+
+// OnDelete implements [repository.Hooks]: a repository's keys go with it by their foreign key.
+func (presetKeyHook) OnDelete(context.Context, meta.Tx, repository.Caller, repository.Repository) error {
+	return nil
 }
 
 func registerRepoKeyHook(id formats.ID) {

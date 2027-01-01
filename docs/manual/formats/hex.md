@@ -1,6 +1,6 @@
 # Hex
 
-Keep the Elixir and Erlang packages you build in a repository Mix and rebar3 resolve from like hex.pm.
+Keep your Elixir and Erlang packages in a repository Mix and rebar3 resolve from like hex.pm.
 
 | Class | What it serves | How a client reaches it |
 |---|---|---|
@@ -19,13 +19,12 @@ A package is the `name` of its `mix.exs` (`acme_billing`), its version a SemVer 
 | a reader who may read some packages only: the others are not in the registry | works |
 | `mix hex.publish docs` and `mix hex.docs fetch` | works; Quader offers the tarball, not the pages |
 | a remote of hex.pm or another Hex repository, its **Test connection**, search and mirror | works |
-| a virtual repository over local and remote ones, publishes through it | works |
-| advisories, dependencies, cleanup rules by release line, customer endpoints | works |
-| **Set up client**, **Upload package**, the package's and the release's pages | works |
+| a virtual repository and publishes through it; advisories, dependencies, cleanup rules, customer endpoints | works |
+| **Set up client**, **Upload package**, the pages of packages and releases | works |
 
 ## Create a repository
 
-**New Hex repository** asks the key. Quader gives it an RSA key of its own, which signs every registry file it serves.
+**New Hex repository** asks the key. Its own RSA key signs every registry file it serves.
 
 ![New Hex repository with the classes Local, Remote and Virtual, and the key](../shots/new-hex.light.webp)
 
@@ -78,6 +77,7 @@ URL and the remote's own `public_key`.
 | `names`, `versions` | what the remote stores, not all of hex.pm |
 | the upstream is down, or dropped a release | what Quader stored is still listed and installed |
 | the upstream replaced a release | the new file replaces the stored one; the audit log names both checksums (`proxy.upstream_replaced`) |
+| no signing key after a restore | `503`; reinstate or promote one in the settings |
 | you change the upstream's keys | everything the old keys checked is read again; while the upstream is down, requests fail |
 
 A `mix.lock` written against a replaced file no longer matches; `mix deps.unlock <name>` and `mix deps.get` take the new one.

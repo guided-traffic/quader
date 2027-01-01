@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -329,5 +330,27 @@ func TestR_HEX_012_AKeyPromotedDuringTheReadSignsNothing(t *testing.T) {
 	}
 	if r, _ := get(h, PackagePath("acme_tiny")); r.Code != http.StatusServiceUnavailable {
 		t.Fatalf("the second read: %d, want 503 again and no kept file", r.Code)
+	}
+}
+
+// keyless is a twin whose repository has no primary key.
+type keyless struct{ *twin }
+
+func (keyless) PublicKey(context.Context, int64) ([]byte, error) { return nil, nil }
+
+// TestR_HEX_006_ARepositoryWithoutAKeySaysSo: a repository that has no primary key answers its registry and its public key with 503 and a
+// sentence that names what is missing and who mends it, never as a package it does not have (Q-REPO-249560). Under 0.01 s.
+func TestR_HEX_006_ARepositoryWithoutAKeySaysSo(t *testing.T) {
+	o := hostOptions()
+	o.Data = keyless{newTwin()}
+	h := formattest.NewHost(New(), o)
+	if err := seedRelease("acme_tiny", "0.1.0")(h); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{PackagePath("acme_tiny"), "names", pathPublicKey} {
+		r, err := get(h, p)
+		if err != nil || r.Code != http.StatusServiceUnavailable || !strings.Contains(r.Body.String(), "no signing key in use") {
+			t.Errorf("%s: %v, %d %s", p, err, r.Code, r.Body)
+		}
 	}
 }

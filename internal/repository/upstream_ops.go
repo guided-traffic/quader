@@ -515,6 +515,15 @@ func (s *Service) upstreamFacts(ctx context.Context, tx meta.Tx, key string) (*U
 func (s *Service) SetUpstreamState(ctx context.Context, c Caller, key string, on bool) (UpstreamItem, error) {
 	var out UpstreamItem
 	err := s.WithShadowing(ctx, c, func(c Caller) error {
+		ctx := ctx
+		if on {
+			held, give, err := s.holdSwitchOn(ctx, key)
+			if err != nil {
+				return err
+			}
+			defer give()
+			ctx = held
+		}
 		return s.inUpstreamRow(ctx, c, key, func(tx meta.Tx) error {
 			write := func() error {
 				var err error
@@ -604,8 +613,9 @@ func (s *Service) setUpstreamStateTx(ctx context.Context, tx meta.Tx, c Caller, 
 
 // SwitchOnAllUpstreamTx switches on every preset repository that is neither active nor retired and makes both its levels internal,
 // in the caller's transaction (R-REPO-068, Q-REPO-384, Q-API-361), except those that are switched on in their row alone (inBulk). It answers
-// the repositories it switched on and the bulk ID their events carry; a system repository is never touched. The shadowing check covers every repository it switches on at once
-// (shadowSwitchOn): the caller runs it under WithShadowing.
+// the repositories it switched on and the bulk ID their events carry; a system repository is never touched. The shadowing check covers every
+// repository it switches on at once (shadowSwitchOn): the caller runs it under WithShadowing, and ctx carries what [Service.HoldSwitchOnAll]
+// reserved before the transaction.
 func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Caller) ([]UpstreamItem, string, error) {
 	if err := lockSerial(ctx, tx, c); err != nil {
 		return nil, "", err

@@ -299,13 +299,15 @@ the keys panel's one file `public_key`, the primary key's.
   that key and no other: a remote's upstream key decides only what the remote stores (R-HEX-016).
 - **A remote gets a key too** (Q-HEX-4): `formats.SigningKeys.Remotes` declares that the format's remotes have keys; the custody
   (`repoRef.keyed`, `lookup`, `OnCreated`), the API's `FormatSigningKeys.remotes` and the keys panel honour it (R-REPO-080, ADR-835). No
-  other format declares it, and their remotes answer `not_applicable` as before.
+  other format declares it, and their remotes answer `not_applicable` as before. The preset `hex-pm` gets its key when it is switched on
+  the first time ([Q-REPO-249560](../repositories-and-proxy.md#q-repo-249560--a-preset-gets-its-first-key-from-the-act-that-switches-it-on)).
 - **Rotation `announce`** (Q-HEX-5): a next key is generated or imported beside the primary and shown with its fingerprint; resources are
   signed by the primary alone (a Hex client holds one key); the promotion switches the signing key at once, and every client must be set up
   with the new key: until then it refuses what the repository serves. Root keys (Q-HEX-3) would avoid that and are not served. The key
   screen says so before the promotion.
 - **`<repo>/public_key`** answers the primary key's PEM (`SubjectPublicKeyInfo`, `text/plain`) to a caller who may read the repository
-  (Q-HEX-10); the API of R-REPO-080 serves the primary and the next key. The screens show the key's fingerprint as Mix prints it (`mix hex.repo show`:
+  (Q-HEX-10); without a primary key, which a restore can leave, it and the registry answer `503 unavailable` with a sentence that says so.
+  The API of R-REPO-080 serves the primary and the next key. The screens show the key's fingerprint as Mix prints it (`mix hex.repo show`:
   `SHA256:` and the unpadded Base64 of the SHA-256 of the key's SSH encoding) beside the custody's, as a detail (R-UI-283).
 
 Acceptance criteria:

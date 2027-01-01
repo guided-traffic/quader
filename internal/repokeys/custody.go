@@ -125,6 +125,36 @@ func (c *Custody) OnCreated(ctx context.Context, tx meta.Tx, repoID int64, ref, 
 	if ref != "" {
 		repo.Ref = ref
 	}
+	return c.first(ctx, tx, rs, repo, f)
+}
+
+// OnSwitchedOn gives a repository that is switched on its first key, in the transaction that switches it on, when it never had one
+// (Q-REPO-249560): `quader migrate` creates the presets of the project upstream without the key ring, switched off. ctx carries the place
+// of the key, as for OnCreated. One that holds a key in any state gets none: a key the replay of a restore withheld waits for the decision of
+// whoever manages the repository. The row lock makes one of two writers the first; the other finds its key. A repository without keys gets
+// nothing.
+func (c *Custody) OnSwitchedOn(ctx context.Context, tx meta.Tx, repoID int64) error {
+	rs, err := c.rowsOf(tx)
+	if err != nil {
+		return err
+	}
+	repo, ok, err := rs.repo(ctx, repoID, true)
+	if err != nil || !ok {
+		return err
+	}
+	f, keyed := repo.keyed()
+	if !keyed {
+		return nil
+	}
+	ks, err := rs.keys(ctx, repoID, true)
+	if err != nil || len(ks) > 0 {
+		return err
+	}
+	return c.first(ctx, tx, rs, repo, f)
+}
+
+// first generates and stores the primary key of a repository that has none, records it and runs the format's own step after it.
+func (c *Custody) first(ctx context.Context, tx meta.Tx, rs rowStore, repo repoRef, f Format) error {
 	now, err := rs.now(ctx)
 	if err != nil {
 		return err
@@ -142,7 +172,7 @@ func (c *Custody) OnCreated(ctx context.Context, tx meta.Tx, repoID int64, ref, 
 		return err
 	}
 	if f.Created != nil {
-		return f.Created(ctx, tx, repoID, repo.Class)
+		return f.Created(ctx, tx, repo.ID, repo.Class)
 	}
 	return nil
 }

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -113,6 +115,49 @@ func HoldQuickSetup(format string) Hold {
 		}
 		return hold(ctx, repos)
 	}
+}
+
+// holdSwitchOn is the wait of a write that switches on a repository of the project upstream, the one of key, or every one for "": the
+// presets are created without a key, so the switching on makes it (Q-REPO-249560). It waits for those that are switched off; one that is on
+// has its key. No other write switches one on: the member disabled of such a repository is the product's (managedPointers).
+func (s *Service) holdSwitchOn(ctx context.Context, key string) (context.Context, func(), error) {
+	var repos []created
+	err := s.run.InTx(ctx, func(tx meta.Tx) error {
+		repos = nil
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		rows, err := qs.ListProjectRepositories(ctx, wellknown.ProjectKey)
+		if err != nil {
+			return err
+		}
+		repos = s.switchedOff(rows, key)
+		return nil
+	})
+	if err != nil {
+		return ctx, func() {}, err
+	}
+	return hold(ctx, repos)
+}
+
+// switchedOff are the repositories of rows that are switched off, the one of key alone unless it is empty.
+func (s *Service) switchedOff(rows []q.Repository, key string) []created {
+	var out []created
+	for _, row := range rows {
+		if key != "" && row.Key != key {
+			continue
+		}
+		if r, _ := toRepository(row, wellknown.ProjectKey, s.cat); r.Disabled {
+			out = append(out, created{format: r.Format, class: r.Class})
+		}
+	}
+	return out
+}
+
+// HoldSwitchOnAll is the wait of [Service.SwitchOnAllUpstreamTx].
+func (s *Service) HoldSwitchOnAll() Hold {
+	return func(ctx context.Context) (context.Context, func(), error) { return s.holdSwitchOn(ctx, "") }
 }
 
 // HoldDeclared is the wait of a reconcile of the project upstream with the declarations, which may create each of them ([Service.UpstreamStore]).
