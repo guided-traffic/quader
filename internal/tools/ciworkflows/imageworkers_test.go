@@ -84,15 +84,11 @@ func TestTheChartJobFetchesOneCommit(t *testing.T) {
 	}
 }
 
-// Helm comes from a host that may not answer: outside the jobs that gate a release, whose downloads
-// TestTheGatingJobsBoundTheirDownloads holds, every step that installs it ends in minutes too.
+// Helm comes from a host that may not answer: every step that installs it ends in minutes, in the jobs that gate a release and in every other.
 func TestEveryHelmInstallHasABound(t *testing.T) {
 	t.Parallel()
 	steps := 0
 	for file, w := range loadWorkflows(t) {
-		if file == "release.yml" {
-			continue
-		}
 		for name, j := range w.Jobs {
 			for _, s := range j.Steps {
 				if !strings.HasPrefix(s.Uses, "azure/setup-helm@") {
