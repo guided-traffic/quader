@@ -232,9 +232,11 @@ CREATE TABLE signatures (                            -- one per (object, subject
   priority        smallint NOT NULL DEFAULT 1 CHECK (priority BETWEEN 0 AND 3),
   attempts        integer NOT NULL DEFAULT 0,
   not_before      timestamptz NOT NULL DEFAULT now(),
-  publisher       jsonb  NULL CHECK (jsonb_typeof(publisher) = 'object' AND octet_length(publisher::text) <= 8192),  -- R-SIG-080
-  UNIQUE NULLS NOT DISTINCT (object_sha256, part, subject_sha256, subject_name, publisher)  -- one row per statement it is held to (Q-SIG-457)
+  publisher       jsonb  NULL CHECK (jsonb_typeof(publisher) = 'object' AND octet_length(publisher::text) <= 8192)   -- R-SIG-080
 );
+-- One row per statement it is held to (Q-SIG-457, Q-SIG-110100).
+CREATE UNIQUE INDEX signatures_object_part_subject_publisher ON signatures
+  (object_sha256, part, subject_sha256, subject_name, text_sha256(publisher::text)) NULLS NOT DISTINCT;
 CREATE INDEX signatures_subject ON signatures (subject_sha256);
 CREATE INDEX signatures_due     ON signatures (priority, not_before) WHERE due;
 CREATE INDEX signatures_keys    ON signatures USING gin (key_ids);
@@ -8491,7 +8493,7 @@ statements, and the verdict depends on which one (R-SIG-080).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `publisher` joins the row's unique key, `NULLS NOT DISTINCT` (chosen) | Migration 00248 | Each statement gets its own verdict; a signature without one stays one row; the same statement again is the row that is there | Such a signature is read and checked once per statement |
+| (a) `publisher` joins the row's unique key, since [Q-SIG-110100](#q-sig-110100--the-key-of-a-signature-holds-the-sha-256-of-its-publisher-statement) as its SHA-256, `NULLS NOT DISTINCT` (chosen) | Migrations 00248, 00431 | Each statement gets its own verdict; a signature without one stays one row; the same statement again is the row that is there | Such a signature is read and checked once per statement |
 | (b) The first statement stays, a later one is dropped | — | One row as before | The second repository shows a verdict about a statement it does not hold |
 | (c) The latest statement replaces the earlier and the row is checked again | — | One row | The verdict of the first repository changes with what another uploads |
 
@@ -10928,6 +10930,27 @@ or removes a row of the project. **Applied in the spec:** R-SIG-008, R-SIG-012, 
 ([repositories-and-proxy.md](repositories-and-proxy.md)). Code: `RunTrustReach` of [job/trust.go](../../internal/signatures/job/trust.go),
 `WakeTrustReach` of [kinds.go](../../internal/signatures/job/kinds.go), `RecheckReached` and `RecheckAddedMembers` of
 [anchors.go](../../internal/signatures/store/anchors.go), `OnRepositoryMoved` of [service.go](../../internal/project/service.go).
+
+### Q-SIG-110100 · The key of a signature holds the SHA-256 of its publisher statement
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-PUBLISHERKEY-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: a signature is one row per publisher statement (Q-SIG-457). An entry of a PostgreSQL index holds at most 2,704 bytes, a statement up to
+8 KiB.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A unique index over `text_sha256(publisher::text)`, which the database computes (chosen) | One length for every statement; no column, no table rewrite; no writer can leave it out; `item_properties` has its value in its key the same way | Every `ON CONFLICT` names the expression, every join on the key compares the text |
+| (b) A generated column with the digest | The same value | The table is rewritten for a column nobody reads |
+| (c) The code computes the digest | No function in the index | It would be over the code's bytes, not the stored `jsonb`: the same statement with its members in another order would be a second row, and every writer would have to compute it alike |
+
+**Choice:** (a). The digest is over the text PostgreSQL writes of the stored `jsonb`. That text depends on the value alone and reads back to it, so
+two different statements are two rows, and the order of the members makes no difference. Two spellings of one number (`1.0`, `1.00`) are
+two statements. A signature without a statement stays one row. **Applied in the spec:** R-SIG-003, Q-SIG-457. Code: migration
+[00431](../../internal/meta/postgres/migrations/00431_signature_publisher_digest.sql), `SignatureInsertRows` and `SignatureIDs` of
+[signatures.sql](../../internal/meta/postgres/queries/signatures.sql), `SignatureAddParts` and `SignatureCopyPartAttachments` of
+[signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

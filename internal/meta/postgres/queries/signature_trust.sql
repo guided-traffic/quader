@@ -307,7 +307,7 @@ SELECT s.object_sha256, p.part::smallint, s.subject_sha256, s.subject_name, s.ro
   JOIN signature_objects o ON o.sha256 = s.object_sha256
  CROSS JOIN generate_series(1, sqlc.arg(parts)::int - 1) AS p(part)
  WHERE s.id = sqlc.arg(id)::bigint AND s.part = 0
-ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO NOTHING;
+ON CONFLICT (object_sha256, part, subject_sha256, subject_name, text_sha256(publisher::text)) DO NOTHING;
 
 -- name: SignatureCopyPartAttachments :execrows
 -- The attachments of a part-0 row, made for the rows of the object's other parts against the same subject, subject name and publisher
@@ -320,7 +320,7 @@ WITH copied AS (
        FROM signatures s
        JOIN signature_attachments a ON a.signature_id = s.id
        JOIN signatures n ON n.object_sha256 = s.object_sha256 AND n.subject_sha256 = s.subject_sha256
-                        AND n.subject_name IS NOT DISTINCT FROM s.subject_name AND n.publisher IS NOT DISTINCT FROM s.publisher
+                        AND n.subject_name IS NOT DISTINCT FROM s.subject_name AND n.publisher::text IS NOT DISTINCT FROM s.publisher::text
                         AND n.part BETWEEN 1 AND sqlc.arg(parts)::int - 1
       WHERE s.id = sqlc.arg(id)::bigint
      ON CONFLICT (repo_id, signature_id, location) DO NOTHING

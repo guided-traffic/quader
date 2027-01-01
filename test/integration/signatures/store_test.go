@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"math/rand/v2"
 	"net/http"
 	"os"
 	"strings"
@@ -275,5 +276,34 @@ func TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow(t *testing.T) {
 	record(broken, stated, whole)
 	if got := st.Text(`SELECT string_agg(location, ', ') FROM signature_attachments WHERE location NOT LIKE 'packages/%'`); got != "whole.provenance" {
 		t.Errorf("attachments at %q, want the whole signature's alone", got)
+	}
+
+	// Two statements of a few kilobytes are two signatures, each recorded, and the one again is the row that is there (Q-SIG-110100).
+	long := func(seed uint64) signatures.Candidate {
+		r, b := rand.New(rand.NewPCG(seed, 1)), make([]byte, 3500) //nolint:gosec // G404: a test's letters
+		for i := range b {
+			b[i] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[r.IntN(62)]
+		}
+		c := cand(`{"kind":"long","claims":{"n":"` + string(b) + `"}}`)
+		c.Location = "long.provenance"
+		return c
+	}
+	record(long(1), long(2))
+	record(long(1))
+	// Two spellings of one number are two statements, recorded by one batch and each attached once; the order of the members makes none.
+	number := func(location, publisher string) signatures.Candidate {
+		c := cand(publisher)
+		c.Location = location + ".provenance"
+		return c
+	}
+	record(number("number", `{"kind":"number","claims":{"n":1.0}}`), number("number", `{"kind":"number","claims":{"n":1.00}}`),
+		number("order", `{"claims":{"n":1.0},"kind":"number"}`))
+	for _, kind := range []string{"long", "number"} {
+		if n := st.Number(`SELECT count(*) FROM signatures WHERE publisher->>'kind' = $1`, kind); n != 2 {
+			t.Errorf("%d signatures of the statements %q, want 2", n, kind)
+		}
+		if n := st.Number(`SELECT count(DISTINCT signature_id) FROM signature_attachments WHERE location = $1`, kind+".provenance"); n != 2 {
+			t.Errorf("%d signatures attached of the statements %q, want 2", n, kind)
+		}
 	}
 }

@@ -15294,3 +15294,11 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `signatures` | a second file and bundle and a move in `TestR_SIG_016_AVirtualThatListsAnUpstreamAsksItsProjectsKeys` | the whole test 2.6 s beside its stack, 1 s more than before | three files and bundles of a few hundred bytes | the `integration` leg 1 s |
 
 With 25 formats the same: no test names a format.
+
+## 1022. What the digest of a publisher statement adds (SRF-PUBLISHERKEY-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `signatures` | three batches more in `TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow`: two long statements, one of them again, two spellings of one number | under 0.1 s | 8 KB | none measurable |
+
+With 25 formats the same: the key is the store's.

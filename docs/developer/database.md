@@ -1157,11 +1157,16 @@ store's orphans for the job of R-SIG-011, and `artifact_origins` goes with the i
 
 [00248_signature_publisher](../../internal/meta/postgres/migrations/00248_signature_publisher.sql) is an expand step of R-SIG-080: the
 scheme `pep740` in `signature_objects`' `CHECK`, and `signatures.publisher` (jsonb, an object of at most 8 KiB as text; the store writes
-at most 4 KiB compact, jsonb's text form adds spaces). The column joins the row's unique key, `UNIQUE NULLS NOT DISTINCT (object_sha256,
-part, subject_sha256, subject_name, publisher)` (Q-SIG-457): the same attestation under two statements is two rows, one without a
-statement is one row as before. Every insert's `ON CONFLICT` and every join on the key in
+at most 4 KiB compact, jsonb's text form adds spaces). The statement is part of the row's unique key (Q-SIG-457): the same attestation under
+two statements is two rows, one without a statement is one row.
+
+**The key holds `text_sha256(publisher::text)`** in place of the column
+([00431_signature_publisher_digest](../../internal/meta/postgres/migrations/00431_signature_publisher_digest.sql), the unique index
+`signatures_object_part_subject_publisher`, `NULLS NOT DISTINCT`;
+[Q-SIG-110100](../spec/signatures.md#q-sig-110100--the-key-of-a-signature-holds-the-sha-256-of-its-publisher-statement)). Every `ON CONFLICT` in
 [signatures.sql](../../internal/meta/postgres/queries/signatures.sql) and
-[signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql) names the column.
+[signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql) names that expression, and every join on the key compares
+`publisher::text`, never the `jsonb`: `1.0` and `1.00` are equal there and two rows here.
 
 ## The trust step's held epoch (00253)
 
@@ -2818,3 +2823,9 @@ and the remote asked without a credential of its own
 Every statement that writes the address writes it too, and the copies, the trash and the restore carry it along; the cache entry's goes to
 the item a copied document becomes (`InsertCopiedDocument`, `ReplaceWithDocument`). `live_item` is created anew, the function of 00426 with
 the column. Exported with the rows of `items`. Expand phase only, nothing is filled: a file stored before reads `false`.
+
+## The digest of a publisher statement in a signature's key (00431)
+
+[00431_signature_publisher_digest](../../internal/meta/postgres/migrations/00431_signature_publisher_digest.sql) replaces the unique
+constraint of 00248 by a unique index over the statement's SHA-256: see
+[A signature's publisher statement](#a-signatures-publisher-statement-00248). Expand phase only, nothing is filled.

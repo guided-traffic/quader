@@ -41,7 +41,7 @@ SELECT s.object_sha256, p.part::smallint, s.subject_sha256, s.subject_name, s.ro
   JOIN signature_objects o ON o.sha256 = s.object_sha256
  CROSS JOIN generate_series(1, $1::int - 1) AS p(part)
  WHERE s.id = $2::bigint AND s.part = 0
-ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO NOTHING
+ON CONFLICT (object_sha256, part, subject_sha256, subject_name, text_sha256(publisher::text)) DO NOTHING
 `
 
 type SignatureAddPartsParams struct {
@@ -636,7 +636,7 @@ WITH copied AS (
        FROM signatures s
        JOIN signature_attachments a ON a.signature_id = s.id
        JOIN signatures n ON n.object_sha256 = s.object_sha256 AND n.subject_sha256 = s.subject_sha256
-                        AND n.subject_name IS NOT DISTINCT FROM s.subject_name AND n.publisher IS NOT DISTINCT FROM s.publisher
+                        AND n.subject_name IS NOT DISTINCT FROM s.subject_name AND n.publisher::text IS NOT DISTINCT FROM s.publisher::text
                         AND n.part BETWEEN 1 AND $1::int - 1
       WHERE s.id = $2::bigint
      ON CONFLICT (repo_id, signature_id, location) DO NOTHING

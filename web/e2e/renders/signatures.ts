@@ -772,7 +772,7 @@ function signatureSql(s: Seeded): string {
   // The read's signer.publisher is the statement the check held it to (R-SIG-034), as the worker writes it beside the column.
   const signer = s.publisher ? { ...s.signer, publisher: s.publisher } : s.signer;
   const row = `object_sha256 = ${bytea(objectHex)} AND part = 0 AND subject_sha256 = ${subject} AND subject_name IS NOT DISTINCT FROM ${nameSql}`;
-  const sig = `(SELECT id FROM signatures WHERE ${row} AND publisher IS NOT DISTINCT FROM ${publisher})`;
+  const sig = `(SELECT id FROM signatures WHERE ${row} AND publisher::text IS NOT DISTINCT FROM ${publisher}::text)`;
   const object =
     raw !== null
       ? `INSERT INTO signature_objects (sha256, scheme, media_type, raw, size, first_seen_at)
@@ -783,14 +783,14 @@ VALUES (${bytea(objectHex)}, ${lit(s.scheme)}, ${lit(s.mediaType)}, ${bytea(obje
 ${object}
 ON CONFLICT (sha256) DO UPDATE SET scheme = EXCLUDED.scheme, media_type = EXCLUDED.media_type;
 -- A row of the same signature held to another statement (a seed before the statement was added) goes: it would list it twice.
-DELETE FROM signatures WHERE ${row} AND publisher IS DISTINCT FROM ${publisher};
+DELETE FROM signatures WHERE ${row} AND publisher::text IS DISTINCT FROM ${publisher}::text;
 INSERT INTO signatures (object_sha256, part, subject_sha256, subject_name, role, predicate_type, state, reason, signer, key_ids,
                         proven_at, time_proof, received_at, checked_at, due, priority, attempts, publisher)
 SELECT ${bytea(objectHex)}, 0, ${subject}, ${nameSql}, ${lit(s.role)}, ${s.predicateType ? lit(s.predicateType) : 'NULL'}, ${lit(s.state)},
        ${s.reason ? lit(s.reason) : 'NULL'}, ${signer ? jsonb(signer) : 'NULL'}, ${textArray(s.keyIds ?? [])}, ${proven},
        ${s.timeProof ? lit(s.timeProof) : 'NULL'}, ${lit(received)}, ${checked}, ${s.state === 'pending'}, 1, 0, ${publisher}
  WHERE ${subject} IS NOT NULL
-ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO UPDATE SET role = EXCLUDED.role, predicate_type = EXCLUDED.predicate_type,
+ON CONFLICT (object_sha256, part, subject_sha256, subject_name, text_sha256(publisher::text)) DO UPDATE SET role = EXCLUDED.role, predicate_type = EXCLUDED.predicate_type,
        state = EXCLUDED.state, reason = EXCLUDED.reason, signer = EXCLUDED.signer, key_ids = EXCLUDED.key_ids, proven_at = EXCLUDED.proven_at,
        time_proof = EXCLUDED.time_proof, received_at = EXCLUDED.received_at, checked_at = EXCLUDED.checked_at, due = EXCLUDED.due,
        not_before = now() + interval '30 days';

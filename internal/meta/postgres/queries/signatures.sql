@@ -60,7 +60,7 @@ INSERT INTO signatures (object_sha256, part, subject_sha256, subject_name, role,
 SELECT d.object_sha256, d.part, d.subject_sha256, d.subject_name, d.role, d.content_sha256, d.content_locator, d.signed_digest,
        d.digest_alg, CASE WHEN d.too_large THEN 'malformed' ELSE 'pending' END, CASE WHEN d.too_large THEN 'limits_exceeded' END,
        NOT d.too_large, d.priority, d.publisher
-  FROM (SELECT DISTINCT ON (s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, ''), NULLIF(s.publisher, '')::jsonb)
+  FROM (SELECT DISTINCT ON (s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, ''), NULLIF(s.publisher, '')::jsonb::text)
                s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, '') AS subject_name, s.role,
                NULLIF(s.content_sha256, ''::bytea) AS content_sha256, NULLIF(s.content_locator, '') AS content_locator,
                NULLIF(s.signed_digest, ''::bytea) AS signed_digest, NULLIF(s.digest_alg, '') AS digest_alg, s.too_large, s.priority,
@@ -72,9 +72,9 @@ SELECT d.object_sha256, d.part, d.subject_sha256, d.subject_name, d.role, d.cont
                        unnest(sqlc.arg(signed_digests)::bytea[]) AS signed_digest, unnest(sqlc.arg(digest_algs)::text[]) AS digest_alg,
                        unnest(sqlc.arg(too_large)::boolean[]) AS too_large, unnest(sqlc.arg(priorities)::smallint[]) AS priority,
                        unnest(sqlc.arg(publishers)::text[]) AS publisher, generate_subscripts(sqlc.arg(objects)::bytea[], 1) AS ord) AS s
-         ORDER BY s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, ''), NULLIF(s.publisher, '')::jsonb, s.ord) AS d
+         ORDER BY s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, ''), NULLIF(s.publisher, '')::jsonb::text, s.ord) AS d
  ORDER BY d.ord
-ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO UPDATE SET role = EXCLUDED.role
+ON CONFLICT (object_sha256, part, subject_sha256, subject_name, text_sha256(publisher::text)) DO UPDATE SET role = EXCLUDED.role
  WHERE signatures.object_sha256 = ANY(sqlc.arg(renamed)::bytea[]);
 
 -- name: SignatureIDs :many
@@ -85,7 +85,7 @@ SELECT k.ord::bigint AS ord, s.id::bigint AS id
                unnest(sqlc.arg(publishers)::text[]) AS publisher, generate_subscripts(sqlc.arg(objects)::bytea[], 1) AS ord) AS k
   JOIN signatures s ON s.object_sha256 = k.object_sha256 AND s.part = k.part AND s.subject_sha256 = k.subject_sha256
                    AND s.subject_name IS NOT DISTINCT FROM NULLIF(k.subject_name, '')
-                   AND s.publisher IS NOT DISTINCT FROM NULLIF(k.publisher, '')::jsonb
+                   AND s.publisher::text IS NOT DISTINCT FROM NULLIF(k.publisher, '')::jsonb::text
  ORDER BY k.ord;
 
 -- name: SignatureReplaceAttachments :exec
@@ -352,7 +352,7 @@ WITH ins AS (
             sqlc.arg(role)::text, NULLIF(sqlc.arg(predicate_type)::text, ''), NULLIF(sqlc.arg(signed_digest)::bytea, ''::bytea),
             NULLIF(sqlc.arg(digest_alg)::text, ''), 'valid', sqlc.arg(key_ids)::text[], false, now(), sqlc.arg(identity_id)::bigint,
             sqlc.narg(signer)::jsonb, NULLIF(sqlc.arg(claimed_at)::text, '')::timestamptz)
-    ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO NOTHING
+    ON CONFLICT (object_sha256, part, subject_sha256, subject_name, text_sha256(publisher::text)) DO NOTHING
     RETURNING id)
 SELECT id FROM ins
 UNION ALL
