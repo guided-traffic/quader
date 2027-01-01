@@ -55,7 +55,7 @@ func init() {
 		`"use":{"type":"string","enum":["codeSigning","timestamping"]},` +
 		`"subject":{"type":"object","maxProperties":4,"additionalProperties":{"type":"string","maxLength":256}},` +
 		`"subjectAltNames":{"type":"array","maxItems":16,"items":{"type":"string","maxLength":512}},` +
-		`"keyIds":{"type":"array","maxItems":256,"items":{"type":"string"}}},"required":["title","enabled"],"additionalProperties":false}`
+		`"keyIds":{"type":"array","maxItems":256,"items":{"type":"string","maxLength":16}}},"required":["title","enabled"],"additionalProperties":false}`
 	Register(EventType{
 		Name: EventSignatureInvalid, Category: CategoryContent, Mode: Transactional,
 		Schema: `{"type":"object","properties":{"object":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
