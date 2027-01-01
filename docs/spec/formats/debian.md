@@ -6658,8 +6658,9 @@ coordinates come by other ways.
 
 **Choice:** (a).
 
-**Rationale:** the format contract has the hook for it (`RemovalLocker`): the item store calls it before it writes an item, for every
-removal and for a restore from the trash can. A remote's fill writes its item before the package's row, so the hook leaves a remote out.
+**Rationale:** the format contract has the hook for it (`RemovalLocker`): the item store calls it before it writes an item: for a
+removal, for a restore and for the permanent removal from the trash can. A remote's fill writes its item before the package's row, so the
+hook leaves a remote out.
 
 **Applied:** `LockRemoval` of [hooks.go](../../../internal/formats/deb/hooks.go), `leaveRow` of
 [local_store.go](../../../internal/formatdata/deb/local_store.go), `debCoordinates.Replace` of

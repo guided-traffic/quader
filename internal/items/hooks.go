@@ -148,10 +148,11 @@ func CascadeGuardFrom(ctx context.Context) CascadeGuard {
 	return g
 }
 
-// RemovalLocker is an optional interface of Hooks: LockRemoval runs in the transaction of a removal before the rows of the files at paths
-// are deleted, so that a format can take the locks its own writers take first (a package row) and the removal waits in the order a commit
-// does. Without it a removal that deletes item rows first and takes the package lock in the hook can meet a commit that holds the package
-// lock and waits for those rows (R-ARCH-019 retries the one the database ends, but the order is the cheaper answer).
+// RemovalLocker is an optional interface of Hooks: LockRemoval runs in the transaction of a removal, of a restore from the trash can and of
+// a permanent removal from it, before the rows of the files at paths are written, so that a format can take the locks its own writers take
+// first (a package row) and the act waits in the order a commit does. Without it a removal that deletes item rows first and takes the
+// package lock in the hook can meet a commit that holds the package lock and waits for those rows (R-ARCH-019 retries the one the database
+// ends, but the order is the cheaper answer).
 type RemovalLocker interface {
 	LockRemoval(ctx context.Context, tx meta.Tx, repo RepoRef, paths []string) error
 }

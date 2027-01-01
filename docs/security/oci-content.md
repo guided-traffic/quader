@@ -31,7 +31,7 @@ perspective.
 - The deletion of a whole image name through `/files/` or the items API, even above the 5,000 files of one event or the batches of the
   job, is judged as one removal: the item store tells the hook (`ItemsEvent.InScope`) which referencing manifests belong to it, so a blob
   is not refused for a manifest the same delete takes in another event.
-- Before it deletes the rows of the files of a removal the item store lets the format take its locks (`LockRemoval`): the package rows of
+- Before it deletes the rows of the files of a removal, from the trash can too, the item store lets the format take its locks (`LockRemoval`): the package rows of
   the image names, in name order. Pushes lock the item first ([R-OCI-018](../spec/formats/oci.md#r-oci-018--deletion)); the transaction
   runner retries the loser of a cycle.
 - Every removed manifest writes the audit event `oci.manifest.deleted` in the transaction of the removal. The journal's entry stands on

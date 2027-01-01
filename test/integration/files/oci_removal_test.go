@@ -4,6 +4,7 @@ package files
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
@@ -125,5 +126,51 @@ func TestR_OCI_018_ATagLinkRacingTheDeleteOfItsManifestLeavesNoDanglingTag(t *te
 	t.Logf("tag push %d %s; tag items %d manifest items %d rows %d", res.status, res.body, tags, items, rows)
 	if tags == 1 && (items == 0 || rows == 0) {
 		t.Fatal("DANGLING tag")
+	}
+}
+
+// TestR_STOR_022_APermanentRemovalTakesThePackageBeforeItsItems: the permanent removal of a file in the trash can waits for the package's
+// row before it deletes an item, the order of a restore of the same file, so neither waits for a row the other holds (R-ARCH-019). Integration,
+// under a second beside the fixture, one manifest of a few hundred bytes.
+func TestR_STOR_022_APermanentRemovalTakesThePackageBeforeItsItems(t *testing.T) {
+	f := newOCIFixture(t)
+	ctx := t.Context()
+	cfg, layer := f.blob("gone", []byte("{}")), f.blob("gone", []byte("layer"))
+	wantOCI(t, f.push("writer", "gone", "1", ociManifest(cfg, layer), ociCT), 201, "")
+	if res := f.r.do("admin", http.MethodDelete, "/files/it/oci-local/"+oci.TagPath("gone", "1"), nil); res.status != http.StatusNoContent {
+		t.Fatalf("delete the tag: %d %s", res.status, res.body)
+	}
+	trashed := func() int64 {
+		return f.count(`SELECT count(*) FROM items WHERE path LIKE 'gone/%' AND trashed_at IS NOT NULL`)
+	}
+	if trashed() == 0 {
+		t.Fatal("the trash can holds no file of the image")
+	}
+	purged := make(chan error, 1)
+	// What a restore does first: it holds the package's row, and the items come after it.
+	if err := f.r.db.InTx(ctx, func(tx meta.Tx) error {
+		ptx, _ := postgres.Unwrap(tx)
+		if _, err := ptx.Exec(ctx, `SELECT 1 FROM packages WHERE name = 'gone' FOR UPDATE`); err != nil {
+			return err
+		}
+		go func() { _, err := f.r.items.EmptyTrash(ctx); purged <- err }()
+		lockWait(t, f)
+		var free int64
+		if err := ptx.QueryRow(ctx, `SELECT count(*) FROM (SELECT 1 FROM items WHERE path LIKE 'gone/%' AND trashed_at IS NOT NULL
+			FOR UPDATE SKIP LOCKED) i`).Scan(&free); err != nil {
+			return err
+		}
+		if n := trashed(); free != n {
+			t.Errorf("%d of %d trashed items are free while the permanent removal waits for the package, want all", free, n)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-purged; err != nil {
+		t.Fatal(err)
+	}
+	if n := trashed(); n != 0 {
+		t.Errorf("%d trashed items are left after the permanent removal", n)
 	}
 }

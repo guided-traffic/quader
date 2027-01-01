@@ -397,7 +397,7 @@ flowchart TD
   the trash through `removeRows` with an operation of cause `overwrite`.
 - The hook is `Restorer.OnItemsRestored` (`formathost.Hooks` calls the format's `ItemsRestorer`); wrappers pass it on with `RestorerOf`,
   and `vuln/evaluate` evaluates the restored versions again (Q-STOR-769).
-- `PurgeTrash` takes the package rows of each transaction's units first, as the restore does, purges whole units with `purgeRows` and records `artifact.purged`; `items.EmptyTrash` (the job `trash-purge`) purges every
+- `PurgeTrash` takes the package rows of each transaction's units first, as the restore does, purges whole units with `purgeRows` (`LockRemoval`, then the items, then `OnItemsRemoved`) and records `artifact.purged`; `items.EmptyTrash` (the job `trash-purge`) purges every
   operation as the expiry does and records nothing per file.
 - `decideTrash` takes the operation's right (`mayRestore`, `mayRemove`) and drops a refused unit when `seesTrashed` says that the caller may
   not know its repository and the listing shows it no file of the unit (Q-STOR-868). It records the refusal of its `403` once (`recordRefused`). `enqueueRestore` stores only the ids the plan holds.

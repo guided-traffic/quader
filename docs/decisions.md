@@ -12563,8 +12563,8 @@ replay handler and an administrator's command, and none of them may open a secon
   ([Q-OCI-76](spec/formats/oci.md#q-oci-76--a-delete-is-decided-by-the-path-of-every-item-it-removes-and-a-delete-by-digest-is-refused-when-its-cascade-would-take-an-item-the-caller-may-not-delete)).
   Also additively, `ItemsEvent.InScope` (whether the live file at a path belongs to the same removal as the event: the delete of
   a subtree reaches a hook in events of at most 5,000 files, or in the batches of a job) and the optional `formats.RemovalLocker`
-  (`LockRemoval`, found by `CapabilitiesOf`: the locks a format's writers take first, taken before the item store deletes the rows of the
-  files of a removal; the conformance host calls it). Both are in the blocks of R-ARCH-008/009 and in the surface file.
+  (`LockRemoval`, found by `CapabilitiesOf`: the locks a format's writers take first, taken before the item store writes the rows of the
+  files of a removal, of a restore or of a permanent removal from the trash can; the conformance host calls it). Both are in the blocks of R-ARCH-008/009 and in the surface file.
 - The hook `OnItemsRemoved` holds the rules of every removal ([Q-OCI-73](spec/formats/oci.md#q-oci-73--every-removal-path-refuses-what-would-leave-a-dangling-reference-and-the-refusal-is-409-denied)); the
   routes of the deletion check authorization (by path, with the cascade of a delete by digest, [Q-OCI-76](spec/formats/oci.md#q-oci-76--a-delete-is-decided-by-the-path-of-every-item-it-removes-and-a-delete-by-digest-is-refused-when-its-cascade-would-take-an-item-the-caller-may-not-delete)) and ownership and let the hook decide. The registry error shape maps a conflict to `409`
   `DENIED`.

@@ -2838,8 +2838,9 @@ type PointedFile struct {
 }
 
 // RemovalLocker is the optional hook of a format whose writers take a lock of their own first (a package row): LockRemoval runs in the
-// transaction of a removal, before the item store deletes the rows of the files at paths, with the writer of the transaction, so that the
-// removal waits in the order a commit does. It decides nothing and removes nothing (ADR-168).
+// transaction of a removal, of a restore from the trash can and of a permanent removal from it, before the item store writes the rows of
+// the files at paths, with the writer of the transaction, so that the act waits in the order a commit does. It decides nothing and removes
+// nothing (ADR-168).
 type RemovalLocker interface {
 	LockRemoval(ctx context.Context, tx Tx, w PackageWriter, repo RepoRef, paths []string) error
 }
@@ -4284,7 +4285,7 @@ tables and the three numbers to `CapabilitiesOf`.
 |---|---|---|---|
 | `ItemsRestorer` | `ItemsRestorer` | the format's own state of items restored from the trash, in the restoring transaction | R-STOR-022, Q-ARCH-256 |
 | `ItemLinker` | `ItemLinker` | the files that name each other by digest (an OCI or Ollama tag, its manifest, its layers), so the journal names one file per push and a replay finds the rest | R-HA-054, [Q-ARCH-1533](#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest) |
-| `RemovalLocker` | `RemovalLocker` | the locks the format's writers take first (a package row), taken before a removal deletes item rows | [ADR-168](../decisions.md#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay) |
+| `RemovalLocker` | `RemovalLocker` | the locks the format's writers take first (a package row), taken before a removal, a restore or a permanent removal from the trash can writes item rows | [ADR-168](../decisions.md#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay) |
 | `PackagesLocker` | `PackagesLocker` | the package rows of an act of several packages, taken before its first unit, for a format whose writers take a row of the whole repository after them | R-STOR-019, [Q-STOR-60750](storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit) |
 | `ItemsCopier` | `ItemsCopier` | the target's rows of a copied version, written from the source's in the copy's transaction and decided as a publish; without it a format with package names declares `Descriptor.NoCopy` | R-STOR-019, Q-STOR-741, ADR-480 |
 | `VersionCopier` | `VersionCopier` | the closure of a version a copy takes (an OCI tag with its manifests and blobs, a PyPI release with its companions) and each item's target path; a rename only with `Descriptor.CopyRenames`; the path the copy names and its target, for a format that copies parts of a version (Conan's revisions) | R-STOR-119, Q-STOR-740, ADR-480, Q-STOR-771, Q-ARCH-1403 |

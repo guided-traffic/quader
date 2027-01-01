@@ -514,9 +514,9 @@ type StoredPather interface {
 }
 
 // RemovalLocker is the optional hook of a format whose writers take a lock of their own first (a package row): LockRemoval runs in the
-// transaction of a removal, before the item store deletes the rows of the files at paths, with the writer of the transaction, so that the
-// removal waits in the order a commit does (OCI: a manifest push takes the package row and then holds the rows of the layers it names).
-// It decides nothing and removes nothing; [CapabilitiesOf] finds it (ADR-168).
+// transaction of a removal, of a restore from the trash can and of a permanent removal from it, before the item store writes the rows of
+// the files at paths, with the writer of the transaction, so that the act waits in the order a commit does (OCI: a manifest push takes the
+// package row and then holds the rows of the layers it names). It decides nothing and removes nothing; [CapabilitiesOf] finds it (ADR-168).
 type RemovalLocker interface {
 	LockRemoval(ctx context.Context, tx Tx, w PackageWriter, repo RepoRef, paths []string) error
 }

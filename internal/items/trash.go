@@ -312,9 +312,10 @@ func (s *Store) purgeIn(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Rem
 }
 
 // purgeRows removes trashed items of one operation for good in the caller's transaction and raises the storage hooks with the reason
-// "purge". Their scope is the whole operation (ItemsEvent.InScope): a hook judges a reference against everything the operation holds,
-// in this batch or a later one; inScope, the scope of the purge a cascade follows, is asked too. A purge is the system's: it records no
-// artifact event, and the run counts it (Q-STOR-748).
+// "purge"; the format's locks come before the first item, as in a restore of the same files (RemovalLocker). Their scope is the whole
+// operation (ItemsEvent.InScope): a hook judges a reference against everything the operation holds, in this batch or a later one;
+// inScope, the scope of the purge a cascade follows, is asked too. A purge is the system's: it records no artifact event, and the run
+// counts it (Q-STOR-748).
 func (s *Store) purgeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, repo RepoRef, op string, rows []trashedRow,
 	inScope func(context.Context, string) (bool, error),
 ) (int, error) {
@@ -323,9 +324,18 @@ func (s *Store) purgeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, repo R
 	}
 	ids := make([]int64, len(rows))
 	paths := make(map[string]bool, len(rows))
+	files := make([]string, 0, len(rows))
 	for i, r := range rows {
 		ids[i] = r.ID
 		paths[r.Path] = true
+		if r.Kind == KindFile {
+			files = append(files, r.Path)
+		}
+	}
+	if l, ok := s.hooks.(RemovalLocker); ok && len(files) > 0 {
+		if err := l.LockRemoval(ctx, tx, repo, files); err != nil {
+			return 0, err
+		}
 	}
 	removed, err := qs.PurgeTrashedItems(ctx, q.PurgeTrashedItemsParams{Ids: ids, RepoID: repo.ID})
 	if err != nil || len(removed) == 0 {

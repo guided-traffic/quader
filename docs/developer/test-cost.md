@@ -13892,3 +13892,11 @@ With 25 formats the same: only Debian's gate waits for a parse.
 | Integration, `terraformremote` | one subtest of `TestR_TF_017_ARemoteFetchesModulesFromEverySource`: one remote, two requests | 0.3 s | one archive of a few hundred bytes | 0.3 s in `integration` |
 
 With 25 formats the same: only Terraform fetches from a location its upstream names.
+
+## 896. What a permanent removal beside an act that holds the package adds (SRF-DEBREMOVELOCK-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `files` | `TestR_STOR_022_APermanentRemovalTakesThePackageBeforeItsItems` | about 2 s with its fixture | one image: a manifest and two blobs of a few hundred bytes | about 2 s in `integration` |
+
+With 25 formats the same: the item store calls one hook, whatever the format.

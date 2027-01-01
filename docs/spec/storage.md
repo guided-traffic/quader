@@ -3627,6 +3627,8 @@ flowchart LR
 | `GET` | `/api/v1/trash-can/settings` | — | `{"enabled": true, "retentionDays": 14}`, the two settings of R-STOR-022 | signed in ([api-and-ui.md](api-and-ui.md) Q-API-539) |
 
 - A restore and a permanent removal take the package rows of the whole act first, as a copy does (R-STOR-019): Helm, CRAN and RPM.
+- Every permanent removal, the purge of R-STOR-022 too, lets the format take its locks (`RemovalLocker`: the package's row) before it
+  deletes an item, in the order of a restore, so neither waits for a row the other holds.
 - A restore brings each entry back where it was, never elsewhere
   ([Q-STOR-747](#q-stor-747--a-restore-brings-an-entry-back-where-it-was)): a restore to another place is a restore and then a move
   (R-STOR-019).
