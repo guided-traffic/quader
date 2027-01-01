@@ -33608,12 +33608,14 @@ Q-MAL-106.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) For a find past `max_scan_size` only, one sentence under the verdict: "A program written in Go can pass this limit without holding an archive: a known false alarm of the scanner." and the link "What content that could not be checked means" to the manual's section; the warning that nothing checked the bytes stays; no advice (chosen) | What is known, said where the decision is made | The auditor learns the one known cause and where to read more; the product does not decide for him | The sentence also stands for a layer that tripped the limit for another reason |
+| (a) For a find past `max_scan_size` only, the two causes under the verdict: "A program written in Go can pass this limit without holding an archive: a known false alarm of the scanner. So can content made to pass it: the verdict cannot tell the two apart." and the link "What content that could not be checked means" to the manual's section; the warning that nothing checked the bytes stays; no advice (chosen) | What is known, said where the decision is made | The auditor learns the known false alarm, that the verdict does not prove it, and where to read more; the product does not decide for him | Both stand under every such verdict, whichever is the cause |
 | (b) A recommendation ("probably a false alarm, release it") | Advice | Fewer clicks | The product cannot tell the false alarm from content made to pass the limit; deciding is the auditor's (R-MAL-021) |
 | (c) Nothing more | The dialog as before | — | The auditor decides blind, the defect this answers |
 
-**Choice:** (a). **Applied in the spec:** [malware-scanning.md](malware-scanning.md) R-MAL-021, R-MAL-025. Code:
-[malware-release-dialog.ts](../../web/src/app/features/vulnerabilities/malware-release-dialog.ts).
+**Choice:** (a). The details of the mark (R-UI-255) say the same under such a verdict, without the link. **Applied in the spec:**
+[malware-scanning.md](malware-scanning.md) R-MAL-021, R-MAL-024, R-MAL-025. Code:
+[malware-release-dialog.ts](../../web/src/app/features/vulnerabilities/malware-release-dialog.ts),
+[malware-mark.ts](../../web/src/app/shared/malware/malware-mark.ts).
 
 ### Q-UI-1130 · An image is one row with its tags, on the opened item and on the package's page
 

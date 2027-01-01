@@ -15605,3 +15605,14 @@ Measured on the second development machine (`darwin/arm64`) [V]; the end-to-end 
 | End to end, `vuln` | one file more in `TestVuln_R_MAL_030_TheRealClamdFindsTheTestsMarker`, scanned in the run the case waits for | milliseconds [E] | 79 bytes | its own leg |
 
 With 25 formats the same: no format is part of it.
+
+## 1050. What the false alarm in a verdict's details adds (SRF-RARMARKER-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | one case of `malware-mark.spec.ts`, five marks opened | 0.04 s | none | none measurable |
+| Render | two sentences more in the details of `package-version-malware-limit`, one in the dialog of `security-malware-limit` | none | the seed's rows | none: renders run locally |
+
+With 25 formats the same: one mark serves every format.
