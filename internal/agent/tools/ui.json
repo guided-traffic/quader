@@ -879,6 +879,15 @@
    "requirements": "R-UI-010"
   },
   {
+   "route": "/projects/{project}/repositories/{key}/names",
+   "params": [
+    "project",
+    "key"
+   ],
+   "shows": "Every name a first publish claimed in a local repository, each with the removal of its claim (Q-UI-143400)",
+   "requirements": "R-UI-087"
+  },
+  {
    "route": "/projects/{project}/repositories/{key}/service-accounts/{name}",
    "params": [
     "project",
@@ -1932,6 +1941,7 @@
   {
    "id": "putRepositoryClaims",
    "sources": [
+    "web/src/app/features/repositories/release-name.ts",
     "web/src/app/features/repositories/repository-names.ts"
    ]
   },

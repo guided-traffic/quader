@@ -15,7 +15,7 @@ func TestR_REPO_048_WhatAWriterInFrontOfARemotePackageIsTold(t *testing.T) {
 			InFront{Repository: "web/local", Claimed: true, Pairs: []InFrontPair{both}},
 			`repository="web/local", claimed, in=("web/all";remote="web/remote")`,
 			"With this version the package comes from web/local in web/all, no longer from web/remote. " +
-				"To undo it, delete the version and remove the claim of its name through the API.",
+				"To undo it, delete the version and remove the claim of its name in the repository's settings, under Names.",
 		},
 		"an unclaimed name": {
 			InFront{Repository: "web/local", Pairs: []InFrontPair{both, {Virtual: "web/more", Remote: "web/remote"}}},
@@ -26,13 +26,13 @@ func TestR_REPO_048_WhatAWriterInFrontOfARemotePackageIsTold(t *testing.T) {
 			InFront{Repository: "web/local", Claimed: true, Pairs: []InFrontPair{both, {Virtual: "web/more"}}},
 			`repository="web/local", claimed, in=("web/all";remote="web/remote" "web/more")`,
 			"With this version the package comes from web/local in web/all, web/more, no longer from a remote repository. " +
-				"To undo it, delete the version and remove the claim of its name through the API.",
+				"To undo it, delete the version and remove the claim of its name in the repository's settings, under Names.",
 		},
 		"no virtual repository the writer reads": {
 			InFront{Repository: "web/local", Claimed: true},
 			`repository="web/local", claimed, in=()`,
 			"With this version the package comes from web/local in virtual repositories you cannot open, no longer from a remote repository. " +
-				"To undo it, delete the version and remove the claim of its name through the API.",
+				"To undo it, delete the version and remove the claim of its name in the repository's settings, under Names.",
 		},
 		"more than are named": {
 			InFront{Repository: "web/local", Pairs: []InFrontPair{both}, More: true},

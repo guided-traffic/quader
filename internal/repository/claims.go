@@ -211,12 +211,19 @@ type claimIndex struct {
 	byFormat map[string]*patSet[claimRef]
 	// gone leaves out the claims of the repositories it reports (nil: none), see without.
 	gone func(int64) bool
+	// released is the one claim left out beside them, see withoutClaim; the zero claim leaves out none.
+	released basisClaim
 }
 
 // without is the index without the claims of the repositories gone reports; it shares the sets. The shadowing checks use it for the
 // claims of a repository being deleted, which routing keeps until the deletion job removes the row (Q-REPO-106, Q-REPO-530).
 func (x *claimIndex) without(gone func(int64) bool) *claimIndex {
-	return &claimIndex{byFormat: x.byFormat, gone: gone}
+	return &claimIndex{byFormat: x.byFormat, gone: gone, released: x.released}
+}
+
+// withoutClaim is the index without one claim of a repository, as the claims stand once it is removed; it shares the sets.
+func (x *claimIndex) withoutClaim(repoID int64, pattern string) *claimIndex {
+	return &claimIndex{byFormat: x.byFormat, gone: x.gone, released: basisClaim{repo: repoID, pattern: pattern}}
 }
 
 // deletingIn reports the repositories the snapshot shows being deleted.
@@ -255,6 +262,9 @@ func (x *claimIndex) lookup(format, name string) []claimHit {
 	}
 	var out []claimHit
 	for _, e := range t.matches(name) {
+		if x.released.repo == e.val.repoID && x.released.pattern == e.pat.String() {
+			continue
+		}
 		if x.gone == nil || !x.gone(e.val.repoID) {
 			out = append(out, claimHit{claimRef: e.val, pattern: e.pat})
 		}

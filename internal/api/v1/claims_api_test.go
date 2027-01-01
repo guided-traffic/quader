@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/virtual"
 )
 
 // TestR_REPO_023_AReservationWithoutItsOwnersSaysNothingOfThem holds the two forms of a reservation (Q-API-629). Unit tier,
@@ -124,6 +125,43 @@ func TestR_REPO_023_WhoReadsTheOwnersOfAReservation(t *testing.T) {
 			s := &Server{o: Options{Access: c.access, Repositories: RepositoryServices{Authz: c.dec}}}
 			if got := s.readsRepositoryConfiguration(t.Context(), qr("npm-local")); got != c.want {
 				t.Errorf("readsRepositoryConfiguration = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// TestR_REPO_023_TheClaimsSayWhoServesAReleasedName: the read's answer names the virtual repositories that then ask a remote member, each
+// pair as the seam gives it, nothing for a caller the seam refuses and for a repository without claims, and a failed read is no answer.
+// Unit tier, microseconds, no payload.
+func TestR_REPO_023_TheClaimsSayWhoServesAReleasedName(t *testing.T) {
+	repos := map[string]repository.Repository{
+		"npm-local": {Name: qr("npm-local"), Class: repository.Local, Format: "npm"}, "npm-remote": {Name: qr("npm-remote"), Class: repository.Remote, Format: "npm"},
+	}
+	out := &virtual.ReleasedName{Holds: true, Asked: true, More: true, Pairs: []repository.InFrontPair{{Virtual: "it/all", Remote: "it/npm-remote"}, {Virtual: "it/more"}}}
+	for name, c := range map[string]struct {
+		repo string
+		ex   *fakeExplainer
+		want string
+		fail bool
+	}{
+		"a holder of manage": {
+			"npm-local", &fakeExplainer{released: out},
+			`{"asked":true,"holds":true,"more":true,"pairs":[{"remote":"it/npm-remote","virtual":"it/all"},{"virtual":"it/more"}]}`, false,
+		},
+		"no remote member":      {"npm-local", &fakeExplainer{released: &virtual.ReleasedName{}}, `{"asked":false,"holds":false,"more":false,"pairs":[]}`, false},
+		"a caller it refuses":   {"npm-local", &fakeExplainer{}, `null`, false},
+		"a remote repository":   {"npm-remote", &fakeExplainer{released: out}, `null`, false},
+		"an unavailable answer": {"npm-local", &fakeExplainer{released: out, err: errors.New("unavailable")}, `null`, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := &Server{o: Options{Resolution: c.ex, Repositories: RepositoryServices{Reader: fakeReader{repos}, Authz: cacheDecider{}}}}
+			got, err := s.releasedName(t.Context(), qr(c.repo), "left-pad")
+			b, _ := json.Marshal(got)
+			if string(b) != c.want || (err != nil) != c.fail {
+				t.Errorf("released = %s, %v; want %s", b, err, c.want)
+			}
+			if asked := c.ex.name == "left-pad" && c.ex.repo.Name == qr(c.repo); asked != (c.repo == "npm-local") {
+				t.Errorf("asked about %q of %v", c.ex.name, c.ex.repo.Name)
 			}
 		})
 	}

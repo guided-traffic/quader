@@ -85,7 +85,7 @@ whose range includes this version. Others carry a mark, whose tooltip compares b
 
 Where a repository holds a name only as copies from a remote, your first version is its first publish: if a remote
 beside it serves the name, a manager publishes or claims it first. By default virtual repositories then offer local versions alone, as the
-dialog says. To undo, delete the version and remove the claim through the [API](../reference/api.md) (`removeAuto`). To keep the
+dialog says. To undo, delete the version and remove its claim under **Names** in the settings. To keep the
 upstream's, publish under another name, copy the versions you need, or
 [pin](../administer/repositories.md#protection-against-dependency-confusion) the name to both members.
 

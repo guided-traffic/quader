@@ -36,7 +36,7 @@ are reserved.
 | **Administrator notes** | empty | Only the project's Owner and holders of `repositories:read-config`, at most 8,000 characters |
 | **Include patterns**, **Exclude patterns** | empty: everything | What the repository admits; an exclude wins. Up to 100 each; **Pattern syntax** explains `*`, `**`, `?` and `\`. A virtual repository's lists and searches follow them too |
 | **Hide existence from callers without access** | the installation's setting | `404` instead of `403` to a refused read |
-| **Names** (local, not generic) | none | Claimed names and prefixes; only managers and those **Reserved for** names (hidden from plain readers) start new ones. First publishes claim up to 10,000 names, fetched copies none; then a prefix protects new ones |
+| **Names** (local, not generic) | none | Claimed names and prefixes; only managers and those **Reserved for** names (hidden from plain readers) start new ones. First publishes claim up to 10,000 names (removable), fetched copies none; then a prefix protects |
 | **Download links** | on | Off streams every download through Quader ([Download links](download-links.md#a-repositorys-opt-out)) |
 | **Disable repository**, in **Advanced** | off | Serves and accepts nothing, keeps its content; virtual repositories skip it |
 

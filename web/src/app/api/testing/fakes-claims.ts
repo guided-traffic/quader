@@ -1,5 +1,5 @@
 import { Injectable, Provider } from '@angular/core';
-import { ClaimReservationOwner, ClaimsApi, RepositoryClaim, RepositoryClaims, RepositoryClaimsInput } from '../claims-api';
+import { ClaimReservationOwner, ClaimsApi, ReleasedName, RepositoryClaim, RepositoryClaims, RepositoryClaimsInput } from '../claims-api';
 import { ApiError } from '../problem';
 import { Versioned } from '../repositories-api';
 
@@ -27,6 +27,10 @@ export class FakeClaimsApi extends ClaimsApi {
   readonly versions = new Map<string, number>();
   readonly writes: { ref: string; input: RepositoryClaimsInput; etag: string; confirmShadowing: string | null }[] = [];
   reads = 0;
+  /** The reads of the automatic claims, which a screen makes only when they changed. */
+  autoReads = 0;
+  /** Who serves a name without its claim, by name; for every other one no remote repository. */
+  readonly serves = new Map<string, ReleasedName | null>();
   /** The most automatic claims a repository takes, set low by a test of the limit. */
   autoLimit = 10_000;
   failure: ApiError | null = null;
@@ -51,6 +55,17 @@ export class FakeClaimsApi extends ClaimsApi {
     return { value: this.answer(ref), etag: this.etag(ref) };
   }
 
+  override async auto(ref: string): Promise<readonly RepositoryClaim[]> {
+    this.autoReads++;
+    if (this.readFailure) throw this.readFailure;
+    return structuredClone((this.claims.get(ref) ?? []).filter((c) => c.source === 'auto'));
+  }
+
+  override async released(_ref: string, name: string): Promise<ReleasedName | null> {
+    const said = this.serves.get(name);
+    return said === undefined ? { holds: true, asked: false, pairs: [], more: false } : said;
+  }
+
   override async put(
     ref: string,
     input: RepositoryClaimsInput,
@@ -66,7 +81,13 @@ export class FakeClaimsApi extends ClaimsApi {
     }
     if (etag !== this.etag(ref)) throw new ApiError(412, { code: 'precondition_failed', detail: 'Stale.', currentEtag: this.etag(ref) }, null);
     const before = this.claims.get(ref) ?? [];
-    const auto = before.filter((c) => c.source === 'auto' && !input.claims.some((m) => m.pattern === c.pattern));
+    const removed = input.removeAuto ?? [];
+    const gone = removed.findIndex((name) => !before.some((c) => c.source === 'auto' && c.pattern === name));
+    if (gone >= 0) {
+      const errors = [{ pointer: `/removeAuto/${gone}`, code: 'invalid_value' as const, detail: 'the repository has no automatic claim with this pattern' }];
+      throw new ApiError(422, { code: 'validation_failed', detail: 'The request has invalid fields.', errors }, null);
+    }
+    const auto = before.filter((c) => c.source === 'auto' && !removed.includes(c.pattern) && !input.claims.some((m) => m.pattern === c.pattern));
     const manual = input.claims.map((c): RepositoryClaim => {
       const was = before.find((b) => b.pattern === c.pattern);
       const owners = c.reservation?.owners ?? null;

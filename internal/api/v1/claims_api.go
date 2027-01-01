@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/virtual"
 )
 
 // The claims of a repository (R-REPO-023): one revisioned resource, read with
@@ -42,8 +43,10 @@ type claimsRep struct {
 	Claims []claimRep `json:"claims"`
 	// Auto counts the automatic claims, which the default answer does not list: a screen reads it again while it is open, so it must
 	// not grow with them (Q-REPO-747).
-	Auto     gen.RepositoryAutoClaims `json:"auto"`
-	Warnings *[]repository.Warning    `json:"warnings,omitempty"`
+	Auto gen.RepositoryAutoClaims `json:"auto"`
+	// Released says who serves the name the read asked about once its automatic claim is removed, nil where none was asked.
+	Released *gen.ReleasedName     `json:"released,omitempty"`
+	Warnings *[]repository.Warning `json:"warnings,omitempty"`
 }
 
 // The view parts of the ETag of a read (Q-API-629, Q-REPO-747): one whose reservations are answered without their owners, and one that
@@ -161,12 +164,48 @@ func (s *Server) GetRepositoryClaims(w http.ResponseWriter, r *http.Request, pro
 	}
 	// The reduced form has a tag of its own, which no write takes: a caller whose rights change gets no 304 on the other form.
 	owners := s.readsRepositoryConfiguration(r.Context(), repoKey)
+	if params.Release != nil {
+		rep := toClaimsRep(set, owners)
+		if rep.Released, err = s.releasedName(r.Context(), repoKey, *params.Release); err != nil {
+			httpserver.Problem(w, r, errs.Wrap(err, "api.getRepositoryClaims"))
+			return
+		}
+		// What follows from a removal hangs on other repositories too, whose changes the claims' tag does not tell.
+		writeJSON(w, r, http.StatusOK, rep)
+		return
+	}
 	tag := ETag(set.Version, claimsView(owners, auto))
 	if NotModified(w, r, tag) {
 		return
 	}
 	w.Header().Set("ETag", tag)
 	writeJSON(w, r, http.StatusOK, toClaimsRep(set, owners))
+}
+
+// releasedName is where the package comes from once the repository's automatic claim of the name is removed (Q-UI-143400); nil for a
+// caller who may not remove it, and for a repository that holds no claims.
+func (s *Server) releasedName(ctx context.Context, key qname.Repo, name string) (*gen.ReleasedName, error) {
+	ex, err := s.explainer()
+	if err != nil {
+		return nil, err
+	}
+	ctx, acc, err := requestHolder(ctx, s.o.Repositories.Authz, key)
+	if err == nil && acc == nil {
+		err = errNoDecisionPoint()
+	}
+	if err != nil {
+		return nil, err
+	}
+	local, err := s.o.Repositories.Reader.ByName(ctx, key)
+	if err != nil || local.Class != repository.Local {
+		return nil, err
+	}
+	out, ok, err := ex.ReleasedName(ctx, virtual.Caller{Subject: acc.Subject, Index: acc.Index()}, local, name)
+	if err != nil || !ok {
+		return nil, err
+	}
+	f := inFrontRep(&repository.InFront{Pairs: out.Pairs, More: out.More})
+	return &gen.ReleasedName{Holds: out.Holds, Asked: out.Asked, Pairs: f.Pairs, More: f.More}, nil
 }
 
 // readsRepositoryConfiguration reports whether the caller is told what only the repository's configuration says: for whom a prefix is

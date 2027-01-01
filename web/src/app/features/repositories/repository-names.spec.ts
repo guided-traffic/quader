@@ -205,6 +205,92 @@ describe('The section Names of a repository (R-UI-087)', () => {
     expect(r.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
   });
 
+  describe('the names a first publish claimed', () => {
+    const auto = (pattern: string, day: number) => claim({ pattern, source: 'auto', createdAt: `2026-12-${String(day).padStart(2, '0')}T09:00:00Z` });
+    const listed = (root: ParentNode) => [...root.querySelectorAll('[data-testid="names-automatic-row"] th')].map((n) => text(n));
+    const served = { holds: true, asked: true, pairs: [{ virtual: 'web/npm-all', remote: 'web/npmjs' }], more: false };
+    const dialog = () => document.querySelector<HTMLElement>('quader-confirm-dialog')!;
+    const remove = async (r: Awaited<ReturnType<typeof openNames>>, name: string) => {
+      button(r.section, new RegExp(`Remove\\s*${name}$`)).click();
+      await settle(r.fixture);
+    };
+
+    it('R-UI-215 the section lists the newest eight, each with Remove, and links to the page of all of them', async () => {
+      const r = await openNames({ claims: [claim(), ...Array.from({ length: 10 }, (_, i) => auto(`lib-${i}`, i + 1))] });
+      expect(listed(r.section)).toEqual(['lib-9', 'lib-8', 'lib-7', 'lib-6', 'lib-5', 'lib-4', 'lib-3', 'lib-2']);
+      const all = r.section.querySelector<HTMLAnchorElement>('[data-testid="names-auto-all"]')!;
+      expect(text(all)).toBe('All names claimed by a first publish (10)');
+      expect(all.getAttribute('href')).toBe('/projects/web/repositories/npm-internal/names');
+      await expectAccessible(r.section);
+    });
+
+    it('R-REPO-023 Remove says who serves the package afterwards and keeps the claims made by hand and the unsaved rows', async () => {
+      const r = await openNames({ claims: [claim(), auto('left-pad', 1), auto('right-pad', 2)] });
+      r.claims.serves.set('left-pad', served);
+      button(r.section, /Add a name/).click();
+      await settle(r.fixture);
+      await remove(r, 'left-pad');
+      expect(text(dialog().querySelector('h2')!)).toBe('Remove the claim of left-pad?');
+      expect(text(dialog().querySelector('.dialog-body')!)).toBe('Without the claim, the package comes from web/npm-internal first in web/npm-all, then from web/npmjs.');
+      await expectAccessible(dialog());
+      button(dialog(), 'Cancel').click();
+      await settle(r.fixture);
+      expect(r.claims.writes).toEqual([]);
+
+      await remove(r, 'left-pad');
+      // The shadowing check names what the question said: it is not asked a second time.
+      r.claims.failure = new ApiError(409, { code: 'shadowing_unconfirmed', detail: 'x', shadowed: ['left-pad'], unchecked: [], confirmation: 'c1' }, null);
+      button(dialog(), 'Remove claim').click();
+      await settle(r.fixture);
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      const input = { claims: [{ pattern: '@acme/*', scope: 'members', reservation: null }], removeAuto: ['left-pad'] };
+      expect(r.claims.writes.map((w) => [w.input, w.confirmShadowing])).toEqual([[input, null], [input, 'c1']]);
+      expect(listed(r.section)).toEqual(['right-pad']);
+      expect(r.section.querySelectorAll('[data-testid="names-row"]')).toHaveLength(2);
+      expect(r.fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('R-REPO-048 a refusal that says more than the question did is asked in its own dialog', async () => {
+      const r = await openNames({ claims: [auto('left-pad', 1)] });
+      await remove(r, 'left-pad');
+      expect(text(dialog().querySelector('.dialog-body')!)).toBe('Without the claim too, no virtual repository asks a remote repository for this package.');
+      r.claims.failure = new ApiError(409, { code: 'shadowing_unconfirmed', detail: 'x', shadowed: ['left-pad'], unchecked: [], confirmation: 'c1' }, null);
+      button(dialog(), 'Remove claim').click();
+      await settle(r.fixture);
+      const asked = document.querySelector<HTMLElement>('quader-shadowing-dialog')!;
+      button(asked, 'Cancel').click();
+      await settle(r.fixture);
+      expect(listed(r.section)).toEqual(['left-pad']);
+    });
+
+    it('R-UI-042 a first publish in between moves the tag and the removal is written again; a claim already gone counts as removed', async () => {
+      const r = await openNames({ claims: [auto('left-pad', 1), auto('right-pad', 2)] });
+      r.claims.beforeWrite = (ref) => {
+        r.claims.beforeWrite = null;
+        r.claims.claims.set(ref, [auto('new-name', 3)]);
+        r.claims.versions.set(ref, 2);
+      };
+      await remove(r, 'left-pad');
+      button(dialog(), 'Remove claim').click();
+      await settle(r.fixture);
+      expect(r.claims.writes.map((w) => w.etag)).toEqual(['"1"', '"2"']);
+      expect(listed(r.section)).toEqual(['new-name']);
+      expect(r.section.querySelector('quader-error-notice')).toBeNull();
+    });
+
+    it('R-UI-087 who may not change the claims reads the names without Remove', async () => {
+      const r = await openNames({ claims: [claim({ scope: 'global' }), auto('left-pad', 1)], capabilities: [] , consumer: true });
+      expect(listed(r.section)).toEqual(['left-pad']);
+      expect(r.section.querySelector('[data-testid="names-automatic-row"] button')).toBeNull();
+    });
+
+    it('R-UI-087 a repository without automatic names reads and shows no list of them', async () => {
+      const none = await openNames({ claims: [claim()] });
+      expect(none.claims.autoReads).toBe(0);
+      expect(none.section.querySelector('quader-automatic-names')).toBeNull();
+    });
+  });
+
   it('R-UI-087 an empty pattern is refused in the screen before any call', async () => {
     const r = await openNames();
     expect(text(r.section.querySelector('[data-testid="names-none"]')!)).toBe('No name or prefix is claimed by hand yet.');

@@ -22973,7 +22973,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:40,43</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:82,84</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:53,55</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:260,262</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:262,264</note>
         <note category="location">src/app/features/repositories/repository-signatures.ts:245,247</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:57,59</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:105,107</note>
@@ -36552,7 +36552,7 @@
         <note category="location">src/app/features/repositories/repository-detail.ts:912</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:131</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:103</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:350</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:367</note>
         <note category="location">src/app/features/repositories/repository-signatures.ts:367</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:109</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:167</note>
@@ -37951,6 +37951,65 @@
         <source>The tombstone was cleared.</source>
       </segment>
     </unit>
+    <unit id="repo.names.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/automatic-names.ts:33,34</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:114,116</note>
+      </notes>
+      <segment>
+        <source>Loading the names.</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.remove">
+      <notes>
+        <note category="location">src/app/features/repositories/automatic-names.ts:57,58</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:236,237</note>
+      </notes>
+      <segment>
+        <source>Remove</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.auto.heading">
+      <notes>
+        <note category="location">src/app/features/repositories/automatic-names.ts:95</note>
+        <note category="location">src/app/features/repositories/repository-automatic-names.ts:58</note>
+      </notes>
+      <segment>
+        <source>Names claimed by a first publish</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.auto.col.name">
+      <notes>
+        <note category="location">src/app/features/repositories/automatic-names.ts:97</note>
+      </notes>
+      <segment>
+        <source>Name</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.auto.col.claimed">
+      <notes>
+        <note category="location">src/app/features/repositories/automatic-names.ts:98</note>
+      </notes>
+      <segment>
+        <source>Claimed</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.auto.col.actions">
+      <notes>
+        <note category="location">src/app/features/repositories/automatic-names.ts:99</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.release.done">
+      <notes>
+        <note category="location">src/app/features/repositories/automatic-names.ts:108</note>
+      </notes>
+      <segment>
+        <source>The claim of <ph id="0" equiv="name" disp="name"/> is removed.</source>
+      </segment>
+    </unit>
     <unit id="repo.hide.true">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:11</note>
@@ -39050,7 +39109,7 @@
     </unit>
     <unit id="copy.title.version">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:88,89</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:89,90</note>
       </notes>
       <segment>
         <source>Copy <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ source.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ source.versionName }}"/></pc></source>
@@ -39058,7 +39117,7 @@
     </unit>
     <unit id="copy.title.move">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:90,91</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:91,92</note>
       </notes>
       <segment>
         <source>Move <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ name }}"/></pc></source>
@@ -39066,7 +39125,7 @@
     </unit>
     <unit id="copy.title.copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:92,93</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:93,94</note>
       </notes>
       <segment>
         <source>Copy <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ name }}"/></pc></source>
@@ -39074,7 +39133,7 @@
     </unit>
     <unit id="copy.from">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:98,99</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:99,100</note>
       </notes>
       <segment>
         <source>From</source>
@@ -39082,7 +39141,7 @@
     </unit>
     <unit id="copy.target">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:107,108</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:108,109</note>
       </notes>
       <segment>
         <source>Target repository</source>
@@ -39090,7 +39149,7 @@
     </unit>
     <unit id="copy.targets.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:111,112</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:112,113</note>
       </notes>
       <segment>
         <source>Loading the repositories you may copy to.</source>
@@ -39098,7 +39157,7 @@
     </unit>
     <unit id="copy.folder">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:131,132</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:132,133</note>
       </notes>
       <segment>
         <source>Target folder</source>
@@ -39106,7 +39165,7 @@
     </unit>
     <unit id="copy.browse.up">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:150,151</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:151,152</note>
       </notes>
       <segment>
         <source>Up one folder</source>
@@ -39114,7 +39173,7 @@
     </unit>
     <unit id="copy.browse.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:156,157</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:157,158</note>
       </notes>
       <segment>
         <source>Loading the folders.</source>
@@ -39122,7 +39181,7 @@
     </unit>
     <unit id="copy.browse.missing">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:159,160</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:160,161</note>
       </notes>
       <segment>
         <source>This folder does not exist yet; the copy creates it.</source>
@@ -39130,7 +39189,7 @@
     </unit>
     <unit id="copy.browse.empty">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:161,163</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:162,164</note>
       </notes>
       <segment>
         <source>No folders here.</source>
@@ -39138,7 +39197,7 @@
     </unit>
     <unit id="copy.browse.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:176,178</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:177,179</note>
       </notes>
       <segment>
         <source>This folder holds more than is shown; type a path to reach the rest.</source>
@@ -39146,7 +39205,7 @@
     </unit>
     <unit id="copy.versions-lead">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:183,185</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:184,186</note>
       </notes>
       <segment>
         <source>In a repository of this format a version keeps its paths: the versions under this path are taken whole, each with every file it needs.</source>
@@ -39154,7 +39213,7 @@
     </unit>
     <unit id="copy.version-lead">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:185,187</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:186,188</note>
       </notes>
       <segment>
         <source>The version is copied whole, with every file it needs.</source>
@@ -39162,7 +39221,7 @@
     </unit>
     <unit id="copy.preview">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:189,190</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:190,191</note>
       </notes>
       <segment>
         <source>Lands at</source>
@@ -39170,7 +39229,7 @@
     </unit>
     <unit id="copy.onto-itself">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:193,196</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:194,197</note>
       </notes>
       <segment>
         <source>This is where it is now: choose another folder.</source>
@@ -39178,7 +39237,7 @@
     </unit>
     <unit id="copy.advanced">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:197,198</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:198,199</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -39186,7 +39245,7 @@
     </unit>
     <unit id="copy.package">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:200,201</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:201,202</note>
       </notes>
       <segment>
         <source>Name in the target</source>
@@ -39194,7 +39253,7 @@
     </unit>
     <unit id="copy.version">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:205,206</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:206,207</note>
       </notes>
       <segment>
         <source>Version in the target</source>
@@ -39202,7 +39261,7 @@
     </unit>
     <unit id="copy.overwrite">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:213,214</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:214,215</note>
       </notes>
       <segment>
         <source>Replace what the target holds with other content</source>
@@ -39210,7 +39269,7 @@
     </unit>
     <unit id="copy.report.as">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:241</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:242</note>
       </notes>
       <segment>
         <source>as</source>
@@ -39218,7 +39277,7 @@
     </unit>
     <unit id="copy.report.unchanged">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:275,276</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:281,282</note>
       </notes>
       <segment>
         <source>There already</source>
@@ -39226,7 +39285,7 @@
     </unit>
     <unit id="copy.report.folders">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:281,282</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:287,288</note>
       </notes>
       <segment>
         <source>New folders</source>
@@ -39234,7 +39293,7 @@
     </unit>
     <unit id="copy.report.refused">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:287,288</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:293,294</note>
       </notes>
       <segment>
         <source>Refused</source>
@@ -39242,7 +39301,7 @@
     </unit>
     <unit id="copy.close">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:334,335</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:340,341</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -39250,7 +39309,7 @@
     </unit>
     <unit id="copy.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:341,342</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:347,348</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -39258,7 +39317,7 @@
     </unit>
     <unit id="copy.dry-run">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:343,344</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:349,350</note>
       </notes>
       <segment>
         <source> Dry run </source>
@@ -39266,7 +39325,7 @@
     </unit>
     <unit id="copy.advanced-hint-rename">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:591</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:597</note>
       </notes>
       <segment>
         <source>Another name or version in the target, and what happens to content it holds already.</source>
@@ -39274,7 +39333,7 @@
     </unit>
     <unit id="copy.advanced-hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:592</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:598</note>
       </notes>
       <segment>
         <source>What happens to content the target holds already.</source>
@@ -39282,7 +39341,7 @@
     </unit>
     <unit id="copy.no-target-move">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:720</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:726</note>
       </notes>
       <segment>
         <source>There is no repository you may move this to.</source>
@@ -39290,7 +39349,7 @@
     </unit>
     <unit id="copy.no-target">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:721</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:727</note>
       </notes>
       <segment>
         <source>There is no repository you may copy this to.</source>
@@ -39298,7 +39357,7 @@
     </unit>
     <unit id="copy.all-held-move">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:723</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:729</note>
       </notes>
       <segment>
         <source>Every repository you may move this to already holds it.</source>
@@ -39306,7 +39365,7 @@
     </unit>
     <unit id="copy.all-held">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:724</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:730</note>
       </notes>
       <segment>
         <source>Every repository you may copy this to already holds it.</source>
@@ -39314,7 +39373,7 @@
     </unit>
     <unit id="copy.nothing-move">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:726</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:732</note>
       </notes>
       <segment>
         <source>Nothing can be moved with these choices: the dry run refused all of it.</source>
@@ -39322,7 +39381,7 @@
     </unit>
     <unit id="copy.nothing">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:727</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:733</note>
       </notes>
       <segment>
         <source>Nothing can be copied with these choices: the dry run refused all of it.</source>
@@ -39330,7 +39389,7 @@
     </unit>
     <unit id="copy.run">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:728</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:734</note>
       </notes>
       <segment>
         <source>Copy</source>
@@ -39338,7 +39397,7 @@
     </unit>
     <unit id="copy.run-move">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:729</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:735</note>
       </notes>
       <segment>
         <source>Move</source>
@@ -39346,7 +39405,7 @@
     </unit>
     <unit id="copy.run-again">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:730</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:736</note>
       </notes>
       <segment>
         <source>Copy again</source>
@@ -39354,7 +39413,7 @@
     </unit>
     <unit id="copy.run-again-move">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:731</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:737</note>
       </notes>
       <segment>
         <source>Move again</source>
@@ -39362,7 +39421,7 @@
     </unit>
     <unit id="copy.report.dry">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:732</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:738</note>
       </notes>
       <segment>
         <source>What the dry run found</source>
@@ -39370,7 +39429,7 @@
     </unit>
     <unit id="copy.report.done">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:733</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:739</note>
       </notes>
       <segment>
         <source>What was done</source>
@@ -39378,7 +39437,7 @@
     </unit>
     <unit id="copy.report.to-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:734</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:740</note>
       </notes>
       <segment>
         <source>To copy</source>
@@ -39386,7 +39445,7 @@
     </unit>
     <unit id="copy.report.to-move">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:735</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:741</note>
       </notes>
       <segment>
         <source>To move</source>
@@ -39394,7 +39453,7 @@
     </unit>
     <unit id="copy.report.copied">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:736</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:742</note>
       </notes>
       <segment>
         <source>Copied</source>
@@ -39402,7 +39461,7 @@
     </unit>
     <unit id="copy.report.moved">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:737</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:743</note>
       </notes>
       <segment>
         <source>Moved</source>
@@ -39410,7 +39469,7 @@
     </unit>
     <unit id="copy.job.move">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:738</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:744</note>
       </notes>
       <segment>
         <source>Moving items</source>
@@ -39418,7 +39477,7 @@
     </unit>
     <unit id="copy.job.copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:738</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:744</note>
       </notes>
       <segment>
         <source>Copying items</source>
@@ -39426,7 +39485,7 @@
     </unit>
     <unit id="copy.job.failed-detail">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:829</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:835</note>
       </notes>
       <segment>
         <source>The operation did not end: <ph id="0" equiv="detail" disp="job.error.detail"/></source>
@@ -39434,7 +39493,7 @@
     </unit>
     <unit id="copy.job.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:830</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:836</note>
       </notes>
       <segment>
         <source>The operation did not end.</source>
@@ -39442,7 +39501,7 @@
     </unit>
     <unit id="copy.files-one">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:844</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:850</note>
       </notes>
       <segment>
         <source>1 file</source>
@@ -39450,7 +39509,7 @@
     </unit>
     <unit id="copy.files">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:844</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:850</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="this.count(n)"/> files</source>
@@ -39458,7 +39517,7 @@
     </unit>
     <unit id="copy.report.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:853</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:859</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="this.count(n)"/> more</source>
@@ -39466,7 +39525,7 @@
     </unit>
     <unit id="copy.report.more-version">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:858</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:864</note>
       </notes>
       <segment>
         <source>And 1 more version.</source>
@@ -39474,7 +39533,7 @@
     </unit>
     <unit id="copy.report.more-versions">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:859</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:865</note>
       </notes>
       <segment>
         <source>And <ph id="0" equiv="count" disp="this.count(n)"/> more versions.</source>
@@ -39482,7 +39541,7 @@
     </unit>
     <unit id="copy.report.more-reason">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:864</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:870</note>
       </notes>
       <segment>
         <source>And 1 more reason.</source>
@@ -39490,7 +39549,7 @@
     </unit>
     <unit id="copy.report.more-reasons">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:865</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:871</note>
       </notes>
       <segment>
         <source>And <ph id="0" equiv="count" disp="this.count(n)"/> more reasons.</source>
@@ -39498,7 +39557,7 @@
     </unit>
     <unit id="copy.report.left-out-one">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:870</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:876</note>
       </notes>
       <segment>
         <source>1 file is left out: it belongs to no version, or the target builds it itself.</source>
@@ -39506,7 +39565,7 @@
     </unit>
     <unit id="copy.report.left-out">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:871</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:877</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="this.count(n)"/> files are left out: they belong to no version, or the target builds them itself.</source>
@@ -39514,7 +39573,7 @@
     </unit>
     <unit id="copy.report.unreadable-one">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:876</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:882</note>
       </notes>
       <segment>
         <source>1 file or folder is not taken: you may not read it in the source.</source>
@@ -39522,7 +39581,7 @@
     </unit>
     <unit id="copy.report.unreadable">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:877</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:883</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="this.count(n)"/> files and folders are not taken: you may not read them in the source.</source>
@@ -49910,6 +49969,55 @@
         <source>You are signed in again. Generate the next key again.</source>
       </segment>
     </unit>
+    <unit id="repo.names.released.nobody">
+      <notes>
+        <note category="location">src/app/features/repositories/release-name.ts:16</note>
+      </notes>
+      <segment>
+        <source>Without the claim too, no virtual repository asks a remote repository for this package.</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.released.held">
+      <notes>
+        <note category="location">src/app/features/repositories/release-name.ts:19</note>
+      </notes>
+      <segment>
+        <source>Without the claim, the package comes from <ph id="0" equiv="local" disp="local"/> first in <ph id="1" equiv="virtual" disp="where"/>, then from <ph id="2" equiv="remote" disp="from"/>.</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.released.not-held">
+      <notes>
+        <note category="location">src/app/features/repositories/release-name.ts:20</note>
+      </notes>
+      <segment>
+        <source>No version of this package is in <ph id="0" equiv="local" disp="local"/>. Without the claim, it comes from <ph id="1" equiv="remote" disp="from"/> in <ph id="2" equiv="virtual" disp="where"/>.</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.release.title">
+      <notes>
+        <note category="location">src/app/features/repositories/release-name.ts:40</note>
+      </notes>
+      <segment>
+        <source>Remove the claim of <ph id="0" equiv="name" disp="name"/>?</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.release.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/release-name.ts:43</note>
+      </notes>
+      <segment>
+        <source>Remove claim</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.withheld">
+      <notes>
+        <note category="location">src/app/features/repositories/release-name.ts:61</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:130,132</note>
+      </notes>
+      <segment>
+        <source>The owners of a reservation could not be shown just now, so the names cannot be changed.</source>
+      </segment>
+    </unit>
     <unit id="repo.detail.advanced">
       <notes>
         <note category="location">src/app/features/repositories/remote-cache.ts:53,54</note>
@@ -50192,7 +50300,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:34,35</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:78,79</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:49,50</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:256,257</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:258,259</note>
         <note category="location">src/app/features/repositories/repository-signatures.ts:241,242</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:53,54</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:101,102</note>
@@ -50477,14 +50585,79 @@
         <source>Settings</source>
       </segment>
     </unit>
-    <unit id="route.service-accounts.detail.title">
+    <unit id="route.repositories.names.title">
       <notes>
         <note category="location">src/app/features/repositories/repositories.routes.ts:153</note>
+      </notes>
+      <segment>
+        <source>Claimed names</source>
+      </segment>
+    </unit>
+    <unit id="route.service-accounts.detail.title">
+      <notes>
+        <note category="location">src/app/features/repositories/repositories.routes.ts:159</note>
         <note category="location">src/app/features/service-accounts/service-accounts.routes.ts:12</note>
         <note category="location">src/app/features/service-accounts/service-accounts.routes.ts:29</note>
       </notes>
       <segment>
         <source>Service account</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.auto.back">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-automatic-names.ts:28,29</note>
+      </notes>
+      <segment>
+        <source>Names claimed by hand</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.global-locked">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-automatic-names.ts:31,34</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:125,127</note>
+      </notes>
+      <segment>
+        <source> A claim here applies in every virtual repository, so only an administrator changes the names of this repository. </source>
+      </segment>
+    </unit>
+    <unit id="repo.names.auto.search">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-automatic-names.ts:59</note>
+      </notes>
+      <segment>
+        <source>Name</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.auto.description-one">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-automatic-names.ts:106</note>
+      </notes>
+      <segment>
+        <source>1 name of <ph id="0" equiv="key" disp="key"/>. Its claim keeps it for this repository in the virtual repositories.</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.auto.description">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-automatic-names.ts:107</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="formatCount(n)"/> names of <ph id="1" equiv="key" disp="key"/>. Their claims keep them for this repository in the virtual repositories.</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.auto.no-match">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-automatic-names.ts:110</note>
+      </notes>
+      <segment>
+        <source>No name matches.</source>
+      </segment>
+    </unit>
+    <unit id="repo.names.auto.none">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-automatic-names.ts:110</note>
+      </notes>
+      <segment>
+        <source>No name was claimed by a first publish.</source>
       </segment>
     </unit>
     <unit id="repo.bastions.remote">
@@ -53181,7 +53354,7 @@
     </unit>
     <unit id="repo.names.problem.no-owner">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:62</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:67</note>
       </notes>
       <segment>
         <source>A new reservation needs an owner.</source>
@@ -53189,7 +53362,7 @@
     </unit>
     <unit id="repo.names.problem.not-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:64</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:69</note>
       </notes>
       <segment>
         <source>This kind of principal cannot own names.</source>
@@ -53197,7 +53370,7 @@
     </unit>
     <unit id="repo.names.problem.ownership-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:68</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:73</note>
       </notes>
       <segment>
         <source>A reservation needs package ownership, and it is off in this repository.</source>
@@ -53205,7 +53378,7 @@
     </unit>
     <unit id="repo.names.problem.unknown">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:70</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:75</note>
       </notes>
       <segment>
         <source>This owner does not exist.</source>
@@ -53213,7 +53386,7 @@
     </unit>
     <unit id="repo.names.problem.outside-project">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:72</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:77</note>
       </notes>
       <segment>
         <source>A service account of another project cannot own names here.</source>
@@ -53221,7 +53394,7 @@
     </unit>
     <unit id="repo.names.problem.outside-repository">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:74</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:79</note>
       </notes>
       <segment>
         <source>A service account of another repository cannot own names here.</source>
@@ -53229,8 +53402,8 @@
     </unit>
     <unit id="repo.names.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:98</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:349</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:103</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:366</note>
       </notes>
       <segment>
         <source>Names</source>
@@ -53238,47 +53411,23 @@
     </unit>
     <unit id="repo.names.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:99,100</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:104,105</note>
       </notes>
       <segment>
         <source>The names this repository claims, and who may publish a new name under them.</source>
       </segment>
     </unit>
-    <unit id="repo.names.loading">
-      <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:109,111</note>
-      </notes>
-      <segment>
-        <source>Loading the names.</source>
-      </segment>
-    </unit>
     <unit id="repo.names.ownership-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:115,118</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:120,123</note>
       </notes>
       <segment>
         <source>A reservation needs package ownership; it is off here.</source>
       </segment>
     </unit>
-    <unit id="repo.names.global-locked">
-      <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:120,122</note>
-      </notes>
-      <segment>
-        <source> A claim here applies in every virtual repository, so only an administrator changes the names of this repository. </source>
-      </segment>
-    </unit>
-    <unit id="repo.names.withheld">
-      <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:125,127</note>
-      </notes>
-      <segment>
-        <source>The owners of a reservation could not be shown just now, so the names cannot be changed.</source>
-      </segment>
-    </unit>
     <unit id="repo.names.withheld-again">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:133,135</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:138,140</note>
       </notes>
       <segment>
         <source>Load again</source>
@@ -53286,7 +53435,7 @@
     </unit>
     <unit id="repo.names.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:156,158</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:161,163</note>
       </notes>
       <segment>
         <source>No name or prefix is claimed by hand yet.</source>
@@ -53294,8 +53443,8 @@
     </unit>
     <unit id="repo.names.pattern">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:170,171</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:576</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:175,176</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:612</note>
       </notes>
       <segment>
         <source>Name or prefix</source>
@@ -53303,9 +53452,9 @@
     </unit>
     <unit id="repo.names.scope">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:184</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:193</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:578</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:189</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:198</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:614</note>
       </notes>
       <segment>
         <source>Applies</source>
@@ -53313,8 +53462,8 @@
     </unit>
     <unit id="repo.names.reserved-for">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:200,201</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:580</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:205,206</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:616</note>
       </notes>
       <segment>
         <source>Reserved for</source>
@@ -53322,7 +53471,7 @@
     </unit>
     <unit id="repo.names.row-withheld">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:217,219</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:222,224</note>
       </notes>
       <segment>
         <source>Reserved; for whom is not shown.</source>
@@ -53330,7 +53479,7 @@
     </unit>
     <unit id="repo.names.closed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:221,222</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:226,227</note>
       </notes>
       <segment>
         <source>No owner is left: only those who manage the repository publish a new name under it.</source>
@@ -53338,23 +53487,15 @@
     </unit>
     <unit id="repo.names.lift">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:223,224</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:228,229</note>
       </notes>
       <segment>
         <source>Lift the reservation</source>
       </segment>
     </unit>
-    <unit id="repo.names.remove">
-      <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:231,232</note>
-      </notes>
-      <segment>
-        <source>Remove</source>
-      </segment>
-    </unit>
     <unit id="repo.names.add">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:246,247</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:251,252</note>
       </notes>
       <segment>
         <source>Add a name</source>
@@ -53362,7 +53503,7 @@
     </unit>
     <unit id="repo.names.reserved-help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:351</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:368</note>
       </notes>
       <segment>
         <source>Only these may publish a new name under the pattern; names that already have owners keep them.</source>
@@ -53370,7 +53511,7 @@
     </unit>
     <unit id="repo.names.scope-help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:352</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:369</note>
       </notes>
       <segment>
         <source>The virtual repositories in which the claim keeps the name for this repository.</source>
@@ -53378,7 +53519,7 @@
     </unit>
     <unit id="repo.names.scope.members">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:354</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:371</note>
       </notes>
       <segment>
         <source>Where this repository is a member</source>
@@ -53386,15 +53527,23 @@
     </unit>
     <unit id="repo.names.scope.global">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:355</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:372</note>
       </notes>
       <segment>
         <source>In every virtual repository</source>
       </segment>
     </unit>
+    <unit id="repo.names.auto-all">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-names.ts:386</note>
+      </notes>
+      <segment>
+        <source>All names claimed by a first publish (<ph id="0" equiv="count" disp="formatCount(this.automatic().length)"/>)</source>
+      </segment>
+    </unit>
     <unit id="repo.names.pattern-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:388</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:411</note>
       </notes>
       <segment>
         <source>A name, or the start of names followed by * or **, such as <ph id="0" equiv="example" disp="this.example()"/>.</source>
@@ -53402,7 +53551,7 @@
     </unit>
     <unit id="repo.names.auto-one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:403</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:426</note>
       </notes>
       <segment>
         <source>1 name was claimed by its first publish.</source>
@@ -53410,7 +53559,7 @@
     </unit>
     <unit id="repo.names.auto-many">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:404</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:427</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> names were claimed by their first publish.</source>
@@ -53418,7 +53567,7 @@
     </unit>
     <unit id="repo.names.auto-full">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:409</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:432</note>
       </notes>
       <segment>
         <source>The first publish of a new name no longer claims it: this repository already holds <ph id="0" equiv="count" disp="formatCount(this.auto().count)"/> such names, the most it takes. A prefix claimed by hand, such as <ph id="1" equiv="example" disp="this.example()"/>, protects every name under it.</source>
@@ -53426,7 +53575,7 @@
     </unit>
     <unit id="repo.names.row-new">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:570</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:606</note>
       </notes>
       <segment>
         <source>New name <ph id="0" equiv="n" disp="i + 1"/></source>
@@ -53434,7 +53583,7 @@
     </unit>
     <unit id="repo.names.problem.empty">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:604</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:640</note>
       </notes>
       <segment>
         <source>Enter a name or a prefix.</source>
@@ -53442,7 +53591,7 @@
     </unit>
     <unit id="repo.names.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:660</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:696</note>
       </notes>
       <segment>
         <source>Names saved.</source>
@@ -53450,7 +53599,7 @@
     </unit>
     <unit id="repo.names.conflict-reserved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:711</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:747</note>
       </notes>
       <segment>
         <source>Reserved for <ph id="0" equiv="owners" disp="names"/></source>
@@ -53458,7 +53607,7 @@
     </unit>
     <unit id="repo.names.conflict-closed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:712</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:748</note>
       </notes>
       <segment>
         <source>Reserved, no owner left</source>
@@ -93539,33 +93688,33 @@
         <source><ph id="0" equiv="format" disp="name"/>. We cannot use the original icon yet; we are working on it.</source>
       </segment>
     </unit>
+    <unit id="in-front.unseen">
+      <notes>
+        <note category="location">src/app/shared/in-front.ts:42</note>
+      </notes>
+      <segment>
+        <source>virtual repositories you cannot open</source>
+      </segment>
+    </unit>
     <unit id="in-front.more">
       <notes>
-        <note category="location">src/app/shared/in-front.ts:34</note>
+        <note category="location">src/app/shared/in-front.ts:44</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="repositories" disp="[...new Set(virtuals)].join(&apos;, &apos;)"/> and more</source>
       </segment>
     </unit>
-    <unit id="in-front.claimed-unnamed">
+    <unit id="in-front.a-remote">
       <notes>
-        <note category="location">src/app/shared/in-front.ts:42</note>
+        <note category="location">src/app/shared/in-front.ts:46</note>
       </notes>
       <segment>
-        <source>With this version the package comes from <ph id="0" equiv="local" disp="local"/> in virtual repositories you cannot open, no longer from a remote repository.</source>
-      </segment>
-    </unit>
-    <unit id="in-front.claimed-remote-unnamed">
-      <notes>
-        <note category="location">src/app/shared/in-front.ts:44</note>
-      </notes>
-      <segment>
-        <source>With this version the package comes from <ph id="0" equiv="local" disp="local"/> in <ph id="1" equiv="virtual" disp="where"/>, no longer from a remote repository.</source>
+        <source>a remote repository</source>
       </segment>
     </unit>
     <unit id="in-front.claimed">
       <notes>
-        <note category="location">src/app/shared/in-front.ts:45</note>
+        <note category="location">src/app/shared/in-front.ts:58</note>
       </notes>
       <segment>
         <source>With this version the package comes from <ph id="0" equiv="local" disp="local"/> in <ph id="1" equiv="virtual" disp="where"/>, no longer from <ph id="2" equiv="remote" disp="from"/>.</source>
@@ -93573,31 +93722,15 @@
     </unit>
     <unit id="in-front.undo-claimed">
       <notes>
-        <note category="location">src/app/shared/in-front.ts:46</note>
+        <note category="location">src/app/shared/in-front.ts:58</note>
       </notes>
       <segment>
-        <source>To undo it, delete the version and remove the claim of its name through the API.</source>
-      </segment>
-    </unit>
-    <unit id="in-front.first-unnamed">
-      <notes>
-        <note category="location">src/app/shared/in-front.ts:50</note>
-      </notes>
-      <segment>
-        <source>With this version the package comes from <ph id="0" equiv="local" disp="local"/> first in virtual repositories you cannot open, before a remote repository.</source>
-      </segment>
-    </unit>
-    <unit id="in-front.first-remote-unnamed">
-      <notes>
-        <note category="location">src/app/shared/in-front.ts:52</note>
-      </notes>
-      <segment>
-        <source>With this version the package comes from <ph id="0" equiv="local" disp="local"/> first in <ph id="1" equiv="virtual" disp="where"/>, before a remote repository.</source>
+        <source>To undo it, delete the version and remove the claim of its name in the repository&apos;s settings, under Names.</source>
       </segment>
     </unit>
     <unit id="in-front.first">
       <notes>
-        <note category="location">src/app/shared/in-front.ts:53</note>
+        <note category="location">src/app/shared/in-front.ts:59</note>
       </notes>
       <segment>
         <source>With this version the package comes from <ph id="0" equiv="local" disp="local"/> first in <ph id="1" equiv="virtual" disp="where"/>, before <ph id="2" equiv="remote" disp="from"/>.</source>
@@ -93605,10 +93738,18 @@
     </unit>
     <unit id="in-front.undo">
       <notes>
-        <note category="location">src/app/shared/in-front.ts:54</note>
+        <note category="location">src/app/shared/in-front.ts:59</note>
       </notes>
       <segment>
         <source>To undo it, delete the version.</source>
+      </segment>
+    </unit>
+    <unit id="in-front.names">
+      <notes>
+        <note category="location">src/app/shared/in-front.ts:67,70</note>
+      </notes>
+      <segment>
+        <source>Open Names</source>
       </segment>
     </unit>
     <unit id="job.state.queued">

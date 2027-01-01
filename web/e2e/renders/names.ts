@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { answer } from './answer';
 import { Api, ciIssuer, expectStatus, group, longNpmKey, mainProject, otherProject, projectMapping, projectServiceAccount } from './seed';
 
 /*
@@ -94,5 +95,58 @@ export async function* namesSearch(page: Page): AsyncGenerator<string> {
   await row.locator('input[name^="claim-pattern-"]').fill('@acme-design/*');
   await row.locator('quader-principal-field input[role="combobox"]').fill('re');
   await expect(page.locator('quader-principal-field [role="option"]').first()).toBeVisible();
+  yield 'search';
+}
+
+/** Names of a team's packages that first publishes claimed, as many as a repository of a year holds. */
+const CLAIMED = [
+  'accordion-panel', 'address-form', 'analytics-bridge', 'avatar-stack', 'billing-adapter', 'breadcrumb-trail', 'checkout-widgets', 'color-tokens',
+  'customer-portal-api-client', 'date-range-picker', 'design-system-documentation-theme', 'error-reporter', 'feature-flags', 'form-validation',
+  'i18n-messages', 'invoice-renderer', 'left-pad-compat', 'notification-center', 'order-history-table', 'payment-forms',
+  'react-data-grid-with-virtualized-rows', 'session-store', 'telemetry-web', 'user-settings-panel',
+];
+
+/** The claims of namesNone's repository with many automatic ones, as its server answers them; only these reads are the walk's. */
+async function routeAutomatic(page: Page): Promise<void> {
+  const claims = CLAIMED.map((pattern, i) => ({
+    pattern, source: 'auto' as const, scope: 'members' as const, createdAt: new Date(Date.now() - (i * 3 + 1) * 26 * 3_600_000).toISOString(), reservation: null,
+  }));
+  await page.route(`**${claimsOf(namesNone.project, namesNone.repo)}*`, (r) => {
+    const query = new URL(r.request().url()).searchParams;
+    return answer<'RepositoryClaims'>(r, {
+      claims: query.get('include') === 'auto' ? claims : [],
+      auto: { count: claims.length, limit: 10_000 },
+      ...(query.has('release')
+        ? { released: { holds: true, asked: true, pairs: [{ virtual: `${namesNone.project}/npm`, remote: `${namesNone.project}/npmjs` }], more: false } }
+        : {}),
+    });
+  });
+}
+
+/** Asks for the removal of the first name's claim and leaves the question open. */
+async function askRemoval(page: Page): Promise<void> {
+  await page.locator('main [data-testid="names-automatic-row"] button').first().click();
+  await expect(page.locator('quader-confirm-dialog')).toBeVisible();
+}
+
+/** The names a first publish claimed (R-UI-087): the newest in the section with the link to all, then the question of a removal. */
+export async function* namesAutomatic(page: Page): AsyncGenerator<string> {
+  await routeAutomatic(page);
+  await page.reload();
+  await openNames(page);
+  await expect(page.locator('main [data-testid="names-auto-all"]')).toBeVisible();
+  yield '';
+  await askRemoval(page);
+  yield 'remove';
+}
+
+/** The page of all of them, narrowed by a part of a name after. */
+export async function* namesAll(page: Page): AsyncGenerator<string> {
+  await routeAutomatic(page);
+  await page.reload();
+  await expect(page.locator('main [data-testid="names-automatic-row"]')).toHaveCount(CLAIMED.length);
+  yield '';
+  await page.locator('main quader-list-head input[type="search"]').fill('form');
+  await expect(page.locator('main [data-testid="names-automatic-row"]')).toHaveCount(3);
   yield 'search';
 }

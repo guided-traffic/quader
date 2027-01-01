@@ -15375,3 +15375,16 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Renders | `files-conan`, six steps, English and German; the nightly's | about 1 min of its own | the seed of `package-conan` | no leg of a push |
 
 With 25 formats the same: a format whose layout names folders by hashes adds its rows to the two unit cases.
+
+## 1029. What the list of the names a first publish claimed adds (SRF-AUTOCLAIMREMOVE-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository`, `internal/virtual`, `internal/api/v1` | the exposure of a name without its claim, who is told of it, the answer's member | under 0.1 s | literals | none measurable |
+| Unit, `web` | the list in the section and on its page, the question and the write of a removal | 0.5 s | literals | none measurable |
+| Integration, `npm` | four requests in one existing case: the two reads, the refused and the confirmed removal | under 0.5 s | no more than it has | none measurable |
+| Renders | `repository-settings-names-automatic`, `repository-names-claimed`, English and German; the nightly's | 20 s | the walk answers 24 names | no leg of a push |
+
+With 25 formats the same: claims are every format's, listed and removed in one place.

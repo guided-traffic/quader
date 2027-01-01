@@ -491,3 +491,41 @@ func TestR_REPO_019_AMemberItsPatternsRefuseShowsNotAdmittedAlsoWhereAPinOrAClai
 		}
 	}
 }
+
+// TestR_REPO_023_ANameWithoutItsClaimIsAskedOfTheRemoteMembersAgain: the exposure set of a name whose own exact claim is left out holds the
+// remote members its virtual repositories then ask; a prefix the repository claims too, or another repository's claim, still keeps the name
+// from them, and the claims of the index stay as they are. Unit, microseconds, no data.
+func TestR_REPO_023_ANameWithoutItsClaimIsAskedOfTheRemoteMembersAgain(t *testing.T) {
+	f := newRouteFixture(t)
+	local := f.repo("team", Local, "npmlike")
+	f.repo("other", Local, "npmlike")
+	f.repo("remote", Remote, "npmlike")
+	all := f.virtual("all", "npmlike", []string{"team", "other", "remote"}, nil)
+	for _, name := range []string{"left-pad", "@acme/ui", "shared"} {
+		f.claim("team", name, ScopeMembers)
+	}
+	f.claim("team", "@acme/*", ScopeMembers)
+	f.claim("other", "shared", ScopeMembers)
+	snap := &snapshot{
+		keys: map[int64]qname.Repo{}, byName: map[qname.Repo]Repository{}, containing: map[int64][]Repository{local.rid: {all}},
+	}
+	for id, key := range f.keys {
+		snap.keys[id], snap.byName[rn(key)] = rn(key), f.repos[key]
+	}
+	idx := buildClaimIndex(f.rows, slog.New(slog.DiscardHandler))
+	asked := func(x *claimIndex, name string) int {
+		set, _ := exposuresOf(f.cat, x, true, snap, ShadowBasis{}, local, name)
+		return len(set)
+	}
+	for name, want := range map[string]int{"left-pad": 1, "@acme/ui": 0, "shared": 0} {
+		if n := asked(idx.withoutClaim(local.rid, name), name); n != want {
+			t.Errorf("%s without its claim is asked of %d remote members, want %d", name, n, want)
+		}
+		if n := asked(idx, name); n != 0 {
+			t.Errorf("%s with its claim is asked of %d remote members", name, n)
+		}
+	}
+	if n := asked(idx.withoutClaim(local.rid, "right-pad"), "left-pad"); n != 0 {
+		t.Errorf("without another name's claim left-pad is asked of %d remote members", n)
+	}
+}

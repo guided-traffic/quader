@@ -143,6 +143,7 @@ export const AGENT_VIEWS: readonly AgentView[] = [
     route: '/projects/{project}/repositories/{key}/files/{path…}',
     params: ['project', 'key', 'path'],
   },
+  { route: '/projects/{project}/repositories/{key}/names', params: ['project', 'key'] },
   {
     route: '/projects/{project}/repositories/{key}/service-accounts/{name}',
     params: ['project', 'key', 'name'],

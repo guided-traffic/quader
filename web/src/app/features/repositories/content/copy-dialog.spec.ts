@@ -370,13 +370,15 @@ describe('The copy and move dialog (R-UI-013)', () => {
     });
     const said = () => [...d.root.querySelectorAll('[data-testid="copy-note"]')].map((n) => text(n));
     const want =
-      'With this version the package comes from web/npm-release in web/npm-all, no longer from web/npm-remote. To undo it, delete the version and remove the claim of its name through the API.';
+      "With this version the package comes from web/npm-release in web/npm-all, no longer from web/npm-remote. To undo it, delete the version and remove the claim of its name in the repository's settings, under Names.";
     await d.press('copy-dry-run');
     expect(said()).toEqual([expect.stringMatching(/^No checksum database/), want]);
     await expectAccessible(d.root);
     await d.press('copy-run');
     expect(d.closed).toEqual([]);
-    expect(said()[1]).toBe(want);
+    // The claim exists now: its link leads to where it is removed.
+    expect(said()[1]).toBe(`${want} Open Names`);
+    expect(d.root.querySelector('[data-testid="in-front-names"]')!.getAttribute('href')).toBe('/projects/web/repositories/npm-release/settings#names');
   });
 
   it('R-STOR-119 a version is copied to a repository of its format, its name and version under Advanced only where the format renames', async () => {

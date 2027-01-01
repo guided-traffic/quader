@@ -99,7 +99,7 @@ import { derivedIssuances, derivedNew, derivedProject, derivedPublic, derivedTes
 import { maintainerEditor, maintainerList } from './ci-maintainer';
 import { externalMappings, externalTokens } from './external-owner';
 import { mirrorFilled } from './mirror';
-import { namesLong, namesNone, namesOff, namesOpened, namesReserved, namesSearch } from './names';
+import { namesAll, namesAutomatic, namesLong, namesNone, namesOff, namesOpened, namesReserved, namesSearch } from './names';
 import { namespacePublishers, ownersMany, ownersOne, ownersOpened, ownersPublishers, ownersReserved, ownersTwelve } from './owners';
 import { explainAnswers, fileAccess, holdersListed, holdersPath, noAccessKey, noAccessStates, ownVerdictCan, ownVerdictCannot, testerExplain, userExplainAccess } from './explain';
 import { badgeTip, cleanupTab, debRule, disableAllAsked, editorWalk, executeAsked, instanceRule, npmOnceRule, npmRule, ociRule, runKept } from './cleanup';
@@ -9075,6 +9075,9 @@ export const screens: readonly Screen[] = [
   { id: 'repository-settings-names-none', path: `${P}/repositories/${namesNone.repo}/settings`, kinds: ['power'], walk: namesOpened, de: true },
   { id: 'repository-settings-names-long', path: `${O}/repositories/${namesLong.repo}/settings`, kinds: admins, walk: namesOpened, de: true },
   { id: 'repository-settings-names-off', path: `${P}/repositories/${namesOff.repo}/settings`, kinds: ['power'], walk: namesOpened, de: true },
+  // The names a first publish claimed (Q-UI-143400): the newest in the section, the question of a removal, and the page of all of them.
+  { id: 'repository-settings-names-automatic', path: `${P}/repositories/${namesNone.repo}/settings`, kinds: ['power'], walk: namesAutomatic, de: true },
+  { id: 'repository-names-claimed', path: `${P}/repositories/${namesNone.repo}/names`, kinds: ['power'], walk: namesAll, de: true, tables: 'quader-data-table' },
   { id: 'repository-settings-service-accounts', path: `${P}/repositories/npm-internal/settings`, kinds: owners, de: ['admin'], walk: repositoryAccounts },
   // The issuers available to projects (R-CI-035): none as seeded, one, three, and the project's mapping suspended (renders/states.ts).
   { id: 'project-ci', path: `${P}/ci`, kinds: owners, walk: projectCiChoices },

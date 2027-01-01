@@ -5069,6 +5069,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/projects/{project}/repositories/{key}/cleanup`, `/projects/{project}/repositories/{key}/cleanup/new`, `/projects/{project}/repositories/{key}/cleanup/{rule}`, `/projects/{project}/repositories/{key}/cleanup/{rule}/edit` | The tab Cleanup of a local or remote repository for a holder of `manage` (a repository without it for its reader leads to its content), the editor of a new rule, a rule's page and its editor | R-UI-282 |
 | `/projects/{project}/repositories/{key}/setup` (`?client=&bastion=`) | Set up client: the snippets and the guide of the repository | R-UI-120 |
 | `/projects/{project}/repositories/{key}/files/{path…}` | A folder or a file of the repository; `…/files` alone is the root | R-UI-010 |
+| `/projects/{project}/repositories/{key}/names` | Every name a first publish claimed in a local repository, each with the removal of its claim (Q-UI-143400) | R-UI-087 |
 | `/projects/{project}/repositories/{key}/trash` | Trash can of the repository | R-UI-014 |
 | `/projects/{project}/repositories/{key}/trash/{operation}` | Every file of one deletion of the trash can (Q-UI-2091) | R-UI-014 |
 | `/projects/{project}/repositories/{key}/settings` | Settings of the repository | R-UI-020 |
@@ -9210,9 +9211,13 @@ The settings page follows the style guide's settings pages: one column of at mos
   person field of R-UI-150 with many choices (users, groups, service accounts and the project's CI mappings; empty is no reservation),
   whose help sign says "Only these may publish a new name under the pattern; names that already have owners keep them." A stored
   reservation whose last owner was deleted says "No owner is left: only those who manage the repository publish a new name under it."
-  with **Lift the reservation**, and is written back with `[]` until lifted (Q-AUTHZ-344). **Remove** per row, **Add a name**, one line
-  "N names were claimed by their first publish." when automatic claims exist, and with none "No name or prefix is claimed by hand yet."
-  At the most automatic claims a repository takes, a warning stands in the place of that line: "The first publish of a new name no longer
+  with **Lift the reservation**, and is written back with `[]` until lifted (Q-AUTHZ-344). **Remove** per row, **Add a name**, and with no
+  row "No name or prefix is claimed by hand yet." Below the form, where automatic claims exist, stand "N names were claimed by their
+  first publish." and the newest eight of them, each with its time and, for who may change the claims, **Remove**; "All names claimed by a
+  first publish (N)" leads to the page with every one, `/projects/<project>/repositories/<key>/names`, newest first, 50 at a time and narrowed by a part of the name. **Remove** asks
+  first and says which repository serves the package without the claim; it writes at once, with the claims made by hand as the server holds them, and leaves unsaved rows
+  as they are ([Q-UI-143400](#q-ui-143400--the-names-a-first-publish-claimed-are-listed-and-removed-in-the-section-names)).
+  At the most automatic claims a repository takes, a warning stands in the place of the line with their number: "The first publish of a new name no longer
   claims it: this repository already holds 10,000 such names, the most it takes. A prefix claimed by hand, such as `@acme/*`, protects
   every name under it." ([Q-REPO-747](repositories-and-proxy.md#q-repo-747--automatic-claims-have-a-bound-of-their-own-and-reaching-it-is-shown-where-claims-are-edited)). Where package ownership is off the section says "A reservation needs package ownership; it is off here." and offers **Reserved
   for** only on a row that holds a reservation, in the settings and in a Maintainer's reduced view alike, which carries `packageOwnership`
@@ -40977,7 +40982,7 @@ default, details on demand"; it stands until the owner objects. R-UI-087.
 | A stored `global` claim and a Maintainer | Every write keeps it, which needs `repositories:write-config`: the section says so once and is read-only, rather than offering a save the server refuses |
 | A reservation with no owner left | Kept closed (`[]`) until **Lift the reservation**: the empty field alone would otherwise write `null` and reopen the prefix by a save of another row |
 | Package ownership off | A sentence, and **Reserved for** only on rows that hold a reservation: a new one is refused there |
-| The automatic claims | One line with their number, from the read's `auto.count`; at their limit a warning in its place that says what still protects a new name (Q-REPO-747). They are not listed or edited here (`?include=auto` and `removeAuto` stay an API matter) |
+| The automatic claims | Their number, from the read's `auto.count`; at their limit a warning in its place that says what still protects a new name (Q-REPO-747). The newest are listed below the form, each removed on its own ([Q-UI-143400](#q-ui-143400--the-names-a-first-publish-claimed-are-listed-and-removed-in-the-section-names)) |
 | A 412 | The claims are read again; where the manual claims are those the person began with, a publish's automatic claim moved the tag and the write goes again; otherwise the conflict dialog lists both sets |
 | A refused owner | The screen's sentence per rule (`outside_project`, `unknown`, `not_applicable` …) at its row, and in the summary |
 
@@ -51164,3 +51169,37 @@ acme/1.0.0, Linux · x86_64 · gcc 13 · Release". The hashes open from the butt
 address, the copy's **Lands at** and the command of the client keep them. The list stays in the order of the paths, which its pages follow.
 
 **Applied in the spec:** R-UI-283; [storage.md](storage.md) R-STOR-016, R-STOR-017; [formats/conan.md](formats/conan.md) R-CONAN-027.
+
+### Q-UI-143400 · The names a first publish claimed are listed and removed in the section Names
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-AUTOCLAIMREMOVE-1) — it stands until the owner objects. R-UI-087,
+R-REPO-023. Built: [automatic-names.ts](../../web/src/app/features/repositories/automatic-names.ts) in
+[repository-names.ts](../../web/src/app/features/repositories/repository-names.ts) and on the page of
+[repository-automatic-names.ts](../../web/src/app/features/repositories/repository-automatic-names.ts),
+[release-name.ts](../../web/src/app/features/repositories/release-name.ts); the parameter `release` of `GET …/claims`, answered by
+`ReleasedName` of [shadow.go](../../internal/virtual/shadow.go). Tests: `repository-names.spec.ts`, `repository-automatic-names.spec.ts`,
+`TestR_REPO_023_*` of `internal/repository`, `internal/virtual` and `internal/api/v1`, `TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish` of
+the integration area `npm`; the renders `repository-settings-names-automatic` and `repository-names-claimed`.
+
+Context: an automatic claim stays when its versions are deleted, and keeps the package of a remote repository from the clients of a
+virtual one. Who manages the repository removes it, and has to know first which repository the package comes from then.
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| Where they stand | **(a) The newest eight under the form, a page with all (chosen)** | The name claimed a moment ago is there; the section stays short (R-UI-215) | One page more |
+| | (b) Rows of the form | One kind of row | Up to 10,000 rows with fields nobody fills, and a removal that waits for a save |
+| What the question says | **(a) What the configuration says: does this repository hold a version, which virtual repositories ask which remote one (chosen)** | An answer at once | Whether the remote repository has the package is not said |
+| | (b) The remote repositories asked as well | Says that too | Upstreams asked by a question that may be cancelled; the removal's own check asks them (R-REPO-048) |
+| The confirmation of the shadowing check | **(a) Given by the question where the check names this package alone and the question named a remote repository (chosen)** | One question for one act | The check's own dialog is not seen |
+| | (b) Its dialog after the question | One form for every save | The same asked twice |
+
+- The sentences: "Without the claim, the package comes from web/npm-local first in web/npm-all, then from web/npmjs."; "No version of this
+  package is in web/npm-local. Without the claim, it comes from web/npmjs in web/npm-all."; "Without the claim too, no virtual repository
+  asks a remote repository for this package." Repositories the reader does not open are not named, as in
+  [Q-REPO-219780](repositories-and-proxy.md#q-repo-219780--who-puts-a-version-in-front-of-a-remotes-package-is-told-after-the-act).
+- `release` is answered only to a holder of `manage` on the name; for anyone else the member `released` is absent. That answer has no
+  `ETag`: it follows from other repositories' settings too.
+- The list is read with `include=auto` only when the claims' tag moved, so an open section does not read thousands of names again.
+- A name someone else removed meanwhile counts as removed.
+
+**Choice:** (a) in each. **Applied in the spec:** R-UI-087; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023.

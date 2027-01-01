@@ -886,6 +886,26 @@ func (rt *Routing) ExposureSet(ctx context.Context, local Repository, name strin
 	return out, basis, nil
 }
 
+// ExposureWithoutClaim is the exposure set of the name once the local repository's own claim of exactly this name is removed: the pairs
+// (V, R) in which V asks R for the name again (api-and-ui.md R-UI-087). Every other claim and pin rule counts as it stands, so a name
+// that a prefix of the repository still covers is asked of nobody.
+func (rt *Routing) ExposureWithoutClaim(ctx context.Context, local Repository, name string) ([]Exposure, error) {
+	snap, err := rt.src.snapshot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all, err := rt.index(ctx)
+	if err != nil {
+		return nil, err
+	}
+	n, ok := rt.cat.NormalizeName(local.Format, name)
+	if !ok { // no claim is of what is no name
+		return nil, nil
+	}
+	out, _ := exposuresOf(rt.cat, all.without(deletingIn(snap)).withoutClaim(local.rid, n), rt.refusal(), snap, ShadowBasis{}, local, n)
+	return out, nil
+}
+
 // exposuresOf is the exposure set on a snapshot and an index, and the claims the basis records.
 func exposuresOf(cat *catalog.Registry, idx *claimIndex, refusal bool, snap *snapshot, basis ShadowBasis, local Repository, name string) ([]Exposure, []basisClaim) {
 	var out []Exposure

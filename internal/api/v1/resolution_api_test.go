@@ -23,6 +23,17 @@ type fakeExplainer struct {
 	out    virtual.Explanation
 	plan   *virtual.Plan
 	err    error
+	// released is what ReleasedName answers, nil for a caller who could not remove the claim; name is the one it was asked about.
+	released *virtual.ReleasedName
+	name     string
+}
+
+func (f *fakeExplainer) ReleasedName(_ context.Context, c virtual.Caller, local repository.Repository, name string) (virtual.ReleasedName, bool, error) {
+	f.caller, f.repo, f.name = c, local, name
+	if f.released == nil {
+		return virtual.ReleasedName{}, false, f.err
+	}
+	return *f.released, true, f.err
 }
 
 func (f *fakeExplainer) Explain(_ context.Context, c virtual.Caller, v repository.Repository, d virtual.Descriptor) (virtual.Explanation, error) {

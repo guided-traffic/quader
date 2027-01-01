@@ -78,7 +78,7 @@ func (f InFront) Sentence() string {
 	}
 	if f.Claimed {
 		return "With this version the package comes from " + f.Repository + " in " + in + ", no longer from " + from +
-			". To undo it, delete the version and remove the claim of its name through the API."
+			". To undo it, delete the version and remove the claim of its name in the repository's settings, under Names."
 	}
 	return "With this version the package comes from " + f.Repository + " first in " + in + ", before " + from + ". To undo it, delete the version."
 }

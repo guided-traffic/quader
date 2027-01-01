@@ -102,6 +102,12 @@ func (r *Router) ExposureSet(_ context.Context, local repository.Repository, _ s
 	return r.Exposure[local.Name.Key], repository.ShadowBasis{}, nil
 }
 
+// ExposureWithoutClaim implements virtual.Router: the exposure set of the repository, whatever claims it.
+func (r *Router) ExposureWithoutClaim(ctx context.Context, local repository.Repository, name string) ([]repository.Exposure, error) {
+	set, _, err := r.ExposureSet(ctx, local, name)
+	return set, err
+}
+
 // Remote is a virtual.Remotes that keeps its documents, caches and states in memory and records
 // every call. A document is configured per repository key and path.
 type Remote struct {

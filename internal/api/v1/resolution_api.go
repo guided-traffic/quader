@@ -30,6 +30,9 @@ type ResolutionExplainer interface {
 	// Plan is the route of a request through the virtual repository for the caller (R-REPO-019 steps 1 to 5): the members that take
 	// part, after the patterns, the claims and the pin rules, in resolution order. The documentation read takes its members from it.
 	Plan(ctx context.Context, c virtual.Caller, v repository.Repository, d virtual.Descriptor) (*virtual.Plan, error)
+	// ReleasedName says who serves a name once the local repository's own claim of it is removed (claims_api.go); ok is false for a
+	// caller who could not remove it.
+	ReleasedName(ctx context.Context, c virtual.Caller, local repository.Repository, name string) (out virtual.ReleasedName, ok bool, err error)
 }
 
 var _ ResolutionExplainer = (*virtual.Resolver)(nil)

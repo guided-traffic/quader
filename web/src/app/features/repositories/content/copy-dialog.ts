@@ -15,6 +15,7 @@ import { asApiError, failureOf, valueOf } from '../../../shared/paged-resource';
 import { Busy } from '../../../shared/ui/busy';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { Disclosure } from '../../../shared/ui/disclosure';
+import { InFrontNames } from '../../../shared/in-front';
 import { HashDetails } from '../../../shared/ui/hash-details';
 import { Loading } from '../../../shared/ui/loading';
 import { TechnicalDetails } from '../../../shared/technical-details';
@@ -80,7 +81,7 @@ export const BROWSE_FOLDERS = 8;
  */
 @Component({
   selector: 'quader-copy-dialog',
-  imports: [AgentMark, Busy, CopyFetchFacts, DialogClose, DialogTitle, Disclosure, ErrorNotice, HashDetails, JobProgress, Loading, TechnicalDetails],
+  imports: [AgentMark, Busy, CopyFetchFacts, DialogClose, DialogTitle, Disclosure, ErrorNotice, HashDetails, InFrontNames, JobProgress, Loading, TechnicalDetails],
   template: `
     <!-- The title names the thing (CLAUDE.md): the file, the folder or the version as its page names it, never a hash (R-UI-283). -->
     <h2 quaderDialogTitle data-agent-form="copyContent moveContent">
@@ -254,7 +255,12 @@ export const BROWSE_FOLDERS = 8;
                     </quader-technical-details>
                   } @else {
                     @for (note of v.notes; track note.code) {
-                      <span class="report-why" data-testid="copy-note">{{ noteText(note) }}</span>
+                      <span class="report-why" data-testid="copy-note"
+                        >{{ noteText(note) }}
+                        @if (!r.dry && note.inFront; as f) {
+                          <quader-in-front-names [of]="f" />
+                        }
+                      </span>
                       <quader-technical-details class="report-details" [text]="note.text" [code]="note.code" />
                     }
                   }

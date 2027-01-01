@@ -148,6 +148,12 @@ export const PROJECT_REPOSITORIES_ROUTES: Routes = [
         canDeactivate: [unsavedChangesGuard],
       },
       {
+        // Every name a first publish claimed (R-UI-087, Q-UI-143400), reached from the section Names of the settings.
+        path: 'names',
+        title: $localize`:@@route.repositories.names.title:Claimed names`,
+        loadComponent: () => import('./repository-automatic-names').then((m) => m.RepositoryAutomaticNames),
+      },
+      {
         // A service account of the repository (R-AUTH-046, R-UI-181): the page of every service account, with the repository.
         path: 'service-accounts/:name',
         title: $localize`:@@route.service-accounts.detail.title:Service account`,

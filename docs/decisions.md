@@ -25442,10 +25442,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1340 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1341 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1340 questions</summary>
+<summary>Q-UI: 1341 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26789,6 +26789,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-142700](spec/api-and-ui.md#q-ui-142700--a-conan-folder-is-copied-under-its-recipes-name) | A Conan folder is copied under its recipe's name | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-UI-143050](spec/api-and-ui.md#q-ui-143050--a-snippet-that-is-a-part-of-a-file-is-copied-not-downloaded) | A snippet that is a part of a file is copied, not downloaded | Decided by the development agent on 2027-01-01 (package SRF-SNIPPETPART-1) | (a) The format says per template whether the text is the whole file or a part; a part has **Copy snippet** alone | — |
 | [Q-UI-143390](spec/api-and-ui.md#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings) | The files of a Conan repository name a revision by its time and a package by its settings | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-UI-143400](spec/api-and-ui.md#q-ui-143400--the-names-a-first-publish-claimed-are-listed-and-removed-in-the-section-names) | The names a first publish claimed are listed and removed in the section Names | Decided by the development agent on 2027-01-01 | (a) in each. | — |
 
 </details>
 

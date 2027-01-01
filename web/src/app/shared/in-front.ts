@@ -1,5 +1,8 @@
 import { Component, Injectable, LOCALE_ID, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { Schema } from '../api/types';
+import { repositoryCommands } from '../core/project-links';
+import { DialogRef } from './ui/dialog';
 
 /**
  * Where a package's first version in a local repository stands in front of the one a remote repository serves (R-REPO-048,
@@ -25,33 +28,55 @@ export function parseInFront(header: string | null): InFront | null {
 }
 
 /**
- * The sentence, with the way back. A repository that claims the name takes the package over in its virtual repositories, and only the API
- * removes that claim; one that claims nothing comes first in them.
+ * The virtual repositories of some pairs and the remote ones they ask, as a sentence names them: whoever opens none of the virtual
+ * repositories reads that, and one remote repository the reader does not see leaves all of them unnamed, as the sentence would name the
+ * wrong one for its virtual one.
  */
-export function inFrontText(f: InFront, locale: string): string {
+export function pairWords(f: Pick<InFront, 'pairs' | 'more'>, locale: string): { readonly where: string; readonly from: string } {
   const list = (names: readonly string[]) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(new Set(names));
   const virtuals = f.pairs.map((p) => p.virtual);
-  const where = f.more ? $localize`:@@in-front.more:${[...new Set(virtuals)].join(', ')}:repositories: and more` : list(virtuals);
-  // One remote repository the reader does not see leaves all of them unnamed: the sentence would name the wrong one for its virtual one.
   const remotes = f.more ? [] : f.pairs.flatMap((p) => p.remote ?? []);
-  const from = remotes.length > 0 && remotes.length === f.pairs.length ? list(remotes) : null;
+  return {
+    where:
+      virtuals.length === 0
+        ? $localize`:@@in-front.unseen:virtual repositories you cannot open`
+        : f.more
+          ? $localize`:@@in-front.more:${[...new Set(virtuals)].join(', ')}:repositories: and more`
+          : list(virtuals),
+    from: remotes.length > 0 && remotes.length === f.pairs.length ? list(remotes) : $localize`:@@in-front.a-remote:a remote repository`,
+  };
+}
+
+/**
+ * The sentence, with the way back. A repository that claims the name takes the package over in its virtual repositories until the claim is
+ * removed, in its settings under **Names**; one that claims nothing comes first in them.
+ */
+export function inFrontText(f: InFront, locale: string): string {
+  const { where, from } = pairWords(f, locale);
   const local = f.repository;
-  if (f.claimed) {
-    const said =
-      f.pairs.length === 0
-        ? $localize`:@@in-front.claimed-unnamed:With this version the package comes from ${local}:local: in virtual repositories you cannot open, no longer from a remote repository.`
-        : from === null
-          ? $localize`:@@in-front.claimed-remote-unnamed:With this version the package comes from ${local}:local: in ${where}:virtual:, no longer from a remote repository.`
-          : $localize`:@@in-front.claimed:With this version the package comes from ${local}:local: in ${where}:virtual:, no longer from ${from}:remote:.`;
-    return `${said} ${$localize`:@@in-front.undo-claimed:To undo it, delete the version and remove the claim of its name through the API.`}`;
-  }
-  const said =
-    f.pairs.length === 0
-      ? $localize`:@@in-front.first-unnamed:With this version the package comes from ${local}:local: first in virtual repositories you cannot open, before a remote repository.`
-      : from === null
-        ? $localize`:@@in-front.first-remote-unnamed:With this version the package comes from ${local}:local: first in ${where}:virtual:, before a remote repository.`
-        : $localize`:@@in-front.first:With this version the package comes from ${local}:local: first in ${where}:virtual:, before ${from}:remote:.`;
-  return `${said} ${$localize`:@@in-front.undo:To undo it, delete the version.`}`;
+  return f.claimed
+    ? `${$localize`:@@in-front.claimed:With this version the package comes from ${local}:local: in ${where}:virtual:, no longer from ${from}:remote:.`} ${$localize`:@@in-front.undo-claimed:To undo it, delete the version and remove the claim of its name in the repository's settings, under Names.`}`
+    : `${$localize`:@@in-front.first:With this version the package comes from ${local}:local: first in ${where}:virtual:, before ${from}:remote:.`} ${$localize`:@@in-front.undo:To undo it, delete the version.`}`;
+}
+
+/** The link beside that sentence, to the section where the claim is removed; nothing where the repository claimed none. */
+@Component({
+  selector: 'quader-in-front-names',
+  imports: [RouterLink],
+  template: `@if (names(); as link) {
+    <a [routerLink]="link" fragment="names" (click)="dialog?.close()" data-testid="in-front-names" i18n="@@in-front.names">Open Names</a>
+  }`,
+})
+export class InFrontNames {
+  /** The dialog the link stands in, which it closes: the page it leads to would stand behind it. */
+  protected readonly dialog = inject(DialogRef, { optional: true });
+
+  readonly of = input.required<InFront>();
+
+  protected readonly names = computed(() => {
+    const f = this.of();
+    return f.claimed ? [...repositoryCommands(f.repository), 'settings'] : null;
+  });
 }
 
 /** What the answers of an upload dialog's transfers said, for its notice: the one client that sends files tells it, the notice reads it. */
@@ -73,15 +98,17 @@ export class UploadsInFront {
 /** The notice of an act that put packages in front of a remote repository's: a line for each `InFront` an answer carried. */
 @Component({
   selector: 'quader-in-front',
+  imports: [InFrontNames],
   template: `
-    @for (line of lines(); track line) {
+    @for (f of of(); track $index) {
       <p class="banner-warning" role="status" data-testid="in-front">
         <span class="material-icons" aria-hidden="true">info</span>
         <span class="said">
           @if (name()) {
             <strong translate="no">{{ name() }}</strong>&ngsp;
           }
-          <span>{{ line }}</span>
+          <span>{{ text(f) }}</span>
+          &ngsp;<quader-in-front-names [of]="f" />
         </span>
       </p>
     }
@@ -106,7 +133,9 @@ export class InFrontNotice {
   /** What the act was about, where the notice outlives its row: a restored version's name. */
   readonly name = input('');
 
-  protected readonly lines = computed(() => this.of().map((f) => inFrontText(f, this.locale)));
+  protected text(f: InFront): string {
+    return inFrontText(f, this.locale);
+  }
 }
 
 /** The notice of an upload dialog, for every format alike: a line for each package the dialog's uploads put in front of a remote repository's. */

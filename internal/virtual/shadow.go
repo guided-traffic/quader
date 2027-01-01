@@ -439,3 +439,33 @@ func (read readRepos) pairs(pairs []Exposure) (named []repository.InFrontPair, m
 	}
 	return named, false
 }
+
+// ReleasedName says where a package name comes from once the repository's automatic claim of it is removed (R-REPO-023, Q-UI-143400).
+type ReleasedName struct {
+	// Holds says that the repository holds a version of the name: it then comes first beside the remote members' versions.
+	Holds bool
+	// Asked says that a virtual repository then asks a remote member for the name; Pairs are those the caller reads, as an outcome of the
+	// shadowing check names them, and More that there are more of them.
+	Asked bool
+	Pairs []repository.InFrontPair
+	More  bool
+}
+
+// ReleasedName answers who serves the name once the local repository's own claim of exactly this name is removed, from stored
+// configuration alone: no upstream is asked whether it has the package. ok is false for a caller who does not hold manage on the name, who
+// could not remove the claim.
+func (r *Resolver) ReleasedName(ctx context.Context, c Caller, local repository.Repository, name string) (out ReleasedName, ok bool, err error) {
+	if !r.holdsManage(c, local, name) {
+		return ReleasedName{}, false, nil
+	}
+	set, err := r.o.Router.ExposureWithoutClaim(ctx, local, name)
+	if err != nil {
+		return ReleasedName{}, false, err
+	}
+	if out.Holds, _, err = r.o.Locals.HoldsVersion(ctx, local, name); err != nil {
+		return ReleasedName{}, false, err
+	}
+	out.Asked = len(set) > 0
+	out.Pairs, out.More = r.readable(ctx, c, set, true).pairs(set)
+	return out, true, nil
+}

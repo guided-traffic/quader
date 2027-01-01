@@ -37,6 +37,16 @@ func shadowWorld(t *testing.T) *world {
 	return w
 }
 
+// released asks where a name of npm-local comes from once the repository's own claim of it is gone.
+func (w *world) released(sub authz.Subject, name string) (virtual.ReleasedName, bool, error) {
+	w.t.Helper()
+	idx, err := w.authz.Begin(w.t.Context(), sub, qr("npm-local"), qr("npm-all"))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return w.r.ReleasedName(w.t.Context(), virtual.Caller{Subject: sub, Index: idx}, local, name)
+}
+
 func (w *world) shadow(sub authz.Subject, name string) (virtual.ShadowOutcome, error) {
 	w.t.Helper()
 	return w.shadowOf(sub, name, repository.OwnName)
@@ -585,4 +595,42 @@ func TestR_REPO_048_AWriterWhoManagesIsToldOfWhatTheyRead(t *testing.T) {
 			t.Fatalf("a pair beyond the bound that the caller does not read is counted: %+v err %v", out, err)
 		}
 	})
+}
+
+// TestR_REPO_023_AReleasedNameSaysWhoServesItThen: a holder of manage learns whether the repository holds the name and which remote members
+// the virtual repositories they read then ask; whoever could not remove the claim learns nothing, and no upstream is asked. Unit,
+// milliseconds, no data.
+func TestR_REPO_023_AReleasedNameSaysWhoServesItThen(t *testing.T) {
+	for name, tc := range map[string]struct {
+		read  []string
+		pairs []repository.InFrontPair
+	}{
+		"who reads both":    {[]string{"npm-all", "npm-remote"}, []repository.InFrontPair{{Virtual: "it/npm-all", Remote: "it/npm-remote"}}},
+		"who reads neither": {nil, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, func(o *worldOpts) {
+				o.repos = specs("read")
+				o.grants = []vt.Grant{
+					{Repos: append([]string{"npm-local"}, tc.read...), Principal: "user-lead", Actions: []string{"read"}},
+					{Repos: []string{"npm-local"}, Principal: "user-lead", Actions: []string{"manage"}},
+				}
+			})
+			w.router.Exposure = map[string][]repository.Exposure{"npm-local": {{Virtual: w.v, Remote: remote}}}
+			out, ok, err := w.released(lead, "lodash")
+			if err != nil || !ok || !out.Asked || out.Holds || out.More || !slices.Equal(out.Pairs, tc.pairs) {
+				t.Errorf("released = %+v, %v, %v, want the pairs %v", out, ok, err, tc.pairs)
+			}
+			w.router.Exposure = nil
+			if out, ok, err = w.released(lead, "lodash"); err != nil || !ok || out.Asked || len(out.Pairs) != 0 {
+				t.Errorf("without a remote member: %+v, %v, %v", out, ok, err)
+			}
+			if out, ok, err = w.released(ciBot, "lodash"); err != nil || ok || out.Asked {
+				t.Errorf("a caller without manage: %+v, %v, %v", out, ok, err)
+			}
+			if calls := w.remote.Calls(); len(calls) != 0 {
+				t.Errorf("an upstream or its stored state was read: %v", calls)
+			}
+		})
+	}
 }

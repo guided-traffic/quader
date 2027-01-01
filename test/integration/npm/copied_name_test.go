@@ -5,6 +5,7 @@ package npm
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -38,6 +39,39 @@ func inFront(res copyResult) string {
 		said = append(said, "claimed")
 	}
 	return strings.Join(said, " ")
+}
+
+// releases removes the automatic claim of a name the repository holds versions of as its settings do (R-UI-087): who manages it reads
+// which remote repository the virtual one then asks, a deploy holder does not, and the removal that says the same names is confirmed once.
+func (r *renv) releases(rep *testenv.Replica, repo, name, virtual, remote string) {
+	r.t.Helper()
+	path := "/api/v1/projects/it/repositories/" + repo + "/claims"
+	var said struct {
+		Released *struct {
+			Holds, Asked, More bool
+			Pairs              []repository.InFrontPair
+		}
+	}
+	if a := r.st.Do(rep, http.MethodGet, path+"?release="+name, r.tokA, nil); a.Status != http.StatusOK || strings.Contains(string(a.Body), "released") {
+		r.t.Errorf("a deploy holder's read: %d %s", a.Status, a.Body)
+	}
+	a := r.st.Do(rep, http.MethodGet, path+"?release="+name, r.tokL, nil)
+	if err := json.Unmarshal(a.Body, &said); err != nil || a.Status != http.StatusOK || a.Header.Get("ETag") != "" || said.Released == nil ||
+		!said.Released.Holds || !said.Released.Asked || !slices.Contains(said.Released.Pairs, repository.InFrontPair{Virtual: virtual, Remote: remote}) {
+		r.t.Fatalf("the read of a holder of manage: %d %s, %v", a.Status, a.Body, err)
+	}
+	body := map[string]any{"claims": []any{}, "removeAuto": []string{name}}
+	a = r.st.Do(rep, http.MethodPut, path, r.tokL, body, "If-Match", "*")
+	var refusal struct {
+		Code, Confirmation string
+		Shadowed           []string
+	}
+	if err := json.Unmarshal(a.Body, &refusal); err != nil || a.Status != http.StatusConflict || refusal.Code != "shadowing_unconfirmed" || !slices.Equal(refusal.Shadowed, []string{name}) {
+		r.t.Fatalf("the removal: %d %s, %v", a.Status, a.Body, err)
+	}
+	if a = r.st.Do(rep, http.MethodPut, path+"?confirmShadowing="+url.QueryEscape(refusal.Confirmation), r.tokL, body, "If-Match", "*"); a.Status != http.StatusOK || r.claims(repo, name) != 0 {
+		r.t.Fatalf("the confirmed removal: %d %s, %d claims", a.Status, a.Body, r.claims(repo, name))
+	}
 }
 
 // TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish: a name a local repository holds only as copies of versions the remote
@@ -92,6 +126,10 @@ func TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish(t *testing.T)
 		}
 		if later := r.publish(rep, rClaims, r.tokA, pkg{Name: name, Version: "1.0.2"}); later.Status != http.StatusCreated || later.Header.Get(repository.InFrontHeader) != "" {
 			t.Errorf("a later version: %d, %q", later.Status, later.Header.Get(repository.InFrontHeader))
+		}
+		r.releases(rep, rClaims, name, "it/"+rClaimed, "it/"+rRemote)
+		if vs := slices.Sorted(slices.Values(versionsOf(t, r.view(rep, rClaimed, name, r.tokL)))); !slices.Equal(vs, []string{"1.0.0", "1.0.1", "1.0.2", "2.0.0", "3.0.0"}) {
+			t.Errorf("without the claim the virtual repository lists %v, want the remote's other version with them", vs)
 		}
 	})
 

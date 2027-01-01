@@ -28045,6 +28045,24 @@ type ReleaseCheckInput struct {
 	Enabled bool `json:"enabled"`
 }
 
+// ReleasedName Where the package named in `release` comes from once the repository's automatic claim of it is removed (R-REPO-023,
+// Q-UI-143400), read from the configuration: no upstream is asked whether it has the package. Present for a caller who holds
+// `manage` on the name.
+type ReleasedName struct {
+	// Asked A virtual repository that contains this one then asks a remote member for the package. False where none does: another claim or
+	// a pin rule keeps the name, or no remote repository stands beside this one.
+	Asked bool `json:"asked"`
+
+	// Holds The repository holds a version of the package, which then comes first beside the remote repositories' versions.
+	Holds bool `json:"holds"`
+
+	// More There are more such pairs than are listed.
+	More bool `json:"more"`
+
+	// Pairs The virtual repositories that do and that the caller reads, each with the remote member it asks.
+	Pairs []InFrontPair `json:"pairs"`
+}
+
 // RemoteDownload A row of a remote repository's download queue (R-CUR-011, R-CUR-012).
 type RemoteDownload struct {
 	Attempts int                 `json:"attempts"`
@@ -29544,6 +29562,11 @@ type RepositoryClaims struct {
 
 	// Claims The manual claims, sorted by pattern; with `include=auto` the automatic ones among them.
 	Claims []RepositoryClaim `json:"claims"`
+
+	// Released Where the package named in `release` comes from once the repository's automatic claim of it is removed (R-REPO-023,
+	// Q-UI-143400), read from the configuration: no upstream is asked whether it has the package. Present for a caller who holds
+	// `manage` on the name.
+	Released *ReleasedName `json:"released,omitempty"`
 
 	// Warnings Findings of the write that did not block it (`claim_overlaps`); present on a write.
 	Warnings *[]RepositoryWarning `json:"warnings,omitempty"`
@@ -38758,6 +38781,10 @@ type ListChildrenParams struct {
 type GetRepositoryClaimsParams struct {
 	// Include `auto`: also list the automatic claims, each the exact name of a first publish.
 	Include *[]GetRepositoryClaimsParamsInclude `form:"include,omitempty" json:"include,omitempty"`
+
+	// Release The name of an automatic claim, as the list has it: the answer's `released` says who serves the package once the claim is
+	// removed, for a caller who holds `manage` on the name. Such an answer carries no `ETag`.
+	Release *string `form:"release,omitempty" json:"release,omitempty"`
 
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
@@ -58474,6 +58501,19 @@ func (siw *ServerInterfaceWrapper) GetRepositoryClaims(w http.ResponseWriter, r 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "release" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "release", r.URL.Query(), &params.Release, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "release"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "release", Err: err})
 		}
 		return
 	}

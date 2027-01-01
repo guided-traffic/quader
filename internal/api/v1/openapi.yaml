@@ -22786,7 +22786,8 @@ paths:
         caller who holds `manage` on the repository, `repositories:read-config` or `repositories:write-config`, or
         is an Owner of the project, gets them; any other reader gets `owners: null` and the tag
         `"<claims_version>-reader"` (`-reader-auto` with `include=auto`), which no write takes. A repository that cannot hold claims
-        (not local, or a format without package names) answers an empty list. Needs `read` on the repository.
+        (not local, or a format without package names) answers an empty list. `release` with the name of an automatic claim adds
+        `released`: where the package comes from once that claim is removed. Needs `read` on the repository.
       x-quader-permission:
         action: read
         repository: path.repoKey
@@ -22802,6 +22803,15 @@ paths:
               enum: [auto]
           style: form
           explode: true
+        - name: release
+          in: query
+          description: |
+            The name of an automatic claim, as the list has it: the answer's `released` says who serves the package once the claim is
+            removed, for a caller who holds `manage` on the name. Such an answer carries no `ETag`.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 1024
         - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
@@ -51557,12 +51567,40 @@ components:
             $ref: "#/components/schemas/RepositoryClaim"
         auto:
           $ref: "#/components/schemas/RepositoryAutoClaims"
+        released:
+          $ref: "#/components/schemas/ReleasedName"
         warnings:
           type: array
           readOnly: true
           description: Findings of the write that did not block it (`claim_overlaps`); present on a write.
           items:
             $ref: "#/components/schemas/RepositoryWarning"
+    ReleasedName:
+      type: object
+      readOnly: true
+      description: |
+        Where the package named in `release` comes from once the repository's automatic claim of it is removed (R-REPO-023,
+        Q-UI-143400), read from the configuration: no upstream is asked whether it has the package. Present for a caller who holds
+        `manage` on the name.
+      required: [holds, asked, pairs, more]
+      properties:
+        holds:
+          type: boolean
+          description: The repository holds a version of the package, which then comes first beside the remote repositories' versions.
+        asked:
+          type: boolean
+          description: |
+            A virtual repository that contains this one then asks a remote member for the package. False where none does: another claim or
+            a pin rule keeps the name, or no remote repository stands beside this one.
+        pairs:
+          type: array
+          maxItems: 5
+          description: The virtual repositories that do and that the caller reads, each with the remote member it asks.
+          items:
+            $ref: "#/components/schemas/InFrontPair"
+        more:
+          type: boolean
+          description: There are more such pairs than are listed.
     RepositoryAutoClaims:
       type: object
       readOnly: true

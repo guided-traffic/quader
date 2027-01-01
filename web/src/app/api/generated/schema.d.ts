@@ -8721,7 +8721,8 @@ export interface paths {
          *     caller who holds `manage` on the repository, `repositories:read-config` or `repositories:write-config`, or
          *     is an Owner of the project, gets them; any other reader gets `owners: null` and the tag
          *     `"<claims_version>-reader"` (`-reader-auto` with `include=auto`), which no write takes. A repository that cannot hold claims
-         *     (not local, or a format without package names) answers an empty list. Needs `read` on the repository.
+         *     (not local, or a format without package names) answers an empty list. `release` with the name of an automatic claim adds
+         *     `released`: where the package comes from once that claim is removed. Needs `read` on the repository.
          */
         get: operations["getRepositoryClaims"];
         /**
@@ -24765,8 +24766,27 @@ export interface components {
             /** @description The manual claims, sorted by pattern; with `include=auto` the automatic ones among them. */
             claims: components["schemas"]["RepositoryClaim"][];
             auto: components["schemas"]["RepositoryAutoClaims"];
+            released?: components["schemas"]["ReleasedName"];
             /** @description Findings of the write that did not block it (`claim_overlaps`); present on a write. */
             readonly warnings?: components["schemas"]["RepositoryWarning"][];
+        };
+        /**
+         * @description Where the package named in `release` comes from once the repository's automatic claim of it is removed (R-REPO-023,
+         *     Q-UI-143400), read from the configuration: no upstream is asked whether it has the package. Present for a caller who holds
+         *     `manage` on the name.
+         */
+        ReleasedName: {
+            /** @description The repository holds a version of the package, which then comes first beside the remote repositories' versions. */
+            holds: boolean;
+            /**
+             * @description A virtual repository that contains this one then asks a remote member for the package. False where none does: another claim or
+             *     a pin rule keeps the name, or no remote repository stands beside this one.
+             */
+            asked: boolean;
+            /** @description The virtual repositories that do and that the caller reads, each with the remote member it asks. */
+            pairs: components["schemas"]["InFrontPair"][];
+            /** @description There are more such pairs than are listed. */
+            more: boolean;
         };
         /** @description The automatic claims of the repository, which have a limit of their own (R-REPO-023). */
         RepositoryAutoClaims: {
@@ -52104,6 +52124,11 @@ export interface operations {
             query?: {
                 /** @description `auto`: also list the automatic claims, each the exact name of a first publish. */
                 include?: "auto"[];
+                /**
+                 * @description The name of an automatic claim, as the list has it: the answer's `released` says who serves the package once the claim is
+                 *     removed, for a caller who holds `manage` on the name. Such an answer carries no `ETag`.
+                 */
+                release?: string;
             };
             header?: {
                 /** @description An ETag the client holds; a match answers `304` (R-API-012). */

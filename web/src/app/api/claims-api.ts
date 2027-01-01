@@ -14,7 +14,9 @@ export type ClaimReservationOwner = Schema<'ClaimReservationOwner'>;
 export type RepositoryClaims = Schema<'RepositoryClaims'>;
 /** How many names first publishes claimed, and the most a repository takes (Q-REPO-747). */
 export type RepositoryAutoClaims = Schema<'RepositoryAutoClaims'>;
-/** The complete set of manual claims a write stores. */
+/** Where a package comes from once the repository's automatic claim of its name is removed (Q-UI-143400). */
+export type ReleasedName = Schema<'ReleasedName'>;
+/** The complete set of manual claims a write stores, and the automatic ones it removes (`removeAuto`). */
 export type RepositoryClaimsInput = Schema<'RepositoryClaimsInput'>;
 
 /**
@@ -26,8 +28,12 @@ export type RepositoryClaimsInput = Schema<'RepositoryClaimsInput'>;
 export abstract class ClaimsApi {
   /** `GET …/repositories/{key}/claims`: the manual claims and the number of the automatic ones, with the `ETag` a write takes. */
   abstract get(ref: string): Promise<Versioned<RepositoryClaims>>;
+  /** `GET …/claims?include=auto`: the automatic claims, in the order of their names; the whole list, so a screen asks when it shows it. */
+  abstract auto(ref: string): Promise<readonly RepositoryClaim[]>;
+  /** `GET …/claims?release=<name>`: who serves the package once its automatic claim is removed; null for who may not remove it. */
+  abstract released(ref: string, name: string): Promise<ReleasedName | null>;
   /**
-   * `PUT …/repositories/{key}/claims`: replaces the manual claims; the automatic ones stay. `confirmShadowing` is the `confirmation` of
+   * `PUT …/repositories/{key}/claims`: replaces the manual claims; the automatic ones stay but those in `removeAuto`. `confirmShadowing` is the `confirmation` of
    * a refusal `shadowing_unconfirmed` (R-REPO-048, Q-REPO-502).
    */
   abstract put(ref: string, input: RepositoryClaimsInput, etag: string, confirmShadowing?: string | null): Promise<Versioned<RepositoryClaims>>;
@@ -40,6 +46,16 @@ export class HttpClaimsApi extends ClaimsApi {
   override async get(ref: string): Promise<Versioned<RepositoryClaims>> {
     const r = await this.client.getJson<RepositoryClaims>(`${repositoryUrl(ref)}/claims`);
     return { value: r.body, etag: r.etag ?? '' };
+  }
+
+  override async auto(ref: string): Promise<readonly RepositoryClaim[]> {
+    const r = await this.client.getJson<RepositoryClaims>(`${repositoryUrl(ref)}/claims`, { params: { include: 'auto' } });
+    return r.body.claims.filter((c) => c.source === 'auto');
+  }
+
+  override async released(ref: string, name: string): Promise<ReleasedName | null> {
+    const r = await this.client.getJson<RepositoryClaims>(`${repositoryUrl(ref)}/claims`, { params: { release: name } });
+    return r.body.released ?? null;
   }
 
   override async put(

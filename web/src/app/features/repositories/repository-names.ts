@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ClaimsApi, RepositoryAutoClaims, RepositoryClaim, RepositoryClaims } from '../../api/claims-api';
 import { ApiError, FieldProblem } from '../../api/problem';
 import { Versioned } from '../../api/repositories-api';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
+import { repositoryCommands } from '../../core/project-links';
 import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
 import { AgentMark } from '../../shared/agent-fill';
@@ -20,11 +21,15 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { FormatName, perFormat } from '../../shared/per-format';
 import { Loading } from '../../shared/ui/loading';
 import { PrincipalField, choiceFromRef } from '../../shared/ui/principal-field';
+import { AutomaticNames, newestFirst } from './automatic-names';
 import { NameRow, RowField, holdsGlobal, holdsWithheld, inputOf, newRow, rowFieldOf, rowsOf, sameClaims } from './names-model';
 import { ownerPicker } from './owner-picker';
 import { ownerChoice } from '../packages/owners-model';
 import { repositoryWarningText } from './repository-warnings';
 import { ShadowingConfirm } from './shadowing-dialog';
+
+/** How many of the names a first publish claimed the section lists; the whole list is a page of its own (R-UI-215). */
+const NEWEST = 8;
 
 /** The example of a pattern per format (R-REPO-023): what a team's prefix looks like there; null where the format has no claims. */
 const EXAMPLES: Readonly<Record<FormatName, string | null>> = {
@@ -80,9 +85,9 @@ export function ownerProblemText(problem: FieldProblem): string {
 /**
  * The closed section **Names** of a local repository's settings (R-UI-087, Q-UI-1730), after **Access details**, for every format with
  * claims: the manual claims of the repository as rows, each its pattern, where it applies and **Reserved for**, the people, groups,
- * service accounts and CI mappings that alone may start a new name under it (R-AUTHZ-018 rule 1, Q-AUTHZ-344); one line with the
- * number of names a first publish claimed, which at the repository's limit is a warning: a new name is claimed no longer, and a prefix
- * claimed by hand protects it (Q-REPO-747). The address's fragment `#names` opens it. It reads the claims when first opened and again while open (R-UI-213); one save writes
+ * service accounts and CI mappings that alone may start a new name under it (R-AUTHZ-018 rule 1, Q-AUTHZ-344). Below them the newest
+ * names a first publish claimed, each with **Remove**, with their number and the link to all of them (Q-UI-143400); at the repository's
+ * limit a warning says that a new name is claimed no longer, and that a prefix claimed by hand protects it (Q-REPO-747). The address's fragment `#names` opens it. It reads the claims when first opened and again while open (R-UI-213); one save writes
  * every manual claim with the loaded `ETag`, through the shadowing confirmation (R-REPO-048) and recent authentication. A 412 that only
  * a publish's automatic claim caused is written again on the new tag; any other opens the conflict dialog. Editable for a holder of
  * `manage`, and only by a holder of `repositories:write-config` while a claim applies in every virtual repository.
@@ -90,7 +95,7 @@ export function ownerProblemText(problem: FieldProblem): string {
 @Component({
   selector: 'quader-repository-names',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AgentMark, Busy, Disclosure, ErrorNotice, ErrorSummary, Loading, PrincipalField, SelectField, TextField],
+  imports: [AgentMark, AutomaticNames, Busy, Disclosure, ErrorNotice, ErrorSummary, Loading, PrincipalField, RouterLink, SelectField, TextField],
   template: `
     <quader-disclosure
       i18n-heading="@@repo.names.heading"
@@ -247,9 +252,6 @@ export function ownerProblemText(problem: FieldProblem): string {
               </button>
             </p>
           }
-          @if (auto().count > 0 && !autoFull()) {
-            <p class="hint auto" data-testid="names-auto">{{ autoLine() }}</p>
-          }
           @if (editable()) {
             <div class="actions">
               <button class="btn btn-confirm" type="submit" [disabled]="!dirty() || saving()" [quaderBusy]="saving()">
@@ -263,6 +265,18 @@ export function ownerProblemText(problem: FieldProblem): string {
           }
         }
       </form>
+      @if (claims() !== null && auto().count > 0) {
+        <div class="auto">
+          <!-- At the limit the warning above the rows says the number. -->
+          @if (!autoFull()) {
+            <p class="hint" data-testid="names-auto">{{ autoLine() }}</p>
+          }
+          <quader-automatic-names [repository]="ref()" [names]="newest()" [removable]="editable()" (removed)="again()" />
+          @if (automatic().length > newest().length) {
+            <p class="whole"><a [routerLink]="allNames()" data-testid="names-auto-all">{{ allLine() }}</a></p>
+          }
+        </div>
+      }
     </quader-disclosure>
   `,
   styles: `
@@ -321,7 +335,10 @@ export function ownerProblemText(problem: FieldProblem): string {
       margin: 0 0 var(--quader-space-3);
     }
     .auto {
-      margin-block-end: var(--quader-space-3);
+      margin-block-start: var(--quader-space-4);
+    }
+    .whole {
+      margin: var(--quader-space-2) 0 0;
     }
     .actions {
       display: flex;
@@ -356,11 +373,17 @@ export class RepositoryNamesSection {
   ];
 
   protected readonly expanded = signal(false);
-  private readonly ref = computed(() => `${this.project()}/${this.repository()}`);
+  protected readonly ref = computed(() => `${this.project()}/${this.repository()}`);
   /** The manual claims as last read; null until the first read. */
   protected readonly claims = signal<readonly RepositoryClaim[] | null>(null);
   /** The number of automatic claims as last read, and the most the repository takes. */
   protected readonly auto = signal<RepositoryAutoClaims>({ count: 0, limit: 0 });
+  /** The automatic claims, the newest first, and the tag they were read at: read again only when it moved, as there may be many. */
+  protected readonly automatic = signal<readonly RepositoryClaim[]>([]);
+  private automaticAt: string | null = null;
+  protected readonly newest = computed(() => this.automatic().slice(0, NEWEST));
+  protected readonly allNames = computed(() => [...repositoryCommands(this.ref()), 'names']);
+  protected readonly allLine = computed(() => $localize`:@@repo.names.auto-all:All names claimed by a first publish (${formatCount(this.automatic().length)}:count:)`);
   /** The rows as stored when the person began to edit, and the tag of that read. */
   private readonly base = signal<readonly NameRow[]>([]);
   private etag = '';
@@ -478,7 +501,7 @@ export class RepositoryNamesSection {
             : this.withheld()
               ? 'For whom a name here is reserved is not shown, so the names cannot be changed.'
               : null,
-      missing: (m) => (m === 'removeAuto' ? 'The section does not remove the names a first publish claimed.' : `The section has no field for ${m}.`),
+      missing: (m) => (m === 'removeAuto' ? 'The names a first publish claimed are removed one by one, each by the button in its row.' : `The section has no field for ${m}.`),
       // A fill replaces the stored claims as the save writes them, so the section opens and reads them first.
       ready: () => this.readForFill(),
     },
@@ -543,8 +566,21 @@ export class RepositoryNamesSection {
    */
   private async read(): Promise<void> {
     const read = await this.api.get(this.ref());
+    if (read.etag !== this.automaticAt) {
+      this.automatic.set(read.value.auto.count === 0 ? [] : newestFirst(await this.api.auto(this.ref())));
+      this.automaticAt = read.etag;
+    }
     if (!this.dirty() && !this.saving()) this.adopt(read);
     else this.stored(read.value);
+  }
+
+  /** After a removal: the claims as they stand; unsaved rows stay, and their save takes the new tag (`write`). */
+  protected async again(): Promise<void> {
+    try {
+      await this.read();
+    } catch {
+      // The next live read shows them.
+    }
   }
 
   private stored(value: RepositoryClaims): void {

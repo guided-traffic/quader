@@ -293,6 +293,8 @@ type Router interface {
 	CoveredByOwnClaim(ctx context.Context, local repository.Repository, name string) (bool, error)
 	// ExposureSet is the exposure set of a first publish and the membership it was read from (repository.ShadowBasis).
 	ExposureSet(ctx context.Context, local repository.Repository, name string) ([]repository.Exposure, repository.ShadowBasis, error)
+	// ExposureWithoutClaim is the exposure set of the name once the local repository's own claim of exactly this name is removed.
+	ExposureWithoutClaim(ctx context.Context, local repository.Repository, name string) ([]repository.Exposure, error)
 	// KeepsAway reports whether the claims, pin rules and exclude patterns in effect keep a search
 	// term away from a member; via is the virtual repository the request was addressed to, nil for
 	// a repository addressed directly (R-NUGET-016 withheld queries).
