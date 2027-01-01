@@ -15159,3 +15159,13 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/manual` | `TestR_API_054_AnEndedSessionsPagePromisesNoReturn` | under 0.01 s | a manual of three pages | none measurable |
+
+## 1010. What a member's release compared by its own address adds (SRF-DEBVIRTFLOOR-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb` | releases of another address and of none in `TestAdmitReleaseRefusesARollbackOfTheRecordedDate` | under 0.01 s | literals | none measurable |
+
+With 25 formats the same: the comparison is Debian's.

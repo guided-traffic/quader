@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
@@ -41,7 +42,7 @@ func until(at time.Time) *release.Release { return &release.Release{ValidUntil: 
 // past their Valid-Until is merged and hands none on, whether the date has passed or not (Q-DEB-23061).
 func TestR_DEB_025_AdmitReleaseHoldsAMemberReleaseToItsValidUntil(t *testing.T) {
 	now := *at("2026-11-09T12:00:00Z")
-	m := VirtualMember{Key: "debian", Name: "debian", URL: "https://deb.example/debian/"}
+	m := VirtualMember{Key: "debian", Name: "debian"}
 	rel := rows.Release{ReleaseDate: at("2026-11-09T10:00:00Z")}
 
 	_, _, err := admitRelease(m, rel, until(*at("2026-11-09T11:00:00Z")), false, virtualInputs{}, now)
@@ -64,27 +65,38 @@ func TestR_DEB_025_AdmitReleaseHoldsAMemberReleaseToItsValidUntil(t *testing.T) 
 	}
 }
 
-// R-DEB-025, Q-DEB-43: a release older than the Date the last build recorded for the same upstream is a rollback; the record counts for
-// the upstream it came from only, and a member without a record (new, or one that left and came back) has no floor.
+// R-DEB-025, Q-DEB-43: a release older than the Date the last build recorded for the address it was fetched from is a rollback; the record counts for
+// that address only, and a member without a record (new, or one that left and came back) has no floor.
 func TestAdmitReleaseRefusesARollbackOfTheRecordedDate(t *testing.T) {
 	now := *at("2026-11-09T12:00:00Z")
-	m := VirtualMember{Key: "debian", Name: "debian", URL: "https://deb.example/debian/"}
-	older := rows.Release{ReleaseDate: at("2026-11-09T08:00:00Z")}
-	prev := virtualInputs{Members: map[string]memberRecord{"debian": {Identity: m.URL, Date: "2026-11-09T09:00:00Z"}}}
+	const address = "https://deb.example/debian/"
+	m := VirtualMember{Key: "debian", Name: "debian"}
+	older := rows.Release{Upstream: address, ReleaseDate: at("2026-11-09T08:00:00Z")}
+	prev := virtualInputs{Members: map[string]memberRecord{"debian": {Identity: address, Date: "2026-11-09T09:00:00Z"}}}
 
 	_, _, err := admitRelease(m, older, until(time.Time{}), false, prev, now)
 	var me *memberError
 	if !errors.As(err, &me) || me.reason != ReasonMemberRollback {
 		t.Fatalf("an older Date: %v", err)
 	}
-	same := rows.Release{ReleaseDate: at("2026-11-09T09:00:00Z")}
-	if rec, _, err := admitRelease(m, same, until(time.Time{}), false, prev, now); err != nil || rec.Date != "2026-11-09T09:00:00Z" || rec.Identity != m.URL {
+	same := rows.Release{Upstream: address, ReleaseDate: at("2026-11-09T09:00:00Z")}
+	if rec, _, err := admitRelease(m, same, until(time.Time{}), false, prev, now); err != nil || rec.Date != "2026-11-09T09:00:00Z" || rec.Identity != address {
 		t.Fatalf("the same Date: %+v %v", rec, err)
 	}
-	other := m
-	other.URL = "https://mirror.example/debian/"
-	if _, _, err := admitRelease(other, older, until(time.Time{}), false, prev, now); err != nil {
-		t.Fatalf("another upstream shares no floor with the record: %v", err)
+	// A release of another address, or of none, shares no floor with the record, and its own record holds the next one of its address.
+	for _, other := range []string{"https://mirror.example/debian/", ""} {
+		first := rows.Release{Upstream: other, ReleaseDate: older.ReleaseDate}
+		rec, _, err := admitRelease(m, first, until(time.Time{}), false, prev, now)
+		if err != nil || rec.Identity != other {
+			t.Fatalf("a release of %q beside the record of %s: %+v %v", other, address, rec, err)
+		}
+		if _, _, err := admitRelease(m, same, until(time.Time{}), false, virtualInputs{Members: map[string]memberRecord{"debian": rec}}, now); err != nil {
+			t.Fatalf("the address's release beside the record of %q: %v", other, err)
+		}
+	}
+	// The address is the one the stored row names.
+	if got := releaseOf(1, "dists/stable", q.DebRemoteReleasesRow{Upstream: address}).Upstream; got != address {
+		t.Errorf("the stored release names the address %q, want %q", got, address)
 	}
 	if _, _, err := admitRelease(m, older, until(time.Time{}), false, virtualInputs{}, now); err != nil {
 		t.Fatalf("no record, no floor: %v", err)
@@ -112,15 +124,16 @@ func TestR_DEB_014_TheIndexStateReadsTheDateOfEachRemoteMembersMergedRelease(t *
 // holds each to its own Date, not to the other's.
 func TestR_DEB_014_TwoMembersOfOneKeyKeepARecordEach(t *testing.T) {
 	now := *at("2026-11-20T12:00:00Z")
-	own := VirtualMember{ID: 1, Key: "debian", Name: "debian", Class: "remote", URL: "https://deb.example/debian/"}
-	central := VirtualMember{ID: 2, Key: "debian", Name: "upstream/debian", Class: "remote", URL: "https://deb.example/debian/"}
+	const address = "https://deb.example/debian/"
+	own := VirtualMember{ID: 1, Key: "debian", Name: "debian", Class: "remote"}
+	central := VirtualMember{ID: 2, Key: "debian", Name: "upstream/debian", Class: "remote"}
 	var curr virtualInputs
 	for _, c := range []struct {
 		m    VirtualMember
 		date string
 		sum  byte
 	}{{own, "2026-11-19T08:00:00Z", 1}, {central, "2026-11-05T08:00:00Z", 2}} {
-		rec, _, err := admitRelease(c.m, rows.Release{ReleaseDate: at(c.date), SHA256: [32]byte{c.sum}}, until(time.Time{}), false, virtualInputs{}, now)
+		rec, _, err := admitRelease(c.m, rows.Release{Upstream: address, ReleaseDate: at(c.date), SHA256: [32]byte{c.sum}}, until(time.Time{}), false, virtualInputs{}, now)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -139,11 +152,11 @@ func TestR_DEB_014_TwoMembersOfOneKeyKeepARecordEach(t *testing.T) {
 	if err := json.Unmarshal(raw, &prev); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := admitRelease(central, rows.Release{ReleaseDate: at("2026-11-06T08:00:00Z")}, until(time.Time{}), false, prev, now); err != nil {
+	if _, _, err := admitRelease(central, rows.Release{Upstream: address, ReleaseDate: at("2026-11-06T08:00:00Z")}, until(time.Time{}), false, prev, now); err != nil {
 		t.Errorf("upstream/debian's newer release is held to debian's Date: %v", err)
 	}
 	var me *memberError
-	_, _, err = admitRelease(own, rows.Release{ReleaseDate: at("2026-11-10T08:00:00Z")}, until(time.Time{}), false, prev, now)
+	_, _, err = admitRelease(own, rows.Release{Upstream: address, ReleaseDate: at("2026-11-10T08:00:00Z")}, until(time.Time{}), false, prev, now)
 	if !errors.As(err, &me) || me.reason != ReasonMemberRollback || me.member != "debian" {
 		t.Errorf("debian's older release: %v, want a rollback of debian", err)
 	}

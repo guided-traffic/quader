@@ -59,9 +59,7 @@ type VirtualMember struct {
 	// of one of the project upstream. The build keeps its records per member under it, so two members of one key are two records (H-727).
 	Name  string
 	Class string
-	// URL is remote.url of a remote member: its upstream identity (Q-DEB-43).
-	URL string
-	Ref items.RepoRef
+	Ref   items.RepoRef
 	// Delivery is a remote member's compiled delivery rules from the repository snapshot (remote-curation.md R-CUR-001, R-DEB-036): the
 	// merge leaves out the paragraphs whose binary package and version they refuse, and their fingerprint is an input of the suite's, so
 	// a change of the rules rebuilds the merge. Nil for a member that delivers everything, which costs the merge nothing.
@@ -129,7 +127,7 @@ func (in *virtualInputs) put(m VirtualMember, rec memberRecord) {
 }
 
 type memberRecord struct {
-	// Date is the Date of the release the build merged (Q-DEB-43); Identity the upstream it came from.
+	// Date is the Date of the release the build merged (Q-DEB-43); Identity the address it was fetched from.
 	Date       string `json:"date,omitempty"`
 	Identity   string `json:"identity,omitempty"`
 	Release    string `json:"release,omitempty"`
@@ -651,9 +649,9 @@ func refusedRelease(m VirtualMember, err error) error {
 }
 
 // admitRelease applies the rules of R-DEB-025 to the verified release a remote member holds: an expired one is not merged, nor one
-// older than the Date the last build recorded for the same upstream (Q-DEB-43). It returns the record of the release for the next build
+// older than the Date the last build recorded for the address the release was fetched from (Q-DEB-43, Q-DEB-45090). It returns the record of the release for the next build
 // and its Valid-Until, if it has one. A member that accepts releases past their Valid-Until hands none on, passed or not: its date would
-// expire the virtual repository's own Release (Q-DEB-23061). A record of another upstream (the member's url changed) is not compared, and
+// expire the virtual repository's own Release (Q-DEB-23061). A record of another address is not compared, and
 // one of a member that left is not carried over, because the next record holds the members of that build only.
 func admitRelease(m VirtualMember, rel rows.Release, parsed *release.Release, acceptExpired bool, prev virtualInputs, now time.Time) (memberRecord, *time.Time, error) {
 	var until *time.Time
@@ -663,10 +661,10 @@ func admitRelease(m VirtualMember, rel rows.Release, parsed *release.Release, ac
 	if !acceptExpired && !parsed.ValidUntil.IsZero() {
 		until = &parsed.ValidUntil
 	}
-	rec := memberRecord{Identity: m.URL, Release: hex.EncodeToString(rel.SHA256[:])}
+	rec := memberRecord{Identity: rel.Upstream, Release: hex.EncodeToString(rel.SHA256[:])}
 	if rel.ReleaseDate != nil {
 		rec.Date = rel.ReleaseDate.UTC().Format(time.RFC3339)
-		if old, ok := prev.record(m); ok && old.Identity == m.URL && old.Date != "" {
+		if old, ok := prev.record(m); ok && rel.Upstream != "" && old.Identity == rel.Upstream && old.Date != "" {
 			if recorded, perr := time.Parse(time.RFC3339, old.Date); perr == nil && rel.ReleaseDate.Before(recorded) {
 				return memberRecord{}, nil, &memberError{reason: ReasonMemberRollback, member: m.Name}
 			}

@@ -1600,13 +1600,14 @@ Priority: **P2** · Covers: PKG-DEB-023
     (R-DEB-020);
   - its `Valid-Until`, when it has one, has not passed (else `member_expired: <member>`), unless the member has
     `deb.acceptExpiredReleases` on (R-DEB-019);
-  - its `Date` is not older than the `Date` the previous generation merged for that member, recorded in `deb_suites.inputs`
-    (else `member_rollback: <member>`). The remote refuses such a release by its own floor (R-DEB-019), which
+  - its `Date` is not older than the `Date` the previous generation merged for that member, recorded in `deb_suites.inputs`, of the
+    address the release was fetched from
+    ([Q-DEB-45090](#q-deb-45090--a-rollback-floor-belongs-to-the-address-its-release-was-verified-from)) (else `member_rollback: <member>`). The remote refuses such a release by its own floor (R-DEB-019), which
     fails the build with the same reason where the remote holds no newer one. The recorded
-    `Date` of a member is dropped, in the transaction of the change, when the member's upstream identity changes (R-REPO-011: a
-    new `remote.url` is another archive) and when the member leaves the virtual repository (Q-DEB-43); taking a member out and
-    adding it back is therefore the deliberate, audited way to merge an older release the member has stored; the member's own floor stays. A reindex does not reset
-    it.
+    `Date` of a member counts only for a release of the same address: after a change of `remote.url` the first release of the new
+    address is compared with none (R-REPO-011: a new `remote.url` is another archive). A member that leaves the virtual repository is
+    not in the record of the next build (Q-DEB-43); taking a member out, building, and adding it back is therefore the deliberate,
+    audited way to merge an older release the member has stored; the member's own floor stays. A reindex does not reset the record.
   - Every build asks the remote engine for the release of the suite as a background request (R-DEB-026): the engine serves its stored
     copy while it is fresh and revalidates it when it is not, and it stores a newer document only when a current key verifies it
     (R-DEB-020). A newer release that no current key verifies is therefore not stored and the build keeps merging the last verified

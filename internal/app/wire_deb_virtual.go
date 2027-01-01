@@ -87,8 +87,7 @@ func (r debVirtualRepos) Virtual(ctx context.Context, id int64) (debdata.Virtual
 			ID: m.NumericID(), Key: m.Name.Key, Name: repository.MemberRef(repo.Name.Project, m.Name), Class: string(m.Class),
 			Ref: items.RepoRef{ID: m.NumericID(), Name: m.Name, Class: string(m.Class), Format: m.Format},
 		}
-		if rs, ok := m.Remote(); ok {
-			vm.URL = rs.URL
+		if _, ok := m.Remote(); ok {
 			// The merge drops the rows a remote member's delivery rules refuse (R-DEB-036, Q-CUR-9).
 			vm.Delivery = m.Delivery()
 		}

@@ -292,7 +292,7 @@ type Release struct {
 	VerifiedBy  string
 	StoredAt    time.Time
 	// Upstream is the address the document was fetched from, or whose upstream has no such suite; "" when the record names none. Set by the
-	// read of several directories (RemoteStore.Releases).
+	// reads of a directory's release (RemoteStore.Release, Releases).
 	Upstream string
 	// Stored is set by the reads of a directory's release (RemoteStore.Release, Releases) when the document's cache entry is stored: the cache
 	// cleanup removes the entry and keeps the record (storage.md R-STOR-045, Q-STOR-788), and

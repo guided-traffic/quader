@@ -98,7 +98,7 @@ func sum32(b []byte) (out [32]byte) {
 func releaseOf(repoID int64, dir string, r q.DebRemoteReleasesRow) rows.Release {
 	out := rows.Release{
 		RepoID: repoID, Dir: dir, Document: r.Document, SHA256: sum32(r.Sha256), ByHash: r.ByHash, VerifiedBy: r.VerifiedBy,
-		StoredAt: parseStamp(r.StoredAt), Stored: r.DocStored,
+		StoredAt: parseStamp(r.StoredAt), Upstream: r.Upstream, Stored: r.DocStored,
 	}
 	if r.HasDate {
 		t := parseStamp(r.ReleaseDate)
@@ -390,12 +390,10 @@ func (s remoteStore) Releases(ctx context.Context, repoID int64, dirs []string) 
 	}
 	out := make([]rows.Release, 0, len(list))
 	for _, r := range list {
-		rel := releaseOf(repoID, r.Dir, q.DebRemoteReleasesRow{
+		out = append(out, releaseOf(repoID, r.Dir, q.DebRemoteReleasesRow{
 			Document: r.Document, Sha256: r.Sha256, HasDate: r.HasDate, ReleaseDate: r.ReleaseDate, ByHash: r.ByHash, VerifiedBy: r.VerifiedBy,
-			StoredAt: r.StoredAt, DocStored: r.DocStored,
-		})
-		rel.Upstream = r.Upstream
-		out = append(out, rel)
+			StoredAt: r.StoredAt, Upstream: r.Upstream, DocStored: r.DocStored,
+		}))
 	}
 	return out, nil
 }
