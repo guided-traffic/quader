@@ -157,7 +157,9 @@ func searchKind(ctx context.Context, m *workmem.Meter, u discover.Upstream, t re
 	rows := 0
 	err = walkDoc(resp.Body, func(dec *json.Decoder) error {
 		return walkEntries(resp.Body, dec, func() error {
-			rows++
+			if rows++; rows > limit {
+				return nil // more than asked for: passed
+			}
 			var r searchHit
 			if err := decodeNext(dec, &r); err != nil {
 				return err

@@ -101,7 +101,9 @@ func (a remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discov
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
-	rows, err := searchRows(ctx, u, text)
+	m := readMeter(ctx)
+	defer m.Release()
+	rows, err := searchRows(ctx, m, u, text)
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
@@ -138,8 +140,8 @@ func (a remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discov
 	return page, nil
 }
 
-// searchRows reads the first page of the source's search API for text.
-func searchRows(ctx context.Context, u discover.Upstream, text string) ([]searchHit, error) {
+// searchRows reads the first page of the source's search API for text, its first searchWindow hits.
+func searchRows(ctx context.Context, m *workmem.Meter, u discover.Upstream, text string) ([]searchHit, error) {
 	target, err := searchURL(u.Base(), text)
 	if err != nil {
 		return nil, err
@@ -155,13 +157,10 @@ func searchRows(ctx context.Context, u discover.Upstream, text string) ([]search
 	default:
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The gem source's search answered "+strconv.Itoa(resp.Status)+".")
 	}
-	var rows []searchHit
-	if err := untrusted.UnmarshalJSON(resp.Body, untrusted.Limits{DocumentBytes: maxSearchBytes}, &rows); err != nil {
-		return nil, &discover.UnavailableError{
-			Reason: "The gem source's search answer is no answer of the RubyGems search API.", Hint: discover.SearchHintNoSearch, Shape: true,
-		}
-	}
-	return rows[:min(len(rows), searchWindow)], nil
+	rows, _, err := untrusted.ReadListing[searchHit](resp.Body, untrusted.Listing{First: searchWindow, Unusable: &discover.UnavailableError{
+		Reason: "The gem source's search answer is no answer of the RubyGems search API.", Hint: discover.SearchHintNoSearch, Shape: true,
+	}}, m)
+	return rows, err
 }
 
 // readSearchCursor reads a search's cursor: the start for none.

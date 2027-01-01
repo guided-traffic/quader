@@ -2,7 +2,6 @@ package cargo
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
@@ -13,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cargo/names"
 	"github.com/guided-traffic/quader/internal/formats/cargo/semver"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 	"github.com/guided-traffic/quader/internal/workmem"
@@ -76,6 +76,14 @@ func (remoteAdapter) CatalogueCaps(ctx context.Context, u discover.Upstream) (di
 // noAPISearch is why a registry whose api answers no search route offers none: the reason of the engine's refusal for the cache period.
 const noAPISearch = "The registry's web API answers no search."
 
+// foundCrate is a crate of a search answer, the members the catalogue reads.
+type foundCrate struct {
+	Name        string `json:"name"`
+	MaxVersion  string `json:"max_version"`
+	Description string `json:"description"`
+	Downloads   *int64 `json:"downloads"`
+}
+
 // Search implements [discover.Catalogue]: one page of the upstream's search, `<api>/api/v1/crates?q=&per_page=`, as Cargo asks it. The
 // web API's standard has no page parameter, so a later page asks for the hits up to its end and keeps those from its offset, within the
 // window of 100. A hit is named by its canonical name, the name rule's (R-CARGO-004); the lookup shows the upstream's spelling.
@@ -113,22 +121,20 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 		return discover.SearchPage{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
 			"The registry's search answered "+strconv.Itoa(resp.Status)+".")
 	}
-	var up struct {
-		Crates []struct {
-			Name        string `json:"name"`
-			MaxVersion  string `json:"max_version"`
-			Description string `json:"description"`
-			Downloads   *int64 `json:"downloads"`
-		} `json:"crates"`
-		Meta struct {
-			Total int `json:"total"`
-		} `json:"meta"`
+	var meta struct {
+		Total int `json:"total"`
 	}
-	if err := json.Unmarshal(resp.Body, &up); err != nil {
-		return discover.SearchPage{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The registry's search answer is no answer of Cargo's web API.")
+	m := readMeter(ctx)
+	defer m.Release()
+	crates, _, err := untrusted.ReadListing[foundCrate](resp.Body, untrusted.Listing{
+		List: "crates", First: perPage, Members: map[string]any{"meta": &meta},
+		Unusable: errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The registry's search answer is no answer of Cargo's web API."),
+	}, m)
+	if err != nil {
+		return discover.SearchPage{}, err
 	}
-	rows := up.Crates[min(offset, len(up.Crates)):min(perPage, len(up.Crates))]
-	page := discover.SearchPage{Total: max(up.Meta.Total, 0)}
+	rows := crates[min(offset, len(crates)):]
+	page := discover.SearchPage{Total: max(meta.Total, 0)}
 	for _, r := range rows {
 		if names.Valid(r.Name) != nil {
 			continue

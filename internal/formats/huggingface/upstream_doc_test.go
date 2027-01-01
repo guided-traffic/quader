@@ -295,7 +295,7 @@ func TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged(t *testing.T) {
 			_, _, err := remoteAdapter{}.VersionProbe(ctx, cat, testModel, keptCommit)
 			return err
 		}},
-		"the search": {n * hitCost, func(ctx context.Context) error {
+		"the search": {hitCost, func(ctx context.Context) error {
 			_, err := remoteAdapter{}.Search(ctx, search, discover.SearchQuery{Text: catalogueSearch, Limit: 2})
 			return err
 		}},

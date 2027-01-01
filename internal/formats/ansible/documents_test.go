@@ -278,7 +278,7 @@ func decodesJSON(fn *ast.FuncDecl) bool {
 		if s, ok := n.(*ast.SelectorExpr); ok {
 			from, _ := s.X.(*ast.Ident)
 			found = found || from != nil && (from.Name == "json" || from.Name == "untrusted") &&
-				slices.Contains([]string{"Unmarshal", "NewDecoder", "UnmarshalJSON", "DecodeJSON"}, s.Sel.Name)
+				slices.Contains([]string{"Unmarshal", "NewDecoder", "UnmarshalJSON", "DecodeJSON", "ReadListing"}, s.Sel.Name)
 		}
 		return !found
 	})

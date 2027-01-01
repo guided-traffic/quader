@@ -102,17 +102,21 @@ type searchCursor struct {
 	Listed bool   `json:"listed,omitempty"`
 }
 
-// searchAnswer is the body of a page of a Composer repository's search, the members Quader reads [V-live].
+// searchAnswer is a page of a Composer repository's search, the members Quader reads [V-live]: the results a search can still answer,
+// how many the page lists, the upstream's count and the address of its next page.
 type searchAnswer struct {
-	Results []struct {
-		Name        string          `json:"name"`
-		Description string          `json:"description"`
-		Downloads   *int64          `json:"downloads"`
-		Virtual     bool            `json:"virtual"`
-		Abandoned   json.RawMessage `json:"abandoned"`
-	} `json:"results"`
-	Total int    `json:"total"`
-	Next  string `json:"next"`
+	results []searchResult
+	listed  int
+	total   int
+	next    string
+}
+
+type searchResult struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	Downloads   *int64          `json:"downloads"`
+	Virtual     bool            `json:"virtual"`
+	Abandoned   json.RawMessage `json:"abandoned"`
 }
 
 // Search implements [discover.Catalogue]: one page of the upstream's search, `<search>` with %query% the text and %type% empty, as
@@ -158,13 +162,15 @@ func (a remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discov
 
 // searchPages fills page from the upstream's pages from cur on, until it holds limit hits, the upstream's pages end or the window does.
 func searchPages(ctx context.Context, u discover.Upstream, first *url.URL, cur searchCursor, page discover.SearchPage, limit int) (discover.SearchPage, error) {
+	m := newMeter(ctx)
+	defer m.Release()
 	for range maxSearchPages {
 		target, _ := url.Parse(cur.Page) // readSearchCursor parsed it
-		ans, err := searchPage(ctx, u, target)
+		ans, err := searchPage(ctx, m, u, target)
 		if err != nil {
 			return discover.SearchPage{}, err
 		}
-		rows := ans.Results[min(cur.Skip, len(ans.Results)):]
+		rows := ans.results[min(cur.Skip, len(ans.results)):]
 		taken := 0
 		for _, r := range rows {
 			if len(page.Hits) == limit || cur.Offset+taken >= searchWindow {
@@ -191,16 +197,16 @@ func searchPages(ctx context.Context, u discover.Upstream, first *url.URL, cur s
 		cur.Skip, cur.Offset = cur.Skip+taken, cur.Offset+taken
 		// The upstream's count, and the package the text names where its own hits have not named it so far (Drupal's search does not
 		// find drupal/token by that text).
-		page.Total = max(ans.Total, cur.Offset)
+		page.Total = max(ans.total, cur.Offset)
 		if cur.Pinned != "" && !cur.Listed {
 			page.Total++
 		}
-		next, more := nextPage(first, ans.Next)
+		next, more := nextPage(first, ans.next)
 		switch {
 		case cur.Offset >= searchWindow:
 			page.Done, page.Truncated = true, page.Total > searchWindow
 			return page, nil
-		case cur.Skip < len(ans.Results):
+		case cur.Skip < ans.listed:
 			// The page holds more than the call took: the next call goes on on it.
 		case !more:
 			page.Done = true
@@ -216,8 +222,8 @@ func searchPages(ctx context.Context, u discover.Upstream, first *url.URL, cur s
 	return page, nil
 }
 
-// searchPage reads one page of the upstream's search.
-func searchPage(ctx context.Context, u discover.Upstream, target *url.URL) (*searchAnswer, error) {
+// searchPage reads one page of the upstream's search: its first searchWindow results, behind which no search goes.
+func searchPage(ctx context.Context, m *workmem.Meter, u discover.Upstream, target *url.URL) (*searchAnswer, error) {
 	resp, err := u.Get(ctx, target, "application/json", maxSearchBytes)
 	if e, ok := errs.As(err); ok && e.Code == errs.CodeForeignHostDenied {
 		// The search is on a host the remote may not reach: an upstream without a preset whose search is elsewhere.
@@ -234,11 +240,15 @@ func searchPage(ctx context.Context, u discover.Upstream, target *url.URL) (*sea
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's search answered "+strconv.Itoa(resp.Status)+".")
 	}
 	var ans searchAnswer
-	if err := untrusted.UnmarshalJSON(resp.Body, untrusted.Limits{DocumentBytes: maxSearchBytes}, &ans); err != nil {
-		return nil, &discover.UnavailableError{
+	ans.results, ans.listed, err = untrusted.ReadListing[searchResult](resp.Body, untrusted.Listing{
+		List: "results", First: searchWindow, Members: map[string]any{"total": &ans.total, "next": &ans.next},
+		Unusable: &discover.UnavailableError{
 			Reason: "The upstream's search answer is no answer of a Composer repository's search.",
 			Hint:   discover.SearchHintNoSearch, Shape: true,
-		}
+		},
+	}, m)
+	if err != nil {
+		return nil, err
 	}
 	return &ans, nil
 }

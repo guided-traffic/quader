@@ -8484,7 +8484,7 @@ Priority: **MVP** · Covers: quader-only
   (Q-ARCH-1386, [formats/conan.md](formats/conan.md) R-CONAN-012); `ZipReader.OpenEntry` streams one entry for
   such a reader; `ZipReader.CheckEntry` reports the bounds of one entry, its declared size and ratio, without
   reading it, for a pass that rejects an entry instead of the archive, [vulnerability-scanning.md](vulnerability-scanning.md)
-  Q-VULN-116), `WalkText`, `WalkArray`, `WalkObject` and `SkipValue` (the parts of a document one at a time). A bound that is crossed answers `413`; a structure the
+  Q-VULN-116), `WalkText`, `WalkArray`, `WalkObject` and `SkipValue` (the parts of a document one at a time), `ReadListing` (the first entries of an answer's list). A bound that is crossed answers `413`; a structure the
   helpers refuse answers `422`. A format maps both to the codes of its own protocol.
 - The central directory of a zip that Quader scans and bounds is the one the standard library then reads. An archive is refused from its
   end, before a central header is read, when

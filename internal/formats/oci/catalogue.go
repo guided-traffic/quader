@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/oci/tagorder"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The upstream catalogue of an OCI remote (remote-curation.md R-CUR-007, formats/oci.md R-OCI-038). The distribution specification has no
@@ -116,19 +117,27 @@ func getJSON(ctx context.Context, u discover.Upstream, target *url.URL, into any
 
 // getJSONAnswer is getJSON with the whole answer, whose body a 404 may still tell something by (GitLab's "404 Project Not Found").
 func getJSONAnswer(ctx context.Context, u discover.Upstream, target *url.URL, into any) (found bool, resp *discover.Response, err error) {
-	resp, err = u.Get(ctx, target, "application/json", 0)
-	if err != nil {
-		return false, nil, err
-	}
-	switch {
-	case resp.Status == http.StatusNotFound:
-		return false, resp, nil
-	case resp.Status != http.StatusOK:
-		return false, resp, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, fmt.Sprintf("The registry's API answered %d.", resp.Status))
+	found, resp, err = getAnswer(ctx, u, target)
+	if err != nil || !found {
+		return false, resp, err
 	}
 	lim := untrusted.DefaultLimits().Tighten(untrusted.Limits{DocumentBytes: int64(len(resp.Body)) + 1})
 	if err := untrusted.UnmarshalJSON(resp.Body, lim, into); err != nil {
 		return false, resp, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The registry's API answer is not the expected JSON.")
+	}
+	return true, resp, nil
+}
+
+// getAnswer asks an operator's API through the catalogue's upstream; found is false for a 404.
+func getAnswer(ctx context.Context, u discover.Upstream, target *url.URL) (found bool, resp *discover.Response, err error) {
+	resp, err = u.Get(ctx, target, "application/json", 0)
+	switch {
+	case err != nil:
+		return false, nil, err
+	case resp.Status == http.StatusNotFound:
+		return false, resp, nil
+	case resp.Status != http.StatusOK:
+		return false, resp, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, fmt.Sprintf("The registry's API answered %d.", resp.Status))
 	}
 	return true, resp, nil
 }
@@ -144,6 +153,23 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 	return discover.SearchPage{}, discover.ErrNotOffered
 }
 
+// hubResult is a repository of Docker Hub's search, quayResult one of Quay's.
+type (
+	hubResult struct {
+		RepoName         string `json:"repo_name"`
+		ShortDescription string `json:"short_description"`
+		IsOfficial       bool   `json:"is_official"`
+	}
+	quayResult struct {
+		Kind        string `json:"kind"`
+		Name        string `json:"name"`
+		Description string `json:"description"`
+		Namespace   struct {
+			Name string `json:"name"`
+		} `json:"namespace"`
+	}
+)
+
 // hubSearch reads Docker Hub's repository search, `GET /v2/search/repositories/` on the Hub API. An answer that is not a page of the
 // expected shape turns the search off for the cache period (R-CUR-008).
 func hubSearch(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
@@ -156,23 +182,28 @@ func hubSearch(ctx context.Context, u discover.Upstream, q discover.SearchQuery)
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
-	var a struct {
-		Count   *int    `json:"count"`
-		Next    *string `json:"next"`
-		Results *[]struct {
-			RepoName         string `json:"repo_name"`
-			ShortDescription string `json:"short_description"`
-			IsOfficial       bool   `json:"is_official"`
-		} `json:"results"`
+	noPage := &discover.UnavailableError{Reason: hubShape, Hint: discover.SearchHintDockerHubUnavailable, Shape: true}
+	if resp.Status != http.StatusOK {
+		return discover.SearchPage{}, noPage
 	}
-	if resp.Status != http.StatusOK || json.Unmarshal(resp.Body, &a) != nil || a.Results == nil {
-		return discover.SearchPage{}, &discover.UnavailableError{Reason: hubShape, Hint: discover.SearchHintDockerHubUnavailable, Shape: true}
+	var count *int
+	var next *string
+	m := workmem.NewMeter(ctx, untrusted.ListingStep)
+	defer m.Release()
+	results, listed, err := untrusted.ReadListing[hubResult](resp.Body, untrusted.Listing{
+		List: "results", First: limit, Members: map[string]any{"count": &count, "next": &next}, Unusable: noPage,
+	}, m)
+	if err != nil {
+		return discover.SearchPage{}, err
+	}
+	if listed < 0 {
+		return discover.SearchPage{}, noPage
 	}
 	out := discover.SearchPage{Total: -1}
-	if a.Count != nil {
-		out.Total = *a.Count
+	if count != nil {
+		out.Total = *count
 	}
-	for _, r := range *a.Results {
+	for _, r := range results {
 		name := hubName(r.RepoName)
 		if !validName(name) {
 			continue
@@ -183,7 +214,7 @@ func hubSearch(ctx context.Context, u discover.Upstream, q discover.SearchQuery)
 		}
 		out.Hits = append(out.Hits, h)
 	}
-	if a.Next == nil || *a.Next == "" || len(*a.Results) == 0 {
+	if next == nil || *next == "" || listed == 0 {
 		out.Done = true
 	} else {
 		out.Cursor = discover.OffsetCursor(page + 1)
@@ -261,36 +292,34 @@ func quaySearch(ctx context.Context, u discover.Upstream, q discover.SearchQuery
 	offset := discover.Offset(q.Cursor)
 	page, skip := offset/quayFindPage+1, offset%quayFindPage
 	target := originURL(u.Base(), "/api/v1/find/repositories", url.Values{"query": {strings.TrimSpace(q.Text)}, "page": {strconv.Itoa(page)}})
-	var a struct {
-		Results []struct {
-			Kind        string `json:"kind"`
-			Name        string `json:"name"`
-			Description string `json:"description"`
-			Namespace   struct {
-				Name string `json:"name"`
-			} `json:"namespace"`
-		} `json:"results"`
-		HasAdditional bool `json:"has_additional"`
+	found, resp, err := getAnswer(ctx, u, target)
+	if err != nil {
+		return discover.SearchPage{}, err
 	}
-	if _, _, err := getJSON(ctx, u, target, &a); err != nil {
+	if !found {
+		return discover.SearchPage{Total: -1, Done: true}, nil
+	}
+	var more bool
+	m := workmem.NewMeter(ctx, untrusted.ListingStep)
+	defer m.Release()
+	rows, listed, err := untrusted.ReadListing[quayResult](resp.Body, untrusted.Listing{
+		List: "results", First: skip + limit, Members: map[string]any{"has_additional": &more},
+		Unusable: errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The registry's API answer is not the expected JSON."),
+	}, m)
+	if err != nil {
 		return discover.SearchPage{}, err
 	}
 	out := discover.SearchPage{Total: -1}
-	rows := a.Results
-	if skip > len(rows) {
-		skip = len(rows)
-	}
-	rows = rows[skip:]
-	taken := min(len(rows), limit)
-	for _, r := range rows[:taken] {
+	rows = rows[min(skip, len(rows)):]
+	for _, r := range rows {
 		name := strings.ToLower(r.Namespace.Name + "/" + r.Name)
 		if r.Kind != "" && r.Kind != "repository" || !validName(name) {
 			continue
 		}
 		out.Hits = append(out.Hits, discover.Hit{Name: name, Description: r.Description})
 	}
-	next := offset + taken
-	if taken == len(rows) && !a.HasAdditional {
+	next := offset + len(rows)
+	if skip+len(rows) >= listed && !more {
 		out.Done = true
 	} else {
 		out.Cursor = discover.OffsetCursor(next)

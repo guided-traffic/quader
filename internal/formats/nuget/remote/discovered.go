@@ -66,6 +66,32 @@ func SearchIDs(doc []byte, max int64, hits int, m *workmem.Meter) (ids []string,
 	return ids, total, err
 }
 
+// SearchHit is a hit of the search resource as the catalogue shows it. Tags is a list of texts, or one text that separates them by spaces;
+// Deprecation is there for a deprecated package.
+type SearchHit struct {
+	ID             string          `json:"id"`
+	Version        string          `json:"version"`
+	Description    string          `json:"description"`
+	Verified       bool            `json:"verified"`
+	Tags           json.RawMessage `json:"tags"`
+	TotalDownloads *int64          `json:"totalDownloads"`
+	Deprecation    *struct{}       `json:"deprecation"`
+}
+
+// SearchHits returns the first hits of a search answer, in its order, how many it lists and the number of hits it reports. What an answer
+// lists beyond those is passed (Q-NUGET-66300).
+func SearchHits(doc []byte, max int64, hits int, m *workmem.Meter) (found []SearchHit, listed, total int, err error) {
+	plain, err := decode(doc, max, m)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	found, listed, err = untrusted.ReadListing[SearchHit](plain, untrusted.Listing{List: "data", First: hits, Members: map[string]any{"totalHits": &total}}, m)
+	if err != nil {
+		return nil, 0, 0, refused(err, "The upstream's search answer is not a search result", invalid)
+	}
+	return found, listed, total, nil
+}
+
 // readEntries walks the members of an upstream's document; isNot is what the document is not when it cannot be read.
 func readEntries(doc []byte, max int64, m *workmem.Meter, isNot string, fn func(r *docReader, key string) error) error {
 	plain, err := decode(doc, max, m)

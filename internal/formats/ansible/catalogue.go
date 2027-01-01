@@ -13,8 +13,10 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection"
 	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The upstream catalogue of an Ansible Galaxy remote (remote-curation.md R-CUR-007, formats/ansible.md R-ANS-047): the keyword search of
@@ -83,6 +85,19 @@ func pageLimit(limit, bound int) int {
 	return limit
 }
 
+// foundVersion is a collection's version of the keyword search, the members the catalogue reads.
+type foundVersion struct {
+	CollectionVersion struct {
+		Namespace   string     `json:"namespace"`
+		Name        string     `json:"name"`
+		Version     string     `json:"version"`
+		Description string     `json:"description"`
+		Tags        []namedTag `json:"tags"`
+	} `json:"collection_version"`
+	IsDeprecated bool  `json:"is_deprecated"`
+	IsSigned     *bool `json:"is_signed"`
+}
+
 // Search implements [discover.Catalogue]: one page of the keyword search over the highest version of each collection.
 func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
 	limit := pageLimit(q.Limit, discover.MaxSearchHits)
@@ -100,19 +115,13 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 	if !found {
 		return discover.SearchPage{}, &discover.UnavailableError{Reason: noGalaxySearch, Hint: discover.SearchHintGalaxyNoSearch}
 	}
-	var rows []struct {
-		CollectionVersion struct {
-			Namespace   string     `json:"namespace"`
-			Name        string     `json:"name"`
-			Version     string     `json:"version"`
-			Description string     `json:"description"`
-			Tags        []namedTag `json:"tags"`
-		} `json:"collection_version"`
-		IsDeprecated bool  `json:"is_deprecated"`
-		IsSigned     *bool `json:"is_signed"`
-	}
-	if err := json.Unmarshal(p.Data, &rows); err != nil {
-		return discover.SearchPage{}, invalidDocument("its keyword search", "the data is not a list of collection versions")
+	m := workmem.NewMeter(ctx, untrusted.ListingStep)
+	defer m.Release()
+	rows, _, err := untrusted.ReadListing[foundVersion](p.Data, untrusted.Listing{
+		First: limit, Unusable: invalidDocument("its keyword search", "the data is not a list of collection versions"),
+	}, m)
+	if err != nil {
+		return discover.SearchPage{}, err
 	}
 	out := discover.SearchPage{Total: p.Meta.Count}
 	for _, r := range rows {

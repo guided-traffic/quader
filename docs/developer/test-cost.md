@@ -14531,8 +14531,11 @@ Measured [V].
 | Unit, the same | `TestR_REPO_051_AListingOfAFeedThatAnswersEverythingAtOnce` | 0.01 s, 0.14 s under the race detector | 1,001 packages of 20 bytes, an answer a call | 0.1 s |
 | Unit, the same | `TestR_REPO_051_WhatAMirrorReadsOfAFeedIsCharged`, `TestR_REPO_051_AnUnreadableEntryOfAFeedEndsThePass` | under 0.01 s | documents of a few hundred bytes | none measurable |
 | Unit, `internal/formats/nuget/remote` | one list more in the three tests over every foreign list | under 0.1 s, 1.8 s under the race detector | 1,001 empty entries, and 1 MB of them | 1.8 s |
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_AListingTakesItsFirstEntries`, `TestR_ARCH_005_AListingIsChargedByTheEntry` | under 0.01 s, also under the race detector | documents of a few dozen bytes, one of 2 KB | none measurable |
+| Unit, each of the ten formats whose catalogue search asks its upstream with a JSON request | one test, `…ASearchTakesTheHitsItAskedFor` or `…ASearchReadsAPageWithinItsWindow` | under 0.01 s each, also under the race detector | 2 to 101 entries, at most 5 KB | none measurable |
 
-With 25 formats the same: NuGet's packages alone.
+With 25 formats: a format whose catalogue searches its upstream adds the one test of under 0.01 s; the others are NuGet's and the shared
+reader's alone.
 
 ## 954. What the arrays of a joblib file add to the model check's tests (SRF-JOBLIBFOREST-1, 2027-01-01)
 

@@ -79,12 +79,9 @@ type searchCursor struct {
 	Pinned string `json:"pinned,omitempty"`
 }
 
-// searchAnswer is an answer of api/search, the members Quader reads [V-live]: the names of the page and the address of the next.
-type searchAnswer struct {
-	Packages []struct {
-		Package string `json:"package"`
-	} `json:"packages"`
-	Next string `json:"next"`
+// foundPackage is a package of an answer of api/search [V-live].
+type foundPackage struct {
+	Package string `json:"package"`
 }
 
 // Search implements [discover.Catalogue]: the first page of the upstream's api/search, answered limit hits a call. A text that is a
@@ -100,7 +97,9 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
-	found, more, err := searchNames(ctx, u, text)
+	m := readMeter(ctx)
+	defer m.Release()
+	found, more, err := searchNames(ctx, m, u, text)
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
@@ -136,9 +135,9 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 	return page, nil
 }
 
-// searchNames reads the first page of the upstream's search for text: its package names, each once, at most searchWindow, and whether
-// the upstream names a next page.
-func searchNames(ctx context.Context, u discover.Upstream, text string) (found []string, more bool, err error) {
+// searchNames reads the first page of the upstream's search for text: the names of its first searchWindow packages, each once, and
+// whether there are more: on the page behind those, or on a next page the upstream names.
+func searchNames(ctx context.Context, m *workmem.Meter, u discover.Upstream, text string) (found []string, more bool, err error) {
 	target, err := searchURL(u.Base(), text)
 	if err != nil {
 		return nil, false, err
@@ -154,18 +153,25 @@ func searchNames(ctx context.Context, u discover.Upstream, text string) (found [
 	default:
 		return nil, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The pub repository's search answered "+strconv.Itoa(resp.Status)+".")
 	}
-	var in searchAnswer
-	if err := untrusted.UnmarshalJSON(resp.Body, untrusted.Limits{DocumentBytes: maxSearchBytes}, &in); err != nil || in.Packages == nil {
-		return nil, false, &discover.UnavailableError{
-			Reason: "The pub repository's answer at api/search is no answer of pub.dev's search.", Hint: discover.SearchHintNoSearch, Shape: true,
-		}
+	noAnswer := &discover.UnavailableError{
+		Reason: "The pub repository's answer at api/search is no answer of pub.dev's search.", Hint: discover.SearchHintNoSearch, Shape: true,
 	}
-	for _, p := range in.Packages {
-		if name := strings.TrimSpace(p.Package); validName(name) && !slices.Contains(found, name) && len(found) < searchWindow {
+	var next string
+	packages, listed, err := untrusted.ReadListing[foundPackage](resp.Body, untrusted.Listing{
+		List: "packages", First: searchWindow, Members: map[string]any{"next": &next}, Unusable: noAnswer,
+	}, m)
+	if err != nil {
+		return nil, false, err
+	}
+	if listed < 0 {
+		return nil, false, noAnswer
+	}
+	for _, p := range packages {
+		if name := strings.TrimSpace(p.Package); validName(name) && !slices.Contains(found, name) {
 			found = append(found, name)
 		}
 	}
-	return found, in.Next != "" || len(in.Packages) > searchWindow, nil
+	return found, next != "" || listed > searchWindow, nil
 }
 
 // readSearchCursor reads a search's cursor: the start for none.

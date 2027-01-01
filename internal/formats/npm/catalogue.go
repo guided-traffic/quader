@@ -16,7 +16,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/npm/name"
 	"github.com/guided-traffic/quader/internal/formats/npm/remote"
 	"github.com/guided-traffic/quader/internal/formats/npm/semver"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The upstream catalogue of an npm remote (remote-curation.md R-CUR-007, formats/npm.md R-NPM-049): the registry's search
@@ -53,22 +55,18 @@ func (remoteAdapter) CatalogueCaps(_ context.Context, u discover.Upstream) (disc
 	return caps, nil
 }
 
-// searchAnswer is the part of a `-/v1/search` answer the catalogue reads.
-type searchAnswer struct {
-	Objects []struct {
-		Package struct {
-			Name        string   `json:"name"`
-			Version     string   `json:"version"`
-			Description string   `json:"description"`
-			Date        string   `json:"date"`
-			Keywords    []string `json:"keywords"`
-		} `json:"package"`
-		Updated string `json:"updated"`
-		Flags   struct {
-			Insecure json.Number `json:"insecure"`
-		} `json:"flags"`
-	} `json:"objects"`
-	Total *int `json:"total"`
+// searchObject is an entry of the objects of a `-/v1/search` answer, the members the catalogue reads.
+type searchObject struct {
+	Package struct {
+		Name        string   `json:"name"`
+		Version     string   `json:"version"`
+		Description string   `json:"description"`
+		Date        string   `json:"date"`
+		Keywords    []string `json:"keywords"`
+	} `json:"package"`
+	Flags struct {
+		Insecure json.Number `json:"insecure"`
+	} `json:"flags"`
 }
 
 // Search implements [discover.Catalogue]: one page of the registry's search, from the cursor's offset; the window ends at 5,250 hits.
@@ -100,12 +98,18 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 	default:
 		return discover.SearchPage{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, fmt.Sprintf("The registry answered %d to the search.", res.Status))
 	}
-	var a searchAnswer
-	if err := json.Unmarshal(res.Body, &a); err != nil {
-		return discover.SearchPage{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The registry's search answer is not the expected JSON.")
+	var total *int
+	m := workmem.NewMeter(ctx, untrusted.ListingStep)
+	defer m.Release()
+	objects, _, err := untrusted.ReadListing[searchObject](res.Body, untrusted.Listing{
+		List: "objects", First: limit, Members: map[string]any{"total": &total},
+		Unusable: errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The registry's search answer is not the expected JSON."),
+	}, m)
+	if err != nil {
+		return discover.SearchPage{}, err
 	}
 	page := discover.SearchPage{Total: -1}
-	for _, o := range a.Objects {
+	for _, o := range objects {
 		n, err := name.Parse(o.Package.Name)
 		if err != nil {
 			continue
@@ -117,12 +121,12 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 		}
 		page.Hits = append(page.Hits, h)
 	}
-	next := from + len(a.Objects)
-	if a.Total != nil {
-		page.Total = *a.Total
+	next := from + len(objects)
+	if total != nil {
+		page.Total = *total
 	}
 	switch {
-	case len(a.Objects) < limit, a.Total != nil && next >= *a.Total:
+	case len(objects) < limit, total != nil && next >= *total:
 		page.Done = true
 	case next >= searchWindow:
 		page.Done, page.Truncated = true, true

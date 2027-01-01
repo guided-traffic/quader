@@ -865,7 +865,9 @@ Priority: **P1** · Covers: ART-044
   read whole, once for the call. A document is counted by the bytes cache where the cache keeps it, at most an eighth of
   `proxy.metadata_cache_bytes`, and charged to the call where it does not; one the cache drops while a call still reads it is counted by
   neither (Q-CUR-64). A call takes at most `proxy.catalogue.timeout` (20 s); a page holds at most 50 hits, 200 entries of a level or
-  100 versions; a text from the upstream (a description) is cut at 1,000 characters and shown as text, never as markup. Above a bound the
+  100 versions; a text from the upstream (a description) is cut at 1,000 characters and shown as text, never as markup. Of a search
+  answer with more hits than were asked for, those are taken and the others passed
+  ([Q-NUGET-66300](formats/nuget.md#q-nuget-66300--a-mirror-reads-a-catalog-within-200000-pages-and-5000-items-a-page-entry-by-entry)). Above a bound the
   call answers `502 catalogue_answer_too_large`; the detail names the bound that was crossed, and `proxy.catalogue.max_document_bytes` only
   where it was that one ([Q-CUR-27540](#q-cur-27540--a-call-of-the-catalogue-names-the-bound-that-was-crossed)), and the screen says it (R-CUR-018).
 - **What a search tells the upstream:** the query, from Quader's address, with the repository's credential where the upstream receives

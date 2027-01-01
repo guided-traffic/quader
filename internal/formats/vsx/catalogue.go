@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/vsx/version"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/vsx.md R-VSX-018): the search through the upstream's
@@ -86,7 +87,9 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
-	found, total, err := upstreamHits(ctx, u, text)
+	m := workmem.NewMeter(ctx, untrusted.ListingStep)
+	defer m.Release()
+	found, total, err := upstreamHits(ctx, m, u, text)
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
@@ -131,9 +134,9 @@ func searchURL(base *url.URL, text string) (*url.URL, error) {
 	return u, nil
 }
 
-// upstreamHits reads the first page of the upstream's search for text: its hits, each ID once, at most searchWindow, and the count the
+// upstreamHits reads the first page of the upstream's search for text: its first searchWindow hits, each ID once, and the count the
 // upstream names. A hit whose ID is none is left out.
-func upstreamHits(ctx context.Context, u discover.Upstream, text string) (found []discover.Hit, total int, err error) {
+func upstreamHits(ctx context.Context, m *workmem.Meter, u discover.Upstream, text string) (found []discover.Hit, total int, err error) {
 	target, err := searchURL(u.Base(), text)
 	if err != nil {
 		return nil, 0, err
@@ -149,23 +152,26 @@ func upstreamHits(ctx context.Context, u discover.Upstream, text string) (found 
 	default:
 		return nil, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The registry's search answered "+strconv.Itoa(resp.Status)+".")
 	}
-	var in struct {
-		TotalSize  int            `json:"totalSize"`
-		Extensions []catalogueHit `json:"extensions"`
+	noAnswer := &discover.UnavailableError{
+		Reason: "The registry's answer at api/-/search is no answer of Open VSX's search.", Hint: discover.SearchHintNoSearch, Shape: true,
 	}
-	if err := untrusted.UnmarshalJSON(resp.Body, untrusted.Limits{DocumentBytes: maxSearchBytes}, &in); err != nil || in.Extensions == nil {
-		return nil, 0, &discover.UnavailableError{
-			Reason: "The registry's answer at api/-/search is no answer of Open VSX's search.", Hint: discover.SearchHintNoSearch, Shape: true,
-		}
+	extensions, listed, err := untrusted.ReadListing[catalogueHit](resp.Body, untrusted.Listing{
+		List: "extensions", First: searchWindow, Members: map[string]any{"totalSize": &total}, Unusable: noAnswer,
+	}, m)
+	if err != nil {
+		return nil, 0, err
 	}
-	for _, h := range in.Extensions {
+	if listed < 0 {
+		return nil, 0, noAnswer
+	}
+	for _, h := range extensions {
 		e, ok := extensionOf(h.Namespace, h.Name)
-		if !ok || len(found) == searchWindow || slices.ContainsFunc(found, func(f discover.Hit) bool { return f.Name == e.id() }) {
+		if !ok || slices.ContainsFunc(found, func(f discover.Hit) bool { return f.Name == e.id() }) {
 			continue
 		}
 		found = append(found, h.hit(e))
 	}
-	return found, max(in.TotalSize, len(found)), nil
+	return found, max(total, len(found)), nil
 }
 
 // hit is the catalogue's hit of a search's entry.

@@ -3080,6 +3080,7 @@ flowchart LR
   hives (paging over the delivered versions), the search and autocomplete of the protocol (forwarded results of R-NUGET-016 included,
   `totalHits` reduced by what was removed); an ID without a delivered version answers the refusal of R-CUR-004 at its version list and
   registration index, with the reason `outsideRange` where none of its versions lies in the range of its allow ([remote-curation.md](../remote-curation.md) R-CUR-026); the `.nupkg` and `.nuspec` of a refused version answer it.
+- **The answer of a search** is read hit by hit, at most the hits asked for, and charged to the memory guard (Q-NUGET-66300).
 - **The search guard** of R-NUGET-016 withholds a term that a blocking rule covers, and in mode `onlyAllowed` a term that no allowing rule
   covers ([remote-curation.md](../remote-curation.md) R-CUR-002).
 - **What `dotnet` shows:** `dotnet restore` resolves a floating or ranged reference within the delivered versions; a refused package
@@ -9210,7 +9211,8 @@ nobody. A virtual repository's merge reads its members' feeds (R-NUGET-047).
 ### Q-NUGET-66300 · A mirror reads a catalog within 200,000 pages and 5,000 items a page, entry by entry
 
 Status: **Decided by the development agent on 2027-01-01** (package SRF-NUGETMIRROR-1) — selected from the options below; it stands until
-the owner objects. **Built:** `CatalogIndex`, `CatalogPage` and `SearchIDs` of [discovered.go](../../../internal/formats/nuget/remote/discovered.go).
+the owner objects. **Built:** `CatalogIndex`, `CatalogPage`, `SearchIDs` and `SearchHits` of
+[discovered.go](../../../internal/formats/nuget/remote/discovered.go), `ReadListing` of [listing.go](../../../internal/formats/untrusted/listing.go).
 
 Context: a mirror that finds its IDs in the catalog or the search reads the index, its pages and the search's answers, each within 32 MiB
 (Q-NUGET-108).
@@ -9228,6 +9230,14 @@ A listing asks for 1,000 packages and takes what comes within the bound. An answ
 the same row as the first one is the whole listing of a feed that reads neither `take` nor `skip`: the rows from the cursor on are taken,
 and its last row ends the pass (`place` of [mirror_listing.go](../../../internal/formats/nuget/mirror_listing.go)). **Applied in the spec:**
 the section "Mirror discovery" (Methods, Bodies, Cursor), Q-NUGET-106.
+
+**The search of the upstream catalogue** (R-NUGET-035) reads its answer the same way: it takes the hits it asked for and passes what the
+answer lists beside them, so an answer longer than asked for is cut and not refused. Of a feed that answers all it has to every page it
+takes the page's part. Its charge is given back with the answer, and without room the call answers `503 server_busy`. The searches of the
+other formats that ask their upstream with a JSON request read it by the same function (Ansible, Cargo, Composer, npm, OCI, pub, RubyGems,
+VS Code extensions) or by their own walk (Hugging Face); one whose upstream takes no number of hits reads as many as its window. **Applied
+in the spec:** R-NUGET-035,
+[R-CUR-008](../remote-curation.md#r-cur-008--the-catalogues-calls-no-cache-fill-a-budget-of-their-own-short-caching-bounds).
 
 ## What this does not cover
 

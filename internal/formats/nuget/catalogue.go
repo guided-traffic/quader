@@ -53,6 +53,8 @@ func (remoteAdapter) CatalogueCaps(ctx context.Context, u discover.Upstream) (di
 }
 
 // Search implements [discover.Catalogue]: one page of the search resource from the cursor's offset; the window ends at a skip of 3,000.
+// Of an answer with more hits than were asked for it takes those, and the next page begins behind them, also where the upstream answers
+// all it has to every page.
 func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
 	d, err := feedDiscovery(ctx, u)
 	if err != nil {
@@ -80,29 +82,23 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
-	body, err := fetchResponse(resp, "search")
+	body, err := answered(resp, "search")
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
-	var res struct {
-		TotalHits int `json:"totalHits"`
-		Data      []struct {
-			ID             string          `json:"id"`
-			Version        string          `json:"version"`
-			Description    string          `json:"description"`
-			Verified       bool            `json:"verified"`
-			Tags           json.RawMessage `json:"tags"`
-			TotalDownloads *int64          `json:"totalDownloads"`
-			Deprecation    *struct {
-				Reasons []string `json:"reasons"`
-			} `json:"deprecation"`
-		} `json:"data"`
+	m := remote.NewMeter(ctx)
+	defer m.Release()
+	rows, listed, total, err := remote.SearchHits(body, maxDiscoveryBytes, skip+limit, m)
+	if err != nil {
+		return discover.SearchPage{}, err
 	}
-	if err := json.Unmarshal(body, &res); err != nil {
-		return discover.SearchPage{}, invalidDocument("The upstream's search answer is not a search result: " + err.Error())
+	if listed > limit && skip+listed > total {
+		// More than was asked for and than can follow skip: a feed of static files, which answers every package to every page.
+		rows = rows[min(skip, len(rows)):]
 	}
-	page := discover.SearchPage{Total: max(res.TotalHits, 0)}
-	for _, row := range res.Data {
+	rows = rows[:min(limit, len(rows))]
+	page := discover.SearchPage{Total: max(total, 0)}
+	for _, row := range rows {
 		id, ok := lowerID(row.ID)
 		if !ok {
 			continue
@@ -125,9 +121,9 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 		}
 		page.Hits = append(page.Hits, h)
 	}
-	next := skip + len(res.Data)
+	next := skip + len(rows)
 	switch {
-	case len(res.Data) < limit || next >= page.Total:
+	case len(rows) < limit || next >= page.Total:
 		page.Done = true
 	case next > catalogueSkipMax:
 		page.Done, page.Truncated = true, true
