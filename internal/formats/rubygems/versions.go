@@ -64,10 +64,10 @@ func listedGems(ctx context.Context, rq *formats.Request) ([]gemFiles, error) {
 	return kept, nil
 }
 
-// handleVersions is GET and HEAD of versions (R-GEMS-005): the header with the repository's creation time, then one line per gem the
-// caller may read in the byte order of the names: its listed files in RubyGems' order and the MD5 of its info as this caller is served
-// it. The MD5 kept with the gem is that of a caller who reads every file; for a caller who reads fewer, the info is rendered and summed.
-// A remote's is the upstream's (handleRemoteIndex).
+// handleVersions is GET and HEAD of versions (R-GEMS-005): the header with the repository's creation time, then the gems the
+// caller may read in the byte order of the names, each with a line, or several where its entries take more than a piece (linesOf): its
+// listed files in RubyGems' order and the MD5 of its info as this caller is served it. The MD5 kept with the gem is that of a caller who
+// reads every file; for a caller who reads fewer, the info is rendered and summed. A remote's is the upstream's (handleRemoteIndex).
 func (f *Format) handleVersions(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if builds(rq) {
 		return f.handleBuilt(ctx, rq, w, mediaText)
@@ -79,18 +79,27 @@ func (f *Format) handleVersions(ctx context.Context, rq *formats.Request, w http
 	if err != nil {
 		return err
 	}
-	doc := index.Versions{CreatedAt: rq.Repo.CreatedAt.UTC().Format(time.RFC3339)}
+	body, err := versionsDoc(rq.Repo.CreatedAt, gems, func(g gemFiles) (string, error) { return partialMD5(ctx, rq, g) })
+	if err != nil {
+		return err
+	}
+	return writeDoc(w, rq, mediaText, body, index.MD5(body))
+}
+
+// versionsDoc is the versions file of a local repository's gems; partial is the MD5 of the info of a gem the caller reads only some files of.
+func versionsDoc(createdAt time.Time, gems []gemFiles, partial func(gemFiles) (string, error)) ([]byte, error) {
+	doc := index.Versions{CreatedAt: createdAt.UTC().Format(time.RFC3339)}
 	for _, g := range gems {
 		md5 := g.md5
 		if !g.whole {
-			if md5, err = partialMD5(ctx, rq, g); err != nil {
-				return err
+			var err error
+			if md5, err = partial(g); err != nil {
+				return nil, err
 			}
 		}
-		doc.Lines = append(doc.Lines, index.VersionsLine{Name: g.name, Versions: entries(g.files), MD5: md5})
+		doc.Lines = append(doc.Lines, linesOf(index.VersionsLine{Name: g.name, Versions: entries(g.files), MD5: md5})...)
 	}
-	body := doc.Render()
-	return writeDoc(w, rq, mediaText, body, index.MD5(body))
+	return doc.Render(), nil
 }
 
 // entries are a gem's files as its versions line lists them: in RubyGems' order, a platform file as <version>-<platform>.

@@ -18,8 +18,8 @@ import (
 // (writeState) and reads it back at its next run (readServed); a request filters it (filteredBuild). Both read it through
 // walkState, which bounds no line: the bytes are Quader's own, and a line the writer may write is a line the reader takes.
 
-// linePieceBytes is how much text of version entries one line of a build holds, in its state and in its versions; a name with more takes
-// several lines (Q-GEMS-56). A line stays below what a Quader remote reads of an upstream's (index.MaxLineBytes). A variable so that a unit
+// linePieceBytes is how much text of version entries one line holds, in a build's state, in its versions and in a local's; a name with more
+// takes several lines (Q-GEMS-56). A line stays below what a Quader remote reads of an upstream's (index.MaxLineBytes). A variable so that a unit
 // test takes several pieces of a small name.
 var linePieceBytes = 256 << 10
 
@@ -57,7 +57,7 @@ func pieces(es []index.Entry) [][]index.Entry {
 	return append(out, es[start:])
 }
 
-// linesOf is a line of versions as the build writes it: several lines of the name where its entries take more than one piece, each with
+// linesOf is a line of versions as a build and a local write it: several lines of the name where its entries take more than one piece, each with
 // the name's MD5, which a client adds up as it does the lines of several builds.
 func linesOf(l index.VersionsLine) []index.VersionsLine {
 	ps := pieces(l.Versions)

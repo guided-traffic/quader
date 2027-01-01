@@ -15110,5 +15110,6 @@ runs (`darwin/arm64`) [V].
 | Unit, `internal/formats/cargo` | `TestR_CARGO_012_AYankWhoseLineWouldNotReadBackIsRefused` | under 0.01 s | two lines under 1 KB | none measurable |
 | Unit, `internal/formatdata/hex` | `TestR_HEX_004_TheLargestResourceRenderedIsRead` | under 0.01 s | 8 KB of zeros | none measurable |
 | Unit, `internal/formats/oci` | `TestR_OCI_016_APageOfReferrersIsReadByARemote` | under 0.01 s | four rows of 1 KB | none measurable |
+| Unit, `internal/formats/rubygems` | `TestR_GEMS_005_ALocalsVersionsLineIsReadByARemote` | under 0.01 s | a document under 1 KB | none measurable |
 
 With 25 formats the same: each bound is one format's own.

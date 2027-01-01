@@ -373,7 +373,8 @@ quaderapp 0.2.0 0a1b2c3d4e5f60718293a4b5c6d7e8f9
   the name, its unyanked versions in RubyGems' order joined by `,` (a file with a last part written `<version>-<last part>`), and the MD5
   of the gem's `info` as served. The MD5 is computed when the gem's info changes (a push, a yank, a delete, a restore) and kept with the
   gem's revision, so `versions` is rendered without rendering any `info`; for a caller who may read only some of a gem's files the MD5 is
-  that of the `info` this caller is served.
+  that of the `info` this caller is served. A gem whose entries take more than 256 KiB is written in several lines, each with the gem's
+  MD5, as a built index writes it (Q-GEMS-56): no line Quader writes is longer than a Quader reads.
 - **`info/<name>`**: `---`, then one line per file of an unyanked version in RubyGems' order, platform `ruby` first:
   `<version>[-<last part>] <dep>:<req>[&<req>],…|checksum:<sha256>[,ruby:<req>][,rubygems:<req>][,platform:<platform>],created_at:<RFC 3339 UTC>`.
   The dependencies are the runtime ones, by name; `ruby:` and `rubygems:` are left out when the requirement is `>= 0`; `created_at` is the
@@ -391,7 +392,8 @@ Acceptance criteria:
   `names` byte for byte; each MD5 of `versions` equals the MD5 of the `info` served; a push changes exactly its gem's line; a yank removes
   the version from both; `304` on `If-None-Match`; a `Range` header answered `200` with the whole body.
 - Integration (`rubygemslocal`): the line of a pushed content-addressable build holds its address, `ruby:`, `rubygems:` and `platform:`.
-- Unit: lines with `platform:` read and written back byte for byte.
+- Unit: lines with `platform:` read and written back byte for byte; a gem past a piece, by a lowered bound, in lines a remote reads, its
+  versions in order and its MD5 on each.
 
 ### R-GEMS-006 · The classic index: the specs files and the `.rz` of a version
 Priority: **P2** · Covers: PKG-GEMS-013, PKG-GEMS-014
@@ -2172,7 +2174,7 @@ path today.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Several lines per gem, cut at 256 KiB of entries, in the `state` and in the built `versions`; one reader of the state without a bound per line (chosen) | The writer writes nothing a reader refuses; a filtered request holds one piece, not a gem; several lines per gem are what an appended `versions` is made of | A filtered caller's lines before a gem's last carry the 32 zeros |
+| (a) Several lines per gem, cut at 256 KiB of entries, in the `state`, in the built `versions` and in a local's `versions`; one reader of the state without a bound per line (chosen) | The writer writes nothing a reader refuses; a filtered request holds one piece, not a gem; several lines per gem are what an appended `versions` is made of | A filtered caller's lines before a gem's last carry the 32 zeros |
 | (b) No bound in the reader, one line per gem | Two lines of code | A filtered request holds a whole gem, up to twice 64 MiB; a Quader remote that reads this repository drops the line |
 | (c) A bound of versions per gem; past it nobody serves the gem | Little memory | `sorbet-static` would leave the index of every virtual over rubygems.org in time |
 | (d) The run fails | Smallest | One gem of one upstream stops the index of the whole repository |
@@ -2181,7 +2183,7 @@ A filtered caller is sent the pieces as they are read. Whether a later piece los
 carries the 32 zeros of Q-GEMS-25, and the last the gem's MD5 only when nothing was left out: a client keeps the MD5 of a gem's last line
 [V-doc].
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-020.
+**Choice:** (a). **Applied in the spec:** R-GEMS-005, R-GEMS-020.
 
 ### Q-GEMS-57 · A build reads at most 5,000,000 version entries of one member's `versions`
 
