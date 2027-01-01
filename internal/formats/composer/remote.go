@@ -42,8 +42,9 @@ const (
 )
 
 // MaxDocumentBytes bounds an upstream document the remote holds in memory: Packagist's largest read was laravel/framework's, 1,032,331
-// bytes minified (R-COMPOSER-005).
-const MaxDocumentBytes = 32 << 20
+// bytes minified. It is the most every class renders (maxDocumentBytes), so a remote reads each document another Quader serves
+// (R-COMPOSER-005).
+const MaxDocumentBytes = 64 << 20
 
 // remoteFacts are the descriptor rows of the class remote (R-COMPOSER-001, R-COMPOSER-014 to R-COMPOSER-018).
 func remoteFacts(d *formats.Descriptor) {

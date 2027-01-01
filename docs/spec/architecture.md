@@ -8530,7 +8530,7 @@ Priority: **MVP** · Covers: quader-only
   [Q-ARCH-220150](#q-arch-220150--a-readers-count-bound-is-not-enforced-at-the-upload)). A writer is held to the reader's number where one
   upload or one file reaches it, where the reader would pass over it without a word, or where both sides bound the same thing:
   Cargo's index line ([formats/cargo.md](formats/cargo.md) R-CARGO-010), Conan's binary search ([formats/conan.md](formats/conan.md)
-  R-CONAN-006), Hex's registry resource ([formats/hex.md](formats/hex.md)
+  R-CONAN-006), Composer's document ([formats/composer.md](formats/composer.md) R-COMPOSER-005), Hex's registry resource ([formats/hex.md](formats/hex.md)
   R-HEX-004), OCI's page of referrers ([formats/oci.md](formats/oci.md) R-OCI-016), RubyGems' `versions` line
   ([formats/rubygems.md](formats/rubygems.md) R-GEMS-005). A reader's bound stands at least twice above the largest real document known.
 - These limits bind entries whose content is read into memory. A format MAY add a streaming pass

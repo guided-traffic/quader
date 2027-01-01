@@ -15127,3 +15127,11 @@ The bounds are lowered by the tests. Measured on the development machine beside 
 | Unit, `internal/formats/conan` | `TestR_CONAN_020_ASearchReadsReferencesUpToItsBound` | under 0.01 s | answers of four references | none measurable |
 | Unit, `internal/formats/conan` | `TestR_CONAN_020_AShadowingCheckPastTheBoundIsServedOrUndetermined` | 0.01 s | answers of a few references | none measurable |
 | Unit, `internal/formats/nuget` | `TestR_NUGET_035_ASearchOfAV2UpstreamTakesTheHitsItAskedFor` | under 0.01 s | a feed of five entries, 2 KB | none measurable |
+
+## 1007. What the bounds of a Composer document and the kept `packages.json` add (SRF-COMPOSERBOTHSIDES-1, 2027-01-01)
+
+The bound of an entry is lowered by the tests. Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/composer` | `TestR_COMPOSER_005_ADocumentIsNoLargerThanARemoteReads` | under 0.001 s | none | none measurable |

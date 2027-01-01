@@ -267,6 +267,7 @@ unit `TestR_COMPOSER_005_TheVersionsOfAListAreBoundedTogether`, `TestR_COMPOSER_
 
   | Of an upstream's document | Bound | Key | Largest read [V-live] |
   |---|---|---|---|
+  | its bytes | 64 MiB, the most a local, a remote and a virtual render | `upstream_document_bytes` | 1.03 MB (`laravel/framework`) |
   | its versions | 20,000, on an upload as well | `upstream_list_entries` | 2,588 (`aws/aws-sdk-php`) |
   | one entry, as read and as expanded | 1 MiB | `upstream_entry_bytes` | – |
   | the members of all entries as expanded | 1,000,000 | `upstream_document_values` | 50,803 (`aws/aws-sdk-php`) |
@@ -275,7 +276,8 @@ unit `TestR_COMPOSER_005_TheVersionsOfAListAreBoundedTogether`, `TestR_COMPOSER_
   A local's document is rendered row by row, one entry in memory at a time. A remote's and a virtual's hold the entries of the whole
   document, charged to the replica's memory guard before they are built (R-ARCH-005). The document Quader writes is at most 64 MiB in
   every class, refused past it with a sentence that names the package and the bound, and charged as it grows until it is sent
-  (Q-COMPOSER-28910). Without room the answer is `503 server_busy`.
+  (Q-COMPOSER-28910). Without room the answer is `503 server_busy`. A local does not sum its entries as expanded: a package whose versions
+  unfold to more than 64 MiB is served by the local and refused by a remote in front of it.
 
 Acceptance criteria:
 
@@ -283,7 +285,8 @@ Acceptance criteria:
   expand of a fixture turns back into the entries (vectors from its tests), the date rule on two replicas over one store
   (`TestR_COMPOSER_005_TwoReplicasDateADocumentAlike`: a change within the second is dated a second later, the same bytes keep their date),
   `304` at and after the date; a small minified document whose versions together pass the bound of
-  members or of text refused at the entry that passes it; each writer's document past 64 MiB refused with its sentence, and what it writes
+  members or of text refused at the entry that passes it; no class renders a document larger than a remote reads
+  (`TestR_COMPOSER_005_ADocumentIsNoLargerThanARemoteReads`); each writer's document past 64 MiB refused with its sentence, and what it writes
   charged, without room `503`.
 - Integration (`composerlocal`): an unknown name `404` for both documents; a held name with only tagged versions answers `~dev` with an
   empty list; `Accept-Encoding: gzip` answers gzip; `If-Modified-Since` of the answer's date `304`, after an upload `200` with a later date;

@@ -36,8 +36,8 @@ const docCacheControl = "no-cache"
 const renderVersion = 2
 
 // maxDocumentBytes bounds a rendered document, which the rendition cache keeps whole: a package of 20,000 versions with entries as large
-// as Packagist's largest fits many times (laravel/framework, 1,032,331 bytes minified, R-COMPOSER-005).
-const maxDocumentBytes = 64 << 20
+// as Packagist's largest fits many times (laravel/framework, 1,032,331 bytes minified, R-COMPOSER-005). It is the most a remote reads.
+const maxDocumentBytes = MaxDocumentBytes
 
 // MaxVersions is the most versions a package's document lists (R-COMPOSER-005): an upload of one more is refused.
 const MaxVersions = 20_000
