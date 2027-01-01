@@ -115,6 +115,15 @@
     ]
   },
   {
+    "en": ["repositories"],
+    "de": ["Repositories"]
+  },
+  {
+    "en": ["provenance", "provenance file", "provenance files"],
+    "de": ["Provenienz"],
+    "not": ["Provenance", "Provenance-Datei"]
+  },
+  {
     "en": ["storage quota", "storage quotas"],
     "de": ["Quota"],
     "not": ["Speicherkontingent", "Speicherkontingents", "Speicherkontingente", "Speicherkontingenten"]

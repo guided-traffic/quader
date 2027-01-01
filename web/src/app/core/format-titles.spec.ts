@@ -75,21 +75,21 @@ describe('R-UI-272 the titles that name a format', () => {
       for (const [name, [, de]] of Object.entries(BEFORE_NOUN)) {
         expect(titles(name), name).toEqual(
           AFTER_NOUN_IN_GERMAN.has(name)
-            ? [`Neues Repository für ${de}`, `Neues Repository-Set für ${de}`, `Einstellungen für ${de}`, `Repositorys für ${de}`]
-            : [`Neues ${de}-Repository`, `Neues ${de}-Repository-Set`, `${de}-Einstellungen`, `${de}-Repositorys`],
+            ? [`Neues Repository für ${de}`, `Neues Repository-Set für ${de}`, `Einstellungen für ${de}`, `Repositories für ${de}`]
+            : [`Neues ${de}-Repository`, `Neues ${de}-Repository-Set`, `${de}-Einstellungen`, `${de}-Repositories`],
         );
       }
       expect(titles('pub')).toEqual([
         'Neues Repository für Dart und Flutter (pub)',
         'Neues Repository-Set für Dart und Flutter (pub)',
         'Einstellungen für Dart und Flutter (pub)',
-        'Repositorys für Dart und Flutter (pub)',
+        'Repositories für Dart und Flutter (pub)',
       ]);
       expect(titles('generic')).toEqual([
         'Neues generisches Repository',
         'Neues generisches Repository-Set',
         'Einstellungen des generischen Repositorys',
-        'Generische Repositorys',
+        'Generische Repositories',
       ]);
     } finally {
       clearTranslations();

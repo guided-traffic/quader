@@ -37,7 +37,7 @@ found with a second word gets an entry there and its row here.
 | project (members; project policy, project service account) | Projekt (Mitglieder; Projekt-Richtlinie, Servicekonto des Projekts) |
 | project member, project role (Reader, Developer, Maintainer, Owner) | Projektmitglied, Projektrolle (Leser, Entwickler, Maintainer, Eigentümer) |
 | move (a repository to another project) | verschieben |
-| repository | Repository |
+| repository, repositories | Repository, Repositories (the genitive singular is "des Repositorys") |
 | property, property set | Eigenschaft, Eigenschaftsset |
 | a property's key, allowed value, "Set by Quader" | Schlüssel, zulässiger Wert, "Von Quader gesetzt" |
 | status | Status |

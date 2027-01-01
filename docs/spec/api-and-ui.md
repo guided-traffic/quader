@@ -15791,7 +15791,8 @@ Built (package P5): [pipeline-picker.ts](../../web/src/app/features/ci/pipeline-
 the button, the pick that replaces the condition and keeps its labels ([Q-UI-1697](#q-ui-1697--a-pick-replaces-the-condition-and-its-labels-stand-beside-the-ids))
 and the bounce through the connect flow ([Q-UI-1698](#q-ui-1698--the-connect-bounce-keeps-the-draft-and-opens-the-picker-again)); the issuer's
 **Pipeline picker** under **More settings** of [issuer-form.ts](../../web/src/app/features/ci/issuer-form.ts)
-([Q-UI-1699](#q-ui-1699--the-picker-connection-of-an-issuer-is-a-setting-under-more-settings)). The mapping list and **Reads as** show a
+([Q-UI-1699](#q-ui-1699--the-picker-connection-of-an-issuer-is-a-setting-under-more-settings)); a failed read of the provider
+connections stands above **More settings** with Retry (R-UI-216), and a stored connection keeps its name in the field. The mapping list and **Reads as** show a
 label beside its ID (`repository_id = 812734 (acme/app)`). Tests: [pipeline-picker.spec.ts](../../web/src/app/features/ci/pipeline-picker.spec.ts).
 Rendered ([ci-picker.ts](../../web/e2e/renders/ci-picker.ts)): `admin-ci-picker` (each step at GitHub and the filled condition),
 `admin-ci-picker-empty` (no match, a second page), `admin-ci-picker-errors` (GitHub's single sign-on), `admin-ci-picker-bounce` (an

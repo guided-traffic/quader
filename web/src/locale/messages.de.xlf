@@ -791,7 +791,7 @@
       </notes>
       <segment>
         <source>Generic repositories</source>
-        <target>Generische Repositorys</target>
+        <target>Generische Repositories</target>
       </segment>
     </unit>
     <unit id="guides.format.heading.words">
@@ -800,7 +800,7 @@
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="label"/> repositories</source>
-        <target>Repositorys für <ph id="0" equiv="format" disp="label"/></target>
+        <target>Repositories für <ph id="0" equiv="format" disp="label"/></target>
       </segment>
     </unit>
     <unit id="guides.format.heading">
@@ -809,7 +809,7 @@
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="formatModifier(name, label)"/> repositories</source>
-        <target><ph id="0" equiv="format" disp="formatModifier(name, label)"/>-Repositorys</target>
+        <target><ph id="0" equiv="format" disp="formatModifier(name, label)"/>-Repositories</target>
       </segment>
     </unit>
     <unit id="ns.description.project.words">
@@ -4318,7 +4318,7 @@
       </notes>
       <segment>
         <source> Ask about Quader: its public repositories, or how to set up a client for them. The assistant reads what is public and answers in the context of the page you are on. </source>
-        <target> Fragen Sie zu Quader: zu seinen öffentlichen Repositorys oder dazu, wie Sie einen Client für sie einrichten. Der Assistent liest, was öffentlich ist, und antwortet im Zusammenhang der Seite, auf der Sie sind. </target>
+        <target> Fragen Sie zu Quader: zu seinen öffentlichen Repositories oder dazu, wie Sie einen Client für sie einrichten. Der Assistent liest, was öffentlich ist, und antwortet im Zusammenhang der Seite, auf der Sie sind. </target>
       </segment>
     </unit>
     <unit id="agent.intro.visitor.sign-in">
@@ -4336,7 +4336,7 @@
       </notes>
       <segment>
         <source> Ask about Quader: your projects and repositories, or how to set up a client. The assistant reads what you may read, knows the page you are on, and can open views and fill in forms for you. It never saves: you check a form and save it yourself. </source>
-        <target> Fragen Sie zu Quader: zu Ihren Projekten und Repositorys oder dazu, wie Sie einen Client einrichten. Der Assistent liest, was Sie lesen dürfen, kennt die Seite, auf der Sie sind, und kann für Sie Ansichten öffnen und Formulare ausfüllen. Er speichert nie: Sie prüfen ein Formular und speichern es selbst. </target>
+        <target> Fragen Sie zu Quader: zu Ihren Projekten und Repositories oder dazu, wie Sie einen Client einrichten. Der Assistent liest, was Sie lesen dürfen, kennt die Seite, auf der Sie sind, und kann für Sie Ansichten öffnen und Formulare ausfüllen. Er speichert nie: Sie prüfen ein Formular und speichern es selbst. </target>
       </segment>
     </unit>
     <unit id="agent.left-out">
@@ -13627,7 +13627,7 @@
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> repositories</source>
-        <target><ph id="0" equiv="count" disp="count"/> Repositorys</target>
+        <target><ph id="0" equiv="count" disp="count"/> Repositories</target>
       </segment>
     </unit>
     <unit id="ci.view.repositories-and-job">
@@ -13699,7 +13699,7 @@
       </notes>
       <segment>
         <source> What the pipelines of every CI system may do: each mapping&apos;s policies, groups and inline grants resolved to the repositories they reach. </source>
-        <target> Was die Pipelines jedes CI-Systems dürfen: die Richtlinien, Gruppen und Inline-Berechtigungen jeder Zuordnung, aufgelöst auf die Repositorys, die sie erreichen. </target>
+        <target> Was die Pipelines jedes CI-Systems dürfen: die Richtlinien, Gruppen und Inline-Berechtigungen jeder Zuordnung, aufgelöst auf die Repositories, die sie erreichen. </target>
       </segment>
     </unit>
     <unit id="ci.view.tab.repositories">
@@ -13708,7 +13708,7 @@
       </notes>
       <segment>
         <source>Repositories</source>
-        <target>Repositorys</target>
+        <target>Repositories</target>
       </segment>
     </unit>
     <unit id="ci.reach.hint">
@@ -16779,7 +16779,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:73</note>
         <note category="location">src/app/features/ci/issuer-form.ts:137</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:457</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:461</note>
       </notes>
       <segment>
         <source>Available to projects</source>
@@ -16810,7 +16810,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:76</note>
         <note category="location">src/app/features/ci/issuer-form.ts:140</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:311,312</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:315,316</note>
       </notes>
       <segment>
         <source>Signing algorithms</source>
@@ -16821,7 +16821,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:77</note>
         <note category="location">src/app/features/ci/issuer-form.ts:141</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:450</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:454</note>
       </notes>
       <segment>
         <source>Public issuer</source>
@@ -16852,7 +16852,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:80</note>
         <note category="location">src/app/features/ci/issuer-form.ts:144</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:328</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:332</note>
       </notes>
       <segment>
         <source>Clock skew (seconds)</source>
@@ -16863,7 +16863,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:81</note>
         <note category="location">src/app/features/ci/issuer-form.ts:145</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:329</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:333</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
@@ -16874,7 +16874,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:82</note>
         <note category="location">src/app/features/ci/issuer-form.ts:146</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:308</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:312</note>
       </notes>
       <segment>
         <source>Discovery document</source>
@@ -16885,7 +16885,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:83</note>
         <note category="location">src/app/features/ci/issuer-form.ts:147</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:309</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:313</note>
       </notes>
       <segment>
         <source>Key set URL</source>
@@ -16896,7 +16896,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:84</note>
         <note category="location">src/app/features/ci/issuer-form.ts:148</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:332</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:336</note>
       </notes>
       <segment>
         <source>CA bundle</source>
@@ -16917,7 +16917,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:86</note>
         <note category="location">src/app/features/ci/issuer-form.ts:150</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:336,337</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:340,341</note>
       </notes>
       <segment>
         <source>Pipeline picker</source>
@@ -16927,7 +16927,7 @@
     <unit id="ci.form.single-use">
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:87</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:330,331</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:334,335</note>
       </notes>
       <segment>
         <source>Reject a second exchange of the same ID token</source>
@@ -16948,7 +16948,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:89</note>
         <note category="location">src/app/features/ci/issuer-form.ts:155</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:323</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:327</note>
       </notes>
       <segment>
         <source>Claim of a protected branch</source>
@@ -16959,7 +16959,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:90</note>
         <note category="location">src/app/features/ci/issuer-form.ts:156</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:324</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:328</note>
       </notes>
       <segment>
         <source>Claim of the repository ID</source>
@@ -16970,7 +16970,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:91</note>
         <note category="location">src/app/features/ci/issuer-form.ts:157</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:325</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:329</note>
       </notes>
       <segment>
         <source>Claim of the branch</source>
@@ -16981,7 +16981,7 @@
       <notes>
         <note category="location">src/app/features/ci/issuer-form.ts:92</note>
         <note category="location">src/app/features/ci/issuer-form.ts:158</note>
-        <note category="location">src/app/features/ci/issuer-form.ts:326</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:330</note>
       </notes>
       <segment>
         <source>Claim of the environment</source>
@@ -17108,7 +17108,7 @@
     </unit>
     <unit id="ci.form.advanced">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:302,303</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:306,307</note>
       </notes>
       <segment>
         <source>More settings</source>
@@ -17117,7 +17117,7 @@
     </unit>
     <unit id="ci.form.advanced-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:304,306</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:308,310</note>
       </notes>
       <segment>
         <source>Discovery, algorithms, claims, lifetimes and the connection to the issuer.</source>
@@ -17126,7 +17126,7 @@
     </unit>
     <unit id="ci.form.discovery-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:308,309</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:312,313</note>
       </notes>
       <segment>
         <source>Empty: the issuer URL followed by /.well-known/openid-configuration</source>
@@ -17135,7 +17135,7 @@
     </unit>
     <unit id="ci.form.jwks-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:309,310</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:313,314</note>
       </notes>
       <segment>
         <source>Empty: the jwks_uri of the discovery document</source>
@@ -17144,7 +17144,7 @@
     </unit>
     <unit id="ci.form.exclusive-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:319,320</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:323,324</note>
       </notes>
       <segment>
         <source>Accept only tokens whose audience is in the list above</source>
@@ -17153,7 +17153,7 @@
     </unit>
     <unit id="ci.form.tolerated-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:320</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:324</note>
       </notes>
       <segment>
         <source>Audiences beside this server&apos;s</source>
@@ -17162,7 +17162,7 @@
     </unit>
     <unit id="ci.form.tolerated-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:320,321</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:324,325</note>
       </notes>
       <segment>
         <source>One pattern per line. A token may name them beside this server&apos;s audience, never alone.</source>
@@ -17171,7 +17171,7 @@
     </unit>
     <unit id="ci.form.required-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:321</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:325</note>
       </notes>
       <segment>
         <source>Required claims</source>
@@ -17180,7 +17180,7 @@
     </unit>
     <unit id="ci.form.required-hint-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:321,322</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:325,326</note>
       </notes>
       <segment>
         <source>One per line.</source>
@@ -17189,7 +17189,7 @@
     </unit>
     <unit id="ci.form.skew-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:328,329</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:332,333</note>
       </notes>
       <segment>
         <source>0 to 300</source>
@@ -17198,7 +17198,7 @@
     </unit>
     <unit id="ci.form.max-ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:329,330</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:333,334</note>
       </notes>
       <segment>
         <source>Empty: only the global maximum applies</source>
@@ -17207,7 +17207,7 @@
     </unit>
     <unit id="ci.form.proxy-check">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:331,332</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:335,336</note>
       </notes>
       <segment>
         <source>Fetch discovery and keys through the outbound proxy</source>
@@ -17216,7 +17216,7 @@
     </unit>
     <unit id="ci.form.ca-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:332,333</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:336,337</note>
       </notes>
       <segment>
         <source>A reference such as file:/path or env:NAME, for an instance behind a private CA</source>
@@ -17225,7 +17225,7 @@
     </unit>
     <unit id="ci.form.validate">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:348,349</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:352,353</note>
       </notes>
       <segment>
         <source>Check the discovery document and the keys before saving</source>
@@ -17234,7 +17234,7 @@
     </unit>
     <unit id="ci.form.create">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:354,355</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:358,359</note>
       </notes>
       <segment>
         <source>Create issuer</source>
@@ -17243,7 +17243,7 @@
     </unit>
     <unit id="ci.form.save-changes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:356,358</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:360,362</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -17252,7 +17252,7 @@
     </unit>
     <unit id="ci.form.source.helm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:448</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:452</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -17261,7 +17261,7 @@
     </unit>
     <unit id="ci.form.source.helm-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:449</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:453</note>
       </notes>
       <segment>
         <source>Its settings are set in config.ci.issuers of the Helm configuration and changed there. Its mappings are managed here.</source>
@@ -17270,7 +17270,7 @@
     </unit>
     <unit id="ci.form.public-help-own">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:453</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:457</note>
       </notes>
       <segment>
         <source>On for a CI anyone can use, such as gitlab.com or github.com: its jobs read only what is public and what their mappings grant. Off only for your organization&apos;s own CI, such as an internal GitLab: its jobs also read what is internal, and a read-only mapping may match by path alone, so it also grants to a repository that takes over a freed path. Switching it on ends the tokens the issuer gave.</source>
@@ -17279,7 +17279,7 @@
     </unit>
     <unit id="ci.form.path-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:454</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:458</note>
       </notes>
       <segment>
         <source>One member of the claim path per line; one line for a top-level claim. Empty: the CI system has no such claim.</source>
@@ -17288,7 +17288,7 @@
     </unit>
     <unit id="ci.form.profiles-loading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:455</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:459</note>
       </notes>
       <segment>
         <source>Loading the CI systems…</source>
@@ -17297,7 +17297,7 @@
     </unit>
     <unit id="ci.form.available-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:458</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:462</note>
       </notes>
       <segment>
         <source>On, the Owners of every project can choose this issuer for the mappings of their project. Off, no project is offered it: the mappings projects already have on it are kept but give nothing, and the tokens they gave end at once.</source>
@@ -17306,7 +17306,7 @@
     </unit>
     <unit id="ci.yes">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:459</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:463</note>
         <note category="location">src/app/features/ci/project-ci.ts:83</note>
       </notes>
       <segment>
@@ -17316,7 +17316,7 @@
     </unit>
     <unit id="ci.no">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:460</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:464</note>
         <note category="location">src/app/features/ci/project-ci.ts:84</note>
       </notes>
       <segment>
@@ -17324,9 +17324,18 @@
         <target>nein</target>
       </segment>
     </unit>
+    <unit id="ci.form.connections-unread">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-form.ts:493</note>
+      </notes>
+      <segment>
+        <source>The provider connections could not be read, so the Pipeline picker under More settings cannot offer them.</source>
+        <target>Die Anbieterverbindungen konnten nicht gelesen werden, daher kann die Pipeline-Auswahl unter Weitere Einstellungen sie nicht anbieten.</target>
+      </segment>
+    </unit>
     <unit id="ci.form.browse-help">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:485</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:494</note>
       </notes>
       <segment>
         <source>The provider connection the mapping editor searches with for repositories and branches, so that nobody types their IDs. The default is the connection on the host that runs this CI system.</source>
@@ -17335,7 +17344,7 @@
     </unit>
     <unit id="ci.form.browse-none">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:506</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:517</note>
       </notes>
       <segment>
         <source>None: the condition is typed by hand</source>
@@ -17344,7 +17353,7 @@
     </unit>
     <unit id="ci.form.address-unread">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:530</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:541</note>
       </notes>
       <segment>
         <source>This server&apos;s address could not be read, so the audiences are not filled in.</source>
@@ -17353,7 +17362,7 @@
     </unit>
     <unit id="ci.form.audiences-hint-no-base">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:546</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:557</note>
       </notes>
       <segment>
         <source>One per line. This server has no base URL, so name the audiences.</source>
@@ -17362,7 +17371,7 @@
     </unit>
     <unit id="ci.form.audiences-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:548</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:559</note>
       </notes>
       <segment>
         <source>One per line. Empty: the base URL of this server and npm:host.</source>
@@ -17371,7 +17380,7 @@
     </unit>
     <unit id="ci.form.audiences-hint-lines">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:550</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:561</note>
       </notes>
       <segment>
         <source>One per line.</source>
@@ -17380,7 +17389,7 @@
     </unit>
     <unit id="ci.form.audiences-required-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:553</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:564</note>
       </notes>
       <segment>
         <source>One per line. For Entra, the client ID of Quader&apos;s app registration; its tokens never name this server&apos;s address.</source>
@@ -17389,7 +17398,7 @@
     </unit>
     <unit id="ci.form.recipe-other">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:559</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:570</note>
       </notes>
       <segment>
         <source>Another system: name its claims yourself</source>
@@ -17398,7 +17407,7 @@
     </unit>
     <unit id="ci.form.name-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:696</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:707</note>
       </notes>
       <segment>
         <source>Use two to 64 characters: lower-case letters, digits, dot, underscore or hyphen, starting with a letter or digit.</source>
@@ -17407,7 +17416,7 @@
     </unit>
     <unit id="ci.form.url-invalid">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:701</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:712</note>
       </notes>
       <segment>
         <source>The issuer URL must be an https URL.</source>
@@ -17416,7 +17425,7 @@
     </unit>
     <unit id="ci.form.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:963</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:969</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the issuer again.</source>
@@ -17425,7 +17434,7 @@
     </unit>
     <unit id="ci.form.created">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:1059</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:1065</note>
       </notes>
       <segment>
         <source>CI issuer created.</source>
@@ -17434,7 +17443,7 @@
     </unit>
     <unit id="ci.form.saved">
       <notes>
-        <note category="location">src/app/features/ci/issuer-form.ts:1083</note>
+        <note category="location">src/app/features/ci/issuer-form.ts:1089</note>
       </notes>
       <segment>
         <source>CI issuer saved.</source>
@@ -19441,7 +19450,7 @@
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {The repository of this pipeline} other {All <ph id="0" equiv="INTERPOLATION"/> repositories of this pipeline}}</source>
-        <target>{VAR_PLURAL, plural, =1 {Das Repository dieser Pipeline} other {Alle <ph id="0" equiv="INTERPOLATION"/> Repositorys dieser Pipeline}}</target>
+        <target>{VAR_PLURAL, plural, =1 {Das Repository dieser Pipeline} other {Alle <ph id="0" equiv="INTERPOLATION"/> Repositories dieser Pipeline}}</target>
       </segment>
     </unit>
     <unit id="ci.view.search">
@@ -19522,7 +19531,7 @@
       </notes>
       <segment>
         <source>What the mappings give together, through their policies, their groups and their inline grants, and on how many repositories.</source>
-        <target>Was die Zuordnungen zusammen geben, über ihre Richtlinien, ihre Gruppen und ihre Inline-Berechtigungen, und auf wie vielen Repositorys.</target>
+        <target>Was die Zuordnungen zusammen geben, über ihre Richtlinien, ihre Gruppen und ihre Inline-Berechtigungen, und auf wie vielen Repositories.</target>
       </segment>
     </unit>
     <unit id="ci.view.col.last">
@@ -21041,7 +21050,7 @@
       </notes>
       <segment>
         <source>Loading the repositories.</source>
-        <target>Die Repositorys werden geladen.</target>
+        <target>Die Repositories werden geladen.</target>
       </segment>
     </unit>
     <unit id="ci.reach.all-pipelines">
@@ -21069,7 +21078,7 @@
       </notes>
       <segment>
         <source>Filter repositories</source>
-        <target>Repositorys filtern</target>
+        <target>Repositories filtern</target>
       </segment>
     </unit>
     <unit id="ci.reach.caption">
@@ -21078,7 +21087,7 @@
       </notes>
       <segment>
         <source>Repositories and the pipelines that reach them</source>
-        <target>Repositorys und die Pipelines, die sie erreichen</target>
+        <target>Repositories und die Pipelines, die sie erreichen</target>
       </segment>
     </unit>
     <unit id="ci.reach.empty-none">
@@ -27164,7 +27173,7 @@
       </notes>
       <segment>
         <source>Loading the repositories.</source>
-        <target>Die Repositorys werden geladen.</target>
+        <target>Die Repositories werden geladen.</target>
       </segment>
     </unit>
     <unit id="guides.format.recommended">
@@ -27254,7 +27263,7 @@
       </notes>
       <segment>
         <source>A virtual repository: several repositories behind one address</source>
-        <target>Ein virtuelles Repository: mehrere Repositorys hinter einer Adresse</target>
+        <target>Ein virtuelles Repository: mehrere Repositories hinter einer Adresse</target>
       </segment>
     </unit>
     <unit id="guide.title.ansible.local.what">
@@ -32095,7 +32104,7 @@
       </notes>
       <segment>
         <source>How much the callers of this project&apos;s repositories may download.</source>
-        <target>Wie viel die Aufrufer der Repositorys dieses Projekts herunterladen dürfen.</target>
+        <target>Wie viel die Aufrufer der Repositories dieses Projekts herunterladen dürfen.</target>
       </segment>
     </unit>
     <unit id="limits.section.project-sentence">
@@ -32104,7 +32113,7 @@
       </notes>
       <segment>
         <source>Rules here apply to the project&apos;s repositories that have no rules of their own.</source>
-        <target>Regeln hier gelten für die Repositorys des Projekts, die keine eigenen Regeln haben.</target>
+        <target>Regeln hier gelten für die Repositories des Projekts, die keine eigenen Regeln haben.</target>
       </segment>
     </unit>
     <unit id="limits.section.maximum-given">
@@ -36908,7 +36917,7 @@
       </notes>
       <segment>
         <source>You manage who is in this policy. Its repositories and description are changed by the project&apos;s Owners.</source>
-        <target>Sie verwalten, wer in dieser Richtlinie steht. Ihre Repositorys und ihre Beschreibung ändern die Eigentümer des Projekts.</target>
+        <target>Sie verwalten, wer in dieser Richtlinie steht. Ihre Repositories und ihre Beschreibung ändern die Eigentümer des Projekts.</target>
       </segment>
     </unit>
     <unit id="policy.global">
@@ -40995,7 +41004,7 @@
       </notes>
       <segment>
         <source>Find a project and explore the repositories and packages it holds.</source>
-        <target>Finden Sie ein Projekt und erkunden Sie die Repositorys und Pakete, die es enthält.</target>
+        <target>Finden Sie ein Projekt und erkunden Sie die Repositories und Pakete, die es enthält.</target>
       </segment>
     </unit>
     <unit id="projects.search">
@@ -43659,7 +43668,7 @@
       </notes>
       <segment>
         <source>Loading the repositories you may copy to.</source>
-        <target>Die Repositorys, in die Sie kopieren dürfen, werden geladen.</target>
+        <target>Die Repositories, in die Sie kopieren dürfen, werden geladen.</target>
       </segment>
     </unit>
     <unit id="copy.folder">
@@ -44892,7 +44901,7 @@
       </notes>
       <segment>
         <source>The target holds a provenance file for this chart version already.</source>
-        <target>Das Ziel enthält für diese Chart-Version bereits eine Provenance-Datei.</target>
+        <target>Das Ziel enthält für diese Chart-Version bereits eine Provenienzdatei.</target>
       </segment>
     </unit>
     <unit id="copy.refusal.helm-provenance-unavailable">
@@ -44901,7 +44910,7 @@
       </notes>
       <segment>
         <source>Whether this chart is signed is not known: the source could not fetch its provenance file.</source>
-        <target>Es ist nicht bekannt, ob dieses Chart signiert ist: Die Quelle konnte seine Provenance-Datei nicht abrufen.</target>
+        <target>Es ist nicht bekannt, ob dieses Chart signiert ist: Die Quelle konnte seine Provenienzdatei nicht abrufen.</target>
       </segment>
     </unit>
     <unit id="copy.refusal.helm-version-exists">
@@ -45972,7 +45981,7 @@
       </notes>
       <segment>
         <source>The chart is published without its provenance file:</source>
-        <target>Das Chart ist ohne seine Provenance-Datei veröffentlicht:</target>
+        <target>Das Chart ist ohne seine Provenienzdatei veröffentlicht:</target>
       </segment>
     </unit>
     <unit id="helm.upload.completed-signed">
@@ -45981,7 +45990,7 @@
       </notes>
       <segment>
         <source>The chart is published with its provenance file:</source>
-        <target>Das Chart ist mit seiner Provenance-Datei veröffentlicht:</target>
+        <target>Das Chart ist mit seiner Provenienzdatei veröffentlicht:</target>
       </segment>
     </unit>
     <unit id="helm.upload.completed">
@@ -45999,7 +46008,7 @@
       </notes>
       <segment>
         <source>Choose another provenance file</source>
-        <target>Andere Provenance-Datei auswählen</target>
+        <target>Andere Provenienzdatei auswählen</target>
       </segment>
     </unit>
     <unit id="helm.upload.prov-hint">
@@ -46026,7 +46035,7 @@
       </notes>
       <segment>
         <source>Drop the chart archive here, with its provenance file if it has one, or</source>
-        <target>Archiv des Charts hierher ziehen, mit seiner Provenance-Datei, falls es eine hat, oder</target>
+        <target>Archiv des Charts hierher ziehen, mit seiner Provenienzdatei, falls es eine hat, oder</target>
       </segment>
     </unit>
     <unit id="helm.upload.choose">
@@ -46080,7 +46089,7 @@
       </notes>
       <segment>
         <source> Upload provenance file </source>
-        <target> Provenance-Datei hochladen </target>
+        <target> Provenienzdatei hochladen </target>
       </segment>
     </unit>
     <unit id="helm.upload.open">
@@ -46116,7 +46125,7 @@
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="r.name"/> <ph id="1" equiv="version" disp="r.version"/> is published without its provenance file.</source>
-        <target><ph id="0" equiv="name" disp="r.name"/> <ph id="1" equiv="version" disp="r.version"/> ist ohne seine Provenance-Datei veröffentlicht.</target>
+        <target><ph id="0" equiv="name" disp="r.name"/> <ph id="1" equiv="version" disp="r.version"/> ist ohne seine Provenienzdatei veröffentlicht.</target>
       </segment>
     </unit>
     <unit id="helm.upload.announce.completed">
@@ -46143,7 +46152,7 @@
       </notes>
       <segment>
         <source>The provenance file of <ph id="0" equiv="name" disp="chart.name"/> <ph id="1" equiv="version" disp="chart.version"/> is published.</source>
-        <target>Die Provenance-Datei von <ph id="0" equiv="name" disp="chart.name"/> <ph id="1" equiv="version" disp="chart.version"/> ist veröffentlicht.</target>
+        <target>Die Provenienzdatei von <ph id="0" equiv="name" disp="chart.name"/> <ph id="1" equiv="version" disp="chart.version"/> ist veröffentlicht.</target>
       </segment>
     </unit>
     <unit id="helm.upload.announce.prov-refused">
@@ -46152,7 +46161,7 @@
       </notes>
       <segment>
         <source>The provenance file was refused.</source>
-        <target>Die Provenance-Datei wurde abgelehnt.</target>
+        <target>Die Provenienzdatei wurde abgelehnt.</target>
       </segment>
     </unit>
     <unit id="hex.upload.title">
@@ -56810,7 +56819,7 @@
       </notes>
       <segment>
         <source>No member yet. Add the repositories this one serves from.</source>
-        <target>Noch kein Mitglied. Fügen Sie die Repositorys hinzu, aus denen dieses ausliefert.</target>
+        <target>Noch kein Mitglied. Fügen Sie die Repositories hinzu, aus denen dieses ausliefert.</target>
       </segment>
     </unit>
     <unit id="repo.create.advanced-hint-files">
@@ -56819,7 +56828,7 @@
       </notes>
       <segment>
         <source>Notes, access details, what the repository delivers and the settings of the format. The defaults suit most repositories.</source>
-        <target>Notizen, Zugriffsdetails, was das Repository ausliefert, und die Einstellungen des Formats. Die Voreinstellungen passen zu den meisten Repositorys.</target>
+        <target>Notizen, Zugriffsdetails, was das Repository ausliefert, und die Einstellungen des Formats. Die Voreinstellungen passen zu den meisten Repositories.</target>
       </segment>
     </unit>
     <unit id="repo.create.advanced-hint-remote">
@@ -56828,7 +56837,7 @@
       </notes>
       <segment>
         <source>Notes, access details, the mirror and the settings of the format. The defaults suit most repositories.</source>
-        <target>Notizen, Zugriffsdetails, der Mirror und die Einstellungen des Formats. Die Voreinstellungen passen zu den meisten Repositorys.</target>
+        <target>Notizen, Zugriffsdetails, der Mirror und die Einstellungen des Formats. Die Voreinstellungen passen zu den meisten Repositories.</target>
       </segment>
     </unit>
     <unit id="repo.create.advanced-hint">
@@ -56837,7 +56846,7 @@
       </notes>
       <segment>
         <source>Notes, paths and the settings of the format. The defaults suit most repositories.</source>
-        <target>Notizen, Pfade und die Einstellungen des Formats. Die Voreinstellungen passen zu den meisten Repositorys.</target>
+        <target>Notizen, Pfade und die Einstellungen des Formats. Die Voreinstellungen passen zu den meisten Repositories.</target>
       </segment>
     </unit>
     <unit id="repo.key.taken">
@@ -57225,7 +57234,7 @@
       </notes>
       <segment>
         <source>What the format does differently in this repository. The defaults suit most repositories.</source>
-        <target>Was das Format in diesem Repository anders macht. Die Voreinstellungen passen zu den meisten Repositorys.</target>
+        <target>Was das Format in diesem Repository anders macht. Die Voreinstellungen passen zu den meisten Repositories.</target>
       </segment>
     </unit>
     <unit id="repo.settings.notes-hint">
@@ -57941,7 +57950,7 @@
       </notes>
       <segment>
         <source>Clients can no longer download from it or publish to it, and virtual repositories skip it, until it is enabled again. Its content stays.</source>
-        <target>Clients können nicht mehr daraus herunterladen oder darin veröffentlichen, und virtuelle Repositorys überspringen es, bis es wieder aktiviert wird. Sein Inhalt bleibt.</target>
+        <target>Clients können nicht mehr daraus herunterladen oder darin veröffentlichen, und virtuelle Repositories überspringen es, bis es wieder aktiviert wird. Sein Inhalt bleibt.</target>
       </segment>
     </unit>
     <unit id="repo.enable.title">
@@ -58381,7 +58390,7 @@
       </notes>
       <segment>
         <source>A format without remote or virtual repositories opens the form of one repository.</source>
-        <target>Ein Format ohne Remote- oder virtuelle Repositorys öffnet das Formular eines einzelnen Repositorys.</target>
+        <target>Ein Format ohne Remote- oder virtuelle Repositories öffnet das Formular eines einzelnen Repositorys.</target>
       </segment>
     </unit>
     <unit id="repo.new.search">
@@ -58399,7 +58408,7 @@
       </notes>
       <segment>
         <source>This installation offers no format to create repositories of.</source>
-        <target>Diese Installation bietet kein Format an, in dem Repositorys angelegt werden können.</target>
+        <target>Diese Installation bietet kein Format an, in dem Repositories angelegt werden können.</target>
       </segment>
     </unit>
     <unit id="repo.new.none">
@@ -59100,7 +59109,7 @@
       </notes>
       <segment>
         <source>Quader writes these repositories itself, and its scanners read them.</source>
-        <target>Quader schreibt diese Repositorys selbst, und seine Scanner lesen sie.</target>
+        <target>Quader schreibt diese Repositories selbst, und seine Scanner lesen sie.</target>
       </segment>
     </unit>
     <unit id="repo.system.empty-filtered">
@@ -59511,7 +59520,7 @@
       </notes>
       <segment>
         <source>The virtual repositories in which the claim keeps the name for this repository.</source>
-        <target>Die virtuellen Repositorys, in denen der Claim den Namen für dieses Repository freihält.</target>
+        <target>Die virtuellen Repositories, in denen der Claim den Namen für dieses Repository freihält.</target>
       </segment>
     </unit>
     <unit id="repo.names.scope.members">
@@ -59655,7 +59664,7 @@
       </notes>
       <segment>
         <source>The three repositories start at this level.</source>
-        <target>Die drei Repositorys beginnen auf dieser Stufe.</target>
+        <target>Die drei Repositories beginnen auf dieser Stufe.</target>
       </segment>
     </unit>
     <unit id="repo.set.advanced-hint">
@@ -59664,7 +59673,7 @@
       </notes>
       <segment>
         <source>The keys of the three repositories. The suggested ones suit most sets.</source>
-        <target>Die Schlüssel der drei Repositorys. Die vorgeschlagenen passen zu den meisten Sets.</target>
+        <target>Die Schlüssel der drei Repositories. Die vorgeschlagenen passen zu den meisten Sets.</target>
       </segment>
     </unit>
     <unit id="repo.set.key-hint">
@@ -59691,7 +59700,7 @@
       </notes>
       <segment>
         <source>Repositories <ph id="0" equiv="local" disp="set.local.key"/>, <ph id="1" equiv="remote" disp="set.remote.key"/> and <ph id="2" equiv="virtual" disp="set.virtual.key"/> created.</source>
-        <target>Repositorys <ph id="0" equiv="local" disp="set.local.key"/>, <ph id="1" equiv="remote" disp="set.remote.key"/> und <ph id="2" equiv="virtual" disp="set.virtual.key"/> angelegt.</target>
+        <target>Repositories <ph id="0" equiv="local" disp="set.local.key"/>, <ph id="1" equiv="remote" disp="set.remote.key"/> und <ph id="2" equiv="virtual" disp="set.virtual.key"/> angelegt.</target>
       </segment>
     </unit>
     <unit id="repo.set.format">
@@ -59745,7 +59754,7 @@
       </notes>
       <segment>
         <source> apt checks the signature of this repository&apos;s index, not of a package. This setting is not available for Debian repositories. </source>
-        <target> apt prüft die Signatur des Index dieses Repositorys, nicht die eines Pakets. Diese Einstellung gibt es für Debian-Repositorys nicht. </target>
+        <target> apt prüft die Signatur des Index dieses Repositorys, nicht die eines Pakets. Diese Einstellung gibt es für Debian-Repositories nicht. </target>
       </segment>
     </unit>
     <unit id="repo.gate.checks-off">
@@ -62112,7 +62121,7 @@
       </notes>
       <segment>
         <source>The public key of an upstream that signs with one RSA key, as another Quader and most own Hex repositories do, pasted as PEM. With root keys set, those are used instead.</source>
-        <target>Der öffentliche Schlüssel eines Upstreams, der mit einem RSA-Schlüssel signiert, wie ein anderer Quader und die meisten eigenen Hex-Repositorys, als PEM eingefügt. Sind Root-Schlüssel gesetzt, werden stattdessen diese verwendet.</target>
+        <target>Der öffentliche Schlüssel eines Upstreams, der mit einem RSA-Schlüssel signiert, wie ein anderer Quader und die meisten eigenen Hex-Repositories, als PEM eingefügt. Sind Root-Schlüssel gesetzt, werden stattdessen diese verwendet.</target>
       </segment>
     </unit>
     <unit id="format-setting.hex.upstreamRepositoryName.title">
@@ -62427,7 +62436,7 @@
       </notes>
       <segment>
         <source>The keys of generic remote repositories of this project. A dependency on a tarball URL that one of them fetches is installed through it, so clients fetch it through Quader; any other URL stays as it is.</source>
-        <target>Die Schlüssel generischer Remote-Repositorys dieses Projekts. Eine Abhängigkeit auf eine Tarball-URL, die eines von ihnen abruft, wird darüber installiert, sodass Clients sie über Quader laden; jede andere URL bleibt, wie sie ist.</target>
+        <target>Die Schlüssel generischer Remote-Repositories dieses Projekts. Eine Abhängigkeit auf eine Tarball-URL, die eines von ihnen abruft, wird darüber installiert, sodass Clients sie über Quader laden; jede andere URL bleibt, wie sie ist.</target>
       </segment>
     </unit>
     <unit id="format-setting.npm.latestGuard.title">
@@ -62859,7 +62868,7 @@
       </notes>
       <segment>
         <source>The names, or the repositories that answer for them, changed since you were asked. Check them again.</source>
-        <target>Die Namen oder die Repositorys, die für sie antworten, haben sich geändert, seit Sie gefragt wurden. Prüfen Sie sie erneut.</target>
+        <target>Die Namen oder die Repositories, die für sie antworten, haben sich geändert, seit Sie gefragt wurden. Prüfen Sie sie erneut.</target>
       </segment>
     </unit>
     <unit id="shadowing.delete.what-virtual">
@@ -62868,7 +62877,7 @@
       </notes>
       <segment>
         <source>After the delete, the other members of the virtual repositories that list this one answer for these names, which the claims of its members kept until now.</source>
-        <target>Nach dem Löschen antworten die anderen Mitglieder der virtuellen Repositorys, die dieses enthalten, für diese Namen. Bisher hielten die Claims seiner Mitglieder sie zurück.</target>
+        <target>Nach dem Löschen antworten die anderen Mitglieder der virtuellen Repositories, die dieses enthalten, für diese Namen. Bisher hielten die Claims seiner Mitglieder sie zurück.</target>
       </segment>
     </unit>
     <unit id="shadowing.delete.what">
@@ -62877,7 +62886,7 @@
       </notes>
       <segment>
         <source>After the delete, the other members of the virtual repositories answer for these names, which this repository&apos;s claims kept to it until now.</source>
-        <target>Nach dem Löschen antworten die anderen Mitglieder der virtuellen Repositorys für diese Namen, die bisher durch die Claims dieses Repositorys ihm vorbehalten waren.</target>
+        <target>Nach dem Löschen antworten die anderen Mitglieder der virtuellen Repositories für diese Namen, die bisher durch die Claims dieses Repositorys ihm vorbehalten waren.</target>
       </segment>
     </unit>
     <unit id="shadowing.claims.what">
@@ -62886,7 +62895,7 @@
       </notes>
       <segment>
         <source>After saving, the other members of the virtual repositories answer for these names, which this repository&apos;s claims kept to it until now.</source>
-        <target>Nach dem Speichern antworten die anderen Mitglieder der virtuellen Repositorys für diese Namen, die bisher durch die Claims dieses Repositorys ihm vorbehalten waren.</target>
+        <target>Nach dem Speichern antworten die anderen Mitglieder der virtuellen Repositories für diese Namen, die bisher durch die Claims dieses Repositorys ihm vorbehalten waren.</target>
       </segment>
     </unit>
     <unit id="shadowing.what">
@@ -63558,7 +63567,7 @@
       </notes>
       <segment>
         <source>What was deleted in every repository. Restore a deletion to bring it back where it was.</source>
-        <target>Was in allen Repositorys gelöscht wurde. Stellen Sie eine Löschung wieder her, um sie an ihren Ort zurückzubringen.</target>
+        <target>Was in allen Repositories gelöscht wurde. Stellen Sie eine Löschung wieder her, um sie an ihren Ort zurückzubringen.</target>
       </segment>
     </unit>
     <unit id="trash.empty-all">
@@ -63630,7 +63639,7 @@
       </notes>
       <segment>
         <source>Empty the trash can of every repository?</source>
-        <target>Den Papierkorb aller Repositorys leeren?</target>
+        <target>Den Papierkorb aller Repositories leeren?</target>
       </segment>
     </unit>
     <unit id="trash.empty-all.line">
@@ -63968,7 +63977,7 @@
       </notes>
       <segment>
         <source>Deletions of every repository</source>
-        <target>Löschungen aller Repositorys</target>
+        <target>Löschungen aller Repositories</target>
       </segment>
     </unit>
     <unit id="trash.caption.repository">
@@ -68035,7 +68044,7 @@
       </notes>
       <segment>
         <source>Repositories the SSH key may read</source>
-        <target>Repositorys, die der SSH-Schlüssel lesen darf</target>
+        <target>Repositories, die der SSH-Schlüssel lesen darf</target>
       </segment>
     </unit>
     <unit id="upstream.sources.ssh-allowed.hint">
@@ -82315,7 +82324,7 @@
       </notes>
       <segment>
         <source>Remote repositories fetch from their upstreams.</source>
-        <target>Remote-Repositorys rufen Inhalte von ihrem Upstream ab.</target>
+        <target>Remote-Repositories rufen Inhalte von ihrem Upstream ab.</target>
       </segment>
     </unit>
     <unit id="storage.offline.changed">
@@ -82333,7 +82342,7 @@
       </notes>
       <segment>
         <source>Stop every remote repository from contacting its upstream</source>
-        <target>Alle Remote-Repositorys vom Upstream trennen</target>
+        <target>Alle Remote-Repositories vom Upstream trennen</target>
       </segment>
     </unit>
     <unit id="storage.offline.save">
@@ -82379,7 +82388,7 @@
       </notes>
       <segment>
         <source>The emergency stop for an upstream incident: remote repositories serve only what they have cached and fetch nothing. Every replica follows within seconds. A repository can also be set offline on its own.</source>
-        <target>Der Notschalter für einen Vorfall beim Upstream: Remote-Repositorys liefern nur aus, was im Cache liegt, und rufen nichts ab. Jedes Replikat folgt innerhalb von Sekunden. Ein Repository lässt sich auch einzeln offline schalten.</target>
+        <target>Der Notschalter für einen Vorfall beim Upstream: Remote-Repositories liefern nur aus, was im Cache liegt, und rufen nichts ab. Jedes Replikat folgt innerhalb von Sekunden. Ein Repository lässt sich auch einzeln offline schalten.</target>
       </segment>
     </unit>
     <unit id="storage.offline.reason-hint">
@@ -82406,7 +82415,7 @@
       </notes>
       <segment>
         <source>Remote repositories are offline.</source>
-        <target>Remote-Repositorys sind offline.</target>
+        <target>Remote-Repositories sind offline.</target>
       </segment>
     </unit>
     <unit id="storage.offline.saved-off">
@@ -82415,7 +82424,7 @@
       </notes>
       <segment>
         <source>Remote repositories fetch from their upstreams again.</source>
-        <target>Remote-Repositorys rufen wieder Inhalte von ihrem Upstream ab.</target>
+        <target>Remote-Repositories rufen wieder Inhalte von ihrem Upstream ab.</target>
       </segment>
     </unit>
     <unit id="storage.offline.confirm-title">
@@ -82424,7 +82433,7 @@
       </notes>
       <segment>
         <source>Stop every remote repository?</source>
-        <target>Alle Remote-Repositorys anhalten?</target>
+        <target>Alle Remote-Repositories anhalten?</target>
       </segment>
     </unit>
     <unit id="storage.offline.confirm-1">
@@ -82442,7 +82451,7 @@
       </notes>
       <segment>
         <source>Every replica follows within seconds. Local repositories and what the remote repositories have cached stay available.</source>
-        <target>Jedes Replikat folgt innerhalb von Sekunden. Lokale Repositorys und was die Remote-Repositorys im Cache haben, bleiben verfügbar.</target>
+        <target>Jedes Replikat folgt innerhalb von Sekunden. Lokale Repositories und was die Remote-Repositories im Cache haben, bleiben verfügbar.</target>
       </segment>
     </unit>
     <unit id="storage.offline.confirm">
@@ -82451,7 +82460,7 @@
       </notes>
       <segment>
         <source>Stop remote repositories</source>
-        <target>Remote-Repositorys anhalten</target>
+        <target>Remote-Repositories anhalten</target>
       </segment>
     </unit>
     <unit id="storage.problems.history-loading">
@@ -86836,7 +86845,7 @@
       </notes>
       <segment>
         <source>For `Install-Module` and `Publish-Module`. PowerShellGet reads only repositories open without signing in.</source>
-        <target>Für `Install-Module` und `Publish-Module`. PowerShellGet liest nur Repositorys, die ohne Anmeldung offen sind.</target>
+        <target>Für `Install-Module` und `Publish-Module`. PowerShellGet liest nur Repositories, die ohne Anmeldung offen sind.</target>
       </segment>
     </unit>
     <unit id="setup.caption.psresource-publish">
@@ -92501,7 +92510,7 @@
       </notes>
       <segment>
         <source>Remote repositories created from it keep their address and hosts.</source>
-        <target>Remote-Repositorys, die daraus erstellt wurden, behalten ihre Adresse und ihre Hosts.</target>
+        <target>Remote-Repositories, die daraus erstellt wurden, behalten ihre Adresse und ihre Hosts.</target>
       </segment>
     </unit>
     <unit id="presets.removed">
@@ -92811,7 +92820,7 @@
       </notes>
       <segment>
         <source>Repositories Quader reads for its own work, which decides their state.</source>
-        <target>Repositorys, die Quader für seine eigene Arbeit liest, die ihren Zustand bestimmt.</target>
+        <target>Repositories, die Quader für seine eigene Arbeit liest, die ihren Zustand bestimmt.</target>
       </segment>
     </unit>
     <unit id="wellknown.clients.clamav">
@@ -97480,7 +97489,7 @@
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {More files hold these bytes than the list shows: <ph id="0" equiv="INTERPOLATION"/> in 1 repository.} other {More files hold these bytes than the list shows: <ph id="1" equiv="INTERPOLATION"/> in <ph id="2" equiv="INTERPOLATION_1"/> repositories.}}</source>
-        <target>{VAR_PLURAL, plural, =1 {Mehr Dateien enthalten diese Bytes, als die Liste zeigt: <ph id="0" equiv="INTERPOLATION"/> in 1 Repository.} other {Mehr Dateien enthalten diese Bytes, als die Liste zeigt: <ph id="1" equiv="INTERPOLATION"/> in <ph id="2" equiv="INTERPOLATION_1"/> Repositorys.}}</target>
+        <target>{VAR_PLURAL, plural, =1 {Mehr Dateien enthalten diese Bytes, als die Liste zeigt: <ph id="0" equiv="INTERPOLATION"/> in 1 Repository.} other {Mehr Dateien enthalten diese Bytes, als die Liste zeigt: <ph id="1" equiv="INTERPOLATION"/> in <ph id="2" equiv="INTERPOLATION_1"/> Repositories.}}</target>
       </segment>
     </unit>
     <unit id="malware.items.digest">
@@ -97663,7 +97672,7 @@
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {and 1 more repository} other {and <ph id="0" equiv="INTERPOLATION"/> more repositories}}</source>
-        <target>{VAR_PLURAL, plural, =1 {und 1 weiteres Repository} other {und <ph id="0" equiv="INTERPOLATION"/> weitere Repositorys}}</target>
+        <target>{VAR_PLURAL, plural, =1 {und 1 weiteres Repository} other {und <ph id="0" equiv="INTERPOLATION"/> weitere Repositories}}</target>
       </segment>
     </unit>
     <unit id="malware.release.reason">
@@ -98419,7 +98428,7 @@
       </notes>
       <segment>
         <source>Downloads the repositories refused for their signatures</source>
-        <target>Downloads, die die Repositorys wegen ihrer Signaturen verweigert haben</target>
+        <target>Downloads, die die Repositories wegen ihrer Signaturen verweigert haben</target>
       </segment>
     </unit>
     <unit id="sig.refusals.empty">
@@ -98581,7 +98590,7 @@
       </notes>
       <segment>
         <source>Releases of the repositories</source>
-        <target>Freigaben der Repositorys</target>
+        <target>Freigaben der Repositories</target>
       </segment>
     </unit>
     <unit id="sig.releases.empty-all">
@@ -100333,7 +100342,7 @@
       </notes>
       <segment>
         <source>The counts and the trend cover the projects, repositories and formats of the filters. The search and the other filters narrow the list of findings only.</source>
-        <target>Die Zahlen und der Verlauf umfassen die Projekte, Repositorys und Formate der Filter. Die Suche und die anderen Filter schränken nur die Liste der Befunde ein.</target>
+        <target>Die Zahlen und der Verlauf umfassen die Projekte, Repositories und Formate der Filter. Die Suche und die anderen Filter schränken nur die Liste der Befunde ein.</target>
       </segment>
     </unit>
     <unit id="security.scope.all">
@@ -103487,7 +103496,7 @@
       </notes>
       <segment>
         <source>This format has no repositories of this kind. Choose another kind.</source>
-        <target>Dieses Format hat keine Repositorys dieser Art. Wählen Sie eine andere Art.</target>
+        <target>Dieses Format hat keine Repositories dieser Art. Wählen Sie eine andere Art.</target>
       </segment>
     </unit>
     <unit id="field.reason.deploy-target">
@@ -103505,7 +103514,7 @@
       </notes>
       <segment>
         <source>Remove this member: virtual repositories would contain themselves or nest too deep.</source>
-        <target>Entfernen Sie dieses Mitglied: Virtuelle Repositorys würden sich selbst enthalten oder zu tief verschachtelt sein.</target>
+        <target>Entfernen Sie dieses Mitglied: Virtuelle Repositories würden sich selbst enthalten oder zu tief verschachtelt sein.</target>
       </segment>
     </unit>
     <unit id="field.reason.certificate-host">
@@ -107227,7 +107236,7 @@
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ i.releasedCount - i.released.length }}"/> more in repositories you cannot read.</source>
-        <target><ph id="0" equiv="INTERPOLATION" disp="{{ i.releasedCount - i.released.length }}"/> weitere in Repositorys, die Sie nicht lesen können.</target>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ i.releasedCount - i.released.length }}"/> weitere in Repositories, die Sie nicht lesen können.</target>
       </segment>
     </unit>
     <unit id="sig.block.released-end-here">
@@ -108514,7 +108523,7 @@
       </notes>
       <segment>
         <source>The address serves only the metadata of Composer 1. Quader reads repositories of Composer 2, whose packages.json names a metadata-url.</source>
-        <target>Die Adresse liefert nur die Metadaten von Composer 1. Quader liest Repositorys von Composer 2, deren packages.json eine metadata-url nennt.</target>
+        <target>Die Adresse liefert nur die Metadaten von Composer 1. Quader liest Repositories von Composer 2, deren packages.json eine metadata-url nennt.</target>
       </segment>
     </unit>
     <unit id="upstream.test.hint.composer-root-unreadable">
@@ -111786,7 +111795,7 @@
       </notes>
       <segment>
         <source> What Quader is loading from the upstreams of remote repositories, and the last 100 finished downloads. </source>
-        <target> Was Quader aus den Upstreams von Remote-Repositorys lädt, und die letzten 100 abgeschlossenen Downloads. </target>
+        <target> Was Quader aus den Upstreams von Remote-Repositories lädt, und die letzten 100 abgeschlossenen Downloads. </target>
       </segment>
     </unit>
     <unit id="upstream-downloads.filter">
@@ -118780,7 +118789,7 @@
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords, its downloads and its owners.</source>
-        <target>Die Repositorys, die das Paket enthalten, seine Schlagwörter, seine Downloads und seine Eigentümer.</target>
+        <target>Die Repositories, die das Paket enthalten, seine Schlagwörter, seine Downloads und seine Eigentümer.</target>
       </segment>
     </unit>
     <unit id="pkg.details-hint-owners-no-downloads">
@@ -118789,7 +118798,7 @@
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords and its owners.</source>
-        <target>Die Repositorys, die das Paket enthalten, seine Schlagwörter und seine Eigentümer.</target>
+        <target>Die Repositories, die das Paket enthalten, seine Schlagwörter und seine Eigentümer.</target>
       </segment>
     </unit>
     <unit id="pkg.details-hint">
@@ -118798,7 +118807,7 @@
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords and its downloads.</source>
-        <target>Die Repositorys, die das Paket enthalten, seine Schlagwörter und seine Downloads.</target>
+        <target>Die Repositories, die das Paket enthalten, seine Schlagwörter und seine Downloads.</target>
       </segment>
     </unit>
     <unit id="pkg.details-hint-no-downloads">
@@ -118807,7 +118816,7 @@
       </notes>
       <segment>
         <source>The repositories that hold the package and its keywords.</source>
-        <target>Die Repositorys, die das Paket enthalten, und seine Schlagwörter.</target>
+        <target>Die Repositories, die das Paket enthalten, und seine Schlagwörter.</target>
       </segment>
     </unit>
     <unit id="pkg.ver.none-matching-tags">
@@ -120331,7 +120340,7 @@
       </notes>
       <segment>
         <source>Provenance</source>
-        <target>Provenance</target>
+        <target>Provenienz</target>
       </segment>
     </unit>
     <unit id="pkg.chart.provenance-stored">
@@ -120340,7 +120349,7 @@
       </notes>
       <segment>
         <source>A provenance file is stored with this version; <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">helm install --verify</pc> checks it against your keyring.</source>
-        <target>Zu dieser Version ist eine Provenance-Datei gespeichert; <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">helm install --verify</pc> prüft sie gegen Ihren Schlüsselbund.</target>
+        <target>Zu dieser Version ist eine Provenienzdatei gespeichert; <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">helm install --verify</pc> prüft sie gegen Ihren Schlüsselbund.</target>
       </segment>
     </unit>
     <unit id="pkg.chart.provenance-none">
@@ -120349,7 +120358,7 @@
       </notes>
       <segment>
         <source>No provenance file is stored with this version; <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">helm install --verify</pc> refuses it.</source>
-        <target>Zu dieser Version ist keine Provenance-Datei gespeichert; <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">helm install --verify</pc> lehnt sie ab.</target>
+        <target>Zu dieser Version ist keine Provenienzdatei gespeichert; <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">helm install --verify</pc> lehnt sie ab.</target>
       </segment>
     </unit>
     <unit id="pkg.image.digest">
@@ -120558,7 +120567,7 @@
       </notes>
       <segment>
         <source>Repositories</source>
-        <target>Repositorys</target>
+        <target>Repositories</target>
       </segment>
     </unit>
     <unit id="pkg.chart.dep.alias">
@@ -125560,7 +125569,7 @@
       </notes>
       <segment>
         <source>This change makes at most <ph id="0" equiv="artifacts" disp="artifacts"/> in <ph id="1" equiv="repositories" disp="repositories"/> repositories that serve only verified artifacts refused:</source>
-        <target>Diese Änderung lässt höchstens <ph id="0" equiv="artifacts" disp="artifacts"/> in <ph id="1" equiv="repositories" disp="repositories"/> Repositorys, die nur verifizierte Artefakte ausliefern, verweigern:</target>
+        <target>Diese Änderung lässt höchstens <ph id="0" equiv="artifacts" disp="artifacts"/> in <ph id="1" equiv="repositories" disp="repositories"/> Repositories, die nur verifizierte Artefakte ausliefern, verweigern:</target>
       </segment>
     </unit>
     <unit id="sig.impact.exact">
@@ -125569,7 +125578,7 @@
       </notes>
       <segment>
         <source>This change makes <ph id="0" equiv="artifacts" disp="artifacts"/> in <ph id="1" equiv="repositories" disp="repositories"/> repositories that serve only verified artifacts refused:</source>
-        <target>Diese Änderung lässt <ph id="0" equiv="artifacts" disp="artifacts"/> in <ph id="1" equiv="repositories" disp="repositories"/> Repositorys, die nur verifizierte Artefakte ausliefern, verweigern:</target>
+        <target>Diese Änderung lässt <ph id="0" equiv="artifacts" disp="artifacts"/> in <ph id="1" equiv="repositories" disp="repositories"/> Repositories, die nur verifizierte Artefakte ausliefern, verweigern:</target>
       </segment>
     </unit>
     <unit id="sig.impact.partial">
@@ -125578,7 +125587,7 @@
       </notes>
       <segment>
         <source>This change makes at least <ph id="0" equiv="artifacts" disp="artifacts"/> in <ph id="1" equiv="repositories" disp="repositories"/> repositories that serve only verified artifacts refused:</source>
-        <target>Diese Änderung lässt mindestens <ph id="0" equiv="artifacts" disp="artifacts"/> in <ph id="1" equiv="repositories" disp="repositories"/> Repositorys, die nur verifizierte Artefakte ausliefern, verweigern:</target>
+        <target>Diese Änderung lässt mindestens <ph id="0" equiv="artifacts" disp="artifacts"/> in <ph id="1" equiv="repositories" disp="repositories"/> Repositories, die nur verifizierte Artefakte ausliefern, verweigern:</target>
       </segment>
     </unit>
     <unit id="sig.impact.more-one">
@@ -125596,7 +125605,7 @@
       </notes>
       <segment>
         <source>and <ph id="0" equiv="count" disp="n(more)"/> more repositories</source>
-        <target>und <ph id="0" equiv="count" disp="n(more)"/> weitere Repositorys</target>
+        <target>und <ph id="0" equiv="count" disp="n(more)"/> weitere Repositories</target>
       </segment>
     </unit>
     <unit id="sig.publisher.github">

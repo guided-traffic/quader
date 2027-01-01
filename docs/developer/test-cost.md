@@ -13405,5 +13405,7 @@ host at a load of 60.
 | Unit, `internal/ci` | `TestR_CI_027_ABranchInAGitLabConditionStandsInQuotesItsNameDoesNotHold`: the Terraform job of six choices, read back as YAML | under 0.01 s | none | none measurable |
 | Component states (`make ui-states`, job `ui-layout-fixtures`) | 14 states of the trash, the copy dialog, a cleanup run, the error notice, the yank menu, an advisory, a malware mark and a signature report, each at two widths | 0.6 to 1.8 s each, about 13 s a language | none, in-memory fakes | about 4 to 10 s for both languages |
 | Renders (`make ui-renders`) | seven screens, each one changed answer of the API or one filter in the address, at 1,440 and 390 px, one of them in German too | 2.8 to 9.1 s each, about 44 s summed, the German one 4 s | none beyond the seed | their shards alone, and only when their files change |
+| Unit, web | `R-UI-035 R-UI-216 a failed read of the provider connections …`: the form of a new and of a stored CI issuer | 0.23 s | none, in-memory fakes | none measurable |
+| `make web-i18n-check` | two entries of the glossary | none measurable | none | none |
 
-It does not grow with the number of formats.
+It does not grow with the number of formats: no state is one per format.

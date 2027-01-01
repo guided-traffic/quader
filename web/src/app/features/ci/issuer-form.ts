@@ -297,6 +297,10 @@ export function audiencesOf(base: string): readonly string[] {
         />
         <quader-agent-mark [on]="marks.has('pinClaims')" />
 
+        @if (browseKind() && connectionsFailure(); as f) {
+          <!-- Above the closed fold: a failed read of the connections takes the default of the Pipeline picker inside it away. -->
+          <quader-error-notice data-testid="ci-connections-failure" [error]="f" [text]="connectionsUnread" (retry)="connectionsFailure.retry()" />
+        }
         <quader-disclosure
           i18n-heading="@@ci.form.advanced"
           heading="More settings"
@@ -481,7 +485,12 @@ export class IssuerForm {
   protected readonly browseProvider = signal('');
   /** A choice of the administrator stands; until then the field follows the default of the host. */
   private browseTouched = false;
-  private readonly connections = signal<readonly CiProvider[]>([]);
+  /** The connections the picker can browse with (ci:read); without them the field offers none but the stored one. */
+  private readonly connectionReads = resource({ loader: () => this.accounts.providers() });
+  private readonly connections = computed<readonly CiProvider[]>(() => valueOf(this.connectionReads) ?? []);
+  /** The failed read of the connections, kept while it reads again, and its Retry (R-UI-216). */
+  protected readonly connectionsFailure = failureOf(this.connectionReads);
+  protected readonly connectionsUnread = $localize`:@@ci.form.connections-unread:The provider connections could not be read, so the Pipeline picker under More settings cannot offer them.`;
   protected readonly browseHelp = $localize`:@@ci.form.browse-help:The provider connection the mapping editor searches with for repositories and branches, so that nobody types their IDs. The default is the connection on the host that runs this CI system.`;
   /** The kind of connection the issuer's CI system is browsed with (Q-CI-81); none for a CI system without a picker. */
   protected readonly browseKind = computed(() => {
@@ -496,6 +505,8 @@ export class IssuerForm {
     return null;
   });
   protected readonly browseOptions = computed<readonly SelectOption[]>(() => [
+    // The stored connection keeps its name in the field while the connections cannot be read.
+    ...(this.connectionsFailure() && this.browseProvider() !== '' ? [{ value: this.browseProvider(), label: this.browseProvider() }] : []),
     ...this.connections()
       .filter((c) => c.kind === this.browseKind())
       // The address only where it says what the kind does not: a self-hosted instance (the owner on CI P4's preview, 2026-12-04).
@@ -761,11 +772,6 @@ export class IssuerForm {
         this.audiencesFilled = next;
       });
     });
-    // The connections the picker can browse with (ci:read); without them the field offers none.
-    void this.accounts.providers().then(
-      (list) => this.connections.set(list),
-      () => this.connections.set([]),
-    );
     // A new issuer's picker follows the host until the administrator chooses (R-UI-035: a default is a value in the field).
     effect(() => {
       const next = this.defaultBrowse();

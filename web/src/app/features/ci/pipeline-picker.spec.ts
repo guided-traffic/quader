@@ -7,7 +7,7 @@ import { FakeCiApi, sampleIssuer, sampleMapping } from '../../api/testing/fakes-
 import { BrowserNavigation } from '../../core/browser-navigation';
 import { DraftStore } from '../../shared/drafts';
 import { answerOf, buttonByText, renderScreen, settle, text, type, typeInto, waitUntil } from '../../testing/screen';
-import { IssuerCreate } from './issuer-detail';
+import { IssuerCreate, IssuerDetail } from './issuer-detail';
 import { MappingEditor } from './mapping-editor';
 import { PICK_DEBOUNCE_MS } from './pick-field';
 
@@ -200,5 +200,33 @@ describe('The pipeline picker (R-UI-281, R-CI-038)', () => {
     await settle(fixture);
     expect(offered()).toEqual(['github', '']);
     expect(select().value).toBe('github');
+  });
+
+  it('R-UI-035 R-UI-216 a failed read of the provider connections stands above More settings with Retry, which fills the picker; a stored connection stays named', async () => {
+    const down = (g: Get): void => {
+      accounts(g).failure = new ApiError(502, null, null);
+      ci(g).issuers = [{ ...github, browseProvider: 'github' }];
+    };
+    for (const [screen, options, before, after] of [
+      [IssuerCreate, { setup: down }, [''], ['gitlab', '']],
+      [IssuerDetail, { setup: down, inputs: { issuer: 'gh', tab: 'settings' } }, ['github', ''], ['github', '']],
+    ] as const) {
+      const { root, fixture, get } = await renderScreen<unknown>(screen, options);
+      accounts(get).providerList = [
+        { ...accounts(get).providerList[0]!, name: 'gitlab', kind: 'gitlab', webUrl: 'https://gitlab.com' },
+        { ...accounts(get).providerList[0]!, name: 'github', kind: 'github', webUrl: 'https://github.com' },
+      ];
+      const select = (): HTMLSelectElement => root.querySelector('select[name="browseProvider"]') as HTMLSelectElement;
+      const offered = (): string[] => [...select().options].map((o) => o.value);
+      const notice = () => root.querySelector<HTMLElement>('[data-testid="ci-connections-failure"]');
+      expect(text(notice()!)).toContain('The provider connections could not be read, so the Pipeline picker under More settings cannot offer them.');
+      expect(notice()!.closest('quader-disclosure')).toBeNull();
+      expect(offered()).toEqual(before);
+      expect(select().value).toBe(before[0]);
+      await answerOf(fixture, () => buttonByText(notice()!, 'Retry').click());
+      expect(notice()).toBeNull();
+      expect(offered()).toEqual(after);
+      expect(select().value).toBe(after[0]);
+    }
   });
 });
