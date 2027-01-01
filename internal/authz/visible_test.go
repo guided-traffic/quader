@@ -223,8 +223,8 @@ func TestR_API_029_ReadScopeAgreesWithTheDecisionPoint(t *testing.T) {
 
 // compiledCISubjects are the CI subjects over compiledRowsFixture (R-AUTHZ-014, R-CI-024): a token by its mapping's policies, by inline
 // grants with a package and with a path pattern, by the tier of a project and of another one, by a service account and a claim group, bound
-// to a user who reads less (beside an unbound mapping too, and that under a scope), to one who is switched off and to an administrator, and
-// one whose mapping has ended.
+// to a user who reads less (beside an unbound mapping too, and that under a scope), to one who is switched off and to an administrator, one
+// whose mapping has ended, and one bound to an external user whose unbound mapping has ended.
 func compiledCISubjects() map[string]Subject {
 	byPath := inline([]string{"it/npm-a", "it/nu", "it/defs"}, nil, claims.OwnershipNone, claims.Read)
 	byPath.Paths = &claims.PatternSet{Include: []string{"@acme/**", "acme.*/**", "x"}, Exclude: []string{"@acme/secret*"}}
@@ -232,6 +232,8 @@ func compiledCISubjects() map[string]Subject {
 	derived.ServiceAccounts, derived.ClaimGroups, derived.DerivedReadOnly = []string{idRowsAccount}, []string{idWeb}, true
 	ended := systemTier("gitlab-internal/ended", nil, inline([]string{"*/*"}, nil, claims.OwnershipNone, claims.Read))
 	ended.ExpiresAt = ptr(time.Now().Add(-time.Minute))
+	external := active(idAlice, principal.KindUser)
+	external.External = true
 	switchedOff := active(idBob, principal.KindUser)
 	switchedOff.Active = false
 	halfBound := withPrincipals(frozenOf("101", boundTo("gitlab-internal/bound", idCarol, claims.Read), systemTier("gitlab-internal/acme", nil)),
@@ -257,6 +259,8 @@ func compiledCISubjects() map[string]Subject {
 		"ci bound to nobody":         withPrincipals(frozenOf("101", boundTo("gitlab-internal/bound", idBob, claims.Read)), switchedOff),
 		"ci under a scope":           scoped,
 		"ci whose mapping has ended": ciSubject(frozenOf("101", ended)),
+		"ci bound to an external user beside an ended mapping": withPrincipals(frozenOf("101",
+			boundTo("gitlab-internal/bound", idAlice, claims.Read), ended), external),
 	}
 }
 

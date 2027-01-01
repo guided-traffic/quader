@@ -12907,3 +12907,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/app` | `TestR_EP_005_AnEndpointWhoseLinksOpenNothingWarnsAtTheStart`: eight configurations, no listener | under 0.1 s | none | none measurable |
 
 With 25 formats the same: an endpoint knows no format here.
+
+## 808. What the end of a CI token's contribution for the internal level adds (SRF-ENDEDINTERNAL-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/authz` | a contribution before and after its own end in `TestR_CI_024`'s table, and one subject more among those the compiled rows are compared for | under 0.05 s | literals | none measurable |
+
+With 25 formats the same: the internal level knows no format.

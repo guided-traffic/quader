@@ -1,6 +1,10 @@
 package authz
 
-import "github.com/guided-traffic/quader/internal/auth/principal"
+import (
+	"time"
+
+	"github.com/guided-traffic/quader/internal/auth/principal"
+)
 
 // Level is a visibility level (R-AUTHZ-033), ordered from the most restrictive. A level names who reads a part of a repository
 // besides the members of its project and the principals a grant names; it never grants a write, a role, a capability or an
@@ -81,15 +85,16 @@ func (s Subject) Internal() bool {
 }
 
 // ciInternal is Internal for a CI token with its bundle (Q-AUTHZ-423): false for the token of a public issuer (anyone can run a job
-// there, Q-AUTHZ-268); otherwise true when a contribution whose writer allows it is unbound, or bound to a user the stage read as an
-// active user who is not external. The bundle holds the contributions that still count: a mapping's end takes its contribution out
-// (Q-CI-70).
+// there, Q-AUTHZ-268); otherwise true when a contribution that has not ended and whose writer allows it is unbound, or bound to a user the
+// stage read as an active user who is not external. A mapping's end takes its contribution out of the bundle (Q-CI-70); one past its own
+// expiry stays in it and does not count (claims.FrozenMapping.ExpiredAt).
 func (s Subject) ciInternal() bool {
 	if s.CI.PublicIssuer {
 		return false
 	}
+	now := time.Now()
 	for _, m := range s.CI.Contributions {
-		if !s.writerInternal(m.Writer, m.WriterWasExternal) {
+		if m.ExpiredAt(now) || !s.writerInternal(m.Writer, m.WriterWasExternal) {
 			continue
 		}
 		if m.TriggeringUser == nil {

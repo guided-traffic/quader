@@ -3,6 +3,7 @@ package authz
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/ci/claims"
@@ -126,6 +127,22 @@ func TestR_CI_024_TheTriggeringUserBoundsEachContributionItIsFrozenFor(t *testin
 			systemTier("gitlab-internal/reads", nil, inline([]string{"it/npm-loose"}, nil, claims.OwnershipNone, claims.Read))), external)
 		if !unbound.Internal() {
 			t.Error("an unbound contribution no longer makes the token internal")
+		}
+	})
+	t.Run("R-CI-024 a contribution past its own expiry makes no token internal", func(t *testing.T) {
+		external := active(idAlice, principal.KindUser)
+		external.External = true
+		reads := func(ends time.Duration) (bool, bool) {
+			short := systemTier("gitlab-internal/reads", nil, inline([]string{"it/npm-loose"}, nil, claims.OwnershipNone, claims.Read))
+			short.ExpiresAt = ptr(time.Now().Add(ends))
+			s := withPrincipals(frozenOf("101", boundTo("gitlab-internal/bound", idAlice, claims.Read), short), external)
+			return s.Internal(), ciAllows(e, idx, s, npmRead("npm-inside", "x"))
+		}
+		if internal, allowed := reads(time.Hour); !internal || !allowed {
+			t.Errorf("before its end: internal %v, the internal level read %v, want both", internal, allowed)
+		}
+		if internal, allowed := reads(-time.Minute); internal || allowed {
+			t.Errorf("after its end: internal %v, the internal level read %v, want neither", internal, allowed)
 		}
 	})
 	t.Run("R-CI-024 a bound contribution takes no fast path and the user is no owner", func(t *testing.T) {

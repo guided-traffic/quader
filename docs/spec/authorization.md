@@ -298,7 +298,7 @@ set or who is a member of a group that marks its members external. The level `in
 | A user through a personal access token | the same: the token carries its user's status, resolved when it is used |
 | The local administrator | yes (it is never external) |
 | A technical token (`qdr_sat_`, R-AUTH-045) of a service account of the instance, of a project or of a repository | yes, unless the user who issued it is external now, or was when it was deleted ([Q-AUTHZ-430](#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is)) |
-| A CI token of a private issuer (`public_issuer: false`, [ci-federation.md](ci-federation.md) R-CI-005) | through a contribution whose mapping's writer is not external (or no user wrote it) and, if bound, whose triggering user is an active internal user (Q-AUTHZ-423, Q-AUTHZ-430) |
+| A CI token of a private issuer (`public_issuer: false`, [ci-federation.md](ci-federation.md) R-CI-005) | through a contribution that has not ended, whose mapping's writer is not external (or no user wrote it) and, if bound, whose triggering user is an active internal user (Q-AUTHZ-423, Q-AUTHZ-430) |
 | A CI subject without the bundle its token was exchanged with | no: it holds nothing (no request makes one, [Q-AUTHZ-541](#q-authz-541--a-ci-subject-without-its-bundle-is-not-internal-and-an-unreadable-repository-document-is-disabled-and-hidden)) |
 | A CI token of a public issuer (gitlab.com, github.com) | no: it reads what is `public` and what its mappings grant (Q-AUTHZ-268, changed 2026-12-10); the bundle carries the issuer's setting as the exchange read it, and switching an issuer public ends its tokens ([ci-federation.md](ci-federation.md) Q-CI-112) |
 | The anonymous subject | no |
@@ -8715,12 +8715,13 @@ read through the level what its person cannot.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Internal when a contribution is unbound or bound to an active internal user; a `public` read is never bound (chosen) | The bound turns the status off and never on; R-AUTHZ-035's public read needs no credential, so no bound narrows it | A job reads no more by a level than its person; public stays public | A bound token of an external user loses `internal` reads its mapping's grants would not give |
+| (a) Internal when a contribution that has not ended is unbound or bound to an active internal user; a `public` read is never bound (chosen) | The bound turns the status off and never on; R-AUTHZ-035's public read needs no credential, so no bound narrows it | A job reads no more by a level than its person; public stays public | A bound token of an external user loses `internal` reads its mapping's grants would not give |
 | (b) Always internal | As before | Simple | An external person's job reads every internal repository |
 | (c) Bound reads by level too | — | — | Narrows a public read, which needs no credential (R-AUTHZ-035) |
 
 **Choice:** (a).
-**Rationale:** the level is a grant of its own; the bound has to reach it, and only where a credential matters.
+**Rationale:** the level is a grant of its own; the bound has to reach it, and only where a credential matters. A contribution whose
+own time is over (Q-CI-47) gives the token no level, as it gives it no grant, also while the token lives on through another one.
 **Applied:** R-AUTHZ-030, R-AUTHZ-035, R-CI-024; `Internal` and `ciInternal` of [visibility.go](../../internal/authz/visibility.go).
 
 ### Q-AUTHZ-424 · A bound contribution takes no fast path, is never the user's ownership and names no user
