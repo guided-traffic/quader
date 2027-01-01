@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
+	"sync"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -48,14 +50,15 @@ type DownloadOptions struct {
 // (formats.RemoteAdapter.ProbeContent) and each file's fill. A refusal of a single file is counted and the run goes on; any other
 // failure ends the attempt with the failure in words (proxy.Describe), with what the attempt saw, the run's trace and its job
 // (R-CUR-035). The error is the context's when the run was stopped before it ended (the caller tells a cancellation from a release), and
-// one that wraps mirror.ErrShuttingDown when the engine ended the run's fill because the replica drains; the result is then partial.
-func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID string, o DownloadOptions) (queue.Result, error) {
+// one that wraps mirror.ErrShuttingDown when the engine ended the run's fill because the replica drains; the result is then partial, and
+// names the turn the run waited for when it was stopped (queue.Result.AwaitedTurn).
+func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID string, o DownloadOptions) (res queue.Result, err error) {
 	now := o.Now
 	if now == nil {
 		now = time.Now
 	}
 	ctx = proxy.WithAttemptLog(ctx) // the engine records what the attempt saw of the upstream, for its failure (R-CUR-034)
-	res := queue.Result{Outcome: remotecuration.OutcomeSkipped}
+	res.Outcome = remotecuration.OutcomeSkipped
 	var hold proxy.DownloadHold = noHold{}
 	fail := func(err error, file string) (queue.Result, error) {
 		res.Kept = proxy.AttemptLogOf(ctx).Kept()
@@ -99,8 +102,11 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 	u.ends = func(r repository.Repository) bool { _, _, runs := m.runs(row, r); return !runs }
 	// The run is one download in the top bar's drawer (R-OPS-049): its unit runs between its files while the run lasts, and the sizes
 	// the content names are its total.
-	hold = m.holdUnit(queueUnit(row.ID, jobID))
+	hold = m.holdUnit(repo, row, u)
 	defer hold.Release()
+	turns := &turnWaits{run: ctx, unit: queueUnit(row.ID, jobID), tracker: m.downloads()}
+	u.win.OnWait(turns.begin)
+	defer func() { res.AwaitedTurn = turns.now(row.Attempts, now(), jobID) }()
 	if row.Probe != nil && row.Probe.Index {
 		return m.readIndex(ctx, row, repo, u, res, fail)
 	}
@@ -227,14 +233,76 @@ func (m *MirrorHost) readIndex(ctx context.Context, row queue.Row, repo reposito
 	return res, nil
 }
 
-// holdUnit holds the unit of a run in the engine's tracker (proxy.DownloadTracker.Hold); an engine without one holds nothing.
-func (m *MirrorHost) holdUnit(key string) proxy.DownloadHold {
+// downloads is the engine's tracker; nil for an engine without one.
+func (m *MirrorHost) downloads() proxy.DownloadTracker {
 	if e, ok := m.e.(interface{ Downloads() proxy.DownloadTracker }); ok {
-		if t := e.Downloads(); t != nil {
-			return t.Hold(key)
+		return e.Downloads()
+	}
+	return nil
+}
+
+// holdUnit holds the unit of a run in the engine's tracker (proxy.DownloadTracker.Hold); an engine without one holds nothing.
+func (m *MirrorHost) holdUnit(repo repository.Repository, row queue.Row, u *backgroundUpstream) proxy.DownloadHold {
+	t := m.downloads()
+	if t == nil {
+		return noHold{}
+	}
+	cause := u.now().facts().cause(row.Version)
+	return t.Hold(proxy.DownloadStart{
+		RepoID: repo.NumericID(), Repo: repo.Name.String(), Format: repo.Format, Name: row.Name, Version: row.Version, Total: -1,
+		Cause: *cause, Unit: cause.Unit,
+	})
+}
+
+// turnWaits is what a run of the queue waits for while it waits for its turn (R-CUR-011): a turn of the remote's own pace, which the run's
+// download shows (R-OPS-049), or the background slot a client's fetch took.
+type turnWaits struct {
+	run     context.Context //nolint:containedctx // the run's: a wait it ends stays what the run waited for
+	unit    string
+	tracker proxy.DownloadTracker
+
+	mu sync.Mutex
+	// open are the waits that last, the newest last: a window sends several requests at once.
+	open []*remotecuration.Failure
+}
+
+// begin takes a wait of the run's window ([mirror.Window.OnWait]). A wait that the end of the run ended stays what the run waits for.
+func (t *turnWaits) begin(ctx context.Context, err error, until time.Time) func() {
+	var w *mirror.WaitError
+	paced := errors.As(err, &w) && w.Reason == mirror.WaitPace
+	if paced {
+		err = &proxy.BackgroundWait{Reason: proxy.WaitPace, After: w.After}
+	} else if !errors.Is(err, mirror.ErrPreempted) {
+		return func() {}
+	}
+	f := proxy.Describe(ctx, err)
+	t.mu.Lock()
+	t.open = append(t.open, &f)
+	t.mu.Unlock()
+	shown := func() {}
+	if paced && t.tracker != nil {
+		shown = t.tracker.Waits(t.unit, until)
+	}
+	return func() {
+		shown()
+		if t.run.Err() == nil {
+			t.mu.Lock()
+			defer t.mu.Unlock()
+			t.open = slices.DeleteFunc(t.open, func(o *remotecuration.Failure) bool { return o == &f })
 		}
 	}
-	return noHold{}
+}
+
+// now is the newest wait the run is in, as the failure of the attempt that ends in it at that time; nil for none.
+func (t *turnWaits) now(attempt int, at time.Time, job string) *remotecuration.Failure {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if len(t.open) == 0 {
+		return nil
+	}
+	f := *t.open[len(t.open)-1]
+	f.Attempt, f.At, f.Job = attempt, at, job
+	return &f
 }
 
 // noHold is the hold of an engine without a tracker.

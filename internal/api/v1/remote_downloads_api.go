@@ -1295,8 +1295,8 @@ func (s *Server) runningProgress(ctx context.Context, rows []queue.Row) map[stri
 		}
 		begun[u.QueueRow] = u.StartedAt
 		out[u.QueueRow] = gen.RemoteDownloadProgress{
-			Bytes: u.Bytes + u.Resumed, ResumedBytes: u.Resumed, Restarted: restartOf(u.Restarted), Total: u.Total, BytesPerSecond: u.Speed,
-			ElapsedSeconds: u.Elapsed.Seconds(),
+			Bytes: u.Bytes + u.Resumed, ResumedBytes: u.Resumed, Restarted: restartOf(u.Restarted), WaitsForTurnUntil: u.WaitsUntil,
+			Total: u.Total, BytesPerSecond: u.Speed, ElapsedSeconds: u.Elapsed.Seconds(),
 		}
 	}
 	return out

@@ -192,8 +192,8 @@ func namedBy(n formats.VersionName) (*[]gen.PackageVersionRef, *time.Time) {
 func runningDownload(u fills.RunningUnit, repo fills.RepoName, names map[string]string) gen.UpstreamDownloadRunning {
 	d := gen.UpstreamDownloadRunning{
 		Id: uuidOf(u.ID), Repository: gen.UpstreamDownloadRepository{Project: repo.Project, Key: repo.Key, Format: repo.Format},
-		Name: u.Name, Version: u.Version, Path: u.Path, Parts: max(u.Parts, 1), Bytes: u.Bytes + u.Resumed, ResumedBytes: u.Resumed,
-		Restarted: restartOf(u.Restarted), Total: u.Total, BytesPerSecond: u.Speed,
+		Name: u.Name, Version: u.Version, Path: u.Path, Parts: u.Parts, Bytes: u.Bytes + u.Resumed, ResumedBytes: u.Resumed,
+		Restarted: restartOf(u.Restarted), WaitsForTurnUntil: u.WaitsUntil, Total: u.Total, BytesPerSecond: u.Speed,
 		StartedAt: u.StartedAt.UTC(), ElapsedSeconds: u.Elapsed.Seconds(),
 		Origin: gen.UpstreamDownloadOrigin(u.Origin), QueueRow: uuidPtr(u.QueueRow), By: principalOf(u.By, names), Replica: u.Replica,
 	}

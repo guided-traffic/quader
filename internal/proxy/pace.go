@@ -94,6 +94,8 @@ type turnAsk struct {
 	background, again bool
 	// stored: the client has a stored copy to be served at once.
 	stored bool
+	// unit is the key of the download the request belongs to (R-OPS-049), which shows the wait; "" for none.
+	unit string
 }
 
 // turn takes the turn of an upstream request to u under the pace of the remote, and waits for it. It takes none for a remote without a pace
@@ -132,12 +134,20 @@ func (e *Engine) turn(ctx context.Context, rem Remote, cl *upstream.Client, u *u
 		e.m.paced.WithLabelValues(name, paceAdmitted).Inc()
 		return 0, nil
 	}
-	if err := e.pause(ctx, t.Wait); err != nil {
+	if err := e.pauseForTurn(ctx, a.unit, t.Wait); err != nil {
 		return 0, &unsentError{err}
 	}
 	e.m.paced.WithLabelValues(name, paceWaited).Inc()
 	e.m.paceWait.WithLabelValues(name).Observe(t.Wait.Seconds())
 	return t.Wait, nil
+}
+
+// pauseForTurn waits d for a turn that is taken, and the download of unit says so meanwhile.
+func (e *Engine) pauseForTurn(ctx context.Context, unit string, d time.Duration) error {
+	if t := e.o.Downloads; t != nil && unit != "" {
+		defer t.Waits(unit, e.now().Add(d))()
+	}
+	return e.pause(ctx, d)
 }
 
 // pause waits for d, or for the end of ctx.
@@ -158,6 +168,7 @@ func (f *fetcher) takeTurn(ctx context.Context, u *url.URL) error {
 	e, rem := f.e, f.rq.Remote
 	waited, err := e.turn(ctx, rem, f.cl, u, turnAsk{
 		bound: max(0, e.o.Config.QueueTimeout()-f.wait-f.paceWait), background: f.rq.background(), again: f.exchanges > 0, stored: f.st.holdsStale,
+		unit: f.rq.download().Unit,
 	})
 	if err != nil {
 		return err

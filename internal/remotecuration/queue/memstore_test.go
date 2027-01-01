@@ -171,7 +171,7 @@ func (t memTx) Settle(_ context.Context, id, jobID string, s settlement, res Res
 	if !x.State.Active() {
 		x.FinishedAt = &now
 	}
-	if s.Limited {
+	if s.Uncounted {
 		x.Attempts = max(x.Attempts-1, 0)
 	}
 	x.Files, x.Stored, x.Present, x.Refused, x.Bytes = res.Files, x.Stored+res.Stored, res.Present, res.Refused, x.Bytes+res.Bytes

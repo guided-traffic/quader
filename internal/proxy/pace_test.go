@@ -267,3 +267,34 @@ func TestR_REPO_3270_ACircuitThatOpensDuringTheWaitEndsTheRequest(t *testing.T) 
 		t.Errorf("%d failed downloads recorded of a request that was not sent", len(w.rec.got))
 	}
 }
+
+// The download a request belongs to says until when it waits for its turn, for as long as it waits (R-OPS-049).
+func TestR_REPO_3270_TheDownloadOfAWaitingRequestSaysUntilWhen(t *testing.T) {
+	w := newPacedWorld(t, 12)
+	tr := &recordingTracker{}
+	w.e.o.Downloads = tr
+	for range 4 {
+		w.wantServed(t, "one of the four at once")
+	}
+	if len(tr.waited) != 0 {
+		t.Fatalf("a request that did not wait says it waits: %v", tr.waited)
+	}
+	rq := w.file()
+	rq.Package, rq.Version, rq.Unit, rq.Caller = "pkg", "1.0.0", UnitVersion, CallerFacts{Principal: "p-1"}
+	rq.Cause = nil
+	key := "c|" + strconv.FormatInt(w.rem.id, 10) + "|pkg|1.0.0|p-1"
+	until := w.now.Add(7500 * time.Millisecond)
+	wait := w.e.pause
+	w.e.pause = func(ctx context.Context, d time.Duration) error {
+		if got := tr.waiting[key]; !got.Equal(until) {
+			t.Errorf("while the request waits its download says %v, want %v", got, until)
+		}
+		return wait(ctx, d)
+	}
+	if err := w.fetch(context.Background(), rq); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.waits) != 1 || len(tr.waited) != 1 || len(tr.waiting) != 0 {
+		t.Errorf("%d waits, told %v, still told %v", len(w.waits), tr.waited, tr.waiting)
+	}
+}

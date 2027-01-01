@@ -27,6 +27,8 @@ type Tracker struct {
 	units map[string]*unit
 	// holds are the holds on units by key (Hold): a held unit runs between its parts, and its holder names the parts it will fetch.
 	holds map[string]*hold
+	// waits are the waits for a turn of the pace by the unit's key (Waits).
+	waits map[string]*turnWait
 	// ended are the units that ended since the last publication took them, the oldest first, at most MaxFinished.
 	ended []Finished
 
@@ -53,7 +55,7 @@ type TrackerOptions struct {
 
 // NewTracker creates the tracker of a replica.
 func NewTracker(o TrackerOptions) *Tracker {
-	t := &Tracker{replica: o.Replica, now: o.Now, units: map[string]*unit{}, holds: map[string]*hold{}}
+	t := &Tracker{replica: o.Replica, now: o.Now, units: map[string]*unit{}, holds: map[string]*hold{}, waits: map[string]*turnWait{}}
 	if t.now == nil {
 		t.now = time.Now
 	}
@@ -108,9 +110,19 @@ type part struct {
 	failure *remotecuration.Failure
 }
 
+// turnWait is the state of Waits on one key: how many wait, and until when the last of them does.
+type turnWait struct {
+	n     int
+	until time.Time
+}
+
 // hold is the state of Hold on one key: how many holders hold it, and the parts they named with their sizes.
 type hold struct {
 	n int
+	// id, start and begun are the unit's while it has no part: its ID stays when its first part begins.
+	id    string
+	start proxy.DownloadStart
+	begun time.Time
 	// named says a holder named the parts (Expect): the unit's total is then known.
 	named  bool
 	expect map[string]int64
@@ -141,19 +153,64 @@ func (t *Tracker) Begin(s proxy.DownloadStart) proxy.Download {
 
 // newUnit begins a unit for the part's facts; t.mu is held.
 func (t *Tracker) newUnit(s proxy.DownloadStart, now time.Time) *unit {
+	h := t.holds[s.Unit]
+	if s.Unit == "" {
+		h = nil
+	}
+	id := ""
+	if h != nil {
+		id = h.id
+	} else {
+		id = newID()
+	}
+	u := &unit{
+		id: id, key: unitKey(s.Unit, id), start: s, version: s.Version, resolve: s.Resolve && s.Version == "",
+		begun: now, running: map[*part]struct{}{}, latest: map[string]*part{}, counted: map[string]int64{}, hold: h,
+	}
+	t.units[u.key] = u
+	return u
+}
+
+func newID() string {
 	id, err := uuid.NewV7()
 	if err != nil {
 		id = uuid.New()
 	}
-	u := &unit{
-		id: id.String(), key: unitKey(s.Unit, id.String()), start: s, version: s.Version, resolve: s.Resolve && s.Version == "",
-		begun: now, running: map[*part]struct{}{}, latest: map[string]*part{}, counted: map[string]int64{},
+	return id.String()
+}
+
+// Waits implements [proxy.DownloadTracker]: the publications say until when the unit of key waits, the latest of several waits at once.
+func (t *Tracker) Waits(key string, until time.Time) func() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	w := t.waits[key]
+	if w == nil {
+		w = &turnWait{}
+		t.waits[key] = w
 	}
-	if s.Unit != "" {
-		u.hold = t.holds[s.Unit]
+	w.n++
+	if until.After(w.until) {
+		w.until = until
 	}
-	t.units[u.key] = u
-	return u
+	return sync.OnceFunc(func() {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		if w.n--; w.n == 0 {
+			delete(t.waits, key)
+		}
+	})
+}
+
+// unbegun are the held units without a part whose holder waits for its turn: a publication shows them, and nothing else knows them, so
+// that one whose run ends before its first file was no download (DownloadHold.Fail). t.mu is held.
+func (t *Tracker) unbegun() []*unit {
+	var out []*unit
+	for key := range t.waits {
+		if h := t.holds[key]; h != nil && t.units[key] == nil {
+			out = append(out, &unit{id: h.id, key: key, start: h.start, version: h.start.Version, begun: h.begun, hold: h})
+		}
+	}
+	return out
 }
 
 // Running is the number of units that run on the replica now: the gauge of R-OPS-052.
@@ -329,12 +386,14 @@ func (u *unit) finished(end time.Time, bytes int64, elapsed time.Duration) Finis
 }
 
 // Hold implements [proxy.DownloadTracker]: the unit of key runs between its parts until the last holder releases it.
-func (t *Tracker) Hold(key string) proxy.DownloadHold {
+func (t *Tracker) Hold(s proxy.DownloadStart) proxy.DownloadHold {
+	now := t.now()
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	key := s.Unit
 	h := t.holds[key]
 	if h == nil {
-		h = &hold{expect: map[string]int64{}}
+		h = &hold{id: newID(), start: s, begun: now, expect: map[string]int64{}}
 		t.holds[key] = h
 	}
 	h.n++
@@ -442,7 +501,7 @@ func (t *Tracker) snapshot() Snapshot {
 			t.endIfDone(u, now)
 		}
 	}
-	all = all[:0]
+	all = append(all[:0], t.unbegun()...)
 	for _, u := range t.units {
 		all = append(all, u)
 	}
@@ -466,6 +525,10 @@ func (t *Tracker) snapshot() Snapshot {
 		e := u.entry(bytes, elapsed)
 		if ok {
 			e.Speed = &speed
+		}
+		if w := t.waits[u.key]; w != nil && len(u.running) == 0 {
+			until := w.until.UTC()
+			e.WaitsUntil = &until
 		}
 		s.Running = append(s.Running, e)
 	}

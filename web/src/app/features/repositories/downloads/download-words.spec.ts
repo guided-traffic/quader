@@ -275,6 +275,29 @@ describe('The sentence of a download failure', () => {
     clearTranslations();
   });
 
+  it('R-CUR-011 R-UI-299 a wait that was the last attempt promises no next one and reads as an attempt, in both languages', () => {
+    const waits = [
+      { class: 'bound', code: 'upstream_paced' },
+      { class: 'internal', code: 'preempted' },
+      { class: 'circuit_open', code: 'upstream_pause' },
+      { class: 'internal', code: 'server_busy' },
+      { class: 'storage', code: 'spool_busy' },
+      { class: 'circuit_open', code: 'circuit_open' },
+      { class: 'circuit_open', code: 'upstream_assumed_offline' },
+    ] as const;
+    const next = /next attempt|nächste[rn]? Versuch/;
+    for (const language of ['en', 'de']) {
+      if (language === 'de') loadTranslations(germanUnits());
+      for (const w of waits) {
+        const spent = plainText(failureSentence(downloadFailure({ ...w, status: null, retry: { decision: 'none', reason: 'attempts_spent', at: null } })));
+        expect(spent, `${language} ${w.code}`).not.toMatch(next);
+        expect(says(w).startsWith(spent.slice(0, -1)), `${language} ${w.code}: ${spent}`).toBe(true);
+        expect(says(w), `${language} ${w.code}`).toMatch(next);
+      }
+    }
+    clearTranslations();
+  });
+
   it("R-CUR-034 the two new classes and Quader's bounds say whose the failure is and whether another attempt helps", () => {
     expect(says({ class: 'upstream_invalid', code: 'ollama_manifest_invalid' })).toContain(
       "not what the format's protocol says",
@@ -574,6 +597,10 @@ describe('The sentence of a download failure', () => {
     expect(notRetriedText({ retry: { decision: 'none', reason: 'repeats', at: null } })).toBe(
       'Not retried: every attempt would end the same',
     );
+    expect(followText({ retry: { decision: 'held', reason: 'turn_waits', at } })).toEqual({
+      text: 'This does not count as an attempt; next attempt',
+      at,
+    });
     expect(
       notRetriedText({ retry: { decision: 'none', reason: 'attempts_spent', at: null } }),
     ).toBe('Not retried: the attempts are spent');
@@ -582,6 +609,43 @@ describe('The sentence of a download failure', () => {
     );
     expect(notRetriedText({ retry: { decision: 'retry', reason: 'progress', at } })).toBeNull();
     expect(followText({ retry: null })).toBeNull();
+  });
+
+  it('R-CUR-011 R-UI-299 a row whose run waited for its turn says why and that it was no attempt', () => {
+    const at = '2026-12-20T10:41:00Z';
+    const turn = downloadFailure({
+      class: 'bound',
+      side: 'quader',
+      code: 'upstream_paced',
+      status: null,
+      retry: { decision: 'held', reason: 'turn_waits', at },
+    });
+    const row = {
+      state: 'waiting',
+      failure: turn,
+      attempts: 0,
+      maxAttempts: 5,
+      nextAttemptAt: at,
+      origin: 'person',
+      outcome: null,
+      index: false,
+      progress: null,
+    } as const;
+    expect(rowStatus(row)).toEqual({ failure: turn, text: null });
+    expect(plainText(failureSentence(turn))).toBe(
+      "The repository's settings limit how many requests a minute it sends its upstream, and none was free; the next attempt waits for its turn.",
+    );
+    expect(rowAttemptText(row)).toBe('This does not count as an attempt');
+    expect(rowAttemptText({ ...row, attempts: 2 })).toBe('This does not count as an attempt');
+    // A person's Retry starts it from nothing, and its next run runs.
+    expect(rowStatus({ ...row, nextAttemptAt: null }).text).toBe('Waits for its turn.');
+    expect(rowAttemptText({ ...row, state: 'running', attempts: 1, nextAttemptAt: null })).toBeNull();
+    expect(
+      rowAttemptText({ ...row, attempts: 2, failure: { ...turn, retry: { decision: 'retry', reason: 'may_pass', at } } }),
+    ).toBe('Attempt 2 of 5');
+    // One that only waited through the job's time is an attempt, its last one included.
+    const spent = { ...row, state: 'failed', attempts: 5, nextAttemptAt: null, failure: { ...turn, retry: { decision: 'none', reason: 'attempts_spent', at: null } } } as const;
+    expect(rowAttemptText(spent)).toBe('Not retried: the attempts are spent');
   });
 
   it("R-UI-299 R-CUR-035 a download's stages in the tab's words: a skipped one says why, the failed one carries the sentence and its exchange", () => {
@@ -907,7 +971,7 @@ describe('The sentence of a download failure', () => {
 
   it('R-CUR-018 the German build says the sentence in German, with the host in its place', () => {
     const translations = germanUnits();
-    expect(Object.keys(translations)).toHaveLength(110 + BOUND_KEYS.length);
+    expect(Object.keys(translations)).toHaveLength(116 + BOUND_KEYS.length);
     const english = BOUND_KEYS.map((k) => boundWords(k));
     loadTranslations(translations);
     try {

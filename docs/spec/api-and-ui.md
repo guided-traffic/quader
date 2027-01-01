@@ -16858,9 +16858,11 @@ gerade in den Downloads aus. Hier fehlt leider auch der Fortschrittsbalken."
   ([Q-UI-2521](#q-ui-2521--one-column-status-says-a-rows-present-and-a-running-row-never-its-earlier-failure)): the state's badge and
   under it one sentence. Running: "Download in progress…" ("Download im Gange…"), with "Attempt 2 of 5" on a retry; a download that was
   cut and goes on says "Continues at 12.5 GiB" ("Weiter ab 12,5 GiB"), one that cannot "Started again from the first byte: …" with why
-  ([storage.md](storage.md) R-STOR-118). Waiting for its turn:
+  ([storage.md](storage.md) R-STOR-118), and one that waits under the remote's pace (R-REPO-3270) "Waits for its turn: the repository's
+  settings limit how many requests a minute it sends its upstream." Waiting for its first run:
   "Waits for its turn.", or the limit that holds it. Waiting for a retry: the last failure's sentence and "Attempt 2 of 5 · next in 4
-  minutes". Failed: the failure's sentence and what follows. Done: the outcome. A running row never shows an earlier attempt's failure as
+  minutes", or "This does not count as an attempt" where its run was none, as it waited for its turn
+  ([remote-curation.md](remote-curation.md) Q-CUR-94110). Failed: the failure's sentence and what follows. Done: the outcome. A running row never shows an earlier attempt's failure as
   its present; that failure stays in its details ([remote-curation.md](remote-curation.md) Q-CUR-339). The state filters and the filter
   **Failure** stay.
 - **A running row shows its progress**: the column **Progress** holds the bar of the bytes against the total, `<quader-progress-bar>` as

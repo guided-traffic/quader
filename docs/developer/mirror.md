@@ -589,7 +589,7 @@ remote repository and is no pass: the Debian remote's housekeeping, the virtual 
   current only if it was validated after the upstream was created, as in a pass (`since`), so a run revalidates a stored document once.
 - **The window.** Every call goes through a `mirror.Window` of the run ([window.go](../../internal/mirror/window.go), Q-REPO-305, Q-ARCH-430): the pass's throttle
   (R-REPO-054) without the pass. It starts at 1, grows up to the ceiling, halves on a rate-limit answer and waits the time the upstream named inside the call; a pre-emption is
-  repeated after `PreemptRetry` and a `*mirror.WaitError` after its `After` (`waitOf`, which also knows the memory guard's refusal). A wait over `LongWait` ends the run: the call, and every later call, returns a
+  repeated after `PreemptRetry` and a `*mirror.WaitError` after its `After` (`waitOf`, which also knows the memory guard's refusal); `OnWait` tells a run of these waits and their ends. A wait over `LongWait` ends the run: the call, and every later call, returns a
   `*mirror.DeferredError{Until}` (`discover.AsRateLimited` still finds the answer under it); the job fails and its queue retries it. The wait is not stored, and
   `quader_mirror_rate_limited_total` counts passes only.
   What `Upstream` hands out is charged by the host; a format charges what it builds of it. `backgroundUpstream.do` gives back what

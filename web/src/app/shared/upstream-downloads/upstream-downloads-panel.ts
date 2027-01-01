@@ -19,7 +19,7 @@ import { QuaderDrawer } from '../ui/drawer';
 import { TimeAgo } from '../ui/time-ago';
 import { subjectOf, subjectText, subjectTitle } from './download-subject';
 import { barText, failureSentenceOf, finishedFigures, originText, outcomeBadge, runningFigures } from './download-words';
-import { resumeText } from './resume-words';
+import { resumeText, turnText } from './resume-words';
 import { TransferFigures } from './transfer-figures';
 import { ProgressBar } from '../ui/progress-bar';
 import { ValueTextView } from '../value-list';
@@ -212,6 +212,7 @@ export class UpstreamDownloadsPanel {
   protected readonly finishedFigures = finishedFigures;
   protected readonly barText = barText;
   protected readonly resumeText = resumeText;
+  protected readonly turnText = turnText;
   protected readonly outcomeBadge = outcomeBadge;
   protected readonly failureSentence = failureSentenceOf;
 

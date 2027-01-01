@@ -320,7 +320,28 @@ func TestR_CUR_012_ARunningRowCarriesItsRunsProgress(t *testing.T) {
 	if reads != 1 {
 		t.Errorf("reads = %d", reads)
 	}
+	if p.WaitsForTurnUntil != nil {
+		t.Errorf("a run that reads a file waits for its turn until %v", p.WaitsForTurnUntil)
+	}
 	if got := s.runningProgress(context.Background(), []queue.Row{{ID: udRow, State: remotecuration.StateWaiting}}); got != nil || reads != 1 {
 		t.Errorf("a page without a running row read %d times: %+v", reads, got)
+	}
+}
+
+// R-CUR-012, R-OPS-049: a run that waits for its turn under the remote's pace says until when, before its first file too, in the row's
+// progress and in the top bar's list.
+func TestR_CUR_012_ARunThatWaitsForItsTurnSaysUntilWhen(t *testing.T) {
+	v := upstreamDownloadView()
+	until := v.Now.Add(40 * time.Second)
+	e := &v.Live[0].Downloads[0]
+	e.Path, e.Parts, e.Bytes, e.Total, e.WaitsUntil = "", 0, 0, nil, &until
+	s := &Server{o: Options{UpstreamDownloads: fakeUpstreamDownloads{v}, UpstreamDownloadInterval: 2 * time.Second}}
+	got, ok := s.runningProgress(context.Background(), []queue.Row{{ID: udRow, State: remotecuration.StateRunning}})[udRow]
+	if !ok || got.WaitsForTurnUntil == nil || !got.WaitsForTurnUntil.Equal(until) || got.Bytes != 0 {
+		t.Errorf("the row's progress: %+v, %v", got, ok)
+	}
+	d := runningDownload(fills.RunningUnit{Entry: *e}, v.Repos[1], v.Principals)
+	if d.WaitsForTurnUntil == nil || !d.WaitsForTurnUntil.Equal(until) || d.Parts != 0 || d.Path != "" {
+		t.Errorf("the list's download: %+v", d)
 	}
 }

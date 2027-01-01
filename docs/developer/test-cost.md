@@ -14733,3 +14733,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit | one case of `download-words.spec.ts` | milliseconds | none | none measurable |
 
 With 25 formats the same: the circuit is the engine's.
+
+## 973. What a download that waits for its turn adds (SRF-PACEWAITSHOWN-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/remotecuration/queue`, `internal/proxy`, `internal/fills`, `internal/formathost`, `internal/app`, `internal/api/v1` | nine cases: the attempts, the wait told and published, the run that is stopped while it waits | under 0.1 s together; every clock is the test's | bytes | none measurable |
+| Integration, `postgres` | one case of `download_attempts_test.go` | milliseconds after the area's migration | four rows | its own area, under 1 s |
+| Web unit | two cases of `download-words.spec.ts`, one of the panel, a row more in the tab's case | milliseconds | none | none measurable |
+
+With 25 formats the same: the pace is the engine's and the attempts the queue's.

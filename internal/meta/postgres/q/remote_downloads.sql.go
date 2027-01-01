@@ -1417,7 +1417,7 @@ type RemoteDownloadSettleParams struct {
 
 // The end of an attempt, written by its run: the state, the counters, the failure and the next attempt. Fenced by the attempt's job,
 // so that a run whose row was cancelled or found orphaned meanwhile writes nothing. An attempt that ended at an upstream's rate limit
-// is not counted (uncounted, Q-CUR-170).
+// or while it waited for its turn is not counted (uncounted, Q-CUR-170, Q-CUR-94110).
 func (q *Queries) RemoteDownloadSettle(ctx context.Context, arg RemoteDownloadSettleParams) (int64, error) {
 	result, err := q.db.Exec(ctx, remoteDownloadSettle,
 		arg.State,

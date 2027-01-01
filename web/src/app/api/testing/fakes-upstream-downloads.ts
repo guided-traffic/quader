@@ -35,6 +35,7 @@ export function runningDownload(over: Partial<UpstreamDownloadRunning> = {}): Up
     bytes: 512,
     resumedBytes: 0,
     restarted: null,
+    waitsForTurnUntil: null,
     total: 1024,
     bytesPerSecond: 256,
     startedAt: '2026-11-24T08:39:30Z',

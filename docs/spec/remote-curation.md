@@ -1305,10 +1305,15 @@ Priority: **P1** · Covers: RMT-027
   others run: they wait.
 - **Retries.** R-CUR-034 adds the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry` and
   `bound`, and decides the retries by class, code and progress ([Q-CUR-312](#q-cur-312--an-attempt-is-retried-only-where-another-can-end-otherwise)).
-  A failed attempt that another can end otherwise (`internal` for a client's pre-emption, `upstream_error`, `network`,
+  A failed attempt that another can end otherwise (`upstream_error`, `network`,
   `circuit_open`, `storage` but `quota_exceeded`, `internal`, and `download_timeout` after an attempt that stored or staged something) waits
   `min(30 s × 2^(attempt−1), 1 h)`, ±20 %, up to `proxy.downloads.max_attempts` (5); any other failure ends the row `failed` at once. An upstream's rate limit is no failed
-  attempt: it holds the queue (above).
+  attempt: it holds the queue (above). Neither is a run that ends while it waits for its turn, because none is free under the remote's own
+  pace ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-3270) or because a client's fetch went first: its row waits for that
+  turn, or 30 s ±20 %, and holds no other row
+  ([Q-CUR-94110](#q-cur-94110--a-run-that-waited-for-its-turn-is-no-attempt-and-a-running-one-says-until-when-it-waits)).
+  A run that the job's time ends while it waits for its turn is no attempt where it stored or staged something. One that stored nothing is
+  an attempt: the row waits with the queue's back-off and ends `failed` with `attempts_spent` and the wait's sentence.
 - **The failure** (`failure`, Q-CUR-20), written by the run for the attempt that failed, every member a script can filter on. What the
   upstream wrote (`target`, `excerpt`, `headers`) is answered only to the readers R-CUR-012 names
   ([Q-CUR-268](#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)):
@@ -1332,7 +1337,8 @@ Priority: **P1** · Covers: RMT-027
   or verification error `tls`, a timeout while the body is read `body` (`internal/proxy/classify.go` gains the step beside the code). A
   failed exchange names its own step wherever the run was; `plan`, `verify`, `gate` and `store` name failures that are no exchange's
   ([Q-CUR-81](#q-cur-81--the-step-of-a-failure-is-the-exchanges-where-an-exchange-failed)). A run that reaches the job's 30 minutes ends
-  its attempt `bound`, step `body`, code `download_timeout` ([Q-CUR-83](#q-cur-83--a-probe-without-a-version-is-a-row-named-by-its-file-a-run-that-reaches-its-timeout-is-a-bound)).
+  its attempt `bound`, step `body`, code `download_timeout`, and with the wait (`upstream_paced`, `preempted`) where it waits for its turn
+  at that moment ([Q-CUR-83](#q-cur-83--a-probe-without-a-version-is-a-row-named-by-its-file-a-run-that-reaches-its-timeout-is-a-bound)).
 - **A client's failed fetch** is recorded in the same table (Q-CUR-19), so the tab answers "why did my pull fail": a fetch of a client
   that ends with a failure of the classes above writes, at most once per repository and download per replica and minute and at most 60
   times per repository, replica and minute whatever the number of downloads that fail, one row of
@@ -1408,9 +1414,10 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   absent for every other format and for a commit nothing names. The row an act answers (a start, a retry, a cancel) carries
   neither. `startedBy` names a
   person to those who may set rules and to that person; to other readers it reads `{"id": null, "name": null}` with `origin`.
-  `progress` is a running row's run as it goes, `{"bytes", "resumedBytes", "restarted", "total", "bytesPerSecond", "elapsedSeconds"}`
+  `progress` is a running row's run as it goes, `{"bytes", "resumedBytes", "restarted", "waitsForTurnUntil", "total", "bytesPerSecond", "elapsedSeconds"}`
   (`total` and `bytesPerSecond` `null` while unknown; `resumedBytes`, the part of `bytes` a cut run had staged before; `restarted`, why
-  such a file starts again instead, else `null`: [storage.md](storage.md) R-STOR-118), read from the running downloads' overview (R-OPS-049); `null` for any other row and for a running row whose run
+  such a file starts again instead, else `null`: [storage.md](storage.md) R-STOR-118). A running download that waits for its turn under the
+  remote's pace says until when (`waitsForTurnUntil`, else `null`; R-REPO-3270). It is read from the running downloads' overview (R-OPS-049); `null` for any other row and for a running row whose run
   has not published its first figures ([Q-CUR-337](#q-cur-337--a-running-rows-progress-is-read-from-its-run)). The counters `files`,
   `stored` and `bytes` settle at an attempt's end. A waiting or running row keeps the failure of its last attempt: a running row's is an
   earlier attempt's ([Q-CUR-339](#q-cur-339--a-running-rows-kept-failure-is-an-earlier-attempts)).
@@ -2906,13 +2913,15 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   `{"decision", "reason", "at"}`. `retry` with reason `may_pass` (`upstream_error`, `network`, `circuit_open`, `storage` but
   `quota_exceeded`, `internal`, and of `bound` the key `read_seconds`, a file not read in time) or `progress` (`download_timeout` after an attempt that stored a file or staged bytes of one) and `at` the next attempt's
   time; `none` with `repeats` (every other class: the same request meets the same answer, decision or bound) or `attempts_spent`; `held`
-  with `limit_holds` (the upstream's rate limit, which holds the queue and counts no attempt). R-CUR-011's retries follow it. A person's
+  with `limit_holds` (the upstream's rate limit, which holds the queue) or `turn_waits` (no turn free under the remote's own pace, or a
+  client's fetch went first; not for a run that only waited through the job's time, R-CUR-011): the attempt is not counted. R-CUR-011's
+  retries follow it. A person's
   **Retry** starts the row again whatever the decision.
 - **Quader's sentence says the side.** `detail` names who decided: "Quader does not take this model: its manifest names 12,000 layers,
   more than the 10,000 it reads. Another attempt ends the same." It never says "the upstream answered with an error" of a refusal of
   Quader's.
 
-Status: built in part by DL-WHY-1 on 2026-12-21: the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry`, `bound`, `received` and `expected`, the engine's record of each answer of an attempt ([attemptlog.go](../../internal/proxy/attemptlog.go)), `errs.WithBound` found through the cause chain, `upstream_body_short`, every row of the table but the formats' bounds, the census of the codes (36 on 2026-12-21), the retry decision of a run and of a bulk's expansion, Quader's sentence by side. An answer a format refused while it was read (no success read whole) takes the class of its status; a client's pre-emption is retried with `may_pass` ([Q-CUR-94100](#q-cur-94100--a-download-quader-held-back-itself-says-so)). The formats' bounds and wrappers built by DL-WHY-4 on 2026-12-21: Ollama (a model's layers, a list's children, a manifest's bytes, the cause kept through `manifestRefused`), OCI (a manifest's descriptors and bytes, a document's bytes, a tags list's entries, a token's bytes, an index a mirror takes), Debian (a release document's bytes), Go (a `go.mod`'s and a module zip's bytes, the cause kept in `refusal`), PyPI (a provenance's bytes), generic (a name's bytes and redirects), Ansible (a role document held for the rewrite), Terraform (the lines of a SHA256SUMS, its signature's bytes, the cause kept in `archiveError` and `docsError`) Helm (an `index.yaml`'s bytes and versions), VS Code extensions (a JSON document's, a `.sha256`'s and a key's bytes, a `.vsix`'s two members, a `.sigzip`'s members, an extension's pages past 5,000 versions and platforms, the cause kept through `upstreamMismatch` and `signatureInvalid`) and, at its landing, CRAN (an index's bytes, entries, field names and cells, a document's bytes, an `archive.rds`'s bytes, items and depth, the cause kept through `archiveRefused`) and the Hex package tarball's reader (the tarball's bytes, its members' declared and own bytes, a term's levels in `metadata.config`, the bytes, entries, entry names and ratio of `contents.tar.gz`); each value is the count where it is known, else where the reader stopped ([Q-CUR-317](#q-cur-317--a-bounds-value-is-the-count-where-it-is-known-and-where-the-reader-stopped-where-it-is-not)). Kit check 28 holds that other bytes of a fetched file are refused as `integrity` ([Q-ARCH-1450](architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity)). Not marked, by reason: conda's merge bounds, which no download reads (an index build and a virtual listing); a bound of a client's upload (Hex's and VS Code extensions' publishes mark theirs, with keys of the same list); and a code that is already class `bound` (`item_too_large`, `catalogue_answer_too_large`). Every bound of the shared readers of `internal/formats/untrusted` carries its key since SRF-BOUNDKEYS-1 (2026-12-31, [Q-CUR-56420](#q-cur-56420--a-reader-names-the-bound-it-means-and-the-last-word-of-a-key-is-its-unit)); their counts of a document's lines, of a JSON document's values and of a list's entries carry `upstream_document_lines`, `upstream_document_values` and `upstream_list_entries` since 2026-12-23, and so do Conan's manifest and CRAN's checksum lists, a PyPI page's files, a Terraform version list's versions and the values of an Ansible role document; the size of a PyPI page and of a Terraform document carries `upstream_document_bytes`. Since DL-WHY-9 (2026-12-21) a bound carries a key of [bounds.go](../../internal/errs/bounds.go) in place of its English words (42 keys; [Q-CUR-330](#q-cur-330--a-bound-is-named-by-a-key-of-a-closed-list-and-worded-by-the-screen)). Since SRF-BOUNDSENTENCE-1 (2026-12-30) every bound of an archive's reader, the limits on a file's size and every raise of `upstream_item_too_large` carry one, and a key says who raises it ([Q-CUR-27530](#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it)).
+Status: built in part by DL-WHY-1 on 2026-12-21: the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry`, `bound`, `received` and `expected`, the engine's record of each answer of an attempt ([attemptlog.go](../../internal/proxy/attemptlog.go)), `errs.WithBound` found through the cause chain, `upstream_body_short`, every row of the table but the formats' bounds, the census of the codes (36 on 2026-12-21), the retry decision of a run and of a bulk's expansion, Quader's sentence by side. An answer a format refused while it was read (no success read whole) takes the class of its status; a client's pre-emption is Quader's own ([Q-CUR-94100](#q-cur-94100--a-download-quader-held-back-itself-says-so)) and no attempt ([Q-CUR-94110](#q-cur-94110--a-run-that-waited-for-its-turn-is-no-attempt-and-a-running-one-says-until-when-it-waits)). The formats' bounds and wrappers built by DL-WHY-4 on 2026-12-21: Ollama (a model's layers, a list's children, a manifest's bytes, the cause kept through `manifestRefused`), OCI (a manifest's descriptors and bytes, a document's bytes, a tags list's entries, a token's bytes, an index a mirror takes), Debian (a release document's bytes), Go (a `go.mod`'s and a module zip's bytes, the cause kept in `refusal`), PyPI (a provenance's bytes), generic (a name's bytes and redirects), Ansible (a role document held for the rewrite), Terraform (the lines of a SHA256SUMS, its signature's bytes, the cause kept in `archiveError` and `docsError`) Helm (an `index.yaml`'s bytes and versions), VS Code extensions (a JSON document's, a `.sha256`'s and a key's bytes, a `.vsix`'s two members, a `.sigzip`'s members, an extension's pages past 5,000 versions and platforms, the cause kept through `upstreamMismatch` and `signatureInvalid`) and, at its landing, CRAN (an index's bytes, entries, field names and cells, a document's bytes, an `archive.rds`'s bytes, items and depth, the cause kept through `archiveRefused`) and the Hex package tarball's reader (the tarball's bytes, its members' declared and own bytes, a term's levels in `metadata.config`, the bytes, entries, entry names and ratio of `contents.tar.gz`); each value is the count where it is known, else where the reader stopped ([Q-CUR-317](#q-cur-317--a-bounds-value-is-the-count-where-it-is-known-and-where-the-reader-stopped-where-it-is-not)). Kit check 28 holds that other bytes of a fetched file are refused as `integrity` ([Q-ARCH-1450](architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity)). Not marked, by reason: conda's merge bounds, which no download reads (an index build and a virtual listing); a bound of a client's upload (Hex's and VS Code extensions' publishes mark theirs, with keys of the same list); and a code that is already class `bound` (`item_too_large`, `catalogue_answer_too_large`). Every bound of the shared readers of `internal/formats/untrusted` carries its key since SRF-BOUNDKEYS-1 (2026-12-31, [Q-CUR-56420](#q-cur-56420--a-reader-names-the-bound-it-means-and-the-last-word-of-a-key-is-its-unit)); their counts of a document's lines, of a JSON document's values and of a list's entries carry `upstream_document_lines`, `upstream_document_values` and `upstream_list_entries` since 2026-12-23, and so do Conan's manifest and CRAN's checksum lists, a PyPI page's files, a Terraform version list's versions and the values of an Ansible role document; the size of a PyPI page and of a Terraform document carries `upstream_document_bytes`. Since DL-WHY-9 (2026-12-21) a bound carries a key of [bounds.go](../../internal/errs/bounds.go) in place of its English words (42 keys; [Q-CUR-330](#q-cur-330--a-bound-is-named-by-a-key-of-a-closed-list-and-worded-by-the-screen)). Since SRF-BOUNDSENTENCE-1 (2026-12-30) every bound of an archive's reader, the limits on a file's size and every raise of `upstream_item_too_large` carry one, and a key says who raises it ([Q-CUR-27530](#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it)).
 
 Acceptance criteria:
 
@@ -2925,6 +2934,14 @@ Acceptance criteria:
   `UpstreamTimeout` has a row of `classOf` (35 codes on 2026-12-20).
 - Unit (`internal/remotecuration/queue`, `TestR_CUR_034_TheRetryDecision`, milliseconds, the memory store and a fixed clock): each class's
   decision and reason; `download_timeout` with and without progress; the end at `max_attempts` says `attempts_spent`.
+  `TestR_CUR_011_ARunThatWaitedForItsTurnIsNoAttempt`: six runs that end in such a wait count none of the row's attempts and hold no other
+  row, five failures of the upstream end it. `TestR_CUR_011_ARunThatOnlyWaitedThroughTheJobsTimeIsAnAttempt`: one that the job's time ended
+  with nothing stored counts, with a growing back-off, and the last ends the row; one among them that stored or staged something does not.
+- Unit (`internal/formathost`, `TestR_CUR_011_ARunSaysThatItWaitsForItsTurn`, milliseconds, a clock of its own): a run waits for its turn
+  and goes on, its download shows the wait of the pace for as long as it lasts, and a run that is stopped meanwhile says what it waited for.
+  `TestR_CUR_011_ARunAwaitsATurnOnlyWhileOneOfItsWaitsIsOpen`: a wait that ended with its request is none, and of two the open one stays.
+- Integration (area `postgres`, `TestR_CUR_011_TheRowCountsOnlyItsAttempts`, milliseconds, four rows): a rate limit, a turn of the pace and
+  a client's fetch leave `attempts` as it was, a failure of the upstream raises it, and only the rate limit writes `remote_download_limits`.
 - Unit (`internal/formats/ollama`, `TestR_CUR_034_AModelAboveTheLayerBoundIsQuadersBound`, milliseconds, a manifest of one more
   descriptor than the bound built in memory): `bound` with the bound's key, limit and count, not retried.
 - Unit (`internal/errs`, `TestR_CUR_034_EveryBoundNamesAKeyOfTheList`, about 0.2 s, the syntax trees of `internal` and `cmd`): the keys
@@ -7946,15 +7963,43 @@ sentence.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `preempted` and `server_busy` are `internal`, `upstream_pause` is `circuit_open`, each with a sentence of its own (chosen) | Label, side and sentence say the same | Nobody looks for a fault at the upstream or in the server's log; the retry stays `may_pass` | `internal` holds waits beside faults |
-| (b) A class `waiting` of its own | One more value of the closed list | The label says it alone | Every reader of the list learns a class whose retry and side are those of `internal` |
+| (a) `preempted` and `server_busy` are `internal`, `upstream_pause` is `circuit_open`, each with a sentence of its own (chosen) | Label, side and sentence say the same | Nobody looks for a fault at the upstream or in the server's log | `internal` holds waits beside faults |
+| (b) A class `waiting` of its own | One more value of the closed list | The label says it alone | Every reader of the list learns a class whose side is that of `internal` |
 | (c) Another sentence under the same class | The label still names the upstream | The smallest change | Label and sentence contradict each other |
 
-Choice: (a). Rationale: the code carries the difference, the class the side and the retry. The queue's limit reads the code
+Choice: (a). Rationale: the code carries the difference, the class the side. The queue's limit reads the code
 `upstream_rate_limited` alone, so none of the three holds the repository's other rows.
 
 The class beside a row's failure is worded by its code (`failureLabel`): "Pause the upstream asked for" ("Vom Upstream erbetene Pause") and
 "Held back by Quader" ("Von Quader zurückgehalten"); the filter **Failure** keeps the class's own words.
+
+### Q-CUR-94110 · A run that waited for its turn is no attempt, and a running one says until when it waits
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-PACEWAITSHOWN-1) — selected from the options below; it stands until the
+owner objects. Code: `Failure.AwaitsTurn` of [contracts.go](../../internal/remotecuration/contracts.go), `settle` of
+[decide.go](../../internal/remotecuration/queue/decide.go), `turnWaits` of
+[background_download.go](../../internal/formathost/background_download.go), `Tracker.Waits` of
+[tracker.go](../../internal/fills/tracker.go). Tests: `TestR_CUR_011_ARunThatWaitedForItsTurnIsNoAttempt`,
+`TestR_CUR_011_ARunThatOnlyWaitedThroughTheJobsTimeIsAnAttempt`, `TestR_CUR_011_ARunSaysThatItWaitsForItsTurn`,
+`TestR_CUR_011_ARunAwaitsATurnOnlyWhileOneOfItsWaitsIsOpen`, `TestR_OPS_049_AUnitSaysUntilWhenItWaitsForItsTurn`,
+`TestR_REPO_3270_TheDownloadOfAWaitingRequestSaysUntilWhen`, `TestR_CUR_011_TheRowCountsOnlyItsAttempts`, web unit `download-words.spec.ts`.
+
+Context: a run of the queue takes a turn of the remote's pace only where a client's would still be free
+([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-3270), and gives its background slot to a client that needs it (R-REPO-055).
+It then waits inside itself and asks again, and it ends when the job's 30 minutes are over. The upstream refused nothing and was not asked.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The run waits and its download says until when; a run that ends in such a wait leaves the row waiting, its attempt not counted (chosen) | `held` with `turn_waits`; the top bar and the tab say that it waits | The attempts count what failed; a reader sees why nothing moves | A run holds its place and a worker while it waits; one that stored nothing in the job's time counts as an attempt, so the row ends after `proxy.downloads.max_attempts` of them |
+| (b) The run ends at each wait for a turn, and the row waits | The worker's place is free meanwhile | Nothing sleeps in a worker | Each run reads the documents that name its files again, so that a slow pace's turns go to them |
+| (c) The wait is a failed attempt | One rule for every end of a run | Nothing to explain | A busy repository's downloads end `failed` although no upstream refused them |
+
+Choice: (a). Rationale: an open circuit, a full spool and a full memory stay counted: the first is the upstream's failure, the others are
+states an administrator must see. The repository's limit is not written, since the turns are the host's and the next row may have one.
+
+The sentence of a wait that was the row's last attempt leaves out what the next attempt does (`lastWaitSentence` of
+[download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts)): "The repository's settings limit how many requests
+a minute it sends its upstream, and none was free."
 
 ## What this does not cover
 

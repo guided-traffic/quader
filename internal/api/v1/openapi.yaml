@@ -1656,6 +1656,7 @@ paths:
                     bytes: 134217728
                     resumedBytes: 83886080
                     restarted: null
+                    waitsForTurnUntil: null
                     total: 300847104
                     bytesPerSecond: 12897484
                     startedAt: "2026-11-24T08:39:30Z"
@@ -61382,7 +61383,7 @@ components:
       type: object
       additionalProperties: false
       description: A download from an upstream that runs now, one unit (R-OPS-049, R-OPS-050).
-      required: [id, repository, name, version, path, parts, bytes, resumedBytes, restarted, total, bytesPerSecond, startedAt, elapsedSeconds, origin, queueOrigin,
+      required: [id, repository, name, version, path, parts, bytes, resumedBytes, restarted, waitsForTurnUntil, total, bytesPerSecond, startedAt, elapsedSeconds, origin, queueOrigin,
         queueRow, by, replica]
       properties:
         id:
@@ -61415,7 +61416,7 @@ components:
             where the repository has not stored it.
         path:
           type: string
-          description: The repository path of the unit's first file.
+          description: The repository path of the unit's first file; empty while the download waits for the turn of its first one.
         parts:
           type: integer
           description: The number of the unit's files read so far.
@@ -61436,6 +61437,12 @@ components:
           oneOf:
             - $ref: "#/components/schemas/DownloadRestartReason"
             - type: "null"
+        waitsForTurnUntil:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            Until when the download waits for its turn under the remote's pace (`limits.maxUpstreamRequestsPerMinute`,
+            repositories-and-proxy.md R-REPO-3270), as of the replica's last publication; null while it reads a file or waits for nothing.
         total:
           type: [integer, "null"]
           format: int64
@@ -61755,8 +61762,10 @@ components:
       description: |
         What follows the failed attempt (R-CUR-034, Q-CUR-312): `retry` at `at` where another attempt can end otherwise (`may_pass`, or
         `progress` for a timed-out attempt that stored something or left more of a file staged); `none` where every attempt would end the same (`repeats`) or the
-        attempts are spent (`attempts_spent`); `held` where the upstream's rate limit holds the queue until `at` (`limit_holds`). A
-        person's Retry starts the row again whatever it says.
+        attempts are spent (`attempts_spent`); `held` where the attempt is not counted and the next one starts at `at`: the upstream's
+        rate limit holds the queue until then (`limit_holds`), or the run ended while it waited for its turn (`turn_waits`), as no turn
+        was free under the remote's own pace (`limits.maxUpstreamRequestsPerMinute`) or a client's fetch went first. A run that waited
+        so through its whole time and stored nothing is counted (`may_pass`). A person's Retry starts the row again whatever it says.
       required: [decision, reason, at]
       properties:
         decision:
@@ -61765,8 +61774,8 @@ components:
           x-enum-varnames: [DownloadRetryAgain, DownloadRetryNone, DownloadRetryHeld]
         reason:
           type: string
-          enum: [may_pass, progress, repeats, attempts_spent, limit_holds]
-          x-enum-varnames: [DownloadRetryMayPass, DownloadRetryProgress, DownloadRetryRepeats, DownloadRetryAttemptsSpent, DownloadRetryLimitHolds]
+          enum: [may_pass, progress, repeats, attempts_spent, limit_holds, turn_waits]
+          x-enum-varnames: [DownloadRetryMayPass, DownloadRetryProgress, DownloadRetryRepeats, DownloadRetryAttemptsSpent, DownloadRetryLimitHolds, DownloadRetryTurnWaits]
         at:
           type: [string, "null"]
           format: date-time
@@ -62173,7 +62182,7 @@ components:
       description: |
         The progress of a running row's run (remote-curation.md Q-CUR-337): the running download of the run as the top bar's list answers
         it (operations-and-observability.md R-OPS-049, R-OPS-050).
-      required: [bytes, resumedBytes, restarted, total, bytesPerSecond, elapsedSeconds]
+      required: [bytes, resumedBytes, restarted, waitsForTurnUntil, total, bytesPerSecond, elapsedSeconds]
       properties:
         bytes:
           type: integer
@@ -62191,6 +62200,12 @@ components:
           oneOf:
             - $ref: "#/components/schemas/DownloadRestartReason"
             - type: "null"
+        waitsForTurnUntil:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            Until when the download waits for its turn under the remote's pace (`limits.maxUpstreamRequestsPerMinute`,
+            repositories-and-proxy.md R-REPO-3270), as of the replica's last publication; null while it reads a file or waits for nothing.
         total:
           type: [integer, "null"]
           format: int64

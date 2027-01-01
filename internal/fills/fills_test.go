@@ -249,10 +249,10 @@ func TestR_OPS_051_AStaleLiveRowEndsInterrupted(t *testing.T) {
 	total := int64(65536)
 	written := time.Date(2026, 11, 24, 8, 40, 0, 0, time.UTC)
 	got := Interrupted("quader-worker-1", written, []Entry{{
-		ID: "01937d4e-0000-7000-8000-000000000001", RepoID: 7, Name: "library/ubuntu", Version: "26.10", Path: "v2/x", Bytes: 16384, Total: &total,
+		ID: "01937d4e-0000-7000-8000-000000000001", RepoID: 7, Name: "library/ubuntu", Version: "26.10", Path: "v2/x", Parts: 1, Bytes: 16384, Total: &total,
 		StartedAt: written.Add(-9 * time.Second), ElapsedMs: 9000, Origin: "queue", QueueOrigin: "person",
 		QueueRow: "01937d4d-1a2b-7c3d-9e4f-5a6b7c8d9e0f", By: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20",
-	}})
+	}, {ID: "01937d4e-0000-7000-8000-000000000002", Unit: "q|row|job", Name: "library/debian", WaitsUntil: &written}}) // waited for its first file
 	if len(got) != 1 {
 		t.Fatalf("%+v", got)
 	}

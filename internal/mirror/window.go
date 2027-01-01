@@ -35,6 +35,9 @@ type Window struct {
 	th    *throttle
 	clock Clock
 
+	// onWait is told of each wait of a request that is no rate limit ([Window.OnWait]); nil tells nobody.
+	onWait func(ctx context.Context, err error, until time.Time) (ended func())
+
 	mu       sync.Mutex
 	deferred *DeferredError
 }
@@ -61,6 +64,13 @@ func (w *Window) EndAfter(d time.Duration) *Window {
 	w.th.endUnhinted = true
 	w.th.mu.Unlock()
 	return w
+}
+
+// OnWait has the window tell f of each request it repeats after a wait that is no rate limit: the error the request ended with (a
+// *WaitError, [ErrPreempted]) and until when the window waits. f returns what the window calls once the wait has ended, by its time or
+// by ctx. Call it before the first request.
+func (w *Window) OnWait(f func(ctx context.Context, err error, until time.Time) (ended func())) {
+	w.onWait = f
 }
 
 // Size returns the current window.
@@ -99,7 +109,7 @@ func (w *Window) Do(ctx context.Context, fn func(context.Context) error) error {
 		}
 		if waits {
 			w.th.abandoned(tk)
-			if serr := w.clock.Sleep(ctx, after); serr != nil {
+			if serr := w.sleep(ctx, err, after); serr != nil {
 				return serr
 			}
 			continue
@@ -119,6 +129,14 @@ func (w *Window) Do(ctx context.Context, fn func(context.Context) error) error {
 		w.th.failed(tk)
 		return err
 	}
+}
+
+// sleep waits for after because of err, and tells who listens.
+func (w *Window) sleep(ctx context.Context, err error, after time.Duration) error {
+	if w.onWait != nil {
+		defer w.onWait(ctx, err, w.clock.Now().Add(after))()
+	}
+	return w.clock.Sleep(ctx, after)
 }
 
 // scoped runs fn as one step of the job's reading: what it charges to the replica's memory ends with it (Q-ARCH-179560), but for what it

@@ -31760,7 +31760,7 @@ export interface components {
              *     where the repository has not stored it.
              */
             committedAt?: string;
-            /** @description The repository path of the unit's first file. */
+            /** @description The repository path of the unit's first file; empty while the download waits for the turn of its first one. */
             path: string;
             /** @description The number of the unit's files read so far. */
             parts: number;
@@ -31777,6 +31777,12 @@ export interface components {
             resumedBytes: number;
             /** @description Why a file that runs now starts again from its first byte although a part of it was staged; null otherwise. */
             restarted: components["schemas"]["DownloadRestartReason"] | null;
+            /**
+             * Format: date-time
+             * @description Until when the download waits for its turn under the remote's pace (`limits.maxUpstreamRequestsPerMinute`,
+             *     repositories-and-proxy.md R-REPO-3270), as of the replica's last publication; null while it reads a file or waits for nothing.
+             */
+            waitsForTurnUntil: string | null;
             /**
              * Format: int64
              * @description The unit's size where it is known: the sizes a queue row's run named for its files, or the length of a unit's one file; null
@@ -32019,14 +32025,16 @@ export interface components {
         /**
          * @description What follows the failed attempt (R-CUR-034, Q-CUR-312): `retry` at `at` where another attempt can end otherwise (`may_pass`, or
          *     `progress` for a timed-out attempt that stored something or left more of a file staged); `none` where every attempt would end the same (`repeats`) or the
-         *     attempts are spent (`attempts_spent`); `held` where the upstream's rate limit holds the queue until `at` (`limit_holds`). A
-         *     person's Retry starts the row again whatever it says.
+         *     attempts are spent (`attempts_spent`); `held` where the attempt is not counted and the next one starts at `at`: the upstream's
+         *     rate limit holds the queue until then (`limit_holds`), or the run ended while it waited for its turn (`turn_waits`), as no turn
+         *     was free under the remote's own pace (`limits.maxUpstreamRequestsPerMinute`) or a client's fetch went first. A run that waited
+         *     so through its whole time and stored nothing is counted (`may_pass`). A person's Retry starts the row again whatever it says.
          */
         RemoteDownloadRetry: {
             /** @enum {string} */
             decision: "retry" | "none" | "held";
             /** @enum {string} */
-            reason: "may_pass" | "progress" | "repeats" | "attempts_spent" | "limit_holds";
+            reason: "may_pass" | "progress" | "repeats" | "attempts_spent" | "limit_holds" | "turn_waits";
             /** Format: date-time */
             at: string | null;
         };
@@ -32262,6 +32270,12 @@ export interface components {
             resumedBytes: number;
             /** @description Why a file that runs now starts again from its first byte although a part of it was staged; null otherwise. */
             restarted: components["schemas"]["DownloadRestartReason"] | null;
+            /**
+             * Format: date-time
+             * @description Until when the download waits for its turn under the remote's pace (`limits.maxUpstreamRequestsPerMinute`,
+             *     repositories-and-proxy.md R-REPO-3270), as of the replica's last publication; null while it reads a file or waits for nothing.
+             */
+            waitsForTurnUntil: string | null;
             /**
              * Format: int64
              * @description The sizes the run named for its files, once every file has one; null while one is not known.
@@ -34986,6 +35000,7 @@ export interface operations {
                      *           "bytes": 134217728,
                      *           "resumedBytes": 83886080,
                      *           "restarted": null,
+                     *           "waitsForTurnUntil": null,
                      *           "total": 300847104,
                      *           "bytesPerSecond": 12897484,
                      *           "startedAt": "2026-11-24T08:39:30Z",

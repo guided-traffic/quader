@@ -16,6 +16,16 @@ export function resumeText(p: Resumption): string | null {
   return p.resumedBytes > 0 ? $localize`:@@transfer.continues:Continues at ${formatSize(p.resumedBytes)}:bytes:` : null;
 }
 
+/**
+ * What a running download that waits for its turn under the remote's pace says in place of its progress (R-UI-299, R-REPO-3270); null for
+ * one that waits for none.
+ */
+export function turnText(p: { readonly waitsForTurnUntil: string | null }): string | null {
+  return p.waitsForTurnUntil === null
+    ? null
+    : $localize`:@@transfer.waits-for-turn:Waits for its turn: the repository's settings limit how many requests a minute it sends its upstream.`;
+}
+
 /** That a cut transfer starts again from its first byte, and why. */
 export function restartText(reason: DownloadRestartReason): string {
   switch (reason) {

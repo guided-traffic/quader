@@ -238,7 +238,7 @@ export function queueRows(): Row[] {
   return [
     row({
       id: '0193a1b2-0000-7000-8000-000000000001', name: '@acme/design-tokens', version: '5.4.2', origin: 'bulk', bulk: BULK, state: 'running', attempts: 1,
-      files: 1, stored: 0, startedAt: at(-1), progress: { bytes: 1_153_434, resumedBytes: 0, restarted: null, total: 2_936_012, bytesPerSecond: 524_288, elapsedSeconds: 2.2 },
+      files: 1, stored: 0, startedAt: at(-1), progress: { bytes: 1_153_434, resumedBytes: 0, restarted: null, waitsForTurnUntil: null, total: 2_936_012, bytesPerSecond: 524_288, elapsedSeconds: 2.2 },
     }),
     row({
       id: '0193a1b2-0000-7000-8000-000000000002',
@@ -254,7 +254,7 @@ export function queueRows(): Row[] {
       bytes: 48_211_456,
       startedAt: at(-2),
       // The retry of a tarball whose registry announces no length: its bar runs without a whole.
-      progress: { bytes: 7_340_032, resumedBytes: 0, restarted: null, total: null, bytesPerSecond: 1_887_436, elapsedSeconds: 4.1 },
+      progress: { bytes: 7_340_032, resumedBytes: 0, restarted: null, waitsForTurnUntil: null, total: null, bytesPerSecond: 1_887_436, elapsedSeconds: 4.1 },
     }),
     row({
       id: '0193a1b2-0000-7000-8000-000000000003',

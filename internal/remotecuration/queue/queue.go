@@ -204,6 +204,11 @@ type Result struct {
 	Failure *remotecuration.Failure
 	// Failed reports that the attempt failed: Failure says why, and its class whether a later attempt is made.
 	Failed bool
+	// AwaitedTurn is the failure of a run that was stopped while it waited for its turn (Failure.AwaitsTurn); nil for any other.
+	AwaitedTurn *remotecuration.Failure `json:"-"`
+	// TimedOut reports a run that the job's time ended. One that waited for its turn then and stored and staged nothing held its place for
+	// nothing, and is an attempt (R-CUR-011).
+	TimedOut bool `json:"-"`
 	// Cancelled reports that the run stopped because the row was cancelled while it ran.
 	Cancelled bool
 	// Examination is the version the attempt stored while the rules did not deliver it: the end of the attempt writes its examination

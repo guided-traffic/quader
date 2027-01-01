@@ -144,11 +144,12 @@ func TestR_REPO_078_AClientTakesALargeArtifactFromTheWorkersBackgroundDownload(t
 // receivedBytes counts what a replica's downloads received.
 type receivedBytes struct{ n atomic.Int64 }
 
-func (r *receivedBytes) Begin(proxy.DownloadStart) proxy.Download { return r }
-func (r *receivedBytes) Hold(string) proxy.DownloadHold           { return nil }
-func (r *receivedBytes) End(string, *remotecuration.Failure)      {}
-func (r *receivedBytes) Reader(rd io.Reader) io.Reader            { return io.TeeReader(rd, r) }
-func (r *receivedBytes) Write(p []byte) (int, error)              { r.n.Add(int64(len(p))); return len(p), nil }
+func (r *receivedBytes) Begin(proxy.DownloadStart) proxy.Download    { return r }
+func (r *receivedBytes) Hold(proxy.DownloadStart) proxy.DownloadHold { return nil }
+func (r *receivedBytes) Waits(string, time.Time) func()              { return func() {} }
+func (r *receivedBytes) End(string, *remotecuration.Failure)         {}
+func (r *receivedBytes) Reader(rd io.Reader) io.Reader               { return io.TeeReader(rd, r) }
+func (r *receivedBytes) Write(p []byte) (int, error)                 { r.n.Add(int64(len(p))); return len(p), nil }
 
 // watchedFlights counts the times a waiter found that the holder answers for its wait, and the flights it took itself. The first such
 // question after a wait waits for the holder to have heard of the client first: the signal has the whole wait bound for that, 120 s by default and 1 s in

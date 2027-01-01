@@ -52,9 +52,12 @@ const UnitLinger = 5 * time.Second
 // (DownloadStart.Unit); Hold keeps a unit running between its parts while the work that names them runs (a queue row's run).
 type DownloadTracker interface {
 	Begin(DownloadStart) Download
-	// Hold keeps the unit of key running until Release, between its parts too, and lets the holder name the parts it will fetch with
-	// their sizes: the unit's total (R-OPS-049 "The facts of a unit").
-	Hold(key string) DownloadHold
+	// Hold keeps the unit of the start's key running until Release, between its parts too, and lets the holder name the parts it will fetch
+	// with their sizes: the unit's total (R-OPS-049 "The facts of a unit"). The other facts are the unit's until its first part begins.
+	Hold(DownloadStart) DownloadHold
+	// Waits says that work of the unit of key waits for its turn under the remote's pace (R-REPO-3270), until the time given or until ended
+	// is called. A unit shows it while none of its parts runs, a held one before its first part too; a key without a unit shows nowhere.
+	Waits(key string, until time.Time) (ended func())
 }
 
 // DownloadHold is a hold on a unit (DownloadTracker.Hold).
@@ -121,14 +124,8 @@ type Download interface {
 	End(outcome string, f *remotecuration.Failure)
 }
 
-// beginDownload reports the begin of a download to the tracker and wraps the body so that its bytes are counted before the spool; nil
-// when the engine has no tracker.
-func (f *fetcher) beginDownload(resp *http.Response) Download {
-	t := f.e.o.Downloads
-	if t == nil {
-		return nil
-	}
-	rq := f.rq
+// download are the facts of the request's download that are known before its answer, with the unit it belongs to.
+func (rq Request) download() DownloadStart {
 	cause := DownloadCause{Origin: DownloadOriginClient, Principal: rq.Caller.Principal}
 	if rq.Cause != nil {
 		cause = *rq.Cause
@@ -137,16 +134,23 @@ func (f *fetcher) beginDownload(resp *http.Response) Download {
 	if version == "" {
 		version = cause.Version
 	}
-	total := resp.ContentLength
-	if total < 0 {
-		total = -1
-	}
 	s := DownloadStart{
 		RepoID: rq.Remote.id, Repo: rq.Remote.Repo.Name.String(), Format: rq.Remote.Repo.Format,
-		Name: rq.Package, Version: version, Path: rq.Path, Total: total, Cause: cause,
-		Resumed: f.res.from, Restarted: f.res.restarted,
+		Name: rq.Package, Version: version, Path: rq.Path, Cause: cause,
 	}
 	s.Unit, s.Open, s.Resolve = unitOf(rq.Remote.id, rq.Unit, s)
+	return s
+}
+
+// beginDownload reports the begin of a download to the tracker and wraps the body so that its bytes are counted before the spool; nil
+// when the engine has no tracker.
+func (f *fetcher) beginDownload(resp *http.Response) Download {
+	t := f.e.o.Downloads
+	if t == nil {
+		return nil
+	}
+	s := f.rq.download()
+	s.Total, s.Resumed, s.Restarted = max(resp.ContentLength, -1), f.res.from, f.res.restarted
 	d := t.Begin(s)
 	if d != nil {
 		resp.Body = countedBody{Reader: d.Reader(resp.Body), Closer: resp.Body}

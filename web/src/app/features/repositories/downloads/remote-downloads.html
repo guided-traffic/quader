@@ -312,8 +312,8 @@
           <span class="status-line" [class.limit-line]="!!limitLine(r)">{{ t }}</span>
         }
         @if (attemptText(r); as a) {
-          <!-- The attempt and the next one's time break only between them; "Not retried" and why is a sentence and wraps (Q-UI-2506). -->
-          <span class="attempt-line secondary" [class.sentence]="r.state === 'failed'"
+          <!-- The attempt and the next one's time break only between them; "Not retried" and why, and that a run was no attempt, are sentences and wrap (Q-UI-2506). -->
+          <span class="attempt-line secondary" [class.sentence]="r.state === 'failed' || awaitsTurn(r)"
             ><span class="unit">{{ a }}</span
             >@if (r.state === 'waiting' && r.nextAttemptAt; as next) {&ngsp;·&ngsp;<span class="unit"><ng-container i18n="@@downloads.next-attempt">next</ng-container>&ngsp;<quader-time-ago [at]="next" absolute="title" /></span>}</span
           >

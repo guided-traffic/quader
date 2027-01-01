@@ -29,7 +29,7 @@ func TestR_CUR_034_TheRetryDecision(t *testing.T) {
 			remotecuration.ClassCircuitOpen:         errs.CodeUpstreamAssumedOffline,
 			remotecuration.ClassStorage:             errs.CodeObjectStoreUnavail,
 			remotecuration.ClassInternal:            errs.CodeInternal,
-			remotecuration.ClassUpstreamRateLimited: errs.CodeUpstreamPaced,
+			remotecuration.ClassUpstreamRateLimited: errs.CodeUpstreamUnexpectedStatus,
 		}
 		for _, c := range remotecuration.FailureClasses() {
 			code, again := retried[c]

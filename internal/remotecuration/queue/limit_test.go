@@ -118,8 +118,8 @@ func TestR_CUR_011_ARowThatRanBeforeTheLimitDoesNotEndIt(t *testing.T) {
 	s := f.finish(cur, Result{Failed: true, Failure: &remotecuration.Failure{
 		Class: remotecuration.ClassInternal, Step: remotecuration.StepRequest, Code: remotecuration.CodePreempted,
 	}})
-	if s.Limited {
-		t.Fatal("a pre-emption holds the queue")
+	if s.Limited || !s.Uncounted {
+		t.Fatalf("a pre-emption holds the queue %v, is uncounted %v", s.Limited, s.Uncounted)
 	}
 	// A limit that ended, in a repository with nothing left that waits or runs, is removed by the dispatch.
 	f.now = f.now.Add(time.Hour)

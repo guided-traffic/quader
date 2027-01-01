@@ -228,7 +228,8 @@ const (
 	RetryAgain RetryDecision = "retry"
 	// RetryNone: the row ends failed.
 	RetryNone RetryDecision = "none"
-	// RetryHeld: the upstream's rate limit holds the repository's queue; the row waits and the attempt is not counted.
+	// RetryHeld: the row waits and the attempt is not counted: the upstream's rate limit holds the repository's queue, or the run ended
+	// while it waited for its turn.
 	RetryHeld RetryDecision = "held"
 )
 
@@ -247,10 +248,12 @@ const (
 	RetryAttemptsSpent RetryReason = "attempts_spent"
 	// RetryLimitHolds: the upstream's rate limit holds the queue.
 	RetryLimitHolds RetryReason = "limit_holds"
+	// RetryTurnWaits: no turn was free under the remote's own pace, or a client's fetch went first ([Failure.AwaitsTurn]).
+	RetryTurnWaits RetryReason = "turn_waits"
 )
 
-// Retry is the retry decision of a failed attempt, the member retry of its failure (R-CUR-034): At is the next attempt's time, or the
-// end of the limit that holds the queue; nil when no attempt follows.
+// Retry is the retry decision of a failed attempt, the member retry of its failure (R-CUR-034): At is the next attempt's time, the end of
+// the limit that holds the queue among them; nil when no attempt follows.
 type Retry struct {
 	Decision RetryDecision `json:"decision"`
 	Reason   RetryReason   `json:"reason"`
@@ -263,6 +266,13 @@ const CodeDownloadTimeout = "download_timeout"
 // CodePreempted is the code of an attempt that a client's fetch ended, which took the repository's background slot (R-REPO-055): Quader's
 // own doing, class internal (Q-CUR-94100).
 const CodePreempted = "preempted"
+
+// AwaitsTurn reports a run that ended while it waited for its turn and had failed at nothing (R-CUR-011): the remote's own pace had none
+// free, or a client's fetch went first. The row waits again and its attempt is not counted, but for a run that only waited through the job's
+// time (queue.Result.TimedOut).
+func (f Failure) AwaitsTurn() bool {
+	return f.Code == errs.CodeUpstreamPaced || f.Code == CodePreempted
+}
 
 // Recourse is whether another attempt can end otherwise than f (R-CUR-034, Q-CUR-312): RetryMayPass where the upstream failed or no
 // answer came (upstream_error, network, circuit_open, storage but quota_exceeded, internal with a pre-empted attempt, a rate limit that
@@ -428,8 +438,8 @@ type EarlierAttempt struct {
 }
 
 // Follow carries the attempts before f from prev, the failure of the attempt before it (R-CUR-035): prev itself, newest first, then
-// prev's own earlier ones, at most FailureMaxEarlier. A failure held by the upstream's rate limit is no attempt (its attempt is not
-// counted, Q-CUR-170) and is not carried itself; its earlier ones are. A nil prev carries nothing.
+// prev's own earlier ones, at most FailureMaxEarlier. A failure that was held is no attempt (its attempt is not counted, Q-CUR-170,
+// Q-CUR-94110) and is not carried itself; its earlier ones are. A nil prev carries nothing.
 func (f *Failure) Follow(prev *Failure) {
 	if prev == nil {
 		f.Earlier = nil

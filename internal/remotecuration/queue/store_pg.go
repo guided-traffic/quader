@@ -266,7 +266,7 @@ func (t *pgTx) Settle(ctx context.Context, id, jobID string, s settlement, res R
 	n, err := t.qs.RemoteDownloadSettle(ctx, q.RemoteDownloadSettleParams{
 		ID: id, JobID: jobID, State: string(s.State), Outcome: string(s.Outcome), Failure: failure,
 		Files: int32(res.Files), Stored: int32(res.Stored), Present: int32(res.Present), Refused: int32(res.Refused), //nolint:gosec // bounded by MaxProbeFiles
-		Bytes: res.Bytes, NotBeforeUs: us(s.NotBefore), NowUs: us(now), Uncounted: s.Limited,
+		Bytes: res.Bytes, NotBeforeUs: us(s.NotBefore), NowUs: us(now), Uncounted: s.Uncounted,
 	})
 	if err != nil || n == 0 || res.Examination == nil {
 		return n > 0, err

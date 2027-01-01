@@ -17,7 +17,8 @@ type endingTracker struct {
 }
 
 func (e endingTracker) Begin(DownloadStart) Download            { return e }
-func (e endingTracker) Hold(string) DownloadHold                { return nil }
+func (e endingTracker) Hold(DownloadStart) DownloadHold         { return nil }
+func (e endingTracker) Waits(string, time.Time) func()          { return func() {} }
 func (e endingTracker) Reader(src io.Reader) io.Reader          { return src }
 func (e endingTracker) End(o string, f *remotecuration.Failure) { e.ends(o, f) }
 

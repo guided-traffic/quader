@@ -436,7 +436,7 @@ func (a *App) downloadHandler() jobs.Handler {
 			case errors.Is(cause, jobs.ErrCancelRequested):
 				res.Cancelled = true
 			case errors.Is(cause, jobs.ErrTimeout):
-				res.Failed, res.Failure = true, downloadTimeout(ctx, row, run.ID, res)
+				res = downloadTimeout(ctx, row, run.ID, res)
 			default:
 				return runErr // released for shutdown or lease lost: the row keeps its job
 			}
@@ -454,18 +454,25 @@ func (a *App) downloadHandler() jobs.Handler {
 	}
 }
 
-// downloadTimeout is the failure of an attempt that reached the job's time (R-CUR-034): Quader's bound, retried while each attempt
-// stores something, the next one going on from what this one stored (the files stored are present to it). It names the run's trace
-// and job (R-CUR-035).
-func downloadTimeout(ctx context.Context, row queue.Row, jobID string, res queue.Result) *remotecuration.Failure {
+// downloadTimeout is the end of an attempt that reached the job's time (R-CUR-034), with its failure: Quader's bound, retried while each
+// attempt stores something, the next one going on from what this one stored (the files stored are present to it). It names the run's trace
+// and job (R-CUR-035). A run that waited for its turn when its time was over says that instead, and is an attempt only where it stored
+// and staged nothing (R-CUR-011, queue.Result.TimedOut).
+func downloadTimeout(ctx context.Context, row queue.Row, jobID string, res queue.Result) queue.Result {
+	res.Failed, res.TimedOut = true, true
+	if res.AwaitedTurn != nil {
+		res.Failure = res.AwaitedTurn
+		return res
+	}
 	detail := "Quader ended the download after " + downloadRunTimeout.String() + "; what it stored stays and the next attempt goes on from it."
 	if !res.Progressed() {
 		detail = "Quader ended the download after " + downloadRunTimeout.String() + " and it stored nothing in that time; another attempt ends the same."
 	}
-	return &remotecuration.Failure{
+	res.Failure = &remotecuration.Failure{
 		Class: remotecuration.ClassBound, Side: remotecuration.SideQuader, Step: remotecuration.StepBody, Code: remotecuration.CodeDownloadTimeout,
 		Attempt: row.Attempts, Detail: detail, At: time.Now(), Trace: observability.RequestID(ctx), Job: jobID,
 	}
+	return res
 }
 
 // versionNames asks a format's formats.VersionNamer with the format's bound data port, for the lists of downloads (R-UI-283).

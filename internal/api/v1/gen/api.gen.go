@@ -8276,6 +8276,7 @@ const (
 	DownloadRetryMayPass       RemoteDownloadRetryReason = "may_pass"
 	DownloadRetryProgress      RemoteDownloadRetryReason = "progress"
 	DownloadRetryRepeats       RemoteDownloadRetryReason = "repeats"
+	DownloadRetryTurnWaits     RemoteDownloadRetryReason = "turn_waits"
 )
 
 // Valid indicates whether the value is a known member of the RemoteDownloadRetryReason enum.
@@ -8290,6 +8291,8 @@ func (e RemoteDownloadRetryReason) Valid() bool {
 	case DownloadRetryProgress:
 		return true
 	case DownloadRetryRepeats:
+		return true
+	case DownloadRetryTurnWaits:
 		return true
 	default:
 		return false
@@ -20483,8 +20486,10 @@ type CopyFetchFailure struct {
 
 	// Retry What follows the failed attempt (R-CUR-034, Q-CUR-312): `retry` at `at` where another attempt can end otherwise (`may_pass`, or
 	// `progress` for a timed-out attempt that stored something or left more of a file staged); `none` where every attempt would end the same (`repeats`) or the
-	// attempts are spent (`attempts_spent`); `held` where the upstream's rate limit holds the queue until `at` (`limit_holds`). A
-	// person's Retry starts the row again whatever it says.
+	// attempts are spent (`attempts_spent`); `held` where the attempt is not counted and the next one starts at `at`: the upstream's
+	// rate limit holds the queue until then (`limit_holds`), or the run ended while it waited for its turn (`turn_waits`), as no turn
+	// was free under the remote's own pace (`limits.maxUpstreamRequestsPerMinute`) or a client's fetch went first. A run that waited
+	// so through its whole time and stored nothing is counted (`may_pass`). A person's Retry starts the row again whatever it says.
 	Retry RemoteDownloadRetry `json:"retry"`
 
 	// RetryAfter The seconds after which a copy may pass; absent where no time is known.
@@ -28379,6 +28384,10 @@ type RemoteDownloadProgress struct {
 
 	// Total The sizes the run named for its files, once every file has one; null while one is not known.
 	Total *int64 `json:"total"`
+
+	// WaitsForTurnUntil Until when the download waits for its turn under the remote's pace (`limits.maxUpstreamRequestsPerMinute`,
+	// repositories-and-proxy.md R-REPO-3270), as of the replica's last publication; null while it reads a file or waits for nothing.
+	WaitsForTurnUntil *time.Time `json:"waitsForTurnUntil"`
 }
 
 // RemoteDownloadRequest A download ahead of a client (R-CUR-010): `version` with `name` and `version`; `package` with `name`; `section` with `section`,
@@ -28433,8 +28442,10 @@ type RemoteDownloadRetried struct {
 
 // RemoteDownloadRetry What follows the failed attempt (R-CUR-034, Q-CUR-312): `retry` at `at` where another attempt can end otherwise (`may_pass`, or
 // `progress` for a timed-out attempt that stored something or left more of a file staged); `none` where every attempt would end the same (`repeats`) or the
-// attempts are spent (`attempts_spent`); `held` where the upstream's rate limit holds the queue until `at` (`limit_holds`). A
-// person's Retry starts the row again whatever it says.
+// attempts are spent (`attempts_spent`); `held` where the attempt is not counted and the next one starts at `at`: the upstream's
+// rate limit holds the queue until then (`limit_holds`), or the run ended while it waited for its turn (`turn_waits`), as no turn
+// was free under the remote's own pace (`limits.maxUpstreamRequestsPerMinute`) or a client's fetch went first. A run that waited
+// so through its whole time and stored nothing is counted (`may_pass`). A person's Retry starts the row again whatever it says.
 type RemoteDownloadRetry struct {
 	At       *time.Time                  `json:"at"`
 	Decision RemoteDownloadRetryDecision `json:"decision"`
@@ -33951,7 +33962,7 @@ type UpstreamDownloadRunning struct {
 	// Parts The number of the unit's files read so far.
 	Parts int `json:"parts"`
 
-	// Path The repository path of the unit's first file.
+	// Path The repository path of the unit's first file; empty while the download waits for the turn of its first one.
 	Path string `json:"path"`
 
 	// QueueOrigin For origin `queue` the row's origin; null otherwise.
@@ -33986,6 +33997,10 @@ type UpstreamDownloadRunning struct {
 	// Version The version: the files' own, a queue row's or a mirror pass's; for a client's pull of an image the tag whose manifest names
 	// its files, else the image's digest when it was asked for by digest; empty while none is known.
 	Version string `json:"version"`
+
+	// WaitsForTurnUntil Until when the download waits for its turn under the remote's pace (`limits.maxUpstreamRequestsPerMinute`,
+	// repositories-and-proxy.md R-REPO-3270), as of the replica's last publication; null while it reads a file or waits for nothing.
+	WaitsForTurnUntil *time.Time `json:"waitsForTurnUntil"`
 }
 
 // UpstreamDownloadSummary The number of running downloads from upstreams (R-OPS-052).

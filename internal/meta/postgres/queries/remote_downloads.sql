@@ -98,7 +98,7 @@ SELECT to_jsonb(d.*)::text AS doc
 -- name: RemoteDownloadSettle :execrows
 -- The end of an attempt, written by its run: the state, the counters, the failure and the next attempt. Fenced by the attempt's job,
 -- so that a run whose row was cancelled or found orphaned meanwhile writes nothing. An attempt that ended at an upstream's rate limit
--- is not counted (uncounted, Q-CUR-170).
+-- or while it waited for its turn is not counted (uncounted, Q-CUR-170, Q-CUR-94110).
 UPDATE remote_download
    SET state = sqlc.arg(state)::text, outcome = NULLIF(sqlc.arg(outcome)::text, ''),
        attempts = CASE WHEN sqlc.arg(uncounted)::bool THEN GREATEST(attempts - 1, 0) ELSE attempts END,

@@ -200,6 +200,7 @@ func mergeRunning(ms []member, now time.Time) (RunningUnit, bool) {
 		u.Name, u.Path, u.By = head.running.Name, head.running.Path, head.running.By
 	}
 	u.Version, u.Bytes, u.Resumed, u.Restarted, u.Parts, u.Speed = "", 0, 0, "", 0, nil
+	u.WaitsUntil = waitsUntil(ms)
 	var total int64
 	known := true
 	parts := shares(ms)
@@ -250,6 +251,22 @@ func mergeRunning(ms []member, now time.Time) (RunningUnit, bool) {
 		u.Elapsed = since
 	}
 	return u, true
+}
+
+// waitsUntil is until when a unit waits for its turn: the latest of its running records' times where every one of them waits; nil for a
+// unit of which a replica reads a file.
+func waitsUntil(ms []member) *time.Time {
+	var until *time.Time
+	for _, m := range ms {
+		switch {
+		case m.running == nil:
+		case m.running.WaitsUntil == nil:
+			return nil
+		case until == nil || m.running.WaitsUntil.After(*until):
+			until = m.running.WaitsUntil
+		}
+	}
+	return until
 }
 
 // mergeFinished is a unit whose records all ended.

@@ -49,7 +49,7 @@ type Entry struct {
 	Version string `json:"version"`
 	// Path is the path of the unit's first file.
 	Path string `json:"path"`
-	// Parts is the number of the unit's files so far.
+	// Parts is the number of the unit's files so far: 0 for a held unit that waits for the turn of its first one.
 	Parts int `json:"parts"`
 	// Bytes are the bytes read from the upstream's bodies of the unit's files at the publication.
 	Bytes int64 `json:"bytes"`
@@ -58,6 +58,8 @@ type Entry struct {
 	Resumed int64 `json:"resumed,omitempty"`
 	// Restarted is why a running file of the unit starts again from its first byte (proxy.RestartReasons), "" for none.
 	Restarted string `json:"restarted,omitempty"`
+	// WaitsUntil is until when a unit none of whose files runs waits for its turn under the remote's pace (R-REPO-3270), nil otherwise.
+	WaitsUntil *time.Time `json:"waitsUntil,omitempty"`
 	// Total is the unit's size where it is known (R-OPS-049 "The facts of a unit"), nil otherwise.
 	Total *int64 `json:"total,omitempty"`
 	// Speed is the bytes per second of the window (Q-OPS-421), nil in the first second.
@@ -150,12 +152,15 @@ type Limited struct {
 }
 
 // Interrupted turns the downloads of a swept live row into finished downloads of the outcome interrupted (R-OPS-051): ended at the row's
-// last write, with the bytes and the elapsed time of that write.
+// last write, with the bytes and the elapsed time of that write. An entry without a file was no download yet.
 func Interrupted(replica string, writtenAt time.Time, entries []Entry) []Finished {
 	out := make([]Finished, 0, len(entries))
 	for _, e := range entries {
+		if e.Parts == 0 {
+			continue
+		}
 		f := Finished{
-			ID: e.ID, Unit: unitKey(e.Unit, e.ID), RepoID: e.RepoID, Name: e.Name, Version: e.Version, Path: e.Path, Parts: max(e.Parts, 1),
+			ID: e.ID, Unit: unitKey(e.Unit, e.ID), RepoID: e.RepoID, Name: e.Name, Version: e.Version, Path: e.Path, Parts: e.Parts,
 			Bytes: e.Bytes, Resumed: e.Resumed, Total: e.Total, StartedAt: e.StartedAt, FinishedAt: writtenAt, DurationMs: max(e.ElapsedMs, 0),
 			Outcome: OutcomeInterrupted, Origin: e.Origin, QueueOrigin: e.QueueOrigin, Replica: replica,
 		}

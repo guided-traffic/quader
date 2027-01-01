@@ -7,7 +7,8 @@ import { at, bulksUrl, failure, listUrl, listed, readBy, row, rowUrl, rowsOfTab,
  * row's present under its badge, and Progress shows a running row's bar with its figures, each with a tooltip that says what it is
  * (R-UI-300, Q-UI-2521 to Q-UI-2523). The owner's model runs its second attempt at 40 % of its 30.1 GiB, the failure of its first attempt
  * kept in its details; a model whose size is not known yet runs without a whole; one has just begun; one waits for its next attempt after a
- * 503; one waits for its turn; one failed; one is done. The rows are answered in the browser; nothing is changed on the server.
+ * 503; one that runs waits for its turn under the upstream's limit per minute, one waits for that turn in the queue (R-CUR-011); one waits
+ * behind the others; one failed; one is done. The rows are answered in the browser; nothing is changed on the server.
  */
 
 type Row = Schema<'RemoteDownload'>;
@@ -46,7 +47,7 @@ function runningRows(): Row[] {
       attempts: 2,
       startedAt: at(-9),
       failure: busy(1, null),
-      progress: { bytes: Math.round(12.5 * GiB), resumedBytes: Math.round(8.1 * GiB), restarted: null, total: Math.round(30.1 * GiB), bytesPerSecond: Math.round(22.5 * MiB), elapsedSeconds: 547 },
+      progress: { bytes: Math.round(12.5 * GiB), resumedBytes: Math.round(8.1 * GiB), restarted: null, waitsForTurnUntil: null, total: Math.round(30.1 * GiB), bytesPerSecond: Math.round(22.5 * MiB), elapsedSeconds: 547 },
     }),
     // A list's child names no size: its bar runs without a whole until every file has begun. It was cut, and its upstream sends no range.
     row({
@@ -57,7 +58,7 @@ function runningRows(): Row[] {
       state: 'running',
       attempts: 1,
       startedAt: at(-2),
-      progress: { bytes: Math.round(2.3 * GiB), resumedBytes: 0, restarted: 'range_ignored', total: null, bytesPerSecond: Math.round(15.3 * MiB), elapsedSeconds: 154 },
+      progress: { bytes: Math.round(2.3 * GiB), resumedBytes: 0, restarted: 'range_ignored', waitsForTurnUntil: null, total: null, bytesPerSecond: Math.round(15.3 * MiB), elapsedSeconds: 154 },
     }),
     // Just begun: its run has not published its first figures.
     row({ id: id(3), name: 'library/phi4', version: '14b', origin: 'bulk', state: 'running', attempts: 1, startedAt: at(0) }),
@@ -71,6 +72,33 @@ function runningRows(): Row[] {
       attempts: 1,
       nextAttemptAt: at(3),
       failure: busy(1, at(3)),
+    }),
+    row({
+      id: id(8),
+      name: 'library/gemma3',
+      version: '27b',
+      origin: 'person',
+      startedBy: priya,
+      state: 'running',
+      attempts: 1,
+      startedAt: at(-3),
+      progress: { bytes: Math.round(1.2 * GiB), resumedBytes: 0, restarted: null, waitsForTurnUntil: at(4), total: Math.round(17.4 * GiB), bytesPerSecond: null, elapsedSeconds: 181 },
+    }),
+    row({
+      id: id(9),
+      name: 'library/mixtral',
+      version: '8x7b',
+      origin: 'bulk',
+      state: 'waiting',
+      attempts: 0,
+      nextAttemptAt: at(6),
+      failure: failure({
+        class: 'bound',
+        step: 'request',
+        code: 'upstream_paced',
+        retry: { decision: 'held', reason: 'turn_waits', at: at(6) },
+        detail: "Quader holds this download until the remote's requests a minute (limits.maxUpstreamRequestsPerMinute) leave a turn for it.",
+      }),
     }),
     row({ id: id(5), name: 'library/llama3.2', version: '3b', origin: 'bulk', state: 'waiting' }),
     row({

@@ -100,11 +100,11 @@ func TestR_OPS_049_AQueueRowsRunIsOneDownload(t *testing.T) {
 		Origin: proxy.DownloadOriginQueue, QueueOrigin: remotecuration.OriginPerson, QueueRow: "01937d4d-1a2b-7c3d-9e4f-5a6b7c8d9e0f",
 		Version: "1.20.14", Unit: key, Principal: person,
 	}
-	nothing := tr.Hold("q|other|job-2")
+	nothing := tr.Hold(proxy.DownloadStart{Unit: "q|other|job-2"})
 	nothing.Expect("x", 10)
 	nothing.Release()
 
-	h := tr.Hold(key)
+	h := tr.Hold(proxy.DownloadStart{Unit: key})
 	// The planning reads the index before the run names the files: the unit runs, with no total yet.
 	index := layer(0, key, false, false, cause)
 	index.Version = "1.20.14"
@@ -250,7 +250,7 @@ func TestR_OPS_049_AContinuedDownloadCountsItsStagedBytesOnce(t *testing.T) {
 	c := newClock()
 	tr := NewTracker(TrackerOptions{Replica: "b", Now: c.now})
 	key := "q|01937d4d-1a2b-7c3d-9e4f-5a6b7c8d9e0f|job-1"
-	h := tr.Hold(key)
+	h := tr.Hold(proxy.DownloadStart{Unit: key})
 	file := layer(0, key, false, false, proxy.DownloadCause{Origin: proxy.DownloadOriginQueue, Unit: key})
 	file.Resumed = 60
 	d := tr.Begin(file)
@@ -302,5 +302,78 @@ func TestR_OPS_049_AContinuedDownloadCountsItsStagedBytesOnce(t *testing.T) {
 	u = Merge(View{Now: now, Live: []Live{{Downloads: []Entry{running}}}}, time.Second)
 	if r := u.Running[0]; r.Bytes != 10 || r.Resumed != 55 || *r.Total != 100 {
 		t.Errorf("the running unit alone: %+v", r)
+	}
+}
+
+// R-OPS-049, R-REPO-3270: a held unit that waits for the turn of its first file is published with no file and until when it waits, is no
+// running download of the replica's gauge, and leaves nothing where the run ends before its first file; the first file keeps the unit's
+// ID. Between two files the unit says the latest of its waits, and nothing of them while it reads a file.
+func TestR_OPS_049_AUnitSaysUntilWhenItWaitsForItsTurn(t *testing.T) {
+	c := newClock()
+	tr := NewTracker(TrackerOptions{Replica: "w", Now: c.now})
+	key := "q|01937d4d-1a2b-7c3d-9e4f-5a6b7c8d9e0f|job-1"
+	cause := proxy.DownloadCause{Origin: proxy.DownloadOriginQueue, QueueRow: "01937d4d-1a2b-7c3d-9e4f-5a6b7c8d9e0f", Unit: key}
+	held := proxy.DownloadStart{RepoID: 3, Repo: "upstream/docker-hub", Format: "oci", Name: "n", Version: "1.0", Total: -1, Cause: cause, Unit: key}
+
+	tr.Waits("c|3|n|nobody", c.t.Add(time.Minute)) // no unit has this key
+	h := tr.Hold(held)
+	if s := tr.snapshot(); len(s.Running) != 0 {
+		t.Fatalf("a held unit that waits for nothing: %+v", s.Running)
+	}
+	c.add(2 * time.Second)
+	ended := tr.Waits(key, c.t.Add(40*time.Second))
+	s := tr.snapshot()
+	if len(s.Running) != 1 || tr.Running() != 0 {
+		t.Fatalf("before the first file: %+v, gauge %d", s.Running, tr.Running())
+	}
+	first := s.Running[0]
+	if first.WaitsUntil == nil || !first.WaitsUntil.Equal(c.t.Add(40*time.Second)) || first.Parts != 0 || first.QueueRow != cause.QueueRow || first.Name != "n" ||
+		first.Version != "1.0" || first.RepoID != 3 || first.ElapsedMs != 2000 || first.Total != nil {
+		t.Errorf("before the first file: %+v", first)
+	}
+	ended()
+	ended() // a second call does nothing
+	if s := tr.snapshot(); len(s.Running) != 0 {
+		t.Errorf("after the wait: %+v", s.Running)
+	}
+
+	d := tr.Begin(layer(0, key, false, false, cause))
+	endA, endB := tr.Waits(key, c.t.Add(20*time.Second)), tr.Waits(key, c.t.Add(10*time.Second))
+	if e := tr.snapshot().Running[0]; e.ID != first.ID || e.WaitsUntil != nil {
+		t.Errorf("while a file is read: %+v, want the unit %s and no wait", e, first.ID)
+	}
+	d.End(OutcomeCompleted, nil)
+	if e := tr.snapshot().Running[0]; e.WaitsUntil == nil || !e.WaitsUntil.Equal(c.t.Add(20*time.Second)) || e.Parts != 1 {
+		t.Errorf("between two files: %+v", e)
+	}
+	endA()
+	endB()
+	h.Release()
+	if s := tr.snapshot(); len(s.Running) != 0 || len(s.Ended) != 1 || s.Ended[0].ID != first.ID {
+		t.Errorf("the ended unit: %+v", s)
+	}
+
+	h = tr.Hold(held)
+	tr.Waits(key, c.t.Add(time.Minute))
+	h.Fail(remotecuration.Failure{Code: "upstream_paced"})
+	h.Release()
+	if s := tr.snapshot(); len(s.Running) != 0 || len(s.Ended) != 0 {
+		t.Errorf("a run that ended before its first file: %+v", s)
+	}
+}
+
+// R-OPS-049: a unit of two replicas waits for its turn while both wait, until the later time, and does not while one of them reads.
+func TestR_OPS_049_TheReadKeepsTheLaterWait(t *testing.T) {
+	now := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+	at := func(s int) *time.Time { u := now.Add(time.Duration(s) * time.Second); return &u }
+	for _, c := range []struct{ a, b, want *time.Time }{{at(5), at(9), at(9)}, {at(9), at(5), at(9)}, {at(5), nil, nil}, {nil, nil, nil}} {
+		v := View{Now: now}
+		for i, until := range []*time.Time{c.a, c.b} {
+			v.Live = append(v.Live, Live{Replica: fmt.Sprint(i), Downloads: []Entry{{ID: fmt.Sprint(i), Unit: "q|row|job", Parts: 1, StartedAt: now.Add(time.Duration(i) * time.Second), WaitsUntil: until}}})
+		}
+		got := Merge(v, 2*time.Second).Running[0].WaitsUntil
+		if (got == nil) != (c.want == nil) || got != nil && !got.Equal(*c.want) {
+			t.Errorf("%v and %v: %v, want %v", c.a, c.b, got, c.want)
+		}
 	}
 }

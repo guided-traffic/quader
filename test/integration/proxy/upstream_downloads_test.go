@@ -227,7 +227,7 @@ func TestR_OPS_050_TwoReplicasShowOneRunningDownload(t *testing.T) {
 
 		// A replica that stopped: its row is set back by a minute, read as old, swept as interrupted.
 		stale, entry := uuid.NewString(), fills.Entry{
-			ID: uuid.NewString(), RepoID: repoID, Name: "stalled", Bytes: 2048, StartedAt: t0.Add(time.Second),
+			ID: uuid.NewString(), RepoID: repoID, Name: "stalled", Parts: 1, Bytes: 2048, StartedAt: t0.Add(time.Second),
 			ElapsedMs: 4000, Origin: "queue", QueueOrigin: "bulk", QueueRow: uuid.NewString(),
 		}
 		if err := storeA.Publish(ctx, fills.Publication{InstanceUID: stale, Replica: "quader-worker-x", Running: []fills.Entry{entry}}); err != nil {

@@ -1171,6 +1171,7 @@ once.
 | `bytes` | the sum of the bytes read from the upstream's bodies of its files, counted before the spool, also those of a file that failed and of an earlier attempt of a path |
 | `resumed` | the bytes a file went on from that a cut fill had staged ([storage.md](storage.md) R-STOR-118), each once; kept apart from `bytes`, so the speed counts what is fetched now. The API's `bytes` is the sum of both, its `resumedBytes` this |
 | `restarted` | of a running download: why a file whose fill was cut starts again from its first byte (`range_ignored`, `range_refused`, `changed`, `source_changed`, `too_old`); none otherwise |
+| `waitsUntil` | of a running download none of whose files is read: until when it waits for its turn under the remote's pace ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-3270), the latest time where several replicas wait; none otherwise. A running download that waits for its turn under the remote's pace says until when, a queue row's run before its first file too: it is then published with no file, is not counted by `quader_remote_upstream_downloads_running` and leaves nothing behind where the run ends before that file. The API's `waitsForTurnUntil` |
 | `total` | where it is known ([Q-OPS-431](#q-ops-431--a-downloads-total-is-what-its-run-named-or-its-one-files-length-a-pull-of-an-image-has-none)): for a run that names its files (a queue row's), the sizes it named, a file that began counting with its announced length and one found stored or refused leaving it; for a unit of files nobody names in advance (a client's pull of an image, a mirror pass's image), none, and the drawer shows bytes, speed and time without a bar; otherwise the sum of its files' announced lengths, none when one announced none |
 | `startedAt`, elapsed | its first file's begin on the replica's wall clock; the time since then on its monotonic clock |
 | `finishedAt`, duration | its last file's end; the time from the first file's begin |
@@ -1200,7 +1201,8 @@ Acceptance criteria:
   body passed to its client unstored class `storage` and code `object_store_unavailable`.
 - Unit (`internal/fills`, `TestR_OPS_049_TheFilesOfOneKeyAreOneDownload`, `TestR_OPS_049_AQueueRowsRunIsOneDownload`,
   `TestR_OPS_049_APullsVersionIsResolvedByThePublication`, `TestR_OPS_049_TheReadMergesTheRecordsOfOneUnit`, a fake clock, milliseconds,
-  31 parts of 10 bytes), and `TestR_OPS_049_AContinuedDownloadCountsItsStagedBytesOnce` (milliseconds): a run cut twice counts its staged
+  31 parts of 10 bytes), `TestR_OPS_049_AUnitSaysUntilWhenItWaitsForItsTurn` and `TestR_OPS_049_TheReadKeepsTheLaterWait` (milliseconds: a
+  wait before the first file, between two files and on two replicas), and `TestR_OPS_049_AContinuedDownloadCountsItsStagedBytesOnce` (milliseconds): a run cut twice counts its staged
   bytes once and its speed only what it fetches; a client's pull is one running unit between its layers and for the linger after the last, without a total, with
   the sum of its bytes and the count of its files, and fails with the file that failed; a version's two files at once are one unit that
   ends with the last; a queue row's run runs between its files, its total is what it named less what was found stored, the run's failure
@@ -1367,7 +1369,7 @@ Priority: **P1** · Covers: quader-only
       "id": "01937d4e-…", "repository": {"project": "upstream", "key": "docker-hub", "format": "oci"},
       "name": "guidedtraffic/stackit-s3-provisioner", "version": "1.20.14",
       "path": "guidedtraffic/stackit-s3-provisioner/_manifests/sha256:1a2b…", "parts": 31,
-      "bytes": 134217728, "resumedBytes": 0, "restarted": null, "total": 300847104, "bytesPerSecond": 12897484,
+      "bytes": 134217728, "resumedBytes": 0, "restarted": null, "waitsForTurnUntil": null, "total": 300847104, "bytesPerSecond": 12897484,
       "startedAt": "2026-11-26T08:39:30Z", "elapsedSeconds": 42.3,
       "origin": "queue", "queueOrigin": "person", "queueRow": "01937d4d-…",
       "by": {"id": "…", "name": "ada"}, "replica": "quader-worker-6f9c7-2xk4p"

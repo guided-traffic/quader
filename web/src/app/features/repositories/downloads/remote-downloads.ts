@@ -46,6 +46,7 @@ import {
   failureClassText,
   failureSentence,
   queueOriginText,
+  awaitsTurn,
   rowAttemptText,
   bulkStatus,
   packageRenamed,
@@ -658,6 +659,7 @@ export class RemoteDownloads {
 
   /** The attempt under the status: a running retry's, a waiting row's with its next, a failed row's "Not retried" and why. */
   protected readonly attemptText = rowAttemptText;
+  protected readonly awaitsTurn = awaitsTurn;
 
   /** The files a row stored or found stored, of the files it named; nothing before it named any. */
   protected filesText(r: RemoteDownload): string | null {

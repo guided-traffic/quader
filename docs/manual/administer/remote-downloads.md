@@ -83,17 +83,19 @@ downloads the image. Through a virtual repository, the serving member downloads 
 | **Kept in sync** | Each sync with its range, last and next run; **Run now**, **Edit…**, **Pause**, **Remove…** |
 | **Bulk downloads** | A bulk's **Status**: state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**) and what happens or failed; **Start again**, **Cancel** |
 
-The tab shows only packages you may read.
+Only packages you may read appear.
 
 Point at or tap a figure for its meaning. Quader retries where that can help: after a file not read in time, not after another refusal or
 wrong digest. The trace ID finds the attempt in the log. The upstream's answer and headers go to Maintainers, Owners and the
 row's starter, its address also to readers of the settings; others read its name, also on the tab **Upstream**.
 
-**Retry** and **Cancel** act on your own rows, on the rows of probes and clients for a version you could fetch, and on every row for
+**Retry** and **Cancel** act on your own rows, rows of probes and clients for a version you could fetch, and every row for
 Maintainers, Owners and administrators, who also get **Retry all failed**.
 
 **Edit…** changes a sync's bounds. **Save and run** applies them after a run in progress; a paused sync waits. What is stored stays.
 
-When an upstream limits requests, a line above the list says who and until when; waiting counts as no failed attempt. Where
-an account allows more, it says who can add one. Done and cancelled rows leave after seven days, failed ones after 30
+When an upstream limits requests, a line says who, until when and, where an account helps, who can add one. This
+wait is no attempt; one for the remote's [requests per minute](download-limits.md#an-upstreams-limit-per-minute) is, if nothing was stored.
+
+Done and cancelled rows leave after seven days, failed ones after 30
 ([`proxy.downloads`](../reference/configuration.md#proxy)).

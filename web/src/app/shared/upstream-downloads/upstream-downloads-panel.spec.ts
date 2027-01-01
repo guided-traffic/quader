@@ -140,6 +140,25 @@ describe('The Downloads panel: what runs', () => {
     expect([...npm.querySelectorAll('a')].some((a) => text(a) === 'Show in queue')).toBe(false);
   });
 
+  it("R-UI-299 R-REPO-3270 a running download that waits for its turn under the remote's pace says so, before its first file too", async () => {
+    await open({
+      setup: (f) => {
+        f.running = [
+          runningDownload({ id: 'r-first', path: '', parts: 0, bytes: 0, total: null, bytesPerSecond: null, origin: 'queue', queueOrigin: 'person', waitsForTurnUntil: '2026-11-24T08:41:00Z' }),
+          runningDownload({ id: 'r-reads', name: 'right-pad', resumedBytes: 256 }),
+        ];
+      },
+    });
+    const [first, reads] = rows('running') as [HTMLElement, HTMLElement];
+    expect(text(first.querySelector('[data-testid="upstream-downloads-turn"]')!)).toBe(
+      "Waits for its turn: the repository's settings limit how many requests a minute it sends its upstream.",
+    );
+    expect(first.querySelector('progress')!.hasAttribute('value')).toBe(false);
+    expect(reads.querySelector('[data-testid="upstream-downloads-turn"]')).toBeNull();
+    expect(text(reads.querySelector('[data-testid="upstream-downloads-resume"]')!)).toBe('Continues at 256 B');
+    await expectAccessible(drawer()!);
+  });
+
   it('R-UI-211 the filter narrows both sections and their headings say how many of how many', async () => {
     const { fixture } = await open({
       setup: (f) => {

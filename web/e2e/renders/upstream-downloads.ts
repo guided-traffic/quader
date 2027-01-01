@@ -36,6 +36,7 @@ function running(over: Partial<Running>): Running {
     total: null,
     resumedBytes: 0,
     restarted: null,
+    waitsForTurnUntil: null,
     bytesPerSecond: null,
     startedAt: ago(10),
     elapsedSeconds: 10,
@@ -701,8 +702,8 @@ export async function* downloadsPanelFailedWalk(page: Page): AsyncGenerator<stri
 
 /**
  * The owner's model running (their report of 2026-12-21): its second attempt at 12.5 of 30.1 GiB with a bar and the time left, and a
- * model whose whole size is not known yet with a bar that runs without one (Q-UI-2522); then the bar's tooltip and the bytes' tooltip
- * opened by the keyboard's focus, each saying what its value is (R-UI-300).
+ * model whose whole size is not known yet with a bar that runs without one (Q-UI-2522), and one that waits for its turn (R-REPO-3270);
+ * then the bar's tooltip and the bytes' tooltip opened by the keyboard's focus, each saying what its value is (R-UI-300).
  */
 export async function* downloadsPanelRunningWalk(page: Page): AsyncGenerator<string> {
   await expect(button(page)).toBeVisible();
@@ -743,12 +744,28 @@ export async function* downloadsPanelRunningWalk(page: Page): AsyncGenerator<str
       queueRow: '0193a1b2-0000-7000-8000-000000000e02',
       replica: 'quader-worker-6f9c7d4b5-2xk4p',
     }),
+    running({
+      id: '0193d1a0-0000-7000-8000-0000000000e3',
+      repository: ollama,
+      name: 'library/gemma3',
+      version: '27b',
+      path: 'library/gemma3/manifests/27b',
+      parts: 3,
+      bytes: 1_288_490_189,
+      total: 18_683_107_738,
+      waitsForTurnUntil: ago(-240),
+      elapsedSeconds: 181,
+      origin: 'queue',
+      queueOrigin: 'bulk',
+      queueRow: '0193a1b2-0000-7000-8000-000000000e03',
+      replica: 'quader-worker-6f9c7d4b5-2xk4p',
+    }),
   ];
   await answer(page, { running: rows, runningCount: rows.length, finished: [], listStatus: 200 });
   await reload(page);
   await openPanel(page);
   const runningRows = drawer(page).locator('[data-testid="upstream-downloads-running"] li.dl-row');
-  await expect(runningRows).toHaveCount(2);
+  await expect(runningRows).toHaveCount(rows.length);
   yield '';
   await runningRows.first().locator('quader-progress-bar progress').focus();
   await expect(page.locator('quader-tooltip')).toBeVisible();

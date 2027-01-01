@@ -249,10 +249,11 @@ describe('The tab Downloads of a remote repository', () => {
         f.rows = [
           downloadRow({
             id: 'r-model', name: 'library/muse-glimmer-1.5', version: '30b-mlx-bf16', state: 'running', attempts: 2, failure: earlier,
-            progress: { bytes: 12 * 1024 ** 3, resumedBytes: 0, restarted: null, total: 30 * 1024 ** 3, bytesPerSecond: 22 * 1024 ** 2, elapsedSeconds: 547 },
+            progress: { bytes: 12 * 1024 ** 3, resumedBytes: 0, restarted: null, waitsForTurnUntil: null, total: 30 * 1024 ** 3, bytesPerSecond: 22 * 1024 ** 2, elapsedSeconds: 547 },
           }),
-          downloadRow({ id: 'r-open', name: 'open-size', version: '1.0.0', state: 'running', attempts: 1, progress: { bytes: 4 * 1024 ** 2, resumedBytes: 0, restarted: 'changed', total: null, bytesPerSecond: null, elapsedSeconds: 2 } }),
-          downloadRow({ id: 'r-cut', name: 'was-cut', version: '1.0.0', state: 'running', attempts: 1, progress: { bytes: 13 * 1024 ** 3, resumedBytes: 12.5 * 1024 ** 3, restarted: null, total: 30 * 1024 ** 3, bytesPerSecond: null, elapsedSeconds: 2 } }),
+          downloadRow({ id: 'r-open', name: 'open-size', version: '1.0.0', state: 'running', attempts: 1, progress: { bytes: 4 * 1024 ** 2, resumedBytes: 0, restarted: 'changed', waitsForTurnUntil: null, total: null, bytesPerSecond: null, elapsedSeconds: 2 } }),
+          downloadRow({ id: 'r-cut', name: 'was-cut', version: '1.0.0', state: 'running', attempts: 1, progress: { bytes: 13 * 1024 ** 3, resumedBytes: 12.5 * 1024 ** 3, restarted: null, waitsForTurnUntil: null, total: 30 * 1024 ** 3, bytesPerSecond: null, elapsedSeconds: 2 } }),
+          downloadRow({ id: 'r-turn', name: 'in-turn', version: '1.0.0', state: 'running', attempts: 1, progress: { bytes: 13 * 1024 ** 3, resumedBytes: 12.5 * 1024 ** 3, restarted: null, waitsForTurnUntil: '2026-12-21T10:41:00Z', total: 30 * 1024 ** 3, bytesPerSecond: 0, elapsedSeconds: 2 } }),
           downloadRow({ id: 'r-new', name: 'just-begun', version: '1.0.0', state: 'running', attempts: 1 }),
         ];
       },
@@ -287,6 +288,11 @@ describe('The tab Downloads of a remote repository', () => {
     expect(text(rowOf(root, 'was-cut').querySelector('.status-cell')!)).toContain('Continues at 12.5 GiB');
     expect(rowOf(root, 'was-cut').querySelector('progress')!.getAttribute('aria-valuetext')).toBe('43% of 30.0\u00a0GiB');
     expect(text(rowOf(root, 'open-size').querySelector('.status-cell')!)).toContain('Started again from the first byte: the file changed at the upstream');
+    // One that waits for its turn under the remote's pace says so and keeps its bar (R-REPO-3270).
+    expect(text(rowOf(root, 'in-turn').querySelector('.status-cell')!)).toContain(
+      "Waits for its turn: the repository's settings limit how many requests a minute it sends its upstream.",
+    );
+    expect(rowOf(root, 'in-turn').querySelector('progress')!.getAttribute('aria-valuetext')).toBe('43% of 30.0\u00a0GiB');
     const begun = rowOf(root, 'just-begun').querySelector('progress')!;
     expect(begun.hasAttribute('value')).toBe(false);
     expect(begun.getAttribute('aria-valuetext')).toBe('Started; the first figures follow in a moment.');

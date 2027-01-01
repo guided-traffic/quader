@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -20,6 +21,17 @@ type recordingTracker struct {
 	starts []DownloadStart
 	ends   []string
 	bytes  int64
+	// waiting is until when each unit waits for its turn now; waited are the waits that were told, each with its key and end.
+	waiting map[string]time.Time
+	waited  []string
+}
+
+func (r *recordingTracker) Waits(key string, until time.Time) func() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.waiting = map[string]time.Time{key: until}
+	r.waited = append(r.waited, key+" "+until.UTC().Format(time.TimeOnly))
+	return func() { delete(r.waiting, key) }
 }
 
 func (r *recordingTracker) Begin(s DownloadStart) Download {
@@ -29,7 +41,7 @@ func (r *recordingTracker) Begin(s DownloadStart) Download {
 	return &recordedDownload{r: r}
 }
 
-func (r *recordingTracker) Hold(string) DownloadHold { return nil }
+func (r *recordingTracker) Hold(DownloadStart) DownloadHold { return nil }
 
 type recordedDownload struct{ r *recordingTracker }
 

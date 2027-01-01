@@ -5628,7 +5628,8 @@ flowchart TD
 - **A further exchange of a fetch that has begun** (the `GET` after a revalidation, the whole file after a refused range) waits up to 60 s, so
   that a fetch ends even at the smallest values. A circuit that opened during a wait ends the request as an open circuit does (step 7).
 - **A background request** takes a turn only while a client's would still start at once after it. Without one it repeats later as at an open
-  circuit, without a failure of its item (R-REPO-054). At the values 1 to 3, where turns come one by one, it takes one that stood free
+  circuit, without a failure of its item (R-REPO-054); a download of the queue says until when it waits and counts no attempt
+  ([remote-curation.md](remote-curation.md) R-CUR-011). At the values 1 to 3, where turns come one by one, it takes one that stood free
   for a whole interval.
 - **It is no download limit**: no class of callers, no ceiling, no budget key is charged, and the instance's mode `audit` changes nothing of
   it ([usage-and-limits.md](usage-and-limits.md) R-LIM-015).

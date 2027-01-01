@@ -24,7 +24,7 @@ import {
 import { StageFact, StageRow } from '../../../shared/ui/stages';
 import { ValueText, joinValueTexts, plainText, valueText } from '../../../shared/value-list';
 import { formatSize } from '../../packages/format-size';
-import { restartText, resumeText } from '../../../shared/upstream-downloads/resume-words';
+import { restartText, resumeText, turnText } from '../../../shared/upstream-downloads/resume-words';
 
 /** Whether a sync's newest run still expands or has rows that wait or run (R-CUR-027). */
 export function syncRunning(s: RemoteDownloadSync): boolean {
@@ -252,7 +252,7 @@ export type FailureFacts = Pick<
   RemoteDownloadFailure,
   'class' | 'code' | 'address' | 'target' | 'retryAfter'
 > &
-  Partial<Pick<RemoteDownloadFailure, 'status' | 'bound' | 'upstreamName'>>;
+  Partial<Pick<RemoteDownloadFailure, 'status' | 'bound' | 'upstreamName' | 'retry'>>;
 
 /**
  * A failure in the screen's language (R-CUR-011, R-CUR-018, Q-CUR-169): what failed and what helps, written here from the failure's
@@ -260,7 +260,7 @@ export type FailureFacts = Pick<
  * is the address the upstream named and Quader refused (`target`), else the address asked, a marked value (Q-UI-1213); a refused
  * address's sentence names the target only, which a reader the API withholds it from does not get (Q-CUR-268). Where the API withholds
  * the address asked, the preset's name stands in its place, else the sentence says "the upstream" (Q-CUR-325). A code this list does
- * not know reads as its class.
+ * not know reads as its class. A failure no attempt follows promises none (Q-CUR-94110).
  */
 export function failureSentence(f: FailureFacts): ValueText {
   const refused = f.code === 'foreign_host_denied' || f.code === 'insecure_redirect';
@@ -269,6 +269,7 @@ export function failureSentence(f: FailureFacts): ValueText {
   const host = failureHost(f.target ?? null) ?? address ?? name;
   if (f.bound) return boundSentence(f.bound);
   const words =
+    (f.retry?.decision === 'none' ? lastWaitSentence(f) : null) ??
     reachSentence(f.code) ??
     contentSentence(f.code) ??
     limitSentence(f.code) ??
@@ -781,6 +782,27 @@ export function serviceSentence(code: string): string | null {
   }
 }
 
+/** The waits of `serviceSentence`, and an open circuit, as the row's last attempt ends with them: without the next attempt. */
+function lastWaitSentence(f: Pick<RemoteDownloadFailure, 'class' | 'code'>): string | null {
+  switch (f.code) {
+    case 'upstream_paced':
+      return $localize`:@@downloads.why.last.paced:The repository's settings limit how many requests a minute it sends its upstream, and none was free.`;
+    case 'preempted':
+      return $localize`:@@downloads.why.last.preempted:A client's fetch took the repository's place for downloads ahead.`;
+    case 'upstream_pause':
+      return $localize`:@@downloads.why.last.pause:The upstream asked Quader to wait before it asks again, so nothing was sent.`;
+    case 'server_busy':
+      return $localize`:@@downloads.why.last.server-busy:This server had no memory free to read the file, so nothing was stored. Nothing is wrong with the upstream.`;
+    case 'spool_busy':
+      return $localize`:@@downloads.why.last.spool-busy:The space for downloads in progress is full.`;
+    case 'circuit_open':
+    case 'upstream_assumed_offline':
+      return $localize`:@@downloads.why.last.circuit:The upstream failed several times in a row and counts as unavailable for a while.`;
+    default:
+      return null;
+  }
+}
+
 /** A bulk's own ends: an upstream without sub-sections, a server without the lists, the bulk's bounds, a model nobody looked up. */
 export function bulkSentence(code: string): string | null {
   switch (code) {
@@ -915,20 +937,21 @@ export function failureSideText(side: RemoteDownloadFailureSide): string {
 
 /**
  * What a row's column **Status** says under its state's badge (R-CUR-018, R-UI-299, Q-UI-2521): its present in one sentence. A row
- * that runs says so (one that was cut: where it goes on, or why it starts again), never an earlier attempt's failure, which stays in its details; a row that waits for another attempt and a failed
- * row say the last failure's sentence (`failure`, worded by `failureSentence`); a row that waits for its turn, a done row and a cancelled
- * row say that. `limit` is the line of an upstream's limit that holds the queue, which a waiting row says in its place.
+ * that runs says so (one that was cut: where it goes on, or why it starts again; one that waits for its turn under the remote's pace:
+ * that), never an earlier attempt's failure, which stays in its details; a row that waits for another attempt, one whose run ended while it
+ * waited for its turn, and a failed row say the last failure's sentence (`failure`, worded by `failureSentence`); a row that waits for its
+ * first run, a done row and a cancelled row say that. `limit` is the line of an upstream's limit that holds the queue, which a waiting row says in its place.
  */
 export function rowStatus(
-  r: Pick<RemoteDownload, 'state' | 'failure' | 'attempts' | 'outcome' | 'index' | 'progress'>,
+  r: Pick<RemoteDownload, 'state' | 'failure' | 'attempts' | 'nextAttemptAt' | 'outcome' | 'index' | 'progress'>,
   limit: string | null = null,
 ): { readonly failure: RemoteDownloadFailure | null; readonly text: string | null } {
   switch (r.state) {
     case 'running':
-      return { failure: null, text: (r.progress && resumeText(r.progress)) ?? $localize`:@@downloads.status.running:Download in progress…` };
+      return { failure: null, text: (r.progress && (turnText(r.progress) ?? resumeText(r.progress))) ?? $localize`:@@downloads.status.running:Download in progress…` };
     case 'waiting':
       if (limit !== null) return { failure: null, text: limit };
-      if (r.failure && r.attempts > 0) return { failure: r.failure, text: null };
+      if (r.failure && (r.attempts > 0 || awaitsTurn(r))) return { failure: r.failure, text: null };
       return { failure: null, text: $localize`:@@downloads.status.waiting:Waits for its turn.` };
     case 'failed':
       return r.failure ? { failure: r.failure, text: null } : { failure: null, text: $localize`:@@downloads.status.failed:The download failed.` };
@@ -945,6 +968,16 @@ export function rowStatus(
     case 'cancelled':
       return { failure: null, text: $localize`:@@downloads.status.cancelled:The download was cancelled.` };
   }
+}
+
+/** Whether a row waits again because its run ended while it waited for its turn (R-CUR-034 `turn_waits`), which counted no attempt. */
+export function awaitsTurn(r: Pick<RemoteDownload, 'state' | 'failure' | 'nextAttemptAt'>): boolean {
+  return r.state === 'waiting' && r.nextAttemptAt !== null && r.failure?.retry?.reason === 'turn_waits';
+}
+
+/** What the end of such a run says in the place of the attempt's number. */
+function uncountedText(): string {
+  return $localize`:@@downloads.retry.uncounted:This does not count as an attempt`;
 }
 
 /**
@@ -986,14 +1019,17 @@ export function bulkStatus(
 
 /**
  * The attempt under a row's status (R-UI-299, Q-UI-2521): a running row's only where it is a retry ("Attempt 2 of 5"); a waiting row's
- * once it made one, with the next one's time beside it in the template; a failed row's "Not retried" and why, and a client's failed fetch,
- * which Quader does not retry, none; a done or cancelled row none.
+ * once it made one, or that its last run was none as it waited for its turn, with the next one's time beside it in the template; a failed
+ * row's "Not retried" and why, and a client's failed fetch, which Quader does not retry, none; a done or cancelled row none.
  */
-export function rowAttemptText(r: Pick<RemoteDownload, 'state' | 'failure' | 'attempts' | 'maxAttempts' | 'origin'>): string | null {
+export function rowAttemptText(
+  r: Pick<RemoteDownload, 'state' | 'failure' | 'attempts' | 'maxAttempts' | 'nextAttemptAt' | 'origin'>,
+): string | null {
   switch (r.state) {
     case 'running':
       return r.attempts > 1 ? attemptOf(r) : null;
     case 'waiting':
+      if (awaitsTurn(r)) return uncountedText();
       return r.attempts > 0 ? attemptOf(r) : null;
     case 'failed': {
       const none = r.failure ? notRetriedText(r.failure) : null;
@@ -1024,7 +1060,7 @@ export function notRetriedText(f: Pick<RemoteDownloadFailure, 'retry'>): string 
 
 /**
  * The last line of a failure's attempts (R-UI-299): the next attempt and when, the upstream's limit that holds the queue until a time,
- * or why none follows; null where the failure says nothing of it.
+ * that a run which waited for its turn was no attempt, or why none follows; null where the failure says nothing of it.
  */
 export function followText(
   f: Pick<RemoteDownloadFailure, 'retry'>,
@@ -1035,6 +1071,8 @@ export function followText(
     case 'retry':
       return { text: $localize`:@@downloads.retry.next:Next attempt`, at: r.at ?? null };
     case 'held':
+      if (r.reason === 'turn_waits')
+        return { text: $localize`:@@downloads.retry.turn:This does not count as an attempt; next attempt`, at: r.at ?? null };
       return {
         text: $localize`:@@downloads.retry.held:The upstream's limit holds the queue; next attempt`,
         at: r.at ?? null,
