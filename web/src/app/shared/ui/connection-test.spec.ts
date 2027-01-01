@@ -1,8 +1,8 @@
-import german from '../../../locale/messages.de.xlf' with { loader: 'text' };
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { ConnectionTestRun, finishedRun } from '../../api/connection-test';
 import { agentTestPassed, testStage } from '../../api/testing/fakes-agent-settings';
 import { EXPIRED_KEYS, rpmUpstreamTest } from '../../api/testing/fakes-upstream-test';
+import { germanTranslations } from '../../testing/german';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { ConnectionTest } from './connection-test';
 import { connectionTestReport, factValue, reasonText, stageFacts, stageReason } from './connection-test-words';
@@ -178,11 +178,11 @@ describe('A connection test in stages (R-UI-288)', () => {
   });
 
   it("R-UI-288 a server's word is said in the reader's language, data stays as it is", () => {
-    expect(factValue('system, /etc/quader/ca.pem')).toEqual({
+    expect(factValue('verifiedBy', 'system, /etc/quader/ca.pem')).toEqual({
       text: 'System roots, /etc/quader/ca.pem',
       word: true,
     });
-    expect(factValue('203.0.113.7, 2001:db8::7')).toEqual({
+    expect(factValue('addresses', '203.0.113.7, 2001:db8::7')).toEqual({
       text: '203.0.113.7, 2001:db8::7',
       word: false,
     });
@@ -214,15 +214,30 @@ describe('A connection test in stages (R-UI-288)', () => {
     expect(new Set(said).size).toBe(reasons.length);
   });
 
-  it('R-UI-288 the German build says that no address policy applies in the gender of its label', () => {
-    const target = /<unit id="conntest\.value\.policy-none">[\s\S]*?<target>([^<]*)<\/target>/.exec(german);
-    loadTranslations({ 'conntest.value.policy-none': target?.[1] ?? '' });
+  it('R-UI-288 the German build says "None" in the gender of its label, in the view and in the report', () => {
+    const said: Readonly<Record<string, readonly string[]>> = {
+      Keine: ['policy', 'credential', 'searchUrl', 'upstreamKeys', 'packageFile', 'checkedAgainst', 'extensionAsked', 'algorithms'],
+      Keiner: ['proxy', 'probePath', 'shardIndex', 'withKey', 'issuerStated', 'jwksUri'],
+      Keines: ['clientCertificate', 'model'],
+      'Nicht vorhanden': ['validUntil', 'a fact added later'],
+    };
+    const facts = Object.values(said).flat().map((name) => ({ name, value: 'none' }));
+    const stage = testStage('address', { facts });
+    const english = stageFacts(stage, 'en-US').map((f) => f.text);
+    loadTranslations(germanTranslations());
     try {
-      expect(factValue('none', 'policy')).toEqual({ text: 'Keine', word: true });
+      for (const [word, names] of Object.entries(said)) {
+        for (const name of names) expect(factValue(name, 'none'), name).toEqual({ text: word, word: true });
+      }
+      const passed = agentTestPassed();
+      const report = connectionTestReport(finishedRun({ ...passed, stages: [stage] }), AT, 'de');
+      expect(report).toContain(': Keine\n');
+      expect(report).toContain(': Keiner\n');
+      expect(report).toContain(': Keines\n');
     } finally {
       clearTranslations();
     }
-    expect(factValue('none', 'policy').text).toBe('None');
+    expect(new Set(english)).toEqual(new Set(['None']));
   });
 
   it('R-UI-288 the certificate of the outbound proxy is called its own', () => {

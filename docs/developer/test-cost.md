@@ -15400,3 +15400,8 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Layout fixture | a stage's reason with a user ID of 60 characters, in three engines | 0.8 s together | one element | under 1 s in the job `web` |
 
 With 25 formats the same: every connection test has the one exchange and the one list of stages.
+
+## 1031. What the German word for "None" in a connection test adds (SRF-NONEWORD-1, 2027-01-01)
+
+Web unit: one case of `connection-test.spec.ts`, which reads the German file, under 0.1 s. No CI leg gains time. With 25 formats the same: a
+fact added later needs no row.

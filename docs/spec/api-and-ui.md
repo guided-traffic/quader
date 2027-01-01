@@ -51227,3 +51227,21 @@ reader came for.
 [connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts). Tests: a subtest of
 `TestR_UI_288_TheStagesOfAConnection`, a case R-UI-288 of `connection-test.spec.ts`; a case R-UI-173 of `layout-checks.spec.ts` holds a
 stage's reason with a long user ID inside its box.
+
+### Q-UI-142860 · "None" of a connection test's fact is bent to its label
+
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the owner objects.
+R-UI-288.
+
+Context: the server answers `none` for facts of every gender: no proxy, no address policy, no client certificate.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Three units, all "None" in English, chosen by the fact's name; a fact in no table says "Nicht vorhanden" in German (chosen)** | Every label reads as a German sentence; a fact added later reads right without a row | A table of fifteen names |
+| (b) "Nicht vorhanden" everywhere | One unit | Longer, and "Mit dem Schlüssel: Nicht vorhanden" does not say that no key was sent |
+| (c) A dash | No word | A reader of the copied report does not know what it stands for |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-UI-288. Code: `factValue` of [connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts).
+Tests: a case R-UI-288 of `connection-test.spec.ts`.

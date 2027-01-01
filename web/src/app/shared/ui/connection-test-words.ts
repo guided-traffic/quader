@@ -295,7 +295,6 @@ const FACTS: Readonly<Record<string, string>> = {
 };
 
 const VALUES: Readonly<Record<string, string>> = {
-  none: $localize`:@@conntest.value.none:None`,
   system: $localize`:@@conntest.value.system:System roots`,
   yes: $localize`:@@conntest.value.yes:Yes`,
   no: $localize`:@@conntest.value.no:No`,
@@ -377,7 +376,7 @@ export function stageFacts(s: ConnectionTestStage, locale: string): readonly Fac
     .filter((f) => f.name !== EXPIRED_KEY && f.name !== COUNT_CUT)
     .map((f) => ({
       label: factLabel(f.name),
-      ...(f.name === COUNT || RECORDS.has(f.name) ? countWords(f.value, cut, locale) : { ...factValue(f.value, f.name), note: null }),
+      ...(f.name === COUNT || RECORDS.has(f.name) ? countWords(f.value, cut, locale) : { ...factValue(f.name, f.value), note: null }),
     }));
 }
 
@@ -396,13 +395,24 @@ export function factLabel(name: string): string {
   return FACTS[name] ?? name;
 }
 
+/** The facts the server answers `none` for, by the gender of their German label. */
+const FEMININE: ReadonlySet<string> = new Set(['policy', 'credential', 'searchUrl', 'upstreamKeys', 'packageFile', 'checkedAgainst', 'extensionAsked', 'algorithms']);
+const MASCULINE: ReadonlySet<string> = new Set(['proxy', 'probePath', 'shardIndex', 'withKey', 'issuerStated', 'jwksUri']);
+const NEUTER: ReadonlySet<string> = new Set(['clientCertificate', 'model']);
+
+/** "None" of the fact `name`: another language bends the word to its label; of a fact in no table it is a word that fits every label. */
+function noneText(name: string): string {
+  if (FEMININE.has(name)) return $localize`:@@conntest.value.none-feminine:None`;
+  if (MASCULINE.has(name)) return $localize`:@@conntest.value.none-masculine:None`;
+  if (NEUTER.has(name)) return $localize`:@@conntest.value.none-neuter:None`;
+  return $localize`:@@conntest.value.none:None`;
+}
+
 /**
- * A fact's value: a word of the server's in the reader's language, each part of a list on its own; data stays as it is. Of the address
- * policy, "none" is a word of its own: another language bends it to the label.
+ * The value of the fact `name`: a word of the server's in the reader's language, each part of a list on its own; data stays as it is.
  */
-export function factValue(value: string, fact = ''): { readonly text: string; readonly word: boolean } {
-  if (fact === 'policy' && value === 'none')
-    return { text: $localize`:@@conntest.value.policy-none:None`, word: true };
+export function factValue(name: string, value: string): { readonly text: string; readonly word: boolean } {
+  if (value === 'none') return { text: noneText(name), word: true };
   const parts = value.split(', ');
   const word = parts.some((p) => p in VALUES);
   return { text: parts.map((p) => VALUES[p] ?? p).join(', '), word };

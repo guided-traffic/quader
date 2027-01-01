@@ -29285,7 +29285,7 @@
         <note category="location">src/app/features/login/key-failure.ts:86,87</note>
         <note category="location">src/app/features/repositories/downloads/download-failure.html:111,113</note>
         <note category="location">src/app/shared/error-notice.ts:229,230</note>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:315</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:314</note>
       </notes>
       <segment>
         <source>Copy report</source>
@@ -99014,17 +99014,9 @@
         <source>Further directories, not tested</source>
       </segment>
     </unit>
-    <unit id="conntest.value.none">
-      <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:298</note>
-      </notes>
-      <segment>
-        <source>None</source>
-      </segment>
-    </unit>
     <unit id="conntest.value.system">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:299</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:298</note>
       </notes>
       <segment>
         <source>System roots</source>
@@ -99032,7 +99024,7 @@
     </unit>
     <unit id="conntest.value.yes">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:300</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:299</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -99040,7 +99032,7 @@
     </unit>
     <unit id="conntest.value.no">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:301</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:300</note>
       </notes>
       <segment>
         <source>No</source>
@@ -99048,7 +99040,7 @@
     </unit>
     <unit id="conntest.value.not-asked">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:302</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:301</note>
       </notes>
       <segment>
         <source>Not asked for by the server</source>
@@ -99056,7 +99048,7 @@
     </unit>
     <unit id="conntest.value.basic">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:303</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:302</note>
       </notes>
       <segment>
         <source>User name and password</source>
@@ -99064,7 +99056,7 @@
     </unit>
     <unit id="conntest.value.bearer">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:304</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:303</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -99072,7 +99064,7 @@
     </unit>
     <unit id="conntest.value.not-checked">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:305</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:304</note>
       </notes>
       <segment>
         <source>Not checked: larger than the test reads</source>
@@ -99080,7 +99072,7 @@
     </unit>
     <unit id="conntest.value.hexpm-root-keys">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:306</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:305</note>
       </notes>
       <segment>
         <source>hex.pm&apos;s root keys</source>
@@ -99088,7 +99080,7 @@
     </unit>
     <unit id="conntest.value.upstream-root-keys">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:307</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:306</note>
       </notes>
       <segment>
         <source>The upstream root keys entered</source>
@@ -99096,7 +99088,7 @@
     </unit>
     <unit id="conntest.value.upstream-public-key">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:308</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:307</note>
       </notes>
       <segment>
         <source>The upstream public key entered</source>
@@ -99104,7 +99096,7 @@
     </unit>
     <unit id="conntest.value.date-passed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:309</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:308</note>
       </notes>
       <segment>
         <source>passed</source>
@@ -99112,7 +99104,7 @@
     </unit>
     <unit id="conntest.value.accepted-by-setting">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:310</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:309</note>
       </notes>
       <segment>
         <source>taken by the repository&apos;s setting</source>
@@ -99120,7 +99112,7 @@
     </unit>
     <unit id="conntest.value.not-stated">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:311</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:310</note>
       </notes>
       <segment>
         <source>Not stated by the upstream</source>
@@ -99128,7 +99120,7 @@
     </unit>
     <unit id="conntest.exchange.request">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:316</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:315</note>
       </notes>
       <segment>
         <source>Request</source>
@@ -99136,7 +99128,7 @@
     </unit>
     <unit id="conntest.reason">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:323</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:322</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -99144,7 +99136,7 @@
     </unit>
     <unit id="conntest.exchange.body-cut">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:324</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:323</note>
       </notes>
       <segment>
         <source>The answer goes on beyond its first KiB.</source>
@@ -99152,7 +99144,7 @@
     </unit>
     <unit id="conntest.exchange.body-binary">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:325</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:324</note>
       </notes>
       <segment>
         <source>The answer is binary (compressed or no text), so it is not shown.</source>
@@ -99160,7 +99152,7 @@
     </unit>
     <unit id="conntest.reason.other">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:341</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:340</note>
       </notes>
       <segment>
         <source>The stage failed.</source>
@@ -99168,7 +99160,7 @@
     </unit>
     <unit id="conntest.count-cut.too-long">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:361</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:360</note>
       </notes>
       <segment>
         <source>The list is longer than Quader reads.</source>
@@ -99176,7 +99168,7 @@
     </unit>
     <unit id="conntest.count-cut.broken-off">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:362</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:361</note>
       </notes>
       <segment>
         <source>The list broke off.</source>
@@ -99184,13 +99176,13 @@
     </unit>
     <unit id="conntest.count.at-least">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:388</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:387</note>
       </notes>
       <segment>
         <source>at least <ph id="0" equiv="count" disp="count"/></source>
       </segment>
     </unit>
-    <unit id="conntest.value.policy-none">
+    <unit id="conntest.value.none-feminine">
       <notes>
         <note category="location">src/app/shared/ui/connection-test-words.ts:405</note>
       </notes>
@@ -99198,9 +99190,33 @@
         <source>None</source>
       </segment>
     </unit>
+    <unit id="conntest.value.none-masculine">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:406</note>
+      </notes>
+      <segment>
+        <source>None</source>
+      </segment>
+    </unit>
+    <unit id="conntest.value.none-neuter">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:407</note>
+      </notes>
+      <segment>
+        <source>None</source>
+      </segment>
+    </unit>
+    <unit id="conntest.value.none">
+      <notes>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:408</note>
+      </notes>
+      <segment>
+        <source>None</source>
+      </segment>
+    </unit>
     <unit id="conntest.heading.running">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:430</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:440</note>
       </notes>
       <segment>
         <source>Testing the connection: stage <ph id="0" equiv="at" disp="at"/> of <ph id="1" equiv="total" disp="total"/></source>
@@ -99208,7 +99224,7 @@
     </unit>
     <unit id="conntest.heading.failed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:435</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:445</note>
       </notes>
       <segment>
         <source>Failed at stage <ph id="0" equiv="at" disp="failed + 1"/> of <ph id="1" equiv="total" disp="total"/>: <ph id="2" equiv="stage" disp="stageTitle(stage.name)"/></source>
@@ -99216,7 +99232,7 @@
     </unit>
     <unit id="conntest.heading.passed-skipped">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:438</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:448</note>
       </notes>
       <segment>
         <source>The connection works: <ph id="0" equiv="passed" disp="total - skipped"/> stages passed, <ph id="1" equiv="skipped" disp="skipped"/> skipped</source>
@@ -99224,7 +99240,7 @@
     </unit>
     <unit id="conntest.heading.passed">
       <notes>
-        <note category="location">src/app/shared/ui/connection-test-words.ts:439</note>
+        <note category="location">src/app/shared/ui/connection-test-words.ts:449</note>
       </notes>
       <segment>
         <source>The connection works: <ph id="0" equiv="total" disp="total"/> stages passed</source>
