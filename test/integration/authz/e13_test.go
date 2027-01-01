@@ -232,8 +232,8 @@ func TestE1_3_AuthorizationAgainstPostgreSQL(t *testing.T) {
 	t.Run("R-AUTHZ-010 system roles", func(t *testing.T) {
 		e := e.at(t)
 		admins := e.group("platform-admins", false)
-		if created, ep, err := a.svc.BindRole(t.Context(), sub(alice), authz.RoleAdmin, "group:platform-admins"); err != nil || !created {
-			t.Fatal(created, err)
+		if bound, ep, err := a.svc.BindRole(t.Context(), sub(alice), authz.RoleAdmin, "group:platform-admins"); err != nil || !bound.Created {
+			t.Fatal(bound, err)
 		} else {
 			epoch = ep
 		}

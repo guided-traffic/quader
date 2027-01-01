@@ -459,6 +459,8 @@ type Options struct {
 	// UpstreamAccounts are the accounts of the project upstream the replica's configuration declares (R-REPO-077); the zero value
 	// declares none.
 	UpstreamAccounts repository.ConfiguredAccounts
+	// Database are the options of the replica's database, as a tracer that stands in the way of one statement.
+	Database []postgres.Option
 }
 
 // LogSink collects the records of the audit log stream of a replica.
@@ -554,7 +556,7 @@ func (e *Env) NewReplica(name string, o Options) *Replica {
 	defer cancel()
 	r := &Replica{Name: name, E: e, reg: prometheus.NewRegistry(), Log: &LogSink{}, stopped: new(sync.Once)}
 	var err error
-	if r.DB, err = postgres.Open(ctx, e.Cfg, name, "web", quiet()); err != nil {
+	if r.DB, err = postgres.Open(ctx, e.Cfg, name, "web", quiet(), o.Database...); err != nil {
 		t.Fatalf("Open(%s): %v", name, err)
 	}
 	t.Cleanup(r.Stop)

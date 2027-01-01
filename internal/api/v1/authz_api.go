@@ -532,21 +532,17 @@ func (s *Server) BindRole(w http.ResponseWriter, r *http.Request, role gen.RoleN
 		httpserver.Problem(w, r, err)
 		return
 	}
-	created, epoch, err := svc.BindRole(r.Context(), caller(r), authz.Role(role), principalRef)
+	bound, epoch, err := svc.BindRole(r.Context(), caller(r), authz.Role(role), principalRef)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
 	setEpoch(w, epoch)
 	status := http.StatusOK
-	if created {
+	if bound.Created {
 		status = http.StatusCreated
 	}
-	view := bindingView{Role: string(role), Principal: principalRef, GrantedAt: time.Now().UTC(), Source: authz.SourceAPI}
-	if got, err := svc.ListBindings(r.Context(), authz.Role(role), principalRef); err == nil && len(got) > 0 {
-		view = toBinding(got[0])
-	}
-	writeJSON(w, r, status, view)
+	writeJSON(w, r, status, toBinding(bound.Binding))
 }
 
 // UnbindRole implements DELETE /api/v1/role-bindings/{role}/{principalRef}.

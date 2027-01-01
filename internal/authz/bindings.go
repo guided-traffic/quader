@@ -69,17 +69,25 @@ func (s *Service) bindable(ctx context.Context, role Role, ref string) (Ref, str
 	return r, id, nil
 }
 
+// Bound is the answer of a bind: the binding as it is stored, and whether the bind made it (201) or found it (200).
+type Bound struct {
+	Binding
+	Created bool
+}
+
 // BindRole binds a role to a principal (R-AUTHZ-022). It is idempotent: the
-// result says whether the binding is new (201) or existed (200). A binding that
+// result says whether the binding is new (201) or existed (200), and carries the
+// stored binding, read in the transaction of the write: a bind whose binding
+// cannot be read stores nothing and fails. A binding that
 // exists keeps its source, so binding one that authz.role_bindings declares
 // answers 200 and leaves it to the configuration (Q-AUTHZ-171). Binding a role
 // to an auto-join group is refused with 409 auto_join_admin_conflict. The second
 // result is the epoch to return in Quader-Authz-Epoch: the epoch the write
 // produced, or the current one when nothing changed.
-func (s *Service) BindRole(ctx context.Context, actor Subject, role Role, ref string) (created bool, epoch int64, err error) {
+func (s *Service) BindRole(ctx context.Context, actor Subject, role Role, ref string) (bound Bound, epoch int64, err error) {
 	r, id, err := s.bindable(ctx, role, ref)
 	if err != nil {
-		return false, 0, err
+		return Bound{}, 0, err
 	}
 	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queriesOf(tx)
@@ -102,12 +110,10 @@ func (s *Service) BindRole(ctx context.Context, actor Subject, role Role, ref st
 					fmt.Sprintf("The group %s is an auto-join group and takes no system role.", r.Name))
 			}
 		}
-		n, err := qs.AuthzInsertBinding(ctx, q.AuthzInsertBindingParams{Role: string(role), PrincipalID: id, Actor: actorID(actor)})
-		if err != nil {
-			return bindingWriteError(err)
+		if bound, err = bind(ctx, qs, actor, role, id); err != nil {
+			return err
 		}
-		created = n == 1
-		if !created {
+		if !bound.Created {
 			return s.currentEpoch(ctx, qs, &epoch)
 		}
 		if err := s.o.Changes.Notify(tx, AreaAuthz, payloadVersion, changePayload{Type: "role_binding", ID: id}); err != nil {
@@ -118,7 +124,37 @@ func (s *Service) BindRole(ctx context.Context, actor Subject, role Role, ref st
 		})
 		return nil
 	})
-	return created, epoch, err
+	if err != nil {
+		return Bound{}, 0, err
+	}
+	return bound, epoch, nil
+}
+
+// bind inserts the binding unless it exists, and reads it back. Nothing holds a binding that exists, so an unbind can remove it between
+// the two statements: the insert then runs again and makes it. A binding of this transaction's own is always found.
+func bind(ctx context.Context, qs *q.Queries, actor Subject, role Role, id string) (Bound, error) {
+	for {
+		n, err := qs.AuthzInsertBinding(ctx, q.AuthzInsertBindingParams{Role: string(role), PrincipalID: id, Actor: actorID(actor)})
+		if err != nil {
+			return Bound{}, bindingWriteError(err)
+		}
+		rows, err := qs.AuthzListBindings(ctx, q.AuthzListBindingsParams{Role: string(role), PrincipalID: id})
+		if err != nil {
+			return Bound{}, err
+		}
+		if len(rows) == 1 {
+			return Bound{Binding: bindingOf(rows[0]), Created: n == 1}, nil
+		}
+	}
+}
+
+// bindingOf is the binding of a stored row.
+func bindingOf(r q.AuthzListBindingsRow) Binding {
+	return Binding{
+		Role: Role(r.Role), Principal: refOfRow(r.PrincipalKind, r.PrincipalName),
+		GrantedAt: time.UnixMicro(r.GrantedUs).UTC(), GrantedBy: refOfRow(r.GrantedByKind, r.GrantedByName),
+		Source: r.Source,
+	}
 }
 
 // bindingWriteError turns the refusal of the integrity trigger for a project service
@@ -267,11 +303,7 @@ func (s *Service) ListBindings(ctx context.Context, role Role, ref string) ([]Bi
 			return err
 		}
 		for _, r := range rows {
-			out = append(out, Binding{
-				Role: Role(r.Role), Principal: refOfRow(r.PrincipalKind, r.PrincipalName),
-				GrantedAt: time.UnixMicro(r.GrantedUs).UTC(), GrantedBy: refOfRow(r.GrantedByKind, r.GrantedByName),
-				Source: r.Source,
-			})
+			out = append(out, bindingOf(r))
 		}
 		return nil
 	})

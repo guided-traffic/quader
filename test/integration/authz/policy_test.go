@@ -347,13 +347,13 @@ func TestR_AUTHZ_022_RoleBindings(t *testing.T) {
 	t.Run("R-AUTHZ-022 bind is idempotent: 201 first, 200 afterwards, and only the first advances the epoch", func(t *testing.T) {
 		e := e.at(t)
 		n := e.authzEpoch()
-		created, epoch, err := a.svc.BindRole(ctx, actor, authz.RoleAdmin, "group:platform-admins")
-		if err != nil || !created || epoch != n+1 {
-			t.Fatal(created, epoch, err)
+		first, epoch, err := a.svc.BindRole(ctx, actor, authz.RoleAdmin, "group:platform-admins")
+		if err != nil || !first.Created || epoch != n+1 {
+			t.Fatal(first, epoch, err)
 		}
-		created, epoch, err = a.svc.BindRole(ctx, actor, authz.RoleAdmin, "group:platform-admins")
-		if err != nil || created || epoch != n+1 || e.authzEpoch() != n+1 {
-			t.Fatalf("second bind: %v %d %v", created, epoch, err)
+		again, epoch, err := a.svc.BindRole(ctx, actor, authz.RoleAdmin, "group:platform-admins")
+		if err != nil || again.Created || again.Binding != first.Binding || epoch != n+1 || e.authzEpoch() != n+1 {
+			t.Fatalf("second bind: %+v after %+v, %d %v", again, first, epoch, err)
 		}
 	})
 

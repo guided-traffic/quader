@@ -255,7 +255,7 @@ propagation bound of R-API-052.
 | `Validate(ctx, input)` | `Report{Errors, Warnings, Covers}` for `POST /authz/validate-policy` |
 | `Create`, `Update(…, expectedVersion, …)`, `Delete(…, expectedVersion)` | the policy and the epoch of the write; `authz.AnyVersion` is `If-Match: *`; the handler answers 428 for a missing `If-Match` |
 | `Get`, `List` | a policy with its warnings; every policy sorted by name (cursor paging is the handler's) |
-| `BindRole`, `UnbindRole`, `ListBindings` | `created` (201 or 200; an existing binding keeps its source, Q-AUTHZ-171), the epoch; 409 `auto_join_admin_conflict` (the group row is locked first, as `UpdateGroup` locks it), 409 `role_binding_managed_by_configuration` (the delete removes only `source = 'api'`, then `AuthzBindingSource` tells 409 from 404), 404; `Binding.Source` |
+| `BindRole`, `UnbindRole`, `ListBindings` | `Bound`: the stored binding, read in the transaction of the write, and `Created` (201 or 200; an existing binding keeps its source, Q-AUTHZ-171); the epoch; 409 `auto_join_admin_conflict` (the group row is locked first, as `UpdateGroup` locks it), 409 `role_binding_managed_by_configuration` (the delete removes only `source = 'api'`, then `AuthzBindingSource` tells 409 from 404), 404; `Binding.Source` |
 | `ApplyDeclared(ctx, declared, groups)` | `DeclaredOutcome` (bound, taken over, unbound, groups created); an error wrapping `ErrDeclared` that names every refused entry |
 | `Engine.Check`, `Engine.Effective` | `POST /authz/check` (up to 100 checks, one index) and `GET /authz/me` |
 

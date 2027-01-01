@@ -2602,6 +2602,8 @@ Priority: **MVP** · Covers: IAM-002, IAM-016, ADMAPI-001
 - `principalRef` is percent-encoded (`group:platform-admins`, `sa:ci-bot`, `sa:web%2Fpartner`).
 - Binding any role to an auto-join group is refused with 409 `auto_join_admin_conflict`; the
   identity page refuses the reverse (R-AUTH-019).
+- A bind answers the binding as it is stored, read in the transaction that writes it. When it cannot be read, the bind
+  answers the failure and stores nothing.
 - No change is refused because it leaves no active user or service account holding `admin`:
   unbinding `admin`, disabling or deleting a holder, deleting its group and removing it from its
   group succeed like any other change, and so does the dormancy task's disable (R-AUTH-021). An
