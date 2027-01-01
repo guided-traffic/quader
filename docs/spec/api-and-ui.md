@@ -3431,7 +3431,8 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 - **What keeps it current.** The job `status-badges` (queue `default`, Coalesce, hourly `23 * * * *`, and 5 s after the signals
   `metadata_changed`, `malware_verdict`, `signature_verdict`, `vuln_findings` and the change areas `repo_config`, `authz`, `vuln_data`,
   `malware_database`, `malware_settings` while a badge is kept) reads every kept address on its endpoint as its first request did, rewrites
-  a row whose states moved, deletes one that names nothing public there any more, also when the endpoint is no longer configured or serves
+  a row whose pictures are not the ones drawn now, because a state moved or because this release draws it otherwise
+  ([Q-API-14910](#q-api-14910--a-kept-badges-fingerprint-is-the-one-of-its-pictures)), deletes one that names nothing public there any more, also when the endpoint is no longer configured or serves
   no `api`, and notifies `status_badge` in the same transaction; an unchanged row is
   not written.
 - **The answer** may be loaded by any site and cached: `Cross-Origin-Resource-Policy: cross-origin`, `Access-Control-Allow-Origin: *`
@@ -3526,7 +3527,8 @@ Acceptance criteria:
 - Unit (`internal/auth`, `TestR_AUTH_037_AnonymousAccess/R-API-087…`): an invalid token, Basic credentials or a forged cookie on the address
   are anonymous; with the endpoint closed every request is `401`.
 - Unit (`internal/app`, `TestR_API_087_TheJobWritesOnlyWhatMoved`, microseconds): a moved address is rewritten, a gone one deleted, an
-  unchanged one not written, a failed read left.
+  unchanged one not written, a failed read left; `TestR_API_087_AReleaseThatDrawsAnotherPictureReplacesTheKeptOnes`: a row whose pictures
+  another drawing made is rewritten once though its states stand.
 - Integration (area `querybudget`, [badge_test.go](../../test/integration/querybudget/badge_test.go),
   `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow`, about 5 s with the world's set-up, one npm package of a few hundred
   bytes, one file of five bytes): the first request answers the picture, three more cost no statement, an unknown name and a private
@@ -36442,6 +36444,27 @@ name asked for before shows within a minute. A replica keeps the refusal of a na
 apart from the pictures (the status badges' package 2), so neither a repeated nor a walked unknown name costs more than once a minute.
 Between a change and the job's run (5 s) a badge may show the state before. **Applied in the spec:** R-API-087; the gaps are H-2491 to
 H-2494 and H-2496 of [status-badges.md](../security/status-badges.md).
+
+### Q-API-14910 · A kept badge's fingerprint is the one of its pictures
+
+Status: **Decided by the development agent on 2027-01-01** (package BF-BADGELOOK-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: the job `status-badges` compared an address's states with the states its row was drawn from. A release that draws the same states
+otherwise would leave every kept picture as the release before drew it until a state moves. The look of 2027-01-01
+([Q-VULN-14900](vulnerability-scanning.md#q-vuln-14900--a-status-badge-has-the-usual-shape-of-a-badge-in-darker-colours)) escaped that by
+chance alone: it took the glyph out of what a state holds.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fingerprint is the `ETag`s of the pictures and documents drawn now (chosen) | Every change of a byte replaces the rows by itself; no number to remember | The job draws three pictures per address and run, microseconds |
+| (b) A version of the drawing beside the states | The job draws nothing for an unchanged row | A number someone must raise with every change of the drawing; forgotten, the old pictures stay |
+| (c) A migration that empties the table with each new look | No code | One more migration per look, and each address pays its first request's live read again |
+
+**Choice:** (a). The first run after the upgrade rewrites the rows: the hourly one at the latest, or the one a change starts. Until then an
+address shows its old picture, and a cache in between five minutes longer. A Bastion keeps its pictures in the process alone, by their
+state, so a new release starts without any; the `ETag` is the hash of the bytes at both doors, so no cache confirms an old picture as the
+new one. **Applied in the spec:** R-API-087.
 
 ### Q-API-485 · A Bastion serves badges only while its web interface is on
 

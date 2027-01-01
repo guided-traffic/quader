@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -29,5 +30,25 @@ func TestR_API_087_TheJobWritesOnlyWhatMoved(t *testing.T) {
 	if len(failures) != 1 || len(changes) != 2 || changes[0].Key.Subject != "moved" || len(changes[0].States) != 1 ||
 		changes[1].Key.Subject != "gone" || len(changes[1].States) != 0 {
 		t.Fatalf("changes %+v, failures %v", changes, failures)
+	}
+}
+
+// TestR_API_087_AReleaseThatDrawsAnotherPictureReplacesTheKeptOnes: a row whose states stand but whose pictures another drawing made, as
+// after an upgrade to a release with a new look, is rewritten by the job's next run, and not a second time. Microseconds, one address.
+func TestR_API_087_AReleaseThatDrawsAnotherPictureReplacesTheKeptOnes(t *testing.T) {
+	states := []statusbadge.State{statusbadge.MalwareScan(statusbadge.Malware{State: "clean", Files: 1, Age: statusbadge.AgeCurrent})}
+	read := func(badgestore.Kept) ([]statusbadge.State, error) { return states, nil }
+	// What a row kept of its states says nothing of the drawing its pictures come from.
+	said, err := json.Marshal(states)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := badgestore.Kept{Key: badgestore.Key{RepoID: 1, Subject: "kept"}, Fingerprint: string(said)}
+	if changes, failures := badgeChanges([]badgestore.Kept{old}, read); len(failures) != 0 || len(changes) != 1 || len(changes[0].States) != 1 {
+		t.Errorf("a row of another drawing stays: changes %+v, failures %v", changes, failures)
+	}
+	_, now := badgestore.Render(states)
+	if changes, _ := badgeChanges([]badgestore.Kept{{Key: old.Key, Fingerprint: now}}, read); len(changes) != 0 {
+		t.Errorf("a row of this drawing is written again: %+v", changes)
 	}
 }

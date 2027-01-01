@@ -15469,6 +15469,7 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/statusbadge` | `TestR_VULN_055_EveryStatesColour` in place of three tests of the crest, the glyphs and the green; the sheet anew | below 0.01 s, the package 0.1 s | 23 pictures, 41 KB | none measurable |
+| Unit, `internal/app` | `TestR_API_087_AReleaseThatDrawsAnotherPictureReplacesTheKeptOnes` | below 0.01 s | one address | none measurable |
 | Web unit, `status-badge-looks.spec.ts` | the same cases without the glyph | as before | none | none |
 
 With 25 formats the same: a badge's state is the same for every format.

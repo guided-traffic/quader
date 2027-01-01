@@ -93,11 +93,11 @@ real: a caller that walks every version of a large public repository.
 
 Component: the caching (`max-age=300`) and the job `status-badges` (R-API-087). Subject: every reader of an embedding page. Live. An image
 proxy may show a picture for five minutes after Quader changed it; the job runs 5 s after the signals and change areas it hears; a check that
-only downloads make overdue (R-MAL-037), and every change while Valkey is unavailable (the signals are lost), wait for the hourly run. A
-narrowed level or grant answers **not found** at once at Quader, but not in the proxy's copy. A Bastion's badge follows its catalogue: a
-change reaches it with the builder's run and the replica's next round (R-BAS-105, H-2311, H-2314 of [bastion.md](bastion.md)), and while
-the link is cut it shows the state of the last round, its green withheld once that is older than `stale_after`. What makes it real: a
-finding or a release within those windows.
+only downloads make overdue (R-MAL-037), every change while Valkey is unavailable (the signals are lost), and the pictures of a release
+that draws them otherwise (Q-API-14910) wait for the hourly run. A narrowed level or grant answers **not found** at once at Quader, but
+not in the proxy's copy. A Bastion's badge follows its catalogue: a change reaches it with the builder's run and the replica's next round
+(R-BAS-105, H-2311, H-2314 of [bastion.md](bastion.md)), and while the link is cut it shows the state of the last round, its green
+withheld once that is older than `stale_after`. What makes it real: a finding or a release within those windows.
 
 ### H-2494 · An image proxy's requests share one budget per address
 

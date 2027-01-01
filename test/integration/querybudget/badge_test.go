@@ -99,7 +99,7 @@ func TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow(t *testing.T)
 		t.Errorf("a file at a path of %d bytes keeps %d rows, not one", len(longest), n)
 	}
 
-	// The job finds the kept row's states moved (its fingerprint stands for the states of a change), writes the row and notifies
+	// The job finds the kept row's pictures moved (its fingerprint stands for the ones of a change), writes the row and notifies
 	// status_badge; the replica forgets the address and reads its row once. The publish may have queued a run already (409 with that
 	// job); the test asks again until a run that started after the change has rewritten the rows.
 	e.st.Exec("UPDATE status_badge SET fingerprint = 'moved'")

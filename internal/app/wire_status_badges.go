@@ -122,7 +122,7 @@ func (a *App) registerStatusBadgeJobs(r *jobs.Registry) {
 // badgeReport is what a run did.
 type badgeReport struct{ kept, changed, deleted, failed int }
 
-// refresh reads every kept address live on its endpoint, as its first request did, and writes the ones whose states moved, in one
+// refresh reads every kept address live on its endpoint, as its first request did, and writes the ones whose pictures moved, in one
 // transaction that notifies status_badge; an address that names nothing public there any more is deleted. An address whose read failed
 // is left as it is and counted; the run fails after the others are written, so the queue tries it again.
 func (rt statusBadgeRuntime) refresh(ctx context.Context) (badgeReport, error) {
@@ -140,8 +140,8 @@ func (rt statusBadgeRuntime) refresh(ctx context.Context) (badgeReport, error) {
 	return rep, errors.Join(append(failures, err)...)
 }
 
-// badgeChanges are the writes of a run: an address whose states read now differ from the kept fingerprint is rewritten, one that
-// names nothing public is deleted, an unchanged one is not written at all; a failed read leaves its address as it is.
+// badgeChanges are the writes of a run: an address whose pictures, drawn now of its states read now, differ from the kept fingerprint is
+// rewritten, one that names nothing public is deleted, an unchanged one is not written at all; a failed read leaves its address as it is.
 func badgeChanges(kept []badgestore.Kept, read func(badgestore.Kept) ([]statusbadge.State, error)) ([]badgestore.Change, []error) {
 	var changes []badgestore.Change
 	var failures []error

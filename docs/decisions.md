@@ -18225,10 +18225,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-298 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+299 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 298 questions</summary>
+<summary>Q-API: 299 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18518,6 +18518,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-7501](spec/api-and-ui.md#q-api-7501--a-list-in-the-order-of-the-name-answers-similar-names-only-when-no-name-holds-the-text) | A list in the order of the name answers similar names only when no name holds the text | Decided by the development agent on 2026-12-26 | (a). "Nothing holds it" is decided over the rows the caller sees, so a hidden name changes nothing. | — |
 | [Q-API-13410](spec/api-and-ui.md#q-api-13410--a-word-one-edit-away-is-found-by-an-edit-distance-beside-the-trigrams) | A word one edit away is found by an edit distance beside the trigrams | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-API-13411](spec/api-and-ui.md#q-api-13411--a-misspelled-word-is-found-only-when-it-is-the-whole-text) | A misspelled word is found only when it is the whole text | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-API-14910](spec/api-and-ui.md#q-api-14910--a-kept-badges-fingerprint-is-the-one-of-its-pictures) | A kept badge's fingerprint is the one of its pictures | Decided by the development agent on 2027-01-01 | (a) The fingerprint is the `ETag`s of the pictures and documents drawn now | — |
 | [Q-API-20900](spec/api-and-ui.md#q-api-20900--a-kept-badge-belongs-to-the-endpoint-it-was-asked-on) | A kept badge belongs to the endpoint it was asked on | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-API-20901](spec/api-and-ui.md#q-api-20901--a-repositorys-bastions-say-whether-their-web-interface-is-on) | A repository's Bastions say whether their web interface is on | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-API-20960](spec/api-and-ui.md#q-api-20960--only-the-wait-for-the-keys-row-answers-that-the-first-request-is-still-running) | Only the wait for the key's row answers that the first request is still running | Decided by the development agent on 2026-12-28 | (a). | — |

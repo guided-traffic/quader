@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -31,7 +32,7 @@ type Key struct {
 // Pictures are an address's three pictures.
 type Pictures map[statusbadge.Check]statusbadge.Picture
 
-// Kept is an address the job keeps current: its key, its repository's name now and the states it was rendered from.
+// Kept is an address the job keeps current: its key, its repository's name now and the fingerprint of its pictures.
 type Kept struct {
 	Key
 	Project, Repository string
@@ -160,19 +161,24 @@ func (s *Store) Apply(ctx context.Context, changes []Change) (changed, deleted i
 	return changed, deleted, err
 }
 
-// Render draws the pictures of an address's states and its fingerprint, the states as the job compares them.
+// Render draws the pictures of an address's states and their fingerprint, which the job compares: the tags of every picture and document.
+// It follows the bytes and not the states, so a release that draws a state otherwise gives another one and the job replaces the kept rows
+// of the release before (Q-API-14910).
 func Render(states []statusbadge.State) (Pictures, string) {
 	p := make(Pictures, len(states))
+	var fingerprint strings.Builder
 	for _, st := range states {
-		p[st.Check] = statusbadge.Render(st)
+		pic := statusbadge.Render(st)
+		p[st.Check] = pic
+		fingerprint.WriteString(pic.SVGETag + pic.JSONETag)
 	}
-	return p, Fingerprint(states)
+	return p, fingerprint.String()
 }
 
-// Fingerprint is the states of an address as one text: equal states, equal fingerprints.
+// Fingerprint is the fingerprint of the pictures this release draws of an address's states, microseconds a picture.
 func Fingerprint(states []statusbadge.State) string {
-	b, _ := json.Marshal(states)
-	return string(b)
+	_, fingerprint := Render(states)
+	return fingerprint
 }
 
 // stored is a picture in the row.
