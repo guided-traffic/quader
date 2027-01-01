@@ -171,7 +171,9 @@ H-5177, adds H-5280, narrows H-10, H-299, H-743, H-3233, H-4238, H-4537, H-4986 
 H-322, H-539, H-4130, H-5214 and H-5241, which left 1,162; chain 86 closes no heading and adds none, narrows or amends H-10,
 H-325, H-625, H-728, H-1039, H-1044, H-4110, H-4238, H-4805, H-4881, H-4955, H-5208, H-5213, H-5231 and H-5232, which left
 1,162; chain 87 removes H-4673, H-4983 and H-5101, adds H-5281, H-5282 and H-5283, and narrows or amends H-386, H-814, H-2282,
-H-2480, H-3385, H-3630, H-4003, H-4580, H-4685, H-4852, H-5002, H-5018, H-5065, H-5120, H-5213 and H-5214, which leaves 1,162.
+H-2480, H-3385, H-3630, H-4003, H-4580, H-4685, H-4852, H-5002, H-5018, H-5065, H-5120, H-5213 and H-5214, which left 1,162;
+chain 88 removes H-2497, H-4578, H-4925 and H-4930, adds H-5284, narrows H-4173, H-5042 and H-5218, each with a new title, and
+amends H-133, H-294, H-568, H-851, H-1173, H-1196, H-4355, H-4852, H-4974, H-5026, H-5085 and H-5204, which leaves 1,159.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which
@@ -199,16 +201,15 @@ lane, with this plan's packages alone:
 
 | Lane | Order |
 |---|---|
-| CI and tests | GAP-64: its two tests landed with chain 68, its measurement at the public registries waits |
+| CI and tests | GAP-64: its two tests landed with chain 68, GitHub's image proxy was measured on 2027-01-01, and the measurement at the public registries waits |
 | Malware, models, images, advisories | GAP-43b, a measurement that needs a quiet host |
 
 **In work:** GAP-64. Its first part, GAP-64a, landed with chain 68: two tests, the alert of the Sentinels in the nightly run and
 Podman through a mirror with a path in the OCI set. The OCI leg of the push has shown the second; the set `alerts` of the next
 nightly shows the first. GAP-43 counts as landed only with the measurement GAP-43b, which waits for a quiet host. GAP-64 counts
-as landed with both its parts. Of GAP-64b's two measurements the one of the image proxy holds it back no longer, by decision of
-2026-12-29, and H-2497 stays as it is written; the one at the public registries waits for a quiet host and for
-[the owner's contact](../open.md#4--waiting-for-the-owner). GAP-22b was started on 2026-12-27 and is not built, by the deciding
-agent's decision of that day ([its row](#decided-by-the-development-agent)).
+as landed with both its parts. Of GAP-64b's two measurements the one of the image proxy was taken on 2027-01-01 and closed
+H-2497; the one at the public registries (H-2264) waits until measurements run again, after the run. GAP-22b was started on
+2026-12-27 and is not built, by the deciding agent's decision of that day ([its row](#decided-by-the-development-agent)).
 
 **Decided by the deciding agent on 2026-12-28:** the frames of GAP-91, GAP-92, GAP-93, GAP-94 and GAP-97; what each of those
 left says stands in [its section](#f--from-the-triage-of-2026-12-26), and no question of them waits for the owner. GAP-93
@@ -221,11 +222,11 @@ GAP-53 and GAP-79 were decided that day too, each in two parts, and so was the r
 parts with chain 64.
 
 **Decided by the deciding agent on 2026-12-26:** GAP-4a and GAP-73a, which both landed with chain 38. What the plan had
-otherwise stands in the section of each package. No package is left to decide. What GAP-25 left of H-2540 inside a zip is the
-row SRF-ZIPMEMBERKINDS-1 of [the fix run](security-fixes-plan.md#follow-ups-the-builders-reported). GAP-3 narrowed H-51 and did
-not close it, as the plan had said: a restore still loses the npm versions newer than the backup, with the tags that named them,
-and what had not reached the journal; both stay as accepted limits. The yanks and deprecations of eight more formats (H-5142)
-are closed by SRF-MARKSJOURNAL-1 with chain 83. GAP-27 narrowed H-3062 and H-3145; the plan had expected to close both.
+otherwise stands in the section of each package. No package is left to decide. What GAP-25 left of H-2540 inside a zip stays:
+opening it was measured again on 2027-01-01 and is not built (Q-MAL-39080; SRF-ZIPMEMBERKINDS-1, closed). GAP-3 narrowed H-51
+and did not close it, as the plan had said: a restore still loses the npm versions newer than the backup, with the tags that
+named them, and what had not reached the journal; both stay as accepted limits. The yanks and deprecations of eight more formats
+(H-5142) are closed by SRF-MARKSJOURNAL-1 with chain 83. GAP-27 narrowed H-3062 and H-3145; the plan had expected to close both.
 [H-3062](../../security/malware-scanning.md#h-3062--forms-of-a-model-file-the-model-check-does-not-read-are-judged-by-clamav-alone)
 lists what is still judged by ClamAV alone: a Keras file in the older form `.h5`; in an archive, a file the check cannot read to
 its end; an archive in an archive in an archive, a 7z, a rar and an `ar`; what lies in archives past their bounds; a compressed
@@ -589,7 +590,7 @@ its own set. All times are estimates [I] until the package has run them.
 | **B** | **Correctness and availability** | | | | |
 | [GAP-43](#gap-43--bastion-small) | BASTION-SMALL | H-2276 (H-2544 closed by GAP-43a, H-2275 after it) | 1.5 | — | — |
 | **C** | **CI and tests** | | | | |
-| [GAP-64](#gap-64--proofs-and-measurements) | PROOFS-AND-MEASUREMENTS | H-3923 (narrowed), H-2497, H-2264 | 2 | — | — |
+| [GAP-64](#gap-64--proofs-and-measurements) | PROOFS-AND-MEASUREMENTS | H-3923 (narrowed), H-2264 | 2 | — | — |
 
 ### A · Data and security
 
@@ -628,7 +629,7 @@ Three small Bastion and limits fixes.
 
 Proofs of an alert and of Podman's mirror, and two measurements written down.
 
-- **Closes:** H-791, whose heading went with the two tests; they narrow [H-3923](../../spec/endpoints.md#h-3923--a-pull-through-mirror-with-a-path-is-shown-by-its-requests-for-containerd-and-cri-o-not-by-the-clients) to containerd and CRI-O. Left: [H-2497](../../security/status-badges.md#h-2497--what-githubs-image-proxy-does-with-the-answer-is-not-known-here), [H-2264](../../spec/usage-and-limits.md#h-2264--the-upstream-cost-of-an-act-was-counted-at-the-test-stubs-not-at-the-public-registries).
+- **Closes:** H-791, whose heading went with the two tests; they narrow [H-3923](../../spec/endpoints.md#h-3923--a-pull-through-mirror-with-a-path-is-shown-by-its-requests-for-containerd-and-cri-o-not-by-the-clients) to containerd and CRI-O. H-2497, by the measurement of GitHub's image proxy on 2027-01-01 ([status-badges.md](../../security/status-badges.md#what-githubs-image-proxy-does-with-the-answer)). Left: [H-2264](../../spec/usage-and-limits.md#h-2264--the-upstream-cost-of-an-act-was-counted-at-the-test-stubs-not-at-the-public-registries).
 - **Change:** `TestAlerts_R_OPS_046_ValkeyOutage` waits for `QuaderValkeySentinelsDegraded` firing. One case in the OCI set: Podman pulls through a path mirror. One measurement each, run once on a quiet host and written into the pages: GitHub's image proxy against a badge, and each format's first act against its public registry.
 - **Files:** `test/e2e` sets `alerts` and OCI; security `status-badges.md`; spec `usage-and-limits.md`, `operations-and-observability.md`.
 - **Tests:** nightly `alerts`: +1 to 2 minutes; the OCI leg: about +20 s (one small image, Podman does it differently); the measurements are no tests.
@@ -890,10 +891,10 @@ with him, changes nine headings [V]. Removed, their rows deleted: H-4480 (DL-WHY
 (VSX-6), both PLANNED, and H-4540 (VSX-7 split the asset route: a version's documents and web resources are metadata, the
 `.vsix` alone a download), which GAP-35 (landed with chain 40) no longer closed. Added, triaged here into
 [G6.md](gaps-triage/G6.md) and [G2.md](gaps-triage/G2.md): H-4577 ACCEPT (a publisher blocked but for one extension is not in
-the control manifest, which makes an editor remove all it names), H-4578 ACCEPT until VSX-9 or VSX-10 measures VS Code for the
-Web (a web resource's first read fills the `.vsix` under the metadata limits), H-4579 ACCEPT (the release age counts from the
-upstream's own timestamp), H-4580 PLANNED by VSX-8 (re-check a stored `no_key` signature when its key arrives), H-4583 PLANNED
-by DL-WHY-9 (the tab **Upstream** names an internal upstream's host to every reader). The count is 1,411.
+the control manifest, which makes an editor remove all it names), H-4578 (a web resource's first read of a `.vsix`; closed by
+SRF-OWNFETCHUNREAD-1 with chain 88), H-4579 ACCEPT (the release age counts from the upstream's own timestamp), H-4580 PLANNED by
+VSX-8 (re-check a stored `no_key` signature when its key arrives), H-4583 PLANNED by DL-WHY-9 (the tab **Upstream** names an
+internal upstream's host to every reader). The count is 1,411.
 
 Chain 67 (CRAN-11, HEX-3, HEX-5, HEX-1) and chain 68 (CRAN-FIX, DL-WHY-9) change six headings [V]. Removed, its row deleted:
 H-4583 (DL-WHY-9 withholds an internal upstream's host from a plain reader). Added, triaged into [G6.md](gaps-triage/G6.md) and

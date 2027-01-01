@@ -54,6 +54,21 @@ badge tells nothing its pages do not.
 | A link cut for longer than `stale_after` | The badge withholds the green of a grade and of a check's class, which hold only while the main installation keeps checking (`badgeVouched`) |
 | A walk of names | Each name costs reads in memory (lookup, search) and is kept until the next round, at most 4,096 addresses; no store read for a name the catalogue does not hold |
 
+## What GitHub's image proxy does with the answer
+
+Measured once on 2027-01-01, with a Bastion's badge in this repository's README. GitHub loads the picture itself and gives the reader its
+own address for it:
+
+- It asks from its own addresses, under the user agent `github-camo`, never from the reader's: Quader sees neither the reader's address nor
+  anything of their browser. Whether it sends a credential of its own cannot be told from the request log, and it would change nothing: the
+  address reads none (the table above).
+- It hands the SVG on byte for byte, so the picture shows as Quader serves it. It puts its own `Content-Security-Policy` in place of Quader's
+  and leaves the `ETag` out.
+- It keeps a picture for its `max-age` and no longer: a state for 300 seconds, the **not found** picture for 60. After that the next
+  reader's request fetches it again, whole, since it asks without the `ETag`.
+
+Not measured: whether each of the proxy's locations keeps a copy of its own. Each that does asks once per `max-age`.
+
 ## What this does not cover
 
 ### H-2491 · An address's first request reads the package live, and an unknown name once a minute per replica
@@ -98,9 +113,3 @@ What makes it real: a popular page with many badges and a proxy that does not ke
 Component: `Store.Insert` beside `Store.Apply`. Subject: one address. Live, narrow. An address's first request that read the package just
 before a change and writes its row just after the job's run keeps the older state until the next trigger or the hourly run; the insert never
 overwrites a row the job wrote. What makes it real: a first request that overlaps a change and its run within milliseconds.
-
-### H-2497 · What GitHub's image proxy does with the answer is not known here
-
-Component: the answer's headers. Subject: an embedding README on GitHub. Not verified: whether the proxy fetches anonymously, honours
-`max-age` and the `ETag`, keeps a `200` **not found**, and shows the SVG as served. The address was built from the general behaviour of image
-proxies; no request through GitHub was made. What makes it real: a proxy that caches longer, or refuses SVG.

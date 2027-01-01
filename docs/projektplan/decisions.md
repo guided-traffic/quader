@@ -11,10 +11,12 @@ without him stands here the same way until its package writes the decision block
 The owner: "Wir lassen die Performance Test weg bis die Fixes gelandet sind. Wir müssen hier voran kommen und können nicht ständig
 performance-tests machen. Es dauert zu lange."
 
-The workflow "HA and Performance (nightly)" (`performance.yml`) is switched off since that day. It carries more than measurements: the
-long high-availability sets, the upgrade, the Kubernetes versions and every format's client run on no night until it is back. The checks
-of a push are untouched. After the run the workflow is switched on again and runs once in full; the issues it would confirm, #65 to #82,
-wait for that run. The measurements that need a quiet host wait too, among them the first step of the watching of the Bastions.
+The workflow "HA and Performance (nightly)" (`performance.yml`) is switched off since that day. It carries more than
+measurements: the long high-availability sets, the upgrade, the Kubernetes versions and every format's client run on no night
+until it is back. The checks of a push are untouched. After the run the workflow is switched on again and runs once in full; the
+issues it would confirm, #65 to #82, wait for that run. The measurements that need a quiet host wait too, but for one: the first
+step of the watching of the Bastions, the measurement of a healthy one, which he allowed on 2027-01-01 for that night ("Ja,
+darfst du machen").
 
 ## 2026-12-31 · A refused first download stays as he decided on 2026-12-22
 
@@ -116,8 +118,8 @@ is right as it is, so nothing is built; he can reverse any of them.
 - **An npm address below `-/external/` at a Bastion** asks the main installation each time, which alone knows whether the
   virtual repository still names the remote and whether the caller may read it. The answer is a `304`, and the file comes from
   the Bastion (Q-BAS-580; SRF-BASTIONEXTERNALHIT-1).
-- **A download that ends after its remote got another address** is what SRF-ADDRREVALIDATE-1 takes; the row was named twice, and
-  SRF-ADDRESSLATEFILL-1 stays (SRF-FILLUPSTREAMMOVED-1).
+- **A download that ends after its remote got another address** is what SRF-ADDRREVALIDATE-1 took; the row was named twice
+  (SRF-FILLUPSTREAMMOVED-1).
 
 ## 2026-12-30 · The page of the Bastions says whose a state is, and replaced replicas are collapsed
 
@@ -232,7 +234,8 @@ What is built stands as a package in [the queue](plans/security-fixes-plan.md#th
   goes to a host nobody confirmed (Q-REPO-8380).
 - **The bound on what the evaluation adds to a publish (V-4):** it stays. A push counts the round trips, which shows a second
   one at once, and the nightly gates the median; the p99 is written down (SRF-TAILGATES-1).
-- **Does GAP-64 wait for the measurement of the image proxy?** No; H-2497 stays as it is written.
+- **Does GAP-64 wait for the measurement of the image proxy?** No. It was taken on 2027-01-01 with the badge the README of
+  Quader shows, and H-2497 is closed.
 - **Eight small rows:** closed. A CRAN package with a path too long for its archive waits for a real one; a sync run that ran
   twice may count twice, and the metric says so; a pickle compressed with zstd stays in H-3062; one platform of a gem alone was
   decided before (Q-GEMS-12791); the second probe of Hex errs on the safe side; a claim of every name is a rare act; the count
@@ -284,9 +287,6 @@ What a remote's folders and a repository's patterns mean.
 What happens around a fetch and a changed address.
 
 - **Who gets a freed fetch slot?** The request that has waited longest and can run (SRF-SLOTQUEUEORDER-1).
-- **A stored document after another upstream address:** it carries the address it was read from, and only that address renews it
-  (SRF-ADDRREVALIDATE-1). The time a document states orders the documents of one address alone; across addresses the time of the
-  fetch decides.
 - **A mirror's pass after another address:** begins anew, whole and at once (SRF-PASSROWHELD-1).
 - **A part far into a file on another replica:** waits for the running fetch as long as that moves (SRF-PARTFOLLOWS-1), after
   the fetch of a staged file has a pace no client sets (SRF-STAGEDPACE-1).
@@ -321,9 +321,6 @@ What is trusted, and what says so.
 - **A change of a shipped trust anchor** is recorded and journaled as any other (SRF-TRUSTRELEASEEVENT-1), and the event of a
   changed anchor says whether it narrows trust (SRF-ANCHORFEED-1).
 - **A shipped anchor that was switched off** stays off after a restore (SRF-SHIPPEDOFFREPLAY-1).
-- **A signature's hint** orders the keys; a key that verifies wins, across the installation's and a project's keys
-  (SRF-SIGHINTSAME-1).
-- **The generation of RSA keys** has a bound of half a replica's processors, so that the rest of it goes on (SRF-KEYGENBOUND-1).
 - **A signature that found no key** is checked again when a remote with keys attaches it for the first time (with
   SRF-UPSTREAMKEYSRECHECK-1).
 - **While public roots are held out of use after a restore,** their refresh is asked for every hour (SRF-TRUSTREFRESHRETRY-1);
@@ -378,7 +375,6 @@ Single questions of single formats.
 - **A chart's provenance file under the policy `require`** is fetched and held to the archive's checksum in the index
   (SRF-HELMPROVREQUIRE-1).
 - **`info` of a gem whose last version is gone** answers the empty document while the list names it (SRF-GEMEMPTYINFO-1).
-- **A setup snippet that is a part of a file** is copied and not downloaded (SRF-SNIPPETPART-1).
 - **Who confirmed an upstream's terms** is kept as long as the remote exists; nothing of it is sent (SRF-TERMSEVENTKEEP-1).
 - **A mount of an OCI layer** is recorded at its source and not counted, since clients mount as a matter of routine
   (SRF-MOUNTAUDIT-1).
@@ -397,7 +393,8 @@ What a check opens, and what it says.
 - **A sparse entry larger than the scanner may unpack** is judged by its content: the scanner gets that tar as it is
   (SRF-SPARSECHECK-1). His ceiling of a file inside an archive (Q-MAL-10) is read as one on the bytes of the content; he was
   told and may object.
-- **Every kind of archive inside a zip** is opened, once a survey shows that no clean archive turns (SRF-ZIPMEMBERKINDS-1).
+- **Every kind of archive inside a zip** is not opened: in the survey of 2027-01-01 ten clean archives turned, Go's toolchain
+  among them; H-2540 keeps that row (SRF-ZIPMEMBERKINDS-1, closed without a change of the scanner).
 - **A model saved by an old joblib** is no find where it names its array files plainly beside it, in an archive as well
   (SRF-OLDJOBLIB-1).
 - **The memory limit of `clamd`'s container** follows the scans at a time on a measured figure, or the page says why not

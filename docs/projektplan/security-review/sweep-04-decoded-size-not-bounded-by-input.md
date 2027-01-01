@@ -72,7 +72,7 @@ computed from type sizes, not measured.
   bound, and the service index had no count. Also refused now: more than 2,000,000 values or 64 levels in one document, a
   service index of more than 1,024 resources or types, a `null` list, and a version list with data after its end. A replica
   without room answers `503 server_busy`, also for a virtual repository, which then leaves no member out. Not run: a real client
-  and a live upstream. What stays is H-4925, a mirror's own readers (SRF-NUGETMIRROR-1).
+  and a live upstream. A mirror's own readers are bounded since chain 88 (SRF-NUGETMIRROR-1, Q-NUGET-66300).
 - **Module:** Sweep: What a foreign document decodes to is not bounded by, or charged for, more than its byte size
 - **Location:** `internal/formats/nuget/remote/documents.go:43` (`VersionList`, `json.Unmarshal` at line 51),
   `:155` (`parseIndex`, the decode at line 159, `MaxPages` compared at line 162), `:104` (`rawPage.leaves`, the

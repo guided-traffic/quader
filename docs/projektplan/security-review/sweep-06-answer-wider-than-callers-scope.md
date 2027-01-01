@@ -63,9 +63,9 @@ bodies) stand under "Not covered" in the result file.
   R-SIG-051, R-BAS-106, Q-CUR-344). A file's description and the origin of its signatures name the address only to who manages
   the file's repository or reads its configuration, and to everybody where the upstream is a preset; the signed receipt names it
   only for a preset. A unit table over six callers and four repositories holds it. Since SRF-ADDRAUDIT-1, landed the same day,
-  the question whether to show it records no refusal in the audit log. What stays is H-5042, in three cases: a copied file shows
-  the address to the managers and configuration readers of the repository it lies in now, a remote changed from an internal
-  upstream to a preset shows the old addresses, and a receipt issued before keeps what it says (SRF-ADDRSTORED-1).
+  the question whether to show it records no refusal in the audit log. Since chain 88 the answer is stored with the file, so a
+  copy or a changed upstream tells nobody more (SRF-ADDRSTORED-1, Q-CUR-93310). What stays is H-5042: a receipt issued before
+  keeps what it says.
 - **Module:** Sweep: An answer, error or cursor carries fields that reach beyond what the operation's permission covers
 - **Location:** `internal/api/edge/links.go:135-141` (`DescribeItem`, `UpstreamURL`),
   `internal/api/v1/items_api.go:86-100` (`GetItem`), `internal/api/v1/signatures_views.go:279-280`
