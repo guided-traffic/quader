@@ -1117,6 +1117,11 @@ func updateDetails(r Repository, changes []string, cur, nd *Document) eventDetai
 	if weak := weakenedVulnerabilities(cur, nd); len(weak) > 0 {
 		d.Block, d.Weakened = "lifted", weak
 	}
+	// Another distribution, or none, lifts the blocks of the advisories the repository was matched against (R-RPM-027).
+	if weakenedDistribution(cur, nd) {
+		d.Block = "lifted"
+		d.Weakened = append(d.Weakened, "rpm.distribution")
+	}
 	// Switching malware.onlyChecked off may serve content the gate held or refused (R-MAL-020): the same filter finds it.
 	if weakenedMalware(cur, nd) {
 		d.Block = "lifted"

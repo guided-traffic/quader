@@ -8,29 +8,39 @@ import (
 	"github.com/guided-traffic/quader/internal/vuln/evaluate"
 )
 
-// TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRemotesUpstream (ADR-714, formats/rpm.md R-RPM-027): the registry's RPM names Rocky Linux,
-// AlmaLinux and openSUSE, the evaluation matches each with its keys in the remotes of its host, the sync imports each with RPM's adapter, and the
-// catalog gives a local RPM repository none.
-func TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRemotesUpstream(t *testing.T) {
+// matches reports whether the ecosystem takes a repository whose settings name nothing.
+func matches(e evaluate.Ecosystem, class repository.Class, upstreamURL string) bool {
+	matched, named := e.Repositories(class, upstreamURL, nil)
+	return matched && !named
+}
+
+// TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRepository (ADR-714, formats/rpm.md R-RPM-027): the registry's RPM names Rocky Linux,
+// AlmaLinux and openSUSE, the evaluation matches each with its keys in the remotes of its host and in the repositories whose settings name
+// it, the sync imports each with RPM's adapter, and the catalog gives a local RPM repository without the setting none.
+func TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRepository(t *testing.T) {
 	by := map[string]evaluate.Ecosystem{}
 	for _, e := range vulnEcosystems() {
 		by[e.Name] = e
 	}
 	for _, c := range []struct {
-		name, host string
-		keys       evaluate.Keys
+		name, host, setting string
+		keys                evaluate.Keys
 	}{
-		{"Rocky Linux", "https://dl.rockylinux.org/pub/rocky/", evaluate.RPMKeys},
-		{"AlmaLinux", "https://repo.almalinux.org/almalinux/", evaluate.RPMKeys},
-		{"openSUSE", "https://downloadcontentcdn.opensuse.org/", evaluate.OpenSUSEKeys},
+		{"Rocky Linux", "https://dl.rockylinux.org/pub/rocky/", "rocky", evaluate.RPMKeys},
+		{"AlmaLinux", "https://repo.almalinux.org/almalinux/", "alma", evaluate.RPMKeys},
+		{"openSUSE", "https://downloadcontentcdn.opensuse.org/", "opensuse", evaluate.OpenSUSEKeys},
 	} {
 		name, host := c.name, c.host
 		e, ok := by[name]
 		if !ok || len(e.Formats) != 1 || e.Formats[0] != "rpm" || e.Keys != c.keys || e.Repositories == nil {
 			t.Fatalf("%s: %+v", name, e)
 		}
-		if !e.Repositories(repository.Remote, host) || e.Repositories(repository.Local, "") {
+		if !matches(e, repository.Remote, host) || matches(e, repository.Local, "") {
 			t.Errorf("%s matches the wrong repositories", name)
+		}
+		document := []byte(`{"rpm":{"distribution":"` + c.setting + `"}}`)
+		if matched, named := e.Repositories(repository.Local, "", document); !matched || !named {
+			t.Errorf("%s does not match a local repository that names it", name)
 		}
 		if vulnAdapters()[name] == nil {
 			t.Errorf("the sync has no adapter of %s", name)
@@ -40,14 +50,19 @@ func TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRemotesUpstream(t *testing.T
 		t.Errorf("Debian: %+v", e)
 	}
 	info, _ := catalog.Default().Lookup("rpm")
-	if got := info.EcosystemOf(catalog.Local, ""); got != "" {
+	if got, _ := info.EcosystemOf(catalog.Local, "", nil); got != "" {
 		t.Errorf("a local RPM repository is matched in %q", got)
 	}
-	if got := info.EcosystemOf(catalog.Remote, "https://repo.almalinux.org/almalinux/"); got != "AlmaLinux" {
+	if got, _ := info.EcosystemOf(catalog.Remote, "https://repo.almalinux.org/almalinux/", nil); got != "AlmaLinux" {
 		t.Errorf("an AlmaLinux remote is matched in %q", got)
 	}
-	if npm, _ := catalog.Default().Lookup("npm"); npm.EcosystemOf(catalog.Remote, "https://mirror.internal/") != "npm" || npm.EcosystemOf(catalog.Virtual, "") != "" {
-		t.Error("a format of one ecosystem matches every repository that stores packages in it")
+	npm, _ := catalog.Default().Lookup("npm")
+	setting := []byte(`{"rpm":{"distribution":"rocky"}}`)
+	if got, named := npm.EcosystemOf(catalog.Remote, "https://mirror.internal/", setting); got != "npm" || named {
+		t.Errorf("a format of one ecosystem matches every repository that stores packages in it and reads no other format's setting: %q, %v", got, named)
+	}
+	if got, _ := npm.EcosystemOf(catalog.Virtual, "", nil); got != "" {
+		t.Errorf("a virtual repository is matched in %q", got)
 	}
 }
 
@@ -59,12 +74,13 @@ func TestR_VULN_009_ApkIsScannedInAlpineButARemoteOfOpenWrt(t *testing.T) {
 		by[e.Name] = e
 	}
 	if e := by["Alpine"]; len(e.Formats) != 1 || e.Formats[0] != "apk" || e.Keys != evaluate.AlpineKeys || e.Repositories == nil ||
-		!e.Repositories(repository.Local, "") || !e.Repositories(repository.Remote, "https://cdn.alpinelinux.org/") ||
-		e.Repositories(repository.Remote, "https://downloads.openwrt.org/") || vulnAdapters()["Alpine"] == nil {
+		!matches(e, repository.Local, "") || !matches(e, repository.Remote, "https://cdn.alpinelinux.org/") ||
+		matches(e, repository.Remote, "https://downloads.openwrt.org/") || vulnAdapters()["Alpine"] == nil {
 		t.Errorf("Alpine: %+v", e)
 	}
-	if apk, _ := catalog.Default().Lookup("apk"); apk.EcosystemOf(catalog.Remote, "https://downloads.openwrt.org/") != "" ||
-		apk.EcosystemOf(catalog.Local, "") != "Alpine" {
+	apk, _ := catalog.Default().Lookup("apk")
+	openwrt, _ := apk.EcosystemOf(catalog.Remote, "https://downloads.openwrt.org/", nil)
+	if local, _ := apk.EcosystemOf(catalog.Local, "", nil); openwrt != "" || local != "Alpine" {
 		t.Error("an OpenWrt remote is matched, or a local apk repository is not")
 	}
 }

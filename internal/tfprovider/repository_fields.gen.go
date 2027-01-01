@@ -1319,6 +1319,14 @@ func repositoryFields() []field {
 					max:         bound(8),
 				},
 				{
+					name:        "distribution",
+					json:        "distribution",
+					kind:        kindString,
+					description: "Local and remote repositories (R-RPM-027). The distribution whose advisories the repository's packages are matched against: `rocky` (Rocky Linux), `alma` (AlmaLinux) or `opensuse`. With `null` the host of a remote's upstream decides, and a local repository and a remote of a host that names none are not matched. A distribution named here decides before the host, and the repository is matched as with `vulnerabilities.matchPublicAdvisories: always`, unless that is `never`. A change is a `vuln-rescan` of the repository; one that takes the repository out of its distribution's advisories weakens `vulnerabilities` (R-VULN-002).",
+					nullable:    true,
+					enum:        []string{"rocky", "alma", "opensuse", "<nil>"},
+				},
+				{
 					name:        "paths",
 					json:        "paths",
 					kind:        kindStrings,

@@ -13882,7 +13882,7 @@ the offline mode, the upload limit and the formats' own switches as they were at
 | `/remote/integrity/allowedContentTypes`, `/remote/mirror/include`, `/remote/sources/ssh/knownHosts`, `/remote/sources/ssh/allowedRepositories`, `/remote/sources/s3/allowedBuckets`, `/remote/sources/gcs/allowedBuckets`, `/go/privatePaths`, `/vsx/minimumReleaseAgeExceptions`, `/deb/mirror/suites`, `/deb/mirror/components`, `/deb/mirror/architectures`, `/deb/mirror/translations`, `/oci/mirror/tags` | an entry is gone; `/oci/mirror/excludeTags`: one is added |
 | `/apk/mirror/directories` | an entry is gone or added, in either mode; it closes only a mirror whose restored list holds an entry the journaled one lacks, and is reported otherwise ([Q-REPO-8300](#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)) |
 | `/npm/audit/mode`, `/nuget/vulnerabilityInfo` | away from `forward`, `upstream` |
-| `/maven/versionPolicy`, `/go/checksumDatabase`, `/vsx/minimumReleaseAge` | another policy than both kinds; another database; a longer age |
+| `/maven/versionPolicy`, `/go/checksumDatabase`, `/rpm/distribution`, `/vsx/minimumReleaseAge` | another policy than both kinds; another database; another distribution that is set; a longer age |
 | `/deb/upstreamKeys`, `/rpm/upstreamKeys`, `/vsx/upstreamKeys` | keys where there were none |
 
 - **A `mirror` setting counts only on a mirror.** A mirror switched to pull-through is `/remote/mode`. `/apk/mirror/directories` is

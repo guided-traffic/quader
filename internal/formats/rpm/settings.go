@@ -16,6 +16,9 @@ var settingsSchema []byte
 type Settings struct {
 	// Depth applies to local repositories: the folder depth of R-RPM-002.
 	Depth int
+	// Distribution applies to local and remote repositories: the distribution whose advisories they are matched against, one of
+	// advisorykey.Distributions, "" for none named (R-RPM-027, Q-RPM-85340).
+	Distribution string
 	// UpstreamKeys applies to remote repositories: the armoured block, "" for none (R-RPM-017, package RPM-6).
 	UpstreamKeys string
 	// AcceptExpiredKeys applies to remote repositories: a key of UpstreamKeys that has expired since verifies what it signed while it was
@@ -33,6 +36,7 @@ func SettingsOf(config []byte) Settings {
 	var doc struct {
 		RPM *struct {
 			Depth         *int     `json:"depth"`
+			Distribution  string   `json:"distribution"`
 			UpstreamKeys  *string  `json:"upstreamKeys"`
 			AcceptExpired bool     `json:"acceptExpiredKeys"`
 			Paths         []string `json:"paths"`
@@ -44,6 +48,7 @@ func SettingsOf(config []byte) Settings {
 	if d := doc.RPM.Depth; d != nil && *d >= 0 && *d <= MaxDepth {
 		out.Depth = *d
 	}
+	out.Distribution = doc.RPM.Distribution
 	if k := doc.RPM.UpstreamKeys; k != nil {
 		out.UpstreamKeys = *k
 	}

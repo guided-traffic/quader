@@ -359,8 +359,9 @@ func rowUpstreamURL(row store.RepoInputs) string {
 	return cfg.Remote.URL
 }
 
-// viewOfRow builds the view of a repository from its row, with the defaults of the members the document does not set.
-func viewOfRow(row store.RepoInputs, eco Ecosystem) (repoView, error) {
+// viewOfRow builds the view of a repository from its row, with the defaults of the members the document does not set. named says that its
+// settings name the ecosystem (ecosystemFor).
+func viewOfRow(row store.RepoInputs, eco Ecosystem, named bool) (repoView, error) {
 	var cfg rowConfig
 	if err := json.Unmarshal([]byte(row.Config), &cfg); err != nil {
 		return repoView{}, fmt.Errorf("the document of repository %d: %w", row.ID, err)
@@ -369,6 +370,7 @@ func viewOfRow(row store.RepoInputs, eco Ecosystem) (repoView, error) {
 	if cfg.Vulnerabilities != nil {
 		v.Settings = *cfg.Vulnerabilities
 	}
+	v.Settings = v.Settings.InNamed(named)
 	if cfg.Remote != nil {
 		v.UpstreamHost = hostOf(cfg.Remote.URL)
 	}
@@ -392,8 +394,8 @@ func (s *Service) readInputs(ctx context.Context, repoID int64) (rescanInputs, e
 		}
 		// A repository its format's ecosystems match in none (an RPM remote of another distribution) has the view of ecosystem "",
 		// which resolves its findings (ADR-714).
-		eco, _ := s.ecosystemFor(row.Format, repository.Class(row.Class), rowUpstreamURL(row))
-		v, err := viewOfRow(row, eco)
+		eco, named, _ := s.ecosystemFor(row)
+		v, err := viewOfRow(row, eco, named)
 		if err != nil {
 			return err
 		}
@@ -471,7 +473,7 @@ func (s *Service) imageRescan(ctx context.Context, repoID int64) (bool, error) {
 		if err != nil || !found || row.Format != "oci" || row.Lifecycle != string(repository.Active) {
 			return err
 		}
-		v, err := viewOfRow(row, Ecosystem{Name: advisory.EcosystemOCI})
+		v, err := viewOfRow(row, Ecosystem{Name: advisory.EcosystemOCI}, false)
 		if err != nil {
 			return err
 		}

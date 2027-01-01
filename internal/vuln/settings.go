@@ -84,6 +84,16 @@ func (s Settings) Validate() []errs.FieldError {
 	return out
 }
 
+// InNamed are the settings of a repository whose format settings name the ecosystem it is matched in, when named says so
+// (formats.RepositoryEcosystems: rpm.distribution): a person wrote that it holds that ecosystem's public packages, so auto matches them as
+// always does, whatever the upstream's host and the names the repository claims (R-VULN-010, formats/rpm.md Q-RPM-85340). never stays.
+func (s Settings) InNamed(named bool) Settings {
+	if named && s.MatchPublicAdvisories == MatchAuto {
+		s.MatchPublicAdvisories = MatchAlways
+	}
+	return s
+}
+
 // RescanInputsDiffer reports whether a change from s to o enqueues a vuln-rescan of the repository (R-VULN-002):
 // enabled and matchPublicAdvisories do; blockMalicious and onMissingData act without a job. The change of the
 // repository's upstream URL is the caller's to compare.

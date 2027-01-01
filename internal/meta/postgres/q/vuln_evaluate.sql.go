@@ -1871,7 +1871,7 @@ type VulnResolveRepoFindingsOutsideRow struct {
 	OldStatus string
 }
 
-// A repository whose upstream moved it into another ecosystem (formats.RepositoryEcosystems, ADR-714): every finding of another ecosystem
+// A repository whose upstream or settings moved it into another ecosystem (formats.RepositoryEcosystems, ADR-714): every finding of another ecosystem
 // that is not resolved resolves with scanning_disabled, since nothing evaluates it there any more.
 func (q *Queries) VulnResolveRepoFindingsOutside(ctx context.Context, arg VulnResolveRepoFindingsOutsideParams) ([]VulnResolveRepoFindingsOutsideRow, error) {
 	rows, err := q.db.Query(ctx, vulnResolveRepoFindingsOutside, arg.RepoID, arg.Ecosystem)

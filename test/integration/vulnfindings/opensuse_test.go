@@ -141,8 +141,9 @@ func TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths(t *test
 		States: fixedStates{rpmkey.OpenSUSE: {Complete: true}},
 		Ecosystems: []evaluate.Ecosystem{{
 			Name: rpmkey.OpenSUSE, Formats: []string{"rpm"}, Adapter: f, Keys: evaluate.OpenSUSEKeys,
-			Repositories: func(class repository.Class, url string) bool {
-				return f.RepositoryEcosystem(class, url) == rpmkey.OpenSUSE
+			Repositories: func(class repository.Class, url string, document []byte) (matched, named bool) {
+				eco, named := f.RepositoryEcosystem(class, url, document)
+				return eco == rpmkey.OpenSUSE, named
 			},
 		}},
 		PublicUpstreams: map[string][]string{"rpm": {"downloadcontentcdn.opensuse.org"}},

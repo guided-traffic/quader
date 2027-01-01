@@ -1383,6 +1383,7 @@ offers controls ([Q-UI-78](../spec/api-and-ui.md#q-ui-78--the-repository-setting
 | `type: integer` or `number` | a text field with a numeric keyboard; a number is sent when the text is one as JSON writes it, otherwise the text, which the server refuses at the field |
 | `type: [<type>, "null"]` | the control of `<type>`; an empty field leaves the member out, so the default (which may be `null`) applies |
 | `x-quader-classes` | at every level, a member whose list lacks the repository's class is not rendered (the server checks it at the top level and answers 422 with the reason `not_for_kind`) |
+| `x-quader-host-defaults` | on a remote, the value of the upstream's host is the default of the field while that address stands in the form, and the choice `null` goes (`withHostDefaults`, `rpm.distribution`) |
 | `default`, `description`, `title` | the value shown while a member is absent, the hint below the control, the label |
 | anything else (an array of anything but strings, `oneOf`, `$ref`, an object without `properties`) | the label, the description, the stored value as JSON and "Set it through the API"; the value is kept as it is |
 

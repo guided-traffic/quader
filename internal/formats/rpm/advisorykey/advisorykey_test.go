@@ -51,6 +51,10 @@ func TestR_RPM_027_AnOpenSUSEPackageStandsInTheReleaseItsPathNames(t *testing.T)
 		{host, "tumbleweed/repo/oss/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", "Tumbleweed"},
 		{host + "update/leap/15.6/oss/", "x86_64/gpg2-2.5.16-1.1.x86_64.rpm", "Leap 15.6"},
 		{"https://download.opensuse.org/distribution/leap", "15.6/repo/oss/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", "Leap 15.6"},
+		// A mirror keeps the layout below a path of its own, and a local repository has no upstream.
+		{"https://mirror.example/opensuse/", "tumbleweed/repo/oss/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", "Tumbleweed"},
+		{"", "leap/15.6/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", "Leap 15.6"},
+		{"", "x86_64/gpg2-2.5.16-1.1.x86_64.rpm", ""},
 		{host, "tumbleweed/repo/non-oss/x86_64/opera-1.0-1.1.x86_64.rpm", ""},
 		{host, "update/leap/15.6/non-oss/x86_64/opera-1.0-1.1.x86_64.rpm", ""},
 		{host, "repositories/devel:/tools/openSUSE_Tumbleweed/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", ""},
@@ -58,13 +62,13 @@ func TestR_RPM_027_AnOpenSUSEPackageStandsInTheReleaseItsPathNames(t *testing.T)
 		{host, "distribution/openSUSE-current/repo/oss/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", ""},
 		{host, "leap/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", ""},
 	} {
-		key, version, ok := KeyIn(c.upstream, c.path, "gpg2", "1:2.5.16-1.1")
+		key, version, ok := KeyIn(OpenSUSE, c.upstream, c.path, "gpg2", "1:2.5.16-1.1")
 		if want := c.release + "/gpg2"; ok != (c.release != "") || ok && (key != want || version != "2.5.16-1.1") {
 			t.Errorf("KeyIn(%s, %s) = %q, %q, %v; want the release %q", c.upstream, c.path, key, version, ok, c.release)
 		}
 	}
 	// Another ecosystem's package is keyed by its <EVR>, whatever its path says, with its epoch.
-	if key, version, ok := KeyIn("https://dl.rockylinux.org/pub/rocky/", "leap/15.6/openssl-3.0.7-27.el9.x86_64.rpm", "openssl", "1:3.0.7-27.el9"); !ok ||
+	if key, version, ok := KeyIn(RockyLinux, "https://dl.rockylinux.org/pub/rocky/", "leap/15.6/openssl-3.0.7-27.el9.x86_64.rpm", "openssl", "1:3.0.7-27.el9"); !ok ||
 		key != "9/openssl" || version != "1:3.0.7-27.el9" {
 		t.Errorf("a package of Rocky Linux: %q, %q, %v", key, version, ok)
 	}

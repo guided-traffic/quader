@@ -818,7 +818,7 @@ export async function* rpmRemoteUnchecked(page: Page): AsyncGenerator<string> {
   await expect(notice).toHaveCount(0);
   yield 'checked';
   const repo = `**/api/v1/projects/${otherProject}/repositories/${rpmRepos.remote}`;
-  await page.route(repo, (route) => changeReal<'Repository'>(route, (body) => ({ ...body, rpm: { depth: 0, paths: [], acceptExpiredKeys: false, ...body.rpm, upstreamKeys: null, upstreamKeyList: [] } })));
+  await page.route(repo, (route) => changeReal<'Repository'>(route, (body) => ({ ...body, rpm: { depth: 0, distribution: null, paths: [], acceptExpiredKeys: false, ...body.rpm, upstreamKeys: null, upstreamKeyList: [] } })));
   await page.route('**/upstream-signatures', (route) =>
     answer<'UpstreamSignatures'>(route, { setting: '/rpm/upstreamKeys', uncheckedRoots: ['9/BaseOS/x86_64/os'] }),
   );
@@ -828,7 +828,7 @@ export async function* rpmRemoteUnchecked(page: Page): AsyncGenerator<string> {
   await page.unroute(repo);
   await page.unroute('**/upstream-signatures');
   // The read answered with Accept signatures of expired keys on: the banner that stands as long as the setting (Q-RPM-14500).
-  await page.route(repo, (route) => changeReal<'Repository'>(route, (body) => ({ ...body, rpm: { depth: 0, paths: [], upstreamKeys: null, ...body.rpm, acceptExpiredKeys: true } })));
+  await page.route(repo, (route) => changeReal<'Repository'>(route, (body) => ({ ...body, rpm: { depth: 0, distribution: null, paths: [], upstreamKeys: null, ...body.rpm, acceptExpiredKeys: true } })));
   await page.reload();
   await expect(page.locator('main .banner-warning').first()).toBeVisible();
   await page.locator('main quader-disclosure').filter({ has: page.locator('#f-rpm-acceptExpiredKeys') }).locator('button').first().click();

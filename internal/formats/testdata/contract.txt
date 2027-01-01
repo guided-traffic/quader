@@ -1,4 +1,4 @@
-contract version 45
+contract version 46
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -830,7 +830,7 @@ formats.RepoRef: field Format ID
 formats.RepoRef: field ID int64
 formats.RepoRef: field Name qname.Repo
 formats.RepositoryEcosystems: method Ecosystems() []string
-formats.RepositoryEcosystems: method RepositoryEcosystem(Class, string) string
+formats.RepositoryEcosystems: method RepositoryEcosystem(Class, string, []byte) (string, bool)
 formats.Request: embedded *http.Request
 formats.Request: field CacheView bool
 formats.Request: field Endpoint EndpointFacts
@@ -1305,7 +1305,7 @@ formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
 formats.ContentRuns: value = "runs"
-formats.ContractVersion: value = 45
+formats.ContractVersion: value = 46
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"
@@ -1519,7 +1519,7 @@ catalog.Entry: field Mirror bool
 catalog.Entry: field Names Names
 catalog.Entry: field ProbeFacts func(ProbeAnswer) []ProbeFact
 catalog.Entry: field PropertyPrefix string
-catalog.Entry: field RepositoryEcosystem func(Class, string) string
+catalog.Entry: field RepositoryEcosystem func(Class, string, []byte) (string, bool)
 catalog.Entry: field SettingsProbePath func(json.RawMessage) string
 catalog.Entry: field SpellingRewrite func(string) []Rewrite
 catalog.Entry: field Spellings func(string, string) (string, string)
@@ -1533,7 +1533,7 @@ catalog.Entry: field VerifySignatureSuffix string
 catalog.Entry: field VerifyWantsKey func(ProbeAnswer, json.RawMessage) bool
 catalog.Entry: field VersionCanon VersionCanon
 catalog.Entry: field VersionOrder VersionOrder
-catalog.Entry: method EcosystemOf(Class, string) string
+catalog.Entry: method EcosystemOf(Class, string, []byte) (string, bool)
 catalog.Entry: method HasSettings() bool
 catalog.Entry: method ProbePathOf(string, json.RawMessage) string
 catalog.Entry: method RuleVersions() VersionCanon

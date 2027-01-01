@@ -134,6 +134,8 @@ func formatSettingRules() []settingRule {
 		{pointer: "/deb/mirror/sources", kind: kindSwitch, absent: false, tightens: switchedOff, mirror: true},
 		{pointer: "/rpm/upstreamKeys", kind: kindSet, absent: false, tightens: switchedOn},
 		{pointer: "/rpm/acceptExpiredKeys", kind: kindSwitch, absent: false, tightens: switchedOff},
+		// A repository matched against no advisories, or another distribution's, holds back less (R-RPM-027).
+		{pointer: "/rpm/distribution", kind: kindText, tightens: setAnew},
 		{pointer: "/apk/mirror/directories", kind: kindList, tightens: entriesDiffer, closes: mirrorKeepsMore, reported: directoriesReported},
 		{pointer: "/oci/mirror/tags", kind: kindList, absent: []string{"latest"}, tightens: entryLost, mirror: true},
 		{pointer: "/oci/mirror/excludeTags", kind: kindList, tightens: entryGained, mirror: true},

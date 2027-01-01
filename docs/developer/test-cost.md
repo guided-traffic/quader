@@ -14288,3 +14288,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `vulnfindings`, `postgres` | two more packages in the RPM miss that is held; the facts of an RPM remote in the item lookup's plan | 0.08 s in `vulnfindings`; the plan is read in the test that read it before | two packages of a few KB; 20 rows | the same |
 
 With 25 formats the same: the other formats' files are decided as before.
+
+## 933. What the distribution of an RPM repository adds (SRF-RPMDISTRONAME-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `formats/rpm`, `formats/rpm/advisorykey`, `vuln/evaluate`, `repository`, `app` | the ecosystem a repository's settings or its upstream name, the value the form shows for a host, a named ecosystem in the scope, the value outside the list, the weakening and the restore | under 0.1 s | settings documents, in memory | none measurable |
+| Unit, `web` | a host's default in the creation form and on the settings page, a stored `null` beside a default | under 0.5 s | the fakes' catalog | none measurable |
+| Integration, `vulnfindings` | the subtest "R-RPM-027 a local repository and a mirror are matched against the distribution their settings name" | 0.12 s | one repository and one package version as rows; the advisory and the mirror of the test it stands in | 0.12 s on the area's shard |
+
+No render is added: the creation forms and the settings pages of RPM show the field already. With 25 formats the same: the setting is RPM's.

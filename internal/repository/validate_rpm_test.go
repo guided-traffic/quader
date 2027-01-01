@@ -22,23 +22,7 @@ func TestR_RPM_017_ARemotesUpstreamKeysAreCheckedOnSave(t *testing.T) {
 		}
 		return string(b)
 	}
-	cat := testCatalog()
-	cat.Register(catalog.Entry{Facts: catalog.Facts{
-		ID: rpmFormat, Classes: []Class{Local, Remote}, Layout: rpmFormat, ProtocolBasePath: "/api/rpm/{project}/{key}/", PatternSubject: SubjectPath,
-		SettingsSchema: []byte(read("../formats/rpm/settings.schema.json")),
-	}})
-	check := func(class, member string) *validation {
-		body := `{"key":"vendor","class":"` + class + `","format":"rpm"` + member
-		if class == "remote" {
-			body += `,"remote":{"url":"https://rpm.example.com/"}`
-		}
-		d, err := DecodeDocument([]byte(body + "}"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, v := validate(cat, &d, true)
-		return v
-	}
+	check := rpmValidation(t)
 	keys := func(text string) string {
 		raw, err := json.Marshal(text)
 		if err != nil {
@@ -79,5 +63,57 @@ func TestR_RPM_017_ARemotesUpstreamKeysAreCheckedOnSave(t *testing.T) {
 	}
 	if v := check("local", keys("not a key")); len(v.fields) != 1 || v.fields[0].Reason != errs.ReasonNotForKind {
 		t.Errorf("a local repository: %+v, want the member refused for its class alone", v.fields)
+	}
+}
+
+// rpmValidation checks a repository of a catalog whose RPM format has the product's settings schema, as a create does.
+func rpmValidation(t *testing.T) func(class, member string) *validation {
+	t.Helper()
+	schema, err := os.ReadFile("../formats/rpm/settings.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat := testCatalog()
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: rpmFormat, Classes: []Class{Local, Remote, Virtual}, Layout: rpmFormat, ProtocolBasePath: "/api/rpm/{project}/{key}/", PatternSubject: SubjectPath,
+		SettingsSchema: schema,
+	}})
+	return func(class, member string) *validation {
+		body := `{"key":"vendor","class":"` + class + `","format":"rpm"` + member
+		if class == "remote" {
+			body += `,"remote":{"url":"https://rpm.example.com/"}`
+		}
+		d, err := DecodeDocument([]byte(body + "}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, v := validate(cat, &d, true)
+		return v
+	}
+}
+
+// TestR_RPM_027_ADistributionOutsideTheListIsRefused (Q-RPM-85340): a local and a remote repository name one of the distributions whose
+// advisories Quader imports, or none; a virtual one has no such setting.
+func TestR_RPM_027_ADistributionOutsideTheListIsRefused(t *testing.T) {
+	check := rpmValidation(t)
+	for _, c := range []struct {
+		class, value string
+		refused      errs.FieldCode
+	}{
+		{"local", `"rocky"`, errs.FieldCode{}},
+		{"remote", `"alma"`, errs.FieldCode{}},
+		{"remote", `"opensuse"`, errs.FieldCode{}},
+		{"local", `null`, errs.FieldCode{}},
+		{"local", `"debian"`, errs.FieldNotOneOf},
+		{"remote", `"Rocky"`, errs.FieldNotOneOf},
+		{"virtual", `"rocky"`, errs.FieldInvalid},
+	} {
+		v := check(c.class, `,"rpm":{"distribution":`+c.value+`}`)
+		if c.refused == (errs.FieldCode{}) && len(v.fields) == 0 {
+			continue
+		}
+		if len(v.fields) != 1 || v.fields[0].Pointer != "/rpm/distribution" || v.fields[0].Code != c.refused {
+			t.Errorf("%s with %s: %+v, want %v", c.class, c.value, v.fields, c.refused)
+		}
 	}
 }

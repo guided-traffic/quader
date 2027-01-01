@@ -1,7 +1,9 @@
 package rpm
 
 import (
+	"encoding/json"
 	"maps"
+	"net/url"
 	"os"
 	"testing"
 
@@ -83,27 +85,41 @@ func TestR_RPM_027_AnAlmaLinuxAdvisoryWithoutEpochMeetsTheStoredVersion(t *testi
 	}
 }
 
-// TestR_RPM_027_ARepositoryIsMatchedInTheEcosystemOfItsUpstream: a remote of Rocky Linux in `Rocky Linux`, one of AlmaLinux in
-// `AlmaLinux`, one of openSUSE in `openSUSE`, a local repository and a remote of another host in none (H-4003); an entry of the plain ecosystem and one of a qualifier
-// that is no release are refused.
-func TestR_RPM_027_ARepositoryIsMatchedInTheEcosystemOfItsUpstream(t *testing.T) {
+// TestR_RPM_027_ARepositoryIsMatchedInTheEcosystemItsSettingsOrItsUpstreamName (Q-RPM-85340): the distribution of the settings decides in a
+// local and a remote repository, then a remote's host; a repository neither names is in none, and a virtual one has no setting. An entry of
+// the plain ecosystem and one of a qualifier that is no release are refused.
+func TestR_RPM_027_ARepositoryIsMatchedInTheEcosystemItsSettingsOrItsUpstreamName(t *testing.T) {
 	f := &Format{}
+	const mirror = "https://mirror.example/rocky/"
 	for _, c := range []struct {
-		class formats.Class
-		url   string
-		want  string
+		class        formats.Class
+		url, setting string
+		want         string
+		named        bool
 	}{
-		{formats.Remote, "https://dl.rockylinux.org/pub/rocky/", advisorykey.RockyLinux},
-		{formats.Remote, "https://DL.RockyLinux.org/vault/rocky/", advisorykey.RockyLinux},
-		{formats.Remote, "https://repo.almalinux.org/almalinux/", advisorykey.AlmaLinux},
-		{formats.Remote, "https://downloadcontentcdn.opensuse.org/", advisorykey.OpenSUSE},
-		{formats.Remote, "https://download.opensuse.org/update/leap/15.6/oss/", advisorykey.OpenSUSE},
-		{formats.Remote, "https://dl.fedoraproject.org/pub/epel/", ""},
-		{formats.Remote, "https://mirror.example/rocky/", ""},
-		{formats.Local, "", ""},
+		{formats.Remote, "https://dl.rockylinux.org/pub/rocky/", "", advisorykey.RockyLinux, false},
+		{formats.Remote, "https://DL.RockyLinux.org/vault/rocky/", "", advisorykey.RockyLinux, false},
+		{formats.Remote, "https://repo.almalinux.org/almalinux/", "", advisorykey.AlmaLinux, false},
+		{formats.Remote, "https://downloadcontentcdn.opensuse.org/", "", advisorykey.OpenSUSE, false},
+		{formats.Remote, "https://download.opensuse.org/update/leap/15.6/oss/", "", advisorykey.OpenSUSE, false},
+		{formats.Remote, "https://dl.fedoraproject.org/pub/epel/", "", "", false},
+		{formats.Remote, mirror, "", "", false},
+		{formats.Remote, mirror, "rocky", advisorykey.RockyLinux, true},
+		{formats.Remote, "https://repo.almalinux.org/almalinux/", "rocky", advisorykey.RockyLinux, true},
+		{formats.Remote, "https://repo.almalinux.org/almalinux/", "alma", advisorykey.AlmaLinux, true},
+		{formats.Remote, "https://repo.almalinux.org/almalinux/", "debian", advisorykey.AlmaLinux, false},
+		{formats.Local, "", "", "", false},
+		{formats.Local, "", "rocky", advisorykey.RockyLinux, true},
+		{formats.Local, "", "alma", advisorykey.AlmaLinux, true},
+		{formats.Local, "", "opensuse", advisorykey.OpenSUSE, true},
+		{formats.Virtual, "", "rocky", "", false},
 	} {
-		if got := f.RepositoryEcosystem(c.class, c.url); got != c.want {
-			t.Errorf("RepositoryEcosystem(%s, %s) = %q, want %q", c.class, c.url, got, c.want)
+		doc := `{"rpm":{"distribution":null}}`
+		if c.setting != "" {
+			doc = `{"rpm":{"distribution":"` + c.setting + `"}}`
+		}
+		if got, named := f.RepositoryEcosystem(c.class, c.url, []byte(doc)); got != c.want || named != c.named {
+			t.Errorf("RepositoryEcosystem(%s, %s, %s) = %q, %v, want %q, %v", c.class, c.url, doc, got, named, c.want, c.named)
 		}
 	}
 	if eco := f.Ecosystems(); len(eco) != 3 || eco[0] != f.Ecosystem() || eco[1] != advisorykey.AlmaLinux || eco[2] != advisorykey.OpenSUSE {
@@ -122,6 +138,35 @@ func TestR_RPM_027_ARepositoryIsMatchedInTheEcosystemOfItsUpstream(t *testing.T)
 	}
 	if c, err := f.CompareVersions("1:1.0-1.el9", "2.0-1.el9"); err != nil || c != 1 {
 		t.Errorf("an epoch orders first: %d, %v", c, err)
+	}
+}
+
+// TestR_RPM_027_TheFormShowsTheDistributionAHostNames: the settings schema lists for the field the distribution of every host that names one
+// (x-quader-host-defaults), the presets' among them, and no other, so the form shows what the matching goes by.
+func TestR_RPM_027_TheFormShowsTheDistributionAHostNames(t *testing.T) {
+	d := (&Format{}).Descriptor()
+	var schema struct {
+		Properties map[string]struct {
+			Hosts map[string]string `json:"x-quader-host-defaults"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(d.SettingsSchema, &schema); err != nil {
+		t.Fatal(err)
+	}
+	hosts := schema.Properties["distribution"].Hosts
+	for host, distribution := range hosts {
+		if eco := advisorykey.EcosystemOfUpstream("https://" + host + "/"); eco == "" || eco != advisorykey.EcosystemOfDistribution(distribution) {
+			t.Errorf("the form shows %s for %s, which is matched in %q", distribution, host, eco)
+		}
+	}
+	for _, p := range d.UpstreamPresets {
+		u, err := url.Parse(p.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := advisorykey.EcosystemOfDistribution(hosts[u.Hostname()]); got != advisorykey.EcosystemOfUpstream(p.URL) {
+			t.Errorf("the form shows %q for the preset %s, which is matched in %q", got, p.ID, advisorykey.EcosystemOfUpstream(p.URL))
+		}
 	}
 }
 
@@ -158,7 +203,7 @@ func TestR_RPM_027_AnOpenSUSEAdvisoryNamesTheBinariesOfItsUpdate(t *testing.T) {
 		{"netty", "1:4.1.107-150200.4.20.1", true},
 		{"netty", "1:4.1.108-150200.4.23.1", false},
 	} {
-		key, version, ok := advisorykey.KeyIn(upstream, path, c.name, c.evr)
+		key, version, ok := advisorykey.KeyIn(advisorykey.OpenSUSE, upstream, path, c.name, c.evr)
 		got := false
 		for _, e := range rec.Advisory.Affected {
 			got = got || e.Name == key && match.Affects(&Format{}, e, version).Affected

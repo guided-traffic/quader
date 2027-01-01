@@ -627,6 +627,15 @@ export const RPM_FORMAT: FormatDescriptor = {
         default: 0,
         'x-quader-classes': ['local'],
       },
+      distribution: {
+        title: 'Distribution',
+        type: ['string', 'null'],
+        enum: ['rocky', 'alma', 'opensuse', null],
+        default: null,
+        'x-quader-classes': ['local', 'remote'],
+        'x-quader-enum-titles': { rocky: 'Rocky Linux', alma: 'AlmaLinux', opensuse: 'openSUSE', null: 'None' },
+        'x-quader-host-defaults': { 'dl.rockylinux.org': 'rocky', 'repo.almalinux.org': 'alma' },
+      },
       upstreamKeys: {
         title: 'Upstream keys',
         type: ['string', 'null'],

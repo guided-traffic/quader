@@ -47,11 +47,11 @@ func (s *Service) viewOfInputs(row store.RepoInputs, found bool) (repoView, Ecos
 	if !found || row.Lifecycle != string(repository.Active) || repository.Class(row.Class) == repository.Virtual {
 		return repoView{}, Ecosystem{}, false, nil
 	}
-	eco, known := s.ecosystemFor(row.Format, repository.Class(row.Class), rowUpstreamURL(row))
+	eco, named, known := s.ecosystemFor(row)
 	if !known {
 		return repoView{}, Ecosystem{}, false, nil
 	}
-	v, err := viewOfRow(row, eco)
+	v, err := viewOfRow(row, eco, named)
 	return v, eco, err == nil, err
 }
 
@@ -97,7 +97,7 @@ func (s *Service) OnVersionCommitted(ctx context.Context, tx meta.Tx, c vuln.Com
 }
 
 // commitEcosystem is the ecosystem the committed version is matched in. A format whose repositories are matched each in the ecosystem of
-// its upstream reads the repository row first, one round trip more (ADR-714); false for a repository matched in none.
+// its settings or upstream reads the repository row first, one round trip more (ADR-714); false for a repository matched in none.
 func (s *Service) commitEcosystem(ctx context.Context, ev *store.Eval, c vuln.CommittedVersion) (Ecosystem, bool, error) {
 	if !s.perRepository(c.Format) {
 		e := s.byFmt[c.Format][0]
@@ -107,7 +107,7 @@ func (s *Service) commitEcosystem(ctx context.Context, ev *store.Eval, c vuln.Co
 	if err != nil || !found {
 		return Ecosystem{}, false, err
 	}
-	e, ok := s.ecosystemFor(row.Format, repository.Class(row.Class), rowUpstreamURL(row))
+	e, _, ok := s.ecosystemFor(row)
 	return e, ok, nil
 }
 

@@ -329,7 +329,7 @@ UPDATE vuln_finding f
 RETURNING f.id::text AS id, old.status::text AS old_status;
 
 -- name: VulnResolveRepoFindingsOutside :many
--- A repository whose upstream moved it into another ecosystem (formats.RepositoryEcosystems, ADR-714): every finding of another ecosystem
+-- A repository whose upstream or settings moved it into another ecosystem (formats.RepositoryEcosystems, ADR-714): every finding of another ecosystem
 -- that is not resolved resolves with scanning_disabled, since nothing evaluates it there any more.
 WITH old AS (
     SELECT id, status FROM vuln_finding

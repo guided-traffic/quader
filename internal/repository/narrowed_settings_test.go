@@ -93,6 +93,8 @@ func TestR_REPO_061_ATightenedSettingIsAPartOfTheEntry(t *testing.T) {
 		{"vsx: a longer wait", Remote, "vsx", ``, `"vsx":{"minimumReleaseAge":30}`, false},
 		{"maven: releases only", Local, "maven", ``, `"maven":{"versionPolicy":"releases"}`, false},
 		{"go: a path is checked", Remote, "go", `"go":{"privatePaths":"a.test,b.test"}`, `"go":{"privatePaths":"b.test"}`, false},
+		{"rpm: a distribution named", Local, "rpm", ``, `"rpm":{"distribution":"rocky"}`, false},
+		{"rpm: another distribution", Remote, "rpm", `"rpm":{"distribution":"rocky"}`, `"rpm":{"distribution":"alma"}`, true},
 		{"rpm: the first key", Remote, "rpm", ``, `"rpm":{"upstreamKeys":"a key"}`, false},
 		{
 			"apk: a directory more, on a remote that is no mirror", Remote, "apk", `"apk":{"mirror":{"directories":["v3.25/main/x86_64"]}}`,

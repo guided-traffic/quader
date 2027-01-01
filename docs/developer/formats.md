@@ -54,7 +54,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
   (`tiers.filesRoute`, [Q-GENERIC-46](../spec/formats/generic.md#q-generic-46--a-remote-member-of-the-files-protocol-is-filled-by-its-formats-route)).
 - **The contract is frozen** ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)): every change of its
   exported surface, an addition included, is an ADR, and [testdata/contract.txt](../../internal/formats/testdata/contract.txt) is
-  regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 45; its comment in
+  regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 46; its comment in
   [formats.go](../../internal/formats/formats.go) names each version with its ADR or its decision.
 - **A format keeps nothing parsed of its own.** What is worth keeping of a stored document from one request to the next goes through
   `Host.Readings()` with `formats.LoadReading`: the key is the document's digest, the weight the bytes the reading holds, the budget
@@ -454,7 +454,7 @@ after the format (R-REPO-004). Four pieces make it one mechanism, and none of th
 `formats.Validate` refuses a format that declares a schema and has no `formatMembers` entry, and a format named like another member of the document (`repository.IsReservedMember`). The schema is
 served as `settingsSchema` of `GET /api/v1/formats`, and the creation form and the settings page render the member from it, labelled with each member's `title` (R-ARCH-004, [web-ui.md](web-ui.md#the-repository-settings-form-rendered-from-the-formats-schema)):
 a setting needs no UI code as long as it uses the rendered subset (objects, booleans, enums, strings, integers, numbers; `title`, `description`,
-`default`, `x-quader-classes`, `x-quader-enum-titles`), and its `description` is the text the form shows, in the reader's language
+`default`, `x-quader-classes`, `x-quader-enum-titles`, `x-quader-host-defaults`), and its `description` is the text the form shows, in the reader's language
 ([The texts in both languages](#the-texts-in-both-languages)). The OpenAPI schema of the
 member (`<Format>Settings`, `NpmSettings`) is written by hand and describes each setting for the API reader;
 `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` ([format_settings_test.go](../../internal/api/v1/format_settings_test.go))

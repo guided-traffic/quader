@@ -50,7 +50,7 @@ func (r rpmKeys) Versions(ctx context.Context, ev *store.Eval, versions []store.
 	}
 	for _, f := range files {
 		v := byID[f.VersionID]
-		if k, version, ok := rpmkey.KeyIn(f.Upstream, f.Path, v.Name, v.Version); ok && !slices.Contains(out[f.VersionID], Key{k, version}) {
+		if k, version, ok := rpmkey.KeyIn(f.Ecosystem, f.Upstream, f.Path, v.Name, v.Version); ok && !slices.Contains(out[f.VersionID], Key{k, version}) {
 			out[f.VersionID] = append(out[f.VersionID], Key{k, version})
 		}
 	}
@@ -110,7 +110,7 @@ func rpmMiss(m vuln.Miss, listed []store.RPMPackage) MissKeys {
 		if !slices.Contains(out.Stored, p.EVR) {
 			out.Stored = append(out.Stored, p.EVR)
 		}
-		if k, version, ok := rpmkey.KeyIn(p.Upstream, p.Path, p.Name, p.EVR); ok && !slices.Contains(out.Keys, Key{k, version}) {
+		if k, version, ok := rpmkey.KeyIn(p.Ecosystem, p.Upstream, p.Path, p.Name, p.EVR); ok && !slices.Contains(out.Keys, Key{k, version}) {
 			out.Keys = append(out.Keys, Key{k, version})
 		}
 	}

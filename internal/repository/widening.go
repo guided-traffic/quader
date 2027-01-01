@@ -15,7 +15,7 @@ import (
 // less (signatures, malware, vulnerabilities), or a Bastion cur does not name.
 func widens(cur, nd *Document) bool {
 	return upstreamWidens(cur, nd) || weakenedSignatures(cur, nd) || weakenedMalware(cur, nd) ||
-		len(weakenedVulnerabilities(cur, nd)) > 0 || namesFurtherBastion(cur.Bastions, nd.Bastions)
+		len(weakenedVulnerabilities(cur, nd)) > 0 || weakenedDistribution(cur, nd) || namesFurtherBastion(cur.Bastions, nd.Bastions)
 }
 
 // upstreamWidens reports whether a remote reaches a host the stored one does not.

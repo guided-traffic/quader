@@ -15,6 +15,21 @@
       "default": 0,
       "x-quader-classes": ["local"]
     },
+    "distribution": {
+      "title": "Distribution",
+      "description": "Vulnerabilities are looked up in its advisories. Set it when this repository holds packages of this distribution, or is a mirror of it.",
+      "type": ["string", "null"],
+      "enum": ["rocky", "alma", "opensuse", null],
+      "default": null,
+      "x-quader-classes": ["local", "remote"],
+      "x-quader-enum-titles": { "rocky": "Rocky Linux", "alma": "AlmaLinux", "opensuse": "openSUSE", "null": "None" },
+      "x-quader-host-defaults": {
+        "dl.rockylinux.org": "rocky",
+        "repo.almalinux.org": "alma",
+        "downloadcontentcdn.opensuse.org": "opensuse",
+        "download.opensuse.org": "opensuse"
+      }
+    },
     "upstreamKeys": {
       "title": "Upstream keys",
       "description": "The OpenPGP keys that sign the upstream's package indexes and packages, pasted as one armored block. With them Quader stores only indexes one of them verifies and checks the packages' signatures; only a trust anchor makes a signer trusted.",

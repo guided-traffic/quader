@@ -497,7 +497,9 @@ export class FormatSettings {
   /** The value in effect: the one set, else the schema default. */
   private effective(n: SettingNode): unknown {
     const v = this.current(n);
-    return v === undefined && 'fallback' in n ? n.fallback : v;
+    // A stored null is the default too, for a choice that does not offer it: the value its upstream's host decides (withHostDefaults).
+    const unset = v === undefined || (v === null && n.kind === 'choice' && !n.options.includes(null));
+    return unset && 'fallback' in n ? n.fallback : v;
   }
 
   protected checked(n: SettingNode): boolean {

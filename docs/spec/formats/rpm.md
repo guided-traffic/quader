@@ -110,7 +110,7 @@ Format registration (R-REPO-003):
 | `packageOwnership` default of a local repository | `enforce` | as every format with names |
 | Package document | none: an RPM repository has no document per package; a remote answers the shadowing check from its parsed rows (R-RPM-016) | as Debian (Q-REPO-270) |
 | Data port | `internal/formatdata/rpm` | R-ARCH-008 |
-| Settings | the member `rpm` of the repository document: `depth` (local), `upstreamKeys` and `acceptExpiredKeys` (remote), `paths` (virtual) | R-RPM-002, R-RPM-017, R-RPM-019 |
+| Settings | the member `rpm` of the repository document: `depth` (local), `distribution` (local, remote), `upstreamKeys` and `acceptExpiredKeys` (remote), `paths` (virtual) | R-RPM-002, R-RPM-017, R-RPM-019, R-RPM-027 |
 | Signing keys | `SigningKeys{Kind: openpgp, Rotation: announce}` on local and virtual (R-REPO-080) | R-RPM-007, Q-RPM-9 |
 | `PassThrough` | `true`: a package and a metadata file of a remote are answered from the remote engine's answer | R-REPO-044, kit check 32 |
 | `VersionCanon` | the `<EVR>` of R-RPM-004 | delivery rules and the catalogue |
@@ -1536,20 +1536,23 @@ Acceptance criteria (unit unless another tier is named):
 ### R-RPM-027 · Advisories
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-18, package RPM-9; openSUSE 2026-12-26, package GAP-21b): the format names its three ecosystems and a remote's by its
-upstream through the contract's `RepositoryEcosystems`
+Built (2026-12-18, package RPM-9; openSUSE 2026-12-26, package GAP-21b; the setting 2027-01-01, package SRF-RPMDISTRONAME-1): the format
+names its three ecosystems and a repository's by its setting or its upstream through the contract's `RepositoryEcosystems`
 ([ADR-714](../../decisions.md#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository),
 [vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-386). The adapter is [vuln.go](../../../internal/formats/rpm/vuln.go), the
 keys are [advisorykey](../../../internal/formats/rpm/advisorykey/advisorykey.go), the stored side is `RPMKeys` and `OpenSUSEKeys` of
 [keys_rpm.go](../../../internal/vuln/evaluate/keys_rpm.go). Tests: unit `TestR_RPM_027_*` against real records, cut to what they show,
 `TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt` and `TestR_VULN_039_AnRPMVersionWaitsForDataThatIsNotComplete`; integration
-`TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease`, `TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths`
+`TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease` with the setting's subtest, `TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths`
 and the archives of `TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes`.
 
-Each remote is matched in the ecosystem of its upstream's host, each package in one release:
+`rpm.distribution` names the distribution whose advisories a local or a remote repository is matched against: `rocky`, `alma` or
+`opensuse`. Without it the upstream's host decides, and a local repository is not matched
+([Q-RPM-85340](#q-rpm-85340--a-setting-names-the-distribution-of-an-rpm-repository)). Each package is matched in one release:
 
 | | Rocky Linux | AlmaLinux | openSUSE |
 |---|---|---|---|
+| `rpm.distribution` | `rocky` | `alma` | `opensuse` |
 | Upstream host, also in `public_upstreams` | `dl.rockylinux.org` | `repo.almalinux.org` | `downloadcontentcdn.opensuse.org`, `download.opensuse.org` |
 | OSV's ecosystem of an entry [V-live] | `Rocky Linux:9` | `AlmaLinux:10` | `openSUSE:Leap 15.6`, `openSUSE:Tumbleweed` |
 | An entry names | a binary package | a binary package | a source package, with the binaries of the update (Q-RPM-13830) |
@@ -1559,10 +1562,14 @@ Each remote is matched in the ecosystem of its upstream's host, each package in 
 | Severity in the records | yes | none | none |
 | Licence | CC-BY 4.0 (Q-RPM-84) | MIT | CC-BY 4.0 (Q-RPM-13820) |
 
-- **Not matched.** Another remote and a local repository have no ecosystem (H-4003). OSV has none of Fedora, EPEL or CentOS Stream
-  [V-live].
-- **No release.** A package of a matched remote that names no release, or one the complete data has no entry of, says `no_release`, and so
-  does a remote that holds only such packages (Q-RPM-13860).
+- **Not matched.** A repository that neither the setting nor its host names has no ecosystem (H-4003). OSV has none of Fedora, EPEL or
+  CentOS Stream [V-live].
+- **The setting** is a detail in the advanced settings of the repository; where the host names the distribution, the field shows it. A
+  virtual repository has none: each package is judged as in its member. A change evaluates the repository again, and the findings of the
+  distribution it leaves resolve.
+- **No release.** A package of a matched repository that names no release, or one the complete data has no entry of, says `no_release`, and
+  so does a repository that holds only such packages (Q-RPM-13860). openSUSE's packages name theirs by their path alone, also in a local
+  repository: `leap/15.6/x86_64/…`.
 - **Before a fetch** the `<EVR>` is read from the remote's row of the path, else from the file name (Q-RPM-83, Q-RPM-9830), and openSUSE's
   release from the path. A file with neither is checked as it is stored, before its first byte is sent
   ([Q-RPM-85330](#q-rpm-85330--the-rules-and-the-check-of-a-remotes-package-go-by-its-row-else-by-its-header)). A block on the file name's version refuses nothing yet: the
@@ -1579,6 +1586,8 @@ Acceptance criteria:
 - Unit: an entry of openSUSE is kept as one entry per listed binary in its release; a path below `repositories/` or `non-oss/` names no
   release.
 - Integration (the `vuln` area): a remote of the stub declared as `dl.rockylinux.org` reports the finding of a test advisory.
+- Integration (the `vuln` area): a local repository and a remote of a mirror have the finding while `rpm.distribution` is `rocky`, and none
+  without it; the write that takes it away is recorded with `block: lifted`.
 - Integration (the `vuln` area): in a remote of openSUSE's downloads a binary below the fixed version has a finding, the one at the fixed
   version and the same package in another release have none, and a package below `repositories/` says `no_release`.
 
@@ -5115,6 +5124,35 @@ A file no row lists, in a repository with rules:
 **Applied in the spec:** R-RPM-016, R-RPM-027, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-015,
 [architecture.md](../architecture.md) R-ARCH-008.
 
+### Q-RPM-85340 · A setting names the distribution of an RPM repository
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-RPMDISTRONAME-1) — selected from the options below; it stands until
+the owner objects. **Built:** `distribution` of [settings.schema.json](../../../internal/formats/rpm/settings.schema.json), `EcosystemOf` of
+[advisorykey](../../../internal/formats/rpm/advisorykey/advisorykey.go), `RepositoryEcosystem` of
+[vuln.go](../../../internal/formats/rpm/vuln.go), `InNamed` of [settings.go](../../../internal/vuln/settings.go), `weakenedDistribution` of
+[vuln_weaken.go](../../../internal/repository/vuln_weaken.go), `withHostDefaults` of
+[settings-schema.ts](../../../web/src/app/features/repositories/settings-schema.ts).
+
+Context: the host of a remote's upstream names its distribution. A mirror on another host and a local repository have no such host.
+
+| Question | Options | Choice |
+|---|---|---|
+| Which values | (a) the three distributions whose advisories are imported, or none; any other word is refused (chosen) · (b) any text | A name without advisories would promise a check nobody makes |
+| Where both speak | (a) the setting decides (chosen) · (b) the host decides | A person wrote the setting |
+| Where it stands | (a) in the advanced settings, with the host's distribution as its value (chosen) · (b) a field of the form | Nobody needs it to keep and fetch packages |
+| A virtual repository | (a) no setting, its members decide (chosen) · (b) one of its own | One package has one verdict |
+| `matchPublicAdvisories: auto` with the setting | (a) matches as `always` (chosen) · (b) stays `auto` | `auto` asks for a public upstream's host or a name nobody claims; a mirror has no such host, and a local repository claims what it holds |
+
+**Choice:** (a) in each row.
+
+- **`never` stays.** A repository that matches no public advisories matches none of the distribution it names either.
+- **Blocks.** A write after which the repository is matched against another distribution, or none, or after which the setting no longer
+  names one, lifts blocks like the scanning switched off: a project's Owner alone may not make it, a session signs in again for it, and the
+  event says `block: lifted` with `rpm.distribution` (R-VULN-002, R-AUTHZ-033).
+
+**Applied in the spec:** R-RPM-027, H-4003, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-002, R-VULN-009, R-VULN-010,
+[repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-061.
+
 ## What this does not cover
 
 ### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
@@ -5129,8 +5167,8 @@ Component: R-RPM-027. Live. A package outside the match shows no finding:
 
 | What | What the UI says | Why |
 |---|---|---|
-| Local repositories | not scanned | Their packages are the team's own |
-| Remotes of a mirror on another host | not scanned | The host names the distribution, and a mirror's names none |
+| Local repositories without `rpm.distribution` | not scanned | Their packages are the team's own |
+| Remotes of a mirror on another host without `rpm.distribution` | not scanned | The host names the distribution, and a mirror's names none |
 | Fedora, EPEL, CentOS Stream | not scanned | They publish no advisory data in OSV's form |
 | Red Hat, SUSE's enterprise products, openEuler, Azure Linux, Photon OS, Mageia | not scanned | OSV has their records; Quader does not import them |
 | openSUSE's packages below `non-oss/` and `repositories/`, and any package that names no release | no release | Q-RPM-13840, Q-RPM-13860 |
@@ -5138,7 +5176,8 @@ Component: R-RPM-027. Live. A package outside the match shows no finding:
 Two limits stay inside the match, and the UI does not show them: a record of openSUSE above the bound of a record's size (8 MiB) is left out
 ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-006), two of 16,497 on 2026-12-26 [V]; and a package of openSUSE whose
 epoch rose within a release is compared by the rest of its version (Q-RPM-13850). What makes it real: a team that runs packages of one of
-these rows, or rebuilds public packages locally.
+these rows, or rebuilds public packages locally. A setting that names the wrong distribution gives findings of that
+distribution and none of the right one: a package its advisories do not name reads as checked, without a finding.
 
 ### H-4004 · A release past its end moves to an archive host
 

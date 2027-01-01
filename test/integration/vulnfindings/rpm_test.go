@@ -55,8 +55,9 @@ func TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease(t *te
 	f := rpm.New()
 	rocky := evaluate.Ecosystem{
 		Name: rpmkey.RockyLinux, Formats: []string{"rpm"}, Adapter: f, Keys: evaluate.RPMKeys,
-		Repositories: func(class repository.Class, url string) bool {
-			return f.RepositoryEcosystem(class, url) == rpmkey.RockyLinux
+		Repositories: func(class repository.Class, url string, document []byte) (matched, named bool) {
+			eco, named := f.RepositoryEcosystem(class, url, document)
+			return eco == rpmkey.RockyLinux, named
 		},
 	}
 	svc := e.service(evaluate.Options{
@@ -110,5 +111,40 @@ func TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease(t *te
 	if got := e.st.Text(`SELECT f.status || ' ' || COALESCE(f.resolved_reason, '') FROM vuln_finding f JOIN repositories r ON r.id = f.repo_id
 		WHERE r.key = 'rpm-rocky' AND f.package_name = 'quader-test-rpm'`); got != "resolved scanning_disabled" {
 		t.Errorf("the finding of a remote its upstream moved out of Rocky Linux is %q", got)
+	}
+
+	t.Run("R-RPM-027 a local repository and a mirror are matched against the distribution their settings name", func(t *testing.T) {
+		e := e.at(t)
+		rpmByItsSetting(t, e)
+	})
+}
+
+// rpmByItsSetting writes rpm.distribution into a local repository and a remote of a mirror that hold the packages of the test above and
+// takes it away again: one finding each while the setting names Rocky Linux, none once it does not, and the event of the write that takes
+// it away says what it lifted (Q-RPM-85340).
+func rpmByItsSetting(t *testing.T, e *env) {
+	t.Helper()
+	e.st.Repository("rpm-own", "local", "rpm", "{}")
+	e.addVersion("rpm-own", "quader-test-rpm", "1.0-1.el9")
+	waitSnapshot(t, e, func() bool {
+		_, err := e.rep.App.Repositories().ByName(context.Background(), qr("rpm-own"))
+		return err == nil
+	})
+	for _, repo := range []string{"rpm-own", "rpm-corp"} {
+		if got := e.findings(repo, "", "", ""); got != 0 {
+			t.Errorf("%s has %d findings without the setting", repo, got)
+		}
+		e.patchRescanned(repo, `{"rpm":{"distribution":"rocky"}}`)
+		if got := e.findings(repo, "", "", ""); got != 1 || e.status(repo, "quader-test-rpm", "1.0-1.el9") != "needs_triage" {
+			t.Errorf("%s has %d findings with the setting, want the one of 1.0-1.el9 (status %q)", repo, got, e.status(repo, "quader-test-rpm", "1.0-1.el9"))
+		}
+		e.patchRescanned(repo, `{"rpm":{"distribution":null}}`)
+		if got := e.status(repo, "quader-test-rpm", "1.0-1.el9"); got != "resolved" {
+			t.Errorf("the finding of %s is %q after the setting was taken away", repo, got)
+		}
+		if got := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'repository.updated' AND repository = $1
+			AND details->>'block' = 'lifted' AND details->'weakened' ? 'rpm.distribution'`, "it/"+repo); got != 1 {
+			t.Errorf("%d events name the lifted blocks of %s, want the one write that took the setting away", got, repo)
+		}
 	}
 }

@@ -34,7 +34,7 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [format.go](../../internal/formats/rpm/format.go) | The descriptor of every class (R-RPM-001): the facts of a remote, `VersionCanon` and the probe (a `HEAD` of a package file) among them; `Inspect` for the platform's checks; `versionCanon` |
-| [class_local.go](../../internal/formats/rpm/class_local.go), [settings.go](../../internal/formats/rpm/settings.go), [settings.schema.json](../../internal/formats/rpm/settings.schema.json) | The class `local`; the member `rpm` of a repository document (`depth`, `upstreamKeys`, `paths`) |
+| [class_local.go](../../internal/formats/rpm/class_local.go), [settings.go](../../internal/formats/rpm/settings.go), [settings.schema.json](../../internal/formats/rpm/settings.schema.json) | The class `local`; the member `rpm` of a repository document (`depth`, `distribution`, `upstreamKeys`, `acceptExpiredKeys`, `paths`) |
 | [paths.go](../../internal/formats/rpm/paths.go) | The grammar of a path (Q-RPM-41) and the dot files of a tree (Q-RPM-54), the kinds of path, the root at the folder depth, rpm's file name of a package (Q-RPM-42) |
 | [routes.go](../../internal/formats/rpm/routes.go) | The route table of every class, `Match` (`404 rpm_not_found` outside the grammar), `Classify` (the package and `<version>-<release>` a canonical file name names) |
 | [handlers.go](../../internal/formats/rpm/handlers.go) | The reads: a package as stored, the key files from the custody (`signing-key.asc`, `repomd.xml.key`), the published metadata (`serveGenerated`: `repomd.xml` and `.asc` `no-cache`, a content-addressed file `immutable`); the route's `DELETE` |

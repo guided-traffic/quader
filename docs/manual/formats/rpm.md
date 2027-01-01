@@ -8,7 +8,7 @@ Install and upload RPM packages with dnf, yum and zypper, and cache the reposito
 | Remote | an upstream's tree such as Rocky Linux, fetched when a client first asks; each folder's `repomd.xml` is checked against the upstream's keys | a `.repo` file per folder of the upstream, such as `$releasever/BaseOS/$basearch/os` |
 | Virtual | its members' packages merged per folder and signed with its own key; a remote member's folders only as **Paths of remote members** name them | a `.repo` file per folder; an upload goes to its deployment target |
 
-A client reads a repository at a folder, not at its address. A local repository's **Folder depth** (0 by default, at most 8) says how
+A client reads a repository at a folder, not at its address. A local repository's **Folder depth** (**Advanced settings**, 0 by default, at most 8) says how
 many levels down a folder has its index: with 2, `el10/x86_64` is a folder and lists a package uploaded to `el10/x86_64/debug/`. Changing
 it moves the packages in the background; uploads go on. A folder holds about twice a Fedora release. A version is named by its
 `<EVR>`: `1.3.0-1.el10`, with an epoch `2:1.4.0-3.el9`.
@@ -50,7 +50,7 @@ how many days it is announced.
 
 ## Create a repository
 
-**New RPM repository** asks class and key. A local repository's **Folder depth** stands in **Advanced settings**. A remote offers
+**New RPM repository** asks class and key. A remote offers
 **Rocky Linux**, **AlmaLinux**, **CentOS Stream**, **Fedora**, **EPEL** and **openSUSE**; **Test connection** reads a
 folder's `repomd.xml` and checks its signature. A virtual asks its **Members**, **Deployment target** and, with a remote member,
 **Paths of remote members**, filled from it.
@@ -59,20 +59,18 @@ The stage **Signature** of **Test connection**, for any other remote:
 
 | The upstream | **Upstream keys** (in **Advanced settings**) | The stage |
 |---|---|---|
-| signs its `repomd.xml` | empty | fails, and shows the key the upstream publishes: compare its fingerprint with the vendor's, then **Use this key**, or **Enter the keys yourself** |
+| signs its `repomd.xml` | empty, or all expired | fails, and shows the key Quader ships, else the one the upstream publishes: compare its fingerprint with the vendor's, then **Use this key**, or **Enter the keys yourself** |
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
 At the top of a mirror's tree the test fails: enter a folder like `10/BaseOS/x86_64/os`, then **Try a folder**.
 
-A shipped key is offered first, also where yours have expired.
-
 A remote's **Indexes** list its folders with **Revision** and **Last change**. RPM metadata never expire: an old revision may mean a stale
 mirror. **Update refused** says why; clients keep the stored state. Compare a vendor's new key by fingerprint, then add it to the
 **Upstream keys** before the end shown there. **Older than before**: a stale mirror, or a withdrawn release.
 
-A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`), a package list whose zchunk form
-differs from the plain one, and a `comps.xml`, `updateinfo.xml` or `modules.yaml` that is not one.
+A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`) or are not
+what their name says.
 
 A package whose metadata Quader cannot read is left out; the log says why. Yum of Enterprise Linux 7 and older is unsupported.
 
@@ -121,7 +119,7 @@ only its cached packages.
 ### Size the cache for large roots
 
 Such metadata are cut at the request. A replica keeps a cut file only up to an eighth of
-`config.cache.rendition_bytes`; above it every request cuts again, for seconds of CPU. Set it to eight times the largest cut
+`config.cache.rendition_bytes`; above it every request cuts again. Set it to eight times the largest cut
 file (every package kept):
 
 | Root | Packages | Largest cut file | Budget that keeps it |
@@ -131,7 +129,7 @@ file (every package kept):
 | EPEL 9 | 26,820 | `filelists`, 17.6 MB | about 141 MB |
 
 The default of 256 MiB keeps all three; every format and endpoint shares it. More needs a larger
-`packages.resources.limits.memory`; the chart refuses a limit the caches would fill. A cut of EPEL's size holds about 150 MiB of heap;
+`packages.resources.limits.memory`. A cut of EPEL's size holds about 150 MiB of heap;
 a replica makes three at a time. Against `503 server_busy`, add `packages` replicas or memory
 ([Scale the roles](../operate/maintenance.md#scale-the-roles)).
 
@@ -144,9 +142,11 @@ A remote of these hosts is checked against its distribution's advisories, each p
 | `dl.rockylinux.org` (Rocky Linux), `repo.almalinux.org` (AlmaLinux) | by the version: `5.14.0-503.el9` is 9 |
 | `downloadcontentcdn.opensuse.org`, `download.opensuse.org` (openSUSE) | by the path: `leap/15.6`, `tumbleweed` |
 
+Another mirror or a local repository is checked once **Distribution**, in the advanced settings, names one of them. Name the one
+the packages were built for: a package another's advisories do not name shows no finding.
+
 A package of no release with advisories reads **No release**, as below openSUSE's `repositories/` and `non-oss/`; other repositories
-read **Not scanned**. AlmaLinux's and openSUSE's advisories state no severity: it reads **Unknown**. See
-[Vulnerabilities](../security/vulnerabilities.md).
+read **Not scanned**. AlmaLinux's and openSUSE's [advisories](../security/vulnerabilities.md) state no severity: **Unknown**.
 
 Until Quader has read a folder's metadata, a package is stored first, then its own name and version decide: every package of a remote with
 [delivery rules](../security/remote-curation.md), else one a vulnerability blocks or whose file name says no version.

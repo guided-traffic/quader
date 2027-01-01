@@ -14,7 +14,7 @@ import (
 )
 
 // The formats whose versions are matched per release: Debian's by the release a suite names (formats/debian.md Q-DEB-149), apk's by the
-// branch a directory names (formats/alpine.md R-APK-023), an RPM remote's by the release its release or its path names (formats/rpm.md
+// branch a directory names (formats/alpine.md R-APK-023), an RPM repository's by the release its release or its path names (formats/rpm.md
 // R-RPM-027).
 const (
 	debFormat = "deb"
@@ -86,8 +86,8 @@ func (s *Service) rpmReleases(ctx context.Context, data map[string]DataInfo, hel
 	named := map[string]map[string]bool{}
 	for packages := range held {
 		for _, p := range packages {
-			eco := rpmkey.EcosystemOfUpstream(p.Upstream)
-			if r, ok := rpmkey.ReleaseIn(p.Upstream, p.Path, p.EVR); ok && data[eco].Complete {
+			eco := p.Ecosystem
+			if r, ok := rpmkey.ReleaseIn(eco, p.Upstream, p.Path, p.EVR); ok && data[eco].Complete {
 				if named[eco] == nil {
 					named[eco] = map[string]bool{}
 				}
@@ -109,12 +109,12 @@ func (s *Service) rpmReleases(ctx context.Context, data map[string]DataInfo, hel
 // rpmCovered reports whether the data of an RPM ecosystem covers a release of it.
 type rpmCovered func(ecosystem, release string) bool
 
-// rpmUnreleased reports whether none of the places an RPM version, or a package of an RPM remote, stands in is in a release the data
+// rpmUnreleased reports whether none of the places an RPM version, or a package of an RPM repository, stands in is in a release the data
 // covers (false without a place: it holds none).
 func rpmUnreleased(places []store.RPMPackage, has rpmCovered) bool {
 	for _, p := range places {
-		of := func(release string) bool { return has(rpmkey.EcosystemOfUpstream(p.Upstream), release) }
-		if rpmkey.Released(p.Upstream, p.Path, p.EVR, of) {
+		of := func(release string) bool { return has(p.Ecosystem, release) }
+		if rpmkey.Released(p.Ecosystem, p.Upstream, p.Path, p.EVR, of) {
 			return false
 		}
 	}

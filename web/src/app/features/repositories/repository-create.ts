@@ -65,7 +65,7 @@ import {
   mirrorDefaultsOf,
   refusedKeyText,
 } from './repository-model';
-import { SettingSchema, errorTarget, settingLabel, settingNodes, withPresetDefaults } from './settings-schema';
+import { SettingSchema, errorTarget, settingLabel, settingNodes, withHostDefaults, withPresetDefaults } from './settings-schema';
 import { UpstreamDefaults, effectiveUrl, initialUpstream, presetSettingsOf, upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { Loading } from '../../shared/ui/loading';
@@ -392,10 +392,10 @@ export class RepositoryCreate implements HasUnsavedChanges {
     if (this.cls() !== 'remote') return { name: f.name, schema };
     const upstream = this.upstreamDefaults();
     // A well-known upstream's settings are the values in their fields while its URL stands (R-UI-084, R-REPO-062): Go's checksum database.
-    const preset = presetSettingsOf(upstream, effectiveUrl(this.form().upstream, upstream));
+    const url = effectiveUrl(this.form().upstream, upstream);
     return {
       name: f.name,
-      schema: withPresetDefaults(schema, preset),
+      schema: withHostDefaults(withPresetDefaults(schema, presetSettingsOf(upstream, url)), url),
       remote: 'sparse' as const,
       mirror: this.mirrorGroup(),
       mirrorDefaults: this.mirrorDefaults(),

@@ -1575,6 +1575,30 @@ func (e RoleName) Valid() bool {
 	}
 }
 
+// Defines values for RpmSettingsDistribution.
+const (
+	RpmSettingsDistributionAlma        RpmSettingsDistribution = "alma"
+	RpmSettingsDistributionLessThannil RpmSettingsDistribution = "<nil>"
+	RpmSettingsDistributionOpensuse    RpmSettingsDistribution = "opensuse"
+	RpmSettingsDistributionRocky       RpmSettingsDistribution = "rocky"
+)
+
+// Valid indicates whether the value is a known member of the RpmSettingsDistribution enum.
+func (e RpmSettingsDistribution) Valid() bool {
+	switch e {
+	case RpmSettingsDistributionAlma:
+		return true
+	case RpmSettingsDistributionLessThannil:
+		return true
+	case RpmSettingsDistributionOpensuse:
+		return true
+	case RpmSettingsDistributionRocky:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SignatureRole.
 const (
 	Attestation SignatureRole = "attestation"
@@ -2527,7 +2551,8 @@ type FormatDescriptor struct {
 	// after the format, R-REPO-004), which the create form renders and the service validates a document
 	// against (R-ARCH-008). Its properties may carry `x-quader-classes`, the classes the setting applies to;
 	// a setting of another class answers 422 with the reason `not_for_kind`. A property with an `enum` carries `x-quader-enum-titles`,
-	// the label the form shows for each value (R-UI-088). A `title` and a `description` are the texts the form shows,
+	// the label the form shows for each value (R-UI-088). A property with `x-quader-host-defaults` takes, while it is unset in a
+	// remote repository, the value of its upstream's host (formats/rpm.md R-RPM-027), which the form shows. A `title` and a `description` are the texts the form shows,
 	// in plain words; the member schemas of this document (`NpmSettings`, …) describe each setting for the API
 	// reader. `null` for a format without settings.
 	SettingsSchema *map[string]interface{} `json:"settingsSchema"`
@@ -4300,6 +4325,14 @@ type RpmSettings struct {
 	// is uploaded at this depth or below it; a path above it answers 422 `rpm_path_depth`.
 	Depth *int `json:"depth,omitempty"`
 
+	// Distribution Local and remote repositories (R-RPM-027). The distribution whose advisories the repository's packages are matched against:
+	// `rocky` (Rocky Linux), `alma` (AlmaLinux) or `opensuse`. With `null` the host of a remote's upstream decides, and a local
+	// repository and a remote of a host that names none are not matched. A distribution named here decides before the host, and the
+	// repository is matched as with `vulnerabilities.matchPublicAdvisories: always`, unless that is `never`. A change is a
+	// `vuln-rescan` of the repository; one that takes the repository out of its distribution's advisories weakens `vulnerabilities`
+	// (R-VULN-002).
+	Distribution *RpmSettingsDistribution `json:"distribution,omitempty"`
+
 	// Paths Virtual repositories (R-RPM-019). The roots of the remote members that the virtual repository
 	// serves; the roots of its local members are always served.
 	Paths *[]string `json:"paths,omitempty"`
@@ -4313,6 +4346,14 @@ type RpmSettings struct {
 	// `deb.upstreamKeys` is.
 	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
 }
+
+// RpmSettingsDistribution Local and remote repositories (R-RPM-027). The distribution whose advisories the repository's packages are matched against:
+// `rocky` (Rocky Linux), `alma` (AlmaLinux) or `opensuse`. With `null` the host of a remote's upstream decides, and a local
+// repository and a remote of a host that names none are not matched. A distribution named here decides before the host, and the
+// repository is matched as with `vulnerabilities.matchPublicAdvisories: always`, unless that is `never`. A change is a
+// `vuln-rescan` of the repository; one that takes the repository out of its distribution's advisories weakens `vulnerabilities`
+// (R-VULN-002).
+type RpmSettingsDistribution string
 
 // SecretReference A file under `config_as_code.secrets_dir`, written `<domain>/<name>`: the folder is a host name in lower case or an
 // IP address, and the value goes only to that host and the hosts below it on a label boundary, at every hop (Q-REPO-493).
@@ -5804,7 +5845,8 @@ type ClientInterface interface {
 	// required. A patch that changes nothing writes nothing: same version, no event. Key, class and
 	// format cannot change (`422 validation_failed`, reason `fixed_value`); a value equal to the stored one is ignored.
 	// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
-	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`), or that takes an RPM repository out of the
+	// advisories its `rpm.distribution` matched it against, answers `403 vulnerability_weakening_refused`
 	// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
 	// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
 	// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
@@ -5838,7 +5880,8 @@ type ClientInterface interface {
 	// required. A patch that changes nothing writes nothing: same version, no event. Key, class and
 	// format cannot change (`422 validation_failed`, reason `fixed_value`); a value equal to the stored one is ignored.
 	// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
-	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`), or that takes an RPM repository out of the
+	// advisories its `rpm.distribution` matched it against, answers `403 vulnerability_weakening_refused`
 	// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
 	// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
 	// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
@@ -6918,7 +6961,8 @@ func (c *Client) GetRepository(ctx context.Context, projectKey ProjectKey, repoK
 // required. A patch that changes nothing writes nothing: same version, no event. Key, class and
 // format cannot change (`422 validation_failed`, reason `fixed_value`); a value equal to the stored one is ignored.
 // An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
-// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`), or that takes an RPM repository out of the
+// advisories its `rpm.distribution` matched it against, answers `403 vulnerability_weakening_refused`
 // unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
 // A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
 // `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
@@ -6962,7 +7006,8 @@ func (c *Client) UpdateRepositoryWithBody(ctx context.Context, projectKey Projec
 // required. A patch that changes nothing writes nothing: same version, no event. Key, class and
 // format cannot change (`422 validation_failed`, reason `fixed_value`); a value equal to the stored one is ignored.
 // An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
-// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`), or that takes an RPM repository out of the
+// advisories its `rpm.distribution` matched it against, answers `403 vulnerability_weakening_refused`
 // unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
 // A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
 // `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
@@ -9889,7 +9934,8 @@ type ClientWithResponsesInterface interface {
 	// required. A patch that changes nothing writes nothing: same version, no event. Key, class and
 	// format cannot change (`422 validation_failed`, reason `fixed_value`); a value equal to the stored one is ignored.
 	// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
-	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`), or that takes an RPM repository out of the
+	// advisories its `rpm.distribution` matched it against, answers `403 vulnerability_weakening_refused`
 	// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
 	// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
 	// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
@@ -9923,7 +9969,8 @@ type ClientWithResponsesInterface interface {
 	// required. A patch that changes nothing writes nothing: same version, no event. Key, class and
 	// format cannot change (`422 validation_failed`, reason `fixed_value`); a value equal to the stored one is ignored.
 	// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
-	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`), or that takes an RPM repository out of the
+	// advisories its `rpm.distribution` matched it against, answers `403 vulnerability_weakening_refused`
 	// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
 	// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
 	// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
@@ -15572,7 +15619,8 @@ func (c *ClientWithResponses) GetRepositoryWithResponse(ctx context.Context, pro
 // required. A patch that changes nothing writes nothing: same version, no event. Key, class and
 // format cannot change (`422 validation_failed`, reason `fixed_value`); a value equal to the stored one is ignored.
 // An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
-// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`), or that takes an RPM repository out of the
+// advisories its `rpm.distribution` matched it against, answers `403 vulnerability_weakening_refused`
 // unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
 // A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
 // `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
@@ -15612,7 +15660,8 @@ func (c *ClientWithResponses) UpdateRepositoryWithBodyWithResponse(ctx context.C
 // required. A patch that changes nothing writes nothing: same version, no event. Key, class and
 // format cannot change (`422 validation_failed`, reason `fixed_value`); a value equal to the stored one is ignored.
 // An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
-// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`), or that takes an RPM repository out of the
+// advisories its `rpm.distribution` matched it against, answers `403 vulnerability_weakening_refused`
 // unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
 // A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
 // `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every

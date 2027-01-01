@@ -13,8 +13,9 @@ import (
 )
 
 // The format takes part in the vulnerability scanning through the optional adapter of the format contract (R-RPM-027, Q-RPM-32,
-// vulnerability-scanning.md R-VULN-009): a remote of Rocky Linux is matched against OSV's ecosystem `Rocky Linux`, one of AlmaLinux
-// against `AlmaLinux`, one of openSUSE against `openSUSE`, any other repository in none (formats.RepositoryEcosystems, ADR-714; H-4003).
+// vulnerability-scanning.md R-VULN-009): a repository of Rocky Linux is matched against OSV's ecosystem `Rocky Linux`, one of AlmaLinux
+// against `AlmaLinux`, one of openSUSE against `openSUSE`, by rpm.distribution or a remote's host, any other repository in none
+// (formats.RepositoryEcosystems, ADR-714, Q-RPM-85340; H-4003).
 // An entry names a binary package in a release ("Rocky Linux:9", "kernel-core"), one of openSUSE lists them; the adapter keys each
 // "<release>/<name>" (advisorykey), and the evaluation keys a stored package by its release with the same leaf. The order of versions is
 // rpm's.
@@ -30,13 +31,14 @@ func (*Format) Ecosystem() string { return advisorykey.RockyLinux }
 // Ecosystems implements [formats.RepositoryEcosystems]: Rocky Linux, AlmaLinux and openSUSE.
 func (*Format) Ecosystems() []string { return advisorykey.Ecosystems() }
 
-// RepositoryEcosystem implements [formats.RepositoryEcosystems]: a remote by its upstream's host (advisorykey.EcosystemOfUpstream); a
-// local repository and a remote of another host in none (H-4003).
-func (*Format) RepositoryEcosystem(class formats.Class, upstreamURL string) string {
-	if class != formats.Remote {
-		return ""
+// RepositoryEcosystem implements [formats.RepositoryEcosystems]: a local or a remote repository by the distribution its settings name, else
+// a remote by its upstream's host (advisorykey.EcosystemOf); any other in none (H-4003). The members of a virtual repository decide for it.
+func (*Format) RepositoryEcosystem(class formats.Class, upstreamURL string, document []byte) (ecosystem string, named bool) {
+	if class == formats.Virtual {
+		return "", false
 	}
-	return advisorykey.EcosystemOfUpstream(upstreamURL)
+	distribution := SettingsOf(document).Distribution
+	return advisorykey.EcosystemOf(distribution, upstreamURL), advisorykey.EcosystemOfDistribution(distribution) != ""
 }
 
 // AdvisoryName implements [formats.VulnerabilityAdapter]: an entry of the plain ecosystem names no release, and a package is matched

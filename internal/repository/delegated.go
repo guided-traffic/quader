@@ -258,6 +258,11 @@ func restrictedVulnerabilities(c Caller, cur, nd *Document) error {
 			"The write weakens vulnerabilities."+strings.Join(weak, ", vulnerabilities.")+
 				": that needs repositories:write-config or vulnerabilities:triage, which the role owner does not carry.")
 	}
+	if weakenedDistribution(cur, nd) {
+		return errs.E(errs.Forbidden, errs.CodeVulnerabilityWeakeningRefused,
+			"The write takes the repository out of the advisories rpm.distribution matched it against: "+
+				"that needs repositories:write-config or vulnerabilities:triage, which the role owner does not carry.")
+	}
 	if weakenedMalware(cur, nd) {
 		return errs.E(errs.Forbidden, errs.CodeMalwareWeakeningRefused,
 			"The write switches malware.onlyChecked off: that needs repositories:write-config or vulnerabilities:triage, which the role owner does not carry.")

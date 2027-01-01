@@ -89,11 +89,13 @@ func toRepository(r q.Repository, project string, cat *catalog.Registry) (Reposi
 	}
 	out.rid, out.PriorityMember = r.ID, s.PriorityMember
 	out.autoClaim = effectiveAutoClaim(info, known, &s)
-	if eco := cmp.Or(info.EcosystemOf(out.Class, storedUpstreamURL(out.Class, s.Remote)), info.ImageEcosystem); out.Class != Virtual && known && eco != "" {
+	eco, named := info.EcosystemOf(out.Class, storedUpstreamURL(out.Class, s.Remote), r.Config)
+	if eco = cmp.Or(eco, info.ImageEcosystem); out.Class != Virtual && known && eco != "" {
 		out.vulnEcosystem, out.vulnerabilities = eco, vuln.DefaultSettings()
 		if s.Vulnerabilities != nil {
 			out.vulnerabilities = *s.Vulnerabilities
 		}
+		out.vulnerabilities = out.vulnerabilities.InNamed(named)
 	}
 	out.malwareOnlyChecked = malwareOnlyChecked(s.Malware)
 	out.signatureGate = signatureGateOf(s.Signatures)

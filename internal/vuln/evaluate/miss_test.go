@@ -55,17 +55,17 @@ func TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt(t *testing.T) {
 		},
 		{
 			"openSUSE: no row names the path, which names the release", suse,
-			[]store.RPMPackage{{Path: suse.Path, Upstream: opensuse}},
+			[]store.RPMPackage{{Path: suse.Path, Upstream: opensuse, Ecosystem: "openSUSE"}},
 			MissKeys{Name: suse.Name, Stored: []string{"1.0-1.1"}, Keys: []Key{{"Leap 15.6/quader-test-rpm", "1.0-1.1"}}, Assumed: true},
 		},
 		{
 			"openSUSE: the row's epoch is stored and not compared", suse,
-			[]store.RPMPackage{{Name: suse.Name, EVR: "1:1.0-1.1", Path: suse.Path, Upstream: opensuse}},
+			[]store.RPMPackage{{Name: suse.Name, EVR: "1:1.0-1.1", Path: suse.Path, Upstream: opensuse, Ecosystem: "openSUSE"}},
 			MissKeys{Name: suse.Name, Stored: []string{"1.0-1.1", "1:1.0-1.1"}, Keys: []Key{{"Leap 15.6/quader-test-rpm", "1.0-1.1"}}, Version: "1:1.0-1.1"},
 		},
 		{
 			"openSUSE: a project's own packages stand in no release", suse,
-			[]store.RPMPackage{{Path: "repositories/devel/leap/15.6/x86_64/quader-test-rpm-1.0-1.1.x86_64.rpm", Upstream: opensuse}},
+			[]store.RPMPackage{{Path: "repositories/devel/leap/15.6/x86_64/quader-test-rpm-1.0-1.1.x86_64.rpm", Upstream: opensuse, Ecosystem: "openSUSE"}},
 			MissKeys{Name: suse.Name, Stored: []string{"1.0-1.1"}, Assumed: true},
 		},
 		{

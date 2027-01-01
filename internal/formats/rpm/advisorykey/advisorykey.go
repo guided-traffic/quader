@@ -29,8 +29,37 @@ const (
 	leapMicro  = "Leap Micro "
 )
 
+// The distributions a repository's setting rpm.distribution names.
+const (
+	DistributionRocky    = "rocky"
+	DistributionAlma     = "alma"
+	DistributionOpenSUSE = "opensuse"
+)
+
 // Ecosystems are the ecosystems of RPM, Rocky Linux first.
 func Ecosystems() []string { return []string{RockyLinux, AlmaLinux, OpenSUSE} }
+
+// EcosystemOfDistribution is the ecosystem of a distribution as rpm.distribution names it; "" for no such name.
+func EcosystemOfDistribution(distribution string) string {
+	switch distribution {
+	case DistributionRocky:
+		return RockyLinux
+	case DistributionAlma:
+		return AlmaLinux
+	case DistributionOpenSUSE:
+		return OpenSUSE
+	}
+	return ""
+}
+
+// EcosystemOf is the ecosystem a local or a remote repository is matched in: that of the distribution its settings name, which a person
+// wrote, else that of its upstream's host; "" for neither (R-RPM-027, Q-RPM-85340). A local repository has no upstream ("").
+func EcosystemOf(distribution, upstreamURL string) string {
+	if eco := EcosystemOfDistribution(distribution); eco != "" {
+		return eco
+	}
+	return EcosystemOfUpstream(upstreamURL)
+}
 
 // EcosystemOfUpstream is the ecosystem a remote whose upstream is the URL is matched in, by the hosts that serve the trees of the
 // presets of Rocky Linux, AlmaLinux and openSUSE (R-RPM-015, R-RPM-027); "" for another host (H-4003).
@@ -50,10 +79,10 @@ func EcosystemOfUpstream(upstreamURL string) string {
 	return ""
 }
 
-// ReleaseIn is the release a package of a remote stands in: of openSUSE the one the upstream URL's path followed by the package's path
-// names, of the others the one its <EVR> names (Major).
-func ReleaseIn(upstreamURL, path, evr string) (string, bool) {
-	if EcosystemOfUpstream(upstreamURL) == OpenSUSE {
+// ReleaseIn is the release a package of a repository of the ecosystem stands in: of openSUSE the one the upstream URL's path followed by the
+// package's path names, of the others the one its <EVR> names (Major).
+func ReleaseIn(ecosystem, upstreamURL, path, evr string) (string, bool) {
+	if ecosystem == OpenSUSE {
 		return PathRelease(upstreamURL, path)
 	}
 	return Major(evr)
@@ -150,14 +179,14 @@ func KeyOf(name, evr string) (string, bool) {
 	return Key(major, name), true
 }
 
-// KeyIn is the key and the version a stored package of a remote is matched under, whichever of the ecosystems the remote's upstream is
-// of; false for a package that stands in no release (ReleaseIn). A version of openSUSE is read without its epoch (WithoutEpoch).
-func KeyIn(upstreamURL, path, name, evr string) (key, version string, ok bool) {
-	release, ok := ReleaseIn(upstreamURL, path, evr)
+// KeyIn is the key and the version a stored package of a repository of the ecosystem is matched under; false for a package that stands in no
+// release (ReleaseIn). A version of openSUSE is read without its epoch (WithoutEpoch).
+func KeyIn(ecosystem, upstreamURL, path, name, evr string) (key, version string, ok bool) {
+	release, ok := ReleaseIn(ecosystem, upstreamURL, path, evr)
 	if !ok {
 		return "", "", false
 	}
-	if EcosystemOfUpstream(upstreamURL) == OpenSUSE {
+	if ecosystem == OpenSUSE {
 		evr = WithoutEpoch(evr)
 	}
 	return Key(release, name), evr, true
@@ -165,8 +194,8 @@ func KeyIn(upstreamURL, path, name, evr string) (key, version string, ok bool) {
 
 // Released reports whether a package stands in a release that has says the advisory data covers: one that names no release, or one the
 // data has no entry of, is compared with nothing, which the report says by its own state (R-VULN-039 no_release, Q-RPM-13860).
-func Released(upstreamURL, path, evr string, has func(release string) bool) bool {
-	r, ok := ReleaseIn(upstreamURL, path, evr)
+func Released(ecosystem, upstreamURL, path, evr string, has func(release string) bool) bool {
+	r, ok := ReleaseIn(ecosystem, upstreamURL, path, evr)
 	return ok && has(r)
 }
 

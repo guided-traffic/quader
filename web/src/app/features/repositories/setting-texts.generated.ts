@@ -268,6 +268,16 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.rpm.depth.title:Folder depth`,
       description: $localize`:@@format-setting.rpm.depth.description:How many folder levels below the repository have an index of their own, the folder a client's repository address names: with 0 the repository is one index, with 2\u00a0every folder two levels down, such as el10/aarch64, has its own. Packages are uploaded at this depth or below it.`,
     },
+    '/rpm/distribution': {
+      title: $localize`:@@format-setting.rpm.distribution.title:Distribution`,
+      description: $localize`:@@format-setting.rpm.distribution.description:Vulnerabilities are looked up in its advisories. Set it when this repository holds packages of this distribution, or is a mirror of it.`,
+      values: {
+        alma: $localize`:@@format-setting.rpm.distribution.value.alma:AlmaLinux`,
+        null: $localize`:@@format-setting.rpm.distribution.value.null:None`,
+        opensuse: $localize`:@@format-setting.rpm.distribution.value.opensuse:openSUSE`,
+        rocky: $localize`:@@format-setting.rpm.distribution.value.rocky:Rocky Linux`,
+      },
+    },
     '/rpm/paths': {
       title: $localize`:@@format-setting.rpm.paths.title:Paths of remote members`,
       description: $localize`:@@format-setting.rpm.paths.description:The folders with an index of their own that the remote members serve here, such as 10/BaseOS/aarch64/os. The indexes of the local members are always served.`,

@@ -67,8 +67,8 @@ type Service struct {
 	o    Options
 	rule ClaimRule
 	eco  map[string]Ecosystem
-	// byFmt are the ecosystems of each format, more than one for a format whose repositories are matched each in the ecosystem of its
-	// upstream (ecosystemFor).
+	// byFmt are the ecosystems of each format, more than one for a format whose repositories are matched each in the ecosystem its settings
+	// or its upstream name (ecosystemFor).
 	byFmt map[string][]Ecosystem
 	log   *slog.Logger
 }
@@ -105,15 +105,19 @@ func New(o Options) (*Service, error) {
 	return s, nil
 }
 
-// ecosystemFor is the ecosystem a repository of the format is matched in, by its class and a remote's upstream URL; false for a format
-// without the adapter and for a repository that none of its format's ecosystems matches (ADR-714).
-func (s *Service) ecosystemFor(format string, class repository.Class, upstreamURL string) (Ecosystem, bool) {
-	for _, e := range s.byFmt[format] {
-		if e.Repositories == nil || e.Repositories(class, upstreamURL) {
-			return e, true
+// ecosystemFor is the ecosystem the repository of a row is matched in, by its class, a remote's upstream URL and its settings, and whether
+// the settings name it; known is false for a format without the adapter and for a repository that none of its format's ecosystems matches
+// (ADR-714).
+func (s *Service) ecosystemFor(row store.RepoInputs) (eco Ecosystem, named, known bool) {
+	for _, e := range s.byFmt[row.Format] {
+		if e.Repositories == nil {
+			return e, false, true
+		}
+		if matched, named := e.Repositories(repository.Class(row.Class), rowUpstreamURL(row), []byte(row.Config)); matched {
+			return e, named, true
 		}
 	}
-	return Ecosystem{}, false
+	return Ecosystem{}, false, false
 }
 
 // perRepository reports whether the format's repositories are matched each in an ecosystem of its own (Ecosystem.Repositories): the

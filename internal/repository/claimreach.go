@@ -123,13 +123,15 @@ func (rt *Routing) queueAutoClaimed(ctx context.Context, tx meta.Tx, local Repos
 	return err
 }
 
-// claimEcosystem is the ecosystem the local repositories of the format are matched in, "" for none: only they hold claims.
+// claimEcosystem is the ecosystem the local repositories of the format are matched in, "" for none: only they hold claims. Where a
+// repository's own settings name its ecosystem no claim decides (vuln.Settings.InNamed), so the format's without settings is meant.
 func claimEcosystem(cat *catalog.Registry, format string) string {
 	e, ok := cat.Lookup(format)
 	if !ok {
 		return ""
 	}
-	return e.EcosystemOf(catalog.Local, "")
+	eco, _ := e.EcosystemOf(catalog.Local, "", nil)
+	return eco
 }
 
 // claimReach is where the claims of scope members are in effect before a write changes the members of virtual repositories: the

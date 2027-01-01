@@ -669,10 +669,11 @@ type Entry struct {
 	// Ecosystems are every OSV ecosystem a repository of the format can be matched in, Ecosystem first; nil for a format without the
 	// adapter. formats.Register derives it; the scanning imports each with the format's adapter (R-VULN-003, ADR-714).
 	Ecosystems []string
-	// RepositoryEcosystem names the ecosystem of one repository of the format, by its class and a remote's upstream URL, "" for none:
-	// the format's optional formats.RepositoryEcosystems (RPM's remotes of Rocky Linux, AlmaLinux and openSUSE, formats/rpm.md R-RPM-027). Nil: every
-	// repository that stores packages is matched in Ecosystem. Read it through EcosystemOf.
-	RepositoryEcosystem func(class Class, upstreamURL string) string
+	// RepositoryEcosystem names the ecosystem of one repository of the format, by its class, a remote's upstream URL and its stored
+	// document, "" for none, and whether its settings name it: the format's optional formats.RepositoryEcosystems (RPM's repositories of
+	// Rocky Linux, AlmaLinux and openSUSE, formats/rpm.md R-RPM-027). Nil: every repository that stores packages is matched in Ecosystem.
+	// Read it through EcosystemOf.
+	RepositoryEcosystem func(class Class, upstreamURL string, document []byte) (ecosystem string, named bool)
 	// ImageEcosystem is the ecosystem of a format whose content the image scanning reads (R-VULN-033), "" for any other: its repositories
 	// have the scanning, and nothing matches them by name.
 	ImageEcosystem string
@@ -852,15 +853,15 @@ type Registry struct {
 
 // EcosystemOf is the OSV ecosystem a repository of the format is matched in (vulnerability-scanning.md R-VULN-009, ADR-714): "" for a
 // virtual repository, for a format without the adapter and for a repository RepositoryEcosystem matches in none. upstreamURL is a
-// remote's upstream, "" for another class.
-func (e Entry) EcosystemOf(class Class, upstreamURL string) string {
+// remote's upstream, "" for another class, document the repository's stored document. named says that the repository's settings name it.
+func (e Entry) EcosystemOf(class Class, upstreamURL string, document []byte) (ecosystem string, named bool) {
 	switch {
 	case class == Virtual || e.Ecosystem == "":
-		return ""
+		return "", false
 	case e.RepositoryEcosystem != nil:
-		return e.RepositoryEcosystem(class, upstreamURL)
+		return e.RepositoryEcosystem(class, upstreamURL, document)
 	}
-	return e.Ecosystem
+	return e.Ecosystem, false
 }
 
 // NewRegistry returns an empty registry.

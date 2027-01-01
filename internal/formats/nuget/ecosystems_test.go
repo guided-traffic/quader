@@ -32,10 +32,10 @@ func TestR_NUGET_051_TheEcosystemOfARepository(t *testing.T) {
 		{"a remote of another feed", formats.Remote, "https://feed.example.com/v3/index.json", "NuGet"},
 		{"a local repository", formats.Local, "", "NuGet"},
 	} {
-		if got := f.RepositoryEcosystem(c.class, c.url); got != c.want {
+		if got, _ := f.RepositoryEcosystem(c.class, c.url, nil); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
-		if got := entry.EcosystemOf(c.class, c.url); got != c.want {
+		if got, _ := entry.EcosystemOf(c.class, c.url, nil); got != c.want {
 			t.Errorf("%s in the catalog: %q, want %q", c.name, got, c.want)
 		}
 	}

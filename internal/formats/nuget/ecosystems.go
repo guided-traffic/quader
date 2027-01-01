@@ -18,11 +18,11 @@ func (*Format) Ecosystems() []string { return []string{vulnEcosystem} }
 
 // RepositoryEcosystem implements [formats.RepositoryEcosystems]: a remote whose upstream is on www.powershellgallery.com or
 // community.chocolatey.org is in none, every other repository in NuGet.
-func (*Format) RepositoryEcosystem(class formats.Class, upstreamURL string) string {
+func (*Format) RepositoryEcosystem(class formats.Class, upstreamURL string, _ []byte) (ecosystem string, named bool) {
 	if class == formats.Remote && galleryUpstream(upstreamURL) {
-		return ""
+		return "", false
 	}
-	return vulnEcosystem
+	return vulnEcosystem, false
 }
 
 // galleryUpstream reports whether a remote's upstream URL is on a host of the two galleries whose packages no OSV ecosystem names.

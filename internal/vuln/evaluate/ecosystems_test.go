@@ -1,6 +1,7 @@
 package evaluate
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/meta"
@@ -12,12 +13,17 @@ import (
 type noRunner struct{ meta.Runner }
 
 // TestR_VULN_009_AFormatOfSeveralEcosystemsMatchesEachRepositoryInTheOneOfItsUpstream (ADR-714, formats/rpm.md R-RPM-027): a format
-// whose ecosystems each match the repositories of one upstream host gives a repository the ecosystem its upstream names, none to a
-// repository no ecosystem names, and is covered while one of its ecosystems is imported; a format of one ecosystem keeps it for every
-// repository.
+// whose ecosystems each match the repositories of one upstream host, or of a setting, gives a repository the ecosystem these name, none to
+// a repository no ecosystem names, and is covered while one of its ecosystems is imported; a format of one ecosystem keeps it for every
+// repository. A repository whose settings name its ecosystem is matched whatever its host, unless it matches never (Q-RPM-85340).
 func TestR_VULN_009_AFormatOfSeveralEcosystemsMatchesEachRepositoryInTheOneOfItsUpstream(t *testing.T) {
-	host := func(h string) func(repository.Class, string) bool {
-		return func(c repository.Class, u string) bool { return c == repository.Remote && hostOf(u) == h }
+	host := func(h string) func(repository.Class, string, []byte) (bool, bool) {
+		return func(c repository.Class, u string, document []byte) (matched, named bool) {
+			if strings.Contains(string(document), `"distribution"`) {
+				return h == "dl.rockylinux.org", true
+			}
+			return c == repository.Remote && hostOf(u) == h, false
+		}
 	}
 	s, err := New(Options{
 		Runner: noRunner{}, Repos: fakeRepos{}, Enabled: true, Imports: vuln.ImportsOf([]string{"AlmaLinux", "npm"}, false),
@@ -43,22 +49,30 @@ func TestR_VULN_009_AFormatOfSeveralEcosystemsMatchesEachRepositoryInTheOneOfIts
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
-		format string
-		class  repository.Class
-		url    string
-		want   string
+		format  string
+		class   repository.Class
+		url     string
+		setting string
+		want    string
 	}{
-		{"rpm", repository.Remote, "https://dl.rockylinux.org/pub/rocky/", "Rocky Linux"},
-		{"rpm", repository.Remote, "https://repo.almalinux.org/almalinux/", "AlmaLinux"},
-		{"rpm", repository.Remote, "https://dl.fedoraproject.org/pub/epel/", ""},
-		{"rpm", repository.Local, "", ""},
-		{"npm", repository.Local, "", "npm"},
-		{"npm", repository.Remote, "https://mirror.internal/", "npm"},
-		{"generic", repository.Local, "", ""},
+		{"rpm", repository.Remote, "https://dl.rockylinux.org/pub/rocky/", "", "Rocky Linux"},
+		{"rpm", repository.Remote, "https://repo.almalinux.org/almalinux/", "", "AlmaLinux"},
+		{"rpm", repository.Remote, "https://dl.fedoraproject.org/pub/epel/", "", ""},
+		{"rpm", repository.Local, "", "", ""},
+		{"rpm", repository.Local, "", "rocky", "Rocky Linux"},
+		{"rpm", repository.Remote, "https://mirror.internal/rocky/", "rocky", "Rocky Linux"},
+		{"npm", repository.Local, "", "", "npm"},
+		{"npm", repository.Remote, "https://mirror.internal/", "rocky", "npm"},
+		{"generic", repository.Local, "", "", ""},
 	} {
-		e, ok := s.ecosystemFor(c.format, c.class, c.url)
-		if e.Name != c.want || ok != (c.want != "") {
-			t.Errorf("ecosystemFor(%s, %s, %s) = %q, %v; want %q", c.format, c.class, c.url, e.Name, ok, c.want)
+		config := `{"remote":{"url":"` + c.url + `"}}`
+		if c.setting != "" {
+			config = `{"remote":{"url":"` + c.url + `"},"rpm":{"distribution":"` + c.setting + `"}}`
+		}
+		row := store.RepoInputs{Format: c.format, Class: string(c.class), Config: config}
+		e, named, ok := s.ecosystemFor(row)
+		if e.Name != c.want || ok != (c.want != "") || named != (c.setting != "" && c.format == "rpm") {
+			t.Errorf("ecosystemFor(%s, %s, %s) = %q, %v, %v; want %q", c.format, c.class, config, e.Name, named, ok, c.want)
 		}
 	}
 	if !s.perRepository("rpm") || s.perRepository("npm") {
@@ -76,6 +90,21 @@ func TestR_VULN_009_AFormatOfSeveralEcosystemsMatchesEachRepositoryInTheOneOfIts
 	row.Config = `{"remote":{"url":"https://mirror.example/rocky/"}}`
 	if _, _, ok, err := s.viewOfInputs(row, true); err != nil || ok {
 		t.Errorf("a remote of another host is evaluated: %v, %v", ok, err)
+	}
+	for _, c := range []struct {
+		class, vulnerabilities string
+		want                   Scope
+	}{
+		{"remote", "", ScopeMatched},
+		{"local", "", ScopeMatched},
+		{"remote", `,"vulnerabilities":{"enabled":true,"matchPublicAdvisories":"never"}`, ScopeNotCovered},
+		{"local", `,"vulnerabilities":{"enabled":true,"matchPublicAdvisories":"never"}`, ScopeInternal},
+	} {
+		row.Class, row.Config = c.class, `{"remote":{"url":"https://mirror.example/rocky/"},"rpm":{"distribution":"rocky"}`+c.vulnerabilities+`}`
+		rv, _, ok, err := s.viewOfInputs(row, true)
+		if sc, decided := repositoryScope(nil, rv); err != nil || !ok || !decided || sc != c.want {
+			t.Errorf("%s, %s: scope %v, decided %v, %v, %v; want %v", c.class, row.Config, sc, decided, ok, err, c.want)
+		}
 	}
 }
 

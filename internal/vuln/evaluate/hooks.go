@@ -137,7 +137,7 @@ type JobEnqueuer interface {
 }
 
 // RepositoryHook is the repository.Hooks of the scanning: a change of a repository's scanning inputs (vulnerabilities.enabled,
-// matchPublicAdvisories, the upstream URL) enqueues a vuln-rescan of the repository in the same transaction (R-VULN-002).
+// matchPublicAdvisories, the upstream URL, the distribution an RPM repository names) enqueues a vuln-rescan of the repository in the same transaction (R-VULN-002).
 // blockMalicious and onMissingData act without a job.
 type RepositoryHook struct{ jobs JobEnqueuer }
 
@@ -148,13 +148,13 @@ func NewRepositoryHook(q JobEnqueuer) *RepositoryHook { return &RepositoryHook{j
 
 // OnUpdated implements [repository.Hooks].
 func (h *RepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository.Caller, before, after repository.Repository) error {
-	// A repository that left the scanning by its upstream (an RPM remote moved to a host no ecosystem matches, ADR-714) is rescanned too,
+	// A repository that left the scanning by its upstream or its settings (an RPM remote moved to a host no ecosystem matches, ADR-714) is rescanned too,
 	// so that its findings resolve.
 	if h.jobs == nil || after.VulnerabilityEcosystem() == "" && before.VulnerabilityEcosystem() == "" {
 		return nil
 	}
 	b, a := before.VulnerabilitySettings(), after.VulnerabilitySettings()
-	if !b.RescanInputsDiffer(a) && upstreamOf(before) == upstreamOf(after) {
+	if !b.RescanInputsDiffer(a) && upstreamOf(before) == upstreamOf(after) && before.VulnerabilityEcosystem() == after.VulnerabilityEcosystem() {
 		return nil
 	}
 	id, ok := repoID(after)

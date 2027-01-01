@@ -50,7 +50,7 @@ func (s *Service) ImageScope(ctx context.Context, tx meta.Tx, repoID int64) (boo
 	if err != nil || !found || row.Lifecycle != string(repository.Active) || repository.Class(row.Class) == repository.Virtual {
 		return false, err
 	}
-	v, err := viewOfRow(row, Ecosystem{Name: advisory.EcosystemOCI})
+	v, err := viewOfRow(row, Ecosystem{Name: advisory.EcosystemOCI}, false)
 	if err != nil {
 		return false, err
 	}
@@ -78,7 +78,7 @@ func (s *Service) ApplyImage(ctx context.Context, tx meta.Tx, in ImageApply) err
 	// The detection is recorded in this transaction (the image's check and its operating system), whether or not a finding changes.
 	s.changed(tx, in.RepoID)
 	eco := Ecosystem{Name: advisory.EcosystemOCI}
-	rv, err := viewOfRow(row, eco)
+	rv, err := viewOfRow(row, eco, false)
 	if err != nil {
 		return err
 	}

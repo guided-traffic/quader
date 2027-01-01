@@ -29,6 +29,8 @@ export interface SettingSchema {
   readonly 'x-quader-enum-classes'?: Readonly<Record<string, readonly string[]>>;
   /** The label of each value of `enum`, keyed by the value as text (R-UI-088); a value without one is shown as it is written. */
   readonly 'x-quader-enum-titles'?: Readonly<Record<string, string>>;
+  /** What the server takes for a member a remote leaves unset, by the host of its upstream (rpm.distribution, Q-RPM-85340). */
+  readonly 'x-quader-host-defaults'?: Readonly<Record<string, unknown>>;
 }
 
 interface NodeBase {
@@ -330,6 +332,29 @@ export function withPresetDefaults(schema: SettingSchema | null | undefined, val
     if (s) properties[name] = { ...s, default: value };
   }
   return { ...schema, properties };
+}
+
+/** The host of a URL in lower case, without its port; null for no URL. */
+function hostOf(url: string | null | undefined): string | null {
+  return url && URL.canParse(url) ? new URL(url).hostname.toLowerCase() : null;
+}
+
+/**
+ * The schema of a remote of `url` with what its host decides as the default of a member (`x-quader-host-defaults`): the field shows it and
+ * it stays unwritten while it stands (R-UI-084). The choice of none goes, since unset means the host's. Another host answers the schema.
+ */
+export function withHostDefaults(schema: SettingSchema | null | undefined, url: string | null | undefined): SettingSchema | null | undefined {
+  const host = hostOf(url);
+  if (!isSchema(schema) || host === null) return schema;
+  const properties = { ...(schema.properties ?? {}) };
+  let named = false;
+  for (const [name, s] of Object.entries(properties)) {
+    const value = s['x-quader-host-defaults']?.[host];
+    if (value === undefined) continue;
+    named = true;
+    properties[name] = { ...s, default: value, ...(s.enum ? { enum: s.enum.filter((o) => o !== null) } : {}) };
+  }
+  return named ? { ...schema, properties } : schema;
 }
 
 /**

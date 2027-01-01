@@ -94,7 +94,7 @@ func settingsSchemaEqualsOpenAPI(t *testing.T, format, schema string) {
 	t.Helper()
 	type property struct {
 		Type       any                 `json:"type" yaml:"type"`
-		Enum       []string            `json:"enum" yaml:"enum"`
+		Enum       []any               `json:"enum" yaml:"enum"`
 		Default    any                 `json:"default" yaml:"default"`
 		Pattern    string              `json:"pattern" yaml:"pattern"`
 		ReadOnly   bool                `json:"readOnly" yaml:"readOnly"`

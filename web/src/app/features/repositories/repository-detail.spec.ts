@@ -489,6 +489,23 @@ describe('Repository edit form', () => {
     expect((npm.get(RepositoriesApi) as FakeRepositoriesApi).upstreamSignatureCalls).toEqual([]);
   });
 
+  it('R-RPM-027 the settings of an RPM remote show the distribution its host names, a stored one before it, and none for a mirror', async () => {
+    const shown = async (url: string, distribution: string | null) => {
+      const r = await open((fake) => {
+        fake.formatsResult = [GENERIC_FORMAT, RPM_FORMAT];
+        fake.repositories.push({
+          key: 'el', project: 'web', class: 'remote', format: 'rpm', description: 'A remote', remote: { url }, rpm: { distribution },
+        } as never);
+      }, 'el');
+      const field = r.root.querySelector<HTMLSelectElement>('#f-rpm-distribution')!;
+      return field.options[field.selectedIndex]?.textContent?.trim();
+    };
+    expect(await shown('https://dl.rockylinux.org/pub/rocky/', null)).toBe('Rocky Linux');
+    expect(await shown('https://dl.rockylinux.org/pub/rocky/', 'alma')).toBe('AlmaLinux');
+    expect(await shown('https://mirror.example.com/rocky/', null)).toBe('None');
+    expect(await shown('https://mirror.example.com/rocky/', 'rocky')).toBe('Rocky Linux');
+  });
+
   it('R-REPO-044 the image gate of an OCI remote holds Keep a copy with its reason; the same gate of a package format does not', async () => {
     const remote = (key: string, format: string, onMissingData: 'block' | 'allow') => (fake: FakeRepositoriesApi) => {
       fake.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, OCI_FORMAT];

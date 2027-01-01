@@ -145,9 +145,9 @@ func TestR_VULN_021_ARepositoryNoneOfWhoseVersionsIsMatchedIsNotCovered(t *testi
 	places := func(format string, list []string) (out []store.RPMPackage) {
 		for _, s := range list {
 			if format == "rpm" {
-				out = append(out, store.RPMPackage{EVR: "0-0" + s, Path: "os/Packages", Upstream: "https://dl.rockylinux.org/pub/rocky/"})
+				out = append(out, store.RPMPackage{EVR: "0-0" + s, Path: "os/Packages", Upstream: "https://dl.rockylinux.org/pub/rocky/", Ecosystem: "Rocky Linux"})
 			} else {
-				out = append(out, store.RPMPackage{EVR: "0-0", Path: s, Upstream: "https://downloadcontentcdn.opensuse.org/"})
+				out = append(out, store.RPMPackage{EVR: "0-0", Path: s, Upstream: "https://downloadcontentcdn.opensuse.org/", Ecosystem: "openSUSE"})
 			}
 		}
 		return out

@@ -34,10 +34,10 @@ func TestR_VULN_039_AnRPMVersionWaitsForDataThatIsNotComplete(t *testing.T) {
 		at   store.RPMPackage
 		want vuln.CheckState
 	}{
-		{store.RPMPackage{EVR: "1.0-1.el7", Upstream: rocky}, vuln.CheckNoAdvisoryData},
-		{store.RPMPackage{EVR: "1.0-1", Upstream: rocky}, vuln.CheckNoRelease},
-		{store.RPMPackage{EVR: "1.0-1.1", Path: "distribution/leap/42.3/repo/oss/x86_64", Upstream: opensuse}, vuln.CheckNoAdvisoryData},
-		{store.RPMPackage{EVR: "1.0-1.1", Path: "repositories/devel/leap/15.6/x86_64", Upstream: opensuse}, vuln.CheckNoRelease},
+		{store.RPMPackage{EVR: "1.0-1.el7", Upstream: rocky, Ecosystem: "Rocky Linux"}, vuln.CheckNoAdvisoryData},
+		{store.RPMPackage{EVR: "1.0-1", Upstream: rocky, Ecosystem: "Rocky Linux"}, vuln.CheckNoRelease},
+		{store.RPMPackage{EVR: "1.0-1.1", Path: "distribution/leap/42.3/repo/oss/x86_64", Upstream: opensuse, Ecosystem: "openSUSE"}, vuln.CheckNoAdvisoryData},
+		{store.RPMPackage{EVR: "1.0-1.1", Path: "repositories/devel/leap/15.6/x86_64", Upstream: opensuse, Ecosystem: "openSUSE"}, vuln.CheckNoRelease},
 	} {
 		for _, data := range []map[string]DataInfo{nil, {"Rocky Linux": {}, "openSUSE": {}}, {"Debian": {Complete: true}}} {
 			has, err := (&Service{}).rpmReleases(t.Context(), data, slices.Values([][]store.RPMPackage{{tc.at}}))

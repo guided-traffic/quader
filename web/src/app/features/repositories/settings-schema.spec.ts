@@ -1,5 +1,5 @@
 import { clearTranslations, loadTranslations } from '@angular/localize';
-import { DEB_SETTINGS_SCHEMA, NPM_SETTINGS_SCHEMA, RICH_SETTINGS_SCHEMA } from '../../api/testing/fakes-catalog';
+import { DEB_SETTINGS_SCHEMA, NPM_SETTINGS_SCHEMA, RICH_SETTINGS_SCHEMA, RPM_FORMAT } from '../../api/testing/fakes-catalog';
 import { germanTranslations } from '../../testing/german';
 import {
   SettingSchema,
@@ -12,6 +12,7 @@ import {
   targetOf,
   valueAt,
   widthOf,
+  withHostDefaults,
   withValue,
 } from './settings-schema';
 
@@ -265,5 +266,19 @@ describe('Settings schema model', () => {
     expect(
       pruneDefaults(DEB_SETTINGS_SCHEMA as SettingSchema, { mirror: { components: ['main'], suites: ['stable'] } }),
     ).toEqual({ mirror: { suites: ['stable'] } });
+  });
+
+  it('R-RPM-027 a remote of a host that names its distribution has it as the default, without the choice of none; another address offers none', () => {
+    const schema = RPM_FORMAT.settingsSchema as SettingSchema;
+    const field = (url: string | null) => settingNodes(withHostDefaults(schema, url), 'remote', 'rpm').find((n) => n.name === 'distribution');
+    expect(field('https://DL.rockylinux.org/vault/rocky/')).toMatchObject({ kind: 'choice', fallback: 'rocky', options: ['rocky', 'alma', 'opensuse'] });
+    for (const url of ['https://mirror.example/rocky/', 'https://', '', null]) {
+      expect(withHostDefaults(schema, url)).toBe(schema);
+      expect(field(url)).toMatchObject({ fallback: null, options: ['rocky', 'alma', 'opensuse', null] });
+    }
+    const rocky = withHostDefaults(schema, 'https://dl.rockylinux.org/pub/rocky/');
+    expect(pruneDefaults(rocky, { distribution: 'rocky' })).toEqual({});
+    expect(pruneDefaults(rocky, { distribution: 'alma' })).toEqual({ distribution: 'alma' });
+    expect(withHostDefaults(null, 'https://dl.rockylinux.org/')).toBeNull();
   });
 });

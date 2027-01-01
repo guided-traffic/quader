@@ -125,8 +125,10 @@ import (
 // Version 45 is the upstream test at a place a person names (formats/debian.md Q-DEB-76160): catalog.Facts.ProbeBelow, a template with one
 // place holder, replaces ProbeInFolders, and catalog.Facts.ProbeSignedFile names the file with its signature within that the test asks where
 // the probe's file is missing.
+// Version 46 is the ecosystem a repository's settings name (formats/rpm.md Q-RPM-85340): RepositoryEcosystems.RepositoryEcosystem reads the
+// repository's stored document and says whether its settings name the ecosystem.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 45
+const ContractVersion = 46
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

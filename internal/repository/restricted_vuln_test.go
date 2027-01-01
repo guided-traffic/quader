@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"cmp"
 	"slices"
 	"testing"
 
@@ -48,5 +49,54 @@ func TestR_VULN_002_AnOwnerDoesNotWeakenTheScanning(t *testing.T) {
 				t.Fatalf("code of %v", err)
 			}
 		})
+	}
+}
+
+// TestR_RPM_027_AnOwnerDoesNotTakeARepositoryOutOfItsDistributionsAdvisories (Q-RPM-85340): a write of rpm.distribution after which the
+// repository is matched against other advisories, or against none, lifts blocks as the scanning switched off does: the role Owner alone
+// does not make it, the event says block: lifted, and a session is asked for a recent sign-in. Naming a distribution asks nothing.
+func TestR_RPM_027_AnOwnerDoesNotTakeARepositoryOutOfItsDistributionsAdvisories(t *testing.T) {
+	const rocky, mirror = "https://dl.rockylinux.org/pub/rocky/", "https://mirror.example/rocky/"
+	doc := func(class Class, url, distribution string) *Document {
+		d := &Document{Class: class, Format: rpmFormat, Settings: Settings{RPM: []byte(`{"distribution":null}`)}}
+		if distribution != "" {
+			d.RPM = []byte(`{"distribution":"` + distribution + `"}`)
+		}
+		if url != "" {
+			d.Remote = []byte(`{"url":"` + url + `"}`)
+		}
+		return d
+	}
+	for _, c := range []struct {
+		name     string
+		class    Class
+		url      string
+		cur, nd  string
+		moved    string // the address of the new document, "" for the same
+		weakened bool
+	}{
+		{"a local repository names one", Local, "", "", "rocky", "", false},
+		{"a local repository names none any more", Local, "", "rocky", "", "", true},
+		{"a local repository names another", Local, "", "rocky", "alma", "", true},
+		{"a mirror names one", Remote, mirror, "", "rocky", "", false},
+		{"a mirror names none any more", Remote, mirror, "rocky", "", "", true},
+		{"a remote names its host's", Remote, rocky, "", "rocky", "", false},
+		{"a remote names another than its host's", Remote, rocky, "", "alma", "", true},
+		{"a remote goes back to its host's", Remote, rocky, "alma", "", "", true},
+		{"a remote leaves its host and names another", Remote, rocky, "", "alma", mirror, true},
+		{"a remote keeps its setting", Remote, mirror, "rocky", "rocky", "", false},
+	} {
+		cur, nd := doc(c.class, c.url, c.cur), doc(c.class, cmp.Or(c.moved, c.url), c.nd)
+		err := restrictedVulnerabilities(Caller{Restricted: true}, cur, nd)
+		if e, _ := errs.As(err); (err != nil) != c.weakened || err != nil && (e == nil || e.Code != errs.CodeVulnerabilityWeakeningRefused) {
+			t.Errorf("%s: an owner: %v, want refused %v", c.name, err, c.weakened)
+		}
+		if err := restrictedVulnerabilities(Caller{Restricted: true, MayWeakenVulnerabilities: true}, cur, nd); err != nil {
+			t.Errorf("%s: the triage capability: %v", c.name, err)
+		}
+		d := updateDetails(Repository{Class: c.class, Format: rpmFormat}, nil, cur, nd)
+		if slices.Contains(d.Weakened, "rpm.distribution") != c.weakened || (d.Block == "lifted") != c.weakened || widens(cur, nd) != c.weakened {
+			t.Errorf("%s: event %+v, widens %v, want weakened %v", c.name, d, widens(cur, nd), c.weakened)
+		}
 	}
 }

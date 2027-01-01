@@ -47,8 +47,9 @@ func TestR_VULN_015_AnApkRemoteMissIsMatchedByTheOriginAndBranchOfItsIndexRow(t 
 	f := apk.New()
 	alpine := evaluate.Ecosystem{
 		Name: apkkey.Ecosystem, Formats: []string{"apk"}, Adapter: f, Keys: evaluate.AlpineKeys,
-		Repositories: func(class repository.Class, url string) bool {
-			return f.RepositoryEcosystem(class, url) == apkkey.Ecosystem
+		Repositories: func(class repository.Class, url string, document []byte) (matched, named bool) {
+			eco, named := f.RepositoryEcosystem(class, url, document)
+			return eco == apkkey.Ecosystem, named
 		},
 	}
 	svc := e.service(evaluate.Options{

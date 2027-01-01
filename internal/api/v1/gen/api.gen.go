@@ -9265,6 +9265,30 @@ func (e RoleName) Valid() bool {
 	}
 }
 
+// Defines values for RpmSettingsDistribution.
+const (
+	RpmSettingsDistributionAlma        RpmSettingsDistribution = "alma"
+	RpmSettingsDistributionLessThannil RpmSettingsDistribution = "<nil>"
+	RpmSettingsDistributionOpensuse    RpmSettingsDistribution = "opensuse"
+	RpmSettingsDistributionRocky       RpmSettingsDistribution = "rocky"
+)
+
+// Valid indicates whether the value is a known member of the RpmSettingsDistribution enum.
+func (e RpmSettingsDistribution) Valid() bool {
+	switch e {
+	case RpmSettingsDistributionAlma:
+		return true
+	case RpmSettingsDistributionLessThannil:
+		return true
+	case RpmSettingsDistributionOpensuse:
+		return true
+	case RpmSettingsDistributionRocky:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScannerKindKind.
 const (
 	ScannerKindKindClamav    ScannerKindKind = "clamav"
@@ -22497,7 +22521,8 @@ type FormatDescriptor struct {
 	// after the format, R-REPO-004), which the create form renders and the service validates a document
 	// against (R-ARCH-008). Its properties may carry `x-quader-classes`, the classes the setting applies to;
 	// a setting of another class answers 422 with the reason `not_for_kind`. A property with an `enum` carries `x-quader-enum-titles`,
-	// the label the form shows for each value (R-UI-088). A `title` and a `description` are the texts the form shows,
+	// the label the form shows for each value (R-UI-088). A property with `x-quader-host-defaults` takes, while it is unset in a
+	// remote repository, the value of its upstream's host (formats/rpm.md R-RPM-027), which the form shows. A `title` and a `description` are the texts the form shows,
 	// in plain words; the member schemas of this document (`NpmSettings`, …) describe each setting for the API
 	// reader. `null` for a format without settings.
 	SettingsSchema *map[string]interface{} `json:"settingsSchema"`
@@ -30020,6 +30045,14 @@ type RpmSettings struct {
 	// is uploaded at this depth or below it; a path above it answers 422 `rpm_path_depth`.
 	Depth *int `json:"depth,omitempty"`
 
+	// Distribution Local and remote repositories (R-RPM-027). The distribution whose advisories the repository's packages are matched against:
+	// `rocky` (Rocky Linux), `alma` (AlmaLinux) or `opensuse`. With `null` the host of a remote's upstream decides, and a local
+	// repository and a remote of a host that names none are not matched. A distribution named here decides before the host, and the
+	// repository is matched as with `vulnerabilities.matchPublicAdvisories: always`, unless that is `never`. A change is a
+	// `vuln-rescan` of the repository; one that takes the repository out of its distribution's advisories weakens `vulnerabilities`
+	// (R-VULN-002).
+	Distribution *RpmSettingsDistribution `json:"distribution,omitempty"`
+
 	// Paths Virtual repositories (R-RPM-019). The roots of the remote members that the virtual repository
 	// serves; the roots of its local members are always served.
 	Paths *[]string `json:"paths,omitempty"`
@@ -30033,6 +30066,14 @@ type RpmSettings struct {
 	// `deb.upstreamKeys` is.
 	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
 }
+
+// RpmSettingsDistribution Local and remote repositories (R-RPM-027). The distribution whose advisories the repository's packages are matched against:
+// `rocky` (Rocky Linux), `alma` (AlmaLinux) or `opensuse`. With `null` the host of a remote's upstream decides, and a local
+// repository and a remote of a host that names none are not matched. A distribution named here decides before the host, and the
+// repository is matched as with `vulnerabilities.matchPublicAdvisories: always`, unless that is `never`. A change is a
+// `vuln-rescan` of the repository; one that takes the repository out of its distribution's advisories weakens `vulnerabilities`
+// (R-VULN-002).
+type RpmSettingsDistribution string
 
 // RpmUpstreamRefusal Why a remote repository does not take the newest metadata of an RPM root and serves the stored ones (formats/rpm.md R-RPM-017).
 // Absent while the upstream answers the stored state.

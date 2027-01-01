@@ -85,7 +85,7 @@ import {
 import { RepositoryVisibilityBlock, VisibilityChange } from './repository-visibility';
 import { DistributionMark, distributingBastions } from '../../shared/ui/distribution-mark';
 import { SETTINGS_SECTIONS, SettingsSection, rebaseForm, sectionMembers, sectionPatch, withSection } from './settings-sections';
-import { SettingSchema, controlIdOf, errorTarget, settingLabel, settingNodes } from './settings-schema';
+import { SettingSchema, controlIdOf, errorTarget, settingLabel, settingNodes, withHostDefaults } from './settings-schema';
 
 /** The member of a remote Debian or RPM repository's settings that holds its upstream keys as one armored block. */
 const UPSTREAM_KEYS = 'upstreamKeys';
@@ -819,6 +819,12 @@ export class RepositoryDetail implements HasUnsavedChanges {
     });
   }
 
+  /** The format's settings schema, with what the address in the field decides as the default of its settings (rpm.distribution). */
+  private readonly settingsSchema = computed(() => {
+    const schema = this.format()?.settingsSchema as SettingSchema | null | undefined;
+    return this.stored()?.class === 'remote' ? withHostDefaults(schema, this.form()?.upstream.url) : schema;
+  });
+
   // ---- What a virtual repository serves of its remote members (Q-UI-128540) ----
 
   private readonly remoteScope = inject(RemoteScope);
@@ -866,14 +872,14 @@ export class RepositoryDetail implements HasUnsavedChanges {
 
   protected readonly settingNodes = computed(() => {
     const repo = this.stored();
-    return repo ? settingNodes(this.format()?.settingsSchema as SettingSchema | null | undefined, repo.class, repo.format) : [];
+    return repo ? settingNodes(this.settingsSchema(), repo.class, repo.format) : [];
   });
   protected readonly formatNodes = computed(() => formatPartNodes(this.settingNodes(), 'settings'));
   protected readonly formatMirrorNodes = computed(() => formatPartNodes(this.settingNodes(), 'mirror'));
   /** The format member of the document and what of `remote` the page edits (R-UI-084: written as the merge patch's structure). */
   private readonly member = computed<FormatMemberOf>(() => ({
     name: this.stored()?.format ?? '',
-    schema: this.format()?.settingsSchema as SettingSchema | null | undefined,
+    schema: this.settingsSchema(),
     formatMirror: this.formatMirrorNodes().length > 0,
     mirrorDefaults: this.mirrorDefaults(),
     ...(this.upstreamSection()

@@ -29,11 +29,11 @@ func (*Format) Ecosystems() []string { return []string{advisorykey.Ecosystem} }
 
 // RepositoryEcosystem implements [formats.RepositoryEcosystems]: a remote of OpenWrt's hosts is in none, every other repository in Alpine,
 // where the branch of a package's path decides whether it is matched (Q-APK-65, H-4021).
-func (*Format) RepositoryEcosystem(class formats.Class, upstreamURL string) string {
+func (*Format) RepositoryEcosystem(class formats.Class, upstreamURL string, _ []byte) (ecosystem string, named bool) {
 	if class == formats.Remote {
-		return advisorykey.EcosystemOfUpstream(upstreamURL)
+		return advisorykey.EcosystemOfUpstream(upstreamURL), false
 	}
-	return advisorykey.Ecosystem
+	return advisorykey.Ecosystem, false
 }
 
 // AdvisoryName implements [formats.VulnerabilityAdapter]: an entry of the plain ecosystem names no branch, and a package is matched only

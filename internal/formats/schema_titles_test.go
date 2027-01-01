@@ -39,6 +39,8 @@ var (
 	snakeCase = regexp.MustCompile(`\b[A-Za-z0-9]+_[A-Za-z0-9_]+\b`)
 	// A word with an upper-case letter after its first lower-case ones is a member name (extraHosts, providerURL).
 	camelCase = regexp.MustCompile(`\b[a-z]+[A-Z][A-Za-z0-9]*\b`)
+	// names are spelled as their owner spells them and are no member.
+	names = []string{"openSUSE"}
 	// null is JSON's, not the user's: the form shows an empty field.
 	jsonNull = regexp.MustCompile(`(?i)\bnull\b`)
 	// The end of a sentence: a description says what the setting does and when to change it, in one or two.
@@ -72,6 +74,14 @@ func TestR_UI_088_EverySettingOfAFormatHasATitleAndPlainTexts(t *testing.T) {
 	}
 }
 
+// valueText is an enum's value as the key of its label: a value as text, null as JSON writes it.
+func valueText(v any) string {
+	if v == nil {
+		return "null"
+	}
+	return fmt.Sprint(v)
+}
+
 func checkMembers(t *testing.T, file, prefix string, properties map[string]settingSchema) {
 	t.Helper()
 	for name, member := range properties {
@@ -81,14 +91,14 @@ func checkMembers(t *testing.T, file, prefix string, properties map[string]setti
 		}
 		texts := []string{member.Title, member.Description}
 		for _, v := range member.Enum {
-			label := member.EnumTitles[fmt.Sprint(v)]
+			label := member.EnumTitles[valueText(v)]
 			if label == "" {
 				t.Errorf("%s: the value %v of %s has no label in x-quader-enum-titles", file, v, where)
 			}
 			texts = append(texts, label)
 		}
 		for value := range member.EnumTitles {
-			if !slices.ContainsFunc(member.Enum, func(v any) bool { return fmt.Sprint(v) == value }) {
+			if !slices.ContainsFunc(member.Enum, func(v any) bool { return valueText(v) == value }) {
 				t.Errorf("%s: x-quader-enum-titles of %s labels %q, which its enum does not hold", file, where, value)
 			}
 		}
@@ -133,7 +143,9 @@ func unplain(text string) []string {
 		{jsonNull, "names"},
 	} {
 		for _, m := range check.re.FindAllString(text, -1) {
-			out = append(out, check.what+" "+m)
+			if !slices.Contains(names, m) {
+				out = append(out, check.what+" "+m)
+			}
 		}
 	}
 	return out
@@ -157,6 +169,7 @@ func TestR_UI_088_APlainTextNamesNoStatusKeyCodeMemberOrNull(t *testing.T) {
 	for _, text := range []string{
 		"How long to wait for the answer, 1 to 300 seconds, written like 30s.",
 		"The largest audit request Quader accepts, 1 KiB to 10 MiB, written like 1MiB.",
+		"openSUSE",
 		"The platforms to keep, such as linux/amd64 or linux/arm64/v8.",
 		"The upstream's public signing keys, pasted as one armored OpenPGP block of up to 32 keys.",
 	} {

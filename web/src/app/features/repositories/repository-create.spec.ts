@@ -513,6 +513,27 @@ describe('The creation form of a repository', () => {
     expect((body as unknown as { rpm: unknown }).rpm).toEqual({ paths: ['10/BaseOS/x86_64/os', '10/AppStream/x86_64/os'] });
   });
 
+  it('R-RPM-027 the distribution of a remote is its host\'s in the field and unwritten; a mirror names it, and a local repository too', async () => {
+    const r = await openForm('rpm', { formats: [GENERIC_FORMAT, RPM_FORMAT] });
+    stayOnPage();
+    const field = () => $<HTMLSelectElement>(r, '#f-rpm-distribution');
+    const shown = () => field().options[field().selectedIndex]?.textContent?.trim();
+    await chooseClass(r, 'remote');
+    type($(r, '#f-remote-url'), 'https://repo.almalinux.org/almalinux/');
+    await settle(r.fixture);
+    expect(shown()).toBe('AlmaLinux');
+    expect([...field().options].map((o) => o.textContent?.trim())).toEqual(['Rocky Linux', 'AlmaLinux', 'openSUSE']);
+    type($(r, '#f-remote-url'), 'https://mirror.example.com/rocky/');
+    await settle(r.fixture);
+    expect(shown()).toBe('None');
+    await chooseClass(r, 'local');
+    expect(shown()).toBe('None');
+    type(field(), '0');
+    await settle(r.fixture);
+    await create(r);
+    expect((created(r.fake, 'rpm-local') as unknown as { rpm: unknown }).rpm).toEqual({ distribution: 'rocky' });
+  });
+
   it('R-RPM-018 R-UI-288 an upstream that signs while no keys are entered fails the stage Signature, offers its key, and Use this key puts it in the field and tests again', async () => {
     const url = 'https://download.vendor.example.com/el10/x86_64/';
     const r = await openForm('rpm', {

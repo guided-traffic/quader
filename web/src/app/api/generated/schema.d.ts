@@ -4718,8 +4718,8 @@ export interface paths {
          *     (`428` without it, `412` with `currentEtag` when stale, `*` for a deliberate blind write). Key,
          *     class and format cannot change (`422 validation_failed`, reason `fixed_value`). `PUT` never creates a repository.
          *     An Owner's replace that weakens the member `vulnerabilities`, which includes leaving out a member that sets
-         *     stricter values than the defaults, answers `403 vulnerability_weakening_refused` unless the caller also holds
-         *     `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+         *     stricter values than the defaults, or that takes an RPM repository out of the advisories its `rpm.distribution` matched it against,
+         *     answers `403 vulnerability_weakening_refused` unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
          *     A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a replace that raises a level or widens: another
          *     `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
          *     other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
@@ -4775,7 +4775,8 @@ export interface paths {
          *     required. A patch that changes nothing writes nothing: same version, no event. Key, class and
          *     format cannot change (`422 validation_failed`, reason `fixed_value`); a value equal to the stored one is ignored.
          *     An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
-         *     matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+         *     matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`), or that takes an RPM repository out of the
+         *     advisories its `rpm.distribution` matched it against, answers `403 vulnerability_weakening_refused`
          *     unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
          *     A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
          *     `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
@@ -20568,7 +20569,8 @@ export interface components {
              *     after the format, R-REPO-004), which the create form renders and the service validates a document
              *     against (R-ARCH-008). Its properties may carry `x-quader-classes`, the classes the setting applies to;
              *     a setting of another class answers 422 with the reason `not_for_kind`. A property with an `enum` carries `x-quader-enum-titles`,
-             *     the label the form shows for each value (R-UI-088). A `title` and a `description` are the texts the form shows,
+             *     the label the form shows for each value (R-UI-088). A property with `x-quader-host-defaults` takes, while it is unset in a
+             *     remote repository, the value of its upstream's host (formats/rpm.md R-RPM-027), which the form shows. A `title` and a `description` are the texts the form shows,
              *     in plain words; the member schemas of this document (`NpmSettings`, …) describe each setting for the API
              *     reader. `null` for a format without settings.
              */
@@ -30042,6 +30044,17 @@ export interface components {
              * @default 0
              */
             depth: number;
+            /**
+             * @description Local and remote repositories (R-RPM-027). The distribution whose advisories the repository's packages are matched against:
+             *     `rocky` (Rocky Linux), `alma` (AlmaLinux) or `opensuse`. With `null` the host of a remote's upstream decides, and a local
+             *     repository and a remote of a host that names none are not matched. A distribution named here decides before the host, and the
+             *     repository is matched as with `vulnerabilities.matchPublicAdvisories: always`, unless that is `never`. A change is a
+             *     `vuln-rescan` of the repository; one that takes the repository out of its distribution's advisories weakens `vulnerabilities`
+             *     (R-VULN-002).
+             * @default null
+             * @enum {string|null}
+             */
+            distribution: "rocky" | "alma" | "opensuse" | null;
             /**
              * @description Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one
              *     key file of 1 to 32 keys; with them the remote stores only metadata one of them verifies. They are checked as

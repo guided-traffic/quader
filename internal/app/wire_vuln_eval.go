@@ -58,8 +58,9 @@ func vulnEcosystems() []evaluate.Ecosystem {
 			if e == nil {
 				e = &evaluate.Ecosystem{Name: name, Adapter: adapter, Keys: vulnKeys(name)}
 				if r := caps.RepositoryEcosystems; r != nil {
-					e.Repositories = func(class repository.Class, upstreamURL string) bool {
-						return r.RepositoryEcosystem(class, upstreamURL) == name
+					e.Repositories = func(class repository.Class, upstreamURL string, document []byte) (matched, named bool) {
+						eco, named := r.RepositoryEcosystem(class, upstreamURL, document)
+						return eco == name, named
 					}
 				}
 				byName[name] = e

@@ -108,7 +108,7 @@ func TestR_APK_023_TheAdapter(t *testing.T) {
 		{formats.Remote, "https://cdn.alpinelinux.org/", "Alpine"},
 		{formats.Remote, "https://downloads.openwrt.org/", ""},
 	} {
-		if got := f.RepositoryEcosystem(c.class, c.url); got != c.want {
+		if got, named := f.RepositoryEcosystem(c.class, c.url, []byte(`{"rpm":{"distribution":"rocky"}}`)); got != c.want || named {
 			t.Errorf("RepositoryEcosystem(%s, %q) = %q, want %q", c.class, c.url, got, c.want)
 		}
 	}

@@ -7837,7 +7837,7 @@ Context: a session left open could point a remote repository at another upstream
 | Asks | Does not ask |
 |---|---|
 | another `remote.url`; an `extraHosts` pattern the stored document lacks; a stored `remote` section that does not load | a host removed; a cache time, a description, any other member |
-| a signature gate switched off or accepting more anchors; `malware.onlyChecked` off; a weaker member of `vulnerabilities` | the gates tightened |
+| a signature gate switched off or accepting more anchors; `malware.onlyChecked` off; a weaker member of `vulnerabilities`; an `rpm.distribution` that takes the repository out of the advisories it was matched against | the gates tightened |
 | a Bastion the stored document does not name; a create that names one | a Bastion taken off; a create of a remote, or with a gate left at its default |
 
 Not asked on purpose: a remote added to the members of a virtual repository, `remote.integrity` and `remote.privateAddresses`; the function is
