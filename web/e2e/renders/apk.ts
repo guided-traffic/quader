@@ -7,6 +7,7 @@ import { locale } from './paths';
 import { expectStatus, patient, tarEntry } from './seed';
 import { ui } from '../texts';
 import { settleAct } from './settle';
+import { TestResult, exchange, failedTest, passedTest, stage, testStream } from './upstream-test';
 
 /*
  * The apk packages of the renders (formats/alpine.md R-APK-013, R-APK-022). The seed uploads each package with one PUT to its directory
@@ -182,6 +183,79 @@ export async function* apkRemoteForm(page: Page): AsyncGenerator<string> {
   await page.locator('quader-upstream-settings button.preset', { hasText: 'OpenWrt' }).click();
   await expect(page.locator('#f-remote-url')).toHaveValue('https://downloads.openwrt.org/');
   yield 'openwrt';
+}
+
+/** A mirror's address that ends at a release, whose indexes stand in main and community; made up, answered in the browser. */
+const RELEASE = 'https://mirror.example.org/alpine/v3.25/';
+
+/** The connection test of an Alpine remote at `RELEASE` in one of its three outcomes (formats/alpine.md R-APK-017, Q-APK-108080). */
+function apkTest(state: 'offer' | 'named' | 'absent'): TestResult {
+  const index = 'main/x86_64/APKINDEX.tar.gz';
+  const passed = passedTest({ asked: `${RELEASE}${index}`, format: { probePath: index, contentType: 'application/octet-stream' } });
+  const found = ['main/x86_64', 'community/x86_64'];
+  const facts = (name: string, dirs: readonly string[]) => dirs.map((value) => ({ name, value }));
+  if (state === 'named') return { ...passed, stages: [...passed.stages, stage('directories', 48, {}, { facts: facts('directoryFound', found) })] };
+  const missing = stage(
+    'directories',
+    22,
+    {},
+    {
+      facts: facts('directoryMissing', ['latest-stable/main/x86_64', 'latest-stable/community/x86_64']),
+      offer: { setting: '/apk/directories', value: '', values: found, facts: [] },
+    },
+  );
+  const result = { ...passed, stages: [...passed.stages, missing] };
+  if (state === 'offer') return result;
+  const last = `${RELEASE}community/x86_64/APKINDEX.tar.gz`;
+  return failedTest(result, 'format', 'apk_directory_missing', `No package index was found below this address: ${last} answered 404.`, {
+    exchange: exchange(last, 404, { 'Content-Type': 'text/html' }, '<html><head><title>404 Not Found</title></head></html>'),
+  });
+}
+
+/**
+ * The connection test of a new Alpine remote that names no directory (formats/alpine.md R-APK-017, Q-APK-108080), answered in the browser so
+ * no upstream is asked: a mirror's test that finds the indexes in other directories than the default ones shows both and offers what it
+ * found; a holder of `repositories:write-config` puts them in the field with one press, anyone else reads the list with its reason
+ * (Q-APK-108070); a test that finds no index names the setting. Nothing is created.
+ */
+export async function* apkRemoteTest(page: Page): AsyncGenerator<string> {
+  await page.locator('main input[name="class"][value="remote"]').check();
+  await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+  // The opening section moves the mode: the press waits for it, and the address for the mirror's fields (Q-UI-2584).
+  await settleAct(page);
+  const mirror = page.locator('input[name="remote-mode"][value="mirror"]');
+  if (await mirror.isEnabled()) {
+    await mirror.check();
+    await expect(page.locator('#f-apk-mirror-directories')).toBeVisible();
+  } else {
+    await expect(page.locator('#f-apk-directories')).toHaveJSProperty('readOnly', true);
+  }
+  await page.locator('#f-remote-url').fill(RELEASE);
+  await page.locator('#f-remote-url').press('Tab');
+  const upstream = page.locator('quader-upstream-settings');
+  const test = async (state: Parameters<typeof apkTest>[0]) => {
+    await page.unroute('**/upstream-tests');
+    await page.route('**/upstream-tests', (route) => testStream(route, apkTest(state)));
+  };
+  await test('offer');
+  await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
+  await expect(upstream.locator('[data-testid="upstream-directories-offer"]')).toBeVisible();
+  await settleAct(page);
+  yield 'found-elsewhere';
+  const use = upstream.locator('[data-testid="upstream-use-offer"]');
+  if (await use.count()) {
+    await test('named');
+    await use.click();
+    await expect(page.locator('#f-apk-directories')).toHaveValue('main/x86_64\ncommunity/x86_64');
+    await settleAct(page);
+    yield 'named';
+  }
+  await test('absent');
+  await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
+  await expect(upstream.locator('[data-testid="connection-test-reason"]')).toBeVisible();
+  await settleAct(page);
+  yield 'missing';
+  await page.unroute('**/upstream-tests');
 }
 
 /**

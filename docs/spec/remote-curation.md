@@ -5922,7 +5922,7 @@ would fetch an index per level, each up to megabytes; the person has not said wh
 
 | Option | For | Against |
 |---|---|---|
-| (a) One level: the one the remote's settings name first, else the one its preset's connection test probes, else the format's default; others on demand (chosen) | One index per remote, the one a client of the preset's default reads first; the person's own choice (`deb.mirror.suites`, `apk.mirror.directories`) wins | A package of another level is not found by the first read |
+| (a) One level: the one the remote's settings name first, else the one its preset's connection test probes, else the format's default; others on demand (chosen) | One index per remote, the one a client of the preset's default reads first; the person's own choice (`deb.mirror.suites`, `apk.directories`) wins | A package of another level is not found by the first read |
 | (b) Every level the upstream lists | Finds every package | An index per level for one lookup; an RPM or apk tree lists no levels |
 | (c) Ask the person which | Exact | A question in the plain path (CLAUDE.md "simple by default") |
 
@@ -5932,7 +5932,7 @@ would fetch an index per level, each up to megabytes; the person has not said wh
 |---|---|---|
 | Debian | the first of `deb.mirror.suites`; else Debian's `stable`, its security archive's `stable-security`, Ubuntu's LTS release (`noble`, `noble-security`, the ports `noble`); an archive of no preset without mirror suites names none, as its suites are not listed. The suite's read takes `deb.mirror`'s components and architectures (by default `main`, `amd64`, with `all` and `Translation-en`) | **Read the index** of the tab at any suite, component or architecture (Q-CUR-270), a client's `apt update` |
 | RPM | the root of the preset's probe (Rocky and Alma `10/BaseOS/x86_64/os`, CentOS Stream `10-stream/BaseOS/x86_64/os`, Fedora `development/rawhide/Everything/x86_64/os`, EPEL `10/Everything/x86_64`, openSUSE `tumbleweed/repo/oss`); a URL of no preset is a root itself, the level `.` ([Q-CUR-302](#q-cur-302--a-url-of-no-preset-names-its-top-as-a-root)) | the preset's other roots, one after the other ([Q-CUR-301](#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name), [formats/rpm.md](formats/rpm.md) Q-RPM-101); **Read the index** beside a root of the tab, or of any other root by its path (Q-UI-20610); a client's `dnf makecache` |
-| apk | the first of `apk.mirror.directories`; else the directory of the preset's probe (OpenWrt `releases/25.12.6/packages/x86_64/base`), else Alpine's `latest-stable/main/x86_64` | the other directories so named, one after the other (Q-CUR-301, [formats/alpine.md](formats/alpine.md) Q-APK-77); **Read the index** beside a directory of the tab, or of any other directory by its path (Q-UI-20610); a client's `apk update` |
+| apk | the first of `apk.directories`; else the directory of the preset's probe (OpenWrt `releases/25.12.6/packages/x86_64/base`), else Alpine's `latest-stable/main/x86_64` | the other directories so named, one after the other (Q-CUR-301, [formats/alpine.md](formats/alpine.md) Q-APK-77); **Read the index** beside a directory of the tab, or of any other directory by its path (Q-UI-20610); a client's `apk update` |
 
 A lookup after a read that did not list the name says which index was read for it and that another level may list it
 (Q-UI-2391). **Applied in the spec:** R-CUR-007, R-CUR-010; the format pages of Q-CUR-297. The levels after the first: [Q-CUR-301](#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name);
@@ -5942,7 +5942,7 @@ a level the remote does not name: Q-UI-20610 of [api-and-ui.md](api-and-ui.md).
 
 Status: **Decided by the development agent on 2026-12-19** (package LOOKUP-ROOTS) — it stands until the owner objects. Built:
 `PackageInfo.UnreadIndexes` ([catalogue.go](../../internal/mirror/discover/catalogue.go)); `unreadIndexes`, `indexRoots` and `presetIndexRoots` of
-RPM ([read_index.go](../../internal/formats/rpm/read_index.go)), `unreadIndexes`, `indexDirs` and `presetIndexDirs` of apk
+RPM ([read_index.go](../../internal/formats/rpm/read_index.go)), `unreadIndexes` and `indexDirs` of apk
 ([read_index.go](../../internal/formats/apk/read_index.go)); `IndexFailureHold` and `IndexFailedError` of the queue
 ([queue.go](../../internal/remotecuration/queue/queue.go), `add` of [service.go](../../internal/remotecuration/queue/service.go)); the
 body's `again` ([remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go)). Tests:
@@ -5970,7 +5970,7 @@ Fedora rawhide (16,301,442) and EPEL 10 (4,608,607) are one root each.
 | (b) A miss names every unread level; the view starts them all | Faster for a package of a later level | Every first lookup reads every level: Alma's 18.9 MB for a package of BaseOS |
 | (c) One row reads every named level | One row | One charge hides which level was read; one failed level fails the rest |
 
-**Choice:** (a). The order is the remote's: `apk.mirror.directories`, else the preset's ([formats/rpm.md](formats/rpm.md) Q-RPM-101,
+**Choice:** (a). The order is the remote's: `apk.directories`, else the preset's ([formats/rpm.md](formats/rpm.md) Q-RPM-101,
 [formats/alpine.md](formats/alpine.md) Q-APK-77), else the format's default. A level counts as read once its index is parsed or held
 (RPM: a root the upstream does not serve counts as read until its recheck, Q-RPM-70), so a later miss names the next one and a miss
 after the last names none: the sentences of Q-CUR-287 follow. A lookup asked again later reads no level twice.
@@ -6018,7 +6018,7 @@ connection test takes both. An RPM or apk tree lists no roots or directories Qua
 | (c) The connection test refuses a URL that is no root | One meaning | A remote over a whole tree, which a client's several `baseurl`s read, could not be created |
 
 **Choice:** (a). An apk URL of no preset names Alpine's `latest-stable/main/x86_64` and `latest-stable/community/x86_64`, the paths an
-Alpine mirror has; `apk.mirror.directories` names others.
+Alpine mirror has; `apk.directories` names others.
 
 ### Q-CUR-303 · A sync is edited in the dialog that set it up
 

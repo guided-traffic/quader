@@ -635,6 +635,7 @@ formats.Probe: field Held bool
 formats.Probe: field Name string
 formats.Probe: field Version string
 formats.ProbeAnswer: alias catalog.ProbeAnswer
+formats.ProbeCandidates: method ProbePaths(string, json.RawMessage) []string
 formats.ProbeFact: alias catalog.ProbeFact
 formats.ProbeHint: alias catalog.ProbeHint
 formats.ProbeHinter: method ProbeHint(ProbeAnswer) (ProbeHint, bool)
@@ -652,6 +653,7 @@ formats.ProbeSignatureFile: method ProbeSignatureSuffix() string
 formats.ProbeStager: method ProbeStage(context.Context, string, ProbeRun) ProbeVerdict
 formats.ProbeStager: method ProbeStageBytes() int64
 formats.ProbeStager: method ProbeStages() []string
+formats.ProbeTry: alias catalog.ProbeTry
 formats.ProbeVerdict: alias catalog.ProbeVerdict
 formats.ProbeVerifier: method ProbeBodyBytes() int64
 formats.ProbeVerifier: method ProbeVerify(ProbeAnswer, json.RawMessage) ProbeVerdict
@@ -738,6 +740,7 @@ formats.RemoteCaps: field Mirror MirrorLister
 formats.RemoteCaps: field NameIndexes NameIndexer
 formats.RemoteCaps: field NameRenewals NameRenewer
 formats.RemoteCaps: field Names NameServer
+formats.RemoteCaps: field ProbeCandidates ProbeCandidates
 formats.RemoteCaps: field ProbeNames ProbeNamer
 formats.RemoteCaps: field ProbeSettings ProbePather
 formats.RemoteCaps: field Redirects RedirectNamer
@@ -1525,6 +1528,7 @@ catalog.Entry: field InPackage func(string) (string, bool)
 catalog.Entry: field Mirror bool
 catalog.Entry: field Names Names
 catalog.Entry: field ProbeFacts func(ProbeAnswer) []ProbeFact
+catalog.Entry: field ProbePaths func(string, json.RawMessage) []string
 catalog.Entry: field PropertyPrefix string
 catalog.Entry: field RepositoryEcosystem func(Class, string, []byte) (string, bool)
 catalog.Entry: field SettingsProbePath func(json.RawMessage) string
@@ -1605,6 +1609,7 @@ catalog.Facts: field WholeIndex bool
 catalog.Facts: field Wiki bool
 catalog.Facts: method BelowPath(string) bool
 catalog.Facts: method BoundPrefixes() []string
+catalog.Facts: method DefaultList(string, func(string) bool) []string
 catalog.Facts: method DefaultPreset() (UpstreamPreset, bool)
 catalog.Facts: method PresetAnonymousCeiling(string) int
 catalog.Facts: method PresetAsksContact(string) bool
@@ -1648,11 +1653,17 @@ catalog.ProbeHint: field Message string
 catalog.ProbeOffer: field Facts []ProbeFact
 catalog.ProbeOffer: field Setting string
 catalog.ProbeOffer: field Value string
+catalog.ProbeOffer: field Values []string
 catalog.ProbeRun: field Answer ProbeAnswer
 catalog.ProbeRun: field Ask func(context.Context, *neturl.URL) (ProbeAnswer, error)
 catalog.ProbeRun: field Carry any
 catalog.ProbeRun: field Fetch func(context.Context, string, io.Writer) (ProbeAnswer, error)
 catalog.ProbeRun: field Settings json.RawMessage
+catalog.ProbeRun: field Tried []ProbeTry
+catalog.ProbeRun: field Upstream string
+catalog.ProbeTry: field Path string
+catalog.ProbeTry: field Refused bool
+catalog.ProbeTry: field Status int
 catalog.ProbeVerdict: field Carry any
 catalog.ProbeVerdict: field Code string
 catalog.ProbeVerdict: field Err error
@@ -1693,6 +1704,7 @@ catalog.UpstreamPreset: field DisplayName string
 catalog.UpstreamPreset: field ExtraHosts []PresetHost
 catalog.UpstreamPreset: field ID string
 catalog.UpstreamPreset: field ProbePath string
+catalog.UpstreamPreset: field SettingDefaults json.RawMessage
 catalog.UpstreamPreset: field Settings json.RawMessage
 catalog.UpstreamPreset: field Terms *PresetTerms
 catalog.UpstreamPreset: field URL string

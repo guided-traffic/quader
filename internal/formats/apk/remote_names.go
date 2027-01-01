@@ -81,7 +81,7 @@ func (remoteAdapter) NameIndexes(ctx context.Context, h formats.Host, q formats.
 	return sets, nil
 }
 
-// checkedDirs are the directories a name's first publish is compared with: its own, then those the remote names (namedDirsOf), each once.
+// checkedDirs are the directories a name's first publish is compared with: its own, then the remote's in effect (namedDirsOf), each once.
 // An apk host reads every line of its repositories together, so the directory of a publish does not say where the upstream lists the name
 // (Q-APK-8190). ok is false for a path that is no package file's.
 func checkedDirs(q formats.NameQuery) (dirs []string, ok bool) {

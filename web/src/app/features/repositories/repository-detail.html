@@ -463,14 +463,17 @@
                   [fieldErrors]="errorsOf('mirror')"
                 />
                 @if (current.remoteMode === 'mirror' && formatMirrorNodes().length > 0) {
-                  <quader-format-settings
-                    part="mirror"
-                    [nodes]="settingNodes()"
-                    [pointer]="memberPointer()"
-                    [value]="current.formatMember"
-                    (valueChange)="setFormatMember($event)"
-                    [fieldErrors]="errorsOf('mirror')"
-                  />
+                  <!-- The format's part follows the sentence of the section: an administrator's (Q-OCI-22). -->
+                  <fieldset class="plain" [disabled]="mirrorRestricted()">
+                    <quader-format-settings
+                      part="mirror"
+                      [nodes]="settingNodes()"
+                      [pointer]="memberPointer()"
+                      [value]="current.formatMember"
+                      (valueChange)="setFormatMember($event)"
+                      [fieldErrors]="errorsOf('mirror')"
+                    />
+                  </fieldset>
                 }
               </fieldset>
               <ng-container *ngTemplateOutlet="problems; context: { $implicit: 'mirror' }" />
@@ -562,6 +565,7 @@
                   <quader-format-settings
                     [nodes]="formatFormNodes()"
                     [omit]="scopeSettings()"
+                    [locked]="lockedSettings()"
                     [pointer]="memberPointer()"
                     [value]="current.formatMember"
                     (valueChange)="setFormatMember($event)"

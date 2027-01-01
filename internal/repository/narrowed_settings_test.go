@@ -99,14 +99,23 @@ func TestR_REPO_061_ATightenedSettingIsAPartOfTheEntry(t *testing.T) {
 		{"rpm: another distribution", Remote, "rpm", `"rpm":{"distribution":"rocky"}`, `"rpm":{"distribution":"alma"}`, true},
 		{"rpm: the first key", Remote, "rpm", ``, `"rpm":{"upstreamKeys":"a key"}`, false},
 		{
-			"apk: a directory more, on a remote that is no mirror", Remote, "apk", `"apk":{"mirror":{"directories":["v3.25/main/x86_64"]}}`,
-			`"apk":{"mirror":{"directories":["v3.25/main/x86_64","v3.25/community/x86_64"]}}`, true,
+			"apk: a directory more, on a remote that is no mirror", Remote, "apk", `"apk":{"directories":["v3.25/main/x86_64"]}`,
+			`"apk":{"directories":["v3.25/main/x86_64","v3.25/community/x86_64"]}`, true,
 		},
 		{
-			"apk: a directory less, on a mirror", Remote, "apk", `"remote":{"mode":"mirror"},"apk":{"mirror":{"directories":["a/x86_64","b/x86_64"]}}`,
+			"apk: a directory less, on a mirror", Remote, "apk", `"remote":{"mode":"mirror"},"apk":{"directories":["a/x86_64","b/x86_64"]}`,
+			`"remote":{"mode":"mirror"},"apk":{"directories":["a/x86_64"]}`, true,
+		},
+		{"apk: the first directory", Remote, "apk", ``, `"apk":{"directories":["x86_64"]}`, true},
+		{
+			"apk: a directory less of those a mirror keeps whole", Remote, "apk",
+			`"remote":{"mode":"mirror"},"apk":{"mirror":{"directories":["a/x86_64","b/x86_64"]}}`,
+			`"remote":{"mode":"mirror"},"apk":{"mirror":{"directories":["a/x86_64"]}}`, false,
+		},
+		{
+			"apk: the first directory a mirror keeps whole", Remote, "apk", `"remote":{"mode":"mirror"},"apk":{"mirror":{"directories":[]}}`,
 			`"remote":{"mode":"mirror"},"apk":{"mirror":{"directories":["a/x86_64"]}}`, true,
 		},
-		{"apk: the first directory", Remote, "apk", ``, `"apk":{"mirror":{"directories":["x86_64"]}}`, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			cur, nd := docOf(t, c.class, c.format, c.before), docOf(t, c.class, c.format, c.after)
@@ -214,37 +223,60 @@ func TestR_REPO_061_ALooserRestoredSettingClosesTheRepository(t *testing.T) {
 		{"with a key", `"vsx":{"upstreamKeys":"a key"}`, entry("/vsx/upstreamKeys", `"set"`), false, false},
 		{"a pause of what is no mirror", `"remote":{"mode":"pullThrough"}`, entry("/remote/mirror/paused", `true`), false, false},
 		{
-			"apk in pull-through: the list before a directory was added", `"apk":{"mirror":{"directories":["a/x86_64"]}}`,
-			entry("/apk/mirror/directories", `["a/x86_64","b/x86_64"]`), false, true,
+			"apk in pull-through: the list before a directory was added", `"apk":{"directories":["a/x86_64"]}`,
+			entry("/apk/directories", `["a/x86_64","b/x86_64"]`), false, true,
 		},
 		{
-			"apk in pull-through: the list before a directory was taken off", `"apk":{"mirror":{"directories":["a/x86_64","b/x86_64"]}}`,
-			entry("/apk/mirror/directories", `["a/x86_64"]`), false, true,
+			"apk in pull-through: the list before a directory was taken off", `"apk":{"directories":["a/x86_64","b/x86_64"]}`,
+			entry("/apk/directories", `["a/x86_64"]`), false, true,
 		},
 		{
 			"apk, a mirror: the list before a directory was taken off",
+			`"remote":{"mode":"mirror"},"apk":{"directories":["a/x86_64","b/x86_64"]}`,
+			entry("/apk/directories", `["a/x86_64"]`), true, false,
+		},
+		{
+			"apk, a mirror: the list before a directory was added", `"remote":{"mode":"mirror"},"apk":{"directories":["a/x86_64"]}`,
+			entry("/apk/directories", `["a/x86_64","b/x86_64"]`), false, true,
+		},
+		{
+			"apk, a mirror: no list, so the default directories, before the first was set", `"remote":{"mode":"mirror"},"apk":{}`,
+			entry("/apk/directories", `["a/x86_64"]`), true, false,
+		},
+		{"apk in pull-through: no list before the first was set", `"apk":{}`, entry("/apk/directories", `["a/x86_64"]`), false, true},
+		{
+			"apk, a mirror: an emptied list is the default directories",
+			`"remote":{"mode":"mirror"},"apk":{"directories":["latest-stable/community/x86_64","latest-stable/main/x86_64"]}`,
+			entry("/apk/directories", `null`), false, false,
+		},
+		{
+			"apk, a mirror: the list before a directory was taken off its own",
 			`"remote":{"mode":"mirror"},"apk":{"mirror":{"directories":["a/x86_64","b/x86_64"]}}`,
 			entry("/apk/mirror/directories", `["a/x86_64"]`), true, false,
 		},
 		{
-			"apk, a mirror: the list before a directory was added", `"remote":{"mode":"mirror"},"apk":{"mirror":{"directories":["a/x86_64"]}}`,
-			entry("/apk/mirror/directories", `["a/x86_64","b/x86_64"]`), false, true,
+			"apk, a mirror: its own list before a directory was added", `"remote":{"mode":"mirror"},"apk":{"mirror":{"directories":["a/x86_64"]}}`,
+			entry("/apk/mirror/directories", `["a/x86_64","b/x86_64"]`), false, false,
 		},
 		{
-			"apk, a mirror: no list before the first was set", `"remote":{"mode":"mirror"},"apk":{}`,
-			entry("/apk/mirror/directories", `["a/x86_64"]`), false, true,
+			"apk, a mirror: no list of its own, so every directory, before the first was named", `"remote":{"mode":"mirror"},"apk":{}`,
+			entry("/apk/mirror/directories", `["a/x86_64"]`), true, false,
 		},
 		{
-			"apk: the list beside the old upstream", `"remote":{"url":"https://a.test/"},"apk":{"mirror":{"directories":["a/x86_64"]}}`,
+			"apk, a mirror: its own list before it was emptied", `"remote":{"mode":"mirror"},"apk":{"mirror":{"directories":["a/x86_64"]}}`,
+			entry("/apk/mirror/directories", `[]`), true, false,
+		},
+		{
+			"apk: the list beside the old upstream", `"remote":{"url":"https://a.test/"},"apk":{"directories":["a/x86_64"]}`,
 			&tightenedSettings{Values: map[string]json.RawMessage{
-				"/remote/url": json.RawMessage(`"https://b.test/"`), "/apk/mirror/directories": json.RawMessage(`["b/x86_64"]`),
+				"/remote/url": json.RawMessage(`"https://b.test/"`), "/apk/directories": json.RawMessage(`["b/x86_64"]`),
 			}}, true, true,
 		},
 		{
-			"apk: the same directories in another order", `"apk":{"mirror":{"directories":["b/x86_64","a/x86_64"]}}`,
-			entry("/apk/mirror/directories", `["a/x86_64","b/x86_64"]`), false, false,
+			"apk: the same directories in another order", `"apk":{"directories":["b/x86_64","a/x86_64"]}`,
+			entry("/apk/directories", `["a/x86_64","b/x86_64"]`), false, false,
 		},
-		{"apk: a list that does not read", `"apk":{"mirror":{"directories":["a/x86_64"]}}`, entry("/apk/mirror/directories", `"x"`), true, false},
+		{"apk: a list that does not read", `"apk":{"directories":["a/x86_64"]}`, entry("/apk/directories", `"x"`), true, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := replayOf(t, Remote, "vsx", c.restored)
@@ -260,7 +292,7 @@ func TestR_REPO_061_ALooserRestoredSettingClosesTheRepository(t *testing.T) {
 				}
 				return
 			}
-			if list := string(c.part.Values["/apk/mirror/directories"]); len(r.notes) != 1 || !strings.Contains(r.notes[0], "web/r") || !strings.Contains(r.notes[0], list) {
+			if list := string(c.part.Values["/apk/directories"]); len(r.notes) != 1 || !strings.Contains(r.notes[0], "web/r") || !strings.Contains(r.notes[0], list) {
 				t.Errorf("notes %q, want one that names web/r and %s", r.notes, list)
 			}
 		})
@@ -398,8 +430,8 @@ func TestR_REPO_061_TheLastJournaledValueOfASettingDecides(t *testing.T) {
 // as it reads, not the entry's text, in ASCII on one line, and a long one is cut. Of two journaled lists the last is reported.
 func TestR_REPO_061_AReportedSettingIsTheEntrysNote(t *testing.T) {
 	report := func(list string) *replayer {
-		r := replayOf(t, Remote, "apk", `"apk":{"mirror":{"directories":["a/x86_64"]}}`)
-		if err := r.settingsTightened(&tightenedSettings{Values: map[string]json.RawMessage{"/apk/mirror/directories": json.RawMessage(list)}}); err != nil {
+		r := replayOf(t, Remote, "apk", `"apk":{"directories":["a/x86_64"]}`)
+		if err := r.settingsTightened(&tightenedSettings{Values: map[string]json.RawMessage{"/apk/directories": json.RawMessage(list)}}); err != nil {
 			t.Fatal(err)
 		}
 		if r.touched || len(r.notes) == 0 {
@@ -423,7 +455,7 @@ func TestR_REPO_061_AReportedSettingIsTheEntrysNote(t *testing.T) {
 		}
 	}
 	for raw, want := range map[string]string{
-		"[\"a/x86_64\",\n\t\"b/x86_64\"]": list, "null": "no directories", "[]": "no directories", "[\"a\\nb\"]": `["a\nb"]`,
+		"[\"a/x86_64\",\n\t\"b/x86_64\"]": list, "null": "its default directories", "[]": "its default directories", "[\"a\\nb\"]": `["a\nb"]`,
 		"[\"a\u202eb\u009bc\"]": `["a\u202eb\u009bc"]`,
 	} {
 		if note := report(raw).notes[0]; !strings.Contains(note, " the last journaled change set: "+want+". ") || strings.ContainsAny(note, "\n\t\u202e\u009b") {
@@ -431,10 +463,10 @@ func TestR_REPO_061_AReportedSettingIsTheEntrysNote(t *testing.T) {
 		}
 	}
 	parts := []string{partSettingsTightened}
-	r := replayOf(t, Remote, "apk", `"apk":{"mirror":{"directories":["a/x86_64"]}}`)
+	r := replayOf(t, Remote, "apk", `"apk":{"directories":["a/x86_64"]}`)
 	r.ctx, r.qs = t.Context(), q.New(oldPassword{})
 	if err := r.settingsTightened(&tightenedSettings{
-		Values:      map[string]json.RawMessage{"/apk/mirror/directories": json.RawMessage(list)},
+		Values:      map[string]json.RawMessage{"/apk/directories": json.RawMessage(list)},
 		Credentials: map[string]time.Time{"password": time.UnixMicro(2)},
 	}); err != nil {
 		t.Fatal(err)
@@ -443,17 +475,17 @@ func TestR_REPO_061_AReportedSettingIsTheEntrysNote(t *testing.T) {
 	if res, err := r.finish(parts); err != nil || res.Outcome != journal.Suspended || !strings.Contains(res.Note, list) {
 		t.Errorf("closed by a credential of the entry: %+v, %v, want suspended with the note", res, err)
 	}
-	r = replayOf(t, Remote, "apk", `"disabled":true,"apk":{"mirror":{"directories":["a/x86_64"]}}`)
-	if err := r.settingsTightened(&tightenedSettings{Values: map[string]json.RawMessage{"/apk/mirror/directories": json.RawMessage(list)}}); err != nil {
+	r = replayOf(t, Remote, "apk", `"disabled":true,"apk":{"directories":["a/x86_64"]}`)
+	if err := r.settingsTightened(&tightenedSettings{Values: map[string]json.RawMessage{"/apk/directories": json.RawMessage(list)}}); err != nil {
 		t.Fatal(err)
 	}
 	if res, err := r.finish(parts); err != nil || !r.disabled || res.Outcome != journal.Skipped || !strings.Contains(res.Note, list) {
 		t.Errorf("disabled before: %+v, %v, want skipped with the note", res, err)
 	}
 	lists := []journal.Object{
-		entryOf(1, "9", tightenedValues(`"/apk/mirror/directories":["c/x86_64"]`)), entryOf(2, "9", tightenedValues(`"/apk/mirror/directories":`+list)),
+		entryOf(1, "9", tightenedValues(`"/apk/directories":["c/x86_64"]`)), entryOf(2, "9", tightenedValues(`"/apk/directories":`+list)),
 	}
-	r = replayOf(t, Remote, "apk", `"apk":{"mirror":{"directories":["a/x86_64"]}}`)
+	r = replayOf(t, Remote, "apk", `"apk":{"directories":["a/x86_64"]}`)
 	r.env.Survey = surveySettings(lists)
 	var outcomes []journal.Outcome
 	for _, r.o = range lists {

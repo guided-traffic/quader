@@ -48,7 +48,7 @@ func folderTrees() map[string]folderTree {
 				f.Bind(apkData{}, nil, nil)
 				return f
 			},
-			settings: `{"remote":{"url":"https://apk.example.org/","mode":"proxy","cache":{"notFoundTtlSeconds":%d}},"apk":{"mirror":{"directories":["v3/main/x86_64","v3/community/x86_64","v3/testing/x86_64"]}}}`,
+			settings: `{"remote":{"url":"https://apk.example.org/","mode":"proxy","cache":{"notFoundTtlSeconds":%d}},"apk":{"directories":["v3/main/x86_64","v3/community/x86_64","v3/testing/x86_64"],"mirror":{"directories":["v3/main/x86_64","v3/community/x86_64","v3/testing/x86_64"]}}}`,
 			folders:  []string{"v3/main/x86_64", "v3/community/x86_64", "v3/testing/x86_64"},
 			forms:    []string{apk.IndexV2, apk.IndexV3, apk.IndexOpenWrt},
 			serves:   apk.IndexV2,

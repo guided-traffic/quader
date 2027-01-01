@@ -85,7 +85,7 @@ import {
 import { RepositoryVisibilityBlock, VisibilityChange } from './repository-visibility';
 import { DistributionMark, distributingBastions } from '../../shared/ui/distribution-mark';
 import { SETTINGS_SECTIONS, SettingsSection, rebaseForm, sectionMembers, sectionPatch, withSection } from './settings-sections';
-import { SettingSchema, controlIdOf, errorTarget, settingLabel, settingNodes, withHostDefaults } from './settings-schema';
+import { SettingSchema, controlIdOf, errorTarget, lockedSettings, settingLabel, settingNodes, withHostDefaults, withPresetDefaults } from './settings-schema';
 
 /** The member of a remote Debian or RPM repository's settings that holds its upstream keys as one armored block. */
 const UPSTREAM_KEYS = 'upstreamKeys';
@@ -93,7 +93,7 @@ const UPSTREAM_KEYS = 'upstreamKeys';
 const UPSTREAM_KEY_LIST = 'upstreamKeyList';
 /** The settings beside the keys that need them. */
 const NEED_KEYS = ['acceptExpiredKeys', 'acceptExpiredReleases'] as const;
-import { upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
+import { presetDefaultsOf, upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { MemberChange, VirtualMembers } from './virtual-members';
 import { MemberScopeOffer } from './member-scope';
@@ -413,6 +413,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly pausing = signal(false);
   /** An Owner without the capability keeps what is stored, pauses and turns the mirror off (Q-REPO-142). */
   protected readonly mirrorRestricted = computed(() => !this.session.has('repositories:write-config'));
+  protected readonly lockedSettings = computed(() => lockedSettings(this.stored()?.format, this.mirrorRestricted()));
   /**
    * The server's defaults of `remote.mirror` (R-REPO-063), read for a remote with a mirror: the values of the fields that are not set
    * and what a save leaves unwritten. A caller the server refuses them to changes nothing and gets none.
@@ -819,10 +820,12 @@ export class RepositoryDetail implements HasUnsavedChanges {
     });
   }
 
-  /** The format's settings schema, with what the address in the field decides as the default of its settings (rpm.distribution). */
+  /** The format's settings schema, with what the address in the field decides as the default of its settings (rpm.distribution, apk.directories). */
   private readonly settingsSchema = computed(() => {
     const schema = this.format()?.settingsSchema as SettingSchema | null | undefined;
-    return this.stored()?.class === 'remote' ? withHostDefaults(schema, this.form()?.upstream.url) : schema;
+    if (this.stored()?.class !== 'remote') return schema;
+    const url = this.form()?.upstream.url ?? null;
+    return withHostDefaults(withPresetDefaults(schema, presetDefaultsOf(upstreamDefaultsOf(this.format()), url)), url);
   });
 
   // ---- What a virtual repository serves of its remote members (Q-UI-128540) ----

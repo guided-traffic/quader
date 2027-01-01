@@ -263,7 +263,7 @@ func checkDelegatedMirrorScope(v *validation, stored, next *RemoteSettings) {
 // checkDelegatedFormatMirror applies Q-OCI-22 to a project Owner's write: what a mirror of the format keeps is the format's member
 // `<format>.mirror` (oci.mirror), and it stays as stored, like remote.mirror (the format's defaults on a create), in either mode: an
 // Owner who could widen it would decide what a mirror stores, which the rule of Q-REPO-142 reserves to an administrator. cur is the
-// stored document, nil on a create.
+// stored document, nil on a create. A test of a form that is not saved stores nothing and is not held to it (remoteWriteRules).
 func checkDelegatedFormatMirror(v *validation, cur, nd *Document) {
 	var curMirror json.RawMessage
 	if cur != nil {
@@ -272,6 +272,30 @@ func checkDelegatedFormatMirror(v *validation, cur, nd *Document) {
 	if !bytes.Equal(curMirror, mirrorMemberOfFormat(nd)) {
 		v.add("/"+nd.Format+"/mirror", errs.ReasonAdminOnly,
 			"a project Owner keeps the mirror settings an administrator of Quader chose; the format's mirror member is not its to change")
+	}
+	checkDelegatedAPKDirectories(v, cur, nd)
+}
+
+// checkDelegatedAPKDirectories keeps the directories of an apk remote's tree (apk.directories) as stored in a project Owner's write, in
+// either mode: a name's first publish beside the remote is compared with them, and a mirror without a list of its own stores from them
+// (formats/alpine.md Q-APK-108070). An empty list is the list left out.
+func checkDelegatedAPKDirectories(v *validation, cur, nd *Document) {
+	if nd.Format != apkFormat || nd.Class != Remote {
+		return
+	}
+	read := func(d *Document) []string {
+		if d == nil {
+			return nil
+		}
+		var dirs []string
+		if json.Unmarshal(debMemberMap(d.APK)[apkDirectories], &dirs) != nil {
+			return nil // left out, or a value of another shape, which is the schema's finding
+		}
+		return dirs
+	}
+	if !slices.Equal(read(cur), read(nd)) {
+		v.add("/apk/"+apkDirectories, errs.ReasonAdminOnly,
+			"a project Owner keeps the directories an administrator of Quader named; only a holder of repositories:write-config changes them")
 	}
 }
 

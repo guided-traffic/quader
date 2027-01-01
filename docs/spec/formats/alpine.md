@@ -750,7 +750,7 @@ Priority: **P2** · Covers: PKG-APK-011
 
 Built (2026-12-17, packages APK-4 and APK-9): [presets.go](../../../internal/formats/apk/presets.go) and the
 leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and [openwrtkeys](../../../internal/formats/apk/openwrtkeys/openwrtkeys.go), [remote_probe.go](../../../internal/formats/apk/remote_probe.go)
-(the stage Signature), [catalogue.go](../../../internal/formats/apk/catalogue.go), [mirror.go](../../../internal/formats/apk/mirror.go).
+(the stage Signature), [probe_directories.go](../../../internal/formats/apk/probe_directories.go) (the stage Directories), [catalogue.go](../../../internal/formats/apk/catalogue.go), [mirror.go](../../../internal/formats/apk/mirror.go).
 
 - **Presets** (R-REPO-062, Q-APK-17), each carrying `apk.upstreamKeys`:
 
@@ -770,14 +770,25 @@ leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and 
   ([Q-API-601](../api-and-ui.md#q-api-601--the-test-of-an-unsaved-upstream-takes-the-formats-settings-member)); a section without keys
   reaches the stage, which says that none verifies the index. The answer, what it inflates to and what its entries decode to are charged to
   the replica's memory guard until the test ends; without room the stage fails with `server_busy`, which says nothing about the upstream (Q-REPO-69060).
+  The test reads the index of the first directory in effect that answers. Its stage `directories` names each directory as found, missing or
+  refused, the first eight and the number of the rest. Only where the remote names none and the default ones are missing does it ask for
+  `x86_64`, `main/x86_64` and `community/x86_64` below the address, and it offers those found for `apk.directories`. Nothing but the test
+  asks for a directory nobody named ([Q-APK-108080](#q-apk-108080--the-connection-test-reads-the-trees-directories-and-offers-likely-ones)). Where no directory answers, the stage
+  Format fails with `apk_directory_missing`.
 - **The probe** of a remote (R-REPO-065) is a `HEAD` of a package file.
+- **The directories of the tree** (`apk.directories`, [Q-APK-108070](#q-apk-108070--the-directories-of-the-tree-and-those-a-mirror-keeps-are-two-settings)):
+  an apk tree names no list of its directories, so the remote does: up to 64, else its preset's, else `latest-stable/main/x86_64` and
+  `latest-stable/community/x86_64`. The upstream catalogue, the check of a name's first publish (R-APK-019) and the connection test read
+  this one list. A holder of `repositories:write-config` sets it, in either mode. `apk.mirror.directories` names those a mirror keeps whole;
+  each entry is one of the tree's directories, any other answers 422. A mirror stores a name's files from the directories of its own list,
+  and from the tree's only where its own is empty.
 - **Mirror** (R-REPO-050 to R-REPO-052): an apk tree lists neither its directories nor its changes, so a mirror lists the packages of
   the indexes of the directories `apk.mirror.directories` names (method `listing`; a pass ends with the refusal of a named directory whose
   every index the upstream refuses, Q-APK-61900), or the exact names of its include patterns (method
   `names`) (Q-APK-41); a mirror of a preset's URL without include patterns and without `maxBytes` answers 422 `mirror_unbounded`
   (Alpine's `v3.25/main/x86_64` alone lists 6,118 packages).
 - **The upstream catalogue** (remote-curation.md R-CUR-007): a package is looked up by its exact name and searched by the words of its
-  name over the rows of the indexes the remote has stored and those of `apk.mirror.directories`, hint `apkIndex` (Q-APK-43). A named directory of which an
+  name over the rows of the indexes the remote has stored and those of `apk.directories`, hint `apkIndex` (Q-APK-43). A named directory of which an
   index is stored costs no request; of another it asks for the indexes in their order (Q-APK-38) until one is there. Of these a
   directory whose every index the upstream refuses is skipped where another was read, else the refusal is the answer, as for a name the read ones do not list; where the others
   are stored copies past their period, one request asks whether the upstream still serves one (Q-APK-61900). Its one
@@ -789,7 +800,7 @@ leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and 
   (`latest-stable/main/x86_64`); its run reads the directory's index as `apk update` does (`APKINDEX.tar.gz`, else `Packages.adb`, else
   `packages.adb`), verified and written into rows by the fill, charged to who starts it. A lookup a person asks that no stored index
   answers starts it on the screen (one opened from an address offers it) for the next directory the remote names whose index is not
-  stored: `apk.mirror.directories` in their order, else the preset's (Q-APK-77), else Alpine's `main` and `community` (Q-CUR-298,
+  stored: `apk.directories` in their order, else the preset's (Q-APK-77), else Alpine's `main` and `community` (Q-CUR-298,
   [Q-CUR-301](../remote-curation.md#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name)).
 
 Acceptance criteria:
@@ -799,7 +810,8 @@ Acceptance criteria:
 
 Built: `TestR_APK_017_AlpinesKeysArePinned` (`alpinekeys`), `TestR_APK_017_OpenWrtsKeysArePinned` (`openwrtkeys`),
 `TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex`, `TestR_APK_017_TheOpenWrtPresetVerifiesItsProbe` and
-`TestR_APK_017_AConnectionTestsIndexIsChargedToTheTest` (unit),
+`TestR_APK_017_AConnectionTestsIndexIsChargedToTheTest` (unit), the directories of the test in `probe_directories_test.go` (unit) and
+`TestR_APK_017_TheConnectionTestReadsTheTreesDirectories` (`apkremote`),
 `TestR_APK_017_TheUnsavedTestCarriesTheFormatsMember` (`repository`), `TestR_REPO_024_AFormatsSignatureStageVerifiesTheWholeAnswer`
 (`proxy/upstream`), `TestR_APK_017_TheConnectionTestVerifiesTheIndexWithTheKeys` (`apkremote`); the catalogue and the plan in the kit's
 checks 22 and 28, a refused directory in `TestR_APK_017_ARefusedDirectoryIsSkippedBesideAReadOne` (unit), beside stale copies
@@ -913,7 +925,7 @@ Built (2026-12-17, package APK-5): `serveVirtualPackage` of [virtual.go](../../.
 - **Uploads** go to the deploy target (R-REPO-021), as R-APK-013. A name's first version is checked against the remote members
   (R-REPO-048): an apk tree has no document per package, so the check reads what a remote member stored of the name, the rows of its stored
   indexes of every directory and its stored packages (Q-APK-50). At a name's first publish the member has to have read the upload's own
-  directory and the directories it names, whichever directory the upload goes to: `apk.mirror.directories`, else its preset's, else
+  directory and the directories it names, whichever directory the upload goes to: `apk.directories`, else its preset's, else
   `latest-stable/main/x86_64` and `latest-stable/community/x86_64`, the list of the upstream catalogue (R-APK-017, Q-APK-77). A
   configuration change has the same directories read for each name the local member holds, from its first file
   ([Q-REPO-8360](../repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)). For each of
@@ -1978,8 +1990,8 @@ Context: an apk tree lists neither its directories nor its changes; include patt
 | (b) Only `names`: the exact names of the include patterns | No setting | A mirror of `main/x86_64` would list 6,118 names by hand |
 | (c) Crawl the tree for directories | No setting | A tree has no listing; Alpine's CDN answers none |
 
-**Choice:** (a). A name's first publish beside the remote is compared with the same directories (Q-APK-8190). What counts as a
-directory: Q-APK-8260. **Applied in the spec:** R-APK-017.
+**Choice:** (a). The lookup and the comparison of a name's first publish read a list of their own, `apk.directories`
+(Q-APK-108070), of which each of these directories is one. What counts as a directory: Q-APK-8260. **Applied in the spec:** R-APK-017.
 
 ### Q-APK-42 · An index that does not parse answers `upstream_error`
 
@@ -2002,7 +2014,7 @@ An apk upstream has no search and no package documents.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Lookup and search over the rows of the stored indexes and those of `apk.mirror.directories`, hint `apkIndex`, no levels (chosen) | No request the upstream does not answer anyway; the words of a name find a package | Finds only what a client or the mirror made the remote read |
+| (a) Lookup and search over the rows of the stored indexes and those of `apk.directories`, hint `apkIndex`, no levels (chosen) | No request the upstream does not answer anyway; the words of a name find a package | Finds only what a client or the mirror made the remote read |
 | (b) Levels of directories, read on demand | Browsable | A tree lists no directories (Q-APK-41) |
 
 **Choice:** (a). **Applied in the spec:** R-APK-017. Its "no levels" is revised by Q-APK-77.
@@ -2363,7 +2375,7 @@ the decision point, so the versions dimension costs nothing more than the cut al
 ### Q-APK-77 · The catalogue lists directories as its levels
 
 Status: **Decided by the development agent** on 2026-12-19 (package LOOKUP-ROOTS) — selected from the options below; it stands until the
-owner objects. Revises Q-APK-43's "no levels". Built: `presetIndexDirs`, `namedDirs` and `indexDirs` of
+owner objects. Revises Q-APK-43's "no levels". Built: `openwrtDirs` of [presets.go](../../../internal/formats/apk/presets.go), `namedDirs` and `indexDirs` of
 [read_index.go](../../../internal/formats/apk/read_index.go), `Children` of [catalogue.go](../../../internal/formats/apk/catalogue.go),
 the query `ApkRemoteDirs`. Test: `TestR_CUR_007_AnApkMissNamesTheNextDirectoryNotRead`.
 
@@ -2372,7 +2384,7 @@ the other ([Q-CUR-301](../remote-curation.md#q-cur-301--a-lookup-reads-the-remot
 
 | Option | For | Against |
 |---|---|---|
-| (a) The directories the remote names (`apk.mirror.directories`, else the preset's: Alpine `latest-stable/{main,community}/x86_64`; OpenWrt 25.12.6's feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `x86_64` and the target's `x86/64/packages`), then those it stored an index of (chosen) | Every directory listed is one Quader can read; each preset's measured to answer its index (sizes in Q-CUR-301) | Another branch or architecture is listed only once stored |
+| (a) The directories the remote names (`apk.directories`, else the preset's: Alpine `latest-stable/{main,community}/x86_64`; OpenWrt 25.12.6's feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `x86_64` and the target's `x86/64/packages`), then those it stored an index of (chosen) | Every directory listed is one Quader can read; each preset's measured to answer its index (sizes in Q-CUR-301) | Another branch or architecture is listed only once stored |
 | (b) No levels, as Q-APK-43 | Nothing to build | A package of `community` is found only after a client's `apk update` |
 
 **Choice:** (a). A directory opened lists its packages from the stored rows. A name's first publish beside the remote is compared with the
@@ -2759,7 +2771,7 @@ reads every line of its repositories together, so the directory of an upload say
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The upstream is asked for the upload's own directory and for each the remote names of which it stores no index; then the rows of every stored index decide (chosen)** | What is compared is the remote's own list, with a default for both presets; the administrator gives another with `apk.mirror.directories` | The first upload beside a new remote waits once for the named lists, about 3 MB for Alpine's two; a list given for a mirror replaces the default directories for the comparison too, so a remote that names `v3.25/main/x86_64` alone is not compared with `community` until it names that as well |
+| **(a) The upstream is asked for the upload's own directory and for each the remote names of which it stores no index; then the rows of every stored index decide (chosen)** | What is compared is the remote's own list, with a default for both presets; the administrator gives another with `apk.directories` | The first upload beside a new remote waits once for the named lists, about 3 MB for Alpine's two; a list replaces the default directories, so it names all that count |
 | (b) A name is first per directory | One fetch per new directory | A team's build of its own package for a further branch or architecture is refused until the name is claimed, against R-REPO-048 |
 | (c) An upload goes only into a directory the remote members have | No list of directories | A team's own directory, the main use of a local repository, needs `manage` |
 | (d) A list of architectures of Quader's own, times the branches and repositories named | Names built for one architecture alone | A multiple of (a)'s fetch at every new remote; the gain is not measured |
@@ -2789,7 +2801,7 @@ remote had stored.
 | (c) The list of named directories checks by the layout, the level keeps two segments | Smallest | The lookup names `x86_64` as the next directory to read, and the level refuses the read; the tab stays closed for a stored directory of one segment |
 
 **Choice:** (a). A directory that holds an index is one to seven names of R-APK-002, the last the architecture's; the catalogue's level, the
-list of named directories and `apk.mirror.directories` hold to that one rule. Nothing changes for a mirror, which read such an entry before.
+list of named directories, `apk.directories` and `apk.mirror.directories` hold to that one rule. Nothing changes for a mirror, which read such an entry before.
 **Applied in the spec:** R-APK-017, R-APK-019; Q-APK-41, Q-APK-77.
 
 ### Q-APK-11840 · A directory names a release only where Alpine's data has an entry of its branch
@@ -3099,7 +3111,7 @@ A directory's three indexes (Q-APK-38) are read by the rule of
 [Q-CONDA-69390](conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof), whose options
 and reasons hold here.
 **Choice:** (a) of that decision. None of the three is a form every client falls back to, so each may be absent with the proof;
-`packages.adb.asc` is no index, and its refusal stays the answer. The catalogue reads the directories of `apk.mirror.directories` as Conda's
+`packages.adb.asc` is no index, and its refusal stays the answer. The catalogue reads the directories of `apk.directories` as Conda's
 reads its subdirs: a refused one is skipped beside a read one, and beside stored copies past their period after the one request for the
 smallest of them. A name, or a version a download asks for, that the read ones do not list is answered with the refusal. A search or a
 lookup spends at most three requests of the catalogue's budget a named directory before the refusal is its answer: 192 for the 64 a remote
@@ -3222,6 +3234,61 @@ Context: a package file is looked up in the merge of its directory, which leaves
 
 **Choice:** (a). Where every member of the first merge failed, the second one is made all the same: it can hold a member the first did not.
 
+### Q-APK-108070 · The directories of the tree and those a mirror keeps are two settings
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-APKDIRSETTING-1) — selected from the options below; it stands until
+the owner objects. **Built:** `directories` of [settings.schema.json](../../../internal/formats/apk/settings.schema.json), `namedDirsOf` of
+[read_index.go](../../../internal/formats/apk/read_index.go), `MirrorPlan` of [mirror.go](../../../internal/formats/apk/mirror.go),
+`validateAPKMirror` of [validate_apk.go](../../../internal/repository/validate_apk.go), `checkDelegatedAPKDirectories` of
+[validate_mirror.go](../../../internal/repository/validate_mirror.go). Tests: `mirror_test.go`, `remote_test.go`, `catalogue_read_test.go`
+(unit, `internal/formats/apk`), `validate_apk_test.go`, `mirror_format_test.go` (unit, `internal/repository`), `apk-directories.spec.ts`
+(web unit).
+
+Context: an apk tree names no list of its directories. Quader needs one for two purposes: what it reads of the tree (the lookup, the
+comparison of a name's first publish, the connection test), and what a mirror copies whole.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One list, shown in both modes | One field | On a mirror a click that names a directory starts a copy of it; one list is looser for the mirror where it is longer and stricter for the check |
+| **(b) Two settings: `apk.directories`, the tree's, and `apk.mirror.directories`, those a mirror keeps whole (chosen)** | One meaning per field, per rule of a restore ([Q-REPO-8300](../repositories-and-proxy.md#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)), per sentence of the manual | A mirror of a directory outside the defaults names it twice |
+
+**Choice:** (b). In effect is the stored list, else the preset's, else the schema's default. A preset names its list as `settingDefaults` of
+`GET /api/v1/formats`, which a form shows and nothing stores, so a release that moves a preset's directories moves those of its remotes. An entry of
+`apk.mirror.directories` outside the list in effect answers 422 at its pointer, also after a changed address or an emptied list. Both are
+settings of a holder of `repositories:write-config`. `UpstreamPreset.SettingDefaults` is an addition to the format contract. **Applied in
+the spec:** R-APK-017, R-APK-019; R-REPO-061.
+
+### Q-APK-108080 · The connection test reads the tree's directories and offers likely ones
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-APKDIRSETTING-1) — selected from the options below; it stands until
+the owner objects. **Built:** `ProbePaths` and `ProbeStage` of
+[probe_directories.go](../../../internal/formats/apk/probe_directories.go), `ProbeHint` of
+[probe_hint.go](../../../internal/formats/apk/probe_hint.go), `formats.ProbeCandidates` asked by
+[probe.go](../../../internal/proxy/upstream/probe.go). Tests: `probe_directories_test.go`, `probe_candidates_test.go` (unit),
+`TestR_APK_017_TheConnectionTestReadsTheTreesDirectories` (`apkremote`), `apk-directories.spec.ts` (web unit).
+
+Context: an apk tree has no file that stands at every address. An address that ends at a release or at a repository works for a client and
+has no directory of Alpine's whole tree.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The test tells, and offers nothing | No request beyond the probe | The person has to know the tree's layout |
+| **(b) The test reads the directories in effect, lists them, and offers likely ones where none is named and the defaults are missing (chosen)** | An upstream that works is reported as one | One test asks for up to eight directories, each by up to three index names |
+
+**Choice:** (b).
+
+| The remote | What the test asks for, in order, until one answers |
+|---|---|
+| names directories | the first eight, each by its three indexes |
+| names none, at a preset's address | the preset's probe |
+| names none, at another address | Alpine's two, then `x86_64`, `main/x86_64`, `community/x86_64`, each by its `APKINDEX.tar.gz` |
+
+`404`, `410` and a `403` without `Retry-After` go on to the next one; where none answers, the first answer is the test's. The one that
+answers is verified and is the only one read whole. Each request has a time of its own, so several directories fail no slow upstream that
+works. A named directory that is missing is shown and fails no test. An offer fills **Directories** by the person's click, never the mirror's list. The interface
+`ProbeCandidates` is an addition to the format contract. **Applied in the spec:** R-APK-017; [architecture.md](../architecture.md)
+R-ARCH-008; [api-and-ui.md](../api-and-ui.md) R-UI-288.
+
 ## What this does not cover
 
 ### H-5091 · The names in a v2 package's data member are not checked
@@ -3238,8 +3305,10 @@ Component: the merge of a virtual repository (R-APK-018). Subject: a directory s
 (Q-APK-1590), their sum is not: past the 256 MiB one ADB block addresses the virtual's `Packages.adb` of that directory answers
 `409 apk_directory_full`, while its `APKINDEX.tar.gz`, its packages and the members go on (Q-APK-4661). What stays: a client that reads
 `Packages.adb` gets no list of that directory until packages or a member are gone, and the publisher of the last package is not told. Live
-since APK-5. What makes it real: a virtual over several local members whose directories of one path are nearly full, or holders of `deploy`
-on them who mean harm. What would end it: a sum over the members at the upload.
+since APK-5. What makes it real: a virtual repository over at least five local members whose directories of one path are nearly full, about
+half a million packages of the size of Alpine's `community` together. Quader does not refuse an upload for the sum: an upload to one
+repository would then depend on what its neighbours hold and would tell the uploader how full repositories are that the uploader cannot
+read. What ends it: packages deleted, or a member taken out.
 
 ### H-4192 · A client cannot tell an endpoint's cut from the whole directory by its signature
 
@@ -3311,7 +3380,7 @@ that puts a local member in front of a remote one (Q-REPO-502), which compares e
 member holds of it
 ([Q-REPO-8360](../repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)):
 where a remote member's upstream lists the name only in directories other than that file's own and those the remote names
-(`apk.mirror.directories`, else its preset's, else `latest-stable/main/x86_64` and `latest-stable/community/x86_64`) and the remote has not
+(`apk.directories`, else its preset's, else `latest-stable/main/x86_64` and `latest-stable/community/x86_64`) and the remote has not
 stored such a directory's index. A remote at another address than a preset's that names no directory and whose tree has neither of those two
 is compared with the file's own directory alone. Live with APK-5. apk names no list of a tree's directories. The name is not found, and the
 publish or the change passes without the confirmation; the check runs at a name's first version in the repository (R-REPO-048), so a later
@@ -3319,10 +3388,11 @@ upload of the name is not compared, whichever directory it goes to. After a rest
 they are set again; the replay reports a list that changed since
 ([Q-REPO-8300](../repositories-and-proxy.md#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)).
 What makes it real: a name Alpine builds for another architecture than `x86_64` alone, or one of `edge/testing` or of an older branch, in a
-directory no client has read through the remote yet; or a remote of another tree than Alpine's at its root (an address that ends at a
-release or at a repository, a vendor's tree) that names no directory, before a client has read through it. A host that reads that directory
-and the local package's then gets the local package where it may have meant the upstream's. What would end it for such a remote: its
-directories named in `apk.mirror.directories`, which a holder of `repositories:write-config` sets.
+directory no client has read through the remote yet; or a remote of another tree than Alpine's at its root that was saved without naming
+its directories. The connection test says what a first upload is compared with until then, and offers `x86_64`, `main/x86_64` and
+`community/x86_64` where it finds them. A host that reads that directory and the
+local package's then gets the local package where it may have meant the upstream's. What would end it for such a remote: its directories
+named in `apk.directories`.
 
 ### H-5210 · A directory an apk remote names that cannot be settled leaves every first publish of a name undetermined
 
@@ -3341,7 +3411,7 @@ and is undetermined where they are not all answered within the check's 10 s. Wha
 `apk.upstreamKeys` verifies (a release signed with another key than the remote holds) or whose index is larger than Quader reads; an
 upstream that answers `401` for a directory, or `403` while the remote reads none of its indexes, as at an address of no preset whose tree
 has neither default directory.
-What would end it: a holder of `repositories:write-config` takes the directory out of `apk.mirror.directories`, adds its key to
+What would end it: a holder of `repositories:write-config` takes the directory out of `apk.directories`, adds its key to
 `apk.upstreamKeys`, or names the directories the tree has.
 
 ### H-5185 · A caller whose view of a virtual directory changes may keep the index of the earlier view

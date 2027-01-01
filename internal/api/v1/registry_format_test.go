@@ -39,6 +39,7 @@ type listedPreset struct {
 	ExtraHosts  []gen.UpstreamPresetHost `json:"extraHosts"`
 	Default     bool                     `json:"default"`
 	Settings    map[string]any           `json:"settings"`
+	Defaults    map[string]any           `json:"settingDefaults"`
 	Terms       *gen.UpstreamPresetTerms `json:"terms"`
 	Pace        int                      `json:"maxUpstreamRequestsPerMinute"`
 }
@@ -72,7 +73,8 @@ func listedFormats(t *testing.T) []listedFormat {
 
 // TestR_REPO_062_TheFormatListServesThePresets: GET /api/v1/formats lists oci with its four presets in their order, docker-hub
 // the default with auth.docker.io receiving the credential, and generic with none; every format serves a list; a preset's settings
-// stand beside it, Go's checksum database, and a preset without any has no member.
+// stand beside it, Go's checksum database, and a preset without any has no member. What is in effect and not stored has a member of its
+// own: the directories of OpenWrt's feeds.
 func TestR_REPO_062_TheFormatListServesThePresets(t *testing.T) {
 	byName := map[string]listedFormat{}
 	for _, f := range listedFormats(t) {
@@ -105,6 +107,12 @@ func TestR_REPO_062_TheFormatListServesThePresets(t *testing.T) {
 	}
 	if got := byName["go"].UpstreamPresets; len(got) != 1 || !reflect.DeepEqual(got[0].Settings, map[string]any{"checksumDatabase": "sum.golang.org"}) {
 		t.Errorf("go presets = %+v", got)
+	}
+	for _, p := range byName["apk"].UpstreamPresets {
+		dirs, _ := p.Defaults["directories"].([]any)
+		if p.ID == "openwrt" && len(dirs) != 7 || p.ID != "openwrt" && p.Defaults != nil {
+			t.Errorf("apk preset %s: setting defaults %v, want OpenWrt's seven feeds and no others", p.ID, p.Defaults)
+		}
 	}
 }
 

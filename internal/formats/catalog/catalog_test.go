@@ -432,6 +432,47 @@ func TestR_REPO_062_APresetsIDIsARepositoryKeyOfTheProjectUpstream(t *testing.T)
 			t.Fatalf("settings = %s", got.UpstreamPresets[0].Settings)
 		}
 	})
+	t.Run("settings in effect that are not stored are checked and kept the same way", func(t *testing.T) {
+		withDefaults := func(id, settings, defaults string) Entry {
+			e := withSettings(id, settings)
+			e.UpstreamPresets[0].SettingDefaults = []byte(defaults)
+			return e
+		}
+		mustPanic(t, NewRegistry(), withDefaults("probe-baddef", ``, `{"limit": 0}`))
+		mustPanic(t, NewRegistry(), withDefaults("probe-bothdef", `{"limit": 3}`, `{"limit": 4}`))
+		r := NewRegistry()
+		e := withDefaults("probe-def", ``, `{"limit": 4}`)
+		r.Register(e)
+		e.UpstreamPresets[0].SettingDefaults[1] = 'X'
+		if got, _ := r.Lookup("probe-def"); string(got.UpstreamPresets[0].SettingDefaults) != `{"limit": 4}` {
+			t.Fatalf("setting defaults = %s", got.UpstreamPresets[0].SettingDefaults)
+		}
+	})
+}
+
+// TestR_REPO_062_ASettingsDefaultListIsThePresetsElseTheSchemas: the list in effect for a remote that sets none is the one of the preset
+// at its address, else the schema's default, else none (formats/alpine.md Q-APK-108070). Microseconds, no data.
+func TestR_REPO_062_ASettingsDefaultListIsThePresetsElseTheSchemas(t *testing.T) {
+	f := Facts{
+		SettingsSchema: []byte(`{"properties":{"list":{"default":["s"]},"plain":{}}}`),
+		UpstreamPresets: []UpstreamPreset{
+			{URL: "https://a.example.com/"}, {URL: "https://b.example.com/", SettingDefaults: []byte(`{"list":["p","q"]}`)},
+		},
+	}
+	for _, c := range []struct {
+		member, url string
+		want        []string
+	}{
+		{"list", "https://b.example.com/", []string{"p", "q"}},
+		{"list", "https://a.example.com/", []string{"s"}},
+		{"list", "https://c.example.com/", []string{"s"}},
+		{"plain", "https://b.example.com/", nil},
+		{"none", "https://b.example.com/", nil},
+	} {
+		if got := f.DefaultList(c.member, func(preset string) bool { return preset == c.url }); !slices.Equal(got, c.want) {
+			t.Errorf("%s at %s: %q, want %q", c.member, c.url, got, c.want)
+		}
+	}
 }
 
 // withPace is p with the pace of its upstream (R-REPO-3270).

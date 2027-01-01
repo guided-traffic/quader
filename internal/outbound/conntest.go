@@ -89,10 +89,12 @@ type Stage struct {
 
 // Offer is a value a stage learned that the form tested may take for one of its settings, on a person's act (repositories-and-proxy.md
 // Q-REPO-678): Setting is the setting's JSON pointer, Value the value, Facts what the person compares before taking it. It is public
-// data the upstream published, never a secret: a value that holds one of the test's secrets is not offered.
+// data the upstream published, never a secret: a value that holds one of the test's secrets is not offered. Values are the entries for a
+// setting that is a list, beside an empty Value.
 type Offer struct {
 	Setting string
 	Value   string
+	Values  []string
 	Facts   []Fact
 }
 
@@ -259,18 +261,39 @@ func (t *ConnectionTest) Exchange() *Exchange { return t.last }
 // decides the connection's stages first; a failure there leaves this stage not reached. It reports whether the stage passed; after a
 // failure it runs nothing.
 func (t *ConnectionTest) Run(ctx context.Context, name string, bound time.Duration, fn func(ctx context.Context, s *Step) error) bool {
+	return t.run(ctx, name, bound, bound, fn)
+}
+
+// RunEach is Run for a stage that may ask one file after the other: bound is the time of each request fn sends through Client, until its
+// body is read, and whole that of the stage. A request without an answer within bound fails the stage, as it does in Run.
+func (t *ConnectionTest) RunEach(ctx context.Context, name string, bound, whole time.Duration, fn func(ctx context.Context, s *Step) error) bool {
+	if t.client != nil && (t.client.Timeout == 0 || bound < t.client.Timeout) {
+		untimed := t.client
+		timed := *untimed
+		timed.Timeout = bound
+		t.client = &timed
+		defer func() { t.client = untimed }()
+	}
+	return t.run(ctx, name, bound, whole, fn)
+}
+
+func (t *ConnectionTest) run(ctx context.Context, name string, bound, whole time.Duration, fn func(ctx context.Context, s *Step) error) bool {
 	if t.over {
 		return false
 	}
 	p := &probe{}
-	sctx, cancel := context.WithTimeout(withProbe(ctx, p), bound)
+	sctx, cancel := context.WithTimeout(withProbe(ctx, p), whole)
 	defer cancel()
 	step := &Step{}
 	begin := time.Now()
 	err := fn(sctx, step)
 	dur := time.Since(begin)
 	if err != nil && errors.Is(sctx.Err(), context.DeadlineExceeded) {
-		err = &StageError{Reason: ReasonTimeout, Detail: "no answer within " + bound.String()}
+		detail := "no answer within " + bound.String()
+		if whole > bound {
+			detail = "the requests of the stage took longer than " + whole.String() + " together"
+		}
+		err = &StageError{Reason: ReasonTimeout, Detail: detail}
 	}
 	if !t.connected {
 		used, ok := t.connection(p, err, bound)
@@ -331,7 +354,7 @@ func (t *ConnectionTest) offerOf(o *Offer) *Offer {
 	if o == nil {
 		return nil
 	}
-	parts := []string{o.Setting, o.Value}
+	parts := append([]string{o.Setting, o.Value}, o.Values...)
 	for _, f := range o.Facts {
 		parts = append(parts, f.Value)
 	}

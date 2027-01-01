@@ -157,13 +157,21 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
                     [rows]="listRows"
                     autocomplete="off"
                     spellcheck="false"
+                    [readOnly]="isLocked(n)"
                     [value]="listText(n)"
                     [attr.aria-invalid]="invalid(n)"
                     [attr.aria-describedby]="listDescribedBy(n)"
                     (input)="typeList(n, $any($event.target).value)"
                     (blur)="showDefaultAgain(n, $event)"
                   ></textarea>
-                  <p class="hint" [id]="n.id + '-l'" i18n="@@repo.format.list">One entry per line.</p>
+                  @if (isLocked(n)) {
+                    <p class="hint" role="note" [id]="n.id + '-l'">
+                      <span class="material-icons inline" aria-hidden="true">lock</span>
+                      <ng-container i18n="@@repo.format.locked">Only an administrator of the installation can change this list.</ng-container>
+                    </p>
+                  } @else {
+                    <p class="hint" [id]="n.id + '-l'" i18n="@@repo.format.list">One entry per line.</p>
+                  }
                   <ng-container *ngTemplateOutlet="notes; context: { $implicit: n }" />
                 }
               </div>
@@ -318,6 +326,8 @@ export class FormatSettings {
    */
   readonly only = input<readonly string[] | null>(null);
   readonly omit = input<readonly string[]>([]);
+  /** The top-level lists the reader may not change, shown read-only with the reason (`lockedSettings`). */
+  readonly locked = input<readonly string[]>([]);
 
   protected readonly shownNodes = computed(() => {
     const only = this.only();
@@ -460,6 +470,10 @@ export class FormatSettings {
   protected listDescribedBy(n: SettingNode): string {
     const ids = this.describedBy(n);
     return ids ? `${ids} ${n.id}-l` : `${n.id}-l`;
+  }
+
+  protected isLocked(n: SettingNode): boolean {
+    return this.locked().includes(n.path[0] ?? '');
   }
 
   protected typeList(n: SettingNode, text: string): void {

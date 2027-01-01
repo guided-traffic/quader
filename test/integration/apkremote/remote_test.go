@@ -19,6 +19,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -374,10 +375,17 @@ type stage struct {
 		Name  string `json:"name"`
 		Value string `json:"value"`
 	} `json:"facts"`
+	Offer *struct {
+		Setting string   `json:"setting"`
+		Values  []string `json:"values"`
+	} `json:"offer"`
 }
 
-// signatureOf reads the stage Signature of a connection test's stream, whose event done carries the whole result (R-UI-288).
-func signatureOf(t *testing.T, a testenv.Answer) stage {
+// signatureOf is the stage Signature of a connection test.
+func signatureOf(t *testing.T, a testenv.Answer) stage { return stageOf(t, a, "signature") }
+
+// stageOf reads a stage of a connection test's stream, whose event done carries the whole result (R-UI-288).
+func stageOf(t *testing.T, a testenv.Answer, name string) stage {
 	t.Helper()
 	_, done, ok := strings.Cut(string(a.Body), "event: done\ndata: ")
 	var res struct{ Stages []stage }
@@ -385,11 +393,11 @@ func signatureOf(t *testing.T, a testenv.Answer) stage {
 		t.Fatalf("the connection test: %d %s", a.Status, a.Body)
 	}
 	for _, s := range res.Stages {
-		if s.Name == "signature" {
+		if s.Name == name {
 			return s
 		}
 	}
-	t.Fatalf("no stage signature: %s", a.Body)
+	t.Fatalf("no stage %s: %s", name, a.Body)
 	return stage{}
 }
 
@@ -411,5 +419,31 @@ func TestR_APK_017_TheConnectionTestVerifiesTheIndexWithTheKeys(t *testing.T) {
 	}
 	if n := e.gets(apkstub.LatestDir + "/APKINDEX.tar.gz"); n != 3 {
 		t.Errorf("the stub served the probe's index %d times, want once per test", n)
+	}
+}
+
+// TestR_APK_017_TheConnectionTestReadsTheTreesDirectories: an address that ends at a repository of the tree has x86_64 alone. The test of a
+// form that names the directory verifies its index; the test of one that names none finds it below the address and offers it for
+// apk.directories (Q-APK-108080). About a second, kilobytes.
+func TestR_APK_017_TheConnectionTestReadsTheTreesDirectories(t *testing.T) {
+	e := newEnv(t)
+	repository := strings.TrimSuffix(apkstub.LatestDir, "x86_64")
+	test := func(directories ...string) testenv.Answer {
+		settings := map[string]any{"upstreamKeys": e.pem("a")}
+		if len(directories) > 0 {
+			settings["directories"] = directories
+		}
+		return e.api(http.MethodPost, "/api/v1/projects/"+project+"/upstream-tests",
+			map[string]any{"format": "apk", "remote": map[string]any{"url": e.srv.URL + "/" + repository}, "settings": settings})
+	}
+	named := test("x86_64")
+	if s := signatureOf(t, named); s.State != "passed" {
+		t.Errorf("the named directory's index: %+v", s)
+	}
+	if s := stageOf(t, named, "directories"); s.State != "passed" || s.Offer != nil || len(s.Facts) != 1 || s.Facts[0].Name != "directoryFound" || s.Facts[0].Value != "x86_64" {
+		t.Errorf("the named directory: %+v", s)
+	}
+	if s := stageOf(t, test(), "directories"); s.State != "passed" || s.Offer == nil || s.Offer.Setting != "/apk/directories" || !slices.Equal(s.Offer.Values, []string{"x86_64"}) {
+		t.Errorf("no directory named: %+v, want x86_64 offered", s)
 	}
 }

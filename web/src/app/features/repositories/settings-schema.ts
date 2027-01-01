@@ -334,6 +334,14 @@ export function withPresetDefaults(schema: SettingSchema | null | undefined, val
   return { ...schema, properties };
 }
 
+/** The settings outside a format's `mirror` member that only a holder of `repositories:write-config` changes (Q-APK-108070). */
+const ADMIN_SETTINGS: Readonly<Record<string, readonly string[]>> = { apk: ['directories'] };
+
+/** The settings of the format that are read-only for the reader: none for a holder of `repositories:write-config`. */
+export function lockedSettings(format: string | null | undefined, restricted: boolean): readonly string[] {
+  return (restricted && format ? ADMIN_SETTINGS[format] : undefined) ?? [];
+}
+
 /** The host of a URL in lower case, without its port; null for no URL. */
 function hostOf(url: string | null | undefined): string | null {
   return url && URL.canParse(url) ? new URL(url).hostname.toLowerCase() : null;

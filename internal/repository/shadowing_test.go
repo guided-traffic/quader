@@ -196,7 +196,7 @@ func TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked(t *testing.T) {
 // member is stored disabled and the change does not enable it, which alone leaves its names unchecked without settings to store first
 // (Q-REPO-8370). Microseconds, no data.
 func TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored(t *testing.T) {
-	const url, settings = `{"url":"https://upstream.example.org/","authMode":"none"}`, `{"mirror":{"directories":["v3.25/main/x86_64"]}}`
+	const url, settings = `{"url":"https://upstream.example.org/","authMode":"none"}`, `{"directories":["v3.25/main/x86_64"]}`
 	row := func(version int64, disabled, remote, apk, more string) Repository {
 		t.Helper()
 		r, err := Build(7, version, qname.Repo{Project: "it", Key: "apk-remote"}, Remote, "apk",

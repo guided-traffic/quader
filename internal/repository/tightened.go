@@ -57,6 +57,8 @@ type settingRule struct {
 	closes func(mirror bool, restored, journaled any) bool
 	// reported is that note, set beside closes: the repository and the journaled list go in.
 	reported string
+	// emptyIsAbsent is set for a list whose empty value is the list left out, so both read as absent.
+	emptyIsAbsent bool
 }
 
 const (
@@ -136,7 +138,11 @@ func formatSettingRules() []settingRule {
 		{pointer: "/rpm/acceptExpiredKeys", kind: kindSwitch, absent: false, tightens: switchedOff},
 		// A repository matched against no advisories, or another distribution's, holds back less (R-RPM-027).
 		{pointer: "/rpm/distribution", kind: kindText, tightens: setAnew},
-		{pointer: "/apk/mirror/directories", kind: kindList, tightens: entriesDiffer, closes: mirrorKeepsMore, reported: directoriesReported},
+		{
+			pointer: "/apk/" + apkDirectories, kind: kindList, absent: []string{"latest-stable/main/x86_64", "latest-stable/community/x86_64"},
+			emptyIsAbsent: true, tightens: entriesDiffer, closes: mirrorKeepsMore, reported: directoriesReported,
+		},
+		{pointer: "/apk/mirror/directories", kind: kindList, tightens: keptDirectoriesNarrowed, mirror: true},
 		{pointer: "/oci/mirror/tags", kind: kindList, absent: []string{"latest"}, tightens: entryLost, mirror: true},
 		{pointer: "/oci/mirror/excludeTags", kind: kindList, tightens: entryGained, mirror: true},
 		{pointer: "/vsx/upstreamKeys", kind: kindSet, absent: false, tightens: switchedOn},
@@ -199,22 +205,29 @@ func entryLost(before, after any) bool {
 
 func entryGained(before, after any) bool { return entryLost(after, before) }
 
-// entriesDiffer: a list that is journaled in either direction and mode. An apk remote's directories are what a mirror keeps, and also what
-// a name's first publish beside the remote is compared with (formats/alpine.md R-APK-019); whether a difference closes the remote is
-// mirrorKeepsMore's.
+// entriesDiffer: a list that is journaled in either direction and mode. An apk remote's directories are what a name's first publish beside
+// the remote is compared with (formats/alpine.md R-APK-019), and what a mirror without a list of its own stores its names from; whether a
+// difference closes the remote is mirrorKeepsMore's.
 func entriesDiffer(before, after any) bool {
 	return entryLost(before, after) || entryGained(before, after)
 }
 
-// mirrorKeepsMore: a mirror whose restored list holds a directory the journaled one lacks would keep its packages again.
+// mirrorKeepsMore: a mirror whose restored list holds a directory the journaled one lacks would store its names from it again. It closes
+// also where a list of the mirror's own bounds what it stores: a rule reads one setting.
 func mirrorKeepsMore(mirror bool, restored, journaled any) bool {
 	return mirror && entryLost(restored, journaled)
 }
 
 // directoriesReported is the note of an apk remote whose directories are others than the last journaled ones. A second replay compares the
 // list an administrator set meanwhile, so the note says neither whose list the remote has nor that the entry's is the one to set.
-const directoriesReported = "%s: its directories (apk.mirror.directories) are not the list the last journaled change set: %s. " +
+const directoriesReported = "%s: its directories (apk.directories) are not the list the last journaled change set: %s. " +
 	"Compare them with the directories the remote should name."
+
+// keptDirectoriesNarrowed: the directories an apk mirror keeps whole. An empty list keeps none whole and stores the names of the include
+// patterns from every directory, so naming the first narrows as a scope does; taking one out, the last too, keeps fewer whole.
+func keptDirectoriesNarrowed(before, after any) bool {
+	return scopeNarrowed(before, after) || entryLost(before, after)
+}
 
 // scopeNarrowed: a list whose emptiness means everything lost a pattern that no pattern of the new one covers.
 func scopeNarrowed(before, after any) bool {
@@ -252,7 +265,11 @@ func (r settingRule) read(raw json.RawMessage) (v any, ok bool) {
 	case kindNumber:
 		return readAs[int64](raw)
 	case kindList:
-		return readAs[[]string](raw)
+		v, ok := readAs[[]string](raw)
+		if r.emptyIsAbsent && ok && len(toList(v)) == 0 {
+			return r.none(), true
+		}
+		return v, ok
 	case kindHosts:
 		return readAs[[]ExtraHost](raw)
 	}
@@ -385,10 +402,9 @@ const maxReportedValue = 512
 // note is what the replay of an entry says of a setting it reports: the repository and the journaled list as it reads, in ASCII on one
 // line whatever the entry holds.
 func (r settingRule) note(repo string, after json.RawMessage) string {
-	v, _ := r.read(after) // a value that does not read closes the repository (closesAt)
-	list := toList(v)
-	if len(list) == 0 {
-		return fmt.Sprintf(r.reported, repo, "no directories")
+	var list []string
+	if json.Unmarshal(after, &list) != nil || len(list) == 0 { // a value that does not read closes the repository (closesAt)
+		return fmt.Sprintf(r.reported, repo, "its default directories")
 	}
 	quoted := make([]string, len(list))
 	for i, e := range list {

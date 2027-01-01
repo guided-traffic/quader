@@ -16403,7 +16403,9 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
   button that opens the advanced settings at the field; where the stage carries an `offer` (a value the upstream published, such as an
   RPM upstream's signing key), its facts stand beside it with one sentence of what to compare, and **Use this key** puts the value in the
   field and tests again. Where the keys have expired and a key Quader ships verifies the release the test has read, the stage offers it
-  ([Q-DEB-76170](formats/debian.md#q-deb-76170--the-connection-test-offers-the-keys-quader-ships-that-verify-what-it-has-read)). Nothing is filled without the click ([Q-UI-2378](#q-ui-2378--a-stage-that-names-a-missing-setting-leads-to-its-field)).
+  ([Q-DEB-76170](formats/debian.md#q-deb-76170--the-connection-test-offers-the-keys-quader-ships-that-verify-what-it-has-read)). A stage that passed may offer a list (`values`),
+  the directories of an Alpine tree, where who tests may change the setting
+  ([Q-APK-108080](formats/alpine.md#q-apk-108080--the-connection-test-reads-the-trees-directories-and-offers-likely-ones)). Nothing is filled without the click ([Q-UI-2378](#q-ui-2378--a-stage-that-names-a-missing-setting-leads-to-its-field)).
 
 Built (package CT-1): the stages and their recorder in [conntest.go](../../internal/outbound/conntest.go) and
 [probe.go](../../internal/outbound/probe.go), measured on the outbound factory's client of the test's purpose; the API's

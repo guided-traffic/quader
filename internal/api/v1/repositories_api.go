@@ -708,10 +708,15 @@ func presetsOf(in []catalog.UpstreamPreset) []gen.UpstreamPreset {
 			Id: p.ID, DisplayName: p.DisplayName, Url: p.URL, ExtraHosts: hosts, Default: p.Default, Terms: genTerms(p.Terms),
 			MaxUpstreamRequestsPerMinute: genPace(p.UpstreamRequestsPerMinute),
 		}
-		var settings map[string]any
-		// Register validated the settings against the format's schema, so they are an object (catalog.checkPresetSettings).
-		if len(p.Settings) > 0 && json.Unmarshal(p.Settings, &settings) == nil && len(settings) > 0 {
-			preset.Settings = &settings
+		// Register validated both against the format's schema, so they are objects (catalog.checkPresetSettings).
+		for _, m := range []struct {
+			raw json.RawMessage
+			to  **map[string]any
+		}{{p.Settings, &preset.Settings}, {p.SettingDefaults, &preset.SettingDefaults}} {
+			var settings map[string]any
+			if len(m.raw) > 0 && json.Unmarshal(m.raw, &settings) == nil && len(settings) > 0 {
+				*m.to = &settings
+			}
 		}
 		if len(p.DeliverOnly) > 0 {
 			sections := slices.Clone(p.DeliverOnly)

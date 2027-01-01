@@ -181,7 +181,7 @@ func TestR_APK_017_TheCatalogueReadsTheIndexTheUpstreamServes(t *testing.T) {
 		{"every index refused", nil, refusals(v2Path, v3Path, wrtPath), true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			settings := json.RawMessage(`{"mirror":{"directories":["` + remoteDir + `"]}}`)
+			settings := json.RawMessage(`{"directories":["` + remoteDir + `"]}`)
 			u, _, err := formattest.CatalogueUpstream(formattest.CatalogueCase{Base: "https://apk.upstream.test/", Settings: settings, Documents: c.docs, Refused: c.refused})
 			if err != nil {
 				t.Fatal(err)
@@ -197,10 +197,9 @@ func TestR_APK_017_TheCatalogueReadsTheIndexTheUpstreamServes(t *testing.T) {
 	}
 }
 
-// TestR_APK_017_ARefusedDirectoryIsSkippedBesideAReadOne: a directory of apk.mirror.directories whose every index the upstream refuses is
-// skipped by a lookup, a download's plan and a search that read another; the refusal is the answer when the others are refused or missing,
-// when nothing of the package or its version was found, and of a mirror pass always, which would else keep less than its directories
-// name. Unit tier, microseconds.
+// TestR_APK_017_ARefusedDirectoryIsSkippedBesideAReadOne: a named directory whose every index the upstream refuses is skipped by a lookup,
+// a download's plan and a search that read another; the refusal is the answer when the others are refused or missing, when nothing of the
+// package or its version was found, and of a mirror pass always, which would else keep less than the directories it keeps whole hold. Unit tier, microseconds.
 func TestR_APK_017_ARefusedDirectoryIsSkippedBesideAReadOne(t *testing.T) {
 	const other = "v3.25/community/x86_64"
 	otherPaths := []string{other + "/" + IndexV2, other + "/" + IndexV3, other + "/" + IndexOpenWrt}
@@ -229,7 +228,8 @@ func TestR_APK_017_ARefusedDirectoryIsSkippedBesideAReadOne(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			settings := json.RawMessage(`{"mirror":{"directories":["` + remoteDir + `","` + other + `"]}}`)
+			named := `{"directories":["` + remoteDir + `","` + other + `"]`
+			settings := json.RawMessage(named + `,"mirror":` + named + `}}`)
 			u, _, err := formattest.CatalogueUpstream(formattest.CatalogueCase{Base: "https://apk.upstream.test/", Settings: settings, Documents: c.docs, Refused: refusals(c.refused...)})
 			if err != nil {
 				t.Fatal(err)

@@ -57,6 +57,15 @@ func keyMember(keys ...*rsa.PrivateKey) json.RawMessage {
 	return raw
 }
 
+// namedMember is the settings member of a remote that trusts key and names its tree's directories.
+func namedMember(key *rsa.PrivateKey, dirs ...string) json.RawMessage {
+	raw, err := json.Marshal(map[string]any{"upstreamKeys": pemOf(key), "directories": dirs})
+	if err != nil {
+		panic(err)
+	}
+	return raw
+}
+
 // remoteHost is the kit's Host options of a remote that trusts the upstream's key.
 func remoteHost() formattest.HostOptions {
 	o := hostOptions()

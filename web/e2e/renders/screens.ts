@@ -151,7 +151,7 @@ import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos
 import { vsxDeprecated, vsxExtension, vsxFile, vsxOwn, vsxOwnFile, vsxRepos } from './vsx';
 import { condaPackage, condaRepos, condaScripts, condaUnverified, condaUpload, condaUploadBytes } from './conda';
 import { cranAdvisoryPackage, cranCloudPackage, cranCurrentInPackage, cranLinuxBytes, cranMacBytes, cranRepos, cranSourceBytes, cranStatsPackage, cranUpload, cranVersionsPackage } from './cran';
-import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRepos, apkScripts, apkUpload, apkUploadBytes } from './apk';
+import { apkIndex, apkKeys, apkPackage, apkRemoteForm, apkRemoteTest, apkRepos, apkScripts, apkUpload, apkUploadBytes } from './apk';
 import {
   capacityConnections,
   capacityGuard,
@@ -4150,6 +4150,7 @@ const terraformCreate: Screen[] = [
   // target, in the project of the seeded apk repositories.
   { id: 'new-apk-local', path: `/ui/projects/${mainProject}/repositories/new/apk`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-apk-remote', path: `/ui/projects/${mainProject}/repositories/new/apk`, kinds: ['power'], walk: apkRemoteForm, de: true },
+  { id: 'new-apk-remote-test', path: `/ui/projects/${mainProject}/repositories/new/apk`, kinds: ['power', 'admin'], walk: apkRemoteTest, de: true },
   { id: 'new-apk-virtual', path: `/ui/projects/${otherProject}/repositories/new/apk`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
 ];
 

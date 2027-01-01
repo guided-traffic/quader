@@ -69,6 +69,7 @@ var notShown = map[string]map[string]string{
 		"VersionProbe":     "what a download of a version starts from; every format that looks a name up has it",
 		"Index":            "how the catalogue searches; the column Search says whether it does",
 		"ProbeNames":       "the facts the stage Format names, an inner detail of the test",
+		"ProbeCandidates":  "the files the probe asks where no one path is every remote's; the format's page names them",
 		"ProbeSettings":    "the probe's file the settings name; the text under the column Probe says so",
 		"SignatureFile":    "the signature the stage Signature reads; the column Stage Signature says who has one",
 		"KeyFile":          "the key the stage Signature reads; the column Stage Signature says who has one",

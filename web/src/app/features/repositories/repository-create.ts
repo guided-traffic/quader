@@ -65,8 +65,8 @@ import {
   mirrorDefaultsOf,
   refusedKeyText,
 } from './repository-model';
-import { SettingSchema, errorTarget, settingLabel, settingNodes, withHostDefaults, withPresetDefaults } from './settings-schema';
-import { UpstreamDefaults, effectiveUrl, initialUpstream, presetSettingsOf, upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
+import { SettingSchema, errorTarget, lockedSettings, settingLabel, settingNodes, withHostDefaults, withPresetDefaults } from './settings-schema';
+import { UpstreamDefaults, effectiveUrl, initialUpstream, presetDefaultsOf, presetSettingsOf, upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { Loading } from '../../shared/ui/loading';
 import { Tooltip } from '../../shared/ui/tooltip';
@@ -395,7 +395,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
     const url = effectiveUrl(this.form().upstream, upstream);
     return {
       name: f.name,
-      schema: withHostDefaults(withPresetDefaults(schema, presetSettingsOf(upstream, url)), url),
+      schema: withHostDefaults(withPresetDefaults(schema, { ...presetDefaultsOf(upstream, url), ...presetSettingsOf(upstream, url) }), url),
       remote: 'sparse' as const,
       mirror: this.mirrorGroup(),
       mirrorDefaults: this.mirrorDefaults(),
@@ -452,6 +452,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
   protected readonly formatMirrorNodes = computed(() => formatPartNodes(this.nodes(), 'mirror'));
   /** Without `repositories:write-config` the mirror is read-only (Q-REPO-142). */
   protected readonly mirrorRestricted = computed(() => !this.session.has('repositories:write-config'));
+  protected readonly lockedSettings = computed(() => lockedSettings(this.descriptor()?.name, this.mirrorRestricted()));
 
   // ---- Validation (R-UI-086) ----
 

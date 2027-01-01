@@ -58,7 +58,7 @@ func conformance() formattest.Fixture {
 		NameAnswers: &formattest.NamesFixture{ // check 42
 			Seed: func(h *formattest.Host) error { return listed(h, "v3.25/main/x86_64", kept) },
 			Query: formats.NameQuery{
-				Name: "mine", Path: "v3.25/main/x86_64/mine-1.0-r0.apk", RemoteSettings: json.RawMessage(`{"mirror":{"directories":["v3.25/main/x86_64"]}}`),
+				Name: "mine", Path: "v3.25/main/x86_64/mine-1.0-r0.apk", RemoteSettings: json.RawMessage(`{"directories":["v3.25/main/x86_64"],"mirror":{"directories":["v3.25/main/x86_64"]}}`),
 			},
 			Stored: []string{"v3.25/main/x86_64/" + IndexV2},
 		},
@@ -143,7 +143,7 @@ func conformance() formattest.Fixture {
 		},
 		Scripts: scriptsFixture(), // check 40
 		Remote: &formattest.RemoteFixture{
-			Upstream: upstream, Settings: keyMember(upstreamKey()),
+			Upstream: upstream, Settings: namedMember(upstreamKey(), dir),
 			Identity: "an apk upstream's indexes are signed and hold no address: they are passed through byte for byte (R-APK-015)",
 			Docs: []formattest.RemoteDoc{
 				{Name: "a v2 index", Path: dir + "/" + IndexV2, Body: ix2},

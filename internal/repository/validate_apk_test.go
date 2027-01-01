@@ -64,3 +64,49 @@ func TestR_APK_016_ARemotesKeysAreRequiredCheckedAndListed(t *testing.T) {
 		t.Fatalf("a local repository: %+v", v.fields)
 	}
 }
+
+// TestR_APK_017_AMirrorKeepsWholeOnlyDirectoriesOfItsTree: each directory a mirror keeps whole is one of the remote's directories in
+// effect: the named ones, else those of the preset at the remote's address, else the format's defaults. Another one is refused at its
+// place, also where the address changed below it; a test of a form that is not saved is not held to it.
+func TestR_APK_017_AMirrorKeepsWholeOnlyDirectoriesOfItsTree(t *testing.T) {
+	entry := catalog.Entry{Facts: catalog.Facts{
+		ID:             apkFormat,
+		SettingsSchema: json.RawMessage(`{"type":"object","properties":{"directories":{"type":"array","default":["main/x86_64"]}}}`),
+		UpstreamPresets: []catalog.UpstreamPreset{{
+			URL: "https://feeds.test/releases/", SettingDefaults: json.RawMessage(`{"directories":["base","packages"]}`),
+		}},
+	}}
+	for _, tc := range []struct {
+		name, url, member string
+		at                string // the pointer refused, "" for none
+	}{
+		{"a named directory", "https://a.test/", `{"directories":["x","y"],"mirror":{"directories":["y"]}}`, ""},
+		{"one that is not named", "https://a.test/", `{"directories":["x"],"mirror":{"directories":["x","main/x86_64"]}}`, "/apk/mirror/directories/1"},
+		{"a default one", "https://a.test/", `{"mirror":{"directories":["main/x86_64"]}}`, ""},
+		{"a default one beside an emptied list", "https://a.test/", `{"directories":[],"mirror":{"directories":["main/x86_64"]}}`, ""},
+		{"one that is no default", "https://a.test/", `{"mirror":{"directories":["x"]}}`, "/apk/mirror/directories/0"},
+		{"one of the preset's", "https://feeds.test/releases", `{"mirror":{"directories":["packages"]}}`, ""},
+		{"one of the preset's after the address changed", "https://a.test/", `{"mirror":{"directories":["packages"]}}`, "/apk/mirror/directories/0"},
+		{"the format's default at the preset", "https://feeds.test/releases/", `{"mirror":{"directories":["main/x86_64"]}}`, "/apk/mirror/directories/0"},
+		{"none", "https://a.test/", `{"mirror":{"directories":[]}}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, probe := range []bool{false, true} {
+				d := apkDoc(Remote, tc.member)
+				d.Remote, d.probeOnly = json.RawMessage(`{"url":"`+tc.url+`"}`), probe
+				v := &validation{}
+				validateAPK(v, entry, d)
+				got := fieldCodes(v)
+				delete(got, apkKeysPointer)
+				switch {
+				case tc.at == "" || probe:
+					if len(got) != 0 {
+						t.Errorf("a test %v: %v, want nothing refused", probe, got)
+					}
+				case len(got) != 1 || got[tc.at] != errs.ReasonNeedsOther.String():
+					t.Errorf("%v, want needs_other at %s alone", got, tc.at)
+				}
+			}
+		})
+	}
+}

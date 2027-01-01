@@ -14508,7 +14508,7 @@ it stands.
 
 **Context.** The hint under a remote's upstream search is a code from the closed list `discover.SearchHints`
 ([Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language)). An apk
-remote searches the rows of the indexes it has stored and those `apk.mirror.directories` names, not the upstream, which has no search.
+remote searches the rows of the indexes it has stored and those `apk.directories` names, not the upstream, which has no search.
 
 **Decision.** `discover.SearchHintApkIndex` (`apkIndex`) joins the list and the API's `searchHint` enum; apk's `CatalogueCaps` names it
 with `Search`, and the screen writes its sentence with `$localize`.
@@ -17746,7 +17746,7 @@ preset of its address, could not read them in the shadowing check.
 repository's, and `Upstream`, its `remote.url`, which holds no user information. `formathost`'s name servers set both from the exposure's
 remote.
 
-**Consequences.** apk reads `apk.mirror.directories` and its preset from them; no other format reads either field. A question built by hand
+**Consequences.** apk reads `apk.directories` and its preset from them; no other format reads either field. A question built by hand
 gets the format's default. `internal/formats/testdata/contract.txt` records the fields.
 
 **Alternatives considered.** The format's data port reads the repository's document: a format's port on the platform's table. The host
@@ -18515,10 +18515,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-107 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+109 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 107 questions</summary>
+<summary>Q-APK: 109 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18564,7 +18564,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-40](spec/formats/alpine.md#q-apk-40--a-remote-serves-no-key-files) | A remote serves no key files | Decided by the development agent on 2026-12-17 (package APK-4) | (a) `-/keys/` of a remote answers `404` | — |
 | [Q-APK-41](spec/formats/alpine.md#q-apk-41--a-mirror-reads-the-directories-apkmirrordirectories-names) | A mirror reads the directories `apk.mirror.directories` names | Decided by the development agent on 2026-12-17 (package APK-4) | (a) A setting of the format, `apk.mirror.directories` (at most 64 paths), whose indexes the method `listing` reads; without it only `names` | — |
 | [Q-APK-42](spec/formats/alpine.md#q-apk-42--an-index-that-does-not-parse-answers-upstream_error) | An index that does not parse answers `upstream_error` | Decided by the development agent on 2026-12-17 (package APK-4) | (a) `502 upstream_error` with the reader's reason, the stored copy served until it expires | — |
-| [Q-APK-43](spec/formats/alpine.md#q-apk-43--the-upstream-catalogue-reads-the-stored-indexes) | The upstream catalogue reads the stored indexes | Decided by the development agent on 2026-12-17 (package APK-4) | (a) Lookup and search over the rows of the stored indexes and those of `apk.mirror.directories`, hint `apkIndex`, no levels | [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own) |
+| [Q-APK-43](spec/formats/alpine.md#q-apk-43--the-upstream-catalogue-reads-the-stored-indexes) | The upstream catalogue reads the stored indexes | Decided by the development agent on 2026-12-17 (package APK-4) | (a) Lookup and search over the rows of the stored indexes and those of `apk.directories`, hint `apkIndex`, no levels | [ADR-697](#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own) |
 | [Q-APK-44](spec/formats/alpine.md#q-apk-44--the-connection-test-reads-the-probes-index-within-bounds-of-its-own) | The connection test reads the probe's index within bounds of its own | Decided by the development agent on 2026-12-17 (package APK-4) | (a) At most 16 MiB of the answer and 64 MiB uncompressed | — |
 | [Q-APK-45](spec/formats/alpine.md#q-apk-45--a-virtual-merges-on-a-request-and-keeps-the-merge-in-the-replicas-rendition-cache-keyed-by-its-inputs) | A virtual merges on a request and keeps the merge in the replica's rendition cache, keyed by its inputs | Decided by the development agent on 2026-12-17 (package APK-5) | (a) Merged on a request, kept in the replica's rendition cache under a key of every input and the claims' answers | — |
 | [Q-APK-46](spec/formats/alpine.md#q-apk-46--one-member-per-name-and-version-across-both-index-files) | One member per name and version across both index files | Decided by the development agent on 2026-12-17 (package APK-5) | (a) The directory's `APKINDEX.tar.gz` and `Packages.adb` decided together: the first member that lists the name and version in either | — |
@@ -18587,7 +18587,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-74](spec/formats/alpine.md#q-apk-74--an-endpoints-indexes-are-cut-at-the-request-and-signed-through-the-data-port) | An endpoint's indexes are cut at the request and signed through the data port | Decided by the development agent on 2026-12-18 (package APK-EP) | (a) At the request: a local's published pair cut entry by entry by the endpoint's view and signed again through the data port, by the merge's own code with one part; a virtual's merge lets in of each member what the view exposes; kept per replica in the rendition cache by the sources' digests, the key files, the endpoint and its exposure fingerprint, cut once per key in flight | — |
 | [Q-APK-75](spec/formats/alpine.md#q-apk-75--a-remote-is-exposed-whole-or-not-at-all) | A remote is exposed whole or not at all | Decided by the development agent on 2026-12-18 (package APK-EP) | (b), as RPM's (rpm.md Q-RPM-92). | — |
 | [Q-APK-76](spec/formats/alpine.md#q-apk-76--rules-narrow-versions-and-ranges-in-apks-order) | Rules narrow versions and ranges in apk's order | Decided by the development agent on 2026-12-18 (package APK-EP) | (a) Versions and ranges of apk's order on every class the cut serves | — |
-| [Q-APK-77](spec/formats/alpine.md#q-apk-77--the-catalogue-lists-directories-as-its-levels) | The catalogue lists directories as its levels | Decided by the development agent on 2026-12-19 (package LOOKUP-ROOTS) | (a) The directories the remote names (`apk.mirror.directories`, else the preset's: Alpine `latest-stable/{main,community}/x86_64`; OpenWrt 25.12.6's feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `x86_64` and the target's `x86/64/packages`), then those it stored an index of | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
+| [Q-APK-77](spec/formats/alpine.md#q-apk-77--the-catalogue-lists-directories-as-its-levels) | The catalogue lists directories as its levels | Decided by the development agent on 2026-12-19 (package LOOKUP-ROOTS) | (a) The directories the remote names (`apk.directories`, else the preset's: Alpine `latest-stable/{main,community}/x86_64`; OpenWrt 25.12.6's feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `x86_64` and the target's `x86/64/packages`), then those it stored an index of | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
 | [Q-APK-78](spec/formats/alpine.md#q-apk-78--a-remote-holds-every-package-to-its-index-whatever-the-checksum-policy) | A remote holds every package to its index whatever the checksum policy | Decided by the development agent on 2026-12-19 (package ANNOUNCE-DIGESTS) | (a) `ChecksumAlwaysVerified` and `ChecksumRequireUnsupported`: only `verify-if-available` is accepted, as Hugging Face's [Q-HF-34](spec/formats/huggingface.md#q-hf-34--checksumpolicy-require-is-not-applicable-to-the-format) | — |
 | [Q-APK-79](spec/formats/alpine.md#q-apk-79--indexes-withheld-after-a-restore-answer-503-on-which-apk-keeps-its-copy) | Indexes withheld after a restore answer 503, on which apk keeps its copy | Decided by the development agent on 2026-12-22 | (a) `503` | — |
 | [Q-APK-80](spec/formats/alpine.md#q-apk-80--a-virtual-repository-refuses-the-merge-of-a-directory-a-local-member-has-withheld) | A virtual repository refuses the merge of a directory a local member has withheld | Decided by the development agent on 2026-12-22 | (a) The merge answers the member's `503` | — |
@@ -18629,6 +18629,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-82820](spec/formats/alpine.md#q-apk-82820--only-the-scripts-apk-runs-are-named) | Only the scripts apk runs are named | Decided by the development agent on 2026-12-31 | (b). | — |
 | [Q-APK-93760](spec/formats/alpine.md#q-apk-93760--a-signatures-key-name-is-no-longer-than-a-file-name) | A signature's key name is no longer than a file name | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-APK-93770](spec/formats/alpine.md#q-apk-93770--a-failed-member-answers-for-a-package-it-could-hold-for-the-caller) | A failed member answers for a package it could hold for the caller | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-APK-108070](spec/formats/alpine.md#q-apk-108070--the-directories-of-the-tree-and-those-a-mirror-keeps-are-two-settings) | The directories of the tree and those a mirror keeps are two settings | Decided by the development agent on 2026-12-29 (package SRF-APKDIRSETTING-1) | (b). | — |
+| [Q-APK-108080](spec/formats/alpine.md#q-apk-108080--the-connection-test-reads-the-trees-directories-and-offers-likely-ones) | The connection test reads the tree's directories and offers likely ones | Decided by the development agent on 2026-12-29 (package SRF-APKDIRSETTING-1) | (b). | — |
 
 </details>
 

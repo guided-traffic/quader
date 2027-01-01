@@ -23,7 +23,10 @@ var settingsSchema []byte
 type Settings struct {
 	// UpstreamKeys are the upstream's public keys as PEM, "" for none (R-APK-016).
 	UpstreamKeys string
-	// MirrorDirectories are the architecture directories a mirror keeps (R-APK-017, Q-APK-41).
+	// Directories are the architecture directories of the upstream's tree a person named, nil for none: namedDirsOf says which are in
+	// effect then (R-APK-017, Q-APK-108070).
+	Directories []string
+	// MirrorDirectories are those of them a mirror keeps whole (Q-APK-41).
 	MirrorDirectories []string
 }
 
@@ -31,7 +34,8 @@ type Settings struct {
 // schema does not allow, so only a row written around the service can fail to parse; it yields no settings.
 func SettingsOf(member json.RawMessage) Settings {
 	var doc struct {
-		UpstreamKeys *string `json:"upstreamKeys"`
+		UpstreamKeys *string  `json:"upstreamKeys"`
+		Directories  []string `json:"directories"`
 		Mirror       struct {
 			Directories []string `json:"directories"`
 		} `json:"mirror"`
@@ -39,7 +43,7 @@ func SettingsOf(member json.RawMessage) Settings {
 	if len(member) == 0 || json.Unmarshal(member, &doc) != nil {
 		return Settings{}
 	}
-	out := Settings{MirrorDirectories: doc.Mirror.Directories}
+	out := Settings{Directories: doc.Directories, MirrorDirectories: doc.Mirror.Directories}
 	if doc.UpstreamKeys != nil {
 		out.UpstreamKeys = strings.TrimSpace(*doc.UpstreamKeys)
 	}

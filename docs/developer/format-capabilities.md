@@ -40,7 +40,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 
 | Format | Presets | Probe | Token handshake | Hint | Stage Signature | Own stages | Look up a name | Search | Levels to browse | README in the lookup |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `apk` | Alpine Linux, OpenWrt | `latest-stable/main/x86_64/APKINDEX.tar.gz` | – | – | yes | – | yes | yes | directory | – |
+| `apk` | Alpine Linux, OpenWrt | `latest-stable/main/x86_64/APKINDEX.tar.gz` | – | yes | yes | directories | yes | yes | directory | – |
 | `ansible` | Ansible Galaxy | – | – | yes | – | – | yes | yes | namespace | yes |
 | `cargo` | crates.io | `config.json` | – | yes | – | – | yes | yes | – | – |
 | `clamav` | – | – | – | – | – | – | – | – | – | – |

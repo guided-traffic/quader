@@ -164,7 +164,7 @@ type UnsavedTestRequest struct {
 // validated like the one of a create, with the same defaults of the format, and
 // the test of it returned. A secret value in it is used for the probe and not stored; the
 // marker {"set": true} of a stored value has nothing to refer to here. A restricted caller
-// (Caller.Restricted) is held to the rules of a create.
+// (Caller.Restricted) is held to the rules of a create that say where a request goes, not to those of what a mirror keeps (delegated.go).
 func (s *Service) UpstreamTestUnsaved(ctx context.Context, c Caller, body []byte) (UpstreamTestRun, error) {
 	p, err := s.prober()
 	if err != nil {
@@ -184,11 +184,11 @@ func (s *Service) UpstreamTestUnsaved(ctx context.Context, c Caller, body []byte
 		return nil, err
 	}
 	_, v := validate(s.cat, &d, false)
-	v.fields = settingsPointers(v.fields, req.Format)
 	if !hasMember && len(emptyToNil(req.Settings)) > 0 {
 		v.add("/settings", errs.ReasonNotForKind, "the format has no settings member")
 	}
 	remoteWriteRules(v, c, nil, &d)
+	v.fields = settingsPointers(v.fields, req.Format)
 	probe := UnsavedProbe{Format: d.Format}
 	if path, bad := ProbePath(s.cat, d.Format, req.Path); bad != nil {
 		v.add(bad.Pointer, bad.Reason, bad.Detail) // among the other fields: validation_failed, not the saved test's own code

@@ -85,3 +85,46 @@ func TestR_OCI_026_AnOwnerKeepsTheFormatsMirrorSettings(t *testing.T) {
 		})
 	}
 }
+
+// TestR_APK_017_AnOwnerKeepsTheDirectoriesOfAnAlpineRemote: a project Owner's write of an Alpine remote keeps apk.directories as stored,
+// in either mode and on a create; it may write the rest of the document, and an empty list is the list left out.
+func TestR_APK_017_AnOwnerKeepsTheDirectoriesOfAnAlpineRemote(t *testing.T) {
+	doc := func(mode, member string) *Document {
+		d := apkDoc(Remote, member)
+		d.Remote = json.RawMessage(`{"url":"https://alpine.test/","mode":"` + mode + `"}`)
+		return d
+	}
+	const (
+		one   = `{"directories":["a/x86_64"],"upstreamKeys":"a key"}`
+		other = `{"directories":["a/x86_64"],"upstreamKeys":"another key"}`
+		two   = `{"directories":["a/x86_64","b/x86_64"]}`
+		none  = `{}`
+		empty = `{"directories":[]}`
+	)
+	for _, tc := range []struct {
+		name, mode, cur, nd string
+		created, refused    bool
+	}{
+		{name: "a directory more", mode: "pullThrough", cur: one, nd: two, refused: true},
+		{name: "a directory more of a mirror", mode: "mirror", cur: one, nd: two, refused: true},
+		{name: "the list taken out", mode: "pullThrough", cur: one, nd: none, refused: true},
+		{name: "a create with a list", mode: "pullThrough", nd: one, created: true, refused: true},
+		{name: "a create without one", mode: "pullThrough", nd: none, created: true},
+		{name: "another member", mode: "pullThrough", cur: one, nd: other},
+		{name: "an empty list where none was", mode: "pullThrough", cur: none, nd: empty},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var cur *Document
+			if !tc.created {
+				cur = doc(tc.mode, tc.cur)
+			}
+			for _, restricted := range []bool{true, false} {
+				v := &validation{}
+				remoteWriteRules(v, Caller{Restricted: restricted}, cur, doc(tc.mode, tc.nd))
+				if got := fieldCodes(v)["/apk/directories"]; (got == "admin_only") != (tc.refused && restricted) {
+					t.Errorf("an Owner %v: %v, want it refused %v", restricted, fieldCodes(v), tc.refused && restricted)
+				}
+			}
+		})
+	}
+}

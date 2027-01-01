@@ -59,24 +59,23 @@ apk add hello=1.0-r0
   `409 apk_package_exists`. Indexes are built a moment later.
 - A directory holds about five times the packages of Alpine's `community`. A full one answers `409 apk_directory_full`: delete packages or
   use another.
-- A package with a field or dependency too long for Quader's limit of 127 KiB per index line answers `413` with the field's name. Lists may
-  be longer.
+- A package with a field or dependency over 127 KiB answers `413` with the field's name. Lists may be longer.
 - An upload to a virtual repository goes to its **Deployment target**.
 - A name's first upload, into whichever directory, is compared with every package list the remote members stored, and with those of its own
   directory and of the directories a remote names ([table](#create-a-repository)). A missing list is fetched first, which can take seconds;
   a stored one counts at any age.
-- To compare another directory (another architecture's, `edge/testing`), a holder of `repositories:write-config` adds it to the remote's
-  **Mirror › Directories**, or in the mode **Pull-through** to `apk.mirror.directories` through the API; a project's Owner cannot. The list
-  replaces the table's, and a mirror keeps every package of its directories.
-- A remote of another tree (its address ends at a release or repository, or is a vendor's) has neither default directory. Until its
-  directories are named, a first upload is compared with its own directory and the lists the remote stored alone.
+- To compare another directory (another architecture's, `edge/testing`), a holder of `repositories:write-config`, not a project's Owner,
+  adds it to the remote's **Directories** under **Advanced settings**. The list replaces the table's. A mirror keeps those of
+  **Mirror › Directories** whole, else what its include patterns name.
+- An address that ends at a release, or a vendor's tree, has other directories: **Test connection** offers those it finds. Until they are
+  named, a first upload is compared with its own directory and the stored lists alone.
 - A virtual repository whose members together list more than one `Packages.adb` holds (256 MiB) answers `409 apk_directory_full` for that
   file alone: delete packages or take a member out.
 
 | Code | Means |
 |---|---|
 | `shadows_remote_package` | a remote member serves this name: a manager of the repository uploads it first |
-| `shadow_check_unavailable` | Quader could not learn whether a remote member serves this name: its upstream was late, refused, or sent an index that does not verify; the answer says which. Nothing was stored. Upload again after the answer's `Retry-After`, or have a manager upload it. A named directory that keeps failing fails every try: a holder of `repositories:write-config` removes it, adds its key to **Upstream keys**, or names the tree's directories |
+| `shadow_check_unavailable` | Quader could not learn whether a remote member serves this name; the answer says why. Nothing was stored. Upload again after its `Retry-After`, or have a manager upload it. A named directory that keeps failing fails every try: a holder of `repositories:write-config` removes it or adds its key to **Upstream keys** |
 
 **Upload package** on a local repository's page asks for the `.apk`, the **Directory**, what your hosts' line names after the repository's
 address (`v3.25/main`), and the **Architecture**; both hold your last upload's. A `noarch` package is uploaded into each architecture's
@@ -86,18 +85,20 @@ directory.
 
 **New Alpine (apk) repository** asks the class and the key, generated for a local repository. A remote offers **Alpine Linux** and
 **OpenWrt** with one click; their keys come with it, under **Advanced settings** as **Upstream keys**, which an upstream of another address
-needs. Changed keys hold from the next request. **Test connection** ends with the check of the index's signature. An index that sends apk to
+needs. Changed keys hold from the next request. **Test connection** checks the index's signature. An index that sends apk to
 another server is refused. A package whose entry Quader cannot read answers `404`, and no virtual repository lists it. An index is read up
-to 64 MiB, as sent and uncompressed. Some hosts answer `403` for missing files. Quader then reads the directory's other package list; once
-it read one directory, a search skips those without. It asks for a skipped directory again after `cache.notFoundTtlSeconds`, or once you
-change the remote's settings. A virtual asks its **Members** and **Deployment target**.
+to 64 MiB, as sent and uncompressed. Where a host answers `403` for missing files, Quader reads the directory's other package list; once
+it read one directory, a search skips those without, until `cache.notFoundTtlSeconds` passed or the remote's settings change. A virtual asks its **Members** and **Deployment target**.
+
+**Test connection** also lists the directories. One **Missing** fails nothing. **Use these directories** takes over those **Found below the
+address**; save the repository. Where no index is found, name the tree's directories, such as `v3.25/main/aarch64`.
 
 The tab **Upstream** of a remote lists its directories, each with **Read the index** until it is read. A lookup you type
 reads them in turn until one lists the package, charged to you; one opened from a link offers a button:
 
 | Remote | Directories, in a lookup's order |
 |---|---|
-| With mirror directories | those, in their order |
+| With named directories | those, in their order |
 | Alpine Linux, another address | `latest-stable/main/x86_64`, `latest-stable/community/x86_64` |
 | OpenWrt | the feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `releases/25.12.6/packages/x86_64`, then `releases/25.12.6/targets/x86/64/packages` |
 

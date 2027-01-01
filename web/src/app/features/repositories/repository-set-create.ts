@@ -52,7 +52,7 @@ import {
 } from './repository-model';
 import { SET_PARTS, SetPart, errorsOfPart, formsSet, keyFieldId, keyLabel, newSetHeading, partOf } from './repository-set-model';
 import { SettingSchema, errorTarget, settingLabel, settingNodes, withPresetDefaults } from './settings-schema';
-import { effectiveUrl, initialUpstream, presetSettingsOf, upstreamDefaultsOf } from './upstream-model';
+import { effectiveUrl, initialUpstream, presetDefaultsOf, presetSettingsOf, upstreamDefaultsOf } from './upstream-model';
 import { UPSTREAM_SECTION_ID, UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 
 type Keys = Readonly<Record<SetPart, string>>;
@@ -207,7 +207,8 @@ export class RepositorySetCreate implements HasUnsavedChanges {
     const f = this.setFormat();
     if (!f) return null;
     const upstream = upstreamDefaultsOf(f, this.remoteDefaults(), this.ownPresets());
-    const preset = presetSettingsOf(upstream, effectiveUrl(this.form().upstream, upstream));
+    const url = effectiveUrl(this.form().upstream, upstream);
+    const preset = { ...presetDefaultsOf(upstream, url), ...presetSettingsOf(upstream, url) };
     return { name: f.name, schema: withPresetDefaults(f.settingsSchema as never, preset), remote: 'sparse', mirror: false, upstream };
   });
 

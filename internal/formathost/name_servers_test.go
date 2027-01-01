@@ -914,7 +914,7 @@ func (s *querySeen) ServesName(_ context.Context, _ formats.Host, q formats.Name
 // its format and its upstream's address, from which a format reads the directories the remote names, and neither for a remote that has
 // none (R-REPO-048, ADR-946). Microseconds, no data.
 func TestR_REPO_048_TheQuestionCarriesTheRemotesSettingsAndUpstream(t *testing.T) {
-	const upstream, settings = "https://upstream.example.org/", `{"mirror":{"directories":["v3.25/main/x86_64"]}}`
+	const upstream, settings = "https://upstream.example.org/", `{"directories":["v3.25/main/x86_64"]}`
 	configured, err := repository.Build(7, 1, qr("apk-remote"), repository.Remote, "apk", []byte(`{"remote":{"url":"`+upstream+`"},"apk":`+settings+`}`), nil)
 	if err != nil {
 		t.Fatal(err)

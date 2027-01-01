@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
-	"path"
 	"slices"
 	"strings"
 
@@ -90,37 +89,16 @@ func (a remoteAdapter) ReadIndex(ctx context.Context, u discover.Upstream, subje
 		IndexOpenWrt+".")
 }
 
-// alpineDirs are the directories of Alpine's newest stable release for x86_64, main first: those a remote of the preset alpine, and of
-// a URL of no preset, names (remote-curation.md Q-CUR-298, Q-CUR-301, Q-CUR-302). main is the directory the format's probe asks for.
-func alpineDirs() []string {
-	return []string{path.Dir(ProbePath), "latest-stable/community/x86_64"}
-}
-
-// presetIndexDirs are the directories a remote of a preset names, in the order a lookup reads their indexes: the directory of the preset's
-// probe first, then the feeds of the same release and architecture, each measured on 2026-12-19 to answer its index.
-func presetIndexDirs(id string) []string {
-	switch id {
-	case "alpine":
-		return alpineDirs()
-	case "openwrt":
-		return []string{
-			path.Dir(OpenWrtProbePath),
-			"releases/25.12.6/packages/x86_64/luci", "releases/25.12.6/packages/x86_64/packages", "releases/25.12.6/packages/x86_64/routing",
-			"releases/25.12.6/packages/x86_64/telephony", "releases/25.12.6/packages/x86_64/video", "releases/25.12.6/targets/x86/64/packages",
-		}
-	}
-	return nil
-}
-
-// namedDirs are the directories the remote of u names.
+// namedDirs are the directories of the remote of u.
 func namedDirs(u discover.Upstream) []string { return namedDirsOf(u.Settings(), u.Base()) }
 
-// namedDirsOf are the directories a remote with the apk settings and the upstream base names, in the order a lookup reads them (Q-CUR-298,
-// Q-CUR-301): apk.mirror.directories, the person's choice, else its preset's, else Alpine's. The lookup and the check of a name's first
-// publish (checkedDirs) read this one list.
+// namedDirsOf are the directories of the tree in effect for a remote with the apk settings and the upstream base, in the order a lookup
+// reads them (Q-CUR-298, Q-CUR-301, Q-APK-108070): apk.directories, the person's choice, else its preset's, else the schema's default,
+// Alpine's. The lookup, the check of a name's first publish (checkedDirs), a mirror without a list of its own and the connection test
+// read this one list.
 func namedDirsOf(settings json.RawMessage, base *url.URL) []string {
 	var dirs []string
-	for _, d := range SettingsOf(settings).MirrorDirectories {
+	for _, d := range SettingsOf(settings).Directories {
 		if indexDir(d) && !slices.Contains(dirs, d) {
 			dirs = append(dirs, d)
 		}
@@ -128,12 +106,7 @@ func namedDirsOf(settings json.RawMessage, base *url.URL) []string {
 	if len(dirs) > 0 {
 		return dirs
 	}
-	for _, p := range upstreamPresets() {
-		if named := presetIndexDirs(p.ID); len(named) > 0 && discover.SameUpstream(base, p.URL) {
-			return named
-		}
-	}
-	return alpineDirs()
+	return presetFacts().DefaultList(settingDirectories, func(preset string) bool { return discover.SameUpstream(base, preset) })
 }
 
 // indexDirs are the directories of the remote as the tab lists them (Q-UI-2394): those it names, in their order, then every other

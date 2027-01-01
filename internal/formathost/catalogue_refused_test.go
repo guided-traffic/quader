@@ -317,7 +317,7 @@ func TestR_CONDA_016_TheCatalogueAsksOnceForAStaleCopyBesideARefusedFolder(t *te
 				f.Bind(apkData{}, nil, nil)
 				return f
 			},
-			settings: `{"remote":{"url":"https://apk.example.org/","mode":"proxy"},"apk":{"mirror":{"directories":["v3/main/x86_64","v3/community/x86_64","v3/testing/x86_64"]}}}`,
+			settings: `{"remote":{"url":"https://apk.example.org/","mode":"proxy"},"apk":{"directories":["v3/main/x86_64","v3/community/x86_64","v3/testing/x86_64"]}}`,
 			small:    "v3/community/x86_64/" + apk.IndexV2, large: "v3/main/x86_64/" + apk.IndexV2,
 			stored: map[string]string{"v3/community/x86_64/" + apk.IndexV2: "small", "v3/main/x86_64/" + apk.IndexV2: "larger"},
 			refused: map[string]bool{

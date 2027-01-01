@@ -41,7 +41,7 @@ func TestR_CUR_029_AnApkLookupReadsApkAddAndThePackagesPage(t *testing.T) {
 
 // TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo: a tree looks no name up, so before a client read an index through the remote the
 // lookup answers from no index, and says so instead of calling the package absent from the upstream; it names the directory a first read
-// of the index takes (Q-CUR-297, Q-CUR-298): the first of apk.mirror.directories, else the directory the connection test probes, the
+// of the index takes (Q-CUR-297, Q-CUR-298): the first of apk.directories, else the directory the connection test probes, the
 // preset's (OpenWrt's release) or the format's (Alpine's newest stable main for x86_64). Unit, milliseconds, no document.
 func TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo(t *testing.T) {
 	f := New()
@@ -53,8 +53,8 @@ func TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo(t *testing.T) {
 		{"https://apk.upstream.test/", "", []string{"latest-stable", "main", "x86_64"}},
 		{"https://cdn.alpinelinux.org/", "", []string{"latest-stable", "main", "x86_64"}},
 		{"https://downloads.openwrt.org/", "", []string{"releases", "25.12.6", "packages", "x86_64", "base"}},
-		{"https://cdn.alpinelinux.org/", `{"mirror":{"directories":["v3.21/community/aarch64"]}}`, []string{"v3.21", "community", "aarch64"}},
-		{"https://apk.upstream.test/v3.25/main/", `{"mirror":{"directories":["x86_64"]}}`, []string{"x86_64"}},
+		{"https://cdn.alpinelinux.org/", `{"directories":["v3.21/community/aarch64"]}`, []string{"v3.21", "community", "aarch64"}},
+		{"https://apk.upstream.test/v3.25/main/", `{"directories":["x86_64"]}`, []string{"x86_64"}},
 	} {
 		var settings json.RawMessage
 		if c.settings != "" {
@@ -65,7 +65,7 @@ func TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo(t *testing.T) {
 			t.Fatal(err)
 		}
 		p, err := f.Remote().(formats.Catalogue).Package(context.Background(), u, "curl", discover.VersionsRequest{})
-		// A remote with mirror directories asks the upstream for their indexes, which a catalogue's upstream does not store (Q-APK-43).
+		// A remote that names its directories asks the upstream for their indexes, which a catalogue's upstream does not store (Q-APK-43).
 		if err != nil || p.Found || !p.Indexed || p.IndexesRead || len(p.UnreadIndexes) == 0 || !slices.Equal(p.UnreadIndexes[0], c.want) || (reads() != 0) == (c.settings == "") {
 			t.Errorf("Package(curl) of %s %s = %+v, %v after %d reads; want not found, indexed, no index read, %v the first unread",
 				c.base, c.settings, p, err, reads(), c.want)
@@ -94,20 +94,22 @@ func TestR_CUR_007_AReadOfAnApkIndexNamesOneDirectory(t *testing.T) {
 	}
 }
 
-// TestR_APK_017_TheSettingsSchemaTakesTheDirectoriesTheLevelTakes: the pattern of apk.mirror.directories and indexDir take the same
-// strings. It is one rule for the mirror, which reads the setting as written, and for the lookup and the comparison of a name's first
-// publish, which hold each entry to the level's (Q-APK-8260). Unit, microseconds, no data.
+// TestR_APK_017_TheSettingsSchemaTakesTheDirectoriesTheLevelTakes: the patterns of apk.directories and apk.mirror.directories and
+// indexDir take the same strings. It is one rule for the mirror, which reads the setting as written, and for the lookup and the comparison
+// of a name's first publish, which hold each entry to the level's (Q-APK-8260). Unit, microseconds, no data.
 func TestR_APK_017_TheSettingsSchemaTakesTheDirectoriesTheLevelTakes(t *testing.T) {
+	type list struct {
+		Items struct {
+			MaxLength int    `json:"maxLength"`
+			Pattern   string `json:"pattern"`
+		} `json:"items"`
+	}
 	var schema struct {
 		Properties struct {
-			Mirror struct {
+			Directories list `json:"directories"`
+			Mirror      struct {
 				Properties struct {
-					Directories struct {
-						Items struct {
-							MaxLength int    `json:"maxLength"`
-							Pattern   string `json:"pattern"`
-						} `json:"items"`
-					} `json:"directories"`
+					Directories list `json:"directories"`
 				} `json:"properties"`
 			} `json:"mirror"`
 		} `json:"properties"`
@@ -115,7 +117,10 @@ func TestR_APK_017_TheSettingsSchemaTakesTheDirectoriesTheLevelTakes(t *testing.
 	if err := json.Unmarshal(settingsSchema, &schema); err != nil {
 		t.Fatal(err)
 	}
-	items := schema.Properties.Mirror.Properties.Directories.Items
+	items := schema.Properties.Directories.Items
+	if items != schema.Properties.Mirror.Properties.Directories.Items {
+		t.Errorf("the tree's directories are bounded by %+v, a mirror's by %+v; want one rule", items, schema.Properties.Mirror.Properties.Directories.Items)
+	}
 	if items.Pattern == "" || items.MaxLength == 0 {
 		t.Fatalf("the schema bounds no entry: %+v", items)
 	}

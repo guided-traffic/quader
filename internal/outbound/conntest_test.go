@@ -483,6 +483,17 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 			s.Offer(Offer{Setting: "/fmt/key", Value: "public", Facts: []Fact{{Name: "offeredKey", Value: "echo " + secret}}})
 			return Failed("keys_missing", "the upstream signs")
 		})
+		for name, values := range map[string][]string{"list": {"a", "b"}, "list with the secret": {"a", secret}} {
+			lists := NewConnectionTest(New(allowLoopback()).Client(PurposeRemote), []string{"list"}, WithSecrets(secret))
+			lists.Run(context.Background(), "list", time.Second, func(_ context.Context, s *Step) error {
+				s.Offer(Offer{Setting: "/fmt/list", Values: values})
+				return nil
+			})
+			if o := stageOf(t, lists.Result(), "list").Offer; (o == nil) != slices.Contains(values, secret) || o != nil && !slices.Equal(o.Values, values) {
+				t.Errorf("%s: the offer is %+v", name, o)
+			}
+			lists.Close()
+		}
 		r := ct.Result()
 		if o := stageOf(t, r, "http").Offer; o == nil || o.Value != "public" || factOf(Stage{Facts: o.Facts}, "fingerprint") != "F1" {
 			t.Fatalf("the offer: %+v", o)
@@ -621,4 +632,45 @@ func TestR_OPS_013_AFailedStageShowsNoValueOfAHandedAddress(t *testing.T) {
 			t.Fatalf("%+v", ex)
 		}
 	})
+}
+
+// TestR_UI_288_EachRequestOfAStageHasItsOwnTime: RunEach holds each request to its bound and the stage to the whole time, and the failure
+// says which ran out; the client has no time of its own in the stage after it. About 0.2 s, no data.
+func TestR_UI_288_EachRequestOfAStageHasItsOwnTime(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/silent" {
+			<-r.Context().Done()
+		}
+	}))
+	t.Cleanup(srv.Close)
+	const bound = 50 * time.Millisecond
+	for _, c := range []struct {
+		name   string
+		asked  string
+		whole  time.Duration
+		after  func(ctx context.Context) // what the stage does once its request was answered
+		detail string
+	}{
+		{"a request without an answer", "/silent", time.Minute, nil, "no answer within 50ms"},
+		{"the requests together", "/", 2 * bound, func(ctx context.Context) { <-ctx.Done() }, "the requests of the stage took longer than 100ms together"},
+		{"answered in time", "/", time.Minute, func(context.Context) {}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ct := NewConnectionTest(New(allowLoopback()).Client(PurposeAgentModel), []string{"files", "next"})
+			defer ct.Close()
+			passed := ct.RunEach(t.Context(), "files", bound, c.whole, func(ctx context.Context, s *Step) error {
+				if err := getStage(ct, srv.URL+c.asked)(ctx, s); err != nil {
+					return err
+				}
+				c.after(ctx)
+				return ctx.Err()
+			})
+			if s := stageOf(t, ct.Result(), "files"); passed != (c.detail == "") || s.Detail != c.detail || (!passed && s.Reason != ReasonTimeout) {
+				t.Errorf("passed %v, the stage %+v, want %q", passed, s, c.detail)
+			}
+			if ct.Client().Timeout != 0 {
+				t.Errorf("the next stage's client has a time of %s", ct.Client().Timeout)
+			}
+		})
+	}
 }

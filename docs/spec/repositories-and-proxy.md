@@ -1106,7 +1106,7 @@ Acceptance criteria (project `web`: `npm-internal` local with `local.autoClaim: 
 - After *t*, `forwardAuthOnRedirect` is switched off, `integrity.checksumPolicy` set to `require` or the password replaced on `npmjs`.
   After the restore `npmjs` is disabled, the entry is `suspended` and printed with the settings. A setting loosened after *t* disables
   nothing.
-- After *t*, a directory is added to `apk.mirror.directories` of a pull-through remote. After the restore the remote is enabled, its list is
+- After *t*, a directory is added to `apk.directories` of a pull-through remote. After the restore the remote is enabled, its list is
   the backup's, and the entry is `skipped` with a warning that names the newer list; where the directory was taken off again after *t*, the
   second entry has no warning. The same change on a mirror whose list lost a directory closes the mirror (`suspended`).
 - After *t*, one of two keys leaves `apk.upstreamKeys` of a remote. After the restore the remote holds the other key alone and serves.
@@ -3356,7 +3356,7 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   | Credential | `credential` (`none`, `basic`, `bearer`: how the probe carried it, never its value); for a Bearer challenge the facts of R-REPO-064 | `credential_refused` (`401` or `403` to the credential sent), `login_required` (`401` or `403` without one), the reasons of R-REPO-064 |
   | Format | `probePath` (`none`: the URL itself) or `file`, `contentType` | the format's `hint` code (below), `probe_not_found` (`404` or `410`), `probe_error` (another status from 400 on); a challenge followed to its token service passes |
   | Signature, only for a format that verifies its upstream with keys of its settings (apk, RPM, Debian) | the format's: apk's `signedBy` (the key's algorithm and size), `keyId`, `packages`; RPM's `dataFiles`, `request` and `status` of the `repomd.xml.asc` it asks beside the probe ([architecture.md](architecture.md) Q-ARCH-1339) and, without keys, of `repomd.xml.key` ([Q-REPO-678](#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key)), `upstreamKeys` (their number, or `none`), `signedBy` (the key's user ID; a fingerprint is a detail, R-UI-283), `signatureVersion`; Debian's `request` and `status` of `Release.gpg` (none for an `InRelease`, which carries its signature), `upstreamKeys`, `signedBy`, `validUntil` ([Q-DEB-23062](formats/debian.md#q-deb-23062--the-connection-test-states-the-valid-until-and-fails-on-one-that-has-passed), [Q-DEB-1321](formats/debian.md#q-deb-1321--the-connection-test-of-a-debian-remote-judges-its-upstream-keys)); RPM's and Debian's `expiredKey` for each expired key; the stage's `offer` | the format's code (`apk_upstream_signature_invalid`, `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing`, `rpm_repomd_unreadable`, `deb_upstream_signature_invalid`, `deb_release_invalid`, `valid_until_passed`), `upstream_keys_expired` ([Q-RPM-1873](formats/rpm.md#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)), `probe_error` (an answer that is not `2xx`), `response_too_large` (more than the format reads), `server_busy` (Q-REPO-69060), the request's reasons for the requests beside the probe ([Q-REPO-659](#q-repo-659--a-formats-own-stage-of-the-upstream-test-reads-the-whole-answer-with-the-formats-settings)) |
-  | The format's own stages, only for a format that has them (CRAN's `index` and `file`, VS Code extensions' `registry`, `extension` and `signingKey`, Hex's `keys` and `names`, RubyGems' `index`, Conda's `index`, [architecture.md](architecture.md) Q-ARCH-1462) | the format's: CRAN's `packages`, `firstPackage`, `leftOut`; `packageFile`, `request` and `status` of the file it asks, `size`, `checkedAgainst`, `fileHost` ([formats/cran.md](formats/cran.md) R-CRAN-019); VS Code extensions' `registryVersion`, `extensionsListed`, `extensionAsked`, `held`, `latest`, `rateLimit`, `rateLimitRemaining`, `signatureListed`, `keyId`, `keyServed`, `upstreamKeys`, `keyTrusted` and the stage's `offer` ([formats/vsx.md](formats/vsx.md) R-VSX-017); Hex's `verifiedBy`, `notAfter`, `packages`, `repositoryNamed`, `currentUntil`, `expectedKey` ([formats/hex.md](formats/hex.md) R-HEX-018); RubyGems' `indexUrl`, `created` ([formats/rubygems.md](formats/rubygems.md) R-GEMS-018); Conda's `packages`, `shardIndex`, `shardIndexStatus`, `shardsHost`, `filesHost`, `records` or `recordsAtLeast`, `recordsLeftOut`, `firstLeftOut` ([formats/conda.md](formats/conda.md) R-CONDA-016) | the format's code (`cran_index_unreadable`, `cran_file_absent`, `cran_file_mismatch`, `vsx_registry_unreadable`, `vsx_extension_unreadable`, `vsx_rate_limited`, `vsx_upstream_key_untrusted`, Hex's nine of R-HEX-018, `rubygems_index_host_unreadable`, `conda_shard_index_unreadable`, `conda_host_not_allowed`, `conda_shard_absent`, `conda_classic_index_unreadable`), `foreign_host_denied` (the stage asks a host that is neither the upstream's nor a further host of the repository; nothing is sent, Q-ARCH-33800), `probe_error` (a probe's answer that is not `2xx`), `response_too_large` (more than the format reads), `server_busy` (Q-REPO-69060), the request's reasons for a request the stage asks |
+  | The format's own stages, only for a format that has them (CRAN's `index` and `file`, VS Code extensions' `registry`, `extension` and `signingKey`, Hex's `keys` and `names`, RubyGems' `index`, Conda's `index`, apk's `directories`, [architecture.md](architecture.md) Q-ARCH-1462) | the format's: CRAN's `packages`, `firstPackage`, `leftOut`; `packageFile`, `request` and `status` of the file it asks, `size`, `checkedAgainst`, `fileHost` ([formats/cran.md](formats/cran.md) R-CRAN-019); VS Code extensions' `registryVersion`, `extensionsListed`, `extensionAsked`, `held`, `latest`, `rateLimit`, `rateLimitRemaining`, `signatureListed`, `keyId`, `keyServed`, `upstreamKeys`, `keyTrusted` and the stage's `offer` ([formats/vsx.md](formats/vsx.md) R-VSX-017); Hex's `verifiedBy`, `notAfter`, `packages`, `repositoryNamed`, `currentUntil`, `expectedKey` ([formats/hex.md](formats/hex.md) R-HEX-018); RubyGems' `indexUrl`, `created` ([formats/rubygems.md](formats/rubygems.md) R-GEMS-018); Conda's `packages`, `shardIndex`, `shardIndexStatus`, `shardsHost`, `filesHost`, `records` or `recordsAtLeast`, `recordsLeftOut`, `firstLeftOut` ([formats/conda.md](formats/conda.md) R-CONDA-016); apk's `directoryFound`, `directoryMissing`, `directoryRefused`, `directoryUnanswered`, `directoriesMore` and the stage's `offer` ([formats/alpine.md](formats/alpine.md) R-APK-017) | the format's code (`cran_index_unreadable`, `cran_file_absent`, `cran_file_mismatch`, `vsx_registry_unreadable`, `vsx_extension_unreadable`, `vsx_rate_limited`, `vsx_upstream_key_untrusted`, Hex's nine of R-HEX-018, `rubygems_index_host_unreadable`, `conda_shard_index_unreadable`, `conda_host_not_allowed`, `conda_shard_absent`, `conda_classic_index_unreadable`), `foreign_host_denied` (the stage asks a host that is neither the upstream's nor a further host of the repository; nothing is sent, Q-ARCH-33800), `probe_error` (a probe's answer that is not `2xx`), `response_too_large` (more than the format reads), `server_busy` (Q-REPO-69060), the request's reasons for a request the stage asks |
 
   A failed stage carries its last request and answer (`exchange`): the method, the address without the values of its query, the
   status, the head with every credential header `[redacted]`, and the first KiB of the body, in which every value of the repository's
@@ -3389,6 +3389,7 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   | VS Code extensions | `vsx_rate_limited` | `429`: the limit `x-ratelimit-limit` names and when to try again |
   | Hex | `hex_web_page` | a web page with `2xx`, `404` or `410`: a site, such as `https://hex.pm/` ([formats/hex.md](formats/hex.md) R-HEX-018) |
   | Hex | `hex_no_names` | `404` or `410` of `names`, the list of packages every Hex repository has |
+  | apk | `apk_directory_missing` | `404` or `410` of the index of every directory the test asks for ([formats/alpine.md](formats/alpine.md) R-APK-017) |
 
   The hook does not read an answer whose Bearer challenge the stage Credential followed: the challenge is the registry's API, whatever
   page it carries (Quay answers `/v2/` with `401`, the challenge and `text/html` [V-live 2026-12-17]).
@@ -3398,7 +3399,9 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   API root.
 - **A second probe path**: a format may name one more document the probe asks where its own answers `404` or `410`, as R reads
   `PACKAGES` where `PACKAGES.gz` is missing (CRAN, [architecture.md](architecture.md) Q-ARCH-1462); the fact `probePath` names the one
-  that answered. Debian's test asks `InRelease` where the suite's `Release` or its `Release.gpg` is missing ([formats/debian.md](formats/debian.md) Q-DEB-76160).
+  that answered. A format whose upstreams have no one place names the files to ask in order, until one answers (apk's directories,
+  [formats/alpine.md](formats/alpine.md) Q-APK-108080). Each request of the stage `http` and of a format's own stages has the time of one
+  (the connect and the read timeout and 5 s), and the stage four times that. Debian's test asks `InRelease` where the suite's `Release` or its `Release.gpg` is missing ([formats/debian.md](formats/debian.md) Q-DEB-76160).
 - **A file to try** ([Q-REPO-546](#q-repo-546--the-upstream-test-of-a-format-without-package-names-can-try-one-file-below-the-url)):
   a format without package names (`PatternSubject: path`: generic) has no probe path, so its test asks the URL itself, a folder that
   many file servers answer with `403` or `404`. Its test takes `path`, a file below the URL (the format's path rules, at most 1,024
@@ -3424,7 +3427,8 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   the project after the step decided answers 404 and is not contacted, as a replace, a patch and a delete do. The
   unsaved test of an Owner without `repositories:write-config` follows the rules of its creates: no
   `secretRef` (422 `secret_value_required`, Q-REPO-127), no `sourceNetwork` and no `outboundProxy.mode`
-  but `default` (422 `outbound_path_restricted`, Q-REPO-128).
+  but `default` (422 `outbound_path_restricted`, Q-REPO-128). It stores nothing, so it runs with what an Owner's save keeps as stored: the
+  format's `mirror` member and `apk.directories`.
 
 Acceptance criteria:
 
@@ -3474,6 +3478,9 @@ Priority: **MVP** · Covers: RMT-004
   [Q-REPO-326](#q-repo-326--the-debian-and-ubuntu-presets-carry-no-archive-keys)). The Alpine and OpenWrt presets carry `apk.upstreamKeys`
   the same way, which a remote of the format requires ([formats/alpine.md](formats/alpine.md) Q-APK-8). An addition to the
   catalog, the contract keeps its version (R-ARCH-025).
+- **Settings in effect at a preset.** A preset may name the value a format member has while a remote of its URL sets none
+  (`UpstreamPreset.SettingDefaults`, validated as `Settings` are, served as `settingDefaults`). A form shows it in the field; nothing stores
+  it. One preset carries them: `openwrt`, its `directories` ([formats/alpine.md](formats/alpine.md) Q-APK-108070).
 - **Delivery a preset carries.** A preset may carry the sections it delivers (`UpstreamPreset.DeliverOnly`, served as `deliverOnly`). A
   create whose `url` equals the preset's and that names neither `remote.delivery.mode` nor `remote.delivery.allowSections` stores the mode
   `onlyAllowed` and one `section … allow` for each; the preset's well-known repository is created with them. Neither a later write nor the
@@ -13899,7 +13906,7 @@ confirmed was asked for again.
 Status: **Decided by the development agent** on 2026-12-28 (package GAP-1a) — selected from the options below; it stands until the owner
 objects. Supersedes the rows `remote`, `storage` and format members of
 [Q-REPO-246](#q-repo-246--patterns-auto-claims-virtual-members-pin-rules-and-the-vulnerabilities-member-are-journaled-upstream-storage-and-format-settings-are-not).
-The row of `/apk/mirror/directories`: packages SRF-APKSHADOWDIR-2 and SRF-SHADOWHELDMEMBER-1, 2026-12-29
+The row of `/apk/directories`: packages SRF-APKSHADOWDIR-2, SRF-SHADOWHELDMEMBER-1 and SRF-APKDIRSETTING-1, 2026-12-29
 ([Q-REPO-8300](#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)).
 
 Context: a restore brought back the upstream address, the hosts that get the credential, the credential itself, the integrity policy,
@@ -13922,14 +13929,14 @@ the offline mode, the upload limit and the formats' own switches as they were at
 | `/remote/integrity/blockUnexpectedContentTypes`, `/remote/mirror/paused`, `/npm/latestGuard` | switched on |
 | `/remote/integrity/checksumPolicy`, `/remote/availability/mode`, `/remote/mode` | towards `require`, `offline`, `pullThrough` |
 | `/remote/limits/maxArtifactBytes`, `/remote/limits/maxMetadataBytes`, `/remote/mirror/maxVersionsPerPackage`, `/remote/mirror/maxBytes`, `/storage/maxUploadSize`, `/npm/audit/maxBodySize` | lowered, or set where there was none |
-| `/remote/integrity/allowedContentTypes`, `/remote/mirror/include`, `/remote/sources/ssh/knownHosts`, `/remote/sources/ssh/allowedRepositories`, `/remote/sources/s3/allowedBuckets`, `/remote/sources/gcs/allowedBuckets`, `/go/privatePaths`, `/vsx/minimumReleaseAgeExceptions`, `/deb/mirror/suites`, `/deb/mirror/components`, `/deb/mirror/architectures`, `/deb/mirror/translations`, `/oci/mirror/tags` | an entry is gone; `/oci/mirror/excludeTags`: one is added |
-| `/apk/mirror/directories` | an entry is gone or added, in either mode; it closes only a mirror whose restored list holds an entry the journaled one lacks, and is reported otherwise ([Q-REPO-8300](#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)) |
+| `/remote/integrity/allowedContentTypes`, `/remote/mirror/include`, `/remote/sources/ssh/knownHosts`, `/remote/sources/ssh/allowedRepositories`, `/remote/sources/s3/allowedBuckets`, `/remote/sources/gcs/allowedBuckets`, `/go/privatePaths`, `/vsx/minimumReleaseAgeExceptions`, `/deb/mirror/suites`, `/deb/mirror/components`, `/deb/mirror/architectures`, `/deb/mirror/translations`, `/oci/mirror/tags`, `/apk/mirror/directories` | an entry is gone; `/remote/mirror/include` and `/apk/mirror/directories`, whose empty list stores from everywhere, also: the first is named; `/oci/mirror/excludeTags`: one is added |
+| `/apk/directories` | an entry is gone or added, in either mode; it closes only a mirror whose restored list holds an entry the journaled one lacks, and is reported otherwise ([Q-REPO-8300](#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)) |
 | `/npm/audit/mode`, `/nuget/vulnerabilityInfo` | away from `forward`, `upstream` |
 | `/maven/versionPolicy`, `/go/checksumDatabase`, `/rpm/distribution`, `/vsx/minimumReleaseAge` | another policy than both kinds; another database; another distribution that is set; a longer age |
 | `/deb/upstreamKeys`, `/rpm/upstreamKeys`, `/vsx/upstreamKeys` | keys where there were none |
 
-- **A `mirror` setting counts only on a mirror.** A mirror switched to pull-through is `/remote/mode`. `/apk/mirror/directories` is
-  journaled in either mode, since its entries are also what a name's first publish beside the remote is compared with
+- **A `mirror` setting counts only on a mirror.** A mirror switched to pull-through is `/remote/mode`. `/apk/directories` is
+  journaled in either mode, since its entries are what a name's first publish beside the remote is compared with
   ([formats/alpine.md](formats/alpine.md) R-APK-019). Closing a remote does not bring that comparison back, so the replay closes only a
   mirror that would keep a directory taken off since, and reports the list otherwise
   ([Q-REPO-8300](#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)).
@@ -18473,8 +18480,9 @@ until the owner objects. **Built:** `closes` of `settingRules` in [tightened.go]
 [journal_replay.go](../../internal/repository/journal_replay.go). Tests: `TestR_REPO_061_ALooserRestoredSettingClosesTheRepository`,
 `TestR_REPO_061_AReportedSettingIsTheEntrysNote` (unit).
 
-Context: the directories an apk remote names are what a mirror keeps and, in either mode, what a name's first publish beside the remote is
-compared with ([formats/alpine.md](formats/alpine.md) R-APK-019). A restore brings back the list of the backup. A closed repository is
+Context: the directories an apk remote names are what a name's first publish beside it is compared with
+([formats/alpine.md](formats/alpine.md) R-APK-019), and what a mirror without a list of its own stores its names from. A mirror's own list,
+`apk.mirror.directories`, follows the rule of every `mirror` setting. A restore brings back the list of the backup. A closed repository is
 disabled: it takes no part in a virtual repository (R-REPO-019 step 2) and is in no exposure set (R-REPO-048), so a first publish beside it
 is compared with nothing of it while it is closed.
 
@@ -18486,12 +18494,12 @@ is compared with nothing of it while it is closed.
 | (d) Journaled in either mode; closed where the remote is a mirror and its restored list holds a directory the journaled one lacks; reported in the entry's note otherwise (chosen) | The mirror fetches nothing an administrator took off; the remote stays compared and served; the administrator reads that the list changed and to which | Until then the comparison uses the backup's list |
 | (e) A closed member counts as undetermined for the check | First publishes beside it are refused until it is enabled | A state of its own beside `disabled`, which a member an administrator disabled and a placeholder (R-REPO-072) must not have |
 
-**Choice:** (d). The note names the repository and the journaled list as it reads. Only the last journaled list is compared
+**Choice:** (d). A mirror is closed also where a list of its own bounds what it stores: the rule reads one setting at a time. An empty list
+counts as Alpine's two directories. The note names the repository and the journaled list as it reads. Only the last journaled list is compared
 with the remote's
 ([Q-REPO-61150](#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)),
 so there is one note for one remote. An entry with nothing else to do is `skipped`, as an entry whose reason is its
-note is elsewhere ([ha-and-helm.md](ha-and-helm.md) R-HA-054). A mirror restored without a list where the journaled one names directories
-stays enabled: until the list is set again it keeps the packages its scope names exactly from every index it has stored. **Applied in the spec:** R-REPO-061, Q-REPO-61150;
+note is elsewhere ([ha-and-helm.md](ha-and-helm.md) R-HA-054). **Applied in the spec:** R-REPO-061, Q-REPO-61150;
 [formats/alpine.md](formats/alpine.md) H-4036.
 
 ### Q-REPO-8360 · A configuration change has the directories of the held names read, with the remote's stored settings

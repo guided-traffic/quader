@@ -200,6 +200,23 @@ func (p *probe) sent(req *http.Request, shown string) {
 	p.exchangeHead, p.exchangeBody, p.exchangeBodyCut = nil, nil, false
 }
 
+// KeepExchange remembers the exchange the stage of ctx recorded last, whose answer the caller has read. What it returns makes that one the
+// stage's again, for a stage that asked on and still judges the earlier answer; outside a test it does nothing.
+func KeepExchange(ctx context.Context) (restore func()) {
+	p := probeFrom(ctx)
+	if p == nil {
+		return func() {}
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	ex, head, body, cut := p.exchange, p.exchangeHead, p.exchangeBody, p.exchangeBodyCut
+	return func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.exchange, p.exchangeHead, p.exchangeBody, p.exchangeBodyCut = ex, head, body, cut
+	}
+}
+
 // answered records the answer's head and wraps its body so that the first ExchangeBodyLimit bytes the caller reads are kept. A
 // redirect's body is not kept: it only repeats the target the head names, a relative one in a form no scrubber finds in text.
 func (p *probe) answered(resp *http.Response) {

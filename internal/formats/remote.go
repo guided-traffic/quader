@@ -716,6 +716,9 @@ type RemoteCaps struct {
 	ProbeNames ProbeNamer
 	// ProbeSettings names the probe's file from the remote's settings (Q-DEB-76160); nil for an adapter whose settings name none.
 	ProbeSettings ProbePather
+	// ProbeCandidates names the files the probe asks one after the other (formats/alpine.md Q-APK-108080); nil for an adapter whose probe
+	// has one place.
+	ProbeCandidates ProbeCandidates
 	// Verify judges the probe's answer with the remote's settings (Q-ARCH-1335); nil for an adapter whose test has no stage Signature.
 	Verify ProbeVerifier
 	// SignatureFile names the detached signature beside the probe's file that the stage Signature hands Verify (Q-ARCH-1339); nil for
@@ -799,6 +802,16 @@ type ProbeNamer interface {
 // file the person names. Register derives the catalog's SettingsProbePath from it.
 type ProbePather interface {
 	SettingsProbePath(settings json.RawMessage) string
+}
+
+// ProbeCandidates is an optional interface of a [RemoteAdapter] whose upstream names no one place every remote of it has, so that the
+// upstream test asks several in order until one answers (R-REPO-024, formats/alpine.md Q-APK-108080): the indexes of the directories an apk
+// remote's settings name. ProbePaths answers files relative to the upstream URL, which is normalized; they stand in place of every other
+// probe path, after a file the person names, and an empty list leaves the probe its own. An answer of 404 or 410 and a refusal of the
+// path go on to the next file, the first other answer is the probe's, and where there is none the first file's is. A [ProbeStager] is told
+// what was asked ([ProbeRun].Tried). Register derives the catalog's ProbePaths from it.
+type ProbeCandidates interface {
+	ProbePaths(upstreamURL string, settings json.RawMessage) []string
 }
 
 // ProbeVerifier is an optional interface of a [RemoteAdapter]: the format judges the whole answer of the upstream test's probe with

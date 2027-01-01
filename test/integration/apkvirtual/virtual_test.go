@@ -292,14 +292,14 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		if err := e.stub.Add(apkstub.Package{Dir: named, Name: "gem", Version: "1.0-r0"}, apktest.Package("gem", "1.0-r0", "x86_64"), false); err != nil {
 			t.Fatal(err)
 		}
-		names := func(mirror any) {
+		names := func(directories any) {
 			t.Helper()
-			if a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+remote, e.admin, map[string]any{"apk": map[string]any{"mirror": mirror}},
+			if a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+remote, e.admin, map[string]any{"apk": map[string]any{"directories": directories}},
 				"Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != http.StatusOK {
-				t.Fatalf("set the remote's directories to %v: %d %s", mirror, a.Status, a.Body)
+				t.Fatalf("set the remote's directories to %v: %d %s", directories, a.Status, a.Body)
 			}
 		}
-		names(map[string]any{"directories": []string{named}})
+		names([]string{named})
 		defer names(nil)
 		e.stub.ResetCounts()
 		if a := upload(absent, "gem"); a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "shadows_remote_package") {

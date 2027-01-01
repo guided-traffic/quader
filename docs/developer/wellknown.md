@@ -15,7 +15,7 @@ administrator's view in the manual's [Upstream registries](../manual/administer/
 | Part | State |
 |---|---|
 | Names, kinds, states, `Declared`, the reconcile's plan ([internal/wellknown](../../internal/wellknown/)) | built |
-| Catalog rules for preset ids and `UpstreamPreset.Settings`; the Debian and Ubuntu archive keys ([deb.md](deb.md#the-archive-keys-of-the-presets)) | built |
+| Catalog rules for preset ids, `UpstreamPreset.Settings` (stored at the create) and `SettingDefaults` (in effect, never stored; OpenWrt's directories); the Debian and Ubuntu archive keys ([deb.md](deb.md#the-archive-keys-of-the-presets)) | built |
 | `UpstreamPreset.AsksContact` and `Facts.PresetAsksContact` (R-REPO-11280): one field on a preset whose provider's documentation asks every client for a contact address; the header, the screens and the item's `asksContact` follow | built |
 | Migration [00086_upstream.sql](../../internal/meta/postgres/migrations/00086_upstream.sql): the project row, `upstream_repository`, the guards, the purge function | built |
 | The reconcile in `quader migrate` ([migrate_declared.go](../../internal/app/migrate_declared.go)) and the purge job `upstream-purge` | built |

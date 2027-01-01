@@ -1,6 +1,6 @@
 import { FormatDescriptor, RegistryPresetChoice, UpstreamPreset } from '../../api/repositories-api';
 import { JsonObject } from '../../shared/merge-patch';
-import { SettingSchema, pruneDefaults } from './settings-schema';
+import { SettingSchema, pruneDefaults, withPresetDefaults } from './settings-schema';
 
 /*
  * The upstream of a remote repository as the forms hold it and write it (R-UI-021, R-UI-082, R-REPO-024, R-REPO-033): the form
@@ -347,6 +347,14 @@ export function presetSettingsOf(defaults: UpstreamDefaults, url: string | null)
   return (presetOf(defaults.presets, url)?.settings as JsonObject | undefined) ?? null;
 }
 
+/**
+ * The members of the format's settings member that are in effect at the well-known preset of url while a remote sets none, and that
+ * nothing stores (formats/alpine.md Q-APK-108070): the directories of OpenWrt's feeds. Null for any other URL.
+ */
+export function presetDefaultsOf(defaults: UpstreamDefaults, url: string | null): JsonObject | null {
+  return (presetOf(defaults.presets, url)?.settingDefaults as JsonObject | undefined) ?? null;
+}
+
 /** The pace the server stores for url when a request names none: that of the format's preset on its host, else none (R-REPO-3270). */
 export function presetPace(presets: readonly UpstreamPreset[], url: string | null): number | null {
   const host = (u: string): string | null => {
@@ -575,7 +583,8 @@ export function upstreamTestBody(
   // A file below the URL that the probe asks in place of the URL, for a format without package names (R-REPO-024, Q-REPO-546), or of the
   // format's probe resource in a folder of the tree (Q-RPM-27630).
   const file = path?.trim().replace(/^\/+|(?<!\/)\/+$/g, '') ?? '';
-  const settings = pruneDefaults(format.settingsSchema as SettingSchema | null | undefined, member);
+  const schema = withPresetDefaults(format.settingsSchema as SettingSchema | null | undefined, presetDefaultsOf(defaults, url));
+  const settings = pruneDefaults(schema, member);
   return {
     format: format.name,
     remote,

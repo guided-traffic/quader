@@ -15218,3 +15218,19 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `ansibleremote`, `ansiblevirtual` | the two tests of another Quader as the upstream, without its further host | as before | as before | none |
 
 With 25 formats the same: roles are Ansible's.
+
+## 1015. What the directories of an Alpine remote's tree add (SRF-APKDIRSETTING-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk` | the plan of a mirror and its directories (`mirror_test.go`), the test's candidates, its stage, its offer and its hint (`probe_directories_test.go`) | under 0.1 s | indexes of one or two packages | none measurable |
+| Unit, `internal/proxy/upstream`, `internal/outbound`, `internal/formats/catalog` | the candidates asked in order, an offer of a list, the default of a setting in effect | under 0.1 s | answers of a few bytes | none measurable |
+| Unit, `internal/proxy/upstream`, `internal/outbound` | the time of each request of a test (`TestR_REPO_024_EachRequestOfATestHasItsOwnTime`, `TestR_UI_288_EachRequestOfAStageHasItsOwnTime`) | 2.2 s of waiting | answers of a few bytes | 2 s in the unit job, beside the other packages |
+| Unit, `internal/repository` | the save, who sets the list, an Owner's test, its restore | under 0.1 s | documents in memory | none measurable |
+| Web unit | `apk-directories.spec.ts`, eight cases | 1.2 s | the fakes' catalog | 1 s in the job `web` |
+| Integration, `apkremote` | `TestR_APK_017_TheConnectionTestReadsTheTreesDirectories` | 0.5 s | the stub's tree, indexes under 1 KiB | the same on the area's shard |
+| Renders, `new-apk-remote-test` | three states as an administrator, two as an Owner; answered in the browser | about 14 s a language | fakes | 28 s in the run of a change to apk's own code and in the nightly |
+
+With 25 formats the same: the engine's candidates are tested once, with a format of the test's own.

@@ -584,6 +584,61 @@ export const DEB_FORMAT: FormatDescriptor = {
   yanks: false,
 };
 
+/** The directories in effect for an Alpine remote that names none: the schema's default, and those of the preset OpenWrt (Q-APK-108070). */
+export const ALPINE_DIRECTORIES = ['latest-stable/main/x86_64', 'latest-stable/community/x86_64'] as const;
+export const OPENWRT_DIRECTORIES = [
+  ...['base', 'luci', 'packages', 'routing', 'telephony', 'video'].map((feed) => `releases/25.12.6/packages/x86_64/${feed}`),
+  'releases/25.12.6/targets/x86/64/packages',
+];
+
+/** Alpine (apk) as the catalog lists it (internal/formats/apk/presets.go, settings.schema.json), as far as a remote's forms read it. */
+export const APK_FORMAT: FormatDescriptor = {
+  ...DEB_FORMAT,
+  name: 'apk',
+  displayName: 'Alpine (apk)',
+  clients: [{ id: 'apk', displayName: 'apk' }],
+  folderProbe: null,
+  protocolBasePath: '/api/apk/{project}/{key}/',
+  signingKeys: { kind: 'rsa', rotation: 'announce', remotes: false },
+  upstreamPresets: [
+    { id: 'alpine', displayName: 'Alpine Linux', url: 'https://cdn.alpinelinux.org/', extraHosts: [], default: true },
+    {
+      id: 'openwrt',
+      displayName: 'OpenWrt',
+      url: 'https://downloads.openwrt.org/',
+      extraHosts: [],
+      default: false,
+      settingDefaults: { directories: OPENWRT_DIRECTORIES },
+    },
+  ],
+  settingsSchema: {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      upstreamKeys: { title: 'Upstream keys', type: 'string', maxLength: 262144, 'x-quader-classes': ['remote'] },
+      directories: {
+        title: 'Directories',
+        type: 'array',
+        uniqueItems: true,
+        maxItems: 64,
+        default: [...ALPINE_DIRECTORIES],
+        items: { type: 'string', maxLength: 455 },
+        'x-quader-classes': ['remote'],
+      },
+      mirror: {
+        title: 'Mirror',
+        type: 'object',
+        additionalProperties: false,
+        'x-quader-classes': ['remote'],
+        properties: {
+          directories: { title: 'Directories', type: 'array', uniqueItems: true, maxItems: 64, default: [], items: { type: 'string', maxLength: 455 } },
+        },
+      },
+    },
+  },
+};
+
 /** RPM as the catalog lists it (internal/formats/rpm/format.go, settings.schema.json): the three classes, dnf and zypper, the presets. */
 export const RPM_FORMAT: FormatDescriptor = {
   ...DEB_FORMAT,

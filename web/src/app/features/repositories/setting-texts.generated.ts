@@ -28,13 +28,17 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.ansible.fetchDocumentation.title:Fetch documentation`,
       description: $localize`:@@format-setting.ansible.fetchDocumentation.description:Fetch the documentation of each version from the upstream and keep it, so that the package page shows its documentation and contents. Turn it off to make no such requests.`,
     },
+    '/apk/directories': {
+      title: $localize`:@@format-setting.apk.directories.title:Directories`,
+      description: $localize`:@@format-setting.apk.directories.description:The directories of the upstream's tree, one per release, branch and architecture, such as v3.25/main/aarch64: the lookup in the tab Upstream reads them, and the first upload of a package name beside this remote is compared with their package lists. Without an entry the well-known upstream's own directories are used, or main and community of latest-stable for x86-64.`,
+    },
     '/apk/mirror': {
       title: $localize`:@@format-setting.apk.mirror.title:Mirror`,
       description: $localize`:@@format-setting.apk.mirror.description:What a mirror of the apk tree keeps.`,
     },
     '/apk/mirror/directories': {
       title: $localize`:@@format-setting.apk.mirror.directories.title:Directories`,
-      description: $localize`:@@format-setting.apk.mirror.directories.description:The directories of the upstream tree this remote names, one per release, branch and architecture, such as v3.25/main/aarch64: a mirror keeps their packages, the upstream lookup reads them, and the first upload of a package name beside this remote is compared with their package lists. Without them a mirror keeps only the packages its include patterns name exactly, and the lookup and the comparison read the preset's directories, or main and community of latest-stable for x86-64 at an address of no preset; for a tree that has neither, name its directories.`,
+      description: $localize`:@@format-setting.apk.mirror.directories.description:The directories a mirror keeps whole, each one of the remote's directories. Without an entry a mirror keeps only the packages its include patterns name exactly, from the remote's directories.`,
     },
     '/apk/upstreamKeys': {
       title: $localize`:@@format-setting.apk.upstreamKeys.title:Upstream keys`,

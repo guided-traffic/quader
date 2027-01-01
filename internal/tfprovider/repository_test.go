@@ -64,7 +64,7 @@ func blockRows() map[string]string {
 		"deb": `{"architectures": ["amd64"], "compression": ["xz"], "acceptExpiredKeys": true, "acceptExpiredReleases": true, "origin": "acme", "label": "Acme", "suites": ["stable"], "components": ["main"],
 			"upstreamKeys": "-----BEGIN PGP PUBLIC KEY BLOCK-----", "mirror": {"suites": ["bookworm"], "components": ["main"],
 			"architectures": ["arm64"], "translations": ["de"], "sources": true}}`,
-		"apk":      `{"upstreamKeys": "-----BEGIN PUBLIC KEY-----", "mirror": {"directories": ["v3.25/main/x86_64"]}}`,
+		"apk":      `{"upstreamKeys": "-----BEGIN PUBLIC KEY-----", "directories": ["v3.25/main/x86_64", "v3.25/main/aarch64"], "mirror": {"directories": ["v3.25/main/x86_64"]}}`,
 		"composer": `{"securityAdvisories": "off"}`,
 		"vsx":      `{"upstreamKeys": "PEM", "minimumReleaseAge": 3, "minimumReleaseAgeExceptions": ["acme.hello"]}`,
 		"hex": `{"upstreamRootKeys": "-----BEGIN PUBLIC KEY-----", "upstreamPublicKey": "-----BEGIN RSA PUBLIC KEY-----",

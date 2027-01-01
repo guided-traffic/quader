@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -102,5 +103,68 @@ func TestR_APK_017_TheUnsavedTestCarriesTheFormatsMember(t *testing.T) {
 	}
 	if len(p.members) != 3 {
 		t.Fatalf("a refused section was probed: %d probes", len(p.members))
+	}
+}
+
+// TestR_APK_017_AnOwnersUnsavedTestRunsWithTheStoredMember: a project Owner's test of a form sends the format's member as the repository
+// holds it, with the members only a holder of repositories:write-config writes, and is run with them, in every format that has one: a
+// test stores nothing. What decides where a request goes stays refused, and a finding of the format's member points below /settings.
+// Milliseconds, bytes.
+func TestR_APK_017_AnOwnersUnsavedTestRunsWithTheStoredMember(t *testing.T) {
+	cat := remoteCatalog()
+	register := func(id string) {
+		if _, ok := cat.Lookup(id); ok {
+			return
+		}
+		cat.Register(catalog.Entry{Facts: catalog.Facts{
+			ID: catalog.ID(id), Classes: []Class{Remote}, Layout: id, ProtocolBasePath: "/api/" + id + "/{project}/{key}/", PatternSubject: SubjectPath,
+			SettingsSchema: []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,
+				"properties":{"mirror":{"type":"object"},"directories":{"type":"array","items":{"type":"string"}}}}`),
+		}})
+	}
+	members := map[string]string{
+		apkFormat: `{"directories":["x86_64","main/x86_64"],"mirror":{"directories":["x86_64"]}}`,
+		debFormat: `{"mirror":{"suites":["stable"],"architectures":["arm64"]}}`,
+		"oci":     `{"mirror":{"tags":["v1"]}}`,
+	}
+	p := &memberProber{}
+	s := &Service{cat: cat}
+	s.remote.Store(&RemoteDeps{Prober: p})
+	for format, member := range members {
+		register(format)
+		t.Run(format, func(t *testing.T) {
+			p.members = nil
+			test := func(remote, settings string) error {
+				run, err := s.UpstreamTestUnsaved(t.Context(), Caller{Restricted: true},
+					[]byte(`{"format":"`+format+`","remote":`+remote+`,"settings":`+settings+`}`))
+				if err == nil {
+					run(t.Context(), nil)
+				}
+				return err
+			}
+			if err := test(`{"url":"https://mirror.example.com/a/"}`, member); err != nil {
+				t.Fatalf("the test is refused: %v %v", err, fieldsOf(err))
+			}
+			var sent, want map[string]any
+			_ = json.Unmarshal([]byte(member), &want)
+			if len(p.members) != 1 || json.Unmarshal(p.members[0], &sent) != nil {
+				t.Fatalf("the probes carried %q", p.members)
+			}
+			for name, v := range want {
+				if !reflect.DeepEqual(sent[name], v) {
+					t.Errorf("the probe carried %s, want %s %v", p.members[0], name, v)
+				}
+			}
+			err := test(`{"url":"https://mirror.example.com/a/","privateAddresses":true}`, `"x"`)
+			got := fieldsOf(err)
+			if got["/remote/privateAddresses"] != errs.ReasonAdminOnly.String() {
+				t.Errorf("private addresses: %v, want them refused to an Owner", got)
+			}
+			for pointer := range got {
+				if strings.HasPrefix(pointer, "/"+format) {
+					t.Errorf("a finding points at %s, which the body has not", pointer)
+				}
+			}
+		})
 	}
 }

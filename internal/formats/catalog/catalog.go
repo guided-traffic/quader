@@ -327,6 +327,10 @@ type UpstreamPreset struct {
 	// repository. A create from the preset's URL that omits those members stores them, as it stores the preset's hosts, and
 	// the well-known repository holds them as part of the product's address (R-REPO-062, R-REPO-069).
 	Settings json.RawMessage
+	// SettingDefaults are members of the format's settings member that are in effect for a remote of this upstream while it sets none of
+	// its own, and that nothing stores: the directories of an apk tree (formats/alpine.md Q-APK-108070). They stand before the default the
+	// settings schema declares ([Facts.DefaultList]). Register validates them as Settings and refuses a member both name.
+	SettingDefaults json.RawMessage
 	// CatalogueHosts are the hosts besides the upstream's that the upstream catalogue of a repository of this upstream reaches for a
 	// search or a listing (remote-curation.md R-CUR-008, Q-CUR-15: Docker Hub's hub.docker.com, GitLab's gitlab.com API), with whether
 	// each receives the repository's credential. A person never types such a host; a repository whose URL is no preset's has none.
@@ -467,6 +471,29 @@ func (f Facts) PresetFor(url string) (UpstreamPreset, bool) {
 		}
 	}
 	return UpstreamPreset{}, false
+}
+
+// DefaultList is the list of strings in effect at a top-level member of the format's settings member for a remote that sets none there: the
+// one of the preset whose URL same reports ([UpstreamPreset.SettingDefaults]), else the default SettingsSchema declares, nil without one.
+func (f Facts) DefaultList(member string, same func(presetURL string) bool) []string {
+	for _, p := range f.UpstreamPresets {
+		var defaults map[string]json.RawMessage
+		var list []string
+		if len(p.SettingDefaults) > 0 && same(p.URL) && json.Unmarshal(p.SettingDefaults, &defaults) == nil &&
+			json.Unmarshal(defaults[member], &list) == nil && len(list) > 0 {
+			return list
+		}
+	}
+	var schema struct {
+		Properties map[string]struct {
+			Default json.RawMessage `json:"default"`
+		} `json:"properties"`
+	}
+	var list []string
+	if json.Unmarshal(f.SettingsSchema, &schema) != nil || json.Unmarshal(schema.Properties[member].Default, &list) != nil {
+		return nil
+	}
+	return list
 }
 
 // PresetPace is the pace of the format's presets on the host of url (UpstreamPreset.UpstreamRequestsPerMinute), 0 for a host without one.
@@ -705,6 +732,12 @@ type Entry struct {
 	// first suite a Debian mirror keeps (formats/debian.md Q-DEB-76160). It goes before a preset's and the format's ProbePath.
 	// formats.Register derives it from the remote adapter's optional formats.ProbePather. Nil: the settings name none.
 	SettingsProbePath func(settings json.RawMessage) string
+	// ProbePaths are the resources the probe asks one after the other, for a format whose upstream names no one place that every remote of
+	// it has: the indexes of the directories an apk remote's settings name (formats/alpine.md Q-APK-108080). They stand in place of
+	// ProbePathOf and ProbeFallbackPath. An answer of 404 or 410 and a refusal of the path go on to the next one; the first other answer is
+	// the probe's, and where there is none the first one's is. formats.Register derives it from the remote adapter's optional
+	// formats.ProbeCandidates. Nil, and an empty list: the one probe path.
+	ProbePaths func(normalizedURL string, settings json.RawMessage) []string
 	// Verify judges the whole answer of the upstream test's probe with the format's member of the remote's settings, after the stage
 	// Format: a stage Signature of the test (R-REPO-024, Q-ARCH-1335), where the format's remote verifies what it fetches with keys of
 	// its settings (Alpine's signed index, formats/alpine.md R-APK-017). formats.Register derives it from the remote adapter's optional
@@ -782,6 +815,11 @@ type ProbeRun struct {
 	// Settings is the format's member of the repository document the test is of, as the form holds it before it is saved, nil without
 	// one: a stage that verifies what its upstream signed reads the keys here, as Entry.Verify does (architecture.md Q-ARCH-1492).
 	Settings json.RawMessage
+	// Upstream is the upstream URL tested, normalized, as the entry's ProbePaths gets it.
+	Upstream string
+	// Tried are the resources of the entry's ProbePaths the probe asked, in order, the last the one whose Answer this is; nil for a format
+	// without them and for a test of a file a person named.
+	Tried []ProbeTry
 	// Fetch sends GET <upstream URL><rel> through the test's client, as every request of the test, with the query after rel's "?" where it
 	// has one, as a probe path's (ProbePath): the repository's credential, the egress, TLS and redirect rules. The whole body streams to body (nil reads it to its end), bounded by the test's time and by the
 	// stage's bytes; the answer keeps its first 64 KiB. The stage names the request and its status, and a failure of the stage shows the
@@ -793,6 +831,14 @@ type ProbeRun struct {
 	// sent: a host the repository may not reach is the error. The stage names the request and its status, and a failure of the stage shows
 	// the exchange.
 	Ask func(ctx context.Context, u *neturl.URL) (ProbeAnswer, error)
+}
+
+// ProbeTry is one resource a probe asked before it had its answer (Entry.ProbePaths), relative to the upstream URL. Refused says that the
+// answer refused the path (errs.ForbidsPath).
+type ProbeTry struct {
+	Path    string
+	Status  int
+	Refused bool
 }
 
 // WebPage reports whether the answer is a page for a browser: its media type is text/html or application/xhtml+xml, or, without a
@@ -831,9 +877,12 @@ type ProbeVerdict struct {
 // ProbeOffer is a value the upstream test offers for a setting the form holds empty, or one the test found wanting: Setting is its JSON pointer in the repository
 // document, inside the format's member (/rpm/upstreamKeys); Value the value to put there; Facts what a person compares before taking it
 // (a key's user ID, its fingerprint, its creation date). Only a person's act puts the value in the field (Q-RPM-95).
+//
+// For a setting that is a list, Values holds the entries and Value is "".
 type ProbeOffer struct {
 	Setting string
 	Value   string
+	Values  []string
 	Facts   []ProbeFact
 }
 
@@ -979,11 +1028,22 @@ func (r *Registry) checkPresetIDsFree(f Facts) error {
 // checkPresetSettings refuses a preset whose settings the format's schema refuses for a remote repository (R-REPO-062).
 func checkPresetSettings(e Entry) error {
 	for _, p := range e.UpstreamPresets {
-		if len(p.Settings) == 0 {
-			continue
+		var members [2]map[string]json.RawMessage
+		for i, raw := range []json.RawMessage{p.Settings, p.SettingDefaults} {
+			if len(raw) == 0 {
+				continue
+			}
+			if v := e.ValidateSettings(Remote, raw); len(v) > 0 {
+				return fmt.Errorf("%q: the settings of the upstream preset %q do not validate: %s %s", e.ID, p.ID, v[0].Pointer, v[0].Detail)
+			}
+			if err := json.Unmarshal(raw, &members[i]); err != nil {
+				return fmt.Errorf("%q: the settings of the upstream preset %q are no object: %w", e.ID, p.ID, err)
+			}
 		}
-		if v := e.ValidateSettings(Remote, p.Settings); len(v) > 0 {
-			return fmt.Errorf("%q: the settings of the upstream preset %q do not validate: %s %s", e.ID, p.ID, v[0].Pointer, v[0].Detail)
+		for name := range members[0] {
+			if _, both := members[1][name]; both {
+				return fmt.Errorf("%q: the upstream preset %q stores the setting %q and names a default of it", e.ID, p.ID, name)
+			}
 		}
 	}
 	return nil
@@ -999,6 +1059,7 @@ func clonePresets(in []UpstreamPreset) []UpstreamPreset {
 		p.ExtraHosts = slices.Clone(p.ExtraHosts)
 		p.CatalogueHosts = slices.Clone(p.CatalogueHosts)
 		p.Settings = slices.Clone(p.Settings)
+		p.SettingDefaults = slices.Clone(p.SettingDefaults)
 		p.DeliverOnly = slices.Clone(p.DeliverOnly)
 		out[i] = p
 	}

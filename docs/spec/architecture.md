@@ -2502,6 +2502,7 @@ type RemoteCaps struct {
 	Hint       ProbeHinter      // what the upstream test's answer says of the address (R-REPO-024, ADR-329); nil adds nothing
 	ProbeNames ProbeNamer       // what an answer the hint passed says of the upstream, facts of the stage Format (ADR-761); nil names none
 	ProbeSettings ProbePather   // the probe's file the remote's settings name (formats/debian.md Q-DEB-76160); nil: they name none
+	ProbeCandidates ProbeCandidates // the files the probe asks one after the other (formats/alpine.md Q-APK-108080); nil: one place
 	Verify     ProbeVerifier    // the upstream test's stage Signature, with the format's settings (Q-ARCH-1335); nil: no such stage
 	SignatureFile ProbeSignatureFile // the detached signature beside the probe's file that stage reads too (Q-ARCH-1339); nil: none
 	KeyFile    ProbeKeyFile     // the key file beside it that stage asks when the verifier wants it (repositories-and-proxy.md Q-REPO-678); nil: none
@@ -2659,6 +2660,15 @@ type ProbeVerifier interface {
 // catalog.Entry.SettingsProbePath from it.
 type ProbePather interface {
 	SettingsProbePath(settings json.RawMessage) string
+}
+
+// ProbeCandidates names the files the upstream test asks in order until one answers, for an upstream without one place every remote of it
+// has (an apk tree, formats/alpine.md Q-APK-108080). They stand in place of every other probe path, after a file the person names. A 404, a
+// 410 and a refusal of the path go on to the next; the first other answer is the probe's, and where there is none the first file's is. A
+// ProbeStager reads what was asked in ProbeRun.Tried (ProbeTry = catalog.ProbeTry: the path, the status, whether it was refused). Register
+// derives catalog.Entry.ProbePaths from it.
+type ProbeCandidates interface {
+	ProbePaths(upstreamURL string, settings json.RawMessage) []string
 }
 
 // ProbeSignatureFile names the detached signature an upstream signs the probe's file with beside it (RPM's repomd.xml.asc,
@@ -4293,8 +4303,8 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 87: 45 on the format and 42 on its remote adapter, the
-fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eleven of them (the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 88: 45 on the format and 43 on its remote adapter, the
+fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from twelve of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
 
@@ -4381,6 +4391,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ProbeHinter` | `Hint` | what the upstream test's answer says of the address; `Entry.Hint` | R-REPO-024, [ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address) |
 | `ProbeNamer` | `ProbeNames` | what an answer the hint passed says of the upstream, facts of the stage Format; `Entry.ProbeFacts` | R-UI-288, [ADR-761](../decisions.md#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint) |
 | `ProbePather` | `ProbeSettings` | the file the upstream test asks by the remote's settings; `Entry.SettingsProbePath` | [formats/debian.md](formats/debian.md) R-DEB-020, Q-DEB-76160 |
+| `ProbeCandidates` | `ProbeCandidates` | the files the upstream test asks in order until one answers, for an upstream without one place every remote of it has (apk); `Entry.ProbePaths` | R-REPO-024, [Q-APK-108080](formats/alpine.md#q-apk-108080--the-connection-test-reads-the-trees-directories-and-offers-likely-ones) |
 | `ProbeVerifier` | `Verify` | the upstream test's stage Signature: the whole answer judged with the format's settings; `Entry.Verify`, `Entry.VerifyBodyBytes` | R-REPO-024, [Q-ARCH-1335](#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) |
 | `ProbeSignatureFile` | `SignatureFile` | the detached signature beside the probe's file, which that stage asks and hands the verifier; `Entry.VerifySignatureSuffix` | R-REPO-024, [Q-ARCH-1339](#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file) |
 | `ProbeKeyFile` | `KeyFile` | the key file beside the probe's file, which that stage asks where the verifier wants it and whose key the verdict may offer for a setting; `Entry.VerifyKeySuffix`, `Entry.VerifyWantsKey` | R-REPO-024, [Q-REPO-678](repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key) |

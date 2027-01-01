@@ -182,7 +182,7 @@ Two parts have files of their own:
 
 | File | Holds |
 |---|---|
-| [tightened.go](../../internal/repository/tightened.go) | `settingRules`: one row per setting whose tightening is journaled (JSON pointer, kind, value when absent, rule). `tightenedPart` writes the part `settingsTightened` from it, and the replay compares with the same row. The credentials come from `remoteUpdated`, which returns the time of each one it replaced or removed. A row with `closes` is reported in the entry's note where that answers false, and the repository stays open (Q-REPO-8300) |
+| [tightened.go](../../internal/repository/tightened.go) | `settingRules`: one row per setting whose tightening is journaled (JSON pointer, kind, value when absent, rule). `tightenedPart` writes the part `settingsTightened` from it, and the replay compares with the same row. The credentials come from `remoteUpdated`, which returns the time of each one it replaced or removed. A row with `closes` is reported in the entry's note where that answers false, and the repository stays open; one with `emptyIsAbsent` reads an empty list as its default (Q-REPO-8300) |
 | [upstream_keys.go](../../internal/repository/upstream_keys.go) | `upstreamKeySettings`: the key settings of each format, how a key is named and how a text is written without one; `upstreamKeysRemoved` writes the part |
 | [journal_replay_settings.go](../../internal/repository/journal_replay_settings.go) | the strict reading and the replay of both |
 

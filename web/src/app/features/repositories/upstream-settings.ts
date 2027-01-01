@@ -59,7 +59,7 @@ import {
   withoutPackageNames,
 } from './upstream-model';
 import { SessionStore } from '../../core/session-store';
-import { controlIdOf, numberOrText } from './settings-schema';
+import { controlIdOf, numberOrText, valueAt } from './settings-schema';
 import { Busy } from '../../shared/ui/busy';
 import { ClientCertificatesApi } from '../../api/client-certificates-api';
 import { certificateChoices, upstreamHost } from './certificate-choice';
@@ -67,16 +67,21 @@ import { OutboundProxiesApi } from '../../api/outbound-proxies-api';
 import { valueOf } from '../../shared/paged-resource';
 import { SourceAccess, SourceHostChoice, SourceHosts, withSourceHosts } from './upstream/source-access';
 
+/** The directories of an Alpine remote's tree, which only a holder of `repositories:write-config` names (formats/alpine.md Q-APK-108070). */
+const APK_DIRECTORIES = '/apk/directories';
+
 /**
  * The setting a failed stage asks for, by its reason (R-UI-288): an RPM upstream that signs its metadata while the form holds no
  * upstream keys (formats/rpm.md Q-RPM-94); a Hex upstream other than hex.pm while the form holds no key, whose public key the advanced
- * settings keep (formats/hex.md R-HEX-023, Q-HEX-123); a Debian release past its Valid-Until (formats/debian.md Q-DEB-23062). Upstream keys that have expired are the format's own setting (`settingAsked`).
+ * settings keep (formats/hex.md R-HEX-023, Q-HEX-123); a Debian release past its Valid-Until (formats/debian.md Q-DEB-23062); an Alpine
+ * tree whose indexes stand in other directories than the test asked for (formats/alpine.md Q-APK-108080). Upstream keys that have expired are the format's own setting (`settingAsked`).
  */
 const SETTING_OF_REASON: Readonly<Record<string, string>> = {
   rpm_upstream_keys_missing: '/rpm/upstreamKeys',
   hex_key_missing: '/hex/upstreamPublicKey',
   vsx_upstream_key_untrusted: '/vsx/upstreamKeys',
   valid_until_passed: '/deb/acceptExpiredReleases',
+  apk_directory_missing: APK_DIRECTORIES,
 };
 
 /** The setting a failed stage of a test of the format leads to, undefined for a reason that asks for none. */
@@ -486,7 +491,21 @@ export function upstreamAuthLabel(mode: string): string {
       <ng-template #settingAsk>
         @if (askedSetting(); as asked) {
           <div class="asked-setting" data-testid="upstream-asked-setting">
-            @if (asked.offer; as offer) {
+            @if (asked.setting === apkDirectories) {
+              <!-- The directories found where the remote names none (Q-APK-108080); a failed stage's reason says what to do already. -->
+              @if (asked.offer; as offer) {
+                <p i18n="@@upstream.test.directories-hint">This remote names no directory, and the default ones are not there. Until directories are named, a first upload is compared only with its own directory and the lists this remote stored.</p>
+                <dl class="offer-facts" data-testid="upstream-directories-offer">
+                  <dt i18n="@@upstream.test.directories-found">Found below the address</dt>
+                  @for (d of offer.values ?? []; track d) {
+                    <dd translate="no">{{ d }}</dd>
+                  }
+                </dl>
+                @if (storesNamedOnly()) {
+                  <p data-testid="upstream-directories-mirror" i18n="@@upstream.test.directories-mirror">The packages your include patterns name are then stored from these directories. No whole directory is copied.</p>
+                }
+              }
+            } @else if (asked.offer; as offer) {
               <!-- A key Quader ships with a preset is no trust on first use (Q-RPM-100): the form says where it comes from, not the
                    sentence to compare the fingerprint, which stands for a key of the upstream's own file (Q-RPM-95). -->
               @if (shippedWith(offer); as preset) {
@@ -520,31 +539,37 @@ export function upstreamAuthLabel(mode: string): string {
             } @else {
               <p i18n="@@upstream.test.keys-field-hint">Paste the upstream's keys in the advanced settings, so that Quader checks what it signs.</p>
             }
-            <div class="asked-actions">
-              @if (asked.offer; as offer) {
-                <button class="btn btn-default" type="button" data-testid="upstream-use-offer" (click)="useOffer(offer)">
-                  @if (severalKeys(offer)) {
-                    <ng-container i18n="@@upstream.test.use-keys">Use these keys</ng-container>
+            @if (asked.setting !== apkDirectories || !writeRestricted()) {
+              <div class="asked-actions">
+                @if (asked.offer; as offer) {
+                  <button class="btn btn-default" type="button" data-testid="upstream-use-offer" (click)="useOffer(offer)">
+                    @if (asked.setting === apkDirectories) {
+                      <ng-container i18n="@@upstream.test.use-directories">Use these directories</ng-container>
+                    } @else if (severalKeys(offer)) {
+                      <ng-container i18n="@@upstream.test.use-keys">Use these keys</ng-container>
+                    } @else {
+                      <ng-container i18n="@@upstream.test.use-key">Use this key</ng-container>
+                    }
+                  </button>
+                }
+                <button
+                  class="btn"
+                  [class.btn-default]="asked.offer === null"
+                  [class.btn-tertiary]="asked.offer !== null"
+                  type="button"
+                  data-testid="upstream-open-setting"
+                  (click)="openSetting(asked.setting)"
+                >
+                  @if (asked.reason === releaseExpired) {
+                    <ng-container i18n="@@upstream.test.show-setting">Show the setting</ng-container>
+                  } @else if (asked.setting === apkDirectories) {
+                    <ng-container i18n="@@upstream.test.enter-directories">Name the directories yourself</ng-container>
                   } @else {
-                    <ng-container i18n="@@upstream.test.use-key">Use this key</ng-container>
+                    <ng-container i18n="@@upstream.test.enter-keys">Enter the keys yourself</ng-container>
                   }
                 </button>
-              }
-              <button
-                class="btn"
-                [class.btn-default]="asked.offer === null"
-                [class.btn-tertiary]="asked.offer !== null"
-                type="button"
-                data-testid="upstream-open-setting"
-                (click)="openSetting(asked.setting)"
-              >
-                @if (asked.reason === releaseExpired) {
-                  <ng-container i18n="@@upstream.test.show-setting">Show the setting</ng-container>
-                } @else {
-                  <ng-container i18n="@@upstream.test.enter-keys">Enter the keys yourself</ng-container>
-                }
-              </button>
-            </div>
+              </div>
+            }
           </div>
         }
       </ng-template>
@@ -1134,8 +1159,9 @@ export function upstreamAuthLabel(mode: string): string {
     .try-file p {
       margin: 0;
     }
-    /* Below a passed test of a file, apart from its Copy report. */
-    .test-result + .try-file {
+    /* Below a passed test, apart from its Copy report. */
+    .test-result + .try-file,
+    .test-result + .asked-setting {
       margin-block-start: var(--quader-space-3);
     }
     /* The field stands alone in its row, without a hint under it: the button is level with the field itself. */
@@ -1159,6 +1185,7 @@ export function upstreamAuthLabel(mode: string): string {
       margin: 0;
     }
     .offer-facts dd {
+      grid-column: 2;
       margin: 0;
       overflow-wrap: anywhere;
     }
@@ -1336,14 +1363,15 @@ export class UpstreamSettings {
   /**
    * The setting the failed stage asks for and the value it offers for it, where the place shows the format's fields (Q-UI-2378): an
    * RPM upstream that signs while the form holds no keys, with the key of its repomd.xml.key (formats/rpm.md Q-RPM-94, Q-RPM-95), or keys
-   * that have expired (Q-RPM-1873). A test that passed without keys may offer the ones Quader ships (Q-DEB-76170).
+   * that have expired (Q-RPM-1873). A test that passed without keys may offer the ones Quader ships (Q-DEB-76170), one of an Alpine tree
+   * without named directories those it found (Q-APK-108080). A failed stage leads nobody to a setting they may not change.
    */
   protected readonly askedSetting = computed(() => {
     const given = this.testRun().result?.stages.find((stage) => stage.state === 'passed' && stage.offer)?.offer;
     if (given && this.formatFields() && this.testRun().result?.passed) return { setting: given.setting, offer: given, reason: null };
     const s = this.failedStage();
     const setting = s?.reason ? settingAsked(s.reason, this.format().name) : undefined;
-    if (!this.formatFields() || !s || setting === undefined) return null;
+    if (!this.formatFields() || !s || setting === undefined || (setting === APK_DIRECTORIES && this.writeRestricted())) return null;
     return { setting, offer: s.offer?.setting === setting ? s.offer : null, reason: s.reason };
   });
 
@@ -1357,6 +1385,14 @@ export class UpstreamSettings {
     const member = u.setting.split('/').slice(2).join('/');
     const held = this.form().formatMember[member];
     return typeof held === 'string' && held.trim() !== '' ? null : u;
+  });
+
+  protected readonly apkDirectories = APK_DIRECTORIES;
+  protected readonly writeRestricted = computed(() => !this.session.has('repositories:write-config'));
+  /** A mirror that keeps no directory whole: it stores the packages its include patterns name, from the remote's directories. */
+  protected readonly storesNamedOnly = computed(() => {
+    const kept = valueAt(this.form().formatMember, ['mirror', 'directories']);
+    return this.form().remoteMode === 'mirror' && !(Array.isArray(kept) && kept.length > 0);
   });
 
   protected readonly keysExpired = KEYS_EXPIRED;
@@ -1384,13 +1420,13 @@ export class UpstreamSettings {
   }
 
   /**
-   * Puts the offered value in its field and tests again (Q-RPM-95): the person's click is the only way it gets there. The place opens
+   * Puts the offered value, or list of values, in its field and tests again (Q-RPM-95): the person's click is the only way it gets there. The place opens
    * the region of the field, so the value is seen where it is kept; the focus stays with the test, whose stage now says which key
    * verified. The key came with the test of a folder where one was named, so the next test asks that folder again (Q-RPM-27630).
    */
   protected async useOffer(offer: ConnectionTestOffer): Promise<void> {
     const member = offer.setting.split('/').slice(2).join('/');
-    this.form.update((f) => ({ ...f, formatMember: { ...f.formatMember, [member]: offer.value } }));
+    this.form.update((f) => ({ ...f, formatMember: { ...f.formatMember, [member]: offer.values ?? offer.value } }));
     this.reveal.emit(controlIdOf(offer.setting));
     await this.test(this.testedPath());
   }

@@ -48,6 +48,8 @@ func (p *probeCheck) own(ctx context.Context, s *outbound.Step, name string) err
 		},
 		Carry:    p.carry,
 		Settings: p.settings,
+		Upstream: p.cl.settings.URL,
+		Tried:    p.tried,
 		Fetch: func(ctx context.Context, rel string, body io.Writer) (catalog.ProbeAnswer, error) {
 			return p.fetch(ctx, s, rel, body)
 		},

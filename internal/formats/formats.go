@@ -162,6 +162,8 @@ type (
 	ProbeFact = catalog.ProbeFact
 	// ProbeOffer is a value a [ProbeVerifier] offers for a setting of its member (Q-REPO-678).
 	ProbeOffer = catalog.ProbeOffer
+	// ProbeTry is a file a probe of [ProbeCandidates] asked.
+	ProbeTry = catalog.ProbeTry
 	// Tx is the storage transaction as a format holds it: opaque, with no way to
 	// run SQL (meta.Tx's own rule). A format passes it to its data port and never
 	// unwraps it.
@@ -815,6 +817,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Hint, _ = ra.(ProbeHinter)
 		c.Remote.ProbeNames, _ = ra.(ProbeNamer)
 		c.Remote.ProbeSettings, _ = ra.(ProbePather)
+		c.Remote.ProbeCandidates, _ = ra.(ProbeCandidates)
 		c.Remote.Verify, _ = ra.(ProbeVerifier)
 		c.Remote.SignatureFile, _ = ra.(ProbeSignatureFile)
 		c.Remote.KeyFile, _ = ra.(ProbeKeyFile)
@@ -912,6 +915,9 @@ func CatalogEntry(f Format) catalog.Entry {
 	}
 	if s := caps.Remote.ProbeSettings; s != nil {
 		e.SettingsProbePath = s.SettingsProbePath
+	}
+	if p := caps.Remote.ProbeCandidates; p != nil {
+		e.ProbePaths = p.ProbePaths
 	}
 	if v := caps.Remote.Verify; v != nil {
 		e.Verify, e.VerifyBodyBytes = v.ProbeVerify, v.ProbeBodyBytes()

@@ -39,7 +39,8 @@ import (
 //     (Q-REPO-193); the format's own mirror member (oci.mirror) stays as stored in either
 //     mode (Q-OCI-22, Q-REPO-295).
 //
-// The unsaved upstream test has the rules of a create.
+// The unsaved upstream test has the rules of a create, but for the last of them: it stores nothing, so it runs with the format's mirror member
+// and the directories of an apk remote that the form holds (Q-APK-108080).
 
 // remoteWriteRules applies the rules to the document of a write. cur is the stored document of an update, nil on a
 // create and for an unsaved test.
@@ -63,7 +64,9 @@ func remoteWriteRules(v *validation, c Caller, cur, nd *Document) {
 	}
 	checkDelegatedRemote(v, stored, next, nd.pending, m)
 	checkDelegatedMirror(v, stored, next)
-	checkDelegatedFormatMirror(v, cur, nd)
+	if !nd.probeOnly {
+		checkDelegatedFormatMirror(v, cur, nd)
+	}
 	if cur != nil {
 		checkDelegatedMirrorScope(v, stored, next)
 	}

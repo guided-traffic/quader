@@ -400,7 +400,7 @@ func TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex(t *testing.T) {
 }
 
 // TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead: a name's first publish has to have read the upload's own directory and those the
-// remote names (apk.mirror.directories, else its preset's, else Alpine's), whichever directory it goes to: NameIndexes names the indexes of
+// remote names (apk.directories, else its preset's, else Alpine's), whichever directory it goes to: NameIndexes names the indexes of
 // each with the first the remote stores, on which the answer rests, the name is open until then and served once any stored index lists it. An offline remote and a
 // question without a path ask for none (R-APK-019, R-REPO-048, Q-APK-8190). Milliseconds, a few rows in memory.
 func TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead(t *testing.T) {
@@ -445,10 +445,11 @@ func TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead(t *testing.T) {
 			t.Errorf("%+v, %v; want not served, known %v, resting on %v", a, err, known, rests)
 		}
 	}
-	two := json.RawMessage(`{"mirror":{"directories":["v3.25/main/aarch64","edge/testing/x86_64"]}}`)
+	two := json.RawMessage(`{"directories":["v3.25/main/aarch64","edge/testing/x86_64"]}`)
 	const repository = "https://apk.example.org/v3.25/main/"
-	one := json.RawMessage(`{"mirror":{"directories":["x86_64"]}}`)
-	none := json.RawMessage(`{"mirror":{"directories":["../x","a//b","-/keys"]}}`)
+	one := json.RawMessage(`{"directories":["x86_64"]}`)
+	none := json.RawMessage(`{"directories":["../x","a//b","-/keys"]}`)
+	kept := json.RawMessage(`{"mirror":{"directories":["edge/testing/x86_64"]}}`)
 	openwrt := []string{
 		own, "releases/25.12.6/packages/x86_64/base", "releases/25.12.6/packages/x86_64/luci", "releases/25.12.6/packages/x86_64/packages",
 		"releases/25.12.6/packages/x86_64/routing", "releases/25.12.6/packages/x86_64/telephony", "releases/25.12.6/packages/x86_64/video",
@@ -461,6 +462,7 @@ func TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead(t *testing.T) {
 	}{
 		"the preset's directories":           {formats.NameQuery{Upstream: alpine, Path: upload}, false, []string{own, main, community}},
 		"the remote's own list":              {formats.NameQuery{Upstream: alpine, RemoteSettings: two, Path: upload}, false, []string{own, "v3.25/main/aarch64", "edge/testing/x86_64"}},
+		"a mirror's list alone":              {formats.NameQuery{Upstream: alpine, RemoteSettings: kept, Path: upload}, false, []string{own, main, community}},
 		"OpenWrt's feeds":                    {formats.NameQuery{Upstream: "https://downloads.openwrt.org/", Path: upload}, false, openwrt},
 		"an address of no preset":            {formats.NameQuery{Upstream: other, Path: upload}, false, []string{own, main, community}},
 		"a question that names no address":   {formats.NameQuery{Path: upload}, false, []string{own, main, community}},

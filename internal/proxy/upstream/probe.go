@@ -50,8 +50,10 @@ const (
 const (
 	maxProbeBody = 64 << 10
 	// signatureBound bounds the stage Signature: the format's verification of an answer it reads in full.
-	signatureBound  = 10 * time.Second
-	probeSlack      = 5 * time.Second
+	signatureBound = 10 * time.Second
+	probeSlack     = 5 * time.Second
+	// probeRequests is how many times the time of one request a stage that asks several files has: each request has its own.
+	probeRequests   = 4
 	probeFlightRole = "probe"
 	// probeWorkStep is the step in which a test charges what it holds to the replica's memory guard (workmem.Meter).
 	probeWorkStep = 256 << 10
@@ -326,9 +328,11 @@ type probeCheck struct {
 	wantsKey           func(catalog.ProbeAnswer, json.RawMessage) bool
 	member             string // the format's member of the repository document, the only one an offer may name
 	settings           json.RawMessage
-	fallback           string // the path asked when the probe path answers 404 or 410 (Q-ARCH-1462), "" for none
-	signedFile         string // the file beside the probe's file, with its signature within, asked when that one does (Q-DEB-76160), "" for none
-	inline             bool   // the probe's answer is signedFile's
+	fallback           string             // the path asked when the probe path answers 404 or 410 (Q-ARCH-1462), "" for none
+	candidates         []string           // the files asked in order in place of the one probe path (catalog.Entry.ProbePaths), nil for none
+	tried              []catalog.ProbeTry // those asked, the last the one that answered
+	signedFile         string             // the file beside the probe's file, with its signature within, asked when that one does (Q-DEB-76160), "" for none
+	inline             bool               // the probe's answer is signedFile's
 	stages             []string
 	stageBytes         int64
 	stage              func(context.Context, string, catalog.ProbeRun) catalog.ProbeVerdict
@@ -370,6 +374,11 @@ func (c *Clients) probe(ctx context.Context, cl *Client, q probeOf, progress out
 		if pc.probePath == e.ProbePath {
 			pc.fallback = e.ProbeFallbackPath
 		}
+		if e.ProbePaths != nil && file == "" {
+			if paths := e.ProbePaths(s.URL, q.settings); len(paths) > 0 {
+				pc.probePath, pc.fallback, pc.candidates = paths[0], "", paths
+			}
+		}
 	}
 	pc.target = probeURL(cl.origin, pc.probePath, registryRoot)
 	if file != "" {
@@ -392,14 +401,14 @@ func (c *Clients) probe(ctx context.Context, cl *Client, q probeOf, progress out
 	// The hop policy puts the repository's credential on the request to the upstream's origin (R-REPO-033).
 	pc.sent = cl.cred.headers().Get("Authorization") != ""
 	bound := time.Duration(s.ConnectTimeoutMs+s.ReadTimeoutMs)*time.Millisecond + probeSlack
-	t.Run(ctx, StageHTTP, bound, pc.http)
+	t.RunEach(ctx, StageHTTP, bound, probeRequests*bound, pc.http)
 	t.Run(ctx, StageCredential, bound, pc.credential)
 	t.Run(ctx, StageFormat, time.Second, pc.format)
 	if pc.verify != nil {
 		t.Run(ctx, StageSignature, signatureBound, pc.signature)
 	}
 	for _, name := range pc.stages {
-		t.Run(ctx, name, bound, func(ctx context.Context, st *outbound.Step) error { return pc.own(ctx, st, name) })
+		t.RunEach(ctx, name, bound, probeRequests*bound, func(ctx context.Context, st *outbound.Step) error { return pc.own(ctx, st, name) })
 	}
 	return t.Result()
 }
@@ -417,19 +426,8 @@ func (p *probeCheck) http(ctx context.Context, s *outbound.Step) error {
 			}
 		}})
 	}
-	resp, err := p.send(ctx, s, local.Load)
-	if err != nil {
-		return err
-	}
-	if (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone) && p.other() {
-		_ = resp.Body.Close()
-		if resp, err = p.send(ctx, s, local.Load); err != nil {
-			return err
-		}
-	}
-	defer func() { _ = resp.Body.Close() }()
 	whole := max(p.verifyBytes, p.stageBytes)
-	body, err := readProbe(resp.Body, max(maxProbeBody, whole)+1, p.work.Add)
+	resp, body, err := p.answer(ctx, s, local.Load, max(maxProbeBody, whole)+1) //nolint:bodyclose // answer closes the body
 	if err != nil {
 		return noRoom(err)
 	}
@@ -451,13 +449,71 @@ func (p *probeCheck) http(ctx context.Context, s *outbound.Step) error {
 	return nil
 }
 
+// answer sends the probe and reads at most limit bytes of its answer's body, which is closed when it returns. Of a format's candidates the
+// first that answers is the probe's: one that is not there or is refused goes on to the next, and its body is not read, but for the first
+// one's start, which is the answer where no candidate has one.
+func (p *probeCheck) answer(ctx context.Context, s *outbound.Step, local func() *string, limit int64) (resp *http.Response, body []byte, err error) {
+	read := func(limit int64) (*http.Response, []byte, error) {
+		defer func() { _ = resp.Body.Close() }()
+		b, err := readProbe(resp.Body, limit, p.work.Add)
+		return resp, b, err
+	}
+	if len(p.candidates) == 0 {
+		if resp, err = p.send(ctx, s, local); err != nil {
+			return nil, nil, err
+		}
+		if absent(resp) && p.other() {
+			_ = resp.Body.Close()
+			if resp, err = p.send(ctx, s, local); err != nil {
+				return nil, nil, err
+			}
+		}
+		return read(limit)
+	}
+	var first *http.Response
+	restore := func() {}
+	for i, path := range p.candidates {
+		p.aim(path)
+		if resp, err = p.send(ctx, s, local); err != nil {
+			return nil, nil, err
+		}
+		refused := errs.ForbidsPath(resp.StatusCode, resp.Header)
+		p.tried = append(p.tried, catalog.ProbeTry{Path: path, Status: resp.StatusCode, Refused: refused})
+		if !absent(resp) && !refused {
+			return read(limit)
+		}
+		if i > 0 {
+			_ = resp.Body.Close()
+			continue
+		}
+		if first, body, err = read(maxProbeBody + 1); err != nil {
+			return nil, nil, err
+		}
+		restore = outbound.KeepExchange(ctx)
+	}
+	restore()
+	p.aim(p.candidates[0])
+	return first, body, nil
+}
+
+// aim turns the probe to a file below the upstream URL.
+func (p *probeCheck) aim(path string) {
+	p.target, p.probePath = probeURL(p.cl.origin, path, false), path
+	p.asked = addressOf(p.target)
+}
+
+// absent reports an answer that says nothing is at the address asked.
+func absent(resp *http.Response) bool {
+	return resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone
+}
+
 // other turns the probe to the document the format's clients read where the one asked is missing, and reports whether there is one: the
 // second probe path (Q-ARCH-1462), or the file beside the one asked that carries its signature within (Q-DEB-76160). The address itself has
 // no file beside it.
 func (p *probeCheck) other() bool {
 	switch {
 	case p.fallback != "":
-		p.target, p.probePath = probeURL(p.cl.origin, p.fallback, false), p.fallback
+		p.aim(p.fallback)
 	case p.signedFile != "" && !p.bare():
 		u := *p.target
 		u.Path, u.RawPath = p.signedFileBeside(u.Path), ""
@@ -743,7 +799,7 @@ func (p *probeCheck) offer(s *outbound.Step, o *catalog.ProbeOffer) {
 	if o == nil || !strings.HasPrefix(o.Setting, p.member) {
 		return
 	}
-	offer := outbound.Offer{Setting: o.Setting, Value: o.Value}
+	offer := outbound.Offer{Setting: o.Setting, Value: o.Value, Values: o.Values}
 	for _, f := range o.Facts {
 		offer.Facts = append(offer.Facts, outbound.Fact{Name: f.Name, Value: f.Value})
 	}

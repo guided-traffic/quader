@@ -20642,6 +20642,14 @@ export interface components {
             settings?: {
                 [key: string]: unknown;
             };
+            /**
+             * @description The members of the format's settings member in effect for a remote of this upstream while it sets none of its own, in place of the
+             *     defaults of the format's `settingsSchema`; nothing stores them: OpenWrt's `directories` (formats/alpine.md Q-APK-108070). Absent
+             *     for a preset without any.
+             */
+            settingDefaults?: {
+                [key: string]: unknown;
+            };
             terms?: components["schemas"]["UpstreamPresetTerms"];
             /**
              * @description The `remote.limits.maxUpstreamRequestsPerMinute` a repository on this preset's host starts with, stored with a create or a
@@ -24375,14 +24383,15 @@ export interface components {
          *     name, a number, a date) or one of the words `none`, `system`, `yes`, `no`, `not_asked`, and the upstream's `basic` and `bearer`
          *     of its fact `credential`. A failed or skipped stage says why in `reason`, a code, and `detail`, the server's English sentence;
          *     a failed one carries its last request and answer in `exchange`. No value holds a secret key, a password, a token, a credential
-         *     header's value or a query value; an `offer` holds a public key the upstream published.
+         *     header's value or a query value; an `offer` holds public data.
          */
         ConnectionTestStage: {
             /**
              * @description `address`, `dns`, `tcp`, `tls`, then the protocol's: the language model's `http`, `authentication`, `models`, `tool_call`;
              *     a remote repository's upstream's `http`, `credential`, `format`, and `signature` for a format that verifies its upstream
              *     with keys of its settings (apk, RPM, Debian; Q-ARCH-1335, Q-ARCH-1339, Q-DEB-1321), then the format's own stages (Q-ARCH-1462): CRAN's
-             *     `index` and `file`, VS Code extensions' `registry`, `extension` and `signingKey`, Hex's `keys` and `names`, RubyGems' `index`.
+             *     `index` and `file`, VS Code extensions' `registry`, `extension` and `signingKey`, Hex's `keys` and `names`, RubyGems' `index`,
+             *     Alpine's `directories`.
              */
             name: string;
             /** @enum {string} */
@@ -24426,7 +24435,8 @@ export interface components {
              *     `rpm_root_absent`, `rubygems_web_page`, `rubygems_no_compact_index`, `rubygems_index_unreadable`,
              *     `pub_hosted_url_expected`, `pub_probe_package_absent`, `pub_listing_unreadable`, `pub_archive_host_not_allowed`,
              *     `conan_web_page`, `conan_no_capabilities`, `conan_no_revisions`, `cran_web_page`, `cran_no_index`, `vsx_marketplace`,
-             *     `vsx_gallery_address`, `vsx_registry_absent`, `vsx_not_registry`, `vsx_rate_limited`, `hex_web_page`, `hex_no_names`.
+             *     `vsx_gallery_address`, `vsx_registry_absent`, `vsx_not_registry`, `vsx_rate_limited`, `hex_web_page`, `hex_no_names`,
+             *     `apk_directory_missing`.
              */
             reason: string | null;
             detail: string | null;
@@ -24438,14 +24448,16 @@ export interface components {
              * @description A value the stage offers for a setting of the form tested that is empty or that the test found wanting, absent for none
              *     (Q-REPO-678): where the form holds no keys or only expired ones, the stage `signature` of an RPM or a Debian remote offers the
              *     keys Quader ships that verify what the test has read (formats/debian.md Q-DEB-76170), and an RPM remote's without keys otherwise
-             *     the key its upstream publishes in `repomd.xml.key` (formats/rpm.md Q-RPM-95). The form puts it in the field only on a
-             *     person's act.
+             *     the key its upstream publishes in `repomd.xml.key` (formats/rpm.md Q-RPM-95). The stage `directories` of an Alpine remote that
+             *     names none offers the directories it found where the default ones are missing (formats/alpine.md Q-APK-108080). The form puts it
+             *     in the field only on a person's act.
              */
             offer?: components["schemas"]["ConnectionTestOffer"] | null;
         };
         /**
          * @description A value a connection test's stage offers: `setting` is the JSON pointer of the setting in the repository document, inside the
-         *     format's member; `value` the value, public data the upstream published or Quader ships (armored OpenPGP public keys); `facts` what
+         *     format's member; `value` the value, public data the upstream published or Quader ships (armored OpenPGP public keys), or `values`
+         *     the entries of a list; `facts` what
          *     a person compares before taking it, each a name and a value (`offeredKey`, the user ID of the key that verifies what the test has
          *     read; `fingerprint`; `created`, its creation date; `offeredKeys`, how many keys `value` holds, for a keyring; `shippedWith`, the
          *     preset that ships them).
@@ -24453,6 +24465,8 @@ export interface components {
         ConnectionTestOffer: {
             setting: string;
             value: string;
+            /** @description The entries for a setting that is a list (`/apk/directories`), beside an empty `value`; absent for any other. */
+            values?: string[];
             facts: components["schemas"]["ConnectionTestFact"][];
         };
         ConnectionTestFact: {
@@ -30141,7 +30155,7 @@ export interface components {
         /**
          * @description The settings of the apk format, the `apk` member of a repository document (R-REPO-004, formats/alpine.md R-APK-016,
          *     R-APK-017). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
-         *     `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Both settings are a
+         *     `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Every setting is a
          *     remote repository's; a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. The
          *     repository document reads back the read-only `upstreamKeyList` beside the keys.
          */
@@ -30155,15 +30169,25 @@ export interface components {
             upstreamKeys?: string;
             /** @description Remote, read-only. The keys of `upstreamKeys` in their order, each with its algorithm, its size and its key id. */
             readonly upstreamKeyList?: components["schemas"]["UpstreamApkKey"][];
-            /** @description Remote (R-APK-017, Q-APK-41). The directories of the apk tree a mirror keeps, present and read in both modes. */
+            /**
+             * @description Remote (R-APK-017, Q-APK-108070). The directories of the upstream's tree, such as `v3.25/main/aarch64`, or `x86_64` where the
+             *     remote's address ends at a repository. The upstream lookup reads them, the first upload of a package name beside the remote
+             *     is compared with their indexes, and the connection test asks for them, in both modes. Without an entry the preset's
+             *     directories are in effect (`upstreamPresets[].settingDefaults` of `GET /api/v1/formats`), else the default. A project's Owner
+             *     without `repositories:write-config` keeps them: a change answers 422 with the reason `admin_only`.
+             * @default [
+             *       "latest-stable/main/x86_64",
+             *       "latest-stable/community/x86_64"
+             *     ]
+             */
+            directories: string[];
+            /** @description Remote (R-APK-017, Q-APK-41). What a mirror of the apk tree keeps, present in both modes. */
             mirror?: {
                 /**
-                 * @description The architecture directories the remote names, such as `v3.25/main/x86_64`, or `x86_64` where the remote's address
-                 *     ends at a repository. A mirror keeps their packages: their indexes are read on every pass and each package they list
-                 *     is planned. The upstream lookup reads them, and the first upload of a package name beside the remote is compared
-                 *     with their indexes, in both modes. Without them a mirror keeps the packages its include patterns name exactly, and
-                 *     the lookup and the comparison read the preset's directories, or `latest-stable/main/x86_64` and
-                 *     `latest-stable/community/x86_64` at an address of no preset; a tree that has neither names its directories here.
+                 * @description The directories a mirror keeps whole: their indexes are read on every pass and each package they list is planned.
+                 *     Each is one of the remote's directories in effect (`apk.directories`, else its default); another answers 422 at its
+                 *     place with the reason `needs_other`. Without an entry a mirror keeps the packages its include patterns name exactly,
+                 *     from the remote's directories.
                  * @default []
                  */
                 directories: string[];

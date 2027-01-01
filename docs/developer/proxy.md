@@ -82,6 +82,7 @@ read by the format host, the composition root, the API or the upstream client's 
 | `formats.VersionProber` | the run of a version's download ([formathost/background_download.go](../../internal/formathost/background_download.go), remote-curation.md R-CUR-011) |
 | `formats.IndexReader` | the download queue's read of a level's index ([formathost/background_download.go](../../internal/formathost/background_download.go)) and [api/v1/remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go) |
 | `formats.ProbeHinter` | the upstream test (`Entry.Hint` of [formats.go](../../internal/formats/formats.go), read by the upstream client's probe in [proxy/upstream/probe.go](../../internal/proxy/upstream/probe.go), R-REPO-024) |
+| `formats.ProbeCandidates` | the files the upstream test asks in order until one answers, in place of the format's probe path and its fallback (`Entry.ProbePaths`, asked by `http` of [proxy/upstream/probe.go](../../internal/proxy/upstream/probe.go)); what was asked reaches the format's own stages as `ProbeRun.Tried` |
 | `formats.ProbeStager` | the upstream test's own stages of a format after Format and Signature (`Entry.Stages`, `Entry.Stage`, run by `own`, `fetch` and `ask` of [proxy/upstream/probe_own.go](../../internal/proxy/upstream/probe_own.go), architecture.md Q-ARCH-1462) |
 
 The URL map (`remote_url_map`) addresses a metadata path as it does an artifact (the non-inlined page of a listing), under the same foreign-host rule.
@@ -241,7 +242,8 @@ A format's own stages follow (`formats.ProbeStager`, Q-ARCH-1462): each gets the
 stage before carried, and `Fetch`, a GET below the upstream through the test's client (a path, with a query after its `?` where it has
 one) whose `request` and `status` become the stage's facts and whose answer its exchange; `Fetch` streams the body to the format's writer, keeps its first 64 KiB and ends at 1 GiB
 (`maxStageFetchBytes`). `Facts.ProbeFallbackPath` is asked when the probe path answers `404` or `410`; the fact `probePath` names the
-document that answered. `Facts.ProbeSignedFile` is the file beside the probe's file that carries its signature within (Debian's `InRelease`),
+document that answered. A format with `formats.ProbeCandidates` (apk) names the files itself: `404`, `410` and a refusal go on to the next,
+any other answer ends the asking, and only the one that answers is read whole. `Facts.ProbeSignedFile` is the file beside the probe's file that carries its signature within (Debian's `InRelease`),
 asked where that file or its detached signature answers `404` or `410`, whatever named it, and verified by the signature it carries. `Facts.ProbeBelow` is the template of the one file the test's `path` may name, with a place holder for what a
 person names: a folder (RPM, Q-RPM-27630) or a suite (Debian, Q-DEB-76160; `ProbePath` of
 [repository/upstream.go](../../internal/repository/upstream.go)). Without a `path` the test asks what `formats.ProbePather` reads in the

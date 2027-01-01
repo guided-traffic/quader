@@ -31,6 +31,7 @@ const STAGES: Readonly<Record<string, string>> = {
   extension: $localize`:@@conntest.stage.extension:Extension API`,
   signingKey: $localize`:@@conntest.stage.signing-key:Signing key`,
   names: $localize`:@@conntest.stage.names:Package list`,
+  directories: $localize`:@@conntest.stage.directories:Directories`,
 };
 
 const STATES: Readonly<Record<ConnectionTestStage['state'], string>> = {
@@ -137,6 +138,7 @@ const REASONS: Readonly<Record<string, string>> = {
   cran_web_page: $localize`:@@upstream.test.hint.cran-web-page:The address answered with a web page, not as an R package repository. Use the address R takes in repos, the one with src/contrib below it, such as https://cloud.r-project.org/.`,
   cran_no_index: $localize`:@@upstream.test.hint.cran-no-index:The address has no src/contrib/PACKAGES.gz or PACKAGES. Use the repository's root, the address R takes in repos, not a directory below it.`,
   cran_index_unreadable: $localize`:@@upstream.test.cran-index-unreadable:The address answered, but not with an index R reads; the server's note says why.`,
+  apk_directory_missing: $localize`:@@upstream.test.hint.apk-directory-missing:No package index was found below this address. Name the tree's directories under Advanced settings, for example v3.25/main/aarch64.`,
   cran_file_absent: $localize`:@@upstream.test.cran-file-absent:The index lists a file the repository does not serve, so installing it fails.`,
   cran_file_mismatch: $localize`:@@upstream.test.cran-file-mismatch:The file differs from the checksum its index names, so the remote refuses it.`,
   vsx_marketplace: $localize`:@@upstream.test.hint.vsx-marketplace:The address is the Visual Studio Marketplace, whose terms allow its extensions in Microsoft's products alone. Use an Open VSX registry, such as https://open-vsx.org/.`,
@@ -285,6 +287,11 @@ const FACTS: Readonly<Record<string, string>> = {
   expectedKey: $localize`:@@conntest.fact.expected-key:Key expected`,
   repositoryNamed: $localize`:@@conntest.fact.repository-named:Repository it names`,
   currentUntil: $localize`:@@conntest.fact.current-until:Current until`,
+  directoryFound: $localize`:@@conntest.fact.directory-found:Found`,
+  directoryMissing: $localize`:@@conntest.fact.directory-missing:Missing`,
+  directoryRefused: $localize`:@@conntest.fact.directory-refused:Refused by the upstream`,
+  directoryUnanswered: $localize`:@@conntest.fact.directory-unanswered:No clear answer`,
+  directoriesMore: $localize`:@@conntest.fact.directories-more:Further directories, not tested`,
 };
 
 const VALUES: Readonly<Record<string, string>> = {

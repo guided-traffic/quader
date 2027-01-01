@@ -145,3 +145,21 @@ export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'un
           });
   return { ...passed, passed: state !== 'missing', stages: [...passed.stages, signature] };
 }
+
+/**
+ * The test of an Alpine remote of `url` that ends with the stage Directories (formats/alpine.md R-APK-017, Q-APK-108080): `offer`, the
+ * default directories are missing and two likely ones found, which it offers; `named`, the one directory the remote names found;
+ * `absent`, no index at all, so the stage before it fails.
+ */
+export function apkUpstreamTest(url: string, state: 'offer' | 'named' | 'absent'): ConnectionTestResult {
+  const passed = upstreamTestPassed(`${url}${state === 'named' ? 'main/aarch64' : 'main/x86_64'}/APKINDEX.tar.gz`, 'none');
+  const directories =
+    state === 'named'
+      ? testStage('directories', { facts: [{ name: 'directoryFound', value: 'main/aarch64' }] })
+      : testStage('directories', {
+          facts: ['latest-stable/main/x86_64', 'latest-stable/community/x86_64'].map((value) => ({ name: 'directoryMissing', value })),
+          offer: { setting: '/apk/directories', value: '', values: ['main/x86_64', 'community/x86_64'], facts: [] },
+        });
+  const result = { ...passed, stages: [...passed.stages, directories] };
+  return state === 'absent' ? upstreamTestFailed(result, 'format', 'apk_directory_missing', { detail: 'No package index was found below this address.' }) : result;
+}

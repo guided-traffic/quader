@@ -61,6 +61,9 @@ func connectionStageRep(s outbound.Stage) gen.ConnectionTestStage {
 	}
 	if o := s.Offer; o != nil {
 		out.Offer = &gen.ConnectionTestOffer{Setting: o.Setting, Value: o.Value, Facts: factsRep(o.Facts)}
+		if len(o.Values) > 0 {
+			out.Offer.Values = &o.Values
+		}
 	}
 	return out
 }

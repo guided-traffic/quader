@@ -405,7 +405,8 @@ The CI issuer's test ([issuers_test_connection.go](../../internal/ci/issuers_tes
 sends through a second client of the factory (`jwks`), whose request the same probe records. `NewConnectionTest` takes a fresh pool of
 the client, so the first request opens a connection the stages can see; `Run` of the first
 stage after the four of the connection writes them, and every stage after a failed one is `not_reached`. `RefuseAddress` fails the
-stage Address before anything is sent (the assistant's https rule), `Skip` skips a stage with its reason. The API answers the result as
+stage Address before anything is sent (the assistant's https rule), `RunEach` gives each request of a stage that asks several files its own
+time (the upstream test), `Skip` skips a stage with its reason. The API answers the result as
 an event stream with `streamConnectionTest` of [conntest_stream.go](../../internal/api/v1/conntest_stream.go) (`x-quader-duration: stream`,
 a keep-alive every 15 s, Q-UI-2244); the UI shows it with `<quader-connection-test>` ([web-ui.md](web-ui.md)). A reason the UI does not
 word yet reads "The stage failed.": add it to `REASONS` of
