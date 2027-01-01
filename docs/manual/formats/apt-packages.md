@@ -128,7 +128,7 @@ In **Debian (APT) settings**:
 | Local, virtual | **Architectures** | `amd64`, `arm64` | Indexes built for each; stored files add theirs, at most 32 in a suite |
 | Local, virtual | **Compression**, **Origin**, **Label** | none, `quader`, the key | `xz` beside gzip; the `Origin` and `Label` of every `Release` |
 | Virtual | **Suites**, **Components** | none, `main` | The remote members' suites to serve; the components merged |
-| Remote | **Upstream keys** | the archive's, for a preset | Store only verified releases, never older per address (RSA, DSA: 2048+ bits) |
+| Remote | **Upstream keys** | the archive's, for a preset | Store only verified releases, never older per address (RSA 2048-8192, DSA 2048+) |
 | Remote | **Accept signatures of expired keys**, **Accept releases past their Valid-Until** | off | Only for an archive that no longer changes: an expired key verifies what it signed while valid; a release past its date is served, its signature checked; one held back goes unnoticed |
 | Remote | **Suites**, **Components**, **Architectures**, **Translations**, **Source packages** | none, `main`, `amd64`, `en`, off | What a mirror copies; **Suites** is required |
 

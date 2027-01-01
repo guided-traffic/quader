@@ -1,7 +1,11 @@
 package repository
 
 import (
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
+	"math/big"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -16,10 +20,19 @@ import (
 func TestR_HEX_016_ARemotesKeysAreRequiredAndRead(t *testing.T) {
 	const blank = `{"upstreamRootKeys":" ","upstreamPublicKey":""}`
 	quoted := func(s string) string { b, _ := json.Marshal(s); return string(b) }
+	// ofBits is an RSA key of that many bits: only the size is judged, no key here signs.
+	ofBits := func(bits uint) string {
+		n := new(big.Int).Lsh(big.NewInt(1), bits-1)
+		der := x509.MarshalPKCS1PublicKey(&rsa.PublicKey{N: n.SetBit(n, 0, 1), E: 65537})
+		return `{"upstreamPublicKey":` + quoted(string(pem.EncodeToMemory(&pem.Block{Type: "RSA PUBLIC KEY", Bytes: der}))) + `}`
+	}
 	root, public := quoted(registry.HexPMRootKeysPEM()), quoted(hextest.NewSigner().PublicKeyPEM())
 	codeOf := func(member string) string {
 		if member == "" || member == blank {
 			return errs.CodeHexUpstreamKeyRequired
+		}
+		if member == ofBits(2047) {
+			return errs.ReasonWeakKey.String()
 		}
 		return errs.ReasonPublicKey.String()
 	}
@@ -47,6 +60,9 @@ func TestR_HEX_016_ARemotesKeysAreRequiredAndRead(t *testing.T) {
 		{"root keys as the public key", `{"upstreamPublicKey":` + root + `}`, hexPublicKeyPointer},
 		{"hex.pm's root keys", `{"upstreamRootKeys":` + root + `}`, ""},
 		{"one RSA key", `{"upstreamPublicKey":` + public + `}`, ""},
+		{"an RSA key of 2047 bits", ofBits(2047), hexPublicKeyPointer},
+		{"an RSA key of 8192 bits", ofBits(8192), ""},
+		{"an RSA key of 8193 bits", ofBits(8193), hexPublicKeyPointer},
 		{"both", `{"upstreamRootKeys":` + root + `,"upstreamPublicKey":` + public + `}`, ""},
 	} {
 		if got := check(Remote, c.member, false); len(got) > 1 || c.want != "" && (len(got) != 1 || got[0] != c.want) || c.want == "" && len(got) != 0 {

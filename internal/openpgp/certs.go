@@ -17,8 +17,8 @@ import (
 // ParseCertificates reads armored public certificates each of which has to be good today (a trust anchor, a repository's own keys; the
 // keys of a remote, which are taken as their upstream publishes them, are read by ParseArchiveKeys): one or more armor blocks holding 1 to Limits.MaxCertificates certificates, in at most Limits.MaxCertificateBytes. A block that does not
 // parse, holds secret key material, or holds a certificate that is revoked, expired or not yet valid at now, cannot sign, or has a
-// signing key too weak to trust (tooWeak: RSA or DSA below 2048 bits; ErrWeakKey) answers ErrInvalid with the reason. A certificate listed twice
-// is kept once.
+// signing key too weak to trust (tooWeak: RSA or DSA below 2048 bits; ErrWeakKey) or an RSA key above MaxUpstreamRSABits answers ErrInvalid
+// with the reason. A certificate listed twice is kept once.
 func ParseCertificates(armored []byte, now time.Time, lim Limits) ([]Certificate, error) {
 	return parseCertificates(armored, now, lim, true)
 }
@@ -26,9 +26,20 @@ func ParseCertificates(armored []byte, now time.Time, lim Limits) ([]Certificate
 // ParseStoredCertificates reads certificates that were checked when they were saved: the structure, the
 // bounds and the absence of secret key material are checked again, the validity of each certificate is not. A key that expired after
 // it was saved stays in the set, and the verification judges it by the time of the signature and by now (Q-DEB-35): a certificate
-// that is expired or revoked then verifies no signature, while the others still do. Nor does a key too weak to trust (signingKeys).
+// that is expired or revoked then verifies no signature, while the others still do. Nor does a key too weak to trust or an RSA key above
+// MaxUpstreamRSABits (signingKeys).
 func ParseStoredCertificates(armored []byte, lim Limits) ([]Certificate, error) {
 	return parseCertificates(armored, time.Time{}, lim, false)
+}
+
+// ParseOwnCertificates reads the stored certificates of a repository's own signing keys as ParseStoredCertificates does. The bounds of
+// their import hold for them, not the upper bound of a key that verifies what others signed.
+func ParseOwnCertificates(armored []byte, lim Limits) ([]Certificate, error) {
+	certs, err := ParseStoredCertificates(armored, lim)
+	for i := range certs {
+		certs[i].own = true
+	}
+	return certs, err
 }
 
 func parseCertificates(armored []byte, now time.Time, lim Limits, strict bool) ([]Certificate, error) {
@@ -117,11 +128,15 @@ func checkCurrent(e *pgp.Entity, now time.Time) error {
 	return nil
 }
 
-// checkSigning refuses a certificate one of whose signing keys keys is too weak to trust, and one that cannot sign.
+// checkSigning refuses a certificate one of whose signing keys keys is too weak to trust or an RSA key above MaxUpstreamRSABits, and one
+// that cannot sign.
 func checkSigning(e *pgp.Entity, keys []signerKey) error {
 	for _, k := range keys {
 		if why := tooWeak(k.pub); why != "" {
 			return weakKey{invalid("certificate %s has %s", newCertificate(e).label(), why)}
+		}
+		if why := tooLarge(k.pub); why != "" {
+			return invalid("certificate %s has %s", newCertificate(e).label(), why)
 		}
 	}
 	if len(keys) == 0 {
@@ -152,6 +167,15 @@ func tooWeak(pk *packet.PublicKey) string {
 	return ""
 }
 
+// tooLarge says that pk is an RSA key above MaxUpstreamRSABits, or "" for any other key.
+func tooLarge(pk *packet.PublicKey) string {
+	rsa := pk.PubKeyAlgo == packet.PubKeyAlgoRSA || pk.PubKeyAlgo == packet.PubKeyAlgoRSASignOnly
+	if !rsa || keyBits(pk) <= MaxUpstreamRSABits {
+		return ""
+	}
+	return fmt.Sprintf("an RSA key above %d bits", MaxUpstreamRSABits)
+}
+
 // signerKey is a key of a certificate that can make data signatures: the primary key or a signing subkey.
 type signerKey struct {
 	pub     *packet.PublicKey
@@ -159,26 +183,45 @@ type signerKey struct {
 	sub     *pgp.Subkey       // nil for the primary key
 }
 
-// signingKeys are the keys of a certificate a signature may verify with: those marked for signing and not too weak. Every verification
-// takes its keys from here, so the floor holds for a set saved earlier too; weakSigner names the key it left out.
-func signingKeys(e *pgp.Entity) []signerKey {
-	return slices.DeleteFunc(markedSigningKeys(e), func(k signerKey) bool { return tooWeak(k.pub) != "" })
+// signingKeys are the keys of a certificate a signature may verify with: those marked for signing whose size Quader takes. Every
+// verification takes its keys from here, so the range holds for a set saved earlier and for a key not judged at its save too;
+// refusedSigner names the key it left out.
+func (c Certificate) signingKeys() []signerKey {
+	return slices.DeleteFunc(markedSigningKeys(c.entity), func(k signerKey) bool { reason, _ := c.refuses(k.pub); return reason != "" })
 }
 
-// weakSigner says which key too weak to trust issued the signature: the certificate's name and what is wrong with the key, or "" when no
-// such key of the certificates did. The verification then answers that the key is weak instead of unknown (Q-DEB-1320).
-func weakSigner(certs []Certificate, sig *packet.Signature) string {
+// refuses is why no signature counts by pk, a key of the certificate, and what the key is, "" for one Quader verifies with: a key too weak
+// to trust, and an RSA key above MaxUpstreamRSABits, which a repository's own certificate may hold (ParseOwnCertificates).
+func (c Certificate) refuses(pk *packet.PublicKey) (reason, why string) {
+	if why := tooWeak(pk); why != "" {
+		return ReasonWeakKey, why
+	}
+	if why := tooLarge(pk); why != "" && !c.own {
+		return ReasonLargeKey, why
+	}
+	return "", ""
+}
+
+// refusedSigner says which key that Quader does not verify with (refuses) issued the signature: the reason, and the certificate's name
+// with what is wrong with the key; "" when no such key of the certificates did. The verification then answers what the key is instead of
+// unknown_key (Q-DEB-1320).
+func refusedSigner(certs []Certificate, sig *packet.Signature) (reason, detail string) {
 	for _, c := range certs {
 		if c.entity == nil {
 			continue
 		}
 		for _, k := range markedSigningKeys(c.entity) {
-			if why := tooWeak(k.pub); why != "" && Issued(sig, k.pub) {
-				return fmt.Sprintf("the key %s is too weak to trust: it is %s", c.name(), why)
+			reason, why := c.refuses(k.pub)
+			if reason == "" || !Issued(sig, k.pub) {
+				continue
 			}
+			if reason == ReasonWeakKey {
+				return reason, fmt.Sprintf("the key %s is too weak to trust: it is %s", c.name(), why)
+			}
+			return reason, fmt.Sprintf("the key %s is larger than Quader verifies with: it is %s", c.name(), why)
 		}
 	}
-	return ""
+	return "", ""
 }
 
 // maxNameRunes bounds a user ID in a sentence: OpenPGP bounds it by its packet alone.

@@ -20,6 +20,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
 	qopenpgp "github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
@@ -149,17 +150,17 @@ func TestR_SIG_006_AKeyAddedLaterVerifiesTheStoredDigestAsTheContentDoes(t *test
 	if !bytes.Equal(unknown.Result.SignedDigest, known.Result.SignedDigest) {
 		t.Fatalf("the stored digest differs with and without a key")
 	}
-	m, err := VerifyDigest(unknown.Evidence.Key.Signature, unknown.Result.SignedDigest, cert, time.Now())
+	m, err := VerifyDigest(unknown.Evidence.Key.Signature, unknown.Result.SignedDigest, cert, time.Now(), scheme.DefaultLimits())
 	if err != nil || !m.Named || !m.Verified || !m.ValidAt || m.Fingerprint != cert.Fingerprint {
 		t.Fatalf("the key added later: %+v, %v", m, err)
 	}
 	_, other := pkitest.ReleaseKey(t, "Other", time.Now().Add(-time.Hour))
-	if m, err := VerifyDigest(unknown.Evidence.Key.Signature, unknown.Result.SignedDigest, other, time.Now()); err != nil || m.Named || m.Verified {
+	if m, err := VerifyDigest(unknown.Evidence.Key.Signature, unknown.Result.SignedDigest, other, time.Now(), scheme.DefaultLimits()); err != nil || m.Named || m.Verified {
 		t.Fatalf("another key: %+v, %v", m, err)
 	}
 	tampered := bytes.Clone(unknown.Result.SignedDigest)
 	tampered[5] ^= 1
-	if m, _ := VerifyDigest(unknown.Evidence.Key.Signature, tampered, cert, time.Now()); !m.Named || m.Verified {
+	if m, _ := VerifyDigest(unknown.Evidence.Key.Signature, tampered, cert, time.Now(), scheme.DefaultLimits()); !m.Named || m.Verified {
 		t.Fatalf("a digest of other content verifies: %+v", m)
 	}
 }
@@ -328,5 +329,25 @@ func TestR_SIG_013_AWeakHashAndAHostileObjectAreRefused(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			wantState(t, run(t, detachedInput(pkitest.NewBlobs(), tc.sig, data, cert)), tc.state, tc.reason)
 		})
+	}
+}
+
+// R-SIG-013: a signature by an RSA key above 8192 bits is malformed for its key's size, and the key is not tried, at the check and for a
+// key added later. Unit, one certificate of 6 KB and one signature, about 0.3 s.
+func TestR_SIG_013_AnRSAKeyAbove8192BitsIsNotTried(t *testing.T) {
+	public, key := openpgptest.LongRSA(t, time.Now().Add(-time.Hour))
+	cert := anchors.OpenPGPCertificate{Armored: []byte(public)}
+	data := []byte("a file")
+	sig := pkitest.DetachSign(t, key, data, time.Now().Add(-time.Minute))
+	out := run(t, detachedInput(pkitest.NewBlobs(), sig, data, cert))
+	wantState(t, out, signatures.StateMalformed, signatures.ReasonLimitsExceeded)
+	if !strings.Contains(string(out.Result.Signer), "an RSA key of 8676 bits is above 8192") {
+		t.Errorf("the signer %s does not name the key's size", out.Result.Signer)
+	}
+	unknown := run(t, detachedInput(pkitest.NewBlobs(), sig, data))
+	wantState(t, unknown, signatures.StateNoKey, "")
+	m, err := VerifyDigest(unknown.Evidence.Key.Signature, unknown.Result.SignedDigest, cert, time.Now(), scheme.DefaultLimits())
+	if err != nil || !m.Named || !m.TooLarge || m.Verified {
+		t.Errorf("the key added later: %+v, %v", m, err)
 	}
 }

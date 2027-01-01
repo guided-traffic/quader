@@ -36,7 +36,7 @@ const (
 )
 
 // maxLoginBody bounds the local-login request: a username, a password and a security key's assertion, whose credential ID alone
-// may be 1023 bytes and whose RSA signature 512 (R-AUTH-048).
+// may be 1023 bytes and whose RSA signature 1024 (R-AUTH-048).
 const maxLoginBody = 16 << 10
 
 // Options configure a [Handler]. Every field is optional: the defaults read what

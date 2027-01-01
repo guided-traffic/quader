@@ -1578,7 +1578,7 @@ auth:
         public_key: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE…  # example; base64 of the SubjectPublicKeyInfo
 ```
 
-- At most 16 keys. The public key is a P-256 key (ES256), an Ed25519 key (EdDSA) or an RSA key of at least 2048 bits (RS256); the
+- At most 16 keys. The public key is a P-256 key (ES256), an Ed25519 key (EdDSA) or an RSA key of 2048 to 8192 bits (RS256); the
   key's type decides the algorithm, so there is no `alg` field. The registration page asks for ES256 and EdDSA first; RS256 is admitted
   for an authenticator that offers nothing else ([Q-AUTH-750](#q-auth-750--an-rsa-security-key-stays-admitted-as-a-stated-exception)). Every violation stops the replica and names its key in the one-pass
   report ([operations-and-observability.md](operations-and-observability.md) R-OPS-028).
@@ -8709,7 +8709,7 @@ stored in place of the refusal.
 Status: **Decided by the development agent** on 2026-12-24 (finding SR-069) — selected from the options below; it stands until the owner
 objects.
 
-The local administrator's key may be an RSA key of at least 2048 bits (RS256), beside P-256 (ES256) and Ed25519 (EdDSA).
+The local administrator's key may be an RSA key of 2048 to 8192 bits (RS256), beside P-256 (ES256) and Ed25519 (EdDSA).
 
 | Option | For | Against |
 |---|---|---|

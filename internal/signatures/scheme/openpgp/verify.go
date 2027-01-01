@@ -16,6 +16,7 @@ import (
 	qopenpgp "github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
+	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey/pki"
 )
 
@@ -37,16 +38,18 @@ type KeyMatch struct {
 	Fingerprint    string
 	KeyFingerprint string
 	UserID         string
-	// Bits is the size of an RSA key that verified, 0 for any other algorithm.
+	// Bits is the size of an RSA key that verified or is TooLarge, 0 for any other algorithm.
 	Bits int
+	// TooLarge is set when the key the issuer names is an RSA key above the largest modulus of R-SIG-013: nothing was verified with it.
+	TooLarge bool
 }
 
 // VerifyDigest verifies a signature packet (its bytes as the object carries them) against the digest it commits to (Q-SIG-23: the hash of
 // the content followed by the packet's trailer, as [Check] keeps it in signatures.signed_digest) with the keys of one certificate, and
-// judges the key that verified at the time at (the zero time judges nothing). It reads no content: the check verifies through it after
+// judges the key that verified at the time at (the zero time judges nothing). An RSA key above l.MaxRSABits is not tried. It reads no content: the check verifies through it after
 // hashing the content, and the trust step verifies through it with a key added later. An error is a packet or a certificate that does
 // not parse.
-func VerifyDigest(sigPacket, digest []byte, cert anchors.OpenPGPCertificate, at time.Time) (KeyMatch, error) {
+func VerifyDigest(sigPacket, digest []byte, cert anchors.OpenPGPCertificate, at time.Time, l scheme.Limits) (KeyMatch, error) {
 	sig, err := parseSignature(sigPacket)
 	if err != nil {
 		return KeyMatch{}, err
@@ -62,11 +65,15 @@ func VerifyDigest(sigPacket, digest []byte, cert anchors.OpenPGPCertificate, at 
 				continue
 			}
 			m.Named = true
+			if bits := rsaBits(k.pub); bits > l.MaxRSABits {
+				m.TooLarge, m.Bits = true, bits
+				continue
+			}
 			if !verifyStored(k.pub, sig, digest) {
 				continue
 			}
 			m.Verified, m.Fingerprint, m.KeyFingerprint, m.UserID = true, fingerprint(e.PrimaryKey.Fingerprint), fingerprint(k.pub.Fingerprint), userID(e)
-			m.Bits = rsaBits(k.pub)
+			m.Bits, m.TooLarge = rsaBits(k.pub), false
 			m.ValidAt = !at.IsZero() && validAt(e, k, at)
 			return m, nil
 		}

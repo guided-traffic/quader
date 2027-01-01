@@ -700,7 +700,7 @@ Built (2026-12-17, package APK-4): [settings.schema.json](../../../internal/form
 of [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go).
 
 - **`apk.upstreamKeys`** holds the upstream's public keys, PEM (`SubjectPublicKeyInfo` or PKCS#1 `RSA PUBLIC KEY`), 1 to 32 keys and at most
-  256 KiB, **required** for a remote (Q-APK-8): RSA of 2048 bits or more, or ECDSA P-256 (Q-APK-23; P-384 is refused, Q-APK-39); a block
+  256 KiB, **required** for a remote (Q-APK-8): RSA of 2048 to 8192 bits, or ECDSA P-256 (Q-APK-23; P-384 is refused, Q-APK-39); a block
   that does not parse, holds a private key, holds a key twice or text around the blocks answers 422 `invalid_value` at `/apk/upstreamKeys`
   with the reason, a shorter RSA key `weak_key`
   ([Q-SIG-3440](../signatures.md#q-sig-3440--a-weak-key-is-called-weak-in-every-trust-anchor-and-a-weak-signatures-words-name-no-algorithm)).

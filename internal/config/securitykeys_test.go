@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"fmt"
+	"math/big"
 	"strings"
 	"testing"
 )
@@ -74,6 +75,10 @@ func TestR_AUTH_048_TheSecurityKeysAreValidated(t *testing.T) {
 	}
 	for _, c := range []struct{ name, yaml, want string }{
 		{"an RSA key below 2048 bits", base + keyEntry("weak", "AAEC", spki(t, &rsa1024.PublicKey)), "security_keys[0] (weak) public_key is an RSA key of 1024 bits"},
+		{
+			"an RSA key above 8192 bits", base + keyEntry("large", "AAEC", spki(t, &rsa.PublicKey{N: new(big.Int).SetBit(big.NewInt(1), 8192, 1), E: 65537})),
+			"security_keys[0] (large) public_key is an RSA key of 8193 bits; at most 8192 are admitted",
+		},
 		{"an ECDSA key on P-384", base + keyEntry("p384", "AAEC", spki(t, &ec384.PublicKey)), "only P-256 (ES256) is admitted"},
 		{"a public key that is no SubjectPublicKeyInfo", base + keyEntry("junk", "AAEC", "bm90IGEga2V5"), "public_key is not a SubjectPublicKeyInfo"},
 		{"a name outside the rule", base + keyEntry("Safe_A", "AAEC", spki(t, ed)), `security_keys[0] (Safe_A).name "Safe_A" must match`},

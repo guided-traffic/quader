@@ -45,6 +45,11 @@ func rsaKey(t *testing.T, bits int) *rsa.PrivateKey {
 	return rsaKeys.big
 }
 
+// rsaOfBits is an RSA public key of that many bits: only its size is judged, no such key signs.
+func rsaOfBits(bits int) *rsa.PublicKey {
+	return &rsa.PublicKey{N: new(big.Int).SetBit(big.NewInt(1), bits-1, 1), E: 65537}
+}
+
 func p256(t *testing.T) *ecdsa.PrivateKey { return ecKey(t, elliptic.P256()) }
 
 func ecKey(t *testing.T, c elliptic.Curve) *ecdsa.PrivateKey {
@@ -68,6 +73,7 @@ func edKey(t *testing.T) ed25519.PrivateKey {
 // certOpts describe a self-signed certificate of a test.
 type certOpts struct {
 	key      crypto.Signer // default a P-256 key
+	pub      any           // the public key the certificate names, default key's
 	ca       bool
 	usage    x509.KeyUsage // default certSign for a CA, digitalSignature otherwise
 	eku      []x509.ExtKeyUsage
@@ -80,6 +86,9 @@ func cert(t *testing.T, o certOpts) string {
 	t.Helper()
 	if o.key == nil {
 		o.key = p256(t)
+	}
+	if o.pub == nil {
+		o.pub = o.key.Public()
 	}
 	if o.usage == 0 {
 		o.usage = x509.KeyUsageDigitalSignature
@@ -98,7 +107,7 @@ func cert(t *testing.T, o certOpts) string {
 		NotBefore: now.AddDate(-1, 0, 0), NotAfter: o.notAfter, KeyUsage: o.usage, ExtKeyUsage: o.eku,
 		BasicConstraintsValid: true, IsCA: o.ca,
 	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, o.key.Public(), o.key)
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, o.pub, o.key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +117,12 @@ func cert(t *testing.T, o certOpts) string {
 // pubPEM is a public key as a PKIX PEM block.
 func pubPEM(t *testing.T, k crypto.Signer) string {
 	t.Helper()
-	der, err := x509.MarshalPKIXPublicKey(k.Public())
+	return pkixPEM(t, k.Public())
+}
+
+func pkixPEM(t *testing.T, pub any) string {
+	t.Helper()
+	der, err := x509.MarshalPKIXPublicKey(pub)
 	if err != nil {
 		t.Fatal(err)
 	}

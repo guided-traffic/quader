@@ -947,10 +947,10 @@ CREATE TABLE signature_anchors (
 
 | Kind | Material | Checked on save (422 `invalid_value` at the member, with the reason) |
 |---|---|---|
-| **CA certificate** (`ca`) | 1 to 16 PEM certificates; a detail `use`: `codeSigning` (default) or `timestamping`; an optional subject restriction: attributes of the leaf's subject that must match exactly (`O`, `OU`, `CN`, `C`) and patterns of its alternative names | each parses, is a CA certificate or a pinned end-entity certificate (a certificate that is the signer itself), uses RSA of 2048 bits or more, ECDSA P-256 to P-521 or Ed25519 (a shorter RSA key answers `weak_key`), and is not expired at save; a `timestamping` anchor's leaf or CA allows `timeStamping`; at most 64 KiB |
-| **OpenPGP key** (`openpgp`) | 1 to 32 armored public certificates | each parses, holds no secret key material, has a signing key or subkey, uses RSA of 2048 bits or more, ECDSA, EdDSA or X25519/Ed25519, and is neither revoked nor expired at save (the rules of `deb.upstreamKeys`, [formats/debian.md](formats/debian.md) R-DEB-020; a key too weak to trust answers `weak_key`); at most 256 KiB |
-| **Public key** (`public-key`) | 1 to 32 PEM public keys ([Q-SIG-513](#q-sig-513--a-public-key-anchor-holds-up-to-32-keys)), each with an optional `keyid` (npm's `SHA256:<base64>`) and `expires` | each parses as ECDSA P-256 to P-521, RSA of 2048 bits or more (a shorter one answers `weak_key`), or Ed25519 |
-| **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the private Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), names no timestamp authority of the public root under another chain (below), and is at most 512 KiB ([Q-SIG-66880](#q-sig-66880--a-private-sigstores-trusted-root-has-at-most-512-kib)) |
+| **CA certificate** (`ca`) | 1 to 16 PEM certificates; a detail `use`: `codeSigning` (default) or `timestamping`; an optional subject restriction: attributes of the leaf's subject that must match exactly (`O`, `OU`, `CN`, `C`) and patterns of its alternative names | each parses, is a CA certificate or a pinned end-entity certificate (a certificate that is the signer itself), uses RSA of 2048 to 8192 bits (a shorter one answers `weak_key`), ECDSA P-256 to P-521 or Ed25519, and is not expired at save; a `timestamping` anchor's leaf or CA allows `timeStamping`; at most 64 KiB |
+| **OpenPGP key** (`openpgp`) | 1 to 32 armored public certificates | each parses, holds no secret key material, has a signing key or subkey, uses RSA of 2048 to 8192 bits, ECDSA, EdDSA or X25519/Ed25519, and is neither revoked nor expired at save (the rules of `deb.upstreamKeys`, [formats/debian.md](formats/debian.md) R-DEB-020; a key too weak to trust answers `weak_key`); at most 256 KiB |
+| **Public key** (`public-key`) | 1 to 32 PEM public keys ([Q-SIG-513](#q-sig-513--a-public-key-anchor-holds-up-to-32-keys)), each with an optional `keyid` (npm's `SHA256:<base64>`) and `expires` | each parses as ECDSA P-256 to P-521, RSA of 2048 to 8192 bits (a shorter one answers `weak_key`), or Ed25519 |
+| **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the private Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), names no timestamp authority of the public root under another chain (below), holds no RSA key above 8192 bits, in a certificate or of a log, and is at most 512 KiB ([Q-SIG-66880](#q-sig-66880--a-private-sigstores-trusted-root-has-at-most-512-kib)) |
 
 - **What every anchor shows:** its title, its kind, its scope, the fingerprints of its material, the expiry of its certificates and keys,
   whether it is switched on, and the number of signatures it knows (read from `signature_trust.anchor_ids`): in the installation's scope,
@@ -9587,6 +9587,34 @@ version's `repository`, which npm's clients read the same way; the version page 
 
 **Choice:** (a). A bound crossed is `limits_exceeded`, any other refusal `content_unreadable`, both with the state `malformed`. Other members
 are passed over. **Applied in the spec:** R-SIG-031, R-SIG-084, Q-ARCH-1587.
+
+### Q-SIG-68460 · Every RSA key entered to verify with has 2048 to 8192 bits
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-RSAMAX-1) — selected from the options below; it stands until
+the owner objects. Built: `keyReason` of [ca.go](../../internal/signatures/anchors/ca.go), `rootKeysFit` of
+[sigstore.go](../../internal/signatures/anchors/sigstore.go), `checkSigning` of [certs.go](../../internal/openpgp/certs.go),
+`ParsePublicKeys` of [keys.go](../../internal/formats/apk/adb/keys.go), [validate_hex.go](../../internal/repository/validate_hex.go) and
+[login.go](../../internal/config/login.go); at a verification `signingKeys` and `refusedSigner` of
+[certs.go](../../internal/openpgp/certs.go) and `VerifyDigest` of
+[verify.go](../../internal/signatures/scheme/openpgp/verify.go). Tests (unit): a row of 8192 and of 8193 bits in each reader's table,
+`TestR_DEB_020_AnRSAKeyAbove8192BitsVerifiesNothing` and `TestR_SIG_013_AnRSAKeyAbove8192BitsIsNotTried`.
+
+Context: a signature's own RSA key has 2048 to 8192 bits (R-SIG-013), and so have the keys of an identity provider and of a CI issuer
+([Q-CI-770](ci-federation.md#q-ci-770--an-rsa-key-of-an-issuer-or-a-provider-has-at-most-8192-bits)). An administrator also enters keys by hand: a trust anchor, a remote's upstream keys, the local
+administrator's security key. One range for all of them means that a key Quader takes is a key Quader checks signatures with.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 2048 to 8192 bits for every entered key, judged where it is saved; a larger key answers with the field's own reason, `public_key`, `certificate` or `trusted_root` (chosen) | One number in every form, every spec and every check; the refusal comes while the administrator still has the key at hand | A key above 8192 bits has to be replaced at its source |
+| (b) As (a), with a reason of its own for a larger key | The form names the size itself | One more word in the API; the detail names the size already |
+| (c) 16,384 bits for upstream keys | Takes every key a library reads | Two numbers, and a signature by such a key is refused all the same |
+
+**Choice:** (a). The range holds at a verification too: an OpenPGP key above it that stands in a set beside the key that signs, one not yet
+valid or not marked to sign, is not tried. A remote's refusal names it (`large_key`), and a signature that names it is `malformed`
+(`limits_exceeded`). Quader's own signing keys and the keys it signs in with are no part of it: a repository's own key keeps the bounds of its
+import, also where Quader checks its own signature again. **Applied in the spec:** R-SIG-015, [formats/alpine.md](formats/alpine.md) R-APK-016,
+[formats/debian.md](formats/debian.md) R-DEB-020, [formats/hex.md](formats/hex.md) R-HEX-016, [formats/rpm.md](formats/rpm.md) R-RPM-017,
+[formats/terraform.md](formats/terraform.md) R-TF-016, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-048.
 
 ## What this does not cover
 

@@ -118,7 +118,7 @@ func TestR_SIG_006_AVersion3SignatureIsReadAsAVersion4One(t *testing.T) {
 		!out.Result.ClaimedAt.Equal(at) {
 		t.Fatalf("signer %+v, claimed %s", s, out.Result.ClaimedAt)
 	}
-	m, err := VerifyDigest(sig, out.Result.SignedDigest, cert, at.Add(time.Minute))
+	m, err := VerifyDigest(sig, out.Result.SignedDigest, cert, at.Add(time.Minute), scheme.DefaultLimits())
 	if err != nil || !m.Named || !m.Verified || !m.ValidAt || m.Bits != 3072 {
 		t.Fatalf("the stored digest with the key: %+v, %v", m, err)
 	}
@@ -153,12 +153,12 @@ func TestR_SIG_006_AVersion3SignatureIsReadAsAVersion4One(t *testing.T) {
 		}
 		centos := anchors.OpenPGPCertificate{Armored: keys.CentOS()}
 		signed := time.Date(2022, 11, 16, 16, 11, 34, 0, time.UTC)
-		m, err := VerifyDigest(real, digest, centos, signed.Add(time.Hour))
+		m, err := VerifyDigest(real, digest, centos, signed.Add(time.Hour), scheme.DefaultLimits())
 		if err != nil || !m.Verified || !m.ValidAt || m.Fingerprint != "99DB70FAE1D7CE227FB6488205B555B38483C65D" || m.Bits != 4096 {
 			t.Fatalf("%+v, %v", m, err)
 		}
 		digest[len(digest)-1] ^= 1
-		if m, err := VerifyDigest(real, digest, centos, time.Time{}); err != nil || !m.Named || m.Verified {
+		if m, err := VerifyDigest(real, digest, centos, time.Time{}, scheme.DefaultLimits()); err != nil || !m.Named || m.Verified {
 			t.Errorf("another digest: %+v, %v", m, err)
 		}
 	})
@@ -230,7 +230,7 @@ func TestR_SIG_017_LeapsPackagesVerifyWithTheOpenSUSEAndSUSEKeys(t *testing.T) {
 			// match is the anchor's certificate that names the packet's key, verified at the time asked.
 			match := func(certs []anchors.OpenPGPCertificate, d []byte, at time.Time) KeyMatch {
 				for _, c := range certs {
-					m, err := VerifyDigest(sig, d, c, at)
+					m, err := VerifyDigest(sig, d, c, at, scheme.DefaultLimits())
 					if err != nil {
 						t.Fatalf("%s: %v", c.Fingerprint, err)
 					}

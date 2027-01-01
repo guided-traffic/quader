@@ -486,7 +486,7 @@ break_glass:
   security_keys:
     - name: safe-a                # example; ^[a-z0-9]+(-[a-z0-9]+)*$, at most 64 characters, unique
       credential_id: Xk3vQ2bN8sWm1pLr7tYc0A   # example; base64url, as the page writes it
-      public_key: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE…   # example; base64 of the SubjectPublicKeyInfo: P-256, Ed25519 or RSA of at least 2048 bits
+      public_key: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE…   # example; base64 of the SubjectPublicKeyInfo: P-256, Ed25519 or RSA of 2048 to 8192 bits
 ```
 
 The vulnerability scanning. Every key has a default in the binary and is rendered only when set here; the chart reads three of them: enabled, sources.osv.mode and sources.osv.max\_archive\_size (the worker spool must hold one archive, validated), and stale\_after (the threshold of QuaderVulnerabilityDataStale).

@@ -952,7 +952,7 @@ SRF-RPMREVISIONBACK-1): an upstream that went back to older metadata is named (Q
   | The text holds | Reason |
   |---|---|
   | no valid key, because its keys have expired; `names` holds their user IDs | `expired` |
-  | no armoured public key, a block that does not read, secret key material, more than 32 keys (expired ones count), a non-signing key, or only revoked or not yet valid keys | `public_key` |
+  | no armoured public key, a block that does not read, secret key material, more than 32 keys (expired ones count), a non-signing key, an RSA key above 8192 bits, or only revoked or not yet valid keys | `public_key` |
   | a signing key too weak to trust (RSA or DSA below 2048 bits, [Q-DEB-380](debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) | `weak_key` |
 
   The repository document lists the keys read-only in `rpm.upstreamKeyList`, as `deb.upstreamKeyList` does, and the settings name them
@@ -993,8 +993,10 @@ SRF-RPMREVISIONBACK-1): an upstream that went back to older metadata is named (Q
   (Q-RPM-89): RSA over a binary or text document, a hash version 4 accepts, the hash's first two octets equal to the packet's before the
   RSA check, made by a version 4 key or subkey whose key ID it names and that could sign, unexpired and unrevoked, at the signature's
   time. A version 3 key is not read, and Quader never makes a version 3 signature.
-- A signing key too weak to trust verifies nothing, whenever it was saved: the `502` names it by its user ID and says that it is too weak
-  ([Q-DEB-1320](debian.md#q-deb-1320--a-signature-of-a-configured-key-too-weak-to-trust-says-so-by-the-keys-name)).
+- A signing key too weak to trust and an RSA key above 8192 bits verify nothing, whenever they were saved: the `502` names the key by its
+  user ID and says which of the two it is
+  ([Q-DEB-1320](debian.md#q-deb-1320--a-signature-of-a-configured-key-too-weak-to-trust-says-so-by-the-keys-name),
+  [Q-SIG-68460](../signatures.md#q-sig-68460--every-rsa-key-entered-to-verify-with-has-2048-to-8192-bits)).
 - `signing-key.asc` of a remote serves `rpm.upstreamKeys`, so a client's setup takes the distribution's keys from the same place as a
   local's (R-RPM-025).
 - A key the upstream adds later (a new release's key) is added to the setting by an administrator; the refusal names the fingerprint the

@@ -38,7 +38,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/apk/upstreamKeys': {
       title: $localize`:@@format-setting.apk.upstreamKeys.title:Upstream keys`,
-      description: $localize`:@@format-setting.apk.upstreamKeys.description:The public keys the upstream signs its indexes and packages with, pasted as PEM: up to 32\u00a0RSA keys of 2048\u00a0bits or more or ECDSA P-256 keys. Quader stores an index only when one of them verifies it and checks the packages' signatures with them, though only a trust anchor makes a signer trusted; a preset fills in the distribution's keys.`,
+      description: $localize`:@@format-setting.apk.upstreamKeys.description:The public keys the upstream signs its indexes and packages with, pasted as PEM: up to 32\u00a0RSA keys of 2048 to 8192\u00a0bits or ECDSA P-256 keys. Quader stores an index only when one of them verifies it and checks the packages' signatures with them, though only a trust anchor makes a signer trusted; a preset fills in the distribution's keys.`,
     },
     '/composer/securityAdvisories': {
       title: $localize`:@@format-setting.composer.securityAdvisories.title:Security advisories`,
@@ -130,7 +130,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/hex/upstreamPublicKey': {
       title: $localize`:@@format-setting.hex.upstreamPublicKey.title:Upstream public key`,
-      description: $localize`:@@format-setting.hex.upstreamPublicKey.description:The public key of an upstream that signs with one RSA key, as another Quader and most own Hex repositories do, pasted as PEM. With root keys set, those are used instead.`,
+      description: $localize`:@@format-setting.hex.upstreamPublicKey.description:The public key of an upstream that signs with one RSA key of 2048 to 8192\u00a0bits, as another Quader and most own Hex repositories do, pasted as PEM. With root keys set, those are used instead.`,
     },
     '/hex/upstreamRepositoryName': {
       title: $localize`:@@format-setting.hex.upstreamRepositoryName.title:Upstream repository name`,

@@ -15,8 +15,11 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// minRSABits is the least RSA modulus of a certificate or a key of an anchor (R-SIG-015).
-const minRSABits = 2048
+// minRSABits and maxRSABits are the bounds of an anchor's RSA key: those of the key of a signature it is asked about (R-SIG-013).
+const (
+	minRSABits = 2048
+	maxRSABits = 8192
+)
 
 // subjectAttribute reports whether k is an attribute a subject restriction may name (R-SIG-015, Q-SIG-30): O, OU, CN or C.
 func subjectAttribute(k string) bool {
@@ -157,14 +160,17 @@ func allowsUse(cert *x509.Certificate, use string) bool {
 	return false
 }
 
-// keyReason is why a public key is not allowed in an anchor, why "" for an allowed one: RSA of at least 2048 bits, ECDSA over P-256, P-384
+// keyReason is why a public key is not allowed in an anchor, why "" for an allowed one: RSA of 2048 to 8192 bits, ECDSA over P-256, P-384
 // or P-521, or Ed25519. The reason of a shorter RSA key is weak_key, as of a weak OpenPGP key; a key of another kind has the reason
 // kind, the field's own.
 func keyReason(pub any, kind errs.Reason) (reason errs.Reason, why string) {
 	switch k := pub.(type) {
 	case *rsa.PublicKey:
-		if k.N.BitLen() < minRSABits {
-			return errs.ReasonWeakKey, fmt.Sprintf("an RSA key of %d bits, below %d", k.N.BitLen(), minRSABits)
+		switch bits := k.N.BitLen(); {
+		case bits < minRSABits:
+			return errs.ReasonWeakKey, fmt.Sprintf("an RSA key of %d bits, below %d", bits, minRSABits)
+		case bits > maxRSABits:
+			return kind, fmt.Sprintf("an RSA key of %d bits, above %d", bits, maxRSABits)
 		}
 		return kind, ""
 	case *ecdsa.PublicKey:

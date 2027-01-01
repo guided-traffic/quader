@@ -43,12 +43,14 @@ const (
 )
 
 // The least RSA modulus an imported signing key may have, and the floors of an upstream's signing key, below which it verifies nothing
-// (Q-DEB-380): the RSA modulus, the DSA prime and the DSA subgroup.
+// (Q-DEB-380): the RSA modulus, the DSA prime and the DSA subgroup. MaxUpstreamRSABits is the largest RSA modulus of a key that verifies
+// what others signed (Q-SIG-68460).
 const (
 	MinImportRSABits           = 3072
 	MinUpstreamRSABits         = 2048
 	MinUpstreamDSABits         = 2048
 	MinUpstreamDSASubgroupBits = 224
+	MaxUpstreamRSABits         = 8192
 )
 
 // ClockSkew is how far after the verifier's now a signature's creation time may lie (Q-DEB-35).
@@ -193,6 +195,8 @@ type Certificate struct {
 	entity *pgp.Entity
 	// acceptExpired leaves the expiry at the time of the verification out of checkSigner (KeyPolicy.AcceptExpired).
 	acceptExpired bool
+	// own marks the certificate of a repository's own signing key (ParseOwnCertificates), which has no upper bound here.
+	own bool
 }
 
 // Certificate returns the public part of the key.

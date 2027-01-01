@@ -61724,8 +61724,8 @@
         <note category="location">src/app/features/repositories/setting-texts.generated.ts:41</note>
       </notes>
       <segment>
-        <source>The public keys the upstream signs its indexes and packages with, pasted as PEM: up to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. Quader stores an index only when one of them verifies it and checks the packages&apos; signatures with them, though only a trust anchor makes a signer trusted; a preset fills in the distribution&apos;s keys.</source>
-        <target>Die öffentlichen Schlüssel, mit denen der Upstream seine Indizes und Pakete signiert, eingefügt als PEM: bis zu 32 RSA-Schlüssel ab 2048 Bit oder ECDSA-P-256-Schlüssel. Quader speichert einen Index nur, wenn einer von ihnen ihn bestätigt, und prüft mit ihnen die Signaturen der Pakete, vertrauenswürdig macht einen Signierer aber nur ein Vertrauensanker; eine Vorgabe trägt die Schlüssel der Distribution ein.</target>
+        <source>The public keys the upstream signs its indexes and packages with, pasted as PEM: up to 32 RSA keys of 2048 to 8192 bits or ECDSA P-256 keys. Quader stores an index only when one of them verifies it and checks the packages&apos; signatures with them, though only a trust anchor makes a signer trusted; a preset fills in the distribution&apos;s keys.</source>
+        <target>Die öffentlichen Schlüssel, mit denen der Upstream seine Indizes und Pakete signiert, eingefügt als PEM: bis zu 32 RSA-Schlüssel mit 2048 bis 8192 Bit oder ECDSA-P-256-Schlüssel. Quader speichert einen Index nur, wenn einer von ihnen ihn bestätigt, und prüft mit ihnen die Signaturen der Pakete, vertrauenswürdig macht einen Signierer aber nur ein Vertrauensanker; eine Vorgabe trägt die Schlüssel der Distribution ein.</target>
       </segment>
     </unit>
     <unit id="format-setting.composer.securityAdvisories.title">
@@ -62138,8 +62138,8 @@
         <note category="location">src/app/features/repositories/setting-texts.generated.ts:133</note>
       </notes>
       <segment>
-        <source>The public key of an upstream that signs with one RSA key, as another Quader and most own Hex repositories do, pasted as PEM. With root keys set, those are used instead.</source>
-        <target>Der öffentliche Schlüssel eines Upstreams, der mit einem RSA-Schlüssel signiert, wie ein anderer Quader und die meisten eigenen Hex-Repositories, als PEM eingefügt. Sind Root-Schlüssel gesetzt, werden stattdessen diese verwendet.</target>
+        <source>The public key of an upstream that signs with one RSA key of 2048 to 8192 bits, as another Quader and most own Hex repositories do, pasted as PEM. With root keys set, those are used instead.</source>
+        <target>Der öffentliche Schlüssel eines Upstreams, der mit einem RSA-Schlüssel von 2048 bis 8192 Bit signiert, wie ein anderer Quader und die meisten eigenen Hex-Repositories, als PEM eingefügt. Sind Root-Schlüssel gesetzt, werden stattdessen diese verwendet.</target>
       </segment>
     </unit>
     <unit id="format-setting.hex.upstreamRepositoryName.title">

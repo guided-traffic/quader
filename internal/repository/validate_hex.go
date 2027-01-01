@@ -17,8 +17,10 @@ const (
 	hexFormat           = "hex"
 	hexRootKeysPointer  = "/hex/upstreamRootKeys"
 	hexPublicKeyPointer = "/hex/upstreamPublicKey"
-	// hexMinRSABits is the smallest key of an upstream with one public key.
+	// hexMinRSABits and hexMaxRSABits are the smallest and the largest key of an upstream with one public key.
 	hexMinRSABits = 2048
+	hexMaxRSABits = 8192
+	hexRSABits    = "an RSA key of 2048 to 8192 bits"
 	// hexMaxRootKeys is the most root keys a remote is set up with: hex.pm has three.
 	hexMaxRootKeys = 16
 )
@@ -59,7 +61,9 @@ func validateHex(v *validation, info catalog.Entry, d *Document) {
 		case err != nil:
 			v.put(errs.InvalidValue(hexPublicKeyPointer, errs.ReasonPublicKey, plainKeyError(err)))
 		case key.N.BitLen() < hexMinRSABits:
-			v.put(errs.InvalidValue(hexPublicKeyPointer, errs.ReasonWeakKey, "an RSA key of 2048 bits or more"))
+			v.put(errs.InvalidValue(hexPublicKeyPointer, errs.ReasonWeakKey, hexRSABits))
+		case key.N.BitLen() > hexMaxRSABits:
+			v.put(errs.InvalidValue(hexPublicKeyPointer, errs.ReasonPublicKey, hexRSABits))
 		}
 	}
 }

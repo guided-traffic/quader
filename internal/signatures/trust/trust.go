@@ -374,8 +374,8 @@ func (j *judgement) openPGPKnows(certs []anchors.OpenPGPCertificate) bool {
 	}
 	knows := false
 	for _, cert := range certs {
-		m, err := openpgp.VerifyDigest(ev.Key.Signature, j.sig.SignedDigest, cert, j.at)
-		if err != nil || !m.Named {
+		m, err := openpgp.VerifyDigest(ev.Key.Signature, j.sig.SignedDigest, cert, j.at, scheme.DefaultLimits())
+		if err != nil || !m.Named || m.TooLarge {
 			continue
 		}
 		if !m.Verified {

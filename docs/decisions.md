@@ -24401,10 +24401,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-326 questions on [spec/signatures.md](spec/signatures.md).
+327 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 326 questions</summary>
+<summary>Q-SIG: 327 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24733,6 +24733,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-66870](spec/signatures.md#q-sig-66870--a-blocked-signature-and-an-anchor-of-the-installation-say-only-what-is-known) | A blocked signature and an anchor of the installation say only what is known | Decided by the development agent on 2026-12-31 (package SRF-BLOCKEDUNKNOWNKEY-1) | — | — |
 | [Q-SIG-66880](spec/signatures.md#q-sig-66880--a-private-sigstores-trusted-root-has-at-most-512-kib) | A private Sigstore's trusted root has at most 512 KiB | Decided by the development agent on 2026-12-31 (package SRF-ANCHORSIZEFORM-1) | (a) The save's bound is 512 KiB, half of the row's 1 MiB | — |
 | [Q-SIG-68440](spec/signatures.md#q-sig-68440--a-signatures-check-reads-a-signed-document-and-a-packages-repository-by-exact-names) | A signature's check reads a signed document and a package's repository by exact names | Decided by the development agent on 2026-12-31 | (a) Each reader takes the few members it needs by exact names, each once | — |
+| [Q-SIG-68460](spec/signatures.md#q-sig-68460--every-rsa-key-entered-to-verify-with-has-2048-to-8192-bits) | Every RSA key entered to verify with has 2048 to 8192 bits | Decided by the development agent on 2027-01-01 | (a) 2048 to 8192 bits for every entered key, judged where it is saved; a larger key answers with the field's own reason, `public_key`, `certificate` or `trusted_root` | — |
 | [Q-SIG-68640](spec/signatures.md#q-sig-68640--a-signature-the-tables-cannot-hold-is-left-out-and-its-artifact-is-stored) | A signature the tables cannot hold is left out, and its artifact is stored | Decided by the development agent on 2027-01-01 in building package SRF-TEXT-3 | (a). | — |
 
 </details>

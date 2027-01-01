@@ -10,7 +10,7 @@ import (
 )
 
 // checkOpenPGP checks an OpenPGP anchor's material (R-SIG-015) by the rules of deb.upstreamKeys (internal/openpgp, R-DEB-020): 1 to 32
-// armored public certificates in at most 256 KiB, no secret key material, a signing key or subkey, RSA keys of at least 2048 bits, and
+// armored public certificates in at most 256 KiB, no secret key material, a signing key or subkey, RSA keys of 2048 to 8192 bits, and
 // at save neither revoked nor expired. Stored material is read again without the checks of its validity at save. This package adds the
 // algorithms of R-SIG-015 and the key IDs of every key, which it reads from the certificate's public key packets.
 func checkOpenPGP(m *OpenPGPMaterial, c checking) (*Parsed, error) {

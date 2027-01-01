@@ -616,7 +616,8 @@ Status: **Built** (HEX-4: the verification, [keylists.go](../../../internal/form
   failure, and stores nothing
   ([Q-HEX-170](#q-hex-170--a-read-of-a-registry-file-charges-what-it-unpacks-to-and-what-is-decoded-of-it)).
 - **The keys of the settings** (Q-HEX-72): a remote needs root keys or a public key (field code `hex_upstream_key_required`); the root keys are
-  used where both are set. A create from the preset's URL gets hex.pm's. A threshold is 2, or 1 for a single root key; the lowest version 3
+  used where both are set. The public key is an RSA key of 2048 to 8192 bits; a shorter one answers 422 with `weak_key`, a larger one with
+  `public_key` ([Q-SIG-68460](../signatures.md#q-sig-68460--every-rsa-key-entered-to-verify-with-has-2048-to-8192-bits)). A create from the preset's URL gets hex.pm's. A threshold is 2, or 1 for a single root key; the lowest version 3
   is hex.pm's keys' alone.
 - **A change of the keys** (`hex.upstreamRootKeys`, `hex.upstreamPublicKey`, `hex.upstreamRepositoryName`) drops every package, `names`
   and key list the remote stored, in the update's transaction (Q-HEX-110, R-REPO-011). The next request reads them anew; while the upstream

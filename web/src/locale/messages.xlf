@@ -54971,7 +54971,7 @@
         <note category="location">src/app/features/repositories/setting-texts.generated.ts:41</note>
       </notes>
       <segment>
-        <source>The public keys the upstream signs its indexes and packages with, pasted as PEM: up to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. Quader stores an index only when one of them verifies it and checks the packages&apos; signatures with them, though only a trust anchor makes a signer trusted; a preset fills in the distribution&apos;s keys.</source>
+        <source>The public keys the upstream signs its indexes and packages with, pasted as PEM: up to 32 RSA keys of 2048 to 8192 bits or ECDSA P-256 keys. Quader stores an index only when one of them verifies it and checks the packages&apos; signatures with them, though only a trust anchor makes a signer trusted; a preset fills in the distribution&apos;s keys.</source>
       </segment>
     </unit>
     <unit id="format-setting.composer.securityAdvisories.title">
@@ -55339,7 +55339,7 @@
         <note category="location">src/app/features/repositories/setting-texts.generated.ts:133</note>
       </notes>
       <segment>
-        <source>The public key of an upstream that signs with one RSA key, as another Quader and most own Hex repositories do, pasted as PEM. With root keys set, those are used instead.</source>
+        <source>The public key of an upstream that signs with one RSA key of 2048 to 8192 bits, as another Quader and most own Hex repositories do, pasted as PEM. With root keys set, those are used instead.</source>
       </segment>
     </unit>
     <unit id="format-setting.hex.upstreamRepositoryName.title">

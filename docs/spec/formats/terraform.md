@@ -920,7 +920,9 @@ Status: **Built** (TF-6; the signature of the role `registry` FC-25).
 - One fill per version and platform: the upstream's download answer, its `SHA256SUMS`, its signature and the zip. Quader verifies the
   signature over `SHA256SUMS` with the keys the upstream returned and the zip's SHA-256 against its line and `shasum`, as the client would
   have, except that a key too weak to trust (RSA or DSA below 2048 bits,
-  [debian.md Q-DEB-380](debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) is refused; a failure stores
+  [debian.md Q-DEB-380](debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) and an RSA key above 8192 bits
+  ([Q-SIG-68460](../signatures.md#q-sig-68460--every-rsa-key-entered-to-verify-with-has-2048-to-8192-bits))
+  are refused; a failure stores
   nothing and answers `502` with the reason
   ([Q-TF-14](#q-tf-14--a-remote-verifies-the-upstreams-signature-at-the-fill-and-keeps-the-signed-files)). The lines of a `SHA256SUMS`
   are counted before it is taken apart (R-ARCH-028).

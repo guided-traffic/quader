@@ -81,7 +81,7 @@ Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.
 a [generic](files-remote-and-virtual.md) remote.
 
 A saved remote without **Upstream keys** whose upstream signs says so under **Upstream**. Paste the vendor's key
-file: one valid key suffices, weak ones (RSA, DSA below 2048 bits) are refused.
+file: one valid key suffices; RSA outside 2048-8192 bits, DSA below 2048 are refused.
 
 If all have expired, find a newer file; only for an unchanging archive, switch on
 **Accept signatures of expired keys**. Leap 15.6's Backports need it from 2027-05-09.

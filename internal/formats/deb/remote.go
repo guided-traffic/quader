@@ -372,7 +372,7 @@ func checkRelease(rp remotePath, doc []byte, checks releaseChecks) (*releaseFill
 // the remote is deb_upstream_signature_invalid, anything else, and every failure without keys, deb_release_invalid.
 func releaseError(err error, keys rows.UpstreamKeys) error {
 	var ve *openpgp.VerifyError
-	if errors.As(err, &ve) && keys.Set() && ve.Reason == openpgp.ReasonWeakKey {
+	if errors.As(err, &ve) && keys.Set() && (ve.Reason == openpgp.ReasonWeakKey || ve.Reason == openpgp.ReasonLargeKey) {
 		return errs.E(errs.UpstreamFailed, errs.CodeDebUpstreamSignatureInvalid,
 			"No key of deb.upstreamKeys verifies the upstream's release document: "+ve.Detail+".", errs.WithCause(err))
 	}

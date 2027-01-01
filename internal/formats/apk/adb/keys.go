@@ -13,14 +13,14 @@ import (
 	"strings"
 )
 
-// The bounds of a set of upstream keys (formats/alpine.md R-APK-016): 1 to 32 keys in at most 256 KiB of PEM, RSA keys of 2048 bits
-// or more.
+// The bounds of a set of upstream keys (formats/alpine.md R-APK-016): 1 to 32 keys in at most 256 KiB of PEM, RSA keys of 2048
+// to 8192 bits.
 const (
 	MaxKeys      = 32
 	MaxKeysBytes = 256 << 10
 	MinRSABits   = 2048
 	// maxRSABits bounds the work of a verification with a pasted key; apk's own keys are 4096 bits.
-	maxRSABits = 16384
+	maxRSABits = 8192
 )
 
 // ErrWeakKey is the error of [ParsePublicKeys] for an RSA key below MinRSABits: a key too weak to trust.
@@ -41,7 +41,7 @@ type PublicKey struct {
 }
 
 // ParsePublicKeys reads a set of upstream keys (R-APK-016, Q-APK-23): PEM blocks `PUBLIC KEY` (SubjectPublicKeyInfo) or `RSA PUBLIC
-// KEY` (PKCS#1), 1 to MaxKeys of them in at most MaxKeysBytes, each RSA of MinRSABits or more or ECDSA P-256, nothing but white space
+// KEY` (PKCS#1), 1 to MaxKeys of them in at most MaxKeysBytes, each RSA of MinRSABits to maxRSABits or ECDSA P-256, nothing but white space
 // between and around them. A private key, a block of another type, a key of another kind or curve, or a key twice is an error whose
 // text names the block and the reason, in words for the 422 invalid_value of a save; a key too weak to trust is an [ErrWeakKey].
 func ParsePublicKeys(text []byte) ([]PublicKey, error) {
@@ -108,9 +108,9 @@ func parseBlock(b *pem.Block) (PublicKey, error) {
 		out.Algorithm, out.Bits = AlgorithmRSA, k.N.BitLen()
 		switch {
 		case out.Bits < MinRSABits:
-			return PublicKey{}, fmt.Errorf("an RSA key of %d bits is %w; 2048 to 16384 bits are taken", out.Bits, ErrWeakKey)
+			return PublicKey{}, fmt.Errorf("an RSA key of %d bits is %w; 2048 to 8192 bits are taken", out.Bits, ErrWeakKey)
 		case out.Bits > maxRSABits:
-			return PublicKey{}, fmt.Errorf("an RSA key of %d bits; 2048 to 16384 bits are taken", out.Bits)
+			return PublicKey{}, fmt.Errorf("an RSA key of %d bits; 2048 to 8192 bits are taken", out.Bits)
 		}
 	case *ecdsa.PublicKey:
 		if k.Curve != elliptic.P256() {

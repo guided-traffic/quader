@@ -23,6 +23,7 @@ const (
 	ReasonTooMany      = "too_many"     // more signatures than Limits.MaxSignatures, or a document over Limits.MaxMessageBytes
 	ReasonUnknownKey   = "unknown_key"  // no signature names a configured certificate
 	ReasonWeakKey      = "weak_key"     // the configured key that made the signature is too weak to trust (Q-DEB-380)
+	ReasonLargeKey     = "large_key"    // the configured key that made the signature is an RSA key above MaxUpstreamRSABits (Q-SIG-68460)
 	ReasonKeyInvalid   = "key_invalid"  // the key is expired, revoked, or was created after the signature
 	ReasonFuture       = "future"       // the signature time is more than ClockSkew after now
 	ReasonExpiredSig   = "signature_expired"
@@ -48,7 +49,7 @@ func reasonRank(reason string) int {
 		return 5
 	case ReasonExpiredSig:
 		return 6
-	case ReasonWeakKey:
+	case ReasonWeakKey, ReasonLargeKey:
 		return 7
 	case ReasonKeyInvalid:
 		return 8
@@ -274,7 +275,7 @@ func verifySignatures(sigs []*packet.Signature, certs []Certificate, now time.Ti
 			if c.entity == nil {
 				continue
 			}
-			for _, k := range signingKeys(c.entity) {
+			for _, k := range c.signingKeys() {
 				if !Issued(sig, k.pub) {
 					continue
 				}
@@ -293,8 +294,8 @@ func verifySignatures(sigs []*packet.Signature, certs []Certificate, now time.Ti
 		if matched {
 			continue
 		}
-		if weak := weakSigner(certs, sig); weak != "" {
-			f.add(ReasonWeakKey, "%s", weak)
+		if reason, detail := refusedSigner(certs, sig); reason != "" {
+			f.add(reason, "%s", detail)
 			continue
 		}
 		f.add(ReasonUnknownKey, "a signature names no configured key")

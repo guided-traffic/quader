@@ -10,14 +10,15 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
+	"math/big"
 	"os"
 	"strings"
 	"testing"
 )
 
-// TestR_APK_016_TheUpstreamKeysAreCheckedOnSave: a set of upstream keys parses when each block is an RSA key of 2048 bits or more or an
+// TestR_APK_016_TheUpstreamKeysAreCheckedOnSave: a set of upstream keys parses when each block is an RSA key of 2048 to 8192 bits or an
 // ECDSA P-256 key, as SubjectPublicKeyInfo or PKCS #1, and every other text is refused with its reason: a private key, a block of
-// another type, another curve or kind, a short RSA key, text around the blocks, a key twice, no key. Only the short key is an
+// another type, another curve or kind, a short or a long RSA key, text around the blocks, a key twice, no key. Only the short key is an
 // [ErrWeakKey]. Milliseconds; one generated key per kind.
 func TestR_APK_016_TheUpstreamKeysAreCheckedOnSave(t *testing.T) {
 	read := func(name string) string {
@@ -54,11 +55,19 @@ func TestR_APK_016_TheUpstreamKeysAreCheckedOnSave(t *testing.T) {
 	}
 	pkcs1 := string(pem.EncodeToMemory(&pem.Block{Type: "RSA PUBLIC KEY", Bytes: x509.MarshalPKCS1PublicKey(&rsaKey.PublicKey)}))
 	private := string(pem.EncodeToMemory(&pem.Block{Type: "RSA " + "PRIVATE KEY", Bytes: []byte{1}}))
+	// ofBits is an RSA key of that many bits: only the size is judged, no key here signs.
+	ofBits := func(bits int) *rsa.PublicKey {
+		return &rsa.PublicKey{N: new(big.Int).SetBit(big.NewInt(1), bits-1, 1), E: 65537}
+	}
+	if k, err := ParsePublicKeys([]byte(pkix(ofBits(8192)))); err != nil || k[0].Bits != 8192 {
+		t.Errorf("an RSA key of 8192 bits: %v", err)
+	}
 	for name, c := range map[string]struct{ text, reason string }{
 		"no key":            {"", "no key"},
 		"a private key":     {private, "private key"},
 		"a certificate":     {string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: []byte{1}})), "is no public key"},
 		"a short RSA key":   {pkcs1, "1024 bits"},
+		"a long RSA key":    {pkix(ofBits(8193)), "an RSA key of 8193 bits; 2048 to 8192 bits are taken"},
 		"a P-384 key":       {pkix(&p384.PublicKey), "P-384"},
 		"an Ed25519 key":    {pkix(edPub), "ed25519"},
 		"text before":       {"keys:\n" + rsaPEM, "text stands before block 1"},

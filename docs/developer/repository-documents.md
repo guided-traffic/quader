@@ -166,7 +166,7 @@ deb:
 ```
 
 - `deb.upstreamKeys` is checked on save: a block that does not parse (only `PGP PUBLIC KEY BLOCK` armor), holds secret key material, a
-  non-signing key or a signing key of RSA or DSA below 2048 bits, or no key that is valid now answers `422 invalid_value` at `/deb/upstreamKeys`.
+  non-signing key, an RSA key above 8192 bits or a signing key of RSA or DSA below 2048 bits, or no key that is valid now answers `422 invalid_value` at `/deb/upstreamKeys`.
   `deb.acceptExpiredKeys` takes a file whose keys have expired and carries the warning `deb_expired_keys_accepted`; `deb.acceptExpiredReleases`
   takes a release past its `Valid-Until` and carries `deb_expired_releases_accepted`. `rpm.upstreamKeys` and
   `rpm.acceptExpiredKeys` follow the same rules, `rpm.upstreamKeyList` lists the keys as `deb.upstreamKeyList` does. A

@@ -13833,3 +13833,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/pub`, `internal/formats/rubygems` | `TestR_PUB_009_AFormPastTheUploadLimitIs413`, `TestR_GEMS_009_AFormPastTheUploadLimitIs413`: three uploads each | 0.01 s each | a form of 60 KB in memory | none measurable |
 
 With 25 formats the same: only a format that reads a form of its own has such a test.
+
+## 890. What the one range of an entered RSA key adds (SRF-RSAMAX-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/anchors`, `internal/repository`, `internal/config`, `internal/formats/apk/adb` | rows of 8192 and 8193 bits in the tables of the entered keys | under 0.01 s each | a public key of 1 KiB, no key is generated | none measurable |
+| Unit, `internal/openpgp`, `internal/signatures/scheme/openpgp`, `internal/repokeys` | `TestR_DEB_020_AnRSAKeyAbove8192BitsVerifiesNothing`, `TestR_SIG_013_AnRSAKeyAbove8192BitsIsNotTried`, `TestR_DEB_018_ThePublicBlockHoldsARepositorysOwnKeyOfAnySize` | 0.3 s, 0.5 s, 0.25 s | one certificate of 6 KiB, from a fixed key, and one signature | 1 s in the job `unit` |
+
+With 25 formats the same: Debian and RPM share the reader, and another format's keys are a row of its own table.

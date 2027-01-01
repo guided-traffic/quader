@@ -186,6 +186,11 @@ func TestPrepareFillChecksAReleaseBeforeItIsStored(t *testing.T) {
 	if codeOf(weak) != errs.CodeDebUpstreamSignatureInvalid || !strings.Contains(weak.Error(), `the key "Old" is too weak`) || release.SignatureReason(weak) != "weak_key" {
 		t.Errorf("a weak key of the set: %v", weak)
 	}
+	// So is an RSA key above 8192 bits (Q-SIG-68460).
+	large := releaseError(&openpgp.VerifyError{Reason: openpgp.ReasonLargeKey, Detail: `the key "Long" is larger`}, rows.UpstreamKeys{Armored: "keys"})
+	if !strings.Contains(large.Error(), `the key "Long" is larger`) || release.SignatureReason(large) != "large_key" {
+		t.Errorf("a large key of the set: %v", large)
+	}
 	// Without keys the structure is read and nothing is verified: the foreign signature is stored.
 	if p, err = prepare(t, "", "dists/stable/InRelease", good); err != nil || p.Data.(*releaseFill).signer != "" {
 		t.Errorf("without keys: %v", err)

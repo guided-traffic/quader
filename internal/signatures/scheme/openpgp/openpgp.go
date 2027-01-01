@@ -116,12 +116,16 @@ func read(sig *packet.Signature, rd *pki.Reading) {
 }
 
 // verifyKnown verifies the digest with every known key the issuer names: one that verifies makes the signature valid, one that fails
-// without any that verifies makes it invalid, none makes it no_key.
+// without any that verifies makes it invalid, one above the largest modulus makes it malformed, none makes it no_key.
 func verifyKnown(in scheme.Input, rd *pki.Reading, sig *packet.Signature, raw, digest []byte, ev *scheme.Evidence) (scheme.Output, error) {
-	mismatch := false
+	mismatch, tooLarge := false, 0
 	for _, cert := range in.Keys.OpenPGP {
-		m, err := VerifyDigest(raw, digest, cert, time.Time{})
+		m, err := VerifyDigest(raw, digest, cert, time.Time{}, in.Limits)
 		if err != nil || !m.Named {
+			continue
+		}
+		if m.TooLarge {
+			tooLarge = m.Bits
 			continue
 		}
 		if !m.Verified {
@@ -136,6 +140,9 @@ func verifyKnown(in scheme.Input, rd *pki.Reading, sig *packet.Signature, raw, d
 		rd.AddKeyID(m.Fingerprint)
 		rd.AddKeyID(m.KeyFingerprint)
 		return pki.Answer(rd, signatures.StateValid, ev), nil
+	}
+	if tooLarge > 0 {
+		return scheme.Output{}, pki.TooLarge("an RSA key of %d bits is above %d", tooLarge, in.Limits.MaxRSABits)
 	}
 	if mismatch {
 		return scheme.Output{}, pki.Invalid(signatures.ReasonSignatureMismatch, "the signature does not verify with the key %s", rd.Signer.KeyID)

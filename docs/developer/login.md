@@ -134,7 +134,7 @@ auth:
     security_keys:                               # default: [] (the password alone signs in)
       - name: safe-a                             # example; ^[a-z0-9]+(-[a-z0-9]+)*$, at most 64 characters, unique
         credential_id: Xk3vQ2bN8sWm1pLr7tYc0A    # example; base64url, at most 1023 bytes, unique
-        public_key: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE…  # example; base64 of the SubjectPublicKeyInfo: P-256, Ed25519 or RSA >= 2048 bits
+        public_key: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE…  # example; base64 of the SubjectPublicKeyInfo: P-256, Ed25519 or RSA of 2048 to 8192 bits
 ```
 
 `server.base_url` is checked against the providers where the login is built (`oidc.CheckBaseURL`): the rule spans two sections,

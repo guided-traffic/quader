@@ -60,11 +60,12 @@ func openPGPMaterial(key *openpgp.Key) (Material, error) {
 	}, nil
 }
 
-// PublicBlock reads every stored certificate and armours them together, primary first (R-DEB-018, R-RPM-006).
+// PublicBlock reads every stored certificate and armours them together, primary first (R-DEB-018, R-RPM-006). They were judged when the key
+// was generated or imported, not as a key that verifies a stranger's files.
 func (openPGP) PublicBlock(publics []string) ([]byte, error) {
 	var certs []openpgp.Certificate
 	for _, p := range publics {
-		parsed, err := openpgp.ParseCertificates([]byte(p), time.Now(), openpgp.Limits{})
+		parsed, err := openpgp.ParseOwnCertificates([]byte(p), openpgp.Limits{})
 		if err != nil {
 			return nil, err
 		}

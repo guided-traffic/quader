@@ -15,7 +15,7 @@
     },
     "upstreamPublicKey": {
       "title": "Upstream public key",
-      "description": "The public key of an upstream that signs with one RSA key, as another Quader and most own Hex repositories do, pasted as PEM. With root keys set, those are used instead.",
+      "description": "The public key of an upstream that signs with one RSA key of 2048 to 8192 bits, as another Quader and most own Hex repositories do, pasted as PEM. With root keys set, those are used instead.",
       "type": "string",
       "x-quader-classes": ["remote"],
       "maxLength": 16384

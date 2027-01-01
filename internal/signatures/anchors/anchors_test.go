@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"os"
 	"slices"
@@ -53,6 +54,8 @@ func TestR_SIG_015_CAAnchor(t *testing.T) {
 		{"17 certificates", CAMaterial{Certificates: many}, "/ca/certificates"},
 		{"more than 64 KiB", CAMaterial{Certificates: ca + strings.Repeat(" ", maxCABytes)}, "/ca/certificates"},
 		{"RSA of 1024 bits", CAMaterial{Certificates: cert(t, certOpts{ca: true, key: rsaKey(t, 1024)})}, "/ca/certificates"},
+		{"RSA of 8192 bits", CAMaterial{Certificates: cert(t, certOpts{ca: true, pub: rsaOfBits(8192)})}, ""},
+		{"RSA of 8193 bits", CAMaterial{Certificates: cert(t, certOpts{ca: true, pub: rsaOfBits(8193)})}, "/ca/certificates"},
 		{"ECDSA over P-224", CAMaterial{Certificates: cert(t, certOpts{ca: true, key: ecKey(t, elliptic.P224())})}, "/ca/certificates"},
 		{"expired at save", CAMaterial{Certificates: cert(t, certOpts{ca: true, notAfter: now.Add(-1)})}, "/ca/certificates"},
 		{"a CA that may not sign certificates", CAMaterial{Certificates: cert(t, certOpts{ca: true, usage: x509.KeyUsageDigitalSignature})}, "/ca/certificates"},
@@ -239,6 +242,8 @@ func TestR_SIG_015_PublicKeyAnchor(t *testing.T) {
 		{"a certificate", []PublicKeyEntry{{PEM: pubPEM(t, key)}, {PEM: cert(t, certOpts{})}}, "/publicKey/keys/1/pem"},
 		{"a key that does not parse", []PublicKeyEntry{{PEM: "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n"}}, "/publicKey/keys/0/pem"},
 		{"RSA of 1024 bits", []PublicKeyEntry{{PEM: pubPEM(t, rsaKey(t, 1024))}}, "/publicKey/keys/0/pem"},
+		{"RSA of 8192 bits", []PublicKeyEntry{{PEM: pkixPEM(t, rsaOfBits(8192))}}, ""},
+		{"RSA of 8193 bits", []PublicKeyEntry{{PEM: pkixPEM(t, rsaOfBits(8193))}}, "/publicKey/keys/0/pem"},
 		{"ECDSA over P-224", []PublicKeyEntry{{PEM: pubPEM(t, ecKey(t, elliptic.P224()))}}, "/publicKey/keys/0/pem"},
 		{"a keyid without SHA256:", []PublicKeyEntry{{PEM: pubPEM(t, key), KeyID: "jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA"}}, "/publicKey/keys/0/keyid"},
 		{"a keyid of 16 bytes", []PublicKeyEntry{{PEM: pubPEM(t, key), KeyID: "SHA256:AAAAAAAAAAAAAAAAAAAAAA"}}, "/publicKey/keys/0/keyid"},
@@ -301,6 +306,35 @@ func TestR_SIG_015_SigstoreAnchor(t *testing.T) {
 	sized := func(n int) json.RawMessage {
 		return slices.Concat(own[:len(own)-1], bytes.Repeat([]byte(" "), n-len(own)), []byte("}"))
 	}
+	// A root whose certificate authority, or whose certificate transparency log, has an RSA key of that many bits.
+	withAuthority := func(bits int) json.RawMessage {
+		var d map[string]any
+		if err := json.Unmarshal(own, &d); err != nil {
+			t.Fatal(err)
+		}
+		block, _ := pem.Decode([]byte(cert(t, certOpts{ca: true, pub: rsaOfBits(bits)})))
+		d["certificateAuthorities"].([]any)[0].(map[string]any)["certChain"] = map[string]any{
+			"certificates": []any{map[string]any{"rawBytes": block.Bytes}},
+		}
+		b, _ := json.Marshal(d)
+		return b
+	}
+	withLog := func(bits int) json.RawMessage {
+		var d map[string]any
+		if err := json.Unmarshal(own, &d); err != nil {
+			t.Fatal(err)
+		}
+		block, _ := pem.Decode([]byte(pkixPEM(t, rsaOfBits(bits))))
+		id := sha256.Sum256(block.Bytes)
+		d["ctlogs"] = []any{map[string]any{
+			"baseUrl": "https://ct.example.test", "hashAlgorithm": "SHA2_256", "logId": map[string]any{"keyId": id[:]},
+			"publicKey": map[string]any{
+				"rawBytes": block.Bytes, "keyDetails": "PKIX_RSA_PKCS1V15_4096_SHA256", "validFor": map[string]any{"start": "2025-01-01T00:00:00Z"},
+			},
+		}}
+		b, _ := json.Marshal(d)
+		return b
+	}
 	gitlab := "https://gitlab.example.com"
 	for _, tc := range []struct {
 		name    string
@@ -339,6 +373,18 @@ func TestR_SIG_015_SigstoreAnchor(t *testing.T) {
 		}, "/sigstore/trustedRoot"},
 		{"an own root whose log ID is not the SHA-256 of the log's key", SigstoreMaterial{
 			Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn, TrustedRoot: claiming(),
+		}, "/sigstore/trustedRoot"},
+		{"an own root with a certificate authority of RSA with 8192 bits", SigstoreMaterial{
+			Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn, TrustedRoot: withAuthority(8192),
+		}, ""},
+		{"an own root with a certificate authority of RSA with 8193 bits", SigstoreMaterial{
+			Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn, TrustedRoot: withAuthority(8193),
+		}, "/sigstore/trustedRoot"},
+		{"an own root with a log of RSA with 8192 bits", SigstoreMaterial{
+			Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn, TrustedRoot: withLog(8192),
+		}, ""},
+		{"an own root with a log of RSA with 8193 bits", SigstoreMaterial{
+			Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn, TrustedRoot: withLog(8193),
 		}, "/sigstore/trustedRoot"},
 		{"an own root without a log or a timestamp authority", SigstoreMaterial{
 			Issuer: gitlab, Identity: "a", TrustRoot: TrustRootOwn,

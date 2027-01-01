@@ -126,7 +126,7 @@ func archiveSigners(e *pgp.Entity, now time.Time, pol KeyPolicy) ([]signerKey, *
 // Q-RPM-1870): the key file as the upstream publishes it. Text around the armored blocks is passed over, and all blocks together are the
 // set. At least one key has to be able to verify a signature at now (signersNow, Q-RPM-1872); expired, revoked and not yet valid keys
 // beside it stay in the set and verify nothing. Without such a key the text is refused, with *ExpiredKeysError where keys have expired.
-// Every other key has to be able to sign and to be strong enough (ErrWeakKey). A remote that accepts expired keys is judged by
+// Every other key has to be able to sign, to be strong enough (ErrWeakKey) and of at most MaxUpstreamRSABits. A remote that accepts expired keys is judged by
 // archiveSigners: one strong key that has expired is enough for it. Limits.MaxCertificates counts every key of the text, an
 // expired one too: it bounds the work of reading.
 func ParseArchiveKeys(text []byte, now time.Time, lim Limits, pol KeyPolicy) ([]Certificate, error) {
@@ -260,7 +260,7 @@ func (c Certificate) signerEnds() []time.Time {
 		primaryEnd = keyEnd(c.entity.PrimaryKey, self)
 	}
 	var out []time.Time
-	for _, k := range signingKeys(c.entity) {
+	for _, k := range c.signingKeys() {
 		end := keyEnd(k.pub, k.binding)
 		if end.IsZero() || (!primaryEnd.IsZero() && primaryEnd.Before(end)) {
 			end = primaryEnd

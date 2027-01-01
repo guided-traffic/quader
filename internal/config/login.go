@@ -422,7 +422,7 @@ type AuthBreakGlass struct {
 	// SecurityKeys are the second factor of the local administrator (R-AUTH-048): the public keys of WebAuthn security keys or
 	// passkeys. Public material, declared here only; the API and the UI show it read-only. A list of structs is one key: in the
 	// environment it is JSON (QUADER_AUTH_BREAK_GLASS_SECURITY_KEYS).
-	SecurityKeys []AuthSecurityKey `yaml:"security_keys" default:"[]" doc:"The security keys or passkeys of the local administrator (R-AUTH-048), at most 16; with one or more the local sign-in needs the password and an assertion of any one of them, and a key taken out ends the sessions it opened. Empty: the password alone signs in. Each entry has name (^[a-z0-9]+(-[a-z0-9]+)*$, at most 64 characters, unique), credential_id (base64url, unique) and public_key (base64 of the SubjectPublicKeyInfo: P-256, Ed25519 or RSA of at least 2048 bits), as the page /ui/login/security-key writes them. Needs server.base_url: its host is the relying party ID."`
+	SecurityKeys []AuthSecurityKey `yaml:"security_keys" default:"[]" doc:"The security keys or passkeys of the local administrator (R-AUTH-048), at most 16; with one or more the local sign-in needs the password and an assertion of any one of them, and a key taken out ends the sessions it opened. Empty: the password alone signs in. Each entry has name (^[a-z0-9]+(-[a-z0-9]+)*$, at most 64 characters, unique), credential_id (base64url, unique) and public_key (base64 of the SubjectPublicKeyInfo: P-256, Ed25519 or RSA of 2048 to 8192 bits), as the page /ui/login/security-key writes them. Needs server.base_url: its host is the relying party ID."`
 }
 
 // AuthSecurityKey is one entry of auth.break_glass.security_keys (R-AUTH-048): a WebAuthn credential of the local administrator,
@@ -447,6 +447,7 @@ const (
 	maxSecurityKeyName       = 64
 	maxSecurityCredentialID  = 1023
 	minSecurityKeyRSABits    = 2048
+	maxSecurityKeyRSABits    = 8192
 	securityKeyNameRule      = `^[a-z0-9]+(-[a-z0-9]+)*$`
 	securityKeyNameRuleWords = "must match " + securityKeyNameRule + " with at most 64 characters"
 )
@@ -457,7 +458,7 @@ var securityKeyNamePattern = regexp.MustCompile(securityKeyNameRule)
 type ParsedSecurityKey struct {
 	Name         string
 	CredentialID []byte
-	// Key is an *ecdsa.PublicKey on P-256, an ed25519.PublicKey or an *rsa.PublicKey of at least 2048 bits.
+	// Key is an *ecdsa.PublicKey on P-256, an ed25519.PublicKey or an *rsa.PublicKey of 2048 to 8192 bits.
 	Key       crypto.PublicKey
 	Algorithm string
 }
@@ -493,8 +494,11 @@ func (k AuthSecurityKey) Parse() (ParsedSecurityKey, error) {
 	case ed25519.PublicKey:
 		out.Algorithm = SecurityKeyEdDSA
 	case *rsa.PublicKey:
-		if key.N.BitLen() < minSecurityKeyRSABits {
-			return out, fmt.Errorf("public_key is an RSA key of %d bits; at least %d are required", key.N.BitLen(), minSecurityKeyRSABits)
+		switch bits := key.N.BitLen(); {
+		case bits < minSecurityKeyRSABits:
+			return out, fmt.Errorf("public_key is an RSA key of %d bits; at least %d are required", bits, minSecurityKeyRSABits)
+		case bits > maxSecurityKeyRSABits:
+			return out, fmt.Errorf("public_key is an RSA key of %d bits; at most %d are admitted", bits, maxSecurityKeyRSABits)
 		}
 		out.Algorithm = SecurityKeyRS256
 	default:

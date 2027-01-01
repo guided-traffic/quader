@@ -3,10 +3,13 @@ package anchors
 import (
 	"bytes"
 	"crypto/ed25519"
+	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
+	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 
 	"github.com/sigstore/sigstore-go/pkg/root"
 
@@ -84,9 +87,9 @@ func sigstoreIdentity(m *SigstoreMaterial) (*regexp.Regexp, error) {
 	return re, nil
 }
 
-// sigstoreTrustRoot checks the trust root: public without a document, or own with a trusted_root.json that sigstore-go reads and that holds
-// at least one certificate authority and at least one transparency log or timestamp authority. At save the document has at most 512 KiB; a
-// stored one is bounded by its row, whose text of it is longer.
+// sigstoreTrustRoot checks the trust root: public without a document, or own with a trusted_root.json that sigstore-go reads, that holds
+// at least one certificate authority and at least one transparency log or timestamp authority, and whose RSA keys have at most 8192 bits.
+// At save the document has at most 512 KiB; a stored one is bounded by its row, whose text of it is longer.
 func sigstoreTrustRoot(m *SigstoreMaterial, c checking) error {
 	const ptr = "/sigstore/trustedRoot"
 	switch m.TrustRoot {
@@ -115,7 +118,48 @@ func sigstoreTrustRoot(m *SigstoreMaterial, c checking) error {
 	if len(tr.RekorLogs()) == 0 && len(tr.TimestampingAuthorities()) == 0 {
 		return refuse(ptr, errs.ReasonTrustedRoot, "the trusted root holds neither a transparency log nor a timestamp authority")
 	}
+	if err := rootKeysFit(tr); err != nil {
+		return err
+	}
 	return logIDsMatch(tr)
+}
+
+// rootKeysFit refuses a trusted root with an RSA key above maxRSABits: of a certificate of its authorities or of a log. What else a key is
+// stays sigstore-go's to judge, which reads the document.
+func rootKeysFit(tr *root.TrustedRoot) error {
+	fits := func(name string, pub any) error {
+		if k, ok := pub.(*rsa.PublicKey); ok && k.N.BitLen() > maxRSABits {
+			return refuse("/sigstore/trustedRoot", errs.ReasonTrustedRoot, fmt.Sprintf("%s has an RSA key of %d bits, above %d", name, k.N.BitLen(), maxRSABits))
+		}
+		return nil
+	}
+	for _, c := range rootCertificates(tr) {
+		if err := fits("the certificate "+c.Subject.String(), c.PublicKey); err != nil {
+			return err
+		}
+	}
+	for _, logs := range []map[string]*root.TransparencyLog{tr.RekorLogs(), tr.CTLogs()} {
+		for _, l := range logs {
+			if err := fits("the log "+l.BaseURL, l.PublicKey); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// rootCertificates are the certificates of a trusted root's certificate authorities and timestamp authorities.
+func rootCertificates(tr *root.TrustedRoot) []*x509.Certificate {
+	var out []*x509.Certificate
+	for _, a := range tr.FulcioCertificateAuthorities() {
+		if f, ok := a.(*root.FulcioCertificateAuthority); ok {
+			out = append(append(out, f.Root), f.Intermediates...)
+		}
+	}
+	for _, a := range authoritiesOf(tr) {
+		out = append(append(out, a.Root, a.Leaf), a.Intermediates...)
+	}
+	return slices.DeleteFunc(out, func(c *x509.Certificate) bool { return c == nil })
 }
 
 // logIDsMatch refuses a trusted root with a transparency log or a certificate transparency log whose ID its key does not make: the

@@ -271,7 +271,7 @@ declared, a security key ([breakglass.go](../../internal/auth/oidc/breakglass.go
   of an accepted assertion is compared with the highest one stored for the key (`break_glass_key_counter`); one that did not grow is let
   in, named in the audit event (`signatureCounter: not_grown`) and reported by the critical alert `QuaderSecurityKeyCounterStalled`,
   because a refusal would close the recovery path on a reset key (Q-AUTH-20124). A passkey that keeps no counter reports 0 and never shows
-  this. An RSA key of at least 2048 bits is admitted as an exception, for
+  this. An RSA key of 2048 to 8192 bits is admitted as an exception, for
   an authenticator that offers neither ES256 nor EdDSA
   ([Q-AUTH-750](../spec/identity-and-authentication.md#q-auth-750--an-rsa-security-key-stays-admitted-as-a-stated-exception)). It is dormant
   until an operator declares such a key; declaring ES256 or EdDSA keys only avoids it.

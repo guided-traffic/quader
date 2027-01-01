@@ -183,7 +183,7 @@ func (s *Store) reindexKeys(ctx context.Context, qs *q.Queries, repoID int64) (r
 	}
 	out := reindexKeys{signers: signers}
 	for _, k := range list {
-		certs, err := openpgp.ParseStoredCertificates([]byte(k.PublicKey), openpgp.Limits{})
+		certs, err := openpgp.ParseOwnCertificates([]byte(k.PublicKey), openpgp.Limits{})
 		if err != nil {
 			return reindexKeys{}, fmt.Errorf("terraform: the stored public key %s: %w", k.Fingerprint, err)
 		}
