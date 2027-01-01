@@ -15616,3 +15616,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Render | two sentences more in the details of `package-version-malware-limit`, one in the dialog of `security-malware-limit` | none | the seed's rows | none: renders run locally |
 
 With 25 formats the same: one mark serves every format.
+
+## 1051. What a file that joins a copied version adds (SRF-OWNFILEBLOCK-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `vulnfindings` | `TestR_VULN_010_AFileOfOnesOwnLeavesTheCopiedVersionMatched` | 2.2 s with its stack | nine wheels of a few hundred bytes | its own area; `TestR_VULN_010_InScopeIsTheRuleOfTheMiss` left it |
+| Unit, `internal/vuln/evaluate` | `TestR_VULN_010_ARepositoryWithoutTheScanningIsNotCovered` | milliseconds | none | none |
+
+PyPI alone shows it: the rule is the host's and the scanning's. With 25 formats the same.

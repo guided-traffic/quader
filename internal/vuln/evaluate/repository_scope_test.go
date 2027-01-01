@@ -49,6 +49,17 @@ func TestR_VULN_015_RepositoryCoveredDefaultsToCovered(t *testing.T) {
 	}
 }
 
+// R-VULN-010: a repository of a format without an ecosystem is not covered, whatever its upstream or a claim says.
+func TestR_VULN_010_ARepositoryWithoutTheScanningIsNotCovered(t *testing.T) {
+	rule := ClaimRule{Claims: fakeClaims{"raw/x": {{Repository: "it/x", RepoID: 1, Scope: repository.ScopeGlobal}}}}
+	for _, class := range []repository.Class{repository.Local, repository.Remote, repository.Virtual} {
+		sc, by, err := ScopeOf(context.Background(), repository.Repository{Name: qr("x"), Class: class, Format: "raw"}, "x", false, rule, nil)
+		if err != nil || sc != ScopeNotCovered || by != "" {
+			t.Errorf("%s: scope %v by %q, %v; want not covered", class, sc, by, err)
+		}
+	}
+}
+
 // R-VULN-010, R-REPO-023: in a local repository with auto a claim makes internal the repository's own versions of the name; one a copy
 // brought out of a remote is matched as in the remote. never and always decide without the mark.
 func TestR_VULN_010_AClaimMakesOnlyTheRepositorysOwnVersionsInternal(t *testing.T) {

@@ -682,16 +682,16 @@ func (a *API) GradeHolders(ctx context.Context, sc Scope, format string, pairs [
 	return out, err
 }
 
-// UpstreamHolders returns those of the holders whose version a copy brought out of a remote (package_versions.upstream, R-REPO-023), in
+// FetchedHolders returns those of the holders whose version a copy brought out of a remote (package_versions.fetched, R-VULN-010), in
 // one statement however many.
-func (a *API) UpstreamHolders(ctx context.Context, holders []Candidate) ([]Candidate, error) {
+func (a *API) FetchedHolders(ctx context.Context, holders []Candidate) ([]Candidate, error) {
 	if len(holders) == 0 {
 		return nil, nil
 	}
 	repos, names, versions := holderArrays(holders)
-	var rows []q.VulnUpstreamHoldersRow
+	var rows []q.VulnFetchedHoldersRow
 	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
-		rows, err = q.New(db).VulnUpstreamHolders(ctx, q.VulnUpstreamHoldersParams{RepoIds: repos, Names: names, Versions: versions})
+		rows, err = q.New(db).VulnFetchedHolders(ctx, q.VulnFetchedHoldersParams{RepoIds: repos, Names: names, Versions: versions})
 		return err
 	})
 	out := make([]Candidate, 0, len(rows))
@@ -701,15 +701,15 @@ func (a *API) UpstreamHolders(ctx context.Context, holders []Candidate) ([]Candi
 	return out, err
 }
 
-// CopiedVersion is a live version of a package that some repository of a question holds as an upstream's; Upstream says whether RepoID
-// does, or holds a version of its own under the same name and version.
+// CopiedVersion is a live version of a package that some repository of a question holds by a copy out of a remote; Fetched says
+// whether RepoID does, or holds only files of its own under the same name and version.
 type CopiedVersion struct {
 	RepoID        int64
 	Name, Version string
-	Upstream      bool
+	Fetched       bool
 }
 
-// CopiedVersions returns the versions a copy brought out of a remote (R-REPO-023) of the holders, each a repository and a package name
+// CopiedVersions returns the versions a copy brought out of a remote (R-VULN-010) of the holders, each a repository and a package name
 // whose Version is not read, with what every other holder of the name holds under that version: one statement however many, none for none.
 func (a *API) CopiedVersions(ctx context.Context, holders []Candidate) ([]CopiedVersion, error) {
 	if len(holders) == 0 {
@@ -723,7 +723,7 @@ func (a *API) CopiedVersions(ctx context.Context, holders []Candidate) ([]Copied
 	})
 	out := make([]CopiedVersion, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, CopiedVersion{RepoID: r.RepoID, Name: r.Name, Version: r.Version, Upstream: r.Upstream})
+		out = append(out, CopiedVersion{RepoID: r.RepoID, Name: r.Name, Version: r.Version, Fetched: r.Fetched})
 	}
 	return out, err
 }

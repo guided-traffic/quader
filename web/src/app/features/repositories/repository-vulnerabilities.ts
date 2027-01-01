@@ -336,7 +336,7 @@ export class RepositoryVulnerabilitiesSection {
       if (this.images()) return $localize`:@@repo.vuln.match.auto-images:Every image is checked by what it holds. This is the default.`;
       return this.remote()
         ? $localize`:@@repo.vuln.match.auto-remote:Checked when the upstream is a known public registry of the format. This is the default.`
-        : $localize`:@@repo.vuln.match.auto-local:Checked unless a name claim marks the package as internal. This is the default.`;
+        : $localize`:@@repo.vuln.match.auto-local:Checked, except packages that a name claim marks as your own. This is the default.`;
     }
     if (m === 'always') {
       if (this.images()) return $localize`:@@repo.vuln.match.always-images:Every image is checked by what it holds.`;

@@ -2310,6 +2310,7 @@ type PackageVersion struct {
 	DocumentSha256 []byte
 	ArrivedBy      string
 	Upstream       bool
+	Fetched        bool
 }
 
 type PackageVersionListing struct {

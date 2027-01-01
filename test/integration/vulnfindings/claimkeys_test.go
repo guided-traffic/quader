@@ -48,7 +48,7 @@ func TestR_VULN_010_AClaimAsksForTheKeysOfTheVersionsItDecides(t *testing.T) {
 	e.addVersion("npm-two", "corp-ui", "2.0.0")
 	st.Exec(`UPDATE package_versions SET trashed_at = now() WHERE version = '2.0.0'`)
 	e.addVersion("npm-two", "corp-ui", "3.0.0")
-	st.Exec(`UPDATE package_versions SET upstream = true WHERE version = '3.0.0'`)
+	st.Exec(`UPDATE package_versions SET upstream = true, fetched = true WHERE version = '3.0.0'`)
 	e.addVersion("npm-two", "left-pad-2", "1.0.0")
 	e.addVersion("npm-two", "cor", "1.0.0")
 	e.addVersion("npm-remote", "corp-remote", "1.0.0")

@@ -72,6 +72,11 @@ func Copying(upstream bool) Option {
 	return func(w *Writer) { w.copying, w.upstream = true, upstream }
 }
 
+// Fetched says of a copy's writer that the files it stores came out of a remote repository under their version's name and number: the
+// version they arrive in, a new one or one the repository holds, is matched against public advisories whatever a claim says, for as long as
+// it is stored (package_versions.fetched, vulnerability-scanning.md R-VULN-010).
+func Fetched() Option { return func(w *Writer) { w.fetched = true } }
+
 // Writer writes the package rows inside one transaction. Writers made for the same
 // transaction share the record of which revisions were raised, so a revision is
 // raised once per package per transaction however many writers (a hook of the
@@ -85,6 +90,8 @@ type Writer struct {
 	documents bool
 	// copying says that the writer is a copy's, and upstream that the version it brings is an upstream's (Copying).
 	copying, upstream bool
+	// fetched says that the copy brings files a remote fetched (Fetched).
+	fetched bool
 	// own are the packages the writer stores files of the repository's own in, by normalized name (Publishes).
 	own map[string]bool
 }
@@ -246,7 +253,7 @@ func (w *Writer) InsertVersion(ctx context.Context, pkg Ref, v NewVersion) (int6
 	ids, err := w.qs.InsertPackageVersion(ctx, q.InsertPackageVersionParams{
 		PackageID: pkg.ID, Version: v.Version, DisplayVersion: v.DisplayVersion, LeadItemID: v.LeadItem,
 		Attributes: attrs, CreatedBy: v.CreatedBy, SortKey: v.SortKey, Prerelease: v.Prerelease, Document: w.documents,
-		Copied: w.copying, Upstream: w.upstream, Unlisted: v.Unlisted,
+		Copied: w.copying, Upstream: w.upstream, Fetched: w.fetched || w.upstream, Unlisted: v.Unlisted,
 	})
 	if err != nil {
 		return 0, err
@@ -360,7 +367,8 @@ func (w *Writer) Publishes(name string) {
 
 // LinkItem attaches a live item to a version of its repository; lead makes it the
 // version's lead item. It ends the upstream mark of the version of a package the
-// writer Publishes in.
+// writer Publishes in, and marks the version as one that holds fetched files when the
+// writer brings them (Fetched).
 func (w *Writer) LinkItem(ctx context.Context, item, version int64, lead bool) error {
 	linked, err := w.qs.LinkItemToVersion(ctx, q.LinkItemToVersionParams{ItemID: item, VersionID: version})
 	if err != nil {
@@ -371,6 +379,11 @@ func (w *Writer) LinkItem(ctx context.Context, item, version int64, lead bool) e
 	}
 	if linked[0].Upstream && w.own[linked[0].Name] {
 		if err := w.qs.EndUpstreamVersion(ctx, version); err != nil {
+			return err
+		}
+	}
+	if w.fetched && !linked[0].Fetched {
+		if err := w.qs.MarkVersionFetched(ctx, version); err != nil {
 			return err
 		}
 	}

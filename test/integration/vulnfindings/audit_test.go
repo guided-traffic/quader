@@ -47,7 +47,7 @@ func TestR_VULN_010_AnAuditNamesTheCopiesTheCallerIsServed(t *testing.T) {
 	for _, v := range []string{"1.0.0", "1.1.0", "1.2.0", "2.0.0"} {
 		e.addVersion("npm-local", name, v)
 	}
-	st.Exec(`UPDATE package_versions v SET arrived_by = 'copy', upstream = true, trashed_at = CASE WHEN v.version = '1.2.0' THEN now() END
+	st.Exec(`UPDATE package_versions v SET arrived_by = 'copy', upstream = true, fetched = true, trashed_at = CASE WHEN v.version = '1.2.0' THEN now() END
 		FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE p.id = v.package_id AND r.key = 'npm-local' AND v.version <> '2.0.0'`)
 	e.rep = st.Start(t, testenv.ReplicaOptions{Name: "rep-a", Role: "web", Database: []postgres.Option{rt.Option()}})
 

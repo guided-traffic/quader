@@ -86,7 +86,10 @@ func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, 
 		return nil
 	}
 	upstreams := e.Version.IsUpstreams(e.Source.Class, e.SourceVersion != nil && e.SourceVersion.Upstream)
-	pw, err := h.d.writerForCopy(tx, refOf(e.Target), e.Target.Format, upstreams)
+	stores := slices.ContainsFunc(e.Items, func(it items.CopiedItem) bool { return !it.Unchanged })
+	// A copy that changed nothing leaves a version of the target's own its own: its bytes are the target's already.
+	fetched := stores && e.Version.IsUpstreams(e.Source.Class, e.SourceVersion != nil && e.SourceVersion.Fetched)
+	pw, err := h.d.writerForCopy(tx, refOf(e.Target), e.Target.Format, upstreams, fetched)
 	if err != nil {
 		return err
 	}
@@ -103,7 +106,7 @@ func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, 
 	case e.Version == nil:
 	case upstreams:
 		w.fetched = w.normalized(e.Version.TargetPackage)
-	case slices.ContainsFunc(e.Items, func(it items.CopiedItem) bool { return !it.Unchanged }):
+	case stores:
 		bound.w.Publishes(w.normalized(e.Version.TargetPackage))
 	}
 	ev := formats.CopyEvent{

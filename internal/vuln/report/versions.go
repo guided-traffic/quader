@@ -308,7 +308,7 @@ func (s *Service) version(ctx context.Context, sc Scope, format, name, version s
 	if err != nil {
 		return nil, false, err
 	}
-	upstream, err := s.upstreamHolders(ctx, sc.snap, holders)
+	fetched, err := s.fetchedHolders(ctx, sc.snap, holders)
 	if err != nil {
 		return nil, false, err
 	}
@@ -317,7 +317,7 @@ func (s *Service) version(ctx context.Context, sc Scope, format, name, version s
 	for _, id := range repos {
 		r, _ := sc.snap.Repository(id)
 		hk := holderKey{id, gradeKey{Name: name, Version: version}}
-		eval, base := s.coverage(ctx, r, name, upstream[hk], data)
+		eval, base := s.coverage(ctx, r, name, fetched[hk], data)
 		eval, base = releaseCoverage(eval, base, unreleased[hk])
 		rv := RepositoryVersion{Repository: r.Name.String(), Evaluation: eval, Findings: []Finding{}}
 		check := Check{State: base}

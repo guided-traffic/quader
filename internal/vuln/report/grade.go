@@ -373,19 +373,19 @@ func (s *Service) eachGrade(ctx context.Context, sc Scope, format string, holder
 	if err != nil {
 		return err
 	}
-	upstream, err := s.upstreamHolders(ctx, sc.snap, holders)
+	fetched, err := s.fetchedHolders(ctx, sc.snap, holders)
 	if err != nil {
 		return err
 	}
-	// The evaluation of a repository depends on the name and the version's upstream mark (R-VULN-010); an image's is refined by its scans.
+	// The evaluation of a repository depends on the name and the version's mark fetched (R-VULN-010); an image's is refined by its scans.
 	type covered struct {
 		eval  vuln.Evaluation
 		state vuln.CheckState
 	}
 	type nameIn struct {
-		repo     int64
-		name     string
-		upstream bool
+		repo    int64
+		name    string
+		fetched bool
 	}
 	evals := map[nameIn]covered{}
 	scanners := &presenceOnce{s: s.scanners}
@@ -395,10 +395,10 @@ func (s *Service) eachGrade(ctx context.Context, sc Scope, format string, holder
 			continue
 		}
 		k := holderKey{h.RepoID, gradeKey{Name: h.Package, Version: h.Version}}
-		ek := nameIn{h.RepoID, h.Package, upstream[k]}
+		ek := nameIn{h.RepoID, h.Package, fetched[k]}
 		base, done := evals[ek]
 		if !done {
-			base.eval, base.state = s.coverage(ctx, r, h.Package, ek.upstream, data)
+			base.eval, base.state = s.coverage(ctx, r, h.Package, ek.fetched, data)
 			evals[ek] = base
 		}
 		var images []ImageState

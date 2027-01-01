@@ -233,9 +233,9 @@ WITH h AS (
       FROM h
       JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
       JOIN package_versions pv ON pv.package_id = p.id
-     WHERE pv.trashed_at IS NULL AND pv.upstream
+     WHERE pv.trashed_at IS NULL AND pv.fetched
 )
-SELECT p.repo_id, p.name, pv.version, pv.upstream
+SELECT p.repo_id, p.name, pv.version, pv.fetched
   FROM copied c
   JOIN h ON h.name = c.name
   JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
@@ -250,13 +250,13 @@ type VulnCopiedVersionsParams struct {
 }
 
 type VulnCopiedVersionsRow struct {
-	RepoID   int64
-	Name     string
-	Version  string
-	Upstream bool
+	RepoID  int64
+	Name    string
+	Version string
+	Fetched bool
 }
 
-// The live versions a copy brought out of a remote (package_versions.upstream, R-REPO-023) of the given holders, and beside each what the
+// The live versions a copy brought out of a remote (package_versions.fetched, R-VULN-010) of the given holders, and beside each what the
 // other holders of its name hold under that version, theirs or a copy too: a client audit names the copies of a claimed name that its
 // repository serves, and one holder's own version may stand before another's copy (R-VULN-010). repo_ids and names are parallel arrays, one
 // holder per entry; one statement however many.
@@ -273,7 +273,7 @@ func (q *Queries) VulnCopiedVersions(ctx context.Context, arg VulnCopiedVersions
 			&i.RepoID,
 			&i.Name,
 			&i.Version,
-			&i.Upstream,
+			&i.Fetched,
 		); err != nil {
 			return nil, err
 		}
@@ -347,6 +347,49 @@ func (q *Queries) VulnDismissalsEndedLock(ctx context.Context, maxRows int32) ([
 			&i.DismissedUntil,
 			&i.StatusBeforeDismissal,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const vulnFetchedHolders = `-- name: VulnFetchedHolders :many
+SELECT p.repo_id, p.name, pv.version
+  FROM (SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS name,
+               unnest($3::text[]) AS version) AS h
+  JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = h.version
+ WHERE pv.trashed_at IS NULL AND pv.fetched
+`
+
+type VulnFetchedHoldersParams struct {
+	RepoIds  []int64
+	Names    []string
+	Versions []string
+}
+
+type VulnFetchedHoldersRow struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// Those of the given holders whose version a copy brought out of a remote (package_versions.fetched): no claim makes such a
+// version internal (R-VULN-010). The parallel arrays are VulnRuntimeNeeds'; the caller asks only for holders whose name a claim covers.
+func (q *Queries) VulnFetchedHolders(ctx context.Context, arg VulnFetchedHoldersParams) ([]VulnFetchedHoldersRow, error) {
+	rows, err := q.db.Query(ctx, vulnFetchedHolders, arg.RepoIds, arg.Names, arg.Versions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnFetchedHoldersRow{}
+	for rows.Next() {
+		var i VulnFetchedHoldersRow
+		if err := rows.Scan(&i.RepoID, &i.Name, &i.Version); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2188,49 +2231,6 @@ func (q *Queries) VulnTrendResolved(ctx context.Context, arg VulnTrendResolvedPa
 	for rows.Next() {
 		var i VulnTrendResolvedRow
 		if err := rows.Scan(&i.Day, &i.Severity, &i.N); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const vulnUpstreamHolders = `-- name: VulnUpstreamHolders :many
-SELECT p.repo_id, p.name, pv.version
-  FROM (SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS name,
-               unnest($3::text[]) AS version) AS h
-  JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
-  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = h.version
- WHERE pv.trashed_at IS NULL AND pv.upstream
-`
-
-type VulnUpstreamHoldersParams struct {
-	RepoIds  []int64
-	Names    []string
-	Versions []string
-}
-
-type VulnUpstreamHoldersRow struct {
-	RepoID  int64
-	Name    string
-	Version string
-}
-
-// Those of the given holders whose version a copy brought out of a remote (package_versions.upstream, R-REPO-023): no claim makes such a
-// version internal (R-VULN-010). The parallel arrays are VulnRuntimeNeeds'; the caller asks only for holders whose name a claim covers.
-func (q *Queries) VulnUpstreamHolders(ctx context.Context, arg VulnUpstreamHoldersParams) ([]VulnUpstreamHoldersRow, error) {
-	rows, err := q.db.Query(ctx, vulnUpstreamHolders, arg.RepoIds, arg.Names, arg.Versions)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []VulnUpstreamHoldersRow{}
-	for rows.Next() {
-		var i VulnUpstreamHoldersRow
-		if err := rows.Scan(&i.RepoID, &i.Name, &i.Version); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

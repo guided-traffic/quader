@@ -98,7 +98,8 @@ func (h *hooks) OnItemsRestored(ctx context.Context, tx meta.Tx, e items.Restore
 // OnItemsCopied implements [items.CopyHooks]: after the format's OnItemsCopied gave the copied items their versions in the target, each
 // copied item is evaluated as a commit of it there is, with the target's policy and in the copy's transaction (Q-VULN-369): a copy is a
 // publish into the target, so a version a blocking policy of the target holds is held after the copy whatever the source decided. The
-// evaluation of an item that leads no version returns after its one read, as for a commit.
+// evaluation of an item that leads no version returns after its one read, as for a commit, unless the version holds fetched files and has
+// no open finding yet: an upstream's file may have joined a version of the target's own.
 func (h *hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEvent) error {
 	if err := items.CopyHooksOf(h.inner).OnItemsCopied(ctx, tx, e); err != nil {
 		return err
@@ -110,7 +111,7 @@ func (h *hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEve
 		}
 		seen[it.Target.ID] = true
 		if err := h.ev.OnVersionCommitted(ctx, tx, vuln.CommittedVersion{
-			RepoID: e.Target.ID, Repo: e.Target.Name, Format: e.Target.Format, ItemID: it.Target.ID, Trigger: vuln.TriggerPublish,
+			RepoID: e.Target.ID, Repo: e.Target.Name, Format: e.Target.Format, ItemID: it.Target.ID, Trigger: vuln.TriggerPublish, Copied: true,
 		}); err != nil {
 			return err
 		}

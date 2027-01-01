@@ -2449,6 +2449,15 @@ the version into a local repository under its name and version as a remote had f
 `InsertPackageVersion` writes it for the writer `packages.Copying(true)`; `EndUpstreamVersion` clears it when a writer that publishes in the
 package links a file to the version (`Writer.Publishes`, `LinkItem`). A fixture that inserts such a row by SQL sets it; the default is false.
 
+## A version row says whether it holds fetched files (00434)
+
+[00434_version_fetched](../../internal/meta/postgres/migrations/00434_version_fetched.sql) adds `package_versions.fetched`: a copy brought
+files of the version out of a remote
+([Q-VULN-78610](../spec/vulnerability-scanning.md#q-vuln-78610--a-copied-version-stays-matched-when-a-file-of-the-repositorys-own-joins-it)).
+`InsertPackageVersion` writes it with `upstream` or for a writer with `packages.Fetched()`; `MarkVersionFetched` sets it when such a writer
+links a file to a stored version. Nothing clears it, and the vulnerability scanning alone reads it. A fixture of a copied version sets both
+columns.
+
 ## Keys over a text are SHA-256 (00357)
 
 [00357_text_keys_sha256](../../internal/meta/postgres/migrations/00357_text_keys_sha256.sql) takes MD5 out of the two places where a hash

@@ -81,7 +81,7 @@ func (r AuditRule) HeldCopies(ctx context.Context, format string, through qname.
 	for _, v := range rows {
 		m := at(v).repo
 		never := m.VulnerabilitySettings().MatchPublicAdvisories == vuln.MatchNever
-		out = append(out, vuln.HeldCopy{Repo: m.Name, Name: v.Name, Version: v.Version, Upstream: v.Upstream && !never})
+		out = append(out, vuln.HeldCopy{Repo: m.Name, Name: v.Name, Version: v.Version, Fetched: v.Fetched && !never})
 	}
 	return out, nil
 }

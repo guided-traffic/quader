@@ -58,8 +58,8 @@ func TestR_COMPOSER_021_TheAdvisoriesAreAnsweredFromQuadersData(t *testing.T) {
 	e.st.Exec(`INSERT INTO packages (repo_id, name, display_name) SELECT id, 'acme/copied', 'acme/copied' FROM repositories WHERE key = $1`, advisories)
 	for v, copied := range map[string]bool{"1.0.0.0": true, "1.1.0.0": false} {
 		key, pre := e.st.VersionKey("composer", v)
-		e.st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease, arrived_by, upstream)
-			SELECT id, $1, $1, $2, $3, CASE WHEN $4 THEN 'copy' ELSE 'upload' END, $4 FROM packages WHERE name = 'acme/copied'`, v, key, pre, copied)
+		e.st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease, arrived_by, upstream, fetched)
+			SELECT id, $1, $1, $2, $3, CASE WHEN $4 THEN 'copy' ELSE 'upload' END, $4, $4 FROM packages WHERE name = 'acme/copied'`, v, key, pre, copied)
 	}
 	e.st.Exec(`INSERT INTO vuln_source_state (source, ecosystem, state, data_epoch, synced_at) VALUES ('osv', 'Packagist', 'complete', 1, now())
 		ON CONFLICT (source, ecosystem) DO UPDATE SET state = 'complete', data_epoch = 1, synced_at = now()`)

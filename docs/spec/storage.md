@@ -15771,6 +15771,8 @@ repository (api-and-ui.md Q-UI-2140): Pushed, Copied or Fetched. A version row i
 Beside the arrival a local repository's row says whether the version is an upstream's (`package_versions.upstream`): true for a copy or a
 move of a fetched version under its name and version, false for every other write, and ended by the first file a publish adds. No screen
 shows it ([Q-REPO-8610](repositories-and-proxy.md#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish)).
+`package_versions.fetched` says for the vulnerability scanning that a copy brought files of the version out of a remote, for as long as the
+version is stored ([Q-VULN-78610](vulnerability-scanning.md#q-vuln-78610--a-copied-version-stays-matched-when-a-file-of-the-repositorys-own-joins-it)).
 
 Only a copy writes into a local repository from another repository; a target is always local (`writtenTo` of
 [files/deploy.go](../../internal/files/deploy.go)), and a move takes from a local repository only.

@@ -171,15 +171,15 @@ func (s *Service) evaluateCommit(ctx context.Context, tx meta.Tx, ev *store.Eval
 	if rowEco.Name != eco.Name {
 		return errs.E(errs.Internal, errs.CodeInternal, "vuln evaluate: the commit names format "+c.Format+" and the repository row holds another")
 	}
-	if ver.LeadItemID != 0 && ver.LeadItemID != c.ItemID {
-		return nil // a companion file of a version the lead item's commit evaluates
-	}
 	ver.RepoID = rv.ID
 	var ofVersion []store.Finding
 	for _, f := range rd.existing {
 		if f.Version == ver.Version {
 			ofVersion = append(ofVersion, f)
 		}
+	}
+	if ver.LeadItemID != 0 && ver.LeadItemID != c.ItemID && !joinsOwn(c, ver, ofVersion) {
+		return nil // a companion file of a version the lead item's commit evaluates
 	}
 	trigger := c.Trigger
 	if trigger == "" {
@@ -209,6 +209,12 @@ func (s *Service) evaluateCommit(ctx context.Context, tx meta.Tx, ev *store.Eval
 	}
 	r.finish(started)
 	return nil
+}
+
+// joinsOwn reports whether a copied companion file may have made a version of the repository's own one that holds fetched files, which its
+// lead item's commit did not see (R-VULN-010): the version is marked and has no open finding. One with an open finding is matched already.
+func joinsOwn(c vuln.CommittedVersion, ver store.StoredVersion, ofVersion []store.Finding) bool {
+	return c.Copied && ver.Fetched && !slices.ContainsFunc(ofVersion, func(f store.Finding) bool { return f.Status != vuln.StatusResolved })
 }
 
 // OnVersionsRemoved implements [vuln.Evaluator]: the findings of the versions that went (delete, unpublish, cache eviction)

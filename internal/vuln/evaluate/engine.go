@@ -410,11 +410,11 @@ func (r *run) evaluateNames(ctx context.Context, names []string, versions []stor
 		if !ok || !rv.Settings.Enabled || rv.Ecosystem != r.eco.Name {
 			continue
 		}
-		sk := fmt.Sprintf("%d/%t/%s", v.RepoID, v.Upstream, v.Name)
+		sk := fmt.Sprintf("%d/%t/%s", v.RepoID, v.Fetched, v.Name)
 		sc, ok := scopes[sk]
 		if !ok {
 			var err error
-			sc.scope, sc.claimRepo, err = r.s.scopeOf(ctx, rv, v.Name, v.Upstream, r.rule)
+			sc.scope, sc.claimRepo, err = r.s.scopeOf(ctx, rv, v.Name, v.Fetched, r.rule)
 			if err != nil {
 				return err
 			}

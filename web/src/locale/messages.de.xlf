@@ -62028,8 +62028,8 @@
         <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:339</note>
       </notes>
       <segment>
-        <source>Checked unless a name claim marks the package as internal. This is the default.</source>
-        <target>Geprüft, außer ein Claim weist das Paket als intern aus. Das ist die Voreinstellung.</target>
+        <source>Checked, except packages that a name claim marks as your own. This is the default.</source>
+        <target>Geprüft, außer Paketen, die ein Claim als Ihre eigenen ausweist. Das ist die Voreinstellung.</target>
       </segment>
     </unit>
     <unit id="repo.vuln.match.always-images">

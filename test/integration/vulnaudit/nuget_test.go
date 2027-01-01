@@ -193,8 +193,8 @@ func TestR_VULN_010_ThePageNamesTheCopiesTheCallerIsServed(t *testing.T) {
 	e.st.Exec(`INSERT INTO packages (repo_id, name, display_name) SELECT id, 'contoso.util', 'Contoso.Util' FROM repositories WHERE key = $1`, nugetLocal)
 	for v, copied := range map[string]bool{"2.0.0": true, "3.0.0": false} {
 		key, pre := e.st.VersionKey("nuget", v)
-		e.st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease, arrived_by, upstream)
-			SELECT id, $1, $1, $2, $3, CASE WHEN $4 THEN 'copy' ELSE 'upload' END, $4 FROM packages WHERE name = 'contoso.util'`, v, key, pre, copied)
+		e.st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease, arrived_by, upstream, fetched)
+			SELECT id, $1, $1, $2, $3, CASE WHEN $4 THEN 'copy' ELSE 'upload' END, $4, $4 FROM packages WHERE name = 'contoso.util'`, v, key, pre, copied)
 	}
 	outside := e.st.User("outside")
 	e.st.Policy("reads-the-virtual-one", []string{"read"}, []string{nugetAll}, outside)

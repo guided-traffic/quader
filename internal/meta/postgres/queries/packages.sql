@@ -136,7 +136,8 @@ UPDATE packages SET attributes = sqlc.arg(attributes)::text::jsonb
 -- Q-API-429); with document the version names its lead item's content, whose digest it stores (Q-API-432, ADR-280). arrived_by is how
 -- the version came to its repository (storage.md Q-STOR-810): copy for a copy's writer, else fetch in a remote and upload in a local
 -- repository, the only writes a remote and a local repository take besides a copy. upstream says that a copy brought a version a remote
--- fetched under its name and its version (R-REPO-023, Q-STOR-810); it is false for every other insert. A remote's row written anew clears the mark that
+-- fetched under its name and its version (R-REPO-023, Q-STOR-810), fetched that it brought files a remote fetched, whatever lies beside them
+-- (vulnerability-scanning.md R-VULN-010); both are false for every other insert. A remote's row written anew clears the mark that
 -- its upstream no longer offered the version (R-REPO-079): the remote fetched it from an upstream that had it. With unlisted it sets the
 -- mark, or keeps the one there is with its time: the document the fill read leaves the version out.
 WITH cleared AS (
@@ -148,7 +149,7 @@ WITH cleared AS (
     ON CONFLICT (package_id, version) DO NOTHING
 )
 INSERT INTO package_versions (package_id, version, display_version, lead_item_id, attributes, created_by, sort_key, prerelease, document_sha256,
-                              arrived_by, upstream)
+                              arrived_by, upstream, fetched)
 VALUES (sqlc.arg(package_id)::bigint, sqlc.arg(version)::text, sqlc.arg(display_version)::text,
         NULLIF(sqlc.arg(lead_item_id)::bigint, 0), sqlc.arg(attributes)::text::jsonb,
         NULLIF(sqlc.arg(created_by)::text, '')::uuid, sqlc.arg(sort_key)::bytea, sqlc.arg(prerelease)::boolean,
@@ -157,7 +158,8 @@ VALUES (sqlc.arg(package_id)::bigint, sqlc.arg(version)::text, sqlc.arg(display_
              WHEN (SELECT r.class FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE p.id = sqlc.arg(package_id)::bigint) = 'remote'
              THEN 'fetch'
              ELSE 'upload' END,
-        sqlc.arg(copied)::boolean AND sqlc.arg(upstream)::boolean)
+        sqlc.arg(copied)::boolean AND sqlc.arg(upstream)::boolean,
+        sqlc.arg(copied)::boolean AND sqlc.arg(fetched)::boolean)
 ON CONFLICT (package_id, version) WHERE trashed_at IS NULL DO NOTHING
 RETURNING id;
 
@@ -189,17 +191,22 @@ RETURNING package_id;
 -- name: LinkItemToVersion :many
 -- Attaches a live item to a version of the repository; nothing comes back when
 -- either does not exist or they belong to different repositories. The version's
--- package and its upstream mark come back: an own file ends it (EndUpstreamVersion).
+-- package and its two marks come back: an own file ends upstream (EndUpstreamVersion), a fetched one sets fetched (MarkVersionFetched).
 UPDATE items i SET version_id = v.id
   FROM package_versions v
   JOIN packages p ON p.id = v.package_id
  WHERE i.id = sqlc.arg(item_id)::bigint AND v.id = sqlc.arg(version_id)::bigint
    AND i.repo_id = p.repo_id AND i.trashed_at IS NULL
-RETURNING v.package_id, p.name, v.upstream;
+RETURNING v.package_id, p.name, v.upstream, v.fetched;
 
 -- name: EndUpstreamVersion :exec
--- The version holds a file of the repository's own from now on: it is no upstream's any more (repositories-and-proxy.md R-REPO-023).
+-- The version holds a file of the repository's own from now on: it is no upstream's any more (repositories-and-proxy.md R-REPO-023). fetched
+-- stays: the files a copy brought out of a remote are still in it (vulnerability-scanning.md R-VULN-010).
 UPDATE package_versions SET upstream = false WHERE id = sqlc.arg(id)::bigint;
+
+-- name: MarkVersionFetched :exec
+-- The version holds a file that a copy brought out of a remote from now on (vulnerability-scanning.md R-VULN-010). Nothing ends it.
+UPDATE package_versions SET fetched = true WHERE id = sqlc.arg(id)::bigint;
 
 -- name: SetLeadItem :many
 -- With document the version names its new lead item's content (Q-API-432); without, a stored digest stays as it is.

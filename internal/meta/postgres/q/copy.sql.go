@@ -161,7 +161,7 @@ func (q *Queries) CopySignatureAttachments(ctx context.Context, arg CopySignatur
 const copyVersionByID = `-- name: CopyVersionByID :many
 SELECT v.id, v.version, v.display_version, COALESCE(v.lead_item_id, 0)::bigint AS lead_item_id, v.attributes, v.created_at,
        COALESCE(v.created_by::text, '')::text AS created_by, p.id AS package_id, p.name, p.display_name,
-       p.attributes AS package_attributes, v.upstream
+       p.attributes AS package_attributes, v.upstream, v.fetched
   FROM package_versions v
   JOIN packages p ON p.id = v.package_id
  WHERE v.id = $1::bigint AND v.trashed_at IS NULL
@@ -180,10 +180,12 @@ type CopyVersionByIDRow struct {
 	DisplayName       string
 	PackageAttributes json.RawMessage
 	Upstream          bool
+	Fetched           bool
 }
 
 // A live version and its package by the version's id: what the target's format reads of the source's version. upstream is the mark
-// of a version a copy brought out of a remote (R-REPO-023, Q-STOR-810); a remote's own rows do not carry it.
+// of a version a copy brought out of a remote (R-REPO-023, Q-STOR-810), fetched the one that outlasts a file of the repository's own
+// (vulnerability-scanning.md R-VULN-010); a remote's own rows carry neither.
 func (q *Queries) CopyVersionByID(ctx context.Context, id int64) ([]CopyVersionByIDRow, error) {
 	rows, err := q.db.Query(ctx, copyVersionByID, id)
 	if err != nil {
@@ -206,6 +208,7 @@ func (q *Queries) CopyVersionByID(ctx context.Context, id int64) ([]CopyVersionB
 			&i.DisplayName,
 			&i.PackageAttributes,
 			&i.Upstream,
+			&i.Fetched,
 		); err != nil {
 			return nil, err
 		}

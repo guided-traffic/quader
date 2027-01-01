@@ -63,8 +63,8 @@ func TestR_VULN_010_TheCopiesOfAnAuditAreThoseOfTheHoldersThatServeTheName(t *te
 	includes := build(7, "npm-includes", repository.Local, `{"includePatterns":["web-*"]}`)
 	remote := build(4, "npm-remote", repository.Remote, `{"remote":{"url":"https://registry.npmjs.org/"}}`)
 	all := repository.Assemble(build(5, "npm-all", repository.Virtual, `{}`), []repository.Repository{a, b, never, remote}, nil, 60)
-	copied := func(repo int64, name, version string, upstream bool) store.CopiedVersion {
-		return store.CopiedVersion{RepoID: repo, Name: name, Version: version, Upstream: upstream}
+	copied := func(repo int64, name, version string, fetched bool) store.CopiedVersion {
+		return store.CopiedVersion{RepoID: repo, Name: name, Version: version, Fetched: fetched}
 	}
 	rows := []store.CopiedVersion{
 		copied(1, "ui", "1.0.0", true), copied(1, "ui", "2.0.0", true), copied(2, "ui", "2.0.0", false), copied(3, "ui", "3.0.0", true),
@@ -107,7 +107,7 @@ func TestR_VULN_010_TheCopiesOfAnAuditAreThoseOfTheHoldersThatServeTheName(t *te
 		var got []string
 		for _, h := range held {
 			s := h.Repo.Key + "@" + h.Version
-			if h.Upstream {
+			if h.Fetched {
 				s += "+"
 			}
 			got = append(got, s)

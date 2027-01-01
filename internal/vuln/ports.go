@@ -33,6 +33,9 @@ type CommittedVersion struct {
 	ItemID int64
 	// Trigger is TriggerPublish for an upload and TriggerFill for the fill of a remote cache.
 	Trigger Trigger
+	// Copied says that a copy brought the item. A file a remote fetched can join a version of the repository's own that way, whose lead
+	// item no copy commits: the version is then evaluated by the joining file (R-VULN-010).
+	Copied bool
 }
 
 // Miss is a remote miss that is about to be fetched (R-VULN-015 "Remote miss"): the version a path maps to
@@ -91,15 +94,16 @@ type InternalNames interface {
 	// withhold the same names, so it keys a cached audit answer (the NuGet page, R-VULN-018).
 	ReachKey(ctx context.Context, format string, repo qname.Repo) (string, error)
 	// HeldCopies returns, of names internal for an audit through the repository, the versions that a local repository serving the name
-	// through it holds as an upstream's (R-REPO-023), and beside each what the other serving ones hold under that version. The entries of
-	// one name and version follow each other in the order the audited repository serves them: the first one its caller reads is what the
-	// caller is served. One statement, none for no names.
+	// through it holds by a copy out of a remote (R-VULN-010), and beside each what the other serving ones hold under that version. The
+	// entries of one name and version follow each other in the order the audited repository serves them: the first one its caller reads
+	// is what the caller is served. One statement, none for no names.
 	HeldCopies(ctx context.Context, format string, repo qname.Repo, names []string) ([]HeldCopy, error)
 }
 
-// HeldCopy is a version of a package as one local repository holds it: Upstream is false for a version of the repository's own.
+// HeldCopy is a version of a package as one local repository holds it: Fetched is false for a version that holds only files of the
+// repository's own.
 type HeldCopy struct {
 	Repo          qname.Repo
 	Name, Version string
-	Upstream      bool
+	Fetched       bool
 }

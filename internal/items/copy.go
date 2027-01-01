@@ -71,7 +71,8 @@ type CopyVersion struct {
 // (repositories-and-proxy.md R-REPO-023, Q-REPO-5380): one a remote repository fetched, or one its source holds with the upstream mark
 // (marked, package_versions.upstream), under its own name and its own version. The name is then the upstream's, not the target's own.
 // A copy under another name or another version (Descriptor.CopyRenames) is no version of the upstream's, and neither is a unit that is no
-// version (nil).
+// version (nil). With the source version's mark package_versions.fetched as marked it reports whether the copy brings files a remote
+// fetched, also where files of the source's own lie beside them (vulnerability-scanning.md R-VULN-010).
 func (v *CopyVersion) IsUpstreams(source string, marked bool) bool {
 	return v != nil && v.TargetPackage == v.Package && v.TargetVersion == v.Version && (source == string(repository.Remote) || marked)
 }
@@ -261,6 +262,9 @@ type VersionRow struct {
 	// Upstream is the version's mark (package_versions.upstream): a copy brought it here as a remote repository had fetched it, also over
 	// several copies. A remote's own row does not carry it.
 	Upstream bool
+	// Fetched says that a copy brought files of the version out of a remote repository (package_versions.fetched), also once files of the
+	// repository's own lie beside them, which end Upstream. A remote's own row does not carry it.
+	Fetched bool
 }
 
 // PlanCopy reads the units of a copy of the subtree at spec.Path (Q-STOR-742).
@@ -1362,7 +1366,7 @@ func (s *Store) copied(ctx context.Context, tx meta.Tx, qs *q.Queries, ev Copied
 		ev.SourceVersion = &VersionRow{
 			ID: r.ID, PackageID: r.PackageID, Version: r.Version, Display: r.DisplayVersion, LeadItem: r.LeadItemID,
 			Attributes: r.Attributes, CreatedAt: r.CreatedAt.Time, CreatedBy: r.CreatedBy, Package: r.Name, PackageDis: r.DisplayName,
-			PackageAttributes: r.PackageAttributes, Upstream: r.Upstream,
+			PackageAttributes: r.PackageAttributes, Upstream: r.Upstream, Fetched: r.Fetched,
 		}
 	}
 	err := h.OnItemsCopied(ctx, tx, ev)

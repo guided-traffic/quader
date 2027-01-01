@@ -106,7 +106,8 @@ const endUpstreamVersion = `-- name: EndUpstreamVersion :exec
 UPDATE package_versions SET upstream = false WHERE id = $1::bigint
 `
 
-// The version holds a file of the repository's own from now on: it is no upstream's any more (repositories-and-proxy.md R-REPO-023).
+// The version holds a file of the repository's own from now on: it is no upstream's any more (repositories-and-proxy.md R-REPO-023). fetched
+// stays: the files a copy brought out of a remote are still in it (vulnerability-scanning.md R-VULN-010).
 func (q *Queries) EndUpstreamVersion(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, endUpstreamVersion, id)
 	return err
@@ -324,14 +325,14 @@ func (q *Queries) InsertPackage(ctx context.Context, arg InsertPackageParams) (i
 const insertPackageVersion = `-- name: InsertPackageVersion :many
 WITH cleared AS (
     DELETE FROM version_upstream_gone g
-     WHERE g.package_id = $1::bigint AND g.version = $2::text AND NOT $12::boolean
+     WHERE g.package_id = $1::bigint AND g.version = $2::text AND NOT $13::boolean
 ), marked AS (
     INSERT INTO version_upstream_gone (package_id, version)
-    SELECT $1::bigint, $2::text WHERE $12::boolean
+    SELECT $1::bigint, $2::text WHERE $13::boolean
     ON CONFLICT (package_id, version) DO NOTHING
 )
 INSERT INTO package_versions (package_id, version, display_version, lead_item_id, attributes, created_by, sort_key, prerelease, document_sha256,
-                              arrived_by, upstream)
+                              arrived_by, upstream, fetched)
 VALUES ($1::bigint, $2::text, $3::text,
         NULLIF($4::bigint, 0), $5::text::jsonb,
         NULLIF($6::text, '')::uuid, $7::bytea, $8::boolean,
@@ -340,7 +341,8 @@ VALUES ($1::bigint, $2::text, $3::text,
              WHEN (SELECT r.class FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE p.id = $1::bigint) = 'remote'
              THEN 'fetch'
              ELSE 'upload' END,
-        $10::boolean AND $11::boolean)
+        $10::boolean AND $11::boolean,
+        $10::boolean AND $12::boolean)
 ON CONFLICT (package_id, version) WHERE trashed_at IS NULL DO NOTHING
 RETURNING id
 `
@@ -357,6 +359,7 @@ type InsertPackageVersionParams struct {
 	Document       bool
 	Copied         bool
 	Upstream       bool
+	Fetched        bool
 	Unlisted       bool
 }
 
@@ -364,7 +367,8 @@ type InsertPackageVersionParams struct {
 // Q-API-429); with document the version names its lead item's content, whose digest it stores (Q-API-432, ADR-280). arrived_by is how
 // the version came to its repository (storage.md Q-STOR-810): copy for a copy's writer, else fetch in a remote and upload in a local
 // repository, the only writes a remote and a local repository take besides a copy. upstream says that a copy brought a version a remote
-// fetched under its name and its version (R-REPO-023, Q-STOR-810); it is false for every other insert. A remote's row written anew clears the mark that
+// fetched under its name and its version (R-REPO-023, Q-STOR-810), fetched that it brought files a remote fetched, whatever lies beside them
+// (vulnerability-scanning.md R-VULN-010); both are false for every other insert. A remote's row written anew clears the mark that
 // its upstream no longer offered the version (R-REPO-079): the remote fetched it from an upstream that had it. With unlisted it sets the
 // mark, or keeps the one there is with its time: the document the fill read leaves the version out.
 func (q *Queries) InsertPackageVersion(ctx context.Context, arg InsertPackageVersionParams) ([]int64, error) {
@@ -380,6 +384,7 @@ func (q *Queries) InsertPackageVersion(ctx context.Context, arg InsertPackageVer
 		arg.Document,
 		arg.Copied,
 		arg.Upstream,
+		arg.Fetched,
 		arg.Unlisted,
 	)
 	if err != nil {
@@ -444,7 +449,7 @@ UPDATE items i SET version_id = v.id
   JOIN packages p ON p.id = v.package_id
  WHERE i.id = $1::bigint AND v.id = $2::bigint
    AND i.repo_id = p.repo_id AND i.trashed_at IS NULL
-RETURNING v.package_id, p.name, v.upstream
+RETURNING v.package_id, p.name, v.upstream, v.fetched
 `
 
 type LinkItemToVersionParams struct {
@@ -456,11 +461,12 @@ type LinkItemToVersionRow struct {
 	PackageID int64
 	Name      string
 	Upstream  bool
+	Fetched   bool
 }
 
 // Attaches a live item to a version of the repository; nothing comes back when
 // either does not exist or they belong to different repositories. The version's
-// package and its upstream mark come back: an own file ends it (EndUpstreamVersion).
+// package and its two marks come back: an own file ends upstream (EndUpstreamVersion), a fetched one sets fetched (MarkVersionFetched).
 func (q *Queries) LinkItemToVersion(ctx context.Context, arg LinkItemToVersionParams) ([]LinkItemToVersionRow, error) {
 	rows, err := q.db.Query(ctx, linkItemToVersion, arg.ItemID, arg.VersionID)
 	if err != nil {
@@ -470,7 +476,12 @@ func (q *Queries) LinkItemToVersion(ctx context.Context, arg LinkItemToVersionPa
 	items := []LinkItemToVersionRow{}
 	for rows.Next() {
 		var i LinkItemToVersionRow
-		if err := rows.Scan(&i.PackageID, &i.Name, &i.Upstream); err != nil {
+		if err := rows.Scan(
+			&i.PackageID,
+			&i.Name,
+			&i.Upstream,
+			&i.Fetched,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -782,6 +793,16 @@ func (q *Queries) LockPackagesOfVersions(ctx context.Context, ids []int64) ([]in
 		return nil, err
 	}
 	return items, nil
+}
+
+const markVersionFetched = `-- name: MarkVersionFetched :exec
+UPDATE package_versions SET fetched = true WHERE id = $1::bigint
+`
+
+// The version holds a file that a copy brought out of a remote from now on (vulnerability-scanning.md R-VULN-010). Nothing ends it.
+func (q *Queries) MarkVersionFetched(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, markVersionFetched, id)
+	return err
 }
 
 const packageFoldsPending = `-- name: PackageFoldsPending :many

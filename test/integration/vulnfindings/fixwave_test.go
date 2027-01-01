@@ -98,20 +98,6 @@ func (c *stmtCounter) statements() []string {
 	return out
 }
 
-// fixedClaims is a claim index of fixed claims of scope members, by package name; no two repositories share a virtual one.
-type fixedClaims map[string]repository.ClaimMatch
-
-func (f fixedClaims) ClaimsFor(_ context.Context, _, name string) ([]repository.ClaimMatch, error) {
-	if m, ok := f[name]; ok {
-		return []repository.ClaimMatch{m}, nil
-	}
-	return nil, nil
-}
-
-func (fixedClaims) SharesVirtual(context.Context, string, int64, int64) (bool, error) {
-	return false, nil
-}
-
 // serviceDB is e.service with the database it runs on, traced when a tracer is given.
 func (e *env) serviceDB(o evaluate.Options, tr pgx.QueryTracer) (*evaluate.Service, *postgres.DB) {
 	e.t.Helper()
@@ -743,41 +729,5 @@ func TestR_VULN_011_TheCommitEvaluationReadsTheClaimsAndTheRepositoryInItsTransa
 			t.Errorf("with the %s claim %s: %d findings and %d claimed-name matches, want %d and %d", c.source, c.pattern, findings, matches, c.findings, c.matches)
 		}
 		e.st.Exec(`DELETE FROM namespace_claims WHERE pattern = $1`, c.pattern)
-	}
-}
-
-// R-VULN-010, Q-VULN-65 (C6): the scope question the data rule asks, answered by the rule of the miss: a remote of a public
-// upstream and a local repository that holds public packages are in scope, an unrecognised upstream and a name a claim
-// in effect there covers are not.
-func TestR_VULN_010_InScopeIsTheRuleOfTheMiss(t *testing.T) {
-	e := newEnv(t)
-	e.publish("npm-local", "quader-test-scope", "1.0.0")
-	svc := e.service(evaluate.Options{Claims: fixedClaims{"quader-test-scope": {
-		Repository: "it/npm-local", RepoID: e.st.Number(`SELECT id FROM repositories WHERE key = 'npm-local'`), Scope: repository.ScopeMembers,
-	}}})
-	ctx := context.Background()
-	for _, tc := range []struct {
-		repo, name string
-		want       bool
-	}{
-		{"npm-remote", "left-pad", true},
-		{"npm-mirror", "left-pad", false},
-		{"npm-vendor", "left-pad", true},
-		{"npm-noclaim", "left-pad", true},
-		{"npm-local", "quader-test-scope", false},
-		{"npm-noclaim", "quader-test-scope", true},
-		{"files-internal", "left-pad", false},
-	} {
-		repo, err := e.rep.App.Repositories().ByName(ctx, qr(tc.repo))
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := svc.InScope(ctx, repo, tc.name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got != tc.want {
-			t.Errorf("%s/%s in scope = %v, want %v", tc.repo, tc.name, got, tc.want)
-		}
 	}
 }

@@ -4,14 +4,17 @@ package vulnfindings
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"crypto/sha1" //nolint:gosec // dist.shasum is a SHA-1
+	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"mime/multipart"
 	"strings"
 	"testing"
 )
@@ -72,6 +75,58 @@ func body(t testing.TB, p pkg) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+// uploadWheel uploads a small wheel of the project's version as Twine does; build is its build tag with the dash before it, "" for none.
+func (e *env) uploadWheel(repo, name, version, build string) {
+	e.t.Helper()
+	escaped := strings.ReplaceAll(name, "-", "_")
+	info := escaped + "-" + version + ".dist-info/"
+	var whl bytes.Buffer
+	z := zip.NewWriter(&whl)
+	for _, f := range [][2]string{
+		{info + "METADATA", "Metadata-Version: 2.1\nName: " + name + "\nVersion: " + version + "\n"},
+		{info + "WHEEL", "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n"},
+		{escaped + "/__init__.py", "build = '" + build + "'\n"},
+	} {
+		w, err := z.Create(f[0])
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		_, _ = w.Write([]byte(f[1]))
+	}
+	if err := z.Close(); err != nil {
+		e.t.Fatal(err)
+	}
+	sum := sha256.Sum256(whl.Bytes())
+	var form bytes.Buffer
+	w := multipart.NewWriter(&form)
+	for _, kv := range [][2]string{
+		{":action", "file_upload"},
+		{"protocol_version", "1"},
+		{"metadata_version", "2.1"},
+		{"name", name},
+		{"version", version},
+		{"filetype", "bdist_wheel"},
+		{"pyversion", "py3"},
+		{"sha256_digest", hex.EncodeToString(sum[:])},
+	} {
+		if err := w.WriteField(kv[0], kv[1]); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+	file := escaped + "-" + version + build + "-py3-none-any.whl"
+	p, err := w.CreateFormFile("content", file)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	_, _ = p.Write(whl.Bytes())
+	if err := w.Close(); err != nil {
+		e.t.Fatal(err)
+	}
+	if a := e.st.Do(e.rep, "POST", "/api/pypi/it/"+repo+"/", e.adm, form.Bytes(), "Content-Type", w.FormDataContentType()); a.Status != 200 {
+		e.t.Fatalf("upload %s to %s: %d %s", file, repo, a.Status, a.Body)
+	}
 }
 
 // pubPath is the request path of a publish: a scoped name is written the way npm writes it, the slash as %2f.

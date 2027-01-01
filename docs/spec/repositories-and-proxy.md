@@ -2085,9 +2085,10 @@ local repository that held it as an upstream's. Every other version is **L's own
 | A signature, a provenance, a documentation or a generated file added to a version | unchanged; it is no publish |
 | A restore from the trash can or a backup, a replay | what it was |
 
-Public advisories follow the same line: under a claim L's own versions are internal, and an upstream's keep their findings and blocks
+Public advisories follow what the copy brought: under a claim L's own versions are internal, and a version a copy brought out of a remote
+keeps its findings and blocks while it is stored, also after a file of L's own made it L's own
 ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-010,
-[Q-VULN-9560](vulnerability-scanning.md#q-vuln-9560--a-version-copied-out-of-a-remote-is-matched-whatever-the-claims-say)).
+[Q-VULN-78610](vulnerability-scanning.md#q-vuln-78610--a-copied-version-stays-matched-when-a-file-of-the-repositorys-own-joins-it)).
 
 Item operations report a refusal per item (`shadows_remote_package`, `shadow_check_unavailable`)
 and leave that item unchanged. Without them, a `deploy` holder could publish a name into a
@@ -17519,6 +17520,8 @@ flowchart TD
 | A publish under a stored copy's number | **The format's own answer for a stored version (chosen)** | It stores nothing, so it asks and claims nothing | An own build takes a number of its own |
 
 A file a publish adds to an upstream's version makes the version L's own, with the mark gone; a signature or a generated file does not.
+The vulnerability scanning reads a second column, `package_versions.fetched`, which stays
+([Q-VULN-78610](vulnerability-scanning.md#q-vuln-78610--a-copied-version-stays-matched-when-a-file-of-the-repositorys-own-joins-it)).
 Package ownership keeps its own first: the package held no live version ([authorization.md](authorization.md) R-AUTHZ-018).
 
 **Rationale:** the format decides before its transaction whether the check is asked at all, so the question has to come from the format;

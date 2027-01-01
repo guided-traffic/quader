@@ -17,10 +17,11 @@ type Enforce struct{ run meta.Runner }
 // NewEnforce returns the reader on a transaction runner.
 func NewEnforce(run meta.Runner) *Enforce { return &Enforce{run: run} }
 
-// VersionNames are the package name and the version of a stored version, with its upstream mark (package_versions.upstream, R-REPO-023).
+// VersionNames are the package name and the version of a stored version, and whether a copy brought files of it
+// out of a remote (package_versions.fetched, R-VULN-010).
 type VersionNames struct {
 	Package, Version string
-	Upstream         bool
+	Fetched          bool
 }
 
 // VersionNames returns the names and the mark of a stored version (package_versions.id), for the text of a refusal and for the
@@ -35,7 +36,7 @@ func (s *Enforce) VersionNames(ctx context.Context, versionID int64) (names Vers
 		if err != nil || len(rows) == 0 {
 			return err
 		}
-		names, found = VersionNames{Package: rows[0].PackageName, Version: rows[0].Version, Upstream: rows[0].Upstream}, true
+		names, found = VersionNames{Package: rows[0].PackageName, Version: rows[0].Version, Fetched: rows[0].Fetched}, true
 		return nil
 	})
 	return names, found, err

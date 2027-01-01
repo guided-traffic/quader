@@ -98,8 +98,9 @@ type ClaimRule struct {
 }
 
 // Claim reports whether a version of the name that the local repository repo (its id) stores is internal, and the key of the repository
-// whose claim makes it so. upstream is the version's mark that a copy brought it out of a remote (package_versions.upstream, R-REPO-023):
-// such a version is the public package of the name, as it is in the remote, so no claim makes it internal (Q-VULN-9560).
+// whose claim makes it so. fetched is the version's mark that a copy brought files of it out of a remote (package_versions.fetched): those
+// are the public package of the name, as they are in the remote, whatever lies beside them, so no claim makes the version internal
+// (Q-VULN-9560, Q-VULN-78610).
 //
 // The claim is the most specific claim's first holder that counts, among the claims in effect in the repository. These
 // are the repository's own, those of a local repository it shares a virtual repository of the format with, and the global ones. The
@@ -107,8 +108,8 @@ type ClaimRule struct {
 // setting, which the snapshot of this replica may not hold yet. Another holder the snapshot does not hold (a repository created on
 // another replica a moment ago) counts only for a global claim: whether it reaches the repository is not known, and a guess would
 // hide a finding.
-func (r ClaimRule) Claim(ctx context.Context, format, name string, upstream bool, repo int64) (claimRepo string, internal bool, err error) {
-	if r.Claims == nil || upstream {
+func (r ClaimRule) Claim(ctx context.Context, format, name string, fetched bool, repo int64) (claimRepo string, internal bool, err error) {
+	if r.Claims == nil || fetched {
 		return "", false, nil
 	}
 	matches, err := r.Claims.ClaimsFor(ctx, format, name)
@@ -320,13 +321,13 @@ func hostOf(raw string) string {
 }
 
 // scopeOf applies the table of R-VULN-010 with the rule given to a version of the name. For a local repository with
-// matchPublicAdvisories auto the claims in effect there and the version's upstream mark decide ([ClaimRule.Claim]), and claimRepo names
+// matchPublicAdvisories auto the claims in effect there and whether the version holds fetched files decide ([ClaimRule.Claim]), and claimRepo names
 // the repository whose claim made it internal.
-func (s *Service) scopeOf(ctx context.Context, rv repoView, name string, upstream bool, rule ClaimRule) (sc Scope, claimRepo string, err error) {
+func (s *Service) scopeOf(ctx context.Context, rv repoView, name string, fetched bool, rule ClaimRule) (sc Scope, claimRepo string, err error) {
 	if sc, decided := repositoryScope(s.o.PublicUpstreams, rv); decided {
 		return sc, "", nil
 	}
-	repo, internal, err := rule.Claim(ctx, rv.Format, name, upstream, rv.ID)
+	repo, internal, err := rule.Claim(ctx, rv.Format, name, fetched, rv.ID)
 	if err != nil {
 		return ScopeMatched, "", err
 	}
@@ -338,10 +339,10 @@ func (s *Service) scopeOf(ctx context.Context, rv repoView, name string, upstrea
 
 // ScopeOf is the table of R-VULN-010 for a reader that is not the evaluation, the views of the report: the one scope function
 // of the installation, the claim rule included (A5, Q-VULN-70). It reads the repository's own facts and the replica's claim
-// index only; upstream is the stored version's mark, false for a name as a whole; claimRepo names the repository whose claim made the
+// index only; fetched is the stored version's mark, false for a name as a whole; claimRepo names the repository whose claim made the
 // version internal. A repository the scanning does not apply to
 // (virtual, or a format without the adapter) is [ScopeNotCovered].
-func ScopeOf(ctx context.Context, repo repository.Repository, name string, upstream bool, rule ClaimRule, publicUpstreams map[string][]string) (
+func ScopeOf(ctx context.Context, repo repository.Repository, name string, fetched bool, rule ClaimRule, publicUpstreams map[string][]string) (
 	sc Scope, claimRepo string, err error,
 ) {
 	rv, ok := viewOf(repo)
@@ -349,7 +350,7 @@ func ScopeOf(ctx context.Context, repo repository.Repository, name string, upstr
 		return ScopeNotCovered, "", nil
 	}
 	s := &Service{rule: rule, o: Options{PublicUpstreams: publicUpstreams}}
-	return s.scopeOf(ctx, rv, name, upstream, rule)
+	return s.scopeOf(ctx, rv, name, fetched, rule)
 }
 
 // publicUpstream reports whether the host is listed in vulnerabilities.matching.public_upstreams for the format.
@@ -416,7 +417,7 @@ func RepositoryCovered(public map[string][]string, repo repository.Repository) b
 	return !decided || sc == ScopeMatched
 }
 
-// NameDecides reports whether the scope of a version of the repository depends on its name and its upstream mark, which the claim rule
+// NameDecides reports whether the scope of a version of the repository depends on its name and its mark fetched, which the claim rule
 // decides (a local repository with matchPublicAdvisories auto, R-VULN-010); false where the repository alone decides and where the evaluation does
 // not apply.
 func NameDecides(public map[string][]string, repo repository.Repository) bool {

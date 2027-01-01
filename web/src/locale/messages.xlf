@@ -55242,7 +55242,7 @@
         <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:339</note>
       </notes>
       <segment>
-        <source>Checked unless a name claim marks the package as internal. This is the default.</source>
+        <source>Checked, except packages that a name claim marks as your own. This is the default.</source>
       </segment>
     </unit>
     <unit id="repo.vuln.match.always-images">
