@@ -63,8 +63,8 @@ type Format struct {
 	// bounds are the bounds of a local repository's indexes ([Format.SetBounds]).
 	bounds Bounds
 	// maxListed bounds the files of one reading of a classic index (maxListedFiles), maxNames the names of one choice of a virtual
-	// repository (repodata.MaxMergedNames); a test lowers them.
-	maxListed, maxNames int
+	// repository and those a caller's filter decides (repodata.MaxMergedNames), filterBatch the files it decides at once; a test lowers them.
+	maxListed, maxNames, filterBatch int
 	// merges holds a place for each filtered classic index that is made to be held (kept.go). The format is one value of the process, whose
 	// heap the places are for.
 	merges chan struct{}
@@ -112,7 +112,7 @@ func (f *Format) heldFiltered() int { return min(f.bounds.HeldIndex, f.bounds.Ke
 func New() *Format {
 	f := &Format{
 		relations: &relationsCache{}, pending: &pendingFetches{}, bounds: DefaultBounds(), maxListed: maxListedFiles, maxNames: repodata.MaxMergedNames,
-		merges: make(chan struct{}, maxMerges),
+		filterBatch: filterBatch, merges: make(chan struct{}, maxMerges),
 	}
 	f.routes = f.buildRoutes()
 	f.now = time.Now

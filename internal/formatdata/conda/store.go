@@ -48,7 +48,8 @@ type Options struct {
 	Blobs BlobReader
 	// Ranges reads the link scripts of a stored .conda (R-CONDA-11570); nil reads none.
 	Ranges BlobRanges
-	// PageRows and PageBytes bound one page of a classic index's records (ClassicPage); 0 is the default of each.
+	// PageRows and PageBytes bound one page of a classic index's records (ClassicPage), and PageRows one of the caller's filter
+	// (ListingPage); 0 is the default of each.
 	PageRows, PageBytes int64
 }
 
@@ -330,14 +331,17 @@ func (s *Store) ShardIndex(ctx context.Context, repoID int64, subdir string, beg
 	return nil
 }
 
-// Listing implements the port.
-func (s *Store) Listing(ctx context.Context, repoID int64, subdir string) ([]rows.Listed, error) {
-	var out []rows.Listed
+// ListingPage implements the port: one statement in a transaction of its own, which has ended when the page is returned.
+func (s *Store) ListingPage(ctx context.Context, repoID int64, subdir, afterName, afterFile string, limit int) (rows.ListingPage, error) {
+	maxRows := min(int64(limit), cmp.Or(s.o.PageRows, int64(limit)))
+	var out rows.ListingPage
 	err := s.run(ctx, nil, func(qs *q.Queries) error {
-		rs, err := qs.CondaListing(ctx, q.CondaListingParams{RepoID: repoID, Subdir: subdir})
-		out = make([]rows.Listed, 0, len(rs))
+		rs, err := qs.CondaListingPage(ctx, q.CondaListingPageParams{
+			RepoID: repoID, Subdir: subdir, AfterName: afterName, AfterFile: afterFile, MaxRows: maxRows,
+		})
+		out = rows.ListingPage{Files: make([]rows.Listed, 0, len(rs)), More: int64(len(rs)) == maxRows}
 		for _, r := range rs {
-			out = append(out, rows.Listed{Name: r.Name, File: r.File, WrittenAt: r.WrittenAt.Time})
+			out.Files = append(out.Files, rows.Listed{Name: r.Name, File: r.File, WrittenAt: r.WrittenAt.Time})
 		}
 		return err
 	})

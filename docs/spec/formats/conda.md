@@ -547,7 +547,8 @@ Status: **Built** (CONDA-6): [hooks.go](../../../internal/formats/conda/hooks.go
 `TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds`. SRF-CONDAMERGEPACE-1: the files a caller's filter decided, unit
 `TestR_CONDA_010_AClassicIndexListsTheFilesItsFilterDecided`, `TestR_CONDA_010_WhatTheCallersFilterHoldsIsCharged`. SRF-VALIDATORRULE-1:
 unit `TestR_CONDA_010_AnIndexIsNamedAndDatedByWhatItShows`, integration `condalocal`. SRF-CONDAREQUESTETAG-1: unit
-`TestR_CONDA_010_AnIndexMadeForOneCallerIsNamedByItsBytes`. SRF-CONDACOPYSHARDS-1: the last step of a copy, a
+`TestR_CONDA_010_AnIndexMadeForOneCallerIsNamedByItsBytes`. SRF-CONDANAMESBOUND-1: unit `TestR_CONDA_010_TheCallersFilterReadsPages`,
+`TestR_CONDA_010_TheCallersFilterDecidesABoundedNumberOfNames`, integration `condalocal`. SRF-CONDACOPYSHARDS-1: the last step of a copy, a
 move, a deletion and a restore, [pending.go](../../../internal/formats/conda/pending.go), unit `TestR_CONDA_010_ACopyWritesEachShardOnce`,
 `TestR_CONDA_010_AMoveRaisesItsRepositoriesInOneOrder`, integration `condalocal`.
 
@@ -583,7 +584,8 @@ A local repository's indexes come from its rows at the request, as Helm's (Q-HEL
   caller gets a rendering of its own, as Helm's (Q-HELM-30). A name passes when the caller may read every live file of it in the subdir
   (Q-CONDA-37). The classic index lists only files this filter decided: a file stored while the index is made is in the next one. A caller
   whose grant by path covers some files of a name reads those by their paths alone, while a grant by name covers every file of the name
-  alike. What the filter holds is charged to the replica's memory. An index made for one caller is named by its bytes
+  alike. The filter reads the subdir's files in pages, charged to the replica's memory before they are kept, and decides at most 500,000
+  names; past that the index answers `503` with the reason (Q-CONDA-109730). An index made for one caller is named by its bytes
   alone, in every class of repository, and a local one is dated by the newest shard shown: neither moves with a name the caller may not read or
   with the repository's settings ([Q-EP-34700](../endpoints.md#q-ep-34700--a-validator-follows-what-the-caller-is-shown-or-the-state-of-its-source-by-where-the-document-is-made)).
 
@@ -3690,6 +3692,29 @@ from the package itself. `python-scripts/` of a package of the kind `noarch: pyt
 | **(c) Those of either kind that a client runs, in the folders it looks in, one for another package named with it (chosen)** | What the page names a client runs, and what the list names and a client runs is on the page | A script in `python-scripts/` of a package no client takes for `noarch: python` is named too; a form a later client adds needs a line in Quader |
 
 **Choice:** (c). **Applied in the spec:** R-CONDA-11570.
+
+### Q-CONDA-109730 · The filter of a caller who reads some packages reads the subdir in pages, of at most 500,000 names
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-CONDANAMESBOUND-1) — selected from the options below; it stands
+until the owner objects. **Built:** `callerFilter` of [filter.go](../../../internal/formats/conda/filter.go), `tooManyNamesToDecide` of
+[readings.go](../../../internal/formats/conda/readings.go), `CondaListingPage` of [conda.sql](../../../internal/meta/postgres/queries/conda.sql).
+
+Context: a name passes the filter of Q-CONDA-37 when the caller may read every live file of it, so the filter reads every live file of the
+subdir. What a request holds is charged to the replica's memory guard, and a virtual repository's choice is bounded in names (Q-CONDA-28090).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Pages by name and file name, each charged before it is kept, and the choice's bound of names (chosen)** | What is held is charged as it grows; one number for the names a request decides | The pages are snapshots of their own |
+| (b) One statement, charged afterwards | One snapshot | The list is held before the guard is asked |
+| (c) The charge without a bound of names | No new refusal | The work of one request grows with the repository alone |
+
+**Choice:** (a). A page holds 512 files, the batch whose read is asked for at once, and its statement ends with the page. The cursor is the
+name and the file, and a name passes once its last file was read, so its files never fall into two answers. A file stored between two pages
+is listed or not, as one stored after the last page. Past the bound an index for such a caller answers `503 unavailable`: "The index of
+&lt;subdir&gt; could not be made: the repository holds more package names there than Quader decides for one caller." A caller who reads the whole
+repository needs no filter and does not meet the bound.
+
+**Applied in the spec:** R-CONDA-010, Q-CONDA-37.
 
 ## What this does not cover
 

@@ -2,11 +2,14 @@ package conda
 
 import (
 	"bytes"
+	"context"
 	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -208,4 +211,111 @@ func TestR_CONDA_017_AShardIsSentWithoutTheCallersFilter(t *testing.T) {
 	if !slices.Contains(w.log.charges, int64(classicChargeStep)) || w.held != 0 || w.log.held != 0 {
 		t.Errorf("charged %v, %d bytes while the shard is sent, %d after it", w.log.charges, w.held, w.log.held)
 	}
+}
+
+// TestR_CONDA_010_TheCallersFilterDecidesABoundedNumberOfNames: a subdir of more names than Quader decides for one caller answers each index
+// with 503 and the reason, of a local repository and of a virtual one; at the bound the caller is served, and a caller who reads the whole
+// repository is, past it too. Unit tier, five packages of a few hundred bytes, milliseconds.
+func TestR_CONDA_010_TheCallersFilterDecidesABoundedNumberOfNames(t *testing.T) {
+	for _, c := range []struct {
+		scoped bool
+		most   int
+		want   int
+	}{{true, 5, http.StatusOK}, {true, 4, http.StatusServiceUnavailable}, {false, 4, http.StatusOK}} {
+		f, h, _ := fiveHost(t, c.scoped)
+		f.maxNames = c.most
+		for _, name := range indexNames {
+			r, err := get(h, "linux-64/"+name)
+			body := must(t, r, err, c.want).Body.String()
+			if c.want != http.StatusOK && !strings.Contains(body, "The index of linux-64 could not be made: the repository holds more package names there than Quader decides for one caller.") {
+				t.Errorf("%s: %s", name, body)
+			}
+		}
+	}
+}
+
+// pagedStore lists files of its own by pages and notes what was charged when each page was asked for.
+type pagedStore struct {
+	Store
+	files []rows.Listed
+	log   *chargeLog
+	held  []int64
+}
+
+func (s *pagedStore) ListingPage(_ context.Context, _ int64, _, afterName, afterFile string, limit int) (rows.ListingPage, error) {
+	s.held = append(s.held, s.log.held)
+	rest := s.files
+	for len(rest) > 0 && (rest[0].Name < afterName || rest[0].Name == afterName && rest[0].File <= afterFile) {
+		rest = rest[1:]
+	}
+	page := rest[:min(limit, len(rest))]
+	return rows.ListingPage{Files: page, More: len(page) == limit}, nil
+}
+
+// TestR_CONDA_010_TheCallersFilterReadsPages: the caller's filter reads the subdir's files two at a time here, each page charged before the
+// next one is asked for; a guard without room ends the read at the page it refuses, and nothing stays charged. A name with an unreadable file
+// on a later page is not shown, its readable files notwithstanding, and the filter is dated by the newest shard of a name it shows. Unit tier,
+// five listed files whose names weigh half a charging step each, milliseconds.
+func TestR_CONDA_010_TheCallersFilterReadsPages(t *testing.T) {
+	o := hostOptions()
+	o.Allow = func(g formats.Target) error {
+		if strings.HasSuffix(g.Path, "-hidden") {
+			return notFound(g.Path)
+		}
+		return nil
+	}
+	f := New()
+	f.filterBatch = 2
+	h := formattest.NewHost(f, o)
+	at := func(n int) time.Time { return time.Date(2026, 1, 2, n, 0, 0, 0, time.UTC) }
+	long := strings.Repeat("x", classicChargeStep/2)
+	files := []rows.Listed{
+		{Name: "a", File: "a-1" + long, WrittenAt: at(1)},
+		{Name: "b", File: "b-1" + long, WrittenAt: at(9)},
+		{Name: "b", File: "b-2" + long + "-hidden", WrittenAt: at(9)},
+		{Name: "c", File: "c-1" + long, WrittenAt: at(3)},
+		{Name: "d", File: "d-1" + long, WrittenAt: at(2)},
+	}
+	read := func(l *chargeLog, left int) (*namesRead, *pagedStore, error) {
+		ctx := workmem.With(t.Context(), l)
+		rq, err := h.NewRequest(ctx, http.MethodGet, "linux-64/"+FileShardIndex, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st := &pagedStore{files: files, log: l}
+		ctx = workmem.With(ctx, limited{l, left})
+		n, err := f.callerFilter(ctx, rq, st, "linux-64")
+		return n, st, err
+	}
+	l := &chargeLog{}
+	n, st, err := read(l, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := slices.Sorted(maps.Keys(n.names)); !slices.Equal(got, []string{"a", "c", "d"}) || n.reads("b") || !n.newest.Equal(at(3)) {
+		t.Errorf("the caller reads %v, dated %s, want a, c and d of %s", got, n.newest, at(3))
+	}
+	if len(st.held) != 3 || st.held[0] != 0 || st.held[1] < classicChargeStep || st.held[2] < 2*classicChargeStep {
+		t.Errorf("charged when each page was asked for: %v, want none, then the pages before", st.held)
+	}
+	if n.release(); l.held != 0 {
+		t.Errorf("%d bytes stay charged", l.held)
+	}
+	l = &chargeLog{}
+	if _, st, err = read(l, 2); errs.KindOf(err) != errs.Unavailable || len(st.held) != 2 || l.held != 0 {
+		t.Errorf("without room for the second page: %v after %d pages, %d bytes charged", err, len(st.held), l.held)
+	}
+}
+
+// limited is a ticket that refuses every charge after left of them.
+type limited struct {
+	*chargeLog
+	left int
+}
+
+func (l limited) ChargeWork(ctx context.Context, n int64) (func(), error) {
+	if len(l.charges) >= l.left {
+		return nil, errs.E(errs.Unavailable, errs.CodeServerBusy, "full")
+	}
+	return l.chargeLog.ChargeWork(ctx, n)
 }

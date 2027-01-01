@@ -13420,3 +13420,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `condavirtual` | one subtest, the resolution explanation of a file | under 0.1 s | one request, no new data | none measurable |
 
 With 25 formats the same: the tests are Conda's alone.
+
+## 852. What the pages of the filter of a Conda caller add (SRF-CONDANAMESBOUND-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | `TestR_CONDA_010_TheCallersFilterReadsPages`, `TestR_CONDA_010_TheCallersFilterDecidesABoundedNumberOfNames` | 0.1 s | five packages of a few hundred bytes; five listed files that share one text of 512 KiB | none measurable |
+| Integration, `condalocal` | the listing's pages in `TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds` | under 0.1 s | the test's own four packages | none measurable |
+
+With 25 formats the same: the filter is Conda's alone.

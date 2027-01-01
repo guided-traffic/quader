@@ -134,7 +134,7 @@ func (f *Format) openIndex(ctx context.Context, rq *formats.Request, w http.Resp
 		Settings: strconv.FormatInt(rq.Repo.Version, 10), RenderVersion: RenderVersion,
 	}}
 	if !all {
-		if x.read, err = callerFilter(ctx, rq, st, cp.subdir); err != nil {
+		if x.read, err = f.callerFilter(ctx, rq, st, cp.subdir); err != nil {
 			return nil, err
 		}
 		x.changed = x.read.newest

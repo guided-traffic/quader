@@ -59,8 +59,9 @@ type Store interface {
 	// ShardIndex reads the current shards of a subdir with the revision they were read at, in one snapshot: begin with the revision
 	// (the zero Revision for a repository that never stored a file), then entry for each name, by name.
 	ShardIndex(ctx context.Context, repoID int64, subdir string, begin func(rows.Revision) error, entry func(rows.ShardEntry) error) error
-	// Listing reads the live files of a subdir by name and file name: what the caller's filter decides.
-	Listing(ctx context.Context, repoID int64, subdir string) ([]rows.Listed, error)
+	// ListingPage reads the next live files of a subdir after the file afterFile of the name afterName ("" and "" for the first), by name
+	// and file name, at most limit: what the caller's filter decides. Two pages are two snapshots.
+	ListingPage(ctx context.Context, repoID int64, subdir, afterName, afterFile string, limit int) (rows.ListingPage, error)
 	// ClassicPage reads the next live records of a section of a subdir after the file name after, "" for the first, by file name: the
 	// .conda files when conda, else the .tar.bz2 ones. A page is bounded in records and bytes, and no connection is held once it is
 	// returned, so an index is written to a client between its pages (R-CONDA-007).

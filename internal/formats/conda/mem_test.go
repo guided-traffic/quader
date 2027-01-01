@@ -2,6 +2,7 @@ package conda
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -304,7 +305,7 @@ func (t *twin) ShardIndex(_ context.Context, repoID int64, subdir string, begin 
 	return nil
 }
 
-func (t *twin) Listing(_ context.Context, repoID int64, subdir string) ([]rows.Listed, error) {
+func (t *twin) ListingPage(_ context.Context, repoID int64, subdir, afterName, afterFile string, limit int) (rows.ListingPage, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.Listed
@@ -314,11 +315,14 @@ func (t *twin) Listing(_ context.Context, repoID int64, subdir string) ([]rows.L
 			written[s.Name] = s.writtenAt
 		}
 	}
-	for _, r := range t.live(repoID, subdir, func(rows.Record) bool { return true }) {
+	for _, r := range t.live(repoID, subdir, func(r rows.Record) bool {
+		return cmp.Or(strings.Compare(r.Name, afterName), strings.Compare(r.File, afterFile)) > 0
+	}) {
 		out = append(out, rows.Listed{Name: r.Name, File: r.File, WrittenAt: written[r.Name]})
 	}
 	slices.SortStableFunc(out, func(a, b rows.Listed) int { return strings.Compare(a.Name, b.Name) })
-	return out, nil
+	out = out[:min(limit, len(out))]
+	return rows.ListingPage{Files: out, More: len(out) == limit}, nil
 }
 
 // twinPage is how many records a page of the twin holds: few, so that every index of a test is read in more than one.

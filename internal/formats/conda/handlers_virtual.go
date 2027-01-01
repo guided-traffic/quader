@@ -67,7 +67,7 @@ func (f *Format) handleVirtualShardIndex(ctx context.Context, rq *formats.Reques
 	if !v.c.shards {
 		return errs.NotFoundBecause("a member of the virtual repository has no shard index of " + cp.subdir + ": its classic index lists the channel")
 	}
-	reads, err := v.reads(ctx, rq)
+	reads, err := v.reads(ctx, f, rq)
 	if err != nil {
 		return err
 	}
@@ -154,7 +154,7 @@ type vreads struct {
 
 // reads is the caller's read of the view's members: a name of a member passes when the caller may read it there as the member's own
 // indexes decide it (callerFilter; remoteFilter's read set, else its question). The caller releases it once the answer ended.
-func (v *vview) reads(ctx context.Context, rq *formats.Request) (_ vreads, err error) {
+func (v *vview) reads(ctx context.Context, f *Format, rq *formats.Request) (_ vreads, err error) {
 	names := make([]qname.Repo, len(v.ms))
 	for i, m := range v.ms {
 		names[i] = m.pm.Member.Name
@@ -182,7 +182,7 @@ func (v *vview) reads(ctx context.Context, rq *formats.Request) (_ vreads, err e
 			if err != nil {
 				return vreads{}, err
 			}
-			read, err := callerFilter(ctx, m.mrq, st, v.subdir)
+			read, err := f.callerFilter(ctx, m.mrq, st, v.subdir)
 			if err != nil {
 				return vreads{}, err
 			}
@@ -272,7 +272,7 @@ func (f *Format) handleVirtualShard(ctx context.Context, rq *formats.Request, w 
 		return firstErr(err, gone)
 	}
 	m := v.ms[at]
-	reads, err := v.reads(ctx, rq)
+	reads, err := v.reads(ctx, f, rq)
 	if err != nil {
 		return err
 	}
@@ -465,7 +465,7 @@ func (f *Format) handleVirtualRepodata(ctx context.Context, rq *formats.Request,
 	if err != nil {
 		return err
 	}
-	reads, err := v.reads(ctx, rq)
+	reads, err := v.reads(ctx, f, rq)
 	if err != nil {
 		return err
 	}

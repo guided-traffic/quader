@@ -69,6 +69,13 @@ type Listed struct {
 	WrittenAt  time.Time
 }
 
+// ListingPage is one page of the live files of a subdir, by name and file name.
+type ListingPage struct {
+	Files []Listed
+	// More is whether the subdir may hold files after the last one here.
+	More bool
+}
+
 // Classic is one live record of a subdir as the classic index lists it: the file name and the stored record.
 type Classic struct {
 	Name, File string

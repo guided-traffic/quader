@@ -112,14 +112,23 @@ FROM rev
 LEFT JOIN conda_shards s ON s.repo_id = sqlc.arg(repo_id)::bigint AND s.subdir = sqlc.arg(subdir)::text AND s.replaced_at IS NULL
 ORDER BY s.name;
 
--- name: CondaListing :many
--- The live files of a subdir by name and file name, each with when its name's current shard was written: what the caller's filter decides,
--- and what an index of the names it lets pass is dated by (R-CONDA-010).
-SELECT r.name, r.file, s.written_at
-FROM conda_records r
-LEFT JOIN conda_shards s ON s.repo_id = r.repo_id AND s.subdir = r.subdir AND s.name = r.name AND s.replaced_at IS NULL
-WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.subdir = sqlc.arg(subdir)::text AND r.state = 'live'
-ORDER BY r.name, r.file;
+-- name: CondaListingPage :many
+-- One page of the live files of a subdir after a name and a file of it, by name and file name, each with when its name's current shard was
+-- written: what the caller's filter decides, and what an index of the names it lets pass is dated by (R-CONDA-010). The page is cut before
+-- the shards are joined, so that only its own names' are read.
+WITH page AS (
+    SELECT r.name, r.file
+    FROM conda_records r
+    WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.subdir = sqlc.arg(subdir)::text AND r.state = 'live'
+      AND (r.name, r.file) > (sqlc.arg(after_name)::text, sqlc.arg(after_file)::text)
+    ORDER BY r.name, r.file
+    LIMIT sqlc.arg(max_rows)::bigint
+)
+SELECT p.name, p.file, s.written_at
+FROM page p
+LEFT JOIN conda_shards s ON s.repo_id = sqlc.arg(repo_id)::bigint AND s.subdir = sqlc.arg(subdir)::text AND s.name = p.name
+  AND s.replaced_at IS NULL
+ORDER BY p.name, p.file;
 
 -- name: CondaClassicPage :many
 -- One page of the live records of a subdir's section (conda: the .conda files, else the .tar.bz2 ones) after a file name, by file name byte

@@ -15,11 +15,11 @@ import (
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
-// listedReadBytes is what a listed file weighs in the caller's filter beside its texts: its place in the listing and in the set, and the
-// room the set's map leaves free.
+// listedReadBytes is what a listed file weighs in the caller's filter beside its texts: its place in its page and in the set, and the room
+// the set's map leaves free.
 const listedReadBytes = 160
 
-// filterBatch is how many file paths the caller's filter decides at once (PathsAllowed).
+// filterBatch is how many files the caller's filter reads and decides at once (ListingPage, PathsAllowed).
 const filterBatch = 512
 
 // nameFilter says whether a caller may see a name of a subdir in the indexes and read its shard (R-CONDA-010, R-AUTHZ-016). Nil lets
@@ -49,8 +49,8 @@ func readAccess(ctx context.Context, rq *formats.Request, path string) (all bool
 	return false, nil, notFound(path)
 }
 
-// namesRead is what a caller whose read depends on the package reads of a subdir of a local repository (callerFilter): each name with
-// whether the caller may read every live file of it, and the files it may read. What it holds is charged to the request until release.
+// namesRead is what a caller whose read depends on the package reads of a subdir of a local repository (callerFilter): the names of which the
+// caller may read every live file, and the files it may read. What it holds is charged to the request until release.
 type namesRead struct {
 	names, files map[string]bool
 	// newest is when the newest current shard of the names that pass was written, zero for none: the time of an index of them (R-EP-018).
@@ -72,9 +72,7 @@ func (n *namesRead) release() { n.work.Release() }
 func (n *namesRead) fingerprint() string {
 	h := sha256.New()
 	for _, name := range slices.Sorted(maps.Keys(n.names)) {
-		if n.names[name] {
-			hashText(h, name)
-		}
+		hashText(h, name)
 	}
 	return "names " + hex.EncodeToString(h.Sum(nil))
 }
@@ -83,25 +81,41 @@ func (n *namesRead) fingerprint() string {
 // of it and the caller may read every one of them. A shard lists every file of its name and is one set of bytes for every caller, named by
 // its hash, so a name is shown whole or not at all; a name whose files the caller reads only in part is left out, never cut. The caller
 // releases what it returns once the answer ended.
-func callerFilter(ctx context.Context, rq *formats.Request, st Store, subdir string) (*namesRead, error) {
-	listed, err := st.Listing(ctx, rq.RepoRef().ID, subdir)
-	if err != nil {
-		return nil, err
-	}
+//
+// The files are read a page at a time, each page charged before anything of it is kept, and of at most maxNames names (Q-CONDA-109730).
+func (f *Format) callerFilter(ctx context.Context, rq *formats.Request, st Store, subdir string) (*namesRead, error) {
 	n := &namesRead{names: map[string]bool{}, files: map[string]bool{}, work: workmem.NewMeter(ctx, classicChargeStep)}
-	if err := n.decide(ctx, rq, subdir, listed); err != nil {
+	if err := n.decide(ctx, rq, st, subdir, f.filterBatch, f.maxNames); err != nil {
 		n.release()
 		return nil, err
 	}
 	return n, nil
 }
 
-// decide asks for the caller's read of each listed file.
-func (n *namesRead) decide(ctx context.Context, rq *formats.Request, subdir string, listed []rows.Listed) error {
-	for start := 0; start < len(listed); start += filterBatch {
-		batch := listed[start:min(start+filterBatch, len(listed))]
-		paths := make([]string, len(batch))
-		for i, l := range batch {
+// decide asks for the caller's read of each live file of the subdir, batch of them at once, and ends at more than most names. A name passes
+// once its last file was read: the files come by name, so the next name, or the end, says so.
+func (n *namesRead) decide(ctx context.Context, rq *formats.Request, st Store, subdir string, batch, most int) error {
+	var last rows.Listed // the file read last, and of its name:
+	var reads bool       // whether the caller may read every file so far
+	var written time.Time
+	met := 0
+	settle := func() {
+		if !reads {
+			return
+		}
+		n.names[last.Name] = true
+		if written.After(n.newest) {
+			n.newest = written
+		}
+	}
+	for more := true; more; {
+		page, err := st.ListingPage(ctx, rq.RepoRef().ID, subdir, last.Name, last.File, batch)
+		if err != nil {
+			return err
+		}
+		more = page.More && len(page.Files) > 0
+		paths := make([]string, len(page.Files))
+		for i, l := range page.Files {
 			if err := n.work.Add(listedReadBytes + int64(len(l.Name)+len(l.File))); err != nil {
 				return err
 			}
@@ -111,19 +125,26 @@ func (n *namesRead) decide(ctx context.Context, rq *formats.Request, subdir stri
 		if err != nil {
 			return err
 		}
-		for i, l := range batch {
-			prev, seen := n.names[l.Name]
-			n.names[l.Name] = ok[i] && (prev || !seen)
+		for i, l := range page.Files {
+			if met == 0 || l.Name != last.Name {
+				settle()
+				if met == most {
+					return tooManyNamesToDecide(subdir)
+				}
+				met++
+				reads, written = true, time.Time{}
+			}
+			reads = reads && ok[i]
 			if ok[i] {
 				n.files[l.File] = true
 			}
+			if l.WrittenAt.After(written) {
+				written = l.WrittenAt
+			}
+			last = l
 		}
 	}
-	for _, l := range listed {
-		if n.names[l.Name] && l.WrittenAt.After(n.newest) {
-			n.newest = l.WrittenAt
-		}
-	}
+	settle()
 	return nil
 }
 

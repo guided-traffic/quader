@@ -109,5 +109,12 @@ func tooManyNames(subdir string) error {
 		errs.WithCause(repodata.ErrMergeTooLarge), errs.WithRetryAfter(buildRetry))
 }
 
+// tooManyNamesToDecide is the 503 of a subdir that holds more names than Quader decides for a caller who may read some of them
+// (callerFilter): a fact of the repository, which a caller who reads all of it does not meet.
+func tooManyNamesToDecide(subdir string) error {
+	return errs.E(errs.Unavailable, errs.CodeUnavailable, "The index of "+subdir+
+		" could not be made: the repository holds more package names there than Quader decides for one caller.", errs.WithRetryAfter(buildRetry))
+}
+
 // isMergeTooLarge reports a merge or a choice past its bound.
 func isMergeTooLarge(err error) bool { return errors.Is(err, repodata.ErrMergeTooLarge) }

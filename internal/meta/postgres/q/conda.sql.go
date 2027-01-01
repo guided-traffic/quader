@@ -384,36 +384,54 @@ func (q *Queries) CondaLinkScriptFiles(ctx context.Context, arg CondaLinkScriptF
 	return items, nil
 }
 
-const condaListing = `-- name: CondaListing :many
-SELECT r.name, r.file, s.written_at
-FROM conda_records r
-LEFT JOIN conda_shards s ON s.repo_id = r.repo_id AND s.subdir = r.subdir AND s.name = r.name AND s.replaced_at IS NULL
-WHERE r.repo_id = $1::bigint AND r.subdir = $2::text AND r.state = 'live'
-ORDER BY r.name, r.file
+const condaListingPage = `-- name: CondaListingPage :many
+WITH page AS (
+    SELECT r.name, r.file
+    FROM conda_records r
+    WHERE r.repo_id = $1::bigint AND r.subdir = $2::text AND r.state = 'live'
+      AND (r.name, r.file) > ($3::text, $4::text)
+    ORDER BY r.name, r.file
+    LIMIT $5::bigint
+)
+SELECT p.name, p.file, s.written_at
+FROM page p
+LEFT JOIN conda_shards s ON s.repo_id = $1::bigint AND s.subdir = $2::text AND s.name = p.name
+  AND s.replaced_at IS NULL
+ORDER BY p.name, p.file
 `
 
-type CondaListingParams struct {
-	RepoID int64
-	Subdir string
+type CondaListingPageParams struct {
+	RepoID    int64
+	Subdir    string
+	AfterName string
+	AfterFile string
+	MaxRows   int64
 }
 
-type CondaListingRow struct {
+type CondaListingPageRow struct {
 	Name      string
 	File      string
 	WrittenAt pgtype.Timestamptz
 }
 
-// The live files of a subdir by name and file name, each with when its name's current shard was written: what the caller's filter decides,
-// and what an index of the names it lets pass is dated by (R-CONDA-010).
-func (q *Queries) CondaListing(ctx context.Context, arg CondaListingParams) ([]CondaListingRow, error) {
-	rows, err := q.db.Query(ctx, condaListing, arg.RepoID, arg.Subdir)
+// One page of the live files of a subdir after a name and a file of it, by name and file name, each with when its name's current shard was
+// written: what the caller's filter decides, and what an index of the names it lets pass is dated by (R-CONDA-010). The page is cut before
+// the shards are joined, so that only its own names' are read.
+func (q *Queries) CondaListingPage(ctx context.Context, arg CondaListingPageParams) ([]CondaListingPageRow, error) {
+	rows, err := q.db.Query(ctx, condaListingPage,
+		arg.RepoID,
+		arg.Subdir,
+		arg.AfterName,
+		arg.AfterFile,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CondaListingRow{}
+	items := []CondaListingPageRow{}
 	for rows.Next() {
-		var i CondaListingRow
+		var i CondaListingPageRow
 		if err := rows.Scan(&i.Name, &i.File, &i.WrittenAt); err != nil {
 			return nil, err
 		}

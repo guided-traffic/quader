@@ -27,7 +27,7 @@ import (
 // TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds: with a lowered bound of what a request holds, the classic index of linux-64 is
 // sent whole while it is written, `.json` and `.zst` alike, a HEAD of it has no length, and it still answers 304 to a caller who reads
 // the whole repository. PostgreSQL's pages of its records give every file once and in order, whether a page ends by its number of records or by
-// their bytes. One installation, four packages below 1 KB.
+// their bytes, and so do the pages the caller's filter reads, of one file each. One installation, four packages below 1 KB.
 func TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds(t *testing.T) {
 	e := newEnvWithin(t, conda.Bounds{HeldIndex: 64})
 	var want []string
@@ -109,6 +109,29 @@ func TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds(t *testing.T) {
 		if p, err := st.ClassicPage(context.Background(), id, "linux-64", false, ""); err != nil || len(p.Records) != 0 || p.More || p.Revision.Revision != 4 {
 			t.Errorf("%s: the section without a file: %+v, %v", c.name, p, err)
 		}
+	}
+	// The caller's filter reads the same files by name, one a page.
+	one, err := condadata.New(condadata.Options{DB: db, PageRows: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	name, file, pages := "", "", 0
+	for more := true; more && pages < 10; pages++ {
+		p, err := one.ListingPage(context.Background(), id, "linux-64", name, file, 512)
+		if err != nil || len(p.Files) > 1 {
+			t.Fatalf("page %d of the listing after %q: %+v, %v", pages, file, p.Files, err)
+		}
+		for _, l := range p.Files {
+			if !strings.HasPrefix(l.File, l.Name+"-1.0-") || l.WrittenAt.IsZero() {
+				t.Errorf("the listing holds %+v", l)
+			}
+			got, name, file = append(got, l.File), l.Name, l.File
+		}
+		more = p.More
+	}
+	if !slices.Equal(got, want) || pages != 5 { // the last is empty: a full page may have one after it
+		t.Errorf("%d pages of the files %v, want 5 of %v", pages, got, want)
 	}
 	// What the commit of a name is charged for is what it reads: one record of acme-a, and none of a name the subdir lacks.
 	st, err := condadata.New(condadata.Options{DB: db})
