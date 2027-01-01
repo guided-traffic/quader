@@ -44,7 +44,7 @@
           - button "Remove pia.partner"
 - text: Add a member
 - combobox "Add a member"
-- paragraph: "A user or a service account: type its name."
+- paragraph: "A user or a service account: type its name. The local administrator joins no group."
 - status
 - button "Add" [disabled]
 - heading "System roles" [level=2]:
