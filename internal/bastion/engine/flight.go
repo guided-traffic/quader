@@ -1,6 +1,9 @@
 package engine
 
-import "sync"
+import (
+	"sync"
+	"sync/atomic"
+)
 
 // call is one in-flight operation that concurrent callers of the same key share.
 type call struct {
@@ -11,6 +14,9 @@ type call struct {
 	started   chan struct{}
 	startOnce sync.Once
 	run       *fillRun
+	// refused is set before done is closed when the leader was refused the download it fetched ([engine.admitRead]): nothing came of the
+	// fetch, and the waiters share one more (Q-BAS-182330).
+	refused atomic.Bool
 }
 
 // startFill hands the waiters of the call the fill they follow; a second call changes nothing.

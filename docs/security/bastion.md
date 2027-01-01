@@ -322,7 +322,10 @@ Without Valkey every counter and block holds per replica at the configured value
   are what the rate admits in an hour, 180,000 for an address without a credential and 720,000 for a signed-in subject, and the anonymous
   burst is the flood protection's, so the rate is the bound of the requests
   ([Q-LIM-60490](../spec/usage-and-limits.md#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections)).
-  The bytes and transfers of downloads, the requests to the main installation and the refused requests have figures of their own, and the
+  The bytes and transfers of downloads, the requests to the main installation and the refused requests have figures of their own. The bytes a
+  fill reads are counted as uncached to the caller that leads it, whether it receives them or not, and a caller whose uncached bytes of the hour
+  or bytes of the day are used up starts no fill of a download
+  ([Q-BAS-182330](../spec/bastion.md#q-bas-182330--the-caller-that-leads-a-fill-pays-every-byte-it-reads-and-none-starts-for-a-caller-whose-byte-figure-is-used-up)). The
   anonymous ceiling, the slots and the throughput bound what reaches the main installation. A document from the cache is counted in the bytes
   and neither refused nor paced by them (R-LIM-007): the request figures, the flood protection and the replicas' `server.max_in_flight`
   bound it ([H-5302](usage-and-limits.md#h-5302--a-document-from-a-bastions-cache-is-bounded-by-the-request-figures-alone)).

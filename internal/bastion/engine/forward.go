@@ -86,14 +86,9 @@ func (e *engine) ask(q *rq, kind mainclient.Kind, validator string, bl *baseline
 	if q.fillable(resp) {
 		hold.keep()
 	}
-	charge := func() {}
-	if q.asGet {
-		charge = e.countHeadRead(q, resp)
-	}
 	return resp, sent, func() {
 		hold.release()
 		_ = resp.Body.Close() // the body of a fill that took the response over is replaced by an empty one
-		charge()
 	}, nil
 }
 
@@ -522,6 +517,7 @@ func (e *engine) onPass(q *rq, resp *mainclient.Response, sent time.Time, bl *ba
 	keepable := resp.Status == http.StatusForbidden && !noStore(resp.Header)
 	if q.sentMethod() == http.MethodGet && keepable {
 		body, rest, whole := readBounded(resp.Body, maxRefusalBody)
+		q.payRead(int64(len(body)))
 		if whole {
 			h := replayHeader(resp.Header, q.facts.ReplayHeaders)
 			h.Del("Content-Length")
@@ -579,6 +575,7 @@ func (e *engine) onAbsent(q *rq, resp *mainclient.Response, bl *baseline) {
 		return
 	}
 	body, rest, whole := readBounded(resp.Body, maxRefusalBody)
+	q.payRead(int64(len(body)))
 	if whole {
 		h := replayHeader(resp.Header, q.facts.ReplayHeaders)
 		h.Del("Content-Length")
@@ -650,7 +647,11 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 		e.passThrough(q, resp, nil, metrics.ClassPrivate, metrics.ResultMiss)
 		return
 	}
+	if !e.admitRead(q, resp) {
+		return
+	}
 	body, rest, whole := readBounded(resp.Body, limit)
+	q.payRead(int64(len(body)))
 	if !whole {
 		e.passThroughRest(q, resp, body, rest, metrics.ClassPrivate)
 		return
@@ -676,7 +677,7 @@ func (e *engine) serveBuffered(q *rq, resp *mainclient.Response, body []byte, cl
 	h := replayHeader(resp.Header, q.facts.ReplayHeaders)
 	h.Del("Content-Length")
 	src := bytesSource(h, body)
-	src.label, src.transfer = metrics.SourceMain, resp.Marking.Transfer
+	src.label, src.transfer = metrics.SourceMain, q.isTransfer(resp.Marking)
 	q.finish(class, metrics.ResultMiss)
 	e.serveSource(q, src)
 }
@@ -718,7 +719,11 @@ func (e *engine) onShared(q *rq, resp *mainclient.Response, sent time.Time, bl *
 		e.passThrough(q, resp, nil, metrics.ClassShared, metrics.ResultMiss)
 		return
 	}
+	if !e.admitRead(q, resp) {
+		return
+	}
 	body, rest, whole := readBounded(resp.Body, limit)
+	q.payRead(int64(len(body)))
 	if !whole {
 		if sha, size := e.spoolable(resp); sha != "" {
 			// Above the memory bound with a content address: filled through the spool like an artifact, kept in the

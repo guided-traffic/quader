@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -92,8 +93,13 @@ func (w *liveWriter) got() (int, []byte) {
 
 // serveAsync runs a request through the engine in a goroutine; done reports whether the handler aborted the transfer.
 func serveAsync(h *harness, path string, hdr ...string) (*liveWriter, <-chan bool) {
+	return serveAsyncUntil(context.Background(), h, path, hdr...)
+}
+
+// serveAsyncUntil is serveAsync for a client that leaves when ctx ends.
+func serveAsyncUntil(ctx context.Context, h *harness, path string, hdr ...string) (*liveWriter, <-chan bool) {
 	w := newLiveWriter()
-	r := httptest.NewRequest(http.MethodGet, "https://packages.example.com"+path, nil)
+	r := httptest.NewRequestWithContext(ctx, http.MethodGet, "https://packages.example.com"+path, nil)
 	r.RemoteAddr = "203.0.113.7:4711"
 	for i := 0; i+1 < len(hdr); i += 2 {
 		r.Header.Set(hdr[i], hdr[i+1])

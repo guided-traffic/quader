@@ -237,7 +237,11 @@ func (e *engine) passXorb(q *rq, resp *mainclient.Response, pre []byte) {
 	q.finish(metrics.ClassArtifact, metrics.ResultMiss)
 	body := io.MultiReader(bytes.NewReader(pre), resp.Body)
 	open := func(_ context.Context, off, length int64) (io.ReadCloser, error) {
-		if _, err := io.CopyN(io.Discard, body, off); err != nil {
+		n, err := io.CopyN(io.Discard, body, off)
+		if q.charge != nil {
+			q.charge.Served(q.ctx(), false, n) // read for the caller, who receives none of it (R-BAS-096)
+		}
+		if err != nil {
 			return nil, err
 		}
 		q.out.floor = e.newFloor(q.out, resp, 0) // from here on the client's pace decides how long the budget slot is held

@@ -371,18 +371,28 @@ func (e *engine) conditional(q *rq, ent *cache.Entry, priv *privDoc) bool {
 
 // miss forwards the request; concurrent misses for one cache key share one fetch per replica and, with Valkey
 // and the bucket backend, across replicas (R-BAS-025). It reports true when the request waited for a fetch and
-// is to be decided again; the request then waits for no other fetch (rq.collapsed).
+// is to be decided again; the request then waits for no other fetch (rq.collapsed). When the fetch it waited for was refused to its
+// leader, it joins the next one in the same round, once: one of the waiters leads it and the others follow (Q-BAS-182330).
 func (e *engine) miss(q *rq) (again bool) {
 	if q.collapsed || e.isVolatileFor(q) {
 		e.forward(q, mainclient.KindForward, "", nil)
 		return false
 	}
-	q.collapsed = e.fetchShared(q)
-	return q.collapsed
+	again, refused := e.fetchShared(q)
+	if refused {
+		e.computeKey(q) // the refused answer may have taught the Vary of the target
+		e.learnVaryFromCache(q.ctx(), q)
+		if !e.isVolatileFor(q) {
+			again, _ = e.fetchShared(q)
+		}
+	}
+	q.collapsed = again
+	return again
 }
 
-// fetchShared leads the fetch of the request's cache key or waits for the one another request leads; it reports true when it waited.
-func (e *engine) fetchShared(q *rq) (again bool) {
+// fetchShared leads the fetch of the request's cache key or waits for the one another request leads. again is true when it waited, and
+// refused when that fetch ended with its leader's refusal.
+func (e *engine) fetchShared(q *rq) (again, refused bool) {
 	if q.cacheKey != q.baseKey {
 		// A fetch that began before this replica knew the Vary of the target leads under the plain key, and its
 		// entry is not stored yet, although the names are known since the response arrived: a request that
@@ -400,7 +410,7 @@ func (e *engine) fetchShared(q *rq) (again bool) {
 		// The flight this request would have waited for ended between its look at the cache and its join: the
 		// leader's entry is there now, so decide again instead of fetching a second time (R-BAS-018, R-BAS-025).
 		e.fetches.finish(key, c)
-		return true
+		return true, false
 	}
 	held, release := e.remoteLock(q)
 	// The flight ends when the request begins to answer its client or returns, or, for an artifact fill that outlives the
@@ -414,11 +424,11 @@ func (e *engine) fetchShared(q *rq) (again bool) {
 	defer q.flight.done()
 	if !held {
 		// Another replica fetches the key: wait for it, then decide again.
-		return e.waitRemote(q)
+		return e.waitRemote(q), false
 	}
 	q.call = c // a fill of the answer is handed to the waiters of this flight (R-BAS-054)
 	e.forward(q, mainclient.KindForward, "", nil)
-	return false
+	return false, false
 }
 
 // leftEntry reports whether a fetch that ended after this request looked at the cache has left an entry for it. The
@@ -437,15 +447,15 @@ func (e *engine) leftEntry(q *rq) bool {
 // and does not wait for its end (R-BAS-054, Q-BAS-172). A wait for the leader's answer that outlasts collapseWait is
 // not extended and not turned into a request of its own, which would multiply the load on a main installation that is
 // slow: it answers 503 busy with Retry-After, and the retry finds the entry or joins the fetch again
-// (R-BAS-025, Q-BAS-123).
-func (e *engine) waitLeader(q *rq, c *call) (again bool) {
+// (R-BAS-025, Q-BAS-123). refused tells that the leader was refused the download it fetched.
+func (e *engine) waitLeader(q *rq, c *call) (again, refused bool) {
 	t := time.NewTimer(e.collapseWait)
 	defer t.Stop()
 	started := c.started
 	for {
 		select {
 		case <-c.done:
-			return true
+			return true, c.refused.Load()
 		case <-started:
 			// The fill's bytes answer the request only when they are the variant of its own cache key.
 			started = nil
@@ -455,22 +465,22 @@ func (e *engine) waitLeader(q *rq, c *call) (again bool) {
 				continue
 			}
 			if !e.followFill(q, c.run) {
-				return false
+				return false, false
 			}
 			// The fill was gone, or the caller may not follow it: decide again once the flight ended.
 			select {
 			case <-c.done:
-				return true
+				return true, c.refused.Load()
 			case <-q.ctx().Done():
 				q.finish(metrics.ClassPass, metrics.ResultError)
-				return false
+				return false, false
 			}
 		case <-q.ctx().Done():
 			q.finish(metrics.ClassPass, metrics.ResultError)
-			return false
+			return false, false
 		case <-t.C:
 			e.refuse(q, errBusy(), metrics.RefusedBusy)
-			return false
+			return false, false
 		}
 	}
 }

@@ -6,16 +6,18 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/budget"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // The budgets of the Bastion's place in the request flow (R-BAS-096, R-LIM-044): a request is charged to its subject once the
 // credential is decided (step 4 of R-BAS-018), a request to the main installation as an upstream request, a download before it
-// starts; the bytes it writes are counted and, for a download in Enforce, paced. A caller with a token the Bastion holds no
-// answer for is learned from the main installation's answer: that request is counted then and refused by nothing of the
-// budgets (Q-BAS-471).
+// is read or written. What the Bastion reads for it is counted whether it receives it or not (Q-BAS-182330), and so is what it is
+// written beside that; the writes of a download in Enforce are paced. A caller with a token the Bastion holds no answer for is learned
+// from the main installation's answer: its requests are counted then and refused by nothing of the request figures (Q-BAS-471).
 
 // statusWriter keeps the status the request was answered with, for the count of a refused request (R-LIM-008). On the link route it
 // also sets the link's headers on whatever answer goes out (R-BAS-139).
@@ -143,9 +145,45 @@ func (e *engine) admitTransfer(q *rq, cached bool) bool {
 	return true
 }
 
+// isTransfer reports whether the answer with the marking m is a download (R-LIM-007): an artifact, a document marked as a transfer or a
+// file below /files/.
+func (q *rq) isTransfer(m iface.Marking) bool {
+	return m.Class == iface.ClassArtifact || m.Class == iface.ClassHandover || m.Transfer || q.fam == forwardable.FamilyFiles
+}
+
+// admitRead is the check before the Bastion reads a download for its cache (Q-BAS-182330): the byte figures of a caller's GET, before a
+// byte of the answer resp is read. Of a refused one it closes the body and ends the flight, whose waiters then share one new fetch (miss;
+// an answer for the caller alone is nobody's to share), and answers the refusal; it reports false then. The lease and the pace are the
+// caller's own (admitTransfer): a lease may wait, and the main installation's answer does not wait with it.
+func (e *engine) admitRead(q *rq, resp *mainclient.Response) bool {
+	if q.charge == nil || q.r.Method != http.MethodGet || !q.isTransfer(resp.Marking) {
+		return true
+	}
+	r := q.charge.Bytes(q.ctx(), false)
+	if r == nil {
+		return true
+	}
+	_ = resp.Body.Close()
+	if q.call != nil && resp.Marking.Class != iface.ClassPrivate {
+		q.call.refused.Store(true)
+	}
+	q.flight.done()
+	e.refuseBudget(q, r)
+	return false
+}
+
+// payRead charges n bytes read for the caller, whether it receives them or not (R-BAS-096, Q-BAS-182330, Q-BAS-549); as many of the
+// bytes it is then written cost nothing more.
+func (q *rq) payRead(n int64) {
+	if q.charge != nil {
+		q.charge.Served(q.ctx(), false, n)
+		q.out.paid.add(n)
+	}
+}
+
 // endCharge ends the request's charge: a refusal of the decision point (a 403) or a presented credential that failed (a 401) is a
 // refused request of the subject (R-LIM-008); the challenge of a request without a credential is not. The bytes are counted and the
-// lease given back.
+// lease given back; a fill the request leads goes on counting (fillRun.pay).
 func (e *engine) endCharge(q *rq) {
 	if q.charge == nil {
 		return

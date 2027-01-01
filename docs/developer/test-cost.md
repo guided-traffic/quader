@@ -16043,3 +16043,13 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Unit, `internal/limits` and `internal/app` | `TestR_LIM_046_TheHourOfABastionProfileHoldsWhatItsRateAdmits`, `TestR_LIM_046_TheAnonymousBurstOfABastionIsTheFloodProtections` | under 0.01 s each | none | none measurable |
 
 With 25 formats the same: the figures are a Bastion's, whatever the format.
+
+## 1086. What the payer of a Bastion's fill adds (SRF-FILLPAYER-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | eleven tests `TestR_BAS_096_…` of `fillpayer_test.go`: who pays what a fill reads, when none starts, and who fetches after a refusal | 0.1 s together | files of 1 KiB and 256 KiB, in memory and in the test's temporary directory | about 1 s of the unit leg, with the race detector |
+
+With 25 formats the same: the payer is the engine's, whatever the format.

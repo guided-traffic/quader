@@ -124,6 +124,10 @@ func (e *engine) onHandover(q *rq, resp *mainclient.Response, sent time.Time) {
 		return
 	}
 	e.putURL(q, resp.Marking, sent, answerVal{Allowed: true})
+	if !e.admitRead(q, resp) {
+		e.abandonHandover(q)
+		return
+	}
 	fill, err := e.d.Cache.NewFill(cache.EntryArtifact, h.Size)
 	if errors.Is(err, cache.ErrSpoolFull) {
 		e.markNoRoom(q.cacheKey) // the fallback's answer is passed through without asking for room again
@@ -137,10 +141,8 @@ func (e *engine) onHandover(q *rq, resp *mainclient.Response, sent time.Time) {
 	end, ok := q.hold.take()
 	if !ok {
 		// The request ended before the read started: its client went away while the answer was handled, or a hard disable cut it
-		// (Q-BAS-573). Nothing is read; the handover counts abandoned and enters no connection's account, which tells the store's
-		// path and learns nothing of it here (Q-BAS-583).
-		e.d.Metrics.Handovers.WithLabelValues(metrics.HandoverAbandoned).Inc()
-		q.handoverOutcome = func() string { return metrics.HandoverAbandoned }
+		// (Q-BAS-573).
+		e.abandonHandover(q)
 		e.abandonFill(q, fill, end)
 		return
 	}
@@ -173,6 +175,14 @@ func (e *engine) onHandover(q *rq, resp *mainclient.Response, sent time.Time) {
 	}
 	q.handoverOutcome = r.direct.logged
 	e.runFill(q, r, body, func() { readCancel(); end() })
+}
+
+// abandonHandover records a handover whose request ended, or was refused by its caller's byte figures, before the read started: nothing
+// is read; the handover counts abandoned and enters no connection's account, which tells the store's path and learns nothing of it here
+// (Q-BAS-583).
+func (e *engine) abandonHandover(q *rq) {
+	e.d.Metrics.Handovers.WithLabelValues(metrics.HandoverAbandoned).Inc()
+	q.handoverOutcome = func() string { return metrics.HandoverAbandoned }
 }
 
 // checkHandover holds a handover to R-BAS-073's checks before the read, and to what the fill needs of the answer. refused is

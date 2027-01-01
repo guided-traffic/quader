@@ -6713,7 +6713,7 @@ The owner's choices (c) of [Q-LIM-305](usage-and-limits.md#q-lim-305--a-bastion-
 |---|---|
 | `requestsPerSecond`, `requestsBurst`, `requestsPerHour` | every request of the subject at the Bastion, after step 4 of R-BAS-018 (the credential decided). In the two profiles of a Bastion the hour is what the rate admits in an hour ([Q-LIM-60490](usage-and-limits.md#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections)) |
 | `cachedBytesPerSecond`, `cachedBytesPerHour` | bytes the Bastion serves from its own cache; the per-second figure paces a hit |
-| `uncachedBytesPerSecond`, `uncachedBytesPerHour` | bytes the Bastion reads from the main installation (or by a handover from the object store) for a fill the caller leads; the per-second figure paces that fill |
+| `uncachedBytesPerSecond`, `uncachedBytesPerHour` | bytes the Bastion reads from the main installation (or by a handover from the object store) for the caller: a fill it leads and a document, whether the caller receives them or not, and a file passed through as it is written ([Q-BAS-182330](#q-bas-182330--the-caller-that-leads-a-fill-pays-every-byte-it-reads-and-none-starts-for-a-caller-whose-byte-figure-is-used-up)); the per-second figure paces what the caller receives of a download |
 | `upstreamRequestsPerHour` | the caller's misses: requests the Bastion sends to the main installation for it |
 | `parallelTransfers` | the subject's transfers in progress at the Bastion (a lease, [Q-BAS-329](#q-bas-329--a-transfer-at-a-bastion-takes-a-lease-that-waits-at-most-10-s-and-the-waiting-leases-hold-at-most-a-quarter-of-a-replicas-request-slots)), those begun in the previous hour included ([Q-BAS-550](#q-bas-550--a-bastions-lease-counts-against-the-counters-of-the-current-and-the-previous-hour)) |
 | `bytesPerDay` | cached and uncached bytes |
@@ -6785,11 +6785,13 @@ anonymous caller by its address prefix with the address rule of the longest pref
 credential is decided (`stepBudget` in [budget.go](../../internal/bastion/engine/budget.go)): a block, the request rate with its burst (a
 limiter per rule, `bastion.budget_rate_<hash>`), the requests of the hour. A request to the main installation is an upstream request
 (`chargeUpstream`, before the forward and the check). A download (an entry of the class `artifact` or a file below `/files/`, a fill's caller,
-an artifact passed through) is checked before its first byte against the hour figure of its bytes and the day's, then takes a lease of the
+an artifact passed through) is checked against the hour figure of its bytes and the day's, a cold one before a byte of it is read into the cache, then takes a lease of the
 subject's parallel transfers ([Q-BAS-329](#q-bas-329--a-transfer-at-a-bastion-takes-a-lease-that-waits-at-most-10-s-and-the-waiting-leases-hold-at-most-a-quarter-of-a-replicas-request-slots))
 and is paced ([Q-BAS-330](#q-bas-330--a-hit-is-paced-by-the-callers-cached-bytes-per-second-never-below-64-kib-a-second),
 [Q-BAS-473](#q-bas-473--a-fills-own-caller-is-checked-when-the-answer-names-the-class-artifact-and-paced-as-it-receives-not-as-the-fill-reads));
-every byte written to the caller is counted, from the cache as cached, every other as uncached. An answer `403`, and a `401` to a presented
+the bytes the Bastion reads for a caller, a fill it leads above all, are counted as uncached to it, whether it receives them or not, and what it
+receives of them is not counted again; every other byte written to a caller is counted, from the cache as cached
+([Q-BAS-182330](#q-bas-182330--the-caller-that-leads-a-fill-pays-every-byte-it-reads-and-none-starts-for-a-caller-whose-byte-figure-is-used-up)). An answer `403`, and a `401` to a presented
 credential, is a refused request of R-LIM-008 (the challenge of a request without one is not; a `404` that hides existence is not told
 apart from a name that does not exist at the Bastion and is not counted) and blocks the subject past `refusedPerHour`
 ([Q-BAS-472](#q-bas-472--a-block-at-a-bastion-holds-for-the-rest-of-the-quarter-hour-it-began-in-and-the-next)). A caller the Bastion learns
@@ -6850,7 +6852,14 @@ Acceptance criteria:
   `TestR_BAS_096_ASubjectOverItsCachedBytesIsRefusedAHitBeforeItStartsAndServedADocument` and
   `TestR_BAS_096_ATokenWhoseCallerIsLearnedFromTheAnswerIsCountedThenAndChargedByItsKey`; since Q-BAS-549
   `TestR_BAS_096_TheGetOfAColdHeadIsPaidFromTheCallersUncachedBytes` and
-  `TestR_BAS_096_TheConditionalGetOfAHeadIsPaidFromTheCallersUncachedBytes` (0.01 s each, documents of 1 KiB); since Q-BAS-598
+  `TestR_BAS_096_TheConditionalGetOfAHeadIsPaidFromTheCallersUncachedBytes` (0.01 s each, documents of 1 KiB); since Q-BAS-182330
+  `TestR_BAS_096_TheLeaderOfAFillPaysWhatItReadsAlsoAfterItLeft`, `TestR_BAS_096_ACallerWhoseBytesAreUsedUpStartsNoFill`,
+  `TestR_BAS_096_AFillIsPaidOnceByItsLeader`, `TestR_BAS_096_AFollowerOfAFillPaysCachedBytes`,
+  `TestR_BAS_096_TheWaitersOfARefusedLeaderShareOneFetch`, `TestR_BAS_096_ASecondRefusedLeaderLeavesNoWaiterWaiting`,
+  `TestR_BAS_096_AWaiterThatLeavesEndsNothingForTheRest`, `TestR_BAS_096_BytesPaidAheadStayWithinTheirBound`,
+  `TestR_BAS_096_ADirectReadIsPaidByItsLeader`,
+  `TestR_BAS_096_ADocumentSpooledForAHeadIsPaidOnce` and `TestR_BAS_096_AXorbOfAPassedFilePaysWhatIsReadForIt` (0.1 s together, files of
+  256 KiB); since Q-BAS-598
   `TestR_BAS_096_AReadWithABodyIsChargedToItsSubjectLikeAGet` and
   `TestR_BAS_096_ATokenLearnedFromAReadWithABodyIsChargedByItsKey` (0.02 s together, bodies of 20 bytes); since Q-BAS-555
   `TestR_BAS_096_ACallerInSeveralGroupsIsChargedTheFiguresTheMainInstallationComputes` (unit, `internal/bastionmain`, milliseconds,
@@ -17667,11 +17676,13 @@ follows it (Q-BAS-123).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The miss is charged as an upstream request before it is sent; the answer of the class `artifact` is checked against the uncached hour, the day and the lease before the first byte to the caller; the caller's writes are paced, the fill reads on (chosen) | A refused caller leaves the fill running into the cache | The fill serves the next caller; a slow caller never slows the fill or its followers | The main installation answered a request whose caller is then refused (counted at both budgets) |
+| (a) The miss is charged as an upstream request before it is sent; the answer of the class `artifact` is checked against the uncached hour, the day and the lease before the first byte to the caller; the caller's writes are paced, the fill reads on (chosen) | A caller refused a lease leaves the fill running into the cache | The fill serves the next caller; a slow caller never slows the fill or its followers | The main installation answered a request whose caller is then refused (counted at both budgets) |
 | (b) Check every miss as a download before it is sent | | No answer wasted | A document's miss would be refused by a byte figure, which R-LIM-007 does not apply to documents |
 | (c) Pace the fill's read | | Exact to the wording | Every follower of the fill is slowed to the leader's figure |
 
-**Choice:** (a). **Applied in the spec:** R-BAS-096; code: `admitTransfer` in `serveFill`, `passThrough`, `serveSource`.
+**Choice:** (a). The byte figures are asked before the fill starts, the lease and the pace at the caller's first byte
+([Q-BAS-182330](#q-bas-182330--the-caller-that-leads-a-fill-pays-every-byte-it-reads-and-none-starts-for-a-caller-whose-byte-figure-is-used-up)).
+**Applied in the spec:** R-BAS-096; code: `admitTransfer` in `serveFill`, `passThrough`, `serveSource`.
 
 ### Q-BAS-474 · A replica reports its usage as deltas with every flush, and its state says of each figure whose it is
 
@@ -19090,8 +19101,8 @@ caller that `HEAD`s many distinct large documents moved bytes no byte figure bou
 revalidates a kept document for a `HEAD`: a `200` reads the whole document, so it is admitted by the same figure and its body charged;
 past the figure the revalidation is sent as a conditional `HEAD`, which reads no body. A request decides the figure once, so a refused
 revalidation whose `HEAD` is answered `200` sends no fill and is counted as one refusal. **Applied in the spec:** R-BAS-096, Q-BAS-478;
-H-2374 closed; code: `admitFill`, `admitHeadRead`, `headAsGet`, `fillForHead` and `countHeadRead` in
-[headfill.go](../../internal/bastion/engine/headfill.go), `ask` in [forward.go](../../internal/bastion/engine/forward.go),
+H-2374 closed; code: `admitFill`, `admitHeadRead`, `headAsGet` and `fillForHead` in
+[headfill.go](../../internal/bastion/engine/headfill.go), `payRead` in [engine/budget.go](../../internal/bastion/engine/budget.go),
 `Charge.Uncached` in [budget.go](../../internal/bastion/budget/budget.go).
 
 ### Q-BAS-550 · A Bastion's lease counts against the counters of the current and the previous hour
@@ -19886,8 +19897,9 @@ handovers the main installation counted (`quader_storage_download_handovers_tota
 | (b) Also a failure of the connection's account | `failure.outcome: abandoned` | One place for every outcome | The card would show a client that left as the store's failure and hide the connection's last real one; an interface change |
 | (c) Leave it uncounted | — | Nothing | The counters do not add up, and the request log of such a request names no handover |
 
-**Choice:** (a). The handed data key is destroyed as on every path that does not reach the read (R-BAS-076). **Applied in the spec:**
-R-BAS-040, R-BAS-075. Code: `onHandover` of [engine/handover.go](../../internal/bastion/engine/handover.go), `HandoverAbandoned` of
+**Choice:** (a). The handed data key is destroyed as on every path that does not reach the read (R-BAS-076). A handover whose caller's byte
+figures are used up ends the same way ([Q-BAS-182330](#q-bas-182330--the-caller-that-leads-a-fill-pays-every-byte-it-reads-and-none-starts-for-a-caller-whose-byte-figure-is-used-up)).
+**Applied in the spec:** R-BAS-040, R-BAS-075. Code: `onHandover` and `abandonHandover` of [engine/handover.go](../../internal/bastion/engine/handover.go), `HandoverAbandoned` of
 [metrics.go](../../internal/bastion/metrics/metrics.go).
 
 ### Q-BAS-584 · A Terraform version's documentation travels in the catalogue as an Ansible collection's does
@@ -22244,7 +22256,9 @@ and one connection per slot.
 Stage: R-BAS-021, `engine.fillRun`. Subject: a slot of the budget, the spool, and the main installation's bandwidth.
 
 Live on every Bastion. The fill of an artifact is independent of the client that started it from the moment the main installation's answer is in (Q-BAS-573), so a client that asks for a cold object and disconnects leaves a fill that reads the whole object and commits it,
-which is what makes the next request a hit. An attacker who sends cold requests for distinct large objects and disconnects makes the Bastion fetch them. What bounds it: the per-address request and miss limits, the concurrency budget (a
+which is what makes the next request a hit. An attacker who sends cold requests for distinct large objects and disconnects makes the Bastion fetch them. What bounds it: the attacker's own uncached bytes of the hour and bytes of the day, which pay the whole fill and, once used up, start no
+further one ([Q-BAS-182330](#q-bas-182330--the-caller-that-leads-a-fill-pays-every-byte-it-reads-and-none-starts-for-a-caller-whose-byte-figure-is-used-up)),
+the fills begun before that read to their end, as many as the slots and the miss figure of the address admit at once, the per-address request and miss limits, the concurrency budget (a
 fill holds a slot until its body ends), `bastion.cache.max_object_bytes` and a main installation that sends no byte for 60 s is abandoned. What makes it real: an attacker below the limits who names objects
 that exist, from many addresses.
 
@@ -22717,3 +22731,41 @@ which `attempt` does not see, is charged in `stepBudget`. The kept refusal is re
 cache. **Applied in the spec:** R-BAS-018, R-BAS-035, R-BAS-092, R-BAS-096, [usage-and-limits.md](usage-and-limits.md) R-LIM-005. Code: `Challenge` of
 [instance.go](../../internal/bastion/guard/instance.go), `challenged` of [request.go](../../internal/bastion/engine/request.go), `stepBudget`
 and `chargeLate` of [budget.go](../../internal/bastion/engine/budget.go).
+
+### Q-BAS-182330 · The caller that leads a fill pays every byte it reads, and none starts for a caller whose byte figure is used up
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-FILLPAYER-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: R-BAS-096, R-BAS-021, [H-472](#h-472--a-fill-goes-on-after-its-client-has-left). A fill reads its file to the end whatever its
+client does (Q-BAS-123), because the next caller is served from it. The main installation charges a collapsed fetch to its leader, also after
+its client left ([Q-LIM-5](usage-and-limits.md#q-lim-5--a-collapsed-fetch-is-charged-to-its-leader-alone-also-after-its-client-left), the
+owner's decision), and a Bastion the `GET` of a `HEAD` to the caller of the `HEAD`
+([Q-BAS-549](#q-bas-549--the-get-of-a-head-is-paid-from-the-callers-uncached-bytes)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The leader pays the bytes the fill reads, as it reads them; the byte figures are asked before the fill starts (chosen) | Uncached bytes are what the Bastion reads for a caller | One rule at both places; the figures say what a caller can make the Bastion read | A caller pays bytes it did not take: a cancelled pull, a range of a large file |
+| (b) The rest is charged when the client leaves | Written bytes, corrected at the end | A caller that stays is counted as it receives | The figures lag behind the fills that run |
+| (c) The bytes written to the caller | What a caller receives | Nothing paid that is not received | The figures do not bound what a caller makes the Bastion read |
+
+**Choice:** (a). Who pays which byte:
+
+| Read or written | Counted as |
+|---|---|
+| a fill from the main installation or by a handover, its continuation included, also one that fails | the leader's uncached bytes, as they are read; what the leader receives of them is not counted again |
+| a document or a refusal read into memory, the `GET` of a `HEAD` included | the uncached bytes of the caller it is read for, once |
+| a follower of a running fill, a hit | the caller's cached bytes, as they are written |
+| a file passed through without a fill, which ends with its client | the caller's uncached bytes, as they are written; for a xorb also the bytes of its file before the range |
+
+A download on a `GET` (an artifact, a document marked `Quader-Bastion-Transfer`, a file below `/files/`) asks the uncached hour and the day
+before a byte of it is read, once for the request. A refusal closes the main installation's body, keeps nothing and ends the flight, so
+the callers that waited share one new fetch, which one of them leads (on its replica, and once: after a second refusal each asks for
+itself); a handover refused so counts `abandoned` (Q-BAS-583). The lease and the pace stay at the caller's
+first byte: a lease may wait 10 s, which the main installation's answer does not, and a paced read would slow every follower (Q-BAS-473). A
+caller refused a lease has started the fill and pays it. A document is counted and never refused by a byte figure (R-LIM-007). A running fill is
+not cut at the figure, as a running transfer is not. In Audit everything is counted and nothing refused. **Applied in the spec:** R-BAS-096,
+Q-BAS-473, Q-BAS-549, Q-BAS-583, H-472. Code: `Charge.Bytes`, `Charge.Served` and `Charge.Flush` of
+[budget.go](../../internal/bastion/budget/budget.go), `admitRead` and `payRead` of [engine/budget.go](../../internal/bastion/engine/budget.go),
+`fillRun.pay` of [fill.go](../../internal/bastion/engine/fill.go), `miss` and `fetchShared` of [readflow.go](../../internal/bastion/engine/readflow.go),
+`prepaid` of [request.go](../../internal/bastion/engine/request.go).

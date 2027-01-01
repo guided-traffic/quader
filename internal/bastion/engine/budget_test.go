@@ -31,6 +31,18 @@ import (
 // Bastion's configuration file.
 func budgetSite(t *testing.T, f iface.Figures, mode iface.LimitsMode, cfg ...func(*configT)) (*siteHarness, *usage.Buffer) {
 	t.Helper()
+	o, use := budgetOptions(t)
+	o.cfg = cfg
+	s := newSiteHarness(t, o)
+	setFigures(t, s, f, mode)
+	s.site.artifacts["/api/npm/web/npm-all/p.tgz"] = payload(64)
+	s.site.docs["/api/npm/web/npm-all/p"] = `{"name":"p"}`
+	return s, use
+}
+
+// budgetOptions are the options of a harness whose requests are charged, and the buffer of their usage.
+func budgetOptions(t *testing.T) (options, *usage.Buffer) {
+	t.Helper()
 	clk := &testClock{t: epoch}
 	st := shared.NewLocal(1, clk.now)
 	m, err := metrics.New(nil)
@@ -39,7 +51,12 @@ func budgetSite(t *testing.T, f iface.Figures, mode iface.LimitsMode, cfg ...fun
 	}
 	use := usage.New(0)
 	b := budget.New(budget.Options{Limiter: st.Limiter, Counters: st.Budget, Usage: use, Metrics: m, MaxInFlight: 1024, Now: clk.now})
-	s := newSiteHarness(t, options{cfg: cfg, clock: clk, state: st, m: m, budgets: b})
+	return options{clock: clk, state: st, m: m, budgets: b}, use
+}
+
+// setFigures gives every rule of the place the figures f, in the mode.
+func setFigures(t *testing.T, s *siteHarness, f iface.Figures, mode iface.LimitsMode) {
+	t.Helper()
 	c := settings.Builtin()
 	c.Revision = 2
 	c.Limits.Mode = mode
@@ -49,9 +66,6 @@ func budgetSite(t *testing.T, f iface.Figures, mode iface.LimitsMode, cfg ...fun
 	if _, err := s.link.Configuration().Apply(context.Background(), c, nil); err != nil {
 		t.Fatal(err)
 	}
-	s.site.artifacts["/api/npm/web/npm-all/p.tgz"] = payload(64)
-	s.site.docs["/api/npm/web/npm-all/p"] = `{"name":"p"}`
-	return s, use
 }
 
 func limitOf(n int64) *int64 { return &n }

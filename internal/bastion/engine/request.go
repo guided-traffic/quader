@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"math"
 	"net"
 	"net/http"
 	"net/netip"
@@ -133,7 +134,8 @@ type rq struct {
 }
 
 // countingWriter counts the body bytes served by their source (quader_bastion_bytes_served_total) and charges them to the
-// request's subject (R-BAS-096): bytes of the cache as cached bytes, every other as uncached. A download in Enforce is paced to
+// request's subject (R-BAS-096): bytes of the cache as cached bytes, every other as uncached, and none the subject has paid as they were
+// read (paid). A download in Enforce is paced to
 // its subject's bytes per second before its bytes are written (Q-BAS-330); paced is how long it waited, and floor, when set, is the
 // pace a pass-through asks of its client.
 type countingWriter struct {
@@ -142,6 +144,23 @@ type countingWriter struct {
 	source string
 	paced  time.Duration
 	floor  *paceFloor
+	paid   prepaid
+}
+
+// prepaid is how many of the next bytes are charged already, as they were read for the caller (Q-BAS-182330).
+type prepaid int64
+
+// everyByte is the prepaid of a fill's leader: the fill charges what it reads, and what the caller takes of it costs nothing more.
+const everyByte prepaid = math.MaxInt64
+
+// add counts n bytes more as charged, up to everyByte.
+func (p *prepaid) add(n int64) { *p = min(*p, everyByte-prepaid(n)) + prepaid(n) }
+
+// due is how many of n bytes are still to be charged.
+func (p *prepaid) due(n int64) int64 {
+	paid := min(int64(*p), n)
+	*p -= prepaid(paid)
+	return n - paid
 }
 
 func (c *countingWriter) Write(p []byte) (int, error) {
@@ -158,7 +177,7 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 	if n > 0 {
 		c.q.e.d.Metrics.BytesServed.WithLabelValues(c.source).Add(float64(n))
 		if ch != nil {
-			ch.Served(c.q.ctx(), c.source == metrics.SourceCache, int64(n))
+			ch.Served(c.q.ctx(), c.source == metrics.SourceCache, c.paid.due(int64(n)))
 		}
 	}
 	if c.floor != nil && err == nil {

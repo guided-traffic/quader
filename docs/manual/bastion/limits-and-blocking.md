@@ -23,8 +23,8 @@ that starts without reaching the main installation uses the figures it stored la
 | Blocking | 3,000 refusals in a minute block the address for 15 minutes, doubling up to 24 hours | Only a flood: twice the anonymous rate, or 1.25 times the rate with a credential |
 | `edgeLimit.requestsPerSecond`, `edgeLimit.connections` | 5,000 a second, 1,024 at once, refused `429` by the ingress | A signed-in `dotnet restore` of 1,000 packages: 4,002 in a second; a cold one: 1,000 at once |
 
-Every request counts, a scanner's `/.env` too. Figures
-count per address, not per person: list a NAT of many build jobs under **Networks without flood protection** and in
+Every request counts, audits and a scanner's `/.env` too, per address, not per person: list a NAT of many build jobs under
+**Networks without flood protection** and in
 `edgeLimit.exemptCIDRs`. Keep the edge's figure above the figure with a credential. Another ingress
 controller ignores the edge's annotations; behind a load balancer that hides client addresses, switch on its proxy protocol.
 
@@ -34,13 +34,13 @@ one, each still holds its part of the slots. Change the replicas in the chart, n
 ## The anonymous ceiling
 
 All anonymous clients together may send the main installation 100 requests a second, a burst of 2,000 and 36,000 an hour by default.
-Cache hits do not count. Above it an anonymous client gets `503` with a time to retry; signed-in clients are served. Where a repository needs a
+Cache hits do not count. Above it an anonymous client gets `503` with `Retry-After`; signed-in clients are served. Where a repository needs a
 credential, the first request without one from each address to that repository counts as two, once in five minutes.
 
 ## Anonymous clients and remote repositories
 
 An anonymous client never makes a remote repository fetch from its upstream: it gets what the remote holds, and a version nobody
-fetched yet answers `403 populate_not_permitted`. For new versions, make the remote a [mirror](../administer/remote-repositories.md#mirror) or give the clients a token.
+fetched answers `403 populate_not_permitted`. For new versions, make the remote a [mirror](../administer/remote-repositories.md#mirror) or give the clients a token.
 
 ## The throughput
 
@@ -59,9 +59,9 @@ At the cap running downloads share it. A new one that would wait longer than 5 s
 | **Now** | The last five minutes: cache, hits, callers limited, addresses blocked, which leads to the blocks; [whose they are](run-a-bastion.md#whose-the-figures-are) |
 | **Details** | **Hide repositories**, the flood figures per class, the timeout after failed sign-ins, the networks without flood protection, the slots, the anonymous ceiling, the throughput's classes, the addresses, and **Rules of this Bastion** |
 
-Two budgets count a download: this Bastion's rules what the Bastion serves, the installation's
-[download limits](../administer/download-limits.md) what the installation serves, the Bastion's fetches included. Audits,
-advisory queries and token requests count as requests. A client in several groups with rules here gets the most generous of each figure.
+Two budgets count a download: this Bastion's rules, and the installation's [download limits](../administer/download-limits.md) for what
+the Bastion fetches. A download you break off counts whole where the Bastion keeps it: it reads to the end, and the
+next try finds it. A client in several groups with rules here gets the most generous of each figure.
 
 With the preset **Internet** a caller's budget here is the profile **Bastion: anonymous** or **Bastion: signed-in**
 ([their figures](../administer/download-limits.md#the-built-in-profiles)), changed for every Bastion at once under **Admin area › Identity ›
@@ -100,5 +100,5 @@ minute while it reaches the main installation. That is no failed sign-in, and se
 Nothing a client receives names your main installation: no address, no other repository, no request ID, no rule. A write answers
 "This address is read-only: it serves downloads and accepts no uploads." An upstream's failure
 reaches the client as "The package could not be fetched right now." without the remote's name. A request body without a length is
-held in memory, at most four times `bastion.main.max_forwarded_body` per replica, then `503`. The codes are in
+held in memory, at most four times `bastion.main.max_forwarded_body` per replica, then `503`. Codes:
 [Error codes](../reference/error-codes.md).

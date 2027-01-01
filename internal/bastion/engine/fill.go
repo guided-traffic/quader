@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastion/budget"
 	"github.com/guided-traffic/quader/internal/bastion/cache"
 	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
@@ -118,6 +119,10 @@ type fillRun struct {
 	// pacing is the throughput's pacing of the source the fill reads now (R-BAS-097): while it waits for the cap, the stall
 	// bound does not end the fill.
 	pacing pacingRef
+	// payer is the charge of the caller that leads the fill, which pays every byte the fill reads (Q-BAS-182330), nil without budgets; paid
+	// are the bytes at the body's start that it paid before the fill began.
+	payer *budget.Charge
+	paid  prepaid
 
 	mu      sync.Mutex
 	written int64
@@ -176,6 +181,20 @@ func (r *fillRun) release() {
 	}
 }
 
+// pay charges n bytes the fill read to its leader, which may have left.
+func (r *fillRun) pay(n int64) {
+	if r.payer != nil {
+		r.payer.Served(context.Background(), false, r.paid.due(n))
+	}
+}
+
+// settle adds what the fill read to the leader's figures and usage; it may be called again.
+func (r *fillRun) settle() {
+	if r.payer != nil {
+		r.payer.Flush(context.Background())
+	}
+}
+
 // run reads the body to its end, verifies and commits. It runs once, in a goroutine of the engine (in the
 // request's own while the engine drains). end cancels the request to the main installation (and the direct read of a
 // handover); flightDone ends the flight of the collapsed fetch. A direct read that breaks off after its first byte is
@@ -217,6 +236,7 @@ func (r *fillRun) run(body io.ReadCloser, end, flightDone func()) {
 		n, rerr := body.Read(buf)
 		if n > 0 {
 			stall.Reset(e.fillStall)
+			r.pay(int64(n))
 			total += int64(n)
 			if total > r.size {
 				e.log.Warn("the source of a fill sent more bytes than it announced", "sha256", r.sha, "want", r.size)
@@ -276,7 +296,8 @@ func (r *fillRun) run(body io.ReadCloser, end, flightDone func()) {
 // only after the SHA-256 equals the content address of the ETag and the fill is committed and its entry written. On a
 // mismatch the transfer is aborted and nothing is kept. The caller's conditionals and Range are answered at once from
 // the response's validator, date and length, and the range streams from the spool as it grows (Q-BAS-172). pre holds
-// bytes of the body already read. The spooling runs without the client ([fillRun]) and the waiters of the flight
+// bytes of the body already read, and paid (payRead). A caller whose byte figures are used up starts no fill of a download
+// (admitRead). The spooling runs without the client ([fillRun]) and the waiters of the flight
 // follow it; the verification, the commit under the content address and the signed entry are the cache's (package
 // 5); what is the engine's is the tail towards each client.
 func (e *engine) fillSpool(q *rq, resp *mainclient.Response, pre []byte, sha string, size int64, sent time.Time, kind cache.EntryKind) {
@@ -286,6 +307,9 @@ func (e *engine) fillSpool(q *rq, resp *mainclient.Response, pre []byte, sha str
 	}
 	if e.foundNoRoom(q.cacheKey) {
 		e.passThroughRest(q, resp, pre, resp.Body, class)
+		return
+	}
+	if !e.admitRead(q, resp) {
 		return
 	}
 	fill, err := e.d.Cache.NewFill(kind, size)
@@ -315,6 +339,7 @@ func (e *engine) fillSpool(q *rq, resp *mainclient.Response, pre []byte, sha str
 	body := resp.Body
 	if len(pre) > 0 {
 		body = readCloser{Reader: io.MultiReader(bytes.NewReader(pre), resp.Body), Closer: resp.Body}
+		r.paid = prepaid(len(pre))
 	}
 	resp.Body = http.NoBody
 	e.runFill(q, r, body, end)
@@ -339,7 +364,7 @@ func (e *engine) newFillRun(q *rq, resp *mainclient.Response, fill *cache.Fill, 
 	r := &fillRun{
 		e: e, fill: fill, kind: kind, sha: sha, size: size, notify: make(chan struct{}), refs: 2,
 		hdr: hdr, etag: resp.Header.Get("Etag"), lastModified: resp.Header.Get("Last-Modified"), counted: resp.Marking.Counted,
-		transfer: resp.Marking.Transfer, class: string(e.budgetClass(q)),
+		transfer: resp.Marking.Transfer, class: string(e.budgetClass(q)), payer: q.charge,
 	}
 	if _, keep := varyNames(resp.Header); keep {
 		r.base, r.key, r.ent = q.baseKey, q.cacheKey, e.spoolEntry(q, resp, sha, size, sent, kind)
@@ -354,7 +379,10 @@ func (e *engine) runFill(q *rq, r *fillRun, body io.ReadCloser, end func()) {
 	if r.kind == cache.EntryDocument {
 		class = metrics.ClassShared
 	}
-	flightDone := q.flight.take()
+	endFlight := q.flight.take()
+	// The flight ends at every end of the fill, and before its leader has the last bytes: what the fill read is in the leader's figures
+	// by then.
+	flightDone := func() { r.settle(); endFlight() }
 	if q.call != nil && r.key == q.cacheKey {
 		q.call.startFill(r)
 	}
@@ -363,6 +391,7 @@ func (e *engine) runFill(q *rq, r *fillRun, body io.ReadCloser, end func()) {
 		r.run(body, end, flightDone) // the engine drains: the fill runs in the request, which releases its reference
 	}
 	q.finish(class, metrics.ResultMiss)
+	q.out.paid = everyByte // the fill charges what it reads
 	e.serveFill(q, r, r.ent.Repository, metrics.SourceMain, false)
 }
 
@@ -426,8 +455,9 @@ func (e *engine) serveFill(q *rq, r *fillRun, repo, label string, fromCache bool
 		hdr.Set("Content-Range", "bytes "+strconv.FormatInt(p.start, 10)+"-"+strconv.FormatInt(p.end, 10)+"/"+strconv.FormatInt(r.size, 10))
 	}
 	hdr.Set("Content-Length", strconv.FormatInt(length, 10))
-	// A download is checked before its first byte, a hit's against the cached bytes, the fill's own caller's against the uncached
-	// (R-BAS-096); a refused caller leaves the fill running into the cache.
+	// A download is checked before its first byte, a follower's against the cached bytes (R-BAS-096); the byte figures of the fill's own
+	// caller were asked before the fill started (admitRead), and one refused a lease or a paced slot here leaves the fill, which it pays,
+	// running into the cache.
 	if transfer := r.kind == cache.EntryArtifact || r.transfer || q.fam == forwardable.FamilyFiles; transfer && !e.admitTransfer(q, fromCache) {
 		return
 	}

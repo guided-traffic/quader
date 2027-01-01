@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"io"
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/bastion/cache"
@@ -48,31 +47,6 @@ func (e *engine) fillForHead(q *rq, resp *mainclient.Response, limit int64) bool
 	defer done()
 	e.process(q, got, sent, nil)
 	return true
-}
-
-// countHeadRead counts the body of an answer to a GET sent for a HEAD (rq.asGet: the fill and the conditional GET) and returns
-// the function that charges what was read to the caller's uncached bytes: the caller caused the transfer and pays for it as if
-// it had received the bytes (R-BAS-096, Q-BAS-549). A caller the answer named has its charge by then (Q-BAS-471).
-func (e *engine) countHeadRead(q *rq, resp *mainclient.Response) func() {
-	read := &headBodyCount{r: resp.Body}
-	resp.Body = readCloser{Reader: read, Closer: resp.Body}
-	return func() {
-		if q.charge != nil {
-			q.charge.Served(q.ctx(), false, read.n)
-		}
-	}
-}
-
-// headBodyCount counts the bytes read through it.
-type headBodyCount struct {
-	r io.Reader
-	n int64
-}
-
-func (c *headBodyCount) Read(p []byte) (int, error) {
-	n, err := c.r.Read(p)
-	c.n += int64(n)
-	return n, err
 }
 
 // admitFill admits the GET of fillForHead as a request to the main installation (R-BAS-035, R-BAS-096): the link, the miss

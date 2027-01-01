@@ -6,8 +6,10 @@
 // The subject is the main installation's word for a signed-in caller (Q-BAS-328: the key and the rule of the check answer and
 // the marking) and the Bastion's own for an anonymous caller (its address, the address and kind rules of the place, Q-LIM-302).
 // A [Charge] is one request's subject; the engine asks it at the steps of the request: [Charge.Request] after the credential is
-// decided, [Charge.Upstream] before a request to the main installation, [Charge.Transfer] before a download starts, and it
-// reports the bytes it writes ([Charge.Served]) and a refused request ([Charge.Refused]); [Charge.End] ends it.
+// decided, [Charge.Upstream] before a request to the main installation, [Charge.Bytes] before a download is read into the
+// cache, [Charge.Transfer] before one is written to the caller, and it reports the bytes it reads and writes for the caller
+// ([Charge.Served]) and a refused request ([Charge.Refused]); [Charge.End] ends it. A fill outlives its request: it goes on reporting what
+// it reads and settles its charge with [Charge.Flush] (Q-BAS-182330).
 //
 // The counters are the Bastion's shared state (shared.State.Budget and the limiters, R-BAS-034): with Valkey the whole
 // Bastion's, without it each replica's share (H-2286). An hour or a day is a sliding estimate over two fixed windows counted from
@@ -187,7 +189,7 @@ func SubjectOf(place settings.Place, sub iface.Subject, anonymous bool, addr net
 }
 
 // Charge is one request's subject at the place, with the configuration the request read. It is not safe for concurrent use
-// except [Charge.Served] and [Charge.Pace], which the writer of the request calls.
+// except [Charge.Served], [Charge.Flush] and [Charge.Pace], which the writer of the request and the fill it leads call.
 type Charge struct {
 	b       *Budgets
 	s       Subject
@@ -202,6 +204,8 @@ type Charge struct {
 	lease    *lease
 	pace     *pacer
 	refused  bool
+	// admitted is set once the byte figures admitted uncached bytes of the request (Bytes).
+	admitted bool
 }
 
 // Charge starts the charge of a request of the subject on repo (the qualified repository name, empty where the request names
@@ -443,16 +447,12 @@ func (c *Charge) Upstream(ctx context.Context) *Refusal {
 	return c.decide(ctx, &Refusal{Code: CodeUpstreamLimitReached, Figure: FigureUpstreamRequestsPerHour, Limit: limit, Window: hour, RetryAfter: windowWait(float64(cur-1), float64(prev), el, float64(limit), hour)})
 }
 
-// Transfer is the check before a download starts (R-LIM-021 at a Bastion): the hour figure of its bytes (cached for a hit,
-// uncached for a fill the caller leads), the day's bytes, then a lease of the subject's parallel transfers, which waits at most
-// [LeaseWait] while the waiting leases of the replica hold at most a quarter of its request slots (Q-BAS-329). An admitted
-// transfer is paced to the subject's bytes per second of its kind, never below [FloorBytesPerSecond] (Q-BAS-330), and the paced
-// transfers of the replica hold at most half of its request slots: one beyond waits as for a lease and is then refused
-// (Q-BAS-551). The lease and the paced slot are held until [Charge.End].
-func (c *Charge) Transfer(ctx context.Context, cached bool) *Refusal {
-	what, rate := "unc", value(c.fig.UncachedBytesPerSecond)
-	if cached {
-		what, rate = "cac", value(c.fig.CachedBytesPerSecond)
+// Bytes is the check of the byte figures before a download (R-LIM-021 at a Bastion): the hour figure of its bytes, cached for a hit,
+// uncached for what is read for the caller, then the day's bytes. A download the caller leads is checked before its fill starts
+// (Q-BAS-182330), and no byte figure is asked again for the request then: its own bytes may have reached it by now.
+func (c *Charge) Bytes(ctx context.Context, cached bool) *Refusal {
+	if c.admitted {
+		return nil
 	}
 	if r := c.hourBytes(ctx, cached); r != nil {
 		return r
@@ -463,6 +463,23 @@ func (c *Charge) Transfer(ctx context.Context, cached bool) *Refusal {
 				return r
 			}
 		}
+	}
+	c.admitted = !cached
+	return nil
+}
+
+// Transfer is the check before a download is written to the caller: the byte figures ([Charge.Bytes]), then a lease of the subject's parallel transfers, which waits at most
+// [LeaseWait] while the waiting leases of the replica hold at most a quarter of its request slots (Q-BAS-329). An admitted
+// transfer is paced to the subject's bytes per second of its kind, never below [FloorBytesPerSecond] (Q-BAS-330), and the paced
+// transfers of the replica hold at most half of its request slots: one beyond waits as for a lease and is then refused
+// (Q-BAS-551). The lease and the paced slot are held until [Charge.End].
+func (c *Charge) Transfer(ctx context.Context, cached bool) *Refusal {
+	what, rate := "unc", value(c.fig.UncachedBytesPerSecond)
+	if cached {
+		what, rate = "cac", value(c.fig.CachedBytesPerSecond)
+	}
+	if r := c.Bytes(ctx, cached); r != nil {
+		return r
 	}
 	if r := c.takeLease(ctx); r != nil {
 		return r
@@ -591,9 +608,9 @@ func (c *Charge) takePaced(ctx context.Context) *Refusal {
 	return &Refusal{Code: CodeTooManyParallelTransfers, Figure: FigureParallelTransfers, RetryAfter: time.Second, Replica: true}
 }
 
-// Served counts n bytes the request wrote to the caller: from the cache, or as they came from the main installation or the
-// object store (uncached); and the uncached bytes the Bastion read for the caller without writing them, the GET of a HEAD
-// (Q-BAS-549). The counters are raised once a mebibyte and at the end.
+// Served counts n bytes moved for the caller: written to it from the cache, or passed on to it from the main installation (uncached);
+// and the uncached bytes the Bastion read for it, whether it receives them or not: a fill it leads, a document, the GET of a HEAD
+// (Q-BAS-182330, Q-BAS-549). The counters are raised once a mebibyte and at the end ([Charge.Flush]).
 func (c *Charge) Served(ctx context.Context, cached bool, n int64) {
 	if n <= 0 {
 		return
@@ -607,12 +624,13 @@ func (c *Charge) Served(ctx context.Context, cached bool, n int64) {
 	full := c.cached+c.uncached >= flushBytes
 	c.mu.Unlock()
 	if full {
-		c.flush(ctx)
+		c.Flush(ctx)
 	}
 }
 
-// flush adds the counted bytes to the hour and day counters and the usage.
-func (c *Charge) flush(ctx context.Context) {
+// Flush adds the counted bytes to the hour and day counters and the usage. It gives back no lease and may be called at any time, also
+// after the request ended, by a fill that outlived it.
+func (c *Charge) Flush(ctx context.Context) {
 	c.mu.Lock()
 	cached, uncached := c.cached, c.uncached
 	c.cached, c.uncached = 0, 0
@@ -691,7 +709,7 @@ func canonical(addrKey string) string {
 
 // End ends the charge: the bytes not yet counted are counted, the lease and the paced slot are given back. It may be called again.
 func (c *Charge) End(ctx context.Context) {
-	c.flush(ctx)
+	c.Flush(ctx)
 	c.giveLease(ctx)
 	c.mu.Lock()
 	paced := c.pace != nil
