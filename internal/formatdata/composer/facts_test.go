@@ -1,9 +1,13 @@
 package composer
 
 import (
+	"context"
 	"slices"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
 	"github.com/guided-traffic/quader/internal/packages/runtimes"
 	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
@@ -39,5 +43,29 @@ func TestR_COMPOSER_026_TheEntryNamesItsDependenciesAndItsPHP(t *testing.T) {
 	}
 	if got := Dependencies([]byte(`{"require":{"php":">=8.1"}}`)); got != nil {
 		t.Errorf("an entry that requires the platform alone names %+v", got)
+	}
+}
+
+// written keeps the arguments of the last statement of a transaction that answers none.
+type written struct {
+	q.DBTX
+	args []any
+}
+
+func (w *written) Exec(_ context.Context, _ string, args ...any) (pgconn.CommandTag, error) {
+	w.args = args
+	return pgconn.CommandTag{}, nil
+}
+
+// TestR_COMPOSER_026_ANULInADependencysNameIsNotStored: a composer.json may state a NUL in a name of its require, which no text column
+// takes; the row holds the replacement character in its place. Unit, one entry, microseconds.
+func TestR_COMPOSER_026_ANULInADependencysNameIsNotStored(t *testing.T) {
+	var db written
+	entry := []byte(`{"require":{"acme/li\u0000b":"^1.0"}}`)
+	if err := dependents.Put(t.Context(), q.New(&db), 1, Dependencies(entry)); err != nil {
+		t.Fatal(err)
+	}
+	if names, ok := db.args[0].([]string); !ok || !slices.Equal(names, []string{"acme/li\uFFFDb"}) {
+		t.Errorf("the names written are %q, want the NUL replaced", db.args[0])
 	}
 }

@@ -126,7 +126,9 @@ func (virtualAdapter) ArtifactPrefix(string) string { return "" }
 // LocalDocument renders a local member's part from its rows (R-ARCH-015): the entries of the stability the path asks, as the member's own
 // document renders them (entryOf) with the dist's url relative to the repository. A member holds the package when it holds a live version
 // of either stability, so that the dev versions' document of a package with tagged versions only is an empty list, as a local's is. The
-// revision is the package row's, 0 for a package the member never held.
+// revision is the package row's, 0 for a package the member never held. The entries, as they are before minifying, have the bound of a
+// rendered document; one past it refuses the merge, for without the member another's entry would stand for its version. Each is charged
+// with its copy in the encoded part before it is written.
 func (a virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, member formats.RepoRef, p formats.Path, _ string) ([]byte, formats.RevSeq, bool, error) {
 	name, dev, ok := documentOf(p)
 	if !ok {
@@ -149,13 +151,24 @@ func (a virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, 
 	key := member.Name.String()
 	held := false
 	var x vdoc
-	err = st.Entries(ctx, member.ID, name, func() { held, x = false, vdoc{} }, func(v *rows.Version) error {
+	mem := newRowsMeter(ctx)
+	defer mem.Release()
+	text := a.f.text(func(n int64) error { return mem.Add(entryCost + partCopies*n) })
+	text.tooLarge = ownTooLarge(name + " in the member " + key)
+	if err := mem.before(); err != nil {
+		return nil, 0, false, err
+	}
+	begin := func() { held, x, text.size = false, vdoc{}, 0; mem.restart() }
+	err = st.Entries(ctx, member.ID, name, begin, func(v *rows.Version) error {
 		held = true
 		if (semver.ParseStability(v.Version) == semver.Dev) != dev {
 			return nil
 		}
 		e, err := entryOf(v, "", abandoned, lim)
 		if err != nil {
+			return err
+		}
+		if err := text.take(e.Size()); err != nil {
 			return err
 		}
 		x.Entries = append(x.Entries, ventry{
@@ -225,6 +238,9 @@ type part struct {
 	filter  json.RawMessage
 	cause   error
 }
+
+// partCopies is what a local member's part holds of the text of its entries: the entry's own and the encoded part.
+const partCopies = 2
 
 // mergeCopies is what a merge holds of the text of its entries: the entry's own, the encoder's buffer and the merged document.
 const mergeCopies = 3
@@ -391,7 +407,7 @@ func (f *Format) handleVirtualMetadata(ctx context.Context, rq *formats.Request,
 		RenderVersion: renderVersion,
 	}
 	body, err := rq.Host.Renditions().Load(ctx, key, func(context.Context) ([]byte, error) {
-		return renderVirtual(name, x, keep, base, f.limits())
+		return renderVirtual(f.text(mem.Add), name, x, keep, base, f.limits())
 	})
 	if err != nil {
 		return err
@@ -417,13 +433,11 @@ func (f *Format) virtualDocument(ctx context.Context, mem *workmem.Meter, rq *fo
 
 // renderVirtual writes the document a client reads of a merge (R-COMPOSER-019): {"minified": "composer/2.0", "packages": {"<name>":
 // [ … ]}}, the entries keep names, each with its dist's url on the virtual's address base and minified against the one before, and the
-// union of the filter members of the members whose entries it lists (unionFilters). The document is bounded by maxDocumentBytes.
-func renderVirtual(name string, x vdoc, keep []bool, base string, lim untrusted.Limits) ([]byte, error) {
-	buf := append([]byte(`{"minified":"`+minified+`","packages":{`), quote(name)...)
-	buf = append(buf, ":["...)
-	var m minify.Minifier
+// union of the filter members of the members whose entries it lists (unionFilters). The document is written to text.
+func renderVirtual(text *documentText, name string, x vdoc, keep []bool, base string, lim untrusted.Limits) ([]byte, error) {
+	text.tooLarge = ownTooLarge(name)
+	text.open(name)
 	served := map[string]bool{}
-	n := 0
 	for i, ve := range x.Entries {
 		if !keep[i] {
 			continue
@@ -435,22 +449,12 @@ func renderVirtual(name string, x vdoc, keep []bool, base string, lim untrusted.
 		if e, err = onRepository(e, base); err != nil {
 			return nil, err
 		}
-		if n > 0 {
-			buf = append(buf, ',')
-		}
-		n++
 		served[ve.Member] = true
-		buf = m.Next(e).AppendJSON(buf)
-		if len(buf) > maxDocumentBytes {
-			return nil, errs.E(errs.Internal, errs.CodeInternal, "The document of "+name+" is larger than the bound of a rendered document.")
+		if err := text.add(e); err != nil {
+			return nil, err
 		}
 	}
-	buf = append(buf, "]}"...)
-	if filter := unionFilters(x.Filters, served); filter != nil {
-		buf = append(buf, `,"filter":`...)
-		buf = append(buf, filter...)
-	}
-	return append(buf, '}'), nil
+	return text.end(unionFilters(x.Filters, served))
 }
 
 // distRef is a dist as the merge keeps it: a local's and a remote's alike (dist, remoteDist), the url relative to the repository.

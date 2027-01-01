@@ -2212,8 +2212,7 @@ work. The bundles up to 17 can start; 18 to 20 follow another bundle. The packag
     `265cf73b-6ba8-4bb3-b91a-c5dc11937def` (32 unused render uploads on the first, kept until the owner says).
   - PUB-FOLD (built, chain 55): the copy carried the search attributes already, not the dependencies (fixed); the fill built a
     row from a nil pubspec for an archive Quader does not read (fixed). Left: the upstream lookup says "Yanked" for pub's
-    retraction (PUB-10, a word per format); pub reads no pasted `dart pub add`, `flutter pub add` or pub.dev address (PUB-10); a
-    NUL in Composer's dependency names (one unit case when Composer is next touched).
+    retraction (PUB-10, a word per format); pub reads no pasted `dart pub add`, `flutter pub add` or pub.dev address (PUB-10).
   - PERFGATE (built, chain 55): the old percentile copies were not nearest rank; some p99s are one rank stricter now.
     Hand-written medians and the measurement tools' own percentiles are left (no p99, no test).
   - ADV-SEARCH-2 (built, chain 55): the lookup by identifier uses migration 00320's index on every supported PostgreSQL; the hash

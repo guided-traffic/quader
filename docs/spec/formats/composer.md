@@ -273,7 +273,9 @@ unit `TestR_COMPOSER_005_TheVersionsOfAListAreBoundedTogether`, `TestR_COMPOSER_
   | the text of all entries as expanded | 64 MiB | `upstream_document_bytes` | 7.48 MB (`laravel/framework`) |
 
   A local's document is rendered row by row, one entry in memory at a time. A remote's and a virtual's hold the entries of the whole
-  document, charged to the replica's memory guard before they are built (R-ARCH-005); without room the answer is `503 server_busy`.
+  document, charged to the replica's memory guard before they are built (R-ARCH-005). The document Quader writes is at most 64 MiB in
+  every class, refused past it with a sentence that names the package and the bound, and charged as it grows until it is sent
+  (Q-COMPOSER-28910). Without room the answer is `503 server_busy`.
 
 Acceptance criteria:
 
@@ -281,7 +283,8 @@ Acceptance criteria:
   expand of a fixture turns back into the entries (vectors from its tests), the date rule on two replicas over one store
   (`TestR_COMPOSER_005_TwoReplicasDateADocumentAlike`: a change within the second is dated a second later, the same bytes keep their date),
   `304` at and after the date; a small minified document whose versions together pass the bound of
-  members or of text refused at the entry that passes it.
+  members or of text refused at the entry that passes it; each writer's document past 64 MiB refused with its sentence, and what it writes
+  charged, without room `503`.
 - Integration (`composerlocal`): an unknown name `404` for both documents; a held name with only tagged versions answers `~dev` with an
   empty list; `Accept-Encoding: gzip` answers gzip; `If-Modified-Since` of the answer's date `304`, after an upload `200` with a later date;
   a date moved in the table is the answer's, the change after it a second later, and a new date deletes those older than 30 days.
@@ -817,6 +820,7 @@ Priority: **P2** · Covers: PKG-COMPOSER-010
 
 Status: **Built** (COMPOSER-8: the adapter and the virtual's routes, [virtual.go](../../../internal/formats/composer/virtual.go); unit
 `TestR_COMPOSER_019_EachVersionComesFromTheFirstMemberThatHasIt`, `TestR_COMPOSER_019_R_COMPOSER_022_TheDocumentIsServedOnTheVirtualsAddress`,
+`TestR_COMPOSER_019_ALocalMembersPartHasTheBoundOfADocument`,
 the kit's merge; integration `TestR_COMPOSER_019_R_COMPOSER_020_AVirtualRepositoryMergesItsMembers`).
 
 - **A document** (`<name>.json` and `<name>~dev.json` alike) is the union of the members' entries for the name (strategy `Merge`,
@@ -836,8 +840,9 @@ the kit's merge; integration `TestR_COMPOSER_019_R_COMPOSER_020_AVirtualReposito
 - **The root document** names the virtual (R-COMPOSER-002): its `security-advisories` by its own mode (R-COMPOSER-021), its `filter` the
   union of its remote members' lists (R-COMPOSER-022, Q-COMPOSER-49).
 - A member that cannot answer, or whose document passes a bound of R-COMPOSER-005, is left out and the merge goes on, the answer marked
-  partial (R-REPO-020). The merge writes every entry as text of its own and charges that to the memory guard too; a guard without room
-  fails the request with `503 server_busy` and leaves no member out. A caller who may not fill a remote
+  partial (R-REPO-020). A local member's part is bounded as a rendered document is, 64 MiB of its entries as they are before minifying;
+  past it the virtual's document is refused and the sentence names the member, for without it another member's entry would stand for its
+  versions. The part and the merge charge every entry they write to the memory guard; a guard without room fails the request with `503 server_busy` and leaves no member out. A caller who may not fill a remote
   member sees its stored versions only (R-AUTHZ-008); a name the caller may not read in a member is left out (R-AUTHZ-009).
 
 Acceptance criteria:
@@ -2209,6 +2214,22 @@ per content, is [alpine.md](alpine.md) Q-APK-45390. Open here: whether callers w
 
 **Choice:** (a), as a remote's documents had it. Callers seldom read different parts of one package. The endpoint's rules are no part of the key either. **Applied in the spec:** R-COMPOSER-005, R-COMPOSER-023.
 
+### Q-COMPOSER-28910 · What is written while rows are read is charged without a wait
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-COMPOSERLOCAL-1) — selected from the options below; it stands until
+the owner objects. **Built:** `rowsMeter` of [document_text.go](../../../internal/formats/composer/document_text.go).
+
+Context: a local's document and a local member's part of a virtual repository's are written entry by entry while the package's rows are
+read, and that reading holds a database connection. A charge of the memory guard may wait for room.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The first 256 KiB are charged before the rows are read, with the wait; every further step at once or not at all (chosen)** | No database connection waits for memory; most packages need the first step alone; what is written is charged before it is written | A large document on a replica without room is refused at once where a wait might have helped; the client asks again |
+| (b) Every step waits | One kind of meter | The wait holds a connection that a request holding memory may need to finish |
+| (c) Everything is charged after the rows were read | No wait and no refusal while they are read | The guard learns of the document when it is already held |
+
+**Choice:** (a). The refusal is `503 server_busy` with a `Retry-After` of one second. **Applied in the spec:** R-COMPOSER-005, R-COMPOSER-019.
+
 ## What this does not cover
 
 A version copied out of a remote states what its upstream's entry says, which nothing compared with the archive:
@@ -2267,10 +2288,3 @@ Component: the upload dialog (R-COMPOSER-025, Q-COMPOSER-52). Subject: a zip the
 compressed otherwise than stored or deflate) whose `composer.json` names no version. **Dormant**: `composer archive` writes neither. The
 dialog asks no version for an archive it cannot read, and the server refuses an upload whose version it cannot tell; `curl` with the
 version in the address uploads it.
-
-### H-4930 · A local member's part of a virtual repository's merge has no bound of its own
-
-Component: the virtual repository (R-COMPOSER-019). Subject: `LocalDocument` writes the entry of every version a local member holds of the
-package, each from a `composer.json` of at most 1 MiB, up to 20,000 versions; the merge charges the part once it is written. **Dormant**:
-entries are a few kilobytes. What makes it real: a holder of `deploy` who uploads hundreds of versions of one package with a `composer.json`
-near 1 MiB.

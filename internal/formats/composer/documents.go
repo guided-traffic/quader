@@ -97,8 +97,10 @@ func (f *Format) handleMetadata(ctx context.Context, rq *formats.Request, w http
 		Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(rq.Repo.Serving, 10),
 		RenderVersion: renderVersion,
 	}
+	mem := newRowsMeter(ctx)
+	defer mem.Release() // the document is sent and, where it has room, in the rendition cache
 	body, err := rq.Host.Renditions().Load(ctx, key, func(ctx context.Context) ([]byte, error) {
-		return renderDocument(ctx, st, repo.ID, name, want, base, f.limits())
+		return renderDocument(ctx, f.text(mem.Add), mem, st, repo.ID, name, want, base, f.limits())
 	})
 	if err != nil {
 		return err
@@ -132,29 +134,26 @@ func digestOf(vs []string) string {
 
 // renderDocument renders a package's document of the versions want (R-COMPOSER-005): {"minified": "composer/2.0", "packages":
 // {"<name>": [ … ]}}, the entries in the store's order, the newest first, each minified against the one before, and each with the
-// package's abandoned mark while it stands (R-COMPOSER-012). The rows are read one at a time; the document is bounded by
-// maxDocumentBytes.
-func renderDocument(ctx context.Context, st Store, repoID int64, name string, want []string, repo string, lim untrusted.Limits) ([]byte, error) {
-	quoted, err := json.Marshal(name)
-	if err != nil {
-		return nil, err
-	}
+// package's abandoned mark while it stands (R-COMPOSER-012). The rows are read one at a time and written to text, which mem charges.
+func renderDocument(ctx context.Context, text *documentText, mem *rowsMeter, st Store, repoID int64, name string, want []string, repo string,
+	lim untrusted.Limits,
+) ([]byte, error) {
 	abandoned, err := abandonedMember(ctx, st, repoID, name)
 	if err != nil {
 		return nil, err
 	}
-	buf := append([]byte(`{"minified":"`+minified+`","packages":{`), quoted...)
-	buf = append(buf, ":["...)
-	head := len(buf)
+	text.tooLarge = ownTooLarge(name)
+	text.open(name)
 	if len(want) > 0 {
+		if err := mem.before(); err != nil {
+			return nil, err
+		}
 		wanted := make(map[string]bool, len(want))
 		for _, v := range want {
 			wanted[v] = true
 		}
-		var m minify.Minifier
-		n := 0
 		// A read that starts over starts the document over.
-		begin := func() { buf, m, n = buf[:head], minify.Minifier{}, 0 }
+		begin := func() { mem.restart(); text.open(name) }
 		err := st.Entries(ctx, repoID, name, begin, func(v *rows.Version) error {
 			if !wanted[v.Version] {
 				return nil
@@ -163,21 +162,13 @@ func renderDocument(ctx context.Context, st Store, repoID int64, name string, wa
 			if err != nil {
 				return err
 			}
-			if n > 0 {
-				buf = append(buf, ',')
-			}
-			n++
-			buf = m.Next(e).AppendJSON(buf)
-			if len(buf) > maxDocumentBytes {
-				return errs.E(errs.Internal, errs.CodeInternal, "The document of "+name+" is larger than the bound of a rendered document.")
-			}
-			return nil
+			return text.add(e)
 		})
 		if err != nil {
 			return nil, err
 		}
 	}
-	return append(buf, "]}}"...), nil
+	return text.end(nil)
 }
 
 // abandonedMember is the value of the member abandoned of every entry of a package (R-COMPOSER-012): true, or the package to use instead

@@ -20566,10 +20566,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-59 questions on [spec/formats/composer.md](spec/formats/composer.md).
+60 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 59 questions</summary>
+<summary>Q-COMPOSER: 60 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20632,6 +20632,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-7450](spec/formats/composer.md#q-composer-7450--a-versions-readme-is-read-once-and-kept-in-its-row) | A version's README is read once and kept in its row | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-COMPOSER-7451](spec/formats/composer.md#q-composer-7451--a-remote-marks-an-archive-quaders-reader-refuses-not-one-whose-composerjson-says-something-else) | A remote marks an archive Quader's reader refuses, not one whose `composer.json` says something else | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-COMPOSER-15390](spec/formats/composer.md#q-composer-15390--one-table-dates-the-documents-for-every-replica) | One table dates the documents for every replica | Decided by the development agent on 2026-12-28 | (a), as a remote's documents had it. | — |
+| [Q-COMPOSER-28910](spec/formats/composer.md#q-composer-28910--what-is-written-while-rows-are-read-is-charged-without-a-wait) | What is written while rows are read is charged without a wait | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 

@@ -42,13 +42,15 @@ type Format struct {
 	routes []formats.Route
 	// ports maps each bound data port to the metrics of its replica (Bind).
 	ports sync.Map
+	// documentBytes is maxDocumentBytes; a test lowers it.
+	documentBytes int
 }
 
 var _ formats.Format = (*Format)(nil)
 
 // New creates the format.
 func New() *Format {
-	f := &Format{}
+	f := &Format{documentBytes: maxDocumentBytes}
 	f.routes = f.buildRoutes()
 	return f
 }

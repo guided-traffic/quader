@@ -14507,3 +14507,16 @@ Measured [V].
 | Unit, `internal/formathost` | `TestR_ARCH_005_AScreensRenewalIsChargedWhileItReads` | under 0.01 s | numbers | none measurable |
 
 With 25 formats the same: every format's renewal runs on the one path.
+
+## 952. What the bound and the charge of a Composer document's text add (SRF-COMPOSERLOCAL-1, 2027-01-01)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/composer` | `TestR_COMPOSER_019_ALocalMembersPartHasTheBoundOfADocument` | under 0.01 s | three versions of 1 KB | none measurable |
+| Unit, the same | `TestR_COMPOSER_005_ADocumentPastItsBoundSaysSo` | under 0.01 s | three versions of 1 KB | none measurable |
+| Unit, the same | `TestR_COMPOSER_005_WhatADocumentIsWrittenOfIsCharged` | 0.1 s, 0.9 s under the race detector | three versions of 100 KB, which pass the first step of a charge | 0.9 s |
+| Unit, `internal/formatdata/composer` | `TestR_COMPOSER_026_ANULInADependencysNameIsNotStored` | under 0.01 s | one entry | none measurable |
+
+With 25 formats the same: Composer's packages alone.

@@ -69,11 +69,14 @@ func (f *Format) handleRemoteMetadata(ctx context.Context, rq *formats.Request, 
 		Endpoint: rq.Endpoint.Name, Exposure: formats.DocumentFingerprint(rq), Settings: strconv.FormatInt(rq.Repo.Serving, 10),
 		RenderVersion: renderVersion,
 	}
+	mem := newMeter(ctx)
+	defer mem.Release() // the document is sent and, where it has room, in the rendition cache
+	text := f.text(mem.Add)
 	var body []byte
 	switch {
 	case doc.Status.Negative:
 		// Nothing upstream: the held versions alone, rendered per request from the rows; none is the package's absence.
-		if body, err = f.renderAbsent(ctx, rq, st, name, dev, base, all); err != nil {
+		if body, err = f.renderAbsent(ctx, text, rq, st, name, dev, base, all); err != nil {
 			return err
 		}
 		sum := sha256.Sum256(body)
@@ -81,14 +84,14 @@ func (f *Format) handleRemoteMetadata(ctx context.Context, rq *formats.Request, 
 	case all:
 		key.Variant += "@" + hex.EncodeToString(doc.Digest[:])
 		if body, err = rq.Host.Renditions().Load(ctx, key, func(ctx context.Context) ([]byte, error) {
-			b, _, err := f.renderStored(ctx, rq, st, doc, name, dev, base, true)
+			b, _, err := f.renderStored(ctx, text, rq, st, doc, name, dev, base, true)
 			return b, err
 		}); err != nil {
 			return err
 		}
 	default:
 		var kept []string
-		if body, kept, err = f.renderStored(ctx, rq, st, doc, name, dev, base, false); err != nil {
+		if body, kept, err = f.renderStored(ctx, text, rq, st, doc, name, dev, base, false); err != nil {
 			return err
 		}
 		key.Variant += "@" + hex.EncodeToString(doc.Digest[:]) + "@" + digestOf(kept)
@@ -108,9 +111,10 @@ func readsAll(ctx context.Context, rq *formats.Request) (bool, error) {
 	return scope.Shape(rq.Repo.Name) == formats.ReadAll, nil
 }
 
-// renderStored renders a package's document from the stored upstream document (R-COMPOSER-015) and returns the versions it lists.
-func (f *Format) renderStored(ctx context.Context, rq *formats.Request, st Store, doc *formats.RemoteDocument, name string, dev bool,
-	base string, all bool,
+// renderStored renders a package's document from the stored upstream document (R-COMPOSER-015) and returns the versions it lists. What it
+// reads is charged until it returns, the document it writes to text by the caller.
+func (f *Format) renderStored(ctx context.Context, text *documentText, rq *formats.Request, st Store, doc *formats.RemoteDocument,
+	name string, dev bool, base string, all bool,
 ) ([]byte, []string, error) {
 	b, err := doc.Bytes(ctx)
 	if err != nil {
@@ -122,15 +126,17 @@ func (f *Format) renderStored(ctx context.Context, rq *formats.Request, st Store
 	if err != nil {
 		return nil, nil, err
 	}
-	return f.renderWithHeld(ctx, mem, rq, st, name, dev, up, base, all)
+	return f.renderWithHeld(ctx, mem, text, rq, st, name, dev, up, base, all)
 }
 
 // renderAbsent answers a document the upstream does not have (R-COMPOSER-017): the versions the remote stored of the stability, a list
 // without them where the dev versions' document is asked and the tagged versions' is there, else 404, the package's absence.
-func (f *Format) renderAbsent(ctx context.Context, rq *formats.Request, st Store, name string, dev bool, base string, all bool) ([]byte, error) {
+func (f *Format) renderAbsent(ctx context.Context, text *documentText, rq *formats.Request, st Store, name string, dev bool, base string,
+	all bool,
+) ([]byte, error) {
 	mem := newMeter(ctx)
 	defer mem.Release()
-	body, kept, err := f.renderWithHeld(ctx, mem, rq, st, name, dev, &upstreamDocument{}, base, all)
+	body, kept, err := f.renderWithHeld(ctx, mem, text, rq, st, name, dev, &upstreamDocument{}, base, all)
 	if err != nil || len(kept) > 0 {
 		return body, err
 	}
@@ -148,7 +154,7 @@ func (f *Format) renderAbsent(ctx context.Context, rq *formats.Request, st Store
 
 // renderWithHeld renders the upstream's entries and, after them, the versions of the same stability the remote stored that they do not
 // list (R-REPO-079), each kept only where the caller reads it (keepReadable); a stored archive's entry states its SHA-1 (Q-COMPOSER-21).
-func (f *Format) renderWithHeld(ctx context.Context, mem *workmem.Meter, rq *formats.Request, st Store, name string, dev bool,
+func (f *Format) renderWithHeld(ctx context.Context, mem *workmem.Meter, text *documentText, rq *formats.Request, st Store, name string, dev bool,
 	up *upstreamDocument, base string, all bool,
 ) ([]byte, []string, error) {
 	entries, _, stored, err := withHeld(ctx, mem, st, rq.RepoRef().ID, name, dev, up.entries, f.limits())
@@ -161,7 +167,7 @@ func (f *Format) renderWithHeld(ctx context.Context, mem *workmem.Meter, rq *for
 	if err != nil {
 		return nil, nil, err
 	}
-	body, err := renderRemote(name, kept, up.filter, base, stored)
+	body, err := renderRemote(text, name, kept, up.filter, base, stored)
 	if err != nil {
 		return nil, nil, err
 	}

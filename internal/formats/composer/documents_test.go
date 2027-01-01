@@ -78,7 +78,7 @@ func TestR_COMPOSER_005_TheRendererListsTheVersionsNewestFirstMinified(t *testin
 		st.versions[len(st.versions)-1].PublishedAt = r.PublishedAt
 	}
 	lim := untrusted.DefaultLimits()
-	doc, err := renderDocument(context.Background(), st, 1, "acme/hello", []string{"1.0.0", "1.0.1", "v1.1.0", "2.0.0-beta1"}, testRepo, lim)
+	doc, err := rendered(context.Background(), New(), st, "acme/hello", []string{"1.0.0", "1.0.1", "v1.1.0", "2.0.0-beta1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,14 +122,14 @@ func TestR_COMPOSER_005_TheRendererListsTheVersionsNewestFirstMinified(t *testin
 	}
 
 	// The versions asked, no other: what the caller may read (filter.go).
-	doc, err = renderDocument(context.Background(), st, 1, "acme/hello", []string{"1.0.0"}, testRepo, lim)
+	doc, err = rendered(context.Background(), New(), st, "acme/hello", []string{"1.0.0"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := listOf(t, doc, "acme/hello"); len(got) != 1 {
 		t.Fatalf("one version asked, %d listed: %s", len(got), doc)
 	}
-	doc, err = renderDocument(context.Background(), st, 1, "acme/hello", nil, testRepo, lim)
+	doc, err = rendered(context.Background(), New(), st, "acme/hello", nil)
 	if err != nil || string(doc) != `{"minified":"composer/2.0","packages":{"acme/hello":[]}}` {
 		t.Fatalf("no version: %s %v", doc, err)
 	}
@@ -263,7 +263,7 @@ func TestR_COMPOSER_005_AReadThatStartsOverStartsTheDocumentOver(t *testing.T) {
 	}
 	read := func(lost int) (a answers) {
 		st.lost = lost
-		doc, err := renderDocument(t.Context(), st, 1, "acme/hello", []string{"1.0.0", "1.1.0"}, testRepo, lim)
+		doc, err := rendered(t.Context(), New(), st, "acme/hello", []string{"1.0.0", "1.1.0"})
 		if err != nil {
 			t.Fatal(err)
 		}

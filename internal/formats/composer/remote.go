@@ -315,7 +315,7 @@ func (a remoteAdapter) Rewrite(ctx context.Context, _ formats.RemoteContext, p f
 	if err != nil {
 		return nil, err
 	}
-	return renderRemote(name, up.entries, up.filter, links.Repository(), nil)
+	return renderRemote(a.f.text(mem.Add), name, up.entries, up.filter, links.Repository(), nil)
 }
 
 // BeforeArtifact announces an archive's shasum (R-COMPOSER-016, Q-COMPOSER-21): a stored archive its stored SHA-256; any other the

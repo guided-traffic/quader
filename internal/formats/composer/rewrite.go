@@ -318,25 +318,17 @@ func rewriteEntry(r remoteEntry, repo, stored string) minify.Entry {
 
 // renderRemote writes a remote's document of name (R-COMPOSER-015): {"minified": "composer/2.0", "packages": {"<name>": [ … ]}}, the
 // entries in their order, each minified against the one before, and the upstream's filter where it wrote one. stored names the stored
-// archive's SHA-1 by the address of each archive the remote holds. The document is bounded by maxDocumentBytes.
-func renderRemote(name string, entries []remoteEntry, filter json.RawMessage, repo string, stored map[string]string) ([]byte, error) {
-	buf := append([]byte(`{"minified":"`+minified+`","packages":{`), quote(name)...)
-	buf = append(buf, ":["...)
-	var m minify.Minifier
-	for i, r := range entries {
-		if i > 0 {
-			buf = append(buf, ',')
-		}
-		buf = m.Next(rewriteEntry(r, repo, stored[r.path()])).AppendJSON(buf)
-		if len(buf) > maxDocumentBytes {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The document of "+name+" is larger than the bound of a rendered document.",
-				errs.WithBound(errs.BoundUpstreamDocumentBytes, maxDocumentBytes, int64(len(buf))))
+// archive's SHA-1 by the address of each archive the remote holds. The document is written to text.
+func renderRemote(text *documentText, name string, entries []remoteEntry, filter json.RawMessage, repo string, stored map[string]string) ([]byte, error) {
+	text.tooLarge = func(size int64) error {
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, tooLargeText(name),
+			errs.WithBound(errs.BoundUpstreamDocumentBytes, maxDocumentBytes, size))
+	}
+	text.open(name)
+	for _, r := range entries {
+		if err := text.add(rewriteEntry(r, repo, stored[r.path()])); err != nil {
+			return nil, err
 		}
 	}
-	buf = append(buf, "]}"...)
-	if filter != nil {
-		buf = append(buf, `,"filter":`...)
-		buf = append(buf, filter...)
-	}
-	return append(buf, '}'), nil
+	return text.end(filter)
 }
