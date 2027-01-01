@@ -92,7 +92,7 @@ type Excess struct {
 }
 
 // Excess returns the first bound s passes; past is false for a root every reader takes. An entry counts with a line feed, which a merge
-// writes after it, and one of primary with the path a virtual repository writes before its location.
+// writes after it, and one of primary and its row with the path a virtual repository writes before the location.
 func (l RootLimits) Excess(s RootSums) (e Excess, past bool) {
 	added := [3]int64{Primary: int64(MemberPathBytes) + 1, Filelists: 1, Other: 1}
 	for _, k := range []Kind{Primary, Filelists, Other} {
@@ -100,8 +100,8 @@ func (l RootLimits) Excess(s RootSums) (e Excess, past bool) {
 			return Excess{List: k.Type(), Has: n, Limit: l.ListBytes}, true
 		}
 	}
-	if s.Kept > l.KeptBytes {
-		return Excess{List: ExcessRows, Has: s.Kept, Limit: l.KeptBytes}, true
+	if n := s.Kept + s.Packages*int64(MemberPathBytes); n > l.KeptBytes {
+		return Excess{List: ExcessRows, Has: n, Limit: l.KeptBytes}, true
 	}
 	for _, k := range []Kind{Primary, Filelists, Other} {
 		if s.Frames[k] > l.FileBytes {

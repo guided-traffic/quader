@@ -470,7 +470,7 @@ sequenceDiagram
   |---|---|
   | the entries of `primary`, of `filelists` and of `other`, each uncompressed | 2,147,481,600 bytes |
   | each of the three as stored | 268,431,360 bytes |
-  | what a reader keeps of the rows of `primary` (Q-RPM-209) | 134,217,728 bytes, some 320,000 packages at the lengths of Fedora's |
+  | what a reader keeps of the rows of `primary` (Q-RPM-209) | 134,217,728 bytes, some 300,000 packages at the lengths of Fedora's |
   | their number | 2,000,000 |
 - **Source packages** (`.src.rpm`, arch `src`) are taken and indexed as `createrepo_c` indexes them (Q-RPM-17).
 - **The answer** is `201` with a JSON object of the package: `path`, `root`, `nevra`, `name`, `evr`, `arch`, `sha256`, `size` and
@@ -1211,10 +1211,12 @@ flowchart LR
 - **The merge.** For each root, the members' packages in the members' order; a `<NEVRA>` comes from the first member that has it, so a
   local package shadows a remote's of the same `<NEVRA>`; `filelists` and `other` follow `primary`'s choice by `pkgid` (Q-RPM-25). A package a
   remote member's delivery rules refuse is left out, by its name and `<EVR>` ([remote-curation.md](../remote-curation.md) R-CUR-001);
-  advisories, groups and modules that name it stay. The
-  members of a root, local ones included, share the 256 MiB of rows of R-RPM-016, some eight repositories of the size of Fedora's
-  `Everything`; past them the root fails with `member_invalid` and keeps its generation (Q-RPM-209). A remote member's package is listed when
+  advisories, groups and modules that name it stay. A remote member's package is listed when
   its entries in all three lists read; else it is left out of the three, and a `<NEVRA>` comes from the next member that has it (Q-RPM-9710).
+- **A folder has the size of one folder** ([Q-RPM-114530](#q-rpm-114530--a-folder-of-a-virtual-repository-has-the-size-of-one-folder)). The
+  members of a root, local ones included, share the 256 MiB of rows of R-RPM-016, some seven repositories of the size of Fedora's
+  `Everything`, and the 4 GiB of a list. What the merge takes counts: a package two members hold counts once, one a rule or a claim leaves out
+  not at all. Past a bound the root fails with `members_too_large` and keeps its generation.
 - **Member paths.** Every package's `location href` becomes `members/<member tag>/<the member's href>`, below the root, so a client
   asks `<root>/members/<member tag>/<href>` (Q-RPM-66). The tag is 16 hex digits of a hash of the member's row ID (`formats.MemberTag`): the
   path names no member, on any endpoint and through a Bastion (R-EP-018, R-BAS-114), and a member's rename moves no path. The element's other bytes stay the member's where it uses createrepo_c's prefixes (Q-RPM-9710). Such a path resolves on that member, which must
@@ -1239,8 +1241,9 @@ Acceptance criteria:
   `rpm.paths`) serves both roots; a `<NEVRA>` both hold comes from the local; a claimed name hides the remote's; a package read at its
   member path equals the member's bytes; with `cacheFillAction` `deploy`, a reader who may not fill reads metadata that list the local
   package and the remote's cached one, not its uncached one, verify with the virtual's key and name the merged `updateinfo`.
-- Unit (`formatdata/rpm`): two members past the shared bound fail the root under the virtual repository's name, a member past it alone
-  under its own; an index a remote member refuses fails it as `member_invalid` under the member's name. A remote member's package of which one
+- Unit (`formatdata/rpm`): two members past the shared bound fail the root with `members_too_large` and what each adds, a member past it
+  alone as `member_invalid` under its own name; two members that hold the same packages, or other builds of them, merge where one fits
+  (`TestR_RPM_019_APackageTwoMembersHoldCountsOnce`); an index a remote member refuses fails it as `member_invalid` under the member's name. A remote member's package of which one
   entry does not read is in none of the merged lists and the next member's copy is; a list that lacks a package without such an entry, and an
   unreadable entry of a local member, fail the root.
 
@@ -1294,9 +1297,13 @@ repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/f
   `Everything`, 1.2 GB uncompressed, takes seconds of CPU [I]).
 - **A member that fails** with a stored copy contributes it; one without fails the build, which keeps the previous generation (Q-DEB-21's
   rule): the root reads `failed` with the reason `member_unavailable` (an upstream that could not be asked, retried) or `member_invalid`
-  (metadata that do not read beyond single entries (Q-RPM-9710), do not hold to their checksums or pass a bound, a member's file or the merged lists, rebuilt by the member's
-  next change; the log names the member, or the virtual where no member is at fault alone). `member_withheld` is a local member
+  (metadata that do not read beyond single entries (Q-RPM-9710), do not hold to their checksums or pass a bound by themselves, rebuilt by the
+  member's next change; the log names the member). `member_withheld` is a local member
   whose metadata are withheld after a restore (Q-ARCH-1534): the member's build queues this one again.
+- **Members too large together** (R-RPM-019) read `members_too_large: <what> <bound>, <member> <bytes>, …, +<n>`: `rows` or the list's type
+  with its bound in bytes, then the members read with what each adds, the largest first, and the number of those the reason has no room for.
+  The members after the one that passes the bound are not read. The root is merged again once an input below changes or a full build asks;
+  until then a build reads the members' `repomd.xml` alone and records the check.
 - **Inputs.** A root records the fingerprint of what its merge read: the `serving_version` of the virtual, of each nested one and of each
   member (R-REPO-011), each remote member's delivery rules (their mode and revision), the claims, the signing keys and each member's
   `repomd.xml`. A build whose inputs did not change publishes nothing and records the check (Q-RPM-68), so
@@ -1324,7 +1331,13 @@ Acceptance criteria:
 - Unit `TestR_RPM_021_AKeyWithdrawnDuringAMergeSignsNothing` (`formatdata/rpm`): nothing is published, and a root of a repository without a
   key is not read. `TestR_RPM_006_AKeyWithdrawnWhileABuildWaitsSignsNothing`: the same during the wait for the clock.
 - Unit `TestR_RPM_021_AListTooLargeToMergeFailsUnderAName` (`formatdata/rpm`), with lowered bounds: a local member's file above the bound
-  of a stored file reads `member_invalid` with the member's name, a merged list above its bound with the virtual's.
+  of a stored file reads `member_invalid` with the member's name, a merged list above its bound `members_too_large`.
+- Unit (`formatdata/rpm`), with lowered bounds: the reason names the bound and the members, the largest first, in at most 256 characters, and
+  the members after the one that passed are not read (`TestR_RPM_021_MembersTooLargeTogetherAreNamedWithWhatEachAdds`,
+  `TestR_RPM_021_AReasonNamesAsManyMembersAsItHolds`); the same inputs are not merged again, a changed one and a full build are
+  (`TestR_RPM_021_ARefusedMergeIsMadeAgainWhenAnInputChanges`).
+- Integration `postgres` (`TestR_RPM_021_ARefusedFolderIsCheckedUntilAMemberChanges`): the root reads `failed` with the reason, the next build
+  opens no list and records the check, and a member's smaller generation publishes the root and ends the refusal.
 
 ### R-RPM-022 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: quader-only
@@ -3696,9 +3709,9 @@ a megabyte reaches [I].
 | The epoch, the version, the release, each | 256 bytes | 61 at most |
 | The sum of the rows | 256 MiB, some 640,000 such packages | 32.6 MB, 163 bytes of text a package; the merge's own maps take 47 MB |
 
-- **The members of a virtual's root share the sum**, some eight members of that size. Past it the refusal names the virtual repository: the
-  member read last may be small and valid. The read of that member goes on without keeping anything, and one that passes the bound by itself
-  is named. A local member's root holds at most half of it (Q-RPM-4250).
+- **The members of a virtual's root share the sum**, counted over the packages the merge takes, each with its member path (Q-RPM-114530).
+  Past it the refusal names the members with what each adds. The read of the member that passed it goes on without keeping anything, and one
+  that passes the bound by itself is named alone. A local member's root holds at most half of it (Q-RPM-4250).
 - **What Quader writes reads back.** An upload is held to the same lengths, and its entries to the readers' bounds of a token and of an
   element (Q-RPM-2900); before, an architecture of up to 245 bytes passed. The cut for an endpoint (R-RPM-029) reads published files, whose
   location a virtual lengthens by `members/<member tag>/`, and keeps one checksum a package: it has a bound of 1,049 bytes for a location and
@@ -4148,8 +4161,8 @@ bound together was published on, and those readers refused it, without a word to
 | (c) A quarter of what the members share | Room for more full members | The largest real root measured would stand at 82 % |
 | (d) A number of packages, say 100,000 | A sentence anyone understands | A second source, and the number is not what the readers bound |
 
-An entry counts with the line feed a merge writes after it, one of `primary` also with `members/<member tag>/`, 25 bytes; a
-list keeps 4 KiB free for its head and end, a stored file as much for their frames. Fedora 43 `Everything`, 77,664 packages, as a local
+An entry counts with the line feed a merge writes after it, one of `primary` also with `members/<member tag>/`, 25 bytes, and so does
+its row; a list keeps 4 KiB free for its head and end, a stored file as much for their frames. Fedora 43 `Everything`, 77,664 packages, as a local
 root of Quader holds it [V, measured 2026-12-25 with the renderer's encoder over the three lists]:
 
 | What is counted | The root | The bound | Factor |
@@ -4157,7 +4170,7 @@ root of Quader holds it [V, measured 2026-12-25 with the renderer's encoder over
 | `filelists`, entries | 875,367,076 bytes | 2,147,481,600 | 2.45 |
 | `primary`, entries | 197,054,390 bytes | 2,147,481,600 | 10.9 |
 | `other`, entries | 123,727,477 bytes | 2,147,481,600 | 17.4 |
-| The rows kept | 32,603,922 bytes, 420 a package | 134,217,728 | 4.1 |
+| The rows kept | 34,545,522 bytes, 445 a package | 134,217,728 | 3.9 |
 | `filelists`, stored, a frame a package | 78,071,358 bytes | 268,431,360 | 3.4 |
 | `primary`, stored | 68,851,997 bytes | 268,431,360 | 3.9 |
 | `other`, stored | 40,970,524 bytes | 268,431,360 | 6.6 |
@@ -4198,8 +4211,8 @@ A change of the folder depth keeps `rpm_depth_conflict`: it is one more thing th
 
 - **The replay of a restore** after a backup's is not refused: it repeats what the source took, in an order that may pass a bound on the
   way. A root it leaves past a bound takes no upload until packages go.
-- **What the merge refuses** reads `member_invalid`: a local member's file above 256 MiB under the member's name, a merged list too long for
-  one file under the virtual's. What several members list together stays open (H-5068).
+- **What the merge refuses**: a local member's file above 256 MiB reads `member_invalid` under the member's name; what several members list
+  together past a bound reads `members_too_large` (Q-RPM-114530).
 - **Packages an earlier release stored** count with the size of their frames until they are published again; pre-alpha, no data path.
 
 **Applied in the spec:** R-RPM-002, R-RPM-009, R-RPM-012, R-RPM-013, R-RPM-021, Q-RPM-209, Q-RPM-2900.
@@ -5367,6 +5380,33 @@ Context: the merge asks each remote member's rules for every package. A rule's w
 
 **Applied in the spec:** R-RPM-019, R-RPM-021, R-DEB-026, [remote-curation.md](../remote-curation.md) R-CUR-003.
 
+### Q-RPM-114530 · A folder of a virtual repository has the size of one folder
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-VIRTSHARED-1) — selected from the options below; it stands until
+the owner objects. **Built:** `folderSize` and `tooLarge` of [virtual_size.go](../../../internal/formatdata/rpm/virtual_size.go), `primary`,
+`follow`, `stillRefused` and `root` of [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `rpm_roots.refused_inputs`
+([00438_rpm_refused_inputs.sql](../../../internal/meta/postgres/migrations/00438_rpm_refused_inputs.sql)), the sentence of
+[repository-index-state.ts](../../../web/src/app/features/repositories/repository-index-state.ts). Tests: the criteria of R-RPM-019 and R-RPM-021.
+
+Context: a merged list is a file other readers read: the cut for an endpoint with rules, another installation's remote. They take 256 MiB of
+rows and 4 GiB a list (R-RPM-016), whatever the merge itself holds in memory.
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| What bounds a folder | **(a) The readers' bounds, counted over what the merge takes; a refusal names the members and stands until an input changes (chosen)** | A mirror and its copy, or a repository above the remote it overrides, take the room of one; who reads the state knows what to change | One column, one sentence in the UI |
+| | (b) The same over what the merge reads | One number less | Identical packages count twice |
+| | (c) A merge that keeps no rows | Less memory | The readers' bounds stay |
+| Where a refusal is remembered | **(a) The folder's row, with the fingerprint of the inputs (chosen)** | Every replica sees it, a backup carries it, one comparison | A column |
+| | (b) `built_seq` is set | No column | The row says a generation was built from changes that were refused (R-REPO-081) |
+| | (c) The memory of the replica that built | No column | Another replica and a restart merge again |
+| | (d) Nowhere | Nothing to build | The same lists are read for the same answer |
+| Which failures are remembered | **(a) Only this one (chosen)** | A member that could not be asked or read may be there at the next look | None |
+| | (b) Every failure of a member | One rule | A folder waits though its member is back |
+
+**Choice:** (a) in each. A reindex and a restore's build merge whatever the row says; a publication ends the refusal.
+
+**Applied in the spec:** R-RPM-009, R-RPM-019, R-RPM-021, Q-RPM-209, Q-RPM-4250, H-5068, [api-and-ui.md](../api-and-ui.md) R-API-090.
+
 ## What this does not cover
 
 ### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
@@ -5479,14 +5519,13 @@ A build that finds no room gives its files back and waits, at most 7 min 45 s in
 time, and holds one slot of the replica's queue `index` meanwhile; a second build that finds no room while one waits fails at once
 ([Q-REPO-190590](../repositories-and-proxy.md#q-repo-190590--an-index-build-without-temporary-room-waits-for-it-one-at-a-time)). Live.
 
-### H-5068 · The members of a virtual root together may pass the bounds of its merge
+### H-5068 · Members that are large together stop a virtual repository's folder
 
-Component: the merge of a virtual repository (R-RPM-019, Q-RPM-209). Subject: a root several members hold. What one local root lists is
-bounded by the readers' bounds, and by half of the two the members share: the rows a merge keeps, 256 MiB, and a merged list, 4 GiB
-(Q-RPM-4250). Members whose roots pass them together stop the virtual's root: it keeps its last good generation and reads `member_invalid`,
-the log naming the virtual. Each member goes on. Live since RPM-8. What makes it real: holders of `deploy` on two members of one virtual
-who mean harm, or members that are large together; Fedora's `Everything`, the largest real root measured, takes an eighth of the rows and a
-fifth of a list. What would end it: a merge that keeps no rows, and readers that take a larger list.
+Component: the merge of a virtual repository (R-RPM-019, [Q-RPM-114530](#q-rpm-114530--a-folder-of-a-virtual-repository-has-the-size-of-one-folder)).
+Subject: a folder several members hold. It has the size of one folder, which its members fill together: whoever may upload to a local member,
+and the upstreams of the remote ones. Past it the folder keeps its last generation, and its state names the bound and what each member adds;
+each member's own repository goes on. Live since RPM-8. What makes it real: members that are large together; Fedora's `Everything`, the largest
+real folder measured, takes an eighth of the rows and a fifth of a list.
 
 ### H-4137 · A virtual's build holds a member's file in memory
 

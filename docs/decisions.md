@@ -24424,10 +24424,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-157 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+158 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 157 questions</summary>
+<summary>Q-RPM: 158 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24586,6 +24586,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-100050](spec/formats/rpm.md#q-rpm-100050--a-rocky-linux-records-one-digit-epoch-is-read-as-the-packages-two-digit-one) | A Rocky Linux record's one-digit epoch is read as the package's two-digit one | Decided by the development agent on 2027-01-01 | (c), for Rocky Linux alone. | — |
 | [Q-RPM-100060](spec/formats/rpm.md#q-rpm-100060--a-module-build-is-compared-with-every-record-of-its-name-and-a-build-a-record-names-as-fixed-is-fixed-by-it) | A module build is compared with every record of its name, and a build a record names as fixed is fixed by it | Decided by the development agent on 2027-01-01 | (b), for Rocky Linux and AlmaLinux. | — |
 | [Q-RPM-100120](spec/formats/rpm.md#q-rpm-100120--an-almalinux-bug-fix-or-enhancement-record-counts-only-when-it-names-a-cve) | An AlmaLinux bug-fix or enhancement record counts only when it names a CVE | Decided by the development agent on 2027-01-01 | (c), for AlmaLinux alone. | — |
+| [Q-RPM-114530](spec/formats/rpm.md#q-rpm-114530--a-folder-of-a-virtual-repository-has-the-size-of-one-folder) | A folder of a virtual repository has the size of one folder | Decided by the development agent on 2027-01-01 | (a) in each. | — |
 | [Q-RPM-114560](spec/formats/rpm.md#q-rpm-114560--a-script-rpm-changes-before-it-runs-it-says-so-as-one-fact) | A script rpm changes before it runs it says so, as one fact | Decided by the development agent on 2027-01-01 (package SRF-RPMSCRIPTFLAGS-1) | (a). | — |
 | [Q-RPM-114730](spec/formats/rpm.md#q-rpm-114730--a-remote-members-delivery-rules-are-an-input-of-a-virtual-repositorys-build) | A remote member's delivery rules are an input of a virtual repository's build | Decided by the development agent on 2027-01-01 | (a) in each. | — |
 

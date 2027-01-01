@@ -34,6 +34,10 @@ UPDATE rpm_roots SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_s
 UPDATE rpm_roots SET inputs = sqlc.arg(inputs)::text, checked_at = now()
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
 
+-- name: RpmRecordCheck :exec
+-- Records that a build looked at a virtual repository's root whose refused inputs are still the same (Q-RPM-114530): its state stays.
+UPDATE rpm_roots SET checked_at = now() WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
+
 -- name: RpmVirtualsOfMember :many
 -- The virtual rpm repositories that contain a repository, directly or through nested virtual repositories (R-REPO-018). The recursion
 -- keeps each repository once (UNION), so it ends also on a cycle, which a save refuses.

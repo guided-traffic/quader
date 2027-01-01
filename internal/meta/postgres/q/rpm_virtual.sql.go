@@ -284,6 +284,21 @@ func (q *Queries) RpmRaiseVirtualRoots(ctx context.Context, arg RpmRaiseVirtualR
 	return err
 }
 
+const rpmRecordCheck = `-- name: RpmRecordCheck :exec
+UPDATE rpm_roots SET checked_at = now() WHERE repo_id = $1::bigint AND root = $2::text
+`
+
+type RpmRecordCheckParams struct {
+	RepoID int64
+	Root   string
+}
+
+// Records that a build looked at a virtual repository's root whose refused inputs are still the same (Q-RPM-114530): its state stays.
+func (q *Queries) RpmRecordCheck(ctx context.Context, arg RpmRecordCheckParams) error {
+	_, err := q.db.Exec(ctx, rpmRecordCheck, arg.RepoID, arg.Root)
+	return err
+}
+
 const rpmRecordInputs = `-- name: RpmRecordInputs :exec
 UPDATE rpm_roots SET inputs = $1::text, checked_at = now()
  WHERE repo_id = $2::bigint AND root = $3::text

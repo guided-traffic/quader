@@ -44,7 +44,7 @@ func (memberFiles) Virtual(context.Context, int64) (VirtualRepo, bool, error) {
 }
 
 func (memberFiles) Allowed(context.Context, int64, string) (map[string]bool, error) {
-	return map[string]bool{"os/a": true, "os/b": true}, nil
+	return map[string]bool{"os/a": true, "os/b": true, "os/c": true, "os/d": true}, nil
 }
 
 func (memberFiles) CatchUp(context.Context) error { return nil }
@@ -87,15 +87,18 @@ func TestR_RPM_021_ABuildReadsTheRepositoryAndTheDigestBetweenTwoCatchUps(t *tes
 	}
 }
 
-// virtualOf is the build of a virtual repository os/all over the local members a and b, whose top holds the files given, named by their
-// type in repomd.xml, uncompressed.
+// virtualOf is the build of a virtual repository os/all over the local members a and b, and c and d where they have files, whose top holds
+// the files given, named by their type in repomd.xml, uncompressed.
 func virtualOf(lim repodata.Limits, files memberFiles) (*virtualBuild, []memberInput) {
 	vb := &virtualBuild{
 		x: &Indexer{Members: files, Virtual: files}, vr: VirtualRepo{Ref: items.RepoRef{ID: 9, Name: qname.Repo{Project: "os", Key: "all"}}},
 		allowed: map[string]map[string]bool{}, lim: lim,
 	}
 	var in []memberInput
-	for i, key := range []string{"a", "b"} {
+	for i, key := range []string{"a", "b", "c", "d"} {
+		if _, ok := files[key+"/primary.xml"]; !ok && i > 1 {
+			continue
+		}
 		md := &repodata.UpstreamRepoMD{}
 		for _, f := range []struct{ typ, location string }{
 			{"primary", "primary.xml"}, {"filelists", "filelists.xml"}, {"other", "other.xml"}, {"modules", "modules.yaml"},
@@ -167,21 +170,21 @@ func mergeWithin(t *testing.T, ctx context.Context, vb *virtualBuild, in []membe
 func memberFailure(t *testing.T, err error) (member, message string) {
 	t.Helper()
 	var me *memberError
-	if !errors.As(err, &me) || me.reason != ReasonMemberInvalid {
+	if !errors.As(err, &me) || me.reason != ReasonMemberInvalid || me.refused != "" {
 		t.Fatalf("%v; want the reason %s", err, ReasonMemberInvalid)
 	}
 	return me.member, me.err.Error()
 }
 
 // TestR_RPM_019_TheMembersOfARootShareTheSumOfTheirRows: two members of one package each merge at the bound of their rows' sum
-// (Q-RPM-209); one byte less, and the root fails under the name of the virtual repository, since no member alone passed the bound; a
-// member that passes it by itself is named. Three files of a few hundred bytes per member, microseconds.
+// (Q-RPM-209); one byte less, and the root says what each of them adds, since no member alone passed the bound; a member that passes it by
+// itself is named. Three files of a few hundred bytes per member, microseconds.
 func TestR_RPM_019_TheMembersOfARootShareTheSumOfTheirRows(t *testing.T) {
 	files := memberFiles{}
 	onePackage(files, "a")
 	onePackage(files, "b")
-	// a, noarch, 0, 1, 1, sha256 and its 64 digits, p.rpm, and 256 beside them
-	const row = 256 + 85
+	// a, noarch, 0, 1, 1, sha256 and its 64 digits, p.rpm, and 256 beside them; in the merged list with the path of the member
+	const row = 256 + 85 + int64(repodata.MemberPathBytes)
 	lim := repodata.DefaultLimits()
 
 	lim.KeptBytes = 2 * row
@@ -194,12 +197,12 @@ func TestR_RPM_019_TheMembersOfARootShareTheSumOfTheirRows(t *testing.T) {
 	lim.KeptBytes--
 	vb, in = virtualOf(lim, files)
 	_, err = mergeOf(t, vb, in)
-	if member, message := memberFailure(t, err); member != "os/all" || !strings.Contains(message, "more than 681 bytes") || !strings.Contains(message, "os/b") {
-		t.Errorf("two members past the bound together name %s: %s; want the virtual repository, the bound and where it was passed", member, message)
+	if got, want := reasonOf(err), "members_too_large: rows 731, os/a 366, os/b 366"; got != want {
+		t.Errorf("two members past the bound together: the root says %q, want %q", got, want)
 	}
 
 	lim.KeptBytes = row
-	files["b/primary.xml"] = strings.Replace(files["b/primary.xml"], "p.rpm", "longer.rpm", 1)
+	files["b/primary.xml"] = strings.Replace(files["b/primary.xml"], "p.rpm", strings.Repeat("l", repodata.MemberPathBytes+2)+".rpm", 1)
 	vb, in = virtualOf(lim, files)
 	_, err = mergeOf(t, vb, in)
 	if member, message := memberFailure(t, err); member != "os/b" {
@@ -208,7 +211,7 @@ func TestR_RPM_019_TheMembersOfARootShareTheSumOfTheirRows(t *testing.T) {
 }
 
 // TestR_RPM_021_AListTooLargeToMergeFailsUnderAName: a local member's list larger than a stored file may be fails the root under the
-// member's name, and a merged list past what one file may hold, with room for its head and end, under the virtual repository's; at each
+// member's name, and a merged list past what one file may hold, with room for its head and end, with what each member adds; at each
 // bound the members merge. A list never fails the build by itself, which would run it again. Three files of a few hundred bytes per
 // member, microseconds.
 func TestR_RPM_021_AListTooLargeToMergeFailsUnderAName(t *testing.T) {
@@ -240,8 +243,9 @@ func TestR_RPM_021_AListTooLargeToMergeFailsUnderAName(t *testing.T) {
 	lim.Bytes--
 	vb, in = virtualOf(lim, files)
 	_, err = mergeOf(t, vb, in)
-	if member, message := memberFailure(t, err); member != "os/all" || !strings.Contains(message, "the primary of the members of the top of the tree together holds more than") {
-		t.Errorf("a merged list past the bound names %s: %s", member, message)
+	each := (len(merged[repodata.Primary]) - len(repodata.Primary.Head(2)) - len(repodata.Primary.Tail())) / 2
+	if got, want := reasonOf(err), fmt.Sprintf("members_too_large: primary %d, os/a %d, os/b %d", 2*each-1, each, each); got != want {
+		t.Errorf("a merged list past the bound: the root says %q, want %q", got, want)
 	}
 }
 

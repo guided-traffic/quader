@@ -32,7 +32,7 @@ func (q *Queries) RpmAddRoots(ctx context.Context, arg RpmAddRootsParams) error 
 const rpmApplyBuild = `-- name: RpmApplyBuild :execrows
 UPDATE rpm_roots
    SET built_seq = $1::bigint, generation = generation + 1, published_at = to_timestamp($2::bigint),
-       state = 'current', reason = NULL, signed_by = $3::text[], retired_at = NULL,
+       state = 'current', reason = NULL, signed_by = $3::text[], retired_at = NULL, refused_inputs = NULL,
        dirty_since = CASE WHEN change_seq > $1::bigint THEN now() ELSE NULL END
  WHERE repo_id = $4::bigint AND root = $5::text AND generation = $6::bigint
    AND (built_seq < $1::bigint OR ($7::boolean AND built_seq = $1::bigint))
@@ -259,21 +259,26 @@ func (q *Queries) RpmDueRoots(ctx context.Context, arg RpmDueRootsParams) ([]Rpm
 }
 
 const rpmFailRoot = `-- name: RpmFailRoot :exec
-UPDATE rpm_roots SET state = 'failed', reason = left($1::text, 256)
- WHERE repo_id = $2::bigint AND root = $3::text AND built_seq < $4::bigint
+UPDATE rpm_roots
+   SET state = 'failed', reason = left($1::text, 256), refused_inputs = NULLIF($2::text, ''),
+       checked_at = CASE WHEN $2::text = '' THEN checked_at ELSE now() END
+ WHERE repo_id = $3::bigint AND root = $4::text AND built_seq < $5::bigint
 `
 
 type RpmFailRootParams struct {
-	Reason  string
-	RepoID  int64
-	Root    string
-	ReadSeq int64
+	Reason        string
+	RefusedInputs string
+	RepoID        int64
+	Root          string
+	ReadSeq       int64
 }
 
-// A failed build keeps the root's published generation and says why (R-REPO-081).
+// A failed build keeps the root's published generation and says why (R-REPO-081). refused_inputs, ” for none, names the inputs of a
+// virtual root's merge that the next automatic build refuses again (Q-RPM-114530): the failure is then a check of the root, too.
 func (q *Queries) RpmFailRoot(ctx context.Context, arg RpmFailRootParams) error {
 	_, err := q.db.Exec(ctx, rpmFailRoot,
 		arg.Reason,
+		arg.RefusedInputs,
 		arg.RepoID,
 		arg.Root,
 		arg.ReadSeq,
@@ -523,7 +528,8 @@ func (q *Queries) RpmRerootRows(ctx context.Context, repoID int64) ([]RpmRerootR
 
 const rpmRetireRoot = `-- name: RpmRetireRoot :execrows
 UPDATE rpm_roots
-   SET retired_at = COALESCE(retired_at, now()), built_seq = change_seq, state = 'current', reason = NULL, dirty_since = NULL
+   SET retired_at = COALESCE(retired_at, now()), built_seq = change_seq, state = 'current', reason = NULL, dirty_since = NULL,
+       refused_inputs = NULL
  WHERE repo_id = $1::bigint AND root = $2::text AND change_seq <= $3::bigint
 `
 
@@ -547,7 +553,8 @@ const rpmRoot = `-- name: RpmRoot :many
 SELECT root, change_seq, built_seq, generation, state,
        COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_us,
        COALESCE((extract(epoch FROM dirty_since) * 1000000)::bigint, 0)::bigint AS dirty_us,
-       COALESCE((extract(epoch FROM retired_at) * 1000000)::bigint, 0)::bigint AS retired_us, inputs
+       COALESCE((extract(epoch FROM retired_at) * 1000000)::bigint, 0)::bigint AS retired_us, inputs,
+       COALESCE(refused_inputs, '')::text AS refused_inputs
   FROM rpm_roots
  WHERE repo_id = $1::bigint AND root = $2::text
 `
@@ -558,15 +565,16 @@ type RpmRootParams struct {
 }
 
 type RpmRootRow struct {
-	Root        string
-	ChangeSeq   int64
-	BuiltSeq    int64
-	Generation  int64
-	State       string
-	PublishedUs int64
-	DirtyUs     int64
-	RetiredUs   int64
-	Inputs      string
+	Root          string
+	ChangeSeq     int64
+	BuiltSeq      int64
+	Generation    int64
+	State         string
+	PublishedUs   int64
+	DirtyUs       int64
+	RetiredUs     int64
+	Inputs        string
+	RefusedInputs string
 }
 
 // One root's row, read again in the snapshot its build lists.
@@ -589,6 +597,7 @@ func (q *Queries) RpmRoot(ctx context.Context, arg RpmRootParams) ([]RpmRootRow,
 			&i.DirtyUs,
 			&i.RetiredUs,
 			&i.Inputs,
+			&i.RefusedInputs,
 		); err != nil {
 			return nil, err
 		}

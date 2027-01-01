@@ -3679,7 +3679,8 @@ sequenceDiagram
   its own: `waitFor` answers `422 validation_failed`.
 - The format's members of a unit go only where the format's rules let them: Debian's `deb.memberReleases` to a caller who may read the
   repository's configuration (R-DEB-014).
-- For a virtual repository the reason names the member behind the code (`member_invalid: <member>`) to a caller who reads the
+- For a virtual repository the reason names the member behind the code (`member_invalid: <member>`), or the members with what each adds
+  (`members_too_large`, [R-RPM-021](formats/rpm.md#r-rpm-021--virtual-its-own-key-the-build-and-the-refresh)), to a caller who reads the
   configuration; another caller gets the code alone.
 
 Acceptance criteria:

@@ -139,7 +139,7 @@ import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { commitTagCopy, fileMove, folderCopy, goUnverifiedCopy, imageCopy, notDescribedCopy, pypiStaleCopy, versionCopy } from './copies';
 import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
-import { rpmFinding, rpmKeysAndIndex, rpmLongList, rpmPackage, rpmRemoteForm, rpmRemoteIndex, rpmRemoteSetup, rpmRemoteTest, rpmRemoteTree, rpmRemoteUnchecked, rpmRepos, rpmScripts, rpmScriptStates, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
+import { rpmFinding, rpmKeysAndIndex, rpmLongList, rpmPackage, rpmRemoteForm, rpmRemoteIndex, rpmRemoteSetup, rpmRemoteTest, rpmRemoteTree, rpmRemoteUnchecked, rpmRepos, rpmScripts, rpmScriptStates, rpmSetupFolder, rpmUpload, rpmVirtualForm, rpmVirtualIndex } from './rpm';
 import { helmChart, helmChartImages, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goPrefix, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenMoney, mavenMoved, mavenRepos } from './maven';
@@ -4222,6 +4222,7 @@ const rpmScreens: Screen[] = [
   },
   { id: 'repository-settings-rpm-remote', path: `${rpmBase}/repositories/${rpmRepos.remote}/settings`, kinds: ['admin'], walk: rpmRemoteUnchecked, de: true },
   { id: 'repository-settings-rpm-remote-index', path: `${rpmBase}/repositories/${rpmRepos.remote}/settings`, kinds: ['admin'], walk: rpmRemoteIndex, de: true },
+  { id: 'repository-settings-rpm-virtual-index', path: `${rpmBase}/repositories/${rpmRepos.virtual}/settings`, kinds: ['admin'], walk: rpmVirtualIndex, de: true },
   { id: 'package-rpm', path: `${rpmBase}/packages/rpm/${rpmPackage.name}`, kinds: ['plain'], tables: 'quader-data-table.versions-table' },
   { id: 'package-version-rpm-details', path: `${rpmBase}/packages/rpm/${rpmPackage.name}@${rpmPackage.versions[1]}?tab=details`, kinds: ['plain'], walk: rpmScripts, de: true },
   // The same version as a remote holds it, which its upstream withdrew (R-RPM-016, R-REPO-079), answered in the browser.

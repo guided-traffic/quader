@@ -23151,8 +23151,9 @@ type IndexUnit struct {
 	PublishedSeq int64      `json:"publishedSeq"`
 
 	// Reason Why the last build failed (`no_signing_key`, `spool_busy`, ...), while the state is `failed`. For a virtual repository the
-	// reason names the member behind the code (`member_invalid: <member>`) to a caller who reads the configuration; another caller
-	// gets the code alone.
+	// reason names the member behind the code (`member_invalid: <member>`), or the bound in bytes and the members with the bytes
+	// each adds (`members_too_large: rows 268435456, <member> 125829120, +2`), to a caller who reads the configuration; another
+	// caller gets the code alone.
 	Reason *string `json:"reason,omitempty"`
 
 	// SignedBy The fingerprints of the keys that signed the published generation, in the form of the format's key kind.

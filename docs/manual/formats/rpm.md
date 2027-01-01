@@ -84,12 +84,13 @@ If all have expired, find a newer file; only for an unchanging archive, switch o
 built before 2024, their key expired, pass no signature gate.
 
 The tab **Upstream** lists the folders a lookup reads (a preset's, else the address), **Read the index** beside unread ones. A
-typed lookup reads them in turn until one lists the package, charged to you; **Try again** reads a failed folder.
+typed lookup reads them in turn until one lists the package, charged to you.
 **Read another root** takes a path like `10/HighAvailability/x86_64/os`.
 
-**Upload package** on a local repository's page asks for the file and folder, offers known ones and refuses one above the
-depth. The settings' **Indexes** list each folder's state and **Rebuild all indexes**; a **Failed** folder [keeps serving its last
-index](../operate/runbook.md#without-an-alert).
+**Upload package** on a local repository's page asks for file and folder and refuses one above the depth.
+The settings' **Indexes** list each folder's state and **Rebuild all indexes**; a **Failed** folder [keeps serving its last
+index](../operate/runbook.md#without-an-alert). In a virtual repository it names the member at fault; members too large together need
+different folders or fewer packages.
 
 ## A version's page
 
@@ -108,9 +109,9 @@ signed with the repository's key: `.repo` and key file stay. Under `/files/` a v
 
 - Versions compare as in rpm: `<2.0` hides every release of 2.0, `>=1:0` keeps epoch 1 and above.
 - A hidden package answers `404`. Groups, advisories and modules are not served there (`dnf group list`, `dnf updateinfo`).
-- A remote is exposed whole; to offer part of a distribution, narrow a virtual repository over it.
+- A remote is exposed whole; for a part, narrow a virtual repository over it.
 - Without cache fill (a further endpoint's default) a virtual repository lists only cached remote packages.
-  One fetched elsewhere appears within `virtual.mergedMetadataTtlSeconds`, at most an hour, at dnf's next refresh.
+  One fetched elsewhere appears within `virtual.mergedMetadataTtlSeconds`, at most an hour.
 
 On any endpoint, a reader who may not fill a remote member (`remote.cacheFillAction: deploy` without Deploy on it) sees
 only its cached packages.
@@ -118,7 +119,7 @@ only its cached packages.
 ### Size the cache for large roots
 
 Such metadata are cut at the request; a replica keeps a cut file up to an eighth of
-`config.cache.rendition_bytes`. Set it to eight times the largest cut file (every package kept):
+`config.cache.rendition_bytes`. Set it to eight times the largest cut file:
 
 | Root | Packages | Largest cut file | Budget that keeps it |
 |---|---|---|---|

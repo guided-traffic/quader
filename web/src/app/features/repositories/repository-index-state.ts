@@ -9,6 +9,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Loading } from '../../shared/ui/loading';
 import { HashDetails, HashFact, fingerprintFact } from '../../shared/ui/hash-details';
+import { formatSize } from '../packages/format-size';
 import { runtimeVerdict } from '../../shared/vulnerability/runtime-words';
 
 /** The state is read again this often while a unit waits for its build (R-UI-291). */
@@ -108,6 +109,8 @@ export function failureReasonText(reason: string): string {
         return $localize`:@@index-state.reason.invalid-member:An index of the member ${detail}:member: could not be read. Rebuild the indexes of that member, then those of this repository.`;
       }
       return $localize`:@@index-state.reason.invalid:A member's index could not be read or does not match its checksums. The member's next change builds the folder again.`;
+    case 'members_too_large':
+      return membersTooLargeText(detail);
     // After a restore a local member's index waits for its build, and the merge with it (Q-ARCH-1534): Debian's code names the member, RPM's does not.
     case 'member_withheld':
       return detail
@@ -125,6 +128,27 @@ export function failureReasonText(reason: string): string {
     default:
       return reason;
   }
+}
+
+/**
+ * The words of an RPM folder whose members list more together than one folder holds (R-RPM-021, Q-RPM-114530). The detail is what passed
+ * its bound with the bound in bytes, then the largest members with what each adds and the number of the others:
+ * `rows 268435456, team-a 125829120, team-b 94371840, +3`. A detail that reads otherwise follows the sentence as it is.
+ */
+function membersTooLargeText(detail: string): string {
+  const unnamed = $localize`:@@index-state.reason.too-large-unnamed:The members of this folder list more together than one folder holds. Take a member out of this repository, give the members different folders, or delete packages a member no longer needs.`;
+  if (!detail) return unnamed;
+  const [bound, ...entries] = detail.split(', ').map((e) => /^(\S+) (\d+)$/.exec(e) ?? /^()\+(\d+)$/.exec(e));
+  const more = entries.at(-1)?.[1] === '' ? entries.pop() : undefined;
+  if (!bound?.[1] || entries.length === 0 || entries.some((e) => !e?.[1])) return `${unnamed} (${detail})`;
+  const size = formatSize(Number(bound[2]));
+  const holds =
+    bound[1] === 'rows'
+      ? $localize`:@@index-state.reason.too-large-rows:package entries of ${size}:size:`
+      : $localize`:@@index-state.reason.too-large-list:${size}:size: for one list of the index`;
+  const members = entries.map((e) => `${e![1]} ${formatSize(Number(e![2]))}`);
+  if (more) members.push($localize`:@@index-state.reason.too-large-more:${more[2]}:count:\u00a0more`);
+  return $localize`:@@index-state.reason.too-large:The members of this folder list more together than one folder holds (${holds}:bound:). Largest first: ${members.join(', ')}:members:. Take a member out of this repository, give the members different folders, or delete packages a member no longer needs.`;
 }
 
 /** The column of a Debian suite's release and its end of life (Q-VULN-340), the same for a repository's own suites and a remote's. */

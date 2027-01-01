@@ -49,7 +49,8 @@ const maxVirtualRoots = 256
 const maxRepoMDBytes = 16 << 20
 
 // mergeForm is the number of the form the merge writes, an input of every root: a change of it builds each root once more, so that no
-// stored primary names a path the handler does not take. Form 2 names a member by its tag.
+// stored primary names a path the handler does not take; a change of the bounds the members share needs one too, or a root refused under
+// the old ones stays so. Form 2 names a member by its tag.
 const mergeForm = "form:2"
 
 // DefaultVirtualInterval is rpm.virtual_index_interval's default, used when Indexer.VirtualInterval is zero.
@@ -66,7 +67,12 @@ const (
 // memberError is a root's build that a member failed: the previous generation stays (Q-DEB-21's rule).
 type memberError struct {
 	reason, member string
-	err            error
+	// detail is what the root's state says behind the reason; "" says the reason alone.
+	detail string
+	// refused is the fingerprint of the inputs the merge refused (rpm_roots.refused_inputs), which an automatic build merges no second time;
+	// "" for a fault that can pass while the inputs stay.
+	refused string
+	err     error
 }
 
 func (e *memberError) Error() string { return e.reason + ": " + e.member + ": " + e.err.Error() }
@@ -182,7 +188,7 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 	}
 	vb := &virtualBuild{
 		x: x, vr: vr, published: published, members: members[repo.ref.ID], allowed: map[string]map[string]bool{}, ups: map[int64]discover.Upstream{},
-		lim:  repodata.DefaultLimits(),
+		lim:  x.limits(),
 		base: mergeForm + "|" + vr.Fingerprint + "|claims:" + claims,
 	}
 	room := indexjob.NewRoom(x.Log, x.sleep)
@@ -198,12 +204,17 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 			continue
 		}
 		x.log().Error("the build of a root of a virtual repository failed", "repository", repo.name, "root", d.Root, "error", err)
-		if ferr := x.Store.failRoot(ctx, repo.ref.ID, d.Root, indexjob.FailedSeq(d.ChangeSeq, d.BuiltSeq), reasonOf(err)); ferr != nil {
+		var me *memberError
+		refused := ""
+		if errors.As(err, &me) {
+			refused = me.refused
+		}
+		if ferr := x.Store.failRoot(ctx, repo.ref.ID, d.Root, indexjob.FailedSeq(d.ChangeSeq, d.BuiltSeq), reasonOf(err), refused); ferr != nil {
 			err = errors.Join(err, ferr)
 		}
-		var me *memberError
-		if !errors.As(err, &me) || me.reason == ReasonMemberUnavailable {
-			// A member whose metadata do not read or are withheld is a state its next build fixes; an upstream that could not be asked is retried.
+		if me == nil || me.reason == ReasonMemberUnavailable {
+			// A member whose metadata do not read or are withheld, and members too large together, are a state a member's next build or a
+			// setting changes; an upstream that could not be asked is retried.
 			first = cmpOr(first, err)
 		}
 	}
@@ -256,7 +267,8 @@ type virtualBuild struct {
 	// allowed caches the members that may serve a name (VirtualRepos.Allowed); ups the remote members' background upstreams.
 	allowed map[string]map[string]bool
 	ups     map[int64]discover.Upstream
-	// lim bounds the reads of the members' files; the packages of a root's members share lim.KeptBytes (Q-RPM-209).
+	// lim bounds the reads of the members' files and, for the members of a root together, the packages the merge takes (lim.KeptBytes) and
+	// each merged list (lim.MergedBytes; Q-RPM-209, Q-RPM-114530).
 	lim repodata.Limits
 }
 
@@ -299,7 +311,8 @@ func (u *unreadEntries) log(l *slog.Logger, repository, root string) {
 }
 
 // root builds one root: it reads the members' repomd.xml, and merges, signs and publishes them when they or the configuration changed
-// since the root's last generation; otherwise it records the check. The inputs are compared with the keys of its start; the keys are opened
+// since the root's last generation; otherwise it records the check, also of a root whose members are too large together and have not changed
+// since (Q-RPM-114530). The inputs are compared with the keys of its start; the keys are opened
 // once the members are merged, as a local build does (buildRoot): a key withdrawn meanwhile signs nothing (errNoSigningKey), and the record
 // names the keys that signed.
 func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRootsRow, full bool) (string, error) {
@@ -320,6 +333,9 @@ func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRoot
 	if in.hold.Token == "" && inputsUnchanged(in.row, fp, full) {
 		return indexbuild.OutcomeUnchanged, x.Store.recordInputs(ctx, nil, repo.ref.ID, d.Root, fp)
 	}
+	if in.hold.Token == "" && stillRefused(in.row, fp, full) {
+		return indexbuild.OutcomeUnchanged, x.Store.recordCheck(ctx, repo.ref.ID, d.Root)
+	}
 	readSeq := in.row.ChangeSeq
 	if readSeq <= in.row.BuiltSeq {
 		if readSeq, err = x.Store.markRoot(ctx, repo.ref.ID, d.Root); err != nil {
@@ -334,6 +350,10 @@ func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRoot
 	defer spools.Close()
 	merged, attached, err := vb.merge(ctx, d.Root, inputs, spools)
 	if err != nil {
+		var me *memberError
+		if errors.As(err, &me) && me.reason == ReasonMembersTooLarge {
+			me.refused = fp
+		}
 		return indexbuild.OutcomeFailed, err
 	}
 	keys, date, err := x.signersAndDate(ctx, repo.ref.ID, in)
@@ -351,6 +371,12 @@ func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRoot
 // R-REPO-016) merges and publishes again whatever its inputs are.
 func inputsUnchanged(row q.RpmRootRow, inputs string, full bool) bool {
 	return !full && row.Generation > 0 && row.State != indexjob.StateFailed && mergedFingerprint(row.Inputs) == mergedFingerprint(inputs) && row.ChangeSeq <= row.BuiltSeq
+}
+
+// stillRefused reports whether the merge of a virtual root was refused for the size of its members together and would be again: what it
+// would read is what it read then (Q-RPM-114530). A full build merges whatever its inputs are.
+func stillRefused(row q.RpmRootRow, inputs string, full bool) bool {
+	return !full && row.State == indexjob.StateFailed && row.RefusedInputs != "" && mergedFingerprint(row.RefusedInputs) == mergedFingerprint(inputs)
 }
 
 // inputsPart is the length of each half of rpm_roots.inputs (Q-RPM-204): 128 bits of the fingerprint of what the merge read, in hexadecimal,
@@ -603,10 +629,6 @@ func (vb *virtualBuild) lists(
 		if err := merged[k].Flush(); err != nil {
 			return out, nil, err
 		}
-		if merged[k].Bytes > vb.lim.MergedBytes() {
-			return out, nil, vb.together(fmt.Errorf("the %s of the members of %s together holds more than %d bytes, the most Quader merges",
-				repodata.Kind(k).Type(), rootName(root), vb.lim.MergedBytes()))
-		}
 	}
 	if files[repodata.Primary], err = stagedPrimary(ctx, spools, staged, choice.Count()); err != nil {
 		return out, nil, err
@@ -636,10 +658,12 @@ func stagedPrimary(ctx context.Context, spools *indexjob.Spools, staged *indexjo
 	return f, frames.Close()
 }
 
-// primary chooses the packages of the merge and writes their entries of primary to out.
+// primary chooses the packages of the merge and writes their entries of primary to out. What counts against the bounds the members share is
+// what the merge takes, as the merged list names it; the members after the one that passes a bound are not read (Q-RPM-114530).
 func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []memberInput, unread *unreadEntries, out *repodata.Chunker) (*repodata.Merge, error) {
 	choice := repodata.NewMerge(nil)
-	var kept int64
+	rows := &folderSize{what: repodata.ExcessRows, limit: vb.lim.KeptBytes}
+	list := &folderSize{what: repodata.Primary.Type(), limit: vb.lim.MergedBytes()}
 	for _, in := range inputs {
 		lists := in.md.Lists(repodata.Primary)
 		if len(lists) == 0 {
@@ -653,11 +677,11 @@ func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []membe
 		if !in.local() {
 			left = func(_ []string, why error) { unread.add(in.m.Name, repodata.Primary.Type(), why) }
 		}
+		rows.member(in.m.Name)
+		list.member(in.m.Name)
+		before := out.Bytes
 		var own error // a fault of the build's, not of the member's file
 		_, err = repodata.ReadPrimary(r, vb.lim, left, func(p repodata.PackageRow) error {
-			if kept += p.KeptBytes(); kept > vb.lim.KeptBytes {
-				return nil // nothing more is kept; the read goes on, so that a member that passes the bound by itself is named
-			}
 			if unread.dropped[entryOf{in.index, p.Checksum}] {
 				return nil
 			}
@@ -666,10 +690,16 @@ func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []membe
 				own = err
 				return err
 			}
-			if !keep || !choice.Take(in.index, repodata.Candidate{Name: p.Name, Arch: p.Arch, EVR: p.EVR, PkgID: p.Checksum}) {
+			c := repodata.Candidate{Name: p.Name, Arch: p.Arch, EVR: p.EVR, PkgID: p.Checksum}
+			if !keep || !choice.Offers(c) {
 				return nil
 			}
-			own = out.Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+membertag.Of(in.m.ID)+"/"+p.Location))
+			p.Location = "members/" + membertag.Of(in.m.ID) + "/" + p.Location
+			if rows.add(p.KeptBytes()); rows.past() {
+				return nil // nothing more is kept; the read goes on, so that the refusal says what this member adds
+			}
+			choice.Take(in.index, c)
+			own = out.Add(repodata.Relocate(p.Raw, p.LocationSpan, p.Location))
 			return own
 		})
 		workmem.Last(ctx).Release() // the file is merged; what follows holds none of it
@@ -679,9 +709,11 @@ func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []membe
 		if err != nil {
 			return nil, readFault(ctx, in.m, err)
 		}
-		if kept > vb.lim.KeptBytes {
-			return nil, vb.together(fmt.Errorf("the packages the members of %s list together hold more than %d bytes, the most Quader merges; %s passed it",
-				rootName(root), vb.lim.KeptBytes, in.m.Name))
+		if rows.past() {
+			return nil, vb.tooLarge(root, rows)
+		}
+		if list.add(out.Bytes - before); list.past() {
+			return nil, vb.tooLarge(root, list)
 		}
 	}
 	return choice, nil
@@ -689,11 +721,13 @@ func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []membe
 
 // follow copies the filelists or other entries of the packages primary chose, by pkgid (Q-RPM-25): a member whose file lacks one of its
 // chosen packages fails the root. Where the file has at least as many entries that do not read, those are the packages it lacks: they go
-// into unread.dropped, and lacks is the fault to report should the next merge lack one too.
+// into unread.dropped, and lacks is the fault to report should the next merge lack one too. The members after the one that passes the
+// bound of a merged list are not read.
 func (vb *virtualBuild) follow(
 	ctx context.Context, root string, inputs []memberInput, choice *repodata.Merge, k repodata.Kind, unread *unreadEntries, out *repodata.Chunker,
 ) (lacks, err error) {
 	seen, explained := map[string]bool{}, 0
+	list := &folderSize{what: k.Type(), limit: vb.lim.MergedBytes()}
 	for _, in := range inputs {
 		lists := in.md.Lists(k)
 		if len(lists) == 0 {
@@ -713,6 +747,8 @@ func (vb *virtualBuild) follow(
 				}
 			}
 		}
+		list.member(in.m.Name)
+		before := out.Bytes
 		var own error // a fault of the build's, not of the member's file
 		_, err = repodata.ReadPackageIDs(r, k, vb.lim, left, func(id string, raw []byte) error {
 			if choice.Chosen(in.index, id) && !seen[id] {
@@ -727,6 +763,9 @@ func (vb *virtualBuild) follow(
 		}
 		if err != nil {
 			return nil, readFault(ctx, in.m, err)
+		}
+		if list.add(out.Bytes - before); list.past() {
+			return nil, vb.tooLarge(root, list)
 		}
 		if missing := choice.Missing(in.index, seen); len(missing) <= n {
 			explained += len(missing)

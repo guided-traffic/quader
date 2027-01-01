@@ -135,6 +135,13 @@ func (s *Store) recordInputs(ctx context.Context, tx meta.Tx, repoID int64, root
 	})
 }
 
+// recordCheck records that a build looked at a virtual repository's root and left its state.
+func (s *Store) recordCheck(ctx context.Context, repoID int64, root string) error {
+	return s.run(ctx, nil, func(qs *q.Queries) error {
+		return qs.RpmRecordCheck(ctx, q.RpmRecordCheckParams{RepoID: repoID, Root: root})
+	})
+}
+
 // memberGenerations are, per virtual repository and root, the digest of the generations its local members publish (RpmMemberGenerations);
 // virtual 0 asks for every virtual repository. A root no local member publishes has none.
 func memberGenerations(ctx context.Context, qs *q.Queries, virtual int64) (map[int64]map[string]string, error) {

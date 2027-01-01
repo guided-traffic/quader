@@ -38,20 +38,23 @@ func NewMerge(claimedBy func(name string) (int, bool)) *Merge {
 	return &Merge{claimedBy: claimedBy, nevras: map[nevra]bool{}, ids: map[string]int{}}
 }
 
+// Offers reports whether c would be taken: no member offered its <NEVRA> or its file (its pkgid) before.
+func (m *Merge) Offers(c Candidate) bool {
+	_, dup := m.ids[c.PkgID]
+	return !dup && !m.nevras[nevraOf(c)]
+}
+
+func nevraOf(c Candidate) nevra {
+	return nevra{c.Name, strings.TrimLeft(c.EVR.Epoch, "0"), c.EVR.Version, c.EVR.Release, c.Arch}
+}
+
 // Take reports whether member's package c is in the merged root: a name a member claims comes from that member alone, a <NEVRA>
 // from the first member that has it, and a file (its pkgid) once.
 func (m *Merge) Take(member int, c Candidate) bool {
-	if owner, claimed := m.claimedBy(c.Name); claimed && owner != member {
+	if owner, claimed := m.claimedBy(c.Name); claimed && owner != member || !m.Offers(c) {
 		return false
 	}
-	k := nevra{c.Name, strings.TrimLeft(c.EVR.Epoch, "0"), c.EVR.Version, c.EVR.Release, c.Arch}
-	if m.nevras[k] {
-		return false
-	}
-	if _, dup := m.ids[c.PkgID]; dup {
-		return false
-	}
-	m.nevras[k] = true
+	m.nevras[nevraOf(c)] = true
 	m.ids[c.PkgID] = member
 	return true
 }

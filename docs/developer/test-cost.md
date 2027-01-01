@@ -15962,3 +15962,16 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Integration, `rpmvirtual` | one subtest: a rule written and removed, two merges | about 2 s | the stub's packages | the area's shard as much |
 
 With 25 formats the same: a format whose virtual index a job builds has its state from the same function.
+
+## 1079. What the size of a virtual RPM folder adds (SRF-VIRTSHARED-1, 2027-01-01)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/rpm` | four tests: a package two members hold, the members named, the reason's length, the same inputs merged once; the bounds lowered | 0.02 s | up to four members of three packages, 1 KB each | none measurable |
+| Unit, `web` | the sentence of the reason | under 0.01 s | literals | none measurable |
+| Integration, `postgres` | `TestR_RPM_021_ARefusedFolderIsCheckedUntilAMemberChanges`: three builds over one clone | 0.5 s | six packages, 2 KB | the area's shard as much |
+| Render, `repository-settings-rpm-virtual-index` | a folder whose members are too large together | 3 s | literals | none: renders run at a landing |
+
+With 25 formats the same: the merge and its bounds are RPM's.

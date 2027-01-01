@@ -80,6 +80,20 @@ describe('Repository index state panel', () => {
     expect(behindBy(unit('s', { changeSeq: 5, publishedSeq: 9, state: 'current' }))).toBe(0);
   });
 
+  it('R-UI-291 R-RPM-021 a folder whose members are too large together names them with what each adds and says what helps', () => {
+    const sentence = (reason: string) => failureReasonText(reason).replaceAll('\u00a0', ' ');
+    expect(sentence('members_too_large: rows 268435456, team-a 125829120, shared/team-b 94371840, +3')).toBe(
+      'The members of this folder list more together than one folder holds (package entries of 256.0 MiB). Largest first: team-a 120.0 MiB, shared/team-b 90.0 MiB, 3 more. Take a member out of this repository, give the members different folders, or delete packages a member no longer needs.',
+    );
+    expect(sentence('members_too_large: filelists 4294705152, team-a 4294705153')).toContain('(4.0 GiB for one list of the index). Largest first: team-a 4.0 GiB. Take');
+    // The code alone, as a caller who does not read the configuration gets it, and details that read otherwise.
+    const unnamed = failureReasonText('members_too_large');
+    expect(unnamed).toContain('list more together than one folder holds. Take a member out');
+    for (const detail of ['rows', 'rows 1, team-a', 'rows 1, +2', 'team-a 5 MiB']) {
+      expect(failureReasonText(`members_too_large: ${detail}`)).toBe(`${unnamed} (${detail})`);
+    }
+  });
+
   it('R-UI-291 R-REPO-081 a build without temporary room says whether waiting or the operator helps', () => {
     expect(failureReasonText('spool_busy')).toContain('rebuild the index when fewer uploads run');
     expect(failureReasonText('spool_busy')).toContain('give it more (storage.spool.max_bytes and the volume behind it)');

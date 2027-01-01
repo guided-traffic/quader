@@ -38,11 +38,11 @@ func TestR_RPM_009_TheBoundsOfARootAreTheReaders(t *testing.T) {
 		more repodata.RootSums
 		want repodata.Excess
 	}{
-		// Two packages: a line feed each, and in primary the 25 bytes of a member path.
+		// Two packages: a line feed each, and in primary and the rows the 25 bytes of a member path.
 		{"primary", repodata.RootSums{Packages: 2, Entries: [3]int64{948, 0, 0}}, repodata.RootSums{Entries: [3]int64{1, 0, 0}}, repodata.Excess{List: "primary", Has: 1001, Limit: 1000}},
 		{"filelists", repodata.RootSums{Packages: 2, Entries: [3]int64{0, 998, 0}}, repodata.RootSums{Entries: [3]int64{0, 1, 0}}, repodata.Excess{List: "filelists", Has: 1001, Limit: 1000}},
 		{"other", repodata.RootSums{Packages: 2, Entries: [3]int64{0, 0, 998}}, repodata.RootSums{Entries: [3]int64{0, 0, 1}}, repodata.Excess{List: "other", Has: 1001, Limit: 1000}},
-		{"the rows", repodata.RootSums{Packages: 2, Kept: 500}, repodata.RootSums{Kept: 1}, repodata.Excess{List: repodata.ExcessRows, Has: 501, Limit: 500}},
+		{"the rows", repodata.RootSums{Packages: 2, Kept: 450}, repodata.RootSums{Kept: 1}, repodata.Excess{List: repodata.ExcessRows, Has: 501, Limit: 500}},
 		{"the stored primary", repodata.RootSums{Frames: [3]int64{300, 0, 0}}, repodata.RootSums{Frames: [3]int64{1, 0, 0}}, repodata.Excess{List: "primary", Stored: true, Has: 301, Limit: 300}},
 		{"the stored filelists", repodata.RootSums{Frames: [3]int64{0, 300, 0}}, repodata.RootSums{Frames: [3]int64{0, 1, 0}}, repodata.Excess{List: "filelists", Stored: true, Has: 301, Limit: 300}},
 		{"the stored other", repodata.RootSums{Frames: [3]int64{0, 0, 300}}, repodata.RootSums{Frames: [3]int64{0, 0, 1}}, repodata.Excess{List: "other", Stored: true, Has: 301, Limit: 300}},
@@ -140,7 +140,9 @@ func merged(t *testing.T, lim repodata.Limits, roots ...[]repodata.Entries) erro
 		}
 		if _, err := repodata.ReadPrimary(strings.NewReader(files[repodata.Primary].String()), lim, nil, func(p repodata.PackageRow) error {
 			read.Kept += p.KeptBytes()
-			return lists[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+membertag.Of(2)+"/"+p.Location))
+			p.Location = "members/" + membertag.Of(2) + "/" + p.Location
+			kept += p.KeptBytes()
+			return lists[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, p.Location))
 		}); err != nil {
 			return err
 		}
@@ -154,7 +156,6 @@ func merged(t *testing.T, lim repodata.Limits, roots ...[]repodata.Entries) erro
 		if sums != read {
 			t.Errorf("Render counts %+v, a reader %+v", sums, read)
 		}
-		kept += read.Kept
 	}
 	if kept > lim.KeptBytes {
 		return fmt.Errorf("the rows keep %d bytes, more than %d", kept, lim.KeptBytes)

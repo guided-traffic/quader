@@ -195,10 +195,11 @@ func (s *Store) WaitRoot(ctx context.Context, repoID int64, root string, seq int
 		indexjob.BuildDue(s.o.DB, repoID), seq, maxWait)
 }
 
-// failRoot records a failed build of a root: its published generation stays, its state says why (R-REPO-081).
-func (s *Store) failRoot(ctx context.Context, repoID int64, root string, readSeq int64, reason string) error {
+// failRoot records a failed build of a root: its published generation stays, its state says why (R-REPO-081). refused is the fingerprint of
+// the inputs a virtual root's merge refused, "" for any other failure.
+func (s *Store) failRoot(ctx context.Context, repoID int64, root string, readSeq int64, reason, refused string) error {
 	return s.runTx(ctx, nil, func(tx meta.Tx, qs *q.Queries) error {
-		if err := qs.RpmFailRoot(ctx, q.RpmFailRootParams{Reason: reason, RepoID: repoID, Root: root, ReadSeq: readSeq}); err != nil {
+		if err := qs.RpmFailRoot(ctx, q.RpmFailRootParams{Reason: reason, RefusedInputs: refused, RepoID: repoID, Root: root, ReadSeq: readSeq}); err != nil {
 			return err
 		}
 		return indexjob.Failed(ctx, tx, repoID, root, reason)

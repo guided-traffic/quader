@@ -841,6 +841,43 @@ export async function* rpmRemoteIndex(page: Page): AsyncGenerator<string> {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
+/**
+ * The Indexes of a virtual RPM repository of which a folder's members are too large together (Q-RPM-114530), answered in the browser: the
+ * state keeps the last generation and names the bound and what the largest members add.
+ */
+export async function* rpmVirtualIndex(page: Page): AsyncGenerator<string> {
+  const unit = (folder: string, more: Partial<Schema<'IndexUnit'>>): Schema<'IndexUnit'> => ({
+    unit: folder,
+    changeSeq: 42,
+    publishedSeq: 42,
+    generation: 17,
+    publishedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    state: 'current',
+    reason: null,
+    signedBy: [vendorKey.fingerprint],
+    ...more,
+  });
+  await page.route(`**/api/v1/projects/*/repositories/${rpmRepos.virtual}/index`, (route) =>
+    answer<'IndexState'>(route, {
+      units: [
+        unit('10/BaseOS/x86_64/os', {}),
+        unit('el10/x86_64', {
+          changeSeq: 43,
+          state: 'failed',
+          reason: 'members_too_large: rows 268435456, rpm-nightly-builds 127926272, rpm-debuginfo 96468992, platform/rpm-archive 58720256, +2',
+        }),
+      ],
+    }),
+  );
+  await page.reload();
+  const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: ui('repo.settings.index-state', locale) });
+  await toggle.click();
+  await expect(page.locator('[data-testid="index-state-reason"]')).toContainText('rpm-nightly-builds 122');
+  await settled(page);
+  yield 'index';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
 /** The page's animations have ended. */
 async function settled(page: Page): Promise<void> {
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));

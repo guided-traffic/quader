@@ -13,7 +13,7 @@ import (
 // passed its bound, both numbers, whose limit it is and what helps, for each bound; a root at its bounds is taken. Microseconds.
 func TestR_RPM_009_AFullFolderSaysWhatHelps(t *testing.T) {
 	l := repodata.DefaultLimits().Root()
-	at := repodata.RootSums{Packages: 1, Kept: l.KeptBytes, Frames: [3]int64{l.FileBytes, l.FileBytes, l.FileBytes}}
+	at := repodata.RootSums{Packages: 1, Kept: l.KeptBytes - int64(repodata.MemberPathBytes), Frames: [3]int64{l.FileBytes, l.FileBytes, l.FileBytes}}
 	at.Entries = [3]int64{l.ListBytes - int64(repodata.MemberPathBytes) - 1, l.ListBytes - 1, l.ListBytes - 1}
 	if err := full("el10/x86_64", at); err != nil {
 		t.Fatalf("a root at its bounds: %v", err)

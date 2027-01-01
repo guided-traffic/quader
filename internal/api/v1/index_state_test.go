@@ -195,7 +195,7 @@ func (f failedIndex) State(context.Context, int64) ([]IndexUnitState, error) {
 // member behind its code to a caller who reads the configuration, as the member list does, and is the code alone to another; a local
 // repository's reason is whole for every caller. Unit, microseconds, no data.
 func TestR_API_090_TheMemberOfAFailedBuildIsNamedToReadersOfTheConfiguration(t *testing.T) {
-	codes := []string{"member_unverified", "member_expired", "member_rollback", "member_unavailable", "member_withheld", "member_invalid"}
+	codes := []string{"member_unverified", "member_expired", "member_rollback", "member_unavailable", "member_withheld", "member_invalid", "members_too_large"}
 	named := make([]string, len(codes))
 	for i, c := range codes {
 		named[i] = c + ": other/private"

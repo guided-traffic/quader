@@ -49,7 +49,8 @@ SELECT root, change_seq, built_seq, generation,
 SELECT root, change_seq, built_seq, generation, state,
        COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_us,
        COALESCE((extract(epoch FROM dirty_since) * 1000000)::bigint, 0)::bigint AS dirty_us,
-       COALESCE((extract(epoch FROM retired_at) * 1000000)::bigint, 0)::bigint AS retired_us, inputs
+       COALESCE((extract(epoch FROM retired_at) * 1000000)::bigint, 0)::bigint AS retired_us, inputs,
+       COALESCE(refused_inputs, '')::text AS refused_inputs
   FROM rpm_roots
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
 
@@ -94,7 +95,7 @@ SELECT generation, files, COALESCE((extract(epoch FROM superseded_at) * 1000000)
 -- again. A root back at the folder depth is no longer retired.
 UPDATE rpm_roots
    SET built_seq = sqlc.arg(read_seq)::bigint, generation = generation + 1, published_at = to_timestamp(sqlc.arg(published_unix)::bigint),
-       state = 'current', reason = NULL, signed_by = sqlc.arg(signed_by)::text[], retired_at = NULL,
+       state = 'current', reason = NULL, signed_by = sqlc.arg(signed_by)::text[], retired_at = NULL, refused_inputs = NULL,
        dirty_since = CASE WHEN change_seq > sqlc.arg(read_seq)::bigint THEN now() ELSE NULL END
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND generation = sqlc.arg(prev_generation)::bigint
    AND (built_seq < sqlc.arg(read_seq)::bigint OR (sqlc.arg(rebuild)::boolean AND built_seq = sqlc.arg(read_seq)::bigint));
@@ -115,15 +116,19 @@ DELETE FROM rpm_root_generations
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND generation = ANY(sqlc.arg(generations)::bigint[]);
 
 -- name: RpmFailRoot :exec
--- A failed build keeps the root's published generation and says why (R-REPO-081).
-UPDATE rpm_roots SET state = 'failed', reason = left(sqlc.arg(reason)::text, 256)
+-- A failed build keeps the root's published generation and says why (R-REPO-081). refused_inputs, '' for none, names the inputs of a
+-- virtual root's merge that the next automatic build refuses again (Q-RPM-114530): the failure is then a check of the root, too.
+UPDATE rpm_roots
+   SET state = 'failed', reason = left(sqlc.arg(reason)::text, 256), refused_inputs = NULLIF(sqlc.arg(refused_inputs)::text, ''),
+       checked_at = CASE WHEN sqlc.arg(refused_inputs)::text = '' THEN checked_at ELSE now() END
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND built_seq < sqlc.arg(read_seq)::bigint;
 
 -- name: RpmRetireRoot :execrows
 -- Marks a root that left the folder depth (Q-RPM-46), unless a change arrived after the build read it: from now on its files stay for
 -- rpm.metadata_keep, and nothing is built for it.
 UPDATE rpm_roots
-   SET retired_at = COALESCE(retired_at, now()), built_seq = change_seq, state = 'current', reason = NULL, dirty_since = NULL
+   SET retired_at = COALESCE(retired_at, now()), built_seq = change_seq, state = 'current', reason = NULL, dirty_since = NULL,
+       refused_inputs = NULL
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND change_seq <= sqlc.arg(read_seq)::bigint;
 
 -- name: RpmDropRoot :execrows

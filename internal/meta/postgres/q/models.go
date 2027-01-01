@@ -2887,6 +2887,7 @@ type RpmRoot struct {
 	PrimaryFrameBytes   int64
 	FilelistsFrameBytes int64
 	OtherFrameBytes     int64
+	RefusedInputs       pgtype.Text
 }
 
 type RpmRootFile struct {

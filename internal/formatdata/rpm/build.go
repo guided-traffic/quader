@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/indexbuild"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -59,6 +60,15 @@ type Indexer struct {
 	// VirtualInterval is rpm.virtual_index_interval: the least time between two builds of a virtual repository by the periodic task;
 	// 0 is DefaultVirtualInterval.
 	VirtualInterval time.Duration
+	// Limits bounds what the build of a virtual repository reads and merges; the zero value is repodata.DefaultLimits. A test lowers it.
+	Limits repodata.Limits
+}
+
+func (x *Indexer) limits() repodata.Limits {
+	if x.Limits == (repodata.Limits{}) {
+		return repodata.DefaultLimits()
+	}
+	return x.Limits
 }
 
 // buildRepo is the repository of a build.
@@ -268,7 +278,7 @@ func (x *Indexer) buildRoots(ctx context.Context, repo buildRepo, roots []q.RpmD
 		if failedSeq == 0 {
 			failedSeq = indexjob.FailedSeq(d.ChangeSeq, d.BuiltSeq)
 		}
-		if ferr := x.Store.failRoot(ctx, repo.ref.ID, d.Root, failedSeq, reasonOf(err)); ferr != nil {
+		if ferr := x.Store.failRoot(ctx, repo.ref.ID, d.Root, failedSeq, reasonOf(err), ""); ferr != nil {
 			err = errors.Join(err, ferr)
 		}
 		first = cmpOr(first, err)
@@ -307,7 +317,7 @@ func (x *Indexer) failRoots(ctx context.Context, repo buildRepo, roots []q.RpmDu
 	}
 	reason := reasonOf(err)
 	for _, d := range roots {
-		err = errors.Join(err, x.Store.failRoot(ctx, repo.ref.ID, d.Root, indexjob.FailedSeq(d.ChangeSeq, d.BuiltSeq), reason))
+		err = errors.Join(err, x.Store.failRoot(ctx, repo.ref.ID, d.Root, indexjob.FailedSeq(d.ChangeSeq, d.BuiltSeq), reason, ""))
 	}
 	return err
 }
@@ -315,7 +325,7 @@ func (x *Indexer) failRoots(ctx context.Context, repo buildRepo, roots []q.RpmDu
 // withoutKey fails roots with no_signing_key, which a key change fixes by enqueueing a build again (R-RPM-006).
 func (x *Indexer) withoutKey(ctx context.Context, repo buildRepo, roots []q.RpmDueRootsRow) error {
 	for _, d := range roots {
-		if err := x.Store.failRoot(ctx, repo.ref.ID, d.Root, indexjob.FailedSeq(d.ChangeSeq, d.BuiltSeq), reasonOf(errNoSigningKey)); err != nil {
+		if err := x.Store.failRoot(ctx, repo.ref.ID, d.Root, indexjob.FailedSeq(d.ChangeSeq, d.BuiltSeq), reasonOf(errNoSigningKey), ""); err != nil {
 			return err
 		}
 	}
@@ -329,6 +339,9 @@ var errNoSigningKey = errors.New("rpm: the repository has no primary signing key
 func reasonOf(err error) string {
 	var me *memberError
 	if errors.As(err, &me) {
+		if me.detail != "" {
+			return me.reason + ": " + me.detail
+		}
 		return me.reason
 	}
 	if errors.Is(err, errNoSigningKey) {
