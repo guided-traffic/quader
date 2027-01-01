@@ -226,6 +226,10 @@ func (s *ownershipSeam) CheckRemoval(context.Context, meta.Tx, files.Removal) er
 	return nil
 }
 
+func (s *ownershipSeam) CheckRestore(context.Context, meta.Tx, files.Removal) (items.CheckedOwners, error) {
+	return items.CheckedOwners{}, nil
+}
+
 // TestR_STOR_018_EveryBatchOfTheDeleteJobAsksTheFormatAndDecidesItsFolders: the job asks the format about the files of every batch
 // in the batch's transaction (R-AUTHZ-018, Q-STOR-190) and decides its folders before removing them; a refusal of either ends the
 // job at its first attempt, and what the earlier batches removed stays removed.

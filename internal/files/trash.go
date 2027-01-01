@@ -284,7 +284,7 @@ type TrashOutcome struct {
 // RestoreTrash implements the restore of R-STOR-023: the selection is cut into units, every path is decided (`deploy` and `delete`; a
 // refusal answers 403 and changes nothing), each repository's include and exclude patterns and quota admit its units, a unit that gives
 // its repository a package name's first version again passes the shadowing check, and the item store restores the units in one
-// transaction, each whole or skipped with a code. Above storage.delete.max_sync_items files, and on a replica that contacts no upstream
+// transaction, each whole or skipped with a code, one of a package that has other owners among them (R-AUTHZ-018). Above storage.delete.max_sync_items files, and on a replica that contacts no upstream
 // where the check has to ask one (Q-ARCH-33160), it queues the job `trash-restore` (202), which decides every batch again.
 func (s *Service) RestoreTrash(ctx context.Context, c Caller, req TrashRestoreRequest) (TrashOutcome, error) {
 	store, err := s.trashStore()
@@ -485,10 +485,20 @@ func (s *Service) runRestore(ctx context.Context, c Caller, store TrashStore, re
 	if len(allowed) == 0 {
 		return res, nil
 	}
-	out, err := store.Restore(ctx, items.RestoreSpec{
+	spec := items.RestoreSpec{
 		Units: allowed, Overwrite: req.Overwrite, Shadow: checked.shadow, Claims: checked.claims, Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
 		Job: job, Extra: hold,
-	})
+	}
+	if s.formats != nil {
+		asked, err := s.trashRemovals(ctx, c, allowed)
+		if err != nil {
+			return items.RestoreResult{}, err
+		}
+		spec.Owners = func(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths []string) (items.CheckedOwners, error) {
+			return s.formats.CheckRestore(ctx, tx, asked(repo, paths))
+		}
+	}
+	out, err := store.Restore(ctx, spec)
 	if err != nil {
 		return items.RestoreResult{}, err
 	}
@@ -638,7 +648,8 @@ func trashSkipped(u items.TrashUnit, path, code, text string) []items.CopyMessag
 }
 
 // PurgeTrash implements the permanent removal of R-STOR-023 (DELETE /api/v1/trash-can/items): every file of the units needs `delete` or
-// `manage` on its path, and a refused one refuses the request with 403 before anything is removed. It returns the files removed.
+// `manage` on its path and its package's ownership (R-AUTHZ-018), and a refused one refuses the request with 403 before anything is
+// removed; each later transaction of the store asks for the owners again ([items.PurgeSpec.Check]). It returns the files removed.
 func (s *Service) PurgeTrash(ctx context.Context, c Caller, sel items.TrashSelection) (int, error) {
 	store, err := s.trashStore()
 	if err != nil {
@@ -651,7 +662,17 @@ func (s *Service) PurgeTrash(ctx context.Context, c Caller, sel items.TrashSelec
 	if err := s.refuseWrite(ctx); err != nil {
 		return 0, err
 	}
-	return store.PurgeTrash(ctx, items.PurgeSpec{Units: plan.Units, Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint})
+	spec := items.PurgeSpec{Units: plan.Units, Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint}
+	if s.formats != nil {
+		asked, err := s.trashRemovals(ctx, c, plan.Units)
+		if err != nil {
+			return 0, err
+		}
+		spec.Check = func(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths []string) error {
+			return s.formats.CheckRemoval(ctx, tx, asked(repo, paths))
+		}
+	}
+	return store.PurgeTrash(ctx, spec)
 }
 
 // EmptyTrash queues the job `trash-purge`, which removes every entry of every repository for good (POST /api/v1/trash-can/purge); the
@@ -738,7 +759,7 @@ func selectionTarget(sel items.TrashSelection) string {
 	}
 }
 
-// TrashJobAccess begins the decisions of one batch of the restore job for the subject it carries, on the index installed now; the
+// TrashJobAccess begins the decisions of one attempt of the restore job for the subject it carries, on the index installed now; the
 // composition root binds the entry points' (edge.Begin).
 type TrashJobAccess = CopyJobAccess
 

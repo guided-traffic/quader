@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -101,7 +102,7 @@ func TestR_STOR_019_AnActsLockPassComesBeforeItsUnitsAndSettlesAfterThem(t *test
 				{Key: "z", Repo: repo(4), Files: []TrashFile{{ID: 9, Path: "a"}}},
 			}}
 			return s.inPackageOrder(t.Context(), &hookTx{}, trashPaths(spec.Units), func() error {
-				return s.restoreUnits(t.Context(), &hookTx{}, qs, spec, &RestoreResult{}, map[int64]bool{})
+				return s.restoreUnits(t.Context(), &hookTx{}, qs, spec, nil, &RestoreResult{}, map[int64]bool{})
 			})
 		}, slices.Concat([]string{"lock 3 a", "lock 4 b,a"}, both, both[:2], []string{"settle 3", "settle 4"})},
 	} {
@@ -143,5 +144,103 @@ func TestR_STOR_019_AnActWithoutALockPassRunsItsUnits(t *testing.T) {
 	ran := false
 	if err := (&Store{hooks: NoHooks{}}).inPackageOrder(t.Context(), nil, act("r"), func() error { ran = true; return nil }); err != nil || !ran {
 		t.Errorf("hooks without a lock pass: %v, the units ran: %v", err, ran)
+	}
+}
+
+// TestR_AUTHZ_018_ARestoreAsksForThePackagesOwnersBeforeItsUnits: a restore asks once per repository, by its id, after the package rows are
+// locked and before the first unit; a unit with a refused file stays whole with the refusal's code and opens no savepoint, the others run,
+// and the rows the questions made are settled after the last one. A question that fails runs no unit. Unit tier, microseconds, no data.
+func TestR_AUTHZ_018_ARestoreAsksForThePackagesOwnersBeforeItsUnits(t *testing.T) {
+	repo := func(id int64) RepoRef { return RepoRef{ID: id, Name: qname.Repo{Project: "web", Key: "r"}} }
+	units := []TrashUnit{
+		{Key: "x", Repo: repo(4), Files: []TrashFile{{ID: 7, Path: "mine"}}},
+		{Key: "y", Repo: repo(3), Files: []TrashFile{{ID: 8, Path: "a"}, {ID: 9, Path: "theirs"}}},
+		{Key: "z", Repo: repo(4), Files: []TrashFile{{ID: 10, Path: "a"}}},
+	}
+	broken := errors.New("broken")
+	run := func(fails error) ([]string, RestoreResult, error) {
+		var log []string
+		s, qs := &Store{hooks: passHooks{log: &log}}, q.New(statementLog{&log})
+		spec := RestoreSpec{Units: units, Owners: func(_ context.Context, _ meta.Tx, r RepoRef, paths []string) (CheckedOwners, error) {
+			log = append(log, fmt.Sprintf("ask %d %s", r.ID, strings.Join(paths, ",")))
+			if r.ID != 3 {
+				return CheckedOwners{}, fails
+			}
+			return CheckedOwners{
+				Refused: map[string]*errs.Error{"theirs": errs.E(errs.Forbidden, errs.CodePackageOwnedByOtherOwner, "owned")},
+				Settle:  func(context.Context) error { log = append(log, "settle owners 3"); return nil },
+			}, nil
+		}}
+		var res RestoreResult
+		act := trashPaths(spec.Units)
+		err := s.inPackageOrder(t.Context(), &hookTx{}, act, func() error {
+			return askOwners(t.Context(), &hookTx{}, spec.Owners, act, func(refused refusedFiles) error {
+				return s.restoreUnits(t.Context(), &hookTx{}, qs, spec, refused, &res, map[int64]bool{})
+			})
+		})
+		return log, res, err
+	}
+	asked := []string{"lock 3 a,theirs", "lock 4 mine,a", "ask 3 a,theirs", "ask 4 mine,a"}
+	log, res, err := run(nil)
+	// The two units of repository 4 run into a database that holds nothing and are refused there.
+	want := slices.Concat(asked, []string{"Savepoint", "Rollback", "Savepoint", "Rollback", "settle owners 3", "settle 3", "settle 4"})
+	if err != nil || !slices.Equal(log, want) {
+		t.Errorf("%v\n got %q\nwant %q", err, log, want)
+	}
+	var owned []string
+	for _, m := range res.Messages {
+		if m.Code == errs.CodePackageOwnedByOtherOwner {
+			owned = append(owned, m.Path+": "+m.Text)
+		}
+	}
+	if want := []string{"theirs: owned", "a: Not restored: theirs of the same unit was skipped."}; !slices.Equal(owned, want) || res.Restored != 0 || res.Skipped != 4 {
+		t.Errorf("the restore says %q and %+v, want %q", owned, res, want)
+	}
+	if log, _, err := run(broken); !errors.Is(err, broken) || !slices.Equal(log, asked) {
+		t.Errorf("a question that fails: %v, %q", err, log)
+	}
+}
+
+// TestR_AUTHZ_018_APermanentRemovalAsksForAllItsFilesFirst: the first transaction of a permanent removal asks for every file of the request,
+// so that a refusal leaves all of them, and each later one again for its own, both by the repositories' ids; the first refusal ends the
+// questions. A refusal in a later transaction ends the removal, which answers it with the files the earlier ones removed. Unit tier, microseconds, no data.
+func TestR_AUTHZ_018_APermanentRemovalAsksForAllItsFilesFirst(t *testing.T) {
+	unit := func(repo int64, path string) TrashUnit {
+		return TrashUnit{Repo: RepoRef{ID: repo}, Files: []TrashFile{{Path: path}}}
+	}
+	refusal := errs.E(errs.Forbidden, errs.CodePackageOwnedByOtherOwner, "owned")
+	var asked []string
+	spec := PurgeSpec{Units: []TrashUnit{unit(4, "a"), unit(4, "b"), unit(3, "c")}, Check: func(_ context.Context, _ meta.Tx, r RepoRef, paths []string) error {
+		asked = append(asked, fmt.Sprintf("%d %s", r.ID, strings.Join(paths, ",")))
+		if slices.Contains(paths, "theirs") {
+			return refusal
+		}
+		return nil
+	}}
+	for _, c := range []struct {
+		first bool
+		want  []string
+	}{{true, []string{"3 c", "4 a,b"}}, {false, []string{"4 b"}}} {
+		asked = nil
+		if err := spec.check(t.Context(), nil, spec.act(spec.Units[1:2], c.first)); err != nil || !slices.Equal(asked, c.want) {
+			t.Errorf("first %t: %v, asked %q, want %q", c.first, err, asked, c.want)
+		}
+	}
+	spec.Units, asked = append(spec.Units, unit(3, "theirs")), nil
+	if err := spec.check(t.Context(), nil, spec.act(spec.Units[:1], true)); !errors.Is(err, refusal) || len(asked) != 1 {
+		t.Errorf("a refused package: %v after %q", err, asked)
+	}
+
+	spec.Units, asked = []TrashUnit{unit(4, "a"), unit(4, "b"), unit(3, "c")}, nil
+	always := spec.Check
+	spec.Check = func(ctx context.Context, tx meta.Tx, r RepoRef, paths []string) error {
+		if err := always(ctx, tx, r, paths); err != nil || len(asked) < 3 {
+			return err
+		}
+		return refusal
+	}
+	n, err := spec.inBatches(1, func(part []TrashUnit, act actPaths) (int, error) { return len(part), spec.check(t.Context(), nil, act) })
+	if want := []string{"3 c", "4 a,b", "4 b"}; n != 1 || !errors.Is(err, refusal) || !slices.Equal(asked, want) {
+		t.Errorf("owners that change after the first transaction: %d removed, %v after %q, want 1, the refusal and %q", n, err, asked, want)
 	}
 }

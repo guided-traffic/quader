@@ -20,6 +20,7 @@ import (
 // its version, a path below "<name>/" to the package, anything else to none.
 type packageSeam struct {
 	removals []Removal
+	restores []Removal
 	refuse   error
 }
 
@@ -74,6 +75,11 @@ func (s *packageSeam) Unexposed(context.Context, repository.Repository, Exposure
 func (s *packageSeam) CheckRemoval(_ context.Context, _ meta.Tx, rm Removal) error {
 	s.removals = append(s.removals, rm)
 	return s.refuse
+}
+
+func (s *packageSeam) CheckRestore(_ context.Context, _ meta.Tx, rm Removal) (items.CheckedOwners, error) {
+	s.restores = append(s.restores, rm)
+	return items.CheckedOwners{}, s.refuse
 }
 
 func packageService(t *testing.T, st *store, seam *packageSeam) *Service {

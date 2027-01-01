@@ -395,6 +395,24 @@ func TestR_GEMS_002_To_R_GEMS_012_R_GEMS_014_AGemSourceOfOneRepository(t *testin
 		}
 	})
 
+	t.Run("R-AUTHZ-018 a restore asks for the owners of the name in another spelling", func(t *testing.T) {
+		e := e.at(t)
+		kit := gemtest.Spec{Name: "KitPre", Version: "1.0.0"}
+		item := "/api/v1/projects/" + project + "/repositories/" + release + "/items?path=" + gemtest.Path(kit)
+		status(t, e.st.Do(e.r, http.MethodDelete, item, e.tokA, nil), http.StatusForbidden, "")
+		status(t, e.st.Do(e.r, http.MethodDelete, item, e.admin, nil), http.StatusNoContent, "")
+		op := e.st.Text(`SELECT i.trash_operation::text FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = $1 AND i.path = $2`, release, gemtest.Path(kit))
+		for _, c := range []struct{ who, token, says, state string }{
+			{"alice, who is no owner of kitpre", e.tokA, "package_owned_by_other_owner", "trashed"},
+			{"who manages the repository", e.admin, `"restored":1`, "live"},
+		} {
+			a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", c.token, map[string]any{"operationId": op})
+			if s := e.fileState(release, kit); a.Status != http.StatusOK || !strings.Contains(string(a.Body), c.says) || s != c.state {
+				t.Errorf("%s: %d %s, the file is %q, want it %q", c.who, a.Status, a.Body, s, c.state)
+			}
+		}
+	})
+
 	t.Run("a reservation of a name that is owned in another spelling", func(t *testing.T) {
 		e := e.at(t)
 		for _, c := range []struct {

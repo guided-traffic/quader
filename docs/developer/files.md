@@ -42,7 +42,7 @@ quotas are P1 (all built).
 | File | Responsibility |
 |---|---|
 | [files/files.go](../../internal/files/files.go) | `Service`, `Options`, `Caller` (`Access`, `Subject`, `Actor`, `Source`, `Recheck`), the `Access` and `Items` interfaces, `decide` and `coordinate` (with the format's package and version), `recorder` (the `Extra` that records the allowed write), `locate` and `target.resolved` |
-| [files/formats.go](../../internal/files/formats.go) | the seam to the formats: `PathClass`, `Removal`, `Formats` (`Classify`, `ServeCheck`, `RawDeploy`, `ChecksumSidecars`, `CheckRemoval`, `Unexposed`, `ImageManifest`), `Exposure` and its reader `ExposureReader`; `classify`, `classifier` (the `authz.Classifier` of a listing), `admits` (the patterns on the package for a format whose patterns match names), `Classified` (the coordinate of the items operations' shared step) |
+| [files/formats.go](../../internal/files/formats.go) | the seam to the formats: `PathClass`, `Removal`, `Formats` (`Classify`, `ServeCheck`, `RawDeploy`, `ChecksumSidecars`, `CheckRemoval`, `CheckRestore`, `Unexposed`, `ImageManifest`), `Exposure` and its reader `ExposureReader`; `classify`, `classifier` (the `authz.Classifier` of a listing), `admits` (the patterns on the package for a format whose patterns match names), `Classified` (the coordinate of the items operations' shared step) |
 | [files/deploy.go](../../internal/files/deploy.go) | `Deploy`: the coarse check, a virtual repository's deploy target (`locateWrite`, `writtenTo`), admission, spool, the fine check (`overwrite`), the commit through `items.Store.Commit`, folder creation |
 | [files/deploy_checksum.go](../../internal/files/deploy_checksum.go), [items/referrers.go](../../internal/items/referrers.go) | the deploy by checksum (R-STOR-008): `ChecksumMode` (`checksumMode` of [rawfiles/handler.go](../../internal/api/rawfiles/handler.go) reads it), `checkExplicit`, `deployLinked` (the plain deploy's limit, quota and fine check, then the decision on the source as a download's, then `items.Store.CommitLinked`, then the download of the source, Q-STOR-36060), `linkable` (the first referrer the caller may list, read as an artifact and download now, Q-STOR-783); the store's `Referrers` (query `ChecksumReferrers`) |
 | [files/download.go](../../internal/files/download.go) | `Stat` (PostgreSQL only): `ownItem`, or for a virtual repository's file `throughMembers`, which runs `resolve` (the checks) on each item of `servingItems` until one serves or `memberWalk` ends the walk (Q-STOR-795, Q-STOR-21500); `serveOf` (the gates of the holder and of the addressed repository), `Open`, `Served`; `Folder`, whether a path the format's route did not serve is a folder of a virtual repository the caller may list (the raw handler's `301`, R-GENERIC-029) |
@@ -67,7 +67,7 @@ quotas are P1 (all built).
 | [httpserver/content.go](../../internal/httpserver/content.go) | `ContentWriter`, `ContentWriterFor`: the content headers of R-ARCH-007, `same-origin` for a request the session cookie authenticated (Q-ARCH-86) |
 | [httpserver/router.go](../../internal/httpserver/router.go) | `Router.HandleUncleaned`: paths `ServeMux` would redirect reach the handler; `Router.HideMethods`: the fallback's 404 instead of a 405 for a caller a route hides itself from |
 | [api/v1/items_api.go](../../internal/api/v1/items_api.go) | `GetItem`, `DeleteItem` (strict for every caller without `content:bypass`, Q-AUTHZ-162), `ListChildren`, `GetItemStats`; `filesCaller`, `filesAccess` |
-| [formathost/hooks.go](../../internal/formathost/hooks.go) | `FilesSeam`, the `Formats` of the composition root: `Classify` over the registry, `ServeCheck`, `RawDeploy` (`/files/` deploys only into a format whose protocol is `/files/`, Q-ARCH-223), `CheckRemoval` (the ownership of the packages a delete removes, Q-AUTHZ-161), `Unexposed` (a format's `PathExposer`, OCI's and RPM's, Q-EP-119; for any other format `hiddenPaths`, the files whose path names no version, Q-EP-78360) |
+| [formathost/hooks.go](../../internal/formathost/hooks.go) | `FilesSeam`, the `Formats` of the composition root: `Classify` over the registry, `ServeCheck`, `RawDeploy` (`/files/` deploys only into a format whose protocol is `/files/`, Q-ARCH-223), `CheckRemoval` and `CheckRestore` (the ownership of the packages a delete removes and a restore brings back, Q-AUTHZ-161, Q-STOR-207320), `Unexposed` (a format's `PathExposer`, OCI's and RPM's, Q-EP-119; for any other format `hiddenPaths`, the files whose path names no version, Q-EP-78360) |
 | [app/wire_files.go](../../internal/app/wire_files.go) | `wireFiles` (the store, then the service, then the delete job's guard over `auth.JobStanding`), `filesComponent` (flush loops, `Flusher`; its `Stop` logs what no flush could write), `registerFiles`, `registerFilesJobs`, `filesDecider`, `repositoryAPI` |
 | [audit/events_copy.go](../../internal/audit/events_copy.go) | `artifact.copied`, `artifact.moved` (transactional) |
 | [audit/events_files.go](../../internal/audit/events_files.go) | `artifact.deployed`, `artifact.deleted`, `artifact.restored`, `artifact.purged` (transactional), `artifact.downloaded` (with `delivery` for a link, a handover and a mount) and `artifact.delete_stopped` (asynchronous; a delete job its guard stopped, Q-STOR-193) |
@@ -400,7 +400,7 @@ flowchart TD
   D -- "more than max_sync_items" --> J["job trash-restore<br/>(RestoreJob: plan again, batches)"]
   A -- "a remote to probe, no engine here" --> J
   D --> A["admitTrash (patterns, quota),<br/>shadowTrash (first version, its claim)"]
-  A --> R["Store.Restore: LockPackages for all units,<br/>then per unit LockRemoval, withoutRepublished,<br/>clearPath, UntrashItems, UntrashVersions,<br/>OnItemsRestored, the name's claim"]
+  A --> R["Store.Restore: LockPackages for all units,<br/>CheckRestore per repository,<br/>then per unit LockRemoval, withoutRepublished,<br/>clearPath, UntrashItems, UntrashVersions,<br/>OnItemsRestored, the name's claim"]
 ```
 
 - `cutUnits` keys a file by its deletion and the package `Options.Units` gives its path (Q-STOR-767); a seed id selects its unit.
@@ -414,8 +414,12 @@ flowchart TD
   `restoreUnit` sets its origin by the versions that come back, and `Hooks.claimRestored` hands it to the seam `AutoClaim` after the format's
   hook, for every format ([Q-STOR-192670](../spec/storage.md#q-stor-192670--a-restore-claims-the-name-it-gives-a-repository-as-a-first-publish-does)).
   The claim's pre-commit step confirms the basis, so a configuration changed since the check fails the transaction.
-- `PurgeTrash` takes the package rows of each transaction's units first, as the restore does, purges whole units with `purgeRows` (`LockRemoval`, then the items, then `OnItemsRemoved`) and records `artifact.purged`; `items.EmptyTrash` (the job `trash-purge`) purges every
-  operation as the expiry does and records nothing per file.
+- `askOwners` of restore.go puts `RestoreSpec.Owners` (the seam's `CheckRestore`) to each repository's files between the lock pass and the
+  units; `restoreUnits` skips a unit with a refused file. The package rows the question made go with `CheckedOwners.Settle`.
+- `PurgeTrash` takes the package rows of each transaction's units first, as the restore does, asks `PurgeSpec.Check` (the seam's
+  `CheckRemoval`, which drops the package rows it made itself; in the first transaction for the files of all units), purges whole units with `purgeRows` (`LockRemoval`, then the items,
+  then `OnItemsRemoved`) and records `artifact.purged`; `items.EmptyTrash` (the job `trash-purge`) purges every operation as the expiry does
+  and records nothing per file.
 - `decideTrash` takes the operation's right (`mayRestore`, `mayRemove`) and drops a refused unit when `seesTrashed` says that the caller may
   not know its repository and the listing shows it no file of the unit (Q-STOR-868). It records the refusal of its `403` once (`recordRefused`). `enqueueRestore` stores only the ids the plan holds.
 - A batch of the job that fails is restored again unit by unit, so one that cannot come back stays alone; the attempt fails at its end

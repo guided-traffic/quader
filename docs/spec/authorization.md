@@ -1009,7 +1009,7 @@ Priority: **MVP** · Covers: IAM-022
 | `deploy` | Create content that does not exist yet (a new file, a new package version), and change metadata that steers resolution: npm dist-tags and deprecation, NuGet relist | Fetch uncached content when `cacheFillAction` is `deploy` (R-AUTHZ-008) | No effect (writes are checked on the target, R-AUTHZ-009) |
 | `overwrite` | Replace an existing file with different bytes; needed together with `deploy` | No effect | No effect |
 | `delete` | Delete files, versions and whole packages (npm unpublish, NuGet delete) | Evict cached content | No effect |
-| `manage` | Repository-scoped administration of content: package ownership (R-AUTHZ-019), metadata recalculation, restore from the trash can (P1), effective permissions of items (R-AUTHZ-024); in an entry of a project's policy also the management of that policy's entries (R-AUTHZ-025) | Same, plus invalidating cached metadata, the delivery rules, the decision of requests for an allow, the discard of what was examined, and downloads ahead of a client beyond one delivered version ([remote-curation.md](remote-curation.md) R-CUR-005) | Invalidate the merged-metadata cache of the virtual repository |
+| `manage` | Repository-scoped administration of content: package ownership (R-AUTHZ-019), metadata recalculation, the permanent removal from the trash can (R-STOR-023), effective permissions of items (R-AUTHZ-024); in an entry of a project's policy also the management of that policy's entries (R-AUTHZ-025) | Same, plus invalidating cached metadata, the delivery rules, the decision of requests for an allow, the discard of what was examined, and downloads ahead of a client beyond one delivered version ([remote-curation.md](remote-curation.md) R-CUR-005) | Invalidate the merged-metadata cache of the virtual repository |
 
 Dist-tags, deprecation and relisting need `deploy`, not `annotate`: moving `latest`, deprecating a
 version or relisting one changes what `npm install` or NuGet's version selection picks, which is a
@@ -2155,6 +2155,11 @@ When ownership is checked:
   removed; one refusal refuses the whole delete (Q-AUTHZ-161). The job asks it again for the files
   of each of its batches, in the batch's transaction, on the caller as it stands then; a refusal
   there fails the job and keeps what is left ([storage.md](storage.md) Q-STOR-190).
+- A restore from the trash can and a permanent removal from it ([storage.md](storage.md) R-STOR-023) are mutating operations on every
+  package whose files they bring back or remove. The restore asks for each package in name order under its package row lock, in its
+  transaction, before its first unit; a refused package's units stay in the trash can with `package_owned_by_other_owner` and the others
+  come back. The permanent removal asks as a delete does: a refusal at its start refuses it whole, and each of its transactions asks
+  again. Neither claims a name or adds an owner.
 - A file that joins a version the package holds (another platform's file, a provenance, a documentation) is a mutating operation on the
   package, by a request or by a copy ([storage.md](storage.md) Q-STOR-861).
 - Ownership is recorded per ownership domain and normalized package name. In the MVP the domain is

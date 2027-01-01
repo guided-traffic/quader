@@ -15685,3 +15685,17 @@ Measured on a development machine beside other runs (`darwin/arm64`) [V].
 | Unit, `internal/vuln/evaluate` | two cases more in `TestR_VULN_011_HooksOrder` | milliseconds | none | none |
 
 The rule is the scanning's, the same for every format: with 25 formats the same.
+
+## 1057. What the owners of a package in the trash can add (SRF-RESTOREOWNER-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost`, `internal/files`, `internal/items` | the question once per package, its subject and its place before the units, for a restore and a permanent removal | under 0.01 s | literals | none measurable |
+| Unit, `web` | the sentence of the refusal | under 0.01 s | literals | none measurable |
+| Integration, `npm` | `TestR_AUTHZ_018_ARestoreAndAPermanentRemovalAskThePackagesOwners` | 1.2 s | two tarballs of a few hundred bytes | the `integration` leg the same |
+| Integration, `rubygemslocal` | one case of the existing test: the restore in another spelling of an owned name | 0.9 s | a gem the case before pushed | its shard: 0.9 s |
+| Renders | two steps more of `trash-repository`, English and German; the nightly's | about 4 s of its 13 s a language | the walk answers them | no leg of a push |
+
+With 25 formats the same: the host asks for every format.

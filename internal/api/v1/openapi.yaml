@@ -18372,7 +18372,8 @@ paths:
         Removes entries from the trash can for good (storage.md R-STOR-023): one deletion (`operationId`), entries by `ids`, or one
         repository's entries at a path and below it. What a request names is widened to whole units (Q-STOR-767): the files of one
         deletion that belong to one package, or one file of no package. Every file needs `delete` or `manage` on its path; one refused
-        answers `403` and nothing is removed. An entry in a repository the caller cannot see is left out as an unknown id is, and a
+        answers `403` and nothing is removed. A package with owners is removed by one of them or a holder of `manage`
+        (`403 package_owned_by_other_owner`, R-AUTHZ-018). An entry in a repository the caller cannot see is left out as an unknown id is, and a
         request that names nothing else is the `404` of an unknown one (Q-STOR-868). A format's version tombstones stay, so a version number stays reserved (R-STOR-022).
         The audit records `artifact.purged` per file.
       x-quader-permission:
@@ -18443,7 +18444,8 @@ paths:
         `exists` when a live file holds a path and `overwrite` is false (with `overwrite` the occupant goes to the trash can),
         `type_conflict` when a folder holds a path, `version_republished` when the version was published again meanwhile,
         `not_in_trash` when it left the trash can meanwhile, `not_admitted`, `quota_exceeded`, `shadows_remote_package`,
-        `shadow_check_unavailable`, or a format's own code. The folders a file needs are created. The version row comes back with
+        `shadow_check_unavailable`, `package_owned_by_other_owner` when the package has owners and the caller is none of them and holds
+        no `manage` (R-AUTHZ-018), or a format's own code. The folders a file needs are created. The version row comes back with
         its attributes, and the format lifts the version's tombstone. Above `storage.delete.max_sync_items` files, or where the
         shadowing check has to ask an upstream at a replica that contacts none (the role `api`), the restore runs as the job
         `trash-restore` (`202`), which decides every batch again; the same request by the same caller while it runs answers

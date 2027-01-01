@@ -195,6 +195,8 @@ export function restoreRefusalText(code: string): string {
       return $localize`:@@trash.refusal.shadows:A remote repository beside it serves this package name now.`;
     case 'shadow_check_unavailable':
       return $localize`:@@trash.refusal.shadow-check:Whether a remote repository serves this package name could not be checked. Try again later. If it stays so, someone who may manage the repository restores it or claims the name.`;
+    case 'package_owned_by_other_owner':
+      return $localize`:@@trash.refusal.package-owned:This package has other owners: one of them, or someone who manages the repository, restores it.`;
     case 'conan_recipe_missing':
       return $localize`:@@trash.refusal.conan-recipe:The recipe revision of this binary is not in the repository: restore that first.`;
     case 'nuget_package_missing':

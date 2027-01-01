@@ -2,6 +2,8 @@ package formathost
 
 import (
 	"context"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +14,8 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -131,10 +135,105 @@ func TestR_AUTHZ_018_FilesSeamCheckRemovalFailsClosed(t *testing.T) {
 	} {
 		t.Run("R-AUTHZ-018 "+tc.name, func(t *testing.T) {
 			err := seamOf(tc.own).CheckRemoval(ctx, nil, tc.rm)
-			if tc.ok && err != nil || !tc.ok && errs.KindOf(err) != tc.want {
-				t.Fatalf("err = %v, want %v", err, tc.want)
+			got, rerr := seamOf(tc.own).CheckRestore(ctx, nil, tc.rm)
+			for act, err := range map[string]error{"removal": err, "restore": rerr} {
+				if tc.ok && err != nil || !tc.ok && errs.KindOf(err) != tc.want {
+					t.Errorf("%s: err = %v, want %v", act, err, tc.want)
+				}
+			}
+			if len(got.Refused) != 0 || got.Settle != nil {
+				t.Errorf("a restore nobody was asked about answers %+v", got)
 			}
 		})
+	}
+}
+
+// ownersOf refuses the packages it names, and fails on broken; log is shared with the rows lockedRows logs.
+type ownersOf struct {
+	refused []string
+	log     *[]string
+	got     []OwnershipCheck
+}
+
+func (o *ownersOf) Precheck(context.Context, OwnershipCheck) error { return nil }
+
+func (o *ownersOf) EnforceTx(_ context.Context, _ meta.Tx, c OwnershipCheck) error {
+	o.got = append(o.got, c)
+	*o.log = append(*o.log, "ask "+c.Coordinate.Package)
+	switch n := c.Coordinate.Package; {
+	case n == "broken":
+		return errs.E(errs.Unavailable, errs.CodeUnavailable, "the store is away")
+	case slices.Contains(o.refused, n):
+		return errs.E(errs.Forbidden, errs.CodePackageOwnedByOtherOwner, n+" is owned")
+	}
+	return nil
+}
+
+// lockedRows logs the package rows that are locked; it makes the row of a name that starts with new.
+type lockedRows struct{ log *[]string }
+
+func (l lockedRows) EnsureLocked(_ context.Context, repoID int64, name, _ string) (packages.Ref, bool, error) {
+	*l.log = append(*l.log, "lock "+name)
+	return packages.Ref{ID: 9, RepoID: repoID, Name: name}, strings.HasPrefix(name, "new"), nil
+}
+
+func (l lockedRows) DropUnused(_ context.Context, ids []int64) error {
+	*l.log = append(*l.log, fmt.Sprint("drop ", ids))
+	return nil
+}
+
+// TestR_AUTHZ_018_ARestoreAsksAsARemovalAndAnswersPerPackage: a restore and a removal ask for each package once, in name order and under
+// its row, as a change that publishes nothing: the restore on deploy, the removal on delete. The removal ends with the first refusal; the
+// restore answers it for the files of the package alone and goes on, and fails only on an error that is no refusal. The package rows a
+// question made go: a restore's after its last unit, a removal's with the answer. Unit tier, a fake rule, microseconds, no data.
+func TestR_AUTHZ_018_ARestoreAsksAsARemovalAndAnswersPerPackage(t *testing.T) {
+	local := repository.Repository{ID: "3", Name: qr("named-local"), Class: repository.Local, Format: "named"}
+	idx, sub := new(authz.Index), authz.Subject{Name: "ben"}
+	start := func(paths ...string) (*FilesSeam, *ownersOf, files.Removal) {
+		own := &ownersOf{refused: []string{"lead", "others"}, log: new([]string)}
+		s := seamOf(own)
+		s.lockers = func(meta.Tx, string) (packageLocker, error) { return lockedRows{own.log}, nil }
+		return s, own, files.Removal{Repo: local, Files: paths, Index: idx, Subject: sub}
+	}
+	paths := []string{"others/1", "mine/1", "lead/2", "loose.txt", "lead/1", "mine/2"}
+
+	s, own, rm := start(paths...)
+	got, err := s.CheckRestore(t.Context(), nil, rm)
+	if want := []string{"lock lead", "ask lead", "lock mine", "ask mine", "lock others", "ask others"}; err != nil || !slices.Equal(*own.log, want) {
+		t.Fatalf("the restore: %v, %q, want %q", err, *own.log, want)
+	}
+	for _, c := range own.got {
+		if co := c.Coordinate; c.Index != idx || c.Subject.Name != "ben" || c.Write != (OwnershipWrite{}) || co.Repository != local.Name || co.Path != "" ||
+			co.Kind != authz.KindWrite || !slices.Equal(co.Actions, []authz.Action{authz.Deploy}) {
+			t.Errorf("the restore asked %+v", c)
+		}
+	}
+	if refused := slices.Sorted(maps.Keys(got.Refused)); !slices.Equal(refused, []string{"lead/1", "lead/2", "others/1"}) || got.Settle != nil ||
+		got.Refused["lead/1"].Detail != "lead is owned" || got.Refused["others/1"].Code != errs.CodePackageOwnedByOtherOwner {
+		t.Errorf("the restore is refused %+v", got)
+	}
+
+	s, own, rm = start(paths...)
+	err = s.CheckRemoval(t.Context(), nil, rm)
+	if e, ok := errs.As(err); !ok || e.Detail != "lead is owned" || !slices.Equal(*own.log, []string{"lock lead", "ask lead"}) ||
+		!slices.Equal(own.got[0].Coordinate.Actions, []authz.Action{authz.Delete}) {
+		t.Errorf("the removal: %v after %q", err, *own.log)
+	}
+
+	s, _, rm = start("broken/1", "lead/1")
+	if got, err := s.CheckRestore(t.Context(), nil, rm); errs.KindOf(err) != errs.Unavailable || got.Refused != nil {
+		t.Errorf("a question that fails: %+v, %v", got, err)
+	}
+	asked := []string{"lock mine", "ask mine", "lock newcomer", "ask newcomer"}
+	s, own, rm = start("newcomer/1", "mine/1")
+	if got, err := s.CheckRestore(t.Context(), nil, rm); err != nil || got.Settle == nil || !slices.Equal(*own.log, asked) {
+		t.Errorf("the restore answers %+v, %v after %q", got, err, *own.log)
+	} else if err := got.Settle(t.Context()); err != nil || !slices.Equal(*own.log, append(asked, "drop [9]")) {
+		t.Errorf("the restore settles with %v after %q", err, *own.log)
+	}
+	s, own, rm = start("newcomer/1", "mine/1")
+	if err := s.CheckRemoval(t.Context(), nil, rm); err != nil || !slices.Equal(*own.log, append(asked, "drop [9]")) {
+		t.Errorf("the removal: %v after %q, want its made row dropped", err, *own.log)
 	}
 }
 

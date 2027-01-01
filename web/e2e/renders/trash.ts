@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { APIRequestContext, Page, expect } from '@playwright/test';
-import { Schema, answer, read } from './answer';
+import { Schema, answer, problem, read } from './answer';
 import { expectStatus, mainProject, patient, pushImage } from './seed';
 import { settleAct } from './settle';
 
@@ -112,7 +112,8 @@ async function details(page: Page, name: string): Promise<void> {
 
 /**
  * The repository's trash can with the folder and the taken path; the folder's details; the restore of the taken path, refused: the walk
- * answers it as the server answers a path another file holds.
+ * answers it as the server answers a path another file holds. The folder then as packages of several owners: what a restore leaves, and
+ * the refused removal for good. Last the restore that says where it stands in front, whose status closes by itself.
  */
 export async function* repositoryTrash(page: Page): AsyncGenerator<string> {
   await listed(page, trashSeed.folder);
@@ -132,6 +133,38 @@ export async function* repositoryTrash(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="trash-answer"] [data-testid="trash-replace"]')).toBeVisible();
   yield 'restore-taken';
   await page.unroute(restores);
+  // A folder of packages of several owners (R-AUTHZ-018): the caller's own came back, the other's stays; the same folder is then refused
+  // for good. The seed's repository holds files of no package, so both answers are the walk's.
+  const owned = 'package_owned_by_other_owner';
+  await page.route(restores, (r) =>
+    answer<'TrashRestoreResult'>(r, {
+      restored: 8,
+      skipped: 2,
+      messages: trashSeed.folderFiles.slice(0, 2).map((f, i) => ({
+        level: 'error' as const,
+        path: `${trashSeed.folder}/${f}`,
+        code: owned,
+        text: i === 0 ? 'The package is owned by another owner.' : 'Not restored: another file of the same unit was skipped.',
+      })),
+    }),
+  );
+  await row(page, trashSeed.folder).locator('[data-testid="trash-restore"]').click();
+  await expect(page.locator('main [data-testid="trash-answer"] ul.reasons li').first()).toBeVisible();
+  yield 'restore-owned';
+  await page.unroute(restores);
+  const removals = '**/api/v1/trash-can/items*';
+  await page.route(removals, (r) =>
+    r.request().method() === 'DELETE'
+      ? problem(r, { type: 'about:blank', title: 'Forbidden', status: 403, code: owned, detail: 'The package is owned by another owner.', requestId: 'render' })
+      : r.fallback(),
+  );
+  await row(page, trashSeed.folder).locator('[data-testid="trash-acts"]').click();
+  await page.locator('.cdk-overlay-container [data-testid="trash-remove"]').click();
+  await page.locator('.quader-dialog .btn-confirm').click();
+  await expect(page.locator('main [data-testid="trash-answer"] quader-error-notice')).toBeVisible();
+  await settleAct(page);
+  yield 'remove-owned';
+  await page.unroute(removals);
   // A version that came back in front of a remote repository's package (Q-REPO-219780): the answer alone is the walk's.
   await page.route(restores, (r) =>
     answer<'TrashRestoreResult'>(r, {

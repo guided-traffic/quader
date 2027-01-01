@@ -24854,10 +24854,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-443 questions on [spec/storage.md](spec/storage.md).
+444 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 443 questions</summary>
+<summary>Q-STOR: 444 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25304,6 +25304,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-192670](spec/storage.md#q-stor-192670--a-restore-claims-the-name-it-gives-a-repository-as-a-first-publish-does) | A restore claims the name it gives a repository as a first publish does | Decided by the development agent on 2026-12-31 (package SRF-RESTORECLAIM-1) | (a) The restore claims the name in its transaction, for its caller | — |
 | [Q-STOR-192680](spec/storage.md#q-stor-192680--a-copy-asks-once-per-transaction-what-its-files-share) | A copy asks once per transaction what its files share | Decided by the development agent on 2027-01-01 (package SRF-COPYBATCH-1) | (a) The reads in batches, one insert per file | — |
 | [Q-STOR-207270](spec/storage.md#q-stor-207270--a-text-in-a-key-has-a-bound-at-its-door-not-a-digest-in-the-index) | A text in a key has a bound at its door, not a digest in the index | Decided by the development agent on 2027-01-01 (package SRF-KEYTEXT-2) | (a) The place that takes the text refuses a longer one with a sentence | — |
+| [Q-STOR-207320](spec/storage.md#q-stor-207320--a-restore-and-a-permanent-removal-ask-for-the-owners-of-their-packages) | A restore and a permanent removal ask for the owners of their packages | Decided by the development agent on 2027-01-01 (package SRF-RESTOREOWNER-1) | (a) A restore and a permanent removal are mutating operations on the packages of their files and ask as a delete does | — |
 
 </details>
 

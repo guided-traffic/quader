@@ -3641,7 +3641,7 @@ flowchart LR
   D -- "no, repository seen" --> F["403, nothing changes"]
   D -- "no, repository hidden" --> N["left out;<br/>404 when nothing is left"]
   D -- yes --> A["patterns, quota,<br/>shadowing check per unit"]
-  A --> T["one transaction, a savepoint per unit:<br/>restored whole, or skipped with a code"]
+  A --> T["one transaction: the packages' owners,<br/>then a savepoint per unit:<br/>restored whole, or skipped with a code"]
   A -- "above max_sync_items, or api<br/>would have to ask an upstream" --> J["job trash-restore,<br/>every batch decided again"]
 ```
 
@@ -3649,8 +3649,8 @@ flowchart LR
 |---|---|---|---|---|
 | `GET` | `/api/v1/trash-can/operations` | `repository`, `path` (prefix), `operationId` (one deletion, the page of its files, [api-and-ui.md](api-and-ui.md) Q-UI-2091), `purgeFailed` (`true`: those that could not be purged), `cursor`, `limit` | deletions `{id, repository, path, cause, package, version, items, bytes, trashedAt, trashedBy, expiresAt}`; `package` where the items are one package's, `version` where they are one version's, a file that names no version (an image's manifest) taking its neighbours' ([api-and-ui.md](api-and-ui.md) Q-API-540); to a system administrator also `purgeFailure` `{failures, failedAt, retryAt, code, reason}` where the purge failed | visibility rule of R-STOR-022, on the path the deletion named (Q-STOR-768) |
 | `GET` | `/api/v1/trash-can/items` | `operationId` or `repository` + `path` (prefix), `cursor`, `limit` | entries `{id, repository, path, kind, size, sha256, trashedAt, trashedBy, operationId, expiresAt}` | visibility rule of R-STOR-022 |
-| `POST` | `/api/v1/trash-can/restorations` | `{"operationId": "…"}` or `{"ids": [..]}` or `{"source": {"repository": "web/generic-local", "path": "…"}}`; `"overwrite": false` | `200 {"restored": n, "skipped": n, "messages": [..], "inFront": [..]}`; `202` with job URL above `storage.delete.max_sync_items`, or where an upstream has to be asked first | `deploy` and `delete` on each item's original path |
-| `DELETE` | `/api/v1/trash-can/items` | `operationId`, `ids` or `repository` + `path` | `204` | `delete` or `manage` on the original path |
+| `POST` | `/api/v1/trash-can/restorations` | `{"operationId": "…"}` or `{"ids": [..]}` or `{"source": {"repository": "web/generic-local", "path": "…"}}`; `"overwrite": false` | `200 {"restored": n, "skipped": n, "messages": [..], "inFront": [..]}`; `202` with job URL above `storage.delete.max_sync_items`, or where an upstream has to be asked first | `deploy` and `delete` on each item's original path, and package ownership (R-AUTHZ-018) |
+| `DELETE` | `/api/v1/trash-can/items` | `operationId`, `ids` or `repository` + `path` | `204` | `delete` or `manage` on the original path, and package ownership (R-AUTHZ-018) |
 | `POST` | `/api/v1/trash-can/purge` | — | `202` | system administrator; a session after a recent sign-in ([api-and-ui.md](api-and-ui.md) R-API-007) |
 | `GET` | `/api/v1/trash-can/settings` | — | `{"enabled": true, "retentionDays": 14}`, the two settings of R-STOR-022 | signed in ([api-and-ui.md](api-and-ui.md) Q-API-539) |
 
@@ -3700,6 +3700,13 @@ flowchart LR
   the check read, committed before the restore, answers `503 shadow_check_unavailable` with `Retry-After` and brings nothing back, as for
   a copy; the job restores such a batch entry by entry, each checked again. The name is the package's of the version a restored file
   belongs to, so a format whose trash entries are single files is checked and claims as every other.
+- **Package ownership.** A restore and a permanent removal are mutating operations on the packages of their files
+  ([authorization.md](authorization.md) R-AUTHZ-018). A restore skips the units of a package the caller is no owner of with
+  `package_owned_by_other_owner`; a permanent removal asks for all its files before it removes the first and answers `403` with that code. It asks
+  again in each of its transactions: where the owners change while it runs, it stops there with the `403`, and what it removed before stays
+  removed. An owner, a holder of `manage` and a holder of `content:bypass` are never refused; a package without owners needs one of the last two. The expiry's purge and
+  `POST /api/v1/trash-can/purge` ask nothing
+  ([Q-STOR-207320](#q-stor-207320--a-restore-and-a-permanent-removal-ask-for-the-owners-of-their-packages)).
 - Restoring a trash operation restores exactly the items one delete call removed, so a folder
   comes back as it was. The audit records `artifact.restored` per file, and a permanent removal
   `artifact.purged` per file (Q-STOR-748).
@@ -3734,6 +3741,9 @@ Acceptance criteria:
 - Set-up as in the shadowing criterion of R-STOR-019. `lead` publishes `lodash@4.17.22` to `npm-local` with a claim, deletes it,
   and the claim is removed; `ci-bot`, who holds `deploy` and `delete` but not `manage`, restores the operation. The response counts
   the entry as `skipped` with `shadows_remote_package`, the entry stays in the trash can, and `npm-local` holds no `lodash`.
+- `lead`, the owner of `@acme/widget`, deletes 1.4.0. `ben` holds `deploy` and `delete` and is no owner: his restore counts the entry as
+  `skipped` with `package_owned_by_other_owner`, his permanent removal answers `403` with that code, and the entry stays. A restore of a
+  folder with his own package and `lead`'s brings his back and skips the other. `lead` and a holder of `manage` restore 1.4.0.
 - Deleting `@acme/widget@1.4.0` lists one deletion named `@acme/widget 1.4.0` in `GET /api/v1/trash-can/operations`; its items are
   listed by `operationId`.
 
@@ -17268,6 +17278,38 @@ file of the folder.
 - The events of the units that ran are recorded at the end, in the units' order; a dry run records none.
 
 **Applied in the spec:** R-STOR-019.
+
+### Q-STOR-207320 · A restore and a permanent removal ask for the owners of their packages
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-RESTOREOWNER-1) — selected from the options below; it stands until
+the owner objects. **Built:** `askOwners`, `CheckRestore` and `CheckRemoval` of [hooks.go](../../internal/formathost/hooks.go),
+`trashRemovals` of [formats.go](../../internal/files/formats.go), `RestoreSpec.Owners` and `PurgeSpec.Check` of
+[restore.go](../../internal/items/restore.go). Tests: unit `TestR_AUTHZ_018_ARestoreAsksAsARemovalAndAnswersPerPackage`,
+`TestR_AUTHZ_018_ARestoreAndAPermanentRemovalAskForTheOwnersOnTheirOwnSubject`,
+`TestR_AUTHZ_018_ARestoreAsksForThePackagesOwnersBeforeItsUnits`, `TestR_AUTHZ_018_APermanentRemovalAsksForAllItsFilesFirst`; integration
+`TestR_AUTHZ_018_ARestoreAndAPermanentRemovalAskThePackagesOwners` (`npm`).
+
+Context: R-AUTHZ-018 reserves the changes of a package to its owners and to holders of `manage`. A delete asks it in its transaction.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A restore and a permanent removal are mutating operations on the packages of their files and ask as a delete does (chosen) | The one rule for every change of a package; an owner, a holder of `manage` and of `content:bypass` are never kept from a restore | Who holds `deploy` and `delete` and is no owner asks one |
+| (b) A restore brings back what an owner published, so it is no change of the package | Nothing to build | The owner took the version away, and with `overwrite` the live file goes |
+| (c) Who deleted it, or an owner, restores | Whoever deleted by mistake helps himself | An owner cannot bring back what a cleanup rule or another owner removed; a second rule beside the first |
+
+**Choice:** (a).
+
+- **A refusal.** A restore reports refusals per unit, so a refused package skips its units and the others come back. A permanent removal
+  answers `204` and has no place for a message: one refusal refuses it whole, before anything is removed.
+- **The first transaction of a permanent removal asks for all its files**, each later one again for its own; a refusal there stops the
+  removal, as a batch of the delete job stops its job.
+- **A name without owners** needs `manage` or `content:bypass`, as its delete does. Nobody takes a package over by restoring it: the restore
+  adds no owner.
+- **The screen** offers **Restore** to everyone who sees the deletion. One deletion can hold packages of several owners, and the answer
+  says which files stayed.
+- **No person's act on a package asks:** the expiry's purge, **Empty trash can** and a backup's replay.
+
+**Applied in the spec:** R-STOR-023, [authorization.md](authorization.md) R-AUTHZ-006, R-AUTHZ-018.
 
 ## What this does not cover
 

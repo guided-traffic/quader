@@ -4,7 +4,8 @@ Restore a deleted file, folder, version or image from its repository's trash can
 
 ![A repository's trash can: one row per deletion with who deleted it, its size and the days it is kept](../shots/trash-can.light.webp)
 
-**Who:** whoever may publish into the repository restores; whoever may delete or manage it removes for good. Every repository's trash
+**Who:** whoever may publish into the repository and delete from it restores; whoever may delete or manage it removes for good.
+A package that has owners is restored and removed for good by its owners and by whoever manages the repository. Every repository's trash
 can is the administrators'.
 **Where:** a local repository's **More actions** › **Trash can**; **Admin area › Trash can** for every repository.
 
@@ -24,8 +25,8 @@ repository have none. Deleting asks first and says which of the two happens.
 | **Delete permanently** | In the row's menu; asks, then removes the deletion for good |
 
 A restore that cannot bring every file back says which and why in the row: another file at the path, a version published again, the
-repository's patterns, its storage quota, or a remote repository beside it that serves the name. Where the remote could not be asked, restore again later. If
-the repository claims names at the first publish, a restored version claims its name too. Where the restored
+repository's patterns or its storage quota. Or the package has other owners, or a remote repository beside it serves the name. Where the
+remote could not be asked, restore again later. If the repository claims names at the first publish, a restored version claims its name too. Where the restored
 package now comes before a remote repository's, a notice above the list says so and how to undo it. A Hugging Face model or
 dataset stays in the trash can when it was created again since, or would then have too many branches and tags.
 

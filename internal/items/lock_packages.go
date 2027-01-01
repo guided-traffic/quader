@@ -26,6 +26,16 @@ func (a actPaths) add(repo RepoRef, path string) {
 	r.paths = append(r.paths, path)
 }
 
+// byID are the repositories of the act by their id, the order every act takes their rows in.
+func (a actPaths) byID() []*repoPaths {
+	repos := make([]*repoPaths, 0, len(a))
+	for _, r := range a {
+		repos = append(repos, r)
+	}
+	slices.SortFunc(repos, func(a, b *repoPaths) int { return cmp.Compare(a.repo.ID, b.repo.ID) })
+	return repos
+}
+
 // copyPaths are the target paths of a copy's units, and for a move their source paths too, which its removal takes.
 func copyPaths(spec CopySpec) actPaths {
 	a := actPaths{}
@@ -56,13 +66,8 @@ func trashPaths(units []TrashUnit) actPaths {
 // became of each, the package rows the pass made and no version uses are gone. An error of units ends the transaction, and with it every
 // row the pass made.
 func (s *Store) inPackageOrder(ctx context.Context, tx meta.Tx, act actPaths, units func() error) error {
-	repos := make([]*repoPaths, 0, len(act))
-	for _, r := range act {
-		repos = append(repos, r)
-	}
-	slices.SortFunc(repos, func(a, b *repoPaths) int { return cmp.Compare(a.repo.ID, b.repo.ID) })
 	var settles []func(context.Context) error
-	for _, r := range repos {
+	for _, r := range act.byID() {
 		settle, err := LockPackagesOf(ctx, s.hooks, tx, r.repo, r.paths)
 		if err != nil {
 			return err

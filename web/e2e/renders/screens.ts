@@ -7888,7 +7888,16 @@ export const screens: readonly Screen[] = [
   ] },
   // The trash can (R-UI-014, Q-UI-2076, trash.ts): a repository's with a folder and a taken path, a row's details and the restore that
   // meets the taken path; the images' with an image named by its tag and its checksums; the admin area's with Empty trash can.
-  { id: 'trash-repository', path: `${P}/repositories/assets/trash`, kinds: ['power'], walk: repositoryTrash, de: true, tables: 'quader-trash-list' },
+  {
+    id: 'trash-repository',
+    path: `${P}/repositories/assets/trash`,
+    kinds: ['power'],
+    walk: repositoryTrash,
+    de: true,
+    tables: 'quader-trash-list',
+    expected: [{ match: /^DELETE \/api\/v1\/trash-can\/items\?[^ ]+ answered 403$/, why: 'the permanent removal the walk answers with the refusal of a package of other owners' }],
+    notices: [{ match: /package_owned_by_other_owner/, why: 'the refusal of a package of other owners, the state the walk renders' }],
+  },
   { id: 'trash-deletion', path: `${P}/repositories/assets/trash`, kinds: ['power'], walk: deletionFiles, de: true, tables: 'quader-trash-deletion' },
   { id: 'trash-image', path: `${P}/repositories/images/trash`, kinds: ['power'], walk: imageTrash, de: true, tables: 'quader-trash-list' },
   { id: 'trash-admin', path: '/ui/admin/trash', kinds: ['admin'], walk: adminTrash, de: true, tables: 'quader-trash-list', states: { empty: { widths: narrowAndWide, dark: [1440] }, 'purge-failed': { widths: narrowAndWide, dark: narrowAndWide } } },

@@ -81,6 +81,10 @@ func (gateFormat) RawDeploy(repository.Repository) error                      { 
 func (gateFormat) ImageManifest(repository.Repository, string) (string, bool) { return "", false }
 func (gateFormat) ChecksumSidecars(repository.Repository) bool                { return true }
 func (gateFormat) CheckRemoval(context.Context, meta.Tx, files.Removal) error { return nil }
+func (gateFormat) CheckRestore(context.Context, meta.Tx, files.Removal) (items.CheckedOwners, error) {
+	return items.CheckedOwners{}, nil
+}
+
 func (gateFormat) Unexposed(context.Context, repository.Repository, files.Exposure, []string) ([]bool, error) {
 	return nil, nil
 }

@@ -559,7 +559,9 @@ transaction, on the index the host moved the request to when it decided the writ
 (`Host.recheck`, Q-ARCH-225). A delete through `/files/` or the items API asks through the format seam: the generic layer
 hands the files it removes to `files.Formats.CheckRemoval` in the transaction that removes them or queues their job, and
 `formathost.FilesSeam.CheckRemoval` locks every package of those files in name order and calls `EnforceTx` with `delete` and
-`OwnershipWrite{}` (Q-AUTHZ-161); a move asks it for its sources the same way. A copy's hook asks for the versions it
+`OwnershipWrite{}` (Q-AUTHZ-161); a move asks it for its sources the same way, a permanent removal from the trash can for its files.
+A restore asks through `CheckRestore`, the same question with `deploy`, whose answer holds the refusals by path
+([Q-STOR-207320](../spec/storage.md#q-stor-207320--a-restore-and-a-permanent-removal-ask-for-the-owners-of-their-packages)). A copy's hook asks for the versions it
 creates, and `copyWriter.copied` of [formathost/copy.go](../../internal/formathost/copy.go) for what the hook left unasked
 (Q-STOR-861). All refuse when no ownership rule is bound.
 

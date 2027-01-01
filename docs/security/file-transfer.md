@@ -392,9 +392,9 @@ flowchart LR
   L["listing: deploy or manage<br/>on each path"] --> R["restore: deploy and delete<br/>on every path, else 403"]
   R -- "refused in a hidden repository" --> H["left out, as an unknown id"]
   X -- "refused in a hidden repository" --> H
-  R --> A["patterns, quota, shadowing check;<br/>one savepoint per unit"]
+  R --> A["patterns, quota, shadowing check,<br/>package ownership;<br/>one savepoint per unit"]
   L --> X["removal: delete or manage<br/>on every path, else 403"]
-  X --> P["purged; blob to the collection"]
+  X -- "every package the caller's to change, else 403" --> P["purged; blob to the collection"]
   E["POST /trash-can/purge"] -- "admin role, a session after a recent sign-in" --> P
 ```
 
@@ -406,7 +406,9 @@ a request never learns which entry it may not touch. A repository the caller can
 entry or a deletion in it, named by id, is left out as an unknown id is, with the same `404` when nothing is left
 ([Q-STOR-868](../spec/storage.md#q-stor-868--what-lies-in-a-repository-the-caller-cannot-see-is-not-in-the-trash-can-for-it)). A restore is admitted as an upload is: the repository's
 patterns, its quota, and in a format with claims the shadowing check of a first version that is no
-upstream's, with the caller as publisher (Q-STOR-769); an occupant replaced with `overwrite` goes to the trash itself. The job `trash-restore` decides every batch again on the subject's standing
+upstream's, with the caller as publisher (Q-STOR-769); an occupant replaced with `overwrite` goes to the trash itself. Both ask for the
+owners of every package they change, in the act's transaction ([Q-STOR-207320](../spec/storage.md#q-stor-207320--a-restore-and-a-permanent-removal-ask-for-the-owners-of-their-packages)):
+a restore leaves a refused package's files where they are and says so, a removal is refused whole at its start, and each of its transactions asks again. The job `trash-restore` decides every batch again on the subject's standing
 and holds its credential, as the copy job does. Emptying the whole trash can is the system administrator's (`role: admin`) and records no
 per-file event. The restore is journaled as the deletion was, so a backup's replay brings the same bytes back and never admits others
 (storage.md Q-STOR-777, Q-STOR-792).

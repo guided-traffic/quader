@@ -153,7 +153,12 @@ func (s *trashFake) PlanTrash(_ context.Context, sel items.TrashSelection) (item
 	return p, nil
 }
 
-func (s *trashFake) Restore(_ context.Context, spec items.RestoreSpec) (items.RestoreResult, error) {
+func (s *trashFake) Restore(ctx context.Context, spec items.RestoreSpec) (items.RestoreResult, error) {
+	for _, u := range spec.Units {
+		if _, err := spec.Owners(ctx, nil, u.Repo, pathsOf(u)); err != nil {
+			return items.RestoreResult{}, err
+		}
+	}
 	s.ran = append(s.ran, spec.Units...)
 	if s.claims == nil {
 		s.claims = map[string]items.RestoreClaim{}
@@ -162,7 +167,20 @@ func (s *trashFake) Restore(_ context.Context, spec items.RestoreSpec) (items.Re
 	return items.RestoreResult{Restored: len(spec.Units)}, nil
 }
 
-func (s *trashFake) PurgeTrash(_ context.Context, spec items.PurgeSpec) (int, error) {
+func pathsOf(u items.TrashUnit) []string {
+	var out []string
+	for _, f := range u.Files {
+		out = append(out, f.Path)
+	}
+	return out
+}
+
+func (s *trashFake) PurgeTrash(ctx context.Context, spec items.PurgeSpec) (int, error) {
+	for _, u := range spec.Units {
+		if err := spec.Check(ctx, nil, u.Repo, pathsOf(u)); err != nil {
+			return 0, err
+		}
+	}
 	s.ran = append(s.ran, spec.Units...)
 	return len(spec.Units), nil
 }
@@ -379,6 +397,64 @@ func TestR_STOR_023_ARestoredUnitCarriesTheClaimOfItsName(t *testing.T) {
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("the claims are %v, want %v", got, want)
+	}
+}
+
+// TestR_AUTHZ_018_ARestoreAndAPermanentRemovalAskForTheOwnersOnTheirOwnSubject: a request's restore, each batch of the restore job and a
+// permanent removal hand the item store the question about the packages of their files, for the repository, the files, the subject and the
+// index their permissions were decided on; a refused permanent removal removes nothing. Unit tier, three entries in memory, microseconds.
+func TestR_AUTHZ_018_ARestoreAndAPermanentRemovalAskForTheOwnersOnTheirOwnSubject(t *testing.T) {
+	refusal := errs.E(errs.Forbidden, errs.CodePackageOwnedByOtherOwner, "owned")
+	sel := items.TrashSelection{IDs: upTo(3)}
+	batchIdx, idx := new(authz.Index), new(authz.Index)
+	for name, tc := range map[string]struct {
+		act      func(*Service, Caller) error
+		removals bool
+		sub      string
+		idx      *authz.Index
+		refuse   error
+	}{
+		"a request's restore": {act: func(s *Service, c Caller) error {
+			_, err := s.RestoreTrash(t.Context(), c, TrashRestoreRequest{Selection: sel})
+			return err
+		}, sub: "caller", idx: idx},
+		"the job's batches": {act: func(s *Service, _ Caller) error {
+			begin := func(context.Context, authz.Subject, ...qname.Repo) (Access, error) {
+				return &rights{access: &access{idx: batchIdx}}, nil
+			}
+			_, err := s.runRestoreJob(t.Context(), "job", &progressed{}, TrashJobArgs{Request: TrashRestoreRequest{Selection: sel}}, anna, begin, &standings{})
+			return err
+		}, sub: "anna", idx: batchIdx},
+		"a permanent removal": {act: func(s *Service, c Caller) error { _, err := s.PurgeTrash(t.Context(), c, sel); return err }, removals: true, sub: "caller", idx: idx},
+		"a refused permanent removal": {
+			act: func(s *Service, c Caller) error { _, err := s.PurgeTrash(t.Context(), c, sel); return err }, removals: true, sub: "caller", idx: idx, refuse: refusal,
+		},
+	} {
+		svc, st := trashed(t, 100)
+		seam := &sourceSeam{}
+		seam.refuse = tc.refuse
+		svc.formats = seam
+		c := askerOf(anna, &rights{access: &access{idx: idx}})
+		c.Subject.Name = "caller"
+		if err := tc.act(svc, c); errs.KindOf(err) != errs.KindOf(tc.refuse) || (err != nil) != (tc.refuse != nil) {
+			t.Fatalf("%s: %v", name, err)
+		}
+		asked, other := seam.restores, seam.removals
+		if tc.removals {
+			asked, other = other, asked
+		}
+		want := 3
+		if tc.refuse != nil {
+			want = 1
+		}
+		if len(asked) != want || len(other) != 0 || tc.refuse != nil && len(st.ran) != 0 {
+			t.Fatalf("%s: asked %+v and %+v, ran %d", name, asked, other, len(st.ran))
+		}
+		for i, rm := range asked {
+			if path := fmt.Sprintf("own/%02d", i+1); rm.Repo.Name != qr("open") || !slices.Equal(rm.Files, []string{path}) || rm.Index != tc.idx || rm.Subject.Name != tc.sub {
+				t.Errorf("%s: asked %+v, want %s of open for %s", name, rm, path, tc.sub)
+			}
+		}
 	}
 }
 

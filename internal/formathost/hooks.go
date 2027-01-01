@@ -2,8 +2,8 @@ package formathost
 
 import (
 	"context"
+	"maps"
 	"slices"
-	"sort"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -495,6 +495,8 @@ func origin(o items.Origin) formats.Origin {
 type FilesSeam struct {
 	host func() (formats.Host, error)
 	d    Deps
+	// lockers locks the package rows an ownership question is asked under, lockerOf outside of tests.
+	lockers func(tx meta.Tx, prefix string) (packageLocker, error)
 }
 
 var _ files.Formats = (*FilesSeam)(nil)
@@ -503,7 +505,7 @@ var _ files.Formats = (*FilesSeam)(nil)
 // is asked when a request needs it, because the Host is built after the generic
 // layer, which holds this seam.
 func NewFilesSeam(host func() (formats.Host, error), d Deps) *FilesSeam {
-	return &FilesSeam{host: host, d: d}
+	return &FilesSeam{host: host, d: d, lockers: lockerOf}
 }
 
 // Classify implements [files.Formats].
@@ -557,60 +559,117 @@ func (s *FilesSeam) ChecksumSidecars(repo repository.Repository) bool {
 // CheckRemoval implements [files.Formats]: the ownership of R-AUTHZ-018 for every
 // package the removed files belong to, under the package row lock and in the
 // transaction of the removal, as the format's own routes ask it (npm's unpublish,
-// Q-AUTHZ-161). Ownership is checked in a local repository of a format with
-// package names; a file the format places in no package asks nothing. A removal
-// that needs the question and cannot have it asked (no ownership rule bound on
-// this replica, no index of a request) is refused: a removal that cannot be
-// checked is not allowed.
+// Q-AUTHZ-161). The first refusal is the removal's. A package row the question made holds no version and goes again at once.
 func (s *FilesSeam) CheckRemoval(ctx context.Context, tx meta.Tx, rm files.Removal) error {
-	if rm.Repo.Class != repository.Local {
+	settle, err := s.askOwners(ctx, tx, rm, authz.Delete, func(_ []string, refusal *errs.Error) error { return refusal })
+	if err != nil || settle == nil {
+		return err
+	}
+	return settle(ctx)
+}
+
+// CheckRestore implements [files.Formats]: the ownership of R-AUTHZ-018 for every package the restored files belong to (R-STOR-023), asked
+// as [FilesSeam.CheckRemoval] asks it. A refused package is the answer for its files alone; only an error that is no refusal fails.
+func (s *FilesSeam) CheckRestore(ctx context.Context, tx meta.Tx, rm files.Removal) (items.CheckedOwners, error) {
+	out := items.CheckedOwners{Refused: map[string]*errs.Error{}}
+	settle, err := s.askOwners(ctx, tx, rm, authz.Deploy, func(paths []string, refusal *errs.Error) error {
+		for _, p := range paths {
+			out.Refused[p] = refusal
+		}
 		return nil
+	})
+	if err != nil {
+		return items.CheckedOwners{}, err
+	}
+	out.Settle = settle
+	return out, nil
+}
+
+// packageLocker takes the package row an ownership question is asked under, and removes those it made that hold no version
+// ([packages.DropUnused]).
+type packageLocker interface {
+	EnsureLocked(ctx context.Context, repoID int64, name, displayName string) (packages.Ref, bool, error)
+	DropUnused(ctx context.Context, ids []int64) error
+}
+
+// txLocker is the packageLocker of a transaction.
+type txLocker struct {
+	*packages.Writer
+	tx meta.Tx
+}
+
+func (l txLocker) DropUnused(ctx context.Context, ids []int64) error {
+	return packages.DropUnused(ctx, l.tx, ids)
+}
+
+func lockerOf(tx meta.Tx, prefix string) (packageLocker, error) {
+	w, err := packages.NewWriter(tx, prefix)
+	if err != nil {
+		return nil, err
+	}
+	return txLocker{w, tx}, nil
+}
+
+// askOwners asks the ownership rule about a change of every package the files of rm belong to, once per package and under its row, and
+// hands each refusal to refused with the files of the package; an error refused returns ends the questions. Ownership is checked in a
+// local repository of a format with package names; a file the format places in no package asks nothing. An act that needs the question and
+// cannot have it asked (no ownership rule bound on this replica, no index of a request) is refused. settle removes the package rows the
+// questions made that hold no version; nil when they made none.
+func (s *FilesSeam) askOwners(ctx context.Context, tx meta.Tx, rm files.Removal, a authz.Action, refused func(paths []string, refusal *errs.Error) error) (settle func(context.Context) error, err error) {
+	if rm.Repo.Class != repository.Local {
+		return nil, nil
 	}
 	f, ok := s.d.lookup(rm.Repo.Format)
 	if !ok || !f.Descriptor().PackageNames {
-		return nil
+		return nil, nil
 	}
-	seen := map[string]bool{}
-	var names []string
+	of := map[string][]string{}
 	for _, p := range rm.Files {
-		if n := f.Classify(formats.Path{Path: p}).Package; n != "" && !seen[n] {
-			seen[n] = true
-			names = append(names, n)
+		if n := f.Classify(formats.Path{Path: p}).Package; n != "" {
+			of[n] = append(of[n], p)
 		}
-	}
-	if len(names) == 0 {
-		return nil
 	}
 	switch {
+	case len(of) == 0:
+		return nil, nil
 	case s.d.Ownership == nil:
-		return errs.E(errs.Internal, errs.CodeInternal, "Package ownership is not wired on this replica; the removal is refused.")
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "Package ownership is not wired on this replica; the change is refused.")
 	case rm.Index == nil:
-		return errs.E(errs.Internal, errs.CodeInternal, "Package ownership is decided for a request; this removal has none.")
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "Package ownership is decided for a request; this change has none.")
 	}
-	// One lock order for every removal, so two removals of overlapping packages
-	// wait for each other instead of deadlocking.
-	sort.Strings(names)
-	pw, err := packages.NewWriter(tx, f.Descriptor().PropertyPrefix)
+	pw, err := s.lockers(tx, f.Descriptor().PropertyPrefix)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	ref := repoRef(rm.Repo)
-	for _, n := range names {
-		if _, _, err := pw.EnsureLocked(ctx, ref.ID, n, n); err != nil {
-			return err
+	var made []int64
+	// One lock order for every removal and restore, so two acts on overlapping packages wait for each other instead of deadlocking.
+	for _, n := range slices.Sorted(maps.Keys(of)) {
+		pkg, created, err := pw.EnsureLocked(ctx, ref.ID, n, n)
+		if err != nil {
+			return nil, err
 		}
-		err := s.d.Ownership.EnforceTx(ctx, tx, OwnershipCheck{
+		if created {
+			made = append(made, pkg.ID)
+		}
+		err = s.d.Ownership.EnforceTx(ctx, tx, OwnershipCheck{
 			Index: rm.Index, Subject: rm.Subject,
 			Coordinate: authz.Coordinate{
 				Repository: rm.Repo.Name, Class: rm.Repo.Class, Format: rm.Repo.Format, Kind: authz.KindWrite,
-				Package: n, Actions: []authz.Action{authz.Delete},
+				Package: n, Actions: []authz.Action{a},
 			},
 		})
+		if e, ok := errs.As(err); ok && e.Kind == errs.Forbidden {
+			err = refused(of[n], e)
+		}
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	if len(made) == 0 {
+		return nil, nil
+	}
+	return func(ctx context.Context) error { return pw.DropUnused(ctx, made) }, nil
 }
 
 // ServeCheck implements [files.Formats]: the format's check, for the stored marks only

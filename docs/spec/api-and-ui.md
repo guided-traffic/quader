@@ -6075,7 +6075,7 @@ deletion's page, that page with sixty entries and **Load more**, that page of a 
 **Empty trash can**, a deletion that could not be removed for good), `trash-model.spec.ts`
 (5 cases: the name, the days, the cause, the restore's outcome, the delete dialog's sentence), `trash-section.spec.ts` (2 cases) and
 the delete dialog's sentences in `repository-files.spec.ts`, together about 1.5 s with in-memory fakes of a few kilobytes; the renders
-`trash-repository` (with the states `details` and `restore-taken`), `trash-image` and `trash-admin` (`empty`, `purge-failed`) over a seed of three
+`trash-repository` (with the states `details`, `restore-taken`, `restore-in-front`, `restore-owned` and `remove-owned`), `trash-image` and `trash-admin` (`empty`, `purge-failed`) over a seed of three
 deletions of a few dozen bytes each ([trash.ts](../../web/e2e/renders/trash.ts)), the delete dialogs of `files-file` and `files-folder`,
 and the section in `admin-settings-storage`.
 

@@ -272,6 +272,18 @@ type noRestorer struct{}
 
 func (noRestorer) OnItemsRestored(context.Context, meta.Tx, RestoredEvent) error { return nil }
 
+// OwnersCheck asks in the transaction of a restore, for the files at paths of one repository, whether its caller may change the packages
+// they belong to (authorization.md R-AUTHZ-018). An error is a question that could not be asked and ends the transaction.
+type OwnersCheck func(ctx context.Context, tx meta.Tx, repo RepoRef, paths []string) (CheckedOwners, error)
+
+// CheckedOwners is the answer of an [OwnersCheck].
+type CheckedOwners struct {
+	// Refused holds by path the refusal of every file whose package the caller may not change.
+	Refused map[string]*errs.Error
+	// Settle runs after the last unit and removes the package rows the question made and no version uses; nil for none.
+	Settle func(ctx context.Context) error
+}
+
 // RestoreSpec is one transaction of a restore: the units the generic layer decided.
 type RestoreSpec struct {
 	Units []TrashUnit
@@ -290,6 +302,9 @@ type RestoreSpec struct {
 	Job string
 	// Extra runs first in the transaction: a job holds its subject's credential with it.
 	Extra func(ctx context.Context, tx meta.Tx) error
+	// Owners is asked once per repository, before the first unit: a unit of a package the caller may not change stays in the trash can. nil
+	// asks nothing: a repository without package names, and a backup's replay, whose journal holds what was allowed.
+	Owners OwnersCheck
 	// replay is the lift of a backup's replay (Q-STOR-792): it writes no entry of the revocation journal, since the entry it replays
 	// stands in the journal already.
 	replay bool
@@ -338,7 +353,8 @@ func (r *RestoreResult) tellInFront(f repository.InFront) {
 
 // Restore brings the units of spec back where they were (R-STOR-023, Q-STOR-747), in one transaction, each in a savepoint: a unit whose
 // version was published again, whose path a live item holds without overwrite, or whose format's restore hook refuses, is skipped whole
-// with the code and stays in the trash can. The package rows of all units come first ([Store.inPackageOrder]).
+// with the code and stays in the trash can. The package rows of all units come first ([Store.inPackageOrder]), then the question of their
+// owners, which skips the units it refuses (R-AUTHZ-018).
 func (s *Store) Restore(ctx context.Context, spec RestoreSpec) (RestoreResult, error) {
 	var res RestoreResult
 	touched := map[int64]bool{}
@@ -353,7 +369,12 @@ func (s *Store) Restore(ctx context.Context, spec RestoreSpec) (RestoreResult, e
 				return err
 			}
 		}
-		return s.inPackageOrder(ctx, tx, trashPaths(spec.Units), func() error { return s.restoreUnits(ctx, tx, qs, spec, &res, touched) })
+		act := trashPaths(spec.Units)
+		return s.inPackageOrder(ctx, tx, act, func() error {
+			return askOwners(ctx, tx, spec.Owners, act, func(refused refusedFiles) error {
+				return s.restoreUnits(ctx, tx, qs, spec, refused, &res, touched)
+			})
+		})
 	})
 	if err != nil {
 		return RestoreResult{}, err
@@ -364,11 +385,60 @@ func (s *Store) Restore(ctx context.Context, spec RestoreSpec) (RestoreResult, e
 	return res, nil
 }
 
-// restoreUnits runs the units of spec, each in its savepoint, and adds what they did to res; touched are the repositories a unit came
-// back to.
-func (s *Store) restoreUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, spec RestoreSpec, res *RestoreResult, touched map[int64]bool) error {
+// refusedFiles are the refusals of a restore's [OwnersCheck], by repository and path.
+type refusedFiles map[int64]map[string]*errs.Error
+
+// of is the refusal of a unit: that of its first refused file, nil for a unit that may come back.
+func (r refusedFiles) of(u TrashUnit) *unitRefusal {
+	for _, f := range u.Files {
+		if e := r[u.Repo.ID][f.Path]; e != nil {
+			return &unitRefusal{path: f.Path, code: e.Code, text: e.Detail}
+		}
+	}
+	return nil
+}
+
+// askOwners runs units with what check refuses of the act's files, asked per repository in the order of their package rows; after the last
+// unit the package rows the questions made and no version uses are gone.
+func askOwners(ctx context.Context, tx meta.Tx, check OwnersCheck, act actPaths, units func(refusedFiles) error) error {
+	if check == nil {
+		return units(nil)
+	}
+	refused := refusedFiles{}
+	var settles []func(context.Context) error
+	for _, r := range act.byID() {
+		got, err := check(ctx, tx, r.repo, r.paths)
+		if err != nil {
+			return err
+		}
+		refused[r.repo.ID] = got.Refused
+		if got.Settle != nil {
+			settles = append(settles, got.Settle)
+		}
+	}
+	if err := units(refused); err != nil {
+		return err
+	}
+	for _, settle := range settles {
+		if err := settle(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// restoreUnits runs the units of spec that refused does not hold, each in its savepoint, and adds what they did to res; touched are the
+// repositories a unit came back to.
+func (s *Store) restoreUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, spec RestoreSpec, refused refusedFiles, res *RestoreResult,
+	touched map[int64]bool,
+) error {
 	noted := map[string]bool{}
 	for _, u := range spec.Units {
+		if r := refused.of(u); r != nil {
+			res.Skipped += len(u.Files)
+			res.Messages = append(res.Messages, skippedUnit(u, r)...)
+			continue
+		}
 		var back unitBack
 		refusal, err := inUnit(ctx, tx, unitSavepoint{qs}, func() error {
 			var err error
@@ -676,22 +746,39 @@ type PurgeSpec struct {
 	Actor    audit.Actor
 	Source   audit.Source
 	Endpoint string
+	// Check asks whether the caller may change the packages of the files at paths (R-AUTHZ-018), once per repository: in the first
+	// transaction for every file of Units, so that a refusal leaves all of them, and in each later one again for its own. nil asks nothing.
+	Check func(ctx context.Context, tx meta.Tx, repo RepoRef, paths []string) error
+}
+
+// act are the files one transaction asks about and takes the package rows of, part being its units: in the first one all of the spec's.
+func (spec PurgeSpec) act(part []TrashUnit, first bool) actPaths {
+	if first && spec.Check != nil {
+		return trashPaths(spec.Units)
+	}
+	return trashPaths(part)
+}
+
+// check asks for the files of an act, by the repositories' ids.
+func (spec PurgeSpec) check(ctx context.Context, tx meta.Tx, act actPaths) error {
+	if spec.Check == nil {
+		return nil
+	}
+	for _, r := range act.byID() {
+		if err := spec.Check(ctx, tx, r.repo, r.paths); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // PurgeTrash removes the units for good (R-STOR-023), in transactions of at most storage.delete.batch_size files, each with the reason
 // "purge" for the storage hooks and the whole deletion as their scope, as the expiry's purge does (Q-STOR-760); the tombstones stay. The
-// audit records artifact.purged per file. The package rows of a transaction's units come first ([Store.inPackageOrder]). It returns the
-// files removed.
+// audit records artifact.purged per file. The package rows of a transaction's files come first ([Store.inPackageOrder]), in the first one
+// those of all units, then the question of their owners ([PurgeSpec.Check]). It returns the files removed, also beside the error that
+// stopped it.
 func (s *Store) PurgeTrash(ctx context.Context, spec PurgeSpec) (int, error) {
-	purged := 0
-	batch := s.BatchSize()
-	for i := 0; i < len(spec.Units); {
-		n, end := 0, i
-		for end < len(spec.Units) && (n == 0 || n+len(spec.Units[end].Files) <= batch) {
-			n += len(spec.Units[end].Files)
-			end++
-		}
-		part := spec.Units[i:end]
+	return spec.inBatches(s.BatchSize(), func(part []TrashUnit, act actPaths) (int, error) {
 		got := 0
 		err := s.run.InTx(ctx, func(tx meta.Tx) error {
 			got = 0
@@ -699,7 +786,10 @@ func (s *Store) PurgeTrash(ctx context.Context, spec PurgeSpec) (int, error) {
 			if err != nil {
 				return err
 			}
-			return s.inPackageOrder(ctx, tx, trashPaths(part), func() error {
+			return s.inPackageOrder(ctx, tx, act, func() error {
+				if err := spec.check(ctx, tx, act); err != nil {
+					return err
+				}
 				for _, u := range part {
 					k, err := s.purgeUnit(ctx, tx, qs, spec, u)
 					if err != nil {
@@ -710,11 +800,26 @@ func (s *Store) PurgeTrash(ctx context.Context, spec PurgeSpec) (int, error) {
 				return nil
 			})
 		})
+		return got, err
+	})
+}
+
+// inBatches hands purge the units in parts of at most size files, a larger unit alone, each with the files it asks about ([PurgeSpec.act]),
+// and adds up what it removed. The first error ends it; what the parts before removed stays removed and counted.
+func (spec PurgeSpec) inBatches(size int, purge func(part []TrashUnit, act actPaths) (int, error)) (int, error) {
+	purged := 0
+	for i := 0; i < len(spec.Units); {
+		n, end := 0, i
+		for end < len(spec.Units) && (n == 0 || n+len(spec.Units[end].Files) <= size) {
+			n += len(spec.Units[end].Files)
+			end++
+		}
+		part := spec.Units[i:end]
+		got, err := purge(part, spec.act(part, i == 0))
 		if err != nil {
 			return purged, err
 		}
-		purged += got
-		i = end
+		purged, i = purged+got, end
 	}
 	return purged, nil
 }

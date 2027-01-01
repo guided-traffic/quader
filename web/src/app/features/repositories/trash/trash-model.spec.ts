@@ -48,6 +48,10 @@ describe('The trash model', () => {
     expect(restoreRefusalText('nuget_package_missing')).toBe('The package of these symbols is not in the repository: restore that first.');
   });
 
+  it('R-AUTHZ-018 a restore of a package with other owners says who restores it', () => {
+    expect(restoreRefusalText('package_owned_by_other_owner')).toBe('This package has other owners: one of them, or someone who manages the repository, restores it.');
+  });
+
   it('R-HF-036 a refused restore of a Hugging Face model says what to do first', () => {
     expect(restoreRefusalText('huggingface_too_many_refs')).toBe('The model or dataset would then have more than 10,000\u00a0branches and tags: delete some of them first.');
     expect(restoreRefusalText('package_exists')).toBe('It was created again under the same name after the deletion: delete the new one first.');

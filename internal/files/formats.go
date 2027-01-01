@@ -31,13 +31,13 @@ type PathClass struct {
 	ByName bool
 }
 
-// Removal is a removal of files a format is asked about (Formats.CheckRemoval):
-// the files of one repository, and the index and the subject the request decided
-// on, so that the format's rules are decided on what the request's actions were
+// Removal is a removal of files a format is asked about (Formats.CheckRemoval), or
+// their restore from the trash can (Formats.CheckRestore): the files of one
+// repository, and the index and the subject the request decided on, so that the format's rules are decided on what the request's actions were
 // (R-AUTHZ-015).
 type Removal struct {
 	Repo repository.Repository
-	// Files are the canonical paths of the files the removal takes away.
+	// Files are the canonical paths of the files the act takes away or brings back.
 	Files   []string
 	Index   *authz.Index
 	Subject authz.Subject
@@ -104,6 +104,10 @@ type Formats interface {
 	// the files belong to. An error stops the removal with nothing changed
 	// (R-STOR-018, Q-AUTHZ-161).
 	CheckRemoval(ctx context.Context, tx meta.Tx, rm Removal) error
+	// CheckRestore asks the same of files a restore brings back from the trash can
+	// (R-STOR-023), in its transaction and before its first unit: the answer holds
+	// what it refuses by path, so that the other files come back.
+	CheckRestore(ctx context.Context, tx meta.Tx, rm Removal) (items.CheckedOwners, error)
 }
 
 // MaxUpload reads the repository's own upload limit, storage.maxUploadSize of its document
@@ -192,6 +196,25 @@ func (s *Service) checkRemoval(ctx context.Context, tx meta.Tx, repo repository.
 		return nil
 	}
 	return s.formats.CheckRemoval(ctx, tx, newRemoval(repo, files, idx, sub))
+}
+
+// trashRemovals are the questions of a restore and of a permanent removal (R-STOR-023) about the files of their units, on the index and for
+// the subject of c: the request's, or those of the job's batch. It returns what the format is asked for the files of a repository of the units.
+func (s *Service) trashRemovals(ctx context.Context, c Caller, units []items.TrashUnit) (func(items.RepoRef, []string) Removal, error) {
+	repos := map[int64]repository.Repository{}
+	for _, u := range units {
+		if _, ok := repos[u.Repo.ID]; ok {
+			continue
+		}
+		repo, err := s.repos.ByID(ctx, u.Repo.ID)
+		if err != nil {
+			return nil, err
+		}
+		repos[u.Repo.ID] = repo
+	}
+	return func(r items.RepoRef, paths []string) Removal {
+		return newRemoval(repos[r.ID], paths, c.Access.Index(), c.Subject)
+	}, nil
 }
 
 // newRemoval is the one place a [Removal] is built, so that a field the seam needs is set for every removal alike.
