@@ -146,29 +146,40 @@ func v2PageMappings(rc formats.RemoteContext, t target, doc []byte, m *workmem.M
 
 // upstreamSpeaksV2 reports whether the upstream of the remote rq addresses speaks NuGet v2: whether its stored discovery document is
 // a service document. The answer is kept in the replica's rendition cache for the repository's configuration, so that a request
-// of a v3 remote costs a cache hit and no read of the document; a changed URL is a new configuration.
+// of a v3 remote costs a cache hit and no read of the document; a changed URL is a new configuration. What a stored copy of another
+// address says holds for this request alone, which reads what is stored from there by it (protocolNow).
 func upstreamSpeaksV2(ctx context.Context, h formats.Host, rq *formats.Request) (bool, error) {
+	v2, _, err := protocolNow(ctx, h, rq)
+	return v2, err
+}
+
+// protocolNow is upstreamSpeaksV2 with whether the answer is of the address the remote has now: now is false where that address could not
+// be read and a stored copy of another one answers (Q-REPO-206370).
+func protocolNow(ctx context.Context, h formats.Host, rq *formats.Request) (v2, now bool, err error) {
 	if v2, known := knownProtocol(h, rq); known {
-		return v2, nil
+		return v2, true, nil
 	}
 	doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: canonDiscovery + "/" + indexFile}, documentVariant)
 	if errs.KindOf(err) == errs.NotFound || (err == nil && doc.Status.Negative) {
-		return false, nil // the 404 of the service index is answered by the read that needs it
+		return false, true, nil // the 404 of the service index is answered by the read that needs it
 	}
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	raw, err := doc.Bytes(ctx)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
-	v2 := remote.IsXML(raw)
+	v2 = remote.IsXML(raw)
+	if doc.OfAnotherAddress {
+		return v2, false, nil
+	}
 	protocol := "v3"
 	if v2 {
 		protocol = "v2"
 	}
 	h.Renditions().Put(protocolKey(rq), []byte(protocol))
-	return v2, nil
+	return v2, true, nil
 }
 
 // protocolKey is the rendition-cache key of the protocol of the remote rq addresses, for the repository's configuration.
@@ -390,8 +401,12 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 	if _, cached, err := h.Remote().Cached(ctx, rq, p); err == nil && cached {
 		return formats.Digests{}, nil
 	}
-	v2, err := upstreamSpeaksV2(ctx, h, rq)
-	if err != nil || !v2 {
+	v2, now, err := protocolNow(ctx, h, rq)
+	switch {
+	case err == nil && !now:
+		return formats.Digests{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The service index of the upstream address "+rq.Repo.Name.String()+
+			" has now could not be read, so it is not known where the package lies.")
+	case err != nil || !v2:
 		return formats.Digests{}, err // a service index that cannot be read fails the fetch as it would fail the fetch's own read
 	}
 	e, err := v2EntryFor(ctx, h, rq, t.id, t.version)

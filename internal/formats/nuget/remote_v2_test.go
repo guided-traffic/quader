@@ -254,3 +254,44 @@ func TestR_NUGET_045_TheShadowingProbeOfAV2UpstreamReadsTheFirstPageOfTheFeed(t 
 		}
 	}
 }
+
+// TestR_NUGET_045_TheProtocolIsOfTheAddressTheRemoteHas (Q-NUGET-219): a stored service index of another address of the repository decides
+// how what is stored is read, and nothing beyond that request: once the address the remote has now is read, its protocol holds. What is not
+// stored is not fetched by it. Unit, microseconds, documents of a few KiB.
+func TestR_NUGET_045_TheProtocolIsOfTheAddressTheRemoteHas(t *testing.T) {
+	discovery := canonDiscovery + "/" + indexFile
+	_, v2 := v2Remote(t, nil)
+	v3 := registrationUpstream([]string{"1.0.0"}, 64, true)
+	v3[discovery] = []byte(`{"version":"3.0.0","resources":[]}`)
+	v3[PackageDocumentPath("acme.widgets")] = []byte(`{"versions":["1.0.0"]}`)
+	for name, c := range map[string]struct {
+		former, now map[string][]byte
+		held, want  int
+	}{
+		"v3 to v2": {former: v3, now: v2.Docs, held: 1, want: 4},
+		"v2 to v3": {former: v2.Docs, now: v3, held: 4, want: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := &formattest.MemRemote{Docs: c.former, Moved: map[string]bool{discovery: true}}
+			h := v2RemoteHost(t, m, nugettest.New(), nil)
+			versions := func(what string, want int) {
+				t.Helper()
+				r := rget(t, h, "v3/flatcontainer/acme.widgets/index.json")
+				if list, _ := jsonOf(t, r)["versions"].([]any); r.Code != http.StatusOK || len(list) != want {
+					t.Errorf("%s: %d %v, want %d versions", what, r.Code, list, want)
+				}
+			}
+			versions("the stored list while the address the remote has cannot be read", c.held)
+			p := formats.Path{Path: NupkgPath("acme.widgets", "1.0.0")}
+			rq, err := h.NewRequest(context.Background(), http.MethodGet, "v3/flatcontainer/"+p.Path, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := h.Format().Remote().BeforeArtifact(context.Background(), h, rq, p); errs.KindOf(err) != errs.UpstreamFailed {
+				t.Errorf("a package that is not stored: %v, want the upstream's failure", err)
+			}
+			m.Docs, m.Moved = c.now, nil
+			versions("the list once it was read", c.want)
+		})
+	}
+}

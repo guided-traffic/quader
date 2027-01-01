@@ -3606,7 +3606,9 @@ flowchart LR
 ([Q-NUGET-219](#q-nuget-219--the-upstreams-protocol-is-what-its-address-answers-not-a-setting)): the discovery document of R-NUGET-014
 is the answer to the URL; a JSON service index is v3, an XML `service` document whose workspace lists the collection `Packages` is v2
 (the PowerShell Gallery's and Chocolatey's [V-live]); anything else fails the fill with 502 and the connection test's stage Format with
-the hint `nuget_service_index_expected`, whose message names both forms. No setting names the protocol.
+the hint `nuget_service_index_expected`, whose message names both forms. No setting names the protocol. It is the protocol of the address
+the remote has now: while that address cannot be read, what is stored from another one is served by that one's protocol, and a package that
+is not stored is answered as the upstream's failure.
 
 **What the remote reads of a v2 upstream** (NV2-4):
 
@@ -8009,8 +8011,10 @@ entry is the same facts in another syntax; converting once at the fill keeps eve
 
 Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-4): `ParseDiscovery`,
 `upstreamSpeaksV2` of [remote_v2.go](../../../internal/formats/nuget/remote_v2.go), which keeps the protocol the stored discovery document
-shows per configuration of the repository in the rendition cache. The discovery request names no `Accept`, so that neither kind of
-upstream refuses it.
+shows per configuration of the repository in the rendition cache. What a stored document of another address shows
+([Q-REPO-206370](../repositories-and-proxy.md#q-repo-206370--a-cached-document-carries-the-address-it-was-asked-at)) is not kept: it reads
+what is stored from there, for that request alone (`protocolNow`; test `TestR_NUGET_045_TheProtocolIsOfTheAddressTheRemoteHas`). The
+discovery request names no `Accept`, so that neither kind of upstream refuses it.
 
 | Option | For | Against |
 |---|---|---|
