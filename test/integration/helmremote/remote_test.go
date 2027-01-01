@@ -88,6 +88,9 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	e.stub.SetCharts("browse", helmstub.Chart{Name: "podinfo", Version: "6.7.1", Body: chart(t, "podinfo", "6.7.1", "o")},
 		helmstub.Chart{Name: "redis", Version: "0.1.0", Description: "A key-value store", Body: chart(t, "redis", "0.1.0", "p")})
 	e.repo("helm-browse", "browse")
+	require := requiredCharts(t)
+	e.stub.SetCharts("require", require.signed, require.unsigned, require.foreign, require.undigested)
+	e.repo("helm-require", "require", requiresDigests)
 	e.start()
 
 	t.Run("the index twice is asked once and rendered from its entries", func(t *testing.T) {
@@ -423,6 +426,11 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-041 under require a provenance file is held to the digest the index announces for its archive", func(t *testing.T) {
+		e := e.at(t)
+		requireHoldsProvenance(t, e, require)
+	})
+
 	t.Run("R-REPO-048 another upstream address drops the index and its rows with the update", func(t *testing.T) {
 		e := e.at(t)
 		index(t, e.get("helm-moved", "index.yaml"))
@@ -446,6 +454,74 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		e := e.at(t)
 		purgeAndRefetch(t, e)
 	})
+}
+
+// required are the charts of a remote with integrity.checksumPolicy require: one signed, one not, one whose provenance file names another
+// archive's digest, and one whose entry names no digest.
+type required struct{ signed, unsigned, foreign, undigested helmstub.Chart }
+
+func requiredCharts(t *testing.T) required {
+	t.Helper()
+	r := required{
+		signed:     helmstub.Chart{Name: "held", Version: "0.1.0", Body: chart(t, "held", "0.1.0", "r")},
+		unsigned:   helmstub.Chart{Name: "bare", Version: "0.1.0", Body: chart(t, "bare", "0.1.0", "s")},
+		foreign:    helmstub.Chart{Name: "foreign", Version: "0.1.0", Body: chart(t, "foreign", "0.1.0", "t")},
+		undigested: helmstub.Chart{Name: "undigested", Version: "0.1.0", Body: chart(t, "undigested", "0.1.0", "u"), NoDigest: true},
+	}
+	r.signed.Prov = provenance(t, r.signed)
+	other := r.foreign
+	other.Body = []byte("another archive")
+	r.foreign.Prov = provenance(t, other)
+	r.undigested.Prov = provenance(t, r.undigested)
+	return r
+}
+
+// requiresDigests sets a remote's checksum policy require.
+func requiresDigests(remote map[string]any) {
+	remote["integrity"].(map[string]any)["checksumPolicy"] = "require"
+}
+
+// requireHoldsProvenance reads the provenance files of a remote with the policy require: the one that names the announced digest is served
+// as the upstream sent it, an absent one is the upstream's 404, and one that names another digest leaves no item and no cache entry; an
+// entry without a digest is refused with no request. A chart is copied out of the remote with its provenance file, or without one where
+// the upstream has none; the refusal of one whose entry names no digest says it was the policy.
+func requireHoldsProvenance(t *testing.T, e *tenv, c required) {
+	t.Helper()
+	prov := func(c helmstub.Chart) string { return helm.ArchivePath(c.Name, c.Version) + ".prov" }
+	if a := e.get("helm-require", prov(c.signed)); a.Status != http.StatusOK || !bytes.Equal(a.Body, c.signed.Prov) {
+		t.Errorf("the .prov of the signed chart: %d %.300s, want the upstream's file", a.Status, a.Body)
+	}
+	if a := e.get("helm-require", prov(c.unsigned)); a.Status != http.StatusNotFound {
+		t.Errorf("the .prov of the unsigned chart: %d %.300s, want 404", a.Status, a.Body)
+	}
+	if a := e.get("helm-require", prov(c.foreign)); a.Status != http.StatusBadGateway || !strings.Contains(string(a.Body), "the archive's SHA-256 is") {
+		t.Errorf("a .prov that names another digest: %d %.300s, want 502 that says so", a.Status, a.Body)
+	}
+	if n := e.st.Number(`SELECT (SELECT count(*) FROM items WHERE repo_id = $1 AND path = $2) +
+		(SELECT count(*) FROM remote_cache_entries WHERE repo_id = $1 AND path = $2)`, e.repoID("helm-require"), prov(c.foreign)); n != 0 {
+		t.Errorf("the refused .prov left %d rows", n)
+	}
+	for _, p := range []string{prov(c.undigested), helm.ArchivePath(c.undigested.Name, c.undigested.Version)} {
+		if a := e.get("helm-require", p); a.Status != http.StatusBadGateway {
+			t.Errorf("%s, whose entry names no digest: %d %.300s, want 502", p, a.Status, a.Body)
+		}
+	}
+	if n := e.stub.Counts().Sum(func(en stubkit.Entry) bool { return strings.Contains(en.Path, "/require/"+c.undigested.Name) }); n != 0 {
+		t.Errorf("the stub was asked %d times for a chart whose entry names no digest, want never", n)
+	}
+	for _, out := range []struct {
+		c     helmstub.Chart
+		files string
+	}{{c.signed, `"files":2`}, {c.unsigned, `"files":1`}} {
+		if a := e.get("helm-require", helm.ArchivePath(out.c.Name, out.c.Version)); a.Status != http.StatusOK {
+			t.Fatalf("%s: %d %.200s", out.c.Name, a.Status, a.Body)
+		}
+		a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/helm-require/packages/"+out.c.Name+"/versions/"+
+			out.c.Version+"/copy", e.admin, map[string]any{"target": project + "/helm-release"})
+		if a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte(out.files)) {
+			t.Errorf("the copy of %s: %d %.600s, want %s", out.c.Name, a.Status, a.Body, out.files)
+		}
+	}
 }
 
 // enablingComparesNames disables the remote helm-off, which holds no index, publishes two charts beside it and enables it: the check's

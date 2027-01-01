@@ -38,7 +38,7 @@ func (*Format) CopyFetches(_ context.Context, _ formats.DataPorts, _ formats.Rep
 // upstream's 404 refuses the version, so that a signed chart never arrives in the target without its signature.
 func (*Format) CopyFetchFailed(path string) error {
 	return errs.E(errs.Conflict, errs.CodeHelmProvenanceUnavailable,
-		"Whether the chart is signed could not be learned: the remote holds no "+pathBase(path)+" and could not fetch it.")
+		"Whether the chart is signed could not be learned: the remote holds no "+pathBase(path)+" and did not get it.")
 }
 
 // OnItemsCopied implements formats.ItemsCopier (R-HELM-012, storage.md R-STOR-019, Q-HELM-38): a chart version copied into a local Helm

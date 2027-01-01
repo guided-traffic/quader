@@ -17978,6 +17978,38 @@ for one version would not hold for the file.
 
 **Spec:** [formats/composer.md](spec/formats/composer.md) R-COMPOSER-027; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-957 · A format names the files it holds to a digest announced for another file
+
+**Status:** Decided by the development agent on 2027-01-01, building package SRF-HELMPROVREQUIRE-1
+([Q-HELM-46060](spec/formats/helm.md#q-helm-46060--under-require-a-provenance-file-is-held-to-the-digest-the-index-announces-for-its-archive));
+it stands until the owner objects. An addition: `ContractVersion` stays 46.
+
+**Context.** With `integrity.checksumPolicy: require` the engine refuses an artifact without an announced SHA-256 or stronger digest before
+it asks for it. A Helm index announces a digest for a chart's archive and none for its provenance file, which names the archive's digest in
+its own text. The engine sees announced digests alone, so under `require` no provenance file was fetched and no chart was copied out of
+such a remote. `ChecksumFormatChecked` leaves `require` to the format for every artifact; it fits a format that records digests of its
+own, not one kind of file of a format whose archives the engine holds.
+
+**Decision.** `FillBinder` is an optional interface of a `FillInspector`: `BindsFill(p Path) bool` names the hooked artifacts that the
+format's `InspectFill` holds to a digest the upstream's metadata announce for another file of the version. The registry reads it into
+`RemoteCaps.FillBinds`. For such a path the host sets the engine's `FormatChecked`, so `require` admits the fetch without a digest of the
+file's own, and `InspectFill` refuses a file that does not name the announced digest with `502 upstream_integrity_mismatch`. Where the
+metadata announce no digest for the other file, the format's gate refuses the request before it is sent, `502 upstream_digest_missing`.
+
+**Consequences.** Helm binds every provenance file of a remote and names its archives as the lead files (`LeadFillInspector`), so that a
+stored provenance file makes no version count as cached. A format that binds a file answers for it wherever its hook runs: a fill, a file
+passed through, a copy's fetch. Kit check 28 accepts a planned file without an announced SHA-256 when the format binds it.
+A path that is staged (`StagedFillInspector`) or unlisted (`UnlistedFillInspector`) is never bound: its hook does not read the bytes on every
+road, and the kit fails a format that binds one.
+`internal/formats/testdata/contract.txt` records the names.
+
+**Alternatives considered.** Exempting the file from `require`: a file held to nothing would be stored under the strict policy.
+`ChecksumFormatChecked` for the whole format: its archives would leave the engine's check. Declaring `require` unsupported for the format:
+the policy works for the archives.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-041; [architecture.md](spec/architecture.md) R-ARCH-008,
+R-ARCH-010; [formats/helm.md](spec/formats/helm.md) R-HELM-013.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -22131,10 +22163,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-53 questions on [spec/formats/helm.md](spec/formats/helm.md).
+54 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 53 questions</summary>
+<summary>Q-HELM: 54 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22191,6 +22223,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-20980](spec/formats/helm.md#q-helm-20980--an-index-prepares-its-read-decision-before-it-reads-its-rows) | An index prepares its read decision before it reads its rows | Decided by the development agent on 2026-12-30 | (a) What the decision needs is read first, and each batch is decided in memory | — |
 | [Q-HELM-20981](spec/formats/helm.md#q-helm-20981--a-remotes-kept-index-is-served-by-the-charts-its-reader-may-read-now) | A remote's kept index is served by the charts its reader may read now | Decided by the development agent on 2026-12-30 | (a) The names of the index's charts are kept beside it, decided again at a request, and the refused ones are part of the key and the `ETag` | — |
 | [Q-HELM-31990](spec/formats/helm.md#q-helm-31990--a-chart-whose-provenance-file-is-refused-is-published-and-the-dialog-takes-another) | A chart whose provenance file is refused is published, and the dialog takes another | Decided by the development agent on 2026-12-31 (package SRF-HELMPROVRETRY-1) | (a). | — |
+| [Q-HELM-46060](spec/formats/helm.md#q-helm-46060--under-require-a-provenance-file-is-held-to-the-digest-the-index-announces-for-its-archive) | Under `require` a provenance file is held to the digest the index announces for its archive | Decided by the development agent on 2027-01-01 | (a) Under `require` a provenance file is fetched, and stored only when it names, for its archive, the SHA-256 the index announces | [ADR-957](#adr-957--a-format-names-the-files-it-holds-to-a-digest-announced-for-another-file) |
 
 </details>
 

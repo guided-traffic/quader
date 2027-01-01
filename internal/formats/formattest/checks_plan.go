@@ -584,10 +584,15 @@ func (r *run) fillPlanned(ctx context.Context, w *planWorld, what, p string) {
 		fail("the format's gate refuses it: %v", err)
 		return
 	}
-	if r.admitsRequire() && len(announced.SHA256) == 0 && len(announced.SHA512) == 0 {
+	if r.admitsRequire() && !r.bindsFill(formats.Path{Path: p}) && len(announced.SHA256) == 0 && len(announced.SHA512) == 0 {
 		fail("the gate announces no SHA-256 or stronger digest for it, so a remote with integrity.checksumPolicy require refuses it before " +
 			"a byte is fetched (R-REPO-041): a format whose upstream announces none declares ChecksumRequireUnsupported, one whose fill " +
-			"check binds the file to digests it records itself ChecksumFormatChecked")
+			"check binds the file to digests it records itself ChecksumFormatChecked, and one whose fill check holds the file to a digest " +
+			"announced for another file names it by FillBinder")
+	}
+	if r.bindsFill(formats.Path{Path: p}) && !r.readsEveryFill(formats.Path{Path: p}) {
+		fail("FillBinder binds it and the format declares it staged or unlisted: the fill check of such a file does not read its bytes on " +
+			"every road, so a remote with integrity.checksumPolicy require refuses it (R-REPO-041)")
 	}
 	held := r.heldTo(w.h, formats.Path{Path: p}, announced)
 	switch step, err := r.fillAt(ctx, w, p, data, held); step {
@@ -663,6 +668,20 @@ func (r *run) heldTo(h *Host, p formats.Path, announced formats.Digests) formats
 // (ChecksumRequireUnsupported, Q-ARCH-269).
 func (r *run) admitsRequire() bool {
 	return !r.d.ChecksumRequireUnsupported && !r.d.ChecksumFormatChecked
+}
+
+// bindsFill says that the format's own fill check holds the hooked file at p to a digest announced for another file
+// ([formats.FillBinder]), so the engine fetches it under require without one of its own.
+func (r *run) bindsFill(p formats.Path) bool {
+	c := formats.CapabilitiesOf(r.f).Remote
+	return c.FillBinds != nil && c.FillBinds.BindsFill(p) && c.Fill.InspectsFill(p)
+}
+
+// readsEveryFill says that the format's fill check runs over the bytes of the hooked file at p wherever they are fetched: neither a staged
+// file ([formats.StagedFillInspector]) nor an unlisted one ([formats.UnlistedFillInspector]).
+func (r *run) readsEveryFill(p formats.Path) bool {
+	c := formats.CapabilitiesOf(r.f).Remote
+	return (c.FillStaged == nil || !c.FillStaged.InspectsStagedFill(p)) && (c.FillUnlisted == nil || !c.FillUnlisted.InspectsUnlistedFill(p))
 }
 
 // differs names the first digest held that data does not have, "" when data has every one.

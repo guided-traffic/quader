@@ -24,6 +24,7 @@ import (
 //
 //	refused ──▶ Quader's own rule, reader or bound on the bytes ──────────────────▶ holds
 //	        └─▶ integrity, invalid, not the package asked ──▶ the same bytes again ─▶ holds
+//	        └─▶ integrity by the format's check, no digest announced ──────▶ nothing is noted
 //	        └─▶ anything that may pass, no 502, no byte read ─▶ nothing is noted
 
 // CacheRefusals is the name of the registered cache of the refusals a replica remembers.
@@ -125,7 +126,8 @@ func (f *fetcher) refuse(ctx context.Context, err error, got [32]byte, status in
 
 // noteRefusal remembers a refusal another attempt repeats (R-CUR-034): Quader's own rule or bound on the bytes at once, one of the
 // upstream's kind when the same bytes are refused again. Nothing else speaks about the bytes: an answer that is no 502, a secret or a
-// quota (no settings version tells that it is back), a cut or cancelled fetch, a refusal that rests on another file's remembered one.
+// quota (no settings version tells that it is back), a cut or cancelled fetch, a refusal that rests on another file's remembered one, a
+// digest only the format's check knows (Request.FormatChecked): no announced digest tells when the metadata name another.
 func (f *fetcher) noteRefusal(ctx context.Context, err error, got [32]byte) {
 	e, rq := f.e, f.rq
 	ee, ok := errs.As(err)
@@ -137,6 +139,9 @@ func (f *fetcher) noteRefusal(ctx context.Context, err error, got [32]byte) {
 		return
 	}
 	why := Describe(ctx, err)
+	if why.Class == remotecuration.ClassIntegrity && rq.FormatChecked && rq.Expected.equal(Digests{}) {
+		return
+	}
 	n := refusal{
 		err: bare(ee), side: why.Side, sentAt: f.sentAt, decidedAt: e.now(), version: rq.Remote.Repo.Version, want: rq.Expected, got: got,
 	}

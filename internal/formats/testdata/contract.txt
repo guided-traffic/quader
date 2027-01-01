@@ -322,6 +322,7 @@ formats.FileHandover: method ServeFile(http.ResponseWriter, *Request, string, st
 formats.FileNamer: method FileNames(context.Context, DataPorts, []FileRef) (map[FileRef]string, error)
 formats.FileRef: field Path string
 formats.FileRef: field Repo qname.Repo
+formats.FillBinder: method BindsFill(Path) bool
 formats.FillDecision: type uint8
 formats.FillEvent: field Data any
 formats.FillEvent: field Digest [32]byte
@@ -729,6 +730,7 @@ formats.RemoteCaps: field Discovery Discoverer
 formats.RemoteCaps: field DocumentNamed DocumentNamedArtifacts
 formats.RemoteCaps: field Exchange CredentialExchanger
 formats.RemoteCaps: field Fill FillInspector
+formats.RemoteCaps: field FillBinds FillBinder
 formats.RemoteCaps: field FillLead LeadFillInspector
 formats.RemoteCaps: field FillStaged StagedFillInspector
 formats.RemoteCaps: field FillStreams FillStreamer

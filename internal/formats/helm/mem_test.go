@@ -41,6 +41,8 @@ type twin struct {
 	// indexStored says that the remote holds its upstream index, fills counts the queued fills of it (remote_names_mem_test.go).
 	indexStored bool
 	fills       int
+	// stored are the items of the files a case stored, by path.
+	stored map[string]int64
 }
 
 var _ Store = (*twin)(nil)
@@ -181,6 +183,13 @@ func (t *twin) IndexRows(_ context.Context, repoID int64, begin func(rows.Revisi
 		}
 	}
 	return nil
+}
+
+func (t *twin) StoredFile(_ context.Context, _ formats.Tx, _ int64, path string) (int64, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	id, ok := t.stored[path]
+	return id, ok, nil
 }
 
 func (t *twin) StoredVersions(_ context.Context, repoID int64, name string, limit int) ([]string, error) {

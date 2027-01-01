@@ -194,9 +194,10 @@ type Request struct {
 	// commit's listing): two flights of the address verify one digest, so the withheld tail of a body verified against a SHA-256 or
 	// stronger leaves before the commit (R-REPO-078 rule 2).
 	DigestFixed bool
-	// FormatChecked says that the format's own fill check binds the artifact to digests the format records (catalog
-	// Facts.ChecksumFormatChecked, Go's h1: hashes from its checksum database): require is the format's to enforce, so the
-	// artifact is not refused for want of an announced SHA-256.
+	// FormatChecked says that the format's own fill check binds the artifact, to digests the format records (catalog
+	// Facts.ChecksumFormatChecked, Go's h1: hashes from its checksum database) or to one the metadata announce for another file
+	// (formats.FillBinder, a chart's provenance file): require is the format's to enforce, so the artifact is not refused for want of an
+	// announced SHA-256.
 	FormatChecked bool
 	// MaxBytes is the format's bound of a metadata document (its MaxDocumentBytes), which
 	// the smallest of it, the repository's and the system's limit applies with; 0 is none. An

@@ -458,7 +458,7 @@ describe('The copy and move dialog (R-UI-013)', () => {
   });
 
   it('R-UI-299 a version whose source could not fetch a file says why and whether copying helps, and the cause and the trace ID stand under Technical details, of a request and of its job', async () => {
-    const text1 = 'Whether the chart is signed could not be learned: the remote holds no lib-1.0.0.tgz.prov and could not fetch it. web/npm-local is offline.';
+    const text1 = 'Whether the chart is signed could not be learned: the remote holds no lib-1.0.0.tgz.prov and did not get it. web/npm-local is offline.';
     const fetch: CopyFetchFailure = {
       class: 'circuit_open', side: 'quader', step: 'request', code: 'not_cached_offline', trace: '7f3c9a2e5b8d4f1a6c0e9b3d7a5f2c8e',
       retry: { decision: 'none', reason: 'repeats', at: null },

@@ -150,7 +150,7 @@ describe('The sentence of a download failure', () => {
     expect(says({ class: 'integrity', code: 'upstream_integrity_mismatch' })).toContain(
       'does not match the digest',
     );
-    expect(says({ class: 'integrity', code: 'upstream_digest_missing' })).toContain(
+    expect(says({ class: 'gate_refused', code: 'upstream_digest_missing' })).toContain(
       'announces no digest',
     );
     expect(says({ class: 'content_refused', code: 'upstream_content_type_blocked' })).toContain(

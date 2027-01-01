@@ -346,6 +346,15 @@ type LeadFillInspector interface {
 	LeadsFill(p Path) bool
 }
 
+// FillBinder is an optional interface of a [FillInspector]: BindsFill reports whether the format's own check holds the artifact at p, a
+// hooked one, to a digest the upstream's metadata announce for another file of the version (a chart's provenance file, which names the
+// archive's SHA-256). Under integrity.checksumPolicy require the engine fetches such an artifact without a digest of its own, and
+// InspectFill refuses one that does not name the announced digest (repositories-and-proxy.md R-REPO-041). An artifact that is staged
+// ([StagedFillInspector]) or unlisted ([UnlistedFillInspector]) is never bound: its hook does not read the bytes on every road.
+type FillBinder interface {
+	BindsFill(p Path) bool
+}
+
 // MirrorLister is an optional interface of a [RemoteAdapter]: the packages of the format's upstream can be discovered,
 // so a remote repository of the format can run in mode mirror (repositories-and-proxy.md R-REPO-050 to R-REPO-055,
 // ADR-152). Register reads it off the adapter once ([RemoteCapabilities]) and records the catalog fact Mirror.
@@ -647,6 +656,9 @@ type RemoteCaps struct {
 	FillUnlisted UnlistedFillInspector
 	// FillLead names the hooked artifacts that are their versions' lead files; nil counts every hooked artifact as one.
 	FillLead LeadFillInspector
+	// FillBinds names the hooked artifacts that the format's own check holds to a digest announced for another file, which the policy
+	// require therefore admits without one of their own; nil binds none.
+	FillBinds FillBinder
 	// Mirror is the adapter's discovery of upstream packages; nil for a format whose remote repositories cannot be
 	// mirrors (R-REPO-050).
 	Mirror MirrorLister

@@ -86,6 +86,8 @@ var (
 	_ formats.RemoteAdapter          = remoteAdapter{}
 	_ formats.FillInspector          = remoteAdapter{}
 	_ formats.FillStreamer           = remoteAdapter{}
+	_ formats.LeadFillInspector      = remoteAdapter{}
+	_ formats.FillBinder             = remoteAdapter{}
 	_ formats.DocumentNamedArtifacts = remoteAdapter{}
 )
 
@@ -416,7 +418,8 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ forma
 // is stored, with the digest of its item and no request to the upstream; for any other the index is read through the engine (fresh,
 // revalidated or fetched, which records the file's address), and the entry's digest is the one an archive's fill is held to. A version
 // the index does not list is 404, its archive and its `.prov`; an entry without a digest announces none (H-3300), nor does a `.prov`,
-// whose signature names the archive's digest itself. The cache view never contacts the upstream and announces nothing.
+// which names the archive's digest itself and is held to it under the checksum policy require (heldProvenance); with that policy the
+// `.prov` of an entry without a digest is refused before it is asked for, as its archive is. The cache view never contacts the upstream and announces nothing.
 func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
 	a, prov, ok := remoteFile(p.Path)
 	if !ok || rq.CacheView {
@@ -433,6 +436,9 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 		return formats.Digests{}, err
 	case !found:
 		return formats.Digests{}, notFound(pathBase(p.Path))
+	case prov && !e.HasDigest && requiresDigest(formats.RemoteContext{Repo: rq.Repo}):
+		return formats.Digests{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamDigestMissing, "The checksum policy of the remote requires a "+
+			"SHA-256 the upstream announces, and its index names none for the chart, so Quader did not ask for the file.")
 	case prov || !e.HasDigest:
 		return formats.Digests{}, nil
 	}

@@ -80,6 +80,12 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND st
 ORDER BY uploaded_at DESC, version
 LIMIT sqlc.arg(max_rows)::bigint;
 
+-- name: HelmStoredFile :many
+-- The live file of a repository at a path: the provenance file a remote stored before its archive.
+SELECT id
+FROM items
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text AND kind = 'file' AND trashed_at IS NULL;
+
 -- name: HelmRevision :many
 -- The repository's index revision (R-HELM-006): no row for a repository that never stored a version.
 SELECT revision, changed_at

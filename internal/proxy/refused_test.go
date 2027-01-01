@@ -375,7 +375,9 @@ func TestR_REPO_040_WhatEndsARememberedRefusal(t *testing.T) {
 }
 
 // R-REPO-041: a refusal the upstream or a passing cause can end is asked again once, so a transfer damaged once is stored at the second
-// request; the same bytes refused twice are remembered, also where each transfer takes minutes.
+// request; the same bytes refused twice are remembered, also where each transfer takes minutes. A digest mismatch only the format's check
+// sees is asked again at every request, since what the file is held to may have been renewed (Q-REPO-744); what the check refuses of the
+// content is not.
 func TestR_REPO_041_ARefusalThatMayPassIsAskedAgainOnce(t *testing.T) {
 	t.Run("a transfer damaged once", func(t *testing.T) {
 		w := newRefusedWorld(t)
@@ -401,6 +403,28 @@ func TestR_REPO_041_ARefusalThatMayPassIsAskedAgainOnce(t *testing.T) {
 		if w.wantGets(t, 2, "the second request"); w.items.commits.Load() != 1 {
 			t.Error("the file was not stored")
 		}
+	})
+	t.Run("a file the format holds to metadata that were renewed", func(t *testing.T) {
+		w := newRefusedWorld(t)
+		answer := error(errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The file names another digest than the index."))
+		rq := w.artifact("pkg/a.tgz.prov")
+		rq.FormatChecked = true
+		rq.Adapter = refusingAdapter{hook: func() error { return answer }}
+		w.ask(t, http.MethodGet, rq)
+		w.ask(t, http.MethodGet, rq)
+		answer = nil
+		w.ask(t, http.MethodGet, rq)
+		if w.wantGets(t, 3, "the request after the metadata were renewed"); w.items.commits.Load() != 1 {
+			t.Error("the file was not stored")
+		}
+	})
+	t.Run("a file the format checks and refuses for its content", func(t *testing.T) {
+		w := newRefusedWorld(t)
+		rq := w.refusing(errRefusedContent)
+		rq.FormatChecked = true
+		w.ask(t, http.MethodGet, rq)
+		w.ask(t, http.MethodGet, rq)
+		w.wantGets(t, 1, "two requests")
 	})
 	t.Run("other bytes at every fetch", func(t *testing.T) {
 		w := newRefusedWorld(t)

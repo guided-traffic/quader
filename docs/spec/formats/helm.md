@@ -495,7 +495,7 @@ R-HELM-012).
   |---|---|
   | the `.prov` | stores it in the remote and copies the version with it |
   | 404 | copies the version unsigned |
-  | anything else, or it was not asked (the remote is offline, a limit, a rule) | refuses the version `helm_provenance_unavailable` and says why, whose failure it was and whether copying again can help (Q-STOR-21860) |
+  | anything else, or it was not asked (the remote is offline, a limit, a rule, the checksum policy) | refuses the version `helm_provenance_unavailable` and says why, whose failure it was and whether copying again can help (Q-STOR-21860) |
 
   | Target holds | Outcome |
   |---|---|
@@ -587,6 +587,10 @@ sequenceDiagram
   is asked (R-REPO-043); the presets carry the hosts they need. Redirects follow R-REPO-039, the credential to no other origin.
 - **Digests bind**: the entry's `digest` is the expected SHA-256 of the archive; a mismatch answers `502` and stores nothing. An entry
   without a digest leaves its archive unverified (H-3300).
+- **Under `require` a provenance file is bound too** ([Q-HELM-46060](#q-helm-46060--under-require-a-provenance-file-is-held-to-the-digest-the-index-announces-for-its-archive)):
+  with `integrity.checksumPolicy: require` a provenance file is stored only when it reads as one and names, for its archive, the file name
+  and the SHA-256 of the stored archive, or the one the index announces where the remote holds none; any other is `502 upstream_integrity_mismatch`, and an entry without a digest is `502
+  upstream_digest_missing` before a request. With every other policy it is stored as the upstream sent it.
 - **A stored archive is read once, at its fill** ([Q-HELM-901](#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)), as an upload reads it, while its first client gets it streamed. The
   version and Quader's index then state the archive's own `Chart.yaml` instead of the upstream's entry, and keep the entry's `deprecated:
   true`; the README and values are kept with the row. An archive an upload would refuse is stored and served as it came: its version has the
@@ -601,7 +605,7 @@ sequenceDiagram
 - **Periods**: the index is fresh for `cache.metadataTtlSeconds` (`600`, Q-HELM-16) and revalidated with its `ETag` after it; an archive
   or `.prov` the index does not name is remembered `1800` s. An archive and a `.prov` never change.
 - **A provenance file** is fetched when a client asks for it (`--verify`) and stored beside its archive; Quader fetches none in the
-  background.
+  background. It belongs to the archive's version whichever of the two was fetched first.
 - **What a remote stores** besides: a package and a version row for each archive it stored (the fill's `OnFill`), so that the screens and
   the cleanup rules see a remote's versions as a local's.
 - **Who reads what is stored** is Quader's alone: an upstream's account decides only what the remote may fetch; once stored, an archive is
@@ -987,8 +991,8 @@ ownership; it goes with its archive whatever the removal's reason, into the tras
 
 - **A provenance file** is an OpenPGP cleartext-signed message: the chart's `Chart.yaml`, then `files:` with `<archive>: sha256:<hex>`
   ([V-live] a file `helm package --sign` wrote with an Ed25519 key, which `helm verify` accepted). On upload Quader reads the text within
-  64 KiB; the archive's line must name the stored archive's SHA-256, else `400` (Q-HELM-12). A remote stores the file as its upstream sent
-  it, unread; a copy that brings it holds it to the same check
+  64 KiB; the archive's line must name the stored archive's SHA-256, else `400` (Q-HELM-12). With every policy but `require` a remote
+  stores the file as its upstream sent it, unread; a copy that brings it holds it to the same check
   ([Q-HELM-900](#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)).
 - **Signatures** (R-SIG-022): the declaration names one kind, `openpgp`, role `publisher`, source `sibling`: the subject is the archive
   whose SHA-256 the signed text names, the signed content the cleartext (`SignatureLocatorCleartext`,
@@ -1987,6 +1991,30 @@ list behind it is read again. **Applied in the spec:** R-HELM-011. Code: `publis
 [helm-api.ts](../../../web/src/app/api/helm-api.ts), [helm-upload-dialog.ts](../../../web/src/app/features/repositories/content/helm-upload-dialog.ts).
 Tests: `helm-api.spec.ts`, `helm-upload-dialog.spec.ts`, the render `repository-helm-upload`.
 
+### Q-HELM-46060 · Under `require` a provenance file is held to the digest the index announces for its archive
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-HELMPROVREQUIRE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `heldProvenance` of [remote_fill.go](../../../internal/formats/helm/remote_fill.go).
+
+Context: `require` admits no file without an announced SHA-256. An index announces one for the archive and none for its provenance file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Under `require` a provenance file is fetched, and stored only when it names, for its archive, the SHA-256 the index announces (chosen) | The file is held as strictly as its archive; an absent one is the upstream's 404; the policy's sentence stays true | One optional interface of the format contract (`FillBinder`) |
+| (b) A provenance file is exempt from `require` | Small | A file held to nothing is stored under the strict policy |
+| (c) `require` is not applicable to Helm | Small | Takes the policy from archives, for which it works |
+
+**Choice:** (a). The index announces a digest for the archive alone. The provenance file names that digest in its signed text, so it can be
+held to it. The signature itself is not verified here: that needs a key, which is the business of the signature gate and of the client.
+Where the index names no digest for the archive, neither file is asked for, and the refusal says that the remote's policy decided. A
+provenance file already stored is served as it is. Where the remote holds the archive, the provenance file is held to the stored archive's
+SHA-256, and to the index's where it holds none. An archive takes the provenance file stored before it along as it is stored; a copy holds
+it to the archive ([Q-HELM-900](#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)). A refusal of a provenance file
+that names another digest is not remembered, since a renewed index may announce that digest
+([Q-REPO-744](../repositories-and-proxy.md#q-repo-744--a-replica-remembers-for-five-minutes-that-it-refused-a-file)). **Applied in the
+spec:** R-HELM-013, R-HELM-023, H-3300, R-REPO-041, R-CUR-034. Tests: `TestR_HELM_013_RequireHoldsAProvenanceFile` and
+`TestR_HELM_013_RequireHoldsAProvenanceFileToTheStoredArchive` of `internal/formats/helm`, `helmremote`.
+
 ## What this does not cover
 
 ### H-3300 · A remote's archive whose index entry has no digest is stored unverified
@@ -1994,7 +2022,8 @@ Tests: `helm-api.spec.ts`, `helm-upload-dialog.spec.ts`, the render `repository-
 Component: the remote's fill (R-HELM-013). Subject: an entry of an upstream index without `digest`, which Helm allows. Live since
 HELM-4 for a remote whose upstream writes such entries. The archive is stored as the upstream sent it and its digest is Quader's; a client's later install checks against Quader's
 index, which states the stored digest. What makes it real: a remote of a hand-made index without digests and an attacker between Quader
-and its archive host, which TLS verification (R-REPO-039) already blocks.
+and its archive host, which TLS verification (R-REPO-039) already blocks. With `integrity.checksumPolicy: require` neither the archive nor
+its provenance file is fetched for such an entry.
 
 ### H-3302 · A chart no claim covers is merged from every member
 

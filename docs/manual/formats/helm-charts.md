@@ -12,6 +12,8 @@ A chart is a package, its SemVer version a version; a version is its archive, an
 
 **Copy to…** a chart out of a remote repository keeps its signature: when the remote holds no provenance file of the version, Quader asks the upstream for it first, in the background while the dialog shows the progress. An upstream that has none copies the chart unsigned. If the file could not be fetched, the version is refused: the dialog says why (an error of the upstream, no connection, a remote that is offline, a limit or a rule) and whether copying it again can help. A provenance file that signs another chart or another build refuses the version too, as its upload would.
 
+A remote whose setting `integrity.checksumPolicy` is `require` stores a provenance file only when it names the chart's digest: that of the chart the remote holds, or the one its upstream's index announces. A chart the index announces no digest for is not fetched at all, nor is its provenance file.
+
 A remote reads each chart as it fetches it: the version shows its README, values and facts at once. A file that is no chart Quader reads, or whose `Chart.yaml` names another chart or version, is still served to Helm, but a copy into a local repository is refused and names the file and the reason.
 
 ## Configure the client

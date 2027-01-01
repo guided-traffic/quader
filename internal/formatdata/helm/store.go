@@ -265,6 +265,19 @@ func (s *Store) IndexRows(ctx context.Context, repoID int64, begin func(rows.Rev
 	})
 }
 
+// StoredFile implements the port.
+func (s *Store) StoredFile(ctx context.Context, tx meta.Tx, repoID int64, path string) (int64, bool, error) {
+	var ids []int64
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		ids, err = qs.HelmStoredFile(ctx, q.HelmStoredFileParams{RepoID: repoID, Path: path})
+		return err
+	})
+	if err != nil || len(ids) == 0 {
+		return 0, false, err
+	}
+	return ids[0], true, nil
+}
+
 // StoredVersions implements the port.
 func (s *Store) StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error) {
 	var out []string

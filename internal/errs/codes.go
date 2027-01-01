@@ -1247,7 +1247,7 @@ const (
 	// CodeHelmProvenanceExists: helm_provenance_exists (Conflict), a chart version that holds its provenance file already (R-HELM-010).
 	CodeHelmProvenanceExists = "helm_provenance_exists"
 	// CodeHelmProvenanceUnavailable: helm_provenance_unavailable (Conflict), a chart version copied out of a remote that holds no
-	// provenance file of it and could not fetch it, for whatever reason but the upstream's 404 (R-HELM-012, Q-HELM-41). The reason is the
+	// provenance file of it and did not get it, for whatever reason but the upstream's 404 (R-HELM-012, Q-HELM-41). The reason is the
 	// message's own (storage.md Q-STOR-21860).
 	CodeHelmProvenanceUnavailable = "helm_provenance_unavailable"
 )
@@ -2089,7 +2089,7 @@ var registry = []CodeInfo{
 	{CodeHelmNameConfused, Conflict, "Chart name differs only by case", "The repository holds a chart whose name differs from the upload's only by case. A chart's name is its identity, case and all, and two names a person reads as one are refused: publish under the held chart's name."},
 	{CodeInvalidProvenance, Invalid, "Invalid provenance file", "The provenance file is not one Helm verifies: not an OpenPGP cleartext-signed message within 64 KiB, no chart name and version in its signed text, or a files entry that does not name the stored archive's SHA-256. Nothing was stored."},
 	{CodeHelmProvenanceExists, Conflict, "Helm provenance file exists", "The chart version holds its provenance file already. A provenance file is published once per version: publish a new version to sign it again."},
-	{CodeHelmProvenanceUnavailable, Conflict, "Helm provenance file unavailable", "The chart version is copied out of a remote repository that holds no provenance file of it and could not fetch it, so whether the chart is signed is not known. A chart is not copied without the signature it may have. The message says why the fetch failed, whether it was the upstream, the connection or Quader itself, and whether copying it again can help."},
+	{CodeHelmProvenanceUnavailable, Conflict, "Helm provenance file unavailable", "The chart version is copied out of a remote repository that holds no provenance file of it and did not get it, so whether the chart is signed is not known. A chart is not copied without the signature it may have. The message says why the fetch failed, whether it was the upstream, the connection or Quader itself, and whether copying it again can help."},
 	{CodeCargoInvalidName, Invalid, "Invalid crate name", "A crate name has ASCII letters, digits, - and _ only, starts with a letter, has at most 64 characters and is no reserved name of Windows (con, prn, aux, nul, com1 to com9, lpt1 to lpt9). The detail names the rule. Nothing was stored."},
 	{CodeCargoInvalidVersion, Invalid, "Invalid crate version", "A crate version is a Semantic Versioning 2.0 version of at most 128 bytes: MAJOR.MINOR.PATCH without a leading v or a leading zero, then an optional pre-release and build metadata. Nothing was stored."},
 	{CodeCargoInvalidRequirement, Invalid, "Invalid version requirement", "A dependency's version requirement is not one Cargo reads: comparators joined by commas, each an operator (^, ~, =, >, >=, <, <=) or none before a partial version, or a wildcard (*, 1.*, 1.2.*). The detail names the dependency. Nothing was stored."},

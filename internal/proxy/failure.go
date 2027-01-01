@@ -540,7 +540,6 @@ func codeRows() map[string]codeRow {
 		errs.CodeCertificateHostRefused:    {class: remotecuration.ClassConfiguration, step: remotecuration.StepRequest},
 
 		errs.CodeUpstreamIntegrityMismatch:   {class: remotecuration.ClassIntegrity, step: remotecuration.StepVerify},
-		errs.CodeUpstreamDigestMissing:       {class: remotecuration.ClassIntegrity, step: remotecuration.StepVerify},
 		errs.CodeOCIDigestInvalid:            {class: remotecuration.ClassIntegrity, step: remotecuration.StepVerify},
 		errs.CodeOCISizeInvalid:              {class: remotecuration.ClassIntegrity, step: remotecuration.StepVerify},
 		errs.CodeDebUpstreamSignatureInvalid: {class: remotecuration.ClassIntegrity, step: remotecuration.StepVerify},
@@ -560,6 +559,8 @@ func codeRows() map[string]codeRow {
 		errs.CodeVulnerabilityBlocked:     {class: remotecuration.ClassGateRefused, step: remotecuration.StepGate, fixed: true},
 		errs.CodeVulnerabilityDataMissing: {class: remotecuration.ClassGateRefused, step: remotecuration.StepGate, fixed: true},
 		errs.CodePopulateNotPermitted:     {class: remotecuration.ClassGateRefused, step: remotecuration.StepGate, fixed: true},
+		// The repository's checksum policy, decided before the file is asked for: no byte of the upstream's was compared (R-REPO-041).
+		errs.CodeUpstreamDigestMissing: {class: remotecuration.ClassGateRefused, step: remotecuration.StepGate, fixed: true},
 
 		errs.CodeUpstreamItemTooLarge:    {class: remotecuration.ClassBound, step: remotecuration.StepBody},
 		errs.CodeTooLarge:                {class: remotecuration.ClassBound, step: remotecuration.StepBody},

@@ -354,7 +354,7 @@ func TestR_HELM_012_ACopyOutOfARemoteFetchesTheProvenanceFileItLacks(t *testing.
 	}
 	err := f.CopyFetchFailed(a + suffixProvenance)
 	if e, ok := errs.As(err); !ok || e.Kind != errs.Conflict || e.Code != errs.CodeHelmProvenanceUnavailable ||
-		e.Detail != "Whether the chart is signed could not be learned: the remote holds no nginx-1.0.0.tgz.prov and could not fetch it." {
+		e.Detail != "Whether the chart is signed could not be learned: the remote holds no nginx-1.0.0.tgz.prov and did not get it." {
 		t.Errorf("the refusal: %v", err)
 	}
 }

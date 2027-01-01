@@ -113,7 +113,7 @@ func (r *run) tamperedFill(ctx context.Context, w *planWorld, p string) {
 // R-CUR-034): the kit cannot import the engine, and TestR_CUR_034_TheKitsIntegrityCodesAreTheQueues holds this list to its rows.
 func integrityCodes() []string {
 	return []string{
-		errs.CodeUpstreamIntegrityMismatch, errs.CodeUpstreamDigestMissing, errs.CodeOCIDigestInvalid, errs.CodeOCISizeInvalid,
+		errs.CodeUpstreamIntegrityMismatch, errs.CodeOCIDigestInvalid, errs.CodeOCISizeInvalid,
 		errs.CodeDebUpstreamSignatureInvalid, errs.CodeAPKUpstreamSignatureInvalid, errs.CodeAPKIdentityMismatch,
 		errs.CodeRPMUpstreamSignatureInvalid, errs.CodeDebIndexMismatch, errs.CodeTerraformUpstreamUnverified, errs.CodeVSXUpstreamSignatureInvalid,
 		errs.CodeVSXUpstreamKeyUntrusted, errs.CodeHexUpstreamUnverified,

@@ -792,6 +792,7 @@ func CapabilitiesOf(f Format) Capabilities {
 			c.Remote.FillStaged, _ = ra.(StagedFillInspector)
 			c.Remote.FillUnlisted, _ = ra.(UnlistedFillInspector)
 			c.Remote.FillLead, _ = ra.(LeadFillInspector)
+			c.Remote.FillBinds, _ = ra.(FillBinder)
 		}
 		c.Remote.Mirror, _ = ra.(MirrorLister)
 		c.Remote.Gate, _ = ra.(FactsGate)

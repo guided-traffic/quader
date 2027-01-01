@@ -80,6 +80,10 @@ func TestR_CUR_011_KitCheck28(t *testing.T) {
 			`the download ahead: storing left-pad/-/left-pad-2.0.0.tgz: the gate announces no SHA-256 or stronger digest for it`,
 		},
 		{
+			"R-REPO-041 a file bound to another's digest by a check that does not read it on every road", testformat.BindsUnreadFill, fresh,
+			`the download ahead: storing left-pad/-/left-pad-2.0.0.tgz: FillBinder binds it and the format declares it staged or unlisted`,
+		},
+		{
 			"R-REPO-041 a fill that stores other bytes under a planned file's name", testformat.FillTakesOtherBytes, fresh,
 			`the download ahead with other bytes stored left-pad/-/left-pad-2.0.0.tgz with its byte 0 of`,
 		},

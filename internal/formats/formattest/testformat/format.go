@@ -347,6 +347,10 @@ const (
 	// queue reads as the upstream's failure, not as bytes that do not match: the tampered file is not integrity. Check 28
 	// (remote-curation.md R-CUR-034).
 	FillRefusesAsUpstream Defect = "fill-refuses-as-upstream"
+	// BindsUnreadFill lets the remote say that its fill check holds a tarball to a digest announced for another file (formats.FillBinder),
+	// and that the check runs only for a tarball no announced digest holds (formats.UnlistedFillInspector): a remote that passes through
+	// calls no check. Check 28 (R-REPO-041).
+	BindsUnreadFill Defect = "binds-unread-fill"
 	// FileProbeTakesTheVersion lets the HEAD of a remote's tarball, declared a probe of one file (it implies ProbesAFile), hand the host
 	// the version's signature file beside the tarball: a request of one file downloads the whole version. Check 28 (R-REPO-065, ADR-552).
 	FileProbeTakesTheVersion Defect = "file-probe-takes-the-version"
@@ -1409,6 +1413,9 @@ func (f Format) Remote() formats.RemoteAdapter {
 	}
 	if f.has(string(Mirrors)) || f.has(string(PlanFlagsPrereleases)) || f.has(string(PlanFiltersByOwnRule)) {
 		return mirroringRemote{remoteAdapter{f: f}}
+	}
+	if f.has(string(BindsUnreadFill)) {
+		return unreadBindingRemote{remoteAdapter{f: f}}
 	}
 	return remoteAdapter{f: f}
 }

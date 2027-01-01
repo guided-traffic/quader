@@ -98,8 +98,8 @@ func fetch(t *testing.T, h *formattest.Host, name, version string, archive []byt
 }
 
 // TestR_HELM_021_ARemotesArchiveIsReadByItsFill: a remote's fill reads the archive as an upload does while it streams, and keeps the
-// README and values with the version's row in its own transaction, so the version's page shows them at once (Q-HELM-901); a provenance
-// file is not read. A spool that fails and a fetch that ended fail the fill, and nothing is said of the chart. Unit, an index of one
+// README and values with the version's row in its own transaction, so the version's page shows them at once (Q-HELM-901); the index
+// is none of its files. A spool that fails and a fetch that ended fail the fill, and nothing is said of the chart. Unit, an index of one
 // entry and an archive of a few hundred bytes.
 func TestR_HELM_021_ARemotesArchiveIsReadByItsFill(t *testing.T) {
 	e := upstreamEntry{kitChart, kitKept, chartOf(kitChart, kitKept, "fill")}
@@ -116,8 +116,8 @@ func TestR_HELM_021_ARemotesArchiveIsReadByItsFill(t *testing.T) {
 
 	fi := formats.CapabilitiesOf(h.Format()).Remote.Fill
 	p := formats.Path{Path: ArchivePath(kitChart, kitKept)}
-	if fi.InspectsFill(formats.Path{Path: p.Path + suffixProvenance}) || fi.InspectsFill(remoteIndexPath()) {
-		t.Error("the fill of a provenance file or of the index is inspected")
+	if fi.InspectsFill(remoteIndexPath()) {
+		t.Error("the fill of the index is inspected")
 	}
 	broken := errors.New("the spool failed")
 	if ins, err := fi.InspectFill(context.Background(), formats.RemoteContext{}, p, failingSpool{formattest.Spool(e.archive), broken}); !errors.Is(err, broken) {

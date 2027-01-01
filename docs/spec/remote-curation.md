@@ -2864,7 +2864,8 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
 - **Whose failure** (`side`, from the class): `upstream` (the upstream answered, and its answer is the cause: not found, the account
   refused, a limit, its own failure, an answer the protocol does not allow, bytes that do not match), `connection` (no answer came: the
   name, the connection, TLS, a body cut short), `quader` (Quader decided: a bound, a policy, a gate, the remote's configuration, the
-  storage, the circuit, an error of its own). A refusal by Quader is never `upstream`.
+  storage, the circuit, an error of its own). A refusal by Quader is never `upstream`: `upstream_digest_missing` is `gate_refused` at the
+  step `gate`, because the remote's checksum policy decides before the file is asked for (R-REPO-041).
 - **Two classes more** in R-CUR-011's closed list ([Q-CUR-311](#q-cur-311--an-unspecific-code-is-classified-by-the-exchange-the-attempt-saw-and-a-bound-by-a-mark-it-carries)):
   `upstream_invalid`, side `upstream`, at the new step `parse` after `body`: the upstream answered with a success, and what it sent is not
   what the protocol says (a manifest that does not parse, an HTML page where JSON belongs, a document the format refuses); and

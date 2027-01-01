@@ -422,6 +422,23 @@ func digestsBind(d formats.Descriptor, caps formats.RemoteCaps, p formats.Path) 
 	return d.VerifyAnnouncedDigests || (caps.Digests != nil && caps.Digests.AddressedByDigest(p))
 }
 
+// formatChecked says whether the format's own fill check is the judge of the checksum policy require for the artifact at p (R-REPO-041):
+// for every artifact of a format that binds its fills to digests it records itself, and for a hooked one the format holds to a digest
+// announced for another file ([formats.FillBinder]). A staged or unlisted one is never bound: its hook does not read the bytes on every road.
+func formatChecked(f formats.Format, p formats.Path) bool {
+	d := f.Descriptor()
+	return fillChecked(d, formats.RemoteCapabilities(d.ID), p)
+}
+
+func fillChecked(d formats.Descriptor, caps formats.RemoteCaps, p formats.Path) bool {
+	if d.ChecksumFormatChecked {
+		return true
+	}
+	return caps.FillBinds != nil && caps.FillBinds.BindsFill(p) && caps.Fill.InspectsFill(p) &&
+		(caps.FillStaged == nil || !caps.FillStaged.InspectsStagedFill(p)) &&
+		(caps.FillUnlisted == nil || !caps.FillUnlisted.InspectsUnlistedFill(p))
+}
+
 // digestFixed says whether the address p fixes the digest the format announces for it ([formats.DigestAddressed]): the withheld tail
 // of its fill then leaves at verification, before the commit (R-REPO-078 rule 2).
 func digestFixed(f formats.Format, p formats.Path) bool {
@@ -454,12 +471,11 @@ func (r *remote) request(ctx context.Context, rq *formats.Request, p formats.Pat
 	pr := principalOf(ctx)
 	preq := proxy.Request{
 		Remote: rem, Path: p.Path, Variant: variant, Kind: kind, Package: info.Package, Version: info.Version, Mode: modeOf(rq), Addressed: rq.Addressed().String(),
-		Facts:        serveKeyOf(rq.RepoRef(), p),
-		Adapter:      newAdapter(f, rq.Repo, rq.RepoRef(), r.h.o.Deps),
-		AlwaysVerify: alwaysVerify(f, p),
-		DigestFixed:  digestFixed(f, p),
-		// A format that binds a fill to digests it records itself is require's own judge (R-REPO-041).
-		FormatChecked: f.Descriptor().ChecksumFormatChecked,
+		Facts:         serveKeyOf(rq.RepoRef(), p),
+		Adapter:       newAdapter(f, rq.Repo, rq.RepoRef(), r.h.o.Deps),
+		AlwaysVerify:  alwaysVerify(f, p),
+		DigestFixed:   digestFixed(f, p),
+		FormatChecked: formatChecked(f, p),
 		MaxBytes:      f.Descriptor().MaxDocumentBytes,
 		Unit:          downloadUnitOf(f.Descriptor().DownloadUnit),
 		Populate:      &populate{h: r.h, rq: rq, coord: populateCoordinate(rq, info, p)},

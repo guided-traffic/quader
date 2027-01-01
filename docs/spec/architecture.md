@@ -2208,6 +2208,14 @@ type LeadFillInspector interface {
 	LeadsFill(p Path) bool
 }
 
+// FillBinder: a FillInspector whose own check holds the artifact at p to a digest the upstream's metadata announce for another file of
+// the version (a chart's provenance file, which names the archive's SHA-256). Under integrity.checksumPolicy require the engine fetches
+// such an artifact without a digest of its own, and InspectFill refuses one that does not name the announced digest (R-REPO-041).
+// An artifact that is staged or unlisted is never bound: its hook does not read the bytes on every road.
+type FillBinder interface {
+	BindsFill(p Path) bool
+}
+
 // MirrorLister: the packages of the format's upstream can be discovered, so a remote repository of the format can run in
 // mode mirror (repositories-and-proxy.md R-REPO-050 to R-REPO-055, ADR-152). It is the leaf internal/mirror/discover's
 // Lister, which the mirror engine, below the contract, takes by its type: MirrorMethods (what the upstream offers),
@@ -2482,6 +2490,7 @@ type RemoteCaps struct {
 	FillStaged StagedFillInspector // the hooked artifacts whose hook reads size and digests alone, so they are staged; nil for none
 	FillUnlisted UnlistedFillInspector // the hooked artifacts whose hook runs only where no announced digest holds them; nil runs every hook always
 	FillLead   LeadFillInspector   // the hooked artifacts that are their versions' lead files; nil counts every hooked artifact as one
+	FillBinds  FillBinder          // the hooked artifacts held to a digest announced for another file, which require admits; nil binds none
 	Mirror    MirrorLister
 	Gate      FactsGate
 	Digests   DigestAddressed // the paths whose announced digests bind whatever the checksum policy says; nil for none
@@ -4310,7 +4319,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 88: 45 on the format and 43 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 89: 45 on the format and 44 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from twelve of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -4371,6 +4380,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `StagedFillInspector` (of a `FillInspector`) | `FillStaged` | the hooked artifacts whose hook reads size and digests alone, so a large fill is staged | R-STOR-118, [ADR-392](../decisions.md#adr-392--a-formats-fill-hook-may-say-that-it-reads-a-staged-fills-size-and-digests-alone) |
 | `UnlistedFillInspector` (of a `FillInspector`) | `FillUnlisted` | the hooked artifacts whose hook runs only where no announced digest holds them (an RPM package) | R-RPM-016, [ADR-924](../decisions.md#adr-924--a-formats-fill-hook-may-run-only-for-an-artifact-the-metadata-do-not-list) |
 | `LeadFillInspector` (of a `FillInspector`) | `FillLead` | the hooked artifacts that are their versions' lead files, by which a virtual counts a remote member's version as cached | R-AUTHZ-008, R-MVN-016 |
+| `FillBinder` (of a `FillInspector`) | `FillBinds` | the hooked artifacts the format holds to a digest announced for another file, which `require` admits without one of their own (a chart's provenance file); never a staged or an unlisted one | R-REPO-041, [ADR-957](../decisions.md#adr-957--a-format-names-the-files-it-holds-to-a-digest-announced-for-another-file), [Q-HELM-46060](formats/helm.md#q-helm-46060--under-require-a-provenance-file-is-held-to-the-digest-the-index-announces-for-its-archive) |
 | `MirrorLister` | `Mirror` | the upstream's packages discovered, so the remote can be a mirror; `Entry.Mirror` | R-REPO-050, [ADR-152](../decisions.md#adr-152--the-format-contract-gains-the-optional-mirror-lister) |
 | `FactsGate` | `Gate` | the decision on the rows the item lookup read for a cached artifact | R-ARCH-027, Q-ARCH-291 |
 | `DigestAddressed` | `Digests` | the paths whose address fixes their digest, so the announced digests bind | R-REPO-078, [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
@@ -5462,7 +5472,7 @@ Acceptance criteria:
   claims, never publish a new name, fails it, and so does a change that commits past a refusal it met outside a request, and a test
   format that counts copies of an upstream's versions as its own (`TestR_AUTHZ_018_KitCheck27`).
 - A test format whose download ahead names the files of every version, whose plan reads another version's file, whose fill lists no
-  version, whose remote goes on listing a version without a stored file, or whose GET of a file hands the host a probe fails kit check 28 and no other check; an `UnsentProbes` entry for a request
+  version, whose remote goes on listing a version without a stored file, whose fill check binds a file it does not read on every road, or whose GET of a file hands the host a probe fails kit check 28 and no other check; an `UnsentProbes` entry for a request
   the format does not declare as a probe, a `Probes` request that matches no route and a `Download` request the plans did not store fail
   it (`TestR_CUR_011_KitCheck28`).
 - An exposure adapter whose `InRange` ignores the range, whose `ValidateRange` accepts every text, or whose range admits what the

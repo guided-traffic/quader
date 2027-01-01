@@ -211,6 +211,25 @@ func TestR_STOR_019_ACopysFailedFetchSaysWhoseItWasAndWhetherACopyCanHelp(t *tes
 	})
 }
 
+// TestR_STOR_019_ACopyTheChecksumPolicyStopsNamesThePolicy: a file the remote's checksum policy refuses to ask for, because the upstream
+// announces no digest to hold it to, is refused by Quader and not by the upstream, whose every next copy ends the same; the sentence names
+// the policy. Unit tier, no upstream, microseconds.
+func TestR_STOR_019_ACopyTheChecksumPolicyStopsNamesThePolicy(t *testing.T) {
+	const why = "The checksum policy of the remote requires a SHA-256 the upstream announces, and its index names none for the chart, so Quader did not ask for the file."
+	_, err := copyFetch(t, t.Context(), answers(errs.E(errs.UpstreamFailed, errs.CodeUpstreamDigestMissing, why)), holdingEngine{})
+	refused := (*files.CopyFetchRefused)(nil)
+	if !errors.As(err, &refused) {
+		t.Fatal(err)
+	}
+	if f := refused.Fetch; f.Class != remotecuration.ClassGateRefused || f.Side != remotecuration.SideQuader || f.Step != remotecuration.StepGate ||
+		f.Retry.Reason != remotecuration.RetryRepeats {
+		t.Errorf("the failure %+v, want a gate of Quader's that repeats", f)
+	}
+	if !strings.Contains(refused.Text, why+" Copying it again ends the same until that is changed.") {
+		t.Errorf("the text %q does not name the policy", refused.Text)
+	}
+}
+
 // TestR_STOR_019_ACopysFetchIsDoneWhenTheRemoteHoldsTheFile: whatever the read answered, the fetch is done exactly when the remote holds
 // the file afterwards: a stored file that is held back is the source gates' to refuse, and a read that ended well and left nothing is a
 // refusal, as is a transfer the engine cut, which must not end the copy's request; the upstream's 404 alone says that there is no such

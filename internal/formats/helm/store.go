@@ -47,6 +47,8 @@ type Store interface {
 	IndexRows(ctx context.Context, repoID int64, begin func(rows.Revision) error, row func(*rows.IndexRow) error) error
 	// StoredVersions lists at most limit live versions of a chart (their canonical forms), the newest upload first.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+	// StoredFile finds the item of the live file the repository holds at path, in tx; found is false for none.
+	StoredFile(ctx context.Context, tx formats.Tx, repoID int64, path string) (item int64, found bool, err error)
 	// StoredProvenance reads a stored provenance file by its digest and size, for a copy that brings it (Q-HELM-900); the caller asks for
 	// at most chartarchive.MaxProvenanceBytes.
 	StoredProvenance(ctx context.Context, sha256 [32]byte, size int64) ([]byte, error)

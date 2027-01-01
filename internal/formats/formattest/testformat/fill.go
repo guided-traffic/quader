@@ -55,3 +55,10 @@ func (a remoteAdapter) built(p formats.Path) ([]byte, bool) {
 	}
 	return Tarball(info.Package, info.Version), true
 }
+
+// unreadBindingRemote is the remote adapter with BindsUnreadFill.
+type unreadBindingRemote struct{ remoteAdapter }
+
+func (r unreadBindingRemote) BindsFill(p formats.Path) bool { return r.InspectsFill(p) }
+
+func (unreadBindingRemote) InspectsUnlistedFill(formats.Path) bool { return true }

@@ -55,6 +55,7 @@ var notShown = map[string]map[string]string{
 		"SignatureTargets": "who asks for the fetch of a file's signatures; whether they are fetched is the column Fetched in the background",
 		"Discovery":        "the discovery document, an inner detail of the remote",
 		"FillLead":         "which hooked file is a version's lead file, an inner detail of the fill",
+		"FillBinds":        "the files held to a digest announced for another one; the format's own page says which",
 		"Gate":             "the facts gate of a cached artifact, an inner detail of the download",
 		"Digests":          "the paths whose announced digest binds; the column Announced digest says the policy",
 		"Shared":           "content a missing artifact is linked to, an inner detail of the fill",

@@ -15764,3 +15764,17 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Render | two states more of `admin-bastions-signs` | the time of two states | two registrations | none: renders run locally |
 
 With 25 formats the same: nothing here knows a format.
+
+## 1062. What a remote that requires a digest adds for a provenance file (SRF-HELMPROVREQUIRE-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/helm` | `TestR_HELM_013_RequireHoldsAProvenanceFile`, `TestR_HELM_013_RequireHoldsAProvenanceFileToTheStoredArchive`, `TestR_HELM_013_RequireAsksForNoProvenanceFileWithoutADigest`, `TestR_AUTHZ_008_AStoredProvenanceFileMakesNoVersionCached` | under 0.02 s together | files of a few hundred bytes, one of 64 KiB and a byte | none measurable |
+| Unit, `internal/formathost` | `TestR_REPO_041_TheFormatIsRequiresJudgeOfAFileItBinds`, `TestR_STOR_019_ACopyTheChecksumPolicyStopsNamesThePolicy` | under 0.01 s each | none | none measurable |
+| Unit, `internal/proxy` | two subtests of `TestR_REPO_041_ARefusalThatMayPassIsAskedAgainOnce`: a refusal of a file only the format's check binds | 0.03 s | five loopback answers of 80 KiB | none measurable |
+| Unit, the format contract's kit | one defect of `TestR_CUR_011_KitCheck28`: a bound file that is not read on every road | 0.1 s | the test format's files | none measurable |
+| Integration, `helmremote` | one subtest: the provenance files of four charts under `require`, and the copies of two, one of whose provenance file is fetched before its archive | 0.2 s | charts of about 260 bytes | its own area |
+
+With 25 formats the same: the capability is one format's.

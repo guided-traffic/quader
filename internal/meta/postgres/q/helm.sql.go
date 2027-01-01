@@ -316,6 +316,38 @@ func (q *Queries) HelmRevision(ctx context.Context, repoID int64) ([]HelmRevisio
 	return items, nil
 }
 
+const helmStoredFile = `-- name: HelmStoredFile :many
+SELECT id
+FROM items
+WHERE repo_id = $1::bigint AND path = $2::text AND kind = 'file' AND trashed_at IS NULL
+`
+
+type HelmStoredFileParams struct {
+	RepoID int64
+	Path   string
+}
+
+// The live file of a repository at a path: the provenance file a remote stored before its archive.
+func (q *Queries) HelmStoredFile(ctx context.Context, arg HelmStoredFileParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, helmStoredFile, arg.RepoID, arg.Path)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const helmStoredVersions = `-- name: HelmStoredVersions :many
 SELECT version
 FROM helm_versions

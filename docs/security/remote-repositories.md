@@ -126,6 +126,7 @@ Nothing of an answer is stored or completed to a client before these checks ([fe
 | Check | Answer, and what is left behind |
 |---|---|
 | `checksumPolicy: require` and no announced SHA-256 or stronger digest, before any byte is fetched | `502 upstream_digest_missing` |
+| `checksumPolicy: require` and a Helm provenance file that does not name its archive's SHA-256, the stored archive's or else the announced one ([Q-HELM-46060](../spec/formats/helm.md#q-helm-46060--under-require-a-provenance-file-is-held-to-the-digest-the-index-announces-for-its-archive)) | `502 upstream_integrity_mismatch`, nothing stored, not remembered |
 | The format's check of status and headers (`AcceptResponse`), which for some documents reads the body | its refusal; nothing stored; remembered (below) where the body was read |
 | A media type of `proxy.blocked_content_types` (`text/html`, `application/xhtml+xml` by default; a malformed parameter does not hide the type) while `integrity.blockUnexpectedContentTypes` is on (the default), unless the format expects the type or the repository allows it | `502 upstream_content_type_blocked`; counts toward the circuit |
 | An announced length above the effective limit (`limits.maxArtifactBytes`, else `proxy.max_artifact_bytes`, 10 GiB by default; for a document the smallest of `limits.maxMetadataBytes`, `proxy.max_metadata_bytes`, 256 MiB by default, and the format's bound, so a repository never raises what the operator set), or a body that crosses it | `502 upstream_item_too_large`; a body that crossed it is remembered (below), and a raised limit applies at once |
@@ -141,7 +142,8 @@ asks again after a `502` would make Quader transfer the whole file each time, at
 account. For 5 minutes the replica answers with its refusal instead: at once after a refusal of one of its readers, rules or bounds,
 after the second refusal of the same bytes where the cause may be a damaged transfer. A note can only refuse, it stands in the replica's memory where
 nobody else can write one, and it ends with a changed setting, another announced digest, cleared misses and a restart. An upstream's
-`401` or `403` of a file is not remembered.
+`401` or `403` of a file is not remembered, nor is a digest mismatch only the format's own check can see (a Go module, a chart's provenance file):
+each such request is a fetch within its caller's upstream requests.
 
 **What a replica notes of a `403`.** A Conda or an Alpine remote notes that the upstream refused one form of a folder's index while it
 served another ([refused_forms.go](../../internal/formats/refused_forms.go),
@@ -288,7 +290,7 @@ read again by the same hook from the store, never the upstream, once per release
 | `cran` | – | a package file: its DESCRIPTION against its path | an archived file ([H-4559](../spec/formats/cran.md#h-4559--a-remotes-file-without-an-entry-is-stored-unchecked)) |
 | `deb` | – | `.deb`, `.udeb`, `.ddeb`: read; the commit refuses one its index row contradicts and marks one an upload would refuse `deb.unread` | – |
 | `go` | a `.mod`: against the checksum database | a `.zip`: its rules and `h1:` against the checksum database; under `require` no route serves a stored file without the version's verified record ([Q-GO-10790](../spec/formats/go.md#q-go-10790--the-formats-serve-check-holds-every-route-to-require)) | without `checksumDatabase` ([H-3386](../spec/formats/go.md#h-3386--a-remote-of-another-upstream-checks-nothing-until-its-database-is-set)) |
-| `helm` | – | a chart archive: read, nothing refused; one an upload would refuse is marked in the chart's row | a `.prov`, until a copy brings it ([Q-HELM-900](../spec/formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)) |
+| `helm` | – | a chart archive: read, nothing refused; one an upload would refuse is marked in the chart's row | a `.prov`, until a copy brings it or, under `require`, at its fetch ([Q-HELM-900](../spec/formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)) |
 | `hex` | a tarball: inner checksum, name, version | – | – |
 | `huggingface` | – | every file: its size, a file in git its blob SHA-1 | – |
 | `maven` | a POM: read, nothing refused; one a deploy would refuse is marked `maven.unread` | a main JAR: read, nothing refused | – |
@@ -840,6 +842,7 @@ for every remote, whenever Quader refuses what the upstream serves.
 | Several replicas | Each learns for itself: n replicas fetch a refused file n times, or 2n where two refusals of the same bytes are needed |
 | The file is asked for all day | One fetch more after every 5 minutes, per replica |
 | A refusal that needs the same bytes twice, and a transfer longer than 5 minutes | Fetched at every request, since the first refusal is forgotten when the second comes |
+| A Go module or a chart's provenance file whose digest the format's own check does not accept | Fetched at every request, since what it is held to may be renewed at any time |
 | A manifest refused with `422`; a refusal before the body (an announced length, the head, a media type) | One request each time; no large file is transferred |
 | The upstream repaired the file under the same digests, or announces none | A client gets the old refusal for up to 5 minutes; **Retry** on the tab **Downloads**, a changed setting or cleared misses ask at once |
 | A format judges a file by a listing beside it, and the listing was renewed after two refusals of the same bytes | The same |

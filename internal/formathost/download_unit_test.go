@@ -10,6 +10,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conan"
 	"github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/generic"
+	gomod "github.com/guided-traffic/quader/internal/formats/go"
+	"github.com/guided-traffic/quader/internal/formats/helm"
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/formats/oci"
@@ -97,6 +99,58 @@ func TestR_DEB_021_ADigestInThePathBindsTheFillWhateverThePolicy(t *testing.T) {
 		{"an npm tarball", npm.New(), "@acme/ui/-/ui-2.4.0.tgz", true},
 	} {
 		if got := digestsBind(c.f.Descriptor(), formats.CapabilitiesOf(c.f).Remote, formats.Path{Path: c.path}); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// boundElsewhere is Helm with a remote adapter that declares one thing more of the files it binds.
+type boundElsewhere struct {
+	formats.Format
+	remote func(chartRemote) formats.RemoteAdapter
+}
+
+// chartRemote is what the adapters below keep of Helm's.
+type chartRemote interface {
+	formats.RemoteAdapter
+	formats.FillInspector
+	formats.FillBinder
+}
+
+// unlistedRemote's hook runs only for a file no announced digest holds, stagedRemote's never reads a byte.
+type (
+	unlistedRemote struct{ chartRemote }
+	stagedRemote   struct{ chartRemote }
+)
+
+func (unlistedRemote) InspectsUnlistedFill(formats.Path) bool { return true }
+func (stagedRemote) InspectsStagedFill(formats.Path) bool     { return true }
+
+func (b boundElsewhere) Remote() formats.RemoteAdapter {
+	return b.remote(b.Format.Remote().(chartRemote))
+}
+
+// R-REPO-041: the checksum policy require is the format's own to enforce for every artifact of a format that records its digests (Go),
+// and for a file the format holds to another file's announced digest (a chart's provenance file); every other artifact, the chart's archive
+// among them, needs an announced digest of its own, and so does a bound file whose hook does not read its bytes on every road, one the
+// format declares staged or unlisted. Unit, no bytes.
+func TestR_REPO_041_TheFormatIsRequiresJudgeOfAFileItBinds(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		f    formats.Format
+		path string
+		want bool
+	}{
+		{"a chart's provenance file", helm.New(), "charts/nginx/nginx-1.0.0.tgz.prov", true},
+		{"a chart's archive", helm.New(), "charts/nginx/nginx-1.0.0.tgz", false},
+		{"a path that is no chart's", helm.New(), "charts/nginx/other.prov", false},
+		{"a Go module's zip", gomod.New(), "github.com/acme/lib/@v/v1.0.0.zip", true},
+		{"a Debian pool file", deb.New(), "pool/main/h/hello/hello_2.10-3_amd64.deb", false},
+		{"an npm tarball", npm.New(), "@acme/ui/-/ui-2.4.0.tgz", false},
+		{"a bound file that is unlisted", boundElsewhere{helm.New(), func(r chartRemote) formats.RemoteAdapter { return unlistedRemote{r} }}, "charts/nginx/nginx-1.0.0.tgz.prov", false},
+		{"a bound file that is staged", boundElsewhere{helm.New(), func(r chartRemote) formats.RemoteAdapter { return stagedRemote{r} }}, "charts/nginx/nginx-1.0.0.tgz.prov", false},
+	} {
+		if got := fillChecked(c.f.Descriptor(), formats.CapabilitiesOf(c.f).Remote, formats.Path{Path: c.path}); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
