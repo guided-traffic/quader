@@ -377,11 +377,12 @@ and of a web resource are the file route's (VSX-6, integration `vsxremote`, `adv
   `404`, and so is the readme's member through `unpkg` and `WebResources`. The changelog, the licence and the icon stay artifacts, and the
   `.vsix` itself holds its readme, as every archive does (H-880).
 - The `.vsix` alone is a download and passes a download's gates: delivery rules, release age, the malware gate, the vulnerability block
-  (R-VSX-019 to R-VSX-022). A version's documents, its web resources and the members of `unpkg` are metadata (Q-VSX-64): admitted and
-  counted as metadata. A member is read only from a stored `.vsix` whose item checks hold, so a `.vsix` the malware gate or the
-  vulnerability block refuses gives no member either; a document only at an address the upstream's version lists. Both answer only for a
-  version the delivery rules deliver and, until it is stored, the release age lets through. A member's first read fills the `.vsix` as
-  metadata (H-4578).
+  (R-VSX-019 to R-VSX-022). A version's documents, its web resources and the members of `unpkg` are answered on routes of the kind Metadata
+  (Q-VSX-64). A member is read out of the stored `.vsix` by ranges, and each such read is a transfer (R-LIM-007). A member is read only from
+  a stored `.vsix` whose item checks hold, so a `.vsix` the malware gate or the vulnerability block refuses gives no member either; a
+  document only at an address the upstream's version lists. Both answer only for a version the delivery rules deliver and, until it is
+  stored, the release age lets through. A member's first read of a remote's version fills the `.vsix` as the file's own download does: the
+  fill is an artifact's `GET`, so step 9a decides it with the parallel lease (R-LIM-022), whatever the kind of the route.
 
 Acceptance criteria:
 
@@ -2410,9 +2411,9 @@ R-MAL-013).
 
 | Option | For | Against |
 |---|---|---|
-| (a) `vsx.gallery.asset` (Download) for `Microsoft.VisualStudio.Services.VSIXPackage` alone; `vsx.gallery.asset.document` and `vsx.gallery.unpkg` (Metadata) for the rest (chosen) | Every route has one kind; a README is metadata as every format's document is; the `.vsix`'s gates stay the download's | A member's first read fills the `.vsix` under the metadata admission (H-4578) |
+| (a) `vsx.gallery.asset` (Download) for `Microsoft.VisualStudio.Services.VSIXPackage` alone; `vsx.gallery.asset.document` and `vsx.gallery.unpkg` (Metadata) for the rest (chosen) | Every route has one kind; a README is metadata as every format's document is; the `.vsix`'s gates stay the download's | A member's first read waits until the whole `.vsix` is stored, at most 256 MiB; the fill and the member's read are admitted as the file's download is (R-LIM-007, R-LIM-022) |
 | (b) One route of the kind Download, as VSX-4 left it | One route | Documents counted and paced as downloads and not gated as one, the gap VSX-4 named |
-| (c) Members as a Download route, documents as metadata | A member's fill admitted as a download | A web extension's every file counted as a download of the `.vsix` |
+| (c) Members as a Download route, documents as metadata | None over (a): the fill is admitted as a download on either route | A web extension's every file counted as a download of the `.vsix` |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-002, R-VSX-008. Built: the routes `vsx.gallery.asset`, `vsx.gallery.asset.document` and
 `vsx.gallery.unpkg` of [routes.go](../../../internal/formats/vsx/routes.go); unit `TestR_VSX_002_EveryPathOfTheTableIsOneRoute`,
@@ -3535,13 +3536,6 @@ Component: the control manifest (R-VSX-023, Q-VSX-60). Subject: a remote whose r
 `<ns>.`, an extension blocked whose one version is allowed, and a section of another shape than `<ns>.*` (`acme.legacy-*`, `*`), and the
 mode `onlyAllowed`. **Live** for such a remote: the manifest names neither the publisher nor the extensions the pattern or the mode keeps
 from delivery, so VSCodium and code-server do not remove what they installed of them; their downloads and updates are refused.
-
-### H-4578 · A web resource's first read fills the `.vsix` as metadata
-
-Component: the asset's metadata route and `unpkg` (R-VSX-008, Q-VSX-64). Subject: a member of a version whose `.vsix` is not yet
-stored, read by VS Code for the Web. **Live** for every remote: the `.vsix`, at most 256 MiB (Q-VSX-28), is fetched and stored under the
-metadata admission of the request, not the download's; the fill is asked as an artifact's (R-AUTHZ-008), and its checks, the malware gate's
-and the vulnerability block's marks included, decide the member before a byte of it is served.
 
 ### H-4579 · The release age is the upstream's word
 

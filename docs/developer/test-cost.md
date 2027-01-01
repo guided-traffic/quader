@@ -14767,3 +14767,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `repository` | one case of `TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor`, of the 500 ms its statement may wait | 0.6 s | none | its own area, 0.6 s |
 
 With 25 formats the same: one case stands for every kind of thing, and the check of the tree holds the others.
+
+## 976. What the kind of a format's own fetch adds (SRF-OWNFETCHUNREAD-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | one subtest of `TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload` | under 0.01 s | a body of ten bytes | none measurable |
+
+With 25 formats the same: the fetch knows no format.

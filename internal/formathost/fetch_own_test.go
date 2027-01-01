@@ -55,7 +55,8 @@ func (e *fillingEngine) Artifact(ctx context.Context, rq proxy.Request, w http.R
 
 // TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload: Artifact hands the engine what records a download, FetchOwn does not, and
 // asks with a plain GET of the whole file whatever the client asked; it returns the bytes up to what the format keeps, and an answer
-// that is longer, is none or is cut is an error. Unit, microseconds, a body of ten bytes.
+// that is longer, is none or is cut is an error. On a route of metadata it is the fetch of an artifact too. Unit, microseconds, a body of ten
+// bytes.
 func TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload(t *testing.T) {
 	const body = "ten bytes!"
 	repo := backgroundTestRepo(t, "16", "4")
@@ -122,6 +123,15 @@ func TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload(t *testing.T
 			t.Errorf("%s: %q and %v, want no bytes and %v", c.name, got, err, c.is)
 		}
 	}
+
+	t.Run("the kind of the route does not decide what is fetched", func(t *testing.T) { // step 9a decides by both (R-LIM-022)
+		e := &fillingEngine{}
+		r, rq := setup(e)
+		rq.Route = &formats.Route{Name: "probe.member", Kind: formats.Metadata}
+		if _, err := r.FetchOwn(rq.Context(), rq, p, formats.Digests{}, 0); err != nil || e.got.Kind != proxy.Artifact || e.client.Method != http.MethodGet {
+			t.Errorf("the engine is asked %s for the kind %v (%v), want a GET of an artifact", e.client.Method, e.got.Kind, err)
+		}
+	})
 
 	refusal := errs.E(errs.Forbidden, errs.CodePopulateNotPermitted, "no")
 	r, rq := setup(&fillingEngine{fail: refusal})
