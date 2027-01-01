@@ -355,7 +355,8 @@ test.describe('the copy buttons of a column of fields and windows stand on one l
 
 test.describe('a word a snippet holds together stays inside the window (R-UI-121)', () => {
   // The job of a provisioning choice at 390 px: `uses: hashicorp/setup-terraform@v3   # example`, as code-window.ts draws it, in the
-  // width the project's card leaves the window, and in wider ones where the word fits a line.
+  // width the project's card leaves the window, and in wider ones where the word fits a line. A narrow width is a count of characters:
+  // the monospace face is the system's, and one of half an em fits a word on a line where Menlo's 0.6 em breaks it.
   const windowCss = (): string =>
     compile(join(web, 'src', 'app', 'shared', 'code', 'code-window.scss'), { loadPaths: [join(web, 'src', 'styles')] }).css;
   const words = ['hashicorp/setup-terraform@v3', '--no-provenance-verification'];
@@ -374,7 +375,11 @@ test.describe('a word a snippet holds together stays inside the window (R-UI-121
     }));
 
   test('R-UI-121 a held word longer than the line breaks in a narrow window instead of ending past its edge, and stays whole where it fits', async ({ page }) => {
-    for (const width of [180, 240, 268]) {
+    await check(page, body(700), windowCss(), true);
+    const character = await page.locator('.long').first().evaluate((w) => w.getBoundingClientRect().width / w.textContent!.length);
+    /** The window whose lines have room for `n` characters: beside them the number, the indent, the padding and the frame. */
+    const withRoom = (n: number): number => Math.round((6.5 + 2 + n) * character + 12 + 2);
+    for (const width of [13, 20, 24].map(withRoom)) {
       const found = await check(page, body(width), windowCss(), true);
       expect(describe(found.filter((f) => ['card-overflow', 'cut'].includes(f.check))), `${width} px`).toEqual(describe([]));
       expect(await rows(page), `${width} px`).not.toContain(1);
@@ -385,7 +390,7 @@ test.describe('a word a snippet holds together stays inside the window (R-UI-121
       });
       expect(copied.trim(), `${width} px`).toBe(`- uses: ${words[0]}   # example`);
     }
-    for (const width of [340, 347, 349, 700]) {
+    for (const width of [withRoom(33), 347, 349, 700]) {
       const found = await check(page, body(width), windowCss(), true);
       expect(describe(found.filter((f) => ['card-overflow', 'cut'].includes(f.check))), `${width} px`).toEqual(describe([]));
       expect(await rows(page), `${width} px`).toEqual([1, 1]);
