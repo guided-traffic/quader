@@ -5,10 +5,11 @@
 // 2. constraints.txt names every package as name==version with a --hash=sha256:<64 hex> for each of its files, and Conan at the pin: a pin
 //    that moved alone would fail the image build on the constraints.
 // 3. The Dockerfile takes its base and the version as build arguments without a default, installs with --require-hashes and has no
-//    literal pin of its own; build.sh passes the PyPI set's Python image and the pin.
+//    literal pin of its own (dockerfile.mjs); build.sh passes the PyPI set's Python image and the pin.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { dockerfileProblems } from './dockerfile.mjs';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const envLines = readFileSync(join(dir, '..', '..', '..', 'tools', 'versions.env'), 'utf8').split('\n');
@@ -45,12 +46,7 @@ for (const e of entries) {
 }
 if (conan !== pins[pin]) problems.push(`constraints.txt pins conan ${conan || 'not at all'}, ${pin} is ${pins[pin]}`);
 
-const dockerfile = readFileSync(join(dir, 'Dockerfile'), 'utf8');
-for (const arg of ['BASE_IMAGE', 'CONAN_VERSION']) {
-  if (!new RegExp(`^ARG ${arg}\\s*$`, 'm').test(dockerfile)) problems.push(`Dockerfile: ARG ${arg} is missing or has a default`);
-}
-for (const m of dockerfile.matchAll(/^FROM\s+(\S+)/gm)) if (m[1] !== '${BASE_IMAGE}') problems.push(`Dockerfile: FROM ${m[1]} is not the pinned \${BASE_IMAGE}`);
-if (!dockerfile.includes('--require-hashes')) problems.push('Dockerfile: the pip install does not check every download (--require-hashes)');
+problems.push(...dockerfileProblems(readFileSync(join(dir, 'Dockerfile'), 'utf8')));
 
 const build = readFileSync(join(dir, 'build.sh'), 'utf8');
 for (const name of ['E2E_PYPICLIENTS_IMAGE', pin]) if (!build.includes(`$${name}`)) problems.push(`build.sh does not pass ${name}`);

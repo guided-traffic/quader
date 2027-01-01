@@ -14035,3 +14035,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Chart, `test/chart` | `TestR_BAS_046_ValuesReference`, in place of a comparison of the keys alone | 0.01 s, no render and no `helm` | the chart's `values.yaml` and its schema, the block of the page | nothing measurable |
 
 With 25 formats the same.
+
+## 909. What the checks of the Conan image's install and of the YAML module add (SRF-CONANPINCHECK-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| `make pins-test` | `test/e2e/conanclients/dockerfile.test.mjs`, three cases | under 0.01 s | the image's Dockerfile | nothing measurable |
+| Unit, `internal/archtest` | `TestR_ARCH_002_OneYAMLModuleIsImported` | 0.5 s | the import lines of the repository's Go files | the same in the unit job |
+
+With 25 formats the second reads their files too.

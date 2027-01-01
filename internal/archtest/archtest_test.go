@@ -1,6 +1,7 @@
 package archtest
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -357,6 +358,39 @@ func TestStateExemption(t *testing.T) {
 			}
 		}
 	})
+}
+
+// R-ARCH-002: the repository's own code imports one YAML module. The files are read and not loaded, so a test and a file behind a build
+// tag count; imports alone, under a second for the tree.
+func TestR_ARCH_002_OneYAMLModuleIsImported(t *testing.T) {
+	dir := t.TempDir()
+	for name, text := range map[string]string{
+		"a/tagged_test.go":      "//go:build chart\n\npackage a\n\nimport _ \"gopkg.in/yaml.v3\"\n",
+		"a/good.go":             "package a\n\nimport _ \"" + yamlModule + "\"\n\nconst name = \"gopkg.in/yaml.v3\"\n",
+		"a/testdata/fixture.go": "package fixture\n\nimport _ \"gopkg.in/yaml.v3\"\n",
+	} {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	vs, err := CheckYAMLModule(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(vs) != 1 {
+		t.Errorf("violations %v, want the one of a/tagged_test.go", Strings(vs))
+	}
+	wantEdge(t, vs, "R-ARCH-002", "a/tagged_test.go", "gopkg.in/yaml.v3")
+	root, _, _ := realTree(t)
+	vs, err = CheckYAMLModule(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantClean(t, vs)
 }
 
 func TestImportBans(t *testing.T) {

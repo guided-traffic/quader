@@ -1,6 +1,10 @@
 package archtest
 
 import (
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -66,6 +70,42 @@ func CheckImportBans(pkgs []Package) []Violation {
 	}
 	sortViolations(out)
 	return out
+}
+
+// yamlModule is the one YAML module the repository's own code imports; the other stands in go.mod for the modules that need it.
+const yamlModule = "go.yaml.in/yaml/v3"
+
+// CheckYAMLModule finds a file below root, a test or a file behind a build tag included, that imports another build of the YAML module.
+func CheckYAMLModule(root string) ([]Violation, error) {
+	var out []Violation
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if path != root && (name == "testdata" || name == "node_modules" || name == "third_party" || strings.HasPrefix(name, ".")) {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(name, ".go") {
+			return nil
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		for _, i := range f.Imports {
+			if imp := strings.Trim(i.Path.Value, `"`); under(imp, "gopkg.in/yaml.v3") {
+				r, _ := filepath.Rel(root, path)
+				out = append(out, Violation{Rule: "R-ARCH-002", From: filepath.ToSlash(r), To: imp, Detail: "the repository's code imports " + yamlModule})
+			}
+		}
+		return nil
+	})
+	sortViolations(out)
+	return out, err
 }
 
 // moduleBan forbids an edge inside this module that the layer rule allows: the

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // The slots of the workers' long queues (architecture.md R-ARCH-016, Q-HA-584): worker.slots is what the pods read as
