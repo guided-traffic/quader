@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"encoding/base64"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -495,9 +496,10 @@ func (s *Server) verdicts(c catalogueCall, name string, versions []string) (map[
 	if err != nil {
 		return nil, err
 	}
+	held := heldVersions(c.repo.Format, stored[name])
 	var missing []string
 	for _, v := range canon {
-		if _, held := stored[name][v]; !held {
+		if _, ok := held[v]; !ok {
 			missing = append(missing, v)
 		}
 	}
@@ -513,9 +515,9 @@ func (s *Server) verdicts(c catalogueCall, name string, versions []string) (map[
 	rows := make([]map[string]any, 0, len(canon))
 	for _, v := range canon {
 		row := map[string]any{"version": v, "stored": false, "verdict": "none", "reason": nil, "advisoryId": nil, "enforced": false}
-		_, held := stored[name][v]
+		_, isHeld := held[v]
 		switch b, ok := byVersion[v]; {
-		case held:
+		case isHeld:
 			row["stored"], row["verdict"] = true, "stored"
 		case !covered:
 			row["verdict"] = "notCovered"
@@ -664,13 +666,7 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 		return nil, err
 	}
 	mode := c.repo.Delivery().Mode()
-	held := map[string]int64{}
-	for v, id := range stored[name] {
-		if cv, ok := catalog.Default().CanonicalVersion(c.repo.Format, v); ok {
-			held[cv] = id
-		}
-		held[v] = id
-	}
+	held := heldVersions(c.repo.Format, stored[name])
 	states, err := s.upstreamMalware(c, info.Versions, held)
 	if err != nil {
 		return nil, err
@@ -789,6 +785,21 @@ func (s *Server) storedOf(c catalogueCall, names []string) (map[string]map[strin
 		}
 	}
 	return stored, nil
+}
+
+// heldVersions keys the versions a repository holds of one package by the text it stores and by the canonical form, the one the
+// catalogue names a version by (Q-CUR-92810). A stored text stands for itself. Where several stored texts fold to one form and none of them is
+// written in that form, the first in byte order has it. A text that is no version of the format keeps its own key alone.
+func heldVersions(format string, stored map[string]int64) map[string]int64 {
+	held := make(map[string]int64, len(stored))
+	for _, v := range slices.Sorted(maps.Keys(stored)) {
+		cv, ok := catalog.Default().CanonicalVersion(format, v)
+		if _, taken := held[cv]; ok && !taken {
+			held[cv] = stored[v]
+		}
+	}
+	maps.Copy(held, stored)
+	return held
 }
 
 // requestsOf reads the open package-level request entry of each name.

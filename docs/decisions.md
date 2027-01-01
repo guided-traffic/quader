@@ -20951,10 +20951,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-211 questions on [spec/remote-curation.md](spec/remote-curation.md).
+212 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 211 questions</summary>
+<summary>Q-CUR: 212 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21169,6 +21169,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-56420](spec/remote-curation.md#q-cur-56420--a-reader-names-the-bound-it-means-and-the-last-word-of-a-key-is-its-unit) | A reader names the bound it means, and the last word of a key is its unit | Decided by the development agent on 2026-12-31 | (a) in each. | — |
 | [Q-CUR-66930](spec/remote-curation.md#q-cur-66930--a-renamed-package-is-said-once-and-its-waiting-rows-are-not-tried) | A renamed package is said once, and its waiting rows are not tried | Decided by the development agent on 2026-12-31 | (a) The first row that is told ends the package's waiting rows as `skipped`; the bulk keeps the sentence | — |
 | [Q-CUR-79730](spec/remote-curation.md#q-cur-79730--a-row-says-whether-the-caller-may-act-on-it) | A row says whether the caller may act on it | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-CUR-92810](spec/remote-curation.md#q-cur-92810--a-version-counts-as-stored-in-whatever-spelling-the-repository-holds-it) | A version counts as stored in whatever spelling the repository holds it | Decided by the development agent on 2026-12-31 | (a). | — |
 
 </details>
 

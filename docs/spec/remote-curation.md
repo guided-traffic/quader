@@ -956,7 +956,9 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   ([Q-CUR-61](#q-cur-61--a-rows-stored-state-is-what-the-repository-holds-the-stored-versions-verdicts-stay-the-version-views)).
   The versions a repository holds are the ones its package screens list: its version rows, and for an OCI remote the tags it lists,
   which are cache entries and no version rows (R-OCI-036,
-  [Q-CUR-156](#q-cur-156--an-oci-remotes-stored-tags-are-the-tags-its-package-screens-list)).
+  [Q-CUR-156](#q-cur-156--an-oci-remotes-stored-tags-are-the-tags-its-package-screens-list)). A version counts as stored in whatever
+  spelling the repository holds it, in the rows, the verdicts, a download's preview and the queue's malware state
+  ([Q-CUR-92810](#q-cur-92810--a-version-counts-as-stored-in-whatever-spelling-the-repository-holds-it)).
 - **Only names the caller may read** ([Q-CUR-343](#q-cur-343--a-reader-of-some-names-sees-the-queue-and-the-catalogue-of-those-names)),
   a manager included. A hit of a name the caller may not read is left out and not counted in `withheld`, so a page may hold fewer hits than
   its `limit`; `total` is `null` to who does not read the whole repository. A lookup and the verdicts of such a name answer
@@ -7838,6 +7840,29 @@ audited there. **Applied in the spec:** R-CUR-012, R-CUR-018. Code: `offersAct` 
 [remote-downloads.ts](../../web/src/app/features/repositories/downloads/remote-downloads.ts). Tests:
 `TestR_CUR_012_ARowSaysWhetherTheCallerMayActOnIt`, and "a row offers Retry or Cancel only where the server says the caller may act on it"
 of [remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/remote-downloads.spec.ts).
+
+### Q-CUR-92810 · A version counts as stored in whatever spelling the repository holds it
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-CATALOGUECANON-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the catalogue names a version by the format's canonical form (R-CUR-006), while a remote of some formats stores the text its
+upstream writes: Composer's `v1.2.0` for `1.2.0`, Cargo's `1.0.0+b1` for `1.0.0`, Pub's `0.0.01` for `0.0.1`.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One lookup for every answer: the stored texts and their canonical forms (chosen)** | The rows, the verdicts, the preview and the queue say the same of a version; nothing is stored anew | The canon runs over the stored versions of the names asked |
+| (b) Each remote stores the canonical form | One text everywhere | The clients of those formats read the upstream's text back from Quader |
+| (c) A second column with the canonical form | The database compares | A migration and one more value to keep for an answer that folds a page of names |
+
+**Choice:** (a). A stored text stands for itself. Where several stored texts fold to one form and none of them is written in that
+form, the first in byte order has it. A text that is no version of the format is found by that text alone. A row of the queue is
+looked up by its text, then by its canonical form, since a request may be typed in another spelling. **Applied in the spec:**
+R-CUR-009,
+[H-5018](formats/pub.md#h-5018--a-remote-whose-upstream-lists-another-spelling-than-the-canonical-one-keeps-that-spelling). Code:
+`heldVersions` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go), `previewCounts` and `queuedUnits` of
+[remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go). Tests:
+`TestR_CUR_009_AVersionHeldUnderAnotherSpellingCountsAsStored`, `TestR_MAL_039_AQueuesRowFindsItsStoredVersionAsTyped`.
 
 ## What this does not cover
 

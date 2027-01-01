@@ -2458,9 +2458,10 @@ remote, and its copy in a local. Dormant for pub.dev: each of 64,715 versions sa
 records its listing's text (Q-PUB-60) and a copy carries it, so the scanning, which compares a record's list as text, does not match an
 advisory that names `0.0.1` in a list alone, and a publish of the same archive over the copy is `409`. An advisory with a range matches,
 and the answer to the client names `0.0.1` (Q-PUB-61). The catalogue names such a version `0.0.1` (Q-PUB-2380) while its row says
-`0.0.01`: the preview of a download and the verdicts of the tab **Upstream** do not count it as stored, and an exposure rule reaches it by
-a range or a pattern, not by its number. The delivery rules decide it in either spelling. What makes it real: a private pub server that
-lists a version as its pubspec writes it.
+`0.0.01`, and counts it as stored
+([Q-CUR-92810](../remote-curation.md#q-cur-92810--a-version-counts-as-stored-in-whatever-spelling-the-repository-holds-it)). An exposure
+rule reaches it by a range or a pattern, not by its number. The delivery rules decide it in either spelling. What makes it real: a private
+pub server that lists a version as its pubspec writes it.
 
 ### H-4382 · Two remote members with different archives of one version
 

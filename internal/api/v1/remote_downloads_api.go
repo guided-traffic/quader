@@ -1174,7 +1174,6 @@ func (s *Server) downloadsMalware(ctx context.Context, t downloadTarget, rows []
 			names = append(names, r.Name)
 		}
 	}
-	units := make([]malwareUnit, len(rows))
 	if len(names) == 0 || s.o.RemoteDownloads.Stored == nil || s.o.Malware.Store == nil || !s.o.Malware.Config.Enabled {
 		return make([]*gen.MalwareSummary, len(rows)), nil
 	}
@@ -1186,10 +1185,25 @@ func (s *Server) downloadsMalware(ctx context.Context, t downloadTarget, rows []
 		}
 		maps.Copy(stored, got)
 	}
-	for i, r := range rows {
-		units[i] = malwareUnit{id: stored[r.Name][r.Version], repo: t.Key}
+	return s.malwareSummaries(ctx, queuedUnits(t, rows, stored))
+}
+
+// queuedUnits are the stored versions the rows name, in the rows' order; the zero id for a row of none. A row may name its version as a
+// request was typed, so it is looked up by its text and then by its canonical form.
+func queuedUnits(t downloadTarget, rows []queue.Row, stored map[string]map[string]int64) []malwareUnit {
+	held := make(map[string]map[string]int64, len(stored))
+	for name, versions := range stored {
+		held[name] = heldVersions(t.Format, versions)
 	}
-	return s.malwareSummaries(ctx, units)
+	units := make([]malwareUnit, len(rows))
+	for i, r := range rows {
+		id, ok := held[r.Name][r.Version]
+		if cv, isVersion := catalog.Default().CanonicalVersion(t.Format, r.Version); !ok && isVersion {
+			id = held[r.Name][cv]
+		}
+		units[i] = malwareUnit{id: id, repo: t.Key}
+	}
+	return units
 }
 
 // downloadCursor reads the keyset position of the list: the last row's state, creation time and ID.
@@ -1672,17 +1686,7 @@ func (s *Server) preview(ctx context.Context, acc *edge.Access, t downloadTarget
 			return nil, err
 		}
 	}
-	var sizes previewSizes
-	held, refused := 0, 0
-	for _, v := range picked {
-		sizes.add(v)
-		if _, ok := stored[info.Name][v.Version]; ok {
-			held++
-		}
-		if !t.Rules.Decide(info.Name, v.Version).Delivered {
-			refused++
-		}
-	}
+	sizes, held, refused := previewCounts(t, info.Name, picked, stored[info.Name])
 	out["versions"], out["packages"], out["sizeUnknown"], out["stored"], out["notDelivered"] = len(picked), 1, sizes.unknown, held, refused
 	if sync != nil {
 		if sync["versions"], err = s.firstRun(ctx, t, info.Name, picked); err != nil {
@@ -1705,6 +1709,22 @@ func (s *Server) preview(ctx context.Context, acc *edge.Access, t downloadTarget
 		out["note"] = previewNoteMoreVersions
 	}
 	return out, nil
+}
+
+// previewCounts weighs the versions a preview picked of a package and counts those the repository holds, whatever spelling it stores them
+// under, and those the delivery rules refuse.
+func previewCounts(t downloadTarget, name string, picked []discover.VersionFacts, stored map[string]int64) (sizes previewSizes, held, refused int) {
+	holds := heldVersions(t.Format, stored)
+	for _, v := range picked {
+		sizes.add(v)
+		if _, ok := holds[v.Version]; ok {
+			held++
+		}
+		if !t.Rules.Decide(name, v.Version).Delivered {
+			refused++
+		}
+	}
+	return sizes, held, refused
 }
 
 // previewSizes sums what a preview's versions weigh: the exact sizes, apart from them the rounded ones an upstream's page shows

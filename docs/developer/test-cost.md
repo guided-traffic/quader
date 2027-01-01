@@ -14200,3 +14200,13 @@ Measured [V].
 | Integration, `huggingfaceremote` | the commit a rule removed is not listed, and is again after one request, in the existing case | one request | the case's own | none measurable |
 
 With 25 formats the same: a new format's kit does it over the fixture it has.
+
+## 925. What a version held under another spelling adds (SRF-CATALOGUECANON-1, 2027-01-01)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_CUR_009_AVersionHeldUnderAnotherSpellingCountsAsStored` (eight cases over three formats' canons), `TestR_MAL_039_AQueuesRowFindsItsStoredVersionAsTyped` | under 0.01 s | literals | none measurable |
+
+With 25 formats the same: the lookup is one for every format, and the cases name the kinds of difference, not the formats.
