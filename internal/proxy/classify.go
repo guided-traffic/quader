@@ -72,8 +72,12 @@ func classifyStatusSniffed(rem Remote, resp *http.Response, sniffed []byte) fail
 		f.count = true
 		f.err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream of "+rem.Repo.Name.String()+" answered "+strconv.Itoa(s)+".")
 	default:
+		var opts []errs.Option
+		if s < 500 && s != http.StatusRequestTimeout || s == http.StatusNotImplemented {
+			opts = append(opts, errs.WithCause(errs.ErrUpstreamNotServed))
+		}
 		f.err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamUnexpectedStatus,
-			"The upstream of "+rem.Repo.Name.String()+" answered "+strconv.Itoa(s)+", which Quader does not act on.")
+			"The upstream of "+rem.Repo.Name.String()+" answered "+strconv.Itoa(s)+", which Quader does not act on.", opts...)
 	}
 	return f
 }

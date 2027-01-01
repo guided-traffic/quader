@@ -19,19 +19,32 @@ import (
 	"github.com/guided-traffic/quader/test/nugetstub"
 )
 
-// TestR_NUGET_045_ARemoteOfAV2Upstream: a remote whose URL is the root of the stub's v2 feed serves the v3 routes from it. The
-// version list of ManyVersionsID holds its 200 versions, read from five pages of 40 joined by skiptoken next links, each asked once;
-// the registration is rendered from the same pages without another request, and so is the remote's own v2 FindPackagesById. A
-// package comes from the address its entry names, whose 302 leads to the second host, and is stored once with the bytes the entry's
-// SHA-512 names, served again through the v2 address; a package whose entry announces another SHA-512 is refused with 502 and
-// nothing is stored (Q-NUGET-224). A v2 search is passed through to the upstream's Search(), one upstream request for a page the
-// upstream answers whole and two for one past its cap of 40. A held version the upstream withdraws is marked as no longer offered
-// once the five pages are read again (R-REPO-079). One replica, about 500 entries and two packages of a few hundred bytes; a few
-// seconds.
+// TestR_NUGET_045_ARemoteOfAV2Upstream: a remote whose URL is the root of the stub's v2 feed serves the v3 routes from it. A
+// package fetched before anything else costs the upstream the entry of its version and no page of the feed, and a question about
+// that version then nothing (Q-NUGET-66240). The version list of ManyVersionsID holds its 200 versions, read from five pages of 40
+// joined by skiptoken next links, each asked once; the registration is rendered from the same pages without another request, and so
+// is the remote's own v2 FindPackagesById. A package comes from the address its entry names, whose 302 leads to the second host,
+// and is stored once with the bytes the entry's SHA-512 names, served again through the v2 address; a package whose entry announces
+// another SHA-512 is refused with 502 and nothing is stored (Q-NUGET-224). A v2 search is passed through to the upstream's
+// Search(), one upstream request for a page the upstream answers whole and two for one past its cap of 40. A held version the
+// upstream withdraws is marked as no longer offered once the five pages are read again (R-REPO-079). One replica, about 500 entries
+// and two packages of a few hundred bytes; a few seconds.
 func TestR_NUGET_045_ARemoteOfAV2Upstream(t *testing.T) {
 	e := newRemoteEnv(t, remoteOptions{V2: true})
 	rep := e.start(1)[0]
 	id := strings.ToLower(nugetstub.ManyVersionsID)
+
+	if a := e.get(rep, rRemote, nupkgPath(id, "1.150.0")); a.Status != 200 {
+		t.Fatalf("a package before the feed is read: %d %.300s", a.Status, a.Body)
+	}
+	one := e.get(rep, rRemote, "v2/Packages(Id='"+nugetstub.ManyVersionsID+"',Version='1.150.0')")
+	if one.Status != 200 || !strings.Contains(string(one.Body), "<d:Version>1.150.0</d:Version>") {
+		t.Errorf("the entry of one version: %d %.300s", one.Status, one.Body)
+	}
+	if c := e.stub.Counts(); c.V2Entries(id) != 1 || c.V2Feeds(id) != 0 || c.V2Packages(id) != 1 || e.itemCount(rRemote, id+"/1.150.0/") != 1 {
+		t.Errorf("one package cost the upstream more than its entry and its bytes: %s", c.Summary())
+	}
+	e.stub.Reset()
 
 	l := e.get(rep, rRemote, "v3/flatcontainer/"+id+"/index.json")
 	if l.Status != 200 {
@@ -106,6 +119,9 @@ func TestR_NUGET_045_ARemoteOfAV2Upstream(t *testing.T) {
 	}
 	if got := e.itemCount(rRemote, newtonsoft+"/"); got != 0 {
 		t.Errorf("%d items of a refused package, want 0", got)
+	}
+	if c := e.stub.Counts(); c.V2Entries(newtonsoft) != 1 || c.V2Feeds(newtonsoft) != 0 {
+		t.Errorf("the refused package's digest was not read from its entry alone: %s", c.Summary())
 	}
 
 	// The upstream withdraws the held 1.0.0: once its pages are read again, the feed of five pages is every version the upstream

@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/nuget/document"
 	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
+	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 )
 
@@ -142,6 +143,9 @@ type v2Candidate struct {
 	reg    rows.RegistrationVersion
 	sha512 []byte
 	size   int64
+	// latest are the latest flags of an answer about one version of a v2 upstream, the upstream's own (Q-NUGET-66240); nil where they are
+	// decided over the candidates.
+	latest *remote.V2Latest
 }
 
 // withStored completes a version of an upstream's registration with what Quader stores of it once its package is cached: the
@@ -207,6 +211,12 @@ func answerCandidates(rq *formats.Request, q odata.Query, key, lowerID string, c
 	}
 	if err := s.take(versions); err != nil {
 		return v2Answer{}, err
+	}
+	for i := range s.matched {
+		if m := &s.matched[i]; cands[m.versionID-1].latest != nil {
+			l := cands[m.versionID-1].latest
+			m.row.IsLatestVersion, m.row.IsAbsoluteLatestVersion = l.Latest, l.Absolute
+		}
 	}
 	window, total := s.window()
 	w := newV2Writer(rq)

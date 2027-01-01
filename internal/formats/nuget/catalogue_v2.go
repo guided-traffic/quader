@@ -272,7 +272,7 @@ func v2NextPage(ctx context.Context, u discover.Upstream, lower string, next *ur
 		"The upstream answered "+strconv.Itoa(resp.Status)+" for a page of its NuGet v2 feed of "+lower+".")
 }
 
-// maxV2EntryBytes bounds the answer of one version a README reads: an entry of the galleries is 7 to 11 KB [V-live 2026-12-19], its
+// maxV2EntryBytes bounds the answer of one version: an entry of the galleries is 7 to 11 KB [V-live 2026-12-19], its
 // description at most what Chocolatey's moderation lets through.
 const maxV2EntryBytes = 2 << 20
 
@@ -330,11 +330,7 @@ func v2EntryOf(ctx context.Context, u discover.Upstream, lower string, v version
 	if err != nil {
 		return nil, false, err
 	}
-	// An ID and a version in URL form hold no character a path or an OData string escapes (R-NUGET-003).
-	entity := "Packages(Id='" + lower + "',Version='" + v.URLForm() + "')"
-	target := *root
-	target.RawPath, target.Path = root.EscapedPath()+entity, root.Path+entity
-	resp, err := u.Get(ctx, &target, v2Accept, maxV2EntryBytes)
+	resp, err := u.Get(ctx, v2EntryURL(root, lower, v.URLForm()), v2Accept, maxV2EntryBytes)
 	if err != nil {
 		return nil, false, err
 	}

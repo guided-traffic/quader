@@ -20,13 +20,15 @@ import (
 // A remote whose upstream speaks NuGet v2 (R-NUGET-045). The upstream's address answers a service document instead of a service
 // index (Q-NUGET-219); of an ID the remote reads FindPackagesById and every page its next links name, each stored as the upstream
 // sent it at "{lower_id}/.v2/<n>.xml" with the format's periods. The version list and the registration are rendered from those pages
-// by the renderer of every other remote (handlers_remote.go), so every v3 route of the remote works over a v2 upstream. A package is
-// fetched from the address its entry names, which the fill of the page records in the URL map, as the address of the next page; the
-// SHA-512 the entry announces binds the fill (BeforeArtifact, Q-NUGET-224).
+// by the renderer of every other remote (handlers_remote.go), so every v3 route of the remote works over a v2 upstream. A question about
+// one version reads that version's entry alone (remote_v2_entry.go). A package is fetched from the address its entry names, which the
+// fill of the page or of the entry records in the URL map, as the address of the next page; the SHA-512 the entry announces binds the
+// fill (BeforeArtifact, Q-NUGET-224).
 //
 //	.nuget/index.json ── v2 service document ──▶ Discovery.V2
 //	{id}/.v2/0.xml    ── FindPackagesById()?id='{id}'&semVerLevel=2.0.0
 //	{id}/.v2/1.xml    ── the next link of page 0 (URL map) ──▶ … at most remote.MaxV2Pages
+//	{id}/.v2/{v}.entry.xml ── Packages(Id='{id}',Version='{v}')
 //	{id}/{v}/{id}.{v}.nupkg ── the entry's content src (URL map), its redirect followed to an extra host
 
 const v2PageSuffix = ".xml"
@@ -63,6 +65,8 @@ func v2UpstreamURL(upstream *url.URL, t target) (*url.URL, error) {
 		u := v2Function(root, "FindPackagesById")
 		u.RawQuery = "id=" + url.QueryEscape("'"+strings.ReplaceAll(t.id, "'", "''")+"'") + "&semVerLevel=2.0.0"
 		return u, nil
+	case kindV2Entry:
+		return v2EntryURL(root, t.id, t.version), nil
 	case kindPackage:
 		return upstreamurl.Join(root, "package", t.id, t.version)
 	}
@@ -269,8 +273,9 @@ func v2NamesNext(ctx context.Context, h formats.Host, rq *formats.Request, lower
 }
 
 // versions reads the entries of the pages into the versions of the ID, ascending, within one budget of remote.MaxV2FeedBytes bytes
-// and remote.MaxLeaves entries, the caller's b; hashes collects the SHA-512 each entry announces, by the version's URL form, when it is not nil.
-func (f *v2Feed) versions(ctx context.Context, lowerID string, origin *url.URL, b *remote.Budget, hashes map[string][]byte) ([]remote.Version, error) {
+// and remote.MaxLeaves entries, the caller's b; hashes collects the SHA-512 each entry announces and
+// latest the latest flags each states, by the version's URL form, where they are not nil.
+func (f *v2Feed) versions(ctx context.Context, lowerID string, origin *url.URL, b *remote.Budget, hashes map[string][]byte, latest map[string]remote.V2Latest) ([]remote.Version, error) {
 	c := remote.NewCollector(lowerID, b.Meter())
 	for _, d := range f.pages {
 		raw, err := d.Bytes(ctx)
@@ -287,6 +292,11 @@ func (f *v2Feed) versions(ctx context.Context, lowerID string, origin *url.URL, 
 		for v, sum := range page.Hashes {
 			if _, seen := hashes[v]; hashes != nil && !seen {
 				hashes[v] = sum
+			}
+		}
+		for v, l := range page.Latest {
+			if _, seen := latest[v]; latest != nil && !seen {
+				latest[v] = l
 			}
 		}
 	}
@@ -322,7 +332,7 @@ func remoteV2Source(ctx context.Context, rq *formats.Request, lowerID, heldFp st
 		render: func(ctx context.Context) ([]byte, bool, error) {
 			b := remote.NewBudget(ctx, remote.MaxV2FeedBytes)
 			defer b.Release()
-			vs, err := feed.versions(ctx, lowerID, origin, b, nil)
+			vs, err := feed.versions(ctx, lowerID, origin, b, nil, nil)
 			if err != nil {
 				return nil, false, err
 			}
@@ -365,7 +375,7 @@ func recordV2Listing(ctx context.Context, rq *formats.Request, lowerID, fingerpr
 // BeforeArtifact announces the SHA-512 a v2 upstream's entry names for a package that is not cached (R-NUGET-045, Q-NUGET-224): it
 // binds the fill under integrity.checksumPolicy verify-if-available, so a package whose bytes differ is refused with 502 and nothing
 // is stored. A v3 upstream announces no digest (R-NUGET-015), a cached package is served as it is cached (R-REPO-029), and the
-// cache view never asks: none of them reads the feed.
+// cache view never asks: none of them reads an entry.
 func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
 	t, err := parseTarget(p)
 	if err != nil {
@@ -384,21 +394,12 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 	if err != nil || !v2 {
 		return formats.Digests{}, err // a service index that cannot be read fails the fetch as it would fail the fetch's own read
 	}
-	feed, err := readV2Feed(ctx, h, rq, t.id)
-	if err != nil {
-		return formats.Digests{}, err
+	e, err := v2EntryFor(ctx, h, rq, t.id, t.version)
+	if err != nil || e == nil {
+		return formats.Digests{}, err // a version the upstream's feed does not name: the fetch answers it
 	}
-	origin, err := upstreamOf(rq)
-	if err != nil {
-		return formats.Digests{}, err
-	}
-	b := remote.NewBudget(ctx, remote.MaxV2FeedBytes)
-	defer b.Release()
-	hashes := map[string][]byte{}
-	if _, err := feed.versions(ctx, t.id, origin, b, hashes); err != nil {
-		return formats.Digests{}, err
-	}
-	return formats.Digests{SHA512: hashes[t.version]}, nil
+	defer e.release()
+	return formats.Digests{SHA512: e.sha512}, nil
 }
 
 // MaxShadowProbeBytes bounds the first page of an ID's feed the shadowing probe reads (Q-NUGET-239): a gallery's page of 100 entries

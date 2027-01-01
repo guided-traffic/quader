@@ -3569,7 +3569,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-NUGET-004, PKG-NUGET-037, PKG-NUGET-038
 
 Status: **Built** (NV2-4): the protocol of the upstream, what the remote reads of a v2 upstream (an ID's feed, an entry,
-a package, its digest) and the v3 routes over it: [discovery.go](../../../internal/formats/nuget/remote/discovery.go) `ParseDiscovery`,
+a package, its digest), the entry of one version
+([remote_v2_entry.go](../../../internal/formats/nuget/remote_v2_entry.go)) and the v3 routes over it: [discovery.go](../../../internal/formats/nuget/remote/discovery.go) `ParseDiscovery`,
 [probe_hint.go](../../../internal/formats/nuget/probe_hint.go), [remote_v2.go](../../../internal/formats/nuget/remote_v2.go),
 [v2feed.go](../../../internal/formats/nuget/remote/v2feed.go), the reader [odata/read.go](../../../internal/formats/nuget/odata/read.go)
 and the NuGet stub's v2 face [v2.go](../../../test/nugetstub/v2.go). Built (NV2-5): v2 through every remote,
@@ -3589,7 +3590,10 @@ flowchart LR
   p0 -->|next link, URL map| pn["{id}/.v2/n.xml"]
   p0 & pn --> r[version list and registration<br/>rendered]
   p0 & pn -->|content src, URL map| pkg["{id}.{v}.nupkg<br/>redirect followed"]
-  p0 & pn -->|PackageHash| g[BeforeArtifact SHA-512]
+  d -->|one version| en["{id}/.v2/{v}.entry.xml<br/>Packages(Id,Version)"]
+  en -->|content src, URL map| pkg
+  en -->|PackageHash| g[BeforeArtifact SHA-512]
+  p0 & pn -->|a page held, or no such entry| g
   g --> pkg
 ```
 
@@ -3619,6 +3623,12 @@ the hint `nuget_service_index_expected`, whose message names both forms. No sett
   version does not parse, is dropped and counted; listed is a `Published` after 1901; the dependencies from `d:Dependencies`
   (`id:range:framework|…`, and Chocolatey's `id:range:` [V-live]); `PackageHash` when `PackageHashAlgorithm` is `SHA512`; the
   descriptive properties of R-NUGET-041 until the `.nupkg` is cached, from then on the `.nuspec`'s.
+- One version: a question about one version (`Packages(Id,Version)`, and the digest of a package to fetch) is answered from a page the
+  remote holds within its period, else from the upstream's own entry of that version, `Packages(Id='<id>',Version='<version>')`, one
+  request of at most 2 MiB. It is stored as `{lower_id}/.v2/<version>.entry.xml` with the periods of a page, and lists no versions for the
+  gone rule. An upstream that has no such entry is read by its feed; one that limits requests, refuses the credential or fails is not. The
+  two latest flags of such an answer are the upstream's, neither for a version only the remote still stores
+  ([Q-NUGET-66240](#q-nuget-66240--one-version-of-a-v2-upstream-is-read-from-its-own-entry-the-feed-only-where-there-is-none)).
 - A package: from the entry's `content src`, kept as the package's URL-map row and asked, as every such row, only on the upstream's
   origin or an extra host ([Q-NUGET-238](#q-nuget-238--a-v2-entrys-package-address-is-judged-by-the-hosts-of-the-remote-as-every-url-map-row));
   the redirect it answers is followed to an extra host (the PowerShell Gallery to `cdn.powershellgallery.com`, Chocolatey to
@@ -3649,7 +3659,8 @@ the hint `nuget_service_index_expected`, whose message names both forms. No sett
   caller answer from what the remote holds. A replica without memory for the answer says `503 server_busy`.
 
 **v2 through every remote** ([Q-NUGET-218](#q-nuget-218--every-remote-answers-both-protocols-whatever-its-upstream-speaks)):
-a remote answers R-NUGET-040's feed whatever its upstream speaks, from one model, the upstream's versions of the ID: an ID's versions,
+a remote answers R-NUGET-040's feed whatever its upstream speaks, from one model, the upstream's versions of the ID
+(`Packages(Id,Version)` of a v2 upstream: its entry, above): an ID's versions,
 `Packages(Id,Version)` and a `$filter` that fixes an ID (`Id eq`, `tolower(Id) eq`) fill and read the ID as the v3 routes do (a v2
 upstream's feed, a v3 upstream's registration), under the delivery rules and the exposure of the version list; a version the remote
 has cached is written from its stored `.nuspec`, size and SHA-512, the upstream's listing and publish time kept, and a cached version
@@ -3704,7 +3715,7 @@ Acceptance criteria:
   (`TestR_NUGET_045_TheSHA512OfAV2EntryBindsTheFillOfItsPackage`); the shadowing probe's three answers
   (`TestR_NUGET_045_TheShadowingProbeOfAV2UpstreamReadsTheFirstPageOfTheFeed`). Built.
 - Integration (`nuget`, the NuGet stub's v2 face, under 15 s): the remote's v3 version list and registration over a v2 upstream of 200
-  versions in pages of 40 with skiptokens, each page asked once; a package through its entry's address and the redirect to the second
+  versions in pages of 40 with skiptokens, each page asked once; a package fetched before that from its entry alone; a package through its entry's address and the redirect to the second
   host; a package whose bytes differ from its hash is refused with 502 and none is stored (`TestR_NUGET_045_ARemoteOfAV2Upstream`,
   built); a push without `manage` into a local beside a v2 remote in a virtual repository answers 403 `shadows_remote_package` for an ID
   the upstream serves and is admitted for one it does not (`TestR_NUGET_045_AV2UpstreamShadowsAFirstPush`, built); a v2
@@ -3715,7 +3726,11 @@ Acceptance criteria:
   (`TestR_NUGET_045_TheV2FeedOfARemoteOfAV3Upstream`, built).
 - Unit (`nuget`, `nuget/odata`, milliseconds, in-memory upstream, documents of a few KiB): an ID through the v2 feed of a remote of a v2
   upstream with its hash, a cached version's stored metadata, the listing recorded once, `Packages(Id,Version)` and Chocolatey's
-  `$filter` (`TestR_NUGET_045_AnIDThroughTheV2FeedOfARemoteOfAV2Upstream`) and of a v3 upstream
+  `$filter` (`TestR_NUGET_045_AnIDThroughTheV2FeedOfARemoteOfAV2Upstream`); what one version asks of the upstream with the page held and
+  not held, and after each kind of refusal (`TestR_NUGET_045_AFetchOfOnePackageAsksForItsEntryAlone`,
+  `TestR_NUGET_045_APageHeldPastItsPeriodAnswersWhileTheUpstreamFails`), its answer with the upstream's flags and a hidden version asked
+  of nobody (`TestR_NUGET_045_OneVersionThroughTheV2FeedIsTheUpstreamsEntry`), the address and the fill of an entry
+  (`TestR_NUGET_045_AFetchedEntryIsTheOneAskedFor`); an ID of a remote of a v3 upstream
   (`TestR_NUGET_045_AnIDThroughTheV2FeedOfARemoteOfAV3Upstream`); the search passed through with the paging hidden
   (`TestR_NUGET_045_AV2SearchOfARemoteIsPassedThroughWithItsPagingHidden`), the entries the caller may not see kept away and a withheld
   query not sent (`TestR_NUGET_045_AV2SearchOfARemoteKeepsAwayWhatTheCallerMayNotSee`), a search in the other protocol from what the
@@ -8063,7 +8078,7 @@ NuGet.Client 7.9.1 builds no `GetUpdates` [V-doc], PowerShellGet's one request t
 ### Q-NUGET-224 · A v2 upstream's package hash binds the fill under verify-if-available
 
 Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. **Built** (NV2-4): `BeforeArtifact` of
-[remote_v2.go](../../../internal/formats/nuget/remote_v2.go); a package the remote holds is served as cached and reads no feed.
+[remote_v2.go](../../../internal/formats/nuget/remote_v2.go); a package the remote holds is served as cached and reads no entry.
 
 Context: a v2 entry names `PackageHash` and `PackageHashAlgorithm` (`SHA512` at the PowerShell Gallery, Chocolatey and nuget.org
 [V-live]); v3 metadata names none, so the format declares `ChecksumRequireUnsupported` ([format.go](../../../internal/formats/nuget/format.go)).
@@ -8601,8 +8616,8 @@ answer carries the same value as `x-ms-meta-SHA512`, beside `Content-MD5`.
 | (b) The package answer's `x-ms-meta-SHA512` | No request more | It arrives with the bytes, so whoever changes one changes the other; a header of nuget.org's storage, not of the protocol; the engine holds a fill to what the gate announced before the fetch |
 | (c) No digest for a v3 upstream: the declared identity stays the check (chosen) | No request more, nothing refused that a client accepts | H-35 stays for every v3 remote |
 
-**Choice:** (c). A v2 entry without a SHA-512 announces nothing and its package is stored after the identity check; a v2 page older than a
-package the upstream replaced refuses it with `502` until the page's period renews it (Q-NUGET-224). R-NUGET-029 stays the requirement
+**Choice:** (c). A v2 entry without a SHA-512 announces nothing and its package is stored after the identity check; a v2 page or entry older than a
+package the upstream replaced refuses it with `502` until its period renews it (Q-NUGET-224). R-NUGET-029 stays the requirement
 that closes H-35, at the cost of (a). **Applied in the spec:** R-NUGET-015, R-NUGET-029.
 
 ### Q-NUGET-259 · NuGet's files follow the platform's journal, and its own events decide only numbers without a file
@@ -9160,6 +9175,32 @@ package, pushed earlier, answers for. Symbol packages of other packages are not 
 read them.
 
 **Applied in the spec:** R-NUGET-038, R-NUGET-021.
+
+### Q-NUGET-66240 · One version of a v2 upstream is read from its own entry, the feed only where there is none
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-V2FEEDPAGES-1) — selected from the options below; it stands until
+the owner objects. Built: `v2EntryFor` of [remote_v2_entry.go](../../../internal/formats/nuget/remote_v2_entry.go), called by
+`BeforeArtifact` and `v2RemoteVersion`. Tests: `TestR_NUGET_045_AFetchOfOnePackageAsksForItsEntryAlone` (unit),
+`TestR_NUGET_045_ARemoteOfAV2Upstream` (integration).
+
+Context: the galleries page the feed of an ID by 40 or 100 entries and limit the requests of one address (H-4199). A pinned install asks
+about one version: its digest before the package is fetched, and `Packages(Id,Version)`, which the v2 protocol has for it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The page that names it where the remote holds one, else the upstream's entry of the version; the feed where the upstream has none (chosen)** | One request, whatever number of versions the ID has | One more kind of stored document; a remote that is asked for pinned versions alone reads no feed, so it learns that the upstream withdrew a version once something reads the ID's versions (R-REPO-079) |
+| (b) The feed, ended at the page that names the version | No new document | The galleries' order decides the number of requests; the two latest flags need the rest |
+| (c) The feed, whole | The flags decided over every version | One request a page before the first byte of a package |
+
+**Choice:** (a). The feed follows an answer that says that the upstream has no such entry or does not serve the question: a `404` or
+`410`, another status that refuses the request itself or leads nowhere (a `3xx`, a `4xx` other than `401`, `403`, `408` and `429`, a
+`501`), and an answer that cannot be that version's entry: of another media type, above 2 MiB, behind a redirect Quader does not follow,
+or not the entry of the ID and the version asked for. It does not follow a rate limit, a refused credential or a server's failure, which
+the feed's requests would only meet again; a page past its period answers then, within `cache.maxStaleSeconds` (R-REPO-029). The
+caller's read, the exposure and the delivery rules are decided before the first request, so a version hidden from the caller is asked of
+nobody. A virtual repository's merge reads its members' feeds (R-NUGET-047).
+
+**Applied in the spec:** R-NUGET-045.
 
 ## What this does not cover
 

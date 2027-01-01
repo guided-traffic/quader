@@ -399,6 +399,13 @@ func TestClassification(t *testing.T) {
 			}
 		})
 	}
+	t.Run("R-REPO-029 an unexpected status is marked as a request the upstream does not serve, a server's failure is not", func(t *testing.T) {
+		for status, want := range map[int]bool{300: true, 400: true, 405: true, 418: true, 501: true, 408: false, 500: false, 503: false, 521: false, 429: false, 401: false} {
+			if got := errs.IsUpstreamNotServed(classify(status).err); got != want {
+				t.Errorf("%d: marked %t, want %t", status, got, want)
+			}
+		}
+	})
 	t.Run("R-REPO-029 only a 403 without Retry-After is marked as a refusal of the path", func(t *testing.T) {
 		for _, c := range []struct {
 			status int

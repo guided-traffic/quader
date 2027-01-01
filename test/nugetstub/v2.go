@@ -18,6 +18,8 @@ import (
 // /api/v2/package/<ID>/<version> on the API host, which answers 302 to the .nupkg of the flat container on the content host, as
 // the galleries answer it from their CDN. An ID the stub does not have is an empty feed, as the galleries answer it.
 
+// Packages(Id='<id>',Version='<version>') answers the entry of one version as a document of its own, 404 for one the stub does not have.
+
 // V2PageSize is the number of entries of a page of the v2 feed: Chocolatey's.
 const V2PageSize = 40
 
@@ -25,6 +27,7 @@ const V2PageSize = 40
 const (
 	KindV2Service = "v2-service" // /api/v2/, the service document
 	KindV2Feed    = "v2-feed"    // /api/v2/FindPackagesById()?id='<id>', a page of an ID's feed
+	KindV2Entry   = "v2-entry"   // /api/v2/Packages(Id='<id>',Version='<version>'), the entry of one version
 	KindV2Package = "v2-package" // /api/v2/package/<id>/<version>, the redirect to the .nupkg
 	KindV2Search  = "v2-search"  // /api/v2/Search(), a page of a search
 )
@@ -41,6 +44,9 @@ func parseV2(rest string) route {
 	case "/Search()", "/Search%28%29", "/Search":
 		return route{kind: KindV2Search}
 	}
+	if m := v2Key.FindStringSubmatch(rest); m != nil {
+		return route{kind: KindV2Entry, id: strings.ToLower(m[1]), version: m[2]}
+	}
 	if pkg, ok := strings.CutPrefix(rest, "/package/"); ok {
 		if s, ok := split(pkg); ok && len(s) == 2 {
 			return route{kind: KindV2Package, id: s[0], version: s[1]}
@@ -48,6 +54,9 @@ func parseV2(rest string) route {
 	}
 	return route{kind: KindOther}
 }
+
+// v2Key is the path of the entry of one version.
+var v2Key = regexp.MustCompile(`^/Packages\(Id='([^'/]+)',Version='([^'/]+)'\)$`)
 
 // v2Quoted reads an OData string literal of a query parameter: 'x' with a doubled quote inside.
 func v2Quoted(s string) string {
@@ -76,6 +85,20 @@ func (s *Server) serveV2(w http.ResponseWriter, r *http.Request, rt route, m Mod
 			`<workspace><atom:title>Default</atom:title><collection href="Packages"><atom:title>Packages</atom:title></collection></workspace></service>`)
 	case KindV2Feed:
 		writeXML(w, "application/atom+xml;type=feed;charset=utf-8", s.v2FeedDoc(root, rt.id, v2After(r.URL.Query()), m.has(m.BadDigest, rt.id)))
+	case KindV2Entry:
+		p, _, ok := s.view(rt.id)
+		i := -1
+		if ok {
+			i = p.find(rt.version)
+		}
+		if i < 0 {
+			writeError(w, http.StatusNotFound, "Resource not found for the segment 'Packages'.")
+			return
+		}
+		writeXML(w, "application/atom+xml;type=entry;charset=utf-8", `<?xml version="1.0" encoding="utf-8" standalone="yes"?>`+
+			strings.Replace(s.v2Entry(root, p, p.Versions[i], m.has(m.BadDigest, rt.id)), "<entry>", `<entry xml:base="`+esc(root)+`"`+
+				` xmlns:d="http://schemas.microsoft.com/ado/2007/08/dataservices" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"`+
+				` xmlns="http://www.w3.org/2005/Atom">`, 1))
 	case KindV2Search:
 		writeXML(w, "application/atom+xml;type=feed;charset=utf-8", s.v2SearchDoc(root, r.URL.Query()))
 	case KindV2Package:
@@ -240,6 +263,12 @@ func writeXML(w http.ResponseWriter, contentType, body string) {
 func (c Counts) V2Feeds(id string) int {
 	id = strings.ToLower(id)
 	return c.sum(func(e Entry) bool { return e.Kind == KindV2Feed && e.ID == id })
+}
+
+// V2Entries is the number of requests for the v2 entry of one version of an ID, of every version.
+func (c Counts) V2Entries(id string) int {
+	id = strings.ToLower(id)
+	return c.sum(func(e Entry) bool { return e.Kind == KindV2Entry && e.ID == id })
 }
 
 // V2Searches is the number of requests for a page of the v2 feed's Search().

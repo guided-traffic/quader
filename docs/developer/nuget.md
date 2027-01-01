@@ -273,7 +273,7 @@ larger walk into a 400.
 **A remote and a virtual repository.** A query that names an ID (`v2NamedID`: the key, `id`, or a `$filter` that fixes one) is answered
 from candidates, one per version, by `answerCandidates`, which runs them through the same selection, `$filter`, order and page as a
 local's rows: a remote's are the upstream's versions (`upstreamVersions`: a v2 upstream's feed, a v3 upstream's registration, both
-through the remote engine, so a read fills) with what the remote stores of a cached version (`storedV2`, `withStored`); a virtual's are
+through the remote engine, so a read fills; `v2RemoteVersion` for one version of a v2 upstream, with the upstream's latest flags) with what the remote stores of a cached version (`storedV2`, `withStored`); a virtual's are
 the entries of the merged registration of R-NUGET-017 (`Resolver.Metadata`, variant `registration`). Any other query is a search:
 `v2SearchOf` passes it to a v2 upstream's `Search()` (`v2SearchRequest` writes the query anew below the upstream's root; `askV2Upstream`
 asks again from where the upstream's entries ended, at most `maxV2SearchAsks`, and hides its paging behind the answer's `paged` and
@@ -639,6 +639,7 @@ the negative cache and the circuit ([proxy.md](proxy.md)); the format adds the a
 | [handlers_remote.go](../../internal/formats/nuget/handlers_remote.go) | The documents of a remote: `serveRemote` (permission, exposure, the stored documents, the validator, the rendition cache, the rendering), `serveRemoteFiltered` (on an endpoint with rules the validator from the filtered rendering, Q-NUGET-87), `remoteFlatIndex`, `remoteRegistration`, `remoteFile`, `renderRegistration` |
 | [search_remote.go](../../internal/formats/nuget/search_remote.go) | The forwarded search (R-NUGET-016): `runRemoteSearch` (a remote addressed directly), `searchRemoteMember` (a remote member of a virtual repository, on the request `rq.Member` derives), `remoteSearch` (the cache-only search scans with the patterns and on the scan budget the caller hands it: the remote's own, or for a member the virtual repository's as well and the request's one budget), `mayForward` (`forwardSearch`, the cache view, an endpoint without cache fill, the withheld-query rule over `withheldNames`), `forwardSearch` (`Host.Remote().Query` on `v3/search`, the fallback to the cache-only search), `forwardParams` (`q` is `forwardedQ`: the parsed terms written back, never the client's text; a query with a `version:` term that is no version is not forwarded), `keepForCaller`/`forwardedHit` (patterns, `KeepsAway`, the read scope), `hit` (an upstream result to a `rows.SearchHit` with `rows.Forwarded`), `readableOnly` |
 | [metrics_search.go](../../internal/formats/nuget/metrics_search.go) | `quader_nuget_search_withheld_total{repo}`, `quader_nuget_search_forward_failures_total{repo}` |
+| [remote_v2_entry.go](../../internal/formats/nuget/remote_v2_entry.go) | One version of a v2 upstream (Q-NUGET-66240): `V2EntryPath`, `v2EntryURL`, `v2EntryMappings` and `v2EntryFor`, which asks the held pages (`heldV2Entry`, the cache view), then the upstream's entry (`askedV2Entry`), then the feed where `noV2Entry` says that there is none |
 | [remote_v2.go](../../internal/formats/nuget/remote_v2.go) | A v2 upstream (R-NUGET-045): `V2PagePath`, `v2UpstreamURL`, `v2PageMappings` (the URL-map rows of a page and its listing for the gone rule), `upstreamSpeaksV2` (the protocol of the stored discovery document, kept per configuration in the rendition cache), `readV2Feed` (the pages one after another within `MaxV2Pages` and `MaxV2FeedBytes`), `remoteV2Source` (what `remoteFlatIndex` and `remoteRegistration` render), `BeforeArtifact` (the entry's SHA-512, Q-NUGET-224), `ShadowProbe`/`ReadShadowProbe` (the shadowing probe reads the first page of the ID's feed, Q-NUGET-239) |
 | [catalogue.go](../../internal/formats/nuget/catalogue.go), [catalogue_v2.go](../../internal/formats/nuget/catalogue_v2.go), [catalogue_read.go](../../internal/formats/nuget/catalogue_read.go) | The tab Upstream (R-NUGET-035): the caps, search and lookup of a v3 upstream; of a v2 upstream (`v2CatalogueCaps`, `v2Search`, `v2Package`, `v2CataloguePages`, `v2Readme`); `ReadLookup`, what a lookup reads of a copied command, a project file's line or a gallery's page (Q-NUGET-251) |
 | [description.go](../../internal/formats/nuget/description.go) | A Chocolatey package's description is Markdown (Q-NUGET-254): `chocolateyLine` (the summary, else `firstParagraph`); `chocolateyView` of [view.go](../../internal/formats/nuget/view.go) makes it the README |
@@ -659,7 +660,9 @@ flowchart LR
   h[remoteFlatIndex / remoteRegistration] -->|upstreamSpeaksV2| f[readV2Feed]
   f -->|Metadata| p0["{id}/.v2/0.xml"] -->|next, URL map| p1["{id}/.v2/1.xml"]
   f --> v[feed.versions: Budget.V2Page, Collector] --> r[renderVersionList / renderRegistration]
-  g[BeforeArtifact] -->|not cached| f
+  g["BeforeArtifact, v2RemoteVersion"] -->|one version| e[v2EntryFor]
+  e -->|Metadata| en["{id}/.v2/{version}.entry.xml"]
+  e -->|no such entry| f
 ```
 
 A resource of the v3 layout without a v2 counterpart (the registration documents, the `.nuspec`, the vulnerability index) answers

@@ -76,13 +76,15 @@ const (
 	kindVulnPage
 	// kindV2Page is a page of the feed of an ID at an upstream that speaks NuGet v2 (R-NUGET-045).
 	kindV2Page
+	// kindV2Entry is that upstream's entry of one version (Q-NUGET-66240).
+	kindV2Entry
 )
 
 // target is a canonical path taken apart.
 type target struct {
 	kind docKind
 	// id is the lower-case ID of every kind but the discovery document and a symbol file, version the URL form of
-	// a package file, lower and upper the bounds of a registration page.
+	// a package file and of a v2 upstream's entry, lower and upper the bounds of a registration page.
 	id, version, lower, upper string
 	// key and sums are a symbol file's key and the checksums its fetch names, as the segment of its cache path writes them
 	// (SymbolCachePath; "" for none). A text, so that a target stays comparable.
@@ -131,6 +133,10 @@ func parseTarget(p formats.Path) (target, error) {
 	case segs[1] == canonRegistration && len(segs) == 3 && segs[2] == indexFile:
 		t.kind = kindRegIndex
 	case segs[1] == canonV2 && len(segs) == 3:
+		if v, ok := v2EntryVersion(segs[2]); ok {
+			t.kind, t.version = kindV2Entry, v
+			break
+		}
 		n, ok := v2PageNumber(segs[2])
 		if !ok {
 			return target{}, missing
@@ -333,7 +339,7 @@ func (remoteAdapter) AcceptResponse(formats.Path, *http.Response) error { return
 
 // ExpectsType declares the media types of NuGet's resources, so that the engine does not block
 // them even when the block list grows: a document is JSON, a package an octet stream or a ZIP,
-// a .nuspec XML, and a v2 upstream's service document and feed pages XML or Atom.
+// a .nuspec XML, and a v2 upstream's service document, feed pages and entries XML or Atom.
 func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 	t, err := parseTarget(p)
 	if err != nil {
@@ -346,7 +352,7 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 	}
 	switch strings.ToLower(mediaType) {
 	case "application/json":
-		return t.kind != kindPackage && t.kind != kindSpec && t.kind != kindV2Page
+		return t.kind != kindPackage && t.kind != kindSpec && t.kind != kindV2Page && t.kind != kindV2Entry
 	case "application/octet-stream", "application/zip", "application/x-zip-compressed":
 		return t.kind == kindPackage
 	case "application/xml", "text/xml", "application/octet-stream+xml":
@@ -357,9 +363,11 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 	return t.kind == kindSpec && strings.EqualFold(mediaType, "application/octet-stream")
 }
 
-// v2FeedKind reports whether a resource of the kind can be a page of a v2 upstream's feed: the page itself, or the version list or the
-// registration index a virtual repository asks its member for (v2MergedPage).
-func v2FeedKind(k docKind) bool { return k == kindV2Page || k == kindVersions || k == kindRegIndex }
+// v2FeedKind reports whether a resource of the kind can be a document of a v2 upstream's feed: a page or an entry, or the version list or
+// the registration index a virtual repository asks its member for (v2MergedPage).
+func v2FeedKind(k docKind) bool {
+	return k == kindV2Page || k == kindV2Entry || k == kindVersions || k == kindRegIndex
+}
 
 // v2MergedPage maps the documents a virtual repository asks a remote member of a v2 upstream for, the version list under the variant
 // [VariantFlat] and the registration index under [VariantRegistration] (virtual.go), to the first page of the ID's feed, which the
@@ -435,6 +443,8 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 		_, err = remote.VulnPage(doc, MaxDocumentBytes, m)
 	case kindV2Page:
 		maps, data.versions, data.complete, err = v2PageMappings(rc, t, doc, m)
+	case kindV2Entry:
+		maps, err = v2EntryMappings(rc, t, doc, m)
 	default:
 		err = errs.E(errs.Internal, errs.CodeInternal, "NuGet fills metadata documents only.")
 	}
@@ -572,8 +582,8 @@ func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillE
 	if err != nil {
 		return formats.FillByFetchTime, err
 	}
-	if t.kind == kindDiscovery || t.kind == kindVulnIndex || t.kind == kindVulnPage {
-		return formats.FillByFetchTime, nil
+	if t.kind == kindDiscovery || t.kind == kindVulnIndex || t.kind == kindVulnPage || t.kind == kindV2Entry {
+		return formats.FillByFetchTime, nil // no merged document is made from it
 	}
 	if data, ok := ev.Prepared.Data.(fillData); ok && len(data.deps) > 0 && (ev.StoredAt.IsZero() || !ev.StoredAt.After(ev.FetchedAt)) {
 		st, err := storeOf(ev.Data)
@@ -611,8 +621,8 @@ func (a remoteAdapter) Rewrite(ctx context.Context, _ formats.RemoteContext, p f
 		return renderVulnIndex(string(feed), entries, nil)
 	case kindVulnPage:
 		return remote.VulnPage(doc, MaxDocumentBytes, m)
-	case kindV2Page:
-		// A page of a v2 upstream's feed names the upstream's addresses and is never served: the version list and the registration
+	case kindV2Page, kindV2Entry:
+		// A document of a v2 upstream's feed names the upstream's addresses and is never served: the version list and the registration
 		// are rendered from it (handlers_remote.go).
 		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")
 	case kindVersions:

@@ -14410,3 +14410,15 @@ Measured (`darwin/arm64`) [V].
 | Integration, `nuget` | in two existing cases: the version's details before and after the job, a third package with the same PDB, and a second version with it | under 1 s beside the two cases, both 15 s together | two packages and two symbol packages of a few KB more | the `integration` leg about 1 s |
 
 With 25 formats the same: only NuGet holds symbol packages.
+
+## 944. What the entry of one version of a v2 upstream adds (SRF-V2FEEDPAGES-1, 2027-01-01)
+
+Measured (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget` | `TestR_NUGET_045_AFetchOfOnePackageAsksForItsEntryAlone`, `TestR_NUGET_045_APageHeldPastItsPeriodAnswersWhileTheUpstreamFails`, `TestR_NUGET_045_OneVersionThroughTheV2FeedIsTheUpstreamsEntry`, `TestR_NUGET_045_AFetchedEntryIsTheOneAskedFor` | 0.02 s | documents of a few hundred bytes | none measurable |
+| Unit, `internal/proxy`, `test/nugetstub` | a table of statuses; two requests more of the stub's v2 face | under 0.01 s | none | none measurable |
+| Integration, `nuget` | two requests more in `TestR_NUGET_045_ARemoteOfAV2Upstream` | under 0.1 s | one package of a few hundred bytes | none measurable |
+
+With 25 formats the same: only NuGet has a v2 upstream.

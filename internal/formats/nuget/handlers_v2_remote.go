@@ -14,7 +14,8 @@ import (
 // from the model every v3 route of the remote renders from: the versions of the upstream's registration, or of a v2 upstream's feed
 // of the ID, which the remote reads and fills through its engine as the v3 routes do, with the versions the remote holds that the
 // upstream no longer lists (held.go). A version whose package is cached is written from what Quader stores of it; one that is not,
-// from the upstream's entry, with the SHA-512 a v2 upstream announced. A search goes to search_v2.go.
+// from the upstream's entry, with the SHA-512 a v2 upstream announced. A question about one version of a v2 upstream reads its entry
+// alone (v2RemoteVersion). A search goes to search_v2.go.
 //
 //	query ──► ID? ──► Authorize, exposure, delivery ──► upstream versions + held ──► stored facts ──► answerCandidates
 //	      └─► search ──► search_v2.go
@@ -57,9 +58,19 @@ func (f *Format) v2RemoteVersions(ctx context.Context, rq *formats.Request, lowe
 	if err := formats.Undelivered(rq, lowerID, "", rules.KindDocument); err != nil {
 		return nil, err
 	}
-	if key != "" && !hiddenVersion(rq, lowerID, key) {
+	if key != "" {
+		if hiddenVersion(rq, lowerID, key) {
+			return nil, nil // the version is missing for the caller, and the upstream is not asked for it
+		}
 		if err := formats.Undelivered(rq, lowerID, key, rules.KindDocument); err != nil {
 			return nil, err
+		}
+		v2, err := upstreamSpeaksV2(ctx, rq.Host, rq)
+		if err != nil {
+			return nil, err
+		}
+		if v2 {
+			return v2RemoteVersion(ctx, rq, lowerID, key)
 		}
 	}
 	vs, hashes, err := f.upstreamVersions(ctx, rq, lowerID)
@@ -95,6 +106,33 @@ func (f *Format) v2RemoteVersions(ctx context.Context, rq *formats.Request, lowe
 	return cands, nil
 }
 
+// v2RemoteVersion are the candidates of a question about the version key of a v2 upstream (Q-NUGET-66240), which v2RemoteVersions decided
+// the caller may see: the upstream's entry of it, completed with what the remote stores, and the other versions the remote stores, which
+// count toward the ID's downloads. The latest flags are the upstream's; a version only the remote still holds has none. What the entry
+// holds stays charged until the request ends, as upstreamVersions'.
+func v2RemoteVersion(ctx context.Context, rq *formats.Request, lowerID, key string) ([]v2Candidate, error) {
+	e, err := v2EntryFor(ctx, rq.Host, rq, lowerID, key)
+	if err != nil && errs.KindOf(err) != errs.NotFound {
+		return nil, err
+	}
+	stored, err := storedV2(ctx, rq.Host, rq.RepoRef().ID, lowerID)
+	if err != nil {
+		return nil, err
+	}
+	var cands []v2Candidate
+	if e != nil {
+		cands = append(cands, v2Candidate{reg: e.version.Row, sha512: e.sha512, latest: &e.latest}.withStored(stored[key]))
+	}
+	keep := newDocumentFilter(rq, lowerID).keep()
+	for v, st := range stored {
+		if v == key && e != nil || keep != nil && !keep(v) {
+			continue
+		}
+		cands = append(cands, v2Candidate{reg: st.RegistrationVersion, sha512: st.SHA512, size: st.Size, latest: &remote.V2Latest{}})
+	}
+	return cands, nil
+}
+
 // upstreamVersions reads the versions of lowerID the upstream offers through the remote's engine, fresh, refreshed or stale, as the v3
 // routes read them: a v2 upstream's feed of the ID, with the SHA-512 each entry announces by the version's URL form, or a v3
 // upstream's registration index and the pages it does not inline. An ID the upstream does not have has no versions.
@@ -117,7 +155,7 @@ func (f *Format) upstreamVersions(ctx context.Context, rq *formats.Request, lowe
 			return nil, nil, err
 		}
 		hashes := map[string][]byte{}
-		vs, err := feed.versions(ctx, lowerID, origin, remote.NewBudget(ctx, remote.MaxV2FeedBytes), hashes)
+		vs, err := feed.versions(ctx, lowerID, origin, remote.NewBudget(ctx, remote.MaxV2FeedBytes), hashes, nil)
 		if err != nil {
 			return nil, nil, err
 		}

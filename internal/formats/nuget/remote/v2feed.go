@@ -42,11 +42,24 @@ type V2Page struct {
 	// Sizes are the package sizes the entries announce (d:PackageSize), by the version's URL form; a mirror's plan reads them
 	// (R-REPO-052).
 	Sizes map[string]int64
+	// Latest are the latest flags of the entries that state one, by the version's URL form.
+	Latest map[string]V2Latest
 	// Next is the address of the next page, nil for none.
 	Next *url.URL
 	// Entries is the number of entries the page holds, Dropped the number of them that are left out: another ID, a version that
 	// does not parse, or a package address that cannot be used.
 	Entries, Dropped int
+}
+
+// V2Latest are the two latest flags an upstream states of a version: d:IsLatestVersion and d:IsAbsoluteLatestVersion.
+type V2Latest struct{ Latest, Absolute bool }
+
+func v2LatestOf(e odata.UpstreamEntry) V2Latest {
+	flag := func(name string) bool {
+		b, err := strconv.ParseBool(strings.TrimSpace(e.Value(name)))
+		return err == nil && b
+	}
+	return V2Latest{Latest: flag("IsLatestVersion"), Absolute: flag("IsAbsoluteLatestVersion")}
 }
 
 // ReadV2Page reads a stored page of the feed of lowerID within max bytes and maxEntries entries. A relative address is resolved
@@ -70,36 +83,72 @@ func readV2Page(plain []byte, maxEntries int, lowerID string, origin *url.URL, m
 		return nil, invalid("The upstream's NuGet v2 feed of " + lowerID + " cannot be read: " + shorten(err.Error()))
 	}
 	base := feedBase(feed.Base, origin)
-	p := &V2Page{Packages: map[string]*url.URL{}, Hashes: map[string][]byte{}, Sizes: map[string]int64{}, Entries: len(feed.Entries)}
+	p := newV2Page()
 	for _, e := range feed.Entries {
-		leaf, ver, ok := v2Leaf(e, lowerID)
-		if !ok {
-			p.Dropped++
-			continue
-		}
-		if e.ContentSrc != "" {
-			u, err := resolve(base, e.ContentSrc)
-			if err != nil {
-				p.Dropped++ // an address that cannot be used names no package
-				continue
-			}
-			p.Packages[ver] = u // its host is the engine's to judge when the package is fetched (R-REPO-043)
-		}
-		if strings.EqualFold(e.Value("PackageHashAlgorithm"), "SHA512") {
-			if sum, err := base64.StdEncoding.DecodeString(strings.TrimSpace(e.Value("PackageHash"))); err == nil && len(sum) == 64 {
-				p.Hashes[ver] = sum
-			}
-		}
-		if n, err := strconv.ParseInt(strings.TrimSpace(e.Value("PackageSize")), 10, 64); err == nil && n > 0 {
-			p.Sizes[ver] = n
-		}
-		p.Leaves, p.Versions = append(p.Leaves, leaf), append(p.Versions, ver)
+		p.add(e, lowerID, base)
 	}
 	if feed.Next != "" && len(feed.Entries) > 0 {
 		// A page without an entry ends the feed, whatever it names: the next page could not hold more.
 		if u, err := resolve(base, feed.Next); err == nil {
 			p.Next = u
 		}
+	}
+	return p, nil
+}
+
+func newV2Page() *V2Page {
+	return &V2Page{Packages: map[string]*url.URL{}, Hashes: map[string][]byte{}, Sizes: map[string]int64{}, Latest: map[string]V2Latest{}}
+}
+
+// add reads an entry into the page; one that is no version of lowerID, or whose package address cannot be used, is counted and left out.
+func (p *V2Page) add(e odata.UpstreamEntry, lowerID string, base *url.URL) {
+	p.Entries++
+	leaf, ver, ok := v2Leaf(e, lowerID)
+	if !ok {
+		p.Dropped++
+		return
+	}
+	if e.ContentSrc != "" {
+		u, err := resolve(base, e.ContentSrc)
+		if err != nil {
+			p.Dropped++ // an address that cannot be used names no package
+			return
+		}
+		p.Packages[ver] = u // its host is the engine's to judge when the package is fetched (R-REPO-043)
+	}
+	if strings.EqualFold(e.Value("PackageHashAlgorithm"), "SHA512") {
+		if sum, err := base64.StdEncoding.DecodeString(strings.TrimSpace(e.Value("PackageHash"))); err == nil && len(sum) == 64 {
+			p.Hashes[ver] = sum
+		}
+	}
+	if n, err := strconv.ParseInt(strings.TrimSpace(e.Value("PackageSize")), 10, 64); err == nil && n > 0 {
+		p.Sizes[ver] = n
+	}
+	if l := v2LatestOf(e); l != (V2Latest{}) {
+		p.Latest[ver] = l
+	}
+	p.Leaves, p.Versions = append(p.Leaves, leaf), append(p.Versions, ver)
+}
+
+// ReadV2EntryPage reads an upstream's answer of one version, Packages(Id='…',Version='…') (Q-NUGET-66240), within max bytes as a page
+// that holds its one entry, no other ID's and no other version's: an answer that is not the entry of ver of lowerID is the 502
+// nuget_invalid_upstream_document. The address of its package is resolved as a page's is.
+func ReadV2EntryPage(doc []byte, max int64, lowerID, ver string, origin *url.URL, m *workmem.Meter) (*V2Page, error) {
+	plain, err := decode(doc, max, m)
+	if err != nil {
+		return nil, err
+	}
+	if err := chargeFeed(plain, m); err != nil {
+		return nil, err
+	}
+	e, base, err := odata.ReadEntry(plain, max)
+	if err != nil {
+		return nil, invalid("The upstream's NuGet v2 entry of " + lowerID + " cannot be read: " + shorten(err.Error()))
+	}
+	p := newV2Page()
+	p.add(*e, lowerID, feedBase(base, origin))
+	if len(p.Versions) != 1 || p.Versions[0] != ver {
+		return nil, invalid("The upstream's NuGet v2 entry asked for " + lowerID + " " + ver + " is not the entry of that version.")
 	}
 	return p, nil
 }
@@ -173,11 +222,8 @@ func ReadV2Entry(e odata.UpstreamEntry) (V2Entry, bool) {
 		return max(n, 0)
 	}
 	out.Size, out.Downloads, out.VersionDownloads = count("PackageSize"), count("DownloadCount"), count("VersionDownloadCount")
-	flag := func(name string) bool {
-		b, err := strconv.ParseBool(strings.TrimSpace(e.Value(name)))
-		return err == nil && b
-	}
-	out.IsLatest, out.IsAbsoluteLatest = flag("IsLatestVersion"), flag("IsAbsoluteLatestVersion")
+	l := v2LatestOf(e)
+	out.IsLatest, out.IsAbsoluteLatest = l.Latest, l.Absolute
 	return out, true
 }
 

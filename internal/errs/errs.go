@@ -512,6 +512,14 @@ func ForbidsPath(status int, header http.Header) bool {
 	return status == http.StatusForbidden && len(header.Values("Retry-After")) == 0
 }
 
+// ErrUpstreamNotServed is the cause of the 502 upstream_unexpected_status for an answer that refuses the request itself, a 4xx or a 501,
+// or leads nowhere, a 3xx: the upstream does not serve the request, and nothing says that the upstream is in trouble. A format that reads
+// the same facts from another document may ask for that one (formats/nuget.md Q-NUGET-66240).
+var ErrUpstreamNotServed = errors.New("the upstream does not serve the request")
+
+// IsUpstreamNotServed reports whether err says that the upstream does not serve the request ([ErrUpstreamNotServed]).
+func IsUpstreamNotServed(err error) bool { return errors.Is(err, ErrUpstreamNotServed) }
+
 // NotFoundBecause is the 404 of an item a caller may read and that is not there: the one answer of a missing or hidden resource, code
 // and detail (R-AUTHZ-016), so that a caller cannot tell why an item is missing, nor a missing item from a hidden one. why is the
 // cause, which the log keeps for an operator.

@@ -53,7 +53,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveRegistration(w, r, rt, mode, b)
 	case KindCatalogIndex, KindCatalogPage, KindCatalogLeaf:
 		s.serveCatalog(w, r, rt, mode, b)
-	case KindV2Service, KindV2Feed, KindV2Package, KindV2Search:
+	case KindV2Service, KindV2Feed, KindV2Entry, KindV2Package, KindV2Search:
 		s.serveV2(w, r, rt, mode, b)
 	case KindVulnerability:
 		body, ok := vulnDoc(escaped, b)
@@ -95,7 +95,7 @@ func (s *Server) record(r *http.Request, escaped string, rt route) Mode {
 	e := s.counts[key]
 	if e == nil {
 		e = &Entry{Method: key.method, Host: key.host, Path: key.path, Conditional: key.conditional, Auth: key.auth, Kind: rt.kind, ID: rt.id}
-		if rt.kind == KindNupkg || rt.kind == KindNuspec || rt.kind == KindRegLeaf || rt.kind == KindV2Package {
+		if rt.kind == KindNupkg || rt.kind == KindNuspec || rt.kind == KindRegLeaf || rt.kind == KindV2Package || rt.kind == KindV2Entry {
 			e.Version = rt.version
 		}
 		if rt.kind == KindCatalogLeaf {

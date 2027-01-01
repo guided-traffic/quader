@@ -70,6 +70,15 @@ func TestR_NUGET_045_TheStubServesAV2Feed(t *testing.T) {
 		t.Error("BadDigest announces the package's own hash")
 	}
 
+	one := f.get(f.api + "/api/v2/Packages(Id='" + strings.ToLower(ManyVersionsID) + "',Version='" + first.Value("Version") + "')")
+	if e, _, err := odata.ReadEntry(one.body, 1<<16); one.status != http.StatusOK || err != nil || e.Title != ManyVersionsID ||
+		e.Value("Version") != first.Value("Version") || e.ContentSrc != first.ContentSrc || f.counts().V2Entries(ManyVersionsID) != 1 {
+		t.Errorf("the entry of one version: %d %v %s", one.status, err, one.body)
+	}
+	if none := f.get(f.api + "/api/v2/Packages(Id='" + ManyVersionsID + "',Version='99.0.0')"); none.status != http.StatusNotFound {
+		t.Errorf("the entry of a version the stub does not have: %d", none.status)
+	}
+
 	empty := f.get(f.api + "/api/v2/FindPackagesById()?id='no.such.package'")
 	if feed, err := odata.ReadFeed(empty.body, 1<<20, 10); empty.status != http.StatusOK || err != nil || len(feed.Entries) != 0 ||
 		!strings.Contains(empty.header.Get("Content-Type"), "atom") {
