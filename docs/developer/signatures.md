@@ -181,7 +181,8 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
    and ends a hold where it reaches it (`rootsHold.reachedBy`, Q-SIG-45710); one that does not is a failed refresh, as a step back is. A
    refresh that took something away or let a version go carries a journal entry (`entryOf`), whose replay decides in `decideRoots` whether
    the restored documents are older and holds them: by the snapshot's number, after a change of its keys only where the snapshot in use
-   verifies under a root as new as the entry's (`passed`, Q-SIG-45720). `TrustMaterial` then leaves them out. An upgrade's event and entry come
+   verifies under a root as new as the entry's (`passed`, Q-SIG-45720). `TrustMaterial` then leaves them out. While one is held,
+   each run of `signature-verify`, before its checks, asks for the next refresh an hour after the last (`askForRoot`, Q-SIG-109510). An upgrade's event and entry come
    from the same function (`rootsEvent`), its entry with the time of the release's snapshot (`stateAt`, Q-SIG-109500).
 5. `quader migrate` applies the release's shipped anchors (an administrator's `enabled` kept), records the release's snapshot of the two
    TUF targets with its metadata when it is newer than the stored ones, or when it verifies and the kept snapshot does not (`Compare`, which

@@ -55685,13 +55685,18 @@ components:
     SignatureTrustRoot:
       type: object
       additionalProperties: false
-      required: [source, fetchedAt, checkedAt, tufVersion, heldRootVersion, heldNpmKeysVersion, lastError, lastErrorAt]
+      required: [source, refresh, fetchedAt, checkedAt, tufVersion, heldRootVersion, heldNpmKeysVersion, lastError, lastErrorAt]
       description: Where the public Sigstore root and npm's keys in use come from (R-SIG-017).
       properties:
         source:
           type: string
           enum: [refreshed, release]
           description: "`refreshed` the task stored a newer root; `release` the release's snapshot."
+        refresh:
+          type: boolean
+          description: >-
+            Whether the task refreshes the root (`signatures.trust_root.refresh`). While a restore holds the root or npm's keys out of use it
+            is asked for every hour; with false such a hold ends only with a release that ships that state (R-SIG-017).
         fetchedAt:
           type: [string, "null"]
           format: date-time
@@ -55707,9 +55712,9 @@ components:
           type: [integer, "null"]
           format: int64
           description: >-
-            Set while the public Sigstore root is out of use since a restore (R-SIG-017): the version of the refresh that took something
-            from it after the backup. It ends when a refresh reaches this version, or with a release that ships that state; null while
-            the root is in use.
+            Set while the public Sigstore root is out of use since a restore (R-SIG-017): the version of the refresh or the
+            upgrade that took something from it after the backup. It ends when a refresh reaches this version, or with a release that
+            ships that state; null while the root is in use.
         heldNpmKeysVersion:
           type: [integer, "null"]
           format: int64

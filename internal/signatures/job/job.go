@@ -118,6 +118,7 @@ type Store interface {
 	KeptTUFRoot(ctx context.Context) ([]byte, error)
 	StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, error)
 	TrustRootFailed(ctx context.Context, code, detail string) error
+	RootsHeld(ctx context.Context) (held bool, lastRun time.Time, err error)
 
 	ExpireRefusals(ctx context.Context, tx meta.Tx, retention time.Duration) (int64, error)
 }
@@ -138,9 +139,11 @@ type Options struct {
 	Discoverer Discoverer
 	// Blobs reads the stored blobs a check reads (an OCI layer, the subject, the content).
 	Blobs scheme.Blobs
-	// Enqueue wakes the verify job in a transaction (the continuation after the slice); EnqueueTrust wakes the trust job.
-	Enqueue      func(ctx context.Context, tx meta.Tx) error
-	EnqueueTrust func(ctx context.Context, tx meta.Tx) error
+	// Enqueue wakes the verify job in a transaction (the continuation after the slice); EnqueueTrust wakes the trust job; EnqueueTrustRoot
+	// asks for a refresh of the public root while a restore holds it (askForRoot).
+	Enqueue          func(ctx context.Context, tx meta.Tx) error
+	EnqueueTrust     func(ctx context.Context, tx meta.Tx) error
+	EnqueueTrustRoot func(ctx context.Context, tx meta.Tx) error
 	// Concurrency is signatures.concurrency, RunSlice signatures.run_slice, MaxAttempts signatures.max_attempts, CheckTimeout
 	// signatures.check_timeout, Limits the bounds of R-SIG-013 (zero values are their defaults).
 	Concurrency  int
@@ -228,10 +231,18 @@ func byOrder(cs []store.Check) {
 	})
 }
 
-// RunVerify is the handler of signature-verify (R-SIG-011): discovery, the orphan removal, the daily retry of failed signatures, then
-// the due checks by their order until nothing is due or the slice ended, the rest in a job of its own. It wakes the trust job when the
-// trust step has work (after a restore every trust row is missing, R-SIG-041).
+// RunVerify is the handler of signature-verify (R-SIG-011). It asks for a refresh of the public root while a restore holds it (askForRoot),
+// before the checks, so that a run whose checks fail has asked too, and then runs them (verify). A failed asking does not keep the checks
+// from running, and the run answers the errors of both.
 func (j *Job) RunVerify(ctx context.Context, run Run) error {
+	asked, err := j.askForRoot(ctx)
+	return errors.Join(j.verify(ctx, run, asked), err)
+}
+
+// verify is discovery, the orphan removal, the daily retry of failed signatures, then the due checks by their order until nothing is due or
+// the slice ended, the rest in a job of its own. It wakes the trust job when the trust step has work (after a restore every trust row is
+// missing, R-SIG-041). The run's result says whether a refresh of the public root was asked for.
+func (j *Job) verify(ctx context.Context, run Run, asked bool) error {
 	deadline := j.deadline()
 	more := false
 	discovered, err := j.discover(ctx, deadline)
@@ -272,6 +283,9 @@ func (j *Job) RunVerify(ctx context.Context, run Run) error {
 		if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error { return j.o.EnqueueTrust(ctx, tx) }); err != nil {
 			return err
 		}
+	}
+	if asked {
+		result["trustRootAsked"] = true
 	}
 	return run.SetResult(result)
 }

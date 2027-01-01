@@ -103,7 +103,8 @@ puts that document out of use ([Q-SIG-8430](../spec/signatures.md#q-sig-8430--af
 [roots_hold.go](../../internal/signatures/store/roots_hold.go)): `TrustMaterial` gives none to the trust step and the check of an
 upload's attestations, with no fallback to the release's snapshot, and npm's attestations endpoint answers nothing that rests on the root
 (`SignaturePublicProvenance` of [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql)). The hold ends when a refresh
-reaches the held version, which the replay queues ([Q-SIG-45710](../spec/signatures.md#q-sig-45710--a-refresh-ends-a-restores-hold-only-where-it-reaches-the-held-version),
+reaches the held version, which the replay queues and Quader asks for again every hour while the refresh is on
+([Q-SIG-109510](../spec/signatures.md#q-sig-109510--a-held-roots-refresh-is-asked-for-every-hour), [Q-SIG-45710](../spec/signatures.md#q-sig-45710--a-refresh-ends-a-restores-hold-only-where-it-reaches-the-held-version),
 [H-5219](#h-5219--after-two-changes-of-the-snapshots-keys-a-refreshs-number-does-not-say-that-it-reached-a-restores-hold)), or with a release
 that ships that state, or one whose snapshot was read after the refresh they are held for
 ([H-5275](#h-5275--a-release-counts-as-later-than-a-refresh-by-the-time-its-snapshot-was-read)); no switch ends it. The admin page's section **Public Sigstore root** shows it.

@@ -72,6 +72,8 @@ type SignatureServices struct {
 	// Enabled is signatures.enabled: false renders no member signatures and the operations that need the checks answer 409
 	// signatures_not_enabled.
 	Enabled bool
+	// TrustRootRefresh is signatures.trust_root.refresh: false says that no task ends a hold of the public root (R-SIG-017).
+	TrustRootRefresh bool
 	// Decider decides what a caller may read; Repos resolves repositories and projects.
 	Decider authz.Decider
 	Repos   repository.Reader

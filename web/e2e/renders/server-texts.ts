@@ -344,7 +344,7 @@ export async function* advisorySourceFailures(page: Page): AsyncGenerator<string
 
 /**
  * **Settings › Signatures**, the public root's last refresh failed: the screen's sentence, the task's text folded (R-SIG-036); then the
- * root and npm's keys out of use since a restore (R-SIG-017).
+ * root and npm's keys out of use since a restore, also after a failed refresh and where none runs (R-SIG-017).
  */
 export async function* signatureRootFailure(page: Page): AsyncGenerator<string> {
   const settings = '**/api/v1/signatures/settings';
@@ -352,6 +352,7 @@ export async function* signatureRootFailure(page: Page): AsyncGenerator<string> 
     ...b,
     trustRoot: {
       source: 'refreshed',
+      refresh: true,
       fetchedAt: at(-3 * 1440),
       checkedAt: at(-26 * 60),
       tufVersion: 171,
@@ -369,26 +370,40 @@ export async function* signatureRootFailure(page: Page): AsyncGenerator<string> 
   await settleAct(page);
   await openDetails(page, section.locator('[data-testid="signature-root"]'));
   yield 'failed';
-  // After a restore whose backup is from before the refreshes 172 and 173: both documents out of use, the section closed, then open.
-  await reloadWith<'SignatureSettings'>(page, settings, (b) => ({
-    ...b,
-    trustRoot: {
-      source: 'refreshed',
-      fetchedAt: at(-3 * 1440),
-      checkedAt: at(-26 * 60),
-      tufVersion: 171,
-      heldRootVersion: 173,
-      heldNpmKeysVersion: 172,
-      lastError: null,
-      lastErrorAt: null,
-    },
-  }));
+  // After a restore whose backup is from before the versions 172 and 173: both documents out of use, the section closed, then open; then
+  // with a refresh that failed since; then in an installation that runs no refresh, the public root alone.
+  const held = (change: Partial<Schema<'SignatureTrustRoot'>>) =>
+    reloadWith<'SignatureSettings'>(page, settings, (b) => ({
+      ...b,
+      trustRoot: {
+        source: 'refreshed',
+        refresh: true,
+        fetchedAt: at(-3 * 1440),
+        checkedAt: at(-26 * 60),
+        tufVersion: 171,
+        heldRootVersion: 173,
+        heldNpmKeysVersion: 172,
+        lastError: null,
+        lastErrorAt: null,
+        ...change,
+      },
+    }));
+  const open = async (): Promise<void> => {
+    await toggle.click();
+    await expect(section.locator('[data-testid="signature-root-held"]')).toBeVisible();
+    await settleAct(page);
+  };
+  await held({});
   await toggle.scrollIntoViewIfNeeded();
   yield 'held-closed';
-  await toggle.click();
-  await expect(section.locator('[data-testid="signature-root-held"]')).toBeVisible();
-  await settleAct(page);
+  await open();
   yield 'held';
+  await held({ lastError: 'tuf: fetching timestamp.json from https://tuf-repo-cdn.sigstore.dev: dial tcp: i/o timeout', lastErrorAt: at(-25) });
+  await open();
+  yield 'held-failed';
+  await held({ source: 'release', refresh: false, checkedAt: null, tufVersion: 166, heldNpmKeysVersion: null });
+  await open();
+  yield 'held-no-refresh';
   await page.unroute(settings);
 }
 

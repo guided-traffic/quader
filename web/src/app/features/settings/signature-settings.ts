@@ -171,20 +171,20 @@ export class SignatureSettingsPage {
   protected readonly rootHint = $localize`:@@sig.settings.root-hint:Where the public Sigstore root and npm's registry keys in use come from.`;
 
   protected readonly rootNote = $localize`:@@sig.root.held-note:Out of use since a restore`;
-  /** What a restore holds out of use, for which version, and what ends it (R-SIG-017); null while both documents are in use. */
+  /** What a restore holds out of use, and for which version (R-SIG-017); null while both documents are in use. The template says what ends it. */
   protected readonly rootHeld = computed<string | null>(() => {
     const held = this.settings()?.trustRoot;
     if (!held) return null;
     const { heldRootVersion: root, heldNpmKeysVersion: npm } = held;
     if (root !== null && npm !== null) {
       const version = Math.max(root, npm);
-      return $localize`:@@sig.root.held-both:The public Sigstore root and npm's registry keys are out of use since a restore: the backup is from before the refreshes up to version ${version}:version:, which took something from them. Signatures that need them read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.`;
+      return $localize`:@@sig.root.held-both:The public Sigstore root and npm's registry keys are out of use since a restore: the backup is from before their version ${version}:version:, by which something was taken from them.`;
     }
     if (root !== null) {
-      return $localize`:@@sig.root.held-root:The public Sigstore root is out of use since a restore: the backup is from before the refresh to version ${root}:version:, which took something from it. Signatures that need it read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.`;
+      return $localize`:@@sig.root.held-root:The public Sigstore root is out of use since a restore: the backup is from before version ${root}:version: of the root, by which something was taken from it.`;
     }
     if (npm !== null) {
-      return $localize`:@@sig.root.held-npm:npm's registry keys are out of use since a restore: the backup is from before the refresh to version ${npm}:version:, which took something from them. Signatures that need them read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.`;
+      return $localize`:@@sig.root.held-npm:npm's registry keys are out of use since a restore: the backup is from before their version ${npm}:version:, by which something was taken from them.`;
     }
     return null;
   });

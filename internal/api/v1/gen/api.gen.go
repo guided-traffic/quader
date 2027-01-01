@@ -31578,12 +31578,15 @@ type SignatureTrustRoot struct {
 	// HeldNpmKeysVersion As `heldRootVersion`, for npm's registry signing keys.
 	HeldNpmKeysVersion *int64 `json:"heldNpmKeysVersion"`
 
-	// HeldRootVersion Set while the public Sigstore root is out of use since a restore (R-SIG-017): the version of the refresh that took something from it after the backup. It ends when a refresh reaches this version, or with a release that ships that state; null while the root is in use.
+	// HeldRootVersion Set while the public Sigstore root is out of use since a restore (R-SIG-017): the version of the refresh or the upgrade that took something from it after the backup. It ends when a refresh reaches this version, or with a release that ships that state; null while the root is in use.
 	HeldRootVersion *int64 `json:"heldRootVersion"`
 
 	// LastError The last failure of the task since its last success.
 	LastError   *string    `json:"lastError"`
 	LastErrorAt *time.Time `json:"lastErrorAt"`
+
+	// Refresh Whether the task refreshes the root (`signatures.trust_root.refresh`). While a restore holds the root or npm's keys out of use it is asked for every hour; with false such a hold ends only with a release that ships that state (R-SIG-017).
+	Refresh bool `json:"refresh"`
 
 	// Source `refreshed` the task stored a newer root; `release` the release's snapshot.
 	Source     SignatureTrustRootSource `json:"source"`

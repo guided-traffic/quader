@@ -9,7 +9,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cluster"
-	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -287,7 +286,8 @@ const (
 )
 
 // noteRootsHeld says what ends a hold.
-const noteRootsHeld = "It is out of use until a refresh reaches this state, which is queued, or a release of Quader that ships it is installed."
+const noteRootsHeld = "It is out of use until a refresh reaches this state, which is queued and asked for every hour while signatures.trust_root.refresh is on, " +
+	"or a release of Quader that ships that state is installed."
 
 // The notes of an entry that narrowed neither document: of a refresh, and of an upgrade.
 const (
@@ -339,8 +339,7 @@ func holdRoots(ctx context.Context, qs *q.Queries, tx meta.Tx, env journal.Env, 
 	if err := markRootNarrowed(ctx, qs, epoch, root, npm); err != nil {
 		return err
 	}
-	_, err = jobs.EnqueueTx(ctx, tx, TrustRootKind, jobs.EnqueueSpec{DedupKey: KindTrustRoot})
-	return err
+	return WakeTrustRoot(ctx, tx)
 }
 
 // rootsResult is the line of each document the entry concerns. An entry that concerns none is journaled for the version it let go: it is in

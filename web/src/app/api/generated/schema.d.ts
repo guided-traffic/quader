@@ -27733,6 +27733,8 @@ export interface components {
              * @enum {string}
              */
             source: "refreshed" | "release";
+            /** @description Whether the task refreshes the root (`signatures.trust_root.refresh`). While a restore holds the root or npm's keys out of use it is asked for every hour; with false such a hold ends only with a release that ships that state (R-SIG-017). */
+            refresh: boolean;
             /**
              * Format: date-time
              * @description The refresh's time, or the snapshot's build time.
@@ -27747,7 +27749,7 @@ export interface components {
             tufVersion: number;
             /**
              * Format: int64
-             * @description Set while the public Sigstore root is out of use since a restore (R-SIG-017): the version of the refresh that took something from it after the backup. It ends when a refresh reaches this version, or with a release that ships that state; null while the root is in use.
+             * @description Set while the public Sigstore root is out of use since a restore (R-SIG-017): the version of the refresh or the upgrade that took something from it after the backup. It ends when a refresh reaches this version, or with a release that ships that state; null while the root is in use.
              */
             heldRootVersion: number | null;
             /**

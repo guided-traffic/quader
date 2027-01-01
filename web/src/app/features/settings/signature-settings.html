@@ -157,7 +157,14 @@
         <!-- A restore brought back a document a refresh had taken something from (R-SIG-017): out of use until a newer one is there. -->
         <p class="banner-warning" role="note" data-testid="signature-root-held">
           <span class="material-icons inline warn" aria-hidden="true">warning</span>
-          <span>{{ held }}</span>
+          <span
+            >{{ held }}&ngsp;
+            @if (root.refresh) {
+              <ng-container i18n="@@sig.root.held-ends">Signatures that depend on this read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state. Quader asks for the refresh every hour.</ng-container>
+            } @else {
+              <ng-container i18n="@@sig.root.held-ends-release">Signatures that depend on this read as not trusted until a release of Quader is installed that ships that state. No refresh runs in this installation: config.signatures.trust_root.refresh is false in the Helm configuration.</ng-container>
+            }
+          </span>
         </p>
       }
       <dl class="facts" data-testid="signature-root">
@@ -197,7 +204,12 @@
               &ngsp;<span class="muted"><quader-time-ago [at]="at" absolute="title" /></span>
             }
             @if (rootHeld()) {
-              <span class="root-failure" i18n="@@sig.root.failed-held">The last refresh of the public root failed.</span>
+              <span class="root-failure"
+                ><ng-container i18n="@@sig.root.failed-held">The last refresh of the public root failed.</ng-container>
+                @if (root.refresh) {
+                  &ngsp;<ng-container i18n="@@sig.root.failed-held-again">Quader tries again an hour after the last attempt.</ng-container>
+                }
+              </span>
             } @else {
               <span class="root-failure" i18n="@@sig.root.failed-sentence">The last refresh of the public root failed; the root in use stays until a refresh succeeds.</span>
             }

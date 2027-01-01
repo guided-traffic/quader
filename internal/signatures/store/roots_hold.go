@@ -3,10 +3,12 @@ package store
 import (
 	"context"
 	"crypto/sha256"
+	"fmt"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 )
@@ -255,4 +257,30 @@ func storeHold(ctx context.Context, qs *q.Queries, h rootsHold) error {
 	return qs.SignatureRootsHold(ctx, q.SignatureRootsHoldParams{
 		TrustedRootHeldFor: h.root, NpmKeysHeldFor: h.npm, HeldAt: rfc3339(h.at), LetGoAt: rfc3339(h.letGo),
 	})
+}
+
+// WakeTrustRoot enqueues KindTrustRoot in tx; nothing is added while one is queued or running. The replay that holds a document and the job
+// signature-verify while one is held ask with it, whatever maintenance.tasks says of the task's schedule (Q-SIG-109510).
+func WakeTrustRoot(ctx context.Context, tx meta.Tx) error {
+	if _, err := jobs.EnqueueTx(ctx, tx, TrustRootKind, jobs.EnqueueSpec{DedupKey: KindTrustRoot}); err != nil {
+		return fmt.Errorf("wake %s: %w", KindTrustRoot, err)
+	}
+	return nil
+}
+
+// RootsHeld reports whether a restore holds the public root or npm's keys out of use, and when the task signature-trust-root last ran to its
+// end, with a success or a failure; the zero time for never.
+func (s *Store) RootsHeld(ctx context.Context) (held bool, lastRun time.Time, err error) {
+	err = s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
+		r, err := qs.SignatureRootsHeld(ctx)
+		if err != nil {
+			return err
+		}
+		held, lastRun = r.Held, timeOf(r.TrustRootCheckedAt.Valid, r.TrustRootCheckedAt.Time)
+		if failed := timeOf(r.TrustRootErrorAt.Valid, r.TrustRootErrorAt.Time); failed.After(lastRun) {
+			lastRun = failed
+		}
+		return nil
+	})
+	return held, lastRun, err
 }

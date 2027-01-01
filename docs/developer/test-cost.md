@@ -15256,3 +15256,16 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration, `signatures` | `TestR_SIG_017_AnUpgradeRecordsWhatItChangesInTheShippedAnchors`, `TestR_SIG_041_ARestoreHoldsAPublicRootThatAnUpgradeNarrowed`; assertions in `TestR_SIG_066_AnUpgradeWhoseSnapshotDropsALogNarrowsItsAnchors` | 1 to 2 s after their stacks | the release's anchors as rows, two documents of 10 KB | the `integration` leg 1 s |
 
 With 25 formats the same: no test names a format.
+
+## 1019. What the refresh asked for while a restore holds the root adds (SRF-TRUSTREFRESHRETRY-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/job`, `internal/api/v1` | `TestR_SIG_017_AHeldRootsRefreshIsAskedForEveryHour`, one member in `TestR_SIG_034_TheSwitch` | 0.01 s | literals | none measurable |
+| Web unit | rows of the settings page's test of a held root | under 0.1 s | literals | none measurable |
+| Integration, `signatures` | four runs of the job with nothing to check in `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed` | 2 to 3 s with its stack, the whole test | one row of settings | none measurable |
+| Renders | two states more in `failure-signature-root` | the whole screen 1.7 min, its five states in every width and scheme | answers of the walk | none: the renders run by hand |
+
+With 25 formats the same: no test names a format.

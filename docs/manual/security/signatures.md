@@ -93,11 +93,11 @@ It has no log entry or timestamp, hence `--insecure-ignore-…`. Under
 [exposure rules](../operate/endpoints.md#exposure-rules), a virtual repository shows it only if a rule names the local one too.
 
 A copied or promoted image gets its own receipt; a move deletes the source's. Verify an image's origin at the source. Pin
-`predicate.repository` in your `--policy` where it matters: a client can push another repository's receipt.
+`predicate.repository` in your `--policy`: a client can push another repository's receipt.
 
 ## Trust anchors
 
-**Who:** holders of `settings:read` read them; changes need `security-settings:write` (admin, security-admin), adding trust a recent sign-in
+**Who:** `settings:read` reads them; changes need `security-settings:write` (admin, security-admin), adding trust a recent sign-in
 **Where:** **Admin area › Settings › Signatures**
 
 | Anchor | You can |
@@ -143,8 +143,8 @@ meanwhile stay unsigned until it is on.
 
 The public Sigstore root and npm's keys refresh daily (**Checked**: last success); offline the release's snapshot holds.
 [`signatures.trust_root.url`](../reference/configuration.md#signatures) names a mirror.
-**Last failure** about older metadata: the mirror lags, the root's state stays.
-**Out of use since a restore**: [what ends it](../operate/limitations.md#trust-anchors-after-a-restore).
+**Last failure** about older metadata: the mirror lags, the root stays.
+**Out of use since a restore**: retried hourly; [what ends it](../operate/limitations.md#trust-anchors-after-a-restore).
 
 ## Signatures of a remote's content
 

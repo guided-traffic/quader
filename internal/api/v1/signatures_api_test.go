@@ -201,7 +201,7 @@ func TestR_SIG_034_TheSwitch(t *testing.T) {
 		st.settings.Backlog = signatures.Backlog{Pending: 5, Stale: 2}
 		st.settings.TrustRoot.RootHeldFor = 14
 		st.settings.TrustRoot.LastError, st.settings.TrustRoot.LastErrorAt = "tuf: signature threshold not met", sigT0()
-		w := env.setup(t, st, admin).get("/api/v1/signatures/settings")
+		w := env.setup(t, st, admin, func(o *Options) { o.Signatures.TrustRootRefresh = true }).get("/api/v1/signatures/settings")
 		var got map[string]any
 		sigBody(t, w, &got)
 		if w.Code != 200 || w.Header().Get("ETag") != `"3"` || got["enabled"] != true || got["projectAnchors"] != false || got["anchorEpoch"] != 7.0 {
@@ -211,7 +211,7 @@ func TestR_SIG_034_TheSwitch(t *testing.T) {
 		if v, ok := tr["heldNpmKeysVersion"]; tr["heldRootVersion"] != 14.0 || !ok || v != nil {
 			t.Fatalf("the root held since a restore reads %v", tr)
 		}
-		if tr["source"] != "release" || tr["tufVersion"] != 12.0 || tr["lastError"] != "tuf: signature threshold not met" {
+		if tr["source"] != "release" || tr["refresh"] != true || tr["tufVersion"] != 12.0 || tr["lastError"] != "tuf: signature threshold not met" {
 			t.Fatalf("%v", tr)
 		}
 		if b := got["backlog"].(map[string]any); b["pending"] != 5.0 || b["stale"] != 2.0 {

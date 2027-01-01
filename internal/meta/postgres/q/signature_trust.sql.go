@@ -1546,6 +1546,26 @@ func (q *Queries) SignatureRetryFailed(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const signatureRootsHeld = `-- name: SignatureRootsHeld :one
+SELECT (trusted_root_held_for > 0 OR npm_keys_held_for > 0)::boolean AS held, trust_root_checked_at, trust_root_error_at
+  FROM signature_settings WHERE id
+`
+
+type SignatureRootsHeldRow struct {
+	Held               bool
+	TrustRootCheckedAt pgtype.Timestamptz
+	TrustRootErrorAt   pgtype.Timestamptz
+}
+
+// Whether a restore holds the public root or npm's keys out of use, and when the task signature-trust-root last ran to its end, with a
+// success or a failure (R-SIG-017): what decides whether signature-verify asks for a refresh.
+func (q *Queries) SignatureRootsHeld(ctx context.Context) (SignatureRootsHeldRow, error) {
+	row := q.db.QueryRow(ctx, signatureRootsHeld)
+	var i SignatureRootsHeldRow
+	err := row.Scan(&i.Held, &i.TrustRootCheckedAt, &i.TrustRootErrorAt)
+	return i, err
+}
+
 const signatureRootsHeldLock = `-- name: SignatureRootsHeldLock :one
 SELECT trusted_root_held_for, npm_keys_held_for, roots_held_at, roots_let_go_at FROM signature_settings WHERE id FOR UPDATE
 `

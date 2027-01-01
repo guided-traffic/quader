@@ -40575,7 +40575,7 @@
         <note category="location">src/app/features/projects/project-settings.ts:298,301</note>
         <note category="location">src/app/features/settings/auth-settings.html:230,232</note>
         <note category="location">src/app/features/settings/malware-settings.html:220,222</note>
-        <note category="location">src/app/features/settings/signature-settings.html:217,219</note>
+        <note category="location">src/app/features/settings/signature-settings.html:229,231</note>
       </notes>
       <segment>
         <source>Loading the settings.</source>
@@ -78478,9 +78478,27 @@
         <target>Sperre aufheben</target>
       </segment>
     </unit>
+    <unit id="sig.root.held-ends">
+      <notes>
+        <note category="location">src/app/features/settings/signature-settings.html:163,164</note>
+      </notes>
+      <segment>
+        <source>Signatures that depend on this read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state. Quader asks for the refresh every hour.</source>
+        <target>Signaturen, die davon abhängen, gelten als nicht vertrauenswürdig, bis eine Aktualisierung diese Version erreicht oder ein Release von Quader installiert wird, das diesen Stand mitbringt. Quader versucht die Aktualisierung jede Stunde.</target>
+      </segment>
+    </unit>
+    <unit id="sig.root.held-ends-release">
+      <notes>
+        <note category="location">src/app/features/settings/signature-settings.html:165,167</note>
+      </notes>
+      <segment>
+        <source>Signatures that depend on this read as not trusted until a release of Quader is installed that ships that state. No refresh runs in this installation: config.signatures.trust_root.refresh is false in the Helm configuration.</source>
+        <target>Signaturen, die davon abhängen, gelten als nicht vertrauenswürdig, bis ein Release von Quader installiert wird, das diesen Stand mitbringt. In dieser Installation läuft keine Aktualisierung: config.signatures.trust_root.refresh ist in der Helm-Konfiguration false.</target>
+      </segment>
+    </unit>
     <unit id="sig.root.source">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.html:164,166</note>
+        <note category="location">src/app/features/settings/signature-settings.html:171,173</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -78489,7 +78507,7 @@
     </unit>
     <unit id="sig.root.refreshed">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.html:167,168</note>
+        <note category="location">src/app/features/settings/signature-settings.html:174,175</note>
       </notes>
       <segment>
         <source>Refreshed from the Sigstore update repository</source>
@@ -78498,7 +78516,7 @@
     </unit>
     <unit id="sig.root.release">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.html:169,171</note>
+        <note category="location">src/app/features/settings/signature-settings.html:176,178</note>
       </notes>
       <segment>
         <source>The snapshot this release of Quader ships</source>
@@ -78507,7 +78525,7 @@
     </unit>
     <unit id="sig.root.fetched">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.html:172,174</note>
+        <note category="location">src/app/features/settings/signature-settings.html:179,181</note>
       </notes>
       <segment>
         <source>Fetched</source>
@@ -78516,7 +78534,7 @@
     </unit>
     <unit id="sig.root.checked">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.html:181,182</note>
+        <note category="location">src/app/features/settings/signature-settings.html:188,189</note>
       </notes>
       <segment>
         <source>Checked</source>
@@ -78525,7 +78543,7 @@
     </unit>
     <unit id="sig.root.never-checked">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.html:186,189</note>
+        <note category="location">src/app/features/settings/signature-settings.html:193,196</note>
       </notes>
       <segment>
         <source>No refresh has succeeded yet</source>
@@ -78534,7 +78552,7 @@
     </unit>
     <unit id="sig.root.version">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.html:189,190</note>
+        <note category="location">src/app/features/settings/signature-settings.html:196,197</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -78543,7 +78561,7 @@
     </unit>
     <unit id="sig.root.failure">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.html:191,193</note>
+        <note category="location">src/app/features/settings/signature-settings.html:198,200</note>
       </notes>
       <segment>
         <source>Last failure</source>
@@ -78552,7 +78570,7 @@
     </unit>
     <unit id="sig.root.failed">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.html:195,196</note>
+        <note category="location">src/app/features/settings/signature-settings.html:202,203</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -78561,16 +78579,25 @@
     </unit>
     <unit id="sig.root.failed-held">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.html:200,202</note>
+        <note category="location">src/app/features/settings/signature-settings.html:208,209</note>
       </notes>
       <segment>
         <source>The last refresh of the public root failed.</source>
         <target>Die letzte Aktualisierung der öffentlichen Sigstore-Vertrauensbasis ist fehlgeschlagen.</target>
       </segment>
     </unit>
+    <unit id="sig.root.failed-held-again">
+      <notes>
+        <note category="location">src/app/features/settings/signature-settings.html:210,212</note>
+      </notes>
+      <segment>
+        <source>Quader tries again an hour after the last attempt.</source>
+        <target>Quader versucht es eine Stunde nach dem letzten Versuch erneut.</target>
+      </segment>
+    </unit>
     <unit id="sig.root.failed-sentence">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.html:202,204</note>
+        <note category="location">src/app/features/settings/signature-settings.html:214,216</note>
       </notes>
       <segment>
         <source>The last refresh of the public root failed; the root in use stays until a refresh succeeds.</source>
@@ -78579,7 +78606,7 @@
     </unit>
     <unit id="sig.root.no-failure">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.html:206,209</note>
+        <note category="location">src/app/features/settings/signature-settings.html:218,221</note>
       </notes>
       <segment>
         <source>None since the last refresh</source>
@@ -78588,7 +78615,7 @@
     </unit>
     <unit id="sig.root.note">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.html:211,214</note>
+        <note category="location">src/app/features/settings/signature-settings.html:223,226</note>
       </notes>
       <segment>
         <source> Without internet, the release&apos;s snapshot holds and ages with the release; an operator can point the refresh at a mirror of the company. </source>
@@ -78690,8 +78717,8 @@
         <note category="location">src/app/features/settings/signature-settings.ts:181</note>
       </notes>
       <segment>
-        <source>The public Sigstore root and npm&apos;s registry keys are out of use since a restore: the backup is from before the refreshes up to version <ph id="0" equiv="version" disp="version"/>, which took something from them. Signatures that need them read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.</source>
-        <target>Die öffentliche Sigstore-Vertrauensbasis und die Registry-Schlüssel von npm sind seit einer Wiederherstellung nicht in Verwendung: das Backup stammt aus der Zeit vor den Aktualisierungen bis Version <ph id="0" equiv="version" disp="version"/>, die ihnen etwas entzogen haben. Signaturen, die sie brauchen, gelten als nicht vertrauenswürdig, bis eine Aktualisierung diese Version erreicht oder ein Release von Quader installiert wird, das diesen Stand mitbringt.</target>
+        <source>The public Sigstore root and npm&apos;s registry keys are out of use since a restore: the backup is from before their version <ph id="0" equiv="version" disp="version"/>, by which something was taken from them.</source>
+        <target>Die öffentliche Sigstore-Vertrauensbasis und die Registry-Schlüssel von npm sind seit einer Wiederherstellung nicht in Verwendung: das Backup stammt aus der Zeit vor ihrer Version <ph id="0" equiv="version" disp="version"/>, bis zu der ihnen etwas entzogen wurde.</target>
       </segment>
     </unit>
     <unit id="sig.root.held-root">
@@ -78699,8 +78726,8 @@
         <note category="location">src/app/features/settings/signature-settings.ts:184</note>
       </notes>
       <segment>
-        <source>The public Sigstore root is out of use since a restore: the backup is from before the refresh to version <ph id="0" equiv="version" disp="root"/>, which took something from it. Signatures that need it read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.</source>
-        <target>Die öffentliche Sigstore-Vertrauensbasis ist seit einer Wiederherstellung nicht in Verwendung: das Backup stammt aus der Zeit vor der Aktualisierung auf Version <ph id="0" equiv="version" disp="version"/>, die ihr etwas entzogen hat. Signaturen, die sie brauchen, gelten als nicht vertrauenswürdig, bis eine Aktualisierung diese Version erreicht oder ein Release von Quader installiert wird, das diesen Stand mitbringt.</target>
+        <source>The public Sigstore root is out of use since a restore: the backup is from before version <ph id="0" equiv="version" disp="root"/> of the root, by which something was taken from it.</source>
+        <target>Die öffentliche Sigstore-Vertrauensbasis ist seit einer Wiederherstellung nicht in Verwendung: das Backup stammt aus der Zeit vor ihrer Version <ph id="0" equiv="version" disp="version"/>, bis zu der ihr etwas entzogen wurde.</target>
       </segment>
     </unit>
     <unit id="sig.root.held-npm">
@@ -78708,8 +78735,8 @@
         <note category="location">src/app/features/settings/signature-settings.ts:187</note>
       </notes>
       <segment>
-        <source>npm&apos;s registry keys are out of use since a restore: the backup is from before the refresh to version <ph id="0" equiv="version" disp="npm"/>, which took something from them. Signatures that need them read as not trusted until a refresh reaches that version or a release of Quader is installed that ships that state.</source>
-        <target>Die Registry-Schlüssel von npm sind seit einer Wiederherstellung nicht in Verwendung: das Backup stammt aus der Zeit vor der Aktualisierung auf Version <ph id="0" equiv="version" disp="version"/>, die ihnen etwas entzogen hat. Signaturen, die sie brauchen, gelten als nicht vertrauenswürdig, bis eine Aktualisierung diese Version erreicht oder ein Release von Quader installiert wird, das diesen Stand mitbringt.</target>
+        <source>npm&apos;s registry keys are out of use since a restore: the backup is from before their version <ph id="0" equiv="version" disp="npm"/>, by which something was taken from them.</source>
+        <target>Die Registry-Schlüssel von npm sind seit einer Wiederherstellung nicht in Verwendung: das Backup stammt aus der Zeit vor ihrer Version <ph id="0" equiv="version" disp="version"/>, bis zu der ihnen etwas entzogen wurde.</target>
       </segment>
     </unit>
     <unit id="sig.root.fetched-title">

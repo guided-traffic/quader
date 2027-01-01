@@ -6184,6 +6184,7 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
     ...b,
     trustRoot: {
       source: 'refreshed',
+      refresh: true,
       fetchedAt: new Date(Date.now() - 20 * 86_400_000).toISOString(),
       // Sigstore published no newer root for 20 days; the refresh of this morning confirmed the one in use (Q-SIG-536).
       checkedAt: new Date(Date.now() - 6 * 3_600_000).toISOString(),
@@ -6202,6 +6203,7 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
     backlog: { pending: 1240, stale: 38211 },
     trustRoot: {
       source: 'refreshed',
+      refresh: true,
       fetchedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
       checkedAt: new Date(Date.now() - 26 * 3_600_000).toISOString(),
       // A stored root is newer than the release's snapshot (166), or the task does not store it (R-SIG-017).

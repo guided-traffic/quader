@@ -722,6 +722,7 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
   loaded and a row removed since. A pass that reached the last item starts again from the first once a day
   ([Q-SIG-111](#q-sig-111--discovery-walks-the-items-by-a-cursor-and-starts-a-new-pass-once-a-day)). The format host asks each file's format
   as its commit did and records at priority 3; a file Quader derived is not asked.
+  Before discovery each run asks for the refresh of a public root that a restore holds (R-SIG-017), so a run whose checks fail has asked too.
 - **Order.** A row is due while `due` is set; the job takes due rows whose `not_before` has passed by `priority` (0: a client's upload,
   whose publisher looks for the badge; 1: a fill, a pass or a background fetch; 2: a subject that arrived after its signature; 3: discovery,
   the daily retry of `failed` and a signature a change of a remote's upstream keys or its first attachment in a remote has checked again, Q-SIG-80720, Q-SIG-80730, Q-SIG-81550), then `not_before`, with `signatures.concurrency` (default 4) checks in flight.
@@ -1115,6 +1116,9 @@ together with their preset; no general list of public code-signing CAs; every sh
   While the root is held a signature that needs it reads **Signed · signer not trusted**, an upload whose attestation needs it is refused,
   and npm is offered no provenance the root verified; while npm's keys are held the anchor `npmjs` holds none. Anchors with a root or keys of
   their own are not touched. The admin page and the settings' `trustRoot.heldRootVersion` and `heldNpmKeysVersion` say so.
+  While a document is held and the refresh is on, the task `signature-verify` queues `signature-trust-root` whenever its last run, failed or
+  not, is none or older than an hour, never beside one that is queued or running, also where `maintenance.tasks` switches the daily task off,
+  as the replay does ([Q-SIG-109510](#q-sig-109510--a-held-roots-refresh-is-asked-for-every-hour)).
 - **At an upgrade.** `quader migrate` records the release's two targets in `signature_trust_roots` with the release's TUF version and build
   time, and the metadata they were verified through, when that version is newer than every stored one, or when the release's snapshot verifies
   under the newest root known and the kept one does not (Q-SIG-4040), and narrows what they take from the documents stored before as a refresh does
@@ -1154,6 +1158,9 @@ Acceptance criteria:
   release's documents over a kept snapshot that does not verify.
 - Integration in process (area `signatures`, `TestR_SIG_017_AnUpgradeRecordsWhatItChangesInTheShippedAnchors`, under a second, rows): the events
   of an upgrade's anchors, none at the first installation and none for the same release again.
+- Unit `TestR_SIG_017_AHeldRootsRefreshIsAskedForEveryHour` and, over the real store, `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed`
+  (area `signatures`): while a document is held a run of `signature-verify` queues one refresh where the later of the last success and the
+  last failure is none or older than an hour, and none where nothing is held, the refresh is off or one waits.
 
 ### R-SIG-018 · Anchors declared in the Helm values
 Priority: **P1** · Covers: quader-only
@@ -1959,7 +1966,7 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
 | GET | `/api/v1/packages/{packageId}/versions/{version}/signatures` (`?repository=`) | Per readable repository holding the version: `state` (the badge), `stale`, and every signature of its files and, for OCI, of its image and platforms: `role`, `scheme`, `state`, `reason`, `trust` (`public`, `internal`, `untrusted`, `blocked`, `expired`) with the anchors' titles, `signer`, `issuer`, `identity`, `ci` (a CI job's claims from the certificate), `keyIds`, `claimedAt`, `provenAt`, `timeProof`, `receivedAt`, `certificateNotAfter`, `log` (index, integrated time), `predicateType`, `source`, `location`, `original` (a link to download the object); `attestations` (OCI); `covering` (Debian); `origin` (R-SIG-010) | `read` on a repository that holds it, or `content:metadata-read` |
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures?path={path}` | The same for one stored file | as the item (R-STOR-016) |
 | GET | `/api/v1/signatures/objects/{sha256}` | The original bytes of a signature object, with its media type | `read` on a repository that holds an attachment of it, or `content:metadata-read`; `404` otherwise |
-| GET, PATCH | `/api/v1/signatures/settings` | `{"projectAnchors", "anchorEpoch", "version", "updatedAt", "updatedBy", "trustRoot": {"source", "fetchedAt", "checkedAt", "tufVersion", "heldRootVersion", "heldNpmKeysVersion", "lastError", "lastErrorAt"}, "backlog": {"pending", "stale"}}`; `PATCH {"projectAnchors": true}` with `If-Match` | read `settings:read`; write `security-settings:write` and a recent authentication |
+| GET, PATCH | `/api/v1/signatures/settings` | `{"projectAnchors", "anchorEpoch", "version", "updatedAt", "updatedBy", "trustRoot": {"source", "refresh" (whether the task refreshes the root), "fetchedAt", "checkedAt", "tufVersion", "heldRootVersion", "heldNpmKeysVersion", "lastError", "lastErrorAt"}, "backlog": {"pending", "stale"}}`; `PATCH {"projectAnchors": true}` with `If-Match` | read `settings:read`; write `security-settings:write` and a recent authentication |
 | GET, POST | `/api/v1/signatures/anchors` (`?scope=shipped\|configuration\|installation\|project`) | List and create anchors of the installation; a create names `key`, `title`, `kind` and the kind's member (R-SIG-015) | read `settings:read`; create `security-settings:write` |
 | GET, PATCH, DELETE | `/api/v1/signatures/anchors/{id}` | One anchor; `PATCH` changes `title`, `note`, the material and `enabled` (only `enabled` for a shipped one); `409 anchor_managed` for a shipped or configuration anchor's other members | as above |
 | GET, POST | `/api/v1/projects/{projectKey}/signatures/anchors` | A project's anchors, each with `applied`; a create while the switch is off answers `403 project_anchors_disabled` | read: the project's members; write: its Owner, `security-settings:write` |
@@ -2093,7 +2100,8 @@ Priority: **P1** · Covers: quader-only
   4. **Public Sigstore root**, closed: where the root comes from (refreshed, or the release's snapshot), when it was **Fetched**, when a
      refresh last **Checked** that it is current (Q-SIG-536), its version, and the **Last failure**; the title of each time says in a
      sentence what it is. While a restore holds the root or npm's keys out of use (R-SIG-017) the closed section says so, and opened it names
-     the version and what ends it; the page reads that state again by itself (R-UI-213).
+     the version and what ends it: a refresh, which Quader asks for every hour, or a release; where `signatures.trust_root.refresh` is false it
+     says that no refresh runs and names the release alone (Q-SIG-109510). The page reads that state again by itself (R-UI-213).
 - Under the title stands: "A signature tells who signed an artifact and whether a trust anchor knows the signer. It does not tell that the
   content is safe; the malware scan and the vulnerability scanning check that."
 - Stage 2 adds the section **Signing identity** before the four (R-SIG-056).
@@ -2392,7 +2400,7 @@ Priority: **P1** · Covers: quader-only
   | The restored installation | Outcome |
   |---|---|
   | uses the entry's document, one of the entry's version or a later one, or a release built after the refresh | `already in effect` |
-  | uses an older document | `suspended`: the document is held, the anchors that read it are narrowed (R-SIG-066), the epoch rises and the task `signature-trust-root` is queued |
+  | uses an older document | `suspended`: the document is held, the anchors that read it are narrowed (R-SIG-066), the epoch rises and the task `signature-trust-root` is queued, and again every hour until it ends the hold (R-SIG-017) |
   | holds the document already | `already in effect`; the hold takes a later entry's version |
   | any, and the refresh let a kept version go without narrowing a document | `already in effect`, with a note that says so |
 
@@ -10848,6 +10856,27 @@ release built after that entry ends it. **Applied in the spec:** R-SIG-017, R-SI
 Q-SIG-433; R-BAS-015 ([bastion.md](bastion.md)); R-HA-054 ([ha-and-helm.md](ha-and-helm.md)). Code: `rootsEvent` and `ApplyRelease` of
 [roots.go](../../internal/signatures/store/roots.go), `stateAt` and `decideRoots` of
 [roots_hold.go](../../internal/signatures/store/roots_hold.go), `ApplyShipped` of [declared.go](../../internal/signatures/store/declared.go).
+
+### Q-SIG-109510 · A held root's refresh is asked for every hour
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-TRUSTREFRESHRETRY-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a refresh ends the hold of a restore (Q-SIG-8430). One that fails ends its run without an error, and the task's schedule is daily.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The task `signature-verify`, every five minutes, queues a refresh while a document is held, the refresh is on, and the last run of the refresh, failed or not, is none or older than an hour (chosen) | Asks the state, not one job's history: a failed run, a lost job and a hold the backup carried alike; silent where nothing is held | One read of one row per run |
+| (b) A held refresh that fails returns an error, and the queue's back-off tries again | Few lines | Three attempts, then the next day; nothing for a hold the backup carried |
+| (c) An hourly schedule for everybody | No condition | Every installation asks the update repository 24 times a day for documents that change every few weeks |
+
+**Choice:** (a). A run inside the hour asks for nothing, failed or not: a hold can outlive a refresh that succeeded. The run asks before its
+checks, so that it has asked whatever they return. Where `maintenance.tasks`
+switches the task `signature-trust-root` off, the refresh is asked for all the same, as the replay queues it: that setting switches a schedule
+off, and `signatures.trust_root.refresh` says whether Quader refreshes. Both callers use one function (`WakeTrustRoot`). Where the refresh is off
+nothing is asked, and the admin page says so (`trustRoot.refresh`). The daily schedule and the event `signature.trust_root.failed`, at most once
+a day, stay. **Applied in the spec:** R-SIG-011, R-SIG-017, R-SIG-034, R-SIG-036, R-SIG-041. Code: `WakeTrustRoot` and `RootsHeld` of
+[roots_hold.go](../../internal/signatures/store/roots_hold.go), `asksForRoot` of [job/trust.go](../../internal/signatures/job/trust.go).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

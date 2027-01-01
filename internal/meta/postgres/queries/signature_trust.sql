@@ -557,6 +557,12 @@ ON CONFLICT (name) DO UPDATE SET document = EXCLUDED.document, tuf_version_numbe
 -- transactions that set or end it.
 SELECT trusted_root_held_for, npm_keys_held_for, roots_held_at, roots_let_go_at FROM signature_settings WHERE id FOR UPDATE;
 
+-- name: SignatureRootsHeld :one
+-- Whether a restore holds the public root or npm's keys out of use, and when the task signature-trust-root last ran to its end, with a
+-- success or a failure (R-SIG-017): what decides whether signature-verify asks for a refresh.
+SELECT (trusted_root_held_for > 0 OR npm_keys_held_for > 0)::boolean AS held, trust_root_checked_at, trust_root_error_at
+  FROM signature_settings WHERE id;
+
 -- name: SignatureRootsHold :exec
 -- Sets the hold; 0 ends one ('' for no time).
 UPDATE signature_settings

@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
+	"github.com/guided-traffic/quader/internal/signatures/job"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 	"github.com/guided-traffic/quader/internal/signatures/shipped/tuftest"
 	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
@@ -145,6 +146,41 @@ func (e rootsEnv) heldAt(o *journal.Object) {
 	}
 }
 
+// asksAgain runs the job signature-verify over a held root without a queued refresh: it asks for one where the later of the last success and
+// the last failure is older than an hour, and for no second one while that waits (R-SIG-017, Q-SIG-109510).
+func (e rootsEnv) asksAgain() {
+	e.t.Helper()
+	ctx := context.Background()
+	j, err := job.New(job.Options{
+		DB: e.db, Store: e.s, Concurrency: 1, TrustRoot: job.TrustRootOptions{Refresh: true},
+		EnqueueTrust: func(context.Context, meta.Tx) error { return nil }, EnqueueTrustRoot: sigstore.WakeTrustRoot,
+	})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.s.TrustRootFailed(ctx, "refresh_failed", "the source does not answer"); err != nil {
+		e.t.Fatal(err)
+	}
+	e.st.Exec(`DELETE FROM job WHERE kind = 'signature-trust-root'`)
+	for _, c := range []struct {
+		name, checked, failed string
+		want                  int64
+	}{
+		{"a success of two hours ago, a failure of now", "2 hours", "0 hours", 0},
+		{"a success of now, a failure of two hours ago", "0 hours", "2 hours", 0},
+		{"both two hours ago", "2 hours", "2 hours", 1},
+		{"both two hours ago, a refresh queued", "2 hours", "2 hours", 1},
+	} {
+		e.st.Exec(`UPDATE signature_settings SET trust_root_checked_at = now() - $1::interval, trust_root_error_at = now() - $2::interval`, c.checked, c.failed)
+		if err := j.RunVerify(ctx, &result{}); err != nil {
+			e.t.Fatal(err)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'signature-trust-root'`); n != c.want {
+			e.t.Errorf("%s: %d refreshes queued, want %d", c.name, n, c.want)
+		}
+	}
+}
+
 // backup keeps the stored documents, and restore brings them back.
 func (e rootsEnv) backup() {
 	e.st.Exec(`CREATE TABLE backup_roots AS SELECT * FROM signature_trust_roots`)
@@ -161,7 +197,8 @@ func (e rootsEnv) restore() {
 // queued refresh, and a second pass changes nothing. The scopes then hold no public root, or no anchor npmjs. A refresh below the higher of
 // the two versions held for is refused and changes nothing; one that reaches it brings both back. So does the migration to a release that
 // ships the journaled version or a later one, document by document, not one that ships an earlier one, unless it was built after the refresh
-// held for, whose time stands with the hold and goes with it (R-SIG-017, R-SIG-041, Q-SIG-8430, Q-SIG-45710, Q-SIG-55600). Integration in process, about a second, the release's two documents.
+// held for, whose time stands with the hold and goes with it; while it is held, the job signature-verify asks for a refresh (R-SIG-017, R-SIG-041,
+// Q-SIG-8430, Q-SIG-45710, Q-SIG-55600). Integration in process, about a second, the release's two documents.
 func TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed(t *testing.T) {
 	e, rel := newRootsEnv(t), shipped.Release()
 
@@ -219,6 +256,7 @@ func TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed(t *testing.T) {
 		t.Fatalf("a second pass: %s, was %s", got, held)
 	}
 	e.heldAt(&journaled[1])
+	e.asksAgain()
 
 	at := e.epoch()
 	e.refused(refreshOf(rel.TrustedRoot, rel.NPMKeys, rel.TUFVersion+1), rel.TUFVersion+3)

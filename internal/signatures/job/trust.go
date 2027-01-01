@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"regexp"
 	"slices"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability"
@@ -330,6 +331,36 @@ func (j *Job) followHeld(ctx context.Context, epoch int64) error {
 	})
 }
 
+// askAgainAfter is how old the last run of the task signature-trust-root is when signature-verify asks for the next one.
+const askAgainAfter = time.Hour
+
+// asksForRoot reports whether a refresh of the public root and npm's keys is asked for beside the task's schedule (Q-SIG-109510): a restore
+// holds one of them, the refresh is on, and the last run, failed or not, is none or older than an hour.
+func asksForRoot(refresh, held bool, lastRun, now time.Time) bool {
+	return refresh && held && (lastRun.IsZero() || now.Sub(lastRun) > askAgainAfter)
+}
+
+// askForRoot queues a refresh where asksForRoot says so, and reports whether it did; nothing is added while one is queued or running. It asks
+// the state and not a job's history, so a run that failed, one that was lost and a hold the backup carried are all asked for. A hold that
+// does not read is logged and asks for nothing: the run goes on with its checks.
+func (j *Job) askForRoot(ctx context.Context) (bool, error) {
+	if !j.o.TrustRoot.Refresh || j.o.EnqueueTrustRoot == nil {
+		return false, nil
+	}
+	held, lastRun, err := j.o.Store.RootsHeld(ctx)
+	if err != nil {
+		j.o.Log.WarnContext(ctx, "whether a restore holds the public Sigstore root was not read", "error", err)
+		return false, nil
+	}
+	if !asksForRoot(j.o.TrustRoot.Refresh, held, lastRun, j.o.Now()) {
+		return false, nil
+	}
+	if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error { return j.o.EnqueueTrustRoot(ctx, tx) }); err != nil {
+		return false, fmt.Errorf("ask for a refresh of the held public Sigstore root: %w", err)
+	}
+	return true, nil
+}
+
 // The code of the event signature.trust_root.failed.
 const codeRefreshFailed = "refresh_failed"
 
@@ -339,7 +370,8 @@ const codeRefreshFailed = "refresh_failed"
 // kept does not verify any more (Q-SIG-4040; the store raises the epoch, wakes the trust job and records signature.trust_root.updated). Its
 // success ends the hold of a restore (Q-SIG-8430). A failure, metadata older than what was verified before or than a restore holds the root
 // for (Q-SIG-45710) included, keeps what was there, is kept in the settings and records signature.trust_root.failed at most once a day; the
-// run itself ends without an error, so that the task is not retried before its next slot.
+// run itself ends without an error, so that the queue does not retry it: the next run is the task's next slot, or the one askForRoot asks for
+// while a restore holds a document.
 func (j *Job) RunTrustRoot(ctx context.Context, run Run) error {
 	if !j.o.TrustRoot.Refresh {
 		return run.SetResult(map[string]string{"skipped": "signatures.trust_root.refresh is off"})

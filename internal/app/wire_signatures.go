@@ -118,7 +118,8 @@ func (a *App) wireSignatures(ctx context.Context, in infra) (signaturesArea, err
 	out.metrics = m
 	o := job.Options{
 		DB: in.db, Store: out.store, Discoverer: lateDiscoverer{a: a}, Blobs: blobs, Enqueue: job.WakeVerify, EnqueueTrust: job.WakeTrust,
-		Concurrency: cfg.Concurrency, RunSlice: cfg.RunSlice, MaxAttempts: cfg.MaxAttempts, CheckTimeout: cfg.CheckTimeout,
+		EnqueueTrustRoot: sigstore.WakeTrustRoot,
+		Concurrency:      cfg.Concurrency, RunSlice: cfg.RunSlice, MaxAttempts: cfg.MaxAttempts, CheckTimeout: cfg.CheckTimeout,
 		Limits: scheme.Limits{
 			MaxObjectSize: int64(cfg.MaxObjectSize), MaxChain: cfg.MaxChain, MaxContentSize: int64(cfg.MaxContentSize),
 		},
@@ -211,7 +212,8 @@ func (a *App) signaturesAPI() v1.SignatureServices {
 		return v1.SignatureServices{}
 	}
 	out := v1.SignatureServices{
-		Store: sg.store, Enabled: a.cfg.Signatures.Enabled, Repos: part[repositoryArea](a.parts).reader, Coverage: a.signatureCoverage,
+		Store: sg.store, Enabled: a.cfg.Signatures.Enabled, TrustRootRefresh: a.cfg.Signatures.TrustRoot.Refresh,
+		Repos: part[repositoryArea](a.parts).reader, Coverage: a.signatureCoverage,
 		// Stage 3: the gate judges the members refused and gate, the preview, a release and the impact (R-SIG-070 to R-SIG-073).
 		Gate: sg.gate, GateStore: sg.store, PreviewLimit: a.cfg.Signatures.Gate.PreviewLimit,
 	}

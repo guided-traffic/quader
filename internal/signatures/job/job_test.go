@@ -76,6 +76,10 @@ type fakeStore struct {
 	keptRoot    []byte
 	rootRefused error
 	stats       store.Stats
+	// rootsHeld, rootsRun and rootsErr are what RootsHeld answers.
+	rootsHeld bool
+	rootsRun  time.Time
+	rootsErr  error
 	// epoch is the anchor epoch a write holds (HoldEpoch); a test raises it to stand for a change of anchors during a run.
 	epoch int64
 	// material is what TrustMaterial answers; batches counts the reads of TrustBatch.
@@ -308,6 +312,20 @@ func (r *nopRun) SetResult(v any) error {
 }
 
 var t0 = time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
+
+func (f *fakeStore) RootsHeld(context.Context) (bool, time.Time, error) {
+	return f.rootsHeld, f.rootsRun, f.rootsErr
+}
+
+func (f *fakeStore) RemoveOrphans(context.Context, meta.Tx, int) (int64, int64, error) {
+	return 0, 0, nil
+}
+
+func (f *fakeStore) Discovery(context.Context) (int64, time.Time, error) { return 0, t0, nil }
+
+func (f *fakeStore) RetryFailed(context.Context) (int64, error) { return 0, nil }
+
+func (f *fakeStore) TrustPending(context.Context) (bool, error) { return false, nil }
 
 func newJob(t *testing.T, f *fakeStore, o Options) *Job {
 	t.Helper()
@@ -1034,6 +1052,67 @@ func TestR_SIG_017_TheTrustRootTask(t *testing.T) {
 		}
 	}
 }
+
+// TestR_SIG_017_AHeldRootsRefreshIsAskedForEveryHour: while a restore holds the public root or npm's keys and the refresh is on, a run of
+// signature-verify queues a refresh when its last run, failed or not, is none or older than an hour; a read that fails asks for nothing and
+// leaves the checks' run as it is. Unit, milliseconds, no data.
+func TestR_SIG_017_AHeldRootsRefreshIsAskedForEveryHour(t *testing.T) {
+	const held, refresh = true, true
+	for _, c := range []struct {
+		name          string
+		held, refresh bool
+		last          time.Duration // how long ago the last run was, 0 for none
+		err           error
+		want          int
+	}{
+		{"the last run is two hours old", held, refresh, 2 * time.Hour, nil, 1},
+		{"no run yet", held, refresh, 0, nil, 1},
+		{"the last run is an hour old", held, refresh, time.Hour, nil, 0},
+		{"the last run is ten minutes old", held, refresh, 10 * time.Minute, nil, 0},
+		{"nothing held", false, refresh, 2 * time.Hour, nil, 0},
+		{"the refresh is off", held, false, 2 * time.Hour, nil, 0},
+		{"the read fails", held, refresh, 2 * time.Hour, errors.New("the database went away"), 0},
+	} {
+		f := newFake()
+		f.rootsHeld, f.rootsErr = c.held, c.err
+		if c.last > 0 {
+			f.rootsRun = t0.Add(-c.last)
+		}
+		asked := 0
+		j := newJob(t, f, Options{
+			TrustRoot:        TrustRootOptions{Refresh: c.refresh},
+			EnqueueTrustRoot: func(context.Context, meta.Tx) error { asked++; return nil },
+		})
+		r := &nopRun{}
+		if err := j.RunVerify(context.Background(), r); err != nil || asked != c.want {
+			t.Errorf("%s: %d refreshes asked for, %v, want %d", c.name, asked, err, c.want)
+		}
+	}
+}
+
+// TestR_SIG_017_ARunWhoseChecksFailAsksForAHeldRootsRefresh: a run of signature-verify that ends with an error has asked for the refresh of a
+// held root, and where the asking fails as well the run's own error is still in what it answers. Unit, milliseconds, no data.
+func TestR_SIG_017_ARunWhoseChecksFailAsksForAHeldRootsRefresh(t *testing.T) {
+	failed, notQueued := errors.New("the discovery failed"), errors.New("the job was not queued")
+	for _, enqueue := range []error{nil, notQueued} {
+		f := newFake()
+		f.rootsHeld, f.rootsRun = true, t0.Add(-2*time.Hour)
+		asked := 0
+		j := newJob(t, f, Options{
+			Discoverer:       failingDiscoverer{failed},
+			TrustRoot:        TrustRootOptions{Refresh: true},
+			EnqueueTrustRoot: func(context.Context, meta.Tx) error { asked++; return enqueue },
+		})
+		if err := j.RunVerify(context.Background(), &nopRun{}); asked != 1 || !errors.Is(err, failed) || enqueue != nil && !errors.Is(err, enqueue) {
+			t.Errorf("the asking answers %v: %d refreshes asked for, the run answers %v", enqueue, asked, err)
+		}
+	}
+}
+
+// failingDiscoverer is a discovery that answers an error.
+type failingDiscoverer struct{ err error }
+
+func (d failingDiscoverer) Discover(context.Context, int64, int) (int64, error) { return 0, d.err }
 
 // TestR_SIG_039_ARefreshWithoutANewerRootKeepsTheRootCurrent: a daily refresh that succeeds while Sigstore publishes no newer root
 // leaves the gauge of the root's age near zero, so that QuaderSignatureTrustRootStale stays silent. Unit, milliseconds, no data.

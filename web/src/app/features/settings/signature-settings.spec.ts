@@ -147,7 +147,7 @@ describe('Admin area › Settings › Signatures (R-SIG-036)', () => {
 
   it('R-SIG-017 shows where the public root comes from, its last confirmation and its last failure', async () => {
     const { root } = await render(ADMIN, (fake) => {
-      fake.current = signatureSettings({ trustRoot: { source: 'refreshed', fetchedAt: '2026-11-21T04:17:00Z', checkedAt: '2026-12-20T04:17:00Z', tufVersion: 14, heldRootVersion: null, heldNpmKeysVersion: null, lastError: 'tuf: timeout', lastErrorAt: '2026-12-21T04:18:00Z' } });
+      fake.current = signatureSettings({ trustRoot: { source: 'refreshed', refresh: true, fetchedAt: '2026-11-21T04:17:00Z', checkedAt: '2026-12-20T04:17:00Z', tufVersion: 14, heldRootVersion: null, heldNpmKeysVersion: null, lastError: 'tuf: timeout', lastErrorAt: '2026-12-21T04:18:00Z' } });
     });
     const facts = text(root.querySelector('[data-testid="signature-root"]')!);
     expect(facts).toContain('Refreshed from the Sigstore update repository');
@@ -163,16 +163,24 @@ describe('Admin area › Settings › Signatures (R-SIG-036)', () => {
   });
 
   it('R-SIG-017 says which document a restore holds out of use, for which version, and what ends it', async () => {
-    for (const [heldRootVersion, heldNpmKeysVersion, says] of [
-      [173, null, /^The public Sigstore root is out of use since a restore: .*version 173.* until a refresh reaches that version or a release of Quader is installed that ships that state/],
-      [null, 174, /^npm's registry keys are out of use since a restore: .*version 174.* until a refresh reaches that version or a release of Quader is installed that ships that state/],
-      [173, 174, /^The public Sigstore root and npm's registry keys are out of use since a restore: .*up to version 174.* until a refresh reaches that version or a release of Quader is installed that ships that state/],
+    const byRefresh = / until a refresh reaches that version or a release of Quader is installed that ships that state\. Quader asks for the refresh every hour\.$/;
+    const byRelease = / until a release of Quader is installed that ships that state\. No refresh runs in this installation: config\.signatures\.trust_root\.refresh is false in the Helm configuration\.$/;
+    for (const [heldRootVersion, heldNpmKeysVersion, refresh, says] of [
+      [173, null, true, /^The public Sigstore root is out of use since a restore: the backup is from before version 173 of the root, by which something was taken from it\. Signatures/],
+      [null, 174, true, /^npm's registry keys are out of use since a restore: the backup is from before their version 174, by which something was taken from them\. Signatures/],
+      [173, 174, true, /^The public Sigstore root and npm's registry keys are out of use since a restore: the backup is from before their version 174, by which something was taken from them\. Signatures/],
+      [173, 174, false, /^The public Sigstore root and npm's registry keys are out of use since a restore: /],
     ] as const) {
       const { root } = await render(ADMIN, (fake) => {
         const base = signatureSettings();
-        fake.current = { ...base, trustRoot: { ...base.trustRoot, heldRootVersion, heldNpmKeysVersion } };
+        fake.current = { ...base, trustRoot: { ...base.trustRoot, refresh, heldRootVersion, heldNpmKeysVersion, lastError: 'tuf: timeout', lastErrorAt: '2026-12-21T04:18:00Z' } };
       });
-      expect(text(root.querySelector('[data-testid="signature-root-held"] span:last-child')!)).toMatch(says);
+      const banner = text(root.querySelector('[data-testid="signature-root-held"] span:last-child')!);
+      expect(banner).toMatch(says);
+      expect(banner).toMatch(refresh ? byRefresh : byRelease);
+      // A failed refresh says when the next one runs, where one does.
+      const failure = text(root.querySelector('[data-testid="signature-root"] dd .root-failure')!);
+      expect(failure).toBe(refresh ? 'The last refresh of the public root failed. Quader tries again an hour after the last attempt.' : 'The last refresh of the public root failed.');
       // The closed section says it too.
       expect(text(root)).toContain('Out of use since a restore');
     }
