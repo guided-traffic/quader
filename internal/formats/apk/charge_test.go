@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
-	"sync"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
@@ -17,33 +16,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
-
-// charges is a request's ticket of the memory guard: what is charged now, and what was charged in all; err refuses every charge.
-type charges struct {
-	mu         sync.Mutex
-	held, over int64
-	err        error
-}
-
-func (c *charges) ChargeWork(_ context.Context, n int64) (func(), error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.err != nil {
-		return nil, c.err
-	}
-	c.held, c.over = c.held+n, c.over+n
-	return func() {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		c.held -= n
-	}, nil
-}
-
-func (c *charges) now() (held, over int64) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.held, c.over
-}
 
 // askedPlan is vresolver that tells when the merge asks about a name, which it does with every member's entries in memory.
 type askedPlan struct {
@@ -74,25 +46,25 @@ func TestR_APK_015_AnIndexIsChargedWhileItsEntriesAreUsed(t *testing.T) {
 			"one of another key":       {indexV2("x86_64", otherKey(), pkg), false},
 			"no index":                 {[]byte("<html>"), false},
 		} {
-			guard := &charges{}
-			_, err := remoteAdapter{f: New()}.PrepareFill(workmem.With(t.Context(), guard), formats.RemoteContext{Settings: keyMember(upstreamKey())},
+			guard := &formattest.WorkLedger{}
+			_, err := remoteAdapter{f: New()}.PrepareFill(guard.In(t.Context()), formats.RemoteContext{Settings: keyMember(upstreamKey())},
 				formats.Path{Path: path}, "", bytes.NewReader(c.doc), int64(len(c.doc)))
-			if held, over := guard.now(); (err == nil) != c.held || (held > 0) != c.held || over == 0 {
-				t.Errorf("%s: %v, %d bytes still charged of %d", name, err, held, over)
+			if charged, held := guard.Now(); (err == nil) != c.held || (held > 0) != c.held || charged == 0 {
+				t.Errorf("%s: %v, %d bytes still charged of %d", name, err, held, charged)
 			}
 		}
 	})
 	t.Run("virtual", func(t *testing.T) {
-		guard := &charges{}
+		guard := &formattest.WorkLedger{}
 		var merging int64
 		h := virtualOverRemote(t, map[string][]byte{path: doc, remoteDir + "/" + IndexV3: indexV3(upstreamKey(), pkg)}, func(m formats.RepoRef) formats.Resolver {
-			return askedPlan{vresolver: vresolver{member: m}, ask: func() { merging, _ = guard.now() }}
+			return askedPlan{vresolver: vresolver{member: m}, ask: func() { _, merging = guard.Now() }}
 		})
-		r, err := h.Serve(workmem.With(t.Context(), guard), http.MethodGet, path, nil, false)
+		r, err := h.Serve(guard.In(t.Context()), http.MethodGet, path, nil, false)
 		if err != nil || r.Code != http.StatusOK {
 			t.Fatalf("%v %v", r, err)
 		}
-		if held, _ := guard.now(); merging == 0 || held != 0 {
+		if _, held := guard.Now(); merging == 0 || held != 0 {
 			t.Errorf("%d bytes charged while the members are merged, %d after the answer", merging, held)
 		}
 	})
@@ -111,17 +83,17 @@ func TestR_APK_015_AnIndexIsChargedWhileItsEntriesAreUsed(t *testing.T) {
 			Name: "libfoo-below-2", Enabled: true, Packages: authz.PatternLists{Include: []string{"libfoo"}},
 			Versions: authz.VersionLists{Range: &below2},
 		})
-		guard := &charges{}
+		guard := &formattest.WorkLedger{}
 		var signing int64
 		tw := twinOf(h)
 		tw.mu.Lock()
-		tw.onSign = func() { signing, _ = guard.now() }
+		tw.onSign = func() { _, signing = guard.Now() }
 		tw.mu.Unlock()
-		r, err := h.Serve(workmem.With(t.Context(), guard), http.MethodGet, testDir+"/"+IndexV2, nil, false)
+		r, err := h.Serve(guard.In(t.Context()), http.MethodGet, testDir+"/"+IndexV2, nil, false)
 		if err != nil || r.Code != http.StatusOK {
 			t.Fatalf("%v %v", r, err)
 		}
-		if held, _ := guard.now(); signing == 0 || held != 0 {
+		if _, held := guard.Now(); signing == 0 || held != 0 {
 			t.Errorf("%d bytes charged while the cut is signed, %d after the answer", signing, held)
 		}
 	})
@@ -138,7 +110,7 @@ func TestR_APK_015_ARefusalOfQuadersOwnIsNotTheIndexs(t *testing.T) {
 		for _, c := range []struct {
 			ctx  context.Context
 			want error
-		}{{workmem.With(t.Context(), &charges{err: busy}), busy}, {ended, context.Canceled}} {
+		}{{(&formattest.WorkLedger{Refuse: true, Err: busy}).In(t.Context()), busy}, {ended, context.Canceled}} {
 			_, err := remoteAdapter{f: New()}.PrepareFill(c.ctx, formats.RemoteContext{Settings: keyMember(upstreamKey())}, formats.Path{Path: path}, "", bytes.NewReader(doc), int64(len(doc)))
 			if !errors.Is(err, c.want) || codeOf(err) == errs.CodeUpstreamError {
 				t.Errorf("%s: %v, want %v", path, err, c.want)
@@ -191,27 +163,26 @@ func TestR_APK_017_AConnectionTestsIndexIsChargedToTheTest(t *testing.T) {
 func TestR_APK_004_AV3PackageIsChargedWhileItIsUsed(t *testing.T) {
 	body := v3Package("libfoo", "1.0-r0", "", "small")
 	file := FileName("libfoo", "1.0-r0")
-	busy := errs.E(errs.Unavailable, errs.CodeServerBusy, "no room")
 
 	t.Run("upload", func(t *testing.T) {
 		h := newHost(t)
-		send := func(guard *charges) *formattest.Response {
-			r, err := h.Serve(workmem.With(t.Context(), guard), http.MethodPut, testDir+"/"+file, bytes.NewReader(body), false,
+		send := func(guard *formattest.WorkLedger) *formattest.Response {
+			r, err := h.Serve(guard.In(t.Context()), http.MethodPut, testDir+"/"+file, bytes.NewReader(body), false,
 				func(r *http.Request) { r.ContentLength = int64(len(body)) })
 			if err != nil {
 				t.Fatal(err)
 			}
 			return r
 		}
-		if r := send(&charges{err: busy}); r.Code != http.StatusServiceUnavailable || !bytes.Contains(r.Body.Bytes(), []byte(errs.CodeServerBusy)) {
+		if r := send(&formattest.WorkLedger{Refuse: true}); r.Code != http.StatusServiceUnavailable || !bytes.Contains(r.Body.Bytes(), []byte(errs.CodeServerBusy)) {
 			t.Errorf("without room: %d %s", r.Code, r.Body)
 		}
-		guard := &charges{}
+		guard := &formattest.WorkLedger{}
 		if r := send(guard); r.Code != http.StatusCreated {
 			t.Fatalf("with room, after the refusal: %d %s", r.Code, r.Body)
 		}
-		if held, over := guard.now(); held != 0 || over == 0 {
-			t.Errorf("%d bytes still charged of %d", held, over)
+		if charged, held := guard.Now(); held != 0 || charged == 0 {
+			t.Errorf("%d bytes still charged of %d", held, charged)
 		}
 	})
 	t.Run("fetch", func(t *testing.T) {
@@ -226,17 +197,17 @@ func TestR_APK_004_AV3PackageIsChargedWhileItIsUsed(t *testing.T) {
 		for _, c := range []struct {
 			name  string
 			body  []byte
-			guard *charges
+			guard *formattest.WorkLedger
 			code  string
 			held  bool
 		}{
-			{"the package the index lists", body, &charges{}, "", true},
-			{"one it does not list", v3Package("libfoo", "1.0-r0", "", "other"), &charges{}, errs.CodeAPKIdentityMismatch, false},
-			{"without room", body, &charges{err: busy}, errs.CodeServerBusy, false},
+			{"the package the index lists", body, &formattest.WorkLedger{}, "", true},
+			{"one it does not list", v3Package("libfoo", "1.0-r0", "", "other"), &formattest.WorkLedger{}, errs.CodeAPKIdentityMismatch, false},
+			{"without room", body, &formattest.WorkLedger{Refuse: true}, errs.CodeServerBusy, false},
 		} {
-			_, err := remoteAdapter{f: New()}.InspectFill(workmem.With(t.Context(), c.guard), formats.RemoteContext{Repo: h.Repo(), Data: twinOf(h), Settings: keyMember(upstreamKey())},
+			_, err := remoteAdapter{f: New()}.InspectFill(c.guard.In(t.Context()), formats.RemoteContext{Repo: h.Repo(), Data: twinOf(h), Settings: keyMember(upstreamKey())},
 				formats.Path{Path: remoteDir + "/" + file}, formattest.Spool(c.body))
-			if held, _ := c.guard.now(); (err == nil) != (c.code == "") || (err != nil && codeOf(err) != c.code) || (held > 0) != c.held {
+			if _, held := c.guard.Now(); (err == nil) != (c.code == "") || (err != nil && codeOf(err) != c.code) || (held > 0) != c.held {
 				t.Errorf("%s: %v, %d bytes charged", c.name, err, held)
 			}
 		}
@@ -255,9 +226,9 @@ func TestR_APK_018_AMergesCopiesAreCharged(t *testing.T) {
 	merge := func(ctx context.Context, stays func(int64) error) (merged, error) {
 		return mergeDirectory(ctx, "acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), parts, virtualSigner(), stays)
 	}
-	guard := &charges{}
+	guard := &formattest.WorkLedger{}
 	var stayed int64
-	mg, err := merge(workmem.With(t.Context(), guard), func(n int64) error { stayed += n; return nil })
+	mg, err := merge(guard.In(t.Context()), func(n int64) error { stayed += n; return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,8 +236,8 @@ func TestR_APK_018_AMergesCopiesAreCharged(t *testing.T) {
 		t.Errorf("%d bytes charged for %d returned", stayed, returned)
 	}
 	// One step for what the whole merge holds and one for each file's copies.
-	if held, over := guard.now(); held != 0 || over != 3*workStep {
-		t.Errorf("%d bytes still charged of %d, want none of %d", held, over, 3*workStep)
+	if charged, held := guard.Now(); held != 0 || charged != 3*workStep {
+		t.Errorf("%d bytes still charged of %d, want none of %d", held, charged, 3*workStep)
 	}
 
 	// Of many entries every copy counts: which are kept, the list and the names seen of the file, and the writer's sorted list.
@@ -276,16 +247,16 @@ func TestR_APK_018_AMergesCopiesAreCharged(t *testing.T) {
 		infos[i] = apkfile.Info{Name: "p" + strconv.Itoa(i), Version: "1", Arch: "x86_64", Hash: []byte{1}}
 	}
 	large := []mergePart{{files: []*indexFile{{v2: &apkindex.Index{Packages: infos}}}}, member("libfoo")}
-	guard = &charges{}
-	if _, err := mergeDirectory(workmem.With(t.Context(), guard), "", mergeDir, []string{IndexV2}, large, virtualSigner(), nil); err != nil {
+	guard = &formattest.WorkLedger{}
+	if _, err := mergeDirectory(guard.In(t.Context()), "", mergeDir, []string{IndexV2}, large, virtualSigner(), nil); err != nil {
 		t.Fatal(err)
 	}
-	if held, over := guard.now(); held != 0 || over < many*(2*mapEntryBytes+2*apkfile.InfoSize) {
-		t.Errorf("%d bytes still charged of %d, want at least %d", held, over, many*(2*mapEntryBytes+2*apkfile.InfoSize))
+	if charged, held := guard.Now(); held != 0 || charged < many*(2*mapEntryBytes+2*apkfile.InfoSize) {
+		t.Errorf("%d bytes still charged of %d, want at least %d", held, charged, many*(2*mapEntryBytes+2*apkfile.InfoSize))
 	}
 
 	busy := errs.E(errs.Unavailable, errs.CodeServerBusy, "no room")
-	if _, err := merge(workmem.With(t.Context(), &charges{err: busy}), nil); !errors.Is(err, busy) || codeOf(err) != errs.CodeServerBusy {
+	if _, err := merge((&formattest.WorkLedger{Refuse: true, Err: busy}).In(t.Context()), nil); !errors.Is(err, busy) || codeOf(err) != errs.CodeServerBusy {
 		t.Errorf("without room for the copies: %v", err)
 	}
 	for _, room := range []int64{0, 2 * (mapEntryBytes + 64)} { // the winners, then a file
@@ -309,18 +280,15 @@ func TestR_APK_018_AVirtualsAnswerGivesItsChargesBack(t *testing.T) {
 	docs := map[string][]byte{remoteDir + "/" + IndexV2: indexV2("x86_64", upstreamKey(), pkg), remoteDir + "/" + IndexV3: indexV3(upstreamKey(), pkg)}
 	for _, path := range []string{remoteDir + "/" + IndexV2, remoteDir + "/" + FileName("libfoo", "1.0-r0")} {
 		for _, busy := range []bool{false, true} {
-			guard := &charges{}
-			if busy {
-				guard.err = errs.E(errs.Unavailable, errs.CodeServerBusy, "no room")
-			}
+			guard := &formattest.WorkLedger{Refuse: busy}
 			h := virtualOverRemote(t, docs, func(m formats.RepoRef) formats.Resolver { return vresolver{member: m} })
-			r, err := h.Serve(workmem.With(t.Context(), guard), http.MethodGet, path, nil, false)
+			r, err := h.Serve(guard.In(t.Context()), http.MethodGet, path, nil, false)
 			if err != nil {
 				t.Fatal(err)
 			}
-			held, over := guard.now()
-			if held != 0 || (over == 0) != busy || (r.Code == http.StatusServiceUnavailable) != busy {
-				t.Errorf("%s, busy %v: %d %s; %d bytes still charged of %d", path, busy, r.Code, r.Body, held, over)
+			charged, held := guard.Now()
+			if held != 0 || (charged == 0) != busy || (r.Code == http.StatusServiceUnavailable) != busy {
+				t.Errorf("%s, busy %v: %d %s; %d bytes still charged of %d", path, busy, r.Code, r.Body, held, charged)
 			}
 		}
 	}

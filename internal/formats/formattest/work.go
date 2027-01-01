@@ -9,13 +9,16 @@ import (
 )
 
 // WorkLedger stands in for a request's ticket of the memory guard (architecture.md R-ARCH-005 step 4): it records what a format charges
-// for its work and what of it is given back. It is for one goroutine.
+// for its work and what of it is given back. Goroutines may charge it side by side; its fields are read once the work is done, Now while it
+// goes on.
 type WorkLedger struct {
+	mu sync.Mutex
 	// Charged is everything charged so far, Held what of it was not given back.
 	Charged, Held int64
-	// Refuse answers every charge after the first Grants as the guard answers one it has no room for.
+	// Refuse answers every charge after the first Grants with Err, nil for what the guard answers where it has no room.
 	Refuse bool
 	Grants int
+	Err    error
 	// Asked counts the charges, Refused those it answered so.
 	Asked, Refused int
 }
@@ -25,14 +28,30 @@ func (l *WorkLedger) In(ctx context.Context) context.Context { return workmem.Wi
 
 // ChargeWork implements [workmem.Charger].
 func (l *WorkLedger) ChargeWork(_ context.Context, n int64) (func(), error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	l.Asked++
 	if l.Refuse && l.Asked > l.Grants {
 		l.Refused++
+		if l.Err != nil {
+			return nil, l.Err
+		}
 		return nil, errs.E(errs.Unavailable, errs.CodeServerBusy, "The replica is at the limit of what its memory holds; retry.")
 	}
 	l.Charged += n
 	l.Held += n
-	return func() { l.Held -= n }, nil
+	return func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		l.Held -= n
+	}, nil
+}
+
+// Now returns Charged and Held while the work may go on.
+func (l *WorkLedger) Now() (charged, held int64) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.Charged, l.Held
 }
 
 // JobLedger stands in for the ticket of a job's run (httpserver.MemoryGuard.Flight): it hands out a part for each step of the run
@@ -52,7 +71,8 @@ func (l *JobLedger) In(ctx context.Context) context.Context { return workmem.Wit
 // ChargeWork implements [workmem.Charger].
 func (l *JobLedger) ChargeWork(ctx context.Context, n int64) (func(), error) {
 	release, err := l.WorkLedger.ChargeWork(ctx, n)
-	l.Most = max(l.Most, l.Held)
+	_, held := l.Now()
+	l.Most = max(l.Most, held)
 	return release, err
 }
 
