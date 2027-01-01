@@ -83,7 +83,8 @@ type AnchorRecord struct {
 	// CreatedBy is the name of the principal that created it, "" for the release and the configuration.
 	CreatedBy    string
 	Fingerprints []Fingerprint
-	// Signatures is the number of signatures the anchor knows in the installation's scope (signature_trust.anchor_ids).
+	// Signatures is the number of signatures the anchor knows or proved the time of in the installation's scope, for a project's anchor in
+	// its project's (signature_trust.anchor_ids, time_anchor_ids).
 	Signatures int64
 	// Applied is false for a project anchor while the switch is off, and for a switched-off anchor.
 	Applied bool

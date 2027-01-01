@@ -30747,8 +30747,9 @@ type SignatureAnchor struct {
 	// Scope Where an anchor comes from (R-SIG-016): shipped with Quader, declared in the Helm values, added by an administrator, or added by a project's Owner.
 	Scope SignatureAnchorScope `json:"scope"`
 
-	// Signatures The number of signatures it knows in the installation's scope, for a project's anchor in its project's; null in the
-	// installation's anchors of a project's list, whose readers are not told what the whole installation holds (Q-SIG-2080).
+	// Signatures The number of signatures it knows, or whose time it proved as a timestamping authority, in the installation's scope, for a
+	// project's anchor in its project's; null in the installation's anchors of a project's list, whose readers are not told what the
+	// whole installation holds (Q-SIG-2080).
 	Signatures *int64 `json:"signatures"`
 
 	// Sigstore A Sigstore identity (R-SIG-015, Q-SIG-27); `identity` or `identityPattern`.
@@ -31326,7 +31327,7 @@ type SignatureGateViewDecision string
 type SignatureImpact struct {
 	Artifacts int `json:"artifacts"`
 
-	// Bound `upper` for a change of material, counted as a removal.
+	// Bound `upper` for a change of material, counted as a removal, and where a counted artifact waits for a new judgement that may pass it again.
 	Bound        SignatureImpactBound `json:"bound"`
 	ByRepository []struct {
 		Artifacts  int    `json:"artifacts"`
@@ -31345,7 +31346,7 @@ type SignatureImpact struct {
 	Repositories  int `json:"repositories"`
 }
 
-// SignatureImpactBound `upper` for a change of material, counted as a removal.
+// SignatureImpactBound `upper` for a change of material, counted as a removal, and where a counted artifact waits for a new judgement that may pass it again.
 type SignatureImpactBound string
 
 // SignatureImpactRequest One change: `anchor` with `change`, `block`, or `projectAnchors: false`.

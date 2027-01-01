@@ -19,6 +19,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { DraftStore } from '../../shared/drafts';
 import { sectionDraft } from '../../shared/section-draft';
 import { ANCHOR_DRAFT, AnchorDialog, AnchorDialogData, AnchorDraft } from '../../shared/signatures/anchor-dialog';
+import { anchorRemovalText, authorityEndText } from '../../shared/signatures/anchor-end';
 import { AnchorRowControls, AnchorTable } from '../../shared/signatures/anchor-table';
 import { BlockDialog } from '../../shared/signatures/block-dialog';
 import { GateActions } from '../../shared/signatures/gate-releases';
@@ -301,9 +302,11 @@ export class SignatureSettingsPage {
     // Switching an anchor off narrows every gate that relied on it (R-SIG-071): asked with its impact when that is not 0.
     if (!on) {
       const title = anchor.title;
+      const end = authorityEndText(anchor);
       const go = await this.gate.askImpact({ anchor: anchor.id, change: 'disable' }, null, {
         agentForm: 'updateSignatureAnchor',
         title: $localize`:@@sig.anchor.off-title:Switch off the trust anchor ${title}:title:?`,
+        ...(end ? { lines: [end] } : {}),
         confirmLabel: $localize`:@@sig.anchor.off-confirm:Switch off`,
       });
       if (!go) return;
@@ -346,9 +349,7 @@ export class SignatureSettingsPage {
       {
         agentForm: 'deleteSignatureAnchor',
         title: $localize`:@@sig.anchor.remove-title:Remove the trust anchor ${title}:title:?`,
-        lines: [
-          $localize`:@@sig.anchor.remove-text:The signatures it knows read "Signed · signer not trusted" unless another anchor knows their signer.`,
-        ],
+        lines: [anchorRemovalText(anchor)],
         confirmLabel: $localize`:@@sig.anchor.remove-confirm:Remove trust anchor`,
       },
       { agentForm: 'deleteSignatureAnchor', title: '', confirmLabel: '' },

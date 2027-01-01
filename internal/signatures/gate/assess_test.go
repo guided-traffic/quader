@@ -213,7 +213,8 @@ func TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches(t *testing.T) {
 // as released instead of counted (Q-SIG-424); a block of the key's fingerprint counts every artifact of the signer, the one another anchor
 // knows too, asks for the key's spellings and lists both releases of the signer's artifacts, the one released while its signer was
 // unknown too (H-1223); a change of material is an upper bound; switching project anchors off counts what only a project anchor knew; an
-// unknown anchor counts nothing. Unit, milliseconds.
+// unknown anchor counts nothing. The end of a timestamping authority counts what passes by a time it proved, as an upper bound: the new
+// judgement may pass it again. Unit, milliseconds.
 func TestR_SIG_071_TheImpactCountsWhatStopsPassing(t *testing.T) {
 	alone, both, released := valid(blobA, TrustInternal, 3), valid(blobB, TrustInternal, 3, 2), valid(blobC, TrustInternal, 3)
 	unknown := valid(blobE, TrustUntrusted)
@@ -277,6 +278,17 @@ func TestR_SIG_071_TheImpactCountsWhatStopsPassing(t *testing.T) {
 	}
 	if imp, _ := g.Impact(ctx, Change{Anchor: 3, AnchorChange: AnchorRemove}, gated, 2); imp.Complete {
 		t.Errorf("beyond the limit: %+v", imp)
+	}
+	stamped := valid(blobA, TrustInternal, 2)
+	stamped.TrustTimeAnchors = []int64{3}
+	st.set(stamped, both)
+	for _, change := range []string{AnchorRemove, AnchorDisable, AnchorNarrow} {
+		if imp := count(Change{Anchor: 3, AnchorChange: change}); !imp.Upper || imp.Artifacts != 2 || imp.Repositories != 2 {
+			t.Errorf("%s the authority of a time: %+v", change, imp)
+		}
+	}
+	if imp := count(Change{Anchor: 2, AnchorChange: AnchorRemove}); imp.Upper || imp.Artifacts != 2 {
+		t.Errorf("remove the anchor that knows the signer: %+v", imp)
 	}
 }
 

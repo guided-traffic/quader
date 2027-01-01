@@ -40836,7 +40836,7 @@
     </unit>
     <unit id="sig.project.heading">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:35</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:36</note>
       </notes>
       <segment>
         <source>Trust anchors</source>
@@ -40845,7 +40845,7 @@
     </unit>
     <unit id="sig.anchor.not-applied">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:42,44</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:43,45</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:227</note>
       </notes>
       <segment>
@@ -40855,7 +40855,7 @@
     </unit>
     <unit id="sig.form.heading">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:46,48</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:47,49</note>
         <note category="location">src/app/features/settings/signature-settings.html:39,41</note>
         <note category="location">src/app/shared/signatures/anchor-dialog.ts:200</note>
       </notes>
@@ -40866,7 +40866,7 @@
     </unit>
     <unit id="sig.project.also">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:58,59</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:59,60</note>
       </notes>
       <segment>
         <source>Also trusted in this project</source>
@@ -40875,7 +40875,7 @@
     </unit>
     <unit id="sig.project.also-note">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:59,60</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:60,61</note>
       </notes>
       <segment>
         <source>The anchors of the installation apply in every project; a project cannot switch them off.</source>
@@ -40884,7 +40884,7 @@
     </unit>
     <unit id="sig.project.hint">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:129</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:130</note>
       </notes>
       <segment>
         <source>Certificates and keys whose signatures read as verified in this project&apos;s repositories.</source>
@@ -40893,7 +40893,7 @@
     </unit>
     <unit id="sig.project.hint-off">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:130</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:131</note>
       </notes>
       <segment>
         <source>This project&apos;s anchors do not apply while project anchors are switched off.</source>
@@ -40902,7 +40902,7 @@
     </unit>
     <unit id="sig.project.caption">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:132</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:133</note>
       </notes>
       <segment>
         <source>Trust anchors of this project</source>
@@ -40911,7 +40911,7 @@
     </unit>
     <unit id="sig.project.empty">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:133</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:134</note>
       </notes>
       <segment>
         <source>This project has no trust anchor of its own.</source>
@@ -40920,7 +40920,7 @@
     </unit>
     <unit id="sig.project.installation-caption">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:134</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:135</note>
       </notes>
       <segment>
         <source>Trust anchors of the installation</source>
@@ -40929,7 +40929,7 @@
     </unit>
     <unit id="sig.project.installation-empty">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:135</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:136</note>
       </notes>
       <segment>
         <source>The installation has no trust anchor that applies.</source>
@@ -40938,8 +40938,8 @@
     </unit>
     <unit id="signing.draft-restored">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:150</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:288</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:151</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:289</note>
         <note category="location">src/app/features/settings/signing-identity.ts:269</note>
         <note category="location">src/app/features/settings/signing-identity.ts:272</note>
         <note category="location">src/app/shared/section-draft.ts:28</note>
@@ -40951,28 +40951,18 @@
     </unit>
     <unit id="sig.anchor.remove-title">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:178</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:348</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:179</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:351</note>
       </notes>
       <segment>
         <source>Remove the trust anchor <ph id="0" equiv="title" disp="title"/>?</source>
         <target>Vertrauensanker <ph id="0" equiv="title" disp="title"/> entfernen?</target>
       </segment>
     </unit>
-    <unit id="sig.anchor.remove-text">
-      <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:179</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:350</note>
-      </notes>
-      <segment>
-        <source>The signatures it knows read &quot;Signed · signer not trusted&quot; unless another anchor knows their signer.</source>
-        <target>Die Signaturen, die er kennt, lauten „Signiert · Signierer nicht vertrauenswürdig“, sofern kein anderer Anker ihren Signierer kennt.</target>
-      </segment>
-    </unit>
     <unit id="sig.anchor.remove-confirm">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:180</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:352</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:181</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:353</note>
       </notes>
       <segment>
         <source>Remove trust anchor</source>
@@ -40981,8 +40971,8 @@
     </unit>
     <unit id="sig.anchor.removed">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:191</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:363</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:192</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:364</note>
       </notes>
       <segment>
         <source>Trust anchor removed.</source>
@@ -40991,7 +40981,7 @@
     </unit>
     <unit id="sig.project.count-one">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:201</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:202</note>
       </notes>
       <segment>
         <source>1 trust anchor of this project</source>
@@ -41000,7 +40990,7 @@
     </unit>
     <unit id="sig.project.count">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:201</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:202</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> trust anchors of this project</source>
@@ -78729,8 +78719,8 @@
     <unit id="sig.settings.switch">
       <notes>
         <note category="location">src/app/features/settings/signature-settings.html:71,72</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:160</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:433</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:161</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:434</note>
       </notes>
       <segment>
         <source>Project owners may add trust anchors for their project</source>
@@ -78965,7 +78955,7 @@
     </unit>
     <unit id="sig.settings.switch-note">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:161</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:162</note>
       </notes>
       <segment>
         <source>Project anchors apply only to the repositories of their project. A project cannot switch off an anchor of the installation.</source>
@@ -78974,7 +78964,7 @@
     </unit>
     <unit id="sig.settings.anchors-caption">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:164</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:165</note>
       </notes>
       <segment>
         <source>Trust anchors of the installation</source>
@@ -78983,7 +78973,7 @@
     </unit>
     <unit id="sig.settings.project-caption">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:165</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:166</note>
       </notes>
       <segment>
         <source>Trust anchors of the projects</source>
@@ -78992,7 +78982,7 @@
     </unit>
     <unit id="sig.settings.project-empty">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:166</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:167</note>
       </notes>
       <segment>
         <source>No project has a trust anchor of its own.</source>
@@ -79001,7 +78991,7 @@
     </unit>
     <unit id="sig.settings.blocks-caption">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:167</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:168</note>
       </notes>
       <segment>
         <source>Blocked signers</source>
@@ -79010,7 +79000,7 @@
     </unit>
     <unit id="sig.settings.blocks-empty">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:168</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:169</note>
       </notes>
       <segment>
         <source>No signer is blocked.</source>
@@ -79019,7 +79009,7 @@
     </unit>
     <unit id="sig.settings.blocks-hint">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:169</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:170</note>
       </notes>
       <segment>
         <source>Signers whose signatures read as not trusted, whatever anchor knows them.</source>
@@ -79028,7 +79018,7 @@
     </unit>
     <unit id="sig.settings.root">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:170</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:171</note>
       </notes>
       <segment>
         <source>Public Sigstore root</source>
@@ -79037,7 +79027,7 @@
     </unit>
     <unit id="sig.settings.root-hint">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:171</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:172</note>
       </notes>
       <segment>
         <source>Where the public Sigstore root and npm&apos;s registry keys in use come from.</source>
@@ -79046,7 +79036,7 @@
     </unit>
     <unit id="sig.root.held-note">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:173</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:174</note>
       </notes>
       <segment>
         <source>Out of use since a restore</source>
@@ -79055,7 +79045,7 @@
     </unit>
     <unit id="sig.root.held-both">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:181</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:182</note>
       </notes>
       <segment>
         <source>The public Sigstore root and npm&apos;s registry keys are out of use since a restore: the backup is from before their version <ph id="0" equiv="version" disp="version"/>, by which something was taken from them.</source>
@@ -79064,7 +79054,7 @@
     </unit>
     <unit id="sig.root.held-root">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:184</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:185</note>
       </notes>
       <segment>
         <source>The public Sigstore root is out of use since a restore: the backup is from before version <ph id="0" equiv="version" disp="root"/> of the root, by which something was taken from it.</source>
@@ -79073,7 +79063,7 @@
     </unit>
     <unit id="sig.root.held-npm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:187</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:188</note>
       </notes>
       <segment>
         <source>npm&apos;s registry keys are out of use since a restore: the backup is from before their version <ph id="0" equiv="version" disp="npm"/>, by which something was taken from them.</source>
@@ -79082,7 +79072,7 @@
     </unit>
     <unit id="sig.root.fetched-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:196</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:197</note>
       </notes>
       <segment>
         <source>The root in use was fetched from the update repository on <ph id="0" equiv="time" disp="time"/></source>
@@ -79091,7 +79081,7 @@
     </unit>
     <unit id="sig.root.built-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:197</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:198</note>
       </notes>
       <segment>
         <source>The release&apos;s snapshot was read from the update repository on <ph id="0" equiv="time" disp="time"/></source>
@@ -79100,7 +79090,7 @@
     </unit>
     <unit id="sig.root.checked-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:203</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:204</note>
       </notes>
       <segment>
         <source>A refresh last confirmed on <ph id="0" equiv="time" disp="time"/> that the root in use is current</source>
@@ -79109,7 +79099,7 @@
     </unit>
     <unit id="sig.block.col.signer">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:206</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:207</note>
       </notes>
       <segment>
         <source>Signer</source>
@@ -79118,7 +79108,7 @@
     </unit>
     <unit id="sig.anchor.col.signatures">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:207</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:208</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:202</note>
       </notes>
       <segment>
@@ -79128,7 +79118,7 @@
     </unit>
     <unit id="sig.block.col.blocked">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:208</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:209</note>
       </notes>
       <segment>
         <source>Blocked</source>
@@ -79137,7 +79127,7 @@
     </unit>
     <unit id="sig.anchor.col.actions">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:209</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:210</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:212</note>
       </notes>
       <segment>
@@ -79147,7 +79137,7 @@
     </unit>
     <unit id="sig.anchor.off-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:306</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:308</note>
       </notes>
       <segment>
         <source>Switch off the trust anchor <ph id="0" equiv="title" disp="title"/>?</source>
@@ -79156,7 +79146,7 @@
     </unit>
     <unit id="sig.anchor.off-confirm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:307</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:310</note>
       </notes>
       <segment>
         <source>Switch off</source>
@@ -79165,7 +79155,7 @@
     </unit>
     <unit id="sig.anchor.switched-on">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:319</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:322</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="title" disp="title"/> applies again. Its signatures are judged again in the background.</source>
@@ -79174,7 +79164,7 @@
     </unit>
     <unit id="sig.anchor.switched-off">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:320</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:323</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="title" disp="title"/> no longer applies. Its signatures are judged again in the background.</source>
@@ -79183,7 +79173,7 @@
     </unit>
     <unit id="sig.switch.off-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:382</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:383</note>
       </notes>
       <segment>
         <source>Switch project trust anchors off?</source>
@@ -79192,7 +79182,7 @@
     </unit>
     <unit id="sig.switch.off-confirm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:383</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:384</note>
       </notes>
       <segment>
         <source>Switch off</source>
@@ -79201,7 +79191,7 @@
     </unit>
     <unit id="sig.switch.off-text-one">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:391</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:392</note>
       </notes>
       <segment>
         <source>1 project anchor stays stored and stops applying. The signatures only it knows read &quot;Signed · signer not trusted&quot;.</source>
@@ -79210,7 +79200,7 @@
     </unit>
     <unit id="sig.switch.off-text">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:392</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:393</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> project anchors stay stored and stop applying. The signatures only they know read &quot;Signed · signer not trusted&quot;.</source>
@@ -79219,7 +79209,7 @@
     </unit>
     <unit id="sig.switch.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:406</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:407</note>
       </notes>
       <segment>
         <source>Project owners may add trust anchors for their project now.</source>
@@ -79228,7 +79218,7 @@
     </unit>
     <unit id="sig.switch.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:407</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:408</note>
       </notes>
       <segment>
         <source>Project trust anchors are switched off.</source>
@@ -79237,7 +79227,7 @@
     </unit>
     <unit id="sig.block.lift-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:456</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:457</note>
       </notes>
       <segment>
         <source>Lift this block?</source>
@@ -79246,7 +79236,7 @@
     </unit>
     <unit id="sig.block.lift-text">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:457</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:458</note>
       </notes>
       <segment>
         <source>The signer&apos;s signatures are judged by the trust anchors again.</source>
@@ -79255,7 +79245,7 @@
     </unit>
     <unit id="sig.block.lift-confirm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:458</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:459</note>
       </notes>
       <segment>
         <source>Lift block</source>
@@ -79264,7 +79254,7 @@
     </unit>
     <unit id="sig.block.lifted">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:466</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:467</note>
       </notes>
       <segment>
         <source>Block lifted.</source>
@@ -79273,7 +79263,7 @@
     </unit>
     <unit id="sig.settings.blocks-count-one">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:480</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:481</note>
       </notes>
       <segment>
         <source>1 blocked signer</source>
@@ -79282,7 +79272,7 @@
     </unit>
     <unit id="sig.settings.blocks-count">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:480</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:481</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> blocked signers</source>
@@ -108168,6 +108158,24 @@
         <target>Vertrauensanker hinzugefügt. Die Signaturen, die er kennt, werden im Hintergrund neu beurteilt.</target>
       </segment>
     </unit>
+    <unit id="sig.anchor.end-text-timestamping">
+      <notes>
+        <note category="location">src/app/shared/signatures/anchor-end.ts:6</note>
+      </notes>
+      <segment>
+        <source>Signatures whose time only this authority proved are checked again without it.</source>
+        <target>Signaturen, deren Zeitpunkt nur diese Stelle belegt hat, werden ohne sie neu geprüft.</target>
+      </segment>
+    </unit>
+    <unit id="sig.anchor.remove-text">
+      <notes>
+        <note category="location">src/app/shared/signatures/anchor-end.ts:14</note>
+      </notes>
+      <segment>
+        <source>The signatures it knows read &quot;Signed · signer not trusted&quot; unless another anchor knows their signer.</source>
+        <target>Die Signaturen, die er kennt, lauten „Signiert · Signierer nicht vertrauenswürdig“, sofern kein anderer Anker ihren Signierer kennt.</target>
+      </segment>
+    </unit>
     <unit id="sig.anchor.expired-members">
       <notes>
         <note category="location">src/app/shared/signatures/anchor-expiry.ts:29</note>
@@ -108263,8 +108271,8 @@
         <note category="location">src/app/shared/signatures/anchor-table.ts:206</note>
       </notes>
       <segment>
-        <source>The signatures this anchor knows in its project.</source>
-        <target>Die Signaturen, die dieser Anker in seinem Projekt kennt.</target>
+        <source>The signatures this anchor knows, or whose time it proved, in its project.</source>
+        <target>Die Signaturen, die dieser Anker in seinem Projekt kennt oder deren Zeitpunkt er belegt.</target>
       </segment>
     </unit>
     <unit id="sig.anchor.col.signatures-help">
@@ -108272,8 +108280,8 @@
         <note category="location">src/app/shared/signatures/anchor-table.ts:207</note>
       </notes>
       <segment>
-        <source>The signatures this anchor knows in the installation&apos;s scope.</source>
-        <target>Die Signaturen, die dieser Anker im Geltungsbereich der Installation kennt.</target>
+        <source>The signatures this anchor knows, or whose time it proved, in the installation&apos;s scope.</source>
+        <target>Die Signaturen, die dieser Anker im Geltungsbereich der Installation kennt oder deren Zeitpunkt er belegt.</target>
       </segment>
     </unit>
     <unit id="sig.anchor.col.state">

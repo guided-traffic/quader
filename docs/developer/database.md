@@ -2853,7 +2853,8 @@ npm name of nothing but `-`, `_` and `.`). Expand phase only. Test: integration 
 [00435_signature_trust_time_anchors](../../internal/meta/postgres/migrations/00435_signature_trust_time_anchors.sql) adds
 `signature_trust.time_anchor_ids`, the timestamping anchors that proved the time a row was judged at
 ([Q-SIG-139340](../spec/signatures.md#q-sig-139340--a-trust-row-names-the-authorities-that-proved-its-time-and-waits-while-none-of-them-stands)),
-with a GIN index over the rows that name one. The column has no default, and the step removes every trust row: the trust job computes them
+with a GIN index over the rows that name one (`signature_trust_time_anchors`: the count of an authority's signatures and the impact of its
+change). The column has no default, and the step removes every trust row: the trust job computes them
 again from the stored fields, and until then a gate waits
 ([Q-SIG-139341](../spec/signatures.md#q-sig-139341--a-trust-row-says-what-its-time-rests-on-or-is-not-written)). A test that writes a trust row
 names the column. The table stays transient for backups.

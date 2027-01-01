@@ -203,8 +203,8 @@ export class AnchorTable {
             numeric: true,
             help:
               this.countedIn() === 'project'
-                ? $localize`:@@sig.anchor.col.signatures-help-project:The signatures this anchor knows in its project.`
-                : $localize`:@@sig.anchor.col.signatures-help:The signatures this anchor knows in the installation's scope.`,
+                ? $localize`:@@sig.anchor.col.signatures-help-project:The signatures this anchor knows, or whose time it proved, in its project.`
+                : $localize`:@@sig.anchor.col.signatures-help:The signatures this anchor knows, or whose time it proved, in the installation's scope.`,
           },
         ]
       : []),

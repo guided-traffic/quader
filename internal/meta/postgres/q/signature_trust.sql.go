@@ -302,7 +302,8 @@ SELECT a.id, a.scope, COALESCE(a.project_id::text, '')::text AS project_id, COAL
        a.title, a.kind, a.material, a.enabled, COALESCE(a.note, '')::text AS note, a.version, a.created_at, a.updated_at, a.suspended_at,
        COALESCE(CASE p.kind WHEN 'ci_mapping' THEN 'ci' ELSE p.kind END || ':' || p.name, '')::text AS created_by_name,
        (SELECT count(*) FROM signature_trust t
-         WHERE t.anchor_ids @> ARRAY[a.id]::bigint[] AND t.project_id IS NOT DISTINCT FROM a.project_id)::bigint AS signatures
+         WHERE (t.anchor_ids @> ARRAY[a.id]::bigint[] OR (t.time_anchor_ids <> '{}' AND t.time_anchor_ids @> ARRAY[a.id]::bigint[]))
+           AND t.project_id IS NOT DISTINCT FROM a.project_id)::bigint AS signatures
   FROM signature_anchors a
   LEFT JOIN project pr ON pr.id = a.project_id
   LEFT JOIN principal p ON p.id = a.created_by
@@ -339,8 +340,8 @@ type SignatureAnchorsRow struct {
 }
 
 // Anchors by id (0: any), by scope (”: every scope but project; 'project': every project's; else that scope) and by project (”: any),
-// in scope order and then by id (the caller orders a scope's anchors by their folded title, Q-HA-511), with the project's key, the creator's name and the number of signatures the anchor knows: in the
-// installation's scope, or for a project anchor in its project's.
+// in scope order and then by id (the caller orders a scope's anchors by their folded title, Q-HA-511), with the project's key, the creator's name and the number of signatures the anchor knows or, as a
+// timestamping authority, proved the time of: in the installation's scope, or for a project anchor in its project's.
 func (q *Queries) SignatureAnchors(ctx context.Context, arg SignatureAnchorsParams) ([]SignatureAnchorsRow, error) {
 	rows, err := q.db.Query(ctx, signatureAnchors, arg.ID, arg.ProjectID, arg.Scope)
 	if err != nil {

@@ -26199,8 +26199,8 @@ paths:
       description: |
         The anchors of the installation (R-SIG-015, R-SIG-016): without `scope` the shipped ones, those of the Helm values and the
         administrator's, in that order and then by title; `scope=project` every project's anchors with their project (R-SIG-019).
-        Each carries its material, its fingerprints and expiries, whether it applies and the number of signatures it knows in the
-        installation's scope, a project's anchor in its project's.
+        Each carries its material, its fingerprints and expiries, whether it applies and the number of signatures it knows, or
+        whose time it proved, in the installation's scope, a project's anchor in its project's.
       x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
@@ -27052,14 +27052,15 @@ paths:
       description: |
         Before an anchor is removed, switched off or its material changed, a signer blocked or project anchors switched off (R-SIG-071):
         how many artifacts of repositories whose gate is on would stop passing, with the repositories, the most first, at most 20. It
-        counts the artifacts attached in gated repositories whose counting signatures the change touches (an anchor's through the index
-        `signature_trust_anchors`, a key's through `signatures_keys`), judged by the gate under the anchors and blocks of now and under
+        counts the artifacts attached in gated repositories whose counting signatures the change touches (an anchor's through the indexes
+        `signature_trust_anchors` and, for a timestamping authority, `signature_trust_time_anchors`, a key's through `signatures_keys`), judged by the gate under the anchors and blocks of now and under
         those the change would make; another counting signature that still passes an artifact keeps it out. An artifact a release
         passes is not counted: `released` lists it apart, whether it passed before or was released while its signer was unknown
         (Q-SIG-424), at most 1,000, and only in repositories the caller reads (`read` or `content:metadata-read`); `releasedCount`
         counts every one. At most
         `signatures.gate.preview_limit` candidates: beyond, `complete` is false and the counts are lower bounds. A change of material is
-        counted as a removal, an upper bound (`bound: upper`). Exactly one of `anchor`, `block` and `projectAnchors` (which must be
+        counted as a removal, an upper bound (`bound: upper`); so is a change after which a counted artifact waits for a new judgement that
+        may pass it again, such as the end of a timestamping authority. Exactly one of `anchor`, `block` and `projectAnchors` (which must be
         false). Needs the change's own right: `security-settings:write`, or for an anchor of a project that project's Owner. `404` for
         an anchor that does not exist; `409 signatures_not_enabled` while `signatures.enabled` is false.
       x-quader-permission:
@@ -56326,8 +56327,9 @@ components:
           type: [integer, "null"]
           format: int64
           description: |
-            The number of signatures it knows in the installation's scope, for a project's anchor in its project's; null in the
-            installation's anchors of a project's list, whose readers are not told what the whole installation holds (Q-SIG-2080).
+            The number of signatures it knows, or whose time it proved as a timestamping authority, in the installation's scope, for a
+            project's anchor in its project's; null in the installation's anchors of a project's list, whose readers are not told what the
+            whole installation holds (Q-SIG-2080).
     SignatureAnchorList:
       type: object
       additionalProperties: false
@@ -56882,7 +56884,7 @@ components:
         bound:
           type: string
           enum: [exact, upper]
-          description: "`upper` for a change of material, counted as a removal."
+          description: "`upper` for a change of material, counted as a removal, and where a counted artifact waits for a new judgement that may pass it again."
         byRepository:
           type: array
           maxItems: 20

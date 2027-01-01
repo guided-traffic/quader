@@ -42,12 +42,14 @@ SELECT i.id, i.repo_id, i.path::text AS path, i.blob_sha256
 
 -- name: SignatureImpactByAnchors :many
 -- The artifacts a change of anchors can take the state from (R-SIG-071): the subjects of counting signatures whose trust row, of any scope,
--- names one of the anchors, attached in the repositories, through the index signature_trust_anchors.
+-- names one of the anchors as one that knows the signer or that proved its time, attached in the repositories, through the indexes
+-- signature_trust_anchors and signature_trust_time_anchors.
 SELECT DISTINCT a.repo_id, s.subject_sha256
   FROM signature_trust t
   JOIN signatures s ON s.id = t.signature_id
   JOIN signature_attachments a ON a.signature_id = s.id
- WHERE t.anchor_ids && sqlc.arg(anchor_ids)::bigint[]
+ WHERE (t.anchor_ids && sqlc.arg(anchor_ids)::bigint[]
+        OR (t.time_anchor_ids <> '{}' AND t.time_anchor_ids && sqlc.arg(anchor_ids)::bigint[]))
    AND s.role IN ('publisher', 'provenance')
    AND a.repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
  LIMIT sqlc.arg(max_rows)::int;

@@ -130,7 +130,7 @@ func (f *fakeStore) named(q ImpactQuery, subject [32]byte) bool {
 		if r.Subject != subject {
 			continue
 		}
-		for _, a := range r.TrustAnchors {
+		for _, a := range slices.Concat(r.TrustAnchors, r.TrustTimeAnchors) {
 			if slices.Contains(q.AnchorIDs, a) {
 				return true
 			}

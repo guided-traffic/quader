@@ -17,6 +17,7 @@ const AUDITOR = ['settings:read', 'content:metadata-read'];
 const shipped = signatureAnchor({ id: 1, scope: 'shipped', key: 'sigstore-public', title: 'Public Sigstore', kind: 'sigstore', ca: undefined, sigstore: { issuer: '', identityPattern: '.*', trustRoot: 'public' }, createdBy: null });
 const helm = signatureAnchor({ id: 2, scope: 'configuration', key: 'gitlab-ci', title: 'GitLab CI signing CA', createdBy: null });
 const own = signatureAnchor({ id: 3, scope: 'installation', key: 'release-key', title: 'Release key', kind: 'openpgp', ca: undefined, openpgp: { keys: '…' } });
+const authority = signatureAnchor({ id: 4, scope: 'installation', key: 'timestamps', title: 'Timestamps of Example', ca: { certificates: '…', use: 'timestamping' } });
 
 async function render(capabilities: readonly string[], setup?: (api: FakeSignaturesApi) => void) {
   const r = await renderScreen(SignatureSettingsPage, {
@@ -65,9 +66,9 @@ describe('Admin area › Settings › Signatures (R-SIG-036)', () => {
     const team = signatureAnchor({ id: 9, scope: 'project', project: 'web', title: 'Team key', signatures: 4 });
     const { root } = await render(ADMIN, (api) => (api.projectList = { web: [team] }));
     const [installation, projects] = [...root.querySelectorAll('quader-anchor-table')];
-    expect(helpSigns(installation!)).toEqual([['About the column Signatures', "The signatures this anchor knows in the installation's scope."]]);
+    expect(helpSigns(installation!)).toEqual([['About the column Signatures', "The signatures this anchor knows, or whose time it proved, in the installation's scope."]]);
     expect(text(projects!)).toContain('Team key');
-    expect(helpSigns(projects!)).toEqual([['About the column Signatures', 'The signatures this anchor knows in its project.']]);
+    expect(helpSigns(projects!)).toEqual([['About the column Signatures', 'The signatures this anchor knows, or whose time it proved, in its project.']]);
   });
 
   it('R-SIG-036 the switch is a check box for the security settings\' writer and text for an auditor, who is offered no action', async () => {
@@ -131,6 +132,24 @@ describe('Admin area › Settings › Signatures (R-SIG-036)', () => {
     expect(dialog).toContain('This change makes 132 artifacts in 3 repositories that serve only verified artifacts refused:');
     expect([...overlay().querySelectorAll('ul.items li')].map((li) => text(li))).toEqual(['web/docker-local (120)', 'web/npm-local (10)', 'ops/files (2)']);
     expect(api.calls).toEqual([{ op: 'impact', body: { anchor: 3, change: 'remove' } }]);
+  });
+
+  it.each([
+    ['removing', 'td.actions button', 'remove', 'Remove the trust anchor Timestamps of Example?'],
+    ['switching off', 'quader-switch button', 'disable', 'Switch off the trust anchor Timestamps of Example?'],
+  ] as const)('R-SIG-007 R-SIG-071 %s a timestamping authority says what happens to the signatures whose time it proved, not that it knows signers', async (_, control, change, title) => {
+    const { fixture, root, api } = await render(ADMIN, (fake) => {
+      fake.anchorList = [authority, own];
+      fake.impactAnswer = { artifacts: 7, repositories: 1, complete: true, bound: 'upper', byRepository: [{ repository: 'web/npm-local', artifacts: 7 }], released: [], releasedCount: 0 };
+    });
+    rowOf(root, authority.title).querySelector<HTMLButtonElement>(control)!.click();
+    await settle(fixture);
+    const dialog = text(overlay());
+    expect(dialog).toContain(title);
+    expect(dialog).toContain('Signatures whose time only this authority proved are checked again without it.');
+    expect(dialog).toContain('at most 7 artifacts');
+    expect(dialog).not.toContain('The signatures it knows');
+    expect(api.calls).toEqual([{ op: 'impact', body: { anchor: authority.id, change } }]);
   });
 
   it('R-SIG-020 lists the blocks with their reasons, and lifting one asks first', async () => {
@@ -482,11 +501,33 @@ describe('Trust anchors in a project (R-SIG-037)', () => {
     expect(headings(mine!).some((h) => h.startsWith('Signatures'))).toBe(true);
     expect(text(mine!.querySelector('td.num')!)).toBe('4');
     // The number counts the anchor's own project (R-UI-300), and its help says so.
-    expect(helpSigns(mine!)).toEqual([['About the column Signatures', 'The signatures this anchor knows in its project.']]);
+    expect(helpSigns(mine!)).toEqual([['About the column Signatures', 'The signatures this anchor knows, or whose time it proved, in its project.']]);
     expect(headings(installation!).some((h) => h.startsWith('Signatures'))).toBe(false);
     expect(installation!.querySelector('td.num')).toBeNull();
     // The heading and the row have the same cells: nothing of the row moved under another heading.
     expect(installation!.querySelectorAll('tbody tr:first-child > *').length).toBe(installation!.querySelectorAll('thead th').length);
+  });
+
+  it('R-SIG-007 R-SIG-037 removing an anchor of the project says what it did: an authority proved a time, any other anchor knows signers', async () => {
+    for (const [anchor, want] of [
+      [{ ...authority, scope: 'project', project: 'web' } as const, 'Signatures whose time only this authority proved are checked again without it.'],
+      [signatureAnchor({ id: 9, scope: 'project', project: 'web', title: 'Team key' }), 'The signatures it knows read "Signed · signer not trusted" unless another anchor knows their signer.'],
+    ] as const) {
+      const { fixture, root } = await renderScreen(ProjectSignatureAnchors, {
+        inputs: { project: 'web' },
+        setup: (get) => {
+          asMember('owner')(get);
+          const api = get(SignaturesApi) as FakeSignaturesApi;
+          api.current = signatureSettings({ projectAnchors: true });
+          api.projectList = { web: [anchor] };
+        },
+      });
+      rowOf(root, anchor.title).querySelector<HTMLButtonElement>('td.actions button')!.click();
+      await settle(fixture);
+      expect(text(overlay())).toContain(want);
+      buttonByText(overlay(), 'Cancel').click();
+      await settle(fixture);
+    }
   });
 
   it('R-SIG-037 read-only for a member', async () => {

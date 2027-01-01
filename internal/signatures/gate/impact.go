@@ -36,8 +36,8 @@ type Change struct {
 	ProjectAnchorsOff bool
 }
 
-// ImpactQuery is what the store reads candidates by: the trust rows naming one of AnchorIDs, the signatures carrying one of KeyIDs, or
-// with Identity the signatures that carry a Sigstore identity.
+// ImpactQuery is what the store reads candidates by: the trust rows naming one of AnchorIDs, as one that knows the signer or as an authority
+// of the time, the signatures carrying one of KeyIDs, or with Identity the signatures that carry a Sigstore identity.
 type ImpactQuery struct {
 	AnchorIDs []int64
 	KeyIDs    []string
@@ -77,7 +77,8 @@ type Released struct {
 // Impact is the answer: the artifacts that stop passing and in how many repositories, at most MaxImpactRepositories of them the most
 // first; Released the artifacts a release keeps passing, at most MaxImpactReleases of them, the repository's name and the digest in
 // order, and ReleasedCount all of them; Complete false when the candidates were cut at the limit (the counts are lower bounds); Upper when
-// the change was counted as a removal (a narrowed material, an upper bound).
+// the count is an upper bound: the change was counted as a removal (a narrowed material), or an artifact it counts waits for a judgement
+// that may pass it again (the end of a timestamping authority, Q-SIG-139350).
 type Impact struct {
 	Artifacts     int
 	Repositories  int
@@ -132,10 +133,11 @@ func (g *Gate) Impact(ctx context.Context, ch Change, gated []Gated, limit int) 
 		})
 	}
 	for _, vw := range views {
-		n, released, err := g.lost(ctx, vw, before, after, cands)
+		n, waits, released, err := g.lost(ctx, vw, before, after, cands)
 		if err != nil {
 			return out, err
 		}
+		out.Upper = out.Upper || waits
 		if n > 0 {
 			out.Artifacts += n
 			out.ByRepository = append(out.ByRepository, RepositoryImpact{Name: vw.repo.Name, Artifacts: n})
@@ -162,9 +164,10 @@ func (g *Gate) Impact(ctx context.Context, ch Change, gated []Gated, limit int) 
 }
 
 // lost judges the candidates of one gate's view: it counts those that pass under before and not under after and that no release of the
-// repository passes, and answers apart those that do not pass under after and that a release passes, whether or not they passed before:
-// an artifact released while its signer was unknown is the case a block of a stolen key must show (H-1223).
-func (g *Gate) lost(ctx context.Context, vw view, before, after *Snapshot, cands []Candidate) (int, [][32]byte, error) {
+// repository passes, says whether one of these waits under after instead of being refused, and answers apart those that do not pass under
+// after and that a release passes, whether or not they passed before: an artifact released while its signer was unknown is the case a block
+// of a stolen key must show (H-1223).
+func (g *Gate) lost(ctx context.Context, vw view, before, after *Snapshot, cands []Candidate) (n int, waits bool, kept [][32]byte, err error) {
 	var subjects [][32]byte
 	for _, c := range cands {
 		if slices.Contains(vw.repoIDs, c.RepoID) {
@@ -173,11 +176,11 @@ func (g *Gate) lost(ctx context.Context, vw view, before, after *Snapshot, cands
 	}
 	subjects = unique(subjects)
 	if len(subjects) == 0 {
-		return 0, nil, nil
+		return 0, false, nil, nil
 	}
 	rows, _, err := g.read(ctx, view{repo: vw.repo, repoIDs: vw.repoIDs}, subjects)
 	if err != nil {
-		return 0, nil, err
+		return 0, false, nil, err
 	}
 	bySubject := map[[32]byte][]Row{}
 	for _, r := range rows {
@@ -188,36 +191,36 @@ func (g *Gate) lost(ctx context.Context, vw view, before, after *Snapshot, cands
 		chosenBefore, chosenAfter = before.Chosen(vw.chosen, vw.repo.ProjectID), after.Chosen(vw.chosen, vw.repo.ProjectID)
 	}
 	var refused [][32]byte
-	gone := map[[32]byte]bool{}
+	gone := map[[32]byte]Outcome{}
 	for _, s := range subjects {
 		ds := [][32]byte{s}
-		if Judge(after, chosenAfter, ds, bySubject[s], nil, false).Outcome == Pass {
+		now := Judge(after, chosenAfter, ds, bySubject[s], nil, false).Outcome
+		if now == Pass {
 			continue
 		}
 		refused = append(refused, s)
 		if Judge(before, chosenBefore, ds, bySubject[s], nil, false).Outcome == Pass {
-			gone[s] = true
+			gone[s] = now
 		}
 	}
 	if len(refused) == 0 {
-		return 0, nil, nil
+		return 0, false, nil, nil
 	}
 	released, err := g.o.Store.GateReleased(ctx, vw.repo.ID, refused)
 	if err != nil {
-		return 0, nil, err
+		return 0, false, nil, err
 	}
-	n := len(gone)
-	var kept [][32]byte
 	for _, s := range refused {
-		if !released[s] {
-			continue
-		}
-		kept = append(kept, s)
-		if gone[s] {
-			n--
+		now, lost := gone[s]
+		switch {
+		case released[s]:
+			kept = append(kept, s)
+		case lost:
+			n++
+			waits = waits || now == Pending
 		}
 	}
-	return n, kept, nil
+	return n, waits, kept, nil
 }
 
 // SignedBy answers, per repository of the views, the artifacts its gate reads a counting signature of for the change's signer: a block's

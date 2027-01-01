@@ -494,6 +494,18 @@ func TestR_SIG_066_ATimestampingAuthorityThatEndsHoldsWhatRestsOnItsProof(t *tes
 	}
 	trust()
 	want("with the authority", gate.Pass, "")
+	// The authority counts the signature whose time it proved, and the impact of a change of it reads that one alone (R-SIG-071).
+	a, err := e.s.Anchor(ctx, authority)
+	if err != nil {
+		t.Fatal(err)
+	}
+	impact, err := e.s.GateImpact(ctx, gate.ImpactQuery{AnchorIDs: []int64{authority}}, []int64{repo}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Signatures != 1 || len(impact) != 1 || impact[0].Subject != stamped {
+		t.Errorf("the authority counts %d signatures and its impact reads %+v, want the one of the stamped file", a.Signatures, impact)
+	}
 	enabled(false)
 	want("switched off, before the trust job", gate.Pending, "")
 	trust()

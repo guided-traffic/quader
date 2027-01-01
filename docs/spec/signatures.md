@@ -1011,8 +1011,9 @@ CREATE TABLE signature_anchors (
 
 - **What every anchor shows:** its title, its kind, its scope, the fingerprints of its material (an own trust root's is the SHA-256 of the
   document without blanks and with its members by name, so that it is one however the document is spelled), the expiry of its certificates and keys,
-  whether it is switched on, and the number of signatures it knows (read from `signature_trust.anchor_ids`): in the installation's scope,
-  for a project's anchor in its project's.
+  whether it is switched on, and the number of signatures it knows or, as a timestamping authority, proved the time of (read from
+  `signature_trust.anchor_ids` and `time_anchor_ids`, [Q-SIG-139350](#q-sig-139350--a-timestamping-authority-counts-the-signatures-whose-time-it-proved)): in
+  the installation's scope, for a project's anchor in its project's.
 - An anchor's material is public data: no secret is accepted (a PEM block of a private key, an OpenPGP secret key answer 422
   `secret_material`), and no text with the character U+0000, which a `jsonb` column does not take (422 `plain_text` at its member, inside an
   own trust root's document too).
@@ -2136,7 +2137,7 @@ Priority: **P1** · Covers: quader-only
   `security-settings:write`.
 - **What it shows**, one column, sections as R-UI-087's:
   1. **Trust anchors**, open: one list of every anchor of the installation with its title, kind, scope ("Shipped with Quader", "From the
-     Helm values", "Added by an administrator"), fingerprints, expiry, the signatures it knows, and on/off; **Add trust anchor** opens a form
+     Helm values", "Added by an administrator"), fingerprints, expiry, the signatures it knows or proved the time of, and on/off; **Add trust anchor** opens a form
      whose first field is the kind and whose fields follow the kind (a CA certificate's subject restriction and its use behind **More
      options**); a shipped anchor has only its switch; a Helm one its switch and **Remove**, unavailable with the key that sets it as
      their tooltip ([api-and-ui.md](api-and-ui.md) R-UI-270, Q-UI-1654).
@@ -2168,8 +2169,8 @@ Priority: **P1** · Covers: quader-only
   name, until it is switched on or its material changes; the line's tooltip says what to compare
   ([Q-SIG-66850](#q-sig-66850--an-anchor-a-restore-suspended-is-marked-until-somebody-decides-about-it)). A switch refused because the
   anchor changed meanwhile (412) reads the list again, so that its row shows what it is now. The help of **Signatures** says
-  where they are counted (R-UI-300): "The signatures this anchor knows in the installation's scope.", and for a project's anchors, here
-  and on the project's page, "The signatures this anchor knows in its project." **Blocked signers** has
+  where they are counted (R-UI-300): "The signatures this anchor knows, or whose time it proved, in the installation's scope.", and for a
+  project's anchors, here and on the project's page, "The signatures this anchor knows, or whose time it proved, in its project." **Blocked signers** has
   **Signer** (the reason under it), **Signatures**, **Blocked** and the row's action. Each list is a table at 1,440 and 1,024 px and
   stands as blocks only at 390 px.
 
@@ -4502,11 +4503,13 @@ Priority: **P1** · Covers: quader-only
   `{"block": {"kind", "value"}}` and `{"projectAnchors": false}`, answers how many artifacts of repositories whose gate is on would stop
   passing: `{"artifacts", "repositories", "complete", "byRepository": [{"repository", "artifacts"}], "released", "releasedCount"}`, at most
   20 repositories, the most first. It reads the trust rows the change subtracts from (R-SIG-066), through the new index
-  `signature_trust_anchors` on `anchor_ids` and stage 1's `signatures_keys`, their signatures' attachments in gated repositories, and whether
+  `signature_trust_anchors` on `anchor_ids`, `signature_trust_time_anchors` on `time_anchor_ids` and stage 1's `signatures_keys`, their signatures' attachments in gated repositories, and whether
   another counting signature still passes each artifact. An artifact a release passes is not counted: `released` lists it (R-SIG-073's
   release, at most 1,000, in the repositories the caller reads) and `releasedCount` counts it, whether it passed before or was released
   while its signer was unknown ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)); at most `signatures.gate.preview_limit` rows (default 100,000), else `complete: false`, and the counts are then lower
-  bounds. A change of material counts as a removal, an upper bound, said so in the answer (`"bound": "upper"`). Permission: the change's own
+  bounds. A change of material counts as a removal, an upper bound, said so in the answer (`"bound": "upper"`); so does a change after which
+  a counted artifact waits for a new judgement that may pass it again, such as the end of a timestamping authority
+  ([Q-SIG-139350](#q-sig-139350--a-timestamping-authority-counts-the-signatures-whose-time-it-proved)). Permission: the change's own
   (`security-settings:write` for the installation's anchors, blocks and the switch; the project's Owner for its own anchors).
 - **The screens** ask with it before such a change is saved (R-SIG-074): "This change makes 132 artifacts in 3 repositories that serve only
   verified artifacts refused: web/docker-local (120), …". Nothing is asked when the answer is 0. A block's dialog lists the released
@@ -4528,7 +4531,10 @@ switched-off anchor or project anchors switched off count from the anchors in fo
 Acceptance criteria:
 
 - Unit (`internal/signatures/gate`, milliseconds): removal, block, narrowing (an upper bound), project anchors off and the limit; a released
-  artifact listed apart, one released while its signer was unknown too (`TestR_SIG_071_TheImpactCountsWhatStopsPassing`).
+  artifact listed apart, one released while its signer was unknown too; the end of a timestamping authority, an upper bound
+  (`TestR_SIG_071_TheImpactCountsWhatStopsPassing`).
+- Integration (area `signatures`, in `TestR_SIG_066_ATimestampingAuthorityThatEndsHoldsWhatRestsOnItsProof`): a timestamping authority counts
+  the signature whose time it proved, and the impact of its change reads that signature's file alone.
 - Integration (area `signatures`, in `TestR_SIG_070_…`, about 1 s): with the gate on `files-internal` and on a second generic repository, the
   impact of removing the release key's anchor counts its two signed files; a file also signed by a second key (the private CA in the first
   plan) and a released file are not counted; a block of the key's fingerprint counts the same two. About 2 s more: a block lists the
@@ -4728,7 +4734,9 @@ in the main view of a repository; a plain user sees why a download is refused wh
   reader who is not told the first, the gate's reason alone under **Refused for**, [Q-MAL-179](malware-scanning.md#q-mal-179--who-released-a-file-and-why-is-told-to-an-internal-caller-only)), filtered
   by the view's repository and by a signer, with **Withdraw release**, which asks first ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
 - **Admin area › Settings › Signatures** (R-SIG-036) and a project's **Trust anchors** (R-SIG-037): removing or switching off an anchor,
-  narrowing its material, blocking a signer and switching project anchors off ask with the impact of R-SIG-071 when it is not 0. Blocking a
+  narrowing its material, blocking a signer and switching project anchors off ask with the impact of R-SIG-071 when it is not 0. The question
+  about a timestamping authority says "Signatures whose time only this authority proved are checked again without it.", since it knows no
+  signer. Blocking a
   signer also lists the artifacts of the signer that releases keep serving, five and a link to the rest, with **Withdraw these releases**,
   not chosen ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
 - **The client setup dialog** of a gated repository ([api-and-ui.md](api-and-ui.md) R-API-030) says above the snippets "This repository serves
@@ -11026,6 +11034,25 @@ worker of the new release computes them: beside that run where it has a free slo
 its continuation. **Applied in the spec:** R-SIG-008, R-SIG-012. Code: migration
 [00435](../../internal/meta/postgres/migrations/00435_signature_trust_time_anchors.sql), `askForTrust` of
 [job.go](../../internal/signatures/job/job.go).
+
+### Q-SIG-139350 · A timestamping authority counts the signatures whose time it proved
+
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the owner objects.
+
+Context: the list of trust anchors shows how many signatures each anchor stands for, and the impact of R-SIG-071 counts what a change of an
+anchor makes the gates refuse. A timestamping authority knows no signer; the rows name it in `time_anchor_ids` (Q-SIG-139340).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both read the rows by either list of anchors; where a counted artifact waits for a new judgement the impact is an upper bound (chosen) | One question for every kind of anchor; the existing sentence "at most …" says what is known before the change; one partial index, since most rows name no authority | The number does not say which of the two an anchor did; no anchor does both, since its use is one or the other |
+| (b) A second number and a second question for the authorities | Names the relation | Two numbers in a list where each anchor has one |
+| (c) The impact judges each signature again without the authority | An exact count | Cryptography over every candidate while an administrator waits for a question |
+
+**Choice:** (a). The installation's list of releases by an anchor (Q-SIG-424) reads the same rows, so it finds the released artifacts whose
+time an authority proved. **Applied in the spec:** R-SIG-015, R-SIG-036, R-SIG-071. Code: `SignatureAnchors` of
+[signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql), `SignatureImpactByAnchors` of
+[signature_releases.sql](../../internal/meta/postgres/queries/signature_releases.sql), `lost` of
+[impact.go](../../internal/signatures/gate/impact.go).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

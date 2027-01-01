@@ -10,6 +10,7 @@ import { ErrorNotice, passes } from '../../shared/error-notice';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
 import { DraftStore } from '../../shared/drafts';
 import { ANCHOR_DRAFT, AnchorDialog, AnchorDialogData, AnchorDraft } from '../../shared/signatures/anchor-dialog';
+import { anchorRemovalText } from '../../shared/signatures/anchor-end';
 import { AnchorRowControls, AnchorTable } from '../../shared/signatures/anchor-table';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
@@ -176,7 +177,7 @@ export class ProjectSignatureAnchors {
       {
         agentForm: 'deleteProjectSignatureAnchor',
         title: $localize`:@@sig.anchor.remove-title:Remove the trust anchor ${title}:title:?`,
-        lines: [$localize`:@@sig.anchor.remove-text:The signatures it knows read "Signed · signer not trusted" unless another anchor knows their signer.`],
+        lines: [anchorRemovalText(anchor)],
         confirmLabel: $localize`:@@sig.anchor.remove-confirm:Remove trust anchor`,
       },
       { agentForm: 'deleteProjectSignatureAnchor', title: '', confirmLabel: '' },
