@@ -13923,3 +13923,11 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `test/integration/backup` | two passes more for a CI issuer, a mapping and an exposure rule in their existing tests | not measured apart: the two tests take 0.9 s and 0.4 s whole | the entries they have | under a second |
 
 With 25 formats the same: the replay of accounts, mappings, rules and trust anchors knows no format.
+
+## 899. What the change of a repository whose visibility a replay lowers adds (SRF-REPLAYVISFLUSH-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `test/integration/backup` | three queries and one reading more in `TestR_AUTHZ_036_ProjectVisibilityReplay` | not measured apart: the test takes 1.4 to 3.2 s as the first of its run [V] | one change-log row | none measurable |
+
+With 25 formats the same: a change of a repository's configuration has one form.

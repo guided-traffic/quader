@@ -121,6 +121,8 @@ type jenv struct {
 	auth    *journal.Authenticator
 	outbox  *ship.Outbox
 	shipper *ship.Shipper
+	// notifier is handed to the handlers of a replay; nil, as in newJEnv, is a restore without a change log.
+	notifier journal.Notifier
 	// claims records the calls of post-restore's ClaimMarkers, installation/incarnation each.
 	claims []string
 }
@@ -238,7 +240,7 @@ func (e *jenv) freshTokens() *token.Service {
 // replayer builds a replayer over the given store.
 func (e *jenv) replayer(store journal.Store, rec audit.Recorder) *replay.Replayer {
 	return replay.New(replay.Options{
-		DB: e.db, Reader: replay.NewReader(e.auth, store, e.prefix), Recorder: rec, AdminBinding: authz.HasAdminBinding, Log: quietLog,
+		DB: e.db, Reader: replay.NewReader(e.auth, store, e.prefix), Recorder: rec, Notifier: e.notifier, AdminBinding: authz.HasAdminBinding, Log: quietLog,
 	})
 }
 

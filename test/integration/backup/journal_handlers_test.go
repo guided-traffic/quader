@@ -6,12 +6,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -389,7 +392,7 @@ func TestR_AUTH_041_IdentityEntries(t *testing.T) {
 
 // TestR_AUTHZ_036_ProjectVisibilityReplay: authz.project.visibility_changed lowers a project to the journaled level and
 // cascades to its repositories (R-AUTHZ-033 rule 3); a level that is the current one is in effect, a later one is skipped, an
-// unknown project is reported unknown.
+// unknown project is reported unknown. The change of a lowered repository names it, so a cache drops that repository's entries alone.
 func TestR_AUTHZ_036_ProjectVisibilityReplay(t *testing.T) {
 	e := newJEnv(t)
 	e.stack.Repository("npm-internal", "local", "npm", "{}")
@@ -400,6 +403,7 @@ func TestR_AUTHZ_036_ProjectVisibilityReplay(t *testing.T) {
 	entry := func(id, before, after string) ev {
 		return ev{"authz.project.visibility_changed", fmt.Sprintf(`{"project":"it","projectId":%q,"before":%q,"after":%q}`, id, before, after)}
 	}
+	e.notifier = e.changes
 	_, out := e.replayEvents(
 		entry(project, "public", "internal"),
 		entry(project, "public", "internal"),
@@ -416,6 +420,14 @@ func TestR_AUTHZ_036_ProjectVisibilityReplay(t *testing.T) {
 	}
 	if e.count("SELECT config_version::text FROM repositories WHERE key = 'npm-internal'") == version {
 		t.Error("the cascade does not raise the configuration version of the repository")
+	}
+	change := e.count("SELECT COALESCE(string_agg((payload->'p')::text, ' '), '') FROM cluster_change WHERE area = $1", cluster.AreaRepoConfig)
+	id, older, ok := repository.ChangeEviction(json.RawMessage(change))
+	if !ok || strconv.FormatInt(id, 10) != e.repoID("npm-internal") {
+		t.Fatalf("the change %s does not name the repository", change)
+	}
+	if left := e.stack.Number("SELECT config_version FROM repositories WHERE key = 'npm-internal'"); older(left) || !older(left-1) {
+		t.Errorf("the change %s does not end the versions below %d alone", change, left)
 	}
 }
 

@@ -2,6 +2,7 @@ package authz
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/journal"
@@ -48,7 +49,7 @@ func replayProjectVisibility(ctx context.Context, qs *q.Queries, env journal.Env
 		return journal.Result{}, err
 	}
 	for _, r := range lowered {
-		if err := env.Notify(tx, cluster.AreaRepoConfig, 1, map[string]any{"id": r.ID, "key": rows[0].Key + "/" + r.Key, "op": "updated", "version": r.ConfigVersion}); err != nil {
+		if err := env.Notify(tx, cluster.AreaRepoConfig, 1, map[string]any{"id": strconv.FormatInt(r.ID, 10), "key": rows[0].Key + "/" + r.Key, "op": "updated", "version": r.ConfigVersion}); err != nil {
 			return journal.Result{}, err
 		}
 	}
