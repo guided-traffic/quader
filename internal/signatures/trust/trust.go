@@ -126,8 +126,9 @@ type Verdict struct {
 	ProvenAt  time.Time
 	TimeProof string
 	// KeyIDs are the identifiers of the keys of anchors that verified the signature which its stored key IDs do not hold yet, sorted (an
-	// OpenPGP primary key's fingerprint, a public key's SHA-256 and keyid). They are facts of the bytes like the integrity verdict: the
-	// caller adds them to the signature's key_ids, where the gate matches a block newer than the trust row (R-SIG-066).
+	// OpenPGP primary key's fingerprint, a public key's SHA-256, and its keyid: of a project's anchor only where it names that SHA-256).
+	// They are facts of the bytes like the integrity verdict: the caller adds them to the signature's key_ids, where the gate matches a
+	// block newer than the trust row (R-SIG-066).
 	KeyIDs []string
 }
 
@@ -266,7 +267,7 @@ func (j *judgement) judge(a anchors.Anchor) {
 	case anchors.KindOpenPGP:
 		knows = j.openPGPKnows(a.Parsed.OpenPGP)
 	case anchors.KindPublicKey:
-		knows = j.publicKeyKnows(a.Parsed.Public)
+		knows = j.publicKeyKnows(a.Parsed.Public, a.Scope == anchors.ScopeProject)
 	case anchors.KindSigstore:
 		knows = j.sigstoreKnows(a)
 	}
@@ -395,8 +396,9 @@ func (j *judgement) openPGPKnows(certs []anchors.OpenPGPCertificate) bool {
 // signature every key is asked, those its hint names (sigstore.HintNames) first, and only a named one's refutation counts: the hint is not
 // signed and never decides alone (Q-SIG-95520). Of any other scheme the keys the evidence names are asked when it names one of them, as
 // the format's own clients do, else every key, whose failures then say nothing. A key the check takes no signature of (pki.KeyRefusal) is
-// not tried.
-func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey) bool {
+// not tried. A key that verifies is known by its SHA-256 and by the keyid its anchor gives it; a project's anchors only add (R-SIG-016), so
+// of theirs (project) the keyid counts only where it names that SHA-256 (R-SIG-012).
+func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey, project bool) bool {
 	ev := j.sig.Evidence
 	if ev == nil || ev.Key == nil || ev.Key.Kind == openpgp.KindOpenPGP || len(j.sig.SignedDigest) == 0 {
 		return false
@@ -424,7 +426,7 @@ func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey) bool {
 		}
 		j.keyVerified = true
 		j.ids[k.SHA256] = true
-		if k.KeyID != "" {
+		if k.KeyID != "" && (!project || k.KeyIDIsItsHash()) {
 			j.ids[k.KeyID] = true
 		}
 		knows = knows || !rawkey.Expired(k, j.at)

@@ -15637,3 +15637,14 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `signatures` | `TestR_SIG_008_APartAttachedByACheckIsJudgedForItsProject` | 0.3 s with its stack, no replica | four signature rows of bytes | the `integration` leg under 1 s |
 
 With 25 formats the same: no test names a format.
+
+## 1053. What the run for a project and a copy beside a check add (2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/job` | `TestR_SIG_012_ASignatureThatWentLeavesTheBatch`, `TestR_SIG_020_ABlockOfAProjectsKeyCountsInEveryScope`, one run more in `TestR_SIG_012_ARunForAProject`, four merges more in `TestR_SIG_012_OneRunWaitsPerProject` | 0.01 s | literals, two keys made by the test | none measurable |
+| Integration, `signatures` | a seventh row in `TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject` | the whole test 0.43 s, no replica | one signature row of bytes | none measurable |
+
+With 25 formats the same: no test names a format.

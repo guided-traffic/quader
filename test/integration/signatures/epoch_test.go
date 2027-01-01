@@ -80,7 +80,7 @@ func newEpochEnv(t *testing.T, holdAfter time.Duration) *epochEnv {
 		e.conts++
 		e.mu.Unlock()
 		return nil
-	}, EnqueueTrustReach: job.WakeTrustReach})
+	}, EnqueueTrustReach: job.ContinueTrustReach})
 	if err != nil {
 		t.Fatal(err)
 	}

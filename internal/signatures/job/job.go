@@ -145,11 +145,11 @@ type Options struct {
 	// Blobs reads the stored blobs a check reads (an OCI layer, the subject, the content).
 	Blobs scheme.Blobs
 	// Enqueue wakes the verify job in a transaction (the continuation after the slice); EnqueueTrust wakes the trust job, EnqueueTrustReach
-	// its run for one project (WakeTrustReach); EnqueueTrustRoot asks for a refresh of the public root while a restore holds it (askForRoot).
+	// its run for one project (ContinueTrustReach); EnqueueTrustRoot asks for a refresh of the public root while a restore holds it (askForRoot).
 	Enqueue           func(ctx context.Context, tx meta.Tx) error
 	EnqueueTrust      func(ctx context.Context, tx meta.Tx) error
 	EnqueueTrustRoot  func(ctx context.Context, tx meta.Tx) error
-	EnqueueTrustReach func(ctx context.Context, tx meta.Tx, project string, refuted bool) error
+	EnqueueTrustReach func(ctx context.Context, tx meta.Tx, a TrustReach) error
 	// Concurrency is signatures.concurrency, RunSlice signatures.run_slice, MaxAttempts signatures.max_attempts, CheckTimeout
 	// signatures.check_timeout, Limits the bounds of R-SIG-013 (zero values are their defaults).
 	Concurrency  int

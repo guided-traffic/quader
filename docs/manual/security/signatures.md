@@ -7,7 +7,7 @@ A signature says who signed, not that the artifact is safe: see [malware scan](m
 
 ## The badge
 
-A signed version carries a badge beside its number and page head, files in their facts.
+A signed version carries a badge, files in their facts.
 
 ![A version's tab Signatures](../shots/signatures-version.light.webp)
 
@@ -42,7 +42,7 @@ The tab **Signatures** names the origin, to your company the uploader, and each 
 | Terraform | A provider's `SHA256SUMS` signature, the publisher's and the registry's |
 | [VS Code extensions](../formats/vsx.md#signature-advisories-and-malware) | Open VSX's signature |
 | Alpine, CRAN, RPM | The package's signature |
-| Generic | A signature beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`) |
+| Generic | A signature beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`); the file has the badge |
 | Conan | Its plugin checks on the client (**Scheme not supported**) |
 | Every other format ([by format](../reference/formats.md#security-and-access)) | None |
 
@@ -65,7 +65,7 @@ An image's pushers may read it unsigned to sign it, audited. Holders of `vulnera
 
 **Who:** holders of `content:metadata-read` (auditor, admin)
 
-**Security audit › Signatures** lists **Refused downloads** by repository and artifact, with **Release for this repository**,
+**Security audit › Signatures** lists **Refused downloads**, with **Release for this repository**,
 closed **Releases**, invalid and blocked signers' signatures. A file fetched to examine an open
 request shows only to its deciders.
 
@@ -122,7 +122,8 @@ cosign 3 with your CA's certificate writes a format neither `cosign verify` nor 
 `--new-bundle-format=false` or Notation.
 
 **Project owners may add trust anchors for their project** (off by default): under
-**Settings › Trust anchors**, at most 32. They cover repositories in a virtual one or moved in.
+**Settings › Trust anchors**, at most 32. They judge the project's repositories and its virtual
+repositories' members, from when they are listed or moved in.
 **Block signer** (fingerprint, key ID or issuer and serial as under **Key identifiers**, or identity; with reason) makes its signatures
 **Signed · signer blocked**. **Withdraw these releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off first counts the refusals.
 
@@ -134,7 +135,7 @@ Set it in the Helm values (`signing.identity.existingSecret`, or `certManager`),
 1. **Create signing key** with a common name and the installation's address; the key never leaves Quader.
    **More options** offers P-384; only the default P-256 signs npm packages. Your CA's key may be RSA.
 2. **Copy** or **Download** the **Certificate request**; your CA issues a certificate for `codeSigning`.
-3. **Upload certificate** with its chain, root last. A refusal names the check.
+3. **Upload certificate** with its chain, root last.
 
 **Import key and certificate** (**More options**) takes your CA's pair. **Replace** starts a new key,
 announced 10 minutes before it signs. **Retire** a previous identity whose key you believe taken ([runbook](../operate/runbook.md#a-signing-key-believed-taken)).

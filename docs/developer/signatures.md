@@ -173,7 +173,8 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
    in a new one. The lock order this keeps is in the table below.
    A save of a virtual repository's members and a move queue a run of `signature-trust` with arguments (`WakeTrustReach`, `TrustReach`):
    `RunTrustReach` waits for the checks in flight (`AwaitChecks`), asks again about the refuted signatures after a move (`RecheckReached`),
-   and computes the rows the project lacks, repository by repository, with the batches of the whole recomputation (`trustBatches`).
+   and computes the rows the project lacks, repository by repository, with the batches of the whole recomputation (`trustBatches`). What the
+   slice leaves goes on in a run that does neither of the first two again (`ContinueTrustReach`).
 4. The task `signature-trust-root` (daily) refreshes the public Sigstore root and npm's keys through TUF, from the newest root known
    (`NewestRoot`). The store refuses older metadata than it kept or the release ships (`CheckRollback`, a failed refresh, Q-SIG-2200), each
    version only while its document still verifies under the refreshed metadata (`Floors`, Q-SIG-4040), and keeps the root, the snapshot, the
@@ -207,9 +208,9 @@ before it takes the settings row, and a job takes the settings row only as its l
 | A run for a project (`RunTrustReach`): each page of `AwaitChecks`; `RecheckReached`; each batch | `AwaitChecks`: due signatures in ID order, `FOR KEY SHARE`, nothing else; a batch: as a batch of `signature-trust` above | `RecheckReached`: held `FOR SHARE` first; a batch: last | `RecheckReached`: refuted signatures that are not due, which no job holds |
 | The orphan removal of `signature-verify`, a project's deletion (`deleteEmpty` of [crud.go](../../internal/project/crud.go), the journal's replay) | the signature (`FOR UPDATE SKIP LOCKED`, `SignatureRemoveOrphans`) or the project (`FOR UPDATE`), then their trust rows by the cascade | not taken | — |
 
-A batch of `signature-trust` judges first and holds its signatures after that, so an upload waits for its writes alone. What was checked, or
-reached by another project, between the two is judged again under the hold (`applyBatch`); a signature that went or lost its state meanwhile
-ends the transaction, and the next read leaves it out (`errReadAgain`).
+A batch of `signature-trust` judges first and holds its signatures after that, so an upload that attaches one of them waits for the
+batch's writes and its hold of the epoch, not for the judgement. What was checked, or reached by another project, between the two is judged
+again under the hold (`applyBatch`); a signature that went or lost its state meanwhile is left out.
 
 What attaches a checked signature holds it from before it deletes the installation's trust row until it commits: a detector's batch by its
 insert (`SignatureInsertRows`), a copy of artifacts by `CopyRecheckMismatch`, after the package rows (`ReopenVerdicts` of
@@ -232,7 +233,9 @@ its write locks the project; or the prune's, in another order than the deletion'
 `meta.InTx` runs the loser's transaction again, so no run and no deletion fails; it needs a project deleted in the moment a batch judges a
 signature it reached, and no test provokes it. Another takes three, and ends the same way: an anchor's write holds the settings row and waits
 in its recheck for a refuted signature that a copy or a detector's batch holds, which waits for a signature a check wrote, which waits to
-hold the epoch. So does one between a trust batch and a copy or a detector's batch that takes several of its signatures in another order.
+hold the epoch. So does one between a trust batch and a copy, a detector's batch or a check of an object of several parts that takes several of
+its signatures in another order: the database ends one of the two, and `meta.InTx` runs it again, up to three times, whether it is the batch
+or the transaction of the upload or the copy.
 [epoch_test.go](../../test/integration/signatures/epoch_test.go) holds the cases, `TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock`,
 `TestR_SIG_012_ASignatureOrAProjectDeletedUnderATrustBatchFailsNoRun` and `TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun`.
 

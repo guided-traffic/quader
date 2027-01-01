@@ -9,7 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"strconv"
 	"sync"
 	"testing"
@@ -59,16 +59,7 @@ func (e *epochEnv) during(nth int, f func(j *job.Job) error, act func() error) {
 	j, err := job.New(job.Options{DB: e.db, Concurrency: 1, Store: &afterReach{Store: e.s, n: nth, act: func() {
 		ended := make(chan struct{})
 		go func() { done <- act(); close(ended) }()
-		for range 500 {
-			select {
-			case <-ended:
-				return
-			case <-time.After(10 * time.Millisecond):
-				if e.st.Number(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) > 0 {
-					return
-				}
-			}
-		}
+		e.endedOrLocked(ended)
 	}}})
 	if err != nil {
 		e.t.Fatal(err)
@@ -83,6 +74,20 @@ func (e *epochEnv) during(nth int, f func(j *job.Job) error, act func() error) {
 		}
 	case <-time.After(10 * time.Second):
 		e.t.Fatalf("nothing ran beside the run: it did not read the projects %d times", nth)
+	}
+}
+
+// endedOrLocked returns when ended is closed or a backend waits for a lock, after 5 s at most.
+func (e *epochEnv) endedOrLocked(ended <-chan struct{}) {
+	for range 500 {
+		select {
+		case <-ended:
+			return
+		case <-time.After(10 * time.Millisecond):
+			if e.st.Number(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) > 0 {
+				return
+			}
+		}
 	}
 }
 
@@ -120,8 +125,8 @@ func (e *epochEnv) projectRows(id int64) string {
 
 // TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject: a signature is attached in a repository of a project with an anchor of its
 // own, by a detector's batch or by a copy, while a job that judges the signature has read which projects reach it: a batch of the trust step
-// before and after it holds the signature, or a check. The signature has the project's row once the trust step the attachment wakes ran.
-// Integration in process, under a second beside the stack's start, six rows of bytes.
+// before and after it holds the signature, or a check; or one that starts while the copy is open. The signature has the project's row once
+// the trust step the attachment wakes ran. Integration in process, under a second beside the stack's start, seven rows of bytes.
 func TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject(t *testing.T) {
 	ctx := context.Background()
 	e := newEpochEnv(t, 0)
@@ -145,16 +150,23 @@ func TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject(t *testing.T)
 		}}}
 		return e.db.InTx(ctx, func(tx meta.Tx) error { return e.s.Record(ctx, tx, b) })
 	}
+	reopen := func(tx meta.Tx) error {
+		ptx, ok := postgres.Unwrap(tx)
+		if !ok {
+			return errors.New("not a PostgreSQL transaction")
+		}
+		_, err := items.ReopenVerdicts(ctx, q.New(ptx), source, []int64{item}, target)
+		return err
+	}
+	attach := func(tx meta.Tx, n int, id int64) error {
+		return exec(tx, `INSERT INTO signature_attachments (repo_id, signature_id, location, source) VALUES ($1, $2, $3, 'document')`, target, id, "tool#"+strconv.Itoa(n))
+	}
 	copied := func(n int, id int64) error {
 		return e.db.InTx(ctx, func(tx meta.Tx) error {
-			ptx, ok := postgres.Unwrap(tx)
-			if !ok {
-				return fmt.Errorf("not a PostgreSQL transaction")
-			}
-			if _, err := items.ReopenVerdicts(ctx, q.New(ptx), source, []int64{item}, target); err != nil {
+			if err := reopen(tx); err != nil {
 				return err
 			}
-			return exec(tx, `INSERT INTO signature_attachments (repo_id, signature_id, location, source) VALUES ($1, $2, $3, 'document')`, target, id, "tool#"+strconv.Itoa(n))
+			return attach(tx, n, id)
 		})
 	}
 	trustStep := func(j *job.Job) error { return j.RunTrust(ctx, &result{}) }
@@ -182,6 +194,35 @@ func TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject(t *testing.T)
 		if got := e.projectRows(id); got != "ops:untrusted" {
 			t.Errorf("%s: the rows of projects are %q, want ops:untrusted", c.name, got)
 		}
+	}
+
+	// A copy beside a signature no job judges when the copy starts, made due and checked while the copy is open.
+	late := e.npmSignature(7, "SHA256:a", "failed", "", false)
+	e.st.Exec(`UPDATE signature_attachments SET item_id = $1 WHERE signature_id = $2`, item, late)
+	checked := make(chan error, 1)
+	if err := e.db.InTx(ctx, func(tx meta.Tx) error {
+		if err := reopen(tx); err != nil {
+			return err
+		}
+		ended := make(chan struct{})
+		go func() {
+			defer close(ended)
+			err := e.db.InTx(ctx, func(tx meta.Tx) error { return exec(tx, `UPDATE signatures SET due = true WHERE id = $1`, late) })
+			if err == nil {
+				err = e.j.RunVerify(ctx, &result{})
+			}
+			checked <- err
+		}()
+		e.endedOrLocked(ended)
+		return attach(tx, 7, late)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(<-checked, e.j.RunTrust(ctx, &result{})); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.projectRows(late); got != "ops:untrusted" {
+		t.Errorf("a copy beside a signature made due meanwhile: the rows of projects are %q, want ops:untrusted", got)
 	}
 	if bad := e.bad.list(); len(bad) > 0 {
 		t.Errorf("statements failed: %v", bad)

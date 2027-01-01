@@ -803,7 +803,9 @@ artifact is read again.
   where a key it names that the installation holds does not and no key of any scope does (Q-SIG-95520), and stays `no_key` where the keys
   cannot be asked (Q-SIG-14380); and the identifiers of an
   anchor's key that verified it (an OpenPGP primary key's fingerprint, a public key's SHA-256 and keyid) join its `key_ids` in the same
-  write, so that the gate's subtraction (R-SIG-066) matches a later block of that key as one the check read. It reads no blob, no item and
+  write, so that the gate's subtraction (R-SIG-066) matches a later block of that key as one the check read; a block that is there already
+  counts for such an identifier in every scope of the same run. Of a project's anchor the key's SHA-256 joins them, and its keyid only
+  where it names that SHA-256: a project's anchors only add (R-SIG-016). It reads no blob, no item and
   no upstream. After the batches, once per epoch, it hands the provenances held to another repository (R-SIG-084), which have no trust
   row, to what follows the verdicts (R-SIG-028), and records the epoch in `signature_settings.held_epoch`.
 - **No verdict of older anchors is kept.** A transaction of `signature-verify` that writes a check's verdict, and each batch of
@@ -835,11 +837,13 @@ artifact is read again.
   transaction, a run of `signature-trust` for the project (key `signature-trust/<project ID>`, one waits per project). The run works the
   `valid` and `no_key` signatures the project reaches and has no row of the current epoch for, in the batches above, and a `no_key` one
   becomes `valid` by the project's key as there. No row is forgotten for it: until the run has reached a signature, every reader has the
-  installation's row. The run first waits for the checks that write a verdict there, which may have read the reach of before. A project
-  without an anchor of its own that is on, or with project anchors switched off, has no row, and the run ends. The run after a move also asks
-  again for the refuted signatures (R-SIG-016).
-- **A project that reaches a signature no longer** (a member removed, a repository moved away) keeps its row until the next recomputation
-  removes it: every reader asks with an attachment the project reaches, so nobody reads it.
+  installation's row. The run first waits for the checks that write a verdict there, which may have read the reach of before; one that goes
+  on for it after the slice does not wait again. A project without an anchor of its own that is on, or with project anchors switched off, has
+  no row, and the run ends. The run after a move also asks again for the refuted signatures (R-SIG-016). A run that failed three times is not
+  queued again: the project's rows follow with its next such change or with the next recomputation of every row.
+- **A project that reaches a signature no longer** (a member removed, a repository moved away) keeps its row until the signature is
+  judged again, by a check or by the recomputation that a change of the anchors starts: every reader asks with an attachment the project
+  reaches, so nobody reads it.
 
 Acceptance criteria:
 
@@ -847,8 +851,9 @@ Acceptance criteria:
   milliseconds, bytes): the tables of Q-SIG-14380, with a hint in each form and without one.
 - Unit (`internal/signatures/job`, `TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten`, milliseconds): a check whose epoch moved
   while it ran is rolled back and stays due, the next run writes it; a trust batch decided under an older epoch is rolled back and continued.
-- Integration in process (area `signatures`, `TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject`, about 1 s, six rows of bytes):
-  a signature attached by a detector's batch or a copy while a trust batch or a check judges it has the row of the project that now reaches it.
+- Integration in process (area `signatures`, `TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject`, about 1 s, seven rows of
+  bytes): a signature attached by a detector's batch or a copy while a trust batch or a check judges it, or made due and checked while the copy
+  is open, has the row of the project that now reaches it.
 - Integration in process (area `signatures`, `TestR_SIG_008_APartAttachedByACheckIsJudgedForItsProject`, under 1 s, four rows of bytes): a
   further part of an object that a check attaches in a repository of a project with an anchor of its own has that project's row, also when
   the part's own check ends beside it; the same copy again wakes nothing.
@@ -858,6 +863,10 @@ Acceptance criteria:
   anchor and project anchors switched off give no row, and a second run writes nothing.
 - Unit (`internal/signatures/job`, `TestR_SIG_012_ARunForAProject`, `TestR_SIG_012_OneRunWaitsPerProject`, milliseconds): the steps of
   such a run, what goes on in another one, and that one run waits per project.
+- Unit (`internal/signatures/job`, `TestR_SIG_012_ASignatureThatWentLeavesTheBatch`,
+  `TestR_SIG_020_ABlockOfAProjectsKeyCountsInEveryScope`, milliseconds): a signature that went before its batch held it is
+  left out and the others are written; a block of a project's key blocks the signature in every scope of the run, and a keyid of a
+  project's anchor that is not its key's SHA-256 matches no block.
 - Integration in process (area `signatures`, `TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock`, about 2 s, five rows of bytes):
   in six rounds a block's removal, an installation anchor created, switched off and removed, the switch turned on and off and a refresh of
   the public root start inside a transaction of the verify job or the trust job that wrote rows naming the round's block; no statement

@@ -126,7 +126,8 @@ type decision struct {
 // decide judges a signature in the installation's scope and in the scope of each project that reaches it (R-SIG-008), and only then decides
 // the integrity of a no_key one, a fact of the bytes that holds for every scope (R-SIG-012): valid where a key of any of these scopes
 // verified it; else invalid where a key the issuer names, which the installation's scope or the check holds, refuted it. A project's anchors
-// only add (R-SIG-016, R-SIG-019): its refuting key leaves its project's row untrusted.
+// only add (R-SIG-016, R-SIG-019): its refuting key leaves its project's row untrusted. The rows are those a later run computes from what
+// this one stores: where a key added an identifier and there are blocks, every scope is judged again with it.
 func decide(sig trust.Signature, sc *scopes, reach []string) decision {
 	type judged struct {
 		project string
@@ -144,16 +145,30 @@ func decide(sig trust.Signature, sc *scopes, reach []string) decision {
 		if x.v.Integrity == signatures.StateValid {
 			d.integrity = signatures.StateValid
 		}
-	}
-	if d.integrity == "" && inst.Integrity == signatures.StateInvalid {
-		return decision{integrity: signatures.StateInvalid, reason: inst.Reason}
-	}
-	for _, x := range all {
 		for _, id := range x.v.KeyIDs {
 			if !slices.Contains(d.keyIDs, id) {
 				d.keyIDs = append(d.keyIDs, id)
 			}
 		}
+	}
+	if d.integrity == "" && inst.Integrity == signatures.StateInvalid {
+		return decision{integrity: signatures.StateInvalid, reason: inst.Reason}
+	}
+	if len(d.keyIDs) > 0 && len(sc.blocks) > 0 {
+		// An identifier one scope's key added is one of the signature in every scope: a block of it counts in each row (R-SIG-020).
+		sig.KeyIDs = append(slices.Clone(sig.KeyIDs), d.keyIDs...)
+		if d.integrity == signatures.StateValid {
+			sig.State = signatures.StateValid
+		}
+		for i, x := range all {
+			s := sc.inst
+			if x.project != "" {
+				s = sc.projects[x.project]
+			}
+			all[i].v = trust.Judge(sig, s, sc.blocks)
+		}
+	}
+	for _, x := range all {
 		d.rows = append(d.rows, store.TrustRow{
 			SignatureID: sig.ID, Project: x.project, State: x.v.State, AnchorIDs: x.v.AnchorIDs, BlockID: x.v.BlockID,
 		})
@@ -196,13 +211,9 @@ func idsOf(sigs []trust.Signature) []int64 {
 	return out
 }
 
-// errReadAgain ends a batch of the trust step one of whose signatures went, or lost the state the step judges, before the batch held it.
-// The batch holds nothing then, and the next read leaves that signature out.
-var errReadAgain = errors.New("a signature of the batch is not judged by the trust step any more")
-
 // applyBatch computes and writes, in tx, the trust rows of a batch nobody holds. It decides first and holds the signatures after that, so
-// that an upload that attaches one waits for the writes and not for the judgement; what was checked or reached by another project in
-// between is decided again (R-SIG-008).
+// that an upload that attaches one waits for the writes and not for the judgement. What was checked or reached by another project in between
+// is decided again (R-SIG-008); a signature that went, or lost the state the step judges, is left out.
 func applyBatch(ctx context.Context, tx meta.Tx, st Store, sc *scopes, sigs []trust.Signature) error {
 	ds, before, err := decideAll(ctx, tx, st, sc, sigs)
 	if err != nil {
@@ -213,9 +224,6 @@ func applyBatch(ctx context.Context, tx meta.Tx, st Store, sc *scopes, sigs []tr
 	if err != nil {
 		return err
 	}
-	if len(held) < len(sigs) {
-		return errReadAgain
-	}
 	now, err := st.ReachingProjects(ctx, tx, ids, sc.projectIDs)
 	if err != nil {
 		return err
@@ -223,7 +231,11 @@ func applyBatch(ctx context.Context, tx meta.Tx, st Store, sc *scopes, sigs []tr
 	var changed []int64
 	same := 0
 	for i, s := range sigs {
-		if !held[s.ID].Equal(s.CheckedAt) || !slices.Equal(before[s.ID], now[s.ID]) {
+		checked, ok := held[s.ID]
+		if !ok {
+			continue
+		}
+		if !checked.Equal(s.CheckedAt) || !slices.Equal(before[s.ID], now[s.ID]) {
 			changed = append(changed, s.ID)
 			continue
 		}
@@ -298,8 +310,8 @@ func (j *Job) RunTrustStep(ctx context.Context, run Run, args json.RawMessage) e
 // RunTrustReach computes the rows of a project for the signatures it reaches and has no row of the current epoch of (R-SIG-012): those of a
 // repository a virtual one of it started to list, or of one moved into it. It forgets no row, reads no blob and asks the state, so a run
 // repeated or asked for twice finds nothing to do. A project whose own anchors do not apply has no row of its own, and the run ends. It
-// first waits for the checks that may have read the reach before it changed (AwaitChecks), and with Refuted asks again about the signatures
-// a named key refuted. After the slice, or when the anchor epoch moved, it enqueues the rest.
+// first waits for the checks that may have read the reach before it changed (AwaitChecks), unless a run it goes on for did (Awaited), and
+// with Refuted asks again about the signatures a named key refuted. After the slice, or when the anchor epoch moved, it enqueues the rest.
 func (j *Job) RunTrustReach(ctx context.Context, run Run, a TrustReach) error {
 	deadline := j.deadline()
 	sc, err := j.scopes(ctx)
@@ -313,9 +325,11 @@ func (j *Job) RunTrustReach(ctx context.Context, run Run, a TrustReach) error {
 		if err != nil {
 			return fmt.Errorf("the repositories the project reaches: %w", err)
 		}
-		for _, repo := range repos {
-			if err := j.o.Store.AwaitChecks(ctx, repo, batch); err != nil {
-				return err
+		if !a.Awaited {
+			for _, repo := range repos {
+				if err := j.o.Store.AwaitChecks(ctx, repo, batch); err != nil {
+					return err
+				}
 			}
 		}
 		if a.Refuted {
@@ -339,7 +353,8 @@ func (j *Job) RunTrustReach(ctx context.Context, run Run, a TrustReach) error {
 	}
 	result := map[string]any{"project": a.Project, "judged": judged, "epoch": sc.epoch}
 	if more && j.o.EnqueueTrustReach != nil {
-		if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error { return j.o.EnqueueTrustReach(ctx, tx, a.Project, false) }); err != nil {
+		rest := TrustReach{Project: a.Project, Awaited: true}
+		if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error { return j.o.EnqueueTrustReach(ctx, tx, rest) }); err != nil {
 			return err
 		}
 		result["continued"] = true
@@ -419,8 +434,6 @@ func (j *Job) trustBatches(ctx context.Context, sc *scopes, deadline time.Time, 
 			return holdEpoch(ctx, tx, j.o.Store, sc.epoch)
 		})
 		switch {
-		case errors.Is(err, errReadAgain):
-			continue
 		case errors.Is(err, errEpochMoved):
 			return judged, true, nil // the rest goes to a run that builds its scopes from the anchors of now
 		case err != nil:

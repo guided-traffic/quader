@@ -75,19 +75,17 @@ func (q *Queries) CopyItemProperties(ctx context.Context, arg CopyItemProperties
 
 const copyRecheckMismatch = `-- name: CopyRecheckMismatch :execrows
 WITH held AS (
-     SELECT s.id, s.due, s.state
+     SELECT s.id, s.object_sha256, s.due, s.state, s.reason
        FROM signatures s
-      WHERE (s.due OR s.state IN ('valid', 'no_key')
-             OR (s.state = 'invalid' AND s.reason = 'signature_mismatch'
-                 AND EXISTS (SELECT 1 FROM signature_objects o WHERE o.sha256 = s.object_sha256 AND o.scheme = 'sigstore-bundle')))
-        AND s.id IN (SELECT a.signature_id FROM signature_attachments a
+      WHERE s.id IN (SELECT a.signature_id FROM signature_attachments a
                       WHERE a.repo_id = $1::bigint AND a.item_id = ANY($2::bigint[]))
         AND NOT EXISTS (SELECT 1 FROM signature_attachments x WHERE x.signature_id = s.id AND x.repo_id = $3::bigint)
       ORDER BY s.id
         FOR NO KEY UPDATE OF s)
 UPDATE signatures u SET due = true, priority = 3, attempts = 0, not_before = now()
   FROM held
- WHERE u.id = held.id AND NOT held.due AND held.state = 'invalid'
+ WHERE u.id = held.id AND NOT held.due AND held.state = 'invalid' AND held.reason = 'signature_mismatch'
+   AND EXISTS (SELECT 1 FROM signature_objects o WHERE o.sha256 = held.object_sha256 AND o.scheme = 'sigstore-bundle')
 `
 
 type CopyRecheckMismatchParams struct {
@@ -98,9 +96,9 @@ type CopyRecheckMismatchParams struct {
 
 // Before a copy attaches its sources' signatures in the target: those of the scheme sigstore-bundle that a named key refuted and that the
 // target holds no attachment of yet, due again at discovery's priority, as SignatureRecheckMismatchAttached does for a detector's batch
-// (signatures.md R-SIG-012, Q-SIG-95520). Beside them it holds, in id order, every one a job may judge meanwhile (due, valid, no_key) and
-// leaves it as it is: a verdict or a trust row written meanwhile is judged here once it has committed, and one written later waits for the
-// copy and reads its attachments.
+// (signatures.md R-SIG-012, Q-SIG-95520). Beside them it holds, in id order, every other one the target holds none of, whatever its state,
+// and leaves it as it is: a verdict or a trust row written meanwhile is judged here once it has committed, and one written later, also of a
+// signature made due while the copy is open, waits for the copy and reads its attachments.
 func (q *Queries) CopyRecheckMismatch(ctx context.Context, arg CopyRecheckMismatchParams) (int64, error) {
 	result, err := q.db.Exec(ctx, copyRecheckMismatch, arg.SourceRepoID, arg.SourceItems, arg.TargetRepoID)
 	if err != nil {
