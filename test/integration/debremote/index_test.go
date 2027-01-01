@@ -234,6 +234,7 @@ func TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed(t *testing.T) {
 		if a := e.get(c.repo, deb); a.Status != http.StatusOK || sum(a.Body) != digest {
 			t.Errorf("%s: package of the flat repository = %d", c.repo, a.Status)
 		}
+		e.at(t).flatName(c.repo, "quader-flat")
 		if l := grepLines(e.r.Metrics(t), "quader_deb_unverified_fills_total{"); strings.Contains(l, "/"+c.repo+`"`) {
 			t.Errorf("%s: a by-hash or package file was stored unverified: %s", c.repo, l)
 		}

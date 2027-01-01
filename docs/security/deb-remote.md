@@ -175,17 +175,20 @@ An upstream that serves a crafted index therefore holds neither a transaction no
 A first upload of a name to a local repository that is a member of a virtual repository with a remote member asks the remote whether it
 serves the name in the scope of the virtual repository: the suites, components and architectures its settings name, which are those a build merges of the remote
 ([Q-DEB-76400](../spec/formats/debian.md#q-deb-76400--a-remote-member-is-merged-into-the-suites-of-the-settings-alone)). The answer is read from
-the parsed rows; a suite with no stored usable release, or with an index of the scope that was never parsed, or not since the last
-invalidation, makes it undetermined, and the
-caller without `manage` gets 503 `shadow_check_unavailable` while the remote's job fetches and parses what is missing
+the parsed rows and from the package files the remote holds, which a virtual repository lists after the upstream dropped the package
+([Q-DEB-105270](../spec/formats/debian.md#q-deb-105270--a-remote-serves-the-names-of-the-package-files-it-holds-whatever-its-indexes-list)). A build that
+keeps listing such a file records the suite and component for it, so the name counts there from that build on. A
+suite with no stored usable release, or with an index of the scope that was never parsed, or not since the last invalidation, makes it
+undetermined, and the caller without `manage` gets 503 `shadow_check_unavailable` while the remote's job fetches and parses what is missing
 ([H-743](#h-743--the-shadowing-check-answers-undetermined-until-a-worker-has-fetched-and-parsed)). A suite the upstream answers 404 or 410
 for is recorded `absent` (for the remote's not-found period, a minute at least, and until its credential or headers change) and settles the check without a parse. While the lists of a renewed release are
 not parsed yet, the names parsed before decide
 ([Q-REPO-192010](../spec/repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)). A change
-that adds a suite, a component or an architecture to those settings asks for the names the local members hold in the new scope; one a parsed
-row lists in the scope before, whatever the row's age, is not listed again
+that adds a suite, a component or an architecture to those settings asks for the names the local members hold in the new scope; one the
+remote served in the scope before, by a parsed row of any age or by a file it holds with a suite recorded, is not listed again
 ([Q-REPO-205360](../spec/repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)). Integration test:
-`TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesIt`.
+`TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesIt`; the held files, in `debvirtual`:
+`TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTheUpstreamDroppedIt`.
 
 ## What this does not cover
 

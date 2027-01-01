@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -115,14 +117,7 @@ func (s virtualStore) HeldLive(ctx context.Context, memberID int64, files []rows
 	if len(files) == 0 {
 		return out, nil
 	}
-	paths, sums := make([]string, 0, len(files)), make([][]byte, 0, len(files))
-	for _, f := range files {
-		b, err := hex.DecodeString(f.SHA256)
-		if err != nil {
-			b = nil // no file has it: the answer is false
-		}
-		paths, sums = append(paths, f.Path), append(sums, b)
-	}
+	paths, sums := heldArgs(files)
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
 		ords, err := qs.DebVirtualHeldLive(ctx, q.DebVirtualHeldLiveParams{Paths: paths, Sha256s: sums, RepoID: memberID})
 		for _, o := range ords {
@@ -133,6 +128,37 @@ func (s virtualStore) HeldLive(ctx context.Context, memberID int64, files []rows
 		return err
 	})
 	return out, err
+}
+
+// heldArgs are the paths and the digests of held files as the queries take them, one of each per file.
+func heldArgs(files []rows.HeldFile) (paths []string, sums [][]byte) {
+	paths, sums = make([]string, 0, len(files)), make([][]byte, 0, len(files))
+	for _, f := range files {
+		b, err := hex.DecodeString(f.SHA256)
+		if err != nil {
+			b = nil // no file has it
+		}
+		paths, sums = append(paths, f.Path), append(sums, b)
+	}
+	return paths, sums
+}
+
+// RecordHeld implements the port. It shares the lock of the member's coordinates, as a fill does, so that no parse writes the same records
+// at the same time.
+func (s virtualStore) RecordHeld(ctx context.Context, memberID int64, suite, component string, files []rows.HeldFile) error {
+	for part := range slices.Chunk(files, recordedPage) {
+		paths, sums := heldArgs(part)
+		if err := s.readTx(ctx, nil, func(tx meta.Tx, qs *q.Queries) error {
+			if err := cluster.LockRepositoryKey(ctx, tx, cluster.LockDebCoordinates, memberID, false); err != nil {
+				return err
+			}
+			_, err := qs.DebRecordHeldCoordinates(ctx, q.DebRecordHeldCoordinatesParams{RepoID: memberID, Paths: paths, Sha256s: sums, Suite: suite, Component: component})
+			return err
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // RecordedCandidates reads a page of the package files a remote member holds that an index of the suite and component listed when the

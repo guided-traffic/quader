@@ -19,13 +19,15 @@ var (
 // the name (R-DEB-023, Q-DEB-37, Q-REPO-270). The scope is read from the virtual repository's settings: the suites, components and
 // architectures it serves; the members a virtual repository merges are served in no other.
 //
-// The answer is served when a parsed row of an index in the scope lists the name. It is not known while a suite of the scope is neither
-// settled by a stored release whose indexes of the scope are all parsed nor recorded absent (Q-DEB-41); the check then asks the
-// remote to fetch and parse what is missing through the background path, so a retry decides, and the caller gets
+// The answer is served when a parsed row of an index in the scope lists the name, or when the remote holds a package file of it there,
+// which a virtual repository lists after the upstream dropped the package (R-DEB-025, Q-DEB-105270). Else it is not known while a suite of
+// the scope is neither settled by a stored release whose indexes of the scope are all parsed nor recorded absent (Q-DEB-41); the check then
+// asks the remote to fetch and parse what is missing through the background path, so a retry decides, and the caller gets
 // shadow_check_unavailable until then, unless each index that keeps the scope open was parsed before (NameAnswer.Former): those names
-// answer until the parse of the renewed release ended. An offline remote serves only what it stores (R-REPO-048 step 3, Q-DEB-300): a scope of which it
-// stores no unparsed index is known, and only a stored index waits for its parse, which needs no upstream. A question of stored rows alone
-// asks for no fetch and no parse (formats.NameQuery.StoredOnly).
+// answer until the parse of the renewed release ended. An offline remote serves only what it stores (R-REPO-048 step 3, Q-DEB-300): a scope
+// of which it stores no unparsed index is known, and only a stored index waits for its parse, which needs no upstream. A question of stored
+// rows alone asks for no fetch and no parse (formats.NameQuery.StoredOnly); it asks what a virtual repository lists already, so a held file
+// of which no suite is recorded does not count there.
 func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (formats.NameAnswer, error) {
 	var none formats.NameAnswer
 	st, err := storeOf(h.FormatData(ID))
@@ -36,6 +38,9 @@ func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.N
 	a, err := st.ServesName(ctx, scope)
 	if err != nil || a.Served {
 		return formats.NameAnswer{Served: a.Served, Known: a.Served}, err
+	}
+	if held, err := st.HoldsName(ctx, scope); err != nil || held {
+		return formats.NameAnswer{Served: held, Known: held}, err
 	}
 	out := formats.NameAnswer{Known: a.Known}
 	if !q.Offline {
@@ -84,5 +89,6 @@ func nameScope(q formats.NameQuery) rows.NameScope {
 	via := SettingsOf(q.ViaSettings)
 	return rows.NameScope{
 		RepoID: q.Remote.ID, Name: q.Name, Suites: via.Suites, Components: via.Components, Architectures: via.Architectures,
+		RecordedOnly: q.StoredOnly,
 	}
 }

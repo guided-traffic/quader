@@ -48,9 +48,12 @@ type RemoteStore interface {
 	// scope lists the name; not known while a suite of the scope is neither settled by a stored release with parsed indexes nor
 	// recorded absent.
 	ServesName(ctx context.Context, q rows.NameScope) (rows.NameAnswer, error)
-	// ServesStoredName answers the check of an offline remote whose scope ServesName leaves unknown, from what the remote stores (Q-DEB-300,
-	// Q-DEB-301): served when it holds a live package file of the name in the scope; known is false while an index of the scope is being
-	// parsed or is stored without rows.
+	// HoldsName reports whether the remote holds a live package file of the name that it recorded for a suite and component of the scope, or
+	// for none (Q-DEB-301): a virtual repository lists such a file whatever the upstream lists now (R-DEB-025).
+	HoldsName(ctx context.Context, q rows.NameScope) (bool, error)
+	// ServesStoredName answers the check of an offline remote whose scope ServesName leaves unknown, from the indexes the remote stores
+	// (Q-DEB-300): known is false while an index of the scope is being parsed or is stored without rows; served when one parsed meanwhile
+	// lists the name.
 	ServesStoredName(ctx context.Context, q rows.NameScope) (served, known bool, err error)
 	// EnqueueParse enqueues deb-remote-parse for an index path of a release directory in the transaction tx (coalesced per
 	// repository, directory and index path, Q-DEB-36).

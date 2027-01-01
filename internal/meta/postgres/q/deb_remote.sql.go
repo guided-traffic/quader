@@ -917,29 +917,31 @@ SELECT EXISTS (
     JOIN package_versions v ON v.package_id = p.id AND v.trashed_at IS NULL
     JOIN items i ON i.version_id = v.id AND i.trashed_at IS NULL AND i.kind = 'file'
    WHERE p.repo_id = $1::bigint AND p.name = $2::text
-     AND (NOT EXISTS (SELECT 1 FROM deb_remote_coordinates c WHERE c.item_id = i.id)
+     AND (NOT $3::boolean AND NOT EXISTS (SELECT 1 FROM deb_remote_coordinates c WHERE c.item_id = i.id)
           OR EXISTS (SELECT 1 FROM deb_remote_coordinates c
-                      WHERE c.item_id = i.id AND c.suite = ANY($3::text[]) AND c.component = ANY($4::text[])))
+                      WHERE c.item_id = i.id AND c.suite = ANY($4::text[]) AND c.component = ANY($5::text[])))
      AND NOT EXISTS (SELECT 1 FROM deb_binaries b
-                      WHERE b.item_id = i.id AND b.architecture <> 'all' AND b.architecture <> ALL($5::text[]))
+                      WHERE b.item_id = i.id AND b.architecture <> 'all' AND b.architecture <> ALL($6::text[]))
 )::boolean
 `
 
 type DebRemoteHoldsNameParams struct {
 	RepoID        int64
 	Name          string
+	RecordedOnly  bool
 	Suites        []string
 	Components    []string
 	Architectures []string
 }
 
-// Whether a remote holds a live file of a package in a scope (Q-DEB-301): one whose recorded suite and component the scope serves, or of
-// which none is recorded, and whose described architecture the scope serves, or that is not described yet. A virtual repository lists such
-// a file without an index (R-DEB-025).
+// Whether a remote holds a live file of a package in a scope (Q-DEB-301): one whose recorded suite and component the scope serves, or,
+// unless recorded_only, of which none is recorded, and whose described architecture the scope serves, or that is not described yet. A
+// virtual repository lists such a file whatever the upstream's index lists now (R-DEB-025), one without a record in no suite.
 func (q *Queries) DebRemoteHoldsName(ctx context.Context, arg DebRemoteHoldsNameParams) (bool, error) {
 	row := q.db.QueryRow(ctx, debRemoteHoldsName,
 		arg.RepoID,
 		arg.Name,
+		arg.RecordedOnly,
 		arg.Suites,
 		arg.Components,
 		arg.Architectures,

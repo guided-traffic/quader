@@ -19,13 +19,21 @@ import (
 type namesPort struct {
 	restStore
 	answer  rows.NameAnswer
+	held    bool
 	ensured int
 	renewed []string
 	scope   rows.NameScope
+
+	recordedOnly bool
 }
 
 func (p *namesPort) ServesName(context.Context, rows.NameScope) (rows.NameAnswer, error) {
 	return p.answer, nil
+}
+
+func (p *namesPort) HoldsName(_ context.Context, sc rows.NameScope) (bool, error) {
+	p.recordedOnly = sc.RecordedOnly
+	return p.held, nil
 }
 
 func (p *namesPort) ServesStoredName(context.Context, rows.NameScope) (served, known bool, err error) {
@@ -73,6 +81,24 @@ func TestR_DEB_023_AnAnswerNamesItsReleasesAndTheIndexesParsedBefore(t *testing.
 	if err := (remoteAdapter{}).RenewNames(t.Context(), h, q, docs); err != nil || !slices.Equal(p.renewed, []string{"dists/stable", "dists/testing"}) ||
 		!slices.Equal(p.scope.Suites, []string{"stable", "testing"}) {
 		t.Errorf("the renewal of %v in the suites %v, %v; want both directories", p.renewed, p.scope.Suites, err)
+	}
+}
+
+// TestR_DEB_023_ANameTheRemoteHoldsAFileOfIsServed: a name no index of the scope lists is served while the remote holds a package file of
+// it, as a virtual repository lists it (R-DEB-025): of a scope that is settled and of one that is not, online and offline, and for a
+// question of stored rows alone, which counts the files with a recorded suite only; no parse is queued for it. Microseconds, no data.
+func TestR_DEB_023_ANameTheRemoteHoldsAFileOfIsServed(t *testing.T) {
+	for _, known := range []bool{true, false} {
+		for _, offline := range []bool{false, true} {
+			for _, storedOnly := range []bool{false, true} {
+				p := &namesPort{held: true, answer: rows.NameAnswer{Known: known, Releases: []string{"dists/stable/InRelease"}}}
+				h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Remote, Data: p})
+				a, err := remoteAdapter{}.ServesName(t.Context(), h, formats.NameQuery{Remote: h.Ref(), Name: "mine", Offline: offline, StoredOnly: storedOnly})
+				if err != nil || !a.Served || !a.Known || p.ensured != 0 || p.recordedOnly != storedOnly {
+					t.Errorf("settled %v, offline %v, stored rows alone %v: %+v, %v, %d parses queued, recorded files alone %v; want served and none", known, offline, storedOnly, a, err, p.ensured, p.recordedOnly)
+				}
+			}
+		}
 	}
 }
 

@@ -148,6 +148,47 @@ func (q *Queries) DebRecordCheck(ctx context.Context, arg DebRecordCheckParams) 
 	return err
 }
 
+const debRecordHeldCoordinates = `-- name: DebRecordHeldCoordinates :execrows
+WITH held AS (
+  SELECT i.id, i.repo_id FROM items i
+   WHERE i.repo_id = $3::bigint AND i.trashed_at IS NULL AND i.kind = 'file' AND i.path = ANY($4::text[])
+     AND EXISTS (SELECT 1 FROM unnest($4::text[]) WITH ORDINALITY AS h(path, ord)
+                  WHERE h.path = i.path AND i.blob_sha256 = ($5::bytea[])[h.ord])
+     AND NOT EXISTS (SELECT 1 FROM deb_remote_coordinates c
+                      WHERE c.item_id = i.id AND c.suite = $1::text AND c.component = $2::text)
+   ORDER BY i.id
+     FOR KEY SHARE OF i
+)
+INSERT INTO deb_remote_coordinates (item_id, repo_id, suite, component)
+SELECT id, repo_id, $1::text, $2::text FROM held
+ON CONFLICT DO NOTHING
+`
+
+type DebRecordHeldCoordinatesParams struct {
+	Suite     string
+	Component string
+	RepoID    int64
+	Paths     []string
+	Sha256s   [][]byte
+}
+
+// The suite and component a virtual repository keeps listing files of a remote member in, recorded for the files as the index that listed
+// them first would have been (R-DEB-025, Q-DEB-105270): a file the member cached while only another suite listed it counts there too for
+// the check of names. The rows of items are held to the commit, in one order, so that no file goes meanwhile.
+func (q *Queries) DebRecordHeldCoordinates(ctx context.Context, arg DebRecordHeldCoordinatesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, debRecordHeldCoordinates,
+		arg.Suite,
+		arg.Component,
+		arg.RepoID,
+		arg.Paths,
+		arg.Sha256s,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const debVirtualCacheState = `-- name: DebVirtualCacheState :one
 SELECT count(*)::bigint AS files, COALESCE(max(i.id), 0)::bigint AS last_id
   FROM items i

@@ -10,10 +10,10 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The shadowing check of an offline remote (formats/debian.md R-DEB-023, Q-DEB-300, Q-DEB-301): it serves what it stores, so a scope that
-// ServesName leaves unknown is settled by what is stored of it.
+// The shadowing check of what a remote stores (formats/debian.md R-DEB-023). HoldsName is asked of every remote whose rows do not list the
+// name (Q-DEB-301, Q-DEB-105270): a virtual repository lists a held file whatever the upstream's index lists now (R-DEB-025). An offline
+// remote serves what it stores, so a scope that ServesName leaves unknown is settled by the indexes stored of it (Q-DEB-300):
 //
-//	a live package file of the name in the scope      ─▶ served (a virtual repository lists it without an index, R-DEB-025)
 //	a generation of an index of the scope is pending  ─▶ unknown: the parse goes on
 //	a stored index of the scope without rows          ─▶ unknown: its parse needs no upstream
 //	neither                                           ─▶ not served: no index the remote stores could list the name
@@ -30,19 +30,22 @@ func (c indexCopies) add(dir, file string, sha ...[32]byte) {
 	}
 }
 
+// HoldsName implements the port.
+func (s remoteStore) HoldsName(ctx context.Context, sc rows.NameScope) (held bool, err error) {
+	err = s.g().read(ctx, nil, func(qs *q.Queries) (err error) {
+		held, err = qs.DebRemoteHoldsName(ctx, q.DebRemoteHoldsNameParams{
+			RepoID: sc.RepoID, Name: sc.Name, Suites: sc.Suites, Components: sc.Components, Architectures: sc.Architectures,
+			RecordedOnly: sc.RecordedOnly,
+		})
+		return err
+	})
+	return held, err
+}
+
 // ServesStoredName implements the port.
 func (s remoteStore) ServesStoredName(ctx context.Context, sc rows.NameScope) (served, known bool, err error) {
 	if sc, err = s.withRemote(ctx, sc); err != nil {
 		return false, false, err
-	}
-	err = s.g().read(ctx, nil, func(qs *q.Queries) (err error) {
-		served, err = qs.DebRemoteHoldsName(ctx, q.DebRemoteHoldsNameParams{
-			RepoID: sc.RepoID, Name: sc.Name, Suites: sc.Suites, Components: sc.Components, Architectures: sc.Architectures,
-		})
-		return err
-	})
-	if err != nil || served {
-		return served, err == nil, err
 	}
 	dirs := scopeDirs(sc)
 	st, err := s.settled(ctx, sc, dirs)

@@ -1481,7 +1481,10 @@ CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, su
 - **The shadowing check in the scope of the virtual repository** (Q-DEB-37, Q-REPO-270). For each pair of a virtual repository V
   and its remote member R in the exposure set of R-REPO-048, the check asks R's `NameServer` whether R serves the name **in V's
   scope**: the suites, components and architectures V's settings name, which is what a build merges of R (R-DEB-025). R serves the name when a parsed row of an index in that
-  scope lists it. It does not serve it only when **every suite** of V's scope is settled for R and none lists it: a suite is
+  scope lists it, or when R holds a package file of the name that it recorded for a suite and component of the scope, or for none: a
+  virtual repository lists such a file after the upstream dropped the package (R-DEB-025,
+  [Q-DEB-105270](#q-deb-105270--a-remote-serves-the-names-of-the-package-files-it-holds-whatever-its-indexes-list)).
+  It does not serve it only when **every suite** of V's scope is settled for R and none lists it: a suite is
   settled when R has a stored release for it, of the address R has now (Q-REPO-85600), whose indexes of the scope are all
   parsed, or when R has recorded that its upstream at that address does not have the suite (a row with `document = 'absent'`
   in `deb_remote_releases`, written in PostgreSQL when the upstream
@@ -1495,11 +1498,10 @@ CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, su
   publish queues the renewal (R-REPO-048). A name that exists only in a suite V's settings do not name, or in a component or
   architecture V does not serve, is not served through V and does not block the upload.
 - **A further suite, component or architecture** in V's settings asks about the names V's local members hold: one R serves in the new scope
-  and no parsed row lists in the scope before ([Q-REPO-205360](../repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)).
+  and did not serve in the scope before, by its rows and the files it holds ([Q-REPO-205360](../repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)).
 - **The same check of an offline remote** (R-REPO-048 step 3). It serves what it stores and asks no upstream, so V's settings say what the
   scope is and the stored files say what is known of it
-  ([Q-DEB-300](#q-deb-300--an-offline-remotes-scope-is-settled-by-the-indexes-it-stores),
-  [Q-DEB-301](#q-deb-301--an-offline-remote-serves-the-names-of-the-package-files-it-holds)):
+  ([Q-DEB-300](#q-deb-300--an-offline-remotes-scope-is-settled-by-the-indexes-it-stores)):
 
   | In V's scope the remote stores | Answer |
   |---|---|
@@ -1641,8 +1643,9 @@ Priority: **P2** · Covers: PKG-DEB-023
   members' paragraphs, the build reads its previous generation's index of the same suite, component and architecture and lists again,
   unchanged, every paragraph of a remote member that no member lists now and whose file the member still holds (a live item at the
   path with the paragraph's `SHA256`), when its member's rules, patterns and claims still admit it. The paragraph is the upstream's, so
-  its digests are the ones the cached file was verified against (R-DEB-022). The record of the generation (`deb_suites.inputs`) names
-  the files it holds; a file that leaves the cache changes the inputs, and the next build drops its paragraph.
+  its digests are the ones the cached file was verified against (R-DEB-022). The build records the suite and component for the file, so
+  the check of names counts it there, whichever suite listed the file when it was cached (R-DEB-023). The record of the
+  generation (`deb_suites.inputs`) names the files it holds; a file that leaves the cache changes the inputs, and the next build drops its paragraph.
 - **What a remote member holds that this repository never listed** (Q-DEB-13). A virtual repository created, or a member added, after
   the upstream dropped a package has no generation that listed it. A remote records, for each package file it caches, the suites and
   components its parsed indexes list the file in with the digest it was stored with (`deb_remote_coordinates`): the fill writes the
@@ -5736,6 +5739,34 @@ remote would be "not served" for a name its clients install.
 | (b) The rows alone decide | One source | A name the virtual repository serves could be shadowed |
 
 **Choice:** (a). **Applied:** the query `DebRemoteHoldsName`.
+
+*Amended on 2027-01-01 by [Q-DEB-105270](#q-deb-105270--a-remote-serves-the-names-of-the-package-files-it-holds-whatever-its-indexes-list):*
+the rule holds for every remote and every scope.
+
+### Q-DEB-105270 · A remote serves the names of the package files it holds, whatever its indexes list
+
+Status: **Decided by the development agent** on 2027-01-01 (SRF-DEBHELDNAMECHECK-1) — selected from the options below; it stands
+until the owner objects. **Built.** R-DEB-023, R-DEB-025.
+
+Context: a virtual repository lists what a remote member holds also after the upstream dropped the package (R-DEB-025). The check of names
+answers for the same virtual repository, so it goes by the same files.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A name no row of the scope lists is looked up among the files the remote holds, for every remote (chosen) | The check counts what the virtual repository lists; apk, Conda, CRAN and Helm count the same | One read more for a name the rows do not list |
+| (b) The rows alone decide where the scope is settled | No further read | The list and the check disagree about a package the upstream dropped |
+
+**Choice:** (a). A file counts by the suite, component and architecture recorded for it, one of which nothing is recorded in every scope
+(Q-DEB-301). The look asks no upstream and queues no job, so a question of stored rows alone makes it too; it asks what a virtual repository
+lists already, so there a file without a record does not count. A build that keeps listing a file records its suite and component
+(`deb_remote_coordinates`), since the file can have been cached while only another suite listed it; its name counts there from that build
+on. **Applied:** `ServesName` of
+[remote_names.go](../../../internal/formats/deb/remote_names.go), `HoldsName` of
+[remote_names.go](../../../internal/formatdata/deb/remote_names.go), `mergeHeld` of
+[virtual_held.go](../../../internal/formatdata/deb/virtual_held.go), `RecordHeld` of
+[virtual_store.go](../../../internal/formatdata/deb/virtual_store.go). Tests: `TestR_DEB_023_ANameTheRemoteHoldsAFileOfIsServed` (unit), a
+subtest of `TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTheUpstreamDroppedIt` (integration, `debvirtual`),
+`TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed` (integration, `debremote`).
 
 ### Q-REPO-630 · Ubuntu's presets' test asks the release document of the LTS release
 

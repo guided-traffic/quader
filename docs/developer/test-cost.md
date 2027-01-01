@@ -15546,3 +15546,15 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | The renders' layout check | a badge longer than its field's column of values: one case | 0.1 s | two short documents | the web checks as much |
 
 With 25 formats the same: the states are Debian's, the check reads a list that is drawn already.
+
+## 1045. What a check of names that counts a remote's held files adds (SRF-DEBHELDNAMECHECK-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/deb` | `TestR_DEB_023_ANameTheRemoteHoldsAFileOfIsServed`: 8 cases | under 0.01 s | names | none measurable |
+| Integration, `debvirtual` | one subtest of `TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTheUpstreamDroppedIt`: three first uploads, and one more file read before | 0.2 s | four packages of 1 KB | the area's shard as much |
+| Integration, `debremote` | `TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed` asks for the name of both flat files, twice each | under 0.1 s | none of its own | none measurable |
+
+With 25 formats the same: the scope and the files are Debian's.

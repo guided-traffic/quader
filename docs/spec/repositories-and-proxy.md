@@ -2338,9 +2338,9 @@ sequenceDiagram
   ([Q-REPO-8390](#q-repo-8390--a-virtual-repository-that-is-switched-on-is-asked-about-as-one-created-with-its-members)).
 - A virtual repository that serves more of its remote members asks about every held name in the scope after the change. A name a
   remote member serves there is not listed where a parsed row lists it in the scope before the change too: the local name stood in
-  front of it there already. The scope before is read from the rows Quader has, whatever their age and whatever invalidation covers
-  them, as every answer "served" is, without a request and without a job; a suite or path of it that was never read keeps the name
-  listed. A change that adds nothing to a list (one entry less, another order, a default written out, a label, a compression) asks
+  front of it there already. The scope before is read from the rows Quader has (for Debian also from the files the
+  remote holds), whatever their age and whatever invalidation covers them, as every answer "served" is, without a request and without a
+  job; a suite or path of it that was never read keeps the name listed. A change that adds nothing to a list (one entry less, another order, a default written out, a label, a compression) asks
   nothing, and a virtual repository that lists the changed one keeps its own scope and asks nothing for it
   ([Q-REPO-205360](#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)).
 - A write of claims looks at the virtual repositories that list the repository and, where the lost claim was `global`, at every

@@ -477,7 +477,7 @@ func (m *suiteMerge) index(ctx context.Context, comp, arch string, main, cached 
 		}
 	}
 	if _, ok := m.current[base+".gz"]; ok {
-		if err := errors.Join(m.mergeHeld(ctx, "dists/"+m.suite+"/"+base+".gz", w, seen, variant), m.err); err != nil {
+		if err := errors.Join(m.mergeHeld(ctx, comp, arch, w, seen, variant), m.err); err != nil {
 			return err
 		}
 	}

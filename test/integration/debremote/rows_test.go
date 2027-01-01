@@ -437,6 +437,22 @@ func (e *denv) askedSuite(st debformat.Store) {
 	}
 }
 
+// flatName asks the check for the name of a file a remote holds of a flat directory, which no suite is recorded for: it counts for a new name
+// in every scope, and a question of stored rows alone, what a virtual repository listed before a change, does not count it, as no virtual
+// repository lists it (R-REPO-048, Q-DEB-105270, Q-REPO-205360). Milliseconds, no data of its own.
+func (e *denv) flatName(repo, name string) {
+	e.t.Helper()
+	for _, storedOnly := range []bool{false, true} {
+		got := e.st.NameAnswer(e.r, formats.NameQuery{
+			Remote: formats.RepoRef{ID: e.repoID(repo), Class: formats.Remote, Format: debformat.ID}, Name: name, StoredOnly: storedOnly,
+			ViaSettings: json.RawMessage(`{"suites":["stable"],"components":["main"],"architectures":["amd64"]}`),
+		})
+		if (got == testenv.NameServed) == storedOnly {
+			e.t.Errorf("%s: %s, asked of stored rows alone %v: %s", repo, name, storedOnly, got)
+		}
+	}
+}
+
 // movedNames asks the check of a remote whose suite stable is parsed and whose suite testing is absent at its upstream (Q-DEB-41,
 // Q-DEB-45090). A record of another address, or of none, settles neither suite, by statement. After a change of the address the check knows
 // nothing until the new upstream answered; that one serves a Release and no InRelease, and the InRelease of the address before does not

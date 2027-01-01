@@ -75,6 +75,24 @@ SELECT h.ord::bigint AS ord
                   AND i.blob_sha256 = (sqlc.arg(sha256s)::bytea[])[h.ord])
  ORDER BY h.ord;
 
+-- name: DebRecordHeldCoordinates :execrows
+-- The suite and component a virtual repository keeps listing files of a remote member in, recorded for the files as the index that listed
+-- them first would have been (R-DEB-025, Q-DEB-105270): a file the member cached while only another suite listed it counts there too for
+-- the check of names. The rows of items are held to the commit, in one order, so that no file goes meanwhile.
+WITH held AS (
+  SELECT i.id, i.repo_id FROM items i
+   WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.trashed_at IS NULL AND i.kind = 'file' AND i.path = ANY(sqlc.arg(paths)::text[])
+     AND EXISTS (SELECT 1 FROM unnest(sqlc.arg(paths)::text[]) WITH ORDINALITY AS h(path, ord)
+                  WHERE h.path = i.path AND i.blob_sha256 = (sqlc.arg(sha256s)::bytea[])[h.ord])
+     AND NOT EXISTS (SELECT 1 FROM deb_remote_coordinates c
+                      WHERE c.item_id = i.id AND c.suite = sqlc.arg(suite)::text AND c.component = sqlc.arg(component)::text)
+   ORDER BY i.id
+     FOR KEY SHARE OF i
+)
+INSERT INTO deb_remote_coordinates (item_id, repo_id, suite, component)
+SELECT id, repo_id, sqlc.arg(suite)::text, sqlc.arg(component)::text FROM held
+ON CONFLICT DO NOTHING;
+
 -- name: DebVirtualRecordedCandidates :many
 -- The package files a remote member holds that an index of the suite and component listed when the member cached them (R-DEB-025,
 -- Q-DEB-13): the live files with their described row, of the architectures given, after the cursor in item order. The rows are small;

@@ -23,6 +23,9 @@ type VirtualStore interface {
 	// HeldLive answers, for each file of a remote member that a virtual repository keeps listing after the member's upstream index
 	// dropped it, whether the member still holds it: a live file at its path with its SHA-256 (R-DEB-025, Q-REPO-494).
 	HeldLive(ctx context.Context, memberID int64, files []rows.HeldFile) ([]bool, error)
+	// RecordHeld records the suite and component a virtual repository keeps listing those files in, so that the check of names counts them
+	// there whichever suite listed them when the member cached them (Q-DEB-105270).
+	RecordHeld(ctx context.Context, memberID int64, suite, component string, files []rows.HeldFile) error
 	// RecordedCandidates reads, after the item id after and at most limit, the package files a remote member holds that an index of the
 	// suite and component listed when the member cached them, of the architectures given (R-DEB-025, Q-DEB-13).
 	RecordedCandidates(ctx context.Context, memberID int64, suite, component string, architectures []string, after int64, limit int) ([]rows.RecordedCandidate, error)

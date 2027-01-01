@@ -19,10 +19,12 @@ import (
 // build carries it from generation to generation, and the record of each generation names the files it holds, so that a file that
 // leaves the cache changes the inputs and the next build drops its paragraph (stillHeld).
 
-// mergeHeld writes, after the members' current paragraphs of one index, the paragraphs of the previous generation's index at path
+// mergeHeld writes, after the members' current paragraphs of one index, the paragraphs of the previous generation's index
 // (dists/<suite>/<component>/binary-<arch>/Packages.gz) that a remote member of this build still holds and no member lists now, and adds
-// the files it kept to m.held, by the member's full name. A paragraph names its member by the tag of its path members/<member tag>/. v, the cached-only index of the same merge or nil, takes them too (Q-DEB-148).
-func (m *suiteMerge) mergeHeld(ctx context.Context, path string, w index.ParagraphSink, seen *index.Seen, v *index.Variant) error {
+// the files it kept to m.held, by the member's full name. The member records the suite and component for them, by which the check of names
+// counts them (Q-DEB-105270). A paragraph names its member by the tag of its path members/<member tag>/. v, the cached-only index of the
+// same merge or nil, takes them too (Q-DEB-148).
+func (m *suiteMerge) mergeHeld(ctx context.Context, comp, arch string, w index.ParagraphSink, seen *index.Seen, v *index.Variant) error {
 	remotes := map[string]VirtualMember{}
 	for _, p := range m.parts {
 		if p.local == nil {
@@ -32,6 +34,7 @@ func (m *suiteMerge) mergeHeld(ctx context.Context, path string, w index.Paragra
 	if len(remotes) == 0 || m.x.Local == nil {
 		return nil
 	}
+	path := "dists/" + m.suite + "/" + comp + "/binary-" + arch + "/Packages.gz"
 	rc, found, err := m.x.Local.Open(ctx, m.vr.Ref, path)
 	if err != nil || !found {
 		return err
@@ -72,6 +75,9 @@ func (m *suiteMerge) mergeHeld(ctx context.Context, path string, w index.Paragra
 	}
 	for tag, fs := range got {
 		name := remotes[tag].Name
+		if err := m.x.Store.RecordHeld(ctx, remotes[tag].ID, m.suite, comp, fs); err != nil {
+			return err
+		}
 		m.held[name] = append(m.held[name], fs...)
 	}
 	return nil

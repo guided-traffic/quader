@@ -417,16 +417,16 @@ SELECT i.parent_path::text AS place, i.blob_sha256 AS sha256 FROM items i
    AND i.parent_path = ANY(sqlc.arg(folders)::text[]);
 
 -- name: DebRemoteHoldsName :one
--- Whether a remote holds a live file of a package in a scope (Q-DEB-301): one whose recorded suite and component the scope serves, or of
--- which none is recorded, and whose described architecture the scope serves, or that is not described yet. A virtual repository lists such
--- a file without an index (R-DEB-025).
+-- Whether a remote holds a live file of a package in a scope (Q-DEB-301): one whose recorded suite and component the scope serves, or,
+-- unless recorded_only, of which none is recorded, and whose described architecture the scope serves, or that is not described yet. A
+-- virtual repository lists such a file whatever the upstream's index lists now (R-DEB-025), one without a record in no suite.
 SELECT EXISTS (
   SELECT 1
     FROM packages p
     JOIN package_versions v ON v.package_id = p.id AND v.trashed_at IS NULL
     JOIN items i ON i.version_id = v.id AND i.trashed_at IS NULL AND i.kind = 'file'
    WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text
-     AND (NOT EXISTS (SELECT 1 FROM deb_remote_coordinates c WHERE c.item_id = i.id)
+     AND (NOT sqlc.arg(recorded_only)::boolean AND NOT EXISTS (SELECT 1 FROM deb_remote_coordinates c WHERE c.item_id = i.id)
           OR EXISTS (SELECT 1 FROM deb_remote_coordinates c
                       WHERE c.item_id = i.id AND c.suite = ANY(sqlc.arg(suites)::text[]) AND c.component = ANY(sqlc.arg(components)::text[])))
      AND NOT EXISTS (SELECT 1 FROM deb_binaries b

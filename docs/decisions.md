@@ -21225,10 +21225,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-189 questions on [spec/formats/debian.md](spec/formats/debian.md).
+190 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 189 questions</summary>
+<summary>Q-DEB: 190 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21421,6 +21421,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-76760](spec/formats/debian.md#q-deb-76760--the-gate-of-an-offline-remotes-package-file-waits-for-no-parse) | The gate of an offline remote's package file waits for no parse | Decided by the development agent on 2027-01-01 (SRF-DEBOFFLINEPARSE-1) | (a) The gate asks for no parse while the remote is offline, decided as the remote engine decides it | — |
 | [Q-DEB-90140](spec/formats/debian.md#q-deb-90140--a-build-reads-its-repository-and-the-claims-as-they-are-stored-when-it-runs) | A build reads its repository and the claims as they are stored when it runs | Decided by the development agent on 2027-01-01 | (a), one function for every format whose build routes names. | — |
 | [Q-DEB-91000](spec/formats/debian.md#q-deb-91000--switching-acceptexpiredreleases-off-leaves-the-mark-to-the-stored-releases-within-their-date) | Switching `acceptExpiredReleases` off leaves the mark to the stored releases within their date | Decided by the development agent on 2027-01-01 (SRF-DEBEXPIREDOFF-1) | (a) The job judges the date of each stored release first and withdraws the mark of those past it | — |
+| [Q-DEB-105270](spec/formats/debian.md#q-deb-105270--a-remote-serves-the-names-of-the-package-files-it-holds-whatever-its-indexes-list) | A remote serves the names of the package files it holds, whatever its indexes list | Decided by the development agent on 2027-01-01 (SRF-DEBHELDNAMECHECK-1) | (a) A name no row of the scope lists is looked up among the files the remote holds, for every remote | — |
 
 </details>
 

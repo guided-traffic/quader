@@ -45,9 +45,10 @@ const (
 	// Q-REPO-624). Taken by LockRepositories only.
 	LockRepository int32 = 5
 	// LockDebCoordinates orders the coordinates of a Debian repository. In a remote, the record of the suites and components its cached
-	// files are listed in (R-DEB-025): a fill that records a file shares it, the parse of an index that writes the same records takes it
-	// exclusively. In a local one, the creation of a suite: a write that created one takes it exclusively before its commit and counts
-	// the suites (R-DEB-009). Second key = the repository's id. Taken by LockRepositoryKey only.
+	// files are listed in (R-DEB-025): a fill that records a file shares it, and so does a virtual repository's build that keeps listing
+	// one; the parse of an index that writes the same records takes it exclusively. In a local one, the creation of a suite: a write
+	// that created one takes it exclusively before its commit and counts the suites (R-DEB-009). Second key = the repository's id.
+	// Taken by LockRepositoryKey only.
 	LockDebCoordinates int32 = 6
 	// LockDebRemoteDirectory serialises the writers of one release directory of a Debian remote: the fill of its release documents,
 	// their re-verification and the parse or the drop of an index the release lists (R-DEB-020, R-DEB-023). Second key = the id of the

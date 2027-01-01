@@ -15,7 +15,8 @@ import (
 // R-DEB-025, Q-REPO-494: a virtual repository keeps listing a package file its remote member cached after the member's upstream dropped
 // the package: the next generation of its signed index carries the upstream's paragraph unchanged, the Release and by-hash name the new
 // index, and the file is served from the cache without asking the upstream. A dropped package the member did not cache leaves the index,
-// and the held paragraph leaves it once the cache loses the file. Data: the stub's archive, a few kilobytes; three builds.
+// and the held paragraph leaves it once the cache loses the file. The names of both files the member holds are refused to a first upload,
+// whichever suite listed the file when it was cached. Data: the stub's archive, a few kilobytes; three builds.
 func TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTheUpstreamDroppedIt(t *testing.T) {
 	e := newEnv(t, options{remoteTTL: 1, mergeTTL: 1})
 	testenv.WaitFor(t, "the virtual index to list quader-hello and quader-tools", hung, func() bool {
@@ -31,7 +32,8 @@ func TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTh
 	if a := e.get(rNoDeploy, before.Value("Filename"), e.alice); a.Status != 200 {
 		t.Fatalf("the first read of %s, which caches it: %d %s", before.Value("Filename"), a.Status, a.Body)
 	}
-	for _, name := range []string{"quader-hello", "quader-tools"} {
+	e.cachedInAnotherSuite("quader-hello-doc")
+	for _, name := range []string{"quader-hello", "quader-hello-doc", "quader-tools"} {
 		if _, err := e.stub.DropPackage(debstub.SuiteStable, name); err != nil {
 			t.Fatal(err)
 		}
@@ -56,6 +58,27 @@ func TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTh
 			t.Errorf("by-hash of the new Packages.gz: %d", a.Status)
 		}
 	})
+	t.Run("R-DEB-023 a first upload of the held name to a local member is refused", func(t *testing.T) {
+		e := e.at(t)
+		var last testenv.Answer
+		testenv.WaitFor(t, "the shadowing check to answer", hung, func() bool {
+			last = e.upload(rLocal, e.alice, "quader-hello", "9.9-1", "stable")
+			return codeOf(last) != "shadow_check_unavailable"
+		})
+		if last.Status != 403 || codeOf(last) != "shadows_remote_package" {
+			t.Errorf("an upload of a name the remote member holds and its upstream dropped = %d %s", last.Status, last.Body)
+		}
+		// A file of a name that was recorded for another suite alone counts where the virtual repository keeps listing it (Q-DEB-105270).
+		if _, ok := find(e.packages(rNoDeploy, "stable", e.admin), "quader-hello-doc", ""); !ok {
+			t.Error("quader-hello-doc, which the remote member holds, left the virtual index when the upstream dropped it")
+		}
+		if a := e.upload(rLocal, e.alice, "quader-hello-doc", "9.9-1", "stable"); a.Status != 403 || codeOf(a) != "shadows_remote_package" {
+			t.Errorf("an upload of a name the virtual repository lists and another suite is recorded for = %d %s", a.Status, a.Body)
+		}
+		if a := e.upload(rLocal, e.alice, "quader-tools", "9.9-1", "stable"); a.Status != 201 {
+			t.Errorf("an upload of a name the upstream dropped and the remote member never held = %d %s", a.Status, a.Body)
+		}
+	})
 	t.Run("the held file is served from the cache", func(t *testing.T) {
 		e := e.at(t)
 		e.stub.Reset()
@@ -78,6 +101,21 @@ func TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTh
 			_, found := find(e.packages(rNoDeploy, "stable", e.admin), "quader-hello", "1.0-1")
 			return !found
 		})
+	})
+}
+
+// cachedInAnotherSuite caches the file of a package of stable and leaves the record of a file that only the codename's suite listed then.
+func (e *venv) cachedInAnotherSuite(name string) {
+	e.t.Helper()
+	p, _ := find(e.packages(rNoDeploy, "stable", e.admin), name, "")
+	if a := e.get(rNoDeploy, p.Value("Filename"), e.alice); a.Status != 200 {
+		e.t.Fatalf("the first read of %s: %d %s", p.Value("Filename"), a.Status, a.Body)
+	}
+	testenv.WaitFor(e.t, "the record of "+name, hung, func() bool {
+		return e.st.Number(`WITH moved AS (UPDATE deb_remote_coordinates c SET suite = $1
+			  FROM items i JOIN repositories r ON r.id = i.repo_id
+			 WHERE i.id = c.item_id AND r.key = $2 AND i.path = $3 AND c.suite = 'stable' RETURNING 1)
+			SELECT count(*) FROM moved`, debstub.CodenameStable, rRemote, strings.TrimPrefix(p.Value("Filename"), e.below(rRemote))) == 1
 	})
 }
 

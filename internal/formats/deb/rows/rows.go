@@ -423,6 +423,8 @@ type NameScope struct {
 	Suites        []string
 	Components    []string
 	Architectures []string
+	// RecordedOnly leaves out the held files of which no suite is recorded: a virtual repository lists them in none (Q-DEB-105270).
+	RecordedOnly bool
 	// KeysSet says that the remote has deb.upstreamKeys: only a verified release settles a suite.
 	KeysSet bool
 	// Upstream is the address the remote has now: only a release or an 'absent' record of it settles a suite.
