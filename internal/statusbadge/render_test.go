@@ -14,10 +14,8 @@ import (
 	"testing"
 )
 
-// approved are the states of the sheet the owner approved on 2026-12-01 (badge-b-gen.mjs), by the sheet's names. "v-na-outline" is the
-// white N/A crest he chose ("NA weiß") with the sheet's sample words of a state the installation tells only who signs in; the sheet's
-// "v-na-token" (the token's grey crest) was not chosen and is not drawn. "s-blocked" and "s-expired" came later (signatures.md
-// Q-SIG-8370): the picture of "s-untrusted" with the reason's words.
+// approved are the states of the sheet, by the sheet's names: every look the owner approved on 2027-01-01 (Q-VULN-14900), drawn once by
+// the script of his sheet and once by this package. "v-na-queued" has the words of a state the installation tells only who signs in.
 var approved = map[string]State{
 	"v-s":            Vulnerabilities(Grade{Letter: "S", State: "checked"}),
 	"v-a":            Vulnerabilities(Grade{Letter: "A", Open: Counts{Low: 4}, State: "checked"}),
@@ -26,7 +24,7 @@ var approved = map[string]State{
 	"v-d":            Vulnerabilities(Grade{Letter: "D", Open: Counts{Critical: 2}, State: "checked"}),
 	"v-e":            Vulnerabilities(Grade{Letter: "E", Open: Counts{Critical: 13}, State: "checked"}),
 	"v-eol":          Vulnerabilities(Grade{Letter: "C", EndOfLife: EndOfLifeOS, State: "checked"}),
-	"v-na-outline":   {Check: CheckVulnerabilities, Grade: "N/A", Words: "N/A · Queued"},
+	"v-na-queued":    {Check: CheckVulnerabilities, Grade: "N/A", Words: "N/A · Queued"},
 	"v-notfound":     NotFound(CheckVulnerabilities),
 	"m-checked":      MalwareScan(Malware{State: "clean", Files: 1, Age: AgeCurrent}),
 	"m-overdue":      MalwareScan(Malware{State: "clean", Files: 1, Age: AgeOverdue}),
@@ -44,9 +42,8 @@ var approved = map[string]State{
 	"s-none":         Signature("", ""),
 }
 
-// TestR_VULN_055_ThePicturesAreTheApprovedSheets: every state the owner approved renders the approved sheet's bytes exactly (the
-// drawing ported from its script to Go: the outlines placed with opentype.js's arithmetic, the numbers written as it wrote them).
-// Microseconds per picture, the sheet's 23 pictures of about 1 to 2.5 KB.
+// TestR_VULN_055_ThePicturesAreTheApprovedSheets: every state renders the approved sheet's bytes exactly, so a changed measure, colour
+// or word is a changed sheet, which the owner approves. Microseconds per picture, the sheet's 23 pictures of about 2 KB.
 func TestR_VULN_055_ThePicturesAreTheApprovedSheets(t *testing.T) {
 	raw, err := os.ReadFile("testdata/approved-sheet.json")
 	if err != nil {
@@ -89,6 +86,7 @@ func everyState() []State {
 		{Letter: "B", Open: Counts{Medium: 1}},
 		{Letter: "C", Open: Counts{High: 1145}},
 		{Letter: "C", EndOfLife: EndOfLifeOS},
+		{Letter: "C", EndOfLife: EndOfLifeRuntime},
 		{Letter: "D", Open: Counts{Critical: 5}},
 		{Letter: "E", Open: Counts{Critical: 99999}},
 	} {
@@ -98,7 +96,7 @@ func everyState() []State {
 		out = append(out, Vulnerabilities(Grade{Letter: "N/A", State: st}))
 	}
 	for _, r := range looks.Malware {
-		out = append(out, State{Check: CheckMalware, Glyph: r.Glyph, Tone: r.Tone, Words: r.Words})
+		out = append(out, State{Check: CheckMalware, Tone: r.Tone, Words: r.Words})
 	}
 	for _, r := range looks.Signature {
 		out = append(out, Signature(r.State, ""))
@@ -107,10 +105,16 @@ func everyState() []State {
 }
 
 // TestR_VULN_055_EveryPictureIsAnInertImageOfItsWords: every state's SVG parses as XML, is an image named by its words (role, aria-label,
-// title), holds only the elements of the drawing (no script, no foreign object, no reference outside itself, no event attribute), and
+// title), holds only the elements of the drawing (no script, no foreign object, no reference outside itself, no event attribute, one
+// filter that blurs and loads nothing), and
 // its JSON is the badge service's document of the same words. A word that is no number, digit or word of the table never reaches it.
 func TestR_VULN_055_EveryPictureIsAnInertImageOfItsWords(t *testing.T) {
-	allowed := map[string]bool{"svg": true, "title": true, "path": true, "rect": true, "g": true, "text": true, "defs": true, "linearGradient": true, "stop": true}
+	allowed := map[string]bool{
+		"svg": true, "title": true, "rect": true, "g": true, "text": true, "linearGradient": true, "stop": true, "clipPath": true, "filter": true,
+		"feGaussianBlur": true,
+	}
+	// The references of the drawing, each to an element of the picture itself: the clip, the gradient and the shadow's blur.
+	inside := map[string]string{"url(#r)": "clip-path", "url(#s)": "fill", "url(#b)": "filter"}
 	for _, s := range everyState() {
 		p := Render(s)
 		d := xml.NewDecoder(bytes.NewReader(p.SVG))
@@ -132,7 +136,7 @@ func TestR_VULN_055_EveryPictureIsAnInertImageOfItsWords(t *testing.T) {
 			for _, a := range se.Attr {
 				v := a.Value
 				if strings.HasPrefix(strings.ToLower(a.Name.Local), "on") || a.Name.Local == "href" || strings.Contains(v, "://") && a.Name.Local != "xmlns" ||
-					strings.Contains(v, "url(") && v != "url(#f)" && v != "url(#r)" {
+					strings.Contains(v, "url(") && inside[v] != a.Name.Local {
 					t.Errorf("%q: the attribute %s=%q", s.Words, a.Name.Local, v)
 				}
 			}
@@ -165,87 +169,82 @@ func TestR_VULN_055_TheBytesOfAStateAreTheSameForEveryPackage(t *testing.T) {
 	}
 }
 
-// TestR_VULN_055_NoGreenOutsideAPositiveStatus: green (the grades S, A, B and the tone ok) stands only on a positive status: a grade
-// that is good by Q-UI-370's exception, a clean check that is not overdue, a verified signature (Q-UI-96, Q-UI-1511).
-func TestR_VULN_055_NoGreenOutsideAPositiveStatus(t *testing.T) {
-	positive := map[string]bool{"Checked": true, "Verified · public": true, "Verified · internal": true}
-	for _, s := range everyState() {
-		green := s.Tone == ToneOK || s.Grade == "S" || s.Grade == "A" || s.Grade == "B"
-		ok := positive[s.Words] && s.Tone == ToneOK || s.Grade == "S" || s.Grade == "A" || s.Grade == "B"
-		if green && !ok {
-			t.Errorf("%q is green", s.Words)
+// fieldRe reads the two fields of a picture: the label's width, the state's place, width and colour.
+var fieldRe = regexp.MustCompile(`<rect width="([\d.]+)" height="20" fill="#555"/><rect x="([\d.]+)" width="([\d.]+)" height="20" fill="(#[0-9a-f]{6})"/>`)
+
+// TestR_VULN_055_EveryStatesColour: the field of every state has the colour the owner approved, and the endpoint document names the same
+// one, for N/A and "not found" too. Green (the grades S, A, B and the tone ok) stands only on a positive status: a grade that is good by
+// Q-UI-370's exception, a clean check that is not overdue, a verified signature (Q-UI-96, Q-UI-1511).
+func TestR_VULN_055_EveryStatesColour(t *testing.T) {
+	const good, b, warn, d, bad, neutral = "#22863a", "#5a8a00", "#a87400", "#c8561c", "#c9372c", "#6e7781"
+	grades := map[string]string{"S": good, "A": good, "B": b, "C": warn, "D": d, "E": bad, "N/A": neutral}
+	rows := map[Check]map[string]string{
+		CheckMalware: {
+			"checked-current": good, "checked-older": good, "checked-due": good, "checked-overdue": warn, "checked": neutral, "malware": bad,
+			"not-checkable": warn, "unchecked": neutral, "released": neutral,
+		},
+		CheckSignature: {
+			"verified_public": good, "verified_internal": good, "untrusted": neutral, "untrusted-signer_blocked": neutral, "untrusted-expired": neutral,
+			"invalid": bad, "none": neutral,
+		},
+	}
+	check := func(name string, s State, want string) {
+		t.Helper()
+		p := Render(s)
+		f := fieldRe.FindSubmatch(p.SVG)
+		if f == nil || string(f[4]) != want {
+			t.Errorf("%s: the field is not %s: %s", name, want, p.SVG)
 		}
+		if doc := `"color":"` + want[1:] + `"`; !bytes.Contains(p.JSON, []byte(doc)) {
+			t.Errorf("%s: the document has no %s: %s", name, doc, p.JSON)
+		}
+	}
+	for g, want := range grades {
+		check(g, Vulnerabilities(Grade{Letter: g, State: "checked"}), want)
+	}
+	for c, table := range map[Check][]lookRow{CheckMalware: looks.Malware, CheckSignature: looks.Signature} {
+		if len(table) != len(rows[c]) {
+			t.Errorf("%s has %d states, the test names %d", c, len(table), len(rows[c]))
+		}
+		for _, r := range table {
+			check(r.State, State{Check: c, Tone: r.Tone, Words: r.Words}, rows[c][r.State])
+		}
+	}
+	for _, c := range Checks() {
+		check("not found", NotFound(c), neutral)
 	}
 }
 
-// TestR_VULN_055_TheTextFitsItsBox: every text's textLength is its Verdana width, and the light field ends 7 px after the message: the
-// box is as wide as its words, whatever font the viewer has.
+// TestR_VULN_055_TheTextFitsItsBox: every text and its two shadows have the text's Verdana width as their textLength and stand centred in
+// their box, 5 px from the edges of the field: the field is as wide as its words, whatever font the viewer has.
 func TestR_VULN_055_TheTextFitsItsBox(t *testing.T) {
-	re := regexp.MustCompile(`<text x="([\d.]+)" y="14" fill="#[0-9a-f]{6}" textLength="([\d.]+)">([^<]*)</text>`)
-	wre := regexp.MustCompile(`^<svg xmlns="http://www.w3.org/2000/svg" width="([\d.]+)"`)
+	re := regexp.MustCompile(`<text x="(\d+)" textLength="(\d+)" y="1[45]0" [^>]*>([^<]*)</text>`)
+	number := func(b []byte) float64 {
+		v, err := strconv.ParseFloat(string(b), 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
 	for _, s := range everyState() {
-		svg := string(Render(s).SVG)
-		texts := re.FindAllStringSubmatch(svg, -1)
-		if len(texts) != 2 {
-			t.Fatalf("%q has %d texts", s.Words, len(texts))
+		svg := Render(s).SVG
+		f, texts := fieldRe.FindSubmatch(svg), re.FindAllSubmatch(svg, -1)
+		if f == nil || len(texts) != 6 {
+			t.Fatalf("%q has %d texts: %s", s.Words, len(texts), svg)
 		}
-		x, _ := strconv.ParseFloat(texts[1][1], 64)
-		tl, _ := strconv.ParseFloat(texts[1][2], 64)
-		w, _ := strconv.ParseFloat(wre.FindStringSubmatch(svg)[1], 64)
-		if math.Abs(x+tl+7-w) > 0.15 || tl <= 0 {
-			t.Errorf("%q: the message ends at %.1f in a picture %.1f wide", s.Words, x+tl, w)
+		label, left, right := number(f[1]), number(f[2]), number(f[3])
+		if label != left || !bytes.HasPrefix(svg, []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="`+num(r1(left+right))+`" height="20"`)) {
+			t.Errorf("%q: the fields of %v and %v do not fill the picture: %s", s.Words, label, right, svg)
 		}
-	}
-}
-
-// TestR_VULN_055_EverySymbolIsAsTallAsTheCrest: every glyph a state draws is as tall as the crest's visible box (92 % of 16 px, 14.72 px)
-// within a tenth of a pixel and centred on the crest's centre, measured on the outline's bounding box; the crest's box is read from its
-// path (y 4 to 96 of 100).
-func TestR_VULN_055_EverySymbolIsAsTallAsTheCrest(t *testing.T) {
-	ys := numbersOf(drawing.Crest.Path, 1)
-	top, bottom := slicesMin(ys), slicesMax(ys)
-	if (bottom-top)/100 != crestBox.h || (top+bottom)/200 != crestBox.cy {
-		t.Fatalf("the crest's path spans y %v to %v, the box says %v and %v", top, bottom, crestBox.h, crestBox.cy)
-	}
-	want := symbolSize * crestBox.h
-	for name := range drawing.Glyphs {
-		var b strings.Builder
-		writeGlyph(&b, name, 0, 0, symbolSize, "#000000")
-		d := regexp.MustCompile(`d="([^"]+)"`).FindStringSubmatch(b.String())[1]
-		gy := numbersOf(d, 1)
-		lo, hi := slicesMin(gy), slicesMax(gy)
-		if math.Abs(hi-lo-want) > 0.1 || math.Abs((lo+hi)/2-symbolSize*crestBox.cy) > 0.1 {
-			t.Errorf("%s spans y %.2f to %.2f (%.2f high), the crest %.2f high centred at %.2f", name, lo, hi, hi-lo, want, symbolSize*crestBox.cy)
+		for i, text := range texts {
+			words, from, to := s.Check.Label(), float64(labelX), left-textRoom
+			if i >= 3 {
+				words, from, to = s.Words, left+textRoom, left+right-textRoom
+			}
+			x, tl := number(text[1])/textScale, number(text[2])/textScale
+			if string(text[3]) != words || math.Abs(tl-width(words)) > 0.001 || math.Abs(x-tl/2-from) > 0.06 || math.Abs(x+tl/2-to) > 0.06 {
+				t.Errorf("%q: the text %q spans %.2f to %.2f, its box %.2f to %.2f", s.Words, text[3], x-tl/2, x+tl/2, from, to)
+			}
 		}
 	}
-}
-
-// numbersOf reads a path's coordinates, every second one from the first (0: x, 1: y). The control points of a curve are counted: they
-// lie inside the hull of an outline's extremes for these glyphs, so the box is the outline's within the rounding.
-func numbersOf(d string, which int) []float64 {
-	var out []float64
-	for _, seg := range regexp.MustCompile(`[MLQCZ][^MLQCZ]*`).FindAllString(d, -1) {
-		nums := regexp.MustCompile(`-?[\d.]+`).FindAllString(seg[1:], -1)
-		for i := which; i < len(nums); i += 2 {
-			v, _ := strconv.ParseFloat(nums[i], 64)
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
-func slicesMin(v []float64) float64 {
-	m := math.Inf(1)
-	for _, x := range v {
-		m = math.Min(m, x)
-	}
-	return m
-}
-
-func slicesMax(v []float64) float64 {
-	m := math.Inf(-1)
-	for _, x := range v {
-		m = math.Max(m, x)
-	}
-	return m
 }

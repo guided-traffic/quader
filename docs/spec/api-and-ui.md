@@ -3470,8 +3470,8 @@ main installation:
   version, 4,096 for a package or a path) is not looked up or kept.
 - One picture per state, the wall on both doors ([Q-API-486](#q-api-486--one-picture-per-state-the-wall-on-both-doors)).
 - A replica whose state is stale (R-BAS-111) shows no green it cannot vouch for
-  ([Q-API-487](#q-api-487--a-stale-bastion-withholds-the-green-it-cannot-vouch-for)): a clean check of a green class reads **Checked** with
-  the plain shield, a grade S, A or B **N/A · Not checked**; a grade C to E, an overdue check, malware and a verified signature stay.
+  ([Q-API-487](#q-api-487--a-stale-bastion-withholds-the-green-it-cannot-vouch-for)): a clean check of a green class reads **Checked** on
+  grey, a grade S, A or B **N/A · Not checked**; a grade C to E, an overdue check, malware and a verified signature stay.
 - **Cost.** A replica keeps each address's states until the catalogue's next round (`confirmedAt`, every poll interval), at most 4,096
   addresses, and each state's picture, at most 1,024; a full map is emptied. A request reads nothing; an address's first request in a
   round reads one document of the store for a newest version, three for a pinned one, and the round's first badge the catalogue's state.
@@ -3498,8 +3498,7 @@ picture wrapped in a link to the package's page (the version's where the page's 
   destinations (the read the commands' **From** shares) are read once, when the panel opens. This installation's base URL is the one of
   the endpoint the page is read from, the same the mark was decided on: only the default endpoint serves the web interface (Q-EP-13).
   The alternative text is English (`Vulnerabilities of <name>`), as the picture's words are.
-- **One size of symbol:** each picture stands at its drawn height of 20 px; the panel shows no crest, mark or badge of the screens beside
-  them, and no component of the screens changes.
+- **As drawn:** each picture stands at its height of 20 px; the panel shows no crest, mark or badge of the screens beside them.
 
 Acceptance criteria:
 
@@ -36457,7 +36456,10 @@ Status: **Decided by the development agent** on 2026-12-01 (the status badges' p
 
 ### Q-API-486 · One picture per state, the wall on both doors
 
-Status: **Decided by the development agent** on 2026-12-01 (the status badges' package 2); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-01 (the status badges' package 2); it stands until the owner objects. The owner
+replaced the picture's look on 2027-01-01
+([Q-VULN-14900](vulnerability-scanning.md#q-vuln-14900--a-status-badge-has-the-usual-shape-of-a-badge-in-darker-colours)); the new one
+is the same at both doors, with the wall.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -36476,7 +36478,9 @@ Status: **Decided by the development agent** on 2026-12-01 (the status badges' p
 | (b) The last state as it was | Nothing withheld | Plain | A green no one vouches for |
 | (c) **not found** while stale | Nothing shown | Says nothing wrong | Also hides findings the reader should see |
 
-**Choice:** (a). **Applied in the spec:** R-API-087.
+**Choice:** (a). Since the look of 2027-01-01
+([Q-VULN-14900](vulnerability-scanning.md#q-vuln-14900--a-status-badge-has-the-usual-shape-of-a-badge-in-darker-colours)) the withheld
+**Checked** stands on grey instead of beside the plain shield. **Applied in the spec:** R-API-087.
 
 ### Q-API-488 · A snippet names the distributing Bastion's host, else this installation's
 
@@ -40830,8 +40834,8 @@ phrases stay in the accessible name and the details. Decided by the development 
 is a person's release of bytes for download whatever their verdict (R-MAL-025), and the form keeps the subject first as the other states
 of the mark do; the details say who released it and what was found. The N/A states take "Vulnerability scan" or "Vulnerabilities" as
 their subject in the same form; the card of a version's tab, whose heading names the subject, keeps the bare word (`checkWord`). A status
-badge keeps its short words beside its label **Malware scan**, which names the subject: its pictures are the sheet the owner approved on
-2026-12-01 (R-MAL-043), and whether they follow is his to say.
+badge keeps its short words beside its label **Malware scan**, which names the subject: they are the words of the sheets the owner approved
+on 2026-12-01 and 2027-01-01 (R-MAL-043), and whether they follow is his to say.
 
 **The form (a).** `TableColumn.pair` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts): `split` on **Vulnerabilities** and
 **Malware scan**, `joined` on **Security** after them (`securityColumns` of

@@ -21,7 +21,6 @@ const GENERATOR_PACKAGES = [
   'opentype.js',
   'prettier',
   '@fontsource/inter',
-  'material-icons',
 ];
 
 const lock = JSON.parse(readFileSync(join(web, 'package-lock.json'), 'utf8')).packages;

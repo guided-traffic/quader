@@ -32,10 +32,11 @@ Where several such repositories hold the package, choose one under **Repository*
 | Malware scan | **Checked**, **Checked · recheck overdue**, **Malware**, **Not checkable**, **Unchecked** or **Released**: the badge's label names the subject, so its words are shorter than a list's ("No malware", "Malware found") |
 | Signature | **Verified · public**, **Verified · internal**, **Signed · signer not trusted**, **Signed · signer blocked**, **Signed · expired**, **Invalid signature** or **No signature** |
 
+- The colour of the right half follows the state: green is good, amber and orange ask for attention, red is bad, grey says neither.
 - A badge of a package follows its newest version; a badge of a version stays with that version.
 - A package that is not public, or no longer exists, reads **not found**.
 - Where an installation has several addresses that show different versions, a badge says what a visitor of its own address sees.
 - Another site may show a badge up to five minutes old, and **not found** up to a minute.
 - A signature's end date shows in a badge within about an hour after it has passed.
 - A Bastion that has not reached the installation for longer than its limit shows no green: a grade S, A or B reads **N/A · Not checked**,
-  and a clean scan reads **Checked** without its age.
+  and a clean scan reads **Checked** on grey.

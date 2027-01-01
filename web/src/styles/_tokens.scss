@@ -233,9 +233,8 @@
   // one. The positive badge is green like --quader-status-ok and means the same. It is a pill (--quader-pill-radius,
   // --quader-pill-outline); Cold's outline is one step deeper than the fill in the badge's own scale, and the neutral one is every
   // other pill's (--quader-pill-border).
-  // The ground of a status badge's preview (R-API-087's panel): the picture's own label field is the dark scheme's panel colour and
-  // would vanish on it, so in the dark scheme the preview stands on a light strip; in the light scheme nothing is drawn (the owner,
-  // 2026-12-01).
+  // The ground of a status badge's preview (R-API-087's panel): in the dark scheme the preview stands on a light strip, in the light
+  // scheme nothing is drawn (the owner, 2026-12-01, when the picture's label field had the panel's colour; it is grey since 2027-01-01).
   --quader-status-badge-ground: light-dark(transparent, #ffffff);
   --quader-badge-neutral-border: light-dark(#bfbfc3, #89888d);
   --quader-pill-border: var(--quader-badge-neutral-border);

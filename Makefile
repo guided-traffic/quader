@@ -444,7 +444,7 @@ generate: ## Run every go:generate directive (sqlc and oapi-codegen first, then 
 	  else echo "generate: web/node_modules is not installed, so the web's generated files are not written: run make web-ci, then make generate"; fi
 
 .PHONY: web-generate
-web-generate: ## The web workspace's generators: the API's TypeScript types, the brand files, the status badges' outlines, the README banners' SVGs (after web-ci; web/scripts/generate.mjs)
+web-generate: ## The web workspace's generators: the API's TypeScript types, the brand files, the status badges' mark, the README banners' SVGs (after web-ci; web/scripts/generate.mjs)
 	cd web && node scripts/generate.mjs
 
 .PHONY: web-generate-check

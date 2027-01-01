@@ -20,7 +20,7 @@ func (c Check) Valid() bool {
 	return c == CheckVulnerabilities || c == CheckMalware || c == CheckSignature
 }
 
-// Tone is the colour of a state's symbol, the tone the web gives the state: green for a positive status only, never alone.
+// Tone is the tone the web gives a state, which decides the colour of its field: green for a positive status only, never alone.
 type Tone string
 
 // The tones.
@@ -31,16 +31,14 @@ const (
 	ToneText Tone = "text"
 )
 
-// State is what a badge says, and all it says: the check, the crest of a grade or the glyph of a state in its tone (or no symbol), and
-// the words. It names no image, tag or repository, so two packages in the same state have the same picture, byte for byte. It is
-// comparable: a picture is kept by its state.
+// State is what a badge says, and all it says: the check, the grade or the state's tone, and the words. It names no image, tag or
+// repository, so two packages in the same state have the same picture, byte for byte. It is comparable: a picture is kept by its state.
 type State struct {
 	Check Check
-	// Grade is the crest's letter of the vulnerabilities (S, A to E, N/A); empty for the other checks.
+	// Grade is the grade of the vulnerabilities (S, A to E, N/A); empty for the other checks.
 	Grade string
-	// Glyph is the icon font's glyph of the state and Tone its colour; empty for a state the product draws no symbol for.
-	Glyph string
-	Tone  Tone
+	// Tone is the state's tone; empty for a grade, which has a colour of its own, and for "not found".
+	Tone Tone
 	// Words are the message.
 	Words string
 }
@@ -49,7 +47,7 @@ type State struct {
 func (s State) Found() bool { return s.Words != looks.NotFound }
 
 // NotFound is the state of an address that names nothing an anonymous visitor may read: an unknown repository or package, one that is not
-// public, one an exposure rule hides, an endpoint that is closed to anonymous callers. Neutral, without a symbol, the same for all.
+// public, one an exposure rule hides, an endpoint that is closed to anonymous callers. Neutral, the same for all.
 func NotFound(c Check) State { return State{Check: c, Words: looks.NotFound} }
 
 // Counts are the open findings of a grade by severity (VulnerabilityGrade.open).
@@ -73,7 +71,7 @@ type Grade struct {
 	State     string
 }
 
-// Vulnerabilities is the badge of a grade: the crest of its letter and the words of grade-words.ts gradeText ("E · 13 Critical",
+// Vulnerabilities is the badge of a grade: its letter and the words of grade-words.ts gradeText ("E · 13 Critical",
 // "C · OS end of life", "C · runtime end of life", "S · no known vulnerabilities", and for N/A the word of its public state, "N/A · Not checked yet").
 func Vulnerabilities(g Grade) State {
 	return State{Check: CheckVulnerabilities, Grade: g.Letter, Words: g.Letter + " · " + basisText(g)}
@@ -140,9 +138,9 @@ type Malware struct {
 	Age      string
 }
 
-// MalwareScan is the badge of a malware member: the state, word, glyph and tone of malware-mark.ts malwareMarkLook. A unit that waits says
-// Unchecked with the hourglass whatever it waits for: the web's link_off and cloud_off say what the installation lacks, which a badge
-// does not tell a foreign page (Q-MAL-140).
+// MalwareScan is the badge of a malware member: the state and tone of malware-mark.ts malwareMarkLook in the badge's words. A unit that
+// waits says Unchecked whatever it waits for: the web says what the installation lacks, which a badge does not tell a foreign page
+// (Q-MAL-140).
 func MalwareScan(m Malware) State {
 	return lookOf(CheckMalware, looks.Malware, malwareKey(m))
 }
@@ -170,7 +168,7 @@ func malwareKey(m Malware) string {
 }
 
 // Signature is the badge of a version's signature state and, for untrusted, its reason (SignatureStatus.state and untrustedReason): the
-// badge words, glyph and tone of signature-words.ts signatureBadge, and No signature without a symbol where the product draws none.
+// badge words and tone of signature-words.ts signatureBadge, and No signature where the product draws no badge.
 func Signature(state, untrustedReason string) State {
 	return lookOf(CheckSignature, looks.Signature, signatureKey(state, untrustedReason))
 }
@@ -184,7 +182,7 @@ func signatureKey(state, untrustedReason string) string {
 	return state
 }
 
-// lookOf is the row of a state, the last row (no symbol) for a state the table does not name.
+// lookOf is the row of a state, the last row for a state the table does not name.
 func lookOf(c Check, rows []lookRow, state string) State {
 	row := rows[len(rows)-1]
 	for _, r := range rows {
@@ -196,7 +194,7 @@ func lookOf(c Check, rows []lookRow, state string) State {
 	if c == CheckMalware && row.State != state {
 		row = rowNamed(rows, "unchecked")
 	}
-	return State{Check: c, Glyph: row.Glyph, Tone: row.Tone, Words: row.Words}
+	return State{Check: c, Tone: row.Tone, Words: row.Words}
 }
 
 // rowNamed is the row of a state.

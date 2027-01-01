@@ -2217,25 +2217,25 @@ Priority: **P1** · Covers: quader-only
 
 The badge **Signature** of a public package's version or a generic file, at the address of [api-and-ui.md](api-and-ui.md) R-API-087, in
 the picture of [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-055: the state of the member `signatures` an anonymous caller
-reads (R-SIG-034), in the badge's words, glyph and tone of R-SIG-035, offered in every state
+reads (R-SIG-034), in the words of R-SIG-035's badge on the colour of its tone, offered in every state
 ([Q-SIG-423](#q-sig-423--the-signature-has-a-status-badge-in-every-state)).
 
-| State | Words | Glyph | Tone |
-|---|---|---|---|
-| `verified_public` | **Verified · public** | `gpp_good` | ok |
-| `verified_internal` | **Verified · internal** | `gpp_good` | ok |
-| `untrusted`, `signer_unknown` | **Signed · signer not trusted** | `shield` | text |
-| `untrusted`, `signer_blocked` | **Signed · signer blocked** | `shield` | text |
-| `untrusted`, `expired` | **Signed · expired** | `shield` | text |
-| `invalid` | **Invalid signature** | `gpp_bad` | bad |
-| `none`, `not_checked`, `check_failed`, `unsupported`, signatures off, Debian | **No signature** | none | text |
-| an address that names nothing public | **not found** | none | text |
+| State | Words | Tone |
+|---|---|---|
+| `verified_public` | **Verified · public** | ok |
+| `verified_internal` | **Verified · internal** | ok |
+| `untrusted`, `signer_unknown` | **Signed · signer not trusted** | text |
+| `untrusted`, `signer_blocked` | **Signed · signer blocked** | text |
+| `untrusted`, `expired` | **Signed · expired** | text |
+| `invalid` | **Invalid signature** | bad |
+| `none`, `not_checked`, `check_failed`, `unsupported`, signatures off, Debian | **No signature** | text |
+| an address that names nothing public | **not found** | text |
 
 A signature says who signed, not that the content is safe (H-1171); the badge says no more than the badge on the version's page.
 
 Acceptance criteria: the signature states of R-VULN-055's unit tests (the approved sheet's pictures, the words against the translation
-source); Vitest ([status-badge-looks.spec.ts](../../web/src/app/shared/status-badge-looks.spec.ts)): every row is `signatureBadge`'s words,
-icon and tone, and the states without a badge have none.
+source); Vitest ([status-badge-looks.spec.ts](../../web/src/app/shared/status-badge-looks.spec.ts)): every row is `signatureBadge`'s words
+and tone, and the states without a badge have none.
 
 Built (2026-12-01, the status badges' package 1): `Signature` ([internal/statusbadge](../../internal/statusbadge/state.go)).
 

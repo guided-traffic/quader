@@ -11,8 +11,7 @@ kept; the address answers every caller as the anonymous one; a request reads not
 ```mermaid
 flowchart LR
   subgraph web[web workspace]
-    fonts[Inter 700, material-icons] --> gen[status-badge-drawing.mjs]
-    src[grade-shield.ts, _tokens.scss, mark-geometry.ts] --> gen
+    src[mark-geometry.ts, _tokens.scss] --> gen[status-badge-drawing.mjs]
     spec[status-badge-looks.spec.ts] -. holds .-> looks
   end
   gen --> drawing[drawing.json]
@@ -30,11 +29,10 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [internal/statusbadge/state.go](../../internal/statusbadge/state.go) | The states: `Vulnerabilities(Grade)`, `MalwareScan(Malware)`, `Signature(state, untrustedReason)`, `NotFound(check)`; the grade's words as `gradeText` says them |
-| [internal/statusbadge/render.go](../../internal/statusbadge/render.go) | The picture of the approved sheet and the badge service's document; `Picture` with strong tags |
-| [internal/statusbadge/jsnum.go](../../internal/statusbadge/jsnum.go) | The numbers and path data as opentype.js writes them, so the bytes are the approved sheet's |
+| [internal/statusbadge/render.go](../../internal/statusbadge/render.go) | The picture of the approved sheet, its measures and the one source of its colours (`colourOf`), and the badge service's document; `Picture` with strong tags |
 | [internal/statusbadge/age.go](../../internal/statusbadge/age.go) | `AgeBySignatures`, the class by dates of a Bastion's pages, beside the renderer because a Bastion imports nothing of the main installation |
-| [internal/statusbadge/looks.json](../../internal/statusbadge/looks.json) | The labels, the grade's words, every malware and signature state's words, glyph and tone; edited by hand, held to the web by tests, but for the malware scan's words, which keep the approved sheet's short ones beside the label that names the subject (the web's mark names it itself, Q-UI-1708) |
-| [internal/statusbadge/drawing.json](../../internal/statusbadge/drawing.json) | Generated: the wall, the crest, its gradients and rim, the colours, the letters and the glyph outlines |
+| [internal/statusbadge/looks.json](../../internal/statusbadge/looks.json) | The labels, the grade's words, every malware and signature state's words and tone; edited by hand, held to the web by tests, but for the malware scan's words, which keep the approved sheet's short ones beside the label that names the subject (the web's mark names it itself, Q-UI-1708) |
+| [internal/statusbadge/drawing.json](../../internal/statusbadge/drawing.json) | Generated: the wall and its two colours |
 | [internal/statusbadge/verdana.json](../../internal/statusbadge/verdana.json) | Generated once with `--verdana <Verdana.ttf>`: the advance widths of the badge's characters |
 | [internal/statusbadge/store/store.go](../../internal/statusbadge/store/store.go) | The table `status_badge` (00170, 00354, 00364, 00391): one row per address and endpoint, its three pictures and the fingerprint of its states, keyed by the repository, the endpoint ([Q-API-20900](../spec/api-and-ui.md#q-api-20900--a-kept-badge-belongs-to-the-endpoint-it-was-asked-on)), the SHA-256 of the subject, which the statements compute, and the version ([Q-API-650](../spec/api-and-ui.md#q-api-650--a-badges-row-is-keyed-by-the-hash-of-its-subject)). Its rows go with their repository (the key cascades), and the purge of a retired repository of the project `upstream` deletes them with the content (00171, R-REPO-067) |
 | [internal/api/v1/status_badges_api.go](../../internal/api/v1/status_badges_api.go) | The address: the decision in memory, the cache, the kept refusals (by the address's hash, `refusalKey`), the row, the first request's live read (no row in read-only maintenance); the job's live read (`WithBadgeSink`); the version answer's member `badge`, the same decision for the anonymous caller (`addBadges`) |
@@ -48,29 +46,23 @@ flowchart LR
 ## The drawing and where it comes from
 
 `make generate` runs the generator after `go generate` when `web/node_modules` is installed, and `make generate-check` holds the output
-fresh (CI: the job `web`, [generated files](build-and-test.md#generated-files)). `TestR_VULN_055_EveryGlyphOfTheTableIsDrawn` also holds the
-drawing to the glyphs looks.json names and to the font versions `web/package-lock.json` pins, so a font that moved fails the unit tests.
+fresh (CI: the job `web`, [generated files](build-and-test.md#generated-files)).
 
 | Data | Source | Licence |
 |---|---|---|
-| The letters S, A to E and N/A | `@fontsource/inter` `inter-latin-700-normal.woff`, the static Inter of the UI's variable font | SIL Open Font License 1.1; its notice travels in the build's `3rdpartylicenses.txt` (Q-UI-144) |
-| The nine glyphs | `material-icons` `material-icons.woff`, by the ligature the UI writes (`verified_user`, …) | Apache-2.0; its licence travels in the same notices (`build-embed.mjs`) |
 | The words' widths | Verdana 11 px, from a font file outside the workspace (macOS ships it); no glyph of it is kept, only advance widths | widths are metrics, no font software |
-| The crest, gradients, rim, letter size and place | `grade-shield.ts` | the product's |
-| The colours | `_tokens.scss`: the mark's stones, the status tones, the grades | the product's |
-| The wall | `mark-geometry.ts`, generated by `brand-logo.mjs` | the product's |
+| The wall and its colours on a dark ground | `mark-geometry.ts`, generated by `brand-logo.mjs`; `_tokens.scss` | the product's |
+| The fields' colours | constants of [render.go](../../internal/statusbadge/render.go), the badge's own: a tone changed in the web changes no badge | the product's |
 
-"Signed · signer blocked" and "Signed · expired" came after the owner's sheet (Q-SIG-8370): its picture of "Signed · signer not trusted" with
-other words, added to the test's sheet from the renderer.
-
-The renderer places a glyph with opentype.js's arithmetic (`Glyph.getPath` then `toPathData(2)`), so the pictures are the owner's approved
-sheet byte for byte (`TestR_VULN_055_ThePicturesAreTheApprovedSheets`, testdata/approved-sheet.json). A changed word or glyph in the web
-fails `status-badge-looks.spec.ts` (Vitest) or `TestR_VULN_055_EveryWordIsTheApplications` (Go, against `web/src/locale/messages.xlf`)
-until looks.json follows.
+The pictures are the owner's approved sheet of 2027-01-01
+([Q-VULN-14900](../spec/vulnerability-scanning.md#q-vuln-14900--a-status-badge-has-the-usual-shape-of-a-badge-in-darker-colours)) byte for
+byte (`TestR_VULN_055_ThePicturesAreTheApprovedSheets`, testdata/approved-sheet.json); whoever changes a measure or a colour writes the
+sheet anew and shows it to him. A changed word or tone in the web fails `status-badge-looks.spec.ts` (Vitest) or
+`TestR_VULN_055_EveryWordIsTheApplications` (Go, against `web/src/locale/messages.xlf`) until looks.json follows.
 
 ## Adding a state or a check
 
-1. Add the state's row to looks.json with the web's word, glyph and tone; a new glyph needs `make generate` to draw it.
+1. Add the state's row to looks.json with the web's word and tone, and its colour to `TestR_VULN_055_EveryStatesColour`.
 2. Map the member to the row in [state.go](../../internal/statusbadge/state.go).
 3. Add the case to `status-badge-looks.spec.ts` and the word to `TestR_VULN_055_EveryWordIsTheApplications`.
 4. A new check also needs its label in looks.json, `Check.Valid`, the address's enum in `api/openapi.yaml` and the live read in
@@ -80,7 +72,7 @@ until looks.json follows.
 
 | Test | Tier | Time | Data |
 |---|---|---|---|
-| `internal/statusbadge` (the sheet, XML and words, widths, symbol height, words and glyphs against the web, the class by dates) | unit | under a second | the sheet's 23 pictures, the two case tables |
+| `internal/statusbadge` (the sheet, the colours, XML and words, widths, words against the web, the class by dates) | unit | under a second | the sheet's 23 pictures, the two case tables |
 | `internal/api/v1` `TestR_API_087_…` (refusals, headers, reads, names, formats, kept refusals and their bound, an address of 60 KiB, a padded query, maintenance, the version's member `badge`) | unit | about 0.1 s | the renderer's pictures |
 | `internal/bastion/gui` `TestR_API_087_…` (a Bastion's pictures from the catalogue, a pinned version and a file, refusals, stale, the class `gui`) | unit | milliseconds | the reader in memory, documents of a few hundred bytes |
 | `internal/auth` `TestR_AUTH_037_AnonymousAccess/R-API-087…`, `internal/app` `TestR_API_087_TheJobWritesOnlyWhatMoved`, `TestR_BAS_105_AFindingChangeStartsTheBuilder` | unit | milliseconds | none |

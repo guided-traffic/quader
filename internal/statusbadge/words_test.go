@@ -6,7 +6,6 @@ import (
 	"html"
 	"os"
 	"regexp"
-	"slices"
 	"testing"
 )
 
@@ -66,8 +65,7 @@ func sourceUnits(t *testing.T) map[string]string {
 }
 
 // TestR_VULN_055_EveryWordIsTheApplications: every word of the badge table is the application's own text of the same meaning, by its
-// unit in the translation source: a word changed in the web fails here until looks.json follows. The symbols and tones of the states
-// are held by status-badge-looks.spec.ts, which runs the web's own functions. Milliseconds, the translation source read once.
+// unit in the translation source: a word changed in the web fails here until looks.json follows. The tones of the states are held by status-badge-looks.spec.ts, which runs the web's own functions. Milliseconds, the translation source read once.
 func TestR_VULN_055_EveryWordIsTheApplications(t *testing.T) {
 	units := sourceUnits(t)
 	g := looks.Grade
@@ -101,9 +99,9 @@ func TestR_VULN_055_EveryWordIsTheApplications(t *testing.T) {
 			t.Errorf("the unit %s says %q, the badge %q", id, got, w)
 		}
 	}
-	// The malware scan's words are the short ones of the sheet the owner approved on 2026-12-01 beside the label "Malware scan", which
-	// names the subject: the web's mark names it itself since the owner's "Option A" of 2026-12-06 ("No malware", api-and-ui.md
-	// Q-UI-1708), and the badge keeps its approved pictures (TestR_VULN_055_ThePicturesAreTheApprovedSheets). The overdue class is the
+	// The malware scan's words are the short ones the owner approved beside the label "Malware scan", which names the subject: the web's
+	// mark names it itself since the owner's "Option A" of 2026-12-06 ("No malware", api-and-ui.md Q-UI-1708), and the badge keeps its
+	// approved words (TestR_VULN_055_ThePicturesAreTheApprovedSheets). The overdue class is the
 	// word of a clean check and the web's phrase of its class (malware-mark.ts malwareAgePhrase).
 	clean := rowNamed(looks.Malware, "checked").Words
 	if got := rowNamed(looks.Malware, "checked-overdue").Words; got != clean+" · "+units["malware.mark.age.overdue"] {
@@ -112,48 +110,6 @@ func TestR_VULN_055_EveryWordIsTheApplications(t *testing.T) {
 	for _, s := range []string{"checked-current", "checked-older", "checked-due"} {
 		if got := rowNamed(looks.Malware, s).Words; got != clean {
 			t.Errorf("%s says %q", s, got)
-		}
-	}
-}
-
-// TestR_VULN_055_EveryGlyphOfTheTableIsDrawn: drawing.json holds the outline of every glyph looks.json names and of no other, and the
-// letters of every grade: a glyph changed in the table fails here until the drawing is generated again (make generate). The drawing
-// names the versions of the fonts it was made from; they are the ones the web workspace pins, so a font that moved without a new
-// drawing fails here too, also where the workspace's packages are not installed (the CI job generate).
-func TestR_VULN_055_EveryGlyphOfTheTableIsDrawn(t *testing.T) {
-	var named []string
-	for _, r := range slices.Concat(looks.Malware, looks.Signature) {
-		if r.Glyph != "" && !slices.Contains(named, r.Glyph) {
-			named = append(named, r.Glyph)
-		}
-	}
-	slices.Sort(named)
-	var drawn []string
-	for name := range drawing.Glyphs {
-		drawn = append(drawn, name)
-	}
-	slices.Sort(drawn)
-	if !slices.Equal(named, drawn) {
-		t.Errorf("the table names %v, the drawing holds %v: run make generate", named, drawn)
-	}
-	for _, g := range []string{"S", "A", "B", "C", "D", "E", "N/A"} {
-		if d, ok := drawing.Grades[g]; !ok || d.Letter == "" || d.Ink == "" {
-			t.Errorf("the grade %s has no letter", g)
-		}
-	}
-	raw, err := os.ReadFile("../../web/package-lock.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var lock struct {
-		Packages map[string]struct{ Version string } `json:"packages"`
-	}
-	if err := json.Unmarshal(raw, &lock); err != nil {
-		t.Fatal(err)
-	}
-	for pkg, v := range drawing.Sources {
-		if got := lock.Packages["node_modules/"+pkg].Version; got != v {
-			t.Errorf("the drawing was made from %s %s, the workspace pins %s: run make generate", pkg, v, got)
 		}
 	}
 }

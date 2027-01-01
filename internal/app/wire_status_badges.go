@@ -36,7 +36,7 @@ const (
 	statusBadgeSchedule = "23 * * * *"
 	// statusBadgeDebounce takes the signals of one change in one run, as the catalogue's builder does.
 	statusBadgeDebounce = 5 * time.Second
-	// statusBadgeEntries bounds a replica's cache: an entry is three pictures of about 1 to 2.5 KB each and their documents, so the
+	// statusBadgeEntries bounds a replica's cache: an entry is three pictures of about 2 KB each and their documents, so the
 	// cache holds at most about 30 MB; the addresses in use are a few hundred in a large installation.
 	statusBadgeEntries = 4096
 	// statusBadgeSafetyTTL bounds an entry's age should an invalidation be missed (R-ARCH-018).

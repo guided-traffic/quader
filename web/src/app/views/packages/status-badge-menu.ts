@@ -178,7 +178,7 @@ let nextId = 0;
       padding: var(--quader-space-3) 0 0;
       list-style: none;
     }
-    /* Each picture at its own size, 20 px high as drawn, above its snippet: the symbols of the three stand as tall as each other. */
+    /* Each picture at its own size, 20 px high as drawn, above its snippet. */
     .badge-row {
       display: flex;
       flex-direction: column;

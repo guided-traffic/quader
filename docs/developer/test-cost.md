@@ -15461,3 +15461,14 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Unit | three subtests of `TestR_CONDA_018_ARunDecidesByTheClaimsItsBuildIsNamedAfter` | 0.08 s | two members of a few records | the unit job: none measurable |
 
 A run reads the change log's epochs twice (Conda: per subdir). With 25 formats: a format whose build routes names adds one case.
+
+## 1038. What the usual shape of the status badges adds (BF-BADGELOOK-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/statusbadge` | `TestR_VULN_055_EveryStatesColour` in place of three tests of the crest, the glyphs and the green; the sheet anew | below 0.01 s, the package 0.1 s | 23 pictures, 41 KB | none measurable |
+| Web unit, `status-badge-looks.spec.ts` | the same cases without the glyph | as before | none | none |
+
+With 25 formats the same: a badge's state is the same for every format.

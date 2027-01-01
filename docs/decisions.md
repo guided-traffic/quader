@@ -26955,10 +26955,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-284 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+285 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 284 questions</summary>
+<summary>Q-VULN: 285 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -27229,6 +27229,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-2530](spec/vulnerability-scanning.md#q-vuln-2530--a-listed-version-is-compared-in-the-formats-order) | A listed version is compared in the format's order | Decided by the development agent on 2026-12-26 | (a) A listed version is compared in the format's order where the text differs | — |
 | [Q-VULN-3850](spec/vulnerability-scanning.md#q-vuln-3850--a-scan-that-ended-for-missing-layers-is-due-again-once-the-layers-are-stored) | A scan that ended for missing layers is due again once the layers are stored | Decided by the development agent on 2026-12-26 | (a). | [ADR-919](#adr-919--a-format-hands-the-host-a-read-that-is-refused-until-its-image-is-scanned) |
 | [Q-VULN-9560](spec/vulnerability-scanning.md#q-vuln-9560--a-version-copied-out-of-a-remote-is-matched-whatever-the-claims-say) | A version copied out of a remote is matched whatever the claims say | Decided by the development agent on 2026-12-26 | (b), with these bounds: | — |
+| [Q-VULN-14900](spec/vulnerability-scanning.md#q-vuln-14900--a-status-badge-has-the-usual-shape-of-a-badge-in-darker-colours) | A status badge has the usual shape of a badge, in darker colours | Decided by the owner on 2027-01-01 after he saw the sheet ("Die dunkleren Töne, Form passt so") | (b) The usual shape, drawn by Quader | — |
 | [Q-VULN-16500](spec/vulnerability-scanning.md#q-vuln-16500--a-record-above-max_record_size-is-read-as-a-stream-and-applied-with-its-names-and-ranges) | A record above `max_record_size` is read as a stream and applied with its names and ranges | Decided by the development agent | (d), with these bounds: | — |
 | [Q-VULN-16510](spec/vulnerability-scanning.md#q-vuln-16510--the-reapers-verdict-on-a-sync-records-worker_lost-on-the-first-ecosystem-that-is-not-done) | The reaper's verdict on a sync records `worker_lost` on the first ecosystem that is not done | Decided by the development agent | (c), with these bounds: | — |
 | [Q-VULN-16590](spec/vulnerability-scanning.md#q-vuln-16590--an-images-manifest-is-asked-for-by-its-digest-on-files-too) | An image's manifest is asked for by its digest on /files/ too | Decided by the development agent on 2026-12-27 | (c) The file layer asks the format whether the path holds an image's manifest, and then the enforcer's one decision | [ADR-930](#adr-930--a-format-says-which-stored-paths-hold-an-images-manifest-and-the-format-contract-rises-to-37) |

@@ -17,7 +17,7 @@ cross-origin`) and a script of any page may read its document (`Access-Control-A
 |---|---|
 | A private, unknown, hidden or gated package | One answer for every refusal: `200`, the **not found** picture, the same headers and `ETag` ([status_badges_api.go](../../internal/api/v1/status_badges_api.go) `keptBadge`, decided on the request's index in memory before any statement). An endpoint closed to anonymous callers answers `401` to everyone (R-EP-010) |
 | A viewer signed in to Quader whose browser loads the badge from a sibling host's page | The operation declares `x-quader-credentials: ignored`: the authentication stage reads no token, cookie or certificate on it ([stage.go](../../internal/auth/stage.go) `CredentialsIgnored`), so the answer and its rate-limit class are the anonymous caller's, and an invalid credential is no `401` that would tell it apart |
-| A name in the address reaching the picture | Impossible by construction: the renderer takes a state, never a request value ([internal/statusbadge](../../internal/statusbadge/doc.go)); every state's picture parses as XML without script, foreign object, event attribute or outside reference (`TestR_VULN_055_EveryPictureIsAnInertImageOfItsWords`) |
+| A name in the address reaching the picture | Impossible by construction: the renderer takes a state, never a request value ([internal/statusbadge](../../internal/statusbadge/doc.go)); every state's picture parses as XML without script, foreign object, event attribute or outside reference, and its one filter blurs the texts' shadows and loads nothing (`TestR_VULN_055_EveryPictureIsAnInertImageOfItsWords`) |
 | Cache poisoning before Quader | The answer depends on the URL and the server's state only; no request header changes it, so it sends no `Vary`; the allowed origins' CORS leaves the address alone |
 | One endpoint's picture on another | The row, the replica's caches and the job's read are the endpoint's own ([Q-API-20900](../spec/api-and-ui.md#q-api-20900--a-kept-badge-belongs-to-the-endpoint-it-was-asked-on)): an exposure rule that hides the newest version on one endpoint hides its state there |
 | A search engine | `X-Robots-Tag: noindex` |
@@ -84,7 +84,7 @@ of the first before their minute.
 ### H-2492 · The kept rows grow with the addresses asked for
 
 Component: the table `status_badge` (00170, 00354, 00364, 00391). Subject: the database's size. Live. Every pinned version anyone asks for
-of a public package, and every public file asked for, keeps on each endpoint it is asked on a row of about 8 KB and its subject of up to
+of a public package, and every public file asked for, keeps on each endpoint it is asked on a row of about 7 KB and its subject of up to
 2,049 bytes until it names nothing public any more; nothing evicts a row because no one asks for it. A name that names nothing keeps none,
 nor does a first request during read-only maintenance mode. Bounded by the public packages' versions and the public files. What makes it
 real: a caller that walks every version of a large public repository.

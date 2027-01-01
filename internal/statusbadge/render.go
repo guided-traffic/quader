@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"math"
+	"strconv"
 	"strings"
 )
 
@@ -13,32 +15,43 @@ type Picture struct {
 	SVGETag, JSONETag string
 }
 
-// The badge's measures (the owner's approved sheet of 2026-12-01): 20 px high, the mark 16 px at (4, 2), the label 24 px from the
-// left edge, 6 px of room after a text, the message 23 px after the symbol's field start (6 without a symbol), 7 px at the right end.
+// The badge's measures (the sheet the owner approved on 2027-01-01, Q-VULN-14900): 20 px high with corners of 3 px, the mark 16 px at
+// (4, 2), the label 24 px from the left edge and 5 px of room after it, 5 px on either side of the message. The texts are written ten
+// times their size and scaled down, so a viewer places them to a tenth of a pixel.
 const (
-	height     = 20
-	markX      = 4
-	markY      = 2
-	markSize   = 16
-	labelX     = 24
-	textY      = 14
-	symbolX    = 3
-	symbolY    = 2
-	symbolSize = 16
-	font       = "Verdana,DejaVu Sans,Geneva,sans-serif"
-	fontSize   = 11
+	height    = 20
+	corner    = 3
+	markX     = 4
+	markY     = 2
+	markSize  = 16
+	labelX    = 24
+	textRoom  = 5
+	textScale = 10
+	textY     = 140
+	shadowY   = 150
+	font      = "Verdana,Geneva,DejaVu Sans,sans-serif"
+	fontSize  = 110
 )
 
-// crestBox is the crest's visible box inside its square of 100 (x 11.3 to 88.7, y 4 to 96): a state's glyph is fitted to its height
-// and centred on its centre, so every symbol is as tall as the crest (the owner, 2026-12-01: "Das Schild von malware scan genau so groß
-// wie das von den vulnerabilities"). TestR_VULN_055_EverySymbolIsAsTallAsTheCrest reads it from the crest's path.
-var crestBox = struct{ h, cy float64 }{h: 92.0 / 100, cy: 50.0 / 100}
+// The badge's colours, this one place their source: the label's field and the field of each state. They are the badge's own, not tones of
+// the web: white words stand on every one of them, on any page.
+const (
+	colourLabel   = "#555"
+	colourText    = "#fff"
+	colourShadow  = "#010101"
+	colourGood    = "#22863a"
+	colourB       = "#5a8a00"
+	colourWarn    = "#a87400"
+	colourD       = "#c8561c"
+	colourBad     = "#c9372c"
+	colourNeutral = "#6e7781"
+)
 
 // Render draws a state. It reads nothing but the state: the same state gives the same bytes for every package and on every replica.
 func Render(s State) Picture {
 	svg := []byte(svgOf(s))
 	doc, _ := json.Marshal(endpointDoc{SchemaVersion: 1, Label: s.Check.Label(), Message: s.Words, Color: strings.TrimPrefix(colourOf(s), "#")})
-	return Picture{SVG: svg, JSON: doc, SVGETag: tagOf(svg), JSONETag: tagOf(doc)}
+	return PictureOf(svg, doc)
 }
 
 // PictureOf is a kept picture's bytes with their tags, as Render made them.
@@ -60,66 +73,67 @@ func tagOf(b []byte) string {
 	return `"` + hex.EncodeToString(sum[:16]) + `"`
 }
 
-// colourOf is the state's colour in the endpoint document: the grade's fill, the symbol's tone, the text colour for a neutral state.
+// colourOf is the colour of a state's field, in the picture and in the endpoint document: the grade's, else the tone's, grey for N/A and
+// every neutral state.
 func colourOf(s State) string {
-	if g, ok := drawing.Grades[s.Grade]; ok && s.Grade != "N/A" {
-		return g.Fill
+	switch s.Grade {
+	case "S", "A":
+		return colourGood
+	case "B":
+		return colourB
+	case "C":
+		return colourWarn
+	case "D":
+		return colourD
+	case "E":
+		return colourBad
 	}
-	if s.Glyph == "" {
-		return drawing.Colours.Text
-	}
-	return toneColour(s.Tone)
-}
-
-// toneColour is a tone's colour in the light scheme (_tokens.scss --quader-status-*, the text colour).
-func toneColour(t Tone) string {
-	switch t {
+	switch s.Tone {
 	case ToneOK:
-		return drawing.Colours.OK
+		return colourGood
 	case ToneWarn:
-		return drawing.Colours.Warn
+		return colourWarn
 	case ToneBad:
-		return drawing.Colours.Bad
+		return colourBad
 	}
-	return drawing.Colours.Text
+	return colourNeutral
 }
 
-// svgOf is the picture of the approved sheet (badge of badge-b-gen.mjs): a dark field with the wall and the check's name, a light field
-// with the state's symbol and its words.
+// svgOf is the picture of the approved sheet, the usual shape of a badge: a grey field with the wall and the check's name, a field in the
+// state's colour with its words, a light gradient over both, and a soft and a hard shadow below each text.
 func svgOf(s State) string {
 	label, msg := s.Check.Label(), s.Words
-	symbol := s.Grade != "" || s.Glyph != ""
-	msgX := 6.0
-	if symbol {
-		msgX = 23
-	}
-	lw := r1(labelX + width(label) + 6)
-	mw := r1(msgX + width(msg) + 7)
-	w := r1(lw + mw)
+	lw, mw := width(label), width(msg)
+	left := r1(labelX + lw + textRoom)
+	right := r1(mw + 2*textRoom)
+	w := num(r1(left + right))
 	name := esc(label + ": " + msg)
 	var b strings.Builder
 	b.Grow(2600)
-	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" width="` + num(w) + `" height="` + num(height) + `" viewBox="0 0 ` + num(w) + ` ` + num(height) +
+	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" width="` + w + `" height="` + num(height) + `" viewBox="0 0 ` + w + ` ` + num(height) +
 		`" role="img" aria-label="` + name + `"><title>` + name + `</title>`)
-	b.WriteString(`<path d="M3 0H` + num(lw) + `V20H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3z" fill="` + drawing.Colours.Tile + `"/>`)
-	b.WriteString(`<path d="M` + num(lw) + ` 0H` + num(r1(w-3)) + `a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H` + num(lw) + `z" fill="` + drawing.Colours.Ground + `"/>`)
+	b.WriteString(`<filter id="b"><feGaussianBlur stdDeviation="16"/></filter>`)
+	b.WriteString(`<linearGradient id="s" x2="0" y2="100%"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>`)
+	b.WriteString(`<clipPath id="r"><rect width="` + w + `" height="` + num(height) + `" rx="` + num(corner) + `"/></clipPath><g clip-path="url(#r)">`)
+	b.WriteString(`<rect width="` + num(left) + `" height="` + num(height) + `" fill="` + colourLabel + `"/>`)
+	b.WriteString(`<rect x="` + num(left) + `" width="` + num(right) + `" height="` + num(height) + `" fill="` + colourOf(s) + `"/>`)
+	b.WriteString(`<rect width="` + w + `" height="` + num(height) + `" fill="url(#s)"/></g>`)
 	writeMark(&b, markX, markY, markSize)
-	switch {
-	case s.Grade != "":
-		writeCrest(&b, lw+symbolX, symbolY, symbolSize, s.Grade)
-	case s.Glyph != "":
-		writeGlyph(&b, s.Glyph, lw+symbolX, symbolY, symbolSize, toneColour(s.Tone))
-	}
-	b.WriteString(`<g font-family="` + font + `" font-size="` + num(fontSize) + `">`)
-	writeText(&b, labelX, label, drawing.Colours.Label)
-	writeText(&b, lw+msgX, msg, drawing.Colours.Text)
+	b.WriteString(`<g text-anchor="middle" font-family="` + font + `" text-rendering="geometricPrecision" font-size="` + num(fontSize) + `" transform="scale(.1)">`)
+	writeText(&b, labelX, lw, label)
+	writeText(&b, left+textRoom, mw, msg)
 	b.WriteString(`</g></svg>`)
 	return b.String()
 }
 
-// writeText writes one text with its width fixed by textLength, so a viewer without Verdana fits its fallback into the same box.
-func writeText(b *strings.Builder, x float64, s, fill string) {
-	b.WriteString(`<text x="` + num(r1(x)) + `" y="` + num(textY) + `" fill="` + fill + `" textLength="` + num(width(s)) + `">` + esc(s) + `</text>`)
+// writeText writes one text centred on its box from x, w wide, above its two shadows, which no reader is told. The width is fixed by
+// textLength, so a viewer without Verdana fits its fallback into the same box.
+func writeText(b *strings.Builder, x, w float64, s string) {
+	at := `x="` + whole((x+w/2)*textScale) + `" textLength="` + whole(w*textScale) + `"`
+	s = esc(s)
+	b.WriteString(`<g aria-hidden="true" fill="` + colourShadow + `"><text ` + at + ` y="` + num(shadowY) + `" fill-opacity=".8" filter="url(#b)">` + s +
+		`</text><text ` + at + ` y="` + num(shadowY) + `" fill-opacity=".3">` + s + `</text></g>`)
+	b.WriteString(`<text ` + at + ` y="` + num(textY) + `" fill="` + colourText + `">` + s + `</text>`)
 }
 
 // writeMark writes the wall of three courses (mark-geometry.ts) at size px, in the mark's colours on a dark ground.
@@ -135,67 +149,18 @@ func writeMark(b *strings.Builder, x, y, size float64) {
 	rect(drawing.Wall.Coloured, drawing.Colours.Coloured)
 }
 
-// writeCrest writes the grade's crest of grade-shield.ts in a square of size at (x, y): the gradient fill, S's gold rim, the letter as
-// an outline; N/A flat and white, so it stands out on the light field ("NA weiß").
-func writeCrest(b *strings.Builder, x, y, size float64, grade string) {
-	g, ok := drawing.Grades[grade]
-	if !ok {
-		return
-	}
-	c := drawing.Crest
-	var body string
-	if grade == "N/A" {
-		body = `<path d="` + c.Path + `" fill="#ffffff"/>`
-	} else {
-		b.WriteString(`<defs><linearGradient id="f"` + coords(c.Fill) + `><stop offset="0" stop-color="` + g.Light + `"/><stop offset="1" stop-color="` + g.Dark + `"/></linearGradient>`)
-		body = `<path d="` + c.Path + `" fill="url(#f)"/>`
-		if grade == "S" {
-			b.WriteString(`<linearGradient id="r"` + coords(c.Rim) + `><stop offset="0" stop-color="` + c.RimStops[0] + `"/><stop offset=".5" stop-color="` +
-				c.RimStops[1] + `"/><stop offset="1" stop-color="` + c.RimStops[2] + `"/></linearGradient>`)
-			body += `<path d="` + c.Path + `" fill="none" stroke="url(#r)" stroke-width="` + num(c.RimWidth) + `" stroke-linejoin="round"/>`
-		}
-		b.WriteString(`</defs>`)
-	}
-	b.WriteString(`<g transform="translate(` + num(x) + ` ` + num(y) + `) scale(` + num(size/100) + `)">` + body + `<path d="` + g.Letter + `" fill="` + g.Ink + `"/></g>`)
-}
+// r1 and r2 round to one and two decimals, halves up. The conversion keeps a processor from fusing the product with the sum, which would
+// round a half differently than another does: the bytes of a state are the same on every replica.
+func r1(v float64) float64 { return math.Floor(float64(v*10)+0.5) / 10 }
+func r2(v float64) float64 { return math.Floor(float64(v*100)+0.5) / 100 }
 
-// coords are a gradient's coordinates as the drawing writes them.
-func coords(c [4]float64) string {
-	return ` x1="` + frac(c[0]) + `" y1="` + frac(c[1]) + `" x2="` + frac(c[2]) + `" y2="` + frac(c[3]) + `"`
-}
+// num writes a number of a picture in its shortest form, without an exponent.
+func num(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 
-// writeGlyph writes a glyph of the icon font in a square of size at (x, y), fitted to the crest's visible height and centred on the
-// crest's centre, placed with opentype.js's arithmetic (Glyph.getPath) so its outline is the one the approved sheet drew.
-func writeGlyph(b *strings.Builder, name string, x, y, size float64, fill string) {
-	q, ok := drawing.Glyphs[name]
-	if !ok {
-		return
-	}
-	bb := q.BBox
-	fs := min(size*crestBox.h/(bb[3]-bb[1]), size/(bb[2]-bb[0])) * q.UnitsPerEm
-	k := fs / q.UnitsPerEm
-	gx := x + size/2 - (bb[0]+bb[2])/2*k
-	gy := y + size*crestBox.cy + (bb[1]+bb[3])/2*k
-	b.WriteString(`<path d="` + glyphPath(q, gx, gy, fs) + `" fill="` + fill + `"/>`)
-}
+// whole writes a number of the scaled texts without decimals.
+func whole(v float64) string { return strconv.FormatFloat(v, 'f', 0, 64) }
 
-// glyphPath is Glyph.getPath(x, y, fontSize).toPathData(2) of opentype.js: the outline scaled by 1 / unitsPerEm * fontSize, y flipped,
-// without a closing command (a path without a stroke gets none there).
-func glyphPath(q glyphData, x, y, fontSize float64) string {
-	scale := 1 / q.UnitsPerEm * fontSize
-	out := make([]command, 0, len(q.cmds))
-	for _, c := range q.cmds {
-		switch c.op {
-		case 'M', 'L':
-			out = append(out, command{op: c.op, args: []float64{x + c.args[0]*scale, y + -c.args[1]*scale}})
-		case 'Q':
-			out = append(out, command{op: 'Q', args: []float64{x + c.args[0]*scale, y + -c.args[1]*scale, x + c.args[2]*scale, y + -c.args[3]*scale}})
-		}
-	}
-	return pathData(out, 2)
-}
-
-// esc escapes a text for XML, as the drawing did.
+// esc escapes a text for XML.
 func esc(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(s)
 }

@@ -720,7 +720,7 @@ jobs:
         timeout-minutes: 6
         run: make web-i18n-check
 
-      # The web workspace's generated files (the API's TypeScript types, the brand files, the status badges' outlines, the README
+      # The web workspace's generated files (the API's TypeScript types, the brand files, the status badges' mark, the README
       # banner's SVGs) against a fresh generation: the job generate has no Node.js, so make generate-check leaves them out there.
       # About two seconds, no network.
       - name: make web-generate-check (the web's generated files against a fresh generation)
