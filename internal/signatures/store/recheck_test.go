@@ -63,3 +63,36 @@ func TestR_VSX_015_AKeyStoredLaterWakesTheCheckOfItsSignatures(t *testing.T) {
 		}
 	}
 }
+
+// upstreamKeysRechecked answers SignatureRecheckUpstreamKeys with the number of rows it made due and keeps what it was asked.
+type upstreamKeysRechecked struct {
+	n   int64
+	got q.SignatureRecheckUpstreamKeysParams
+}
+
+func (r *upstreamKeysRechecked) SignatureRecheckUpstreamKeys(_ context.Context, arg q.SignatureRecheckUpstreamKeysParams) (int64, error) {
+	r.got = arg
+	return r.n, nil
+}
+
+// TestR_SIG_006_ChangedUpstreamKeysWakeTheCheckOfTheRemotesSignatures: a change of a remote's upstream keys that makes signatures due
+// wakes the job signature-verify in the save's transaction, one that makes none due wakes nothing, and the statement learns whether the
+// change left no key. Unit, milliseconds.
+func TestR_SIG_006_ChangedUpstreamKeysWakeTheCheckOfTheRemotesSignatures(t *testing.T) {
+	for _, c := range []struct {
+		due     int64
+		emptied bool
+		wakes   int
+	}{{2, false, 1}, {1, true, 1}, {0, false, 0}} {
+		wakes := 0
+		s := New(Options{Wake: func(context.Context, meta.Tx) error { wakes++; return nil }})
+		qs := &upstreamKeysRechecked{n: c.due}
+		n, err := s.recheckUpstreamKeys(context.Background(), qs, nil, 7, c.emptied)
+		if err != nil || n != c.due {
+			t.Fatalf("%d made due: answered %d, %v", c.due, n, err)
+		}
+		if want := (q.SignatureRecheckUpstreamKeysParams{RepoID: 7, Emptied: c.emptied}); wakes != c.wakes || qs.got != want {
+			t.Errorf("%d made due: %d wakes, asked %+v; want %d wakes and %+v", c.due, wakes, qs.got, c.wakes, want)
+		}
+	}
+}

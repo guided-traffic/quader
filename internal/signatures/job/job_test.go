@@ -89,6 +89,8 @@ type fakeStore struct {
 	// schemes is the scheme each WriteCheck was handed.
 	renamed map[int64]bool
 	schemes map[int64]string
+	// keys is what the upstream keys of every signature are read from; a test changes it to stand for a save of them during a check.
+	keys store.KeysSource
 	// refused are the errors the database answers to a row's verdict.
 	refused map[int64]error
 }
@@ -158,8 +160,20 @@ func (f *fakeStore) RecordInvalid(_ context.Context, _ meta.Tx, id int64) error 
 	return nil
 }
 
-func (f *fakeStore) UpstreamKeys(context.Context, []int64) (map[int64]scheme.Keys, error) {
-	return map[int64]scheme.Keys{}, nil
+func (f *fakeStore) UpstreamKeys(_ context.Context, ids []int64) (map[int64]store.UpstreamKeys, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := map[int64]store.UpstreamKeys{}
+	for _, id := range ids {
+		out[id] = store.UpstreamKeys{Source: f.keys}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) KeysInForce(_ context.Context, _ meta.Tx, _ int64, source store.KeysSource) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return source == f.keys, nil
 }
 
 func (f *fakeStore) TrustOf(_ context.Context, _ meta.Tx, ids []int64) ([]trust.Signature, error) {
@@ -851,6 +865,32 @@ func TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten(t *testing.T) {
 			t.Fatalf("under the epoch of the run: %v, integrity %v, %d continuations", err, f.integrity, enqueued)
 		}
 	})
+}
+
+// TestR_SIG_006_AVerdictIsWrittenUnderTheUpstreamKeysInForce: a check whose upstream keys changed while it ran writes no verdict and
+// spends no attempt, its row stays due, and the same run checks it again with the keys in force. Unit, milliseconds.
+func TestR_SIG_006_AVerdictIsWrittenUnderTheUpstreamKeysInForce(t *testing.T) {
+	f := newFake()
+	f.queue = []store.Check{due(1, 1, t0)}
+	checks := 0
+	j := newJob(t, f, Options{Concurrency: 1})
+	j.o.DB = rollback{f}
+	j.check = func(_ context.Context, in scheme.Input, _ time.Duration) (scheme.Output, error) {
+		if checks++; checks > 1 {
+			return scheme.Output{Result: signatures.Result{State: signatures.StateValid, Role: in.Role}}, nil
+		}
+		f.mu.Lock()
+		f.keys = store.KeysSource{1} // a save of the remote's keys while the check ran
+		f.mu.Unlock()
+		return scheme.Output{Result: signatures.Result{State: signatures.StateInvalid, Reason: signatures.ReasonSignatureMismatch, Role: in.Role}}, nil
+	}
+	w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, scheme.Limits{}, j.o.Log)}
+	if err := w.one(context.Background(), f.queue[0]); err != nil || len(f.results)+len(f.invalids)+len(f.defers) != 0 || len(f.queue) != 1 {
+		t.Fatalf("under the keys before: %v; results %v, events %v, deferred %+v, due %d", err, f.results, f.invalids, f.defers, len(f.queue))
+	}
+	if _, more, err := w.loop(context.Background(), time.Time{}); err != nil || more || checks != 2 || f.results[1].State != signatures.StateValid || len(f.queue) != 0 {
+		t.Fatalf("under the keys in force: more %v, %v, %d checks, results %v, due %d", more, err, checks, f.results, len(f.queue))
+	}
 }
 
 // TestR_SIG_017_TheTrustRootTask: the task is skipped while refresh is off; a failure is kept and the run ends without an error; a

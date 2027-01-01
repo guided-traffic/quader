@@ -662,7 +662,7 @@ The locks of the row of `repositories`:
 | Lock on the row | Taken by | Waits for |
 |---|---|---|
 | `FOR KEY SHARE`, by the foreign key | every transaction that stores a row naming the repository: a publish, a fill, an index build, a job | the holders of the last line only |
-| `FOR KEY SHARE`, after `(9, id)` shared | a first publish's pre-commit step (`HoldRepositoryForPublish`, `HoldExposureRowsForPublish`), a fill or a renewal of a format with checked settings or with a `NameServer` (`ProxyRepositoryKeyShare`), RPM's snapshot of a root and its record of a root the upstream lacks (`PutRemoteRoot`, `RpmRemoteAbsent`) | the holders of the last line only |
+| `FOR KEY SHARE`, after `(9, id)` shared | a first publish's pre-commit step (`HoldRepositoryForPublish`, `HoldExposureRowsForPublish`), a fill or a renewal of a format with checked settings or with a `NameServer` (`ProxyRepositoryKeyShare`), RPM's snapshot of a root and its record of a root the upstream lacks (`PutRemoteRoot`, `RpmRemoteAbsent`), the write of a signature's verdict (`SignatureHoldKeyRemotes`) | the holders of the last line only |
 | `FOR KEY SHARE`, alone | an addressed upload (`UploadLockAddressed`), the usage fold (`FoldUpsertRepositoryUsage`), a change of a Debian file's coordinates and an owner change through the API (`RepositoryKeyShare`) | the holders of the last line only |
 | `FOR SHARE` | a binding (`AuthzBindRepository`), an identity's repository (`IdentityRepositoryShare`), a new exposure rule (`EndpointsRepositoryShare`), the members of a virtual save (`LockRepositoriesByKeys`), the asked deletion of a disabled remote's cache (`RemoteCacheDeletable`, job `remote-cache-delete`), Debian's upstream keys (`DebRemoteUpstreamShared`), and the triggers `policy_selector_project_guard`, `virtual_same_project_guard` and `repository_bastion_allowed` | every update of the row |
 | `FOR NO KEY UPDATE`, after `(9, id)` exclusive | the update, the delete that marks the repository, the writes of the well-known repositories, a batch for its entries (`LockRepositoryForSave`, `LockRepositoriesForWrite`) | every update and share, no key share |
@@ -696,6 +696,13 @@ The run `remote-cache-cleanup` is not among them: it shares `(9, id)` (Q-ARCH-11
 - **The mirror's row after the repository's.** An update that changes `remote.url` takes the row of `mirror_state` after `(9, id)` and the
   repository's row, then deletes the mirror's names and the upstream's wait (`mirror.Readdress`). It waits at most for one write of a running
   pass, which holds `mirror_state` and asks for no more than the key share of the repository, so neither closes a cycle.
+- **A signature's verdict.** The job `signature-verify` shares `(9, id)` of the remotes that attach the signature in the transaction
+  that writes its verdict, then the key share of their rows (`SignatureHoldKeyRemotes`), reads their upstream keys again in the next
+  statement and writes nothing where they changed since the check (`Store.KeysInForce`,
+  [Q-SIG-80720](../spec/signatures.md#q-sig-80720--a-change-of-a-remotes-upstream-keys-has-its-signatures-checked-again)). It takes
+  these after package rows and before the signature's row; a save takes its lock, its repository's row and then the signatures. A
+  write that records a signature holds the signature's row from its body and shares `(9, id)` in its commit step, the other way round
+  from a save of the keys: where the two meet, PostgreSQL ends one after `deadlock_timeout` and the runner runs it again.
 - **A run that removes by the repository's retention** (`maven-sweep`, the untagged manifests of `oci-sweep`, `remote-cache-cleanup`) shares
   `(9, id)` in every removing transaction and reads the retention again in the next statement; where it changed, or the repository is
   marked for deletion, the run leaves the repository. `remote-examination-cleanup` does the same for each version it removes, holds the

@@ -45,3 +45,38 @@ func TestR_REPO_011_AnUpdateSaysWhetherTheAddressChanged(t *testing.T) {
 		}
 	}
 }
+
+// TestR_SIG_006_AnUpdateSaysWhetherTheUpstreamKeysChanged (Q-SIG-80720): the hook of changed upstream keys runs for a change of
+// upstreamKeys of the remote's format alone and learns whether the change left none. Unit tier, milliseconds, documents of some bytes.
+func TestR_SIG_006_AnUpdateSaysWhetherTheUpstreamKeysChanged(t *testing.T) {
+	type call struct{ emptied bool }
+	for name, c := range map[string]struct {
+		format, before, after string
+		want                  *call
+	}{
+		"a first key":              {"rpm", ``, `"rpm":{"upstreamKeys":"a"}`, &call{}},
+		"another key":              {"apk", `"apk":{"upstreamKeys":"a"}`, `"apk":{"upstreamKeys":"b"}`, &call{}},
+		"the last key out":         {"vsx", `"vsx":{"upstreamKeys":"a"}`, `"vsx":{}`, &call{emptied: true}},
+		"an empty text":            {"deb", `"deb":{"upstreamKeys":"a"}`, `"deb":{"upstreamKeys":""}`, &call{emptied: true}},
+		"another setting":          {"rpm", `"rpm":{"upstreamKeys":"a"}`, `"rpm":{"upstreamKeys":"a","depth":1}`, nil},
+		"the address":              {"rpm", `"remote":{"url":"https://a.test/"}`, `"remote":{"url":"https://b.test/"}`, nil},
+		"keys of the documents":    {"hex", `"hex":{"upstreamRootKeys":"a"}`, `"hex":{"upstreamRootKeys":"b"}`, nil},
+		"a format without the key": {"npm", `"npm":{}`, `"npm":{"latestStrategy":"semver"}`, nil},
+	} {
+		s := &Service{cat: remoteCatalog()}
+		var got *call
+		s.Bind(RemoteDeps{OnUpstreamKeysChanged: func(_ context.Context, _ meta.Tx, id int64, emptied bool) error {
+			if id != 9 {
+				t.Errorf("%s: called for repository %d, want 9", name, id)
+			}
+			got = &call{emptied: emptied}
+			return nil
+		}})
+		if err := s.upstreamKeysChanged(t.Context(), nil, 9, *docOf(t, Remote, c.format, c.before), *docOf(t, Remote, c.format, c.after)); err != nil {
+			t.Fatal(err)
+		}
+		if (got == nil) != (c.want == nil) || got != nil && *got != *c.want {
+			t.Errorf("%s: the hook learned %+v, want %+v", name, got, c.want)
+		}
+	}
+}

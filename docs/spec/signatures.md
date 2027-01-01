@@ -397,13 +397,16 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
   Q-VSX-9660),
   each only for the signatures that remote attaches. A key that only the upstream announces makes the signature `valid` and leaves it untrusted
   ([Q-SIG-24](#q-sig-24--a-signature-without-a-key-or-with-a-blocked-signer-reads-signed--signer-not-trusted)).
+- **A change of a remote's `upstreamKeys`** has the signatures that remote attaches checked again: those no known key verified and those a
+  key refuted. A `valid` one stays. A verdict is written only under the upstream keys it was checked with
+  ([Q-SIG-80720](#q-sig-80720--a-change-of-a-remotes-upstream-keys-has-its-signatures-checked-again)).
 - **The committed digest is kept** ([Q-SIG-23](#q-sig-23--a-keyless-scheme-keeps-the-digest-its-signature-commits-to)). For a keyless
   scheme the read computes the digest the signature commits to (for OpenPGP the hash of the content and the packet's trailer, for npm the
   hash of the message, for `apk-rsa` the hash of the control member) and stores it in `signed_digest`; an anchor added later checks the signature against it without reading the
   content again. An Ed25519 signature of the Sigstore family is over the bytes: the evidence holds them, in the bundle's envelope or as the
   payload of cosign's older layout (Q-SIG-14380). A `no_key` signature becomes `valid` or `invalid` by the trust job (R-SIG-012). `openvsx-ed25519` keeps none: pure
   Ed25519 hashes the whole `.vsix` with the key, so its `no_key` stays until the signature is checked again, which a key the remote
-  stores later starts ([formats/vsx.md](formats/vsx.md) Q-VSX-70, H-4580).
+  stores later and a change of its `vsx.upstreamKeys` start ([formats/vsx.md](formats/vsx.md) Q-VSX-70, H-4580).
 - **Closed reasons:** `digest_mismatch`, `subject_mismatch` (a payload, a target descriptor or an attestation's subject names other
   content), `signature_mismatch`, `chain_broken`, `log_entry_invalid`, `timestamp_invalid`, `attribute_missing`, `weak_algorithm`,
   `scheme_unknown`, `version_unsupported`, `limits_exceeded`, `subject_missing`, `content_unreadable`, `content_uncovered` (the signature
@@ -710,8 +713,8 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
   ([Q-SIG-111](#q-sig-111--discovery-walks-the-items-by-a-cursor-and-starts-a-new-pass-once-a-day)). The format host asks each file's format
   as its commit did and records at priority 3; a file Quader derived is not asked.
 - **Order.** A row is due while `due` is set; the job takes due rows whose `not_before` has passed by `priority` (0: a client's upload,
-  whose publisher looks for the badge; 1: a fill, a pass or a background fetch; 2: a subject that arrived after its signature; 3: discovery
-  and the daily retry of `failed`), then `not_before`, with `signatures.concurrency` (default 4) checks in flight.
+  whose publisher looks for the badge; 1: a fill, a pass or a background fetch; 2: a subject that arrived after its signature; 3: discovery,
+  the daily retry of `failed` and a signature a change of a remote's upstream keys has checked again, Q-SIG-80720), then `not_before`, with `signatures.concurrency` (default 4) checks in flight.
 - **Attempts.** A check that could not run (the object store, a timeout, a layer of an OCI signature manifest or an OCI chart's provenance
   layer not stored yet, [formats/oci.md](formats/oci.md#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run)
   Q-OCI-335; an object a format named before it stored it, which the job finds by the object having no bytes of its own and no blob row,
@@ -8972,9 +8975,9 @@ Which keys reach a check:
 | a package a virtual repository serves | as the member that holds it ([Q-SIG-500](#q-sig-500--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads)) | the anchors' |
 
 A package that only another remote attaches is never checked with these keys; byte-identical packages share one row and so one integrity
-verdict (R-SIG-003). The keys are read when the signature is checked: a key added to the setting later leaves the signatures checked
-before it `no_key`. **Applied in the spec:** R-SIG-006, R-SIG-063; [formats/rpm.md](formats/rpm.md) R-RPM-030,
-[formats/alpine.md](formats/alpine.md) R-APK-024.
+verdict (R-SIG-003). A change of the setting has the remote's signatures checked again
+([Q-SIG-80720](#q-sig-80720--a-change-of-a-remotes-upstream-keys-has-its-signatures-checked-again)). **Applied in the spec:** R-SIG-006,
+R-SIG-063; [formats/rpm.md](formats/rpm.md) R-RPM-030, [formats/alpine.md](formats/alpine.md) R-APK-024.
 
 ### Q-SIG-516 · The RPM presets' release keys are shipped as anchors
 
@@ -10500,6 +10503,39 @@ the served set (Q-SIG-160). Between the two, two renditions with different `dist
 read saw. A virtual repository's document needs nothing: its fingerprint covers the merged bytes. **Applied in the spec:** R-SIG-048;
 [formats/npm.md](formats/npm.md) R-NPM-013. Code: [npm_local.sql](../../internal/meta/postgres/queries/npm_local.sql),
 [handlers_document.go](../../internal/formats/npm/handlers_document.go).
+
+### Q-SIG-80720 · A change of a remote's upstream keys has its signatures checked again
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-UPSTREAMKEYSRECHECK-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: the integrity check of a stored package's signature reads `upstreamKeys` of the remotes that attach it (Q-SIG-515, Q-VSX-9660). The
+state a page shows is the one the check stored.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The save makes due the signatures the remote attaches that the keys may decide otherwise, and a verdict is written only under the keys it was checked with (chosen) | One rule for anchors and upstream keys; the state follows the setting without a new download | Each of these signatures is checked once more, in the job's own batches |
+| (b) As (a), with no order between a save and a check | Smaller | The state need not be that of the saved keys |
+| (c) The keys count for what is stored after the change | Nothing to build | The page of a package and its repository's settings disagree |
+| (d) `upstreamKeys` become a setting the stored documents were checked with | An existing signal | Drops every stored metadata document of the remote at each change (Q-REPO-720) |
+
+**Choice:** (a).
+
+| State when the keys change | Checked again |
+|---|---|
+| `no_key` | yes, unless the change leaves no key |
+| `invalid`, `signature_mismatch` | yes |
+| `valid` | no: that a key verified it is a fact, and no trust comes from these keys |
+| another state | no: the keys do not decide it |
+
+The save, an upgrade that writes a preset's keys and a restore that takes removed keys out again do the same in their transaction. The state
+shown stays until the check has written the new one. A signature checked again is due at discovery's priority, after every signature that
+waits for its first check. A verdict's transaction shares the settings' lock of the remotes that attach the
+signature, then their rows' keys, and compares what their keys are read from; where that changed since the check read it, nothing is written, no attempt is spent,
+and the signature is checked again. **Applied in the spec:** R-SIG-006, Q-SIG-515; [formats/vsx.md](formats/vsx.md) H-4580. Built: the query
+`SignatureRecheckUpstreamKeys` of [signatures.sql](../../internal/meta/postgres/queries/signatures.sql), `RecheckUpstreamKeys` and
+`KeysInForce` of [checks.go](../../internal/signatures/store/checks.go), `OnUpstreamKeysChanged` of
+[secrets_store.go](../../internal/repository/secrets_store.go).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

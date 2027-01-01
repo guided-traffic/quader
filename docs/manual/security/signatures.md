@@ -2,12 +2,12 @@
 
 See who signed an artifact, serve only verified ones, set Quader's signing identity.
 
-A signature says who signed, not that the artifact is safe: the [malware scan](malware-scanning.md) and
-[vulnerability findings](vulnerabilities.md) check that.
+A signature says who signed, not that the artifact is safe: see the [malware scan](malware-scanning.md) and
+[vulnerability findings](vulnerabilities.md).
 
 ## The badge
 
-A signed version carries a badge beside its number and its page's head, a file in its facts.
+A signed version carries a badge beside its number and page head, a file in its facts.
 
 ![A version's tab Signatures: origin and signatures](../shots/signatures-version.light.webp)
 
@@ -21,6 +21,8 @@ A signed version carries a badge beside its number and its page's head, a file i
 Otherwise: **Not checked yet**, **Could not be checked** (retried daily), **Scheme not supported** (or its key: **Verifier's note**),
 **Weak signature algorithm**, **Not verified: files without a signature** or **No signature**. A registry's signature (**Registry signature verified**)
 or a receipt alone reads **No signature of the publisher**.
+
+After a change of a remote's **Upstream keys**, unmatched signatures are checked again; matched ones stay.
 
 The tab **Signatures** names the origin, to your company the uploader, and each signature's signer, time, certificate, anchor and CI job
 (**Published from**). A virtual repository lists each readable member.
@@ -55,7 +57,7 @@ something asks first, with numbers. Its managers and settings readers see the ac
 A refused download gets `signature_not_verified`; the version's page shows why, its tab **Files** says **Refused here**.
 An unsigned Ansible collection offers **Add signature** to its publishers. A multi-platform image is decided
 per platform: a passing one is served by digest. During a check the client retries.
-An image's pushers may read it unsigned to sign it, audited. A holder of `vulnerabilities:triage` can
+An image's pushers may read it unsigned to sign it, audited. Holders of `vulnerabilities:triage` can
 **Release for this repository** with a reason; it holds until withdrawn, even with its signer blocked.
 
 ## Under Security audit
@@ -63,7 +65,7 @@ An image's pushers may read it unsigned to sign it, audited. A holder of `vulner
 **Who:** holders of `content:metadata-read` (auditor, admin)
 
 **Security audit › Signatures** lists **Refused downloads** by repository and artifact, with **Release for this repository**,
-closed **Releases**, and invalid and blocked signers' signatures. A file fetched to examine an open
+closed **Releases**, invalid and blocked signers' signatures. A file fetched to examine an open
 request shows only to its deciders.
 
 ## Quader's receipt attestation
@@ -89,9 +91,9 @@ cosign verify-attestation --trusted-root root.json \
 It has no log entry or timestamp, hence `--insecure-ignore-…`. Under
 [exposure rules](../operate/endpoints.md#exposure-rules), a virtual repository shows it only if a rule names the local one too.
 
-A copied or promoted image gets its own receipt in the target; the source keeps its own, which a move deletes. To show an
+A copied or promoted image gets its own receipt; the source keeps its own, which a move deletes. To show an
 image's origin, verify it at the source. Your `--policy` checks what the receipt says: pin
-`predicate.repository` where it matters, as a client can push another repository's receipt.
+`predicate.repository`, as a client can push another repository's receipt.
 
 ## Trust anchors
 
@@ -114,10 +116,10 @@ anchor is **expired** and verifies nothing newer.
 | **CA certificate** | Your code-signing CA (Notation, NuGet, cosign with your PKI), or a pinned signer; optionally by subject |
 | **OpenPGP key** | A release key for files, Debian indexes or Ansible collections |
 | **Public key** | An ECDSA, RSA or Ed25519 key: `cosign sign-blob --key`'s, a registry's npm key |
-| **Sigstore identity** | A CI job's keyless signature, by OIDC issuer and identity or pattern, with the public or your own trust root, whose logs, if any, must prove it |
+| **Sigstore identity** | A CI job's keyless signature, by OIDC issuer and identity or pattern, with the public or your trust root, whose logs, if any, must prove it |
 
-cosign 3 with your CA's certificate writes a format neither `cosign verify` nor Quader reads: sign with
-`--new-bundle-format=false`, or use Notation.
+cosign 3 with your CA's certificate writes a format neither `cosign verify` nor Quader reads: use
+`--new-bundle-format=false` or Notation.
 
 **Project owners may add trust anchors for their project** (off by default): under
 **Settings › Trust anchors**, at most 32. **Block signer** (fingerprint, issuer and serial, key ID or identity; with reason) makes its signatures
@@ -130,7 +132,7 @@ Set it in the Helm values (`signing.identity.existingSecret`, or `certManager`),
 
 1. **Create signing key** with a common name and the installation's address; the key never leaves Quader.
    **More options** offers P-384; only the default P-256 signs npm packages. Your CA's key may be RSA.
-2. **Copy** or **Download** the **Certificate request**; your CA issues a certificate with the use `codeSigning`.
+2. **Copy** or **Download** the **Certificate request**; your CA issues a certificate for `codeSigning`.
 3. **Upload certificate** with its chain, root last. A refusal names the check.
 
 **Import key and certificate** (**More options**) takes your CA's pair. **Replace** starts a new key,

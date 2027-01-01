@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules/store"
 	"github.com/guided-traffic/quader/internal/repository"
+	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -129,7 +130,11 @@ func ReconcileUpstream(ctx context.Context, s *postgres.MigrationSession, change
 		return err
 	}
 	svc.BindSectionAllower(allowsSection(rs)) // a preset's repository is created with the sections the preset carries
-	svc.Bind(repository.RemoteDeps{OnUpstreamChanged: upstreamChanged(inv, migrationDocuments(s, recorder, log))})
+	svc.Bind(repository.RemoteDeps{
+		OnUpstreamChanged: upstreamChanged(inv, migrationDocuments(s, recorder, log)),
+		// No wake: the task signature-verify takes the rows at its next run.
+		OnUpstreamKeysChanged: upstreamKeysChanged(sigstore.New(sigstore.Options{Runner: s})),
+	})
 	var res wellknown.Result
 	if err := s.InTx(ctx, func(tx meta.Tx) error {
 		var err error

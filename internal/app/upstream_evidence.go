@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 	"github.com/guided-traffic/quader/internal/remotecache"
 	"github.com/guided-traffic/quader/internal/repository"
+	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
 )
 
 // upstreamChanged is OnUpstreamChanged of a repository service (R-REPO-011, R-REPO-045): the update's transaction records the
@@ -43,6 +44,15 @@ func upstreamChanged(inv *invalidation.Service, docs func() (remotecache.Documen
 			return err
 		}
 		_, err = remotecache.DropDocuments(ctx, tx, d, items.RepoOf(r))
+		return err
+	}
+}
+
+// upstreamKeysChanged is OnUpstreamKeysChanged of a repository service (signatures.md R-SIG-006, Q-SIG-80720): the update's transaction
+// makes due the signatures the remote attaches that the change may decide otherwise.
+func upstreamKeysChanged(st *sigstore.Store) func(context.Context, meta.Tx, int64, bool) error {
+	return func(ctx context.Context, tx meta.Tx, repoID int64, emptied bool) error {
+		_, err := st.RecheckUpstreamKeys(ctx, tx, repoID, emptied)
 		return err
 	}
 }

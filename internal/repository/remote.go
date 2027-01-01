@@ -671,7 +671,20 @@ func (s *Service) remoteUpdated(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 	if err := s.upstreamChanged(ctx, tx, c, before, after, repo); err != nil {
 		return nil, err
 	}
+	if err := s.upstreamKeysChanged(ctx, tx, id, before, after); err != nil {
+		return nil, err
+	}
 	return replaced, s.startCeiling(ctx, tx, qs, c, id, repo.Name, &before, after)
+}
+
+// upstreamKeysChanged calls the hook of changed upstream keys inside the transaction of an update.
+func (s *Service) upstreamKeysChanged(ctx context.Context, tx meta.Tx, id int64, before, after Document) error {
+	hook := s.remoteDeps().OnUpstreamKeysChanged
+	now := upstreamKeysOf(&after)
+	if hook == nil || now == upstreamKeysOf(&before) {
+		return nil
+	}
+	return hook(ctx, tx, id, now == "")
 }
 
 // upstreamChanged calls the invalidation hook inside the transaction of an update.

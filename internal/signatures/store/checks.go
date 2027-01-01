@@ -1,14 +1,19 @@
 package store
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
@@ -150,10 +155,39 @@ func (s *Store) recheckVSXKey(ctx context.Context, qs vsxKeyRechecker, tx meta.T
 	if err != nil {
 		return 0, fmt.Errorf("make the signatures of a stored key due: %w", err)
 	}
-	if n == 0 || s.o.Wake == nil {
-		return n, nil
+	return n, s.wakeFor(ctx, tx, n)
+}
+
+// RecheckUpstreamKeys makes due again, in tx, the signatures a remote attaches that a change of its upstream keys may decide otherwise
+// (R-SIG-006, Q-SIG-80720), and wakes the job signature-verify in it when it made any due; emptied says that the change left no key. It
+// answers how many it made due.
+func (s *Store) RecheckUpstreamKeys(ctx context.Context, tx meta.Tx, repoID int64, emptied bool) (int64, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return 0, err
 	}
-	return n, s.o.Wake(ctx, tx)
+	return s.recheckUpstreamKeys(ctx, qs, tx, repoID, emptied)
+}
+
+// upstreamKeysRechecker is the statement recheckUpstreamKeys runs; *q.Queries implements it.
+type upstreamKeysRechecker interface {
+	SignatureRecheckUpstreamKeys(ctx context.Context, arg q.SignatureRecheckUpstreamKeysParams) (int64, error)
+}
+
+func (s *Store) recheckUpstreamKeys(ctx context.Context, qs upstreamKeysRechecker, tx meta.Tx, repoID int64, emptied bool) (int64, error) {
+	n, err := qs.SignatureRecheckUpstreamKeys(ctx, q.SignatureRecheckUpstreamKeysParams{RepoID: repoID, Emptied: emptied})
+	if err != nil {
+		return 0, fmt.Errorf("make the signatures of changed upstream keys due: %w", err)
+	}
+	return n, s.wakeFor(ctx, tx, n)
+}
+
+// wakeFor wakes the job signature-verify in tx when a statement made n signatures due, and not for none.
+func (s *Store) wakeFor(ctx context.Context, tx meta.Tx, n int64) error {
+	if n == 0 || s.o.Wake == nil {
+		return nil
+	}
+	return s.o.Wake(ctx, tx)
 }
 
 // RecordInvalid records signature.invalid for a signature a check or an anchor's key made invalid (R-SIG-006, R-SIG-039), in tx, with
@@ -187,6 +221,67 @@ func (s *Store) RecordInvalid(ctx context.Context, tx meta.Tx, id int64) error {
 	})
 }
 
+// UpstreamKeys are the keys the upstreams of the remotes that attach a signature announce, and what they were read from.
+type UpstreamKeys struct {
+	Keys   scheme.Keys
+	Source KeysSource
+}
+
+// KeysSource names what the upstream keys of a signature were read from: the remotes that attach it, the key setting of each and the
+// stored documents that name keys, by their digests. Two reads of the same have the same one; the zero value is a signature no remote
+// with such keys attaches.
+type KeysSource [32]byte
+
+func keysSource(rows []q.SignatureUpstreamKeysRow) KeysSource {
+	if len(rows) == 0 {
+		return KeysSource{}
+	}
+	sums := make([][]byte, 0, len(rows))
+	for _, r := range rows {
+		sum := sha256.Sum256(fmt.Appendf(nil, "%d %q %q %x %x %x %q", r.RepoID, r.OpenpgpKeys, r.PemKeys, r.NpmKeysBlob, r.TerraformAnswerBlob,
+			r.VsxKeyBlob, r.VsxKeyID))
+		sums = append(sums, sum[:])
+	}
+	slices.SortFunc(sums, bytes.Compare) // the statement orders by the repository alone
+	return sha256.Sum256(bytes.Join(sums, nil))
+}
+
+// KeysInForce reports, in the transaction that writes a check's verdict and before WriteCheck, whether the upstream keys of the signature
+// are still those the check read (source, UpstreamKeys): a verdict is written under the keys in force (R-SIG-006, Q-SIG-80720). It shares
+// the settings' locks of the remotes that attach the signature and then the keys of their rows, so a save of their upstream keys, or a
+// restore's replay, which takes the row alone, committed before and is read here, or finds the verdict and makes it due again; then it
+// locks the signature's row, which a record of a further remote's attachment holds.
+func (s *Store) KeysInForce(ctx context.Context, tx meta.Tx, id int64, source KeysSource) (bool, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return false, err
+	}
+	remotes, err := qs.SignatureKeyRemotes(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	const busy = "The settings of a repository that holds the signature are being changed"
+	if err := cluster.LockSettings(ctx, tx, remotes, false, busy); err != nil {
+		return false, err
+	}
+	if _, err := postgres.TakeRows(ctx, postgres.RepositoryWait(busy), func() ([]int64, error) { return qs.SignatureHoldKeyRemotes(ctx, remotes) }); err != nil {
+		return false, err
+	}
+	if _, err := qs.SignatureLockState(ctx, id); err != nil {
+		return false, err
+	}
+	rows, err := upstreamKeyRows(ctx, qs, []int64{id})
+	if err != nil {
+		return false, err
+	}
+	return keysSource(rows) == source, nil
+}
+
+// upstreamKeyRows reads where the upstream keys of the signatures are.
+func upstreamKeyRows(ctx context.Context, qs *q.Queries, signatureIDs []int64) ([]q.SignatureUpstreamKeysRow, error) {
+	return qs.SignatureUpstreamKeys(ctx, q.SignatureUpstreamKeysParams{SignatureIds: signatureIDs, KeysPath: npmKeysPath, VsxKeyPrefix: vsxKeyPrefix})
+}
+
 // UpstreamKeys answers, per signature, the keys the upstreams of the remote repositories that attach it announce, for the integrity
 // check alone (R-SIG-006, Q-SIG-24): a Debian remote's deb.upstreamKeys and an RPM remote's rpm.upstreamKeys, an apk remote's
 // apk.upstreamKeys (Q-SIG-515), an npm remote's stored keys document at -/npm/v1/keys converted with shipped.NPMKeys, the OpenPGP
@@ -195,22 +290,22 @@ func (s *Store) RecordInvalid(ctx context.Context, tx meta.Tx, id int64) error {
 // its vsx.upstreamKeys, which verify where the upstream served no key (Q-VSX-9660). A
 // repository's keys reach only the signatures it attaches. Keys that do not parse are left out; an error of the blob store is an error
 // (the check spends an attempt).
-func (s *Store) UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int64]scheme.Keys, error) {
-	out := map[int64]scheme.Keys{}
+func (s *Store) UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int64]UpstreamKeys, error) {
+	out := map[int64]UpstreamKeys{}
 	if len(signatureIDs) == 0 {
 		return out, nil
 	}
 	var rows []q.SignatureUpstreamKeysRow
 	if err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) (err error) {
-		rows, err = qs.SignatureUpstreamKeys(ctx, q.SignatureUpstreamKeysParams{
-			SignatureIds: signatureIDs, KeysPath: npmKeysPath, VsxKeyPrefix: vsxKeyPrefix,
-		})
+		rows, err = upstreamKeyRows(ctx, qs, signatureIDs)
 		return err
 	}); err != nil {
 		return nil, err
 	}
+	from := map[int64][]q.SignatureUpstreamKeysRow{}
 	for _, r := range rows {
-		k := out[r.SignatureID]
+		from[r.SignatureID] = append(from[r.SignatureID], r)
+		k := out[r.SignatureID].Keys
 		k.OpenPGP = append(k.OpenPGP, armoredKeys(r.OpenpgpKeys)...)
 		if len(r.NpmKeysBlob) == 32 {
 			keys, err := s.npmKeys(ctx, digest(r.NpmKeysBlob))
@@ -235,7 +330,10 @@ func (s *Store) UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int
 		}
 		// After the key a VS Code extension remote stored, which carries the ID the signature is named by.
 		k.Public = append(k.Public, pemKeys(r.PemKeys)...)
-		out[r.SignatureID] = k
+		out[r.SignatureID] = UpstreamKeys{Keys: k}
+	}
+	for id, rows := range from {
+		out[id] = UpstreamKeys{Keys: out[id].Keys, Source: keysSource(rows)}
 	}
 	return out, nil
 }

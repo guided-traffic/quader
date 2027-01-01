@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/remotecache"
 	"github.com/guided-traffic/quader/internal/repository"
+	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
 )
 
 // AreaProxy is the upstream clients of the remote repositories.
@@ -46,7 +47,8 @@ func (a *App) wireProxy(ctx context.Context, in infra, repo repositoryArea, inv 
 	}
 	repo.service.Bind(repository.RemoteDeps{
 		Ring: in.ring, Prober: clients,
-		OnUpstreamChanged: upstreamChanged(inv.svc, func() (remotecache.Documents, error) { return a.DocumentRows(), nil }),
+		OnUpstreamChanged:     upstreamChanged(inv.svc, func() (remotecache.Documents, error) { return a.DocumentRows(), nil }),
+		OnUpstreamKeysChanged: upstreamKeysChanged(sigstore.New(a.signaturePorts().storeOptions(in.db))),
 	})
 	check := clients.SecretCheck(upstream.SecretCheckOptions{Repos: repo.snapshot, Metrics: a.tele.metrics.Registry(), Replica: a.id.Instance})
 	a.tele.metrics.Repos().OnForget(check.Forget)

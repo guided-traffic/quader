@@ -12,12 +12,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/journal"
@@ -493,8 +495,20 @@ func (r *oldPasswordRow) Scan(dest ...any) error {
 func (*oldPasswordRow) Err() error { return nil }
 func (*oldPasswordRow) Close()     {}
 
-// TestR_REPO_061_AReplayTakesTheRemovedKeysOutAndClosesARemoteLeftWeaker: the replay of upstreamKeysRemoved keeps the other keys, and
-// disables a remote that would verify its upstream less strictly without the removed ones.
+// statements keeps the arguments of every statement it runs.
+type statements struct {
+	q.DBTX
+	args [][]any
+}
+
+func (s *statements) Exec(_ context.Context, _ string, args ...any) (pgconn.CommandTag, error) {
+	s.args = append(s.args, args)
+	return pgconn.CommandTag{}, nil
+}
+
+// TestR_REPO_061_AReplayTakesTheRemovedKeysOutAndClosesARemoteLeftWeaker: the replay of upstreamKeysRemoved keeps the other keys,
+// disables a remote that would verify its upstream less strictly without the removed ones, and has the signatures the remote attaches
+// checked again where their check reads the keys (R-SIG-006).
 func TestR_REPO_061_AReplayTakesTheRemovedKeysOutAndClosesARemoteLeftWeaker(t *testing.T) {
 	ed := []string{ed25519PEM(t), ed25519PEM(t)}
 	ec := []string{p256PEM(t), p256PEM(t), p256PEM(t)}
@@ -506,12 +520,13 @@ func TestR_REPO_061_AReplayTakesTheRemovedKeysOutAndClosesARemoteLeftWeaker(t *t
 		keys                 []string
 		remove               int
 		closed               bool
+		rechecks             [][]any // whether no key is left and the repository, per statement
 	}{
-		{"one of two", "vsx", "upstreamKeys", ed, 1, false},
-		{"the last one", "vsx", "upstreamKeys", ed[:1], 1, true},
-		{"apk", "apk", "upstreamKeys", ec, 2, false},
-		{"hex keeps two root keys", "hex", "upstreamRootKeys", ec, 1, false},
-		{"hex would ask for one signature in place of two", "hex", "upstreamRootKeys", ec, 2, true},
+		{"one of two", "vsx", "upstreamKeys", ed, 1, false, [][]any{{false, int64(9)}}},
+		{"the last one", "vsx", "upstreamKeys", ed[:1], 1, true, [][]any{{true, int64(9)}}},
+		{"apk", "apk", "upstreamKeys", ec, 2, false, [][]any{{false, int64(9)}}},
+		{"hex keeps two root keys", "hex", "upstreamRootKeys", ec, 1, false, nil},
+		{"hex would ask for one signature in place of two", "hex", "upstreamRootKeys", ec, 2, true, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			restored := keyMember(c.format, c.member, c.keys...)
@@ -519,7 +534,8 @@ func TestR_REPO_061_AReplayTakesTheRemovedKeysOutAndClosesARemoteLeftWeaker(t *t
 			if len(ids) != len(c.keys) || !allOf(ids, validKeyID) {
 				t.Fatalf("the keys are named %v", ids)
 			}
-			r := replayOf(t, Remote, c.format, restored)
+			r, db := replayOf(t, Remote, c.format, restored), &statements{}
+			r.ctx, r.qs = t.Context(), q.New(db)
 			if err := r.upstreamKeysRemoved(ids[:c.remove]); err != nil {
 				t.Fatal(err)
 			}
@@ -533,6 +549,9 @@ func TestR_REPO_061_AReplayTakesTheRemovedKeysOutAndClosesARemoteLeftWeaker(t *t
 			}
 			if !slices.Equal(r.changed, []string{partUpstreamKeysRemoved}) {
 				t.Errorf("changed %v", r.changed)
+			}
+			if !reflect.DeepEqual(db.args, c.rechecks) {
+				t.Errorf("rechecks asked with %v, want %v", db.args, c.rechecks)
 			}
 		})
 	}

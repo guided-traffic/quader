@@ -51,6 +51,10 @@ const (
 // changed while the run worked (R-SIG-012). The row stays due for a run that reads the anchors again.
 var errEpochMoved = errors.New("the anchor epoch moved during the run")
 
+// errKeysMoved rolls back the write of a verdict whose upstream keys changed while the check ran (R-SIG-006): the row stays due, no attempt
+// is spent, and the run checks it again with the keys in force.
+var errKeysMoved = errors.New("the upstream keys changed during the check")
+
 // holdEpoch ends a transaction that wrote verdicts decided under the scopes of epoch (R-SIG-012): it holds the anchor epoch until the
 // transaction ends and answers errEpochMoved, which rolls the writes back, when a write of anchors, blocks or the switch committed since
 // the run built its scopes. Without it, a check in flight when an anchor went wrote its verdict after the removal's recheck had passed
@@ -88,7 +92,8 @@ type Store interface {
 	Defer(ctx context.Context, tx meta.Tx, d store.Deferral) (bool, error)
 	AddParts(ctx context.Context, tx meta.Tx, id int64, parts int) (int64, error)
 	RecordInvalid(ctx context.Context, tx meta.Tx, id int64) error
-	UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int64]scheme.Keys, error)
+	UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int64]store.UpstreamKeys, error)
+	KeysInForce(ctx context.Context, tx meta.Tx, id int64, source store.KeysSource) (bool, error)
 	RemoveOrphans(ctx context.Context, tx meta.Tx, limit int) (int64, int64, error)
 	Discovery(ctx context.Context) (int64, time.Time, error)
 	SetDiscovery(ctx context.Context, after int64, restart bool) error
@@ -501,7 +506,7 @@ func (w *work) one(ctx context.Context, c store.Check) error {
 		// while this deferral is in flight (Q-SIG-494). A blob whose content is gone has a row and is read below: malformed.
 		return w.transient(ctx, c, errObjectNotStored)
 	}
-	in, err := w.input(ctx, c)
+	in, source, err := w.input(ctx, c)
 	if err != nil {
 		return w.transient(ctx, c, err)
 	}
@@ -517,14 +522,20 @@ func (w *work) one(ctx context.Context, c store.Check) error {
 		return w.transient(ctx, c, err)
 	}
 	j.o.Metrics.check(c.Object.Scheme, string(out.Result.State), j.o.Now().Sub(started))
-	if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		if err := j.followed(ctx, tx, []int64{id}, func() error { return w.write(ctx, tx, c, in.ReceivedAt, out) }); err != nil {
+	err = j.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		if err := j.followed(ctx, tx, []int64{id}, func() error { return w.write(ctx, tx, c, source, in.ReceivedAt, out) }); err != nil {
 			return err
 		}
 		return holdEpoch(ctx, tx, j.o.Store, w.sc.epoch)
-	}); store.Refused(err) {
+	})
+	switch {
+	case errors.Is(err, errKeysMoved):
+		j.o.Log.InfoContext(ctx, "the upstream keys of a signature changed while it was checked: it is checked again at once",
+			"signature", id, "scheme", c.Object.Scheme)
+		return nil
+	case store.Refused(err):
 		return w.transient(ctx, c, fmt.Errorf("the database refused what the check found: %w", err))
-	} else if err != nil {
+	case err != nil:
 		return err
 	}
 	j.signal(c.Signature.Subject)
@@ -532,8 +543,8 @@ func (w *work) one(ctx context.Context, c store.Check) error {
 }
 
 // input is the check's input: the row, its object and subject, and the keys and roots of every scope (R-SIG-006), with the keys the
-// upstreams of the repositories that attach it announce.
-func (w *work) input(ctx context.Context, c store.Check) (scheme.Input, error) {
+// upstreams of the repositories that attach it announce and what those were read from.
+func (w *work) input(ctx context.Context, c store.Check) (scheme.Input, store.KeysSource, error) {
 	j := w.j
 	s, o := c.Signature, c.Object
 	in := scheme.Input{
@@ -548,15 +559,14 @@ func (w *work) input(ctx context.Context, c store.Check) (scheme.Input, error) {
 	}
 	up, err := j.o.Store.UpstreamKeys(ctx, []int64{s.ID})
 	if err != nil {
-		return in, err
+		return in, store.KeysSource{}, err
 	}
-	if k, ok := up[s.ID]; ok {
-		in.Keys = scheme.Keys{
-			OpenPGP: append(slices.Clone(in.Keys.OpenPGP), k.OpenPGP...),
-			Public:  append(slices.Clone(in.Keys.Public), k.Public...),
-		}
+	k := up[s.ID]
+	in.Keys = scheme.Keys{
+		OpenPGP: append(slices.Clone(in.Keys.OpenPGP), k.Keys.OpenPGP...),
+		Public:  append(slices.Clone(in.Keys.Public), k.Keys.Public...),
 	}
-	return in, nil
+	return in, k.Source, nil
 }
 
 // transient spends an attempt of a check that could not run: due again after the back-off, failed after the last (R-SIG-011). A blob
@@ -598,10 +608,17 @@ func (w *work) transient(ctx context.Context, c store.Check, cause error) error 
 
 // write stores a check's verdict with its evidence, adds the rows of the object's other parts, computes the signature's trust rows at
 // once under the run's epoch, and records signature.invalid when the state became invalid. A verdict of the scheme the check read is
-// not written over a rename of its object since (Q-SIG-497): the row stays due, and the run checks it again under the new scheme.
-func (w *work) write(ctx context.Context, tx meta.Tx, c store.Check, received time.Time, out scheme.Output) error {
+// not written over a rename of its object since (Q-SIG-497): the row stays due, and the run checks it again under the new scheme. Nor is
+// one whose upstream keys are no longer those of source: errKeysMoved. The settings' locks that question shares come after the package
+// rows followed locks, the order of a first publish.
+func (w *work) write(ctx context.Context, tx meta.Tx, c store.Check, source store.KeysSource, received time.Time, out scheme.Output) error {
 	j := w.j
 	id := c.Signature.ID
+	if same, err := j.o.Store.KeysInForce(ctx, tx, id, source); err != nil {
+		return err
+	} else if !same {
+		return errKeysMoved
+	}
 	r := out.Result
 	if r.State == signatures.StateInvalid && r.Reason == signatures.ReasonPublisherMismatch && out.Evidence != nil {
 		out.Evidence.PublicRoot = w.sc.publicRootVerifies(out.Evidence)

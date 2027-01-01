@@ -121,6 +121,10 @@ type RemoteDeps struct {
 	// format changed that the stored documents were checked with (UpstreamChange).
 	// Nil does nothing.
 	OnUpstreamChanged func(ctx context.Context, tx meta.Tx, c Caller, repo Repository, change UpstreamChange) error
+	// OnUpstreamKeysChanged runs in the transaction of an update that changed upstreamKeys of a remote's format: the signatures the remote
+	// attaches that the keys may decide otherwise are checked again (signatures.md R-SIG-006). emptied says that the update left no key. It
+	// is no part of OnUpstreamChanged, which invalidates what is stored of the upstream. Nil does nothing.
+	OnUpstreamKeysChanged func(ctx context.Context, tx meta.Tx, repoID int64, emptied bool) error
 }
 
 // UpstreamChange is what an update changed of a remote's upstream, beside what

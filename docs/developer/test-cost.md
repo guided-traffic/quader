@@ -14302,3 +14302,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `vulnfindings` | the subtest "R-RPM-027 a local repository and a mirror are matched against the distribution their settings name" | 0.12 s | one repository and one package version as rows; the advisory and the mirror of the test it stands in | 0.12 s on the area's shard |
 
 No render is added: the creation forms and the settings pages of RPM show the field already. With 25 formats the same: the setting is RPM's.
+
+## 934. What the check of a remote's signatures after a change of its upstream keys adds (SRF-UPSTREAMKEYSRECHECK-1, 2027-01-01)
+
+Measured on the first development machine beside other runs, load 50 (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/store` | `TestR_SIG_006_ChangedUpstreamKeysWakeTheCheckOfTheRemotesSignatures`, `TestR_SIG_006_TheSourceOfUpstreamKeysNamesEveryPlaceTheyAreReadFrom` | under 0.01 s | literals | none measurable |
+| Unit, `internal/signatures/job` | `TestR_SIG_006_AVerdictIsWrittenUnderTheUpstreamKeysInForce` | under 0.01 s | literals | none measurable |
+| Unit, `internal/repository` | `TestR_SIG_006_AnUpdateSaysWhetherTheUpstreamKeysChanged`, one assertion more in the replay's case of removed keys | under 0.01 s | literals | none measurable |
+| Integration, `signatures` | `TestR_SIG_006_AChangeOfARemotesUpstreamKeysHasItsSignaturesCheckedAgain`: six saves, six runs of the job, one change of the keys as a restore's replay makes it | 7 to 10 s, most of it the start of the stack and of one replica | the committed fixtures, 16 KB | the `integration` leg 3 to 10 s |
+
+With 25 formats the same: the statement and the order of a save and a check are every format's.

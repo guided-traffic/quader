@@ -432,6 +432,32 @@ func (q *Queries) SignatureDiscoverItems(ctx context.Context, arg SignatureDisco
 	return items, nil
 }
 
+const signatureHoldKeyRemotes = `-- name: SignatureHoldKeyRemotes :many
+SELECT r.id FROM repositories r WHERE r.id = ANY($1::bigint[]) ORDER BY r.id FOR KEY SHARE OF r
+`
+
+// The rows of the remotes whose upstream keys a verdict goes by, FOR KEY SHARE in id order, after the shared lock of their settings
+// (KeysInForce): a restore's replay, which takes the row, is ordered with the verdict as a save is.
+func (q *Queries) SignatureHoldKeyRemotes(ctx context.Context, ids []int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, signatureHoldKeyRemotes, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const signatureIDs = `-- name: SignatureIDs :many
 SELECT k.ord::bigint AS ord, s.id::bigint AS id
   FROM (SELECT unnest($1::bytea[]) AS object_sha256, unnest($2::smallint[]) AS part,
@@ -686,6 +712,36 @@ func (q *Queries) SignatureInsertRows(ctx context.Context, arg SignatureInsertRo
 	return err
 }
 
+const signatureKeyRemotes = `-- name: SignatureKeyRemotes :many
+SELECT DISTINCT r.id
+  FROM signature_attachments a
+  JOIN repositories r ON r.id = a.repo_id
+ WHERE a.signature_id = $1::bigint AND r.class = 'remote'
+   AND r.format IN ('deb', 'rpm', 'apk', 'npm', 'terraform', 'vsx')
+ ORDER BY r.id
+`
+
+// The remote repositories that attach a signature and whose upstream keys its check reads (SignatureUpstreamKeys), in id order.
+func (q *Queries) SignatureKeyRemotes(ctx context.Context, signatureID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, signatureKeyRemotes, signatureID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const signatureObject = `-- name: SignatureObject :many
 SELECT sha256, scheme, COALESCE(media_type, '')::text AS media_type, raw, item_blob, COALESCE(locator, '')::text AS locator, size,
        first_seen_at
@@ -809,6 +865,31 @@ func (q *Queries) SignatureRecheckRenamed(ctx context.Context, arg SignatureRech
 		return nil, err
 	}
 	return items, nil
+}
+
+const signatureRecheckUpstreamKeys = `-- name: SignatureRecheckUpstreamKeys :execrows
+UPDATE signatures SET due = true, priority = 3, attempts = 0, not_before = now()
+ WHERE NOT due
+   AND ((state = 'invalid' AND reason = 'signature_mismatch') OR (state = 'no_key' AND NOT $1::boolean))
+   AND id IN (SELECT a.signature_id FROM signature_attachments a WHERE a.repo_id = $2::bigint)
+`
+
+type SignatureRecheckUpstreamKeysParams struct {
+	Emptied bool
+	RepoID  int64
+}
+
+// The signatures a remote attaches that a change of its upstream keys may decide otherwise (R-SIG-006, Q-SIG-80720), due again: those a
+// key refuted (signature_mismatch) and, unless the change left no key (emptied), those no known key verified. A valid one stays: that a
+// key verified it is a fact, and no trust comes from these keys. The state stays until the check writes its verdict, at discovery's
+// priority, after every signature that waits for its first check. A trashed item's signature is checked again too, so that a restore
+// reads the verdict of the keys in force (R-STOR-022).
+func (q *Queries) SignatureRecheckUpstreamKeys(ctx context.Context, arg SignatureRecheckUpstreamKeysParams) (int64, error) {
+	result, err := q.db.Exec(ctx, signatureRecheckUpstreamKeys, arg.Emptied, arg.RepoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const signatureRemoveOrphanObjects = `-- name: SignatureRemoveOrphanObjects :execrows

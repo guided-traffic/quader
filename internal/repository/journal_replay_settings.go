@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -171,7 +172,7 @@ func (r *replayer) upstreamKeysRemoved(remove []string) error {
 		member = map[string]json.RawMessage{}
 	}
 	before, left := make([]int, len(settings)), make([]int, len(settings))
-	changed := false
+	changed, packageKeys := false, keyTextOf(member, upstreamKeysMember)
 	for i, k := range settings {
 		text := keyTextOf(member, k.member)
 		if text == "" {
@@ -198,6 +199,9 @@ func (r *replayer) upstreamKeysRemoved(remove []string) error {
 	if changed {
 		r.setMember(r.format, member)
 		r.applied(partUpstreamKeysRemoved)
+		if err := r.recheckSignatures(packageKeys, keyTextOf(member, upstreamKeysMember)); err != nil {
+			return err
+		}
 	}
 	// Debian's releases stay marked by the key that verified them, also where the restored document no longer names it; what the other
 	// formats keep follows the document.
@@ -207,6 +211,16 @@ func (r *replayer) upstreamKeysRemoved(remove []string) error {
 		}
 	}
 	return r.closeWeakened(keysWeakened(r.format, before, left))
+}
+
+// recheckSignatures has the signatures the remote attaches checked again where the replay changed the keys their check reads, as an update
+// of them does (signatures.md R-SIG-006). The next run of the task signature-verify takes them.
+func (r *replayer) recheckSignatures(before, after string) error {
+	if before == after {
+		return nil
+	}
+	_, err := r.qs.SignatureRecheckUpstreamKeys(r.ctx, q.SignatureRecheckUpstreamKeysParams{RepoID: r.id, Emptied: after == ""})
+	return err
 }
 
 // write puts the keys at the given places of the set into the member, or takes the setting out with what needs it when none stays.

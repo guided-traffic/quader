@@ -32,11 +32,16 @@ type upstreamKeySet struct {
 	keep func(places []int) (text string, list json.RawMessage)
 }
 
-const hexRootKeys = "upstreamRootKeys"
+const (
+	hexRootKeys = "upstreamRootKeys"
+	// upstreamKeysMember is the key setting the check of a stored package's signature reads (signatures.md R-SIG-006), in every format that
+	// has one; Hex's two keys check its documents alone.
+	upstreamKeysMember = "upstreamKeys"
+)
 
 // upstreamKeySettings are the key settings of a format's remotes, none for a format whose remotes have none.
 func upstreamKeySettings(format string) []upstreamKeySetting {
-	const keys = "upstreamKeys"
+	const keys = upstreamKeysMember
 	switch format {
 	case debFormat:
 		return []upstreamKeySetting{{debFormat, keys, func(text string) (upstreamKeySet, error) { return openPGPKeys(text) }}}
@@ -137,6 +142,15 @@ func keyTextOf(member map[string]json.RawMessage, name string) string {
 		return trimKeys(*s)
 	}
 	return ""
+}
+
+// upstreamKeysOf is the text of upstreamKeys of a document's format, "" for none and for a format without it.
+func upstreamKeysOf(d *Document) string {
+	m, ok := formatMemberOf(d.Format)
+	if !ok {
+		return ""
+	}
+	return keyTextOf(objectMembers(m.read(&d.Settings)), upstreamKeysMember)
 }
 
 // upstreamKeyIDs names the keys of every key setting of a document's format; a text that does not read names none.

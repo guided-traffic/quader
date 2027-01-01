@@ -96,7 +96,7 @@ var settingsReaders = map[string][]reading{
 	// Jobs of the core.
 	"QuotaWatchRepositories": {{job, "quota-watch"}},
 	"SignatureFetchRemote":   {{job, "signature-fetch"}},
-	"SignatureUpstreamKeys":  {{job, "signature-verify"}},
+	"SignatureUpstreamKeys":  {{job, "signature-verify"}, {afterLock, "Store.KeysInForce"}},
 	"SigningAttestItem":      {{job, "signing"}},
 	"VulnImageDiscover":      {{job, "vuln-image-scan"}},
 	"VulnImageDue":           {{job, "vuln-image-scan"}},

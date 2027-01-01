@@ -3553,9 +3553,9 @@ setting's days.
 ### H-4580 · A signature whose key is added as an anchor later stays No key
 
 Component: the store's check of `openvsx-ed25519` (R-VSX-015, Q-VSX-66, Q-VSX-70). Subject: a `.vsix` whose signature read **No key**.
-**Live** for every remote: a key the remote stores later has the signature checked again (Q-VSX-70), but an Ed25519 anchor added later does
-not decide it again, since pure Ed25519 keeps no digest for the trust step to check against (R-SIG-012). Nor does a key added to the
-remote's `upstreamKeys` later (Q-VSX-9660).
+**Live** for every remote: a key the remote stores later has the signature checked again (Q-VSX-70), as a change of its `upstreamKeys` does
+([Q-SIG-80720](../signatures.md#q-sig-80720--a-change-of-a-remotes-upstream-keys-has-its-signatures-checked-again)), but an Ed25519 anchor added later does
+not decide it again, since pure Ed25519 keeps no digest for the trust step to check against (R-SIG-012).
 
 ### H-4581 · An extension's readme and icon show once its `.vsix` is stored
 

@@ -144,6 +144,31 @@ UPDATE signatures
         OR (subject_sha256 = sqlc.arg(blob)::bytea AND state = 'pending' AND reason = 'subject_missing')
         OR (object_sha256 = ANY(sqlc.arg(objects)::bytea[]) AND (state = 'failed' OR (state = 'pending' AND reason IS NULL AND attempts > 0))));
 
+-- name: SignatureRecheckUpstreamKeys :execrows
+-- The signatures a remote attaches that a change of its upstream keys may decide otherwise (R-SIG-006, Q-SIG-80720), due again: those a
+-- key refuted (signature_mismatch) and, unless the change left no key (emptied), those no known key verified. A valid one stays: that a
+-- key verified it is a fact, and no trust comes from these keys. The state stays until the check writes its verdict, at discovery's
+-- priority, after every signature that waits for its first check. A trashed item's signature is checked again too, so that a restore
+-- reads the verdict of the keys in force (R-STOR-022).
+UPDATE signatures SET due = true, priority = 3, attempts = 0, not_before = now()
+ WHERE NOT due
+   AND ((state = 'invalid' AND reason = 'signature_mismatch') OR (state = 'no_key' AND NOT sqlc.arg(emptied)::boolean))
+   AND id IN (SELECT a.signature_id FROM signature_attachments a WHERE a.repo_id = sqlc.arg(repo_id)::bigint);
+
+-- name: SignatureKeyRemotes :many
+-- The remote repositories that attach a signature and whose upstream keys its check reads (SignatureUpstreamKeys), in id order.
+SELECT DISTINCT r.id
+  FROM signature_attachments a
+  JOIN repositories r ON r.id = a.repo_id
+ WHERE a.signature_id = sqlc.arg(signature_id)::bigint AND r.class = 'remote'
+   AND r.format IN ('deb', 'rpm', 'apk', 'npm', 'terraform', 'vsx')
+ ORDER BY r.id;
+
+-- name: SignatureHoldKeyRemotes :many
+-- The rows of the remotes whose upstream keys a verdict goes by, FOR KEY SHARE in id order, after the shared lock of their settings
+-- (KeysInForce): a restore's replay, which takes the row, is ordered with the verdict as a save is.
+SELECT r.id FROM repositories r WHERE r.id = ANY(sqlc.arg(ids)::bigint[]) ORDER BY r.id FOR KEY SHARE OF r;
+
 -- name: SignatureUpsertOrigin :exec
 -- The origin of an uploaded item (R-SIG-010, Q-SIG-40): the principal, the credential's ID and, for a CI token, the claims of its
 -- issuance record as they are now. A replaced item takes its new uploader.

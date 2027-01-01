@@ -60,8 +60,8 @@ const (
 	// LockRepositorySettings orders who decides by a repository's settings with who changes them: the pre-commit step of a first
 	// publish (its repository, then the remote members and the claims' repositories its check read), the fill of a remote whose
 	// documents are checked with settings or are of its address (Q-REPO-85600), the commit step of a Debian or RPM write that goes by a
-	// setting (Q-ARCH-180850) and each removal of a run that goes by the repository's retention (Q-ARCH-114060) share it to their
-	// commit, a save and a delete of the repository take it exclusively before the repository's row (R-REPO-011, R-REPO-048,
+	// setting (Q-ARCH-180850), each removal of a run that goes by the repository's retention (Q-ARCH-114060) and the write of a
+	// signature's verdict, for the remotes whose upstream keys its check read (Q-SIG-80720), share it to their commit, a save and a delete of the repository take it exclusively before the repository's row (R-REPO-011, R-REPO-048,
 	// Q-ARCH-97070). A shared request that comes while an exclusive one waits queues behind it, so a save waits only for the holders it met. Second key = the repository's id. Taken by LockSettings only, and never after a lock of the
 	// same repository's row in FOR SHARE or a stronger mode.
 	LockRepositorySettings int32 = 9
