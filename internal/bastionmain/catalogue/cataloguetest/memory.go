@@ -48,7 +48,7 @@ type Memory struct {
 	// SearchWords are the words of the search vectors of a version's documentation entries by "<repository>\x00<name>\x00<version>",
 	// each by "<type>/<name>" (DocSearchWords).
 	SearchWords map[string]map[string][]string
-	// Writes counts the calls of Write.
+	// Writes counts the calls of Write and Put.
 	Writes int
 }
 
@@ -157,7 +157,7 @@ func (m *Memory) LiveUnits(_ context.Context, id string) ([]string, error) {
 }
 
 // UnitRows implements catalogue.Store.
-func (m *Memory) UnitRows(_ context.Context, id, unit string) (map[string]string, error) {
+func (m *Memory) UnitRows(_ context.Context, id, unit string) (map[string]string, int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := map[string]string{}
@@ -166,13 +166,58 @@ func (m *Memory) UnitRows(_ context.Context, id, unit string) (map[string]string
 			out[p] = r.sha
 		}
 	}
-	return out, nil
+	return out, m.last(id, unit), nil
+}
+
+// last is the highest number a unit holds.
+func (m *Memory) last(id, unit string) (n int64) {
+	for _, r := range m.reg(id).rows {
+		if r.unit == unit {
+			n = max(n, r.seq)
+		}
+	}
+	return n
+}
+
+// Put implements catalogue.Store.
+func (m *Memory) Put(_ context.Context, id, unit string, put []catalogue.Doc, last int64) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	alone := m.last(id, unit) <= last
+	if err := m.writeRows(id, unit, put, nil); err != nil {
+		return 0, err
+	}
+	if u, ok := m.reg(id).units[unit]; ok {
+		u.Fingerprint = nil
+		m.reg(id).units[unit] = u
+	}
+	if alone {
+		last = m.reg(id).state.Seq
+	}
+	return last, nil
 }
 
 // Write implements catalogue.Store.
-func (m *Memory) Write(_ context.Context, id, unit string, put []catalogue.Doc, del []string, u *catalogue.Unit) error {
+func (m *Memory) Write(_ context.Context, id, unit string, put []catalogue.Doc, del []string, last int64, u *catalogue.Unit) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	alone := m.last(id, unit) <= last
+	if err := m.writeRows(id, unit, put, del); err != nil {
+		return false, err
+	}
+	if u == nil {
+		delete(m.reg(id).units, unit)
+		return alone, nil
+	}
+	set := *u
+	if !alone {
+		set.Fingerprint = nil
+	}
+	m.reg(id).units[unit] = set
+	return alone, nil
+}
+
+func (m *Memory) writeRows(id, unit string, put []catalogue.Doc, del []string) error {
 	m.Writes++
 	for _, d := range put {
 		if len(d.Path) > iface.MaxCataloguePathBytes { // the table's check on path
@@ -189,11 +234,6 @@ func (m *Memory) Write(_ context.Context, id, unit string, put []catalogue.Doc, 
 	for _, p := range del {
 		r.state.Seq++
 		r.rows[p] = row{unit: unit, seq: r.state.Seq}
-	}
-	if u == nil {
-		delete(r.units, unit)
-	} else {
-		r.units[unit] = *u
 	}
 	return nil
 }

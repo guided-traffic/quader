@@ -216,6 +216,59 @@ describe("A generic repository's files at the Bastion (R-UI-229)", () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('quader-error-notice')?.textContent).toContain('Nothing is offered at this address.');
   });
 
+  it('R-BAS-104 R-UI-229 a folder whose list the catalogue does not hold says so, a file and a folder below it open, and a repository that is not shown has none', async () => {
+    const http = setup();
+    const files = '/ui/data/v1/files/platform/downloads';
+    const open = (path: string) => {
+      const fixture = TestBed.createComponent(FilesPage);
+      fixture.componentRef.setInput('project', 'platform');
+      fixture.componentRef.setInput('key', 'downloads');
+      fixture.componentRef.setInput('filePath', path);
+      fixture.detectChanges();
+      return fixture;
+    };
+
+    // The folder `tools` holds more entries than a document: its parent lists it, its own list is not held.
+    const folder = open('tools');
+    http.expectOne(`${files}/folder`).flush({ items: [{ path: 'tools', kind: 'folder' }] });
+    await turn();
+    await head(http, folder);
+    http.expectOne(`${files}/folder/tools`).flush(notFound, notFoundAnswer);
+    await settled(folder);
+    const text = (folder.nativeElement as HTMLElement).textContent;
+    expect(text).toContain("The list of files in this folder does not fit this Bastion's catalogue. The main installation shows it.");
+    expect((folder.nativeElement as HTMLElement).querySelector('quader-error-notice')).toBeNull();
+    expect((folder.nativeElement as HTMLElement).querySelector('.files-toolbar input')).toBeNull();
+    folder.destroy();
+
+    // What it holds opens by its address: a file by its description, a folder by its own list.
+    const file = open('tools/agent 1.9.tar.gz');
+    http.expectOne(`${files}/folder/tools`).flush(notFound, notFoundAnswer);
+    await turn();
+    http.expectOne(`${files}/file/tools/agent%201.9.tar.gz`).flush(agent);
+    await settled(file);
+    expect((file.nativeElement as HTMLElement).querySelector('dl.file-facts')).not.toBeNull();
+    file.destroy();
+    const below = open('tools/plugins');
+    http.expectOne(`${files}/folder/tools`).flush(notFound, notFoundAnswer);
+    await turn();
+    http.expectOne(`${files}/file/tools/plugins`).flush(notFound, notFoundAnswer);
+    await turn();
+    http.expectOne(`${files}/folder/tools/plugins`).flush({ items: [{ path: 'a.txt', kind: 'file' }] });
+    await turn();
+    await settled(below);
+    http.expectOne(`${files}/folder/tools/plugins`).flush({ items: [{ path: 'a.txt', kind: 'file' }] });
+    await settled(below);
+    expect((below.nativeElement as HTMLElement).querySelector('.entry-name')?.textContent).toBe('a.txt');
+    below.destroy();
+
+    const other = TestBed.inject(FileReads).children('platform/other', '', 200)(null, 200);
+    http.expectOne('/ui/data/v1/files/platform/other/folder').flush(notFound, notFoundAnswer);
+    await turn();
+    http.expectOne('/ui/data/v1/repositories/platform/other').flush(notFound, notFoundAnswer);
+    await expect(other).rejects.toBeInstanceOf(ApiError);
+  });
+
   it("R-UI-229 a project's packages lead to its repositories with files, which no search of packages finds", async () => {
     const http = setup();
     const fixture = TestBed.createComponent(PackageListPage);

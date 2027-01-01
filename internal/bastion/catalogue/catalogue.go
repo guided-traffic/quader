@@ -105,6 +105,8 @@ var (
 	ErrNotReady = errors.New("catalogue: no state of the public catalogue yet")
 	// ErrQuery: a search or a page the reader does not take: an unknown sort, a cursor it did not write.
 	ErrQuery = errors.New("catalogue: the query is not one the catalogue answers")
+	// ErrNotHeld: the catalogue has no list of the package's versions, which the builder left out at the bound of a document (R-BAS-104).
+	ErrNotHeld = errors.New("catalogue: the catalogue does not hold the list")
 )
 
 const (

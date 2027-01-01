@@ -133,6 +133,8 @@ export class PagedResource<T> {
   /** True once the first page has arrived. */
   readonly loaded = signal(false);
   readonly hasMore = signal(false);
+  /** The application does not hold the list (`Page.leftOut`): the view says so in place of its rows. */
+  readonly leftOut = signal(false);
 
   private list: PagedList<T> | null = null;
   private fetcher: PageFetcher<T> | null = null;
@@ -156,6 +158,7 @@ export class PagedResource<T> {
     this.items.set([]);
     this.loaded.set(false);
     this.hasMore.set(false);
+    this.leftOut.set(false);
     this.generation++;
     this.loading.set(false);
     return this.more();
@@ -186,6 +189,7 @@ export class PagedResource<T> {
     const items: T[] = [];
     const at = new Map<string, number>();
     let cursor: string | null = null;
+    let leftOut: boolean;
     const seen = new Set<string>();
     // The pages shown are read again whole, so a new row within them appears. A short page with a cursor is read on (R-API-010), each
     // request for the rows its page still misses, so a page read again never holds more rows than a page, and with no more requests
@@ -199,6 +203,7 @@ export class PagedResource<T> {
       if (generation !== this.generation || list !== this.list || this.loading() || this.items() !== before) return;
       mergePage(items, at, page.items, this.key);
       cursor = page.nextCursor;
+      leftOut = page.leftOut ?? false;
       if (cursor !== null) {
         if (seen.has(cursor)) throw new Error('pagination: the server repeated a cursor');
         seen.add(cursor);
@@ -208,6 +213,7 @@ export class PagedResource<T> {
     this.list = PagedList.resumed(fetcher, this.key, limit, items, cursor);
     this.items.set(items);
     this.hasMore.set(cursor !== null);
+    this.leftOut.set(leftOut);
     this.error.set(null);
   }
 
@@ -223,6 +229,7 @@ export class PagedResource<T> {
       this.error.set(null);
       this.items.set(items);
       this.hasMore.set(list.hasMore);
+      this.leftOut.set(list.leftOut);
       this.loaded.set(true);
     } catch (e) {
       if (generation === this.generation) this.error.set(asApiError(e));

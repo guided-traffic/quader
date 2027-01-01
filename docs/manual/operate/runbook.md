@@ -154,16 +154,17 @@ The first eight need `backup.enabled: true`, those on base backups a declared `c
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
-| `QuaderMirrorFailing` | W | A mirror failed three passes in a row | **Last error** of [the mirror's status](../administer/remote-repositories.md#the-status-of-a-mirror) |
-| `QuaderMirrorStale` | W | A mirror is over an hour behind | A worker claims the queue `mirror`; a rate limit, a reached bound, or **No bound** (needs a scope or limit) |
+| `QuaderMirrorFailing` | W | Three passes failed in a row | **Last error** of [the mirror's status](../administer/remote-repositories.md#the-status-of-a-mirror) |
+| `QuaderMirrorStale` | W | Over an hour behind | A worker claims the queue `mirror`; a rate limit, a reached bound, or **No bound** (needs a scope or limit) |
 | `QuaderFetchQueueFull` | W | A remote's downloads waited in vain for a fetch slot (`503 fetch_queue_timeout`) | A slow upstream holds slots. Else raise what `bound` names: `repository`, `limits.maxConcurrentFetches`; `replica`, `config.proxy.max_concurrent_fetches` or `packages` replicas |
 
 ### Bastions
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
-| `QuaderBastionCallersPooled` | W | A Bastion forwards from an unlisted address: its callers share one budget and block | [List the address](../bastion/set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
-| `QuaderBastionForbiddenBehaviour` | C | A Bastion's token did what no Bastion does; `reason` names it | [What to do](../bastion/run-a-bastion.md#when-a-bastion-does-what-no-bastion-does) |
+| `QuaderBastionCallersPooled` | W | An unlisted address: its callers share one budget and block | [List the address](../bastion/set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
+| `QuaderBastionCatalogueFailing` | W | Packages on its web pages stay old | [The workers' log](../bastion/run-a-bastion.md#alerts) |
+| `QuaderBastionForbiddenBehaviour` | C | Its token did what no Bastion does; `reason` names it | [What to do](../bastion/run-a-bastion.md#when-a-bastion-does-what-no-bastion-does) |
 | `QuaderBastionSuspicious` | W | A Bastion exceeds its limits | [What to do](../bastion/run-a-bastion.md#it-takes-more-than-its-limits-allow) |
 | `QuaderBastionAttackPassing` | W | More is sent to a Bastion than its throughput allows | [What to do](../bastion/run-a-bastion.md#more-is-sent-to-it-than-its-throughput-allows) |
 

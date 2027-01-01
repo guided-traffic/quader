@@ -1,5 +1,5 @@
 import { PackageSummary, PackageVersionRef, PackageVersionSummary } from '../../api/packages-api';
-import { PageFetcher, collectAll } from '../../api/pagination';
+import { PageFetcher, collectList } from '../../api/pagination';
 import { commitTagName, imageTitle, isCommitTag } from '../../shared/commit-tag';
 import { withoutDirectionMarks } from '../../shared/direction-marks';
 import { formatTime, isToday, stampParts } from '../../shared/time-format';
@@ -115,10 +115,11 @@ function newerCommitFirst(a: PackageVersionSummary, b: PackageVersionSummary): n
  */
 export function newestCommitsFirst(fetch: PageFetcher<PackageVersionSummary>): PageFetcher<PackageVersionSummary> {
   return async (cursor, limit) => {
-    const all = (await collectAll(fetch)).sort(newerCommitFirst);
+    const { items, leftOut } = await collectList(fetch);
+    const all = items.sort(newerCommitFirst);
     const from = cursor === null ? 0 : Number(cursor);
     const to = from + limit;
-    return { items: all.slice(from, to), nextCursor: to < all.length ? String(to) : null };
+    return { items: all.slice(from, to), nextCursor: to < all.length ? String(to) : null, leftOut };
   };
 }
 

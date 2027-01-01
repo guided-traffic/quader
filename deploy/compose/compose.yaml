@@ -178,7 +178,7 @@ services:
     command: ["serve", "--role", "all"]
     # The replica, its caches full and every slot of its jobs at its peak: a cap, not what it takes, which is 96 to 137 MiB idle. The caches
     # and the job slots are cut in quader.yaml.
-    mem_limit: 1536m
+    mem_limit: 1664m
     stop_grace_period: 60s
     ports:
       - "${QUADER_HTTPS_PORT:-8443}:8080"   # the UI, the API and every package protocol, HTTPS only
@@ -186,7 +186,7 @@ services:
       QUADER_SERVER_BASE_URL: https://${QUADER_HOSTNAME:-localhost}:${QUADER_HTTPS_PORT:-8443}
       QUADER_SERVER_SCAN_LISTEN: ":8082"     # where the scanners read the content they check
       QUADER_POD_NAME: quader
-      QUADER_RUNTIME_MEMORY_LIMIT_BYTES: "1610612736"  # mem_limit
+      QUADER_RUNTIME_MEMORY_LIMIT_BYTES: "1744830464"  # mem_limit
       QUADER_RUNTIME_TERMINATION_GRACE_PERIOD: 60s     # stop_grace_period
     # malware.enabled: false, or true when COMPOSE_PROFILES names malware-scan. A change recreates the container.
     env_file: ./quader${COMPOSE_PROFILES:+.malware-scan}.env

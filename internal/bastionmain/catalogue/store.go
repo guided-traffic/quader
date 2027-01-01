@@ -95,11 +95,19 @@ type Store interface {
 	Units(ctx context.Context, id string) (map[string]Unit, error)
 	// LiveUnits lists the units that hold a live row.
 	LiveUnits(ctx context.Context, id string) ([]string, error)
-	// UnitRows answers the paths of a unit with the hex SHA-256 of their documents, "" for a deleted one.
-	UnitRows(ctx context.Context, id, unit string) (map[string]string, error)
+	// UnitRows answers the paths of a unit with the hex SHA-256 of their documents, "" for a deleted one, and the highest number of the
+	// change list among them, 0 without one.
+	UnitRows(ctx context.Context, id, unit string) (map[string]string, int64, error)
+	// Put keeps some of a unit's documents ahead of the rest, under numbers of one block of the change list, in one transaction. The unit
+	// keeps its signature objects and loses its fingerprint until Write sets it: a unit whose render ended in between is rendered again at
+	// the next run, also when its facts are again the ones it was rendered at before. last is the highest number the caller knows the
+	// unit to hold; Put answers the one to hand to the next write: its own last number, or last where somebody else wrote the unit since,
+	// so that Write sees it too.
+	Put(ctx context.Context, id, unit string, put []Doc, last int64) (int64, error)
 	// Write keeps the documents put and marks the paths del deleted, all under numbers of one block of the change list, and sets
-	// the unit's fingerprint (nil u deletes the unit), in one transaction.
-	Write(ctx context.Context, id, unit string, put []Doc, del []string, u *Unit) error
+	// the unit's fingerprint (nil u deletes the unit), in one transaction. Where the unit holds a number above last, somebody else wrote
+	// it since: the unit then stands without a fingerprint, and Write answers false.
+	Write(ctx context.Context, id, unit string, put []Doc, del []string, last int64, u *Unit) (bool, error)
 	// Finish records what a run leaves.
 	Finish(ctx context.Context, id string, salt []byte, base string, public iface.CataloguePublic, changed bool) error
 	// Sweep deletes the documents no row names.
@@ -237,46 +245,38 @@ func (s *DB) LiveUnits(ctx context.Context, id string) (out []string, err error)
 }
 
 // UnitRows implements [Store].
-func (s *DB) UnitRows(ctx context.Context, id, unit string) (map[string]string, error) {
-	out := map[string]string{}
+func (s *DB) UnitRows(ctx context.Context, id, unit string) (map[string]string, int64, error) {
+	out, last := map[string]string{}, int64(0)
 	err := s.read(ctx, func(qs *q.Queries) error {
 		rows, err := qs.BastionCatalogueUnitRows(ctx, q.BastionCatalogueUnitRowsParams{BastionID: id, Unit: unit})
 		for _, r := range rows {
-			out[r.Path] = hex.EncodeToString(r.Sha256)
+			out[r.Path], last = hex.EncodeToString(r.Sha256), max(last, r.Seq)
 		}
 		return err
 	})
-	return out, err
+	return out, last, err
 }
 
-// Write implements [Store]. The number block is reserved on the registration's state row in the same transaction, so the
-// transactions of one registration commit in the order of their numbers and a reader of the change list never sees a number
-// below one it has seen arrive later.
-func (s *DB) Write(ctx context.Context, id, unit string, put []Doc, del []string, u *Unit) error {
-	return s.tx(ctx, func(qs *q.Queries) error {
-		if n := int64(len(put) + len(del)); n > 0 {
-			last, err := qs.BastionCatalogueReserve(ctx, q.BastionCatalogueReserveParams{BastionID: id, N: n})
-			if err != nil {
-				return err
-			}
-			seq := last - n
-			for _, d := range put {
-				seq++
-				if err := qs.BastionCatalogueDocumentPut(ctx, q.BastionCatalogueDocumentPutParams{Sha256: d.SHA256[:], Size: int32(d.Size), Gzip: d.Gzip}); err != nil { //nolint:gosec // G115: a document is at most cataloguebounds.DocumentMaxBytes
-					return err
-				}
-				if err := qs.BastionCatalogueUpsert(ctx, q.BastionCatalogueUpsertParams{
-					BastionID: id, Path: d.Path, Unit: unit, Sha256: d.SHA256[:], Size: int32(d.Size), Seq: seq, //nolint:gosec // G115: as above
-				}); err != nil {
-					return err
-				}
-			}
-			for _, p := range del {
-				seq++
-				if err := qs.BastionCatalogueUpsert(ctx, q.BastionCatalogueUpsertParams{BastionID: id, Path: p, Unit: unit, Seq: seq}); err != nil {
-					return err
-				}
-			}
+// Put implements [Store].
+func (s *DB) Put(ctx context.Context, id, unit string, put []Doc, last int64) (next int64, err error) {
+	err = s.tx(ctx, func(qs *q.Queries) error {
+		own, alone, err := writeRows(ctx, qs, id, unit, put, nil, last)
+		if err != nil {
+			return err
+		}
+		if next = last; alone {
+			next = own
+		}
+		return qs.BastionCatalogueUnitOpen(ctx, q.BastionCatalogueUnitOpenParams{BastionID: id, Unit: unit})
+	})
+	return next, err
+}
+
+// Write implements [Store].
+func (s *DB) Write(ctx context.Context, id, unit string, put []Doc, del []string, last int64, u *Unit) (alone bool, err error) {
+	err = s.tx(ctx, func(qs *q.Queries) error {
+		if _, alone, err = writeRows(ctx, qs, id, unit, put, del, last); err != nil {
+			return err
 		}
 		if u == nil {
 			return qs.BastionCatalogueUnitDelete(ctx, q.BastionCatalogueUnitDeleteParams{BastionID: id, Unit: unit})
@@ -285,8 +285,51 @@ func (s *DB) Write(ctx context.Context, id, unit string, put []Doc, del []string
 		if refs == nil {
 			refs = []string{}
 		}
-		return qs.BastionCatalogueUnitSet(ctx, q.BastionCatalogueUnitSetParams{BastionID: id, Unit: unit, Fingerprint: u.Fingerprint, Refs: refs})
+		fp := u.Fingerprint
+		if !alone {
+			fp = []byte{}
+		}
+		return qs.BastionCatalogueUnitSet(ctx, q.BastionCatalogueUnitSetParams{BastionID: id, Unit: unit, Fingerprint: fp, Refs: refs})
 	})
+	return alone, err
+}
+
+// writeRows keeps the documents put and marks the paths del deleted. The number block is reserved on the registration's state row in the
+// same transaction, so the transactions of one registration commit in the order of their numbers and a reader of the change list never
+// sees a number below one it has seen arrive later. The row is taken also without a document to write: whoever holds it reads the unit as
+// every write before left it, and alone is false where the unit holds a number above last. own is the block's last number.
+func writeRows(ctx context.Context, qs *q.Queries, id, unit string, put []Doc, del []string, last int64) (own int64, alone bool, err error) {
+	n := int64(len(put) + len(del))
+	if own, err = qs.BastionCatalogueReserve(ctx, q.BastionCatalogueReserveParams{BastionID: id, N: n}); err != nil {
+		return 0, false, err
+	}
+	held, err := qs.BastionCatalogueUnitLast(ctx, q.BastionCatalogueUnitLastParams{BastionID: id, Unit: unit})
+	if err != nil {
+		return 0, false, err
+	}
+	return own, held <= last, putRows(ctx, qs, id, unit, put, del, own-n)
+}
+
+// putRows writes the rows of writeRows under the numbers after seq.
+func putRows(ctx context.Context, qs *q.Queries, id, unit string, put []Doc, del []string, seq int64) error {
+	for _, d := range put {
+		seq++
+		if err := qs.BastionCatalogueDocumentPut(ctx, q.BastionCatalogueDocumentPutParams{Sha256: d.SHA256[:], Size: int32(d.Size), Gzip: d.Gzip}); err != nil { //nolint:gosec // G115: a document is at most cataloguebounds.DocumentMaxBytes
+			return err
+		}
+		if err := qs.BastionCatalogueUpsert(ctx, q.BastionCatalogueUpsertParams{
+			BastionID: id, Path: d.Path, Unit: unit, Sha256: d.SHA256[:], Size: int32(d.Size), Seq: seq, //nolint:gosec // G115: as above
+		}); err != nil {
+			return err
+		}
+	}
+	for _, p := range del {
+		seq++
+		if err := qs.BastionCatalogueUpsert(ctx, q.BastionCatalogueUpsertParams{BastionID: id, Path: p, Unit: unit, Seq: seq}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Finish implements [Store].

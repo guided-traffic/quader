@@ -254,7 +254,12 @@ func TestR_BAS_109_ARoundMirrorsTheCatalogueAndReadsOnlyWhatChanged(t *testing.T
 	}
 	r.main.PutDocument(vpath("pkg_A1", "1.1.0", iface.CatalogueVersion), []byte(`{"version":"1.1.0"}`))
 	r.main.DeleteDocument(vpath("pkg_A1", "1.0.0", iface.CatalogueReadme))
+	r.main.DeleteDocument(iface.CataloguePath{Kind: iface.CatalogueVersions, Package: "pkg_A1"}.String())
 	r.tick()
+	// A package the index names without its list of versions, as the builder leaves one out at the bound of a document (R-BAS-104).
+	if vp, err := r.cat.Versions(context.Background(), "pkg_A1", "", 1); !errors.Is(err, catalogue.ErrNotHeld) {
+		t.Errorf("the versions of a list left out: %+v %v", vp, err)
+	}
 	if _, ok := r.doc(vpath("pkg_A1", "1.1.0", iface.CatalogueVersion)); !ok {
 		t.Error("a new document is not served after the round")
 	}

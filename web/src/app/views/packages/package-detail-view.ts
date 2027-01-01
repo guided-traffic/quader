@@ -7,7 +7,7 @@ import { Component, Directive, computed, effect, inject, input, linkedSignal, ou
 import { Router, RouterLink } from '@angular/router';
 import { PackageSummary, PackageVersionSummary, VersionFilters } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
-import { DEFAULT_PAGE_LIMIT, PageFetcher, collectAll } from '../../api/pagination';
+import { DEFAULT_PAGE_LIMIT, PageFetcher, collectAll, collectList } from '../../api/pagination';
 import { VulnerabilityGrade, VulnerabilityPackageReport } from '../../api/vulnerabilities-api';
 import { VulnerabilityReads } from '../../api/vulnerability-reads';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -47,6 +47,7 @@ import { arrivalColumn, arrivalWord } from '../repositories/content-shape';
 import { PackageTags } from './package-tags';
 import { CommitTagsSection, commitTagsHeading } from './commit-tags-section';
 import { ImageTags, listsByContent } from './image-tags';
+import { listLeftOutText } from './list-left-out';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { Loading } from '../../shared/ui/loading';
 import { NoValue } from '../../shared/ui/no-value';
@@ -187,8 +188,10 @@ export class PackageDetailView {
    */
   protected readonly versions = resource({
     params: () => this.pkg()?.id,
-    loader: ({ params }) => collectAll(this.api.versions(params, this.versionQuery())),
+    loader: ({ params }) => collectList(this.api.versions(params, this.versionQuery())),
   });
+  /** The application does not hold the list (`Page.leftOut`): the table says so, and there is nothing to filter. */
+  protected readonly leftOut = computed(() => valueOf(this.versions)?.leftOut ?? false);
   /** A database of the ClamAV definitions: its versions show their state, the version in use first (R-UI-194, Q-UI-904). */
   protected readonly clamav = computed(() => this.format() === CLAMAV_FORMAT);
   /** The rows are images, each with all its tags (`group=content`, Q-UI-1130): the words say tags and images. */
@@ -288,7 +291,7 @@ export class PackageDetailView {
   protected readonly graded = computed(() => [...this.grades().values()].some((g) => g.state !== 'format_not_scanned'));
 
   protected readonly rows = computed(() =>
-    versionRows(valueOf(this.versions) ?? [], this.grades(), distTagsOf(valueOf(this.latest)?.metadata)),
+    versionRows(valueOf(this.versions)?.items ?? [], this.grades(), distTagsOf(valueOf(this.latest)?.metadata)),
   );
   /**
    * The rows are a model's commits of which one carries the upstream's date (formats/huggingface.md Q-HF-55): the column Committed. A list
@@ -487,11 +490,13 @@ export class PackageDetailView {
       : $localize`:@@pkg.details-hint-no-downloads:The repositories that hold the package and its keywords.`;
   });
   protected readonly emptyText = computed(() =>
-    this.images()
-      ? $localize`:@@pkg.ver.none-matching-tags:No image has a tag that matches “${this.draft().trim()}:text:”.`
-      : this.model()
-        ? $localize`:@@pkg.ver.none-matching-commits:No commit or ref matches “${this.draft().trim()}:text:”.`
-        : $localize`:@@pkg.ver.none-matching:No version matches “${this.draft().trim()}:text:”.`,
+    this.leftOut()
+      ? listLeftOutText(this.images() ? 'images' : this.model() ? 'commits' : 'versions')
+      : this.images()
+        ? $localize`:@@pkg.ver.none-matching-tags:No image has a tag that matches “${this.draft().trim()}:text:”.`
+        : this.model()
+          ? $localize`:@@pkg.ver.none-matching-commits:No commit or ref matches “${this.draft().trim()}:text:”.`
+          : $localize`:@@pkg.ver.none-matching:No version matches “${this.draft().trim()}:text:”.`,
   );
 
   protected readonly neverTitle = $localize`:@@pkg.ver.never-title:No client has downloaded this version through Quader yet.`;
@@ -542,7 +547,7 @@ export class PackageDetailView {
   /** The live reads since the versions were last read for a mark a cleanup run set. */
   private ticks = 0;
   /** A version carries a cleanup rule's mark. */
-  private readonly marked = computed(() => (valueOf(this.versions) ?? []).some((v) => !!v.cleanup));
+  private readonly marked = computed(() => (valueOf(this.versions)?.items ?? []).some((v) => !!v.cleanup));
   private readonly reread = live({
     reload: async () => {
       const id = this.pkg()?.id;
@@ -554,7 +559,7 @@ export class PackageDetailView {
   private async readVersionsAgain(id: string): Promise<void> {
     const question = untracked(this.tagQuestion);
     await Promise.all([
-      refreshResource(this.versions, () => collectAll(this.api.versions(id, this.versionQuery()))),
+      refreshResource(this.versions, () => collectList(this.api.versions(id, this.versionQuery()))),
       ...(question && untracked(() => this.tagSearch.hasValue())
         ? [refreshResource(this.tagSearch, () => collectAll(this.imagesHolding(question)))]
         : []),

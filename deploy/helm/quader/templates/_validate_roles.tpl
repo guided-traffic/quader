@@ -158,7 +158,9 @@ against the Go limit, config.runtime.memory_limit_ratio × limits.memory. A slot
 per slot are measured (values.yaml, worker.slots; docs/developer/test-cost.md); 64 MiB is what a replica holds idle (Q-ARCH-1073). The
 queue malware has no slots of its own: one worker checks model files for the whole fleet of malware scanners (Q-HA-3800), two of them at a
 time at what a check may hold at most, the others at what one holds without a place among those (Q-HA-8270); a test of
-internal/malware/modelcheck holds the figures of the two to its bounds.
+internal/malware/modelcheck holds the figures of the two to its bounds. The queue default counts for the one of its jobs that may hold
+much, the builder of the Bastions' public catalogues: what each of its workers holds at most, a figure a test of internal/app holds to the
+builder's bounds (Q-BAS-166520).
 Argument: dict "root" "unit" (an entry of quader.units) "ratio". Returns YAML: need and have in MiB, least (the smallest limit that fits,
 in MiB), parts (the slots in words), checks (the model checks at once) and short, true where the limit is below the need; {} for a worker
 without a memory limit or without such a queue.
@@ -182,6 +184,10 @@ without a memory limit or without such a queue.
 {{- $need = add $need (mul $n (index $perSlot $q)) -}}
 {{- $parts = append $parts (printf "%s %d × %d" $q $n (index $perSlot $q | int)) -}}
 {{- end -}}
+{{- end -}}
+{{- if ternary (has "default" ($u.queues | default list)) (not (has "default" ($u.excludeQueues | default list))) (not (empty $u.queues)) -}}
+{{- $need = add $need (mul 4 32) -}}
+{{- $parts = append $parts "default 4 × 32" -}}
 {{- end -}}
 {{- $checks := 0 -}}
 {{- if ternary (has "malware" ($u.queues | default list)) (not (has "malware" ($u.excludeQueues | default list))) (not (empty $u.queues)) -}}

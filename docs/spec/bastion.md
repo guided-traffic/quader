@@ -642,6 +642,8 @@ installation's ingress or its Service.
   `quader_bastion_forwarded_requests_total{bastion, class, egress}` (`class` of R-BAS-013, `egress` `listed` or `unlisted` of R-BAS-017) and `quader_bastion_forwarded_bytes_total{bastion, class}`
   (the caller's class, `anonymous` or `authenticated`, R-BAS-090); `bastion` is the registration name, bounded by
   `bastions.max_registrations`.
+- What the builder of the public catalogue lost at a worker: `quader_bastion_catalogue_failed_units_total{bastion}` and
+  `quader_bastion_catalogue_lists_left_out_total{bastion}` (R-BAS-105).
 - **Every refusal of a recognized Bastion is counted by its reason**
   ([Q-BAS-87350](#q-bas-87350--what-the-main-installation-refuses-of-a-bastion-is-counted-by-its-reason)):
   `quader_bastion_refused_requests_total{bastion, reason}`, once per refused request, a forward and an interface call alike, beside
@@ -7730,7 +7732,10 @@ The priority is the one of R-BAS-101 to R-BAS-103.
   project with the display name and the description the anonymous caller reads (R-BAS-128), and each repository with its description,
   its links rewritten (R-BAS-130).
 - **Bounds.** A document above `cataloguebounds.DocumentMaxBytes` is left out and named in its version's state. `omitted` names what was
-  left out: `contents` for the file list, `scripts` for the scripts of a version whose `runs` names one, any other document by its kind. A path the grammar does not admit (a generic file's name with a control character, a path above 4 KiB) is left out (R-BAS-103).
+  left out: `contents` for the file list, `scripts` for the scripts of a version whose `runs` names one, any other document by its kind. A list above the bound (a package's versions, an image's
+  list by content, a folder, one row of an index that is longer than a page) is left out, logged and counted ([Q-BAS-166521](#q-bas-166521--what-the-builder-loses-is-counted-per-registration)); what it names is held, and the Bastion answers the list `404`, for which its page says that the
+  main installation shows it (R-UI-228). A page of an index holds 100 rows, fewer where their bytes pass the bound. The catalogue has no bound over all
+  ([Q-BAS-166520](#q-bas-166520--the-builder-writes-a-unit-in-pieces-and-the-catalogue-has-no-bound-over-all)). A path the grammar does not admit (a generic file's name with a control character, a path above 4 KiB) is left out (R-BAS-103).
 
 *Built on 2026-11-26 (W-35's P6):* [builder.go](../../internal/bastionmain/catalogue/builder.go),
 [render.go](../../internal/bastionmain/catalogue/render.go), [wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go).
@@ -7828,9 +7833,18 @@ Priority: **P1** · Covers: quader-only
   (the index, the set-up per repository, the anchors, the signature objects, the state) are rendered in every run and written only where
   their bytes changed ([Q-BAS-360](#q-bas-360--a-unit-is-rendered-again-only-when-its-fingerprint-of-database-facts-changed)).
 - **Writing.** A document is written only when its bytes changed; a path the unit no longer has is marked deleted; a unit gone from the index
-  is deleted whole. A run that changed nothing writes nothing. A run writes each unit as it renders it and the documents of the
-  registration as a whole last, so an index never names a package whose documents have not arrived; until the run ends, the change list
-  can hold its new versions beside the indexes and the state of the run before.
+  is deleted whole, before the run renders anything. A run that changed nothing writes nothing. A run writes a unit's documents as it
+  renders them, about 8 MiB of them at a time ([Q-BAS-166520](#q-bas-166520--the-builder-writes-a-unit-in-pieces-and-the-catalogue-has-no-bound-over-all)). The last
+  write of a unit holds the lists that name the rest, the deletions and the fingerprint, and the documents of the registration as a whole
+  come last, so neither a list nor an index names what has not arrived; a package deleted at the run's start stays a row of the indexes until its end; until the run ends, the change list can hold new versions beside
+  the lists, the indexes and the state of the run before. With its first write a unit loses its fingerprint and gets the new one with the
+  last, so a unit whose render ended in between is rendered again at the next run, whatever its facts are then. A writer that finds the
+  unit written by another one since it read it writes its rows and leaves the unit without a fingerprint; the run counts the unit as
+  failed, and the next one renders it from fresh rows.
+- **Losses are counted.** A unit whose render fails goes on with what the catalogue has of it, and the next run renders it again. The
+  worker counts it in `quader_bastion_catalogue_failed_units_total{bastion}`, a list left out in
+  `quader_bastion_catalogue_lists_left_out_total{bastion}`; the alert `QuaderBastionCatalogueFailing`
+  ([ha-and-helm.md](ha-and-helm.md) R-HA-045) fires when units fail run after run ([Q-BAS-166521](#q-bas-166521--what-the-builder-loses-is-counted-per-registration)).
 
 ```mermaid
 flowchart LR
@@ -7872,13 +7886,21 @@ Acceptance criteria:
   description again and writes its folder, not the other's; a new set alone writes the catalogue's state alone),
   `TestR_BAS_105_ANewerCheckForVulnerabilitiesMovesTheVersionsState` (a newer sync or scan writes the version's state alone; a sync
   within the same hour writes nothing), `TestR_BAS_105_ARunThatWaitsEndsTheStatesOfNewerChecks` (the rest is the next run's),
-  milliseconds;
+  milliseconds; ([pieces_test.go](../../internal/bastionmain/catalogue/pieces_test.go)) `TestR_BAS_105_AUnitIsWrittenInPieces` (no write
+  above a piece, the lists in the last one, the same catalogue as in one write), `TestR_BAS_105_AUnitWhoseWritesEndedIsRenderedAgain`
+  (the next run completes it, also when its facts are the earlier ones again),
+  `TestR_BAS_105_AUnitAnotherBuilderWroteHasNoFingerprint` (the next run deletes what the other one wrote),
+  `TestR_BAS_105_AnIndexPageIsWithinTheBoundOfADocument`, `TestR_BAS_105_LossesAreCounted`,
+  `TestR_BAS_105_WhatIsGoneIsDeletedBeforeARender`, milliseconds;
+  ([catalogue_memory_test.go](../../internal/app/catalogue_memory_test.go)) `TestR_BAS_105_TheChartCountsTheCatalogueBuilder`;
   ([wire_bastion_catalogue_test.go](../../internal/app/wire_bastion_catalogue_test.go))
   `TestR_BAS_105_AReplicaThatStartsWithAChangedConfigurationStartsARun` (a start with a drift starts one run, one without none),
   `TestR_BAS_102_SwitchingTheWebInterfaceOnStartsTheBuilder` (a change of `bastion_configuration` right after an answer that no web
   interface is on starts a run), `TestR_BAS_105_AContactWithANewBaseURLStartsTheBuilder` (the signal `bastion_base_url` starts a run,
   0.01 s, no data), `TestR_BAS_105_AFindingChangeStartsTheBuilder` (the signal `vuln_findings` starts a run, 0.01 s, no data), and
   `Drift` in `TestR_BAS_104_NothingIsBuiltWhileTheDefaultEndpointRefusesAnonymousRequests`, milliseconds.
+- Integration (area `bastion`, inside `TestR_BAS_101_TheBatchReadCutsInTheDatabase`): a piece keeps the unit's signature objects and takes
+  its fingerprint, and the last write leaves none where another writer wrote the unit. The chart's rule tests: `QuaderBastionCatalogueFailing`.
 - Integration (area `bastion`, inside `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`,
   [catalogue_sync_test.go](../../test/integration/bastion/catalogue_sync_test.go)): a later sync of npm's advisory data moves the time of
   a version's check on the Bastion, about 1 s, no data more.
@@ -22520,3 +22542,47 @@ bound. A visitor has to tell whose scripts the page shows, and a package without
 **Choice:** (a). On the main installation the choice between the files names the one shown. **Applied in the spec:** R-BAS-104,
 R-BAS-106, [api-and-ui.md](api-and-ui.md) R-UI-221. Code: `contents` of [builder.go](../../internal/bastionmain/catalogue/builder.go),
 [reads.ts](../../web/src/bastion/data/reads.ts), [package-scripts.ts](../../web/src/app/views/packages/package-scripts.ts).
+
+### Q-BAS-166520 · The builder writes a unit in pieces, and the catalogue has no bound over all
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-CATALOGUETOTAL-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-BAS-104, R-BAS-105. A page, a batch and a document of the catalogue have bounds; the number of documents follows the public
+content. A worker that renders a unit has a memory limit, which other jobs share.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No bound over all; a unit is written about 8 MiB raw at a time, its lists, its deletions and its fingerprint last (chosen) | Every public package is shown; what one of the builder's four workers holds does not grow with the unit's documents | A Bastion may read a new version before the list names it; the tables grow with the content ([H-5301](../security/bastion.md#h-5301--the-public-catalogue-has-no-bound-over-all)) |
+| (b) Stop, or leave packages out, above a total | A known size | Packages are missing for no reason a visitor sees |
+| (c) Keep only the newest versions | Smaller | A version whose download works is shown as not there |
+| (d) A share of the worker's memory per unit, or fewer workers | No new order of writes | A large unit never fits its share, and one worker still holds it whole |
+
+**Choice:** (a). One worker holds at most the document in hand, 16 MiB, with its compressed copy or the piece it does not fit: 32 MiB, four
+times that for the builder. The chart counts these 128 MiB in the memory of a worker that claims the queue `default`
+([Q-HA-584](ha-and-helm.md#q-ha-584--the-chart-refuses-more-slots-than-a-workers-memory-holds)), and the default limit of a worker is
+1792Mi. Not counted: what reading an answer or a list takes (a list is read whole before its bound is
+applied), a unit's paths and compressed lists, and the index and the fingerprints of a run, which grow with the content. The fingerprint goes with
+the first piece: kept, it would call a half-written unit finished as soon as its facts were the earlier ones again. Two builders can meet in one unit, when a
+worker that lost its lease still ends a statement: the writer compares the highest number of the unit's rows with the one it knows, under
+the registration's state row, which every writer takes. **Applied in the
+spec:** R-BAS-104, R-BAS-105, Q-HA-584, Q-HA-8270. Code: [pieces.go](../../internal/bastionmain/catalogue/pieces.go), `Put` of
+[store.go](../../internal/bastionmain/catalogue/store.go).
+
+### Q-BAS-166521 · What the builder loses is counted per registration
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-CATALOGUETOTAL-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-BAS-104, R-BAS-105. The job of the builder succeeds when a unit fails, since the others are built, and a list may be above
+the bound of a document.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two counters by registration at the worker, failed units and lists left out; an alert for units that fail run after run (chosen) | Seen without the container's log; right with several workers, since the alert adds them up | One failure is seen in the figures only |
+| (b) The job fails with a unit | The jobs' own alert | One broken package repeats the whole run and looks like a broken builder |
+| (c) A list above the bound is cut and the page says so | The first rows are shown | A new field and a sentence on three screens, for a length derived at about 65,000 rows that nobody has shown |
+
+**Choice:** (a). Lists left out have no alert: nothing is wrong that an operator can mend. **Applied in the spec:** R-BAS-104, R-BAS-105,
+[ha-and-helm.md](ha-and-helm.md) R-HA-045. Code: `Options.Losses` of [builder.go](../../internal/bastionmain/catalogue/builder.go),
+`CountCatalogueLosses` of [metrics.go](../../internal/bastionmain/metrics.go).

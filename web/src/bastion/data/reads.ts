@@ -56,6 +56,7 @@ import { seg } from '../../app/api/query';
 import { BastionData, DATA_ROOT } from './http';
 import type { CatalogueFormats } from './answers';
 import { narrowContents } from './contents';
+import { BastionRepositories } from './repositories';
 import { descriptorOf } from './formats';
 import { VersionTimes } from './times';
 
@@ -82,6 +83,15 @@ function segments(path: string): string {
 /** A 404: the catalogue does not hold the document, which the main installation's reads answer as "none" where they do. */
 function missing(e: unknown): boolean {
   return e instanceof ApiError && e.status === 404;
+}
+
+/**
+ * The list of something the catalogue shows, which it does not hold: the builder left it out at the bound of a document (bastion.md
+ * R-BAS-104). Any other failure is thrown.
+ */
+function leftOut<T>(e: unknown): Page<T> {
+  if (!missing(e)) throw e;
+  return { items: [], nextCursor: null, leftOut: true };
 }
 
 /** The answer of a read the catalogue has no document for: what the main installation answers a caller who may not read it. */
@@ -159,7 +169,7 @@ export class BastionPackageReads extends PackageReads {
     if (filters.group === 'content') return this.imagePages(packageId, filters, (all) => all);
     const pages = this.data.page<PackageVersionSummary>(`${packagePath(packageId)}/versions`);
     return async (cursor, limit) => {
-      const page = await pages(cursor, limit);
+      const page = await pages(cursor, limit).catch(leftOut<PackageVersionSummary>);
       return { ...page, items: heldBy(page.items, filters) };
     };
   }
@@ -175,7 +185,8 @@ export class BastionPackageReads extends PackageReads {
     order: (all: readonly PackageVersionSummary[]) => readonly PackageVersionSummary[],
   ): PageFetcher<PackageVersionSummary> {
     return async (cursor, limit): Promise<Page<PackageVersionSummary>> => {
-      const document = await this.data.get<{ items: readonly PackageVersionSummary[] }>(`${packagePath(packageId)}/images`);
+      const document = await this.data.get<Page<PackageVersionSummary>>(`${packagePath(packageId)}/images`).catch(leftOut<PackageVersionSummary>);
+      if (document.leftOut) return document;
       const all = order(heldBy(document.items, filters));
       const from = cursor === null ? 0 : Number(cursor);
       const to = from + limit;
@@ -417,12 +428,14 @@ export class BastionSignatureReads extends SignatureReads {
 
 /**
  * The folders and files of a public generic repository at the Bastion (R-UI-229, Q-UI-1454): the catalogue's document of a folder holds
- * every entry of it (R-BAS-104), which the reads answer in pages of the view's size, so the list keeps its **Load more**; a file is its
+ * every entry of it (R-BAS-104), which the reads answer in pages of the view's size, so the list keeps its **Load more**; a folder of a
+ * repository it shows without that document is one whose list was left out (`Page.leftOut`), as is one that is not there; a file is its
  * description as the main installation answered the anonymous caller, its download address the Bastion's own (R-BAS-107).
  */
 @Injectable()
 export class BastionFileReads extends FileReads {
   private readonly data = inject(BastionData);
+  private readonly repositories = inject(BastionRepositories);
 
   override item(repository: string, path: string): Promise<Item> {
     return this.data.get<Item>(`${filesPath(repository, 'file')}/${segments(path)}`);
@@ -431,7 +444,14 @@ export class BastionFileReads extends FileReads {
   override children(repository: string, path: string, limit: number): PageFetcher<Child> {
     const at = path === '' ? filesPath(repository, 'folder') : `${filesPath(repository, 'folder')}/${segments(path)}`;
     return async (cursor): Promise<Page<Child>> => {
-      const all = (await this.data.get<{ items: readonly Child[] }>(at)).items;
+      const document = await this.data.get<Page<Child>>(at).catch(async (e: unknown) => {
+        // A repository the Bastion does not show has no folder either.
+        const { project, key } = splitRef(repository);
+        if (missing(e) && (await this.repositories.one(project, key)) === null) throw e;
+        return leftOut<Child>(e);
+      });
+      if (document.leftOut) return document;
+      const all = document.items;
       const from = cursor === null ? 0 : Number(cursor);
       const to = from + limit;
       return { items: all.slice(from, to), nextCursor: to < all.length ? String(to) : null };

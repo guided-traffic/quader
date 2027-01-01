@@ -407,15 +407,18 @@ func (c *Catalogue) RegistryNames(format string) ([]string, error) {
 }
 
 // Versions implements [Reader]: the versions list of the package (packages/<id>/versions), a page after the version named by
-// after.
+// after; ErrNotHeld where the catalogue has none.
 func (c *Catalogue) Versions(ctx context.Context, id, after string, limit int) (VersionPage, error) {
 	limit, err := pageLimit(limit)
 	if err != nil {
 		return VersionPage{}, err
 	}
 	d, ok, err := c.Document(ctx, iface.CataloguePath{Kind: iface.CatalogueVersions, Package: id}.String())
-	if err != nil || !ok {
+	if err != nil {
 		return VersionPage{}, err
+	}
+	if !ok {
+		return VersionPage{}, ErrNotHeld
 	}
 	var list struct {
 		Items []json.RawMessage `json:"items"`

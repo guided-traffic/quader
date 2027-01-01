@@ -5,6 +5,8 @@ export interface Page<T> {
   readonly nextCursor: string | null;
   /** Present only where the endpoint accepts `includeTotal=true`. */
   readonly total?: number;
+  /** The list is there and this application does not hold it: a Bastion's catalogue left it out (bastion.md R-BAS-104). It has no items. */
+  readonly leftOut?: boolean;
 }
 
 /** Default and maximum page size (R-API-010, `api.page_size_*`). */
@@ -26,15 +28,19 @@ export const READ_ON_REQUESTS = 8;
  * (R-API-010: opaque); a repeated cursor ends the walk with an error so that a misbehaving
  * server cannot make the UI loop forever.
  */
-export async function collectAll<T>(
-  fetchPage: PageFetcher<T>,
-  limit: number = MAX_PAGE_LIMIT,
-): Promise<T[]> {
+export async function collectAll<T>(fetchPage: PageFetcher<T>, limit: number = MAX_PAGE_LIMIT): Promise<T[]> {
+  return (await collectList(fetchPage, limit)).items;
+}
+
+/** `collectAll` with whether the application holds the list (`Page.leftOut`). */
+export async function collectList<T>(fetchPage: PageFetcher<T>, limit: number = MAX_PAGE_LIMIT): Promise<{ items: T[]; leftOut: boolean }> {
   const items: T[] = [];
   const seen = new Set<string>();
   let cursor: string | null = null;
+  let leftOut = false;
   do {
     const page: Page<T> = await fetchPage(cursor, limit);
+    leftOut ||= page.leftOut ?? false;
     items.push(...page.items);
     cursor = page.nextCursor;
     if (cursor !== null) {
@@ -42,7 +48,7 @@ export async function collectAll<T>(
       seen.add(cursor);
     }
   } while (cursor !== null);
-  return items;
+  return { items, leftOut };
 }
 
 /** The identifier of a list's item, unique among its items: what the template tracks the item's row by. */
@@ -87,6 +93,7 @@ export class PagedList<T> {
   private nextCursor: string | null = null;
   private started = false;
   private _items: readonly T[] = [];
+  private _leftOut = false;
 
   constructor(
     private readonly fetchPage: PageFetcher<T>,
@@ -116,6 +123,11 @@ export class PagedList<T> {
     return this._items;
   }
 
+  /** The application does not hold the list (`Page.leftOut`). */
+  get leftOut(): boolean {
+    return this._leftOut;
+  }
+
   /** True before the first load and while a next page exists. */
   get hasMore(): boolean {
     return !this.started || this.nextCursor !== null;
@@ -137,6 +149,7 @@ export class PagedList<T> {
       const page = await this.fetchPage(this.nextCursor, this.limit - added);
       this.started = true;
       this.nextCursor = page.nextCursor;
+      this._leftOut = page.leftOut ?? false;
       added += mergePage(items, at, page.items, this.key);
       requests++;
     } while (this.nextCursor !== null && added < this.limit && requests < READ_ON_REQUESTS);

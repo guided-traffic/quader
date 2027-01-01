@@ -25,7 +25,7 @@ ON CONFLICT (bastion_id) DO NOTHING;
 
 -- name: BastionCatalogueReserve :one
 -- Reserves n numbers of the change list and answers the last of them; the caller numbers its rows from seq - n + 1 in the same
--- transaction, so the numbers of a run are above every number committed before it.
+-- transaction, so the numbers of a run are above every number committed before it. With n 0 it takes the row alone.
 UPDATE bastion_catalogue_state SET seq = seq + sqlc.arg(n)::bigint
  WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid
 RETURNING seq;
@@ -66,12 +66,24 @@ INSERT INTO bastion_catalogue_unit (bastion_id, unit, fingerprint, refs)
 VALUES (sqlc.arg(bastion_id)::text::uuid, sqlc.arg(unit)::text, sqlc.arg(fingerprint)::bytea, sqlc.arg(refs)::text[])
 ON CONFLICT (bastion_id, unit) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, refs = EXCLUDED.refs;
 
+-- name: BastionCatalogueUnitOpen :exec
+-- A unit some of whose documents were written has no fingerprint until the rest is: a render that ends in between is done again. It keeps
+-- the signature objects it names.
+UPDATE bastion_catalogue_unit SET fingerprint = ''::bytea
+ WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid AND unit = sqlc.arg(unit)::text AND fingerprint <> ''::bytea;
+
 -- name: BastionCatalogueUnitDelete :exec
 DELETE FROM bastion_catalogue_unit WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid AND unit = sqlc.arg(unit)::text;
 
 -- name: BastionCatalogueUnitRows :many
 -- The rows of a unit, deleted ones included, with the SHA-256 of their documents.
 SELECT path, sha256, seq FROM bastion_catalogue
+ WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid AND unit = sqlc.arg(unit)::text;
+
+-- name: BastionCatalogueUnitLast :one
+-- The highest number of the change list a unit holds, 0 without a row: a writer that holds the state row sees whether another one wrote
+-- the unit since it read it.
+SELECT COALESCE(max(seq), 0)::bigint AS last FROM bastion_catalogue
  WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid AND unit = sqlc.arg(unit)::text;
 
 -- name: BastionCatalogueLiveUnits :many

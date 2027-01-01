@@ -805,7 +805,7 @@ that no mechanism of the Bastion holds, because the chart leaves it to the clust
 [H-522](#h-522--the-chart-restricts-no-egress-of-the-bastion-pods). The gaps of the owner's decisions of 2026-11-26 (W-34)
 are recorded on this page as well, each with the package whose mechanism has it: H-2280 to H-2283, H-2285, H-2289 to H-2297,
 H-2349 to H-2351, H-2355 (H-2291 and H-2349 are E13's, built; H-2281 to H-2283 and H-2355 E8's, live); so are the gaps of the public catalogue's wire (W-35, interface version 8),
-H-2305 to H-2307 and H-4886, of its builder (W-35's P6), H-2308, H-2309 and H-2311 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 and H-2317 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
+H-2305 to H-2307 and H-4886, of its builder (W-35's P6), H-2308, H-2309 and H-2311 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315, H-5301 and H-2317 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
 (E9a), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2370 (E19), H-2582 (W82-E);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
@@ -1295,8 +1295,12 @@ stands, whatever the member's name; the review of a change to these answers is t
 Stage: the trigger and the job (R-BAS-105). Subject: a document of a package whose repository's level was lowered, whose grant was removed
 or whose version was blocked. The catalogue still holds it from the change's commit until the run that the change starts 5 s later has
 written its deletion; a run that is already rendering a large registration takes the change only when it ends (the times of newer checks, which come last,
-add about 5 s, Q-BAS-44950). Live with every narrowing;
-the window is the debounce plus a run (measured 0.9 to 1.7 s for three packages in the integration suite). A signal missed (Valkey
+add about 5 s, Q-BAS-44950). A package or a file repository that is public no longer is deleted before the run renders anything; a version
+or a file withdrawn from one that stays waits for that one's turn, and the indexes, the set-ups and the public set come at the run's end.
+A narrowed public set changes the salt, so the run that stores it renders every unit again; a run that ends early writes none of the three. A
+unit whose render fails keeps what was withdrawn inside it until a run renders it; `QuaderBastionCatalogueFailing` reports it. Live with every narrowing;
+the window is the debounce plus a run (measured 0.9 to 1.7 s for three packages in the integration suite; derived, under 1.2 h for a first
+build of 100,000 versions). A signal missed (Valkey
 unavailable) leaves a change to the hourly reconciliation, but a level, a grant and a block arrive through change areas (`repo_config`,
 `authz`), whose poll does not lose one. What holds: the package API of a Bastion decides every download at the main installation (R-BAS-011);
 the catalogue only shows. A package whose rendering fails keeps its documents until a run renders it; the log names it.
@@ -1348,7 +1352,8 @@ also holds the index of every public project and repository (R-BAS-130): derived
 scope, so a package in one project and one repository adds about 1.9 KiB (about 56 MiB for 30,000 public packages), less where two
 scopes' pages are the same bytes, which share their entries. Dormant until a
 catalogue of that size; the pod's memory limit is the operator's. What holds: the map is cloned only in the shards a round changed, so a
-round of one publish costs a shard, not the map.
+round of one publish costs a shard, not the map. The catalogue itself has no bound over all
+([H-5301](#h-5301--the-public-catalogue-has-no-bound-over-all)).
 
 ### H-2317 · A catalogue above its share is kept, and the cache may pass its size
 
@@ -1356,7 +1361,33 @@ Stage: the store (R-BAS-110, Q-BAS-380). Subject: the disk or the bucket of a Ba
 `bastion.gui.max_bytes`. The catalogue is kept whole (the web interface serves it whole), so the cache's three parts may hold more than
 `cache.max_bytes`; `QuaderBastionCatalogueOverBound` fires. Dormant: the default of 4 GiB holds about 290,000 public versions of the
 measured mix (derived, developer/bastion.md). What holds: the artifacts and the documents keep their limits; the volume's size is
-checked against `max_bytes` plus the spool by the chart, so a catalogue far above its share fills the volume's headroom first.
+checked against `max_bytes` plus the spool by the chart, so a catalogue far above its share fills the volume's headroom first. The main
+installation's side is [H-5301](#h-5301--the-public-catalogue-has-no-bound-over-all).
+
+### H-5301 · The public catalogue has no bound over all
+
+Stage: the builder and its tables (R-BAS-104, R-BAS-105, [Q-BAS-166520](../spec/bastion.md#q-bas-166520--the-builder-writes-a-unit-in-pieces-and-the-catalogue-has-no-bound-over-all)).
+Subject: the PostgreSQL of the main installation, the builder's run time and the memory of the worker that runs it: every public version
+adds documents derived from it, for every registration whose web interface is on, and no quota counts them. Live wherever `gui` is on;
+what makes it real is a large public content, not one request.
+
+What grows:
+
+| What | Figure |
+|---|---|
+| The documents | 2,670 versions are 37,376 documents and 45 MiB compressed; a version is 14 documents and 15.2 KiB on the mean (measured 2026-11-26). 100,000 versions are about 1.45 GiB for each registration (derived) |
+| The rows of deleted paths | They stay until the registration's catalogue is dropped, without a document |
+| The run time of a first build | At most 12 ms a document (measured); under 1.2 h for 100,000 versions with four workers (derived) |
+| What a worker holds besides the documents in hand | The rows of a list while it reads them, before the bound of a document is applied; the paths and the compressed lists of the package or the file repository in hand; the index of the public packages and the fingerprints of all packages, for the whole run. The chart's memory check counts none of them (read in the code, not measured). A unit that takes the worker above its limit ends the run, and every later run meets it again: the indexes, the set-ups and the public set are not written until it fits |
+| A list above 16 MiB, about 65,000 versions of one package or files of one folder (derived) | It is not on the Bastion though its package is in the index; each version's own page is there, the page says that the main installation shows the list, and the list is counted in `quader_bastion_catalogue_lists_left_out_total` |
+
+No measurement at 100,000 versions exists. What shows it: `quader_bastion_catalogue_bytes` at the Bastion,
+`quader_jobs_duration_seconds{kind="bastion-catalogue"}`, `quader_bastion_catalogue_failed_units_total` and
+`quader_bastion_catalogue_lists_left_out_total` at the main installation. What holds: a document, a page and a batch have bounds; a unit
+is written in pieces, so the documents a worker holds do not grow with it; documents with the same bytes are kept once; and the
+quotas of the public repositories bound the content the documents come from, where they are set. The Bastion's side is
+[H-2315](#h-2315--a-replica-holds-the-catalogues-map-of-paths-and-its-index-in-memory) and
+[H-2317](#h-2317--a-catalogue-above-its-share-is-kept-and-the-cache-may-pass-its-size).
 
 ### H-2318 · A replica without a kept catalogue shows nothing after a restart during an outage
 

@@ -19,8 +19,8 @@ const (
 	ChangesPage = 5000
 	// ChangesPageMax is the most entries one answer of the change list holds; a larger limit is clamped to it.
 	ChangesPageMax = 10000
-	// DocumentMaxBytes is the largest document of the catalogue, raw: the main installation builds none larger, and a Bastion
-	// decompresses none beyond it.
+	// DocumentMaxBytes is the largest document of the catalogue, raw: the main installation leaves a larger one out, named in its
+	// version's state or, for a list, counted (Q-BAS-166521), and a Bastion decompresses none beyond it.
 	DocumentMaxBytes = 16 << 20
 	// BatchMaxPaths is the most paths one batch read names.
 	BatchMaxPaths = 5000

@@ -41,6 +41,8 @@ type reader struct {
 	hits  []catalogue.DocHit
 	// similar are texts the search finds a package for by a name like them, by the package's name.
 	similar map[string]string
+	// leftOut is the package whose list of versions the catalogue does not hold.
+	leftOut string
 	// reads counts every read, which a request that must not read counts against.
 	reads int
 	// revision is what Packages answers as the revision of the packages.
@@ -173,6 +175,9 @@ func (r *reader) Versions(_ context.Context, id, after string, limit int) (catal
 		}
 		_ = json.Unmarshal(raw, &list)
 		return catalogue.VersionPage{Items: list.Items}, nil
+	}
+	if id == r.leftOut {
+		return catalogue.VersionPage{}, catalogue.ErrNotHeld
 	}
 	if after == "1.1.0" {
 		return catalogue.VersionPage{Items: all[1:]}, nil
@@ -645,6 +650,10 @@ func TestR_BAS_118_TheDataAreTheMainInstallationsShapesFromTheCatalogue(t *testi
 	}
 	if rec := get("/ui/data/v1/packages/nope/versions"); rec.Code != 404 {
 		t.Errorf("versions of a package not shown = %d", rec.Code)
+	}
+	r.leftOut = "r1"
+	if rec := get("/ui/data/v1/packages/r1/versions"); rec.Code != 404 || problemCode(t, rec) != "not_found" {
+		t.Errorf("versions the catalogue left out = %d %s", rec.Code, rec.Body.String())
 	}
 
 	// A browser writes the version's "+" as itself or as %2b; the grammar's one spelling is %2B.

@@ -47,19 +47,21 @@
   <section class="pkg-versions" aria-labelledby="pkg-versions-heading">
     <div class="versions-toolbar">
       <h2 id="pkg-versions-heading" class="visually-hidden">{{ caption() }}</h2>
-      <div class="versions-filter">
-        <input
-          class="text-input"
-          type="search"
-          spellcheck="false"
-          autocomplete="off"
-          [attr.aria-label]="filterLabel()"
-          [attr.placeholder]="filterLabel()"
-          [value]="draft()"
-          (input)="onFilter($any($event.target).value)"
-        />
-        <span class="material-icons" aria-hidden="true">search</span>
-      </div>
+      @if (!leftOut()) {
+        <div class="versions-filter">
+          <input
+            class="text-input"
+            type="search"
+            spellcheck="false"
+            autocomplete="off"
+            [attr.aria-label]="filterLabel()"
+            [attr.placeholder]="filterLabel()"
+            [value]="draft()"
+            (input)="onFilter($any($event.target).value)"
+          />
+          <span class="material-icons" aria-hidden="true">search</span>
+        </div>
+      }
       @if (draft().trim() !== '' && !searching() && !tagFailure()) {
         @if (images()) {
           <p class="versions-count secondary-inline" role="status" i18n="@@pkg.ver.matching-images">{rows().length, plural, =1 {{{ matching().length | number }} of 1&nbsp;image} other {{{ matching().length | number }} of {{ rows().length | number }}&nbsp;images}}</p>

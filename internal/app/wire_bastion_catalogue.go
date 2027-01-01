@@ -77,6 +77,9 @@ func (a *App) wireBastionCatalogue(_ context.Context, in infra, co coordArea, id
 	b := catalogue.New(catalogue.Options{
 		Store: store, Renderer: lateRenderer{render}, Main: a.mainOrigins(), PolicyHash: a.readmePolicy(), DocsPolicy: docsPolicy(),
 		AnonymousRefused: anonymousRefused(a.cfg), Ecosystems: advisoryEcosystems(), Workers: catalogueWorkers, Log: a.log.With("component", "bastion-catalogue"),
+		Losses: func(bastion string, failedUnits, listsLeftOut int) {
+			a.bastionMetrics().CountCatalogueLosses(bastion, failedUnits, listsLeftOut)
+		},
 		Waiting: func(ctx context.Context) bool {
 			waits, err := co.queue.Waiting(ctx, KindBastionCatalogue)
 			return err == nil && waits
@@ -147,7 +150,8 @@ func (a *App) registerBastionCatalogueJobs(r *jobs.Registry) {
 			rep, err := c.builder.Run(ctx, regs)
 			if rerr := run.SetResult(map[string]any{
 				"built": rep.Built, "dropped": rep.Dropped, "stopped": rep.Stopped, "rendered": rep.Rendered,
-				"listed": rep.Listed, "checked": rep.Checked, "unchecked": rep.Unchecked, "documents": rep.Documents, "deleted": rep.Deleted, "failed": rep.Failed, "swept": rep.Swept,
+				"listed": rep.Listed, "checked": rep.Checked, "unchecked": rep.Unchecked, "documents": rep.Documents, "deleted": rep.Deleted, "failed": rep.Failed,
+				"listsLeftOut": rep.ListsLeftOut, "swept": rep.Swept,
 			}); rerr != nil && err == nil {
 				err = rerr
 			}

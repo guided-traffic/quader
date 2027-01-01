@@ -108,6 +108,37 @@ async function* markedScripts(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * The lists a Bastion's catalogue left out at the bound of a document (bastion.md R-BAS-104), answered 404 in the browser, since no seeded
+ * list is that long: a package's versions, an image's images, a folder's entries, and the versions of a package opened in its repository.
+ */
+async function* listsLeftOut(page: Page): AsyncGenerator<string> {
+  const gone = { type: 'about:blank', title: 'Not Found', status: 404, code: 'not_found', detail: 'Nothing is offered at this address.' };
+  const lists = /\/ui\/data\/v1\/(?:packages\/[^/]+\/(?:versions|images)|files\/[^/]+\/[^/]+\/folder\/agent\/1\.9\.0)(?:\?|$)/;
+  await page.route(lists, (route: Route) => problem(route, gone));
+  const shown = async (within = 'main'): Promise<void> => {
+    await expect(page.locator(`${within} quader-empty-state`).first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+  };
+  await page.reload();
+  await shown();
+  yield '';
+  await page.goto(pkg(image));
+  await shown();
+  yield 'images';
+  await page.goto(`${downloads}/files/${publicDownloads.nested}`);
+  await shown();
+  yield 'folder';
+  await page.goto(`${P}/repositories/npm-open-source`);
+  await page.locator('main quader-repository-items .name-cell button[aria-controls^="versions-"][aria-expanded="false"]').first().click();
+  await shown('main .collapse-region.open');
+  yield 'opened';
+}
+
+const leftOutAnswers = [
+  { match: /^GET \/ui\/data\/v1\/(?:packages\/[^/]+\/(?:versions|images)|files\/\S+\/folder\/\S+)(?:\?\S*)? answered 404$/, why: 'the walk answers the lists as a catalogue that left them out does' },
+];
+
+/**
  * The files of a Debian package at the Bastion (bastion.md Q-BAS-151330): the list with the line that names its architecture, filtered, and
  * continued past its first page, all in the document the catalogue holds.
  */
@@ -377,6 +408,8 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-packages-malware-mark', path: `${P}/packages`, kinds: ['anonymous'], walk: markedNewest, de: true },
   // The versions of a package with open findings in some of them, and a version with its findings, signatures and files.
   { id: 'bastion-package', path: pkg(publicGradedPackage), kinds: ['anonymous'], de: true },
+  // The lists the catalogue left out, each with its sentence in the place of its rows.
+  { id: 'bastion-lists-left-out', path: `${pkg(publicGradedPackage)}/-/versions`, kinds: ['anonymous'], walk: listsLeftOut, only: [1440, 390], expected: leftOutAnswers, de: true },
   // Its table of versions: the column Security, the size under the version and the row's command as an icon, a table from 1,024 px.
   { id: 'bastion-package-versions', path: `${pkg(publicGradedPackage)}/-/versions`, kinds: ['anonymous'], de: true, tables: 'quader-data-table.versions-table' },
   {

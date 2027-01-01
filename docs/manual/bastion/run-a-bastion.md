@@ -118,7 +118,8 @@ thresholds come from the Bastion's gauges, not from chart values.
 | `QuaderBastionTLSCertificateExpiring` | warning | A certificate it serves or trusts ends within 14 days | Check the issuer and the mounted Secret; a renewed file loads without a restart |
 | `QuaderBastionTLSCertificateExpired` | critical | It has ended and is still served | Renew it at once |
 | `QuaderBastionReplicasNotReady` | warning | Fewer than 2 replicas available for 5 minutes | A drain can cut clients off: find why pods are not ready |
-| `QuaderBastionCallersPooled` (chart `quader`) | warning | A Bastion connects from an unlisted address | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
+| `QuaderBastionCallersPooled` (chart `quader`) | warning | It connects from an unlisted address | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
+| `QuaderBastionCatalogueFailing` (chart `quader`) | warning | Packages of its web pages not updated for three hours | The workers log each `unit` with the error |
 | `QuaderBastionForbiddenBehaviour` (chart `quader`) | critical | Its token did what no healthy Bastion does | [What helps](#when-a-bastion-does-what-no-bastion-does) |
 | `QuaderBastionSuspicious` (chart `quader`) | warning | It takes more than its limits allow | [What helps](#it-takes-more-than-its-limits-allow) |
 | `QuaderBastionAttackPassing` (chart `quader`) | warning | More is sent to it than its throughput allows | [What helps](#more-is-sent-to-it-than-its-throughput-allows) |
@@ -135,7 +136,7 @@ name and address.
 | Sign | What was seen |
 |---|---|
 | `forbidden_call` | A call no Bastion makes: another path, method or credential |
-| `token_elsewhere` | The Bastion's token used as an ordinary credential, also when you try it by hand |
+| `token_elsewhere` | The Bastion's token used as an ordinary credential, also by hand |
 | `no_handshake` | Work under a replica name that never introduced itself |
 | `switched_off` | Use that goes on for three minutes of what was switched off more than five minutes ago: the Bastion, its web interface, its documentation or its direct reads |
 | `over_limits` | [More than its limits allow](#it-takes-more-than-its-limits-allow); a warning |
@@ -143,7 +144,8 @@ name and address.
 
 Nothing is switched off by itself. For the first four, unless somebody was testing: disable the Bastion, give it a new token, invalidate
 the old one, rebuild its pods and replace the credentials used through it. **Acknowledge** a sign once you know the cause
-(`endpoints:write`): the alert ends, and the next time opens it again.
+(`endpoints:write`): the alert ends, and the next time opens it again. The two warnings also close
+24 hours after the last time.
 
 API: `GET /api/v1/bastions/{name}` lists the open signs in `signs`, and
 `POST /api/v1/bastions/{name}/signs/{rule}/acknowledge` with the sign's `firstAt` as you read it, `{"firstAt": "…"}`, acknowledges one.
@@ -151,7 +153,7 @@ API: `GET /api/v1/bastions/{name}` lists the open signs in `signs`, and
 
 ### It takes more than its limits allow
 
-All its replicas together took clearly more than twice a limit of the card: requests without a sign-in in five minutes or an hour, or
+Its replicas together took clearly more than twice a limit of the card: requests without a sign-in in five minutes or an hour, or
 requests at the same time. `QuaderBastionSuspicious` fires, and the folded card says "Behaves unusually". Nothing is slowed or refused.
 
 | Cause | What helps |
@@ -161,8 +163,6 @@ requests at the same time. `QuaderBastionSuspicious` fires, and the folded card 
 | The slots were lowered while long transfers ran | Nothing: it ends with them |
 | None of these | Check that its pods run the release you installed |
 
-The sign closes 24 hours after the last time, or when you acknowledge it.
-
 ### More is sent to it than its throughput allows
 
 In ten minutes the main installation sent clearly more than twice what the card's maximum throughput allows. `QuaderBastionAttackPassing`
@@ -170,10 +170,8 @@ fires, and the folded card says "An attack passes through it". Nothing is slowed
 
 | Cause | What helps |
 |---|---|
-| Downloads that were broken off: they count with everything that was sent for them | Look at **Blocks** and the flood protection of the card |
+| Broken-off downloads: they count with everything sent for them | Look at **Blocks** and the card's flood protection |
 | Neither | Check that its pods run the release you installed |
-
-The sign closes 24 hours after the last time, or when you acknowledge it.
 
 ## The traffic between the two sides
 
@@ -181,12 +179,14 @@ The sign closes 24 hours after the last time, or when you acknowledge it.
 |---|---|---|
 | `quader_bastion_forwarded_bytes_total{bastion, class}` | Main installation | Bytes sent to it, by anonymous or authenticated client |
 | `quader_bastion_forwarded_requests_total{bastion, class, egress}` | Main installation | Its requests by answer, and from a `listed` or `unlisted` address |
-| `quader_bastion_refused_requests_total{bastion, reason}` | Main installation | Its requests that were refused. `version`, `disabled`, `switched_off` and `not_served` follow an upgrade, a switch or a replica's role; a few of `path` a change of its host's binding, a few of `method` or `path` an upgrade. A Bastion never causes `credential`: if it, `method` or `path` go on, look at who uses its token |
+| `quader_bastion_refused_requests_total{bastion, reason}` | Main installation | Its refused requests. `version`, `disabled`, `switched_off` and `not_served` follow an upgrade, a switch or a replica's role; a few of `method` or `path` an upgrade or a changed host. If those two go on, or at any `credential`, look at who uses its token |
+| `quader_bastion_catalogue_failed_units_total{bastion}` | Main installation | Packages of its web pages not updated |
+| `quader_bastion_catalogue_lists_left_out_total{bastion}` | Main installation | Lists above 16 MiB, left out of them |
 | `quader_bastion_sign_open{bastion, reason, kind}` | Main installation | 1 while a [sign](#when-a-bastion-does-what-no-bastion-does) is open; `reason` names it |
 | `quader_http_requests_shed_total{reason="work_share"}` | Main installation | Catalogue reads refused above one Bastion's share of a replica's memory; it retries. If it stays, look at who uses its token |
 | `quader_bastion_fill_bytes_total{source, class}` | Bastion | Bytes that filled the cache from `main` or `store` |
 | `quader_bastion_bytes_served_total{source}` | Bastion | Bytes sent to clients from `cache` or `main` |
-| `quader_bastion_throughput_wait_seconds_total{class}` | Bastion | Seconds downloads waited: rising by one a second per download, the cap sets the pace |
+| `quader_bastion_throughput_wait_seconds_total{class}` | Bastion | Seconds downloads waited: one a second per download, it sets the pace |
 | `quader_bastion_throughput_refused_total{class, reason}` | Bastion | Downloads refused at the cap (`busy`) or for a used-up hour (`hour`) |
 | `quader_bastion_cache_no_room_total{area}` | Bastion | Files not kept: rising for long, the cache churns; raise `bastion.cache.max_bytes` |
 | `quader_bastion_cache_errors_total{op="spool"}` | Bastion | Files not kept for want of temporary storage; raise `bastion.cache.spool_max_bytes` |

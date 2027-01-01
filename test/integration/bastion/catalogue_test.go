@@ -12,6 +12,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -433,9 +434,39 @@ func TestR_BAS_101_TheBatchReadCutsInTheDatabase(t *testing.T) {
 	for i, n := range []int{500, 200, 200, 200, 200} { // the compressed bytes, which the store does not look into
 		put = append(put, catalogue.Doc{Path: "packages/p" + strconv.Itoa(i), SHA256: sha256.Sum256([]byte{byte(i)}), Size: 1000 + i, Gzip: bytes.Repeat([]byte{byte(i)}, n)})
 	}
-	if err := store.Write(t.Context(), id, "", put, []string{"packages/deleted"}, &catalogue.Unit{Fingerprint: []byte{1}}); err != nil {
-		t.Fatal(err)
+	if alone, err := store.Write(t.Context(), id, "", put, []string{"packages/deleted"}, 0, &catalogue.Unit{Fingerprint: []byte{1}}); err != nil || !alone {
+		t.Fatalf("alone %v: %v", alone, err)
 	}
+	t.Run("a piece leaves the unit without a fingerprint until the rest is written", func(t *testing.T) {
+		refs := []string{"5d41402abc4b2a76b9719d911017c592"}
+		unit := &catalogue.Unit{Fingerprint: []byte{7}, Refs: refs}
+		if alone, err := store.Write(t.Context(), id, "pkg", nil, nil, 0, unit); err != nil || !alone {
+			t.Fatalf("alone %v: %v", alone, err)
+		}
+		piece := []catalogue.Doc{{Path: "packages/piece", SHA256: sha256.Sum256([]byte("piece")), Size: 5, Gzip: []byte("piece")}}
+		own, err := store.Put(t.Context(), id, "pkg", piece, 0)
+		if err != nil || own == 0 {
+			t.Fatalf("the piece's last number is %d: %v", own, err)
+		}
+		units, err := store.Units(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, last, err := store.UnitRows(t.Context(), id, "pkg")
+		if u, ok := units["pkg"]; err != nil || !ok || len(u.Fingerprint) != 0 || !slices.Equal(u.Refs, refs) || len(units[""].Fingerprint) != 1 || len(rows) != 1 || last != own {
+			t.Errorf("after a piece the units are %+v and the unit's rows %v up to %d: %v", units, rows, last, err)
+		}
+		// Who read the unit before the piece writes no fingerprint over it, with a piece of its own in between as without.
+		if next, err := store.Put(t.Context(), id, "pkg", piece, 0); err != nil || next != 0 {
+			t.Errorf("a piece beside another writer's answers the number %d, want the one it was given: %v", next, err)
+		}
+		if alone, err := store.Write(t.Context(), id, "pkg", nil, nil, 0, unit); err != nil || alone {
+			t.Errorf("a write beside another writer's is alone %v: %v", alone, err)
+		}
+		if units, err = store.Units(t.Context(), id); err != nil || len(units["pkg"].Fingerprint) != 0 {
+			t.Errorf("the unit two wrote has the fingerprint %x: %v", units["pkg"].Fingerprint, err)
+		}
+	})
 	for _, c := range []struct {
 		name  string
 		bound int64
@@ -509,7 +540,7 @@ func keepsTheLongestPath(t *testing.T, store *catalogue.DB, id string) {
 	}
 	for _, body := range []string{"first", "second"} {
 		doc := catalogue.Doc{Path: path, SHA256: sha256.Sum256([]byte(body)), Size: len(body), Gzip: []byte(body)}
-		if err := store.Write(t.Context(), id, unit, []catalogue.Doc{doc}, nil, &catalogue.Unit{Fingerprint: []byte{1}}); err != nil {
+		if _, err := store.Write(t.Context(), id, unit, []catalogue.Doc{doc}, nil, 0, &catalogue.Unit{Fingerprint: []byte{1}}); err != nil {
 			t.Fatalf("the %s document: %v", body, err)
 		}
 		want := hex.EncodeToString(doc.SHA256[:])
@@ -520,7 +551,7 @@ func keepsTheLongestPath(t *testing.T, store *catalogue.DB, id string) {
 			t.Errorf("the %s document in a batch: %d answers, %v", body, len(docs), err)
 		}
 	}
-	if rows, err := store.UnitRows(t.Context(), id, unit); err != nil || len(rows) != 1 {
+	if rows, _, err := store.UnitRows(t.Context(), id, unit); err != nil || len(rows) != 1 {
 		t.Errorf("%d rows of the path, %v", len(rows), err)
 	}
 }

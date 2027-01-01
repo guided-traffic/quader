@@ -15918,3 +15918,18 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `deblocal` | the file list and the scripts of a blocked version, in the installation the case has | up to a second, the reading's job | two requests | about a second |
 
 With 25 formats the same: the scripts, their read and their place in the catalogue are one facility of every format.
+
+## 1075. What the pieces and the losses of the public catalogue's builder add (SRF-CATALOGUETOTAL-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain/catalogue` | the six tests of `pieces_test.go` | about 3 s together | up to 200 versions of one package, a few hundred bytes each; an index of six packages, a row of up to 4 KiB | none measurable |
+| Unit, `internal/app` | `TestR_BAS_105_TheChartCountsTheCatalogueBuilder` | below 0.01 s | one file read | none measurable |
+| Unit, `internal/bastion/catalogue` and `internal/bastion/gui` | two cases of a list left out, in tests that stood | milliseconds | none more | none measurable |
+| Unit, `web` | two tests of the Bastion's reads and files, one of the package page for three formats | below a second together | answers of tens of bytes | none measurable |
+| Chart | two rule tests of `QuaderBastionCatalogueFailing`, one case of `TestR_ARCH_016_WorkerSlots` | below a second | four series; two renders | none measurable |
+| Integration, `bastion` | a piece in the store, and a last write after another writer's, in the database the case has | milliseconds | one document of 5 bytes | none measurable |
+
+With 25 formats the same: the builder has one writer for every format. No measurement of a large catalogue was made.

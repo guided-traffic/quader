@@ -195,6 +195,21 @@ describe('The package page: its versions (R-UI-110)', () => {
     await expectAccessible(r.root);
   });
 
+  it.each([
+    ['npm', '@team-a/ui', 'versions'],
+    ['oci', 'team/app', 'images'],
+    ['huggingface', MODEL_PACKAGE.name, 'commits'],
+  ])('R-BAS-104 R-UI-110 a list the application does not hold says what is missing and who shows it, with nothing to filter: %s', async (format, name, what) => {
+    const r = await open({ format }, (fake) => {
+      if (format === 'oci') ociFixture(fake);
+      if (format === 'huggingface') modelFixture(fake);
+      vi.spyOn(fake, 'versions').mockReturnValue(async () => ({ items: [], nextCursor: null, leftOut: true }));
+    }, name);
+    const shown = text(r.root.querySelector('.pkg-versions')!);
+    expect(shown).toContain(`The list of ${what} does not fit this Bastion's catalogue. The main installation shows it.`);
+    expect(r.root.querySelector('.versions-filter')).toBeNull();
+  });
+
   it('R-UI-110 the columns sort in the browser and the sort is the address\'s; the default is left out of it', async () => {
     const r = await open();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

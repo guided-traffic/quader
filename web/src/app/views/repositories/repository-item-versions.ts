@@ -23,6 +23,7 @@ import { VersionSize } from '../packages/version-size';
 import { versionCommands, versionsCommands } from '../../features/packages/package-links';
 import { clientsOf } from '../../features/setup/clients';
 import { ImageTags } from '../packages/image-tags';
+import { listLeftOutText } from '../packages/list-left-out';
 import { CleanupBadge } from '../packages/cleanup-badge';
 import { arrivalColumn, arrivalWord, ContentShape } from './content-shape';
 import { HashDetails, checksumsOf } from '../../shared/ui/hash-details';
@@ -66,7 +67,7 @@ export const OPENED_OTHER_TAGS = 4;
       i18n-loadingText="@@repo.versions.loading"
       [error]="versions.error()"
       [empty]="versions.items().length === 0"
-      [emptyText]="shape().emptyText"
+      [emptyText]="versions.leftOut() ? leftOutText() : shape().emptyText"
       (retry)="retryVersions()"
     >
       @for (v of versions.items(); track v.digest ?? v.version) {
@@ -299,6 +300,7 @@ export class RepositoryItemVersions {
     if (this.commanded()) columns.push({ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true });
     return columns;
   });
+  protected readonly leftOutText = computed(() => listLeftOutText(this.shape().digest ? 'images' : this.model() ? 'commits' : 'versions'));
   /** A system repository of the project `upstream` (R-UI-193): no command for any of its versions (Q-UI-898). */
   protected readonly system = systemClosed(() => this.repository());
   /** The repository is disabled and answers no client: no command either (Q-UI-965). */

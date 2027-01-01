@@ -234,7 +234,7 @@ func TestR_BAS_101_TheCatalogueRoutesServeTheKeptDocuments(t *testing.T) {
 		}
 		put = append(put, d)
 	}
-	if err := store.Write(ctx, partnersID, "", put, nil, &catalogue.Unit{}); err != nil {
+	if _, err := store.Write(ctx, partnersID, "", put, nil, 0, &catalogue.Unit{}); err != nil {
 		t.Fatal(err)
 	}
 	pub := iface.CataloguePublic{Projects: []iface.CatalogueProject{{Key: "acme", DisplayName: "Acme"}}, Repositories: []iface.CatalogueRepository{{Name: "acme/npm-local", Format: "npm", Class: "local"}}}

@@ -14087,7 +14087,10 @@ Priority: **P1** · Covers: quader-only
   client of a public repository ([bastion.md](bastion.md) R-BAS-129, [Q-UI-1468](#q-ui-1468--the-bastion-has-the-page-set-up-client-of-a-public-repository)),
   so a panel of commands links it as at the main installation (Q-UI-1456's token `SETUP_PAGES` is gone). What the catalogue holds no
   document for (the packages that depend on one, a namespace's page, an advisory, a file's signatures, the gate's releases)
-  answers as a read the caller may not make, which the views show as none. A failed read is the `ApiError` every notice shows whole,
+  answers as a read the caller may not make, which the views show as none. A list the catalogue left out at the bound of a document
+  ([bastion.md](bastion.md) R-BAS-104), a package's versions, an image's images or a folder's entries, is answered `404` and read as one
+  that is left out (`Page.leftOut`): the view says in place of its rows that the list does not fit this Bastion's catalogue and that the
+  main installation shows it, and offers no filter; a path below such a folder is read as a file, then as a folder. A failed read is the `ApiError` every notice shows whole,
   with one retry of a read after no answer, a `429` or a `503` with `Retry-After` but `not_ready` (R-UI-042, R-UI-216). A list's page asks
   at most 100, the bound of the Bastion's data path, whatever the view asks
   ([Q-UI-1445](#q-ui-1445--the-bastions-reads-keep-to-its-bounds-pages-of-at-most-100-and-no-retry-of-not_ready)).
@@ -14111,7 +14114,8 @@ Acceptance criteria:
 
 - Unit ([bastion.spec.ts](../../web/src/bastion/bastion.spec.ts)): a version with a `+`, a documentation file with `'()`, the lookup, a
   page of versions without the view's filters, a README the catalogue lacks as none, what it holds no document for as `404` without a
-  request; a version's set-up found by the package's catalogue ID; a failed read with its status, code and call. The formats are the
+  request, a list it does not hold as one left out (`R-BAS-104 …`, and in [files.spec.ts](../../web/src/bastion/files.spec.ts) for a
+  folder and what is below it); a version's set-up found by the package's catalogue ID; a failed read with its status, code and call. The formats are the
   catalogue's document `formats` since 2026-12-19 (Q-BAS-590): [visitor.spec.ts](../../web/src/bastion/visitor.spec.ts) `R-BAS-129 the
   formats are the catalogue's document …`.
 - Unit (`lint-rules.test.mjs`, milliseconds): `R-UI-228 R-BAS-119 the Bastion bundle check names the client, the session, a screen and a dialog

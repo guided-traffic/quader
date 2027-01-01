@@ -57,6 +57,27 @@ describe('The Bastion application (R-UI-228)', () => {
     backend = null;
   });
 
+  it('R-BAS-104 a list the catalogue does not hold is answered as one left out, and any other failure stays one', async () => {
+    const http = setup();
+    const reads = TestBed.inject(PackageReads);
+    const gone = { status: 404, statusText: 'Not Found', headers: { 'Content-Type': 'application/problem+json' } };
+    const none = { items: [], nextCursor: null, leftOut: true };
+    const versions = `/ui/data/v1/packages/${ID}/versions`;
+
+    const list = reads.versions(ID)(null, 50);
+    http.expectOne((r) => r.url === versions).flush({ code: 'not_found' }, gone);
+    expect(await list).toEqual(none);
+    for (const images of [reads.versions(ID, { group: 'content' }), reads.namedImagesFirst(ID, {})]) {
+      const page = images(null, 50);
+      http.expectOne(`/ui/data/v1/packages/${ID}/images`).flush({ code: 'not_found' }, gone);
+      expect(await page).toEqual(none);
+    }
+
+    const failed = reads.versions(ID)(null, 50);
+    http.expectOne((r) => r.url === versions).flush({ code: 'unavailable' }, { status: 503, statusText: 'Service Unavailable' });
+    await expect(failed).rejects.toBeInstanceOf(ApiError);
+  });
+
   it('R-UI-228 the reads ask the data path in the catalogue spelling and answer in the main installation shapes', async () => {
     const http = setup();
     const reads = TestBed.inject(PackageReads);

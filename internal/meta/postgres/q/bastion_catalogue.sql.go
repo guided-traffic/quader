@@ -575,7 +575,7 @@ type BastionCatalogueReserveParams struct {
 }
 
 // Reserves n numbers of the change list and answers the last of them; the caller numbers its rows from seq - n + 1 in the same
-// transaction, so the numbers of a run are above every number committed before it.
+// transaction, so the numbers of a run are above every number committed before it. With n 0 it takes the row alone.
 func (q *Queries) BastionCatalogueReserve(ctx context.Context, arg BastionCatalogueReserveParams) (int64, error) {
 	row := q.db.QueryRow(ctx, bastionCatalogueReserve, arg.N, arg.BastionID)
 	var seq int64
@@ -774,6 +774,42 @@ type BastionCatalogueUnitDeleteParams struct {
 
 func (q *Queries) BastionCatalogueUnitDelete(ctx context.Context, arg BastionCatalogueUnitDeleteParams) error {
 	_, err := q.db.Exec(ctx, bastionCatalogueUnitDelete, arg.BastionID, arg.Unit)
+	return err
+}
+
+const bastionCatalogueUnitLast = `-- name: BastionCatalogueUnitLast :one
+SELECT COALESCE(max(seq), 0)::bigint AS last FROM bastion_catalogue
+ WHERE bastion_id = $1::text::uuid AND unit = $2::text
+`
+
+type BastionCatalogueUnitLastParams struct {
+	BastionID string
+	Unit      string
+}
+
+// The highest number of the change list a unit holds, 0 without a row: a writer that holds the state row sees whether another one wrote
+// the unit since it read it.
+func (q *Queries) BastionCatalogueUnitLast(ctx context.Context, arg BastionCatalogueUnitLastParams) (int64, error) {
+	row := q.db.QueryRow(ctx, bastionCatalogueUnitLast, arg.BastionID, arg.Unit)
+	var last int64
+	err := row.Scan(&last)
+	return last, err
+}
+
+const bastionCatalogueUnitOpen = `-- name: BastionCatalogueUnitOpen :exec
+UPDATE bastion_catalogue_unit SET fingerprint = ''::bytea
+ WHERE bastion_id = $1::text::uuid AND unit = $2::text AND fingerprint <> ''::bytea
+`
+
+type BastionCatalogueUnitOpenParams struct {
+	BastionID string
+	Unit      string
+}
+
+// A unit some of whose documents were written has no fingerprint until the rest is: a render that ends in between is done again. It keeps
+// the signature objects it names.
+func (q *Queries) BastionCatalogueUnitOpen(ctx context.Context, arg BastionCatalogueUnitOpenParams) error {
+	_, err := q.db.Exec(ctx, bastionCatalogueUnitOpen, arg.BastionID, arg.Unit)
 	return err
 }
 

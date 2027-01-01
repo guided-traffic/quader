@@ -281,10 +281,10 @@ func canonical(escaped string) (string, bool) {
 	return b.String(), true
 }
 
-// readerError answers an error of the catalogue's reader: off is 404, not ready 503, a query the reader refuses 400.
+// readerError answers an error of the catalogue's reader: off and a list it does not hold are 404, not ready 503, a query the reader refuses 400.
 func (h *Handler) readerError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
-	case errors.Is(err, catalogue.ErrOff):
+	case errors.Is(err, catalogue.ErrOff), errors.Is(err, catalogue.ErrNotHeld):
 		h.problem(w, r, errNotFound())
 	case errors.Is(err, catalogue.ErrNotReady):
 		h.problem(w, r, errNotReady())

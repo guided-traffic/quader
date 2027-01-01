@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, resource } from '@angular/core';
 import { FileReads, Item } from '../../app/api/file-reads';
+import { ApiError } from '../../app/api/problem';
 import { filesAddress } from '../../app/api/refs';
 import { contentShapeOf } from '../../app/views/repositories/content-shape';
 import { ErrorNotice } from '../../app/shared/error-notice';
@@ -95,12 +96,24 @@ export class FilesPage {
       const parent = cut < 0 ? '' : params.path.slice(0, cut);
       const name = params.path.slice(cut + 1);
       const entries = await this.files.children(params.repo, parent, Number.MAX_SAFE_INTEGER)(null, Number.MAX_SAFE_INTEGER);
+      if (entries.leftOut) return this.unlisted(params.repo, params.path);
       const entry = entries.items.find((c) => c.path === name || c.path === params.path);
       // A path the parent does not list is read as a file: the Bastion's answer, a 404, is what the notice shows whole (R-UI-216).
       if (entry?.kind === 'folder') return { path: params.path, kind: 'folder' };
       return { path: params.path, kind: 'file', item: await this.files.item(params.repo, params.path) };
     },
   });
+  /** What a path names whose parent's list the catalogue does not hold: a file with its description, else a folder with its entries. */
+  private async unlisted(repo: string, path: string): Promise<At> {
+    try {
+      return { path, kind: 'file', item: await this.files.item(repo, path) };
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 404) throw e;
+      if ((await this.files.children(repo, path, 1)(null, 1)).leftOut) throw e;
+      return { path, kind: 'folder' };
+    }
+  }
+
   protected readonly failure = failureOf(this.at);
   private readonly current = computed(() => {
     const at = valueOf(this.at);

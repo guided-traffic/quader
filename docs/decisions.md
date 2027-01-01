@@ -19843,10 +19843,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-565 questions on [spec/bastion.md](spec/bastion.md).
+567 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 565 questions</summary>
+<summary>Q-BAS: 567 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20414,6 +20414,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-151980](spec/bastion.md#q-bas-151980--a-formats-constant-routes-travel-in-the-handshakes-format-table-and-a-bastion-answers-them-itself) | A format's constant routes travel in the handshake's format table, and a Bastion answers them itself | Decided by the development agent on 2027-01-01 | (a), interface version 42. | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 | [Q-BAS-152060](spec/bastion.md#q-bas-152060--a-contact-from-outside-the-listed-networks-is-shown-as-unlisted-and-counts-as-no-replica) | A contact from outside the listed networks is shown as unlisted and counts as no replica | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-BAS-166510](spec/bastion.md#q-bas-166510--scripts-left-out-of-a-catalogue-are-named-as-the-scripts-and-the-scripts-held-by-their-file) | Scripts left out of a catalogue are named as the scripts, and the scripts held by their file | Decided by the development agent on 2027-01-01 (package SRF-BASTIONSCRIPTLABEL-1) | (a) `omitted` has the word `scripts` of its own; the page says that they do not fit and where they are shown; above the scripts of one file of several stands "Scripts of" and its path | — |
+| [Q-BAS-166520](spec/bastion.md#q-bas-166520--the-builder-writes-a-unit-in-pieces-and-the-catalogue-has-no-bound-over-all) | The builder writes a unit in pieces, and the catalogue has no bound over all | Decided by the development agent on 2027-01-01 (package SRF-CATALOGUETOTAL-1) | (a) No bound over all; a unit is written about 8 MiB raw at a time, its lists, its deletions and its fingerprint last | — |
+| [Q-BAS-166521](spec/bastion.md#q-bas-166521--what-the-builder-loses-is-counted-per-registration) | What the builder loses is counted per registration | Decided by the development agent on 2027-01-01 (package SRF-CATALOGUETOTAL-1) | (a) Two counters by registration at the worker, failed units and lists left out; an alert for units that fail run after run | — |
 | [Q-BAS-167130](spec/bastion.md#q-bas-167130--the-limits-of-a-bastion-are-watched-at-the-main-installation-and-not-enforced-there) | The limits of a Bastion are watched at the main installation and not enforced there | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
@@ -22180,7 +22182,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-35020](spec/ha-and-helm.md#q-ha-35020--an-update-whose-object-is-already-within-its-after-state-is-in-effect) | An update whose object is already within its after-state is in effect | Decided by the development agent | (A) The rule gets a case: an object that grants nothing beyond the after-state is `already in effect` | — |
 | [Q-HA-43040](spec/ha-and-helm.md#q-ha-43040--the-default-memory-limit-of-an-api-pod-is-2gi) | The default memory limit of an `api` pod is 2Gi | Decided by the development agent on 2026-12-28 | (a), in `values.yaml`, for `api` in the three profiles, for `packages` in the profile `small`, which had 1280Mi as well, and in `ci/endpoints-pool.yaml`. | — |
 | [Q-HA-51880](spec/ha-and-helm.md#q-ha-51880--a-recovery-window-that-became-shorter-is-read-from-the-backup-tools-oldest-recoverable-point-once-it-has-moved) | A recovery window that became shorter is read from the backup tool's oldest recoverable point, once it has moved | Decided by the development agent on 2026-12-30 (package SRF-RECOVERABLEPOINT-1) | (a) A warning when the oldest point is younger than the window and moved forward within eight days | — |
-| [Q-HA-62140](spec/ha-and-helm.md#q-ha-62140--the-server-of-the-compose-setup-has-15-gib-and-its-long-queues-half-the-default-slots) | The server of the Compose setup has 1.5 GiB, and its long queues half the default slots | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-HA-62140](spec/ha-and-helm.md#q-ha-62140--the-server-of-the-compose-setup-has-1625-gib-and-its-long-queues-half-the-default-slots) | The server of the Compose setup has 1.625 GiB, and its long queues half the default slots | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-HA-63320](spec/ha-and-helm.md#q-ha-63320--one-alert-says-that-a-remotes-fetch-queue-is-full-and-leaves-a-single-caller-out) | One alert says that a remote's fetch queue is full, and leaves a single caller out | Decided by the development agent on 2026-12-31 (package SRF-COLLAPSEDSTATUS-1) | (a), a warning. | — |
 | [Q-HA-63450](spec/ha-and-helm.md#q-ha-63450--one-handler-repeats-the-marks-of-every-format) | One handler repeats the marks of every format | Decided by the development agent on 2026-12-31 (package SRF-MARKSJOURNAL-1) | (a) One handler, with a part per format | — |
 | [Q-HA-77060](spec/ha-and-helm.md#q-ha-77060--every-key-of-the-configuration-is-read-by-the-binary-that-loads-it) | Every key of the configuration is read by the binary that loads it | Decided by the development agent on 2027-01-01 (package SRF-CONFIGKEYREADER-1) | (a) A test asks the types which fields the code of each binary selects | — |

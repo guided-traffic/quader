@@ -46,7 +46,10 @@ func newAskedStore(t *testing.T, cut int64) *askedStore {
 	for i, p := range []string{"packages/a", "packages/b", "packages/c", batchReadme} {
 		put = append(put, catalogue.Doc{Path: p, SHA256: [32]byte{byte(i + 1)}, Size: 1, Gzip: make([]byte, 10)})
 	}
-	if err := errors.Join(s.Begin(t.Context(), partnersID, 100), s.Write(t.Context(), partnersID, "", put, nil, &catalogue.Unit{})); err != nil {
+	if err := s.Begin(t.Context(), partnersID, 100); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Write(t.Context(), partnersID, "", put, nil, 0, &catalogue.Unit{}); err != nil {
 		t.Fatal(err)
 	}
 	return s

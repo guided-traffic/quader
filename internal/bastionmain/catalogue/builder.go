@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -129,6 +130,11 @@ type Options struct {
 	Workers int
 	// DocumentBytes is the largest document built, raw; cataloguebounds.DocumentMaxBytes, the largest a Bastion reads, without one.
 	DocumentBytes int
+	// PieceBytes is how many raw bytes of a unit's documents are written at a time; pieceBytes without one.
+	PieceBytes int
+	// Losses takes, for every registration a run builds and by its name, how many units were not rendered and how many lists were left out
+	// at the bound of a document since the last call (R-BAS-105); nil: nobody counts them.
+	Losses func(bastion string, failedUnits, listsLeftOut int)
 	// Waiting reports whether another run waits for the end of this one, a change that came meanwhile; nil: none ever does. The part of a
 	// run that brings the versions' states up to the newest check for vulnerabilities then ends early (statesFor), and the next run goes on.
 	Waiting func(context.Context) bool
@@ -148,6 +154,9 @@ func New(o Options) *Builder {
 	}
 	if o.DocumentBytes < 1 {
 		o.DocumentBytes = cataloguebounds.DocumentMaxBytes
+	}
+	if o.PieceBytes < 1 {
+		o.PieceBytes = pieceBytes
 	}
 	if o.Now == nil {
 		o.Now = time.Now
@@ -173,6 +182,8 @@ type Report struct {
 	// (Q-BAS-44950), Unchecked those left to the next run, which waited, Documents the documents written, Deleted the paths deleted, Failed
 	// the units whose rendering failed (kept as they were, rendered again at the next run).
 	Rendered, Listed, Checked, Unchecked, Documents, Deleted, Failed int
+	// ListsLeftOut counts the lists above the bound of a document, which the catalogue does not hold.
+	ListsLeftOut int
 	// Swept counts the documents no row names any more.
 	Swept int64
 }
@@ -347,6 +358,19 @@ type run struct {
 	rep        *Report
 	mu         sync.Mutex
 	changed    bool
+	// failed and leftOut are the units not rendered and the lists left out at the bound of a document since the last call of tell.
+	failed, leftOut int
+}
+
+// tell hands the losses since the last call to who counts them (Options.Losses), also none.
+func (r *run) tell() {
+	r.mu.Lock()
+	failed, leftOut := r.failed, r.leftOut
+	r.failed, r.leftOut = 0, 0
+	r.mu.Unlock()
+	if r.b.o.Losses != nil {
+		r.b.o.Losses(r.reg.Name, failed, leftOut)
+	}
 }
 
 // build renders what changed of a registration's catalogue and keeps its state. It answers what is left to do after it: the versions'
@@ -362,6 +386,7 @@ func (b *Builder) build(ctx context.Context, reg Registration, rep *Report) (sta
 		}
 	}
 	r := &run{b: b, reg: reg, rd: reader{r: b.o.Renderer, bastion: reg.ID, base: reg.BaseURL}, rep: rep}
+	defer r.tell()
 	r.rw = Rewrite{Base: reg.BaseURL, Main: b.o.Main, PublicRegistries: map[string]bool{}}
 	var fl struct {
 		Formats []format `json:"formats"`
@@ -515,8 +540,7 @@ type entry struct {
 // stored is the name the store keeps the package's facts under.
 func (e entry) stored() string { return cmp.Or(e.Key, e.Name) }
 
-// units renders every unit whose fingerprint changed, the documents of the registration as a whole, and deletes the units that
-// are gone. It answers what is left of the run: the versions' states that take the time of a newer check alone (renderStates).
+// units deletes the units that are gone, renders every unit whose fingerprint changed, and the documents of the registration as a whole. It answers what is left of the run: the versions' states that take the time of a newer check alone (renderStates).
 func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 	store := r.b.o.Store
 	id := r.reg.ID
@@ -547,7 +571,11 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 	if err != nil {
 		return statesLeft{}, err
 	}
-	global, entries, err := r.index(ctx)
+	global, err := r.open(ctx, "", false, nil)
+	if err != nil {
+		return statesLeft{}, err
+	}
+	entries, err := r.index(ctx, global)
 	if err != nil {
 		return statesLeft{}, err
 	}
@@ -563,11 +591,11 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 			if !samePart(kept[e.ID].Fingerprint, fp, partTimes) {
 				kinds = append(kinds, iface.CatalogueVulnerabilities)
 			}
-			tasks = append(tasks, task{unit: e.ID, fp: fp, what: renderLists, do: func(ctx context.Context) ([]rendered, error) { return r.lists(ctx, e, kinds) }})
+			tasks = append(tasks, task{unit: e.ID, fp: fp, what: renderLists, do: func(ctx context.Context, w *pieces) error { return r.lists(ctx, w, e, kinds) }})
 		case renderStates:
-			stateTasks = append(stateTasks, task{unit: e.ID, fp: fp, what: renderStates, do: func(ctx context.Context) ([]rendered, error) { return r.checkTimes(ctx, e) }})
+			stateTasks = append(stateTasks, task{unit: e.ID, fp: fp, what: renderStates, do: func(ctx context.Context, w *pieces) error { return r.checkTimes(ctx, w, e) }})
 		case renderAll:
-			tasks = append(tasks, task{unit: e.ID, fp: fp, what: renderAll, do: func(ctx context.Context) ([]rendered, error) { return r.pkg(ctx, e, repos) }})
+			tasks = append(tasks, task{unit: e.ID, fp: fp, what: renderAll, do: func(ctx context.Context, w *pieces) error { return r.pkg(ctx, w, e, repos) }})
 		}
 		// A Terraform version's documentation is a unit of its own (Q-BAS-586): its set is rendered when its fingerprint changes, and
 		// the package's render reads nothing of it. Only while docs is on; a wiki that is not public renders it empty.
@@ -579,8 +607,8 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 			want[unit] = true
 			fp := r.unitPrint(digest(hex.EncodeToString(r.salt), string(e.raw), content), "", "")
 			if renderOf(kept, unit, fp) != renderNone {
-				docTasks = append(docTasks, task{unit: unit, fp: fp, what: renderAll, do: func(ctx context.Context) ([]rendered, error) {
-					return r.versionDocs(ctx, e, version, repos)
+				docTasks = append(docTasks, task{unit: unit, fp: fp, what: renderAll, do: func(ctx context.Context, w *pieces) error {
+					return r.versionDocs(ctx, w, e, version, repos)
 				}})
 			}
 		}
@@ -595,28 +623,46 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 		fp := r.unitPrint(digest(hex.EncodeToString(r.salt), f.Content), f.Checks, "")
 		switch renderOf(kept, unit, fp) {
 		case renderLists:
-			tasks = append(tasks, task{unit: unit, fp: fp, what: renderLists, do: func(ctx context.Context) ([]rendered, error) { return r.files(ctx, rp, false) }})
+			tasks = append(tasks, task{unit: unit, fp: fp, what: renderLists, do: func(ctx context.Context, w *pieces) error { return r.files(ctx, w, rp, false) }})
 		case renderAll:
-			tasks = append(tasks, task{unit: unit, fp: fp, what: renderAll, do: func(ctx context.Context) ([]rendered, error) { return r.files(ctx, rp, true) }})
+			tasks = append(tasks, task{unit: unit, fp: fp, what: renderAll, do: func(ctx context.Context, w *pieces) error { return r.files(ctx, w, rp, true) }})
 		}
 	}
 
-	// The units, in parallel: the documentation of Terraform versions after the packages, so that a page a package held before
-	// catalogue/8 is the documentation unit's before that unit writes it, and the package's render deletes none of its rows.
 	refs := map[string][]string{}
 	for u, k := range kept {
 		refs[u] = k.Refs
 	}
+
+	if err := r.deleteGone(ctx, kept, want, refs); err != nil {
+		return statesLeft{}, err
+	}
+
+	// The units, in parallel: the documentation of Terraform versions after the packages, so that a page a package held before
+	// catalogue/8 is the documentation unit's before that unit writes it, and the package's render deletes none of its rows.
 	for _, batch := range [][]task{tasks, docTasks} {
 		if err := r.runUnits(ctx, batch, kept, refs); err != nil {
 			return statesLeft{}, err
 		}
 	}
 
-	// The units that are gone: every row deleted.
-	live, err := store.LiveUnits(ctx, id)
-	if err != nil {
+	// The documents of the registration as a whole: the index, the set-up of every repository, the anchors, the signature objects
+	// the units name, and the state.
+	if err := r.wholeRegistration(ctx, global, repos, refs); err != nil {
 		return statesLeft{}, err
+	}
+	return statesLeft{tasks: stateTasks, run: func(ctx context.Context, some []task) error {
+		defer r.tell()
+		return r.runUnits(ctx, some, kept, refs)
+	}}, r.writeGlobal(ctx, global)
+}
+
+// deleteGone deletes every row of the units the build no longer has, and their signature objects from refs. It runs before any render: what
+// a visitor may no longer read waits for none.
+func (r *run) deleteGone(ctx context.Context, kept map[string]Unit, want map[string]bool, refs map[string][]string) error {
+	live, err := r.b.o.Store.LiveUnits(ctx, r.reg.ID)
+	if err != nil {
+		return err
 	}
 	for u := range kept {
 		if !slices.Contains(live, u) {
@@ -627,33 +673,45 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 		if want[u] {
 			continue
 		}
-		if _, err := r.write(ctx, u, nil, nil); err != nil {
-			return statesLeft{}, err
+		w, err := r.open(ctx, u, false, nil)
+		if err != nil {
+			return err
+		}
+		if _, err := w.finish(ctx, nil); err != nil {
+			return err
 		}
 		delete(refs, u)
 	}
-
-	// The documents of the registration as a whole: the index, the set-up of every repository, the anchors, the signature objects
-	// the units name, and the state.
-	more, err := r.wholeRegistration(ctx, repos, refs)
-	if err != nil {
-		return statesLeft{}, err
-	}
-	return statesLeft{tasks: stateTasks, run: func(ctx context.Context, some []task) error { return r.runUnits(ctx, some, kept, refs) }},
-		r.writeGlobal(ctx, append(global, more...))
+	return nil
 }
 
 // task is a unit to render at a run.
 type task struct {
 	unit string
 	fp   []byte
-	// what the unit needs: of renderLists and renderStates do answers some of its documents, and the rest of what it holds is kept.
+	// what the unit needs: of renderLists and renderStates do writes some of its documents, and the rest of what it holds is kept.
 	what render
-	do   func(context.Context) ([]rendered, error)
+	do   func(context.Context, *pieces) error
 }
 
-// runUnits renders the tasks with the builder's workers and records each unit's signature objects in refs. A unit that fails stays as
-// it was until the next run; the error of a run whose context ended is answered.
+// unit renders a task and answers the signature objects its unit names then.
+func (r *run) unit(ctx context.Context, t task, kept map[string]Unit) ([]string, error) {
+	var refs []string
+	if t.what != renderAll {
+		refs = kept[t.unit].Refs
+	}
+	w, err := r.open(ctx, t.unit, t.what != renderAll, refs)
+	if err != nil {
+		return nil, err
+	}
+	if err := t.do(ctx, w); err != nil {
+		return nil, err
+	}
+	return w.finish(ctx, t.fp)
+}
+
+// runUnits renders the tasks with the builder's workers and records each unit's signature objects in refs. A unit that fails keeps
+// what it held beside the documents already written, and the next run renders it again; the error of a run whose context ended is answered.
 func (r *run) runUnits(ctx context.Context, tasks []task, kept map[string]Unit, refs map[string][]string) error {
 	var (
 		wg   sync.WaitGroup
@@ -666,33 +724,26 @@ func (r *run) runUnits(ctx context.Context, tasks []task, kept map[string]Unit, 
 		go func() {
 			defer wg.Done()
 			for t := range next {
-				docs, err := t.do(ctx)
+				ur, err := r.unit(ctx, t, kept)
 				if err == nil {
-					var ur []string
-					if t.what == renderAll {
-						ur, err = r.write(ctx, t.unit, docs, t.fp)
-					} else {
-						ur, err = r.writeSome(ctx, t.unit, docs, t.fp, kept[t.unit].Refs)
+					r.mu.Lock()
+					refs[t.unit] = ur
+					switch t.what {
+					case renderLists:
+						r.rep.Listed++
+					case renderStates:
+						r.rep.Checked++
+					default:
+						r.rep.Rendered++
 					}
-					if err == nil {
-						r.mu.Lock()
-						refs[t.unit] = ur
-						switch t.what {
-						case renderLists:
-							r.rep.Listed++
-						case renderStates:
-							r.rep.Checked++
-						default:
-							r.rep.Rendered++
-						}
-						r.mu.Unlock()
-						continue
-					}
+					r.mu.Unlock()
+					continue
 				}
 				r.mu.Lock()
 				r.rep.Failed++
+				r.failed++
 				r.mu.Unlock()
-				r.b.o.Log.Warn("a unit of a Bastion's public catalogue was not rendered; it stays as it was until the next run",
+				r.b.o.Log.Warn("a unit of a Bastion's public catalogue was not rendered; the next run renders it again",
 					"bastion", r.reg.Name, "unit", t.unit, "error", err)
 				if ctx.Err() != nil {
 					errM.Lock()
@@ -784,13 +835,13 @@ func renderOf(kept map[string]Unit, unit string, fp []byte) render {
 	return renderNone
 }
 
-// index reads the index of public packages in pages of indexPage (index/<n>) and answers them with the packages they list.
-func (r *run) index(ctx context.Context) ([]rendered, []entry, error) {
-	out, items, err := r.indexPages(ctx, "/api/v1/packages?include=vulnerabilities", func(i int) iface.CataloguePath {
+// index reads the index of public packages in pages of indexPage (index/<n>), which global holds, and answers the packages they list.
+func (r *run) index(ctx context.Context, global *pieces) ([]entry, error) {
+	items, err := r.indexPages(ctx, global, "/api/v1/packages?include=vulnerabilities", func(i int) iface.CataloguePath {
 		return iface.CataloguePath{Kind: iface.CatalogueIndex, Index: i}
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	var entries []entry
 	for _, raw := range items {
@@ -800,49 +851,74 @@ func (r *run) index(ctx context.Context) ([]rendered, []entry, error) {
 		}
 		sp, err := Prepare(raw, "application/json", r.rw)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		e.raw = sp.Body
 		entries = append(entries, e)
 	}
-	return out, entries, nil
+	return entries, nil
 }
 
-// indexPages reads a list of packages and renders it in pages of indexPage at the paths at names, page 0 also for an empty list
-// (`"items":[]`); it answers the pages with the list's items.
-func (r *run) indexPages(ctx context.Context, target string, at func(int) iface.CataloguePath) ([]rendered, []json.RawMessage, error) {
+// indexPages reads a list of packages and renders it in pages of at most indexPage rows at the paths at names, page 0 also for an empty
+// list (`"items":[]`); global holds them, and it answers the list's items. A page above the bound of a document is halved, so that a
+// Bastion, which reads the pages up to the first it does not hold, reads them all; a row above it alone is left out and counted.
+func (r *run) indexPages(ctx context.Context, global *pieces, target string, at func(int) iface.CataloguePath) ([]json.RawMessage, error) {
 	items, _, err := r.rd.list(ctx, target, indexPage)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	var out []rendered
-	for i := 0; i == 0 || i*indexPage < len(items); i++ {
-		end := min((i+1)*indexPage, len(items))
-		pageItems := items[i*indexPage : end]
-		if pageItems == nil {
-			pageItems = []json.RawMessage{}
-		}
-		doc, err := json.Marshal(page{Items: pageItems})
+	n := 0
+	var hold func(rows []json.RawMessage) error
+	hold = func(rows []json.RawMessage) error {
+		doc, err := json.Marshal(page{Items: rows})
 		if err != nil {
-			return nil, nil, err
+			return err
 		}
 		// A row keeps its newest version's check facts (PrepareList); the fingerprint's summary (index) does not, and a rescan renders
 		// no package whole.
 		p, err := PrepareList(doc, r.rw)
-		if err != nil {
-			return nil, nil, err
+		switch {
+		case err != nil:
+			return err
+		case len(p.Body) <= r.b.o.DocumentBytes:
+			n++
+			return global.hold(&rendered{path: at(n - 1).String(), body: p.Body})
+		case len(rows) <= 1:
+			r.leaveOut(global, at(n), len(rows), len(p.Body))
+			return nil
 		}
-		out = append(out, rendered{path: at(i).String(), body: p.Body})
+		half := len(rows) / 2
+		if err := hold(rows[:half]); err != nil {
+			return err
+		}
+		return hold(rows[half:])
 	}
-	return out, items, nil
+	for rows := range slices.Chunk(items, indexPage) {
+		if err := hold(rows); err != nil {
+			return nil, err
+		}
+	}
+	if n == 0 {
+		return items, hold([]json.RawMessage{})
+	}
+	return items, nil
+}
+
+// leaveOut logs and counts a list above the bound of a document, which no Bastion reads, or the row of an index that is above it alone.
+func (r *run) leaveOut(w *pieces, path iface.CataloguePath, rows, size int) {
+	r.b.o.Log.Warn("a list of a Bastion's public catalogue is above the bound of a document and is left out",
+		"bastion", r.reg.Name, "unit", w.unit, "path", path.String(), "rows", rows, "bytes", size)
+	r.mu.Lock()
+	r.rep.ListsLeftOut++
+	r.leftOut++
+	r.mu.Unlock()
 }
 
 // scopedIndexes renders the index of every project and, while the repositories are shown, of every repository of the public set
 // (R-BAS-130, Q-BAS-500): the main installation's answers with the scope, so that a scope's counts and latest version are its own, as
 // the main installation's lists of a project and of a repository count them. A repository of a format whose items are paths has one
 // too: ClamAV's lists its databases, which are packages, and a generic one's is an empty page of a few bytes.
-func (r *run) scopedIndexes(ctx context.Context, repos []repo) ([]rendered, error) {
-	var out []rendered
+func (r *run) scopedIndexes(ctx context.Context, global *pieces, repos []repo) error {
 	var projects []string
 	for _, rp := range repos {
 		if !slices.Contains(projects, rp.project) {
@@ -850,27 +926,23 @@ func (r *run) scopedIndexes(ctx context.Context, repos []repo) ([]rendered, erro
 		}
 	}
 	for _, p := range projects {
-		docs, _, err := r.indexPages(ctx, withQuery("/api/v1/packages?include=vulnerabilities", "project", p), func(i int) iface.CataloguePath {
+		if _, err := r.indexPages(ctx, global, withQuery("/api/v1/packages?include=vulnerabilities", "project", p), func(i int) iface.CataloguePath {
 			return iface.CataloguePath{Kind: iface.CatalogueProjectIndex, Project: p, Index: i}
-		})
-		if err != nil {
-			return nil, err
+		}); err != nil {
+			return err
 		}
-		out = append(out, docs...)
 	}
 	if r.reg.HideRepositories {
-		return out, nil
+		return nil
 	}
 	for _, rp := range repos {
-		docs, _, err := r.indexPages(ctx, withQuery("/api/v1/packages?include=vulnerabilities", "repository", rp.name()), func(i int) iface.CataloguePath {
+		if _, err := r.indexPages(ctx, global, withQuery("/api/v1/packages?include=vulnerabilities", "repository", rp.name()), func(i int) iface.CataloguePath {
 			return iface.CataloguePath{Kind: iface.CatalogueRepositoryIndex, Project: rp.project, Repository: rp.key, Index: i}
-		})
-		if err != nil {
-			return nil, err
+		}); err != nil {
+			return err
 		}
-		out = append(out, docs...)
 	}
-	return out, nil
+	return nil
 }
 
 // doc reads one document of a package's version, or none for a 404; it records the times taken out of it in times under kind.
@@ -921,52 +993,43 @@ func (r *run) docOf(a Answer, rw Rewrite, path iface.CataloguePath, target strin
 
 // pkg renders the documents of one package: the package, its versions, and per version the version, its README (docs on), its open
 // findings, its signatures, its contents, its documentation tree with its entries and files (docs on), its set-up per client and its
-// state (R-BAS-104, the plan's section C).
-func (r *run) pkg(ctx context.Context, e entry, repos []repo) ([]rendered, error) {
+// state (R-BAS-104, the plan's section C). The package's own documents, which name the versions, are held until every version is written.
+func (r *run) pkg(ctx context.Context, w *pieces, e entry, repos []repo) error {
 	base := "/api/v1/packages/" + esc(e.ID)
-	var out []rendered
 	var none []string
 	pkgDoc, err := r.doc(ctx, iface.CataloguePath{Kind: iface.CataloguePackage, Package: e.ID}, base, nil, &none)
 	if err != nil || pkgDoc == nil {
-		return nil, err
+		return err
 	}
-	out = append(out, *pkgDoc)
-	versions, items, err := r.versions(ctx, e)
-	if err != nil || versions == nil {
-		return out, err
+	if err := w.hold(pkgDoc); err != nil {
+		return err
 	}
-	out = append(out, *versions)
+	versions, ok, err := r.versions(ctx, w, e)
+	if err != nil || !ok {
+		return err
+	}
 	// The open findings per version, the grade column of the versions' table (R-BAS-128): the anonymous answer counts the open statuses
 	// alone (W-35's B.4b), and the strip takes each grade's checkedAt out without a state to keep it in, since the column does not show
 	// it; the version's own report keeps its time in the version's state.
 	pv, err := r.doc(ctx, iface.CataloguePath{Kind: iface.CataloguePackageVulnerabilities, Package: e.ID}, base+"/vulnerabilities", nil, &none)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if pv != nil {
-		out = append(out, *pv)
+	if err := w.hold(pv); err != nil {
+		return err
 	}
 	f := r.formats[e.Format]
 	if listsByContent(f) {
-		images, err := r.images(ctx, e)
-		if err != nil {
-			return nil, err
+		if err := r.images(ctx, w, e); err != nil {
+			return err
 		}
-		out = append(out, images...)
 	}
 	var holders []repo
-	for _, raw := range items {
-		var v struct {
-			Version string `json:"version"`
-		}
-		if json.Unmarshal(raw, &v) != nil || v.Version == "" {
-			continue
-		}
-		docs, held, err := r.version(ctx, e, f, v.Version, repos)
+	for _, v := range versions {
+		held, err := r.version(ctx, w, e, f, v, repos)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		out = append(out, docs...)
 		for _, h := range held {
 			if !slices.ContainsFunc(holders, func(x repo) bool { return x.name() == h.name() }) {
 				holders = append(holders, h)
@@ -978,42 +1041,22 @@ func (r *run) pkg(ctx context.Context, e entry, repos []repo) ([]rendered, error
 		// name, as the main installation answers a client set-up that names the package and no version.
 		sort.Slice(holders, func(i, j int) bool { return holders[i].name() < holders[j].name() })
 		for _, h := range holders {
-			if err := r.setups(ctx, h, f, e, "", command{name: e.Name}, &out); err != nil {
-				return nil, err
+			if err := r.setups(ctx, w, h, f, e, "", command{name: e.Name}); err != nil {
+				return err
 			}
 		}
 	}
-	return out, nil
+	return nil
 }
 
-// versions renders a package's list of versions, every row with its check's time and set (PrepareList), and answers it with the rows
-// as read; nil when the main installation answers none. The list carries what the main installation's own lists ask for: a model's
+// versions renders a package's list of versions, every row with its check's time and set (PrepareList), which w holds, and answers the
+// versions it names; false when the main installation answers none. The list carries what the main installation's own lists ask for: a model's
 // commits their refs, their date and their declared size (formats/huggingface.md R-HF-014, Q-HF-91), a gem's versions their platforms
 // (formats/rubygems.md R-GEMS-024), which a format without them answers as none.
-func (r *run) versions(ctx context.Context, e entry) (*rendered, []json.RawMessage, error) {
+func (r *run) versions(ctx context.Context, w *pieces, e entry) ([]string, bool, error) {
 	items, ok, err := r.rd.list(ctx, "/api/v1/packages/"+esc(e.ID)+"/versions?include=digest&include=kind&include=state&include=refs&include=declaredSize&include=platforms", listPage)
 	if err != nil || !ok {
-		return nil, nil, err
-	}
-	d, err := r.listDoc(iface.CataloguePath{Kind: iface.CatalogueVersions, Package: e.ID}, items)
-	return &d, items, err
-}
-
-// lists renders what of a package carries its files' checks (renderLists): its versions, for an image its list by content, and every
-// version's state with the times its documents of kinds have now, so that a version's page says the check its row says. Only the states
-// whose times moved are written (keep).
-func (r *run) lists(ctx context.Context, e entry, kinds []iface.CatalogueKind) ([]rendered, error) {
-	versions, items, err := r.versions(ctx, e)
-	if err != nil || versions == nil {
-		return nil, err
-	}
-	out := []rendered{*versions}
-	if listsByContent(r.formats[e.Format]) {
-		images, err := r.images(ctx, e)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, images...)
+		return nil, false, err
 	}
 	names := make([]string, 0, len(items))
 	for _, raw := range items {
@@ -1024,22 +1067,30 @@ func (r *run) lists(ctx context.Context, e entry, kinds []iface.CatalogueKind) (
 			names = append(names, v.Version)
 		}
 	}
-	states, err := r.versionStates(ctx, e, names, kinds)
-	if err != nil {
-		return nil, err
+	return names, true, r.list(w, iface.CataloguePath{Kind: iface.CatalogueVersions, Package: e.ID}, items)
+}
+
+// lists renders what of a package carries its files' checks (renderLists): its versions, for an image its list by content, and every
+// version's state with the times its documents of kinds have now, so that a version's page says the check its row says. Only the states
+// whose times moved are written (pieces).
+func (r *run) lists(ctx context.Context, w *pieces, e entry, kinds []iface.CatalogueKind) error {
+	names, ok, err := r.versions(ctx, w, e)
+	if err != nil || !ok {
+		return err
 	}
-	return append(out, states...), nil
+	if listsByContent(r.formats[e.Format]) {
+		if err := r.images(ctx, w, e); err != nil {
+			return err
+		}
+	}
+	return r.versionStates(ctx, w, e, names, kinds)
 }
 
 // checkTimes renders the states of a package's versions with the time and the database of their newest check for vulnerabilities
 // (renderStates, Q-BAS-44950). The versions are those the catalogue keeps a state of.
-func (r *run) checkTimes(ctx context.Context, e entry) ([]rendered, error) {
-	rows, err := r.b.o.Store.UnitRows(ctx, r.reg.ID, e.ID)
-	if err != nil {
-		return nil, err
-	}
+func (r *run) checkTimes(ctx context.Context, w *pieces, e entry) error {
 	var versions []string
-	for path, sha := range rows {
+	for path, sha := range w.old {
 		if sha == "" {
 			continue
 		}
@@ -1048,45 +1099,58 @@ func (r *run) checkTimes(ctx context.Context, e entry) ([]rendered, error) {
 		}
 	}
 	sort.Strings(versions)
-	return r.versionStates(ctx, e, versions, []iface.CatalogueKind{iface.CatalogueVulnerabilities})
+	return r.versionStates(ctx, w, e, versions, []iface.CatalogueKind{iface.CatalogueVulnerabilities})
 }
 
 // versionStates renders the state of each of the versions that holds one: the kept state with the times of the version's documents of
 // kinds read again (retime), the other kinds' times as kept. A version without a kept state has no document kept either.
-func (r *run) versionStates(ctx context.Context, e entry, versions []string, kinds []iface.CatalogueKind) ([]rendered, error) {
-	paths := make([]string, 0, len(versions))
-	for _, v := range versions {
-		paths = append(paths, iface.CataloguePath{Kind: iface.CatalogueVersionState, Package: e.ID, Version: v}.String())
+func (r *run) versionStates(ctx context.Context, w *pieces, e entry, versions []string, kinds []iface.CatalogueKind) error {
+	for some := range slices.Chunk(versions, listPage) {
+		paths := make([]string, 0, len(some))
+		for _, v := range some {
+			paths = append(paths, iface.CataloguePath{Kind: iface.CatalogueVersionState, Package: e.ID, Version: v}.String())
+		}
+		kept, err := r.kept(ctx, paths)
+		if err != nil {
+			return err
+		}
+		for i, version := range some {
+			d, err := r.versionState(ctx, e, version, paths[i], kept[paths[i]], kinds)
+			if err != nil {
+				return err
+			}
+			if err := w.add(ctx, d); err != nil {
+				return err
+			}
+		}
 	}
-	kept, err := r.kept(ctx, paths)
+	return nil
+}
+
+// versionState is one of versionStates from the state kept; nil where none is kept, or none that reads: the version's next whole render
+// writes it.
+func (r *run) versionState(ctx context.Context, e entry, version, path string, kept []byte, kinds []iface.CatalogueKind) (*rendered, error) {
+	var state map[string]any
+	dec := json.NewDecoder(bytes.NewReader(kept))
+	dec.UseNumber()
+	if dec.Decode(&state) != nil || state == nil {
+		return nil, nil //nolint:nilerr // as above
+	}
+	times, _ := state["times"].(map[string]any)
+	if times == nil {
+		times = map[string]any{}
+	}
+	for _, k := range kinds {
+		if err := r.retime(ctx, e, version, k, times); err != nil {
+			return nil, err
+		}
+	}
+	state["times"] = times
+	b, err := json.Marshal(state)
 	if err != nil {
 		return nil, err
 	}
-	var out []rendered
-	for i, version := range versions {
-		var state map[string]any
-		dec := json.NewDecoder(bytes.NewReader(kept[paths[i]]))
-		dec.UseNumber()
-		if dec.Decode(&state) != nil || state == nil {
-			continue // none kept, or none that reads: the version's next whole render writes it
-		}
-		times, _ := state["times"].(map[string]any)
-		if times == nil {
-			times = map[string]any{}
-		}
-		for _, k := range kinds {
-			if err := r.retime(ctx, e, version, k, times); err != nil {
-				return nil, err
-			}
-		}
-		state["times"] = times
-		b, err := json.Marshal(state)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, rendered{path: paths[i], body: b})
-	}
-	return out, nil
+	return &rendered{path: path, body: b}, nil
 }
 
 // retime reads a version's document of a kind, the version itself (iface.CatalogueVersion) or its open findings
@@ -1141,17 +1205,22 @@ func (r *run) kept(ctx context.Context, paths []string) (map[string][]byte, erro
 	return out, nil
 }
 
-// listDoc is a list's document at path: its rows as a page, each with its check's time and set (PrepareList).
-func (r *run) listDoc(path iface.CataloguePath, items []json.RawMessage) (rendered, error) {
+// list renders a list's document at path, its rows as a page, each with its check's time and set (PrepareList); w holds it until the
+// documents its rows name are written. A list above the bound of a document, which no Bastion reads, is left out, logged and counted.
+func (r *run) list(w *pieces, path iface.CataloguePath, items []json.RawMessage) error {
 	b, err := json.Marshal(page{Items: items})
 	if err != nil {
-		return rendered{}, err
+		return err
 	}
 	p, err := PrepareList(b, r.rw)
 	if err != nil {
-		return rendered{}, err
+		return err
 	}
-	return rendered{path: path.String(), body: p.Body}, nil
+	if len(p.Body) > r.b.o.DocumentBytes {
+		r.leaveOut(w, path, len(items), len(p.Body))
+		return nil
+	}
+	return w.hold(&rendered{path: path.String(), body: p.Body})
 }
 
 // listsByContent reports whether a format's lists of versions are lists by content (api-and-ui.md Q-API-432): OCI's, whose versions
@@ -1160,38 +1229,33 @@ func listsByContent(f format) bool { return f.Name == "oci" }
 
 // images renders an image's list by content (R-BAS-130, Q-BAS-501): the main installation's anonymous answer of the package's versions
 // with group=content, one entry per manifest led by its highest tag, the leading tag and the order the server's (Q-UI-1130, Q-API-432).
-func (r *run) images(ctx context.Context, e entry) ([]rendered, error) {
+func (r *run) images(ctx context.Context, w *pieces, e entry) error {
 	items, ok, err := r.rd.list(ctx, "/api/v1/packages/"+esc(e.ID)+"/versions?group=content&include=kind", listPage)
 	if err != nil || !ok {
-		return nil, err
+		return err
 	}
-	d, err := r.listDoc(iface.CataloguePath{Kind: iface.CataloguePackageImages, Package: e.ID}, items)
-	if err != nil {
-		return nil, err
-	}
-	return []rendered{d}, nil
+	return r.list(w, iface.CataloguePath{Kind: iface.CataloguePackageImages, Package: e.ID}, items)
 }
 
-// version renders the documents of one version and answers the public repositories that hold it.
-func (r *run) version(ctx context.Context, e entry, f format, version string, repos []repo) ([]rendered, []repo, error) {
+// version renders the documents of one version, the version's own after those it announces, and answers the public repositories that hold it.
+func (r *run) version(ctx context.Context, w *pieces, e entry, f format, version string, repos []repo) ([]repo, error) {
 	at := func(k iface.CatalogueKind) iface.CataloguePath {
 		return iface.CataloguePath{Kind: k, Package: e.ID, Version: version}
 	}
 	vt := "/api/v1/packages/" + esc(e.ID) + "/versions/" + esc(version)
 	times := map[string]any{}
 	var omitted []string
-	var out []rendered
-	addWith := func(rw Rewrite, p iface.CataloguePath, target string) (*rendered, error) {
+	addWith := func(rw Rewrite, p iface.CataloguePath, target string) error {
 		d, err := r.docWith(ctx, rw, p, target, times, &omitted, nil)
-		if d != nil {
-			out = append(out, *d)
+		if err != nil {
+			return err
 		}
-		return d, err
+		return w.add(ctx, d)
 	}
-	add := func(p iface.CataloguePath, target string) (*rendered, error) { return addWith(r.rw, p, target) }
-	vd, err := add(at(iface.CatalogueVersion), vt)
+	add := func(p iface.CataloguePath, target string) error { return addWith(r.rw, p, target) }
+	vd, err := r.doc(ctx, at(iface.CatalogueVersion), vt, times, &omitted)
 	if err != nil || vd == nil {
-		return nil, nil, err
+		return nil, err
 	}
 	// The documentation of a version travels only while docs is on and a repository that holds it has a public wiki (R-BAS-124):
 	// the main installation's anonymous answer already holds none for a wiki that is not public, and the builder asks the public set
@@ -1199,27 +1263,26 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 	wiki := r.reg.Docs && r.publicWiki(vd.body, repos)
 	if !wiki {
 		vd.body = withoutWiki(vd.body)
-		out[0].body = vd.body
 	}
 	if wiki {
 		rw := r.rw
 		if f.Name == "huggingface" {
 			rw.ModelCards = f.ProtocolBasePath // a model card's images are files of its commit (Q-BAS-568)
 		}
-		if _, err := addWith(rw, at(iface.CatalogueReadme), vt+"/readme"); err != nil {
-			return nil, nil, err
+		if err := addWith(rw, at(iface.CatalogueReadme), vt+"/readme"); err != nil {
+			return nil, err
 		}
 	}
-	if _, err := add(at(iface.CatalogueVulnerabilities), vt+"/vulnerabilities"); err != nil {
-		return nil, nil, err
+	if err := add(at(iface.CatalogueVulnerabilities), vt+"/vulnerabilities"); err != nil {
+		return nil, err
 	}
-	if _, err := add(at(iface.CatalogueSignatures), vt+"/signatures"); err != nil {
-		return nil, nil, err
+	if err := add(at(iface.CatalogueSignatures), vt+"/signatures"); err != nil {
+		return nil, err
 	}
 	if f.Name == "deb" || slices.Contains([]string{"rpm", "apk", "conda"}, f.Name) && mayRunScripts(vd.body) {
-		left, err := r.contents(ctx, f.Name, at(iface.CatalogueContents), vt, times, &omitted, &out)
+		left, err := r.contents(ctx, w, f.Name, at(iface.CatalogueContents), vt, times, &omitted)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if left && runsScripts(vd.body) {
 			omitted = append(omitted, scriptsMember)
@@ -1228,14 +1291,14 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 	// The tree is asked for only where the version announces it (Q-BAS-574): metadata.docs is the main installation's answer of the
 	// same resolution the tree's operation runs, so a version without it would answer 404 (npm, NuGet, Hugging Face, an Ansible role without entry points).
 	if wiki && announcesDocs(vd.body) {
-		if err := r.docs(ctx, e, version, vt, times, &omitted, &out); err != nil {
-			return nil, nil, err
+		if err := r.docs(ctx, w, e, version, vt, times, &omitted); err != nil {
+			return nil, err
 		}
 	}
 	holders, asked := r.holders(vd.body, repos), commandOf(e, vd.body)
 	for _, h := range holders {
-		if err := r.setups(ctx, h, f, e, version, asked, &out); err != nil {
-			return nil, nil, err
+		if err := r.setups(ctx, w, h, f, e, version, asked); err != nil {
+			return nil, err
 		}
 	}
 	state := map[string]any{"times": times}
@@ -1244,10 +1307,12 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 	}
 	sb, err := json.Marshal(state)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	out = append(out, rendered{path: at(iface.CatalogueVersionState).String(), body: sb})
-	return out, holders, nil
+	if err := w.add(ctx, &rendered{path: at(iface.CatalogueVersionState).String(), body: sb}); err != nil {
+		return nil, err
+	}
+	return holders, w.add(ctx, vd)
 }
 
 // contents renders a package's contents: of a Debian package the whole kept file list and the scripts of its package file always, the changelog and the
@@ -1255,9 +1320,7 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 // installation does not read, the scripts alone. The scripts are the member scripts, the main installation's answer of the first package file (api-and-ui.md
 // R-UI-221); above the bound of a document, alone, with the file list or with one that does not fit itself, they are left out, which
 // left reports.
-func (r *run) contents(ctx context.Context, format string, p iface.CataloguePath, vt string, times map[string]any, omitted *[]string,
-	out *[]rendered,
-) (left bool, err error) {
+func (r *run) contents(ctx context.Context, w *pieces, format string, p iface.CataloguePath, vt string, times map[string]any, omitted *[]string) (left bool, err error) {
 	d := &rendered{path: p.String(), body: []byte("{}")}
 	if format == "deb" {
 		before := len(*omitted)
@@ -1290,8 +1353,7 @@ func (r *run) contents(ctx context.Context, format string, p iface.CataloguePath
 			d.body = b
 		}
 	}
-	*out = append(*out, *d)
-	return left, nil
+	return left, w.add(ctx, d)
 }
 
 // debContents renders the contents of a Debian package file with every file the main installation keeps of its list, which the Bastion's
@@ -1390,9 +1452,9 @@ func runsScripts(version []byte) bool {
 	return json.Unmarshal(version, &v) == nil && len(v.Runs) > 0
 }
 
-// docs renders a version's documentation tree, every entry that has documentation and every file of it (the README and the
+// docs renders a version's documentation tree after every entry that has documentation and every file of it (the README and the
 // Markdown files of docs/, and the changelog).
-func (r *run) docs(ctx context.Context, e entry, version, vt string, times map[string]any, omitted *[]string, out *[]rendered) error {
+func (r *run) docs(ctx context.Context, w *pieces, e entry, version, vt string, times map[string]any, omitted *[]string) error {
 	tp := iface.CataloguePath{Kind: iface.CatalogueDocs, Package: e.ID, Version: version}
 	d, err := r.doc(ctx, tp, vt+"/docs", times, omitted)
 	if err != nil || d == nil {
@@ -1401,7 +1463,6 @@ func (r *run) docs(ctx context.Context, e entry, version, vt string, times map[s
 	if err := r.searchWords(ctx, e, version, d); err != nil {
 		return err
 	}
-	*out = append(*out, *d)
 	var tree struct {
 		Groups []struct {
 			Types []struct {
@@ -1418,7 +1479,7 @@ func (r *run) docs(ctx context.Context, e entry, version, vt string, times map[s
 		Changelog json.RawMessage `json:"changelog"`
 	}
 	if json.Unmarshal(d.body, &tree) != nil {
-		return nil //nolint:nilerr // a tree of another shape names no entry and no file: the tree alone is kept
+		return w.add(ctx, d) // a tree of another shape names no entry and no file: the tree alone is kept
 	}
 	for _, g := range tree.Groups {
 		for _, t := range g.Types {
@@ -1434,8 +1495,8 @@ func (r *run) docs(ctx context.Context, e entry, version, vt string, times map[s
 				if err != nil {
 					return err
 				}
-				if x != nil {
-					*out = append(*out, *x)
+				if err := w.add(ctx, x); err != nil {
+					return err
 				}
 			}
 		}
@@ -1456,39 +1517,38 @@ func (r *run) docs(ctx context.Context, e entry, version, vt string, times map[s
 		if err != nil {
 			return err
 		}
-		if x != nil {
-			*out = append(*out, *x)
+		if err := w.add(ctx, x); err != nil {
+			return err
 		}
 	}
-	return nil
+	return w.add(ctx, d)
 }
 
 // versionDocs renders the unit of a Terraform version's documentation (Q-BAS-586): the version's document is read for what it announces
 // and which repositories hold it, and nothing else of the package. None for a version the anonymous caller does not read, and none while
 // no repository of the public set that holds it has a public wiki (R-BAS-124), the rule of the version's README.
-func (r *run) versionDocs(ctx context.Context, e entry, version string, repos []repo) ([]rendered, error) {
+func (r *run) versionDocs(ctx context.Context, w *pieces, e entry, version string, repos []repo) error {
 	vt := "/api/v1/packages/" + esc(e.ID) + "/versions/" + esc(version)
 	a, ok, err := r.rd.get(ctx, vt)
 	if err != nil || !ok || !r.publicWiki(a.Body, repos) {
-		return nil, err
+		return err
 	}
-	var out []rendered
 	var omitted []string
-	if err := r.terraformDocs(ctx, e, version, vt, a.Body, &omitted, &out); err != nil {
-		return nil, err
+	if err := r.terraformDocs(ctx, w, e, version, vt, a.Body, &omitted); err != nil {
+		return err
 	}
 	if len(omitted) > 0 {
 		r.b.o.Log.Warn("a page of a Terraform version's documentation is above the catalogue's bound and is left out", "bastion", r.reg.Name,
 			"package", e.ID, "version", version, "kinds", omitted)
 	}
-	return out, nil
+	return nil
 }
 
 // terraformDocs renders a Terraform version's documentation (Q-BAS-584): the provider's index (formats/terraform.md R-TF-023) and every
-// page it lists where the version announces metadata.providerDocs, and every submodule and example metadata.moduleDocs names (R-TF-022).
+// page it lists, before it, where the version announces metadata.providerDocs, and every submodule and example metadata.moduleDocs names (R-TF-022).
 // The index keeps its builtAt, which moves only with the set and so with the unit's fingerprint: the unit has no state of its own. A
 // name the grammar does not admit has no path.
-func (r *run) terraformDocs(ctx context.Context, e entry, version, vt string, versionDoc []byte, omitted *[]string, out *[]rendered) error {
+func (r *run) terraformDocs(ctx context.Context, w *pieces, e entry, version, vt string, versionDoc []byte, omitted *[]string) error {
 	var vd struct {
 		Metadata struct {
 			ProviderDocs json.RawMessage `json:"providerDocs"`
@@ -1502,27 +1562,30 @@ func (r *run) terraformDocs(ctx context.Context, e entry, version, vt string, ve
 	if json.Unmarshal(versionDoc, &vd) != nil {
 		return nil //nolint:nilerr // a version of another shape announces no documentation
 	}
-	add := func(p iface.CataloguePath, target string) (*rendered, error) {
+	read := func(p iface.CataloguePath, target string) (*rendered, error) {
 		if _, err := iface.ParseCataloguePath(p.String()); err != nil {
 			return nil, nil //nolint:nilerr // a name the grammar does not admit has no path
 		}
-		d, err := r.docKeeping(ctx, p, target, nil, omitted, func(ptr string) bool { return ptr == "/builtAt" })
-		if d != nil {
-			*out = append(*out, *d)
+		return r.docKeeping(ctx, p, target, nil, omitted, func(ptr string) bool { return ptr == "/builtAt" })
+	}
+	add := func(p iface.CataloguePath, target string) error {
+		d, err := read(p, target)
+		if err != nil {
+			return err
 		}
-		return d, err
+		return w.add(ctx, d)
 	}
 	for _, v := range vd.Metadata.ModuleDocs.Views {
 		kind, name, _ := strings.Cut(v.Path, "/")
 		p := iface.CataloguePath{Kind: iface.CatalogueModuleView, Package: e.ID, Version: version, EntryType: kind, EntryName: name}
-		if _, err := add(p, vt+"/module-views/"+esc(kind)+"/"+esc(name)); err != nil {
+		if err := add(p, vt+"/module-views/"+esc(kind)+"/"+esc(name)); err != nil {
 			return err
 		}
 	}
 	if len(vd.Metadata.ProviderDocs) == 0 || vd.Metadata.ProviderDocs[0] != '{' {
 		return nil
 	}
-	idx, err := add(iface.CataloguePath{Kind: iface.CatalogueProviderDocs, Package: e.ID, Version: version}, vt+"/provider-docs")
+	idx, err := read(iface.CataloguePath{Kind: iface.CatalogueProviderDocs, Package: e.ID, Version: version}, vt+"/provider-docs")
 	if err != nil || idx == nil {
 		return err
 	}
@@ -1537,19 +1600,19 @@ func (r *run) terraformDocs(ctx context.Context, e entry, version, vt string, ve
 		} `json:"groups"`
 	}
 	if json.Unmarshal(idx.body, &index) != nil {
-		return nil //nolint:nilerr // an index of another shape names no page: the index alone is kept
+		return w.add(ctx, idx) // an index of another shape names no page: the index alone is kept
 	}
 	for _, g := range index.Groups {
 		for _, sub := range g.Subcategories {
 			for _, en := range sub.Entries {
 				p := iface.CataloguePath{Kind: iface.CatalogueProviderDocPage, Package: e.ID, Version: version, EntryType: g.Kind, EntryName: en.Slug}
-				if _, err := add(p, vt+"/provider-docs/"+esc(g.Kind)+"/"+esc(en.Slug)); err != nil {
+				if err := add(p, vt+"/provider-docs/"+esc(g.Kind)+"/"+esc(en.Slug)); err != nil {
 					return err
 				}
 			}
 		}
 	}
-	return nil
+	return w.add(ctx, idx)
 }
 
 // publicWiki reports whether a repository of the public set that holds the version (the version's repositories) has a public wiki
@@ -1753,7 +1816,7 @@ func commandOf(e entry, versionDoc []byte) command {
 // one for an empty version (the pull by digest, R-BAS-130). Every public holder has its set-up (Q-BAS-502), so the command through any
 // repository a page offers finds its document; a repository the main installation answers no set-up for has none. asked is the package as the
 // page's command names it.
-func (r *run) setups(ctx context.Context, holder repo, f format, e entry, version string, asked command, out *[]rendered) error {
+func (r *run) setups(ctx context.Context, w *pieces, holder repo, f format, e entry, version string, asked command) error {
 	for _, c := range f.Clients {
 		p := iface.CataloguePath{Kind: iface.CatalogueSetup, Project: holder.project, Repository: holder.key, Client: c.ID, SetupPackage: e.ID, SetupVersion: version}
 		target := "/api/v1/projects/" + esc(holder.project) + "/repositories/" + esc(holder.key) + "/client-setup?credentials=none&bastion=" +
@@ -1769,8 +1832,8 @@ func (r *run) setups(ctx context.Context, holder repo, f format, e entry, versio
 		if err != nil {
 			return err
 		}
-		if d != nil {
-			*out = append(*out, *d)
+		if err := w.add(ctx, d); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -1780,12 +1843,9 @@ func (r *run) setups(ctx context.Context, holder repo, f format, e entry, versio
 // every file's description, a signed file's report of its signatures and its set-up per client; without it (renderLists) the
 // listings and the description of each file whose check moved against its row in its folder's kept listing. A file whose path the grammar does not admit (a control character,
 // invalid UTF-8) has no path and is left out (R-BAS-103).
-func (r *run) files(ctx context.Context, rp repo, whole bool) ([]rendered, error) {
+func (r *run) files(ctx context.Context, w *pieces, rp repo, whole bool) error {
 	at := "/api/v1/projects/" + esc(rp.project) + "/repositories/" + esc(rp.key)
 	f := r.formats[rp.format]
-	var out []rendered
-	// Without whole: the folder of each listing by the listing's path, and each file's check as its row has it now.
-	listings, checks := map[string]string{}, map[string]string{}
 	folders := []string{""}
 	for len(folders) > 0 {
 		folder := folders[0]
@@ -1796,54 +1856,54 @@ func (r *run) files(ctx context.Context, rp repo, whole bool) ([]rendered, error
 		}
 		items, ok, err := r.rd.list(ctx, withQuery(at+"/children", "path", folder), listPage)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if !ok {
 			continue
 		}
-		ld, err := r.listDoc(fp, items)
-		if err != nil {
-			return nil, err
+		if err := r.list(w, fp, items); err != nil {
+			return err
 		}
-		out = append(out, ld)
-		listings[ld.path] = folder
+		var files []string
+		checks := map[string]string{} // without whole: each file's check as its row has it now
 		for _, raw := range items {
 			it, ok := folderRow(raw)
 			if !ok {
 				continue
 			}
 			path := childPath(folder, it.Path)
-			switch {
-			case it.Kind == "folder":
+			if it.Kind == "folder" {
 				folders = append(folders, path)
-			case whole:
-				docs, err := r.file(ctx, rp, f, at, path)
-				if err != nil {
-					return nil, err
-				}
-				out = append(out, docs...)
-			default:
-				checks[path] = it.check()
+				continue
+			}
+			files, checks[path] = append(files, path), it.check()
+		}
+		if !whole {
+			if files, err = r.movedFiles(ctx, fp.String(), folder, checks); err != nil {
+				return err
+			}
+		}
+		for _, path := range files {
+			if whole {
+				err = r.file(ctx, w, rp, f, at, path)
+			} else {
+				err = r.movedFile(ctx, w, rp, at, path)
+			}
+			if err != nil {
+				return err
 			}
 		}
 	}
-	if whole {
-		return out, nil
-	}
-	moved, err := r.movedFiles(ctx, listings, checks)
+	return nil
+}
+
+// movedFile renders the description of a file whose check moved.
+func (r *run) movedFile(ctx context.Context, w *pieces, rp repo, at, path string) error {
+	d, err := r.fileDescription(ctx, rp, at, path)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	for _, path := range moved {
-		d, err := r.fileDescription(ctx, rp, at, path)
-		if err != nil {
-			return nil, err
-		}
-		if d != nil {
-			out = append(out, *d)
-		}
-	}
-	return out, nil
+	return w.add(ctx, d)
 }
 
 // row is an entry of a generic folder's listing as the builder reads it, as answered or as kept.
@@ -1886,28 +1946,21 @@ func childPath(folder, p string) string {
 	return path
 }
 
-// movedFiles are the files of checks, in path order, whose check is not the one their folder's kept listing has (listings names each
-// listing's folder by the listing's path); a file that listing does not name, or a listing not kept, counts as moved.
-func (r *run) movedFiles(ctx context.Context, listings, checks map[string]string) ([]string, error) {
-	paths := make([]string, 0, len(listings))
-	for p := range listings {
-		paths = append(paths, p)
-	}
-	kept, err := r.kept(ctx, paths)
+// movedFiles are the files of checks, in path order, whose check is not the one their folder's kept listing, at path listing, has; a file that
+// listing does not name, or one of a listing not kept, counts as moved.
+func (r *run) movedFiles(ctx context.Context, listing, folder string, checks map[string]string) ([]string, error) {
+	kept, err := r.kept(ctx, []string{listing})
 	if err != nil {
 		return nil, err
 	}
 	was := map[string]string{}
-	for p, body := range kept {
-		var pg struct {
-			Items []json.RawMessage `json:"items"`
-		}
-		if json.Unmarshal(body, &pg) != nil {
-			continue
-		}
+	var pg struct {
+		Items []json.RawMessage `json:"items"`
+	}
+	if b, ok := kept[listing]; ok && json.Unmarshal(b, &pg) == nil {
 		for _, raw := range pg.Items {
 			if it, ok := folderRow(raw); ok && it.Kind != "folder" {
-				was[childPath(listings[p], it.Path)] = it.check()
+				was[childPath(folder, it.Path)] = it.check()
 			}
 		}
 	}
@@ -1950,13 +2003,12 @@ func (r *run) fileSignatures(ctx context.Context, rp repo, at, path string) (*re
 	return r.doc(ctx, p, withQuery(at+"/signatures", "path", path), nil, &none)
 }
 
-// file renders one generic file's description, its report of its signatures while it is signed, and its set-up per client.
-func (r *run) file(ctx context.Context, rp repo, f format, at, path string) ([]rendered, error) {
+// file renders one generic file's description after its report of its signatures, while it is signed, and its set-up per client.
+func (r *run) file(ctx context.Context, w *pieces, rp repo, f format, at, path string) error {
 	d, err := r.fileDescription(ctx, rp, at, path)
 	if err != nil || d == nil {
-		return nil, err
+		return err
 	}
-	out := []rendered{*d}
 	var item struct {
 		Digests struct {
 			SHA256 string `json:"sha256"`
@@ -1969,10 +2021,10 @@ func (r *run) file(ctx context.Context, rp repo, f format, at, path string) ([]r
 	if item.Signatures != nil && signed(item.Signatures.State) {
 		s, err := r.fileSignatures(ctx, rp, at, path)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if s != nil {
-			out = append(out, *s)
+		if err := w.add(ctx, s); err != nil {
+			return err
 		}
 	}
 	var none []string
@@ -1985,51 +2037,26 @@ func (r *run) file(ctx context.Context, rp repo, f format, at, path string) ([]r
 		}
 		x, err := r.doc(ctx, sp, target, nil, &none)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if x != nil {
-			out = append(out, *x)
+		if err := w.add(ctx, x); err != nil {
+			return err
 		}
 	}
-	return out, nil
+	return w.add(ctx, d)
 }
 
-// wholeRegistration renders the documents that belong to no package: the formats (FormatsDocument), the index of every project and
-// repository (R-BAS-130), the set-up of every public repository per client of its format, the anchors to verify signatures offline,
-// and the signature objects the units name.
-func (r *run) wholeRegistration(ctx context.Context, repos []repo, refs map[string][]string) ([]rendered, error) {
-	out, err := r.scopedIndexes(ctx, repos)
-	if err != nil {
-		return nil, err
-	}
-	out = append(out, rendered{path: iface.CataloguePath{Kind: iface.CatalogueFormats}.String(), body: r.formatsDoc})
+// wholeRegistration renders the documents that belong to no package: the signature objects the units name, the set-up of every public
+// repository per client of its format, the formats (FormatsDocument), the anchors to verify signatures offline, and the index of every
+// project and repository (R-BAS-130), which global holds as it holds the index of all packages.
+func (r *run) wholeRegistration(ctx context.Context, global *pieces, repos []repo, refs map[string][]string) error {
 	var none []string
-	for _, rp := range repos {
-		f := r.formats[rp.format]
-		for _, c := range f.Clients {
-			p := iface.CataloguePath{Kind: iface.CatalogueSetup, Project: rp.project, Repository: rp.key, Client: c.ID}
-			target := "/api/v1/projects/" + esc(rp.project) + "/repositories/" + esc(rp.key) + "/client-setup?credentials=none&bastion=" +
-				url.QueryEscape(r.reg.Name) + "&client=" + url.QueryEscape(c.ID)
-			d, err := r.doc(ctx, p, target, nil, &none)
-			if err != nil {
-				return nil, err
-			}
-			if d != nil {
-				out = append(out, *d)
-			}
-		}
-	}
-	for _, s := range []struct {
-		kind   iface.CatalogueKind
-		target string
-	}{{iface.CatalogueTrustedRoot, "/api/v1/signing/trusted-root.json"}, {iface.CatalogueChain, "/api/v1/signing/chain.pem"}} {
-		d, err := r.doc(ctx, iface.CataloguePath{Kind: s.kind}, s.target, nil, &none)
+	add := func(p iface.CataloguePath, target string) error {
+		d, err := r.doc(ctx, p, target, nil, &none)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if d != nil {
-			out = append(out, *d)
-		}
+		return global.add(ctx, d)
 	}
 	objects := map[string]bool{}
 	for _, list := range refs {
@@ -2037,98 +2064,30 @@ func (r *run) wholeRegistration(ctx context.Context, repos []repo, refs map[stri
 			objects[o] = true
 		}
 	}
-	names := make([]string, 0, len(objects))
-	for o := range objects {
-		names = append(names, o)
-	}
-	sort.Strings(names)
-	for _, o := range names {
-		d, err := r.doc(ctx, iface.CataloguePath{Kind: iface.CatalogueSignatureObject, SHA256: o}, "/api/v1/signatures/objects/"+o, nil, &none)
-		if err != nil {
-			return nil, err
-		}
-		if d != nil {
-			out = append(out, *d)
+	for _, o := range slices.Sorted(maps.Keys(objects)) {
+		if err := add(iface.CataloguePath{Kind: iface.CatalogueSignatureObject, SHA256: o}, "/api/v1/signatures/objects/"+o); err != nil {
+			return err
 		}
 	}
-	return out, nil
-}
-
-// write keeps a unit's documents: the ones whose bytes changed are written, the paths it no longer has are deleted, and the unit's
-// fingerprint is set (nil fp deletes the unit). It answers the signature objects the unit names. A document whose path the grammar does
-// not admit is left out (R-BAS-103): the table takes no longer path and a Bastion no other one, so one of them would stop its whole unit.
-func (r *run) write(ctx context.Context, unit string, docs []rendered, fp []byte) ([]string, error) {
-	return r.keep(ctx, unit, docs, fp, true, nil)
-}
-
-// writeSome keeps some of a unit's documents, those that carry a check (renderLists): the ones whose bytes changed are written, no other path is
-// deleted, and the unit's fingerprint is set with refs, the signature objects of its documents as they are kept.
-func (r *run) writeSome(ctx context.Context, unit string, docs []rendered, fp []byte, refs []string) ([]string, error) {
-	return r.keep(ctx, unit, docs, fp, false, refs)
-}
-
-// keep is write with whole, and writeSome without it.
-func (r *run) keep(ctx context.Context, unit string, docs []rendered, fp []byte, whole bool, keptRefs []string) ([]string, error) {
-	store := r.b.o.Store
-	old, err := store.UnitRows(ctx, r.reg.ID, unit)
-	if err != nil {
-		return nil, err
-	}
-	var put []Doc
-	seen := map[string]bool{}
-	refSet := map[string]bool{}
-	for _, x := range keptRefs {
-		refSet[x] = true
-	}
-	written := map[string]bool{}
-	for _, d := range docs {
-		if written[d.path] {
-			continue
-		}
-		if _, err := iface.ParseCataloguePath(d.path); err != nil {
-			continue
-		}
-		written[d.path], seen[d.path] = true, true
-		for _, x := range d.refs {
-			refSet[x] = true
-		}
-		sum := sha256.Sum256(d.body)
-		if old[d.path] == hex.EncodeToString(sum[:]) {
-			continue
-		}
-		doc, err := NewDoc(d.path, d.body)
-		if err != nil {
-			return nil, err
-		}
-		put = append(put, doc)
-	}
-	var del []string
-	for p, sha := range old {
-		if whole && sha != "" && !seen[p] {
-			del = append(del, p)
+	for _, rp := range repos {
+		for _, c := range r.formats[rp.format].Clients {
+			target := "/api/v1/projects/" + esc(rp.project) + "/repositories/" + esc(rp.key) + "/client-setup?credentials=none&bastion=" +
+				url.QueryEscape(r.reg.Name) + "&client=" + url.QueryEscape(c.ID)
+			if err := add(iface.CataloguePath{Kind: iface.CatalogueSetup, Project: rp.project, Repository: rp.key, Client: c.ID}, target); err != nil {
+				return err
+			}
 		}
 	}
-	sort.Strings(del)
-	refs := make([]string, 0, len(refSet))
-	for x := range refSet {
-		refs = append(refs, x)
+	if err := global.add(ctx, &rendered{path: iface.CataloguePath{Kind: iface.CatalogueFormats}.String(), body: r.formatsDoc}); err != nil {
+		return err
 	}
-	sort.Strings(refs)
-	var u *Unit
-	if fp != nil {
-		u = &Unit{Fingerprint: fp, Refs: refs}
+	if err := add(iface.CataloguePath{Kind: iface.CatalogueTrustedRoot}, "/api/v1/signing/trusted-root.json"); err != nil {
+		return err
 	}
-	if err := store.Write(ctx, r.reg.ID, unit, put, del, u); err != nil {
-		return nil, err
+	if err := add(iface.CataloguePath{Kind: iface.CatalogueChain}, "/api/v1/signing/chain.pem"); err != nil {
+		return err
 	}
-	if len(put)+len(del) > 0 {
-		r.mu.Lock()
-		r.changed = true
-		r.rep.Documents += len(put)
-		r.rep.Deleted += len(del)
-		r.mu.Unlock()
-	}
-	return refs, nil
+	return r.scopedIndexes(ctx, global, repos)
 }
 
 // writeGlobal keeps the documents of the registration as a whole, and the catalogue's state document (iface.CatalogueStateDocument)
@@ -2136,24 +2095,14 @@ func (r *run) keep(ctx context.Context, unit string, docs []rendered, fp []byte,
 // signatures of the malware scan (R-MAL-042, Q-BAS-490), and the base URL the documents were rendered on (R-BAS-135), which each
 // Bastion replaces with its own. A run that changed no document keeps the state's time, so a run that changed neither a document nor
 // the signatures writes nothing.
-func (r *run) writeGlobal(ctx context.Context, docs []rendered) error {
+func (r *run) writeGlobal(ctx context.Context, global *pieces) error {
 	statePath := iface.CataloguePath{Kind: iface.CatalogueState}.String()
-	old, err := r.b.o.Store.UnitRows(ctx, r.reg.ID, "")
-	if err != nil {
-		return err
-	}
 	r.mu.Lock()
 	changed := r.changed
 	r.mu.Unlock()
-	seen := map[string]bool{statePath: true}
-	for _, d := range docs {
-		seen[d.path] = true
-		sum := sha256.Sum256(d.body)
-		changed = changed || old[d.path] != hex.EncodeToString(sum[:])
-	}
-	for p, sha := range old {
-		changed = changed || (sha != "" && !seen[p])
-	}
+	// The state's own row is no change of the catalogue.
+	gone := slices.DeleteFunc(global.gone(), func(p string) bool { return p == statePath })
+	changed = changed || len(global.piece)+len(global.held)+len(gone) > 0
 	malware, err := r.malware(ctx)
 	if err != nil {
 		return err
@@ -2165,7 +2114,7 @@ func (r *run) writeGlobal(ctx context.Context, docs []rendered) error {
 	state := iface.CatalogueStateDocument{
 		BuiltAt: r.b.o.Now().UTC().Format(time.RFC3339), BaseURL: r.reg.BaseURL, Malware: malware, Vulnerabilities: vulns,
 	}
-	if !changed && old[statePath] != "" {
+	if !changed && global.old[statePath] != "" {
 		prev, err := r.state(ctx, statePath)
 		if err != nil {
 			return err
@@ -2178,8 +2127,11 @@ func (r *run) writeGlobal(ctx context.Context, docs []rendered) error {
 	if err != nil {
 		return err
 	}
-	// write keeps no document whose bytes are the kept ones: a state that is the same is no change of the list.
-	_, err = r.write(ctx, "", append(docs, rendered{path: statePath, body: sb}), []byte{})
+	// A document whose bytes are the kept ones is not written: a state that is the same is no change of the list.
+	if err := global.hold(&rendered{path: statePath, body: sb}); err != nil {
+		return err
+	}
+	_, err = global.finish(ctx, []byte{})
 	return err
 }
 

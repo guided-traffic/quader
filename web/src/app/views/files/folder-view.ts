@@ -17,6 +17,7 @@ import { formatSize } from '../../features/packages/format-size';
 import { ContentShape, contentShapeOf, emptyContentText } from '../repositories/content-shape';
 import { iconOf } from '../../features/repositories/content/file-paths';
 import { CleanupBadge } from '../packages/cleanup-badge';
+import { listLeftOutText } from '../packages/list-left-out';
 import { ClientCommandMenu } from '../packages/client-command-menu';
 import { fileTitle } from '../../shared/blob-name';
 import { folderHashes, folderWords } from '../../shared/folder-names';
@@ -43,21 +44,23 @@ export const FILES_PAGE = 200;
   imports: [CleanupBadge, ClientCommandMenu, NgComponentOutlet, TimeAgo, RouterLink, CopyButton, DataTable, HashDetails, MalwareMark, NoValue],
   template: `
     <div class="toolbar files-toolbar" [hidden]="refused()">
-      <div class="filter">
-        <input
-          class="text-input"
-          type="search"
-          autocomplete="off"
-          spellcheck="false"
-          i18n-aria-label="@@repo.content.filter-files"
-          aria-label="Filter files"
-          i18n-placeholder="@@repo.content.filter-files"
-          placeholder="Filter files"
-          [value]="filter()"
-          (input)="filter.set($any($event.target).value)"
-        />
-        <span class="material-icons" aria-hidden="true">search</span>
-      </div>
+      @if (!list.leftOut()) {
+        <div class="filter">
+          <input
+            class="text-input"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            i18n-aria-label="@@repo.content.filter-files"
+            aria-label="Filter files"
+            i18n-placeholder="@@repo.content.filter-files"
+            placeholder="Filter files"
+            [value]="filter()"
+            (input)="filter.set($any($event.target).value)"
+          />
+          <span class="material-icons" aria-hidden="true">search</span>
+        </div>
+      }
       <ng-content select="[folderActs]" />
     </div>
     @if (filter() && list.hasMore()) {
@@ -227,6 +230,7 @@ export class FolderView {
   /** The listing was refused as the 404 of a missing path because the caller reads the unlisted repository only by its level. */
   protected readonly refused = computed(() => this.unlisted() && this.list.error()?.status === 404);
   protected readonly emptyText = computed(() => {
+    if (this.list.leftOut()) return listLeftOutText('files');
     if (this.refused()) {
       return $localize`:@@files.unlisted:This repository lists no files. A file opens by its address, which its publisher shares.`;
     }

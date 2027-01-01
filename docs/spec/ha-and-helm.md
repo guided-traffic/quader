@@ -4942,7 +4942,7 @@ worker:
       memory: 512Mi
       ephemeral-storage: 1Gi
     limits:
-      memory: 1536Mi
+      memory: 1792Mi
   autoscaling:
     enabled: false
     minReplicas: 2
@@ -4979,8 +4979,9 @@ worker:
   # administrator chooses from 1 to this number at run time, in the admin area under System; the number here is the choice they start from.
   # Memory: the chart refuses a maximum the limit cannot hold: 64 MiB + the sum of slots × the MiB below, of the queues a Deployment
   # claims, + the model checks of the queue malware, twice the malware scanners' replicas (the one of a rollout included) ×
-  # config.malware.scanner.slots, two of them at 160 MiB and the others at 30, must fit config.runtime.memory_limit_ratio ×
-  # resources.limits.memory (the defaults need 1304 of 1305 MiB; Q-HA-584, Q-HA-8270).
+  # config.malware.scanner.slots, two of them at 160 MiB and the others at 30, + 4 × 32 MiB for the builder of the
+  # Bastions' public catalogues on the queue default (Q-BAS-166520), must fit config.runtime.memory_limit_ratio ×
+  # resources.limits.memory (the defaults need 1432 of 1523 MiB; Q-HA-584, Q-HA-8270).
   # Measured on 2026-12-21, the live heap of one slot at its peak:
   slots:
     downloads: 4                        # 46 MiB each: the index step of a remote (Fedora's primary.xml, 77,664 packages); a file is spooled and holds 1 MiB
@@ -6825,7 +6826,7 @@ Q-STOR-152); and these twenty-four rows of the table below: `QuaderReplicasNotRe
 `QuaderObjectStoreUnreachableSingleReplica`, `QuaderDatabasePoolSaturated`, `QuaderControlConnectionWaits`, `QuaderJobsStuck`, `QuaderLeaseLost`,
 `QuaderMixedVersions`, `QuaderSpoolNearlyFull`, `QuaderTLSCertificateExpiring`, `QuaderTLSCertificateExpired`, `QuaderGCStale`, `QuaderDeletionsPaused`, `QuaderValkeyUnavailable`, `QuaderValkeyUnavailableSingleReplica`,
 `QuaderValkeySentinelsDegraded`, `QuaderValkeyFailoverFlapping`, `QuaderValkeyPrimaryDisagreement`, `QuaderBastionCallersPooled`,
-`QuaderBastionForbiddenBehaviour`, `QuaderBastionSuspicious`, `QuaderBastionAttackPassing` and `QuaderFetchQueueFull`. The object-store alerts are per
+`QuaderBastionCatalogueFailing`, `QuaderBastionForbiddenBehaviour`, `QuaderBastionSuspicious`, `QuaderBastionAttackPassing` and `QuaderFetchQueueFull`. The object-store alerts are per
 connection ([storage.md](storage.md) R-STOR-060, R-HA-072): `QuaderObjectStoreUnreachable` for every connection down on every replica,
 `QuaderObjectStoreConnectionUnreachable` for one of several (Q-HA-391), `QuaderObjectStoreUnreachableSingleReplica` per connection,
 `QuaderStorageReplicationBacklog`, `QuaderStorageCopyDamaged`, `QuaderStorageScrubBehind`, `QuaderStorageConnectionDetached` and
@@ -6936,6 +6937,7 @@ templates over metrics the MVP already exports, so the change adds no backend wo
 | `QuaderValkeyFailoverFlapping` | `max(max_over_time(quader_valkey_primary_changes_total[1h]) - min_over_time(quader_valkey_primary_changes_total[1h])) > 2` (failovers repeating, [operations-and-observability.md](operations-and-observability.md) Q-OPS-15) | 0m | warning |
 | `QuaderValkeyPrimaryDisagreement` | `max(quader_valkey_primary_views) > 1`: replicas name different primaries, for example one still bound to a demoted primary (Q-OPS-15, R-ARCH-031) | 5m | critical |
 | `QuaderBastionCallersPooled` | `sum by (bastion) (increase(quader_bastion_forwarded_requests_total{egress="unlisted"}[15m])) > 0`: a Bastion forwards from an address its registration does not list, so all its callers count as its address ([bastion.md](bastion.md) R-BAS-017). A new registration fires it until its address is listed, by intent: Q-BAS-334 calls the empty list a fault | 15m | warning |
+| `QuaderBastionCatalogueFailing` | `sum by (bastion) (increase(quader_bastion_catalogue_failed_units_total[2h])) > 0`: run after run the builder of the public catalogue fails to render packages or repositories of a Bastion, on whichever worker ([bastion.md](bastion.md) R-BAS-105). The hourly run is the longest distance between two, so one failure that the next run makes good does not fire | 3h | warning |
 | `QuaderBastionForbiddenBehaviour` | `max by (bastion, reason) (quader_bastion_sign_open{kind="certain"}) == 1`: something did with a Bastion's token what no healthy Bastion does; `reason` is the rule ([bastion.md](bastion.md) R-BAS-9350). It ends with the acknowledgement | 0m | critical |
 | `QuaderBastionSuspicious` | the same with `kind="likely"`: unusual for a Bastion, with a possibly harmless cause: it takes more than its limits allow (R-BAS-9350, `over_limits`) | 5m | warning |
 | `QuaderBastionAttackPassing` | the same with `kind="through"`: an attack passes through the Bastion, whose clients can cause it: more is sent to it than its throughput allows (R-BAS-9350, `over_throughput`) | 5m | warning |
@@ -7204,7 +7206,7 @@ The malware scanner (R-HA-068) is sized in each profile from the measurement of
 The calls of the scan controller follow the replicas the autoscaler runs, each with `config.malware.scanner.slots` (2), so no profile
 sets a number of calls ([malware-scanning.md](malware-scanning.md) R-MAL-038, [Q-HA-501](#q-ha-501--the-profiles-set-no-number-of-calls-the-replicas-do)).
 What the worker's model checks hold grows with those replicas, so the worker's memory limit is 2Gi in `medium` and 2304Mi in `large`,
-1536Mi in `small` as by default ([Q-HA-8270](#q-ha-8270--the-two-largest-model-checks-count-in-a-workers-memory)).
+1792Mi in `small` as by default ([Q-HA-8270](#q-ha-8270--the-two-largest-model-checks-count-in-a-workers-memory)).
 
 - **After the cut into roles** (phase 6a, Q-HA-75) the `web` columns are those of the `packages` Deployment, and every
   profile adds `api` with 2 replicas (HPA 2–4 in medium and large), 500m / 512Mi requests, a 2Gi memory limit (Q-HA-508, Q-HA-43040) and a 5Gi
@@ -15322,8 +15324,10 @@ slot of `contents` (an xz dictionary of the 64 MiB the reader admits; 21 MiB for
 **Choice:** (a), `quader.validateWorkerMemory`. The slots of the defaults need 684 MiB, which a limit of 1Gi held (870 MiB). With the model
 checks of the queue `malware`, counted since 2026-12-25
 ([Q-HA-3800](#q-ha-3800--the-memory-check-of-a-worker-counts-the-model-checks-by-the-malware-scanners-fleet),
-[Q-HA-8270](#q-ha-8270--the-two-largest-model-checks-count-in-a-workers-memory)), the defaults need 1,304 of the
-1,305 MiB that the limit of 1536Mi holds. What the check does not count: the detection of the image
+[Q-HA-8270](#q-ha-8270--the-two-largest-model-checks-count-in-a-workers-memory)) and the builder of the Bastions' public
+catalogues, counted since 2027-01-01 where a worker claims the queue `default`
+([Q-BAS-166520](bastion.md#q-bas-166520--the-builder-writes-a-unit-in-pieces-and-the-catalogue-has-no-bound-over-all)), the defaults need 1,432
+of the 1,523 MiB that the limit of 1792Mi holds. What the check does not count: the detection of the image
 scanning, a process of its own in the same pod (`config.vulnerabilities.images.memory_limit`), and an index larger than Fedora's, which the
 parsers admit up to 256 MiB compressed.
 
@@ -15882,9 +15886,13 @@ The scanner a rollout runs beside the others counts too (`maxSurge`), since the 
 
 | Malware scanners, with the one of a rollout | Checks at once | Counted | A worker with the default slots needs | The smallest limit | Set |
 |---|---|---|---|---|---|
-| 2 + 1 (default, `small`) | 12 | 10 × 30 + 2 × 160 = 620 MiB | 1,304 MiB | 1535Mi | 1536Mi |
-| 4 + 1 (`medium`) | 20 | 860 MiB | 1,544 MiB | 1817Mi | 2Gi |
-| 6 + 1 (`large`) | 28 | 1,100 MiB | 1,784 MiB | 2099Mi | 2304Mi |
+| 2 + 1 (default, `small`) | 12 | 10 × 30 + 2 × 160 = 620 MiB | 1,432 MiB | 1685Mi | 1792Mi |
+| 4 + 1 (`medium`) | 20 | 860 MiB | 1,672 MiB | 1968Mi | 2Gi |
+| 6 + 1 (`large`) | 28 | 1,100 MiB | 1,912 MiB | 2250Mi | 2304Mi |
+
+The needs hold the 128 MiB of the catalogues' builder since 2027-01-01
+([Q-BAS-166520](bastion.md#q-bas-166520--the-builder-writes-a-unit-in-pieces-and-the-catalogue-has-no-bound-over-all)); until then the
+default needed 1,304 MiB and its limit was 1536Mi.
 
 | Option | For | Against |
 |---|---|---|
@@ -16187,32 +16195,33 @@ package.
 each format's data package. **Tests:** integration `TestR_HA_054_AMarkSetAfterTheBackupIsRepeated`; unit
 `TestR_HA_054_AnEntryOfNoMarkIsSkipped`, `TestR_HA_054_EveryFormatThatMarksAVersionRepeatsItAfterARestore`.
 
-### Q-HA-62140 · The server of the Compose setup has 1.5 GiB, and its long queues half the default slots
+### Q-HA-62140 · The server of the Compose setup has 1.625 GiB, and its long queues half the default slots
 
 Status: **Decided by the development agent on 2026-12-31** (package SRF-COMPOSEMEM-1) — selected from the options below; it stands until
 the owner objects.
 
 Context: [deploy/compose](../../deploy/compose/compose.yaml) runs the role `all`, so one process holds what the chart divides among
-`api`, `packages` and `worker`. No chart checks its limit. By the chart's own figures (Q-HA-508, Q-HA-584, Q-HA-8270):
+`api`, `packages` and `worker`. No chart checks its limit. By the chart's own figures (Q-HA-508, Q-HA-584, Q-HA-8270, Q-BAS-166520):
 
 | What the process may hold at once | MiB |
 |---|---|
 | The replica idle | 64 |
 | Full caches: 120 by `quader.yaml`, 288 without a setting | 408 |
 | The long queues at the slots of `quader.yaml` (2 × 46, 1 × 32, 1 × 46, 2 × 70); 620 at the defaults | 310 |
+| The builder of the Bastions' public catalogues (4 × 32) | 128 |
 | Model checks beside one malware scanner of two slots (2 × 160, 2 × 30), profile `malware-scan` | 380 |
-| **Heap; ÷ 0.85, the container** | **1,162; 1,367** |
+| **Heap; ÷ 0.85, the container** | **1,290; 1,518** |
 
 | Option | For | Against |
 |---|---|---|
-| **(a) 1.5 GiB for both profiles, and `downloads` 2, `mirror` 1, `index` 1, `contents` 2 (chosen)** | Holds the sum; the next round step, and what the malware scanner has | A server may take more of a small host than before it starts to collect harder |
+| **(a) 1.625 GiB for both profiles, and `downloads` 2, `mirror` 1, `index` 1, `contents` 2 (chosen)** | Holds the sum with room for what the chart does not count | A server may take more of a small host than before it starts to collect harder |
 | (b) The default slots with 2 GiB | No key in `quader.yaml` | One host's network and disk do not serve them faster |
-| (c) 512 MiB with one slot per queue | The smallest cap | Does not hold it: 666 MiB without a model check |
+| (c) 512 MiB with one slot per queue | The smallest cap | Does not hold it: 794 MiB without a model check |
 | (d) A limit per profile | 1 GiB would do without the malware scan | A second variable to set with the profile |
 
 **Choice:** (a). A cap costs nothing while it is not used. **Rationale:** the figures stay the chart's: a test renders it with this limit, these
 caches and these slots, so a new figure there fails here. What the chart does not count, the advisory sync of the queue `vuln`, has the
-143 MiB of the Go limit beside the sum and what the other jobs leave.
+124 MiB of the Go limit beside the sum and what the other jobs leave.
 
 **Applied in the spec:** R-HA-036. Test: `TestR_HA_036_TheComposeServersMemoryHoldsWhatItMayUse`.
 
