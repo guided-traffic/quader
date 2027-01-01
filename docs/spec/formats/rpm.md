@@ -2476,8 +2476,9 @@ yet, and a client that read an old `repomd.xml` still fetches what it names.
 | (b) Remove the old roots' files in the build that publishes the new ones | Nothing stale is served | A client between `repomd.xml` and its files fails at once |
 | (c) Keep the old roots until an administrator removes them | Old clients keep working | Stale metadata without an end; a second place to clean up |
 
-**Choice:** (a). A root at the depth that has no package and no document left publishes an empty generation instead, so `dnf` sees an
-empty repository rather than a `404`. **Applied in the spec:** R-RPM-002, R-RPM-012.
+**Choice:** (a). The build that removes a retired folder is enqueued by a build that succeeded: a failed one is tried again within seconds,
+and its retry enqueues it. A root at the depth that has no package and no document left publishes an empty generation instead, so `dnf`
+sees an empty repository rather than a `404`. **Applied in the spec:** R-RPM-002, R-RPM-012.
 
 ### Q-RPM-47 · A build publishes each root in a snapshot and a transaction of its own
 

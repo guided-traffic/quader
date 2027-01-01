@@ -13757,3 +13757,13 @@ Measured on the development machine (`darwin/arm64`, 20 cores) [V].
 
 Green 1,000 times at a load of 26 (92.8 s) and 1,000 times with `GOMAXPROCS=1` (91.1 s). A wall clock in its place, 20 ms, failed 6 of 300
 runs on the loaded machine and 9 of 100 with `GOMAXPROCS=1`. No format is involved.
+
+## 883. What the retry of an RPM index build adds (SRF-RPMBUILDRETRY-1, 2027-01-01)
+
+Derived from the case's index delay of 1 s and the workers' poll of 200 ms.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `rpmlocal` | one more step of `TestR_RPM_002_AChangeOfTheFolderDepth`: a build that fails beside a folder to retire | about 2 s | the case's own five packages of a few hundred bytes | about 2 s, its own area |
+
+With 25 formats the same: only RPM retires a folder.

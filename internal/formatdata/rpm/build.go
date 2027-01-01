@@ -104,9 +104,9 @@ func (x *Indexer) sleep(ctx context.Context, d time.Duration) error {
 // Build runs one build of a local repository, or of a virtual one (buildVirtual, R-RPM-021). It first moves the packages a change of the
 // folder depth left in other roots (Q-RPM-35380). Then every root with changes (every root when full) at the repository's folder depth is
 // rendered from its rows, its repomd.xml signed by the primary key and published, each root in one transaction of its own. A root that a
-// change of the folder depth left (Q-RPM-46) is retired: its files stay for rpm.metadata_keep, then go with its row; the build enqueues the
-// one that ends it. A root whose build fails keeps its published generation and gets the state failed with the reason; the first failure is returned so that the
-// job is retried. A repository without a primary key publishes nothing and fails its roots with no_signing_key, which a key change fixes
+// change of the folder depth left (Q-RPM-46) is retired: its files stay for rpm.metadata_keep, then go with its row; a build that succeeded
+// enqueues the one that ends it. A root whose build fails keeps its published generation and gets the state failed with the reason; the first
+// failure is returned so that the job is retried. A repository without a primary key publishes nothing and fails its roots with no_signing_key, which a key change fixes
 // by enqueueing a build again (R-RPM-006).
 func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) error {
 	args = args.Normalized()
@@ -132,7 +132,7 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 			retire = append(retire, d)
 		}
 	}
-	first := x.retireRoots(ctx, repo, retire, now)
+	next, first := x.retireRoots(ctx, repo, retire, now)
 	published, err := x.buildRoots(ctx, repo, todo, args.Full)
 	first = cmpOr(first, err)
 	if published {
@@ -141,7 +141,7 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 			first = cmpOr(first, err)
 		}
 	}
-	return first
+	return x.enqueueRetired(ctx, repo, next, first)
 }
 
 // settledRoots moves the rows a change of the folder depth left in other roots (moveRows), and returns the repository with its depth, the
@@ -198,10 +198,8 @@ func (x *Indexer) moveFailed(ctx context.Context, repo buildRepo, err error, ful
 	return errors.Join(x.failRoots(ctx, repo, due, err), rerr)
 }
 
-// retireRoots retires the roots a build no longer lists (Q-RPM-46) and enqueues the build that ends them once their keep has passed.
-func (x *Indexer) retireRoots(ctx context.Context, repo buildRepo, retire []q.RpmDueRootsRow, now time.Time) error {
-	var first error
-	var next time.Duration
+// retireRoots retires the roots a build no longer lists (Q-RPM-46); next is the time until the first of them ends, 0 for none.
+func (x *Indexer) retireRoots(ctx context.Context, repo buildRepo, retire []q.RpmDueRootsRow, now time.Time) (next time.Duration, first error) {
 	for _, d := range retire {
 		started := time.Now()
 		outcome, wait, err := x.retireRoot(ctx, repo, d, now)
@@ -214,14 +212,18 @@ func (x *Indexer) retireRoots(ctx context.Context, repo buildRepo, retire []q.Rp
 			next = wait
 		}
 	}
-	if next > 0 {
-		if err := x.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
-			return indexjob.Enqueue(ctx, tx, x.Store.o.Jobs, IndexJobKind, repo.ref.ID, next+time.Second)
-		}); err != nil {
-			first = cmpOr(first, err)
-		}
+	return next, first
+}
+
+// enqueueRetired ends a build that succeeded: it enqueues the one that ends the first retired root, next from now. A build that failed
+// enqueues nothing: it is retried under the same key, and a build waiting there takes the retry's place.
+func (x *Indexer) enqueueRetired(ctx context.Context, repo buildRepo, next time.Duration, failed error) error {
+	if failed != nil || next == 0 {
+		return failed
 	}
-	return first
+	return x.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		return indexjob.Enqueue(ctx, tx, x.Store.o.Jobs, IndexJobKind, repo.ref.ID, next+time.Second)
+	})
 }
 
 func cmpOr(first, err error) error {

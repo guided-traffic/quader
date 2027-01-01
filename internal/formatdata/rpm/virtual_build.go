@@ -161,9 +161,9 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 			retire = append(retire, d)
 		}
 	}
-	first := x.retireRoots(ctx, repo, retire, time.UnixMicro(nowUs).UTC())
+	next, first := x.retireRoots(ctx, repo, retire, time.UnixMicro(nowUs).UTC())
 	if len(todo) == 0 {
-		return first
+		return x.enqueueRetired(ctx, repo, next, first)
 	}
 	claims, err := x.Store.claimsFingerprint(ctx)
 	if err != nil {
@@ -195,7 +195,7 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 			first = cmpOr(first, err)
 		}
 	}
-	return first
+	return x.enqueueRetired(ctx, repo, next, first)
 }
 
 // virtualRoots are the roots a virtual repository serves (R-RPM-019): its local members' published roots and its rpm.paths, sorted, at

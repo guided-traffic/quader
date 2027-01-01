@@ -547,8 +547,8 @@ func TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild(t *testing.T) {
 // allows is saved beside an upload that read the old one, which is then refused and stores nothing, and beside an open write into the
 // folder, behind which the move of the packages waits. Until the move has ended the old root's metadata stand and no build publishes the new root; an upload and a restore go to the new root, and a <NEVRA> that has not moved yet is refused there.
 // Then the new root lists every package, and the old root's files stay until rpm.metadata_keep has passed. A move that fails publishes
-// nothing and says so on the new root, and the next build goes on with it (R-RPM-002, R-RPM-010, R-RPM-012, R-RPM-013). One installation,
-// five packages of a few hundred bytes.
+// nothing and says so on the new root, and the next build goes on with it. A build that fails beside a root to retire is tried again within
+// seconds (R-RPM-002, R-RPM-010, R-RPM-012, R-RPM-013). One installation, five packages of a few hundred bytes.
 func TestR_RPM_002_AChangeOfTheFolderDepth(t *testing.T) {
 	e := newEnv(t)
 	e.primaryKey()
@@ -640,10 +640,41 @@ func TestR_RPM_002_AChangeOfTheFolderDepth(t *testing.T) {
 		t.Errorf("%d of the 4 packages lie at the top at the depth 0", n)
 	}
 	e.sumsHold("the move after a failure")
-	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(250 * time.Millisecond) {
-		if e.get(e.tokC, root+"/repodata/repomd.xml").Status == http.StatusNotFound {
-			return
+	testenv.WaitFor(t, "the end of the old root after rpm.metadata_keep", 20*time.Second, func() bool {
+		return e.get(e.tokC, root+"/repodata/repomd.xml").Status == http.StatusNotFound
+	})
+
+	// A build that retires a root and fails another is tried again within seconds; the one that succeeds enqueues the retired root's end.
+	jobs := func(cond string) int64 {
+		return e.st.Number(`SELECT count(*) FROM job j JOIN repositories r ON j.dedup_key = 'index:' || r.id WHERE r.key = $1 AND `+cond, repo)
+	}
+	testenv.WaitFor(t, "the end of the builds", 20*time.Second, func() bool {
+		return jobs(`(j.state IN ('running', 'cancelling') OR j.state = 'queued' AND j.run_at < now() + interval '1 minute')`) == 0
+	})
+	x := e.r.App.RPMIndexer()
+	failed := make(chan struct{}, 1)
+	failed <- struct{}{}
+	x.BeforeCommit = func(string) error {
+		select {
+		case <-failed:
+			return errors.New("injected fault")
+		default:
+			return nil
 		}
 	}
-	t.Fatal("the old root's repomd.xml is still served after rpm.metadata_keep")
+	t.Cleanup(func() { x.BeforeCommit = nil })
+	if a := depth(1); a.Status != http.StatusOK {
+		t.Fatalf("depth 1 = %d %s", a.Status, a.Body)
+	}
+	testenv.WaitFor(t, "the failed build's retry, its attempt counted and due within seconds", 10*time.Second, func() bool {
+		return jobs(`j.state = 'queued' AND j.attempt = 1 AND j.run_at < now() + interval '10 seconds'`) == 1
+	})
+	if n := e.st.Number(`SELECT count(*) FROM rpm_roots WHERE root = '' AND retired_at IS NOT NULL`); n != 1 {
+		t.Errorf("%d retired roots at the top, want the one the depth left", n)
+	}
+	e.st.Exec(`UPDATE job SET run_at = now() WHERE state = 'queued' AND attempt = 1 AND kind = 'rpm-index'`)
+	e.waitRetried("el10")
+	testenv.WaitFor(t, "the build that ends the retired root", 10*time.Second, func() bool {
+		return jobs(`j.state = 'queued' AND j.attempt = 0 AND j.run_at > now() + interval '1 minute'`) == 1
+	})
 }
