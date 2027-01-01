@@ -209,7 +209,7 @@ export class BlockDialog {
     {
       kind: oneOf(this.kind, SIGNATURE_BLOCK_KINDS),
       issuer: guarded(text(this.issuer, { max: 512 }), () => (this.kind() === 'identity' ? null : 'no value unless the kind is identity')),
-      value: text(this.value, { max: 1024 }),
+      value: text(this.value, { max: 2048 }),
       reason: text(this.reason, { max: 1000 }),
     },
     {

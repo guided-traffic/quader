@@ -15,6 +15,7 @@ import (
 	"github.com/sigstore/sigstore-go/pkg/root"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/signatures"
 )
 
 // checkSigstore checks a Sigstore identity anchor's material (R-SIG-015, Q-SIG-27): the issuer an HTTPS URL (any issuer, "", only in
@@ -64,7 +65,8 @@ func OneSpelling(doc json.RawMessage) ([]byte, error) {
 	return json.Marshal(v)
 }
 
-// sigstoreIssuer checks the issuer: an absolute HTTPS URL with a host; "" (any issuer) is refused on save.
+// sigstoreIssuer checks the issuer: an absolute HTTPS URL with a host, of at most the bytes a block's issuer has, so that every identity
+// an anchor with an issuer trusts can be blocked (Q-SIG-125110); "" (any issuer) is refused on save.
 func sigstoreIssuer(issuer string, c checking) error {
 	const ptr = "/sigstore/issuer"
 	if issuer == "" {
@@ -74,8 +76,11 @@ func sigstoreIssuer(issuer string, c checking) error {
 		return nil
 	}
 	u, err := url.Parse(issuer)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || len(issuer) > maxIdentityLength {
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
 		return refuse(ptr, errs.ReasonHTTPS, "the issuer is an HTTPS URL")
+	}
+	if len(issuer) > signatures.MaxBlockIssuer {
+		return refuseField(errs.AtMost(ptr, signatures.MaxBlockIssuer, errs.UnitBytes))
 	}
 	return nil
 }

@@ -13,6 +13,13 @@ const (
 	BlockIdentity    = "identity"
 )
 
+// The longest value and the longest OIDC issuer of a block, in bytes (Q-SIG-125110): a value holds every key identifier a signature may
+// have (MaxKeyID).
+const (
+	MaxBlockValue  = MaxKeyID
+	MaxBlockIssuer = 512
+)
+
 // BlockMatches reports whether a block of a signer (R-SIG-020, Q-SIG-119) matches a signature by its identifiers (the stored key IDs, and
 // for the trust step the keys of the anchors that verified it) or by its Sigstore identity: a fingerprint or a keyid in hex matches
 // regardless of case (certificates' are spelled lower-case, OpenPGP's upper-case); an issuer and serial and an npm keyid match exactly;

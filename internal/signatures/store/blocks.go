@@ -47,8 +47,8 @@ func blockRecords(ctx context.Context, qs *q.Queries, ids []int64) ([]signatures
 	return out, nil
 }
 
-// checkBlock refuses a block whose members are out of their bounds (R-SIG-020): the kind, a value of 1 to 1024 characters, an
-// identity's pattern that compiles as RE2 (it is matched anchored), an issuer only for an identity and of at most 512 characters, and a
+// checkBlock refuses a block whose members are out of their bounds (R-SIG-020): the kind, a value of 1 to 2,048 bytes, an
+// identity's pattern that compiles as RE2 (it is matched anchored), an issuer only for an identity and of at most 512 bytes, and a
 // reason of 1 to 1000 characters.
 func checkBlock(in signatures.BlockInput) error {
 	var fe fieldErrors
@@ -59,9 +59,9 @@ func checkBlock(in signatures.BlockInput) error {
 	}
 	switch {
 	case strings.TrimSpace(in.Value) == "":
-		fe.add(errs.Required("/value", "The value is 1 to 1024 characters."))
-	case chars(in.Value) > maxBlockValue:
-		fe.add(errs.AtMost("/value", maxBlockValue, errs.UnitCharacters))
+		fe.add(errs.Required("/value", "The value is 1 to 2,048 bytes."))
+	case len(in.Value) > signatures.MaxBlockValue:
+		fe.add(errs.AtMost("/value", signatures.MaxBlockValue, errs.UnitBytes))
 	case in.Kind == trust.BlockIdentity:
 		if _, err := regexp.Compile(`^(?:` + in.Value + `)$`); err != nil {
 			fe.add(errs.InvalidValue("/value", errs.ReasonRegexp, "The identity pattern does not compile as a regular expression: "+err.Error()))
@@ -70,8 +70,8 @@ func checkBlock(in signatures.BlockInput) error {
 	switch {
 	case in.Issuer != "" && in.Kind != trust.BlockIdentity:
 		fe.add(errs.InvalidValue("/issuer", errs.ReasonNotForKind, "Only a block of an identity names an issuer."))
-	case chars(in.Issuer) > maxIssuer:
-		fe.add(errs.AtMost("/issuer", maxIssuer, errs.UnitCharacters))
+	case len(in.Issuer) > signatures.MaxBlockIssuer:
+		fe.add(errs.AtMost("/issuer", signatures.MaxBlockIssuer, errs.UnitBytes))
 	}
 	switch {
 	case strings.TrimSpace(in.Reason) == "":

@@ -729,7 +729,7 @@ func (s *Server) ListSignatureBlocks(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, http.StatusOK, out)
 }
 
-// blockInput checks a block (R-SIG-020): a kind of the four, a value of 1 to 1024 characters of text (a serial's is "<issuer DN>|<serial>"
+// blockInput checks a block (R-SIG-020): a kind of the four, a value of 1 to 2,048 bytes of text (a serial's is "<issuer DN>|<serial>"
 // as the key IDs carry it), an issuer for an identity and for no other kind, and a reason of 1 to 1000 characters.
 func blockInput(b gen.NewSignatureBlock) (signatures.BlockInput, error) {
 	in := signatures.BlockInput{Kind: string(b.Kind), Value: b.Value, Reason: b.Reason}
@@ -741,11 +741,17 @@ func blockInput(b gen.NewSignatureBlock) (signatures.BlockInput, error) {
 	default:
 		return in, anchorRefused(errs.NotOneOf("/kind", gen.Fingerprint, gen.Serial, gen.Keyid, gen.Identity))
 	}
-	if n := utf8.RuneCountInString(in.Value); n < 1 || n > 1024 || strings.TrimSpace(in.Value) == "" || !plainText(in.Value, false) {
-		return in, anchorRefused(textRefusal("/value", in.Value, 1, 1024, "value must be 1 to 1024 characters of text."))
-	}
-	if utf8.RuneCountInString(in.Issuer) > 512 || !plainText(in.Issuer, false) {
-		return in, anchorRefused(textRefusal("/issuer", in.Issuer, 0, 512, "issuer must be at most 512 characters of text."))
+	switch {
+	case strings.TrimSpace(in.Value) == "":
+		return in, anchorRefused(errs.Required("/value", "value must be 1 to 2,048 bytes of text."))
+	case len(in.Value) > signatures.MaxBlockValue:
+		return in, anchorRefused(errs.AtMost("/value", signatures.MaxBlockValue, errs.UnitBytes).Saying("value must be 1 to 2,048 bytes of text."))
+	case !plainText(in.Value, false):
+		return in, anchorRefused(errs.InvalidValue("/value", errs.ReasonPlainText, "value must be 1 to 2,048 bytes of text."))
+	case len(in.Issuer) > signatures.MaxBlockIssuer:
+		return in, anchorRefused(errs.AtMost("/issuer", signatures.MaxBlockIssuer, errs.UnitBytes).Saying("issuer must be at most 512 bytes of text."))
+	case !plainText(in.Issuer, false):
+		return in, anchorRefused(errs.InvalidValue("/issuer", errs.ReasonPlainText, "issuer must be at most 512 bytes of text."))
 	}
 	if b.Kind == gen.Identity && strings.TrimSpace(in.Issuer) == "" {
 		return in, anchorRefused(errs.Required("/issuer", "A block of an identity names its OIDC issuer."))

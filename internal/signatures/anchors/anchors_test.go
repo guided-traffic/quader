@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/archivekeys"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/shipped/tuftest"
 )
 
@@ -348,6 +349,12 @@ func TestR_SIG_015_SigstoreAnchor(t *testing.T) {
 		}, ""},
 		{"any issuer on save", SigstoreMaterial{Identity: "a", TrustRoot: TrustRootPublic}, "/sigstore/issuer"},
 		{"an issuer over HTTP", SigstoreMaterial{Issuer: "http://gitlab.example.com", Identity: "a", TrustRoot: TrustRootPublic}, "/sigstore/issuer"},
+		{"an issuer as long as the one of a block", SigstoreMaterial{
+			Issuer: gitlab + "/" + strings.Repeat("a", signatures.MaxBlockIssuer-len(gitlab)-1), Identity: "a", TrustRoot: TrustRootPublic,
+		}, ""},
+		{"an issuer a byte longer", SigstoreMaterial{
+			Issuer: gitlab + "/" + strings.Repeat("a", signatures.MaxBlockIssuer-len(gitlab)), Identity: "a", TrustRoot: TrustRootPublic,
+		}, "/sigstore/issuer"},
 		{"an issuer without a host", SigstoreMaterial{Issuer: "https://", Identity: "a", TrustRoot: TrustRootPublic}, "/sigstore/issuer"},
 		{
 			"an identity and a pattern",
@@ -405,7 +412,7 @@ func TestR_SIG_015_SigstoreAnchor(t *testing.T) {
 			if err != nil {
 				t.Fatalf("refused: %v", err)
 			}
-			if p.Sigstore.Issuer != gitlab || len(p.Describes) == 0 || !strings.HasPrefix(p.Describes[0].Subject, gitlab) {
+			if p.Sigstore.Issuer != tc.m.Issuer || len(p.Describes) == 0 || !strings.HasPrefix(p.Describes[0].Subject, gitlab) {
 				t.Fatalf("parsed %+v, %+v", p.Sigstore, p.Describes)
 			}
 		})

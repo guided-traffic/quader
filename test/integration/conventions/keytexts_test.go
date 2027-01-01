@@ -212,8 +212,6 @@ var keyTexts = map[string]keyText{
 	"search_words.word":               {4 * 40, "search_words_of: 40 characters"},
 	"secret_key_canary.key_id":        {64, "secrets.keyIDPattern"},
 	"signature_attachments.location":  {signatures.MaxLocation, "signatures.MaxLocation"},
-	"signature_blocks.issuer":         {512, "store.maxIssuer, of an issuer in ASCII"},
-	"signature_blocks.value":          {1024, "store.maxBlockValue, of a value in ASCII"},
 	"signatures.key_ids":              {signatures.MaxKeyID, "signatures.MaxKeyID"},
 	"signing_attestations.scanned":    {sha256.Size, "the digest of a scanned image"},
 	"storage_counts.connection_id":    {32, "the check of storage_connections"},

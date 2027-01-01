@@ -101,13 +101,11 @@ var anchorKey = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // The bounds of an anchor's and a block's texts (R-SIG-015, R-SIG-020).
 const (
-	maxKey        = 64
-	maxTitle      = 128
-	maxNote       = 1000
-	maxMaterial   = 1 << 20
-	maxBlockValue = 1024
-	maxIssuer     = 512
-	maxReason     = 1000
+	maxKey      = 64
+	maxTitle    = 128
+	maxNote     = 1000
+	maxMaterial = 1 << 20
+	maxReason   = 1000
 	// maxProjectAnchors is the most trust anchors a project holds, switched off or on (R-SIG-019).
 	maxProjectAnchors = 32
 	// maxHolderNames is the most repositories the event signature.invalid lists (R-SIG-039).

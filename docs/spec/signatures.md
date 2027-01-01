@@ -1007,7 +1007,7 @@ CREATE TABLE signature_anchors (
 | **CA certificate** (`ca`) | 1 to 16 PEM certificates; a detail `use`: `codeSigning` (default) or `timestamping`; an optional subject restriction: attributes of the leaf's subject that must match exactly (`O`, `OU`, `CN`, `C`) and patterns of its alternative names | each parses, is a CA certificate or a pinned end-entity certificate (a certificate that is the signer itself), uses RSA of 2048 to 8192 bits (a shorter one answers `weak_key`), ECDSA P-256 to P-521 or Ed25519, and is not expired at save; a `timestamping` anchor's leaf or CA allows `timeStamping`; at most 64 KiB |
 | **OpenPGP key** (`openpgp`) | 1 to 32 armored public certificates | each parses, holds no secret key material, has a signing key or subkey, uses RSA of 2048 to 8192 bits, ECDSA, EdDSA or X25519/Ed25519, and is neither revoked nor expired at save (the rules of `deb.upstreamKeys`, [formats/debian.md](formats/debian.md) R-DEB-020; a key too weak to trust answers `weak_key`); at most 256 KiB |
 | **Public key** (`public-key`) | 1 to 32 PEM public keys ([Q-SIG-513](#q-sig-513--a-public-key-anchor-holds-up-to-32-keys)), each with an optional `keyid` (npm's `SHA256:<base64>`) and `expires` | each parses as ECDSA P-256 to P-521, RSA of 2048 to 8192 bits (a shorter one answers `weak_key`), or Ed25519 |
-| **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the private Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), names no timestamp authority of the public root under another chain (below), holds no RSA key above 8192 bits, in a certificate or of a log, and is at most 512 KiB ([Q-SIG-66880](#q-sig-66880--a-private-sigstores-trusted-root-has-at-most-512-kib)) |
+| **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the private Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL of at most 512 bytes ([Q-SIG-125110](#q-sig-125110--the-value-of-a-block-holds-every-key-identifier-of-a-signature-in-bytes)); the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), names no timestamp authority of the public root under another chain (below), holds no RSA key above 8192 bits, in a certificate or of a log, and is at most 512 KiB ([Q-SIG-66880](#q-sig-66880--a-private-sigstores-trusted-root-has-at-most-512-kib)) |
 
 - **What every anchor shows:** its title, its kind, its scope, the fingerprints of its material (an own trust root's is the SHA-256 of the
   document without blanks and with its members by name, so that it is one however the document is spelled), the expiry of its certificates and keys,
@@ -1298,8 +1298,8 @@ The owner's decision ([Q-SIG-7](#q-sig-7--time-expiry-and-revocation)): the admi
 identity), which acts at once on all its signatures.
 
 - **A block** is a row of `signature_blocks` (`id`, `kind` `fingerprint` (a certificate's or an OpenPGP key's), `serial` (an issuer and a
-  serial), `keyid` (npm or a raw key) or `identity` (a Sigstore issuer and an identity pattern), `value`, `reason` of 1 to 1000
-  characters, `created_at`, `created_by`), through `POST`, `GET` and `DELETE /api/v1/signatures/blocks` (`security-settings:write` to
+  serial), `keyid` (npm or a raw key) or `identity` (a Sigstore issuer and an identity pattern), `value` of 1 to 2,048 bytes, `issuer` of at
+  most 512 bytes, `reason` of 1 to 1000 characters, `created_at`, `created_by`), through `POST`, `GET` and `DELETE /api/v1/signatures/blocks` (`security-settings:write` to
   write, `settings:read` to read).
 - It raises the anchor epoch; the trust job sets `blocked` on every trust row of a matching signature in every scope, whatever anchors know
   it (R-SIG-012); the badge falls to **Signed · signer blocked** and the details say "Blocked by an administrator on <date>: <reason>".
@@ -9797,6 +9797,30 @@ valid or not marked to sign, is not tried. A remote's refusal names it (`large_k
 import, also where Quader checks its own signature again. **Applied in the spec:** R-SIG-015, [formats/alpine.md](formats/alpine.md) R-APK-016,
 [formats/debian.md](formats/debian.md) R-DEB-020, [formats/hex.md](formats/hex.md) R-HEX-016, [formats/rpm.md](formats/rpm.md) R-RPM-017,
 [formats/terraform.md](formats/terraform.md) R-TF-016, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-048.
+
+### Q-SIG-125110 · The value of a block holds every key identifier of a signature, in bytes
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-KEYTEXT-3) — selected from the options below; it stands until the
+owner objects.
+
+Context: a block names its signer as a signature does, and a key identifier of a signature has at most 2,048 bytes (`signatures.MaxKeyID`).
+Kind, value and issuer are one key of an index, whose size counts bytes.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A value of 2,048 bytes, an issuer of 512 bytes (chosen)** | Every key identifier Quader shows can be blocked; the API, the schema and a restore's replay count alike | A text beyond ASCII has fewer characters than bytes |
+| (b) 1,024 characters | A shorter value | A signer with a longer identifier cannot be blocked, and a count of characters is none of the key's size |
+| (c) A digest in the key | Any length | Every lookup names the digest, for a value no signer has |
+
+**Choice:** (a). The API answers a longer text with `out_of_range` in `bytes` at `/value` or `/issuer`. The replay of
+`signature.signer.blocked` asks the same check (R-SIG-041). The issuer a Sigstore anchor names has the same 512 bytes, so every identity
+such an anchor trusts can be blocked.
+
+**Applied in the spec:** R-SIG-015, R-SIG-020. Code: `MaxBlockValue` and `MaxBlockIssuer` of [blocks.go](../../internal/signatures/blocks.go),
+`checkBlock` of [store/blocks.go](../../internal/signatures/store/blocks.go), `sigstoreIssuer` of
+[sigstore.go](../../internal/signatures/anchors/sigstore.go), migration
+[00443](../../internal/meta/postgres/migrations/00443_signature_block_bytes.sql). Tests: `TestR_SIG_020_TheChecksOfABlock`, `TestR_SIG_020_Blocks`,
+`TestR_SIG_015_SigstoreAnchor`, `TestR_STOR_003_EveryKeyHoldsItsLongestTexts`.
 
 ## What this does not cover
 

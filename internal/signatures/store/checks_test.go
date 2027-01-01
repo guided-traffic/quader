@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -75,16 +76,29 @@ func TestR_SIG_015_TheChecksOnSaveAnswerAtTheMember(t *testing.T) {
 	}
 }
 
-// TestR_SIG_020_TheChecksOfABlock: the kind, a value of 1 to 1024 characters, an identity pattern that compiles, an issuer only for an
-// identity, and a reason of 1 to 1000 characters.
+// TestR_SIG_020_TheChecksOfABlock: the kind, a value of 1 to 2,048 bytes, an identity pattern that compiles, an issuer of at most 512
+// bytes and only for an identity, and a reason of 1 to 1000 characters.
 func TestR_SIG_020_TheChecksOfABlock(t *testing.T) {
 	ok := []signatures.BlockInput{
 		{Kind: trust.BlockFingerprint, Value: "AB12", Reason: "key leaked"},
 		{Kind: trust.BlockIdentity, Value: "https://gitlab.example.com/.+", Issuer: "https://gitlab.example.com", Reason: "r"},
+		{Kind: trust.BlockIdentity, Value: strings.Repeat("v", 2048), Issuer: strings.Repeat("i", 512), Reason: "r"},
 	}
 	for _, in := range ok {
 		if err := checkBlock(in); err != nil {
 			t.Errorf("%+v refused: %v", in, err)
+		}
+	}
+	long := []struct {
+		pointer string
+		in      signatures.BlockInput
+	}{
+		{"/value", signatures.BlockInput{Kind: trust.BlockKeyID, Value: strings.Repeat("ä", 1025), Reason: "r"}},
+		{"/issuer", signatures.BlockInput{Kind: trust.BlockIdentity, Value: "v", Issuer: strings.Repeat("ä", 257), Reason: "r"}},
+	}
+	for _, c := range long {
+		if fe := fields(t, checkBlock(c.in)); len(fe) != 1 || fe[0].Pointer != c.pointer || fe[0].Unit != errs.UnitBytes {
+			t.Errorf("a long text: %+v, want one refusal in bytes at %s", fe, c.pointer)
 		}
 	}
 	bad := map[string]signatures.BlockInput{

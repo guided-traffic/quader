@@ -26983,7 +26983,7 @@ paths:
       parameters:
         - {name: repository, in: query, description: "A repository name `<project>/<key>`. A name no repository has, and a repository the caller does not read, match nothing.", schema: {type: string}}
         - {name: signerKind, in: query, description: "The kind of a signer, with `signer`.", schema: {$ref: "#/components/schemas/SignatureBlockKind"}}
-        - {name: signer, in: query, description: "A signer as a block's value names it, with `signerKind`.", schema: {type: string, maxLength: 1024}}
+        - {name: signer, in: query, description: "A signer as a block's value names it, with `signerKind`.", schema: {type: string, maxLength: 2048}}
         - {name: signerIssuer, in: query, description: "The OIDC issuer of an identity; any issuer without it.", schema: {type: string, maxLength: 512}}
         - {name: anchor, in: query, description: "An anchor's ID.", schema: {type: integer, format: int64, minimum: 1}}
         - $ref: "#/components/parameters/Limit"
@@ -56324,8 +56324,8 @@ components:
       properties:
         issuer:
           type: string
-          maxLength: 1024
-          description: The OIDC issuer, exact, an HTTPS URL.
+          maxLength: 512
+          description: The OIDC issuer, exact, an HTTPS URL of at most 512 bytes, as the issuer of a block.
         identity:
           type: string
           maxLength: 1024
@@ -56556,11 +56556,12 @@ components:
         value:
           type: string
           minLength: 1
-          maxLength: 1024
+          maxLength: 2048
+          description: At most 2,048 bytes.
         issuer:
           type: string
           maxLength: 512
-          description: The OIDC issuer of an identity block; no other kind names one.
+          description: The OIDC issuer of an identity block, at most 512 bytes; no other kind names one.
         reason:
           type: string
           minLength: 1
@@ -56962,10 +56963,10 @@ components:
             value:
               type: string
               minLength: 1
-              maxLength: 1024
+              maxLength: 2048
             issuer:
               type: string
-              maxLength: 1024
+              maxLength: 512
         projectAnchors:
           type: boolean
           description: Only false, the switch for project Owners turned off.

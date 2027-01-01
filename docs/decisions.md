@@ -24605,10 +24605,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-346 questions on [spec/signatures.md](spec/signatures.md).
+347 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 346 questions</summary>
+<summary>Q-SIG: 347 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24953,6 +24953,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-109510](spec/signatures.md#q-sig-109510--a-held-roots-refresh-is-asked-for-every-hour) | A held root's refresh is asked for every hour | Decided by the development agent on 2027-01-01 (package SRF-TRUSTREFRESHRETRY-1) | (a) The task `signature-verify`, every five minutes, queues a refresh while a document is held, the refresh is on, and the last run of the refresh, failed or not, is none or older than an hour | — |
 | [Q-SIG-110100](spec/signatures.md#q-sig-110100--the-key-of-a-signature-holds-the-sha-256-of-its-publisher-statement) | The key of a signature holds the SHA-256 of its publisher statement | Decided by the development agent on 2027-01-01 (package SRF-PUBLISHERKEY-1) | (a) A unique index over `text_sha256(publisher::text)`, which the database computes | — |
 | [Q-SIG-124350](spec/signatures.md#q-sig-124350--a-project-that-starts-to-reach-signatures-has-its-rows-computed-none-forgotten) | A project that starts to reach signatures has its rows computed, none forgotten | Decided by the development agent on 2027-01-01 (package SRF-MEMBERTRUST-1) | (c) A run of `signature-trust` for the project computes the rows of what it reaches and has no current row for | — |
+| [Q-SIG-125110](spec/signatures.md#q-sig-125110--the-value-of-a-block-holds-every-key-identifier-of-a-signature-in-bytes) | The value of a block holds every key identifier of a signature, in bytes | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-SIG-138360](spec/signatures.md#q-sig-138360--why-a-signer-is-blocked-is-told-to-an-internal-caller-only) | Why a signer is blocked is told to an internal caller only | Decided by the development agent on 2027-01-01 (package SRF-BLOCKREASON-1) | (a), for the block at a signature, at a finding and in the list of blocks, where `createdBy` is withheld too. | — |
 | [Q-SIG-139340](spec/signatures.md#q-sig-139340--a-trust-row-names-the-authorities-that-proved-its-time-and-waits-while-none-of-them-stands) | A trust row names the authorities that proved its time and waits while none of them stands | Decided by the development agent on 2027-01-01 | (a), and the wait instead of a refusal for the reason of Q-SIG-432: without cryptography the gate cannot tell whether another authority proves another time or the certificate is valid at the receipt. | — |
 | [Q-SIG-139341](spec/signatures.md#q-sig-139341--a-trust-row-says-what-its-time-rests-on-or-is-not-written) | A trust row says what its time rests on, or is not written | Decided by the development agent on 2027-01-01 | (a) The migration removes every trust row, and the column has no default, so a write that does not name it fails | — |

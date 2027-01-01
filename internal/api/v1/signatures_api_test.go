@@ -413,13 +413,15 @@ func TestR_SIG_020_Blocks(t *testing.T) {
 		}
 		problem(t, s.do("DELETE", "/api/v1/signatures/blocks/1", "", nil), 404, errs.CodeNotFound)
 	})
-	t.Run("R-SIG-020 a block answers 422 for an identity without issuer, an empty value and a reason that is too long", func(t *testing.T) {
+	t.Run("R-SIG-020 a block answers 422 for an identity without issuer, an empty value and a text that is too long", func(t *testing.T) {
 		s := env.setup(t, newFakeSigStore(), admin)
 		for body, pointer := range map[string]string{
-			`{"kind":"identity","value":"x","reason":"r"}`:                              "/issuer",
-			`{"kind":"keyid","value":" ","reason":"r"}`:                                 "/value",
-			`{"kind":"keyid","value":"k","reason":"` + strings.Repeat("r", 1001) + `"}`: "/reason",
-			`{"kind":"keyid","value":"k","reason":"line\u0007bell"}`:                    "/reason",
+			`{"kind":"identity","value":"x","reason":"r"}`:                                             "/issuer",
+			`{"kind":"keyid","value":" ","reason":"r"}`:                                                "/value",
+			`{"kind":"keyid","value":"k","reason":"` + strings.Repeat("r", 1001) + `"}`:                "/reason",
+			`{"kind":"keyid","value":"k","reason":"line\u0007bell"}`:                                   "/reason",
+			`{"kind":"keyid","value":"` + strings.Repeat("ä", 1025) + `","reason":"r"}`:                "/value",
+			`{"kind":"identity","issuer":"` + strings.Repeat("ä", 257) + `","value":"x","reason":"r"}`: "/issuer",
 		} {
 			m := problem(t, s.do("POST", "/api/v1/signatures/blocks", body, nil), 422, errs.CodeValidation)
 			b, _ := json.Marshal(m["errors"])

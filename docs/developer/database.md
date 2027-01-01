@@ -2890,3 +2890,10 @@ nothing is filled.
 2,600 bytes, `versionkey.MaxBytes`
 ([Q-API-109820](../spec/api-and-ui.md#q-api-109820--a-versions-sort-key-has-one-bound-held-once-for-every-format)). A row with a longer key goes
 first. Kit check 11 holds every format's versions to it.
+
+## The value of a signer's block in bytes (00443)
+
+[00443_signature_block_bytes](../../internal/meta/postgres/migrations/00443_signature_block_bytes.sql) counts `signature_blocks.value` (2,048) and
+`issuer` (512) in bytes
+([Q-SIG-125110](../spec/signatures.md#q-sig-125110--the-value-of-a-block-holds-every-key-identifier-of-a-signature-in-bytes)). Expand phase
+only, nothing is filled.

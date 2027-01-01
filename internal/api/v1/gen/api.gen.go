@@ -25439,11 +25439,13 @@ type NewSignatureAnchor struct {
 
 // NewSignatureBlock defines model for NewSignatureBlock.
 type NewSignatureBlock struct {
-	// Issuer The OIDC issuer of an identity block; no other kind names one.
+	// Issuer The OIDC issuer of an identity block, at most 512 bytes; no other kind names one.
 	Issuer *string            `json:"issuer,omitempty"`
 	Kind   SignatureBlockKind `json:"kind"`
 	Reason string             `json:"reason"`
-	Value  string             `json:"value"`
+
+	// Value At most 2,048 bytes.
+	Value string `json:"value"`
 
 	// WithdrawReleases The releases to withdraw with the block (Q-SIG-424); none by default.
 	WithdrawReleases *[]struct {
@@ -30962,7 +30964,7 @@ type SignatureAnchorSigstore struct {
 	// IdentityPattern An RE2 pattern, anchored.
 	IdentityPattern *string `json:"identityPattern,omitempty"`
 
-	// Issuer The OIDC issuer, exact, an HTTPS URL.
+	// Issuer The OIDC issuer, exact, an HTTPS URL of at most 512 bytes, as the issuer of a block.
 	Issuer    string                           `json:"issuer"`
 	TrustRoot SignatureAnchorSigstoreTrustRoot `json:"trustRoot"`
 

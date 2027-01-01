@@ -28165,7 +28165,7 @@ export interface components {
         };
         /** @description A Sigstore identity (R-SIG-015, Q-SIG-27); `identity` or `identityPattern`. */
         SignatureAnchorSigstore: {
-            /** @description The OIDC issuer, exact, an HTTPS URL. */
+            /** @description The OIDC issuer, exact, an HTTPS URL of at most 512 bytes, as the issuer of a block. */
             issuer: string;
             identity?: string;
             /** @description An RE2 pattern, anchored. */
@@ -28298,8 +28298,9 @@ export interface components {
         };
         NewSignatureBlock: {
             kind: components["schemas"]["SignatureBlockKind"];
+            /** @description At most 2,048 bytes. */
             value: string;
-            /** @description The OIDC issuer of an identity block; no other kind names one. */
+            /** @description The OIDC issuer of an identity block, at most 512 bytes; no other kind names one. */
             issuer?: string;
             reason: string;
             /** @description The releases to withdraw with the block (Q-SIG-424); none by default. */
