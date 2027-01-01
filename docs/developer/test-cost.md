@@ -15074,3 +15074,15 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Render | the screens `package-version-unread` and `package-version-unread-several` | the time of two screens | the seed's rows | none: renders run locally |
 
 With 25 formats the same: the platform reads the mark once for every format.
+
+## 1003. What the unit run's memory and its report add (2027-01-01)
+
+Measured on the second development machine beside other runs (`linux/arm64` in the Linux image for the run, `darwin/arm64` for the test) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestTheUnitJobSaysItsMemory` | about 1 s | three files of bytes | none measurable |
+| Unit, `internal/archtest`, `internal/formats/formattest/testformat`, `internal/authz` | the same tests with less memory ([build-and-test.md](build-and-test.md#the-unit-runs-time)) | `make test` 461 s, 468 s before | none added | none |
+| The job `unit tests` | `memory-peak.sh` reads `memory.stat` once a second | not measurable | none | none |
+
+With 25 formats the report costs the same; the typed tree of `internal/archtest` grows with the module's code.

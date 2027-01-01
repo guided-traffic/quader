@@ -611,9 +611,11 @@ jobs:
         timeout-minutes: 9
         uses: ./.github/actions/build-tools
 
+      # memory-peak.sh says at the end, also of a red run, what the tests held of the runner pod's 10 GiB. A run that passes the limit
+      # ends with its container and says nothing: GitHub then reports a lost runner, and the job has no log.
       - name: make test
         timeout-minutes: 70
-        run: make test
+        run: .github/scripts/memory-peak.sh make test
 
       - name: Upload the go test -json report
         if: always()

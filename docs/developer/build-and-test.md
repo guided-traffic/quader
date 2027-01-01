@@ -495,7 +495,9 @@ byte of the heap costs about one more of shadow memory, which stays resident aft
 | `internal/authz` | 2.4 → 1.3 | the typed load of `TestR_VULN_028_CoordinateVersionIsReadByTheExposureOnly` drops the bodies of the dependencies' functions |
 
 The whole run held 8.5 GiB of anonymous memory at its peak before and 7.5 after; its time did not change. A new test that loads the
-module with types belongs in `internal/archtest`, on the tree `realTyped` shares.
+module with types belongs in `internal/archtest`, on the tree `realTyped` shares. The job `unit tests` prints what its run held
+([memory-peak.sh](../../.github/scripts/memory-peak.sh)): read the number that cannot be given back. `memory.peak` counts the page cache
+of the linked binaries too and stood at the limit in each run measured.
 
 Why `internal/api/v1` cost ten minutes in the unit job of Test and Release 44926599027 (2026-11-21, 585 s, from its
 `go test -json` report): its 236 tests ran one after the other, and 47 of them, each 2 s or more, took 517 of the 582 s.
