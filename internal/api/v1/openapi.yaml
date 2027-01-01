@@ -47631,6 +47631,13 @@ components:
               type: boolean
             anonymous:
               type: boolean
+        clientCertificates:
+          description: |
+            The client certificates the endpoint admits (R-EP-004, Q-EP-79180), for an instance administrator only; absent for any other
+            caller. `null` where the endpoint asks for none.
+          oneOf:
+            - $ref: "#/components/schemas/EndpointClientCertificates"
+            - type: "null"
         exposure:
           type: string
           enum: [all, rules]
@@ -47644,6 +47651,21 @@ components:
         replicaHeader:
           type: string
           enum: [authenticated, always, never]
+    EndpointClientCertificates:
+      type: object
+      required: [required, dnsNames, revocationList]
+      properties:
+        required:
+          type: boolean
+          description: Every connection needs a certificate; `false` where one is checked only when a client sends it.
+        dnsNames:
+          type: array
+          description: The patterns one of a certificate's DNS names must match; empty admits every certificate of the configured authorities.
+          items:
+            type: string
+        revocationList:
+          type: boolean
+          description: Whether a revocation list is read.
     EndpointRateLimit:
       type: object
       required: [class, requestsPerSecond, burst, key]

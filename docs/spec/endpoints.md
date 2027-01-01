@@ -1410,7 +1410,7 @@ Priority: **MVP** · Covers: quader-only
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/v1/endpoints` | The configured endpoints (name, port, base URL, the web interface its page links name or none ([Q-EP-114](#q-ep-114--the-list-of-endpoints-names-the-web-interface-an-endpoints-links-name)), hosts, wildcard host, host-root bindings, pool, surface, credential rules, exposure mode, cache-fill policy, rate-limit class) with their rule counts, plus the names of inert endpoints that still have rules | `endpoints:read` |
+| GET | `/api/v1/endpoints` | The configured endpoints (name, port, base URL, the web interface its page links name or none ([Q-EP-114](#q-ep-114--the-list-of-endpoints-names-the-web-interface-an-endpoints-links-name)), hosts, wildcard host, host-root bindings, pool, surface, credential rules, exposure mode, cache-fill policy, rate-limit class, and for an instance administrator the client certificates it admits ([Q-EP-79180](#q-ep-79180--an-endpoints-details-name-the-client-certificates-it-admits-to-an-administrator))) with their rule counts, plus the names of inert endpoints that still have rules | `endpoints:read` |
 | GET | `/api/v1/endpoints/{endpoint}` | One endpoint | `endpoints:read` |
 | GET | `/api/v1/endpoints/{endpoint}/exposure-rules` | Rules; filters `repository` (a qualified name `<projectKey>/<repoKey>`), `project` (the rules of the project's repositories), `package` (rules whose patterns admit the name) and `enabled`; cursor paging (R-API-010) | `endpoints:read` |
 | POST | `/api/v1/endpoints/{endpoint}/exposure-rules` | Create a rule | `endpoints:write`; recent authentication (R-API-007) |
@@ -1488,7 +1488,7 @@ Priority: **MVP** · Covers: quader-only
   hosts, surface, exposure mode, rule count, pool; inert names flagged; the surface a list of identifiers that wraps between its items,
   [Q-UI-2348](api-and-ui.md#q-ui-2348--a-list-of-identifiers-in-a-cell-is-one-piece-per-item)), `/admin/endpoints/{endpoint}`
   (the configuration read-only, marked as coming from the configuration file, its links to the web interface among the details
-  (Q-EP-114), and the rule list in the shared data table:
+  (Q-EP-114), for an instance administrator the client certificates it admits (Q-EP-79180), and the rule list in the shared data table:
   rule (name and description), repository, packages and paths, versions, pre-releases, enabled, and the row's copy button and
   menu with edit and delete; versions and pre-releases give their room below 64 rem of the list, and the rows stack where the columns do not fit (R-UI-174),
   [Q-UI-331](api-and-ui.md#q-ui-331--an-endpoints-rules-are-the-shared-data-table-and-a-rules-client-address-is-the-rows-copy-button)),
@@ -3975,6 +3975,24 @@ Composer's `Classify` names the version of a remote's archive, except where the 
 not exposed as a raw file, and the protocol serves it.
 
 **Applied in the spec:** R-EP-014, Q-EP-119.
+
+### Q-EP-79180 · An endpoint's details name the client certificates it admits to an administrator
+
+Status: **Decided by the development agent** on 2026-12-29 (SRF-ENDPOINTNAMES-1) — selected from the options below; it stands until the
+owner objects. Built: `clientCertificates` of `EndpointConfiguration` in [openapi.yaml](../../api/openapi.yaml), `configurationOf` of
+[endpoints_api.go](../../internal/api/v1/endpoints_api.go), three read-only fields of the endpoint's page. Tests:
+`TestR_EP_016_TheClientCertificatesAnEndpointAdmitsAreTheAdministratorsToRead` (unit, under a millisecond) and the screen's spec
+`the configuration names the client certificates …`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read-only in the endpoint's details, for an instance administrator (chosen) | "Who gets in here?" is answered without the server's configuration; a detail, not a form | A member of the answer that depends on the caller |
+| (b) For everyone who reads endpoints | One answer for all | Names of an operator's own machines reach callers who administer no endpoint |
+| (c) In the server's configuration only | No work | The page does not answer the question |
+
+**Choice:** (a). `clientCertificates` holds whether a certificate is required, the DNS name patterns (R-EP-004) and whether a revocation list
+is read; it is `null` where the endpoint asks for none and absent for any other caller. No file path and no authority is named. The
+page shows it under **Helm configuration**. **Applied in the spec:** R-EP-016, R-EP-017.
 
 ## What this does not cover
 

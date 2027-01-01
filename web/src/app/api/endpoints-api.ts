@@ -7,6 +7,7 @@ import { seg } from './query';
 
 export type Endpoint = Schema<'Endpoint'>;
 export type EndpointConfiguration = Schema<'EndpointConfiguration'>;
+export type EndpointClientCertificates = Schema<'EndpointClientCertificates'>;
 export type ExposureRule = Schema<'ExposureRule'>;
 export type ExposureCheck = Schema<'ExposureCheck'>;
 export type ExposureCheckRequest = Schema<'ExposureCheckRequest'>;

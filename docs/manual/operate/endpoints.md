@@ -88,11 +88,12 @@ endpoints:
       tlsPassthrough: true                       # default false
 ```
 
-- Passthrough works with HAProxy Ingress and ingress-nginx run with `--enable-ssl-passthrough`; Traefik is refused. Without an Ingress,
+- Passthrough needs HAProxy Ingress, or ingress-nginx with `--enable-ssl-passthrough`; Traefik is refused. Without an Ingress,
   `service.type: LoadBalancer` gives the endpoint its own address.
 - Every valid certificate of a CA in `clientCaSecret` is admitted: name the ClamAV hosts' CA, or
-  [narrow it](tls-and-certificates.md#client-certificates-mutual-tls).
-- A certificate reads only `upstream/clamav` and writes nothing; its subject is the caller in the request log and usage store.
+  [narrow it](tls-and-certificates.md#client-certificates-mutual-tls). An instance administrator sees the admitted DNS
+  names on the [Endpoints screen](#the-endpoints-screen), under *Helm configuration*.
+- A certificate only reads `upstream/clamav`; request log and usage store name its subject as the caller.
 
 ## Accepted credentials
 
@@ -152,8 +153,8 @@ A rule's copy button copies the repository's address on this endpoint. A name no
 marked **Not configured**.
 
 1. Select **New rule**, or a rule's **Edit**.
-2. Choose the **Repository**, enter a **Name**, and fill in the patterns its format offers.
-3. Watch the **Preview**: it judges a package and its stored versions, or paths, against the form and the other rules, and names the
+2. Choose the **Repository**, enter a **Name**, and fill in its format's patterns.
+3. The **Preview** judges a package and its stored versions, or paths, against the form and the other rules, and names the
    deciding one.
 4. Select **Create rule**, or **Review and save**, which first shows the difference.
 
@@ -173,7 +174,7 @@ their canonical form, a crate's as published (`0.1.0+zstd.1.5.6`); a range takes
 
 ## NuGet through a customer endpoint
 
-- Version lists, registrations and search list only exposed versions; counts and pages follow the filtered list.
+- Version lists, registrations and search list only exposed versions; counts and pages follow.
 - A hidden version answers `404`, which the client reports as `NU1102`. Dependencies are not filtered: check their IDs in the **Preview**
   first.
 - The service index lists no publish resource; a direct push answers `403 endpoint_read_only`.

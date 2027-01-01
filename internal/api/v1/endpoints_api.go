@@ -182,6 +182,25 @@ type endpointConfD struct {
 	CacheFill     bool              `json:"cacheFill"`
 	RateLimit     *endpointLimitD   `json:"rateLimit"`
 	ReplicaHeader string            `json:"replicaHeader"`
+	// ClientCertificates is an instance administrator's alone (Q-EP-79180): nil leaves the member out, a pointer to nil answers null, an
+	// endpoint that asks for no certificate.
+	ClientCertificates **endpointClientCertsD `json:"clientCertificates,omitempty"`
+}
+
+// endpointClientCertsD is which client certificates an endpoint admits; it names no file and no authority.
+type endpointClientCertsD struct {
+	Required       bool     `json:"required"`
+	DNSNames       []string `json:"dnsNames"`
+	RevocationList bool     `json:"revocationList"`
+}
+
+func clientCertificatesOf(t config.ServerTLS) *endpointClientCertsD {
+	if !t.Enabled() || t.ClientAuth == "" || t.ClientAuth == config.ClientAuthNone {
+		return nil
+	}
+	return &endpointClientCertsD{
+		Required: t.ClientAuth == config.ClientAuthRequire, DNSNames: orEmpty(t.ClientDNSNames), RevocationList: t.ClientCRLFile != "",
+	}
 }
 
 type endpointAuthD struct {
@@ -209,7 +228,8 @@ func listenPort(addr string) *int {
 	return &n
 }
 
-func (s *Server) configurationOf(e config.ResolvedEndpoint) *endpointConfD {
+// configurationOf is an endpoint's configuration as the API answers it; admin is whether the caller is an instance administrator.
+func (s *Server) configurationOf(e config.ResolvedEndpoint, admin bool) *endpointConfD {
 	c := &endpointConfD{
 		Default: e.Default, Port: listenPort(e.Listen), BaseURL: e.BaseURL, Hosts: orEmpty(e.Hosts),
 		WildcardHost: optString(e.WildcardHost), HostRoots: e.HostRoots,
@@ -233,6 +253,10 @@ func (s *Server) configurationOf(e config.ResolvedEndpoint) *endpointConfD {
 		l := s.o.Endpoints.RateLimits[e.RateLimitClass]
 		c.RateLimit = &endpointLimitD{Class: e.RateLimitClass, RequestsPerSecond: l.RequestsPerSecond, Burst: l.Burst, Key: l.Key}
 	}
+	if admin {
+		certs := clientCertificatesOf(e.TLS)
+		c.ClientCertificates = &certs
+	}
 	return c
 }
 
@@ -247,6 +271,11 @@ func (s *Server) endpointDocs(ctx context.Context) ([]endpointDoc, error) {
 	if err != nil {
 		return nil, errs.Wrap(err, "api.endpoints")
 	}
+	// Which client certificates an endpoint admits is the administrator's, who configures it (Q-EP-79180).
+	admin, err := s.holds(ctx, authz.RolePermission(authz.RoleAdmin))
+	if err != nil {
+		return nil, err
+	}
 	var out []endpointDoc
 	seen := map[string]bool{}
 	for _, e := range s.o.Endpoints.Endpoints {
@@ -255,7 +284,7 @@ func (s *Server) endpointDocs(ctx context.Context) ([]endpointDoc, error) {
 		if e.Default {
 			key = "0:" + e.Name
 		}
-		out = append(out, endpointDoc{Name: e.Name, RuleCount: c.Rules, EnabledRuleCount: c.Enabled, Configuration: s.configurationOf(e), sortKey: key})
+		out = append(out, endpointDoc{Name: e.Name, RuleCount: c.Rules, EnabledRuleCount: c.Enabled, Configuration: s.configurationOf(e, admin), sortKey: key})
 		seen[e.Name] = true
 	}
 	var inert []string

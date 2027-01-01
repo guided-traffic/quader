@@ -14703,3 +14703,15 @@ Measured [V].
 | Web unit | one, many and no name, and the link, in the existing case of the page | no case more | literals | none measurable |
 
 With 25 formats the same: the statement knows no format.
+
+## 970. What the client certificates in an endpoint's details add (SRF-ENDPOINTNAMES-1, 2027-01-01)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_EP_016_TheClientCertificatesAnEndpointAdmitsAreTheAdministratorsToRead` | under 0.01 s | four endpoints in memory | none measurable |
+| Web unit | one case of the endpoint's page, four answers | 0.1 s | literals | none measurable |
+| Renders | one state of `admin-endpoint` at 1,440 and 390 px, and its German pass | 4 s in English, 7 s the screen in German | one answer made in the browser, 20 names | `ui-layout`: less than those times, in one of its parts |
+
+With 25 formats the same: an endpoint's configuration knows no format.

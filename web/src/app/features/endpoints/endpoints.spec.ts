@@ -1,5 +1,5 @@
 import { Router } from '@angular/router';
-import { EndpointsApi } from '../../api/endpoints-api';
+import { EndpointClientCertificates, EndpointsApi } from '../../api/endpoints-api';
 import { ApiError } from '../../api/problem';
 import { RepositoriesApi } from '../../api/repositories-api';
 import {
@@ -115,6 +115,33 @@ describe('Endpoint screen', () => {
       },
     });
     expect(value(sealed.root)).toBe('None: its answers name no page');
+  });
+
+  it('R-EP-017 the configuration names the client certificates the endpoint admits while the answer tells them', async () => {
+    const shown = async (clientCertificates?: EndpointClientCertificates | null) => {
+      const { root } = await renderScreen(EndpointDetail, {
+        inputs: { endpoint: 'customers' },
+        setup: (get) => {
+          const fake = get(EndpointsApi) as FakeEndpointsApi;
+          fake.endpoints = fake.endpoints.map((e) => ({ ...e, configuration: { ...e.configuration!, clientCertificates } }));
+        },
+      });
+      const fields = [...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[name="clientCertificates"], textarea[name="clientDnsNames"], input[name="revocationList"]')];
+      expect(fields.every((f) => f.readOnly)).toBe(true);
+      return fields.map((f) => f.value);
+    };
+    expect(await shown({ required: true, dnsNames: ['*.devices.example.net', 'gate.example.net'], revocationList: true })).toEqual([
+      'Required',
+      '*.devices.example.net\ngate.example.net',
+      'Read',
+    ]);
+    expect(await shown({ required: false, dnsNames: [], revocationList: false })).toEqual([
+      'Checked where one is sent',
+      'Every certificate of the configured authorities',
+      'None',
+    ]);
+    expect(await shown(null)).toEqual(['None asked']);
+    expect(await shown()).toEqual([]);
   });
 
   it('R-EP-017 an endpoint in mode "all" shows a banner that its rules have no effect', async () => {

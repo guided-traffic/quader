@@ -54,6 +54,14 @@
           <quader-text-field width="name" i18n-label="@@ep.col.pool" label="Pool" name="pool" [value]="c.pool ?? '–'" [readonly]="true" />
         </div>
         <quader-text-field width="full" i18n-label="@@ep.col.credentials" label="Accepted credentials" name="credentials" [value]="credentialsText(c)" [readonly]="true" />
+        <!-- An instance administrator's alone: the answer has no such member for anyone else (Q-EP-79180). -->
+        @if (c.clientCertificates !== undefined) {
+          <quader-text-field width="name" i18n-label="@@ep.col.client-certs" label="Client certificates" name="clientCertificates" [value]="certificatesText(c.clientCertificates)" [readonly]="true" />
+          @if (c.clientCertificates; as certs) {
+            <quader-text-field type="textarea" [grow]="true" [minRows]="1" width="full" i18n-label="@@ep.col.client-dns-names" label="Admitted DNS names" name="clientDnsNames" [value]="dnsNamesText(certs)" [readonly]="true" />
+            <quader-text-field width="name" i18n-label="@@ep.col.revocation-list" label="Revocation list" name="revocationList" [value]="revocationText(certs)" [readonly]="true" />
+          }
+        }
         <quader-text-field width="name" i18n-label="@@ep.col.rate-limit" label="Rate limit" name="rateLimit" [value]="rateLimitText(c)" [readonly]="true" />
       </quader-disclosure>
     </div>

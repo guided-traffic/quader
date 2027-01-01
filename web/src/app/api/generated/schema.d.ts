@@ -22137,6 +22137,11 @@ export interface components {
                 boundTokensOnly: boolean;
                 anonymous: boolean;
             };
+            /**
+             * @description The client certificates the endpoint admits (R-EP-004, Q-EP-79180), for an instance administrator only; absent for any other
+             *     caller. `null` where the endpoint asks for none.
+             */
+            clientCertificates?: components["schemas"]["EndpointClientCertificates"] | null;
             /** @enum {string} */
             exposure: "all" | "rules";
             cacheFill: boolean;
@@ -22144,6 +22149,14 @@ export interface components {
             rateLimit: components["schemas"]["EndpointRateLimit"] | null;
             /** @enum {string} */
             replicaHeader: "authenticated" | "always" | "never";
+        };
+        EndpointClientCertificates: {
+            /** @description Every connection needs a certificate; `false` where one is checked only when a client sends it. */
+            required: boolean;
+            /** @description The patterns one of a certificate's DNS names must match; empty admits every certificate of the configured authorities. */
+            dnsNames: string[];
+            /** @description Whether a revocation list is read. */
+            revocationList: boolean;
         };
         EndpointRateLimit: {
             class: string;

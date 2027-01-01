@@ -21384,10 +21384,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-84 questions on [spec/endpoints.md](spec/endpoints.md).
+85 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 84 questions</summary>
+<summary>Q-EP: 85 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21475,6 +21475,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-64020](spec/endpoints.md#q-ep-64020--where-the-pages-host-serves-no-packages-the-client-setup-names-the-first-endpoint-that-does) | Where the page's host serves no packages, the client setup names the first endpoint that does | Decided by the development agent on 2026-12-31 (SRF-SETUPHOST-1) | (a) The first endpoint in the configuration that serves packages, one that shows every repository before one with rules | — |
 | [Q-EP-65420](spec/endpoints.md#q-ep-65420--every-address-an-answer-gives-a-client-names-a-host-that-serves-it-by-the-rule-of-the-client-setup) | Every address an answer gives a client names a host that serves it, by the rule of the client setup | Decided by the development agent on 2026-12-31 (SRF-CLIENTADDRESSHOST-1, SRF-LINKHOST-1) | (a) The server names each address whole, on the host of its family, by the choice of Q-EP-64020 | — |
 | [Q-EP-78360](spec/endpoints.md#q-ep-78360--a-stored-file-whose-path-names-no-version-is-not-exposed) | A stored file whose path names no version is not exposed | Decided by the development agent on 2027-01-01 | (a) The core hides a stored file whose path names no version, for every format whose rules cut versions | — |
+| [Q-EP-79180](spec/endpoints.md#q-ep-79180--an-endpoints-details-name-the-client-certificates-it-admits-to-an-administrator) | An endpoint's details name the client certificates it admits to an administrator | Decided by the development agent on 2026-12-29 (SRF-ENDPOINTNAMES-1) | (a) Read-only in the endpoint's details, for an instance administrator | — |
 
 </details>
 

@@ -21792,6 +21792,18 @@ type Endpoint struct {
 	RuleCount int64  `json:"ruleCount"`
 }
 
+// EndpointClientCertificates defines model for EndpointClientCertificates.
+type EndpointClientCertificates struct {
+	// DnsNames The patterns one of a certificate's DNS names must match; empty admits every certificate of the configured authorities.
+	DnsNames []string `json:"dnsNames"`
+
+	// Required Every connection needs a certificate; `false` where one is checked only when a client sends it.
+	Required bool `json:"required"`
+
+	// RevocationList Whether a revocation list is read.
+	RevocationList bool `json:"revocationList"`
+}
+
 // EndpointConfiguration defines model for EndpointConfiguration.
 type EndpointConfiguration struct {
 	// Auth The credentials the endpoint accepts (R-EP-010).
@@ -21802,6 +21814,10 @@ type EndpointConfiguration struct {
 	} `json:"auth"`
 	BaseUrl   string `json:"baseUrl"`
 	CacheFill bool   `json:"cacheFill"`
+
+	// ClientCertificates The client certificates the endpoint admits (R-EP-004, Q-EP-79180), for an instance administrator only; absent for any other
+	// caller. `null` where the endpoint asks for none.
+	ClientCertificates *EndpointClientCertificates `json:"clientCertificates,omitempty"`
 
 	// Default The default endpoint of `server.listen`.
 	Default  bool                          `json:"default"`

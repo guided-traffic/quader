@@ -235,7 +235,8 @@ Valkey; a forged change message costs at most an epoch read.
 
 Exposure and grants are separate keys: `policies:write` alone cannot open content to an endpoint, and `endpoints:write`
 alone cannot give anyone a right, because exposure only narrows. The endpoints themselves are configuration-file data and
-have no write operation. Updated and deleted rules carry a revocation-journal entry with the states before and after
+have no write operation. The DNS name patterns of the admitted client certificates are answered to an instance administrator only; no
+file path and no authority is. Updated and deleted rules carry a revocation-journal entry with the states before and after
 (R-EP-020), written in the transaction of the change.
 
 - **A session proves a recent sign-in for every write.** The four rule writes declare `x-quader-recent-auth: true`, and the shared

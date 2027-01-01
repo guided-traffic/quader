@@ -3,7 +3,7 @@ import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { repositoryCommands } from '../../core/project-links';
 import { Component, DestroyRef, computed, inject, input, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { EndpointsApi, ExposureRule, ruleEtag } from '../../api/endpoints-api';
+import { EndpointClientCertificates, EndpointsApi, ExposureRule, ruleEtag } from '../../api/endpoints-api';
 import { ApiError } from '../../api/problem';
 import { RepositoriesApi, refOf } from '../../api/repositories-api';
 import { AdminRepositories } from '../upstream/admin-repositories';
@@ -154,6 +154,21 @@ export class EndpointDetail {
 
   protected credentialsText(c: { auth: { tokenTypes: readonly string[]; boundTokensOnly?: boolean; anonymous?: boolean } }): string {
     return `${c.auth.tokenTypes.join(', ')}${c.auth.boundTokensOnly ? ' (bound only)' : ''}${c.auth.anonymous ? ', anonymous' : ''}`;
+  }
+
+  /** Whether a connection needs a client certificate (Q-EP-79180). */
+  protected certificatesText(certs: EndpointClientCertificates | null): string {
+    if (!certs) return $localize`:@@ep.client-certs.none:None asked`;
+    return certs.required ? $localize`:@@ep.client-certs.required:Required` : $localize`:@@ep.client-certs.optional:Checked where one is sent`;
+  }
+
+  /** The patterns, one a line; none admits every certificate of the authorities. */
+  protected dnsNamesText(certs: EndpointClientCertificates): string {
+    return certs.dnsNames.join('\n') || $localize`:@@ep.client-dns-names.any:Every certificate of the configured authorities`;
+  }
+
+  protected revocationText(certs: EndpointClientCertificates): string {
+    return certs.revocationList ? $localize`:@@ep.revocation-list.read:Read` : $localize`:@@ep.revocation-list.none:None`;
   }
 
   protected rateLimitText(c: { rateLimit?: { class: string; requestsPerSecond: number; burst: number; key: string } | null }): string {

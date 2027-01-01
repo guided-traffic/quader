@@ -1522,6 +1522,31 @@ async function* endpointWithoutPageLinks(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main input[name="uiBaseUrl"]')).toHaveValue(ui('ep.ui-base-url.none', locale));
   yield 'no-page-links';
   await page.unroute(read);
+  yield* endpointWithClientCertificates(page);
+}
+
+/**
+ * The Helm configuration open with the most DNS names of client certificates an endpoint may admit, 20 (Q-EP-79180): the profile's
+ * listener asks for none, as admin-endpoint-sections shows, so the read is answered in the browser.
+ */
+async function* endpointWithClientCertificates(page: Page): AsyncGenerator<string> {
+  const read = '**/api/v1/endpoints/default';
+  const dnsNames = Array.from({ length: 20 }, (_, i) => `build-${String(i + 1).padStart(2, '0')}.${['berlin', 'hamburg', 'munich', 'cologne'][i % 4]}.devices.example.com`);
+  dnsNames[0] = '*.release-engineering.platform-infrastructure.internal.devices.example.com';
+  await page.route(read, (route) =>
+    amend<'Endpoint'>(route, (body) => ({
+      ...body,
+      configuration: body.configuration && { ...body.configuration, clientCertificates: { required: true, dnsNames, revocationList: true } },
+    })),
+  );
+  await page.reload();
+  const toggle = page.locator('main quader-disclosure .toggle').first();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  await expect(page.locator('main textarea[name="clientDnsNames"]')).toHaveValue(dnsNames.join('\n'));
+  yield 'client-certificates';
+  await page.unroute(read);
 }
 
 /** A detached armored signature as `gpg --armor --detach-sign` writes one: the walks answer its post, so its bytes are never checked. */
@@ -9339,7 +9364,7 @@ export const screens: readonly Screen[] = [
   // With one that the Helm configuration no longer names (H-58): one sentence over four columns, then its rules and its pool.
   { id: 'admin-endpoints', path: '/ui/admin/endpoints', kinds: admins, walk: endpointNoLongerConfigured, de: true },
   // The endpoint every installation has (R-EP-001).
-  { id: 'admin-endpoint', path: '/ui/admin/endpoints/default', kinds: admins, walk: endpointWithoutPageLinks },
+  { id: 'admin-endpoint', path: '/ui/admin/endpoints/default', kinds: admins, walk: endpointWithoutPageLinks, states: { 'client-certificates': { widths: [1440, 390] } }, de: true },
   { id: 'admin-endpoint-menu', path: '/ui/admin/endpoints/default', kinds: ['admin'], walk: rowMenuOpen },
   // Then a rule whose check says that it holds for one kind of member of a virtual repository only, in German too (R-EP-016).
   {
