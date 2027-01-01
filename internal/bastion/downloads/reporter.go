@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -74,20 +75,23 @@ type Reporter struct {
 	now func() time.Time
 
 	kick chan struct{}
-	// run is the UUID of this start of the process: the name of its marker and the stream of its usage reports.
+	// run is the UUID of this start of the process: the name of its marker and the stream of its batches' numbers.
 	run  string
 	runs runs
 
 	sendMu sync.Mutex // one send at a time: the flush loop, the drain
-	// usage are the parts of the usage's last cut the main installation has not taken, sequence the number of the last part cut
-	// (Q-BAS-30161). Both are guarded by sendMu.
+	// usage are the parts of the usage's last cut no batch carries yet, sequence the number of the last batch cut (Q-BAS-30161). Both are
+	// guarded by sendMu.
 	usage    []iface.UsageReport
 	sequence int64
 
 	mu     sync.Mutex
 	enable bool
-	events []iface.DownloadEvent
-	// dropped counts the events lost since droppedSince and not yet reported.
+	// waiting is the numbered batch that was sent last and has no answer yet, nil for none: its events, its dropped count and its usage
+	// have left the buffer, and it is sent again as it is. Only the holder of sendMu sets another one.
+	waiting *iface.DownloadsRequest
+	events  []iface.DownloadEvent
+	// dropped counts the events lost since droppedSince that no batch carries yet.
 	dropped      int
 	droppedSince time.Time
 	drained      bool
@@ -116,7 +120,16 @@ func NewReporter(o ReporterOptions) *Reporter {
 	return &Reporter{o: o, log: o.Log.With("component", "downloads"), now: o.Now, kick: make(chan struct{}, 1), run: eventID()}
 }
 
-func (r *Reporter) gaugeLocked() { r.o.Metrics.AuditBuffer.Set(float64(len(r.events))) }
+// bufferedLocked is the number of events the main installation has not taken, those of the waiting batch included. r.mu is held.
+func (r *Reporter) bufferedLocked() int {
+	n := len(r.events)
+	if r.waiting != nil {
+		n += len(r.waiting.Events)
+	}
+	return n
+}
+
+func (r *Reporter) gaugeLocked() { r.o.Metrics.AuditBuffer.Set(float64(r.bufferedLocked())) }
 
 // Add implements [Buffer].
 func (r *Reporter) Add(e iface.DownloadEvent) {
@@ -130,7 +143,7 @@ func (r *Reporter) Add(e iface.DownloadEvent) {
 		r.mu.Unlock()
 		return
 	}
-	if r.drained || len(r.events) >= r.o.Config.BufferEvents {
+	if r.drained || r.bufferedLocked() >= r.o.Config.BufferEvents {
 		r.dropLocked(1, e.At)
 		r.mu.Unlock()
 		return
@@ -152,6 +165,13 @@ func (r *Reporter) dropLocked(n int, since time.Time) {
 	if n <= 0 {
 		return
 	}
+	r.oweLocked(n, since)
+	r.o.Metrics.AuditDropped.Add(float64(n))
+	r.o.Metrics.AuditEvents.WithLabelValues(metrics.AuditDropped).Add(float64(n))
+}
+
+// oweLocked adds n lost events, the oldest at since, to the count the next batch reports. r.mu is held.
+func (r *Reporter) oweLocked(n int, since time.Time) {
 	if r.dropped == 0 {
 		if since.IsZero() {
 			since = r.now()
@@ -159,12 +179,11 @@ func (r *Reporter) dropLocked(n int, since time.Time) {
 		r.droppedSince = since.UTC()
 	}
 	r.dropped += n
-	r.o.Metrics.AuditDropped.Add(float64(n))
-	r.o.Metrics.AuditEvents.WithLabelValues(metrics.AuditDropped).Add(float64(n))
 }
 
 // SetEnabled implements [Buffer]. Turning it off discards what is buffered: the main installation records
-// nothing (R-BAS-016), so nothing is owed.
+// nothing (R-BAS-016), so nothing is owed. The waiting batch loses its events and its dropped count too and keeps its number while it
+// holds usage.
 func (r *Reporter) SetEnabled(on bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -174,6 +193,12 @@ func (r *Reporter) SetEnabled(on bool) {
 	r.enable = on
 	if !on {
 		r.events, r.dropped, r.droppedSince = nil, 0, time.Time{}
+		if r.waiting != nil {
+			rest := iface.DownloadsRequest{Stream: r.waiting.Stream, Sequence: r.waiting.Sequence, Events: []iface.DownloadEvent{}, Usage: r.waiting.Usage}
+			if r.waiting = &rest; !rest.Counts() {
+				r.waiting = nil
+			}
+		}
 		r.gaugeLocked()
 	}
 }
@@ -223,43 +248,76 @@ func (r *Reporter) adoptLoop(ctx context.Context) {
 	}
 }
 
-// batch returns the next batch without removing it.
-func (r *Reporter) batch() (req iface.DownloadsRequest, n int) {
+// next returns the batch a flush sends: the waiting one as it is, or, when none waits, the next one cut from the buffer, the dropped count
+// and the first part of the usage, with the next number, which waits from now on (Q-BAS-30161). ok is false when there is nothing to
+// count. r.sendMu is held.
+func (r *Reporter) next() (req iface.DownloadsRequest, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	n = min(len(r.events), r.o.Config.BatchSize)
+	if r.waiting != nil {
+		return *r.waiting, true
+	}
+	n := min(len(r.events), r.o.Config.BatchSize)
 	req.Events = append(make([]iface.DownloadEvent, 0, n), r.events[:n]...)
-	req.Dropped = r.dropped
-	if r.dropped > 0 {
-		since := r.droppedSince
-		req.DroppedSince = &since
+	req.Dropped, req.DroppedSince = r.owedLocked()
+	if len(r.usage) > 0 {
+		req.Usage, r.usage = r.usage[0], r.usage[1:]
 	}
-	return req, n
+	if !req.Counts() {
+		return req, false
+	}
+	r.events = append(r.events[:0], r.events[n:]...)
+	r.number(&req)
+	w := req
+	r.waiting = &w
+	return req, true
 }
 
-// sent removes the n events and the dropped count a batch carried.
-func (r *Reporter) sent(n, dropped int) {
+// number gives a batch the next number of this process's stream. r.sendMu is held.
+func (r *Reporter) number(req *iface.DownloadsRequest) {
+	r.sequence++
+	req.Stream, req.Sequence = r.run, r.sequence
+}
+
+// owedLocked takes the dropped count no batch carries yet, with its time. r.mu is held.
+func (r *Reporter) owedLocked() (int, *time.Time) {
+	n, since := r.dropped, r.droppedSince
+	r.dropped, r.droppedSince = 0, time.Time{}
+	if n == 0 {
+		return 0, nil
+	}
+	return n, &since
+}
+
+// taken lets go of the waiting batch req, which the main installation took.
+func (r *Reporter) taken(req iface.DownloadsRequest) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.events = append(r.events[:0], r.events[n:]...)
-	r.dropped -= dropped
-	if r.dropped <= 0 {
-		r.dropped, r.droppedSince = 0, time.Time{}
-	}
+	r.waiting = nil
 	r.gaugeLocked()
-	r.o.Metrics.AuditEvents.WithLabelValues(metrics.AuditSent).Add(float64(n))
+	r.o.Metrics.AuditEvents.WithLabelValues(metrics.AuditSent).Add(float64(len(req.Events)))
 }
 
-// rejected removes a batch the main installation refused for good and counts its events as lost.
-func (r *Reporter) rejected(req iface.DownloadsRequest, n int) {
+// rejected lets go of the waiting batch, which the main installation refused for good: its events are lost, and the next batch says so
+// beside the loss this one reported. What a recording turned off meanwhile took out of it is owed to nobody.
+func (r *Reporter) rejected() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var since time.Time
-	if n > 0 {
-		since = req.Events[0].At
+	w := r.waiting
+	r.waiting = nil
+	if w == nil {
+		return
 	}
-	r.events = append(r.events[:0], r.events[n:]...)
-	r.dropLocked(n, since)
+	if w.Dropped > 0 {
+		later, since := r.owedLocked()
+		r.oweLocked(w.Dropped, *w.DroppedSince)
+		if later > 0 {
+			r.oweLocked(later, *since)
+		}
+	}
+	if len(w.Events) > 0 {
+		r.dropLocked(len(w.Events), w.Events[0].At)
+	}
 	r.gaugeLocked()
 }
 
@@ -298,7 +356,7 @@ func (r *Reporter) flushLocked(ctx context.Context, leaving bool) (ok bool) {
 	}
 	// Every flush sends the usage and the state (R-LIM-045): the state with the first batch, the usage one part per batch beside the
 	// events, so a flush sends at least one batch, whether or not it holds events (Q-BAS-552).
-	parts := r.usageParts()
+	idle, state := r.cutUsage()
 	var status iface.ReplicaStatus
 	if r.o.Status != nil {
 		status = r.o.Status()
@@ -307,13 +365,13 @@ func (r *Reporter) flushLocked(ctx context.Context, leaving bool) (ok bool) {
 	// The count of the downloads served from the cache goes one report per batch beside the events and the usage, the reports that
 	// wait first (R-BAS-140); a report stays waiting until the main installation took it.
 	served := r.servedParts(r.now())
-	for ctx.Err() == nil && r.o.Reachable() {
-		req, n := r.batch()
-		if n == 0 && req.Dropped == 0 && len(parts) == 0 && len(served) == 0 {
+	for ; ctx.Err() == nil && r.o.Reachable(); state = false {
+		req, counts := r.next()
+		if !counts && !state && len(served) == 0 {
 			return true
 		}
-		if len(parts) > 0 {
-			req.Usage, parts = parts[0], parts[1:]
+		if !counts && state {
+			req.Usage = idle
 		}
 		if len(served) > 0 {
 			p := served[0]
@@ -324,60 +382,57 @@ func (r *Reporter) flushLocked(ctx context.Context, leaving bool) (ok bool) {
 		err := r.o.Sender.Downloads(ctx, req)
 		switch {
 		case err == nil:
-			r.sent(n, req.Dropped)
-			r.usageDone(req.Usage)
+			if counts {
+				r.taken(req)
+			}
 			r.servedSent(req.Served)
 		case permanent(err):
 			// The main installation stored nothing of the batch; its usage part is lost, its served downloads are reported as lost, the
 			// other parts are sent.
-			r.log.Error("the main installation refused a batch of download events and usage; its events are counted as dropped", "events", n, "usageRows", len(req.Usage.Rows), "error", err)
-			r.rejected(req, n)
-			r.usageDone(req.Usage)
+			r.log.Error("the main installation refused a batch of download events and usage; its events are counted as dropped", "events", len(req.Events), "usageRows", len(req.Usage.Rows), "error", err)
+			if counts {
+				r.rejected()
+			}
 			r.servedRefused(req.Served)
+			if len(req.Events) == 0 && req.Usage.Empty() {
+				return false // what is left of it is the loss it reported: the next flush reports it, not this one over and over
+			}
 		default:
-			// Whether the main installation stored the batch is not known: its answer may be what was lost. The usage part waits with its
+			// Whether the main installation stored the batch is not known: its answer may be what was lost. The batch waits with its
 			// number, which the main installation takes once.
-			r.log.Debug("download events and usage could not be sent; they stay buffered", "events", n, "error", err)
+			r.log.Debug("download events and usage could not be sent; they stay buffered", "events", len(req.Events), "error", err)
 			return false
 		}
 	}
 	return false
 }
 
-// usageParts returns the usage a flush sends, one part per batch: the parts that wait, or, when none waits, a new cut of the usage
-// counted since the last one, so an outage of any length holds one cut and one buffer. Each part of a cut has at most
-// iface.MaxUsageRows rows (Q-BAS-552), the first carries the overflow, and each has the next number of this process's stream. A usage
-// without rows is one part without a number, which nothing keeps, so the flush still sends its state. r.sendMu is held.
-func (r *Reporter) usageParts() []iface.UsageReport {
+// cutUsage cuts the usage counted since the last cut into parts of at most iface.MaxUsageRows rows (Q-BAS-552), the overflow on the
+// first; each goes with a batch of its own, which has the number. Nothing is cut while a part of the last cut waits, so an outage of any
+// length holds one cut and one buffer. idle is a usage without rows, which the flush's first batch carries when it counts nothing else;
+// reports is false without a source of usage. r.sendMu is held.
+func (r *Reporter) cutUsage() (idle iface.UsageReport, reports bool) {
 	if r.o.Usage == nil {
-		return nil
+		return idle, false
 	}
-	if len(r.usage) == 0 {
-		u := r.o.Usage()
-		if u.Empty() {
-			return []iface.UsageReport{u}
+	r.mu.Lock()
+	waits := len(r.usage) > 0 || (r.waiting != nil && !r.waiting.Usage.Empty())
+	r.mu.Unlock()
+	if waits {
+		return idle, true
+	}
+	u := r.o.Usage()
+	if u.Empty() {
+		return u, true
+	}
+	for i := 0; i == 0 || i < len(u.Rows); i += iface.MaxUsageRows {
+		p := iface.UsageReport{BucketSeconds: u.BucketSeconds, Rows: u.Rows[i:min(i+iface.MaxUsageRows, len(u.Rows))]}
+		if i == 0 {
+			p.Overflow = u.Overflow
 		}
-		r.usage = make([]iface.UsageReport, 0, len(u.Rows)/iface.MaxUsageRows+1)
-		for i := 0; i == 0 || i < len(u.Rows); i += iface.MaxUsageRows {
-			r.sequence++
-			p := iface.UsageReport{
-				Stream: r.run, Sequence: r.sequence, BucketSeconds: u.BucketSeconds, Rows: u.Rows[i:min(i+iface.MaxUsageRows, len(u.Rows))],
-			}
-			if i == 0 {
-				p.Overflow = u.Overflow
-			}
-			r.usage = append(r.usage, p)
-		}
+		r.usage = append(r.usage, p)
 	}
-	return r.usage
-}
-
-// usageDone lets go of the first waiting part, which the main installation took or refused for good; a batch without usage ends none.
-// r.sendMu is held.
-func (r *Reporter) usageDone(p iface.UsageReport) {
-	if !p.Empty() {
-		r.usage = r.usage[1:]
-	}
+	return idle, true
 }
 
 // Drain implements [Buffer]: it sends what is buffered while the main installation is reachable and spools the
@@ -398,14 +453,27 @@ func (r *Reporter) Drain(ctx context.Context) error {
 
 	r.mu.Lock()
 	r.drained = true
-	events, dropped, since := r.events, r.dropped, r.droppedSince
-	r.events, r.dropped, r.droppedSince = nil, 0, time.Time{}
+	waiting, events := r.waiting, r.events
+	r.waiting, r.events = nil, nil
+	dropped, since := r.owedLocked()
 	r.gaugeLocked()
 	r.mu.Unlock()
 	served := r.servedRest()
+	var counted []iface.DownloadsRequest
+	if waiting != nil {
+		// As it was sent, but its usage, which is not spooled: the number says whether the main installation took it.
+		if w := (iface.DownloadsRequest{Stream: waiting.Stream, Sequence: waiting.Sequence, Events: waiting.Events, Dropped: waiting.Dropped, DroppedSince: waiting.DroppedSince}); w.Counts() {
+			counted = append(counted, w)
+		}
+	}
+	if dropped > 0 {
+		loss := iface.DownloadsRequest{Events: []iface.DownloadEvent{}, Dropped: dropped, DroppedSince: since}
+		r.number(&loss)
+		counted = append(counted, loss)
+	}
 	var err error
-	if len(events) > 0 || dropped > 0 || len(served) > 0 {
-		err = r.spool(ctx, events, dropped, since, served)
+	if len(counted) > 0 || len(events) > 0 || len(served) > 0 {
+		err = r.spool(ctx, counted, events, served)
 	}
 	return errors.Join(err, r.closeRun(ctx, err == nil || len(served) == 0))
 }
@@ -421,30 +489,31 @@ func eventID() string {
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
 }
 
-// spool writes the events into one file of the audit spool, one batch per line, each event with its ID (Q-BAS-546), and after them
-// the reports of the served downloads that were not taken, one per line with its ID (R-BAS-140).
-func (r *Reporter) spool(ctx context.Context, events []iface.DownloadEvent, dropped int, since time.Time, served []iface.ServedReport) error {
+// spool writes one file of the audit spool, a batch per line: the numbered ones first and in their order (the batch without an answer, the
+// loss no batch reported), then the events, each with its ID (Q-BAS-546), then the reports of the served downloads that were not taken,
+// each with its ID (R-BAS-140). So every line is taken once however often it is delivered.
+func (r *Reporter) spool(ctx context.Context, counted []iface.DownloadsRequest, events []iface.DownloadEvent, served []iface.ServedReport) error {
 	m := r.o.Metrics
-	keep := min(len(events), r.o.Config.SpoolMaxEvents)
-	lost := len(events) - keep
-	if r.o.Spool == nil {
-		keep, lost = 0, len(events)
+	room, total, dropped := r.o.Config.SpoolMaxEvents, len(events), 0
+	for i := range counted {
+		total += len(counted[i].Events)
+		counted[i].Events = counted[i].Events[:min(len(counted[i].Events), room)]
+		room -= len(counted[i].Events)
+		dropped += counted[i].Dropped
 	}
-	var reqs []iface.DownloadsRequest
-	for i := 0; i < keep; i += r.o.Config.BatchSize {
-		end := min(i+r.o.Config.BatchSize, keep)
-		batch := append(make([]iface.DownloadEvent, 0, end-i), events[i:end]...)
+	events = events[:min(len(events), room)]
+	keep := r.o.Config.SpoolMaxEvents - room + len(events)
+	if r.o.Spool == nil {
+		keep, counted, events = 0, nil, nil
+	}
+	lost := total - keep
+	reqs := slices.DeleteFunc(counted, func(req iface.DownloadsRequest) bool { return !req.Counts() })
+	for batch := range slices.Chunk(events, r.o.Config.BatchSize) {
+		batch = slices.Clone(batch)
 		for j := range batch {
 			batch[j].ID = eventID()
 		}
 		reqs = append(reqs, iface.DownloadsRequest{Events: batch})
-	}
-	if dropped > 0 && r.o.Spool != nil {
-		if len(reqs) == 0 {
-			reqs = append(reqs, iface.DownloadsRequest{Events: []iface.DownloadEvent{}})
-		}
-		s := since
-		reqs[0].Dropped, reqs[0].DroppedSince = dropped, &s
 	}
 	var servedN int64
 	for i := range served {

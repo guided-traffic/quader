@@ -210,6 +210,13 @@ func (e *outcomeUnknownError) Error() string {
 }
 func (e *outcomeUnknownError) Unwrap() error { return e.err }
 
+// Is makes the error match [ErrOutcomeUnknown].
+func (e *outcomeUnknownError) Is(target error) bool { return target == ErrOutcomeUnknown }
+
+// ErrOutcomeUnknown matches the error of a transaction whose COMMIT got no answer: it may be stored or not. What the caller wrote
+// tells which, read in a transaction of its own.
+var ErrOutcomeUnknown = errors.New("the outcome of the commit is unknown")
+
 // retrier repeats an operation per R-ARCH-019 and R-HA-015.
 type retrier struct {
 	cfg   config.DatabaseRetry

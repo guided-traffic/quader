@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -501,6 +502,12 @@ type FeedAnswer struct {
 // (R-LIM-045). A batch without an event is valid: usage and status are reported
 // whether or not downloads are recorded.
 type DownloadsRequest struct {
+	// Stream and Sequence are the batch's number (Q-BAS-30161): Stream is a UUID of the start of the replica's process, Sequence counts
+	// its numbered batches from 1. They cover the events, the dropped count and the usage ([DownloadsRequest.Counts]): a replica sends
+	// one such batch after the other and one it got no answer for again, unchanged, beside its new status; the main installation takes
+	// each number of a stream once. A batch with none of the three, or only with spooled events, carries none.
+	Stream   string `json:"stream,omitempty"`
+	Sequence int64  `json:"sequence,omitempty"`
 	// Events are at most bastions.downloads.max_batch events; empty while
 	// recordDownloads is false.
 	Events []DownloadEvent `json:"events"`
@@ -518,11 +525,29 @@ type DownloadsRequest struct {
 	Served *ServedReport `json:"served,omitempty"`
 }
 
+// Counts reports whether the batch holds what its number covers: an event without an ID of its own, a dropped count or usage.
+func (r DownloadsRequest) Counts() bool {
+	return r.Dropped != 0 || !r.Usage.Empty() || slices.ContainsFunc(r.Events, func(e DownloadEvent) bool { return e.ID == "" })
+}
+
+// ValidateNumber checks that a batch which counts something, and no other, has a lowercase UUID as its stream and a sequence from 1, and
+// that a numbered batch holds no event with an ID: each event is taken once by one of the two.
+func (r DownloadsRequest) ValidateNumber() error {
+	counts := r.Counts()
+	if named := servedUUID.MatchString(r.Stream) && r.Sequence > 0; named != counts || (!named && (r.Stream != "" || r.Sequence != 0)) {
+		return fmt.Errorf("bastion downloads: a batch with an event without an id, a dropped count or usage, and no other, needs a lowercase UUID as its stream and a sequence from 1")
+	}
+	if counts && slices.ContainsFunc(r.Events, func(e DownloadEvent) bool { return e.ID != "" }) {
+		return fmt.Errorf("bastion downloads: a numbered batch holds an event with an id")
+	}
+	return nil
+}
+
 // DownloadEvent is one artifact the Bastion served from its cache (R-BAS-016,
 // R-BAS-039). The Bastion knows no item path; Path is the request path.
 type DownloadEvent struct {
 	// ID is the UUID a replica gives the event when it spools it (R-BAS-039), carried unchanged by every later delivery of the spool's
-	// line; the main installation records an ID once (Q-BAS-546). Empty for an event sent from the buffer.
+	// line; the main installation records an ID once (Q-BAS-546). Empty for an event of a numbered batch.
 	ID string    `json:"id,omitempty"`
 	At time.Time `json:"at"`
 	// TokenID and PrincipalID are empty for an anonymous caller.

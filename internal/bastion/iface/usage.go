@@ -25,11 +25,6 @@ const (
 // UsageReport is the usage member of a reporting batch (R-LIM-045): what the Bastion counted per subject, credential and
 // repository in buckets of BucketSeconds. Rows and Overflow are written as [] when empty.
 type UsageReport struct {
-	// Stream and Sequence identify a report with rows or an overflow (Q-BAS-30161): Stream is a UUID of the start of the replica's
-	// process, Sequence counts its reports from 1. A replica sends one after the other and a report it got no answer for again, unchanged;
-	// the main installation takes each number of a stream once. A report with neither rows nor an overflow carries none.
-	Stream        string          `json:"stream,omitempty"`
-	Sequence      int64           `json:"sequence,omitempty"`
 	BucketSeconds int             `json:"bucketSeconds"`
 	Rows          []UsageRow      `json:"rows"`
 	Overflow      []UsageOverflow `json:"overflow"`
@@ -87,14 +82,11 @@ type UsageOverflow struct {
 	UpstreamRequests int64     `json:"upstreamRequests"`
 }
 
-// Validate checks the bounds: a stream and a sequence where the report counts something and nowhere else, a bucket length not below 0, at most [MaxUsageRows] rows, counts not below 0, and only
-// figure names as the keys of limited and wouldLimit.
+// Validate checks the bounds: a bucket length not below 0, at most [MaxUsageRows] rows, counts not below 0, and only figure names as the
+// keys of limited and wouldLimit.
 func (u UsageReport) Validate() error {
 	if u.BucketSeconds < 0 {
 		return fmt.Errorf("bastion usage: bucketSeconds %d is negative", u.BucketSeconds)
-	}
-	if named := servedUUID.MatchString(u.Stream) && u.Sequence > 0; named == u.Empty() || (!named && (u.Stream != "" || u.Sequence != 0)) {
-		return fmt.Errorf("bastion usage: a report with rows or an overflow, and no other, needs a lowercase UUID as its stream and a sequence from 1")
 	}
 	if len(u.Rows) > MaxUsageRows {
 		return fmt.Errorf("bastion usage: %d rows, at most %d", len(u.Rows), MaxUsageRows)

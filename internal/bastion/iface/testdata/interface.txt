@@ -1,4 +1,4 @@
-interface version 41
+interface version 42
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -182,6 +182,8 @@ func (Configuration) Validate() error
 func (Cursor) String() string
 func (Cursor) Synthetic() bool
 func (DisableMode) Valid() bool
+func (DownloadsRequest) Counts() bool
+func (DownloadsRequest) ValidateNumber() error
 func (EdgeLimit) Header() string
 func (EdgeLimit) Off() bool
 func (ErrorShape) Valid() bool
@@ -422,8 +424,10 @@ type DownloadsRequest struct
 type DownloadsRequest: field Dropped int `json:"dropped"`
 type DownloadsRequest: field DroppedSince *time.Time `json:"droppedSince,omitempty"`
 type DownloadsRequest: field Events []DownloadEvent `json:"events"`
+type DownloadsRequest: field Sequence int64 `json:"sequence,omitempty"`
 type DownloadsRequest: field Served *ServedReport `json:"served,omitempty"`
 type DownloadsRequest: field Status ReplicaStatus `json:"status"`
+type DownloadsRequest: field Stream string `json:"stream,omitempty"`
 type DownloadsRequest: field Usage UsageReport `json:"usage"`
 type EdgeLimit struct
 type EdgeLimit: field Connections int
@@ -667,8 +671,6 @@ type UsageReport struct
 type UsageReport: field BucketSeconds int `json:"bucketSeconds"`
 type UsageReport: field Overflow []UsageOverflow `json:"overflow"`
 type UsageReport: field Rows []UsageRow `json:"rows"`
-type UsageReport: field Sequence int64 `json:"sequence,omitempty"`
-type UsageReport: field Stream string `json:"stream,omitempty"`
 type UsageRow struct
 type UsageRow: field BucketStart time.Time `json:"bucketStart"`
 type UsageRow: field CachedBytes int64 `json:"cachedBytes"`

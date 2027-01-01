@@ -810,6 +810,7 @@ func TestR_BAS_039_ADownloadBatchIsOneRequestWithItsBody(t *testing.T) {
 	at := time.Date(2026, 11, 2, 10, 0, 3, 100_000_000, time.UTC)
 	since := at.Add(-time.Hour)
 	req := iface.DownloadsRequest{
+		Stream: "0b0e5a5e-6c1f-4f0e-9d55-0d7b1c2a3e4f", Sequence: 3,
 		Events:  []iface.DownloadEvent{{At: at, TokenID: "t", ClientAddress: "203.0.113.7", Repository: "web/npm-all", Path: "/api/npm/web/npm-all/x.tgz", SHA256: strings.Repeat("a", 64), Replica: "replica-a"}},
 		Dropped: 7, DroppedSince: &since,
 	}
@@ -817,7 +818,7 @@ func TestR_BAS_039_ADownloadBatchIsOneRequestWithItsBody(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := r.main.Downloads()
-	if len(got) != 1 || got[0].Dropped != 7 || got[0].DroppedSince == nil || !got[0].DroppedSince.Equal(since) || !got[0].Events[0].At.Equal(at) {
+	if len(got) != 1 || got[0].Stream != req.Stream || got[0].Sequence != 3 || got[0].Dropped != 7 || got[0].DroppedSince == nil || !got[0].DroppedSince.Equal(since) || !got[0].Events[0].At.Equal(at) {
 		t.Errorf("received %+v", got)
 	}
 }

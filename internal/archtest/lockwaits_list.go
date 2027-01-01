@@ -135,6 +135,7 @@ func unwordedWaits() map[string][]unwordedWait {
 		"BastionLock":                   {{waitNoRequest, "bastionmain.Registrations.applyOne"}, {waitSetting, "bastionmain.Registrations.Delete, bastionmain.Registrations.Update, bastionmain.Signs.Acknowledge"}},
 		"BastionSignLock":               {{waitSetting, "bastionmain.Signs.Raise"}},
 		"BastionSignOpened":             {{waitSetting, "bastionmain.Signs.Acknowledge"}},
+		"BastionUsageReportStored":      {{waitSetting, "bastionmain.Intake.storedBatch"}},
 		"CiDelegationLock":              {{waitSetting, "ci.lockDelegation"}},
 		"CiDelegationShare":             {{waitSetting, "ci.delegationShareTx"}},
 		"CiIssuerByIDShare":             {{waitSetting, "ci.Service.LockShareTx"}},

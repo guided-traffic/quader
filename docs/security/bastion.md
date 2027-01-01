@@ -986,8 +986,8 @@ row, is set aside with `limits.usage.set_aside`; it never holds the replica's fl
 (R-LIM-028, R-LIM-045; until 2026-11-30 a report of the largest counts stopped every flush of the replica until a restart and, 30 days
 on, the cleanup). Bounded by 100,000 keys a flush (Q-LIM-308), sent in batches of at most 10,000 (Q-BAS-552), and those counts a row; the event budget (R-BAS-016) charges only a
 batch's events, so batches of usage alone come at any rate. No package closes it: the place names the Bastion, so a reader can tell whose
-word a row is. A report sent again after a lost answer is stored once
-([Q-BAS-30161](../spec/bastion.md#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once)).
+word a row is. A batch sent again after a lost answer counts once, its events and its usage alike
+([Q-BAS-30161](../spec/bastion.md#q-bas-30161--a-batch-of-a-bastions-report-is-numbered-and-the-main-installation-takes-each-number-once)).
 
 ### H-2582 · A Bastion token moves the download statistics of the repositories its registration distributes
 

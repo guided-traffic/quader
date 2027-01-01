@@ -20,7 +20,6 @@ func TestR_LIM_045_TheUsageReportIsBoundedAndFoldsTheRestIntoAnOverflowRow(t *te
 	b.Add(Delta{At: at, Subject: "user:u1", Repository: "web/npm-all", Rules: []string{"r1"}, Limited: "cachedBytesPerHour"})
 	b.Add(Delta{At: at, Subject: "user:u1", Requests: 1}) // no repository: counted in the budgets, no row
 	rep := b.Drain()
-	rep.Stream, rep.Sequence = "0193a0c4-0000-4000-8000-000000000001", 1 // the reporter numbers what it sends
 	if err := rep.Validate(); err != nil {
 		t.Fatal(err)
 	}

@@ -1045,8 +1045,8 @@ one statement by `AdvanceBreakGlassKeyCounter` of [login.sql](../../internal/met
 [cluster.sql](../../internal/meta/postgres/queries/cluster.sql). Expand phase only.
 
 **00382_bastion_usage_report** ([bastion.md](../spec/bastion.md) R-BAS-016, Q-BAS-30161): `bastion_usage_report` (`bastion_id` cascading
-with `bastion`, `stream`, `sequence`, `reported_at`; export class `transient`), the number of the last usage report taken per start of a
-Bastion replica. `BastionUsageReportTake` raises it in one statement and says whether the report is new; `BastionUsageReportPrune` deletes
+with `bastion`, `stream`, `sequence`, `reported_at`; export class `transient`), the number of the last batch taken per start of a
+Bastion replica. `BastionUsageReportTake` raises it in one statement and says whether the batch is new; `BastionUsageReportPrune` deletes
 rows older than `bastions.downloads.max_age`. Queries in
 [bastion_downloads.sql](../../internal/meta/postgres/queries/bastion_downloads.sql). Expand phase only.
 

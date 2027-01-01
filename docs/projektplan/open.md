@@ -4337,7 +4337,7 @@ reverse:
 - **A version downloaded only through a Bastion is not cleaned up because a Bastion replica crashed** (GAP-5, landed with chain
   49;
   [Q-BAS-30160](../spec/bastion.md#q-bas-30160--a-running-replica-keeps-a-marker-in-the-cache-backend-and-one-nobody-renews-reports-a-loss),
-  [Q-BAS-30161](../spec/bastion.md#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once)).
+  [Q-BAS-30161](../spec/bastion.md#q-bas-30161--a-batch-of-a-bastions-report-is-numbered-and-the-main-installation-takes-each-number-once)).
   The replica's lost counts are noticed and reported, and a usage report that is sent again is counted once. **What he should
   know:** after such a crash a rule "not downloaded for N days" deletes nothing in that Bastion's repositories until N days have
   passed, and each run lists them as skipped with the reason. What stays stands in

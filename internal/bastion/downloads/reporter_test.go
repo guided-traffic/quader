@@ -32,6 +32,9 @@ func (s *sender) Downloads(_ context.Context, req iface.DownloadsRequest) error 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.calls++
+	if err := req.ValidateNumber(); err != nil {
+		return fmt.Errorf("the main installation would refuse the batch: %w", err)
+	}
 	if s.fail != nil {
 		if err := s.fail(s.calls); err != nil {
 			return err
@@ -108,6 +111,13 @@ func ev(i int) iface.DownloadEvent {
 		At: time.Date(2026, 11, 2, 10, 0, 0, i*1_000_000, time.UTC), TokenID: "t", ClientAddress: "203.0.113.7", Repository: "web/npm-all",
 		Path: fmt.Sprintf("/api/npm/web/npm-all/pkg-%d.tgz", i), SHA256: strings.Repeat("a", 64), Replica: "replica-a",
 	}
+}
+
+// spooled is an event as a drain wrote it, with an ID.
+func spooled(i int) iface.DownloadEvent {
+	e := ev(i)
+	e.ID = fmt.Sprintf("0193a0c4-0000-4000-8000-%012d", i)
+	return e
 }
 
 // eventually waits until cond holds. The 30 s are a guard that ends a wait for a state that never comes, not a bound of the reporter;
@@ -303,7 +313,7 @@ func TestR_BAS_039_AFailedSendKeepsTheEventsAndARefusedBatchIsDroppedAndCounted(
 }
 
 // TestR_BAS_039_ADrainSendsWhatItCanAndSpoolsTheRest: reachable, the drain sends the buffer and spools nothing;
-// unreachable, it writes the events and the unreported drop count into one spool file, one batch per line.
+// unreachable, it writes the unreported drop count, numbered, and the events into one spool file, one batch per line.
 func TestR_BAS_039_ADrainSendsWhatItCanAndSpoolsTheRest(t *testing.T) {
 	ctx := context.Background()
 	t.Run("reachable", func(t *testing.T) {
@@ -345,14 +355,14 @@ func TestR_BAS_039_ADrainSendsWhatItCanAndSpoolsTheRest(t *testing.T) {
 				t.Errorf("file %s", name)
 			}
 			lines := strings.Split(strings.TrimSpace(content), "\n")
-			if len(lines) != 4 {
-				t.Fatalf("lines = %d, want 10+10+5 and the count of the served downloads (R-BAS-140)", len(lines))
+			if len(lines) != 5 {
+				t.Fatalf("lines = %d, want the loss, 10+10+5 and the count of the served downloads (R-BAS-140)", len(lines))
 			}
 			var first iface.DownloadsRequest
 			if err := iface.DecodeStrict(strings.NewReader(lines[0]), &first); err != nil {
 				t.Fatal(err)
 			}
-			if len(first.Events) != 10 || first.Dropped != 5 || first.DroppedSince == nil || !first.DroppedSince.Equal(ev(25).At) {
+			if len(first.Events) != 0 || first.Sequence != 1 || first.Dropped != 5 || first.DroppedSince == nil || !first.DroppedSince.Equal(ev(25).At) {
 				t.Errorf("first line: %+v", first)
 			}
 		}
@@ -444,12 +454,12 @@ func TestR_BAS_039_AnotherReplicaDeliversASpoolFileAndDeletesItAfter2xx(t *testi
 	}
 	b.reachable.Store(true)
 	b.snd.fail = func(n int) error {
-		if n == 2 {
+		if n == 3 {
 			return &mainclient.UnreachableError{Status: 503}
 		}
 		return nil
 	}
-	// The second line fails: the first is delivered, the file is replaced by one with the rest.
+	// The third line fails: the first two are delivered, the file is replaced by one with the rest.
 	if err := b.r.Adopt(context.Background()); err == nil {
 		t.Fatal("a failed delivery was not reported")
 	}
@@ -490,7 +500,7 @@ func TestR_BAS_039_AnotherReplicaDeliversASpoolFileAndDeletesItAfter2xx(t *testi
 // file alone; a corrupt line and a refused batch are skipped, the rest is delivered, and the file goes.
 func TestR_BAS_039_ASpoolFileIsDeliveredByOneReplicaWhenAClaimIsAvailable(t *testing.T) {
 	spool := maintest.NewMemSpool()
-	line, _ := iface.Marshal(iface.DownloadsRequest{Events: []iface.DownloadEvent{ev(1), ev(2)}})
+	line, _ := iface.Marshal(iface.DownloadsRequest{Events: []iface.DownloadEvent{spooled(1), spooled(2)}})
 	data := append([]byte("{not json}\n"), line...)
 	data = append(data, '\n')
 	if err := spool.SpoolWrite(context.Background(), "gone", data); err != nil {
@@ -529,7 +539,7 @@ func TestR_BAS_039_ASpoolFileIsDeliveredByOneReplicaWhenAClaimIsAvailable(t *tes
 // TestR_BAS_039_TheRunLoopAdoptsTheSpoolOnItsOwn: a running replica picks up a file written by another.
 func TestR_BAS_039_TheRunLoopAdoptsTheSpoolOnItsOwn(t *testing.T) {
 	spool := maintest.NewMemSpool()
-	line, _ := iface.Marshal(iface.DownloadsRequest{Events: []iface.DownloadEvent{ev(7)}})
+	line, _ := iface.Marshal(iface.DownloadsRequest{Events: []iface.DownloadEvent{spooled(7)}})
 	_ = spool.SpoolWrite(context.Background(), "other", append(line, '\n'))
 	e := newEnv(t, func(_ *config.BastionAudit, o *downloads.ReporterOptions) { o.Spool = spool })
 	e.run(t)

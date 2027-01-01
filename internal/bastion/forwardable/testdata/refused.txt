@@ -1,4 +1,4 @@
-interface version 41
+interface version 42
 GET /api/npm/web/npm-all/lodash - - served
 GET /api/npm/web/npm-all/%40acme%2Fsdk - - served
 GET /api/nuget/web/nuget-all/v3/index.json - - served

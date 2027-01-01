@@ -194,22 +194,16 @@ func TestR_BAS_016_ABatchCarriesUsageAndStatusWithoutADownload(t *testing.T) {
 		t.Fatalf("decode: %+v %v", back, err)
 	}
 	row := iface.UsageRow{BucketStart: time.Unix(0, 0).UTC(), Subject: "user:1", Requests: 3, Limited: map[string]int64{"cachedBytesPerHour": 1}}
-	const stream = "0193a0c4-0000-4000-8000-000000000001"
-	if err := (iface.UsageReport{Stream: stream, Sequence: 1, BucketSeconds: 300, Rows: []iface.UsageRow{row}}).Validate(); err != nil {
+	if err := (iface.UsageReport{BucketSeconds: 300, Rows: []iface.UsageRow{row}}).Validate(); err != nil {
 		t.Errorf("a valid row is refused: %v", err)
 	}
 	bad := row
 	bad.Limited = map[string]int64{"place": 1}
 	for name, u := range map[string]iface.UsageReport{
-		"a key that is no figure":      {Stream: stream, Sequence: 1, Rows: []iface.UsageRow{bad}},
-		"a negative count":             {Stream: stream, Sequence: 1, Rows: []iface.UsageRow{{Requests: -1}}},
-		"too many rows":                {Stream: stream, Sequence: 1, Rows: make([]iface.UsageRow, iface.MaxUsageRows+1)},
-		"a negative bucket":            {BucketSeconds: -300},
-		"rows and no stream":           {Sequence: 1, Rows: []iface.UsageRow{row}},
-		"rows and no number":           {Stream: stream, Rows: []iface.UsageRow{row}},
-		"a stream that is no UUID":     {Stream: "bastion-0", Sequence: 1, Rows: []iface.UsageRow{row}},
-		"an overflow and no stream":    {Overflow: []iface.UsageOverflow{{SubjectKind: "anonymous"}}},
-		"a number and nothing counted": {Stream: stream, Sequence: 1},
+		"a key that is no figure": {Rows: []iface.UsageRow{bad}},
+		"a negative count":        {Rows: []iface.UsageRow{{Requests: -1}}},
+		"too many rows":           {Rows: make([]iface.UsageRow, iface.MaxUsageRows+1)},
+		"a negative bucket":       {BucketSeconds: -300},
 	} {
 		if u.Validate() == nil {
 			t.Errorf("usage with %s is accepted", name)
@@ -218,6 +212,37 @@ func TestR_BAS_016_ABatchCarriesUsageAndStatusWithoutADownload(t *testing.T) {
 	if (iface.ReplicaStatus{Blocks: make([]iface.StatusBlock, iface.MaxStatusBlocks+1)}).Validate() == nil ||
 		(iface.ReplicaStatus{Blocks: []iface.StatusBlock{{Address: "203.0.113.7/24"}}}).Validate() == nil {
 		t.Error("a status with too many blocks or a block of no canonical prefix is accepted")
+	}
+}
+
+// TestR_BAS_016_ABatchThatCountsSomethingHasANumber (Q-BAS-30161): a batch with an event, a dropped count, a usage row or an overflow has
+// a stream and a sequence, one without carries none, and a line of spooled events, each with an ID, is no numbered one.
+func TestR_BAS_016_ABatchThatCountsSomethingHasANumber(t *testing.T) {
+	const stream = "0193a0c4-0000-4000-8000-000000000001"
+	event, spooled := iface.DownloadEvent{Repository: "web/npm-all"}, iface.DownloadEvent{ID: stream, Repository: "web/npm-all"}
+	rows := iface.UsageReport{Rows: []iface.UsageRow{{Requests: 1}}}
+	for name, tc := range map[string]struct {
+		req   iface.DownloadsRequest
+		valid bool
+	}{
+		"the state alone":               {iface.DownloadsRequest{}, true},
+		"a number and nothing counted":  {iface.DownloadsRequest{Stream: stream, Sequence: 1}, false},
+		"an event":                      {iface.DownloadsRequest{Stream: stream, Sequence: 1, Events: []iface.DownloadEvent{event}}, true},
+		"an event and no number":        {iface.DownloadsRequest{Events: []iface.DownloadEvent{event}}, false},
+		"a dropped count":               {iface.DownloadsRequest{Stream: stream, Sequence: 2, Dropped: 1}, true},
+		"a dropped count and no number": {iface.DownloadsRequest{Dropped: 1}, false},
+		"rows":                          {iface.DownloadsRequest{Stream: stream, Sequence: 3, Usage: rows}, true},
+		"rows and no stream":            {iface.DownloadsRequest{Sequence: 1, Usage: rows}, false},
+		"rows and no sequence":          {iface.DownloadsRequest{Stream: stream, Usage: rows}, false},
+		"a stream that is no UUID":      {iface.DownloadsRequest{Stream: "bastion-0", Sequence: 1, Usage: rows}, false},
+		"an overflow and no number":     {iface.DownloadsRequest{Usage: iface.UsageReport{Overflow: []iface.UsageOverflow{{SubjectKind: "anonymous"}}}}, false},
+		"spooled events":                {iface.DownloadsRequest{Events: []iface.DownloadEvent{spooled}}, true},
+		"spooled events and a number":   {iface.DownloadsRequest{Stream: stream, Sequence: 1, Events: []iface.DownloadEvent{spooled}}, false},
+		"both kinds of event":           {iface.DownloadsRequest{Stream: stream, Sequence: 1, Events: []iface.DownloadEvent{spooled, event}}, false},
+	} {
+		if err := tc.req.ValidateNumber(); (err == nil) != tc.valid {
+			t.Errorf("a batch with %s: %v", name, err)
+		}
 	}
 }
 

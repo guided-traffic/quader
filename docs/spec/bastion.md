@@ -747,7 +747,7 @@ The Bastion interface has a version of its own, separate from the release number
   [ADR-792](../decisions.md#adr-792--the-bastion-gains-a-sixth-error-shape-pub), built on 2026-12-19 by PUB-1); 32, the configuration's
   `display.theme`, the installation's theme (R-BAS-128, [api-and-ui.md](api-and-ui.md) R-UI-294, built on 2026-12-20 by THEME-FU); 33, its
   `display.defaultLocale`, the installation's language (R-BAS-128, built on 2026-12-22 by BASTION-MENU); 36, the usage report's
-  `stream` and `sequence` (R-BAS-016, [Q-BAS-30161](#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once),
+  `stream` and `sequence` (R-BAS-016, [Q-BAS-30161](#q-bas-30161--a-batch-of-a-bastions-report-is-numbered-and-the-main-installation-takes-each-number-once),
   built on 2026-12-27 by GAP-5); 37, the format table's `pairedDocuments` and its seventh error shape `erlang-term` (R-BAS-023, R-BAS-095,
   [Q-BAS-45060](#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair), [formats/hex.md](formats/hex.md) Q-HEX-8120, built on 2026-12-28 by GAP-57); 38, what the
   status says of the shared state, the replica's configuration, its share of the throughput and its goodbye (R-BAS-137,
@@ -757,7 +757,9 @@ The Bastion interface has a version of its own, separate from the release number
   catalogue document is gone (R-BAS-101), built on 2026-12-30; 40, the mark of a stored file a document's route answers (R-BAS-013,
   [Q-BAS-106140](#q-bas-106140--a-stored-file-a-documents-route-answers-is-a-transfer-and-stays-a-document)); 41, the configuration's
   `tokenAsPassword` (R-BAS-019, [Q-BAS-115890](#q-bas-115890--a-bastion-is-told-whether-a-token-is-accepted-as-a-password-and-refuses-one-by-its-form),
-  built on 2026-12-31). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  built on 2026-12-31); 42, the batch's own number over its events, its dropped count and its usage (R-BAS-016,
+  [Q-BAS-30161](#q-bas-30161--a-batch-of-a-bastions-report-is-numbered-and-the-main-installation-takes-each-number-once),
+  built on 2027-01-01). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -1258,6 +1260,7 @@ most `bastions.downloads.max_batch` (owner, [Q-BAS-13](#q-bas-13--downloads-serv
 
 ```json
 {
+  "stream": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "sequence": 412,
   "events": [
     {"at": "2026-11-02T10:00:03.100Z", "tokenId": "0192…", "principalId": "0191…", "clientAddress": "203.0.113.7",
      "repository": "web/npm-all", "path": "/api/npm/web/npm-all/@acme/sdk/-/sdk-2.1.0.tgz",
@@ -1280,8 +1283,14 @@ most `bastions.downloads.max_batch` (owner, [Q-BAS-13](#q-bas-13--downloads-serv
   as a rule and by up to `max_age` after an outage: a consumer that follows the trail by time (an export, a tail of
   `GET /api/v1/audit/events`) misses it unless it reads the last window again, for which it can filter on the registration. A shorter
   `max_age` narrows the window. The feed (R-BAS-015) reads no download event.
+- **A batch once** ([Q-BAS-30161](#q-bas-30161--a-batch-of-a-bastions-report-is-numbered-and-the-main-installation-takes-each-number-once)).
+  A batch with an event, a dropped count, a usage row or an overflow carries `stream`, a UUID of the replica's start, and `sequence`, its
+  number in it; one with the state alone carries none. A replica sends a batch without an answer again as it was, first and beside its new
+  state. The main installation takes each number once, after every step that can refuse: a batch taken before records no event, no loss, no
+  link's use and no usage (`TestR_BAS_016_ABatchSentAgainIsCountedOnce`, area `bastioniface`; `TestR_LIM_045_ABatchsUsageAndStateAreStored`,
+  area `bastionreg`). A batch that breaks the rule is refused `422` at `/sequence`.
 - **A spooled event once** ([Q-BAS-546](#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once)).
-  An event a replica spooled carries `id`, a lowercase UUID (R-BAS-039). The intake inserts each `id` into `bastion_spooled_event`
+  An event a replica spooled from its buffer carries `id`, a lowercase UUID (R-BAS-039), and its batch no number. The intake inserts each `id` into `bastion_spooled_event`
   (`ON CONFLICT DO NOTHING`) after every refusal of the batch was decided and records only the events whose `id` it inserted; an `id` it
   held is a repeat, which is not recorded, not counted for a link and not counted as dropped. An `id` is kept until its event is older
   than `max_age` (a time ahead counts at most `max_age` ahead); an `id` that is no lowercase UUID makes the event invalid.
@@ -1324,10 +1333,6 @@ most `bastions.downloads.max_batch` (owner, [Q-BAS-13](#q-bas-13--downloads-serv
   and whatever `audit.record_downloads` says; it moves the download statistics of the items that hold the content. A report that breaks its
   contract refuses the batch `422` at `/served`; one with rows or a loss costs the budget one unit (100 events). The body bound gains
   10,000 × 256 bytes, about 22 MiB with the defaults.
-- *Since interface version 36 ([Q-BAS-30161](#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once)):*
-  a usage report with rows carries `stream`, a UUID of the replica's start, and `sequence`, its number in it. The replica sends a report
-  whose answer it did not get again as it was, and the main installation stores each number once
-  (`TestR_LIM_045_ABatchsUsageAndStateAreStored`, area `bastionreg`).
 
 ```yaml
 bastions:                              # the main installation's section (the Bastion's own is bastion)
@@ -1347,8 +1352,7 @@ Acceptance criteria:
 - A batch with `"dropped": 7` yields one `bastion.downloads.dropped` event with count 7.
 - With the defaults, two batches of 1,000 events are recorded and a third within the window answers `429` with `Retry-After` and records
   nothing; another registration is not slowed down (`TestR_BAS_016_DownloadEventsAreChargedToTheRegistrationByTheirCount`).
-- A batch of two spooled events and one without an `id`, sent twice, yields one `artifact.downloaded` per spooled event and two for the
-  other (`TestR_BAS_016_ASpooledLineDeliveredTwiceIsRecordedOnce`, area `bastioniface`).
+- A batch of two spooled events, sent twice, yields one `artifact.downloaded` per event (`TestR_BAS_016_ASpooledLineDeliveredTwiceIsRecordedOnce`, area `bastioniface`).
 
 ### R-BAS-017 · The real client and the Bastion's host at the main installation
 Priority: **MVP** · Covers: quader-only
@@ -3082,13 +3086,14 @@ Priority: **MVP** · Covers: RMT-041
   buffer of a replica that crashes, which only its last scraped metrics show (as at the main installation,
   [H-122](../security/audit.md#h-122--a-crashed-replica-loses-the-buffered-asynchronous-events-and-its-open-summaries)); the spool of an
   ephemeral volume, deleted with its pod; and the spool under another cache key (R-BAS-061).
-- A drain writes one spool file, one batch of at most `batch_size` events per line, the unreported `dropped` count on the first
-  line; `spool_max_events` bounds one drain's file. A batch the main installation refuses as a whole (`400`, `413`, `422`) is
+- A drain writes one spool file, one batch of at most `batch_size` events per line; `spool_max_events` bounds one drain's file. The batch
+  without an answer is the spool's first line and keeps its number; a `dropped` count no batch reported is a line of its own with the next
+  number (Q-BAS-30161). A batch the main installation refuses as a whole (`400`, `413`, `422`) is
   dropped and counted, every other failure is retried; a spool file of which some lines were delivered is replaced by one with
   the rest ([Q-BAS-78](#q-bas-78--a-refused-batch-is-dropped-everything-else-is-retried-and-a-spool-file-is-one-drain)).
-- A drain gives every event it spools an `id` (a random UUID), which the rest file copies unchanged, so a line delivered twice is
+- A drain gives every other event it spools an `id` (a random UUID), which the rest file copies unchanged, so a line delivered twice is
   recorded once by the main installation (R-BAS-016, [Q-BAS-546](#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once));
-  an event sent from the buffer carries none.
+  an event sent from the buffer carries none, since its batch has a number.
 - *Since interface version 24:* every serve this rule reports is also counted per repository and content, whatever `recordDownloads`
   says, and reported about once a minute in the batch's `served`; the drain spools the reports the main installation did not take as lines
   of the same file, whatever `spool_max_events` says, and then removes the replica's marker
@@ -7209,10 +7214,10 @@ the Bastion's place, and a marking that names limits for a subject other than a 
 
 ```json
 {
+  "stream": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "sequence": 412,
   "events": [],
   "dropped": 0,
   "usage": {
-    "stream": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "sequence": 412,
     "bucketSeconds": 300,
     "rows": [
       {"bucketStart": "2026-11-26T12:05:00Z", "subject": "user:0191…", "credential": "0192…", "repository": "web/npm-all",
@@ -7240,8 +7245,9 @@ the Bastion's place, and a marking that names limits for a subject other than a 
 
 - A replica's buffer holds at most 100,000 keys per flush and the rest in `overflow`, per repository and subject kind (Q-LIM-308);
   *since interface version 19* `usage.rows` holds at most 10,000 of them and a flush sends the rest in further batches, `overflow` with
-  the first (Q-BAS-552); *since interface version 36* `usage.stream` (a lowercase UUID, one per start of the replica) and
-  `usage.sequence` (from 1, one more per report) stand on every report with rows or an overflow and on no other (Q-BAS-30161);
+  the first (Q-BAS-552); *since interface version 42* `stream` (a lowercase UUID, one per start of the replica) and
+  `sequence` (from 1, one more per batch) stand on every batch with an event without an `id`, a `dropped` count, usage rows or an overflow
+  and on no other (Q-BAS-30161);
   `status.blocks` at most 100, the newest. `events` and `dropped` keep their meaning; the Bastion sends a batch every flush whether or not
   `recordDownloads` is true, and with it false `events` is empty.
 - The types are `iface.UsageReport`, `iface.UsageRow`, `iface.UsageOverflow` and `iface.ReplicaStatus` (with `CacheStatus`,
@@ -18906,7 +18912,7 @@ with a time the intake may change. What holds now:
 
 | Step | Where | What |
 |---|---|---|
-| Spool | the draining replica, `spool` of [reporter.go](../../internal/bastion/downloads/reporter.go) | every spooled event gets `id`, a random UUID; an event sent from the buffer gets none |
+| Spool | the draining replica, `spool` of [reporter.go](../../internal/bastion/downloads/reporter.go) | every event spooled from the buffer gets `id`, a random UUID; an event of a numbered batch gets none (Q-BAS-30161) |
 | Rest of a partly delivered file | `keepRest` | the undelivered lines are copied byte for byte, so their IDs stay |
 | Intake | `Intake.Accept` of [downloads.go](../../internal/bastionmain/downloads.go) | after the refusals, the status and the principals' kinds, the IDs of the batch's valid, unexpired events go into `bastion_spooled_event` in one statement; an ID the insert did not write, and the second of one ID in a batch, is a repeat, left out of the audit, the link counts and the dropped count |
 | Keep | `SpooledLedger` of [spooled.go](../../internal/bastionmain/spooled.go) | until the event is older than `max_age` (a time ahead counts at most `max_age` ahead), deleted every ten minutes |
@@ -18915,7 +18921,6 @@ Nothing after the insert can fail, so a batch refused or failed before it is tak
 installation that receive one line at the same moment insert each ID once between them. **A version skew during a rollout** fails as every
 interface change does (R-BAS-009): `400 bastion_interface_mismatch` before a body is read, which the Bastion does not count as a refusal of
 the batch, so its buffer and its spool keep the events until the versions agree (`TestR_BAS_009_AnInterfaceMismatchKeepsTheEventsAndTheSpool`).
-A line spooled by a replica of version 17 has no IDs and is recorded as it always was.
 
 **Applied in the spec:** R-BAS-009, R-BAS-016, R-BAS-039, Q-BAS-78; H-444 closed; code: `iface.DownloadEvent.ID` in
 [wire.go](../../internal/bastion/iface/wire.go), `spool` and `keepRest` in [reporter.go](../../internal/bastion/downloads/reporter.go),
@@ -19028,7 +19033,7 @@ sequenceDiagram
 
 Q-BAS-442's "usage stored after every refusal was decided" is a property of one request: a refusal decides its own batch and touches no
 batch taken before, so the intake needs no change; that a part sent again is counted once rests on its number
-([Q-BAS-30161](#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once)).
+([Q-BAS-30161](#q-bas-30161--a-batch-of-a-bastions-report-is-numbered-and-the-main-installation-takes-each-number-once)).
 The spooled event IDs of Q-BAS-546 meet no usage: a spool line carries events and no usage, and a batch with usage carries
 events from the buffer, which have no ID. In the intake the principals' kinds and the IDs come before the usage is handed on, so a batch
 refused or failed keeps no ID and stores no usage. A main installation and a Bastion of different versions refuse each other at the handshake
@@ -20625,32 +20630,33 @@ stateDiagram-v2
 **Applied in the spec:** R-BAS-030, R-BAS-039, R-BAS-061, R-BAS-140, H-2576 (narrowed), [storage.md](storage.md) R-STOR-038; code:
 [runs.go](../../internal/bastion/downloads/runs.go).
 
-### Q-BAS-30161 · A usage report is numbered, and the main installation takes each number once
+### Q-BAS-30161 · A batch of a Bastion's report is numbered, and the main installation takes each number once
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-5) — selected from the options below; it stands until the owner
-objects. It replaces what [Q-BAS-552](#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows) said of a part not taken.
+Status: **Decided by the development agent on 2026-12-27** (package GAP-5) and extended from the usage to the whole batch on 2027-01-01
+(SRF-BASEVENTID-1) — selected from the options below; it stands until the owner objects. It replaces what [Q-BAS-552](#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows) said of a part not taken.
 
-Context: a usage part whose answer was lost went back into the replica's buffer, was merged with newer rows and sent again, and the
-overview counted it twice.
+Context: an answer can be lost after the main installation took a batch. The replica cannot tell that from a batch that never arrived, so
+it sends the batch again, and the download events, the count of dropped events, a link's count and the usage must not count twice.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Each start of a replica is a stream, its reports are numbered and sent strictly in order; the main installation keeps the last number per stream (chosen) | One row per start of a replica, however long it runs | Interface version 36; a part that waits holds back the later ones |
-| (b) A random ID per part in `bastion_spooled_event`, as `served` has | The ledger is there | A flush is a second: a row a second and replica for 30 days, about 2.6 million rows a replica [derived] |
-| (c) The last number per replica name | No row per start | Two deployments of one registration can have pods of the same name, and each would refuse the other's reports |
+| (a) Each start of a replica is a stream, its batches are numbered and sent strictly in order; the main installation keeps the last number per stream (chosen) | One row per start of a replica, however long it runs; one rule for everything a batch counts | The interface changes (versions 36 and 42); a batch that waits holds back the later ones |
+| (b) A random ID per batch in `bastion_spooled_event`, as `served` has | The ledger is there | A flush is a second: a row a second and replica for 30 days, about 2.6 million rows a replica [derived] |
+| (c) The last number per replica name | No row per start | Two deployments of one registration can have pods of the same name, and each would refuse the other's batches |
 
-**Choice:** (a). What holds now:
+**Choice:** (a). The number covers the batch's events, its count of dropped events and its usage. What holds now:
 
 | Where | What |
 |---|---|
-| The replica | Cuts its usage into numbered parts and sends them in order; a part without an answer waits unchanged and goes first the next time. No new cut is made while one waits, so an outage holds one cut and one buffer |
-| The main installation | `bastion_usage_report` holds the last number per registration and stream. A higher one is taken, another one is answered `204` and stored no second time; the events, the state and `served` of its batch are taken as ever. A stream's row goes `bastions.downloads.max_age` after its last report |
-| What it does not promise | A part is stored at most once: what the main installation's own usage buffer holds is lost with a crash of that replica (R-LIM-028), and what a Bastion replica holds with a crash of that one. Usage feeds the overview, never a limit or a cleanup rule |
+| The replica | Numbers a batch when it cuts it. At most one waits for its answer, unchanged, counts in `buffer_events` and goes first the next time; a `2xx` or a refusal for good ends it. No new cut of the usage is made while a part of the last one waits, so an outage holds one cut and one buffer. Recording turned off empties its events and its dropped count |
+| A stop | The batch without an answer is the spool's first line, with its number and without its usage; a loss no batch reported is the next line with the next number. Any other replica sends the lines in order, as they are. The other events carry an `id` each (Q-BAS-546), so a batch has a number or events with an `id`, never both |
+| The main installation | `bastion_usage_report` holds the last number per registration and stream. A higher one is taken, another one is answered `204` and counted no second time; the state and `served` of its batch are taken as ever. A stream's row goes `bastions.downloads.max_age` after its last batch. A batch sent again later is taken as a new one: it stores nothing, since its events and rows are too old, and its loss and its expired events are told in one more `bastion.downloads.dropped` |
+| What it does not promise | A batch is counted at most once. Its number is stored before its events reach the audit writer's buffer and its usage the usage buffer; from that statement on the intake does not end with the request, and a commit the database did not answer is read again: the batch's own number there, with the time this delivery stored it, counts the batch. A stop of that replica writes both buffers out, a crash loses them, as it loses every asynchronous event ([H-122](../security/audit.md#h-122--a-crashed-replica-loses-the-buffered-asynchronous-events-and-its-open-summaries), R-LIM-028). What a Bastion replica holds is lost with a crash of that one |
 
-**Applied in the spec:** R-BAS-009, R-BAS-016, the wire, Q-BAS-552, [usage-and-limits.md](usage-and-limits.md) R-LIM-045,
+**Applied in the spec:** R-BAS-009, R-BAS-016, R-BAS-039, the wire, Q-BAS-546, Q-BAS-552, [usage-and-limits.md](usage-and-limits.md) R-LIM-045,
 [security/bastion.md](../security/bastion.md#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word) H-2282 (narrowed). Code:
-`usageParts` of [reporter.go](../../internal/bastion/downloads/reporter.go), `takeUsage` of
-[report.go](../../internal/bastionmain/report.go). Migration `00382_bastion_usage_report`.
+`next` and `Drain` of [reporter.go](../../internal/bastion/downloads/reporter.go), `takeBatch` of
+[downloads.go](../../internal/bastionmain/downloads.go). Migration `00382_bastion_usage_report`.
 
 ### Q-BAS-22810 · Check 21 reads every format through a virtual repository over a host of its own
 

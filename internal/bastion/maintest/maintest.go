@@ -750,6 +750,10 @@ func (m *Main) downloadsOp(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if err := req.ValidateNumber(); err != nil {
+		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+		return
+	}
 	m.mu.Lock()
 	if m.downloadsFail > 0 {
 		m.downloadsFail--

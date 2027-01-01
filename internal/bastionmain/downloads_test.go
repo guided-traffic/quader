@@ -68,6 +68,12 @@ var (
 	}
 )
 
+// numbered gives a batch the first number of a stream, as a replica numbers what it counts (Q-BAS-30161).
+func numbered(req iface.DownloadsRequest) iface.DownloadsRequest {
+	req.Stream, req.Sequence = "0193a0c4-0000-4000-8000-000000000001", 1
+	return req
+}
+
 func intake(rec audit.Recorder, record bool) *Intake {
 	return NewIntake(IntakeOptions{Audit: rec, MaxBatch: 3, MaxAge: 24 * time.Hour, Record: record, Now: func() time.Time { return now }})
 }
@@ -76,7 +82,7 @@ func intake(rec audit.Recorder, record bool) *Intake {
 func TestR_BAS_016_AnEventBecomesAnArtifactDownloadedOfTheBastionOrigin(t *testing.T) {
 	c := &capture{}
 	at := now.Add(-time.Minute)
-	out, err := intake(c, true).Accept(context.Background(), recogn, iface.DownloadsRequest{Events: []iface.DownloadEvent{oneEvent(at)}})
+	out, err := intake(c, true).Accept(context.Background(), recogn, numbered(iface.DownloadsRequest{Events: []iface.DownloadEvent{oneEvent(at)}}))
 	if err != nil || out.Recorded != 1 {
 		t.Fatalf("outcome %+v, error %v", out, err)
 	}
@@ -114,7 +120,7 @@ func TestR_BAS_016_AnAnonymousCallerIsAnonymous(t *testing.T) {
 	c := &capture{}
 	e := oneEvent(now)
 	e.TokenID, e.PrincipalID = "", ""
-	if _, err := intake(c, true).Accept(context.Background(), recogn, iface.DownloadsRequest{Events: []iface.DownloadEvent{e}}); err != nil {
+	if _, err := intake(c, true).Accept(context.Background(), recogn, numbered(iface.DownloadsRequest{Events: []iface.DownloadEvent{e}})); err != nil {
 		t.Fatal(err)
 	}
 	if ev := c.named(audit.EventArtifactDownloaded)[0]; ev.Actor.Kind != "anonymous" || ev.Actor.ID != "" {
@@ -126,7 +132,7 @@ func TestR_BAS_016_AnAnonymousCallerIsAnonymous(t *testing.T) {
 // an event older than max_age is dropped and counted.
 func TestR_BAS_016_TimesAreCheckedAgainstTheMainInstallationsClock(t *testing.T) {
 	c := &capture{}
-	req := iface.DownloadsRequest{Events: []iface.DownloadEvent{oneEvent(now.Add(3 * time.Hour)), oneEvent(now.Add(-25 * time.Hour)), oneEvent(now.Add(-23 * time.Hour))}}
+	req := numbered(iface.DownloadsRequest{Events: []iface.DownloadEvent{oneEvent(now.Add(3 * time.Hour)), oneEvent(now.Add(-25 * time.Hour)), oneEvent(now.Add(-23 * time.Hour))}})
 	out, err := intake(c, true).Accept(context.Background(), recogn, req)
 	if err != nil || out.Recorded != 2 || out.Expired != 1 {
 		t.Fatalf("outcome %+v, error %v", out, err)
@@ -148,7 +154,7 @@ func TestR_BAS_016_TimesAreCheckedAgainstTheMainInstallationsClock(t *testing.T)
 func TestR_BAS_016_ADroppedCountWritesOneEventWithTheCountAndThePeriod(t *testing.T) {
 	c := &capture{}
 	since := now.Add(-time.Hour)
-	if _, err := intake(c, true).Accept(context.Background(), recogn, iface.DownloadsRequest{Dropped: 7, DroppedSince: &since}); err != nil {
+	if _, err := intake(c, true).Accept(context.Background(), recogn, numbered(iface.DownloadsRequest{Dropped: 7, DroppedSince: &since})); err != nil {
 		t.Fatal(err)
 	}
 	drop := c.named(audit.EventBastionDownloadsDropped)
@@ -167,7 +173,7 @@ func TestR_BAS_016_ADroppedCountWritesOneEventWithTheCountAndThePeriod(t *testin
 func TestR_BAS_016_WithoutRecordDownloadsNothingIsRecorded(t *testing.T) {
 	c := &capture{}
 	since := now
-	out, err := intake(c, false).Accept(context.Background(), recogn, iface.DownloadsRequest{Events: []iface.DownloadEvent{oneEvent(now)}, Dropped: 4, DroppedSince: &since})
+	out, err := intake(c, false).Accept(context.Background(), recogn, numbered(iface.DownloadsRequest{Events: []iface.DownloadEvent{oneEvent(now)}, Dropped: 4, DroppedSince: &since}))
 	if err != nil || !out.Disabled || len(c.events) != 0 {
 		t.Fatalf("outcome %+v, error %v, %d events", out, err, len(c.events))
 	}
@@ -182,12 +188,12 @@ func TestR_BAS_016_ABatchAboveMaxBatchIsRefusedAsAWhole(t *testing.T) {
 	for i := range evs {
 		evs[i] = oneEvent(now)
 	}
-	_, err := intake(c, true).Accept(context.Background(), recogn, iface.DownloadsRequest{Events: evs})
+	_, err := intake(c, true).Accept(context.Background(), recogn, numbered(iface.DownloadsRequest{Events: evs}))
 	e, ok := errs.As(err)
 	if !ok || e.Kind != errs.Invalid || len(e.Fields) != 1 || e.Fields[0].Pointer != "/events" || len(c.events) != 0 {
 		t.Fatalf("error %v, %d events", err, len(c.events))
 	}
-	if _, err := intake(c, true).Accept(context.Background(), recogn, iface.DownloadsRequest{Dropped: -1}); err == nil {
+	if _, err := intake(c, true).Accept(context.Background(), recogn, numbered(iface.DownloadsRequest{Dropped: -1})); err == nil {
 		t.Error("a negative count was accepted")
 	}
 }
@@ -198,11 +204,11 @@ func TestR_BAS_016_ABatchAboveMaxBatchIsRefusedAsAWhole(t *testing.T) {
 // Milliseconds, no database.
 func TestR_BAS_017_AReportFromOutsideItsNetworksSpeaksForNoCallersAddress(t *testing.T) {
 	bucket := now.Truncate(5 * time.Minute)
-	req := iface.DownloadsRequest{Events: []iface.DownloadEvent{oneEvent(now)}, Usage: iface.UsageReport{Stream: "0193a0c4-0000-4000-8000-000000000001", Sequence: 1, BucketSeconds: 300, Rows: []iface.UsageRow{
+	req := numbered(iface.DownloadsRequest{Events: []iface.DownloadEvent{oneEvent(now)}, Usage: iface.UsageReport{BucketSeconds: 300, Rows: []iface.UsageRow{
 		{BucketStart: bucket, Subject: "anonymous:203.0.113.7", Repository: "web/npm-all", Requests: 2},
 		{BucketStart: bucket, Subject: "anonymous:2001:db8:7::/64", Repository: "web/npm-all", Requests: 3},
 		{BucketStart: bucket, Subject: "user:u-1", Credential: "tok-1", Repository: "web/npm-all", Requests: 5},
-	}}}
+	}}})
 	for _, tc := range []struct {
 		name       string
 		fromEgress bool
@@ -264,10 +270,9 @@ func TestR_LIM_045_AUsageCountNoBucketCanHoldRefusesTheBatch(t *testing.T) {
 			UncachedBytes: math.MaxInt64,
 		}}}, "/usage/overflow/0/uncachedBytes"},
 	} {
-		tc.usage.Stream, tc.usage.Sequence = "0193a0c4-0000-4000-8000-000000000001", 1
 		sink := &deltas{}
 		in := NewIntake(IntakeOptions{MaxBatch: 3, MaxAge: time.Hour, Now: func() time.Time { return now }, Usage: UsageOptions{Sink: sink}})
-		_, err := in.Accept(context.Background(), recogn, iface.DownloadsRequest{Usage: tc.usage})
+		_, err := in.Accept(context.Background(), recogn, numbered(iface.DownloadsRequest{Usage: tc.usage}))
 		e, ok := errs.As(err)
 		if !ok || e.Kind != errs.Invalid || len(e.Fields) != 1 || e.Fields[0].Pointer != tc.pointer || e.Fields[0].Rule() != errs.FieldOutOfRange.String() || len(*sink) != 0 {
 			t.Fatalf("%s: error %v, %d rows stored", tc.pointer, err, len(*sink))
@@ -275,7 +280,7 @@ func TestR_LIM_045_AUsageCountNoBucketCanHoldRefusesTheBatch(t *testing.T) {
 	}
 	sink := &deltas{}
 	in := NewIntake(IntakeOptions{MaxBatch: 3, MaxAge: time.Hour, Now: func() time.Time { return now }, Usage: UsageOptions{Sink: sink}})
-	if _, err := in.Accept(context.Background(), recogn, iface.DownloadsRequest{Usage: iface.UsageReport{Stream: "0193a0c4-0000-4000-8000-000000000001", Sequence: 1, Rows: []iface.UsageRow{row(maxUsageRowCount, maxUsageRowBytes)}}}); err != nil || len(*sink) != 1 {
+	if _, err := in.Accept(context.Background(), recogn, numbered(iface.DownloadsRequest{Usage: iface.UsageReport{Rows: []iface.UsageRow{row(maxUsageRowCount, maxUsageRowBytes)}}})); err != nil || len(*sink) != 1 {
 		t.Fatalf("a row at the bounds: %v, %d rows", err, len(*sink))
 	}
 }
@@ -290,7 +295,7 @@ func TestR_BAS_016_AnEventThatBreaksItsContractIsDroppedAndCountedNotTheBatch(t 
 	bad[2].At = time.Time{}
 	good := oneEvent(now)
 	out, err := NewIntake(IntakeOptions{Audit: c, MaxBatch: 10, MaxAge: time.Hour, Record: true, Now: func() time.Time { return now }}).
-		Accept(context.Background(), recogn, iface.DownloadsRequest{Events: append(bad, good)})
+		Accept(context.Background(), recogn, numbered(iface.DownloadsRequest{Events: append(bad, good)}))
 	if err != nil || out.Recorded != 1 || out.Invalid != 3 {
 		t.Fatalf("outcome %+v, error %v", out, err)
 	}

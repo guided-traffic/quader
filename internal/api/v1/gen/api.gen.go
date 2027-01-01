@@ -17304,6 +17304,9 @@ type BastionDownloadsRequest struct {
 	DroppedSince *time.Time             `json:"droppedSince,omitempty"`
 	Events       []BastionDownloadEvent `json:"events"`
 
+	// Sequence The number of the batch in its stream, from 1.
+	Sequence *int64 `json:"sequence,omitempty"`
+
 	// Served One report of the downloads the replica served from its cache, counted per repository and content (R-BAS-140, Q-BAS-561), about once a minute; the main installation adds it to the download statistics of the items that hold the content. The times are the replica's clock and count only by their distance to sentAt. A report with rows or a loss carries an id, which the main installation takes once.
 	Served *struct {
 		Id *openapi_types.UUID `json:"id,omitempty"`
@@ -17360,6 +17363,9 @@ type BastionDownloadsRequest struct {
 		} `json:"throughput"`
 	} `json:"status"`
 
+	// Stream The start of the replica's process, present with sequence on a batch with an event without an id, a dropped count, usage rows or an overflow and on no other; the main installation takes each number of a stream once (Q-BAS-30161).
+	Stream *openapi_types.UUID `json:"stream,omitempty"`
+
 	// Usage What the Bastion counted per subject, credential and repository in buckets (R-LIM-045); at most 10,000 rows (Q-BAS-552).
 	Usage struct {
 		BucketSeconds int `json:"bucketSeconds"`
@@ -17390,12 +17396,6 @@ type BastionDownloadsRequest struct {
 			UpstreamRequests int64            `json:"upstreamRequests"`
 			WouldLimit       map[string]int64 `json:"wouldLimit"`
 		} `json:"rows"`
-
-		// Sequence The number of the report in its stream, from 1.
-		Sequence *int64 `json:"sequence,omitempty"`
-
-		// Stream The start of the replica's process, present with sequence on a report with rows or an overflow and on no other; the main installation takes each number of a stream once (Q-BAS-30161).
-		Stream *openapi_types.UUID `json:"stream,omitempty"`
 	} `json:"usage"`
 }
 

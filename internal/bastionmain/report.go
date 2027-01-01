@@ -98,7 +98,7 @@ type UsageOptions struct {
 	// RuleFigures are the most generous effective figures of rules of the registration's place, for the utilisation of the overview; false for a
 	// rule the registration's configuration does not hold.
 	RuleFigures func(bastionID string, rules []string) (limits.Figures, bool)
-	// Writer writes the replica's state and the numbers of the usage reports taken; nil takes every report.
+	// Writer writes the replica's state.
 	Writer meta.Runner
 }
 
@@ -188,40 +188,6 @@ func (in *Intake) acceptUsage(ctx context.Context, rec Recognition, u iface.Usag
 		})
 	}
 	return dropped
-}
-
-// takeUsage reports whether the usage of a batch is to be counted (R-LIM-045, Q-BAS-30161): its number is above the last one the intake
-// took of the replica's stream. A report taken before, whose answer was lost, is not. Now and then the streams silent for max_age go;
-// the rows of a report sent again after that are older than max_age themselves, and none is stored.
-func (in *Intake) takeUsage(ctx context.Context, rec Recognition, u iface.UsageReport, now time.Time) (bool, error) {
-	w := in.o.Usage.Writer
-	if u.Empty() || w == nil {
-		return true, nil
-	}
-	in.mu.Lock()
-	prune := now.Sub(in.usagePrunedAt) >= spooledPruneInterval
-	if prune {
-		in.usagePrunedAt = now
-	}
-	in.mu.Unlock()
-	fresh := false
-	err := w.InTx(ctx, func(tx meta.Tx) error {
-		ptx, ok := postgres.Unwrap(tx)
-		if !ok {
-			return errNotPostgres
-		}
-		qs := q.New(ptx)
-		n, err := qs.BastionUsageReportTake(ctx, q.BastionUsageReportTakeParams{BastionID: rec.BastionID, Stream: u.Stream, Sequence: u.Sequence})
-		if err != nil {
-			return err
-		}
-		fresh = n > 0
-		if prune {
-			_, err = qs.BastionUsageReportPrune(ctx, in.o.MaxAge.Seconds())
-		}
-		return err
-	})
-	return fresh, err
 }
 
 // eventsOf are the limit events of a row's map in a mode, by the figures' names ([iface.FigureNames]).

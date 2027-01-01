@@ -38,7 +38,7 @@ func TestR_BAS_016_DownloadEventsAreChargedToTheRegistrationByTheirCount(t *test
 		for range n {
 			req.Events = append(req.Events, oneEvent(now.Add(-time.Minute)))
 		}
-		return req
+		return numbered(req)
 	}
 	for i := range 2 {
 		if out, err := in.Accept(context.Background(), recogn, batch(1000)); err != nil || out.Recorded != 1000 {
@@ -62,7 +62,7 @@ func TestR_BAS_016_DownloadEventsAreChargedToTheRegistrationByTheirCount(t *test
 		t.Fatalf("another registration's budget: %v", err)
 	}
 	// A batch that reports only lost events costs the budget nothing.
-	if _, err := in.Accept(context.Background(), recogn, iface.DownloadsRequest{Dropped: 3}); err != nil {
+	if _, err := in.Accept(context.Background(), recogn, numbered(iface.DownloadsRequest{Dropped: 3})); err != nil {
 		t.Fatalf("a report of lost events: %v", err)
 	}
 }

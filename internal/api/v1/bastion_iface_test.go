@@ -492,7 +492,7 @@ func TestR_BAS_016_TheIntakeAnswers204AndRefusesAMalformedBody(t *testing.T) {
 		return w
 	}
 	ev := `{"at":"` + time.Now().UTC().Format(time.RFC3339) + `","clientAddress":"203.0.113.7","repository":"npm-all","path":"/api/npm/npm-all/x/-/x-1.0.0.tgz","sha256":"` + strings.Repeat("ab", 32) + `","replica":"bastion-0"}`
-	w := post(`{"events":[` + ev + `],"dropped":0}`)
+	w := post(`{"stream":"0b0e5a5e-6c1f-4f0e-9d55-0d7b1c2a3e4f","sequence":1,"events":[` + ev + `],"dropped":0}`)
 	if w.Code != http.StatusNoContent || w.Body.Len() != 0 || w.Header().Get(iface.HeaderInterface) != strconv.Itoa(iface.InterfaceVersion) || rec.count() != 1 {
 		t.Errorf("status %d body %q events %d", w.Code, w.Body, rec.count())
 	}

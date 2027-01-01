@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -48,6 +49,9 @@ type IntakeOptions struct {
 	// Spooled keeps the IDs of spooled events once (R-BAS-039, Q-BAS-546), so a spool line delivered again records nothing; nil
 	// keeps none and records every event.
 	Spooled SpooledIDs
+	// Batches keeps the number of the last batch taken per start of a replica (Q-BAS-30161), so a batch sent again after an answer that
+	// was lost counts nothing; nil keeps none and takes every batch.
+	Batches meta.Runner
 	// Served is the database the downloads a Bastion served from its cache move the items' statistics in (R-BAS-140); nil moves none.
 	Served meta.Runner
 	Now    func() time.Time
@@ -84,8 +88,8 @@ type Intake struct {
 
 	mu       sync.Mutex
 	prunedAt time.Time
-	// usagePrunedAt is when this replica last dropped the streams of usage reports that fell silent.
-	usagePrunedAt time.Time
+	// streamsPrunedAt is when this replica last dropped the numbers of replicas that fell silent.
+	streamsPrunedAt time.Time
 }
 
 // NewIntake returns the intake.
@@ -115,11 +119,11 @@ type Outcome struct {
 	// UsageDropped are the usage rows and overflow rows that broke a rule of R-LIM-045 (a subject, credential or repository that does
 	// not read, a time older than max_age) and were not stored.
 	UsageDropped int
-	// UsageRepeated is true for a usage report the intake took before (Q-BAS-30161): a resend after a lost answer. Nothing of it is
-	// stored again.
-	UsageRepeated bool
-	// Repeated events carry the ID of a spooled event the intake took before (Q-BAS-546): a spool line delivered again. They are not
-	// recorded, not counted for a link and not counted as dropped.
+	// BatchRepeated is true for a batch whose number the intake took before (Q-BAS-30161): a resend after a lost answer. Its events, its
+	// dropped count and its usage are not counted again.
+	BatchRepeated bool
+	// Repeated events were taken before: those of a repeated batch, and those with the ID of a spooled event the intake took (Q-BAS-546), a
+	// spool line delivered again. They are not recorded, not counted for a link and not counted as dropped.
 	Repeated int
 	// Served is what the batch's report of served downloads did (R-BAS-140).
 	Served ServedOutcome
@@ -132,9 +136,10 @@ type Outcome struct {
 // of receipt, one older than max_age or one that breaks the contract of the event is dropped and counted. A batch that reports lost
 // events, or loses events here, writes one bastion.downloads.dropped with the total, so the loss is in the audit trail itself. The
 // usage and the state are stored whether or not downloads are recorded, after every refusal was decided, so a batch sent again after
-// a refusal is never counted twice; one sent again after an answer that was lost is not either, by the number of its usage report. A
-// spooled event whose ID the intake took before is a repeat and changes nothing (Q-BAS-546); the
-// IDs are kept after the last step that can fail, so a batch refused or failed here is taken whole when it is sent again. A report of
+// a refusal is never counted twice; one sent again after an answer that was lost is not either, by its number (Q-BAS-30161). A spooled
+// event whose ID the intake took before is a repeat and changes nothing (Q-BAS-546). A batch has a number or events with IDs, never
+// both, and the one it has is kept by the last step that can fail, so a batch refused or failed here is taken whole when it is sent
+// again. A report of
 // served downloads (R-BAS-140) that breaks its contract refuses the batch (422); one with rows costs the budget one unit; it moves the
 // items' statistics after every refusal was decided, whatever audit.record_downloads says, and its ID makes a resend count nothing twice.
 func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.DownloadsRequest) (Outcome, error) {
@@ -148,6 +153,10 @@ func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.Downloa
 	if err := req.Status.Validate(); err != nil {
 		return Outcome{}, errs.E(errs.Invalid, errs.CodeValidation, "The batch's status breaks a rule of the interface.",
 			errs.WithFields(errs.InvalidValue("/status", errs.ReasonSyntax, err.Error())))
+	}
+	if err := req.ValidateNumber(); err != nil {
+		return Outcome{}, errs.E(errs.Invalid, errs.CodeValidation, "The batch's number breaks a rule of the interface.",
+			errs.WithFields(errs.InvalidValue("/sequence", errs.ReasonSyntax, err.Error())))
 	}
 	if err := validServed(req.Served); err != nil {
 		return Outcome{}, err
@@ -174,19 +183,24 @@ func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.Downloa
 			return Outcome{}, err
 		}
 	}
+	// From here on the batch is taken, and a request that ends leaves nothing of it out.
+	ctx, done := taking(ctx)
+	defer done()
 	events, repeated, err := in.once(ctx, req.Events, now)
 	if err != nil {
 		return Outcome{}, err
 	}
 	// The last step that can fail: a batch refused or failed before it is sent again with a number that still counts.
-	fresh, err := in.takeUsage(ctx, rec, req.Usage, now)
+	fresh, err := in.takeBatch(ctx, rec, req, now)
 	if err != nil {
 		return Outcome{}, err
 	}
-	out := Outcome{Repeated: repeated, UsageRepeated: !fresh, Served: served}
-	if fresh {
-		out.UsageDropped = in.acceptUsage(ctx, rec, req.Usage, now)
+	ctx, counted := taking(ctx)
+	defer counted()
+	if !fresh {
+		return Outcome{BatchRepeated: true, Repeated: len(req.Events), Disabled: !in.o.Record, Served: served}, nil
 	}
+	out := Outcome{Repeated: repeated, Served: served, UsageDropped: in.acceptUsage(ctx, rec, req.Usage, now)}
 	in.noteLinks(events, now)
 	if !in.o.Record {
 		out.Disabled = true
@@ -234,6 +248,76 @@ func (in *Intake) once(ctx context.Context, events []iface.DownloadEvent, now ti
 		out = append(out, e)
 	}
 	return out, len(events) - len(out), nil
+}
+
+// takeBatch reports whether a batch is to be counted (Q-BAS-30161): it has no number, or its number is above the last one the intake took
+// of the replica's stream. A batch taken before, whose answer was lost, is not. Where the database's answer to the commit is lost, the
+// stream's row tells whether the number is this batch's. Now and then the streams silent for max_age go. A batch sent again later is taken
+// as a new one: it stores nothing, since its events and rows are too old, and its loss and its expired events are told in one more
+// bastion.downloads.dropped.
+func (in *Intake) takeBatch(ctx context.Context, rec Recognition, req iface.DownloadsRequest, now time.Time) (bool, error) {
+	if req.Sequence == 0 || in.o.Batches == nil {
+		return true, nil
+	}
+	in.mu.Lock()
+	prune := now.Sub(in.streamsPrunedAt) >= spooledPruneInterval
+	if prune {
+		in.streamsPrunedAt = now
+	}
+	in.mu.Unlock()
+	var stored []string
+	err := in.o.Batches.InTx(ctx, func(tx meta.Tx) error {
+		ptx, ok := postgres.Unwrap(tx)
+		if !ok {
+			return errNotPostgres
+		}
+		qs := q.New(ptx)
+		var err error
+		stored, err = qs.BastionUsageReportTake(ctx, q.BastionUsageReportTakeParams{BastionID: rec.BastionID, Stream: req.Stream, Sequence: req.Sequence})
+		if err == nil && prune {
+			_, err = qs.BastionUsageReportPrune(ctx, in.o.MaxAge.Seconds())
+		}
+		return err
+	})
+	switch {
+	case err != nil && !errors.Is(err, postgres.ErrOutcomeUnknown):
+		return false, err
+	case len(stored) == 0:
+		return false, nil
+	case err != nil:
+		return true, in.storedBatch(ctx, rec, req, stored[0], err)
+	}
+	return true, nil
+}
+
+// storedBatch returns nil when the stream's row holds the number of req with the time at, the one this delivery stored, and lost, the error
+// of the commit without an answer, otherwise. The time tells it from another delivery of the same batch that stored the number meanwhile.
+func (in *Intake) storedBatch(ctx context.Context, rec Recognition, req iface.DownloadsRequest, at string, lost error) error {
+	ctx, done := taking(ctx)
+	defer done()
+	own := false
+	if err := in.o.Batches.InTx(ctx, func(tx meta.Tx) error {
+		ptx, ok := postgres.Unwrap(tx)
+		if !ok {
+			return errNotPostgres
+		}
+		rows, err := q.New(ptx).BastionUsageReportStored(ctx, q.BastionUsageReportStoredParams{
+			BastionID: rec.BastionID, Stream: req.Stream, Sequence: req.Sequence, StoredAt: at,
+		})
+		own = len(rows) == 1
+		return err
+	}); err != nil || !own {
+		return lost
+	}
+	return nil
+}
+
+// takeWithin bounds each step of the intake that stores or counts a batch once it is taken.
+const takeWithin = 15 * time.Second
+
+// taking is the context of such a step: the values of ctx and [takeWithin], not the end of the request.
+func taking(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), takeWithin)
 }
 
 // keepUntil is how long the ledger keeps a spooled event's ID: until the event is older than maxAge, when a delivery of it again is

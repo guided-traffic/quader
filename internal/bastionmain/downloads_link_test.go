@@ -25,7 +25,7 @@ func TestR_BAS_139_ADownloadThroughALinkCountsForItsPublisher(t *testing.T) {
 	for _, record := range []bool{false, true} {
 		c, uses := &capture{}, &linkUses{}
 		in := NewIntake(IntakeOptions{Audit: c, MaxBatch: 3, MaxAge: 24 * time.Hour, Record: record, Now: func() time.Time { return now }, Links: uses})
-		if _, err := in.Accept(context.Background(), recogn, iface.DownloadsRequest{Events: []iface.DownloadEvent{ev, old, oneEvent(now)}}); err != nil {
+		if _, err := in.Accept(context.Background(), recogn, numbered(iface.DownloadsRequest{Events: []iface.DownloadEvent{ev, old, oneEvent(now)}})); err != nil {
 			t.Fatal(err)
 		}
 		if len(uses.ids) != 1 || uses.ids[0] != id {

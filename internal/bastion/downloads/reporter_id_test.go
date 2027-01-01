@@ -2,6 +2,7 @@ package downloads_test
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/downloads"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
+	"github.com/guided-traffic/quader/internal/bastion/maintest"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -101,6 +103,136 @@ func TestR_BAS_039_ASpooledEventCarriesAnIDThatEveryDeliveryKeeps(t *testing.T) 
 		if !sent[id] {
 			t.Errorf("the spooled ID %s was not delivered", id)
 		}
+	}
+}
+
+// TestR_BAS_016_ABatchWithoutAnAnswerIsSentAgainAsItWas (Q-BAS-30161): a batch whose answer was lost goes first the next time, with its
+// number, its events, its dropped count and its usage, beside the new state, whatever was added meanwhile; its events count in the
+// buffer's bound. A stop before the next sending writes it as the spool's first line, without its usage, and the loss no batch reported
+// as the second with the next number; another replica sends both as they are. Recording turned off empties it. Bytes, milliseconds.
+func TestR_BAS_016_ABatchWithoutAnAnswerIsSentAgainAsItWas(t *testing.T) {
+	ctx := context.Background()
+	counted := func(req iface.DownloadsRequest) string {
+		t.Helper()
+		req.Status, req.Served = iface.ReplicaStatus{}, nil
+		b, err := iface.Marshal(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	// begin is a replica with room for 4 events that lost one, and whose first batch of two events, the loss and a usage row was taken
+	// without an answer.
+	begin := func() (e *env, lost *iface.DownloadsRequest) {
+		lost = &iface.DownloadsRequest{}
+		cuts := 0
+		e = newEnv(t, func(c *config.BastionAudit, o *downloads.ReporterOptions) {
+			c.BufferEvents, c.BatchSize = 4, 2
+			o.Usage = func() iface.UsageReport {
+				cuts++
+				return iface.UsageReport{BucketSeconds: 300, Rows: []iface.UsageRow{{Subject: "user:u1", Repository: "web/npm-all", Requests: int64(cuts)}}}
+			}
+			o.Status = stateOnly
+		})
+		e.snd.lose = func(n int, req iface.DownloadsRequest) error {
+			if n == 1 {
+				*lost = req
+				return errors.New("the connection was cut")
+			}
+			return nil
+		}
+		e.r.SetEnabled(true)
+		for i := range 5 {
+			e.r.Add(ev(i))
+		}
+		downloads.Flush(ctx, e.r)
+		if lost.Sequence != 1 || len(lost.Events) != 2 || lost.Dropped != 1 || lost.Usage.Empty() {
+			t.Fatalf("the first batch %+v", lost)
+		}
+		return e, lost
+	}
+
+	e, lost := begin()
+	if n := maintest.Value(e.m.AuditBuffer); n != 4 {
+		t.Errorf("the buffer's gauge says %v events, want the 2 of the waiting batch and 2", n)
+	}
+	e.r.Add(ev(5)) // no room beside the waiting batch
+	downloads.Flush(ctx, e.r)
+	all := e.snd.all()
+	if len(all) != 2 || counted(all[0]) != counted(*lost) || all[0].Status.Replica != "replica-a" {
+		t.Fatalf("%d batches, the first %s, want %s", len(all), counted(all[0]), counted(*lost))
+	}
+	if b := all[1]; b.Stream != lost.Stream || b.Sequence != 2 || len(b.Events) != 2 || b.Events[0].Path != ev(2).Path || b.Dropped != 1 {
+		t.Fatalf("the batch after it %+v", b)
+	}
+
+	e, lost = begin()
+	e.r.Add(ev(5))
+	e.reachable.Store(false)
+	if err := e.r.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	raw, reqs := spoolLines(t, e)
+	first := *lost
+	first.Usage = iface.UsageReport{}
+	if len(reqs) != 4 || counted(reqs[0]) != counted(first) {
+		t.Fatalf("%d lines, the first %s, want %s", len(reqs), raw[0], counted(first))
+	}
+	if l := reqs[1]; l.Stream != lost.Stream || l.Sequence != 2 || l.Dropped != 1 || len(l.Events) != 0 || len(reqs[2].Events) != 2 || reqs[2].Stream != "" || reqs[3].Served == nil {
+		t.Fatalf("the lines after it: %v", raw[1:])
+	}
+	other := newEnv(t, func(_ *config.BastionAudit, o *downloads.ReporterOptions) { o.Spool = e.spool })
+	if err := other.r.Adopt(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for i, got := range other.snd.all() {
+		if counted(got) != counted(reqs[i]) {
+			t.Errorf("line %d was delivered as %s", i+1, counted(got))
+		}
+	}
+
+	e, _ = begin()
+	e.r.SetEnabled(false)
+	if n := maintest.Value(e.m.AuditBuffer); n != 0 {
+		t.Errorf("recording turned off leaves %v events", n)
+	}
+	downloads.Flush(ctx, e.r)
+	if b := e.snd.all()[0]; b.Sequence != 1 || len(b.Events) != 0 || b.Dropped != 0 || b.Usage.Rows[0].Requests != 1 {
+		t.Errorf("recording turned off: the waiting batch became %+v", b)
+	}
+
+	// Turned off while a batch is on its way.
+	for _, answer := range []error{nil, &mainclient.AnswerError{Status: 422}} {
+		e := newEnv(t, nil)
+		e.r.SetEnabled(true)
+		e.snd.lose = func(int, iface.DownloadsRequest) error { e.r.SetEnabled(false); return answer }
+		e.r.Add(ev(1))
+		downloads.Flush(ctx, e.r)
+		if n := maintest.Value(e.m.AuditDropped); n != 0 || e.snd.tries() != 1 {
+			t.Errorf("answer %v: %d sendings, %v events lost", answer, e.snd.tries(), n)
+		}
+	}
+}
+
+// TestR_BAS_039_ARefusedLossIsReportedByTheNextFlush: a batch that only reports a loss and is refused for good leaves the loss to the next
+// flush; one flush sends it once.
+func TestR_BAS_039_ARefusedLossIsReportedByTheNextFlush(t *testing.T) {
+	e := newEnv(t, nil)
+	e.r.SetEnabled(true)
+	e.r.Add(ev(1))
+	e.snd.fail = func(n int) error {
+		if n < 3 {
+			return &mainclient.AnswerError{Status: 400}
+		}
+		return nil
+	}
+	downloads.Flush(t.Context(), e.r)
+	if n := e.snd.tries(); n != 2 {
+		t.Fatalf("one flush tried %d times, want the event's batch and the loss", n)
+	}
+	downloads.Flush(t.Context(), e.r)
+	if all := e.snd.all(); len(all) != 1 || all[0].Dropped != 1 || all[0].Sequence != 3 {
+		t.Fatalf("the next flush sent %+v", all)
 	}
 }
 

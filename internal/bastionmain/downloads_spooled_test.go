@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // memLedger is [SpooledIDs] in memory, as the table keeps it.
@@ -50,21 +51,27 @@ const (
 )
 
 // TestR_BAS_016_ASpooledEventIsRecordedOnceHoweverOftenItArrives (Q-BAS-546): a batch delivered twice records its spooled events once;
-// an ID twice in one batch counts once; an event without an ID is recorded every time; a repeat is not counted as dropped and not for
-// a link; the ID is kept until the event is older than max_age.
+// an ID twice in one batch counts once; a repeat is not counted as dropped and not for a link; the ID is kept until the event is older
+// than max_age. A batch that mixes such events with others is refused: each event is taken once by its ID or by its batch's number.
 func TestR_BAS_016_ASpooledEventIsRecordedOnceHoweverOftenItArrives(t *testing.T) {
 	at := now.Add(-time.Hour)
 	c, ledger := &capture{}, &memLedger{}
 	in := NewIntake(IntakeOptions{Audit: c, MaxBatch: 3, MaxAge: 24 * time.Hour, Record: true, Now: func() time.Time { return now }, Spooled: ledger})
-	batch := iface.DownloadsRequest{Events: []iface.DownloadEvent{spooledEvent(idA, at), spooledEvent(idA, at), oneEvent(at)}}
-	for i, want := range []Outcome{{Recorded: 2, Repeated: 1}, {Recorded: 1, Repeated: 2}} {
+	batch := iface.DownloadsRequest{Events: []iface.DownloadEvent{spooledEvent(idA, at), spooledEvent(idA, at), spooledEvent(idB, at)}}
+	for i, want := range []Outcome{{Recorded: 2, Repeated: 1}, {Repeated: 3}} {
 		out, err := in.Accept(context.Background(), recogn, batch)
 		if err != nil || out != want {
 			t.Fatalf("delivery %d: %+v %v, want %+v", i+1, out, err, want)
 		}
 	}
-	if n := len(c.named(audit.EventArtifactDownloaded)); n != 3 {
-		t.Fatalf("%d events recorded, want the spooled one once and the one without an ID twice", n)
+	if n := len(c.named(audit.EventArtifactDownloaded)); n != 2 {
+		t.Fatalf("%d events recorded, want each once", n)
+	}
+	mixed := iface.DownloadsRequest{Events: []iface.DownloadEvent{spooledEvent(idA, at), oneEvent(at)}}
+	for _, req := range []iface.DownloadsRequest{mixed, numbered(mixed)} {
+		if _, err := in.Accept(context.Background(), recogn, req); errs.KindOf(err) != errs.Invalid {
+			t.Fatalf("a batch of both kinds: %v", err)
+		}
 	}
 	if n := len(c.named(audit.EventBastionDownloadsDropped)); n != 0 {
 		t.Fatalf("a repeat was counted as lost (%d events)", n)

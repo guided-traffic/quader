@@ -183,7 +183,7 @@ const bastionUsageReportPrune = `-- name: BastionUsageReportPrune :execrows
 DELETE FROM bastion_usage_report WHERE reported_at < now() - make_interval(secs => $1::float8)
 `
 
-// Drop the streams without a report for older_than_secs seconds (bastions.downloads.max_age, 00382).
+// Drop the streams without a batch for older_than_secs seconds (bastions.downloads.max_age, 00382).
 func (q *Queries) BastionUsageReportPrune(ctx context.Context, olderThanSecs float64) (int64, error) {
 	result, err := q.db.Exec(ctx, bastionUsageReportPrune, olderThanSecs)
 	if err != nil {
@@ -192,12 +192,55 @@ func (q *Queries) BastionUsageReportPrune(ctx context.Context, olderThanSecs flo
 	return result.RowsAffected(), nil
 }
 
-const bastionUsageReportTake = `-- name: BastionUsageReportTake :execrows
+const bastionUsageReportStored = `-- name: BastionUsageReportStored :many
+SELECT r.sequence
+  FROM bastion_usage_report r
+ WHERE r.bastion_id = $1::text::uuid AND r.stream = $2::text::uuid
+   AND r.sequence = $3::bigint AND r.reported_at = $4::text::timestamptz
+   FOR SHARE
+`
+
+type BastionUsageReportStoredParams struct {
+	BastionID string
+	Stream    string
+	Sequence  int64
+	StoredAt  string
+}
+
+// The stream's row when it is the one BastionUsageReportTake wrote with this number at this time: what a transaction whose commit got no
+// answer stored (Q-BAS-30161). The lock waits for that commit while it is under way.
+func (q *Queries) BastionUsageReportStored(ctx context.Context, arg BastionUsageReportStoredParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, bastionUsageReportStored,
+		arg.BastionID,
+		arg.Stream,
+		arg.Sequence,
+		arg.StoredAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var sequence int64
+		if err := rows.Scan(&sequence); err != nil {
+			return nil, err
+		}
+		items = append(items, sequence)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bastionUsageReportTake = `-- name: BastionUsageReportTake :many
 INSERT INTO bastion_usage_report AS r (bastion_id, stream, sequence, reported_at)
 VALUES ($1::text::uuid, $2::text::uuid, $3::bigint, now())
 ON CONFLICT (bastion_id, stream) DO UPDATE
    SET sequence = EXCLUDED.sequence, reported_at = EXCLUDED.reported_at
  WHERE r.sequence < EXCLUDED.sequence
+RETURNING r.reported_at::text AS stored_at
 `
 
 type BastionUsageReportTakeParams struct {
@@ -206,12 +249,25 @@ type BastionUsageReportTakeParams struct {
 	Sequence  int64
 }
 
-// Take the part sequence of the stream of a registration's replica (R-LIM-045, 00382): one row when its number is above the last one
-// taken, none when the part was taken before. Of two deliveries at the same moment the second waits for the first and finds its number.
-func (q *Queries) BastionUsageReportTake(ctx context.Context, arg BastionUsageReportTakeParams) (int64, error) {
-	result, err := q.db.Exec(ctx, bastionUsageReportTake, arg.BastionID, arg.Stream, arg.Sequence)
+// Take the batch sequence of the stream of a registration's replica (R-BAS-016, 00382): one row, the time stored with it, when its number
+// is above the last one taken, none when the batch was taken before. Of two deliveries at the same moment the second waits for the first
+// and finds its number.
+func (q *Queries) BastionUsageReportTake(ctx context.Context, arg BastionUsageReportTakeParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, bastionUsageReportTake, arg.BastionID, arg.Stream, arg.Sequence)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var stored_at string
+		if err := rows.Scan(&stored_at); err != nil {
+			return nil, err
+		}
+		items = append(items, stored_at)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

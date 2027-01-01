@@ -25948,22 +25948,22 @@ export interface components {
             rules?: string[];
         };
         BastionDownloadsRequest: {
+            /**
+             * Format: uuid
+             * @description The start of the replica's process, present with sequence on a batch with an event without an id, a dropped count, usage rows or an overflow and on no other; the main installation takes each number of a stream once (Q-BAS-30161).
+             */
+            stream?: string;
+            /**
+             * Format: int64
+             * @description The number of the batch in its stream, from 1.
+             */
+            sequence?: number;
             events: components["schemas"]["BastionDownloadEvent"][];
             dropped: number;
             /** Format: date-time */
             droppedSince?: string;
             /** @description What the Bastion counted per subject, credential and repository in buckets (R-LIM-045); at most 10,000 rows (Q-BAS-552). */
             usage: {
-                /**
-                 * Format: uuid
-                 * @description The start of the replica's process, present with sequence on a report with rows or an overflow and on no other; the main installation takes each number of a stream once (Q-BAS-30161).
-                 */
-                stream?: string;
-                /**
-                 * Format: int64
-                 * @description The number of the report in its stream, from 1.
-                 */
-                sequence?: number;
                 bucketSeconds: number;
                 rows: {
                     /** Format: date-time */

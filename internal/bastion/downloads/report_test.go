@@ -63,21 +63,21 @@ func TestR_LIM_045_EveryFlushSendsTheUsageAndTheStateAlsoWithoutDownloads(t *tes
 			t.Fatalf("batch %d %+v: %v", i, b, err)
 		}
 	}
-	if lost.Usage.Stream == "" || !reflect.DeepEqual(all[0].Usage, lost.Usage) {
-		t.Fatalf("sent again as %+v, want it unchanged: %+v", all[0].Usage, lost.Usage)
+	if lost.Stream == "" || all[0].Stream != lost.Stream || all[0].Sequence != lost.Sequence || !reflect.DeepEqual(all[0].Usage, lost.Usage) {
+		t.Fatalf("sent again as %+v, want it unchanged: %+v", all[0], lost)
 	}
-	if u := all[1].Usage; u.Stream != lost.Usage.Stream || u.Sequence != lost.Usage.Sequence+1 || u.Rows[0].Requests != 2 {
-		t.Fatalf("the next cut %+v", u)
+	if b := all[1]; b.Stream != lost.Stream || b.Sequence != lost.Sequence+1 || b.Usage.Rows[0].Requests != 2 {
+		t.Fatalf("the next cut %+v", b)
 	}
-	if u := all[2].Usage; !u.Empty() || u.Stream != "" {
-		t.Fatalf("a flush without usage sent %+v", u)
+	if b := all[2]; !b.Usage.Empty() || b.Stream != "" {
+		t.Fatalf("a flush without usage sent %+v", b)
 	}
 	other := newEnv(t, func(_ *config.BastionAudit, o *downloads.ReporterOptions) {
 		o.Usage = func() iface.UsageReport { return iface.UsageReport{Rows: usageRows(1)} }
 	})
 	downloads.Flush(t.Context(), other.r)
-	if u := other.snd.all()[0].Usage; u.Stream == lost.Usage.Stream || u.Sequence != 1 {
-		t.Fatalf("another start of the process took the stream %q, number %d", u.Stream, u.Sequence)
+	if b := other.snd.all()[0]; b.Stream == lost.Stream || b.Sequence != 1 {
+		t.Fatalf("another start of the process took the stream %q, number %d", b.Stream, b.Sequence)
 	}
 }
 
@@ -138,7 +138,7 @@ func TestR_LIM_045_AFlushSendsItsUsageInBatchesOfAtMostMaxUsageRows(t *testing.T
 		}
 		downloads.Flush(t.Context(), e.r)
 		for i, b := range e.snd.all() {
-			p := part{len(b.Usage.Rows), b.Usage.Sequence}
+			p := part{len(b.Usage.Rows), b.Sequence}
 			switch {
 			case i < first:
 				parts = append(parts, p)

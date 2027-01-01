@@ -1897,8 +1897,8 @@ five minutes, at most 100,000 between two flushes and the rest folded into an ov
 counts the subjects it folded (Q-LIM-308; past 100,000 remembered keys a fold of a new key counts as a subject); a request whose repository
 the Bastion does not know (the registry root's `/v2/` and token routes) makes no row. Every flush sends the usage since the last one and the
 replica's state, also without an event, the usage in batches of at most 10,000 rows since interface version 19 ([bastion.md](bastion.md)
-Q-BAS-552); a report the main installation did not answer is sent again with its number, and stored once, since interface version 36
-([bastion.md](bastion.md#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once) Q-BAS-30161;
+Q-BAS-552); a batch the main installation did not answer is sent again with its number, and its usage stored once
+([bastion.md](bastion.md#q-bas-30161--a-batch-of-a-bastions-report-is-numbered-and-the-main-installation-takes-each-number-once) Q-BAS-30161;
 Q-BAS-474, which also says of each figure of the state whose it is). The tests:
 `TestR_LIM_045_TheUsageReportIsBoundedAndFoldsTheRestIntoAnOverflowRow`
 (`internal/bastion/usage`), `TestR_LIM_045_EveryFlushSendsTheUsageAndTheStateAlsoWithoutDownloads`,

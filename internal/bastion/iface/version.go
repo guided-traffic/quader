@@ -156,4 +156,7 @@ package iface
 //
 // Version 41 (R-BAS-019, R-BAS-093, Q-BAS-115890): the configuration's member tokenAsPassword ([Configuration.TokenAsPassword]), whether the
 // main installation accepts a token as a password. Where it does not, the Bastion refuses every password by its form.
-const InterfaceVersion = 41
+//
+// Version 42 (R-BAS-016, Q-BAS-30161): the number of a report is the batch's and covers its events ([DownloadsRequest.Stream],
+// [DownloadsRequest.Sequence]), its dropped count and its usage, so a batch whose answer was lost is counted once.
+const InterfaceVersion = 42

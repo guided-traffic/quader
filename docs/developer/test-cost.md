@@ -14232,3 +14232,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, area `bastioniface` | `TestR_BAS_010_AContactFromOutsideTheNetworksTakesNothingOfAReplicaInside`, one environment | 0.3 s | 260 rows, 256 of them by one statement | `integration` 0.3 s |
 
 With 25 formats the same: a contact knows no format.
+
+## 928. What a Bastion's numbered batches add (SRF-BASEVENTID-1, 2027-01-01)
+
+Measured on the development machines (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/downloads`, `internal/bastion/iface` | `TestR_BAS_016_ABatchWithoutAnAnswerIsSentAgainAsItWas`, `TestR_BAS_039_ARefusedLossIsReportedByTheNextFlush`, `TestR_BAS_016_ABatchThatCountsSomethingHasANumber` | under 0.1 s | six events of 300 bytes | none measurable |
+| Integration, area `bastioniface` | `TestR_BAS_016_ABatchSentAgainIsCountedOnce`, `TestR_BAS_016_ABatchWhoseNumberIsStoredIsCountedWhole`, one environment each | 0.5 s | four events, four usage rows | `integration` 0.5 s |
+
+With 25 formats the same: a batch knows no format.
