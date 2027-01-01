@@ -14144,3 +14144,13 @@ Measured on the development machine (`darwin/arm64`), one stop each [V]; the gai
 | `make integration-down` | 12.1 s | 2.3 s | about 10 s less in each job that stops the stack |
 
 No test is added. With 25 formats the same: a stack has one object store.
+
+## 920. What two runs of one shard apart add (SRF-ITSHARDSHARE-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) beside other builds [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestTwoRunsOfOneShardOnTwoInstancesShareNoFile`: seven dry runs of `make` on one package | 1.6 s | none | nothing beside the package's parallel tests |
+
+With 25 formats the same: the dry runs name one package.

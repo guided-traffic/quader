@@ -5,6 +5,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -214,5 +216,39 @@ func TestTheIntegrationRunTakesTheBinariesItsBuildLinked(t *testing.T) {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("testenv.QuaderBinary no longer builds as make integration-bin does: quaderbinary.go lacks %s", want)
 		}
+	}
+}
+
+// Two runs of one shard in one checkout, each on an instance of its own, write no file both name but the binaries, which one build at a
+// time links (Q-ARCH-1219): instance 1, and so CI, has the plain names, every other its number behind them, and the report reads the
+// file its run wrote. `make -n` on one package, without a package list: under a second, no stack.
+func TestTwoRunsOfOneShardOnTwoInstancesShareNoFile(t *testing.T) {
+	t.Parallel()
+	file := regexp.MustCompile(`\.out/[\w./-]+`)
+	files := func(target, shard, instance string) []string {
+		out := makeDryRun(t, target, "SHARD="+shard, "INSTANCE="+instance, "INTEGRATION_PKGS=./test/integration/smoke/", "INTEGRATION_ALL=./test/integration/smoke/")
+		var names []string
+		for _, f := range file.FindAllString(out, -1) {
+			if !strings.HasPrefix(f, ".out/integration-bin") && f != ".out/coverage" && !slices.Contains(names, f) {
+				names = append(names, f)
+			}
+		}
+		slices.Sort(names)
+		return names
+	}
+	for _, tc := range []struct{ shard, instance, suffix string }{{"a", "1", "-a"}, {"a", "2", "-a-i2"}, {"", "9", "-i9"}} {
+		report := ".out/test-integration" + tc.suffix + ".json"
+		want := []string{".out/coverage/integration" + tc.suffix + ".out", ".out/coverage/pods-integration" + tc.suffix, report}
+		if got := files("test-integration", tc.shard, tc.instance); !slices.Equal(got, want) {
+			t.Errorf("shard %q on instance %s writes %q, want %q", tc.shard, tc.instance, got, want)
+		}
+		if got := files("integration-report", tc.shard, tc.instance); !slices.Equal(got, []string{report}) {
+			t.Errorf("the report of shard %q on instance %s reads %q, want %q", tc.shard, tc.instance, got, report)
+		}
+	}
+	build := makeDryRun(t, "integration-bin", "INTEGRATION_PKGS=./test/integration/smoke/")
+	lock, link := strings.Index(build, "lockf -s 8"), strings.Index(build, "go test -c ")
+	if !strings.Contains(build, "8>>.out/integration-bin.lock") || !strings.Contains(build, "flock 8") || lock < 0 || link < lock {
+		t.Errorf("make integration-bin links the binaries without the checkout's lock:\n%s", build)
 	}
 }

@@ -811,6 +811,10 @@ INTEGRATION_TIMEOUT ?= 30m
 # a binary's 174 MB and most of its link time; a panic's trace reads the function table, which stays.
 INTEGRATION_BUILD := -tags integration -covermode=atomic -coverpkg=./... -ldflags='-s -w'
 
+# What the names of a run's log and coverage carry behind them: the shard, and the instance when it is not 1, so that two runs of one
+# shard in one checkout, which locked.sh gives an instance each, write no file both name.
+INTEGRATION_RUN = $(if $(SHARD),-$(SHARD))$(if $(filter-out 1,$(INSTANCE)),-i$(INSTANCE))
+
 ifeq ($(SHARD),)
 INTEGRATION_PKGS = ./test/integration/...
 else ifneq ($(filter $(SHARD),$(INTEGRATION_SHARD_NAMES)),)
@@ -830,38 +834,42 @@ integration-shards: ## Print which shard of the integration job runs which packa
 # The test binaries of the run (SHARD as for test-integration) into .out/integration-bin, and beside them the quader binary the tests
 # that run it take (testenv.QuaderBinary, built as the release builds it): one compile without coverage and one link for the whole
 # run, in parallel with the test binaries' build, where nine areas linked a copy of their own inside a test or their TestMain.
-# test-integration runs it first; the job integration runs it while the stack starts.
+# test-integration runs it first; the job integration runs it while the stack starts. One build at a time in a checkout, by a lock on
+# .out/integration-bin.lock that is taken as test/integration/locked.sh takes an instance's: two runs share the binaries, and the second
+# finds them up to date.
 .PHONY: integration-bin
 integration-bin: ## Build the integration test binaries of SHARD and the quader binary the tests run into .out/integration-bin (test-integration runs it first)
 	@test -n "$(strip $(INTEGRATION_PKGS))" || { echo "shard $(SHARD) has no packages: test/integration/shards.sh placed none"; exit 1; }
 	@mkdir -p .out/integration-bin
-	@CGO_ENABLED=0 go build -o .out/integration-bin/quader ./cmd/quader & quader=$$!; \
+	@exec 8>>.out/integration-bin.lock; \
+	  if command -v flock >/dev/null; then flock 8; elif command -v lockf >/dev/null; then lockf -s 8; fi; \
+	  CGO_ENABLED=0 go build -o .out/integration-bin/quader ./cmd/quader & quader=$$!; \
 	  go test -c -o .out/integration-bin/ $(INTEGRATION_BUILD) $(INTEGRATION_PKGS) >/dev/null; status=$$?; \
 	  wait $$quader && exit $$status
 	$(if $(filter ./test/integration/... %/tfprovider,$(INTEGRATION_PKGS)),@$(MAKE) --no-print-directory terraform)
 
-# The coverage profile of a run is integration[-<shard>].out, so the profiles of the shards merge into one report; covermerge leaves
-# one line per block in it. Each test binary writes its coverage data in Go's binary form and no text profile, into a directory of its
-# own below pods-integration[-<shard>] (test/coverage/exec.sh -pods), and covermerge -pods turns them into the profile's blocks once;
-# go test's own profile holds the packages without tests. -p 1 runs one package at a time; the binaries are linked in parallel first
-# (integration-bin).
+# The coverage profile of a run is integration[-<shard>][-i<instance>].out, so the profiles of the shards merge into one report;
+# covermerge leaves one line per block in it. Each test binary writes its coverage data in Go's binary form and no text profile, into a
+# directory of its own below pods-integration[-<shard>][-i<instance>] (test/coverage/exec.sh -pods), and covermerge -pods turns them into
+# the profile's blocks once; go test's own profile holds the packages without tests. -p 1 runs one package at a time; the binaries are
+# linked in parallel first (integration-bin).
 .PHONY: test-integration
-test-integration: integration-bin ## Integration tests against the running stack (make integration-up; INSTANCE=<n> another instance, without its lock: locked.sh make test-integration takes a free one), SHARD=a|b|c|d for one quarter; .out/test-integration[-<shard>].json and .out/coverage/integration[-<shard>].out
+test-integration: integration-bin ## Integration tests against the running stack (make integration-up; INSTANCE=<n> another instance, without its lock: locked.sh make test-integration takes a free one), SHARD=a|b|c|d for one quarter; .out/test-integration[-<shard>][-i<n>].json and .out/coverage/integration[-<shard>][-i<n>].out
 	@test -f $(INTEGRATION_ENV) || { echo "$(INTEGRATION_ENV) is missing: run 'make integration-up INSTANCE=$(INSTANCE)' first"; exit 1; }
 	@mkdir -p .out $(COVERAGE_DIR)
 	@set -o pipefail; set -a; . $(INTEGRATION_ENV); set +a; \
-	  profile=$(COVERAGE_DIR)/integration$(if $(SHARD),-$(SHARD)).out; \
-	  pods=$(CURDIR)/$(COVERAGE_DIR)/pods-integration$(if $(SHARD),-$(SHARD)); rm -rf $$pods; mkdir -p $$pods; \
+	  profile=$(COVERAGE_DIR)/integration$(INTEGRATION_RUN).out; \
+	  pods=$(CURDIR)/$(COVERAGE_DIR)/pods-integration$(INTEGRATION_RUN); rm -rf $$pods; mkdir -p $$pods; \
 	  go test -count=1 -p 1 -o .out/integration-bin/ $(INTEGRATION_BUILD) -timeout $(INTEGRATION_TIMEOUT) \
 	    -exec "$(CURDIR)/test/coverage/exec.sh -pods $$pods" -coverprofile=$$profile -json $(INTEGRATION_PKGS) \
-	    | tee .out/test-integration$(if $(SHARD),-$(SHARD)).json | $(TESTLOG); \
+	    | tee .out/test-integration$(INTEGRATION_RUN).json | $(TESTLOG); \
 	  status=$$?; if [ -s $$profile ]; then $(COVERMERGE) -o $$profile -pods $$pods $$profile || exit 1; fi; rm -rf $$pods; exit $$status
 
 # What a run left red or unfinished (test/integration/report.sh): its failed packages and tests, the package it was in when it was
 # stopped, the packages it never started. The job integration runs it after the tests also when its limit stopped them.
 .PHONY: integration-report
-integration-report: ## Name the packages of the last test-integration [SHARD] that failed, were stopped or never started, from .out/test-integration[-<shard>].json
-	@test/integration/report.sh .out/test-integration$(if $(SHARD),-$(SHARD)).json $(if $(SHARD),$(INTEGRATION_PKGS),$(INTEGRATION_ALL))
+integration-report: ## Name the packages of the last test-integration [SHARD, INSTANCE] that failed, were stopped or never started, from .out/test-integration[-<shard>][-i<n>].json
+	@test/integration/report.sh .out/test-integration$(INTEGRATION_RUN).json $(if $(SHARD),$(INTEGRATION_PKGS),$(INTEGRATION_ALL))
 
 # The acceptance tests of the Terraform provider with OpenTofu instead of Terraform (R-TFP-001): the area tfprovider runs in the
 # integration job with the pinned Terraform, and the nightly runs it once more with the pinned OpenTofu.
