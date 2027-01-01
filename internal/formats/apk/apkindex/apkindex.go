@@ -118,7 +118,7 @@ func Open(doc []byte, lim untrusted.Limits) (*Frame, error) {
 		} else if err := walkMember(tr, h, nil); err != nil {
 			return nil, err
 		}
-		if err := padding(b); err != nil {
+		if err := apkfile.Padding(b, apkfile.InvalidIndex); err != nil {
 			return nil, err
 		}
 		if d := m.Digests(); !signature {
@@ -167,7 +167,7 @@ func (x *Frame) Decode(b *apkfile.Budget) (*Index, error) {
 }
 
 func readSignature(tr *untrusted.GuardedTar, h *tar.Header, typ, key string) (apkfile.Signature, error) {
-	if h.Typeflag != tar.TypeReg {
+	if tr.Type() != tar.TypeReg {
 		return apkfile.Signature{}, apkfile.InvalidIndex("a signature is not a regular file")
 	}
 	if h.Size > apkfile.MaxSignatureBytes {
@@ -196,7 +196,7 @@ func walkMember(tr *untrusted.GuardedTar, h *tar.Header, read func(name string, 
 		switch {
 		case h.Name != "DESCRIPTION" && h.Name != "APKINDEX":
 			return apkfile.InvalidIndex(fmt.Sprintf("the index member holds %q", short(h.Name)))
-		case h.Typeflag != tar.TypeReg:
+		case tr.Type() != tar.TypeReg:
 			return apkfile.InvalidIndex(h.Name + " is not a regular file")
 		case seen[h.Name]:
 			return apkfile.InvalidIndex("the index member holds " + h.Name + " twice")
@@ -647,29 +647,7 @@ func (b *bounded) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// padding reads what stands after a member's tar to the member's end, where the gzip reader checks its trailer: nothing but zeros.
-func padding(body io.Reader) error {
-	zeros, err := untrusted.OnlyZeros(body)
-	switch {
-	case err != nil:
-		return refusal(err, "a member is not valid gzip")
-	case !zeros:
-		return apkfile.InvalidIndex("a member holds data after the end of its tar")
-	}
-	return nil
-}
-
-// refusal keeps a crossed bound and the failure of the source, and turns a broken archive or gzip stream into a refusal, as it does what the
-// guard over the header blocks refused, with the guard's own sentence.
+// refusal is [apkfile.Unreadable] of an index.
 func refusal(err error, detail string) error {
-	if untrusted.IsTooLarge(err) {
-		return err
-	}
-	if e, ok := errs.As(err); ok && e.Code == untrusted.CodeRefused {
-		return apkfile.InvalidIndex(e.Detail)
-	}
-	if apkfile.Broken(err) {
-		return apkfile.InvalidIndex(detail)
-	}
-	return err
+	return apkfile.Unreadable(err, detail, apkfile.InvalidIndex)
 }

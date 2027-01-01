@@ -219,8 +219,8 @@ func TestR_APK_007_RefusedIndexes(t *testing.T) {
 }
 
 // TestR_APK_007_EveryMemberIsHeldToTheTarRules: the tar of a signature member and of the index member is held to the rules of the shared
-// tar reader: one extension header of a kind before an entry, and nothing but zeros after the archive's end, of which any number is read
-// (Q-APK-4662). Unit tier, archives of a few KB.
+// tar reader: one extension header of a kind before an entry, nothing but zeros after the archive's end, of which any number is read, and a
+// regular file of the type 0 alone (Q-APK-4662, Q-ARCH-48930). Unit tier, archives of a few KB.
 func TestR_APK_007_EveryMemberIsHeldToTheTarRules(t *testing.T) {
 	entry := func(name, body string, close bool) []byte {
 		var b bytes.Buffer
@@ -240,15 +240,20 @@ func TestR_APK_007_EveryMemberIsHeldToTheTarRules(t *testing.T) {
 		_ = zw.Close()
 		return b.Bytes()
 	}
-	// A GNU long name is an extension header Go's writer makes no two of.
-	long := entry("././@LongLink", "APKINDEX\x00", false)
-	long[156] = tar.TypeGNULongName
-	var sum int64
-	copy(long[148:156], "        ")
-	for _, c := range long[:512] {
-		sum += int64(c)
+	// typed is an archive whose first header has a type Go's writer does not write so.
+	typed := func(typ byte, archive []byte) []byte {
+		out := slices.Clone(archive)
+		out[156] = typ
+		var sum int64
+		copy(out[148:156], "        ")
+		for _, c := range out[:512] {
+			sum += int64(c)
+		}
+		copy(out[148:156], fmt.Sprintf("%06o\x00 ", sum))
+		return out
 	}
-	copy(long[148:156], fmt.Sprintf("%06o\x00 ", sum))
+	// A GNU long name is an extension header Go's writer makes no two of.
+	long := typed(tar.TypeGNULongName, entry("././@LongLink", "APKINDEX\x00", false))
 
 	sig, index := entry(".SIGN.RSA256.k.rsa.pub", "s", false), entry("APKINDEX", "", true)
 	zeros, data := make([]byte, 4<<10), []byte("data")
@@ -261,6 +266,8 @@ func TestR_APK_007_EveryMemberIsHeldToTheTarRules(t *testing.T) {
 		{"two long names", `entry "APKINDEX" has two GNU long names`, member(long, long, index)},
 		{"two long names before a signature", "has two GNU long names", slices.Concat(member(long, long, sig), member(index))},
 		{"data after the index", "a member holds data after the end of its tar", member(index, zeros, data)},
+		{"an index of the old type of a file", "APKINDEX is not a regular file", member(typed(0, index))},
+		{"a signature of the old type of a file", "a signature is not a regular file", slices.Concat(member(typed(0, sig)), member(index))},
 		{"data after a signature", "a member holds data after the end of its tar", slices.Concat(member(sig, zeros, data), member(index))},
 	} {
 		_, err := read(c.file)

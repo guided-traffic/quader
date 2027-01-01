@@ -23252,10 +23252,12 @@ deadline. **Applied in the spec:** R-ARCH-024, R-ARCH-032, [usage-and-limits.md]
 
 Status: **Decided by the development agent on 2026-12-28** (package GAP-92b) — selected from the options below; it stands until the owner
 objects. Built: `recordsFlaw`, `global` and `Type` of [tar_headers.go](../../internal/formats/untrusted/tar_headers.go), `readControl` and
-`readSignature` of [apkfile.go](../../internal/formats/apk/apkfile/apkfile.go), `ReadTar` of
+`readSignature` of [apkfile.go](../../internal/formats/apk/apkfile/apkfile.go), `walkMember` and `readSignature` of
+[apkindex.go](../../internal/formats/apk/apkindex/apkindex.go), `ReadTar` of
 [pkgfile.go](../../internal/formats/cran/pkgfile/pkgfile.go). Tests (unit, milliseconds):
 `TestR_ARCH_028_ARecordThatReadersCutDifferentlyIsRefused`, `TestR_ARCH_028_ARecordThatChangesNothingReadIsAdmitted`,
-`TestR_APK_003_AMemberHoldsEntriesOfTheTypes0To7`, two rows of `TestR_CRAN_004_Refusals`.
+`TestR_APK_003_AMemberHoldsEntriesOfTheTypes0To7`, two rows of `TestR_APK_007_EveryMemberIsHeldToTheTarRules`, two of
+`TestR_CRAN_004_Refusals`.
 
 Context: readers of tar archives do not all cut the records of a PAX header in the same way or apply them in the same way. Quader refuses
 the forms in which they differ, so that the names, links and sizes it read are the ones an unpacker writes.
@@ -23272,7 +23274,7 @@ the forms in which they differ, so that the names, links and sizes it read are t
 | Format | Rule of its own | Real packages |
 |---|---|---|
 | CRAN | No extension header is admitted, as in the outer tar of a gem | 0 of 354 hold one |
-| Alpine | The signature and control members of a package hold entries of the types `0` to `7` only | both packages of the test data |
+| Alpine | The signature and control members of a package hold entries of the types `0` to `7` only; the members of an index `APKINDEX.tar.gz` regular files of the type `0` only | both packages of the test data and the index `apk index` wrote for the golden test hold the type `0`; no public package that was read holds the old type |
 
 *What the rule goes by*
 

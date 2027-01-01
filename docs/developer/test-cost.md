@@ -13475,3 +13475,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `postgres` | `TestR_APK_009_ADirectorysStateCountsItsLivePackages`, on a clone of its own | with the step's test beside it 2.9 s, the clones included | two rows of a few bytes | `integration` under 2 s |
 
 With 25 formats the same: the rows are Alpine's.
+
+## 857. What the two rules of Alpine's tar readers add (SRF-APKDRAIN-1, SRF-APKTYPEBYTE-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk/apkfile`, `apkindex` | `TestR_APK_003_OnlyZerosFollowAMembersTar`; two more rows of `TestR_APK_007_EveryMemberIsHeldToTheTarRules` | under 0.1 s | archives of a few KiB, in memory | none measurable |
+
+With 25 formats the same: the readers are Alpine's.

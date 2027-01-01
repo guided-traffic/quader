@@ -186,7 +186,7 @@ func readSignature(tr *untrusted.GuardedTar, h *tar.Header, b *bounded) (Signatu
 		}
 		return Signature{}, Invalid("a signature member holds more than one entry")
 	}
-	if err := drain(b); err != nil {
+	if err := Padding(b, Invalid); err != nil {
 		return Signature{}, err
 	}
 	b.m.Digests()
@@ -236,7 +236,7 @@ func readControl(tr *untrusted.GuardedTar, h *tar.Header, b *bounded, lim untrus
 		return nil, Invalid("the control member holds no .PKGINFO")
 	}
 	info.scripts = scripts
-	return info, drain(b)
+	return info, Padding(b, Invalid)
 }
 
 func readPkgInfo(tr *untrusted.GuardedTar, h *tar.Header, lim untrusted.Limits) (*pkgInfo, error) {
@@ -297,10 +297,15 @@ func dataDigest(m *Members) ([]byte, error) {
 	return m.Digests().SHA256, nil
 }
 
-// drain reads the member to its end, where the gzip reader checks its trailer.
-func drain(b *bounded) error {
-	if _, err := io.Copy(io.Discard, b); err != nil {
-		return tarError(err, "a member is not valid gzip")
+// Padding reads what stands after the tar of a package's or an index's member to the member's end, where the gzip reader checks its
+// trailer: nothing but zeros (formats/alpine.md Q-APK-4662). invalid makes the refusal, Invalid or InvalidIndex.
+func Padding(member io.Reader, invalid func(detail string) *errs.Error) error {
+	zeros, err := untrusted.OnlyZeros(member)
+	switch {
+	case err != nil:
+		return Unreadable(err, "a member is not valid gzip", invalid)
+	case !zeros:
+		return invalid("a member holds data after the end of its tar")
 	}
 	return nil
 }
@@ -331,17 +336,20 @@ func (b *bounded) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// tarError keeps a crossed bound and the failure of the source, and turns a broken archive or gzip stream into 422, as it does what the guard
-// over the header blocks refused, with the guard's own sentence.
-func tarError(err error, detail string) error {
+// tarError is [Unreadable] of a package.
+func tarError(err error, detail string) error { return Unreadable(err, detail, Invalid) }
+
+// Unreadable keeps a crossed bound and the failure of the source, and turns a broken archive or gzip stream into invalid's refusal with the
+// detail, as it does what the guard over the header blocks refused, with the guard's own sentence.
+func Unreadable(err error, detail string, invalid func(detail string) *errs.Error) error {
 	if untrusted.IsTooLarge(err) {
 		return err
 	}
 	if e, ok := errs.As(err); ok && e.Code == untrusted.CodeRefused {
-		return Invalid(e.Detail)
+		return invalid(e.Detail)
 	}
 	if Broken(err) {
-		return Invalid(detail)
+		return invalid(detail)
 	}
 	return err
 }

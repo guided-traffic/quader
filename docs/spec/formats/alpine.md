@@ -200,9 +200,11 @@ A v2 `.apk` is read through the format's bounded reader (`untrusted`, R-ARCH-028
   reads none larger [V-doc]), then the control member, then the data member. A member boundary is where a gzip member ends; a file
   whose signature members follow its control member, or that has no control member, is refused (`apk_package_invalid`). So is a signature
   or control member with a PAX global header, a sparse entry, an entry with two extension headers of a kind or an extension header without
-  its entry ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)), and one with an entry of
+  its entry ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)), one with an entry of
   another type than `0` to `7`, the old type of a file (a zero byte) among them
-  ([Q-ARCH-48930](../architecture.md#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike)).
+  ([Q-ARCH-48930](../architecture.md#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike)), and one
+  with bytes other than zeros after the end of its tar
+  ([Q-APK-4662](#q-apk-4662--the-reader-of-apkindextargz-holds-the-rules-of-the-shared-tar-reader)).
 - **The control member** is a tar of at most the descriptor's limits (1,000 entries, 64 MiB uncompressed, 100:1), holding `.PKGINFO` of
   at most 1 MiB and the install scripts, whose text is kept to be shown and never run (R-APK-11560).
 - **The data member** is held to `datahash` as a whole and not unpacked. Of its tar only the first header's name is looked at, so that a
@@ -226,7 +228,7 @@ Acceptance criteria:
 
 - Unit (`internal/formats/apk/apkfile`, about 1 s with the fuzz corpus): Alpine's `libjpeg-9f-r0.apk` (1,268 bytes, committed) reads
   `C:Q13VUldBUyZjwWS1gQKnAhPvkOhZg=`, its `datahash` checked, its signature member named; a package with a changed data byte, with its
-  signature after the control member, with a 65 KiB signature, a control tar of 1,001 entries or an entry of another type than `0` to `7` is refused; a control name in the data
+  signature after the control member, with a 65 KiB signature, a control tar of 1,001 entries, an entry of another type than `0` to `7` or a byte other than zero after the end of a member's tar is refused; a control name in the data
   member changes no fact of the package; a fuzz target over the reader.
 
 ### R-APK-004 · What is read of a v3 package
@@ -350,8 +352,8 @@ route; the description is always `<project>/<repository> <path>`, never the repo
   signature over SHA-256 of the index member's bytes, the tar cut after the entry's data as `abuild-sign` cuts it; during a key rotation
   one such member per signing key, the active key's first (R-APK-012).
 - **Read** (an upstream's index, and Quader's own for a merge) with the rules of the shared tar reader, stated in Q-APK-4662: an entry with
-  two extension headers of a kind, a sparse one, or anything but zeros after the end of a member's tar refuses the index. An empty line ends
-  an entry, so one that does not read costs only itself (Q-APK-8170).
+  two extension headers of a kind, a sparse one, one that is no regular file of the type `0`, or anything but zeros after the end of a
+  member's tar refuses the index. An empty line ends an entry, so one that does not read costs only itself (Q-APK-8170).
 
 Acceptance criteria:
 
@@ -2668,19 +2670,19 @@ takes 12.7 MB of it.
 ### Q-APK-4662 · The reader of `APKINDEX.tar.gz` holds the rules of the shared tar reader
 
 Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-APK-1, SRF-APKTAR-1) — selected from the options below; it stands
-until the owner objects. **Built:** `Open`, `Decode` and `padding` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go).
-R-APK-007, R-APK-015.
+until the owner objects. **Built:** `Open` and `Decode` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go), `Padding` of
+[apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go). R-APK-003, R-APK-007, R-APK-015.
 
 Context: an index is gzip members of small tars, which the shared `TarReader` does not read. Its reader walked them with `archive/tar` itself and
 did not say which rules of R-ARCH-028 it holds. Two were missing.
 
 | Rule | Held by |
 |---|---|
-| Entries: `DESCRIPTION` and `APKINDEX`, or one signature; regular files, neither twice, no other name, so no path and no link | `walkMember`, `readSignature`, before |
+| Entries: `DESCRIPTION` and `APKINDEX`, or one signature; regular files of the type `0` ([Q-ARCH-48930](../architecture.md#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike)), neither twice, no other name, so no path and no link | `walkMember`, `readSignature`, before |
 | Sizes (Q-APK-16630) | `Open`, before |
 | No bytes and no member after the index member | `Open`, before |
 | One extension header of a kind before an entry, no global header, no sparse entry ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)) | `GuardedTar`, new |
-| After the end of a member's tar only zeros ([Q-ARCH-1395](../architecture.md#q-arch-1395--the-zeros-after-a-tars-end-are-held-to-the-ratio-of-an-entry-and-compared-a-chunk-at-a-time)) | `padding`, new |
+| After the end of a member's tar only zeros ([Q-ARCH-1395](../architecture.md#q-arch-1395--the-zeros-after-a-tars-end-are-held-to-the-ratio-of-an-entry-and-compared-a-chunk-at-a-time)) | `Padding`, new |
 
 | Option | For | Against |
 |---|---|---|
@@ -2689,7 +2691,8 @@ did not say which rules of R-ARCH-028 it holds. Two were missing.
 | (c) The shared `TarReader` reads each member | One reader | It takes one gzip stream and one archive, not a signature's tar without its end |
 
 **Choice:** (a). Alpine v3.25 `main` and `community` (28,645 entries), which end in zeros, and the index `apk index` wrote for the golden test
-are read as before.
+are read as before. The signature and the control part of a package are held to the same rule: of 45 public packages read on 2026-12-31
+(Alpine's `main` and `community`, Wolfi) each has zeros there or nothing [V].
 
 ### Q-APK-4663 · The names in a v2 package's data member are not checked
 

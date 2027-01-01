@@ -256,6 +256,34 @@ func TestR_APK_003_AMemberHoldsEntriesOfTheTypes0To7(t *testing.T) {
 	}
 }
 
+// TestR_APK_003_OnlyZerosFollowAMembersTar: the zeros that end or pad a signature's or the control member's tar are read over, any other byte
+// after its end refuses the package (Q-APK-4662).
+func TestR_APK_003_OnlyZerosFollowAMembersTar(t *testing.T) {
+	plain := split(t, build(t, sigs(1), info(""), nil))
+	sig, control, data := gunzip(t, plain[0]), gunzip(t, plain[1]), plain[2]
+	zeros, other := make([]byte, 1<<10), []byte{1}
+	for _, c := range []struct {
+		name         string
+		sig, control []byte
+		refused      bool
+	}{
+		{"zeros after both", zip(sig, zeros), zip(control, zeros, zeros), false},
+		{"a byte after the control member's tar", plain[0], zip(control, zeros, other), true},
+		{"a byte after a signature's tar", zip(sig, zeros, other), plain[1], true},
+	} {
+		_, err := Read(bytes.NewReader(slices.Concat(c.sig, c.control, data)), limits)
+		if !c.refused {
+			if err != nil {
+				t.Errorf("%s: %v, want it read", c.name, err)
+			}
+			continue
+		}
+		if e, _ := errs.As(err); e == nil || e.Code != errs.CodeAPKPackageInvalid || !strings.Contains(e.Detail, "a member holds data after the end of its tar") {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+}
+
 // TestR_APK_003_NoFactComesFromTheDataMember: a .PKGINFO and a script among the data member's files change nothing of what is read.
 func TestR_APK_003_NoFactComesFromTheDataMember(t *testing.T) {
 	data := member(t, []entry{{"etc/a.conf", "a"}, {".PKGINFO", "pkgname = b\npkgdesc = data\n"}, {".post-install", "#!/bin/sh\n"}}, true)
