@@ -149,7 +149,7 @@ func (e *env) put(repo, path, body, mediaType string) [32]byte {
 	}
 	defer sp.Close()
 	if _, err := e.r.App.Items().Commit(ctx, items.CommitSpec{
-		Repo: rp, Path: repository.Cleaned{Path: path}, Spooled: sp, MediaType: mediaType, Origin: items.OriginFill, UpstreamURL: "https://seed.invalid/", MayOverwrite: true, Payload: oci.SeededItem{},
+		Repo: rp, Path: repository.Cleaned{Path: path}, Spooled: sp, MediaType: mediaType, Origin: items.OriginFill, Upstream: items.UpstreamAddress{URL: "https://seed.invalid/"}, MayOverwrite: true, Payload: oci.SeededItem{},
 		Actor: audit.Actor{Kind: "system", Name: "push"},
 	}); err != nil {
 		e.t.Fatalf("commit %s: %v", path, err)

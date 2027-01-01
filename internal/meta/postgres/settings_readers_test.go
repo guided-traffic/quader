@@ -97,7 +97,6 @@ var settingsReaders = map[string][]reading{
 	"QuotaWatchRepositories": {{job, "quota-watch"}},
 	"SignatureFetchRemote":   {{job, "signature-fetch"}},
 	"SignatureUpstreamKeys":  {{job, "signature-verify"}, {afterLock, "Store.KeysInForce"}},
-	"SigningAttestItem":      {{job, "signing"}},
 	"VulnImageDiscover":      {{job, "vuln-image-scan"}},
 	"VulnImageDue":           {{job, "vuln-image-scan"}},
 	"VulnImageDueCount":      {{job, "vuln-image-scan"}},

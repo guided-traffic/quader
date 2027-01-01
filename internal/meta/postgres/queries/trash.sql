@@ -65,10 +65,10 @@ DELETE FROM cleanup_marks m
 -- The replaced content of an overwrite as an entry of its own (Q-STOR-746): a trashed copy of the live file before its content is
 -- replaced in place, with its blob and description; it belongs to no version, and the live row keeps its id, links and statistics.
 INSERT INTO items (repo_id, path, parent_path, name_fold, kind, blob_sha256, size, media_type,
-                   declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url, generated,
+                   declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url, upstream_public, generated,
                    created_at, created_by, modified_at, modified_by, trashed_at, trashed_by, trash_operation)
 SELECT i.repo_id, i.path, i.parent_path, i.name_fold, i.kind, i.blob_sha256, i.size, i.media_type,
-       i.declared_sha256, i.declared_sha512, i.declared_sha1, i.declared_md5, i.upstream_url, i.generated,
+       i.declared_sha256, i.declared_sha512, i.declared_sha1, i.declared_md5, i.upstream_url, i.upstream_public, i.generated,
        i.created_at, i.created_by, i.modified_at, i.modified_by,
        now(), NULLIF(sqlc.arg(actor)::text, '')::uuid, sqlc.arg(operation)::text::uuid
   FROM items i

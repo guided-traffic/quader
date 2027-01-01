@@ -11,13 +11,13 @@ import (
 
 const proxyArtifactInsert = `-- name: ProxyArtifactInsert :execrows
 INSERT INTO remote_cache_entries
-       (repo_id, path, variant, kind, item_id, blob_sha256, upstream_url, upstream_etag, upstream_last_modified,
+       (repo_id, path, variant, kind, item_id, blob_sha256, upstream_url, upstream_public, upstream_etag, upstream_last_modified,
         fetched_at, validated_at, expires_at, upstream_gone_at, last_used_at)
 VALUES ($1::bigint, $2::text, $3::text, 'artifact',
-        $4::bigint, $5::bytea, $6::text,
-        NULLIF($7::text, ''),
-        CASE WHEN $8::bigint = 0 THEN NULL
-             ELSE timestamptz 'epoch' + $8::bigint * interval '1 microsecond' END,
+        $4::bigint, $5::bytea, $6::text, $7::boolean,
+        NULLIF($8::text, ''),
+        CASE WHEN $9::bigint = 0 THEN NULL
+             ELSE timestamptz 'epoch' + $9::bigint * interval '1 microsecond' END,
         clock_timestamp(), clock_timestamp(), NULL, NULL, clock_timestamp())
 ON CONFLICT (repo_id, path, variant) DO NOTHING
 `
@@ -29,6 +29,7 @@ type ProxyArtifactInsertParams struct {
 	ItemID         int64
 	BlobSha256     []byte
 	UpstreamUrl    string
+	UpstreamPublic bool
 	UpstreamEtag   string
 	LastModifiedUs int64
 }
@@ -44,6 +45,7 @@ func (q *Queries) ProxyArtifactInsert(ctx context.Context, arg ProxyArtifactInse
 		arg.ItemID,
 		arg.BlobSha256,
 		arg.UpstreamUrl,
+		arg.UpstreamPublic,
 		arg.UpstreamEtag,
 		arg.LastModifiedUs,
 	)
@@ -791,29 +793,29 @@ func (q *Queries) ProxyMetadataRenew(ctx context.Context, arg ProxyMetadataRenew
 
 const proxyMetadataUpsert = `-- name: ProxyMetadataUpsert :many
 INSERT INTO remote_cache_entries
-       (repo_id, path, variant, kind, blob_sha256, upstream_url, upstream_etag, media_type, upstream_last_modified,
+       (repo_id, path, variant, kind, blob_sha256, upstream_url, upstream_public, upstream_etag, media_type, upstream_last_modified,
         fetched_at, validated_at, expires_at, voided_at, upstream_gone_at, last_used_at)
 VALUES ($1::bigint, $2::text, $3::text, 'metadata',
-        $4::bytea, $5::text, NULLIF($6::text, ''),
-        NULLIF($7::text, ''),
-        CASE WHEN $8::bigint = 0 THEN NULL
-             ELSE timestamptz 'epoch' + $8::bigint * interval '1 microsecond' END,
-        timestamptz 'epoch' + $9::bigint * interval '1 microsecond',
+        $4::bytea, $5::text, $6::boolean, NULLIF($7::text, ''),
+        NULLIF($8::text, ''),
+        CASE WHEN $9::bigint = 0 THEN NULL
+             ELSE timestamptz 'epoch' + $9::bigint * interval '1 microsecond' END,
+        timestamptz 'epoch' + $10::bigint * interval '1 microsecond',
         clock_timestamp(),
-        clock_timestamp() + $10::bigint * interval '1 second',
+        clock_timestamp() + $11::bigint * interval '1 second',
         (SELECT max(i.created_at) FROM remote_cache_invalidations i
           WHERE i.repo_id = $1::bigint AND i.scope IN ('metadata', 'all')
             AND (i.prefix = '' OR starts_with($2::text COLLATE "C" || '/', i.prefix || '/'))),
         NULL,
-        timestamptz 'epoch' + $9::bigint * interval '1 microsecond')
+        timestamptz 'epoch' + $10::bigint * interval '1 microsecond')
 ON CONFLICT (repo_id, path, variant) DO UPDATE
-   SET blob_sha256 = EXCLUDED.blob_sha256, upstream_url = EXCLUDED.upstream_url,
+   SET blob_sha256 = EXCLUDED.blob_sha256, upstream_url = EXCLUDED.upstream_url, upstream_public = EXCLUDED.upstream_public,
        upstream_etag = EXCLUDED.upstream_etag, media_type = EXCLUDED.media_type,
        upstream_last_modified = EXCLUDED.upstream_last_modified,
        fetched_at = EXCLUDED.fetched_at, validated_at = EXCLUDED.validated_at, expires_at = EXCLUDED.expires_at,
        voided_at = GREATEST(remote_cache_entries.voided_at, EXCLUDED.voided_at), upstream_gone_at = NULL
  WHERE remote_cache_entries.kind = 'metadata'
-   AND ($11::boolean OR remote_cache_entries.fetched_at <= EXCLUDED.fetched_at)
+   AND ($12::boolean OR remote_cache_entries.fetched_at <= EXCLUDED.fetched_at)
 RETURNING (extract(epoch FROM validated_at) * 1000000)::bigint AS validated_us,
           (extract(epoch FROM expires_at) * 1000000)::bigint AS expires_us
 `
@@ -824,6 +826,7 @@ type ProxyMetadataUpsertParams struct {
 	Variant        string
 	BlobSha256     []byte
 	UpstreamUrl    string
+	UpstreamPublic bool
 	UpstreamEtag   string
 	MediaType      string
 	LastModifiedUs int64
@@ -853,6 +856,7 @@ func (q *Queries) ProxyMetadataUpsert(ctx context.Context, arg ProxyMetadataUpse
 		arg.Variant,
 		arg.BlobSha256,
 		arg.UpstreamUrl,
+		arg.UpstreamPublic,
 		arg.UpstreamEtag,
 		arg.MediaType,
 		arg.LastModifiedUs,

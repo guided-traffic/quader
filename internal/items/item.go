@@ -43,7 +43,9 @@ type Item struct {
 	ContentStatus                                             string
 	// UpstreamURL is where the content of a remote repository's item came from;
 	// "" for an item that was uploaded.
-	UpstreamURL                      string
+	UpstreamURL string
+	// UpstreamPublic says that every reader of the file may be told UpstreamURL ([UpstreamAddress.Public]).
+	UpstreamPublic                   bool
 	CreatedAt, ModifiedAt, UpdatedAt time.Time
 	// CreatedBy and ModifiedBy are "<kind>:<name>" of the principal, "" when the
 	// row has none (a break-glass administrator, an erased principal).
@@ -89,7 +91,7 @@ func itemFrom(repoKey qname.Repo, key servefacts.Key, r q.GetLiveItemRow) Item {
 	it := Item{
 		ID: r.ID, RepoID: r.RepoID, Repository: repoKey, Path: r.Path, Kind: r.Kind,
 		DeclaredSHA256: r.DeclaredSha256, DeclaredSHA512: r.DeclaredSha512, DeclaredSHA1: r.DeclaredSha1, DeclaredMD5: r.DeclaredMd5,
-		Explicit: r.ExplicitFolder, Generated: r.Generated, UpstreamURL: r.UpstreamUrl.String,
+		Explicit: r.ExplicitFolder, Generated: r.Generated, UpstreamURL: r.UpstreamUrl.String, UpstreamPublic: r.UpstreamPublic,
 		CreatedAt: r.CreatedAt.Time.UTC(), ModifiedAt: r.ModifiedAt.Time.UTC(), UpdatedAt: r.UpdatedAt.Time.UTC(),
 		CreatedBy: r.CreatedByName, ModifiedBy: r.ModifiedByName, VersionID: r.VersionID,
 	}

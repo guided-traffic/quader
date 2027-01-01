@@ -46,11 +46,18 @@ func (f *fetcher) linkShared(ctx context.Context) (res flightResult, linked bool
 	}
 	// The address the fetch would have asked: the item names where its content is served upstream under the requested path, never the
 	// other path, which a reader of this one may not know of.
-	upstream := f.wouldAsk(ctx)
+	var upstream items.UpstreamAddress
+	if asked := f.wouldAsk(ctx); asked != nil {
+		upstream.URL = observability.ScrubURL(asked)
+		// No request is sent, so the client only says how one would be; without it the address is not public.
+		if cl, err := e.o.Clients.For(ctx, rq.Remote.Repo, rq.Remote.Settings); err == nil {
+			upstream = f.openAddress(upstream.URL, asked, cl)
+		}
+	}
 	var changed [32]byte
 	_, err = e.o.Items.CommitLinked(ctx, items.CommitSpec{
 		Repo: rq.Remote.Repo, Path: repository.Cleaned{Path: rq.Path}, MediaType: it.MediaType,
-		Origin: items.OriginFill, UpstreamURL: upstream, MayOverwrite: true, Verified: expectedOf(rq.Expected), // storedMatches held it
+		Origin: items.OriginFill, Upstream: upstream, MayOverwrite: true, Verified: expectedOf(rq.Expected), // storedMatches held it
 		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
 		Extra: f.entryWriter(entryFacts{sha256: d.SHA256, size: d.Size, upstream: upstream, linkedFrom: src}, &changed),
 	}, d)
@@ -90,15 +97,15 @@ func (e *Engine) linkOrRefuse(ctx context.Context, rq Request, w http.ResponseWr
 	return e.serveStored(ctx, rq, w, CacheStatus{Hit: true, Stored: true, Detail: detailShared})
 }
 
-// wouldAsk is the upstream address of the request's own path, without user info and query; "" when the adapter cannot name it.
-func (f *fetcher) wouldAsk(ctx context.Context) string {
+// wouldAsk is the upstream address of the request's own path; nil when the adapter cannot name it.
+func (f *fetcher) wouldAsk(ctx context.Context) *url.URL {
 	base, err := url.Parse(f.rq.Remote.Settings.URL)
 	if err != nil {
-		return ""
+		return nil
 	}
 	req, err := f.rq.Adapter.UpstreamRequest(ctx, UpstreamBase{URL: base}, f.rq.Path, f.rq.Variant)
-	if err != nil || req == nil || req.URL == nil {
-		return ""
+	if err != nil || req == nil {
+		return nil
 	}
-	return observability.ScrubURL(req.URL)
+	return req.URL
 }

@@ -47,6 +47,15 @@ func (c *Client) BearerSecret() (string, bool) {
 // CredentialHost reports whether the repository's credential may go to u: the hop policy's answer for the first hop.
 func (c *Client) CredentialHost(u *url.URL) bool { return c.policy != nil && c.policy.Allows(u) }
 
+// SendsCredential reports whether the client asks as the repository and not as anyone: with an account, a custom header, a client
+// certificate or a key of remote.sources. What it fetches may be what only that account reads (remote-curation.md Q-CUR-93310). Every
+// custom header counts: an upstream may grant access by any of them, and the hop policy treats them as the credential.
+func (c *Client) SendsCredential() bool {
+	s := c.settings
+	return s.AuthMode == repository.AuthBasic || s.AuthMode == repository.AuthBearer || len(s.Headers) > 0 || s.ClientCertificate != nil ||
+		c.src.sshSigner != nil || c.src.s3 != nil || c.src.gcs != nil
+}
+
 // ExchangeHeaderTimeout is the longest an exchange waits for response headers when its context does not end it first: the
 // largest bound a format sets (npm.audit.timeout, 300 s).
 const ExchangeHeaderTimeout = 5 * time.Minute
@@ -112,15 +121,15 @@ func (c *Client) Allowed(u *url.URL) error {
 
 // allowedHost is the host rule of [Client.Allowed]: the upstream's host or an extraHosts entry.
 func (c *Client) allowedHost(u *url.URL) error {
-	if reachable(c.origin, c.settings.ExtraHosts, u) {
+	if Reachable(c.origin, c.settings.ExtraHosts, u) {
 		return nil
 	}
 	return errs.E(errs.UpstreamFailed, errs.CodeForeignHostDenied,
 		"The upstream document points to the host "+strings.ToLower(u.Hostname())+", which is neither the upstream of the repository "+c.key+" nor one of its extraHosts.", refusedTarget(u))
 }
 
-// reachable is the host rule itself: u is on the origin's host, or on one an entry of extra matches.
-func reachable(origin *url.URL, extra []repository.ExtraHost, u *url.URL) bool {
+// Reachable is the host rule itself: u is on the origin's host, or on one an entry of extra matches.
+func Reachable(origin *url.URL, extra []repository.ExtraHost, u *url.URL) bool {
 	return sameHost(origin, u) || extraHostOf(extra, u) != nil
 }
 

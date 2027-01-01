@@ -3,6 +3,7 @@ package proxy
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -109,7 +111,15 @@ func TestR_REPO_025_AnArtifactWhoseContentTheRepositoryHoldsUnderAnotherPathIsLi
 		t.Fatal(err)
 	}
 	t.Cleanup(cl.Close)
-	rem := Remote{Repo: repository.Repository{ID: "7", Name: qname.Repo{Project: "it", Key: "r"}, Class: repository.Remote}, Settings: s, id: 7}
+	token := observability.Secret("token")
+	withAccount := s
+	withAccount.AuthMode = repository.AuthBearer
+	signedIn, err := clients.Ephemeral("r", withAccount, &token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(signedIn.Close)
+	rem := Remote{Repo: repository.Repository{ID: "7", Name: qname.Repo{Project: "it", Key: "r"}, Class: repository.Remote, Format: "presets"}, Settings: s, id: 7}
 
 	const (
 		src  = "library/app/_blobs/sha256:shared"
@@ -126,15 +136,17 @@ func TestR_REPO_025_AnArtifactWhoseContentTheRepositoryHoldsUnderAnotherPathIsLi
 		item   items.Item
 		expect []byte
 		link   bool
+		cl     *upstream.Client
 	}{
-		{"a source that serves the expected digest is linked", src, held, sum[:], true},
-		{"no source is fetched", "", held, sum[:], false},
-		{"a source of another content is fetched", src, held, other[:], false},
-		{"a source whose object is missing is fetched", src, func() items.Item { it := held; it.ContentStatus = "missing"; return it }(), sum[:], false},
-		{"a request that expects no digest is fetched", src, held, nil, false},
+		{"a source that serves the expected digest is linked", src, held, sum[:], true, cl},
+		{"and where the remote has an account by now", src, held, sum[:], true, signedIn},
+		{"no source is fetched", "", held, sum[:], false, cl},
+		{"a source of another content is fetched", src, held, other[:], false, cl},
+		{"a source whose object is missing is fetched", src, func() items.Item { it := held; it.ContentStatus = "missing"; return it }(), sum[:], false, cl},
+		{"a request that expects no digest is fetched", src, held, nil, false, cl},
 	}
 	st := &sharedItems{held: src}
-	e, err := newEngine(Options{Runner: nothingStored{}, Items: st, Caches: reg, Clients: staticClients{cl}, Config: cfg}, false)
+	e, err := newEngine(Options{Runner: nothingStored{}, Items: st, Caches: reg, Clients: staticClients{cl}, Config: cfg, Catalog: presetsAt(srv.URL + "/")}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,6 +155,7 @@ func TestR_REPO_025_AnArtifactWhoseContentTheRepositoryHoldsUnderAnotherPathIsLi
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			st.item, st.links, st.linked = c.item, nil, nil
+			e.o.Clients = staticClients{c.cl}
 			before := gets.Load()
 			rq := Request{Remote: rem, Path: want, Kind: Artifact, Adapter: sharingAdapter{source: c.source}, Expected: Digests{SHA256: c.expect}}
 			res := e.fetchDirect(context.Background(), rq, &reqState{role: roleLeader})
@@ -160,9 +173,10 @@ func TestR_REPO_025_AnArtifactWhoseContentTheRepositoryHoldsUnderAnotherPathIsLi
 			if spec.Path.Path != want || spec.Origin != items.OriginFill || !spec.MayOverwrite || st.linked[0].SHA256 != sum || st.linked[0].Size != int64(len(body)) {
 				t.Errorf("the link committed %+v with %+v", spec, st.linked[0])
 			}
-			// The item names the address its own path is served at upstream, never the other path.
-			if spec.UpstreamURL != srv.URL+"/"+want {
-				t.Errorf("UpstreamURL %q, want the requested path's own address", spec.UpstreamURL)
+			// The item names the address its own path is served at upstream, never the other path, and every reader may be told it where
+			// the upstream is a preset and a request would go without an account (Q-CUR-93310).
+			if want := (items.UpstreamAddress{URL: srv.URL + "/" + want, Public: c.cl == cl}); spec.Upstream != want {
+				t.Errorf("the address %+v, want the requested path's own, %+v", spec.Upstream, want)
 			}
 		})
 	}
@@ -190,6 +204,13 @@ func (s *linkingItems) Live(ctx context.Context, ref items.RepoRef, path string)
 	return s.sharedItems.Live(ctx, ref, path)
 }
 
+// noClients gives no client, as for a repository whose secret cannot be read: the link needs none.
+type noClients struct{}
+
+func (noClients) For(context.Context, repository.Repository, repository.RemoteSettings) (*upstream.Client, error) {
+	return nil, errors.New("no client")
+}
+
 // R-REPO-025 steps 6 and 7, Q-OCI-280 (decision #105b under D11): a remote serves what it holds while its upstream is down, so an offline
 // remote and one whose circuit is open link content another path of the repository holds and serve it, instead of 404 not_cached_offline
 // and 503 upstream_assumed_offline; a path the format names no source for (a digest no manifest of the name names) is refused as before,
@@ -212,7 +233,7 @@ func TestR_REPO_025_AnOfflineRemoteOrOneWhoseCircuitIsOpenServesSharedContentItH
 		}
 		st := &linkingItems{sharedItems{held: src, item: held}}
 		e, err := newEngine(Options{
-			Runner: nothingStored{}, Items: st, Caches: reg, Config: cfg, GlobalOffline: func() bool { return global },
+			Runner: nothingStored{}, Items: st, Caches: reg, Clients: noClients{}, Config: cfg, GlobalOffline: func() bool { return global },
 		}, false)
 		if err != nil {
 			t.Fatal(err)

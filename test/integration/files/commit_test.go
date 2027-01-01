@@ -283,7 +283,7 @@ func TestR_ARCH_009_ItemStoreRunsTheStorageHooksInItsTransaction(t *testing.T) {
 		before := len(f.r.rec.ofType(audit.EventArtifactDeployed))
 		const upstream = "https://registry.example.org/widget/-/widget-1.0.0.tgz"
 		res, err := f.commit(t, "widget/-/widget-1.0.0.tgz", "tarball", func(s *items.CommitSpec) {
-			s.Origin, s.UpstreamURL, s.Actor = items.OriginFill, upstream, audit.Actor{}
+			s.Origin, s.Upstream, s.Actor = items.OriginFill, items.UpstreamAddress{URL: upstream, Public: true}, audit.Actor{}
 			s.Extra = f.extraRow("fill")
 		})
 		if err != nil {
@@ -300,8 +300,8 @@ func TestR_ARCH_009_ItemStoreRunsTheStorageHooksInItsTransaction(t *testing.T) {
 		if got := e.text("SELECT upstream_url FROM items WHERE id = $1", res.Item.ID); got != upstream {
 			t.Errorf("upstream_url = %q", got)
 		}
-		if res.Item.UpstreamURL != upstream {
-			t.Errorf("the committed item's upstream URL = %q", res.Item.UpstreamURL)
+		if res.Item.UpstreamURL != upstream || !res.Item.UpstreamPublic {
+			t.Errorf("the committed item's upstream URL = %q, public %v", res.Item.UpstreamURL, res.Item.UpstreamPublic)
 		}
 		if n := len(f.r.rec.ofType(audit.EventArtifactDeployed)); n != before {
 			t.Error("a fill wrote artifact.deployed")

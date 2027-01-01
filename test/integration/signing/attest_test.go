@@ -223,7 +223,7 @@ func (f *attestFixture) verdict(digest [32]byte, state, database string) {
 // client setup shows the tab verify with the cosign command, and npm's client npm audit signatures before it; deleting the file removes
 // the attestation; a file overwritten in place gets the attestation of its new bytes (Q-SIG-508); a file copied in the repository gets its
 // own attestation for the current identity from the copy's work (Q-SIG-507) and names none before; the receipt of a file a remote fetched names its address only
-// where the remote's upstream is a preset (R-SIG-051, Q-CUR-344). Integration, about 8 s, files of 16 bytes.
+// where it was public at the fetch, also when the remote's upstream is a preset by now (R-SIG-051, Q-CUR-93310). Integration, about 8 s, files of 16 bytes.
 func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(t *testing.T) {
 	f := newAttestFixture(t, "attestfile")
 	body := []byte("a file of bytes.")
@@ -251,7 +251,13 @@ func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(
 	}
 	fetched := map[string]string{"hub": "https://github.com/acme/tool/a.bin", "private": "https://github.com/acme-internal/tool/a.bin"}
 	for repo, from := range fetched {
-		f.fetched(repo, "tool/a.bin", "a fetched file: "+repo, from)
+		f.fetched(repo, "tool/a.bin", "a fetched file: "+repo, items.UpstreamAddress{URL: from, Public: repo == "hub"})
+	}
+	// The upstream of private is the preset by the time its file's receipt is made: the answer of the fetch stands (Q-CUR-93310).
+	if a := f.st.Do(f.web, "PATCH", "/api/v1/projects/"+testenv.DefaultProject+"/repositories/private", f.admin,
+		map[string]any{"remote": map[string]any{"url": "https://github.com/", "delivery": map[string]any{"examineOnRequest": false}}},
+		"Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != http.StatusOK {
+		t.Fatalf("another address of private: %d %s", a.Status, a.Body)
 	}
 	raw, p := f.await("the attestation at the bound of wait_for_checks", "files", "tools/a.bin", func(raw []byte, p receipt) bool { return raw != nil })
 	if p.Malware.State != statement.MalwarePending || p.Origin.Kind != statement.OriginUpload || p.Origin.PrincipalKind != "user" || p.Artifact.Name != "tools/a.bin" {
@@ -412,10 +418,10 @@ func (f *attestFixture) gateIgnoresTheReceipt(img [32]byte) {
 }
 
 // fetched commits a file of a remote repository as its fill stores it, from the address from.
-func (f *attestFixture) fetched(repo, path, body, from string) {
+func (f *attestFixture) fetched(repo, path, body string, from items.UpstreamAddress) {
 	f.t.Helper()
 	f.commit(repo, body, items.CommitSpec{
-		Path: repository.Cleaned{Path: path}, MediaType: "application/octet-stream", Origin: items.OriginFill, UpstreamURL: from, MayOverwrite: true,
+		Path: repository.Cleaned{Path: path}, MediaType: "application/octet-stream", Origin: items.OriginFill, Upstream: from, MayOverwrite: true,
 	})
 }
 

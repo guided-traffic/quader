@@ -621,7 +621,7 @@ func (c *Clients) build(key, format string, s repository.RemoteSettings, sec, us
 		}
 		if entry.RedirectsHeldToHosts {
 			o = append(o, outbound.WithRedirectCheck(func(req *http.Request, _ []*http.Request) error {
-				if reachable(origin, s.ExtraHosts, req.URL) {
+				if Reachable(origin, s.ExtraHosts, req.URL) {
 					return nil
 				}
 				return fmt.Errorf("%w: %w", outbound.ErrForeignRedirect, &RefusedTarget{Address: observability.ScrubURLPath(req.URL)})

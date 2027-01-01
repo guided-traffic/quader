@@ -3004,7 +3004,7 @@ with its database, the vulnerability scan's state". Each fact is weighed by whet
 ```
 
 A remote's fill has `"origin": {"kind": "fill", "upstream": "https://registry.npmjs.org/", "fetchedAt": "…"}`, `upstream` only where the
-remote's upstream is a preset of its format; a repository without the
+remote's upstream was a preset of its format when the file was fetched and the remote asked without a credential of its own; a repository without the
 malware scanning `"malware": {"state": "not_scanned"}`; an OCI subject is the manifest's digest under the name
 `<host>/<project>/<repository>/<image>`, and its `artifact` names the image, the tag that brought it and the media type.
 
@@ -3034,10 +3034,12 @@ malware scanning `"malware": {"state": "not_scanned"}`; an OCI subject is the ma
   [internal/signing/attest](../../internal/signing/attest/attest.go)): the statement and its bounds; more than 16 KiB leaves out signatures and
   counts them in `signaturesOmitted`. A fill's `upstream` is the URL the item was fetched from
   ([Q-SIG-189](#q-sig-189--a-fills-upstream-is-the-url-the-item-was-fetched-from)). One signed document serves every reader of the
-  repository, so it names that URL only where every reader may read it: in a remote whose upstream, as configured when the receipt is
-  issued, is a preset of its format
-  ([Q-CUR-344](remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)). A receipt
-  issued before stays as it was signed ([Q-SIG-2248](#q-sig-2248--a-receipt-signed-before-keeps-what-it-states)). An image's `artifact` names the image and the media type
+  repository, so it names that URL only where every reader may read it: where the remote's upstream was a preset of its format when the
+  file was fetched and the remote asked without a credential of its own, whatever holds when the receipt is issued
+  ([Q-CUR-93310](remote-curation.md#q-cur-93310--whether-every-reader-may-be-told-a-files-address-is-decided-at-the-fetch-and-stored-with-the-file)).
+  A receipt
+  issued before the rule stays as it was signed ([Q-SIG-2248](#q-sig-2248--a-receipt-signed-before-keeps-what-it-states)). An image's `artifact`
+  names the image and the media type
   and no tag (Q-SIG-181); an image's malware state is the worst verdict of its config and layers; the vulnerability snapshot is the report's
   evaluation of the version in its repository ([Q-SIG-190](#q-sig-190--the-vulnerability-snapshot-is-the-reports-evaluation-read-over-every-repository)).
 

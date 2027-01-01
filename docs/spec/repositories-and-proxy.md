@@ -4005,6 +4005,7 @@ CREATE TABLE remote_cache_entries (
   item_id                bigint REFERENCES items (id) ON DELETE CASCADE,  -- artifacts (storage.md)
   blob_sha256            bytea NOT NULL REFERENCES blobs (sha256),       -- a blob reference
   upstream_url           text NOT NULL,     -- final URL after redirects, without user info
+  upstream_public        boolean NOT NULL DEFAULT false,  -- the upstream was a preset at the fetch, asked without a credential; a copied document takes it along (Q-CUR-93310)
   upstream_etag          text,
   upstream_last_modified timestamptz,
   fetched_at             timestamptz NOT NULL,   -- last 200 from the upstream

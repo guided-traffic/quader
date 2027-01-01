@@ -51,12 +51,12 @@ contact: an administrator [sets one](outbound-proxies.md#a-contact-address-for-r
 **The password is write-only.** Sealed when saved: an empty field keeps it,
 **Remove the stored password** removes it. A new URL or receiving host needs it typed again; a new URL or further host, a recent sign-in.
 A changed URL, host or credential discards cached metadata and remembered misses, not stored files.
-**Invalidate cache** (section **Cache**, `manage`) does this by hand, narrowed in **Advanced** to a path prefix, metadata or misses
+**Invalidate cache** (section **Cache**, `manage`) does this, narrowed in **Advanced** to a path prefix, metadata or misses
 ([refused files](../operate/troubleshooting.md#a-remotes-file-is-refused) too). After a new URL, a Helm, CRAN, Debian, RPM, Alpine or
 Conda remote serves no index until the upstream answers.
 
-**Who sees the address.** A fetched file's **Origin** names it to everyone for a well-known registry, else only to configuration
-readers and managers.
+**Who sees the address in a file's Origin.** Everyone, if a well-known registry was asked without an account; else the remote's
+configuration readers and managers.
 
 **A password from a mounted file.** Through the API, a holder of `repositories:write-config` may name a mounted file,
 `{"secretRef": {"file": "partner.example/token"}}` *(example)*. It goes only to `partner.example` and hosts

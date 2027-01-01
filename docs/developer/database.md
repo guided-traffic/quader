@@ -2770,3 +2770,13 @@ with the kind `rpm_remote` and its columns
 
 `fact_deb_remote_package` and `fact_deb_remote_version` come from the index row only where its SHA-256 is that of the stored bytes.
 The scan side is [q/live_item.go](../../internal/meta/postgres/q/live_item.go). Expand phase only, no table changes.
+
+## Whether every reader may be told a file's address (00427)
+
+[00427_upstream_public](../../internal/meta/postgres/migrations/00427_upstream_public.sql) adds `upstream_public` to `items` and to
+`remote_cache_entries`, beside `upstream_url`: true where the remote's upstream was a preset of its format when the content was fetched
+and the remote asked without a credential of its own
+([Q-CUR-93310](../spec/remote-curation.md#q-cur-93310--whether-every-reader-may-be-told-a-files-address-is-decided-at-the-fetch-and-stored-with-the-file)).
+Every statement that writes the address writes it too, and the copies, the trash and the restore carry it along; the cache entry's goes to
+the item a copied document becomes (`InsertCopiedDocument`, `ReplaceWithDocument`). `live_item` is created anew, the function of 00426 with
+the column. Exported with the rows of `items`. Expand phase only, nothing is filled: a file stored before reads `false`.

@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/hopmark"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
@@ -101,6 +102,8 @@ type Options struct {
 	Runner meta.Runner
 	Items  ItemStore
 	Blobs  BlobStore
+	// Catalog is the format catalog, whose presets say which fetched address every reader may be told; nil is catalog.Default.
+	Catalog *catalog.Registry
 	// Spool is the replica's spool, which holds a fill whole (storage.md R-STOR-114): an item whose announced length it can never
 	// hold is refused before its first byte, unless the stager stages it (R-STOR-118), and it keeps the window a staged one is read from.
 	// Nil checks nothing before the body, which the spool still refuses as it arrives, and keeps no window.

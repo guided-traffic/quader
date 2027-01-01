@@ -161,6 +161,21 @@ func TestR_CONAN_017_To_R_CONAN_020_ARemoteReadsAConanRepository(t *testing.T) {
 			WHERE r.repo_id = $1 AND f.path = $2 AND i.version_id IS NOT NULL`, e.repoID(promoted), log); n != 1 {
 			t.Errorf("%d rows of the copied log at its revision and its version, want one", n)
 		}
+		// The build log is a document the remote stores and a file of the copy: whether every reader may be told its address goes from the
+		// document's entry to the file, as it goes from file to file (remote-curation.md Q-CUR-93310). The stub is no preset, so the entry is set.
+		public := conantest.Recipe("acme-public/1.0.0", "one").With(log, []byte("built in public\n"))
+		e.stub.Add("hub", conanstub.Revision{Revision: public, Time: before})
+		e.want(remote, public.Path("conanfile.py"), http.StatusOK, string(public.File("conanfile.py").Data))
+		e.want(remote, public.Path(log), http.StatusOK, "built in public\n")
+		e.st.Exec(`UPDATE remote_cache_entries SET upstream_public = true WHERE repo_id = $1 AND kind = 'metadata' AND blob_sha256 = sha256(convert_to('built in public'||chr(10), 'UTF8'))`, e.repoID(remote))
+		if a := copied(public); a.Status != http.StatusOK || strings.Contains(string(a.Body), `"files":0,`) {
+			t.Errorf("the copy of the public recipe: %d %s", a.Status, a.Body)
+		}
+		if got := e.st.Text(`SELECT string_agg(DISTINCT (i.blob_sha256 = sha256(convert_to('built in public'||chr(10), 'UTF8')))::text || ' ' || i.upstream_public::text, ', ')
+			FROM items i JOIN package_versions v ON v.id = i.version_id JOIN packages p ON p.id = v.package_id
+			WHERE i.repo_id = $1 AND p.name = 'acme-public' AND i.upstream_url <> ''`, e.repoID(promoted)); got != "false false, true true" {
+			t.Errorf("the copied files, true for the log, with whether their address is public: %q", got)
+		}
 		// A refused unit is a message of the copy's answer, each of its files with the code.
 		if a := copied(part); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"files":0,`) ||
 			!strings.Contains(string(a.Body), `"code":"conan_not_cached"`) || !strings.Contains(string(a.Body), "without its conan_sources.tgz") {

@@ -777,7 +777,10 @@ flight's: `detach` ends its share before the handler returns. Per format, what i
 
 A metadata document: `PrepareFill` (outside any transaction), then `blob.Commit` with a link function that locks the entry, runs
 `OnFill`, upserts the entry (the newer `fetched_at` wins unless `OnFill` answered `FillReplaceStored`, Q-REPO-120), records the URL map only when this fill's document was stored (Q-REPO-119)
-and writes the populate event. The engine sends no `metadata_changed` signal: the format's `OnFill` does, with the package it stored
+and writes the populate event. Document and artifact alike store the address of the answer and whether the remote's upstream is a preset of
+its format, the address asked on that preset's host or one it names, and the remote without a credential of its own
+(`fetchedFrom`, `presetReaches`, `Client.SendsCredential`, asked of `Options.Catalog`, [Q-CUR-93310](../spec/remote-curation.md#q-cur-93310--whether-every-reader-may-be-told-a-files-address-is-decided-at-the-fetch-and-stored-with-the-file)).
+The engine sends no `metadata_changed` signal: the format's `OnFill` does, with the package it stored
 (Q-REPO-116). An artifact: `items.Commit` (origin `fill`, `MayOverwrite`) with an `Extra` that locks the entry, refuses another digest
 (`proxy.upstream_digest_changed`), inserts the entry and writes the populate and `artifact.cached` events. No transaction is open during a
 transfer, a wait or an extension.

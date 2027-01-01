@@ -64,6 +64,7 @@ type GetLiveItemRow struct {
 	ExplicitFolder            bool
 	Generated                 bool
 	UpstreamUrl               pgtype.Text
+	UpstreamPublic            bool
 	CreatedAt                 pgtype.Timestamptz
 	ModifiedAt                pgtype.Timestamptz
 	UpdatedAt                 pgtype.Timestamptz
@@ -196,6 +197,7 @@ func liveItemRows(rows pgx.Rows) ([]GetLiveItemRow, error) {
 			&i.ExplicitFolder,
 			&i.Generated,
 			&i.UpstreamUrl,
+			&i.UpstreamPublic,
 			&i.CreatedAt,
 			&i.ModifiedAt,
 			&i.UpdatedAt,

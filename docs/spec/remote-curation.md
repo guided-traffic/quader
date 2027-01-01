@@ -7314,8 +7314,9 @@ the full address to every reader of a stored file: the file's description (`upst
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The address goes to who manages the file's repository or reads its configuration; every other reader is told it only where the remote's configured upstream is a preset of its format (chosen)** | One rule for the upstream's address everywhere; a public registry's address stays, also at a Bastion (R-BAS-106); no new member, no change of a screen | A reader who reports a problem with a file cannot quote the address |
-| (b) As (a), but the host of the address decides | No read of the repository | ghcr.io, registry.gitlab.com and github.com are hosts of presets, so the private path of an organization there would show |
+| **(a) The address goes to who manages the remote that holds the file or reads its configuration; every other reader is told it only where the remote's upstream was a preset of its format when the file was fetched and the remote asked without a credential of its own (chosen)** | One rule for the upstream's address everywhere; a public registry's address stays, also at a Bastion (R-BAS-106); no new member, no change of a screen | A reader who reports a problem with a file cannot quote the address. A remote that asks a public registry with an account names the address to its managers alone |
+| (a1) As (a), also where the remote asked with its credential | A Docker Hub or Hub remote with an account for its limit keeps its addresses for every reader | The path of a private organization or bucket shows at a copy under another path, in its receipt and at a Bastion |
+| (b) As (a), but the host of the address decides | Nothing to store | ghcr.io, registry.gitlab.com and github.com are hosts of presets, so the private path of an organization there would show |
 | (c) Withhold it from every other reader and name the preset in a new member | The strictest | A new member and its words; the Bastion's pages lose the public addresses |
 | (d) No code, a documented gap | Nothing to build | The settings hide what the file shows |
 
@@ -7323,29 +7324,38 @@ the full address to every reader of a stored file: the file's description (`upst
 
 ```mermaid
 flowchart LR
-  F["a file with an address"] --> M{"the caller manages its<br/>repository or reads its<br/>configuration?"}
-  M -- yes --> S["the address"]
-  M -- no --> P{"a remote whose upstream<br/>is a preset?"}
-  P -- yes --> S
-  P -- no --> N["none: null, or the member left out"]
+  F["a file with an address"] --> P{"fetched from a preset,<br/>asked without a credential?"}
+  P -- yes --> S["the address"]
+  P -- no --> R{"does the file lie<br/>in a remote?"}
+  R -- no --> N["none: null, or the member left out"]
+  R -- yes --> M{"the caller manages the remote<br/>or reads its configuration?"}
+  M -- yes --> S
+  M -- no --> N
 ```
 
+- **Public or not** is decided once, at the fetch, and stored with the file
+  ([Q-CUR-93310](#q-cur-93310--whether-every-reader-may-be-told-a-files-address-is-decided-at-the-fetch-and-stored-with-the-file)).
+- **A fetch with the remote's credential is never public.** Docker Hub, ghcr.io, registry.gitlab.com, the Hub and github.com are
+  presets and the root of a host that also holds private content, and no answer of theirs says whether the account was needed. What
+  a remote asked with an account, a custom header, a client certificate or a key of `remote.sources` is told as any other upstream's
+  address is: to who manages the remote or reads its configuration. In the remote the file's path names it anyway. At a copy under
+  another path, in its receipt and at a Bastion it would name a private path to every reader, which is option (b)'s fault by another
+  road. The price: a remote with an account only for the registry's limit names its addresses to its managers alone.
 - **The repository** is the one the file lies in: the member behind a virtual one. A copy in a local repository keeps its address
-  (R-STOR-019) for who reads that repository's configuration.
+  (R-STOR-019), and tells it only where it is public: who manages that repository reads no remote's configuration there.
 - **What stays for everyone:** the file, that it was fetched, and when. Only a detail of the configuration is withheld; who reads the file
   is decided by the repository alone.
-- **The receipt** is one signed document for every reader, so it names the address only where every reader is told it. It is decided when
-  the receipt is issued; a receipt issued before is not signed again.
+- **The receipt** is one signed document for every reader, so it names the address only where every reader is told it. A receipt
+  issued before the rule is not signed again.
 - **A lookup that fails** withholds the address. A file without one asks nothing.
 - **An address withheld is no refusal.** Whether the caller manages the repository is asked as a question, which leaves no `authz.denied`
   in the audit log and counts no decision ([authorization.md](authorization.md) R-AUTHZ-029).
 
 **Applied in the spec:** [storage.md](storage.md) R-STOR-016; [signatures.md](signatures.md) R-SIG-010, R-SIG-035, R-SIG-051;
 [bastion.md](bastion.md) R-BAS-106. Code: `tellsUpstreamAddress` of [upstream_address.go](../../internal/api/v1/upstream_address.go),
-`originOf` of [attest.go](../../internal/signing/attest/attest.go); both ask `PresetFor` of
-[catalog.go](../../internal/formats/catalog/catalog.go).
+`originOf` of [attest.go](../../internal/signing/attest/attest.go).
 What still shows is
-[H-5042](../security/remote-curation.md#h-5042--an-address-is-judged-by-the-repository-the-file-lies-in-now-not-by-the-remote-that-fetched-it).
+[H-5042](../security/remote-curation.md#h-5042--a-receipt-issued-before-the-rule-keeps-the-address-it-names).
 Tested by `TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView`, `TestR_AUTHZ_029_WithholdingTheUpstreamsAddressRefusesNothing`
 and `TestR_SIG_051_AnUploadNamesItsPrincipalAndAFillItsUpstream` (unit) and by the receipts of `TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState` (integration area `signing`).
 
@@ -7864,6 +7874,59 @@ R-CUR-009,
 [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go). Tests:
 `TestR_CUR_009_AVersionHeldUnderAnotherSpellingCountsAsStored`, `TestR_MAL_039_AQueuesRowFindsItsStoredVersionAsTyped`.
 
+### Q-CUR-93310 · Whether every reader may be told a file's address is decided at the fetch and stored with the file
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-ADDRSTORED-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: every reader is told the address of a file a remote fetched from a preset of its format without a credential of its own
+([Q-CUR-344](#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)). The address stored is the last one
+after redirects, so its host does not say whether the remote was one: a public registry's download ends at a host of its own. The fetch is
+the one moment that knows, and the file's row is the one thing that travels with the file.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The answer is stored with the file at its fetch, and a manager or a reader of the configuration is told any other address only in the remote (chosen)** | The file keeps its answer through a copy, a move, a restore and a change of the upstream; no lookup for a public address | A migration, and a column in every statement that carries the address |
+| (a2) The remote's id is stored, and that remote is asked at each read | The remote's managers are told the address at a copy too | Asks the configuration of now; a deleted remote answers nothing; a join for every description |
+| (b) The repository the file lies in is asked at each read | No column | Neither the repository nor its configuration of now is what the file was fetched with |
+| (c) A copy drops the address | No column | Loses the provenance a copy carries (R-STOR-019), and says nothing of a changed upstream |
+
+**Choice:** (a).
+
+```mermaid
+flowchart LR
+  A["a remote fetches a file"] --> B{"its upstream is a preset and<br/>it sends no credential<br/>at this moment?"}
+  B -- yes --> T["address, public"]
+  B -- no --> O["address, not public"]
+  T --> K["copy, move, trash, restore,<br/>a change of the upstream:<br/>the answer stays"]
+  O --> K
+```
+
+- **The settings the request was sent with decide**, not those of a change that came while it ran: the upstream, and whether a
+  credential went with them. An account the configuration declares counts as the settings' own (R-REPO-077).
+- **An address a document named** is public only on the upstream's own host or on a host the preset names; a redirect's end is free.
+- **The address and its answer are one value** in the commit of a file (`items.UpstreamAddress`), so no writer sets one without the other.
+- **A document of a remote** (an index, a README) is no file of it, but a copy makes one of it. Its cache entry therefore keeps the answer
+  beside the address, and the copy takes both.
+- **A local repository has no configuration reader for it.** The upstream is a setting of the remote, so the privileged path ends there. The
+  remote's own managers see the address at the file in the remote.
+- **No row is filled by the migration.** The presets are data of the program and not of the database, and a guess from the host would be
+  option (b) of Q-CUR-344. A file stored before is told to who manages the remote or reads its configuration until it is fetched anew.
+- **Content fetched again unchanged** changes no row, so its answer is the one of the fetch that stored it.
+- **A later account changes no row.** A file fetched without one keeps its public address. One fetched with one stays withheld after
+  the account is removed, until its content is fetched anew.
+- **A linked file** (content the remote holds under another path) was not asked. Its answer is the one a fetch would get now.
+
+**Applied in the spec:** Q-CUR-344; [storage.md](storage.md) R-STOR-016, R-STOR-019; [signatures.md](signatures.md) R-SIG-010, R-SIG-051;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025. Code: `fetchedFrom` and `openAddress` of
+[metadata.go](../../internal/proxy/metadata.go), `SendsCredential` of [client.go](../../internal/proxy/upstream/client.go), `UpstreamAddress` of [commit.go](../../internal/items/commit.go), `tellsUpstreamAddress` of
+[upstream_address.go](../../internal/api/v1/upstream_address.go), `originOf` of [attest.go](../../internal/signing/attest/attest.go),
+migration [00427](../../internal/meta/postgres/migrations/00427_upstream_public.sql). Tests: unit
+`TestR_STOR_016_AFetchedAddressIsPublicWhereTheUpstreamWasAPreset`,
+`TestR_STOR_016_AClientSaysWhetherItAsksWithTheRepositorysCredential` and `TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView`;
+integration `TestR_STOR_016_WhoIsToldAnAddressIsDecidedAtTheFetchAndKeptWithTheFile` (area `genericremote`), and a copied document in the copy's
+case of the area `conanremote`.
+
 ## What this does not cover
 
 - [H-1720](../security/remote-curation.md#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for) to
@@ -7886,8 +7949,8 @@ R-CUR-009,
   [H-2203](#h-2203--a-collections-readme-reads-its-whole-docs-blob): what the tab Upstream shows of a package not stored (R-CUR-028).
 - [H-4859](../security/remote-curation.md#h-4859--a-reader-of-some-names-learns-that-others-exist): what a reader of some names still learns
   of the others (Q-CUR-343).
-- [H-5042](../security/remote-curation.md#h-5042--an-address-is-judged-by-the-repository-the-file-lies-in-now-not-by-the-remote-that-fetched-it):
-  whose address a copied file, or a file from before a change of the upstream, shows (Q-CUR-344).
+- [H-5042](../security/remote-curation.md#h-5042--a-receipt-issued-before-the-rule-keeps-the-address-it-names):
+  what a receipt issued before the rule says of the address its file was fetched from (Q-CUR-344).
 - The conditions of a curation policy and their wizard (SEC-009 to SEC-011), curation across sites (SEC-040, REPL-061).
 - Rules of a local or a virtual repository.
 - PyPI and every other format that does not exist (R-CUR-023).

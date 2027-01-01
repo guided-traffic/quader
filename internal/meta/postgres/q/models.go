@@ -1606,6 +1606,7 @@ type Item struct {
 	TrashedBy      pgtype.UUID
 	TrashOperation pgtype.UUID
 	NameFold       pgtype.Text
+	UpstreamPublic bool
 }
 
 type ItemDownloadStat struct {
@@ -2492,6 +2493,7 @@ type RemoteCacheEntry struct {
 	TagSortKey           []byte
 	TagPrerelease        pgtype.Bool
 	VoidedAt             pgtype.Timestamptz
+	UpstreamPublic       bool
 }
 
 type RemoteCacheInvalidation struct {

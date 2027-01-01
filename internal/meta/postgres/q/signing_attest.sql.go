@@ -53,10 +53,9 @@ func (q *Queries) SigningAttestArrivals(ctx context.Context, itemIds []int64) ([
 const signingAttestItem = `-- name: SigningAttestItem :many
 
 SELECT i.id, i.repo_id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, i.generated, (i.trashed_at IS NULL)::boolean AS live,
-       COALESCE(i.upstream_url, '')::text AS upstream_url,
+       COALESCE(i.upstream_url, '')::text AS upstream_url, i.upstream_public,
        to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS created_at,
        b.sha512, r.key AS repo_key, p.key AS project_key, r.format, r.class,
-       COALESCE(r.config -> 'remote' ->> 'url', '')::text AS remote_url,
        EXISTS (SELECT 1 FROM upstream_repository u WHERE u.repository_id = r.id AND u.kind = 'system')::boolean AS system_repo,
        COALESCE(o.principal_kind, '')::text AS principal_kind
   FROM items i
@@ -68,23 +67,23 @@ SELECT i.id, i.repo_id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS si
 `
 
 type SigningAttestItemRow struct {
-	ID            int64
-	RepoID        int64
-	Path          string
-	BlobSha256    []byte
-	Size          int64
-	Generated     bool
-	Live          bool
-	UpstreamUrl   string
-	CreatedAt     string
-	Sha512        []byte
-	RepoKey       string
-	ProjectKey    string
-	Format        string
-	Class         string
-	RemoteUrl     string
-	SystemRepo    bool
-	PrincipalKind string
+	ID             int64
+	RepoID         int64
+	Path           string
+	BlobSha256     []byte
+	Size           int64
+	Generated      bool
+	Live           bool
+	UpstreamUrl    string
+	UpstreamPublic bool
+	CreatedAt      string
+	Sha512         []byte
+	RepoKey        string
+	ProjectKey     string
+	Format         string
+	Class          string
+	SystemRepo     bool
+	PrincipalKind  string
 }
 
 // The statements of the receipt attestations (signatures.md R-SIG-051 to R-SIG-054; internal/signing/attest): what the job signing reads
@@ -92,9 +91,9 @@ type SigningAttestItemRow struct {
 // verdict, an older signature tag or a retirement writes. The signature and its attachment with the source issued are written through
 // the signature store's RecordIssued, as npm's registry signature is. A time travels as RFC 3339 text in UTC with microseconds (” for
 // none), as the other statements of the signing do.
-// An item the job attests: its path, blob, size and digests, when and how it arrived, its repository with the upstream address a remote
-// is configured with (” for another class), and the kind of account that uploaded it (” for none recorded): a statement names no
-// account (R-SIG-051), so the job reads none. No row: the item is gone or is no file.
+// An item the job attests: its path, blob, size and digests, when and how it arrived, the address it was fetched from with whether
+// every reader is told it (remote-curation.md Q-CUR-93310), its repository, and the kind of account that uploaded it (” for none recorded): a
+// statement names no account (R-SIG-051), so the job reads none. No row: the item is gone or is no file.
 func (q *Queries) SigningAttestItem(ctx context.Context, itemID int64) ([]SigningAttestItemRow, error) {
 	rows, err := q.db.Query(ctx, signingAttestItem, itemID)
 	if err != nil {
@@ -113,13 +112,13 @@ func (q *Queries) SigningAttestItem(ctx context.Context, itemID int64) ([]Signin
 			&i.Generated,
 			&i.Live,
 			&i.UpstreamUrl,
+			&i.UpstreamPublic,
 			&i.CreatedAt,
 			&i.Sha512,
 			&i.RepoKey,
 			&i.ProjectKey,
 			&i.Format,
 			&i.Class,
-			&i.RemoteUrl,
 			&i.SystemRepo,
 			&i.PrincipalKind,
 		); err != nil {

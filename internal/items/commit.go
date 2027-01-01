@@ -96,8 +96,8 @@ type CommitSpec struct {
 	// it. The storage hook reads them (CommitEvent.Verified).
 	Verified Expected
 	Origin   Origin
-	// UpstreamURL is stored with the item (OriginFill); the store removes user info.
-	UpstreamURL string
+	// Upstream is stored with the item (OriginFill); the store removes user info.
+	Upstream UpstreamAddress
 	// CreateOnly refuses a path that exists (If-None-Match: *, R-API-012): 412.
 	CreateOnly bool
 	// MayOverwrite says that other content at the path may be replaced. The
@@ -222,7 +222,7 @@ func (s *Store) Commit(ctx context.Context, spec CommitSpec) (CommitResult, erro
 		return CommitResult{}, err
 	}
 	repo := RepoOf(spec.Repo)
-	spec.UpstreamURL = upstreamAddress(spec.UpstreamURL)
+	spec.Upstream = spec.Upstream.stored()
 	if spec.BeginCommit != nil {
 		spec.BeginCommit()
 	}
@@ -276,7 +276,7 @@ func (s *Store) CommitLinked(ctx context.Context, spec CommitSpec, d blob.Digest
 		return CommitResult{}, errs.E(errs.Internal, errs.CodeInternal, "items: a commit has an origin")
 	}
 	spec.Spooled = &Spooled{Digests: d}
-	spec.UpstreamURL = upstreamAddress(spec.UpstreamURL)
+	spec.Upstream = spec.Upstream.stored()
 	if spec.BeginCommit != nil {
 		spec.BeginCommit()
 	}
@@ -312,7 +312,7 @@ func (s *Store) LinkIn(ctx context.Context, tx meta.Tx, spec CommitSpec, d blob.
 		spec.Spooled = &Spooled{Digests: d}
 	}
 	spec.Companions = nil
-	spec.UpstreamURL = upstreamAddress(spec.UpstreamURL)
+	spec.Upstream = spec.Upstream.stored()
 	var out linkOutcome
 	if err := s.linkFile(ctx, tx, RepoOf(spec.Repo), spec, &out); err != nil {
 		return CommitResult{}, err
@@ -361,6 +361,21 @@ func (spec CommitSpec) files() []CommitSpec {
 		out = append(out, f)
 	}
 	return out
+}
+
+// UpstreamAddress is where the bytes of a fill came from. The two are one value, so that no writer sets the address without the answer.
+type UpstreamAddress struct {
+	URL string
+	// Public says that every reader of the file may be told the address: the remote's upstream was a preset of its format when the file
+	// was fetched, and the remote asked without a credential of its own (remote-curation.md Q-CUR-93310). Only the fetch knows it, so the
+	// row keeps it: a copy, a move, a restore and a later change of the remote carry it along.
+	Public bool
+}
+
+// stored is the address as an item keeps it ([upstreamAddress]); none is public without an address.
+func (a UpstreamAddress) stored() UpstreamAddress {
+	u := upstreamAddress(a.URL)
+	return UpstreamAddress{URL: u, Public: a.Public && u != ""}
 }
 
 // upstreamAddress is the address an item keeps of where its bytes came from, in
@@ -485,7 +500,7 @@ func (s *Store) linkFile(ctx context.Context, tx meta.Tx, repo RepoRef, spec Com
 		out.ref = ref
 		if err := s.hooks.OnCommit(ctx, tx, CommitEvent{
 			Origin: spec.Origin, Repo: repo, Item: ref, Lead: spec.lead, Digests: sp.Digests, Verified: spec.Verified, MediaType: spec.MediaType,
-			UpstreamURL: spec.UpstreamURL, Payload: spec.Payload, Actor: p.actor, Replaced: out.overwritten, ReplacedSHA256: prior,
+			UpstreamURL: spec.Upstream.URL, Payload: spec.Payload, Actor: p.actor, Replaced: out.overwritten, ReplacedSHA256: prior,
 			Generated: spec.generated, By: spec.Actor, Replay: spec.replay, Content: s.contentOf(ctx, sp),
 		}); err != nil {
 			return err
@@ -551,7 +566,7 @@ func insertFile(ctx context.Context, qs *q.Queries, p fileParams) (id int64, ok 
 	ids, err := qs.InsertFileItem(ctx, q.InsertFileItemParams{
 		RepoID: p.rid, Path: p.path, Parent: p.parent, NameFold: NameFold(p.path), BlobSha256: p.spec.Spooled.SHA256[:], Size: p.spec.Spooled.Size,
 		MediaType: p.spec.MediaType, DeclaredSha256: d.SHA256, DeclaredSha512: d.SHA512, DeclaredSha1: d.SHA1, DeclaredMd5: d.MD5,
-		UpstreamUrl: p.spec.UpstreamURL, Generated: p.spec.generated, Actor: p.actor, ModifiedAt: p.modified,
+		UpstreamUrl: p.spec.Upstream.URL, UpstreamPublic: p.spec.Upstream.Public, Generated: p.spec.generated, Actor: p.actor, ModifiedAt: p.modified,
 	})
 	if err != nil || len(ids) != 1 {
 		return 0, false, err
@@ -564,7 +579,7 @@ func replaceFile(ctx context.Context, qs *q.Queries, id int64, p fileParams) err
 	_, err := qs.ReplaceFileContent(ctx, q.ReplaceFileContentParams{
 		ID: id, BlobSha256: p.spec.Spooled.SHA256[:], Size: p.spec.Spooled.Size, MediaType: p.spec.MediaType,
 		DeclaredSha256: d.SHA256, DeclaredSha512: d.SHA512, DeclaredSha1: d.SHA1, DeclaredMd5: d.MD5,
-		UpstreamUrl: p.spec.UpstreamURL, Generated: p.spec.generated, Actor: p.actor, ModifiedAt: p.modified,
+		UpstreamUrl: p.spec.Upstream.URL, UpstreamPublic: p.spec.Upstream.Public, Generated: p.spec.generated, Actor: p.actor, ModifiedAt: p.modified,
 	})
 	return err
 }

@@ -23050,10 +23050,11 @@ type Item struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 
 	// UpstreamUrl The address a remote repository fetched the file from, without user information, also for a file a copy took from a remote
-	// into a local repository (R-STOR-019); null for an uploaded file and for a folder. It is told to a caller who manages the
-	// file's repository or reads its configuration (`repositories:read-config`, or an Owner of its project), and to every other
-	// reader only where the repository is a remote whose configured upstream is one of its format's well-known public
-	// registries; null for the others (Q-CUR-344).
+	// into a local repository (R-STOR-019); null for an uploaded file and for a folder. Every reader is told it where the remote's
+	// upstream was one of its format's well-known public registries when the file was fetched and the remote asked without a
+	// credential of its own. Any other address is told only at the file in the remote repository, to a caller who manages that
+	// repository or reads its configuration (`repositories:read-config`, or an Owner of its project); null for every other reader
+	// and at a copy (Q-CUR-344, Q-CUR-93310).
 	UpstreamUrl *string `json:"upstreamUrl"`
 }
 

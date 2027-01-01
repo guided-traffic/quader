@@ -101,7 +101,7 @@ func (memberItems) Live(_ context.Context, ref items.RepoRef, path string) (item
 	}
 	return items.Item{
 		ID: 71, RepoID: 1, Repository: qname.Repo{Project: "web", Key: "npm-local"}, Path: path, Kind: items.KindFile, Digest: [32]byte{0xaa}, CreatedAt: sigT0(),
-		ModifiedAt: sigT0(), UpstreamURL: "https://registry.npmjs.org/ui/-/ui-1.0.0.tgz",
+		ModifiedAt: sigT0(), UpstreamURL: "https://registry.npmjs.org/ui/-/ui-1.0.0.tgz", UpstreamPublic: true,
 	}, true, nil
 }
 

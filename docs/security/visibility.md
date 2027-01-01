@@ -51,8 +51,9 @@ versions it reads, and the advisories of those findings; not the triage, not a d
 reasons ([vulnerability-scanning.md](vulnerability-scanning.md#what-an-anonymous-caller-reads)).
 
 A level gives the artifacts, not the repository's configuration. The address a remote fetched a file from is part of the configuration: a
-reader who neither manages the repository nor reads its configuration is told it only where the remote's upstream is a well-known public
-registry ([Q-CUR-344](../spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view),
+reader who neither manages the remote nor reads its configuration is told it only where the remote's upstream was a well-known public
+registry when the file was fetched and the remote asked without a credential of its own, and so is every reader of a copy in a local repository
+([Q-CUR-344](../spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view),
 [remote-curation.md](remote-curation.md)). That the file was fetched, and when, every reader is told. The trust anchors a repository's
 signature gate accepts are configuration too: every reader is told that the gate is on and what it decides of an artifact, the accepted
 anchors only who manages the repository or reads its configuration ([Q-SIG-2080](../spec/signatures.md#q-sig-2080--the-accepted-anchors-are-told-to-who-reads-the-repositorys-configuration-and-an-anchors-count-to-who-reads-the-installations-settings)).

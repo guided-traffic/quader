@@ -26,7 +26,6 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
-	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/malware"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -487,22 +486,13 @@ func (a *Attester) installation(ctx context.Context, qs *q.Queries) (string, err
 	return a.id, err
 }
 
-// presetUpstream reports whether the upstream is a preset of the format.
-func presetUpstream(format, upstream string) bool {
-	e, ok := catalog.Default().Lookup(format)
-	if ok {
-		_, ok = e.PresetFor(upstream)
-	}
-	return ok
-}
-
 // originOf is how the item arrived (R-SIG-010): a fill when it was fetched, an upload the kind of its account. One signed document serves
 // every reader of the file, so an upload names nobody (Q-SIG-2240), and a fill names the URL it was fetched from only where every reader
-// is told it: where the upstream of the item's repository is a preset of its format (remote-curation.md Q-CUR-344).
+// is told it, which was decided when the file was fetched (remote-curation.md Q-CUR-93310).
 func originOf(it item) statement.Origin {
 	if it.fill() {
 		o := statement.Origin{Kind: statement.OriginFill, FetchedAt: it.receivedAt}
-		if presetUpstream(it.Format, it.RemoteUrl) {
+		if it.UpstreamPublic {
 			o.Upstream = it.UpstreamUrl
 		}
 		return o

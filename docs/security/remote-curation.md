@@ -150,13 +150,17 @@ who can make Quader download how much, and what is kept of content that no clien
   ([H-1883](#h-1883--a-reader-of-the-queue-sees-that-the-upstreams-quota-is-used-up-and-when-it-returns)).
 - **The address a stored file came from** follows the same line
   ([Q-CUR-344](../spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)):
-  who manages the file's repository or reads its configuration is told it, every other reader only where the remote's upstream is a
-  preset of its format. The upstream decides and not the address's host, so an organization's private path on a public host such as
-  ghcr.io is withheld. One question, `tellsUpstreamAddress` of [upstream_address.go](../../internal/api/v1/upstream_address.go), answers
+  every reader is told it where the remote's upstream was a preset of its format when the file was fetched and the remote asked without a credential
+  of its own, since a registry's host can hold private content beside the public. That is decided once, at the fetch, and stored with the file, so a copy, a move, a restore and a later change of the upstream keep the answer
+  ([Q-CUR-93310](../spec/remote-curation.md#q-cur-93310--whether-every-reader-may-be-told-a-files-address-is-decided-at-the-fetch-and-stored-with-the-file)).
+  Any other address is told only in the remote itself, to who manages it or reads its configuration, and to nobody at a copy in a local
+  repository. The upstream decides and not the address's host, so an organization's private path on a public host such as ghcr.io is
+  withheld; and so is an address a document named on a host that neither is the preset's nor is named by it, where the repository's own
+  `extraHosts` let the request go. One question, `tellsUpstreamAddress` of [upstream_address.go](../../internal/api/v1/upstream_address.go), answers
   for the file's description and for the origin of its signatures, and by itself leaves no refusal in the audit log; a receipt
-  attestation, one signed document for every reader, names only a preset's address (`originOf` of
+  attestation, one signed document for every reader, names only an address every reader is told (`originOf` of
   [attest.go](../../internal/signing/attest/attest.go)). Open:
-  [H-5042](#h-5042--an-address-is-judged-by-the-repository-the-file-lies-in-now-not-by-the-remote-that-fetched-it).
+  [H-5042](#h-5042--a-receipt-issued-before-the-rule-keeps-the-address-it-names).
 - **The details of an attempt** (R-CUR-035, R-CUR-036; decided in
   [Q-CUR-314](../spec/remote-curation.md#q-cur-314--what-quader-knows-of-an-attempt-goes-to-every-reader-what-the-upstream-wrote-to-who-acts-on-it)).
   Built: kept by DL-WHY-1 and DL-WHY-2, answered since DL-WHY-3 by one function for every answer that carries a failure, `failureView` of
@@ -675,20 +679,16 @@ shown:
 The tag itself stays withheld, and so do its vulnerability findings, which ask the tags that stand for a manifest (Q-VULN-374). What makes
 it real: a reader who compares the digests before and after an ask, and learns that the upstream has the tag.
 
-### H-5042 · An address is judged by the repository the file lies in now, not by the remote that fetched it
+### H-5042 · A receipt issued before the rule keeps the address it names
 
-Component: `tellsUpstreamAddress` of [upstream_address.go](../../internal/api/v1/upstream_address.go) and `originOf` of
-[attest.go](../../internal/signing/attest/attest.go) ([Q-CUR-344](../spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)).
-Subject: the address of an internal upstream. Live in three cases:
-
-| Case | Who is told the address besides the readers of the remote's configuration |
-|---|---|
-| A file is copied from the remote into a local repository, which carries the address along (R-STOR-019) | the managers and configuration readers of the local repository, in another project too |
-| The remote's upstream is changed from an internal address to a preset; the stored files stay (R-REPO-011) | every reader of a file fetched before the change, and its receipt issued after it |
-| A receipt was issued before this rule, or while the upstream was a preset | every reader of the file, through the API's decoded statement and the bundle, until the receipt is made again |
-
-Nobody else is told, and an address opens nothing: the credential is never part of it. What makes it real: an internal host name or path
-that must stay unknown to another project, or to the readers of a remote that is given a public upstream later.
+Component: the receipt attestations signed before an address was judged by
+[Q-CUR-344](../spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view) and
+[Q-CUR-93310](../spec/remote-curation.md#q-cur-93310--whether-every-reader-may-be-told-a-files-address-is-decided-at-the-fetch-and-stored-with-the-file).
+Subject: the address of an internal upstream. Live where such a receipt is stored: every reader of the file reads the address in it, through
+the API's decoded statement and the bundle, until the receipt is made again
+([Q-SIG-2248](../spec/signatures.md#q-sig-2248--a-receipt-signed-before-keeps-what-it-states)). An address opens nothing: the credential is
+never part of it. What makes it real: an internal host name or path that must stay unknown to the readers of the file. An operator who wants
+none left installs a new signing identity, which makes every receipt again.
 
 ### H-5065 · A file whose name does not carry its version still tells a reader who may not fill whether it is stored
 

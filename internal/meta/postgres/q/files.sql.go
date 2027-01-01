@@ -314,14 +314,14 @@ func (q *Queries) InsertExplicitFolder(ctx context.Context, arg InsertExplicitFo
 
 const insertFileItem = `-- name: InsertFileItem :many
 INSERT INTO items (repo_id, path, parent_path, name_fold, kind, blob_sha256, size, media_type,
-                   declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url,
+                   declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url, upstream_public,
                    generated, created_by, modified_by, modified_at)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, 'file',
         $5::bytea, $6::bigint, NULLIF($7::text, ''),
         $8::bytea, $9::bytea, $10::bytea, $11::bytea,
-        NULLIF($12::text, ''), $13::boolean,
-        NULLIF($14::text, '')::uuid, NULLIF($14::text, '')::uuid,
-        COALESCE(NULLIF($15::text, '')::timestamptz, now()))
+        NULLIF($12::text, ''), $13::boolean, $14::boolean,
+        NULLIF($15::text, '')::uuid, NULLIF($15::text, '')::uuid,
+        COALESCE(NULLIF($16::text, '')::timestamptz, now()))
 ON CONFLICT (repo_id, path) WHERE trashed_at IS NULL DO NOTHING
 RETURNING id
 `
@@ -339,6 +339,7 @@ type InsertFileItemParams struct {
 	DeclaredSha1   []byte
 	DeclaredMd5    []byte
 	UpstreamUrl    string
+	UpstreamPublic bool
 	Generated      bool
 	Actor          string
 	ModifiedAt     string
@@ -362,6 +363,7 @@ func (q *Queries) InsertFileItem(ctx context.Context, arg InsertFileItemParams) 
 		arg.DeclaredSha1,
 		arg.DeclaredMd5,
 		arg.UpstreamUrl,
+		arg.UpstreamPublic,
 		arg.Generated,
 		arg.Actor,
 		arg.ModifiedAt,
@@ -1181,11 +1183,11 @@ UPDATE items
        media_type = NULLIF($3::text, ''),
        declared_sha256 = $4::bytea, declared_sha512 = $5::bytea,
        declared_sha1 = $6::bytea, declared_md5 = $7::bytea,
-       upstream_url = NULLIF($8::text, ''),
-       generated = $9::boolean,
-       modified_at = COALESCE(NULLIF($10::text, '')::timestamptz, now()), updated_at = now(),
-       modified_by = NULLIF($11::text, '')::uuid
- WHERE id = $12::bigint AND trashed_at IS NULL
+       upstream_url = NULLIF($8::text, ''), upstream_public = $9::boolean,
+       generated = $10::boolean,
+       modified_at = COALESCE(NULLIF($11::text, '')::timestamptz, now()), updated_at = now(),
+       modified_by = NULLIF($12::text, '')::uuid
+ WHERE id = $13::bigint AND trashed_at IS NULL
 RETURNING id
 `
 
@@ -1198,6 +1200,7 @@ type ReplaceFileContentParams struct {
 	DeclaredSha1   []byte
 	DeclaredMd5    []byte
 	UpstreamUrl    string
+	UpstreamPublic bool
 	Generated      bool
 	ModifiedAt     string
 	Actor          string
@@ -1216,6 +1219,7 @@ func (q *Queries) ReplaceFileContent(ctx context.Context, arg ReplaceFileContent
 		arg.DeclaredSha1,
 		arg.DeclaredMd5,
 		arg.UpstreamUrl,
+		arg.UpstreamPublic,
 		arg.Generated,
 		arg.ModifiedAt,
 		arg.Actor,

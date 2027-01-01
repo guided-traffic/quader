@@ -120,10 +120,10 @@ SELECT EXISTS (
 -- voided_at takes the newest invalidation of the path there is and never goes back: the fold leaves
 -- a refreshed entry alone, and what was read of the document before the invalidation does not count.
 INSERT INTO remote_cache_entries
-       (repo_id, path, variant, kind, blob_sha256, upstream_url, upstream_etag, media_type, upstream_last_modified,
+       (repo_id, path, variant, kind, blob_sha256, upstream_url, upstream_public, upstream_etag, media_type, upstream_last_modified,
         fetched_at, validated_at, expires_at, voided_at, upstream_gone_at, last_used_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(variant)::text, 'metadata',
-        sqlc.arg(blob_sha256)::bytea, sqlc.arg(upstream_url)::text, NULLIF(sqlc.arg(upstream_etag)::text, ''),
+        sqlc.arg(blob_sha256)::bytea, sqlc.arg(upstream_url)::text, sqlc.arg(upstream_public)::boolean, NULLIF(sqlc.arg(upstream_etag)::text, ''),
         NULLIF(sqlc.arg(media_type)::text, ''),
         CASE WHEN sqlc.arg(last_modified_us)::bigint = 0 THEN NULL
              ELSE timestamptz 'epoch' + sqlc.arg(last_modified_us)::bigint * interval '1 microsecond' END,
@@ -136,7 +136,7 @@ VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(variant)::text
         NULL,
         timestamptz 'epoch' + sqlc.arg(fetched_us)::bigint * interval '1 microsecond')
 ON CONFLICT (repo_id, path, variant) DO UPDATE
-   SET blob_sha256 = EXCLUDED.blob_sha256, upstream_url = EXCLUDED.upstream_url,
+   SET blob_sha256 = EXCLUDED.blob_sha256, upstream_url = EXCLUDED.upstream_url, upstream_public = EXCLUDED.upstream_public,
        upstream_etag = EXCLUDED.upstream_etag, media_type = EXCLUDED.media_type,
        upstream_last_modified = EXCLUDED.upstream_last_modified,
        fetched_at = EXCLUDED.fetched_at, validated_at = EXCLUDED.validated_at, expires_at = EXCLUDED.expires_at,
@@ -220,10 +220,10 @@ UPDATE remote_cache_entries
 -- after the caller locked the row and found none (an existing entry is never
 -- replaced, R-REPO-041).
 INSERT INTO remote_cache_entries
-       (repo_id, path, variant, kind, item_id, blob_sha256, upstream_url, upstream_etag, upstream_last_modified,
+       (repo_id, path, variant, kind, item_id, blob_sha256, upstream_url, upstream_public, upstream_etag, upstream_last_modified,
         fetched_at, validated_at, expires_at, upstream_gone_at, last_used_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(variant)::text, 'artifact',
-        sqlc.arg(item_id)::bigint, sqlc.arg(blob_sha256)::bytea, sqlc.arg(upstream_url)::text,
+        sqlc.arg(item_id)::bigint, sqlc.arg(blob_sha256)::bytea, sqlc.arg(upstream_url)::text, sqlc.arg(upstream_public)::boolean,
         NULLIF(sqlc.arg(upstream_etag)::text, ''),
         CASE WHEN sqlc.arg(last_modified_us)::bigint = 0 THEN NULL
              ELSE timestamptz 'epoch' + sqlc.arg(last_modified_us)::bigint * interval '1 microsecond' END,

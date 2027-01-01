@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -968,8 +969,9 @@ func (f *fetcher) fillLink(resp *http.Response, sp *items.Spooled, prepared Prep
 			renewed = len(rows) > 0
 		}
 		if !renewed {
+			from := f.fetchedFrom(resp)
 			rows, err := qs.ProxyMetadataUpsert(ctx, q.ProxyMetadataUpsertParams{
-				RepoID: rem.id, Path: rq.Path, Variant: rq.Variant, BlobSha256: sp.SHA256[:], UpstreamUrl: f.finalAddress(resp),
+				RepoID: rem.id, Path: rq.Path, Variant: rq.Variant, BlobSha256: sp.SHA256[:], UpstreamUrl: from.URL, UpstreamPublic: from.Public,
 				UpstreamEtag: ev.ETag, LastModifiedUs: unixMicro(ev.LastModified), FetchedUs: fetchedUs, TtlSeconds: ttl,
 				Force: decision == FillReplaceStored, MediaType: mediaType(resp.Header.Get("Content-Type")),
 			})
@@ -1022,6 +1024,42 @@ func (f *fetcher) finalAddress(resp *http.Response) string {
 	return keptAddress(observability.ScrubURL(u), u)
 }
 
+// fetchedFrom is [fetcher.finalAddress] with whether every reader of the file may be told it: the settings the request was sent with
+// decide, not those of a change since.
+func (f *fetcher) fetchedFrom(resp *http.Response) items.UpstreamAddress {
+	return f.openAddress(f.finalAddress(resp), f.target0(), f.cl)
+}
+
+// openAddress is an address a request of cl to asked led to, with whether every reader of the file may be told it: cl's upstream is a
+// preset, asked is on that upstream's host or on one the preset names, and the request went without a credential (remote-curation.md
+// Q-CUR-93310). The upstream decides and not the address's host: a redirect of a public registry ends at a host of its own, and an
+// organization has a path of its own on a public one. A request to any other host went where the repository's own extraHosts let it.
+func (f *fetcher) openAddress(address string, asked *url.URL, cl *upstream.Client) items.UpstreamAddress {
+	return items.UpstreamAddress{URL: address, Public: !cl.SendsCredential() && f.presetReaches(asked, cl.Settings().URL)}
+}
+
+// presetReaches says that configured is the upstream of a preset of the repository's format and u on that upstream's host or on one of the
+// preset's ExtraHosts.
+func (f *fetcher) presetReaches(u *url.URL, configured string) bool {
+	e, ok := catalog.Or(f.e.o.Catalog).Lookup(f.rq.Remote.Repo.Format)
+	if !ok {
+		return false
+	}
+	p, ok := e.PresetFor(configured)
+	if !ok {
+		return false
+	}
+	origin, err := url.Parse(p.URL)
+	if err != nil {
+		return false
+	}
+	hosts := make([]repository.ExtraHost, 0, len(p.ExtraHosts))
+	for _, h := range p.ExtraHosts {
+		hosts = append(hosts, repository.ExtraHost{Pattern: h.Pattern})
+	}
+	return upstream.Reachable(origin, hosts, u)
+}
+
 func lastModified(h http.Header) time.Time {
 	t, err := http.ParseTime(h.Get("Last-Modified"))
 	if err != nil {
@@ -1039,7 +1077,7 @@ func (f *fetcher) enterAliases(ctx context.Context, tx meta.Tx, qs *q.Queries, r
 	if len(prepared.Aliases) == 0 {
 		return nil
 	}
-	final := f.finalAddress(resp)
+	from := f.fetchedFrom(resp)
 	for _, path := range prepared.Aliases {
 		if path == rq.Path {
 			continue
@@ -1053,14 +1091,14 @@ func (f *fetcher) enterAliases(ctx context.Context, tx meta.Tx, qs *q.Queries, r
 		// written in this transaction, which a read of the object store cannot see yet.
 		res, err := f.e.o.Items.LinkIn(ctx, tx, items.CommitSpec{
 			Repo: rem.Repo, Path: repository.Cleaned{Path: path}, MediaType: mediaType(resp.Header.Get("Content-Type")),
-			Origin: items.OriginFill, UpstreamURL: final, MayOverwrite: true, Spooled: sp,
+			Origin: items.OriginFill, Upstream: from, MayOverwrite: true, Spooled: sp,
 			Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
 		}, sp.Digests)
 		if err != nil {
 			return err
 		}
 		if _, err := qs.ProxyArtifactInsert(ctx, q.ProxyArtifactInsertParams{
-			RepoID: rem.id, Path: path, Variant: "", ItemID: res.Item.ID, BlobSha256: sp.SHA256[:], UpstreamUrl: final,
+			RepoID: rem.id, Path: path, Variant: "", ItemID: res.Item.ID, BlobSha256: sp.SHA256[:], UpstreamUrl: from.URL, UpstreamPublic: from.Public,
 			UpstreamEtag: resp.Header.Get("ETag"), LastModifiedUs: unixMicro(lastModified(resp.Header)),
 		}); err != nil {
 			return err

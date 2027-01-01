@@ -307,6 +307,7 @@ CREATE TABLE items (
     generated          boolean NOT NULL DEFAULT false, -- format-generated metadata document
     version_id         bigint REFERENCES package_versions (id) ON DELETE SET NULL,
     upstream_url       text,                           -- remote caches; further cache columns: repositories-and-proxy.md
+    upstream_public    boolean NOT NULL DEFAULT false, -- every reader may be told upstream_url: a preset when it was fetched, asked without a credential (Q-CUR-93310)
     created_at         timestamptz NOT NULL DEFAULT now(),
     created_by         uuid,
     modified_at        timestamptz NOT NULL DEFAULT now(),  -- content or location changed
@@ -2764,17 +2765,20 @@ version, a folder and a deploy's answer ([api-and-ui.md](api-and-ui.md)
 [files/search.go](../../internal/files/search.go) in `GetItem` of [items_api.go](../../internal/api/v1/items_api.go), unit
 `TestR_STOR_016_TheDescriptionNamesTheFilesPackageAsTheSearchDoes`, integration area `search`. `upstreamUrl` is the address a remote
 fetched the file from, also on a copy of such a file in a local repository (R-STOR-019 carries it along), and `null` for an upload.
-It is part of the configuration of the repository the file lies in, a virtual's member included, so who reads it follows that repository
-([Q-CUR-344](remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)):
+Whether every reader is told it is decided when the file is fetched and stored with the file; any other address is part of the remote's
+configuration and is told there alone, a virtual's member included
+([Q-CUR-344](remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view),
+[Q-CUR-93310](remote-curation.md#q-cur-93310--whether-every-reader-may-be-told-a-files-address-is-decided-at-the-fetch-and-stored-with-the-file)):
 
-| The file lies in | Who manages the repository or reads its configuration | Every other reader |
-|---|---|---|
-| a remote whose upstream is a preset of its format | the address | the address |
-| any other remote | the address | `null` |
-| a local repository (a copy) | the address | `null` |
+| When the file was fetched, the remote's upstream was | The file lies in | Who manages that repository or reads its configuration | Every other reader |
+|---|---|---|---|
+| a preset of its format, asked without a credential of the remote's own | any repository | the address | the address |
+| any other | a remote | the address | `null` |
+| any other | a local repository (a copy) | `null` | `null` |
 
 The answer of a deploy names no upstream: an upload has none. Built: `tellsUpstreamAddress` of
-[upstream_address.go](../../internal/api/v1/upstream_address.go), unit `TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView`.
+[upstream_address.go](../../internal/api/v1/upstream_address.go), unit `TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView`, integration
+`TestR_STOR_016_WhoIsToldAnAddressIsDecidedAtTheFetchAndKeptWithTheFile` (area `genericremote`).
 `cleanup`, present while a cleanup rule has the file scheduled for deletion, is a version's member of R-STOR-041: the file's own mark in a
 format without versions ([Q-STOR-798](#q-stor-798--a-marks-read-is-the-row-or-the-file-it-marks-each-repository-its-own)), else its
 version's with `version` ([Q-STOR-803](#q-stor-803--a-file-carries-the-mark-of-its-version-and-every-mark-names-its-repository)).
@@ -3197,6 +3201,7 @@ Content-Type: application/json
 - Properties are copied when `copyProperties` is true (default); download statistics are not.
   Copied items get the caller and the current time as creator. `stopOnError` defaults to false
   ([Q-STOR-754](#q-stor-754--a-copy-goes-on-after-a-refused-unit-and-a-formats-namespace-travels-with-its-version)).
+- The address a remote fetched the file from goes along, and so does whether every reader may be told it (R-STOR-016).
 - The target format's `OnItemsCopied` (`formats.ItemsCopier`) runs in the same transaction and decides each unit as a publish of the
   same bytes in the target: its tombstones, claims, ownership and quota (Q-STOR-741). One thing differs: a version a remote fetched that
   keeps its name and version creates no automatic claim (R-REPO-023, Q-REPO-5380) and is stored with the mark of an upstream's version,

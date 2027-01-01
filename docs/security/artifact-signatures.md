@@ -209,9 +209,11 @@ identity neither signs nor waits to.
 **What a signature of Quader proves, and what it does not.** npm's signature proves that this installation's local repository serves the
 version with that integrity. The receipt attestation proves that this installation received the bytes of that digest, when, from which
 kind of account or that it was fetched, and what its checks said then, with the dates of those checks. The upstream's address stands in it only
-where the remote's upstream is a preset of its format, because every reader of the file reads the same signed document
+where the remote's upstream was a preset of its format when the file was fetched and the remote asked without a credential of its own,
+because every reader of the file reads the same signed document
 ([Q-CUR-344](../spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)); a receipt
-issued before that rule keeps what it says ([H-5042](remote-curation.md#h-5042--an-address-is-judged-by-the-repository-the-file-lies-in-now-not-by-the-remote-that-fetched-it)). Neither proves who made the content, that the uploader's
+issued before that rule keeps what it says ([H-5042](remote-curation.md#h-5042--a-receipt-issued-before-the-rule-keeps-the-address-it-names)).
+Neither proves who made the content, that the uploader's
 account was not taken over, or that the content is safe today. The receipt names no account and no pipeline, because every reader of the
 file reads it and only internal callers are shown who uploaded ([Q-SIG-2240](../spec/signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file));
 a receipt issued before that rule keeps what it says until it is made again. The malware and vulnerability states are snapshots (R-SIG-051).

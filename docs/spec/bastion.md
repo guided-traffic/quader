@@ -7903,7 +7903,8 @@ Every JSON document passes the strip (`catalogue.Prepare`, W-35's B.10) before i
 | a value that is a principal's reference (`user:…`, `sa:…`, `ci:…`, `bastion:…`), such as a service account an npm version was published by; the main installation's anonymous answer names no local publisher already ([Q-NPM-1830](formats/npm.md#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company)) | `null` ([Q-BAS-364](#q-bas-364--a-principals-reference-is-no-value)); a quoted text of the package (R-BAS-107) is no value and stays |
 | `nextCursor` of a list | taken out |
 
-The main installation gives the builder, which reads as a caller without a credential, no address of a remote whose upstream is no preset
+The main installation gives the builder, which reads as a caller without a credential, no address of a file whose remote, when it
+fetched the file, had no preset as its upstream or asked with a credential of its own
 ([Q-CUR-344](remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)); the
 row of `upstreamUrl` judges the host of what is left.
 

@@ -59,12 +59,12 @@ SELECT id, path
 -- name_fold is the folded last segment of the path (textfold.Fold, Q-HA-511), the
 -- name the file search reads (R-API-028, migration 00214).
 INSERT INTO items (repo_id, path, parent_path, name_fold, kind, blob_sha256, size, media_type,
-                   declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url,
+                   declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url, upstream_public,
                    generated, created_by, modified_by, modified_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(parent)::text, sqlc.arg(name_fold)::text, 'file',
         sqlc.arg(blob_sha256)::bytea, sqlc.arg(size)::bigint, NULLIF(sqlc.arg(media_type)::text, ''),
         sqlc.narg(declared_sha256)::bytea, sqlc.narg(declared_sha512)::bytea, sqlc.narg(declared_sha1)::bytea, sqlc.narg(declared_md5)::bytea,
-        NULLIF(sqlc.arg(upstream_url)::text, ''), sqlc.arg(generated)::boolean,
+        NULLIF(sqlc.arg(upstream_url)::text, ''), sqlc.arg(upstream_public)::boolean, sqlc.arg(generated)::boolean,
         NULLIF(sqlc.arg(actor)::text, '')::uuid, NULLIF(sqlc.arg(actor)::text, '')::uuid,
         COALESCE(NULLIF(sqlc.arg(modified_at)::text, '')::timestamptz, now()))
 ON CONFLICT (repo_id, path) WHERE trashed_at IS NULL DO NOTHING
@@ -85,7 +85,7 @@ UPDATE items
        media_type = NULLIF(sqlc.arg(media_type)::text, ''),
        declared_sha256 = sqlc.narg(declared_sha256)::bytea, declared_sha512 = sqlc.narg(declared_sha512)::bytea,
        declared_sha1 = sqlc.narg(declared_sha1)::bytea, declared_md5 = sqlc.narg(declared_md5)::bytea,
-       upstream_url = NULLIF(sqlc.arg(upstream_url)::text, ''),
+       upstream_url = NULLIF(sqlc.arg(upstream_url)::text, ''), upstream_public = sqlc.arg(upstream_public)::boolean,
        generated = sqlc.arg(generated)::boolean,
        modified_at = COALESCE(NULLIF(sqlc.arg(modified_at)::text, '')::timestamptz, now()), updated_at = now(),
        modified_by = NULLIF(sqlc.arg(actor)::text, '')::uuid

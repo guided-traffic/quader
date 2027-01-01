@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
@@ -66,10 +67,11 @@ func (d countedRights) CheckOn(_ *authz.Index, _ authz.Subject, in []authz.Check
 }
 
 // TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView: the address a file was fetched from is told in the file's description
-// and in the origin of its signatures to who manages the repository the file lies in or reads its configuration; to every other reader,
-// the anonymous one a Bastion's pages are rendered as included, only where the remote's upstream is a preset of its format, never for a
-// path of its own on a preset's host. What stays is that the file was fetched, and when. A file without an address asks nothing.
-// Unit, milliseconds, no payload.
+// and in the origin of its signatures to every reader, the anonymous one a Bastion's pages are rendered as included, where it was public
+// when the file was fetched, whatever repository holds the file now. Any other address is told in a remote repository alone, to who
+// manages it or reads its configuration: to nobody at a copy in a local repository, and to no other reader of a remote whose upstream is
+// a preset by now. What stays is that the file was fetched, and when. A file without an address asks nothing. Unit, milliseconds, no
+// payload.
 func TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView(t *testing.T) {
 	user := httpcaller.WithPrincipal(context.Background(), httpcaller.Principal{ID: "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e01", Name: "mia"})
 	for _, c := range []struct {
@@ -77,7 +79,7 @@ func TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView(t *testing.T
 		ctx    context.Context
 		manage bool
 		access projectCaller
-		always bool
+		told   bool
 	}{
 		{"a manager", user, true, projectCaller{}, true},
 		{"a reader of the configuration", user, false, projectCaller{caps: map[string]bool{capabilityReadConfig: true}}, true},
@@ -89,14 +91,27 @@ func TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView(t *testing.T
 		asked := 0
 		repos := addressRepos(t)
 		s := New(Options{Access: c.access, Repositories: RepositoryServices{Authz: countedRights{manage: c.manage, asked: &asked}, Reader: repos}})
-		for repo, public := range map[string]bool{"hub": true, "private": false, "copies": false, "gone": false} {
-			t.Run("R-STOR-016 "+c.name+", "+repo, func(t *testing.T) {
+		for _, f := range []struct {
+			repo   string
+			public bool // the answer of the fetch, which lies with the file
+			remote bool
+		}{
+			{"hub", true, true},
+			{"hub", false, true},
+			{"private", false, true},
+			{"private", true, true},
+			{"copies", true, false},
+			{"copies", false, false},
+			{"gone", false, false},
+		} {
+			repo := f.repo
+			t.Run(fmt.Sprintf("R-STOR-016 %s, %s, public %v", c.name, repo, f.public), func(t *testing.T) {
 				it := items.Item{
 					ID: 7, Repository: qname.Repo{Project: "web", Key: repo}, Path: "app/_blobs/sha256:aa", Kind: items.KindFile, CreatedAt: sigT0(),
-					UpstreamURL: "https://ghcr.io/v2/acme-internal/app/blobs/sha256:aa",
+					UpstreamURL: "https://ghcr.io/v2/acme-internal/app/blobs/sha256:aa", UpstreamPublic: f.public,
 				}
 				var want any
-				if c.always || public {
+				if f.public || f.remote && c.told {
 					want = it.UpstreamURL
 				}
 				var described map[string]any

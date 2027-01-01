@@ -5,9 +5,10 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// Who is told an address of a remote's upstream (remote-curation.md Q-CUR-325, Q-CUR-344): the one rule of the failures of downloads
+// Who is told an address of a remote's upstream (remote-curation.md Q-CUR-325, Q-CUR-344, Q-CUR-93310): the one rule of the failures of downloads
 // (failureReader), of a file's description and of the origin of its signatures.
 
 // readsAddresses reports whether the caller reads the addresses of the project's remotes without managing one: it reads their
@@ -18,31 +19,28 @@ func (s *Server) readsAddresses(ctx context.Context, project string) bool {
 	return err == nil && cfg
 }
 
-// tellsUpstreamAddress reports whether the caller is told the address the item was fetched from. It is decided on the repository the
-// item lies in, the member behind a virtual one: a manager of it and a reader of its configuration are told every address, any other
-// reader only that of a remote whose upstream is a preset of its format, which the preset's name tells already. The remote's upstream
-// decides and not the host of the address: a private path of ghcr.io or gitlab.com is no public registry. False for an item without an
-// address, before anything is looked up, and wherever a lookup fails. Everything it asks is a question: an address withheld is no refusal
-// in the audit log.
+// tellsUpstreamAddress reports whether the caller is told the address the item was fetched from. Whether every reader is told it was
+// decided when the file was fetched and lies with the item ([items.UpstreamAddress]). Any other address is part of the configuration of the
+// remote that holds the file, the member behind a virtual one: a manager of it and a reader of its configuration are told it there, and
+// nobody is at a copy in a local repository, whose managers read no remote's configuration. False for an item without an address, before
+// anything is looked up, and wherever a lookup fails. Everything it asks is a question: an address withheld is no refusal in the audit log.
 func (s *Server) tellsUpstreamAddress(ctx context.Context, it items.Item) bool {
-	if it.UpstreamURL == "" {
+	switch {
+	case it.UpstreamURL == "":
+		return false
+	case it.UpstreamPublic:
+		return true
+	case s.o.Repositories.Reader == nil:
+		return false
+	}
+	repo, err := s.o.Repositories.Reader.ByName(ctx, it.Repository)
+	if err != nil || repo.Class != repository.Remote {
 		return false
 	}
 	if actx, acc, err := requestHolder(ctx, s.o.Repositories.Authz); err == nil && manages(actx, acc, it.Repository) {
 		return true
 	}
-	if s.readsAddresses(ctx, it.Repository.Project) {
-		return true
-	}
-	if s.o.Repositories.Reader == nil {
-		return false
-	}
-	repo, err := s.o.Repositories.Reader.ByName(ctx, it.Repository)
-	if err != nil {
-		return false
-	}
-	remote, ok := repo.Remote()
-	return ok && presetName(repo.Format, remote.URL) != ""
+	return s.readsAddresses(ctx, it.Repository.Project)
 }
 
 // audienceOf is what the caller is told of a stored item beyond the file: the address it was fetched from, and who uploaded it. An

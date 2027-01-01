@@ -314,9 +314,10 @@ func (q *Queries) FindCopyVersion(ctx context.Context, arg FindCopyVersionParams
 }
 
 const insertCopiedDocument = `-- name: InsertCopiedDocument :many
-INSERT INTO items (repo_id, path, parent_path, name_fold, kind, blob_sha256, size, media_type, upstream_url, created_by, modified_by)
+INSERT INTO items (repo_id, path, parent_path, name_fold, kind, blob_sha256, size, media_type, upstream_url, upstream_public, created_by, modified_by)
 SELECT $1::bigint, $2::text, $3::text, $4::text, 'file',
-       e.blob_sha256, b.size, e.media_type, e.upstream_url, NULLIF($5::text, '')::uuid, NULLIF($5::text, '')::uuid
+       e.blob_sha256, b.size, e.media_type, e.upstream_url, e.upstream_public,
+       NULLIF($5::text, '')::uuid, NULLIF($5::text, '')::uuid
   FROM remote_cache_entries e
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = $6::bigint AND e.path = $7::text AND e.variant = '' AND e.kind = 'metadata'
@@ -334,7 +335,7 @@ type InsertCopiedDocumentParams struct {
 	SourcePath   string
 }
 
-// InsertCopiedFile for a document a remote stores: the entry's bytes, media type and upstream URL become an item of the target.
+// InsertCopiedFile for a document a remote stores: the entry's bytes, media type, upstream URL and its openness become an item of the target.
 func (q *Queries) InsertCopiedDocument(ctx context.Context, arg InsertCopiedDocumentParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, insertCopiedDocument,
 		arg.RepoID,
@@ -365,9 +366,9 @@ func (q *Queries) InsertCopiedDocument(ctx context.Context, arg InsertCopiedDocu
 
 const insertCopiedFile = `-- name: InsertCopiedFile :many
 INSERT INTO items (repo_id, path, parent_path, name_fold, kind, blob_sha256, size, media_type,
-                   declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url, generated, created_by, modified_by)
+                   declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url, upstream_public, generated, created_by, modified_by)
 SELECT $1::bigint, $2::text, $3::text, $4::text, 'file',
-       s.blob_sha256, s.size, s.media_type, s.declared_sha256, s.declared_sha512, s.declared_sha1, s.declared_md5, s.upstream_url, s.generated,
+       s.blob_sha256, s.size, s.media_type, s.declared_sha256, s.declared_sha512, s.declared_sha1, s.declared_md5, s.upstream_url, s.upstream_public, s.generated,
        NULLIF($5::text, '')::uuid, NULLIF($5::text, '')::uuid
   FROM items s
  WHERE s.id = $6::bigint
@@ -384,8 +385,8 @@ type InsertCopiedFileParams struct {
 	SourceID int64
 }
 
-// A copied file: a new item row of the target on the source's blob, with the source's media type, declared digests, upstream URL and
-// generated mark (a version's generated item, a NuGet PDB, stays Quader's writing in the target); the caller is its creator, now its
+// A copied file: a new item row of the target on the source's blob, with the source's media type, declared digests, upstream URL, whether
+// every reader is told it (Q-CUR-93310), and generated mark (a version's generated item, a NuGet PDB, stays Quader's writing in the target); the caller is its creator, now its
 // time (R-STOR-019). A concurrent write that took the path wins, and no row comes back.
 func (q *Queries) InsertCopiedFile(ctx context.Context, arg InsertCopiedFileParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, insertCopiedFile,
@@ -659,7 +660,7 @@ const replaceWithCopy = `-- name: ReplaceWithCopy :execrows
 UPDATE items t
    SET blob_sha256 = s.blob_sha256, size = s.size, media_type = s.media_type,
        declared_sha256 = s.declared_sha256, declared_sha512 = s.declared_sha512, declared_sha1 = s.declared_sha1,
-       declared_md5 = s.declared_md5, upstream_url = s.upstream_url, version_id = NULL,
+       declared_md5 = s.declared_md5, upstream_url = s.upstream_url, upstream_public = s.upstream_public, version_id = NULL,
        modified_at = now(), updated_at = now(), modified_by = NULLIF($1::text, '')::uuid
   FROM items s
  WHERE t.id = $2::bigint AND s.id = $3::bigint AND t.trashed_at IS NULL AND s.trashed_at IS NULL
@@ -685,7 +686,7 @@ const replaceWithDocument = `-- name: ReplaceWithDocument :execrows
 UPDATE items t
    SET blob_sha256 = e.blob_sha256, size = b.size, media_type = e.media_type,
        declared_sha256 = NULL, declared_sha512 = NULL, declared_sha1 = NULL, declared_md5 = NULL, upstream_url = e.upstream_url,
-       version_id = NULL, modified_at = now(), updated_at = now(), modified_by = NULLIF($1::text, '')::uuid
+       upstream_public = e.upstream_public, version_id = NULL, modified_at = now(), updated_at = now(), modified_by = NULLIF($1::text, '')::uuid
   FROM remote_cache_entries e
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE t.id = $2::bigint AND t.trashed_at IS NULL

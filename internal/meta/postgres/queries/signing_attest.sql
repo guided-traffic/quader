@@ -5,14 +5,13 @@
 -- none), as the other statements of the signing do.
 
 -- name: SigningAttestItem :many
--- An item the job attests: its path, blob, size and digests, when and how it arrived, its repository with the upstream address a remote
--- is configured with ('' for another class), and the kind of account that uploaded it ('' for none recorded): a statement names no
--- account (R-SIG-051), so the job reads none. No row: the item is gone or is no file.
+-- An item the job attests: its path, blob, size and digests, when and how it arrived, the address it was fetched from with whether
+-- every reader is told it (remote-curation.md Q-CUR-93310), its repository, and the kind of account that uploaded it ('' for none recorded): a
+-- statement names no account (R-SIG-051), so the job reads none. No row: the item is gone or is no file.
 SELECT i.id, i.repo_id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, i.generated, (i.trashed_at IS NULL)::boolean AS live,
-       COALESCE(i.upstream_url, '')::text AS upstream_url,
+       COALESCE(i.upstream_url, '')::text AS upstream_url, i.upstream_public,
        to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS created_at,
        b.sha512, r.key AS repo_key, p.key AS project_key, r.format, r.class,
-       COALESCE(r.config -> 'remote' ->> 'url', '')::text AS remote_url,
        EXISTS (SELECT 1 FROM upstream_repository u WHERE u.repository_id = r.id AND u.kind = 'system')::boolean AS system_repo,
        COALESCE(o.principal_kind, '')::text AS principal_kind
   FROM items i

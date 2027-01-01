@@ -578,12 +578,12 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	early := f.tailAtVerification(ctx, tee, sp)
 	var changed [32]byte
 	declared := expectedOf(rq.Expected)
-	final := f.finalAddress(resp)
+	from := f.fetchedFrom(resp)
 	spec := items.CommitSpec{
 		Repo: rem.Repo, Path: repository.Cleaned{Path: rq.Path}, Spooled: sp, MediaType: resp.Header.Get("Content-Type"),
-		Declared: declared, Verified: heldTo(rq), Origin: items.OriginFill, UpstreamURL: final, MayOverwrite: true, Payload: payload,
+		Declared: declared, Verified: heldTo(rq), Origin: items.OriginFill, Upstream: from, MayOverwrite: true, Payload: payload,
 		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
-		Extra: f.artifactEntry(sp, resp, final, &changed),
+		Extra: f.artifactEntry(sp, resp, from, &changed),
 	}
 	var committed items.CommitResult
 	if fill != nil {
@@ -879,18 +879,19 @@ func (f *fetcher) digestChanged(ctx context.Context, sp *items.Spooled, cached [
 }
 
 // artifactEntry is the Extra of the item commit of a fetched artifact ([fetcher.entryWriter]).
-func (f *fetcher) artifactEntry(sp *items.Spooled, resp *http.Response, final string, changed *[32]byte) func(context.Context, meta.Tx, items.Ref) error {
+func (f *fetcher) artifactEntry(sp *items.Spooled, resp *http.Response, from items.UpstreamAddress, changed *[32]byte) func(context.Context, meta.Tx, items.Ref) error {
 	return f.entryWriter(entryFacts{
-		sha256: sp.SHA256, size: sp.Size, upstream: final, etag: resp.Header.Get("ETag"), lastModified: lastModified(resp.Header),
+		sha256: sp.SHA256, size: sp.Size, upstream: from, etag: resp.Header.Get("ETag"), lastModified: lastModified(resp.Header),
 	}, changed)
 }
 
 // entryFacts are what the cache entry of an artifact and its artifact.cached event record.
 type entryFacts struct {
-	sha256         [32]byte
-	size           int64
-	upstream, etag string
-	lastModified   time.Time
+	sha256       [32]byte
+	size         int64
+	upstream     items.UpstreamAddress
+	etag         string
+	lastModified time.Time
 	// linkedFrom is the path of the repository whose content a shared artifact was linked to (Q-OCI-280); "" for a fetched one.
 	linkedFrom string
 }
@@ -919,7 +920,7 @@ func (f *fetcher) entryWriter(en entryFacts, changed *[32]byte) func(context.Con
 			}
 		} else if _, err := qs.ProxyArtifactInsert(ctx, q.ProxyArtifactInsertParams{
 			RepoID: rem.id, Path: rq.Path, Variant: rq.Variant, ItemID: ref.ID, BlobSha256: en.sha256[:],
-			UpstreamUrl: en.upstream, UpstreamEtag: en.etag, LastModifiedUs: unixMicro(en.lastModified),
+			UpstreamUrl: en.upstream.URL, UpstreamPublic: en.upstream.Public, UpstreamEtag: en.etag, LastModifiedUs: unixMicro(en.lastModified),
 		}); err != nil {
 			return err
 		}
@@ -929,7 +930,7 @@ func (f *fetcher) entryWriter(en entryFacts, changed *[32]byte) func(context.Con
 			}
 		}
 		details := map[string]any{
-			"path": rq.Path, "name": rq.Package, "sha256": hex.EncodeToString(en.sha256[:]), "size": en.size, "upstreamUrl": en.upstream,
+			"path": rq.Path, "name": rq.Package, "sha256": hex.EncodeToString(en.sha256[:]), "size": en.size, "upstreamUrl": en.upstream.URL,
 		}
 		if en.linkedFrom != "" {
 			details["linkedFrom"] = en.linkedFrom

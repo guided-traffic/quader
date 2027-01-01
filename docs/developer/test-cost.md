@@ -14460,3 +14460,19 @@ Measured [V].
 | Integration, `deblocal` | in the existing installation: a change of a file's coordinates beside a transaction that holds the package's row | 0.3 s | no further file | 0.3 s on the integration leg |
 
 With 25 formats the same: the item store takes the locks for every format.
+
+## 948. What the address stored with its answer adds (SRF-ADDRSTORED-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_STOR_016_AFetchedAddressIsPublicWhereTheUpstreamWasAPreset`: eleven fetches by their settings, the address asked and the account | 0.01 s | literals | none measurable |
+| Unit, `internal/proxy/upstream` | `TestR_STOR_016_AClientSaysWhetherItAsksWithTheRepositorysCredential`: eight clients | under 0.01 s | literals | none measurable |
+| Unit, `internal/proxy` | one case more of `TestR_REPO_025_AnArtifactWhoseContentTheRepositoryHoldsUnderAnotherPathIsLinkedNotFetched`, a remote with an account | under 0.01 s | a body of a few bytes | none measurable |
+| Unit, `internal/api/v1`, `internal/signing/attest` | the table of `TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView` by repository and stored answer; one case more of `TestR_SIG_051_AnUploadStatesTheKindOfAccountAndAFillItsUpstream` | under 0.01 s | literals | none measurable |
+| Integration, `genericremote` | `TestR_STOR_016_WhoIsToldAnAddressIsDecidedAtTheFetchAndKeptWithTheFile`: two fetches, three copies, a move, a change of the upstream | 2.5 s | two files of 32 bytes | the `integration` leg 2.5 s |
+| Integration, `conanremote` | one recipe copied in the existing case, its build log a stored document | a few requests | files of a few bytes | none measurable |
+| Integration, `signing` | a change of a remote's upstream in the existing case of a file's receipt | one request | none | none measurable |
+
+With 25 formats the same: the answer is the engine's, whatever the format.

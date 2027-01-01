@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	_ "github.com/guided-traffic/quader/internal/formats/all" // registers the formats whose presets decide
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/signing/statement"
 )
@@ -58,8 +57,8 @@ func TestR_SIG_053_ANewAttestationLooksAgainSoonThenLessOftenAndNeverAfterItsBou
 
 // TestR_SIG_051_AnUploadStatesTheKindOfAccountAndAFillItsUpstream: the origin of an upload carries the kind of account the record holds:
 // the emergency administrator as a user, and none where no kind was recorded or a kind that uploads nothing was. A fill's says when it was
-// fetched, and the URL only where the remote's upstream is a preset of its format, since the signed document serves every reader of the
-// file: none for a path of its own on a preset's host, nor for a copy in a local repository. Unit, microseconds.
+// fetched, and the URL only where every reader is told it, which was decided at the fetch, since the signed document serves every reader of
+// the file: in the remote and at a copy in a local repository alike. Unit, microseconds.
 func TestR_SIG_051_AnUploadStatesTheKindOfAccountAndAFillItsUpstream(t *testing.T) {
 	at := time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC)
 	for recorded, want := range map[string]string{
@@ -71,12 +70,17 @@ func TestR_SIG_051_AnUploadStatesTheKindOfAccountAndAFillItsUpstream(t *testing.
 		}
 	}
 	const from = "https://ghcr.io/v2/acme-internal/app/blobs/sha256:aa"
-	for name, c := range map[string]struct{ class, remote, want string }{
-		"a remote of a preset":                  {"remote", "https://ghcr.io/", from},
-		"a remote of a path on a preset's host": {"remote", "https://ghcr.io/acme-internal/", ""},
-		"a copy in a local repository":          {"local", "", ""},
+	for name, c := range map[string]struct {
+		class  string
+		public bool
+		want   string
+	}{
+		"a remote's file of a public address":         {"remote", true, from},
+		"a remote's file of another address":          {"remote", false, ""},
+		"a local copy of a file of a public address":  {"local", true, from},
+		"a local copy of a file from another address": {"local", false, ""},
 	} {
-		fill := item{SigningAttestItemRow: q.SigningAttestItemRow{Format: "oci", Class: c.class, RemoteUrl: c.remote, UpstreamUrl: from}, receivedAt: at}
+		fill := item{SigningAttestItemRow: q.SigningAttestItemRow{Format: "oci", Class: c.class, UpstreamPublic: c.public, UpstreamUrl: from}, receivedAt: at}
 		if o := originOf(fill); o.Kind != statement.OriginFill || o.Upstream != c.want || !o.FetchedAt.Equal(at) {
 			t.Errorf("%s: %+v, want a fill at %v from %q", name, o, at, c.want)
 		}

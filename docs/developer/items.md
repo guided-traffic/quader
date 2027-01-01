@@ -26,7 +26,8 @@ R-STOR-018](../spec/storage.md), [R-ARCH-009, R-ARCH-014, R-ARCH-019](../spec/ar
   companions included (`CommitResult.Companions` is then empty). `ErrOverwriteDenied` comes as an `OverwriteDeniedError` that names the path that holds the other content, which is
   a companion's when the lead's is free. A failure of any file leaves none of them ([Q-ARCH-228](../spec/architecture.md#decisions);
   `TestR_ARCH_009_ItemStoreCommitsCompanionsInOneTransaction`).
-- **A fill is not an upload.** `OriginFill` stores `upstream_url`, tells the hook it is a fill, and writes no `artifact.deployed`
+- **A fill is not an upload.** `OriginFill` stores `CommitSpec.Upstream`, the address and whether every reader may be told it
+  (`upstream_url`, `upstream_public`, Q-CUR-93310), tells the hook it is a fill, and writes no `artifact.deployed`
   (Q-STOR-146). `OriginUpload` writes it.
 - **The overwrite question is settled outside.** `CommitSpec.MayOverwrite` is decided by the committer before the call, never by
   a decision inside the transaction (Q-STOR-144, R-ARCH-019). A fill sets it. `CommitSpec.MayReplace` instead names the one content a
