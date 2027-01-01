@@ -232,6 +232,73 @@ func TestR_SIG_007_ATimestampUnderATimestampingAnchorProvesTheTimeAfterTheCertif
 	}
 }
 
+// TestR_SIG_007_TheVerdictNamesTheAuthoritiesOfItsTime: a verdict that trusts the signer names every anchor that proves the earliest time, and
+// no anchor that proves a later one alone. One that trusts nobody names none, and neither does one that needs no timestamp: a signer only
+// Sigstore anchors know, and a public key that had not expired at the receipt. Unit, milliseconds.
+func TestR_SIG_007_TheVerdictNamesTheAuthoritiesOfItsTime(t *testing.T) {
+	ca, first, second := pkitest.NewCA(t, "Example GmbH"), pkitest.NewTSA(t), pkitest.NewTSA(t)
+	now := time.Now()
+	leaf, _ := ca.Issue(t, pkitest.Leaf{NotBefore: now.AddDate(-2, 0, 0), NotAfter: now.AddDate(-1, 0, 0)})
+	stamp := func(tsa *pkitest.TSA, at time.Time) scheme.Timestamp {
+		return scheme.Timestamp{Time: at, Chain: [][]byte{tsa.Leaf.Raw, tsa.Root.Raw}}
+	}
+	early, late := now.AddDate(0, -18, 0), now.AddDate(0, -14, 0)
+	stamps := []scheme.Timestamp{stamp(second, late), stamp(first, early), stamp(second, late)}
+	code := caAnchor(1, anchors.ScopeInstallation, anchors.UseCodeSigning, nil, ca.Root)
+	authority := func(id int64, tsa *pkitest.TSA) anchors.Anchor {
+		return caAnchor(id, anchors.ScopeInstallation, anchors.UseTimestamping, nil, tsa.Root)
+	}
+	byChain := func(stamps ...scheme.Timestamp) Signature {
+		sig := Signature{State: signatures.StateValid, ReceivedAt: now, Evidence: &scheme.Evidence{Timestamps: stamps}}
+		for _, cert := range ca.Chain(leaf) {
+			sig.Evidence.Chain = append(sig.Evidence.Chain, cert.Raw)
+		}
+		return sig
+	}
+	k, file := pkitest.Key(t), []byte("tool.tar.gz")
+	sum := sha256.Sum256(file)
+	byKey := Signature{State: signatures.StateValid, ReceivedAt: now, SignedDigest: sum[:], DigestAlg: "sha256", Evidence: &scheme.Evidence{
+		Timestamps: stamps, Key: &scheme.KeyEvidence{Kind: rawkey.KindECDSA, Signature: signOver(t, k, crypto.SHA256, file), Hash: "sha256"},
+	}}
+	key := func(expires time.Time) anchors.Anchor {
+		a := keyScope(parsedKey(k.Public())).Anchors[0]
+		a.ID, a.Parsed.Public[0].Expires = 1, expires
+		return a
+	}
+	co := newPrivateSigstore(t)
+	bySigstore := Signature{State: signatures.StateValid, ReceivedAt: now, Evidence: &scheme.Evidence{
+		Timestamps: stamps, Sigstore: &scheme.SigstoreEvidence{Bundle: co.messageBundle(t, file, now.Add(-3*time.Minute)), DigestAlg: "sha256", Digest: sum[:]},
+	}}
+	root, err := sigstore.LoadRoot(co.trustRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity := anchors.Anchor{ID: 1, Scope: anchors.ScopeInstallation, Kind: anchors.KindSigstore, Parsed: &anchors.Parsed{Sigstore: &anchors.ParsedSigstore{
+		Issuer: gitlabIssuer, Pattern: regexp.MustCompile(`.*`), TrustedRoot: co.trustRoot,
+	}}}
+	for _, c := range []struct {
+		name    string
+		sig     Signature
+		anchors []anchors.Anchor
+		state   string
+		want    []int64
+	}{
+		{"two anchors prove the earliest time, a third a later one", byChain(stamps...), []anchors.Anchor{code, authority(4, first), authority(3, second), authority(2, first)}, StateInternal, []int64{2, 4}},
+		{"the later time alone is proven", byChain(stamps...), []anchors.Anchor{code, authority(3, second)}, StateInternal, []int64{3}},
+		{"two authorities prove the same time", byChain(stamp(first, early), stamp(second, early)), []anchors.Anchor{code, authority(2, first), authority(3, second)}, StateInternal, []int64{2, 3}},
+		{"no anchor knows an authority", byChain(stamps...), []anchors.Anchor{code}, StateUntrusted, nil},
+		{"no anchor knows the signer", byChain(stamps...), []anchors.Anchor{authority(2, first)}, StateUntrusted, nil},
+		{"a Sigstore anchor alone knows the signer", bySigstore, []anchors.Anchor{identity, authority(2, first)}, StateInternal, nil},
+		{"a public key without an end", byKey, []anchors.Anchor{key(time.Time{}), authority(2, first)}, StateInternal, nil},
+		{"a public key that had not expired at the receipt", byKey, []anchors.Anchor{key(now.Add(time.Hour)), authority(2, first)}, StateInternal, nil},
+		{"a public key that expired between the proven time and the receipt", byKey, []anchors.Anchor{key(now.Add(-time.Hour)), authority(2, first)}, StateInternal, []int64{2}},
+	} {
+		if v := Judge(c.sig, &Scope{Anchors: c.anchors, Roots: map[int64]*sigstore.Root{1: root}}, nil); v.State != c.state || !slices.Equal(v.TimeAnchorIDs, c.want) {
+			t.Errorf("%s: %s by the time of %v, want %s by %v", c.name, v.State, v.TimeAnchorIDs, c.state, c.want)
+		}
+	}
+}
+
 // TestR_SIG_007_ATimestampingAuthorityMovesTheTimeTheSignerIsJudgedAt: a signature is judged at the time a timestamp proves as soon as an
 // anchor of the scope knows its authority, and the signer's certificate must be valid then: the anchor can end a trust row, so adding one is
 // a narrowing (R-SIG-039). Unit, milliseconds.

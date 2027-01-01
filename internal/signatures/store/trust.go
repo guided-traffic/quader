@@ -292,13 +292,15 @@ func (s *Store) ReachingProjects(ctx context.Context, tx meta.Tx, signatureIDs [
 	return out, nil
 }
 
-// TrustRow is the verdict of one signature in one scope (R-SIG-008): Project "" for the installation's.
+// TrustRow is the verdict of one signature in one scope (R-SIG-008): Project "" for the installation's. TimeAnchorIDs are the timestamping
+// anchors that proved the time it was judged at (R-SIG-066).
 type TrustRow struct {
-	SignatureID int64
-	Project     string
-	State       string
-	AnchorIDs   []int64
-	BlockID     int64
+	SignatureID   int64
+	Project       string
+	State         string
+	AnchorIDs     []int64
+	TimeAnchorIDs []int64
+	BlockID       int64
 }
 
 // WriteTrust writes, in tx, the trust rows of the signatures named under epoch and removes their project rows the batch does not write
@@ -316,7 +318,7 @@ func (s *Store) WriteTrust(ctx context.Context, tx meta.Tx, epoch int64, signatu
 	for _, r := range rows {
 		up.SignatureIds, up.ProjectIds = append(up.SignatureIds, r.SignatureID), append(up.ProjectIds, r.Project)
 		up.States, up.AnchorIds = append(up.States, r.State), append(up.AnchorIds, int64Array(r.AnchorIDs))
-		up.BlockIds = append(up.BlockIds, r.BlockID)
+		up.TimeAnchorIds, up.BlockIds = append(up.TimeAnchorIds, int64Array(r.TimeAnchorIDs)), append(up.BlockIds, r.BlockID)
 		if r.Project != "" {
 			keep.KeepSignatureIds, keep.KeepProjectIds = append(keep.KeepSignatureIds, r.SignatureID), append(keep.KeepProjectIds, r.Project)
 		}

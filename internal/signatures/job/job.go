@@ -237,17 +237,18 @@ func byOrder(cs []store.Check) {
 	})
 }
 
-// RunVerify is the handler of signature-verify (R-SIG-011). It asks for a refresh of the public root while a restore holds it (askForRoot),
-// before the checks, so that a run whose checks fail has asked too, and then runs them (verify). A failed asking does not keep the checks
-// from running, and the run answers the errors of both.
+// RunVerify is the handler of signature-verify (R-SIG-011). It asks for a refresh of the public root while a restore holds it (askForRoot)
+// and for the trust job when the trust step has work (askForTrust), before the checks, so that neither waits for them and a run whose
+// checks fail has asked too, and then runs them (verify). A failed asking does not keep the checks from running, and the run answers the
+// errors of all.
 func (j *Job) RunVerify(ctx context.Context, run Run) error {
 	asked, err := j.askForRoot(ctx)
+	err = errors.Join(err, j.askForTrust(ctx))
 	return errors.Join(j.verify(ctx, run, asked), err)
 }
 
 // verify is discovery, the orphan removal, the daily retry of failed signatures, then the due checks by their order until nothing is due or
-// the slice ended, the rest in a job of its own. It wakes the trust job when the trust step has work (after a restore every trust row is
-// missing, R-SIG-041). The run's result says whether a refresh of the public root was asked for.
+// the slice ended, the rest in a job of its own. The run's result says whether a refresh of the public root was asked for.
 func (j *Job) verify(ctx context.Context, run Run, asked bool) error {
 	deadline := j.deadline()
 	more := false
@@ -285,15 +286,23 @@ func (j *Job) verify(ctx context.Context, run Run, asked bool) error {
 		}
 		result["continued"] = true
 	}
-	if pending, err := j.o.Store.TrustPending(ctx); err == nil && pending && j.o.EnqueueTrust != nil {
-		if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error { return j.o.EnqueueTrust(ctx, tx) }); err != nil {
-			return err
-		}
-	}
 	if asked {
 		result["trustRootAsked"] = true
 	}
 	return run.SetResult(result)
+}
+
+// askForTrust wakes the trust job when the trust step has work: after a restore, and after a migration that removed them, every trust row
+// is missing (R-SIG-041), and a gate waits for it.
+func (j *Job) askForTrust(ctx context.Context) error {
+	if j.o.EnqueueTrust == nil {
+		return nil
+	}
+	pending, err := j.o.Store.TrustPending(ctx)
+	if err != nil || !pending {
+		return err
+	}
+	return j.o.DB.InTx(ctx, func(tx meta.Tx) error { return j.o.EnqueueTrust(ctx, tx) })
 }
 
 func (j *Job) deadline() time.Time {

@@ -283,7 +283,7 @@ func TestR_SIG_008_APartAttachedByACheckIsJudgedForItsProject(t *testing.T) {
 		if err := exec(tx, `UPDATE signatures SET state = 'valid', due = false WHERE id = $1`, second); err != nil {
 			return err
 		}
-		if err := exec(tx, `INSERT INTO signature_trust (signature_id, state, anchor_ids, anchor_epoch)
+		if err := exec(tx, `INSERT INTO signature_trust (signature_id, state, time_anchor_ids, anchor_epoch)
 			SELECT $1, 'untrusted', '{}', anchor_epoch FROM signature_settings`, second); err != nil {
 			return err
 		}

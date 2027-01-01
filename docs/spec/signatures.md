@@ -491,7 +491,8 @@ since is information in the details.
   holds the earliest integrated time or timestamp no root verified.
 - **The integrity check judges the proofs against every trust root** (the public one and every Sigstore identity anchor's own) and every
   CA anchor of the use `timestamping` of any scope, and stores the time it found; the trust step decides a scope's verdict at the time a
-  proof of that scope verifies ([Q-SIG-118](#q-sig-118--the-time-of-a-signature-in-a-scope)), and the rows keep no time of their own.
+  proof of that scope verifies ([Q-SIG-118](#q-sig-118--the-time-of-a-signature-in-a-scope)), and the rows keep no time of their own. A row
+  that trusts the signer and needs this time for it names the timestamping anchors that proved this time (`time_anchor_ids`, [Q-SIG-139340](#q-sig-139340--a-trust-row-names-the-authorities-that-proved-its-time-and-waits-while-none-of-them-stands)).
 - **No revocation lists** ([Q-SIG-7](#q-sig-7--time-expiry-and-revocation)): Quader asks no CRL and no OCSP responder; an administrator
   blocks a signer instead (R-SIG-020, [H-1168](../security/artifact-signatures.md#h-1168--a-revoked-certificate-stays-verified-until-an-administrator-blocks-its-signer)).
 
@@ -500,7 +501,9 @@ Acceptance criteria:
 - Unit (`internal/signatures/trust`, milliseconds): a Sigstore bundle whose ten-minute certificate expired long ago is valid at its log
   time; a Notation signature with a timestamp by an authority under a `timestamping` anchor is valid at the stamped time after its
   certificate expired, and the same without the anchor falls back to the receipt and is not valid; an OpenPGP signature received after its
-  key expired is not valid.
+  key expired is not valid. `TestR_SIG_007_TheVerdictNamesTheAuthoritiesOfItsTime`: every anchor that proves the earliest time is named, one
+  that proves only a later one is not, and none where a Sigstore anchor alone knows the signer or the public key had not expired at the
+  receipt.
 - Unit (`internal/signatures/scheme/notation`, `TestR_SIG_007_TheSignedEndDateIsKept`, milliseconds): the read carries the end date the
   signer signed, one of the year 12000 as the last a stored time holds, and none for a signature without one.
 - Integration (area `signatures`, a subtest of `TestR_SIG_064_TheGateAtTheServePointOfFiles`, under a second): a signature an anchor knows
@@ -521,6 +524,7 @@ CREATE TABLE signature_trust (
   project_id    uuid    NULL REFERENCES project (id) ON DELETE CASCADE,    -- NULL: the installation's scope
   state         text    NOT NULL CHECK (state IN ('public', 'internal', 'untrusted', 'blocked')),
   anchor_ids    bigint[] NOT NULL DEFAULT '{}',   -- every anchor that knows the signer (a gate of stage 3 asks for a set, R-SIG-043)
+  time_anchor_ids bigint[] NOT NULL,              -- the timestamping anchors that proved the time it was judged at (R-SIG-007, R-SIG-066)
   block_id      bigint  NULL,
   anchor_epoch  bigint  NOT NULL,                 -- the anchor epoch it was computed under (R-SIG-012)
   computed_at   timestamptz NOT NULL DEFAULT now(),
@@ -799,7 +803,7 @@ artifact is read again.
   notifies the change area `signature_anchors` and wakes the job `signature-trust` (queue `signatures`, `coalesce`, 3 attempts).
 - **The run** works the signatures whose trust rows were computed under an older epoch, in batches of 10,000 in ID order, one transaction
   each: it builds the scopes once per run, judges each signature from its stored fields (the chain, `key_ids`, `signed_digest`, the
-  evidence, the times) and writes its rows; a `no_key` signature becomes `valid` here by a key of any scope that verifies it, `invalid`
+  evidence, the times) and writes its rows, each with the anchors that know the signer and those that proved its time; a `no_key` signature becomes `valid` here by a key of any scope that verifies it, `invalid`
   where a key it names that the installation holds does not and no key of any scope does (Q-SIG-95520), and stays `no_key` where the keys
   cannot be asked (Q-SIG-14380); and the identifiers of an
   anchor's key that verified it (an OpenPGP primary key's fingerprint, a public key's SHA-256 and keyid) join its `key_ids` in the same
@@ -808,6 +812,8 @@ artifact is read again.
   where it names that SHA-256: a project's anchors only add (R-SIG-016). It reads no blob, no item and
   no upstream. After the batches, once per epoch, it hands the provenances held to another repository (R-SIG-084), which have no trust
   row, to what follows the verdicts (R-SIG-028), and records the epoch in `signature_settings.held_epoch`.
+- **Missing rows** (after a restore, R-SIG-041, or a migration that removed them) are asked for by `signature-verify`, every five minutes and
+  before its own work, so that a worker with a free slot computes them beside it ([Q-SIG-139341](#q-sig-139341--a-trust-row-says-what-its-time-rests-on-or-is-not-written)).
 - **No verdict of older anchors is kept.** A transaction of `signature-verify` that writes a check's verdict, and each batch of
   `signature-trust`, ends by holding the epoch (`SignatureHoldEpoch`, `FOR SHARE`, the last statement, so that it waits on nothing a write
   of anchors waits for) and is rolled back when the epoch moved since the run built its scopes; the row stays due and the run continues in
@@ -4135,6 +4141,10 @@ away or adds a block, which needs no cryptography, so the gate applies it itself
   only while the switch is on) and its `narrowed_epoch` is not above the row's `anchor_epoch`. A block whose `anchor_epoch` is above the row's and that
   matches one of the signature's `key_ids`, or its issuer and identity, makes the row `blocked`. What remains decides the state: no anchor,
   `untrusted`; shipped anchors only, `public`; else `internal`.
+- **A timestamping anchor of a row's `time_anchor_ids` stands** by the same rule: in force, and its `narrowed_epoch` not above the row's
+  `anchor_epoch`. A row that would pass, names some and has none left that stands is pending until the trust job wrote it
+  ([Q-SIG-139340](#q-sig-139340--a-trust-row-names-the-authorities-that-proved-its-time-and-waits-while-none-of-them-stands)). A row that
+  refuses goes on refusing, and another signature that passes serves the artifact.
 - An anchor that a write narrowed counts for no older row, also where it still knows the signer. Switched off or removed, it refuses at
   once; still in force with changed material, it may still know the signer, so a decision only it could pass is pending until the trust
   job wrote the row: the download waits and answers `503` with `Retry-After` (R-SIG-067), never serves
@@ -4142,18 +4152,19 @@ away or adds a block, which needs no cryptography, so the gate applies it itself
 
   | Change after the row | The gate until the trust job wrote the row |
   |---|---|
-  | anchor removed, switched off, block added | refuses at once (`untrusted`, `blocked`) |
-  | material changed (an edit, a release, a refresh that took an entry away) | pending, unless another anchor of the row passes |
+  | an anchor of the row's `anchor_ids` removed, switched off; block added | refuses at once (`untrusted`, `blocked`) |
+  | its material changed (an edit, a release, a refresh that took an entry away) | pending, unless another anchor of the row passes |
+  | a timestamping anchor that proved the row's time removed, switched off, or its material changed | pending, unless another anchor that proved the same time still stands |
   | anchor added or switched on, block lifted, a refresh that only adds | the old row decides (a widening waits) |
 
-  A timestamping authority that comes into force (a new anchor, a certificate added, an anchor switched on) is such an addition: it is none of a
-  row's anchors, so no anchor is marked for it and the old row decides. Where it proves a time of a signature at which the signer's certificate
+  A timestamping authority that comes into force (a new anchor, a certificate added, an anchor switched on) is such an addition: no row
+  of before names it, so the old row decides. Where it proves a time of a signature at which the signer's certificate
   was not valid, that row passes until the trust job wrote it again
   ([H-5290](../security/artifact-signatures.md#h-5290--a-timestamping-authority-that-comes-into-force-ends-a-trust-row-only-with-the-recomputation)).
   A mark on the anchors of the certificate authorities would hold every download that passes by one of them until the recomputation.
 - **A widening waits for the recomputation:** an anchor added or switched on, a block lifted, the switch turned on reach the gate when the
   trust job has written the rows (R-SIG-012).
-- The gate's statement reads of each trust row `state`, `anchor_ids` and `anchor_epoch`, and of its signature `key_ids`, the issuer and the identity
+- The gate's statement reads of each trust row `state`, `anchor_ids`, `time_anchor_ids` and `anchor_epoch`, and of its signature `key_ids`, the issuer and the identity
   (R-SIG-005); nothing else. `key_ids` holds what the check read and what the trust step learnt of an anchor's key that verified the
   signature (R-SIG-012); until 2026-11-30 the second was missing, and a block of a key only the trust step knew reached the gate only
   with the recomputation (the security read before the beta).
@@ -4165,7 +4176,8 @@ replica's snapshot (`signatureGateComponent`, change area `signature_anchors`, a
 2026-12-10: `StoreTrustRoot` sets it on every Sigstore anchor of the public root and on `npmjs` when the refresh took an entry from their
 document (`markRootNarrowed`, `shipped.TrustedRootNarrows`, `NPMKeysNarrow`), `quader migrate` the same for the release's snapshot
 (`ApplyRelease`, `releaseStepOf`), and `judgeRow` waits on a row older than a change of material (`Snapshot.Narrowed`). Built 2026-12-29:
-the journal's replay sets both columns (`replayAnchorUpdated`, `replayBlock`).
+the journal's replay sets both columns (`replayAnchorUpdated`, `replayBlock`). Built 2027-01-01: `signature_trust.time_anchor_ids` (migration
+00435) and `Snapshot.ProofStands`.
 
 Acceptance criteria:
 
@@ -4174,6 +4186,11 @@ Acceptance criteria:
   nothing (the row holds it); an anchor whose material was replaced after the row counts for nothing; an anchor added after the row is not in
   it. `TestR_SIG_066_ARowOlderThanAChangeOfMaterialWaits`: a decision only such an anchor could pass is pending, another anchor of the row
   passes, the anchor switched off refuses, the recomputed row passes.
+  `TestR_SIG_066_ARowWaitsWhileNoAuthorityOfItsTimeStands`: a row is pending while no authority of its time is in force unchanged, passes
+  with one of two, and a row that refuses still refuses.
+- Integration (area `signatures`, `TestR_SIG_066_ATimestampingAuthorityThatEndsHoldsWhatRestsOnItsProof`, under a second): a signature
+  trusted at its stamped time is pending once the authority is switched off or removed and refused after the trust job; one without a
+  timestamp passes throughout.
 - Unit (`internal/signatures/shipped`, `TestR_SIG_066_ARefreshNarrowsOnlyWhereItTakesSomethingAway`, milliseconds, the release's two
   documents): the same documents, another order or an added entry narrow nothing; a removed or changed entry, another media type, a new
   member and a document that does not read narrow.
@@ -10964,6 +10981,51 @@ two statements. A signature without a statement stays one row. **Applied in the 
 [00431](../../internal/meta/postgres/migrations/00431_signature_publisher_digest.sql), `SignatureInsertRows` and `SignatureIDs` of
 [signatures.sql](../../internal/meta/postgres/queries/signatures.sql), `SignatureAddParts` and `SignatureCopyPartAttachments` of
 [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql).
+
+### Q-SIG-139340 · A trust row names the authorities that proved its time and waits while none of them stands
+
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the owner objects.
+
+Context: the trust step judges a signature at the earliest time a timestamp proves under a timestamping anchor of the scope (R-SIG-007). The
+authority is none of the anchors that know the signer, and a change of it is a change of what the verdict rests on.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The row names the timestamping anchors that proved the time it was judged at; the gate holds a row that would pass while none of them stands (chosen) | Reads the marks every narrowing leaves on its anchor; a removal needs none; only the rows judged at a time the authority proved wait | A row whose certificate is valid at the receipt too waits, although its new row passes |
+| (b) As (a), only where the signer is not known at the receipt | Fewer waits | A second judgement of every timestamped signature in every scope, for a rare act of an administrator |
+| (c) The change marks the code-signing anchors of the scope | No column | Every download that passes by one of them waits, with a timestamp or without |
+| (d) A mark "judged by a timestamp" on the row, and one epoch of the last change of an authority per scope | One boolean | The rows of every other authority wait too |
+| (e) The authority stands among `anchor_ids` | No column | `anchor_ids` are the anchors that know the signer: the setting's choice, the badge and the impact read them so |
+
+**Choice:** (a), and the wait instead of a refusal for the reason of Q-SIG-432: without cryptography the gate cannot tell whether another
+authority proves another time or the certificate is valid at the receipt. Any of the named authorities is enough, as any anchor of
+`anchor_ids` is; one that proves only a later time is not named, since its loss changes nothing. A row names none when the anchors that know
+the signer need none: Sigstore anchors judge at the time their own trust root proves, and a change of that root marks them; a public key
+that had not expired at the receipt has no start date, so an earlier time changes nothing. **Applied in the spec:** R-SIG-007,
+R-SIG-008, R-SIG-066. Code: `timestampTime` of [trust.go](../../internal/signatures/trust/trust.go), `ProofStands` of
+[snapshot.go](../../internal/signatures/gate/snapshot.go), `judgeRow` of [decide.go](../../internal/signatures/gate/decide.go).
+
+### Q-SIG-139341 · A trust row says what its time rests on, or is not written
+
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the owner objects.
+
+Context: an empty `time_anchor_ids` says that a row rests on no timestamp. The rows stored before migration 00435 cannot say it.
+During an upgrade a worker of the release before still runs: a trust row it writes does not name the column and is refused, so its run
+of the trust job ends after its three attempts and is asked for again, and a check of its that ends `valid` or `no_key` is a check that
+could not run (R-SIG-011).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The migration removes every trust row, and the column has no default, so a write that does not name it fails (chosen) | Every stored row says what its time rests on; the rows are transient (R-SIG-041) and computed again from stored fields; nobody passes meanwhile | Until the trust job wrote the rows, a gated download waits and the badges show no trust |
+| (b) The column is nullable, and the gate holds a row without it | No row is removed | A state only rows of before need, kept for good |
+| (c) The migration raises the anchor epoch | No row is removed | The gate compares a row with the marks of its anchors, not with the current epoch |
+| (d) The column's default is the empty list | A worker of the release before goes on writing rows | Those rows say that they rest on no timestamp, whatever they rest on |
+
+**Choice:** (a). `signature-verify`, which runs every five minutes, asks for the trust job before its own work while rows are missing, so a
+worker of the new release computes them: beside that run where it has a free slot, else after its slice (`signatures.run_slice`) and before
+its continuation. **Applied in the spec:** R-SIG-008, R-SIG-012. Code: migration
+[00435](../../internal/meta/postgres/migrations/00435_signature_trust_time_anchors.sql), `askForTrust` of
+[job.go](../../internal/signatures/job/job.go).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

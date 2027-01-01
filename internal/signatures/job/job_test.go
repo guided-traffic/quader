@@ -78,8 +78,10 @@ type fakeStore struct {
 	stats       store.Stats
 	// rootsHeld, rootsRun and rootsErr are what RootsHeld answers.
 	rootsHeld bool
-	rootsRun  time.Time
-	rootsErr  error
+	// trustPending is what TrustPending answers.
+	trustPending bool
+	rootsRun     time.Time
+	rootsErr     error
 	// epoch is the anchor epoch a write holds (HoldEpoch); a test raises it to stand for a change of anchors during a run.
 	epoch int64
 	// material is what TrustMaterial answers; batches counts the reads of TrustBatch.
@@ -335,7 +337,7 @@ func (f *fakeStore) Discovery(context.Context) (int64, time.Time, error) { retur
 
 func (f *fakeStore) RetryFailed(context.Context) (int64, error) { return 0, nil }
 
-func (f *fakeStore) TrustPending(context.Context) (bool, error) { return false, nil }
+func (f *fakeStore) TrustPending(context.Context) (bool, error) { return f.trustPending, nil }
 
 func newJob(t *testing.T, f *fakeStore, o Options) *Job {
 	t.Helper()
@@ -740,19 +742,31 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 			t.Fatalf("scopes with the switch off: %v", sc.projectIDs)
 		}
 	})
-	t.Run("a project's key makes a no_key signature valid and internal in the project only", func(t *testing.T) {
-		sc := buildScopes(material(true), scheme.Limits{}, log)
+	t.Run("a project's key makes a no_key signature valid and internal in the project only, by the project's authority of its time", func(t *testing.T) {
+		tsa, m := pkitest.NewTSA(t), material(true)
+		m.Anchors = append(m.Anchors, store.ScopedAnchor{Project: "p-web", Anchor: anchors.Anchor{
+			ID: 13, Scope: anchors.ScopeProject, Kind: anchors.KindCA, Enabled: true,
+			Parsed: &anchors.Parsed{CA: &anchors.ParsedCA{Certificates: []*x509.Certificate{tsa.Root}, Use: anchors.UseTimestamping}},
+		}})
+		now := time.Now()
+		expired := *m.Anchors[0].Anchor.Parsed
+		expired.Public = slices.Clone(expired.Public)
+		expired.Public[0].Expires = now.Add(-time.Hour)
+		m.Anchors[0].Anchor.Parsed = &expired
+		sc := buildScopes(m, scheme.Limits{}, log)
 		sig := noKey(t, 1, key, "m")
 		d := sha256.Sum256([]byte("m"))
-		sig.SignedDigest = d[:]
+		sig.SignedDigest, sig.ReceivedAt = d[:], now
+		sig.Evidence.Timestamps = []scheme.Timestamp{{Time: now.Add(-2 * time.Hour), Chain: [][]byte{tsa.Leaf.Raw, tsa.Root.Raw}}}
 		got := decide(sig, sc, []string{"p-web", "p-gone"})
 		if got.integrity != signatures.StateValid || len(got.rows) != 2 {
 			t.Fatalf("decision %+v", got)
 		}
-		if got.rows[0].Project != "" || got.rows[0].State != trust.StateUntrusted {
+		if got.rows[0].Project != "" || got.rows[0].State != trust.StateUntrusted || len(got.rows[0].TimeAnchorIDs) != 0 {
 			t.Errorf("installation row %+v", got.rows[0])
 		}
-		if got.rows[1].Project != "p-web" || got.rows[1].State != trust.StateInternal || !slices.Equal(got.rows[1].AnchorIDs, []int64{11}) {
+		if got.rows[1].Project != "p-web" || got.rows[1].State != trust.StateInternal || !slices.Equal(got.rows[1].AnchorIDs, []int64{11}) ||
+			!slices.Equal(got.rows[1].TimeAnchorIDs, []int64{13}) {
 			t.Errorf("project row %+v", got.rows[1])
 		}
 	})
@@ -1115,6 +1129,24 @@ func TestR_SIG_017_ARunWhoseChecksFailAsksForAHeldRootsRefresh(t *testing.T) {
 		})
 		if err := j.RunVerify(context.Background(), &nopRun{}); asked != 1 || !errors.Is(err, failed) || enqueue != nil && !errors.Is(err, enqueue) {
 			t.Errorf("the asking answers %v: %d refreshes asked for, the run answers %v", enqueue, asked, err)
+		}
+	}
+}
+
+// TestR_SIG_041_TheTrustStepIsAskedForBeforeTheChecks: where trust rows are missing, a run of signature-verify wakes the trust job before its
+// own work, also when that work then fails, and asks for nothing when every row is there. Unit, milliseconds, no data.
+func TestR_SIG_041_TheTrustStepIsAskedForBeforeTheChecks(t *testing.T) {
+	failed := errors.New("the discovery failed")
+	for _, pending := range []bool{true, false} {
+		f := newFake()
+		f.trustPending = pending
+		asked := 0
+		j := newJob(t, f, Options{
+			Discoverer:   failingDiscoverer{failed},
+			EnqueueTrust: func(context.Context, meta.Tx) error { asked++; return nil },
+		})
+		if err := j.RunVerify(context.Background(), &nopRun{}); !errors.Is(err, failed) || (asked == 1) != pending {
+			t.Errorf("rows missing %v: the trust job was asked for %d times, %v", pending, asked, err)
 		}
 	}
 }

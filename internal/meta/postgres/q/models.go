@@ -3174,6 +3174,8 @@ type SignatureTrust struct {
 	BlockID     pgtype.Int8
 	AnchorEpoch int64
 	ComputedAt  pgtype.Timestamptz
+	// the timestamping anchors that proved the time the row was judged at (R-SIG-007, R-SIG-066)
+	TimeAnchorIds []int64
 }
 
 type SignatureTrustRoot struct {

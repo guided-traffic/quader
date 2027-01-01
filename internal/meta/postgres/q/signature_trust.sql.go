@@ -2431,26 +2431,27 @@ func (q *Queries) SignatureTrustRoots(ctx context.Context) ([]SignatureTrustRoot
 }
 
 const signatureTrustUpsert = `-- name: SignatureTrustUpsert :exec
-INSERT INTO signature_trust (signature_id, project_id, state, anchor_ids, block_id, anchor_epoch, computed_at)
-SELECT t.signature_id, NULLIF(t.project_id, '')::uuid, t.state, t.anchor_ids::bigint[],
+INSERT INTO signature_trust (signature_id, project_id, state, anchor_ids, time_anchor_ids, block_id, anchor_epoch, computed_at)
+SELECT t.signature_id, NULLIF(t.project_id, '')::uuid, t.state, t.anchor_ids::bigint[], t.time_anchor_ids::bigint[],
        (SELECT b.id FROM signature_blocks b WHERE b.id = t.block_id FOR KEY SHARE), $1::bigint, now()
   FROM (SELECT unnest($2::bigint[]) AS signature_id, unnest($3::text[]) AS project_id,
                unnest($4::text[]) AS state, unnest($5::text[]) AS anchor_ids,
-               unnest($6::bigint[]) AS block_id) AS t
+               unnest($6::text[]) AS time_anchor_ids, unnest($7::bigint[]) AS block_id) AS t
  WHERE EXISTS (SELECT 1 FROM signatures s WHERE s.id = t.signature_id FOR KEY SHARE)
    AND (t.project_id = '' OR EXISTS (SELECT 1 FROM project p WHERE p.id = NULLIF(t.project_id, '')::uuid FOR KEY SHARE))
 ON CONFLICT (signature_id, project_id) DO UPDATE
-   SET state = EXCLUDED.state, anchor_ids = EXCLUDED.anchor_ids, block_id = EXCLUDED.block_id, anchor_epoch = EXCLUDED.anchor_epoch,
-       computed_at = EXCLUDED.computed_at
+   SET state = EXCLUDED.state, anchor_ids = EXCLUDED.anchor_ids, time_anchor_ids = EXCLUDED.time_anchor_ids, block_id = EXCLUDED.block_id,
+       anchor_epoch = EXCLUDED.anchor_epoch, computed_at = EXCLUDED.computed_at
 `
 
 type SignatureTrustUpsertParams struct {
-	Epoch        int64
-	SignatureIds []int64
-	ProjectIds   []string
-	States       []string
-	AnchorIds    []string
-	BlockIds     []int64
+	Epoch         int64
+	SignatureIds  []int64
+	ProjectIds    []string
+	States        []string
+	AnchorIds     []string
+	TimeAnchorIds []string
+	BlockIds      []int64
 }
 
 // The trust rows of a batch under one epoch. A row of a signature, a project or a block that went meanwhile is not written (the
@@ -2467,6 +2468,7 @@ func (q *Queries) SignatureTrustUpsert(ctx context.Context, arg SignatureTrustUp
 		arg.ProjectIds,
 		arg.States,
 		arg.AnchorIds,
+		arg.TimeAnchorIds,
 		arg.BlockIds,
 	)
 	return err

@@ -2847,3 +2847,13 @@ constraint of 00248 by a unique index over the statement's SHA-256: see
 partial index `package_ownership_fold` on `(domain, format, name_fold)`. `OwnershipInsertClaim` writes it with the claim, and the
 migration gives every stored claim of the six formats its key; it is NULL only where the format declares no `Fold` or the key is empty (an
 npm name of nothing but `-`, `_` and `.`). Expand phase only. Test: integration `TestR_AUTHZ_018_TheStepThatAddsTheKeyOfSpellings`.
+
+## The authorities of a trust row's time (00435)
+
+[00435_signature_trust_time_anchors](../../internal/meta/postgres/migrations/00435_signature_trust_time_anchors.sql) adds
+`signature_trust.time_anchor_ids`, the timestamping anchors that proved the time a row was judged at
+([Q-SIG-139340](../spec/signatures.md#q-sig-139340--a-trust-row-names-the-authorities-that-proved-its-time-and-waits-while-none-of-them-stands)),
+with a GIN index over the rows that name one. The column has no default, and the step removes every trust row: the trust job computes them
+again from the stored fields, and until then a gate waits
+([Q-SIG-139341](../spec/signatures.md#q-sig-139341--a-trust-row-says-what-its-time-rests-on-or-is-not-written)). A test that writes a trust row
+names the column. The table stays transient for backups.

@@ -98,8 +98,8 @@ func TestR_ANS_057_CollectionsAreFoundAsOnGalaxy(t *testing.T) {
 	                s AS (INSERT INTO signatures (object_sha256, subject_sha256, role, state, due, checked_at)
 	                      SELECT o.sha256, b.blob_sha256, 'publisher', 'valid', false, now() FROM o, b RETURNING id),
 	                a AS (INSERT INTO signature_attachments (repo_id, signature_id, location, source) SELECT $1, s.id, 'acme/net/sig', 'upload' FROM s RETURNING signature_id)
-	           INSERT INTO signature_trust (signature_id, project_id, state, anchor_epoch)
-	           SELECT a.signature_id, NULL, 'internal', st.anchor_epoch FROM a, signature_settings st WHERE st.id`, e.repoID())
+	           INSERT INTO signature_trust (signature_id, project_id, state, time_anchor_ids, anchor_epoch)
+	           SELECT a.signature_id, NULL, 'internal', '{}', st.anchor_epoch FROM a, signature_settings st WHERE st.id`, e.repoID())
 	// The run of signature-verify a new database's first scheduler tick queues ran over the row in CI once, after the first reads: the
 	// test runs it here, so a fixture the job decides again fails at once.
 	e.runTask("signature-verify")

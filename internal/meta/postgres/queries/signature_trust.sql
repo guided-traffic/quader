@@ -543,17 +543,17 @@ SELECT count(*)::int AS looked_at, COALESCE(max(id), 0)::bigint AS last_id FROM 
 -- the project are read under FOR KEY SHARE the same way: the orphan removal of signature-verify and a project's deletion run beside a
 -- batch, and a row they deleted and have not committed is waited for and then not written, where the foreign key's check would fail the
 -- batch (neither raises the epoch, so the batch commits the rest).
-INSERT INTO signature_trust (signature_id, project_id, state, anchor_ids, block_id, anchor_epoch, computed_at)
-SELECT t.signature_id, NULLIF(t.project_id, '')::uuid, t.state, t.anchor_ids::bigint[],
+INSERT INTO signature_trust (signature_id, project_id, state, anchor_ids, time_anchor_ids, block_id, anchor_epoch, computed_at)
+SELECT t.signature_id, NULLIF(t.project_id, '')::uuid, t.state, t.anchor_ids::bigint[], t.time_anchor_ids::bigint[],
        (SELECT b.id FROM signature_blocks b WHERE b.id = t.block_id FOR KEY SHARE), sqlc.arg(epoch)::bigint, now()
   FROM (SELECT unnest(sqlc.arg(signature_ids)::bigint[]) AS signature_id, unnest(sqlc.arg(project_ids)::text[]) AS project_id,
                unnest(sqlc.arg(states)::text[]) AS state, unnest(sqlc.arg(anchor_ids)::text[]) AS anchor_ids,
-               unnest(sqlc.arg(block_ids)::bigint[]) AS block_id) AS t
+               unnest(sqlc.arg(time_anchor_ids)::text[]) AS time_anchor_ids, unnest(sqlc.arg(block_ids)::bigint[]) AS block_id) AS t
  WHERE EXISTS (SELECT 1 FROM signatures s WHERE s.id = t.signature_id FOR KEY SHARE)
    AND (t.project_id = '' OR EXISTS (SELECT 1 FROM project p WHERE p.id = NULLIF(t.project_id, '')::uuid FOR KEY SHARE))
 ON CONFLICT (signature_id, project_id) DO UPDATE
-   SET state = EXCLUDED.state, anchor_ids = EXCLUDED.anchor_ids, block_id = EXCLUDED.block_id, anchor_epoch = EXCLUDED.anchor_epoch,
-       computed_at = EXCLUDED.computed_at;
+   SET state = EXCLUDED.state, anchor_ids = EXCLUDED.anchor_ids, time_anchor_ids = EXCLUDED.time_anchor_ids, block_id = EXCLUDED.block_id,
+       anchor_epoch = EXCLUDED.anchor_epoch, computed_at = EXCLUDED.computed_at;
 
 -- name: SignatureTrustPrune :execrows
 -- The project rows of the signatures that the batch does not write again: a project that no longer reaches a signature, or whose

@@ -56,7 +56,10 @@ type Row struct {
 	HasTrust     bool
 	TrustState   string
 	TrustAnchors []int64
-	TrustEpoch   int64
+	// TrustTimeAnchors are the timestamping anchors that proved the time the row was judged at, none when it rests on no timestamp
+	// (R-SIG-007).
+	TrustTimeAnchors []int64
+	TrustEpoch       int64
 }
 
 // Fetch is the state of the background fetch of a subject's signatures in a remote repository of a gate's view (R-SIG-067).
@@ -147,6 +150,10 @@ func judgeRow(snap *Snapshot, chosen map[int64]bool, r Row) (Outcome, Reason) {
 		return Refused, ReasonUntrusted
 	}
 	if accepts(chosen, anchors) {
+		if !snap.ProofStands(r) {
+			// No authority of the row's time stands as it was: only the trust job can judge the signer at another time (Q-SIG-139340).
+			return Pending, ""
+		}
 		return Pass, ""
 	}
 	if accepts(chosen, snap.Narrowed(r)) {

@@ -162,8 +162,8 @@ func TestR_BAS_013_AFilesReadOfAVirtualRepositoryThroughABastionIsTheCallersOwnR
 			        FROM o, items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'nuget-local' AND i.path = $1 RETURNING id),
 			a AS (INSERT INTO signature_attachments (repo_id, signature_id, location, source)
 			      SELECT r.id, s.id, $1, 'upload' FROM s, repositories r WHERE r.key = 'nuget-remote' RETURNING signature_id)
-			INSERT INTO signature_trust (signature_id, state, anchor_ids, anchor_epoch)
-			SELECT a.signature_id, 'internal', ARRAY[t.id], g.anchor_epoch FROM a, signature_anchors t, signature_settings g WHERE t.key = 'acme-release'`, checked)
+			INSERT INTO signature_trust (signature_id, state, anchor_ids, time_anchor_ids, anchor_epoch)
+			SELECT a.signature_id, 'internal', ARRAY[t.id], '{}', g.anchor_epoch FROM a, signature_anchors t, signature_settings g WHERE t.key = 'acme-release'`, checked)
 		w.mustAPI(http.MethodPatch, "/api/v1/projects/"+testenv.DefaultProject+"/repositories/nuget-all", http.StatusOK,
 			map[string]any{"signatures": map[string]any{"onlyVerified": true}}, "If-Match", "*", "Content-Type", "application/merge-patch+json")
 		testenv.WaitFor(t, "the gate of nuget-all at the main installation", 15*time.Second, func() bool {

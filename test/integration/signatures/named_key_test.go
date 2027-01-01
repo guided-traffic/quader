@@ -400,7 +400,7 @@ func TestR_SIG_016_WhichRefutedSignaturesAPublicKeyAnchorAsksAgain(t *testing.T)
 	// A check takes the signature before its trust row, and so does a copy: the one that wrote the signature writes its trust row while the
 	// copy waits, and the copy then removes that row.
 	e.st.Exec(`UPDATE signatures SET state = 'no_key', reason = NULL, due = (object_sha256 = $1)`, waiting[:])
-	held := e.st.Number(`INSERT INTO signature_trust (signature_id, state, anchor_ids, anchor_epoch)
+	held := e.st.Number(`INSERT INTO signature_trust (signature_id, state, time_anchor_ids, anchor_epoch)
 		SELECT id, 'untrusted', '{}', 0 FROM signatures WHERE object_sha256 = $1 RETURNING signature_id`, waiting[:])
 	if err := e.db.InTx(ctx, func(tx meta.Tx) error {
 		if err := exec(tx, `UPDATE signatures SET due = false WHERE object_sha256 = $1`, waiting[:]); err != nil {
@@ -410,7 +410,8 @@ func TestR_SIG_016_WhichRefutedSignaturesAPublicKeyAnchorAsksAgain(t *testing.T)
 		e.waitLocked(1)
 		ptx, _ := postgres.Unwrap(tx)
 		return q.New(ptx).SignatureTrustUpsert(ctx, q.SignatureTrustUpsertParams{
-			Epoch: 1, SignatureIds: []int64{held}, ProjectIds: []string{""}, States: []string{"untrusted"}, AnchorIds: []string{"{}"}, BlockIds: []int64{0},
+			Epoch: 1, SignatureIds: []int64{held}, ProjectIds: []string{""}, States: []string{"untrusted"}, AnchorIds: []string{"{}"}, TimeAnchorIds: []string{"{}"},
+			BlockIds: []int64{0},
 		})
 	}); err != nil {
 		t.Fatal(err)

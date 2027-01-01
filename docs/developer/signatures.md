@@ -375,7 +375,8 @@ package 2's ([below](#stage-3-package-2-releases-previews-and-the-api-built)); t
 4. **The rows.** `SignatureGateRows` reads the counting signatures (publisher, provenance) of the digests attached in the view with their
    trust row of the scope (the project's, else the installation's) and whether Quader issued the signature itself (`signatures.identity_id`
    set, `Row.Issued`) and is past the end date its signer set (`signature_expired`, `Row.Expired`); `SignatureGateFetches` the state of a remote's background fetch.
-   `Snapshot.Subtract` takes from a row the anchors no longer in force or narrowed after it and applies a block created after it; a widening
+   `Snapshot.Subtract` takes from a row the anchors no longer in force or narrowed after it and applies a block created after it;
+   `Snapshot.ProofStands` holds a row that would pass while none of the timestamping anchors it names stands (pending); a widening
    waits for the trust job.
 5. **The decision.** `Judge`: a signature Quader issued itself counts for nothing (R-SIG-062); one past its end date is refused as
    `untrusted`, whatever its trust row says (Q-SIG-28240); one passing signature of one digest passes;

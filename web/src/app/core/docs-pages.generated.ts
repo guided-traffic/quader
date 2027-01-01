@@ -760,6 +760,7 @@ export interface DocPages {
     | 'status-codes'
     | 'who-holds-a-lock';
   'operate/limitations':
+    | 'a-timestamping-authority-that-ends'
     | 'access-tls-and-endpoints'
     | 'audit-trail'
     | 'backup-and-restore'

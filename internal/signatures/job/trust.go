@@ -170,7 +170,8 @@ func decide(sig trust.Signature, sc *scopes, reach []string) decision {
 	}
 	for _, x := range all {
 		d.rows = append(d.rows, store.TrustRow{
-			SignatureID: sig.ID, Project: x.project, State: x.v.State, AnchorIDs: x.v.AnchorIDs, BlockID: x.v.BlockID,
+			SignatureID: sig.ID, Project: x.project, State: x.v.State, AnchorIDs: x.v.AnchorIDs, TimeAnchorIDs: x.v.TimeAnchorIDs,
+			BlockID: x.v.BlockID,
 		})
 	}
 	return d

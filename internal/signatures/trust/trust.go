@@ -5,7 +5,8 @@
 // The judgement runs in this order:
 //
 //  1. The time of the signature in the scope (R-SIG-007, Q-SIG-41): a timestamp of the evidence whose authority's chain builds to a CA
-//     anchor of the use timestamping proves its time; else the signature's receipt counts. A Sigstore anchor judges a bundle at the time a
+//     anchor of the use timestamping proves its time, and the verdict names the anchors that prove the earliest one; else the
+//     signature's receipt counts. A Sigstore anchor judges a bundle at the time a
 //     log entry or a timestamp of its own trust root proves (sigstore.Judge). A proof no anchor of the scope knows is no proof.
 //  2. Every anchor of the scope, in ID order, says whether it knows the signer (R-SIG-008): a CA anchor of the use codeSigning when the
 //     evidence's chain builds to one of its certificates at that time with the leaf's extended key use codeSigning (or the leaf is one of
@@ -114,6 +115,11 @@ type Verdict struct {
 	State string
 	// AnchorIDs are every anchor of the scope that knows the signer, in ID order (a gate of stage 3 asks for a set, R-SIG-043).
 	AnchorIDs []int64
+	// TimeAnchorIDs are the timestamping anchors that proved the time an anchor of AnchorIDs was asked at, in ID order (R-SIG-007): the
+	// verdict rests on one of them (R-SIG-066). None when no timestamp proved it, when the anchors that know the signer need none (Sigstore
+	// anchors, which judge at the time their own trust root proves, and public keys that had not expired at the receipt), and for a verdict
+	// that is neither public nor internal.
+	TimeAnchorIDs []int64
 	// BlockID is the block that matched, 0 for none.
 	BlockID int64
 	// Integrity is set when the judgement decided the integrity of a no_key signature by an anchor's key (R-SIG-012): valid, or invalid
@@ -167,6 +173,10 @@ func Judge(sig Signature, sc *Scope, blocks []Block) Verdict {
 	default:
 		v.State = StateUntrusted
 	}
+	if j.timed {
+		slices.Sort(j.timeAnchors)
+		v.TimeAnchorIDs = j.timeAnchors
+	}
 	return v
 }
 
@@ -179,7 +189,10 @@ type judgement struct {
 	at     time.Time
 	proven time.Time
 	proof  string
-	chain  []*x509.Certificate
+	// timeAnchors are the timestamping anchors that prove at; timed says that an anchor asked at that time knows the signer.
+	timeAnchors []int64
+	timed       bool
+	chain       []*x509.Certificate
 	// ids are the identifiers a block can match: the stored key IDs and the keys of anchors that verified the signature.
 	ids map[string]bool
 	// known are the anchors that know the signer; internal and public whether one of an own or a shipped scope is among them.
@@ -225,7 +238,8 @@ func newJudgement(sig Signature, sc *Scope) *judgement {
 	return j
 }
 
-// timestampTime finds the earliest time a timestamp of the evidence proves under a timestamping anchor of the scope (R-SIG-007, Q-SIG-41).
+// timestampTime finds the earliest time a timestamp of the evidence proves under a timestamping anchor of the scope (R-SIG-007, Q-SIG-41),
+// and the anchors that prove it: one that proves only a later time decides nothing.
 func (j *judgement) timestampTime() {
 	if j.sig.Evidence == nil {
 		return
@@ -240,9 +254,16 @@ func (j *judgement) timestampTime() {
 			if a.Kind != anchors.KindCA || ca == nil || ca.Use != anchors.UseTimestamping {
 				continue
 			}
-			if builds(chain, ca.Certificates, ts.Time, x509.ExtKeyUsageTimeStamping) {
-				j.prove(ts.Time, ProofTimestamp)
-				j.at = j.proven
+			if (!j.proven.IsZero() && ts.Time.After(j.proven)) || !builds(chain, ca.Certificates, ts.Time, x509.ExtKeyUsageTimeStamping) {
+				continue
+			}
+			if !ts.Time.Equal(j.proven) {
+				j.timeAnchors = nil
+			}
+			j.prove(ts.Time, ProofTimestamp)
+			j.at = j.proven
+			if !slices.Contains(j.timeAnchors, a.ID) {
+				j.timeAnchors = append(j.timeAnchors, a.ID)
 			}
 		}
 	}
@@ -261,13 +282,14 @@ func (j *judgement) prove(t time.Time, proof string) {
 // judge asks one anchor whether it knows the signer.
 func (j *judgement) judge(a anchors.Anchor) {
 	var knows bool
+	timed := a.Kind != anchors.KindSigstore
 	switch a.Kind {
 	case anchors.KindCA:
 		knows = j.caKnows(a.Parsed.CA)
 	case anchors.KindOpenPGP:
 		knows = j.openPGPKnows(a.Parsed.OpenPGP)
 	case anchors.KindPublicKey:
-		knows = j.publicKeyKnows(a.Parsed.Public, a.Scope == anchors.ScopeProject)
+		knows, timed = j.publicKeyKnows(a.Parsed.Public, a.Scope == anchors.ScopeProject)
 	case anchors.KindSigstore:
 		knows = j.sigstoreKnows(a)
 	}
@@ -275,6 +297,7 @@ func (j *judgement) judge(a anchors.Anchor) {
 		return
 	}
 	j.known = append(j.known, a.ID)
+	j.timed = j.timed || timed
 	if a.Scope == anchors.ScopeShipped {
 		j.public = true
 	} else {
@@ -397,11 +420,12 @@ func (j *judgement) openPGPKnows(certs []anchors.OpenPGPCertificate) bool {
 // signed and never decides alone (Q-SIG-95520). Of any other scheme the keys the evidence names are asked when it names one of them, as
 // the format's own clients do, else every key, whose failures then say nothing. A key the check takes no signature of (pki.KeyRefusal) is
 // not tried. A key that verifies is known by its SHA-256 and by the keyid its anchor gives it; a project's anchors only add (R-SIG-016), so
-// of theirs (project) the keyid counts only where it names that SHA-256 (R-SIG-012).
-func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey, project bool) bool {
+// of theirs (project) the keyid counts only where it names that SHA-256 (R-SIG-012). timed says that the signature counts by its proven time
+// alone: every key that knows it had expired at the receipt (Q-SIG-139340).
+func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey, project bool) (knows, timed bool) {
 	ev := j.sig.Evidence
 	if ev == nil || ev.Key == nil || ev.Key.Kind == openpgp.KindOpenPGP || len(j.sig.SignedDigest) == 0 {
-		return false
+		return false, false
 	}
 	var try, others []anchors.ParsedKey
 	for _, k := range keys {
@@ -415,7 +439,8 @@ func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey, project bool) bool 
 	if named == 0 || ev.Sigstore != nil {
 		try = append(try, others...)
 	}
-	knows, limits := false, pki.Limits(j.sc.Limits)
+	timed = true
+	limits := pki.Limits(j.sc.Limits)
 	for i, k := range try {
 		if reason, _ := pki.KeyRefusal(k.Key, limits); reason != "" {
 			continue
@@ -429,9 +454,11 @@ func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey, project bool) bool 
 		if k.KeyID != "" && (!project || k.KeyIDIsItsHash()) {
 			j.ids[k.KeyID] = true
 		}
-		knows = knows || !rawkey.Expired(k, j.at)
+		if !rawkey.Expired(k, j.at) {
+			knows, timed = true, timed && rawkey.Expired(k, j.sig.ReceivedAt)
+		}
 	}
-	return knows
+	return knows, timed
 }
 
 // keyAnswer is what a key says of a signature (Q-SIG-14380): it made it, it did not, or the evidence does not hold what it would sign.

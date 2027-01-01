@@ -8,6 +8,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
@@ -28,7 +29,10 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
+	"github.com/guided-traffic/quader/internal/signatures/gate"
 	"github.com/guided-traffic/quader/internal/signatures/job"
+	"github.com/guided-traffic/quader/internal/signatures/scheme"
+	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey/pki/pkitest"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -402,6 +406,105 @@ func TestR_SIG_066_ARefreshNarrowsTheAnchorsOfWhatItTookAway(t *testing.T) {
 			t.Errorf("%s: narrowed at the refresh's epoch %q, want %q", s.name, got, s.want)
 		}
 	}
+}
+
+// TestR_SIG_066_ATimestampingAuthorityThatEndsHoldsWhatRestsOnItsProof: a signature whose certificate had expired when Quader received it is
+// trusted by the time a timestamp proves under a timestamping anchor (R-SIG-007). Once that anchor is switched off or removed, the gate waits
+// for the trust job, and the job's new row decides; a signature without a timestamp passes throughout (R-SIG-066). Integration in process,
+// under a second beside the stack, two rows, a few KiB of certificates.
+func TestR_SIG_066_ATimestampingAuthorityThatEndsHoldsWhatRestsOnItsProof(t *testing.T) {
+	e := newEpochEnv(t, 0)
+	e.st.Repository("web/files", "local", "generic", `{}`)
+	ctx := context.Background()
+	ca, tsa := pkitest.NewCA(t, "Example GmbH"), pkitest.NewTSA(t)
+	now := time.Now()
+	anchor := func(key, use string, root *x509.Certificate) int64 {
+		t.Helper()
+		material, err := json.Marshal(anchors.Material{CA: &anchors.CAMaterial{
+			Certificates: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: root.Raw})), Use: use,
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, err := e.s.CreateAnchor(ctx, admin, signatures.AnchorInput{
+			Scope: anchors.ScopeInstallation, Key: key, Title: key, Kind: anchors.KindCA, Material: material,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.ID
+	}
+	anchor("release-ca", anchors.UseCodeSigning, ca.Root)
+	authority := anchor("timestamps", anchors.UseTimestamping, tsa.Root)
+	repo := e.st.Number(`SELECT id FROM repositories WHERE key = 'files'`)
+	// signed stores a signature of the file name by a certificate of the validity, with the timestamps, and answers the file's digest.
+	signed := func(name string, validity pkitest.Leaf, stamps ...scheme.Timestamp) [32]byte {
+		t.Helper()
+		leaf, _ := ca.Issue(t, validity)
+		ev := scheme.Evidence{Timestamps: stamps}
+		for _, c := range ca.Chain(leaf) {
+			ev.Chain = append(ev.Chain, c.Raw)
+		}
+		evidence, err := json.Marshal(ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		subject, object := sha256.Sum256([]byte(name)), sha256.Sum256([]byte(name+".sig"))
+		e.st.Exec(`INSERT INTO signature_objects (sha256, scheme, raw, size) VALUES ($1, 'notation-jws', 'x'::bytea, 1)`, object[:])
+		id := e.st.Number(`INSERT INTO signatures (object_sha256, subject_sha256, subject_name, role, state, evidence, due)
+			VALUES ($1, $2, $3, 'publisher', 'valid', $4, false) RETURNING id`, object[:], subject[:], name, evidence)
+		e.st.Exec(`INSERT INTO signature_attachments (repo_id, signature_id, location, source) VALUES ($1, $2, $3, 'document')`, repo, id, name+".sig")
+		return subject
+	}
+	stamped := signed("stamped", pkitest.Leaf{NotBefore: now.AddDate(-2, 0, 0), NotAfter: now.AddDate(-1, 0, 0)},
+		scheme.Timestamp{Time: now.AddDate(0, -18, 0), Chain: [][]byte{tsa.Leaf.Raw, tsa.Root.Raw}})
+	plain := signed("plain", pkitest.Leaf{})
+	want := func(when string, outcome gate.Outcome, reason gate.Reason) {
+		t.Helper()
+		snap, err := e.s.GateSnapshot(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := e.s.GateRows(ctx, "", []int64{repo}, [][32]byte{stamped, plain})
+		if err != nil || len(rows) != 2 {
+			t.Fatalf("the gate reads %d rows, %v", len(rows), err)
+		}
+		if got := gate.Judge(snap, nil, [][32]byte{stamped}, rows, nil, false); got.Outcome != outcome || got.Reason != reason {
+			t.Errorf("%s: %+v, want outcome %d %s", when, got, outcome, reason)
+		}
+		if got := gate.Judge(snap, nil, [][32]byte{plain}, rows, nil, false); got.Outcome != gate.Pass {
+			t.Errorf("%s, the signature without a timestamp: %+v, want a pass", when, got)
+		}
+	}
+	trust := func() {
+		t.Helper()
+		if err := e.j.RunTrust(ctx, &result{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	enabled := func(on bool) {
+		t.Helper()
+		a, err := e.s.Anchor(ctx, authority)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.s.UpdateAnchor(ctx, admin, authority, signatures.AnchorPatch{Enabled: &on}, a.Version); err != nil {
+			t.Fatal(err)
+		}
+	}
+	trust()
+	want("with the authority", gate.Pass, "")
+	enabled(false)
+	want("switched off, before the trust job", gate.Pending, "")
+	trust()
+	want("switched off, after the trust job", gate.Refused, gate.ReasonUntrusted)
+	enabled(true)
+	trust()
+	want("switched on again, after the trust job", gate.Pass, "")
+	if err := e.s.DeleteAnchor(ctx, admin, authority); err != nil {
+		t.Fatal(err)
+	}
+	want("removed, before the trust job", gate.Pending, "")
 }
 
 // refreshOf is a refresh that read the two targets at a snapshot's version, with the release's own targets metadata.

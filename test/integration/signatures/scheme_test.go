@@ -130,7 +130,7 @@ func TestR_SIG_011_AnObjectRecordedWithoutItsSchemeIsCheckedAnewOnceARecordNames
 		if !verdict(c, signatures.Result{State: signatures.StateValid, Role: signatures.RolePublisher, KeyIDs: []string{"a-key"}, Signer: []byte(`{"subject":"CN=ci"}`)}) {
 			t.Fatal("the valid check was not written")
 		}
-		st.Exec(`INSERT INTO signature_trust (signature_id, state, anchor_epoch) VALUES ($1, 'internal', 0)`, c.Signature.ID)
+		st.Exec(`INSERT INTO signature_trust (signature_id, state, time_anchor_ids, anchor_epoch) VALUES ($1, 'internal', '{}', 0)`, c.Signature.ID)
 		if got := row(env); got != "notation-jws valid: publisher a0 n0 false true true 1 t1" {
 			t.Fatalf("the tag's record, checked: %s", got)
 		}

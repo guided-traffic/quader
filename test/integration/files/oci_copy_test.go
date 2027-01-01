@@ -64,7 +64,7 @@ func TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures(t *testing.T) {
 		f.e.exec(`WITH o AS (INSERT INTO signature_objects (sha256, scheme, item_blob, size) VALUES (decode($1, 'hex'), 'cosign-legacy', decode($1, 'hex'), 100)
 		                     ON CONFLICT (sha256) DO UPDATE SET size = 100 RETURNING sha256),
 		          s AS (INSERT INTO signatures (object_sha256, subject_sha256, role, state) SELECT sha256, decode($2, 'hex'), 'publisher', 'valid' FROM o RETURNING id),
-		          t AS (INSERT INTO signature_trust (signature_id, state, anchor_epoch) SELECT id, 'untrusted', 1 FROM s)
+		          t AS (INSERT INTO signature_trust (signature_id, state, time_anchor_ids, anchor_epoch) SELECT id, 'untrusted', '{}', 1 FROM s)
 		     INSERT INTO signature_attachments (repo_id, signature_id, location, item_id, source, name)
 		     SELECT i.repo_id, s.id, i.path, i.id, $4, 'app' FROM s, items i JOIN repositories r ON r.id = i.repo_id
 		      WHERE r.key = 'oci-local' AND i.path = $3 AND i.trashed_at IS NULL`,

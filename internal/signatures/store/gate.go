@@ -43,7 +43,8 @@ func (s *Store) GateRows(ctx context.Context, projectID string, repoIDs []int64,
 			}
 			out = append(out, gate.Row{
 				ID: r.ID, Subject: [32]byte(r.SubjectSha256), State: signatures.State(r.State), KeyIDs: r.KeyIds, OIDCIssuer: r.OidcIssuer,
-				Identity: r.Identity, Issued: r.Issued, Expired: r.Expired, HasTrust: r.HasTrust, TrustState: r.TrustState, TrustAnchors: r.TrustAnchorIds, TrustEpoch: r.TrustEpoch,
+				Identity: r.Identity, Issued: r.Issued, Expired: r.Expired, HasTrust: r.HasTrust, TrustState: r.TrustState, TrustAnchors: r.TrustAnchorIds,
+				TrustTimeAnchors: r.TrustTimeAnchorIds, TrustEpoch: r.TrustEpoch,
 			})
 		}
 		return nil

@@ -15648,3 +15648,14 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `signatures` | a seventh row in `TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject` | the whole test 0.43 s, no replica | one signature row of bytes | none measurable |
 
 With 25 formats the same: no test names a format.
+
+## 1054. What the authorities of a trust row's time add (2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/gate`, `trust`, `job` | `TestR_SIG_066_ARowWaitsWhileNoAuthorityOfItsTimeStands`, `TestR_SIG_007_TheVerdictNamesTheAuthoritiesOfItsTime`, `TestR_SIG_041_TheTrustStepIsAskedForBeforeTheChecks`, an authority in one case of `TestR_SIG_012_TheTrustStepPerSignature` | 0.03 s together | literals, certificates made by the test | none measurable |
+| Integration, `signatures` | `TestR_SIG_066_ATimestampingAuthorityThatEndsHoldsWhatRestsOnItsProof` | 0.54 s, no replica | two signature rows, a few KiB of certificates | the `integration` leg under 1 s |
+
+With 25 formats the same: no test names a format.

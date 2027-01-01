@@ -93,7 +93,7 @@ It has no log entry or timestamp, hence `--insecure-ignore-…`. Under
 [exposure rules](../operate/endpoints.md#exposure-rules), a virtual repository shows it only if a rule names the local one too.
 
 A copied or promoted image gets its own receipt; a move deletes the source's. Verify an image's origin at the source. Pin
-`predicate.repository` in your `--policy`: a client can push another repository's receipt.
+`predicate.repository` in your `--policy`: clients can push another repository's receipt.
 
 ## Trust anchors
 
@@ -106,8 +106,8 @@ A copied or promoted image gets its own receipt; a move deletes the source's. Ve
 | From `signatures.anchors` of the Helm values | Read-only |
 | Added by an administrator | Switch off and on, **Remove** |
 
-**Expires** is the next expiry of valid keys or certificates; expired ones stay for older signatures. With none valid, the
-anchor is **expired** and verifies nothing newer.
+**Expires** is the next expiry of valid keys or certificates; expired ones stay for older signatures. With none, the
+anchor is **expired**: nothing newer verifies.
 
 **Add trust anchor** takes a kind, title and public material; badges follow within minutes.
 
@@ -125,12 +125,13 @@ cosign 3 with your CA's certificate writes a format neither `cosign verify` nor 
 **Settings › Trust anchors**, at most 32. They judge the project's repositories and its virtual
 repositories' members, from when they are listed or moved in.
 **Block signer** (fingerprint, key ID or issuer and serial as under **Key identifiers**, or identity; with reason) makes its signatures
-**Signed · signer blocked**. **Withdraw these releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off first counts the refusals.
+**Signed · signer blocked**. **Withdraw these releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off counts refusals first.
+Ending a timestamping authority [holds downloads](../operate/limitations.md#a-timestamping-authority-that-ends) for minutes.
 
 ## Signing identity
 
 One key with your CA's code-signing certificate signs local npm versions and receipts.
-Set it in the Helm values (`signing.identity.existingSecret`, or `certManager`), or here:
+In the Helm values (`signing.identity.existingSecret`, or `certManager`) or here:
 
 1. **Create signing key** with a common name and the installation's address; the key never leaves Quader.
    **More options** offers P-384; only the default P-256 signs npm packages. Your CA's key may be RSA.

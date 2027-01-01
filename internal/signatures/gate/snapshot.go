@@ -1,6 +1,8 @@
 package gate
 
 import (
+	"slices"
+
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/gateset"
 )
@@ -139,4 +141,17 @@ func (s *Snapshot) Narrowed(r Row) []int64 {
 		}
 	}
 	return out
+}
+
+// ProofStands reports whether the time a trust row was judged at still rests on what proved it (R-SIG-066): the row names no timestamping
+// anchor, or one of those it names is in force and was not narrowed after the row was computed. Where none stands, the gate cannot tell
+// without cryptography at which time the signer is judged now, so a row that would pass waits for the trust job's new one.
+func (s *Snapshot) ProofStands(r Row) bool {
+	if s == nil || len(r.TrustTimeAnchors) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(r.TrustTimeAnchors, func(id int64) bool {
+		a, ok := s.Anchors[id]
+		return ok && s.inForce(a) && a.NarrowedEpoch <= r.TrustEpoch
+	})
 }

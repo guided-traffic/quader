@@ -289,7 +289,7 @@ right, which reads unsigned images so that it can sign them, audited and counted
 | A holder of `repositories:write-config` or `vulnerabilities:triage` | switch it off, accept more anchors | `repository.updated` with `block: lifted`; a narrowing is journaled, so a restore keeps the gate closed |
 | A holder of `vulnerabilities:triage` with `read` on the repository or `content:metadata-read` | release one artifact in one repository, also before the gate is switched on and while it is pending (R-SIG-070, Q-SIG-196, Q-SIG-197); the release passes it in that repository's gate alone, whatever its signatures say later, until it is withdrawn; a block of its signer lists it for withdrawal ([H-1223](#h-1223--a-release-keeps-passing-an-artifact-after-its-signer-is-blocked)) | `signature.release.granted` with the reason and the gate's reason at the grant; an Owner gets 403; without `read` the repository answers 404, and so does an artifact stored only on paths the caller cannot read ([Q-SIG-503](../spec/signatures.md#q-sig-503--a-release-judges-the-stored-files-of-the-artifact-that-the-caller-reads)); the withdrawal is journaled, so a restore keeps it withdrawn, and reaches the Bastions as `content` of the repository |
 | A project's Owner, while project anchors are allowed | add an anchor that passes the project's gates that accept any anchor | a gate with chosen anchors does not take it, and adding it to the list is a weakening (H-1195) |
-| An administrator (`security-settings:write`) | remove or switch off an anchor, block a signer: the gate refuses at once; change an anchor's material: what only it passed waits for the recomputation (503); add an anchor: it passes after the recomputation | `POST /api/v1/signatures/impact` counts before the change what it makes the gates refuse, by the gate's own decision under the change (R-SIG-071); bounded, so a count beyond `preview_limit` says it is a lower bound ([H-1225](#h-1225--the-impact-of-a-block-of-an-identity-is-a-lower-bound-beyond-the-preview-limit)); the narrowing reaches the Bastions as `content` of every gated repository |
+| An administrator (`security-settings:write`) | remove or switch off an anchor, block a signer: the gate refuses at once; change an anchor's material, or end a timestamping authority: what only it passed, or passed by its time, waits for the recomputation (503); add an anchor: it passes after the recomputation | `POST /api/v1/signatures/impact` counts before the change what it makes the gates refuse, by the gate's own decision under the change (R-SIG-071); bounded, so a count beyond `preview_limit` says it is a lower bound ([H-1225](#h-1225--the-impact-of-a-block-of-an-identity-is-a-lower-bound-beyond-the-preview-limit)); the narrowing reaches the Bastions as `content` of every gated repository |
 | The operator | `signatures.enabled: false` switches every gate off ([H-1198](#h-1198--switching-the-signature-checks-off-lifts-every-repositorys-gate)) | the repository's section says so |
 
 **What a caller learns of a repository's gate is what its pull shows.** At an artifact every reader sees that the gate is on, the decision
@@ -329,7 +329,8 @@ served without a decision (R-SIG-067). A trust row older than a narrowing is nar
 so the minutes of the recomputation never serve what a removed anchor or a block refuses (R-SIG-066,
 [H-1175](#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)); an anchor whose material changed, also by a refresh of the
 public root or by an upgrade whose snapshot of it took a log, an authority or a key away (Q-SIG-431,
-Q-SIG-433), makes what only it passed wait for the recomputation (Q-SIG-432); a
+Q-SIG-433), makes what only it passed wait for the recomputation (Q-SIG-432). So does a timestamping authority that is switched off, removed
+or changed: what passed by a time it proved waits, unless another authority proved the same time (Q-SIG-139340). A
 widening waits for the recomputation and refuses until then. A remote's fill is held until its stored item is judged, and a body the remote engine would pass on unstored during an outage of the
 object store is answered pending (Q-SIG-140). PostgreSQL down fails the download; the object store takes no part.
 
@@ -495,11 +496,12 @@ rows itself (R-SIG-043). What makes it real: a block of a stolen key, read by so
 
 Component: the gate's subtraction (R-SIG-066) and the trust job (R-SIG-012). Subject: a gated repository after a timestamping anchor was added
 or switched on, or got a further certificate. Live from stage 3. Such an authority can prove a time of a signature at which its signer's
-certificate was not valid; the signature then reads as not trusted. The authority is none of the row's anchors, so the gate subtracts nothing
-for it: the row of before passes until the trust job, which the change queues, wrote it again. That is seconds on an idle queue, minutes with a
+certificate was not valid; the signature then reads as not trusted. The row of before names no such authority, so the gate subtracts nothing
+for it: that row passes until the trust job, which the change queues, wrote it again. That is seconds on an idle queue, minutes with a
 million signatures or behind a run of `signature-verify`. A Bastion that asks in that time keeps the answer for
 `bastion.cache.artifact_revalidate_after` ([H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period)).
-What bounds it: it concerns a signature whose timestamp under the new authority lies outside its certificate's validity, and that signature
+A change of an authority that proved a row's time holds that row (R-SIG-066); this is about rows that rest on none of its proofs. What bounds
+it: it concerns a signature whose timestamp under the new authority lies outside its certificate's validity, and that signature
 passed before the authority came. What makes it real: a gate expected to refuse such a signature from the moment the authority is trusted. What
 ends it: the recomputation; a block of the signer refuses at once (R-SIG-020).
 

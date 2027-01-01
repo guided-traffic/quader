@@ -219,3 +219,65 @@ func TestR_SIG_066_ARowOlderThanAChangeOfMaterialWaits(t *testing.T) {
 		}
 	}
 }
+
+// TestR_SIG_066_ARowWaitsWhileNoAuthorityOfItsTimeStands: a row judged at a time a timestamp proved passes while one of the authorities that
+// proved it is in force and was not narrowed after the row; where none is, it waits for the trust job's row (Pending), and another signature
+// that passes serves the artifact. What does not pass is not held: an untrusted, a not chosen and a blocked row refuse as before. Unit,
+// milliseconds, snapshots built by the test.
+func TestR_SIG_066_ARowWaitsWhileNoAuthorityOfItsTimeStands(t *testing.T) {
+	// 7 and 8 are the installation's timestamping anchors, 9 a project's.
+	with := func(change func(*Snapshot)) *Snapshot {
+		s := snapshotOf()
+		for _, a := range []Anchor{
+			{ID: 7, Scope: "installation", Key: "timestamps", Enabled: true},
+			{ID: 8, Scope: "installation", Key: "more-timestamps", Enabled: true},
+			{ID: 9, Scope: ScopeProject, ProjectID: "p1", Key: "team-timestamps", Enabled: true},
+		} {
+			s.Anchors[a.ID] = a
+		}
+		change(s)
+		return s
+	}
+	set := func(id int64, enabled bool, narrowed int64) func(*Snapshot) {
+		return func(s *Snapshot) {
+			a := s.Anchors[id]
+			a.Enabled, a.NarrowedEpoch = enabled, narrowed
+			s.Anchors[id] = a
+		}
+	}
+	timed := func(r Row, ids ...int64) Row {
+		r.TrustTimeAnchors = ids
+		return r
+	}
+	row := valid(blobA, TrustInternal, 3)
+	unchanged, gone := func(*Snapshot) {}, func(s *Snapshot) { delete(s.Anchors, 7) }
+	pass, wait := Judgement{Outcome: Pass}, Judgement{Outcome: Pending}
+	refused := func(r Reason) Judgement { return Judgement{Outcome: Refused, Reason: r} }
+	for _, c := range []struct {
+		name   string
+		snap   *Snapshot
+		chosen map[int64]bool
+		rows   []Row
+		want   Judgement
+	}{
+		{"the authority stands", with(unchanged), nil, []Row{timed(row, 7)}, pass},
+		{"removed", with(gone), nil, []Row{timed(row, 7)}, wait},
+		{"removed, under a setting that chose the signer's anchor", with(gone), map[int64]bool{3: true}, []Row{timed(row, 7)}, wait},
+		{"switched off", with(set(7, false, 11)), nil, []Row{timed(row, 7)}, wait},
+		{"its material changed after the row", with(set(7, true, 11)), nil, []Row{timed(row, 7)}, wait},
+		{"its material changed before the row", with(set(7, true, 10)), nil, []Row{timed(row, 7)}, pass},
+		{"a project's, with project anchors switched off", with(func(s *Snapshot) { s.ProjectAnchors = false }), nil, []Row{timed(row, 9)}, wait},
+		{"another authority proved the same time", with(gone), nil, []Row{timed(row, 7, 8)}, pass},
+		{"no authority of the row's time is left", with(func(s *Snapshot) { gone(s); set(8, false, 11)(s) }), nil, []Row{timed(row, 7, 8)}, wait},
+		{"a row that rests on no timestamp", with(gone), nil, []Row{row}, pass},
+		{"a further signature passes", with(gone), nil, []Row{timed(row, 7), row}, pass},
+		{"a row no anchor knows", with(gone), nil, []Row{timed(valid(blobA, TrustUntrusted), 7)}, refused(ReasonUntrusted)},
+		{"a row the setting does not accept", with(gone), map[int64]bool{2: true}, []Row{timed(row, 7)}, refused(ReasonNotChosen)},
+		{"a blocked row", with(gone), nil, []Row{timed(valid(blobA, TrustBlocked), 7)}, refused(ReasonBlocked)},
+		{"no snapshot", nil, nil, []Row{timed(row, 7)}, pass},
+	} {
+		if got := Judge(c.snap, c.chosen, [][32]byte{blobA}, c.rows, nil, false); got.Outcome != c.want.Outcome || got.Reason != c.want.Reason {
+			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}

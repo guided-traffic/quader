@@ -58,6 +58,12 @@ This page lists what a user meets; the open gaps with their causes end each page
 | Proving a backup authentic without a [signing key](protect-backups.md#sign-the-backups); stopping a restore when newer backups are missing: it warns | Set the key; Object Lock, few writers, and [read the restore's first lines](protect-backups.md#what-the-restore-knows-of-the-backup) |
 | Noticing an encrypted blob damaged before its first backup | `quader backup verify --deep --key-ring <dir>` |
 
+### A timestamping authority that ends
+
+After a timestamping authority among the [trust anchors](../security/signatures.md#trust-anchors) is switched off, removed or changed, a
+download whose signature was judged at a time it proved waits (`503`, the client retries) until Quader has judged it again, usually within
+minutes. A signature whose certificate had expired when Quader received it is then no longer trusted, and a gate refuses it.
+
 ### Trust anchors after a restore
 
 A restore takes from a [trust anchor](../security/signatures.md#trust-anchors) what was removed or tightened since the backup, and adds
