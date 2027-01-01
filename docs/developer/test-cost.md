@@ -14603,3 +14603,11 @@ Measured on the second development machine (`darwin/arm64`) beside two other run
 | Integration, `terraformremote` | `TestR_TF_016_TheKeyOfAVersionFollowsTheNewestCheck`: seven checks of one version, by a zip and by the version's document | 4.4 s | three zips of a few hundred bytes | 4.4 s in the shard of `terraformremote` |
 
 With 25 formats the same: only Terraform's remote names the key a version's checksums were verified with.
+
+## 959. What the words of a signature that was not accepted add (SRF-SCHEMEWORDS-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | `signature-words.spec.ts`: nine pairs of state and reason, at the signature and at the artifact; a receipt's word | 7 ms [V] | literals | none measurable |
+
+With 25 formats the same: the reasons are every scheme's.

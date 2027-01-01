@@ -247,15 +247,14 @@ describe('The details of the signatures (R-SIG-035)', () => {
     ];
     for (const [name, signatures, word] of cases) expect(unsupportedWords(signatures).word, name).toBe(word);
     expect(entrySentence(uncovered)).toBe('Not verified: the artifact holds files this signature does not cover.');
-    for (const reason of ['scheme_unknown', 'version_unsupported']) expect(entrySentence(weakGem({ reason })), reason).toBe('Scheme not supported.');
   });
 
-  it('R-SIG-030 a covering release signed with a weak algorithm says so', async () => {
+  it('R-SIG-030 a covering release says why its signature is not accepted', async () => {
     const covering = { release: 'dists/squeeze/Release', suite: 'squeeze', date: '2016-02-29T00:00:00Z', state: 'unsupported' as const };
     let root = await report(repositoryReport({ state: 'none', signatures: [], covering: [{ ...covering, signatures: [weakGem({ scheme: 'openpgp' })] }] }), 'deb');
     expect(text(root.querySelector('[data-testid="signature-covering"]')!)).toContain('Weak signature algorithm');
     root = await report(repositoryReport({ state: 'none', signatures: [], covering: [{ ...covering, signatures: [weakGem({ reason: 'version_unsupported' })] }] }), 'deb');
-    expect(text(root.querySelector('[data-testid="signature-covering"]')!)).toContain('Scheme not supported');
+    expect(text(root.querySelector('[data-testid="signature-covering"]')!)).toContain('Not verified: unknown version');
   });
 
   it('R-SIG-035 a signature carries text, never markup', async () => {

@@ -157,26 +157,42 @@ export function noPublisherSignature(): { readonly word: string; readonly senten
 
 /**
  * The words of the state `unsupported` by why its signatures were not accepted (R-SIG-009 rule 5): a publisher Quader does not compare
- * (R-SIG-083), a weak algorithm or files left uncovered where every signature that gives the state has that reason (Q-SIG-542,
- * formats/cran.md Q-CRAN-5270), else the state's own. "Scheme not supported" would blame a scheme Quader reads.
+ * (R-SIG-083), else the words of a reason every signature that gives the state has (Q-SIG-542, Q-SIG-77920, formats/cran.md
+ * Q-CRAN-5270), else the state's own. "Scheme not supported" would blame a scheme Quader reads.
  */
 export function unsupportedWords(signatures: readonly Pick<SignatureEntry, 'role' | 'state' | 'reason'>[]): { readonly word: string; readonly sentence: string } {
   if (signatures.some((e) => e.reason === 'publisher_unknown')) return unknownPublisherState();
   const deciding = signatures.filter(
     (e) => (e.role === 'publisher' || e.role === 'provenance') && (e.state === 'unsupported' || e.state === 'malformed'),
   );
-  const all = (reason: string): boolean => deciding.length > 0 && deciding.every((e) => e.reason === reason);
-  if (all('weak_algorithm')) {
-    return {
-      word: $localize`:@@sig.state.weak:Weak signature algorithm`,
-      sentence: $localize`:@@sig.sentence.weak:Its signature is made with a weak algorithm, which Quader does not accept, so it carries no badge.`,
-    };
-  }
-  if (all('content_uncovered')) {
-    return {
-      word: $localize`:@@sig.state.uncovered:Not verified: files without a signature`,
-      sentence: $localize`:@@sig.sentence.uncovered:The artifact holds files its signature does not cover, so it carries no badge.`,
-    };
+  const reason = deciding.length > 0 && deciding.every((e) => e.reason === deciding[0]!.reason) ? deciding[0]!.reason : null;
+  switch (reason) {
+    case 'weak_algorithm':
+      return {
+        word: $localize`:@@sig.state.weak:Weak signature algorithm`,
+        sentence: $localize`:@@sig.sentence.weak:Its signature is made with a weak algorithm, which Quader does not accept, so it carries no badge.`,
+      };
+    case 'content_uncovered':
+      return {
+        word: $localize`:@@sig.state.uncovered:Not verified: files without a signature`,
+        sentence: $localize`:@@sig.sentence.uncovered:The artifact holds files its signature does not cover, so it carries no badge.`,
+      };
+    case 'limits_exceeded':
+      // A bound of Quader's: the signature's own, or the one of the content a check reads (signatures.max_content_size).
+      return {
+        word: $localize`:@@sig.state.limits:Not verified: too large`,
+        sentence: $localize`:@@sig.sentence.limits:The artifact or its signature is larger than Quader reads for the check, so it carries no badge.`,
+      };
+    case 'version_unsupported':
+      return {
+        word: $localize`:@@sig.state.version:Not verified: unknown version`,
+        sentence: $localize`:@@sig.sentence.version:Its signature is made with a version of the scheme that Quader does not read, so it carries no badge.`,
+      };
+    case 'content_unreadable':
+      return {
+        word: $localize`:@@sig.state.unreadable:Signature could not be read`,
+        sentence: $localize`:@@sig.sentence.unreadable:Its signature could not be read, so it carries no badge.`,
+      };
   }
   return { word: signatureStateWord('unsupported', null), sentence: signatureStateSentence('unsupported', null) };
 }
@@ -451,7 +467,7 @@ export function receiptIntegrityWords(integrity: string): string {
     case 'pending':
       return $localize`:@@sig.receipt.integrity-pending:not checked yet`;
     case 'unsupported':
-      return $localize`:@@sig.receipt.integrity-unsupported:scheme not supported`;
+      return $localize`:@@sig.receipt.integrity-unsupported:not accepted`;
     case 'malformed':
       return $localize`:@@sig.receipt.integrity-malformed:could not be read`;
     default:
@@ -511,6 +527,22 @@ function blockedSentence(): string {
   return $localize`:@@sig.sentence.signer-blocked:An administrator blocked this signer.`;
 }
 
+/** Why one signature was not accepted, as its sentence in the details; the measured figure is the verifier's note, in the technical details. */
+function refusedSentence(reason: string | null): string {
+  switch (reason) {
+    case 'content_uncovered':
+      return $localize`:@@sig.entry.uncovered:Not verified: the artifact holds files this signature does not cover.`;
+    case 'weak_algorithm':
+      return $localize`:@@sig.entry.weak:Quader does not accept this signature: it relies on a key or a hash algorithm that is too weak to trust.`;
+    case 'limits_exceeded':
+      return $localize`:@@sig.entry.limits:Not checked: the signature, or the artifact it signs, is larger than Quader reads.`;
+    case 'version_unsupported':
+      return $localize`:@@sig.entry.version:Not checked: a version of the scheme that Quader does not read.`;
+    default:
+      return $localize`:@@sig.entry.unsupported:Scheme not supported.`;
+  }
+}
+
 /**
  * The sentence of one signature's state in the details (R-SIG-035); a blocked signer's is the block's own line. A signature held to its
  * publisher's statement says what the statement decided (R-SIG-083).
@@ -538,15 +570,9 @@ export function entrySentence(e: SignatureEntry): string {
         : $localize`:@@sig.entry.invalid:The signature does not match the content.`;
     }
     case 'unsupported':
-      // The files' names are the verifier's note, in the technical details.
-      if (e.reason === 'content_uncovered') {
-        return $localize`:@@sig.entry.uncovered:Not verified: the artifact holds files this signature does not cover.`;
-      }
-      return e.reason === 'weak_algorithm'
-        ? $localize`:@@sig.entry.weak:Quader does not accept this signature: it relies on a key or a hash algorithm that is too weak to trust.`
-        : $localize`:@@sig.entry.unsupported:Scheme not supported.`;
+      return refusedSentence(e.reason);
     case 'malformed':
-      return $localize`:@@sig.entry.malformed:The signature could not be read.`;
+      return e.reason === 'limits_exceeded' ? refusedSentence(e.reason) : $localize`:@@sig.entry.malformed:The signature could not be read.`;
     case 'failed':
       return $localize`:@@sig.entry.failed:The check of this signature failed. Quader tries again every day.`;
     default:

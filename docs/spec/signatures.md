@@ -254,8 +254,8 @@ CREATE INDEX signatures_invalid ON signatures (checked_at) WHERE state = 'invali
   | `valid` | the signature matches its subject; the trust step decides the rest | by the trust step |
   | `no_key` | the signature carries no key (OpenPGP, `npm-registry`, `public-key`, `apk-rsa`, and a Sigstore bundle or an older cosign signature made with a key and no certificate) and no anchor or announced key with the signer's ID is known; the signature cannot be matched with the content yet | "Signed · signer not trusted" |
   | `invalid` | the signature does not match its subject, or a part the scheme requires is broken (a digest mismatch, a payload that names another digest, a certificate chain that does not sign the signature, a log entry that does not verify) | "Invalid signature" |
-  | `unsupported` | a scheme, an algorithm, a kind of key or a version Quader does not read ([Q-SIG-8751](#q-sig-8751--a-key-quader-does-not-read-is-named-not-called-weak)), an OpenPGP signature with a critical notation ([Q-SIG-1250](#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)), a signature that leaves files of the artifact out (`content_uncovered`, an R package's hidden ones, [formats/cran.md](formats/cran.md#q-cran-5270--a-signature-that-leaves-files-of-the-package-out-is-not-verified-and-says-which) Q-CRAN-5270), or a key or a hash algorithm too weak to trust (`weak_algorithm`, the rule of R-SIG-013; an apk package's `RSA` signature over SHA-1 is read, [Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | no icon; "Scheme not supported", for `content_uncovered` "Not verified: files without a signature", and for `weak_algorithm` "Weak signature algorithm" ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause)) |
-  | `malformed` | the object does not parse within the bounds of R-SIG-013 | no icon; "Signature could not be read" |
+  | `unsupported` | a scheme, an algorithm, a kind of key or a version Quader does not read ([Q-SIG-8751](#q-sig-8751--a-key-quader-does-not-read-is-named-not-called-weak)), an OpenPGP signature with a critical notation ([Q-SIG-1250](#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)), a signature that leaves files of the artifact out (`content_uncovered`, an R package's hidden ones, [formats/cran.md](formats/cran.md#q-cran-5270--a-signature-that-leaves-files-of-the-package-out-is-not-verified-and-says-which) Q-CRAN-5270), or a key or a hash algorithm too weak to trust (`weak_algorithm`, the rule of R-SIG-013; an apk package's `RSA` signature over SHA-1 is read, [Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | no icon; the words of its reason ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause), [Q-SIG-77920](#q-sig-77920--a-signature-past-a-bound-or-of-an-unread-version-says-so)), "Scheme not supported" for `scheme_unknown` |
+  | `malformed` | the object does not parse within the bounds of R-SIG-013 | no icon; "Signature could not be read", past a bound "Not verified: too large" |
   | `failed` | the check could not run `max_attempts` times (the object store, a subject that went) | no icon; "Could not be checked" |
 
 - **The verdict follows the bytes.** Every repository that holds the subject and an attachment of the signature (R-SIG-004) shows the same
@@ -592,10 +592,13 @@ four visible states, and the icon stands for what proves the publisher's origin.
   4. one `invalid`: **Invalid signature**;
   5. otherwise no icon, and the details say which: **Not checked yet** (`pending`), **Could not be checked** (`failed`,
      [Q-SIG-36110](#q-sig-36110--a-check-that-failed-is-a-state-of-its-own-without-a-badge)), **Scheme not supported** (`unsupported`,
-     `malformed`), **Weak signature algorithm** in its place where every publisher's and provenance signature of these two states has the
-     reason `weak_algorithm`
-     ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause)), **Not verified: files
-     without a signature** where every one has `content_uncovered`, or **No signature**
+     `malformed`), in its place the words of a reason every publisher's and provenance signature of these two states has
+     ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause),
+     [Q-SIG-77920](#q-sig-77920--a-signature-past-a-bound-or-of-an-unread-version-says-so)):
+     **Weak signature algorithm** (`weak_algorithm`), **Not verified: files without a signature** (`content_uncovered`), **Not verified:
+     too large** (`limits_exceeded`, a signature or an artifact past the bounds), **Not verified: unknown version**
+     (`version_unsupported`, a version of the scheme Quader does not read), **Signature could not be read** (`content_unreadable`); or
+     **No signature**
      with the schemes the format knows ("Signatures this format knows: Notation, cosign.") or "This format has no signatures of the
      publisher.", each kind in the reader's language
      ([Q-SIG-464](#q-sig-464--a-kinds-name-is-worded-by-the-screen-keyed-by-the-descriptors-english-name)). Where the details list a
@@ -2006,7 +2009,9 @@ default, details on demand" ([CLAUDE.md](../../CLAUDE.md)): the plain user sees 
   ([Q-SIG-3440](#q-sig-3440--a-weak-key-is-called-weak-in-every-trust-anchor-and-a-weak-signatures-words-name-no-algorithm)), "The signature matches the content but has expired: it is past the end date its signer set." for the trust state
   `expired`, with that date as **Valid until** (R-SIG-007), "Not
   verified: the artifact holds files this signature does not cover." for `content_uncovered`, the files named in the technical details, and
-  "Scheme not supported." for every other of `unsupported` (Q-SIG-542), "No signature found. Signatures this format knows: Notation,
+  "Not checked: the signature, or the artifact it signs, is larger than Quader reads." for `limits_exceeded`, "Not checked: a version of the
+  scheme that Quader does not read." for `version_unsupported`, and "Scheme not supported." for every other of `unsupported`
+  (Q-SIG-542, Q-SIG-77920), "No signature found. Signatures this format knows: Notation,
   cosign."). A block shows its date and reason, and the sentence of a blocked badge says that the signature matches only where a key checked
   it ([Q-SIG-66870](#q-sig-66870--a-blocked-signature-and-an-anchor-of-the-installation-say-only-what-is-known)).
 - **Origin:** the file's and version's details carry **Uploaded by** (a user, a service account, or "CI job <project path> · <ref> ·
@@ -9369,7 +9374,7 @@ What the gate says:
 
 **Choice:** (a) of both tables: the signature, the artifact and a file's fact say the weak algorithm in words of their own; the gate's reason
 stays `not_checked`, and its sentence names the algorithm. The artifact's state says **Weak signature algorithm** only where every
-signature that gives it the state has the reason; a mix keeps **Scheme not supported**, and a publisher Quader does not compare keeps
+signature that gives it the state has the reason (the other reasons: Q-SIG-77920); a mix keeps **Scheme not supported**, and a publisher Quader does not compare keeps
 R-SIG-083's words. A Debian package's covering release follows the same rule. A file's fact shows no word until the details are read, and
 the state's own where they cannot be. The verifier's note and **Algorithm** ("RSA 2048 · SHA-1") stay in the technical details. **Applied
 in the spec:** R-SIG-003, R-SIG-009, R-SIG-035, R-SIG-062, R-SIG-068, [api-and-ui.md](api-and-ui.md) Q-UI-2582.
@@ -10293,6 +10298,26 @@ every colon and comma. With one number for both, a document a little under it pa
 
 **Choice:** (a). The bound is checked when an anchor is saved. A stored root is read as the row holds it and is bounded by the row.
 **Applied in the spec:** R-SIG-015.
+
+### Q-SIG-77920 · A signature past a bound, or of an unread version, says so
+
+Status: **Decided by the development agent** (package SRF-SCHEMEWORDS-1) — selected from the options below; it stands until the owner
+objects.
+
+Context: **Scheme not supported** blames the scheme. `limits_exceeded` and `version_unsupported` are reasons of schemes Quader reads, and a
+receipt's statement holds a signature's role, scheme and integrity without a reason.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Words of their own per reason, at the signature, the artifact's state and a file's fact; a receipt says "not accepted" (chosen) | True for every reason; the rule of Q-SIG-542 as it stands | Three more words among the states without a badge |
+| (b) "Not accepted" for every reason, the cause in the technical details | One word | The plain word says nothing a person can act on |
+| (c) The reason in a receipt's statement too | The receipt says as much as the page | A new member of a signed statement for a word |
+
+**Choice:** (a), under Q-SIG-542's rule: the artifact takes a reason's words only where every deciding signature has it. `limits_exceeded`
+is the signature's own size or that of the content a check reads (`signatures.max_content_size`), so its words name both, and the
+verifier's note says which. A signature that does not parse reads **Signature could not be read**. **Applied in the spec:** R-SIG-003,
+R-SIG-009, R-SIG-035. Code: `unsupportedWords`, `entrySentence` and `receiptIntegrityWords` of
+[signature-words.ts](../../web/src/app/views/signatures/signature-words.ts).
 
 ### Q-SIG-66270 · A remote of every format whose signatures are fetched on their own says what the fetch switched off refuses
 
