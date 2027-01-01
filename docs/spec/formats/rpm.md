@@ -955,6 +955,11 @@ SRF-RPMREVISIONBACK-1): an upstream that went back to older metadata is named (Q
   | no armoured public key, a block that does not read, secret key material, more than 32 keys (expired ones count), a non-signing key, or only revoked or not yet valid keys | `public_key` |
   | a signing key too weak to trust (RSA or DSA below 2048 bits, [Q-DEB-380](debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) | `weak_key` |
 
+  The repository document lists the keys read-only in `rpm.upstreamKeyList`, as `deb.upstreamKeyList` does, and the settings name them
+  with **Replace the keys** and **Remove the keys** ([api-and-ui.md](../api-and-ui.md) Q-UI-2064, Q-UI-2097). The settings show when each upstream key ends. When the last one of a remote ends within 30 days, the alert
+  `QuaderUpstreamKeysExpiring` fires
+  ([Q-DEB-76180](debian.md#q-deb-76180--an-alert-warns-30-days-before-a-remotes-last-upstream-key-ends)).
+
   A key taken out stays out after a restore, which disables a remote left without one
   ([Q-REPO-61180](../repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled)).
 

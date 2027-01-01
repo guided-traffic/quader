@@ -520,20 +520,20 @@
           >
             <form data-agent-form="updateRepository" (submit)="saveSection('format', $event)" novalidate>
               <fieldset class="plain" [disabled]="!canSave('format')">
-                <!-- A remote Debian repository's keys as keys, not as the armored text the remote verifies with (Q-UI-2064), above the settings that
+                <!-- A remote Debian or RPM repository's keys as keys, not as the armored text the remote verifies with (Q-UI-2064), above the settings that
                      say how they are judged. -->
-                @if (debKeysNode(); as n) {
-                  <quader-deb-upstream-keys
-                    [keys]="debKeys()"
+                @if (upstreamKeysNode(); as n) {
+                  <quader-upstream-keys
+                    [keys]="upstreamKeys()"
                     [label]="n.label"
                     [description]="n.description ?? ''"
                     [fieldId]="n.id"
                     [canChange]="canSave('format')"
-                    [error]="debKeysError()"
-                    [replacement]="debKeysReplacement()"
-                    (replacementChange)="replaceDebKeys($event)"
-                    [removing]="debKeysRemoving()"
-                    (remove)="removeDebKeys()"
+                    [error]="upstreamKeysError()"
+                    [replacement]="upstreamKeysReplacement()"
+                    (replacementChange)="replaceUpstreamKeys($event)"
+                    [removing]="upstreamKeysRemoving()"
+                    (remove)="removeUpstreamKeys()"
                   />
                 }
                 @if (scopeSettings().length > 0) {

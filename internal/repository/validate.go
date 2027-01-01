@@ -169,7 +169,7 @@ func validateSections(v *validation, info catalog.Entry, d *Document) {
 		validateLocal(v, info, d, na)
 	}
 	applyOwnershipDefault(info, d)
-	stripDebReadOnly(info, d)
+	stripArchiveKeyList(info, d)
 	stripAPKReadOnly(info, d)
 	validateFormatSettings(v, info, d)
 	validateDeb(v, info, d)

@@ -24,8 +24,8 @@ const (
 	warningDebExpiredKeysAccepted = "deb_expired_keys_accepted"
 )
 
-// validateRPM checks rpm.upstreamKeys of a remote repository as deb.upstreamKeys is checked (formats/rpm.md R-RPM-017, Q-RPM-1870). A
-// remote without keys is taken: Fedora and EPEL sign no metadata.
+// validateRPM checks rpm.upstreamKeys of a remote repository as deb.upstreamKeys is checked (formats/rpm.md R-RPM-017, Q-RPM-1870) and
+// derives rpm.upstreamKeyList. A remote without keys is taken: Fedora and EPEL sign no metadata.
 func validateRPM(v *validation, info catalog.Entry, d *Document) {
 	if string(info.ID) != rpmFormat || d.Class != Remote {
 		return
@@ -33,7 +33,12 @@ func validateRPM(v *validation, info catalog.Entry, d *Document) {
 	m := debMemberMap(d.RPM)
 	keys := debKeysOf(m)
 	if keys != "" {
-		archiveCertificates(v, d, rpmKeysPointer, keys, acceptsExpiredKeys(m))
+		certs, ok := archiveCertificates(v, d, rpmKeysPointer, keys, acceptsExpiredKeys(m))
+		if !ok {
+			return
+		}
+		m[debKeyList] = archiveKeyListOf(certs)
+		d.RPM = remarshalMember(m, d.RPM)
 	}
 	checkExpiredKeysAccepted(v, rpmFormat, warningRPMExpiredKeysAccepted, m, keys)
 }

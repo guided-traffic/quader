@@ -39,9 +39,9 @@ func upstreamKeySettings(format string) []upstreamKeySetting {
 	const keys = "upstreamKeys"
 	switch format {
 	case debFormat:
-		return []upstreamKeySetting{{debFormat, keys, func(text string) (upstreamKeySet, error) { return openPGPKeys(text, debKeyListOf) }}}
+		return []upstreamKeySetting{{debFormat, keys, func(text string) (upstreamKeySet, error) { return openPGPKeys(text) }}}
 	case rpmFormat:
-		return []upstreamKeySetting{{rpmFormat, keys, func(text string) (upstreamKeySet, error) { return openPGPKeys(text, nil) }}}
+		return []upstreamKeySetting{{rpmFormat, keys, func(text string) (upstreamKeySet, error) { return openPGPKeys(text) }}}
 	case apkFormat:
 		return []upstreamKeySetting{{apkFormat, keys, apkKeys}}
 	case vsxFormat:
@@ -52,17 +52,14 @@ func upstreamKeySettings(format string) []upstreamKeySetting {
 	return nil
 }
 
-func openPGPKeys(text string, list func([]openpgp.Certificate) json.RawMessage) (upstreamKeySet, error) {
+func openPGPKeys(text string) (upstreamKeySet, error) {
 	certs, err := openpgp.ParseStoredArchiveKeys([]byte(text), openpgp.Limits{}, openpgp.KeyPolicy{})
 	if err != nil {
 		return upstreamKeySet{}, err
 	}
 	set := upstreamKeySet{keep: func(places []int) (string, json.RawMessage) {
 		kept := at(certs, places)
-		if list == nil {
-			return string(openpgp.ArmorCertificates(kept...)), nil
-		}
-		return string(openpgp.ArmorCertificates(kept...)), list(kept)
+		return string(openpgp.ArmorCertificates(kept...)), archiveKeyListOf(kept)
 	}}
 	for _, c := range certs {
 		set.ids = append(set.ids, c.Fingerprint)

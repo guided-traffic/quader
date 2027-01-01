@@ -60,7 +60,7 @@ func TestR_DEB_020_ValidateDebChecksTheKeysAndListsThem(t *testing.T) {
 		t.Errorf("the first key = %+v, want the user ID test and a creation two hours ago in UTC", k)
 	}
 	// What a client reads back and writes again is dropped before the schema sees it and derived again.
-	stripDebReadOnly(debEntry(), d)
+	stripArchiveKeyList(debEntry(), d)
 	if strings.Contains(string(d.Deb), "upstreamKeyList") {
 		t.Error("the read-only member stays")
 	}
@@ -80,6 +80,46 @@ func TestR_DEB_020_ValidateDebChecksTheKeysAndListsThem(t *testing.T) {
 	validateDeb(v, debEntry(), debDoc(Remote, map[string]any{"upstreamKeys": string(weak)}, ""))
 	if len(v.fields) != 1 || v.fields[0].Reason != errs.ReasonWeakKey {
 		t.Errorf("a key too weak to trust: %+v", v.fields)
+	}
+}
+
+// TestR_DEB_020_R_RPM_017_AListedKeyNamesItsEnd: the read-only list of a Debian and of an RPM remote names when each key ends, and nothing for
+// one without an end; a list a client writes is dropped and derived again. Two keys made by the test, milliseconds.
+func TestR_DEB_020_R_RPM_017_AListedKeyNamesItsEnd(t *testing.T) {
+	created := time.Now().Add(-24 * time.Hour).UTC().Truncate(time.Second)
+	ends := openpgptest.PublicOf(t, "Archive 2027", "keys@example.com", created, 30*24*time.Hour)
+	lasts := openpgptest.PublicOf(t, "Archive", "keys@example.com", created, 0)
+	member, _ := json.Marshal(map[string]any{"upstreamKeys": ends + lasts, "upstreamKeyList": []any{map[string]any{"fingerprint": "written by a client"}}})
+	listed := func(format string, d *Document, info catalog.Entry, run func(*validation, catalog.Entry, *Document)) json.RawMessage {
+		v := &validation{}
+		stripArchiveKeyList(info, d)
+		if strings.Contains(string(d.Deb)+string(d.RPM), "upstreamKeyList") {
+			t.Errorf("%s: the list a client wrote stays", format)
+		}
+		if run(v, info, d); len(v.fields) != 0 {
+			t.Fatalf("%s: %+v", format, v.fields)
+		}
+		if format == "rpm" {
+			return d.RPM
+		}
+		return d.Deb
+	}
+	for format, raw := range map[string]json.RawMessage{
+		"deb": listed("deb", &Document{Class: Remote, Format: "deb", Deb: member}, debEntry(), validateDeb),
+		"rpm": listed("rpm", &Document{Class: Remote, Format: "rpm", RPM: member}, catalog.Entry{ID: "rpm"}, validateRPM),
+	} {
+		var m struct {
+			List []map[string]any `json:"upstreamKeyList"`
+		}
+		if err := json.Unmarshal(raw, &m); err != nil || len(m.List) != 2 || m.List[0]["userId"] != "Archive 2027 <keys@example.com>" {
+			t.Fatalf("%s: the list %v, %v", format, m.List, err)
+		}
+		if want := created.Add(30 * 24 * time.Hour).Format(time.RFC3339); m.List[0]["expiresAt"] != want {
+			t.Errorf("%s: the first key ends at %v, want %s", format, m.List[0]["expiresAt"], want)
+		}
+		if end, ok := m.List[1]["expiresAt"]; ok {
+			t.Errorf("%s: a key without an end ends at %v", format, end)
+		}
 	}
 }
 

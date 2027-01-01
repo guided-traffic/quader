@@ -1358,6 +1358,26 @@ tests:
     alert_rule_test:
       - {eval_time: 120m, alertname: QuaderClientCertificateExpiring, exp_alerts: []}
 
+  # --- QuaderUpstreamKeysExpiring (R-DEB-020, R-RPM-017, Q-DEB-76180) -----------------------------------------------
+  # Two replicas export the same remote, whose keys end 29 days after the test's start (2,505,600 s); "main/rocky" has 31 days left
+  # (2,678,400 s). At 100 minutes a key with a later end is in the settings of main/debian, and the alert clears.
+  - name: QuaderUpstreamKeysExpiring fires an hour after the keys of a remote have less than 30 days left, not with 31, and clears with a later key
+    interval: 1m
+    input_series:
+      - {series: 'quader_upstream_keys_expiry_timestamp_seconds{namespace="default",format="deb",repo="main/debian",pod="p1"}', values: '2505600x100 90000000x100'}
+      - {series: 'quader_upstream_keys_expiry_timestamp_seconds{namespace="default",format="deb",repo="main/debian",pod="p2"}', values: '2505600x100 90000000x100'}
+      - {series: 'quader_upstream_keys_expiry_timestamp_seconds{namespace="default",format="rpm",repo="main/rocky",pod="p1"}', values: '2678400x200'}
+    alert_rule_test:
+      - {eval_time: 30m, alertname: QuaderUpstreamKeysExpiring, exp_alerts: []}
+      - eval_time: 70m
+        alertname: QuaderUpstreamKeysExpiring
+        exp_alerts:
+          - exp_labels: {severity: warning, format: deb, repo: main/debian}
+            exp_annotations:
+              summary: "The upstream keys of main/debian (deb) end within 30 days or have ended."
+              description: "The remote repository verifies what its upstream signs with these keys (R-DEB-020, R-RPM-017). Put the archive's new key into the repository's settings beside the old one, compared with what the archive publishes; once the last key has ended, the remote serves its last index and takes no newer one."
+      - {eval_time: 120m, alertname: QuaderUpstreamKeysExpiring, exp_alerts: []}
+
   # The last run ended at 1000 s: older than 172800 s from 2897 minutes on, and the alert holds an hour first.
   - name: "QuaderGCStale fires when the last successful run is older than two days for an hour, and stays silent without a series"
     interval: 1m

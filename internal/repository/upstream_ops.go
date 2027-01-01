@@ -92,12 +92,14 @@ type UpstreamProductAddress struct {
 	RequestsPerMinute int
 }
 
-// ArchiveKey is one key of deb.upstreamKeys as the item lists it: what a person recognises it by, its user ID and its creation time, and
-// its fingerprint (Q-UI-2064).
+// ArchiveKey is one key of deb.upstreamKeys as the item lists it: what a person recognises it by, its user ID and its creation time, when
+// it ends, and its fingerprint (Q-UI-2064).
 type ArchiveKey struct {
 	Fingerprint string
 	UserID      string
 	Created     time.Time
+	// ExpiresAt is nil for a key without an end.
+	ExpiresAt *time.Time
 }
 
 // UpstreamAccount is the account without its secret: the stored one, or the one the replica's configuration declares (R-REPO-077).
@@ -449,7 +451,7 @@ func archiveKeys(deb bool, settings json.RawMessage) []ArchiveKey {
 		return out
 	}
 	for _, c := range certs {
-		out = append(out, ArchiveKey{Fingerprint: c.Fingerprint, UserID: listedUserID(c.UserID), Created: c.Created.UTC()})
+		out = append(out, ArchiveKey{Fingerprint: c.Fingerprint, UserID: listedUserID(c.UserID), Created: c.Created.UTC(), ExpiresAt: keyEndOf(c)})
 	}
 	return out
 }

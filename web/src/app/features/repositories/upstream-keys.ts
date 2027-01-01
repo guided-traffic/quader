@@ -3,18 +3,18 @@ import { ArchiveKey, ArchiveKeys } from '../../shared/archive-keys';
 import { Busy } from '../../shared/ui/busy';
 
 /**
- * The upstream keys of a remote Debian repository in its format's section (R-DEB-020, Q-UI-2064): the keys the stored block holds, each
- * by its user ID and the date it was created with its fingerprint behind a button (`deb.upstreamKeyList`, which the server derives from
- * the block), **Remove the keys**, which the page asks about first and sends at once (Q-UI-2097), and **Replace the keys** with a field
- * for a new armored block. The block itself, a keyring of a thousand lines for Debian's archive, is never shown: it stays the value the
+ * The upstream keys of a remote Debian or RPM repository in its format's section (R-DEB-020, R-RPM-017, Q-UI-2064): the keys the stored
+ * block holds, each by its user ID, the date it was created and when it ends, its fingerprint behind a button (`upstreamKeyList`, which the
+ * server derives from the block), **Remove the keys**, which the page asks about first and sends at once (Q-UI-2097), and **Replace the
+ * keys** with a field for a new armored block. The block itself, a keyring of a thousand lines for Debian's archive, is never shown: it stays the value the
  * remote verifies with. The label and the description are the settings schema's.
  */
 @Component({
-  selector: 'quader-deb-upstream-keys',
+  selector: 'quader-upstream-keys',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ArchiveKeys, Busy],
   template: `
-    <div class="field" role="group" [attr.aria-labelledby]="fieldId() + '-label'" data-testid="deb-upstream-keys">
+    <div class="field" role="group" [attr.aria-labelledby]="fieldId() + '-label'" data-testid="upstream-keys">
       <span class="field-label" [id]="fieldId() + '-label'">{{ label() }}</span>
       @if (description()) {
         <p class="hint">{{ description() }}</p>
@@ -47,8 +47,8 @@ import { Busy } from '../../shared/ui/busy';
     }
   `,
 })
-export class DebUpstreamKeys {
-  /** The stored keys, read back beside the block (`deb.upstreamKeyList`). */
+export class UpstreamKeys {
+  /** The stored keys, read back beside the block (`upstreamKeyList`). */
   readonly keys = input.required<readonly ArchiveKey[]>();
   /** The setting's label and description in the reader's language (the settings schema's). */
   readonly label = input.required<string>();

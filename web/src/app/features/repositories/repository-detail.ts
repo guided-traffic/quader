@@ -66,7 +66,7 @@ import { reindexRead } from './reindex-read';
 import { RemoteCacheInvalidation, RemoteCacheSection } from './remote-cache';
 import { NEXT_KEY_DRAFT } from './public-keys';
 import { RepositorySigningKeys } from './repository-signing-keys';
-import { DebUpstreamKeys } from './deb-upstream-keys';
+import { UpstreamKeys } from './upstream-keys';
 import { FormatSettings, formatPartNodes } from './format-settings';
 import { MirrorSettings, mirrorPointerLabel, mirrorTarget } from './mirror-settings';
 import { MirrorStatusPanel } from './mirror-status';
@@ -87,12 +87,12 @@ import { DistributionMark, distributingBastions } from '../../shared/ui/distribu
 import { SETTINGS_SECTIONS, SettingsSection, rebaseForm, sectionMembers, sectionPatch, withSection } from './settings-sections';
 import { SettingSchema, controlIdOf, errorTarget, settingLabel, settingNodes } from './settings-schema';
 
-/** The member of a remote Debian repository's settings that holds its upstream keys as one armored block. */
-const DEB_KEYS = 'upstreamKeys';
+/** The member of a remote Debian or RPM repository's settings that holds its upstream keys as one armored block. */
+const UPSTREAM_KEYS = 'upstreamKeys';
 /** The read-only list the server derives from them (Q-UI-2064). */
-const DEB_KEY_LIST = 'upstreamKeyList';
+const UPSTREAM_KEY_LIST = 'upstreamKeyList';
 /** The settings beside the keys that need them. */
-const DEB_NEED_KEYS = ['acceptExpiredKeys', 'acceptExpiredReleases'] as const;
+const NEED_KEYS = ['acceptExpiredKeys', 'acceptExpiredReleases'] as const;
 import { upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { MemberChange, VirtualMembers } from './virtual-members';
@@ -180,7 +180,7 @@ const OTHER_SECTION: Readonly<Record<string, string>> = {
     RepositoryIndexRebuild,
     PackageReindexPanel,
     RepositorySigningKeys,
-    DebUpstreamKeys,
+    UpstreamKeys,
     Disclosure,
     ErrorNotice,
     NoAccess,
@@ -694,19 +694,21 @@ export class RepositoryDetail implements HasUnsavedChanges {
     );
   });
   /**
-   * The setting `upstreamKeys` of a remote Debian repository, which its own block shows as its keys with **Replace the keys** instead of
-   * the armored text (R-DEB-020, Q-UI-2064); null for any other repository.
+   * The setting `upstreamKeys` of a remote Debian or RPM repository, which its own block shows as its keys with **Replace the keys**
+   * instead of the armored text (R-DEB-020, R-RPM-017, Q-UI-2064); null for any other repository.
    */
-  protected readonly debKeysNode = computed(() => {
+  protected readonly upstreamKeysNode = computed(() => {
     const repo = this.stored();
-    if (repo?.format !== 'deb' || repo.class !== 'remote') return null;
-    return this.settingNodes().find((n) => n.path.length === 1 && n.path[0] === DEB_KEYS) ?? null;
+    if ((repo?.format !== 'deb' && repo?.format !== 'rpm') || repo.class !== 'remote') return null;
+    return this.settingNodes().find((n) => n.path.length === 1 && n.path[0] === UPSTREAM_KEYS) ?? null;
   });
-  /** The keys of the stored block, read back beside it (`deb.upstreamKeyList`). */
-  protected readonly debKeys = computed(() => (this.debKeysNode() ? (this.stored()?.deb?.upstreamKeyList ?? []) : []));
+  /** The stored settings of the format that has the keys. */
+  private readonly keysMember = computed(() => (this.stored()?.format === 'rpm' ? this.stored()?.rpm : this.stored()?.deb));
+  /** The keys of the stored block, read back beside it (`upstreamKeyList`). */
+  protected readonly upstreamKeys = computed(() => (this.upstreamKeysNode() ? (this.keysMember()?.upstreamKeyList ?? []) : []));
   /** The nodes of the format's form: every setting but the upstream keys, which their own block shows. */
   protected readonly formatFormNodes = computed(() => {
-    const keys = this.debKeysNode();
+    const keys = this.upstreamKeysNode();
     const nodes = keys ? this.settingNodes().filter((n) => n !== keys) : this.settingNodes();
     if (this.storeArtifacts() !== false) return nodes;
     // A remote that keeps no copy downloads nothing ahead (Q-REPO-596): a member that only says what is downloaded ahead says that
@@ -717,58 +719,60 @@ export class RepositoryDetail implements HasUnsavedChanges {
   /** The form has a field of the format's settings beside the upstream keys. */
   protected readonly formatFormFields = computed(() => formatPartNodes(this.formatFormNodes(), 'settings').length > 0);
   /** The block that replaces the upstream keys at the next save: what the form holds where it differs from the stored block, else empty. */
-  protected readonly debKeysReplacement = computed(() => {
-    const now = this.form()?.formatMember[DEB_KEYS];
-    return now !== this.baseline()?.formatMember[DEB_KEYS] && typeof now === 'string' ? now : '';
+  protected readonly upstreamKeysReplacement = computed(() => {
+    const now = this.form()?.formatMember[UPSTREAM_KEYS];
+    return now !== this.baseline()?.formatMember[UPSTREAM_KEYS] && typeof now === 'string' ? now : '';
   });
   /** The server's refusal of the block, under its field. */
-  protected readonly debKeysError = computed(() => {
-    const p = this.errorsOf('format').get(`${this.memberPointer()}/${DEB_KEYS}`);
+  protected readonly upstreamKeysError = computed(() => {
+    const p = this.errorsOf('format').get(`${this.memberPointer()}/${UPSTREAM_KEYS}`);
     return p ? fieldMessage(p) : null;
   });
   /** The refusals the format's form shows: all but the upstream keys', which stands under their own field. */
   protected readonly formatFormErrors = computed<ReadonlyMap<string, FieldProblem>>(() => {
     const errors = this.errorsOf('format');
-    return this.debKeysNode() ? new Map([...errors].filter(([p]) => p !== `${this.memberPointer()}/${DEB_KEYS}`)) : errors;
+    return this.upstreamKeysNode() ? new Map([...errors].filter(([p]) => p !== `${this.memberPointer()}/${UPSTREAM_KEYS}`)) : errors;
   });
   /** A typed block replaces the stored one at the save; an emptied field keeps the stored block. */
-  protected replaceDebKeys(text: string): void {
-    const stored = this.baseline()?.formatMember[DEB_KEYS];
+  protected replaceUpstreamKeys(text: string): void {
+    const stored = this.baseline()?.formatMember[UPSTREAM_KEYS];
     this.form.update((f) => {
       if (!f) return f;
       const formatMember = { ...f.formatMember };
       const value = text.trim() !== '' ? text : stored;
-      if (value === undefined) delete formatMember[DEB_KEYS];
-      else formatMember[DEB_KEYS] = value;
+      if (value === undefined) delete formatMember[UPSTREAM_KEYS];
+      else formatMember[UPSTREAM_KEYS] = value;
       return { ...f, formatMember };
     });
   }
 
   /** Remove the keys runs (Q-UI-2097). */
-  protected readonly debKeysRemoving = signal(false);
+  protected readonly upstreamKeysRemoving = signal(false);
   /**
-   * **Remove the keys** asks first, naming the keys and what the remote does without them, then patches `deb.upstreamKeys: null` with the
+   * **Remove the keys** asks first, naming the keys and what the remote does without them, then patches `upstreamKeys: null` with the
    * loaded `ETag` at once (R-DEB-020, Q-UI-2097). The patch carries that member alone: the other unsaved edits stay, a typed replacement
    * goes. A refusal (a mirror or a virtual's member needs keys) stands in the section's summary; a 412 asks again with the stored state.
    */
-  protected async removeDebKeys(): Promise<void> {
-    const keys = this.debKeys();
-    if (!this.stored() || this.debKeysRemoving() || keys.length === 0) return;
+  protected async removeUpstreamKeys(): Promise<void> {
+    const keys = this.upstreamKeys();
+    if (!this.stored() || this.upstreamKeysRemoving() || keys.length === 0) return;
     const unnamed = $localize`:@@archive-keys.no-user-id:Key without a user ID`;
     const answer = await this.confirm.ask({
       agentForm: 'updateRepository',
       title: $localize`:@@deb.upstream-keys.remove-title:Remove the upstream keys of ${this.ref()}:key:?`,
       lines: [
-        $localize`:@@deb.upstream-keys.remove-text:The remote then stores what its upstream sends without checking its signature, and apt verifies it with the keys of each machine. A remote without keys cannot be a mirror or a member of a virtual repository.`,
+        this.stored()?.format === 'rpm'
+          ? $localize`:@@rpm.upstream-keys.remove-text:The remote then stores what its upstream sends without checking its signature.`
+          : $localize`:@@deb.upstream-keys.remove-text:The remote then stores what its upstream sends without checking its signature, and apt verifies it with the keys of each machine. A remote without keys cannot be a mirror or a member of a virtual repository.`,
       ],
       items: keys.map((k) => (k.userId.trim() === '' ? unnamed : k.userId)),
       confirmLabel: $localize`:@@deb.upstream-keys.remove-confirm:Remove the keys`,
     });
     if (answer === null) return;
-    this.debKeysRemoving.set(true);
+    this.upstreamKeysRemoving.set(true);
     this.failure.set(null);
     try {
-      await this.sendDebKeysRemoval(this.etag);
+      await this.sendKeysRemoval(this.etag);
     } catch (e) {
       const error = asApiError(e);
       try {
@@ -776,22 +780,22 @@ export class RepositoryDetail implements HasUnsavedChanges {
         // The stored document changed meanwhile: the confirmed removal is written over it, or kept when the keys are gone already.
         const theirs = await this.api.get(this.ref());
         if (isConsumerView(theirs.value)) throw error;
-        if (formOf(theirs.value).formatMember[DEB_KEYS] == null) this.takeStoredDebKeys(theirs.value, theirs.etag);
-        else await this.sendDebKeysRemoval(theirs.etag);
+        if (formOf(theirs.value).formatMember[UPSTREAM_KEYS] == null) this.takeStoredKeys(theirs.value, theirs.etag);
+        else await this.sendKeysRemoval(theirs.etag);
       } catch (again) {
         this.failure.set({ section: 'format', error: asApiError(again) });
       }
     } finally {
-      this.debKeysRemoving.set(false);
+      this.upstreamKeysRemoving.set(false);
     }
   }
 
-  private async sendDebKeysRemoval(etag: string): Promise<void> {
+  private async sendKeysRemoval(etag: string): Promise<void> {
     // Accepting expired keys or releases needs keys: the settings go with them.
-    const deb = this.stored()?.deb;
-    const member = { [DEB_KEYS]: null, ...Object.fromEntries(DEB_NEED_KEYS.filter((k) => deb?.[k] === true).map((k) => [k, null])) };
+    const stored = (this.keysMember() ?? {}) as Readonly<Record<string, unknown>>;
+    const member = { [UPSTREAM_KEYS]: null, ...Object.fromEntries(NEED_KEYS.filter((k) => stored[k] === true).map((k) => [k, null])) };
     const saved = await this.api.patch(this.ref(), { [this.member().name]: member }, etag);
-    this.takeStoredDebKeys(saved.value, saved.etag);
+    this.takeStoredKeys(saved.value, saved.etag);
     this.warnings.set(writeWarnings(saved.value.warnings));
     this.notifier.status($localize`:@@deb.upstream-keys.removed:Upstream keys removed.`);
   }
@@ -800,14 +804,14 @@ export class RepositoryDetail implements HasUnsavedChanges {
    * After the removal the keys and their list follow the store: a replacement typed before it goes first, so a section without another
    * edit takes the stored one whole; every other unsaved edit stays, and the list is never written back.
    */
-  private takeStoredDebKeys(value: Repository, etag: string): void {
-    this.replaceDebKeys('');
+  private takeStoredKeys(value: Repository, etag: string): void {
+    this.replaceUpstreamKeys('');
     this.takeStored(value, etag);
     const stored = formOf(value).formatMember;
     this.form.update((f) => {
       if (!f) return f;
       const formatMember = { ...f.formatMember };
-      for (const k of [DEB_KEYS, DEB_KEY_LIST, ...DEB_NEED_KEYS]) {
+      for (const k of [UPSTREAM_KEYS, UPSTREAM_KEY_LIST, ...NEED_KEYS]) {
         if (stored[k] === undefined) delete formatMember[k];
         else formatMember[k] = stored[k];
       }

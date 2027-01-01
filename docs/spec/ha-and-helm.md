@@ -6825,7 +6825,8 @@ R-VULN-024, Q-VULN-55, Q-VULN-122): `QuaderVulnerabilityDataStale`, `QuaderVulne
 mirror mode (R-OPS-046); `QuaderClientCertificateExpiring` (warning, a client certificate for upstreams that ends within 14 days or has
 ended, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034,
 [Q-OPS-485](operations-and-observability.md#q-ops-485--one-alert-warns-of-a-client-certificate-14-days-before-its-end-and-after-it));
-`QuaderBlobMissing` (severity `critical`, summed over the replicas, [storage.md](storage.md)
+`QuaderUpstreamKeysExpiring` (warning, the upstream keys of a remote end within 30 days or have ended, [formats/debian.md](formats/debian.md)
+Q-DEB-76180); `QuaderBlobMissing` (severity `critical`, summed over the replicas, [storage.md](storage.md)
 Q-STOR-152); and these twenty-four rows of the table below: `QuaderReplicasNotReady`, `QuaderDatabaseUnreachable`, `QuaderObjectStoreUnreachable`,
 `QuaderObjectStoreUnreachableSingleReplica`, `QuaderDatabasePoolSaturated`, `QuaderControlConnectionWaits`, `QuaderJobsStuck`, `QuaderLeaseLost`,
 `QuaderMixedVersions`, `QuaderSpoolNearlyFull`, `QuaderTLSCertificateExpiring`, `QuaderTLSCertificateExpired`, `QuaderGCStale`, `QuaderDeletionsPaused`, `QuaderValkeyUnavailable`, `QuaderValkeyUnavailableSingleReplica`,
@@ -6920,6 +6921,7 @@ templates over metrics the MVP already exports, so the change adds no backend wo
 | `QuaderTLSCertificateExpired` | the same `- time() < 0`: it has ended and is still served | 0m | critical |
 | `QuaderTLSRevocationListStale` | `min by (kind, listener, name) (quader_tls_revocation_list_next_update_timestamp_seconds) - time() < 0`: a revocation list of a listener's client CAs is past its next update and stays in use, one alert per file ([architecture.md](architecture.md) R-ARCH-035, [H-67](../security/transport-encryption.md#h-67--a-revoked-client-certificate-is-refused-only-from-a-list-the-operator-delivers)) | 15m | warning |
 | `QuaderClientCertificateExpiring` | `min by (name) (quader_client_certificate_expiry_timestamp_seconds) - time() < 14 * 86400`: a client certificate for upstreams ends within 14 days or has ended, one alert per name ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034) | 1h | warning |
+| `QuaderUpstreamKeysExpiring` | `min by (format, repo) (quader_upstream_keys_expiry_timestamp_seconds) - time() < 30 * 86400`: the upstream keys of a remote end within 30 days or have ended, one alert per remote. Put the archive's new key into the repository's settings; once the keys have ended, the remote serves its last index and takes no newer one ([formats/debian.md](formats/debian.md) R-DEB-020, [formats/rpm.md](formats/rpm.md) R-RPM-017) | 1h | warning |
 | `QuaderFetchQueueFull` | `sum by (repo, bound) (increase(quader_remote_fetch_slot_refusals_total{bound=~"replica\|repository"}[15m])) > 10`: fetches through a remote kept waiting in vain for a slot, by whose slots were short; a caller at its own part (`caller`) is left out ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040, [Q-HA-63320](#q-ha-63320--one-alert-says-that-a-remotes-fetch-queue-is-full-and-leaves-a-single-caller-out)) | 15m | warning |
 | `QuaderBlobMissing` | `increase(quader_storage_blobs_damaged_total{status="missing"}[1h]) > 0`: no connection holds the blob any more | 0m | critical |
 | `QuaderBlobCorrupt` | `increase(quader_storage_blobs_damaged_total{status="corrupt"}[1h]) > 0`: no connection holds the blob whole ([storage.md](storage.md) R-STOR-052) | 0m | critical |

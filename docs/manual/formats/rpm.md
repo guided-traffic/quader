@@ -50,7 +50,7 @@ how many days it is announced.
 
 ## Create a repository
 
-**New RPM repository** asks the class and the key. A local repository's **Folder depth** stands in **Advanced settings**. A remote offers
+**New RPM repository** asks class and key. A local repository's **Folder depth** stands in **Advanced settings**. A remote offers
 **Rocky Linux**, **AlmaLinux**, **CentOS Stream**, **Fedora**, **EPEL** and **openSUSE**; **Test connection** reads a
 folder's `repomd.xml` and checks its signature. A virtual asks its **Members**, **Deployment target** and, with a remote member,
 **Paths of remote members**, filled from it.
@@ -69,7 +69,7 @@ A shipped key is offered first, also where yours have expired.
 
 A remote's **Indexes** list its folders with **Revision** and **Last change**. RPM metadata never expire: an old revision may mean a stale
 mirror. **Update refused** says why; clients keep the stored state. Compare a vendor's new key by fingerprint, then add it to the
-**Upstream keys**. **Older than before**: a mirror is behind, or the vendor took a
+**Upstream keys** before the end shown there. **Older than before**: a mirror is behind, or the vendor took a
 release back.
 
 A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`), a package list whose zchunk form

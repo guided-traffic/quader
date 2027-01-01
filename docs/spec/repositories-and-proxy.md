@@ -7498,6 +7498,7 @@ again counts again.
 | `quader_remote_egress_denied_total` | counter | `repo` |
 | `quader_virtual_resolutions_total` | counter | `repo`, `source` (`local`, `cache`, `upstream`, `none`) |
 | `quader_client_certificate_expiry_timestamp_seconds` | gauge | `name` |
+| `quader_upstream_keys_expiry_timestamp_seconds` | gauge | `format`, `repo` ([formats/debian.md](formats/debian.md) Q-DEB-76180) |
 | `quader_shadow_checks_total` | counter | `repo` (the local repository), `outcome` (`no-exposure`, `clear`, `shadowing-approved`, `refused`, `undetermined-approved`, `unavailable`; R-REPO-048) |
 
 - Every upstream request writes one record of the `upstream` log

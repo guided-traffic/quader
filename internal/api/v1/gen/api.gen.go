@@ -20808,8 +20808,8 @@ type DebSettings struct {
 	// Suites Virtual. Suites the remote members are merged into, and suites served besides those of the local members.
 	Suites *[]string `json:"suites,omitempty"`
 
-	// UpstreamKeyList Remote, read-only. The certificates of `upstreamKeys` in their order, each with its user ID, its creation time and its v4
-	// fingerprint, so that an operator recognises each key and compares its fingerprint through a second channel (R-DEB-020,
+	// UpstreamKeyList Remote, read-only. The certificates of `upstreamKeys` in their order, each with its user ID, its creation time, its end and its
+	// v4 fingerprint, so that an operator recognises each key and compares its fingerprint through a second channel (R-DEB-020,
 	// Q-UI-2064).
 	UpstreamKeyList *[]UpstreamArchiveKey `json:"upstreamKeyList,omitempty"`
 
@@ -30007,6 +30007,10 @@ type RpmSettings struct {
 	// serves; the roots of its local members are always served.
 	Paths *[]string `json:"paths,omitempty"`
 
+	// UpstreamKeyList Remote, read-only. The keys of `upstreamKeys` in their order, as `deb.upstreamKeyList` lists them: each with its user ID, its
+	// creation time, its end and its fingerprint (R-RPM-017).
+	UpstreamKeyList *[]UpstreamArchiveKey `json:"upstreamKeyList,omitempty"`
+
 	// UpstreamKeys Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one
 	// key file of 1 to 32 keys; with them the remote stores only metadata one of them verifies. They are checked as
 	// `deb.upstreamKeys` is.
@@ -33602,11 +33606,15 @@ type UpstreamApkKey struct {
 // UpstreamApkKeyAlgorithm The kind of the key.
 type UpstreamApkKeyAlgorithm string
 
-// UpstreamArchiveKey One OpenPGP key of `deb.upstreamKeys`: what a person recognises it by, its user ID and its creation time, and its fingerprint,
-// the detail to compare with what the archive publishes (Q-UI-2064).
+// UpstreamArchiveKey One OpenPGP key of `deb.upstreamKeys` or `rpm.upstreamKeys`: what a person recognises it by, its user ID and its creation time,
+// when it ends, and its fingerprint, the detail to compare with what the archive publishes (Q-UI-2064).
 type UpstreamArchiveKey struct {
 	// Created The creation time of the key's primary key.
 	Created time.Time `json:"created"`
+
+	// ExpiresAt When the key ends: the moment from which none of its signing keys is valid any more. Absent for a key without an end and for
+	// one that verifies nothing anyway, such as a revoked one.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 
 	// Fingerprint The fingerprint of the key, upper-case hexadecimal.
 	Fingerprint string `json:"fingerprint"`

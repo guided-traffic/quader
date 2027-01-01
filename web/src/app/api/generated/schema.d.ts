@@ -20739,8 +20739,8 @@ export interface components {
          */
         UpstreamRepositoryFixed: "state" | "visibility" | "address" | "account";
         /**
-         * @description One OpenPGP key of `deb.upstreamKeys`: what a person recognises it by, its user ID and its creation time, and its fingerprint,
-         *     the detail to compare with what the archive publishes (Q-UI-2064).
+         * @description One OpenPGP key of `deb.upstreamKeys` or `rpm.upstreamKeys`: what a person recognises it by, its user ID and its creation time,
+         *     when it ends, and its fingerprint, the detail to compare with what the archive publishes (Q-UI-2064).
          */
         UpstreamArchiveKey: {
             /** @description The fingerprint of the key, upper-case hexadecimal. */
@@ -20752,6 +20752,12 @@ export interface components {
              * @description The creation time of the key's primary key.
              */
             created: string;
+            /**
+             * Format: date-time
+             * @description When the key ends: the moment from which none of its signing keys is valid any more. Absent for a key without an end and for
+             *     one that verifies nothing anyway, such as a revoked one.
+             */
+            expiresAt?: string;
         };
         /**
          * @description One public key of `apk.upstreamKeys` (formats/alpine.md R-APK-016): its algorithm and size, which a person compares with what
@@ -30039,6 +30045,11 @@ export interface components {
              */
             acceptExpiredKeys: boolean;
             /**
+             * @description Remote, read-only. The keys of `upstreamKeys` in their order, as `deb.upstreamKeyList` lists them: each with its user ID, its
+             *     creation time, its end and its fingerprint (R-RPM-017).
+             */
+            readonly upstreamKeyList?: components["schemas"]["UpstreamArchiveKey"][];
+            /**
              * @description Virtual repositories (R-RPM-019). The roots of the remote members that the virtual repository
              *     serves; the roots of its local members are always served.
              * @default []
@@ -30326,8 +30337,8 @@ export interface components {
              */
             acceptExpiredReleases: boolean;
             /**
-             * @description Remote, read-only. The certificates of `upstreamKeys` in their order, each with its user ID, its creation time and its v4
-             *     fingerprint, so that an operator recognises each key and compares its fingerprint through a second channel (R-DEB-020,
+             * @description Remote, read-only. The certificates of `upstreamKeys` in their order, each with its user ID, its creation time, its end and its
+             *     v4 fingerprint, so that an operator recognises each key and compares its fingerprint through a second channel (R-DEB-020,
              *     Q-UI-2064).
              */
             readonly upstreamKeyList?: components["schemas"]["UpstreamArchiveKey"][];

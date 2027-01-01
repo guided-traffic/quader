@@ -721,7 +721,7 @@ describe('Repository edit form', () => {
       expect(names).not.toContain('Signing keys');
       expect(names).not.toContain('Index');
       await openTab(r, 'Debian (APT)');
-      const section = r.root.querySelector('[data-testid="deb-upstream-keys"]')!;
+      const section = r.root.querySelector('[data-testid="upstream-keys"]')!;
       // Each key by what a person recognises; its fingerprint is a detail behind the button (R-UI-283, Q-UI-2064).
       expect(
         [...section.querySelectorAll('[data-testid="archive-keys"] li')].map((li) => [
@@ -742,6 +742,51 @@ describe('Repository edit form', () => {
       expect(field.value).toBe('');
       expect(field.closest('quader-disclosure')?.querySelector('[aria-expanded]')?.getAttribute('aria-expanded')).toBe('false');
       expect(section.closest('form')?.textContent).not.toContain('BLOCK');
+    });
+
+    it('R-DEB-020 R-RPM-017 each upstream key of a Debian and of an RPM remote says how long it is valid: until its end, its end within 30 days, that it has ended', async () => {
+      const day = 24 * 60 * 60 * 1000;
+      const at = (days: number) => new Date(Date.now() + days * day).toISOString();
+      const ends = [at(31), at(29), at(-1), undefined];
+      const list = ends.map((expiresAt, i) => ({ fingerprint: `${i}`.repeat(40), userId: `Key ${i}`, created: '2025-04-26T10:56:43Z', expiresAt }));
+      const rows = (root: HTMLElement) =>
+        [...root.querySelectorAll('[data-testid="upstream-keys"] li')].map((li) => {
+          const end = li.querySelector('[data-testid="archive-key-end"]');
+          return [end ? text(end).replace(/\s*\S*\d.*$/, '') : '', end?.querySelector('time')?.getAttribute('datetime'), end?.className.replace('key-end', '').trim()];
+        });
+      const want = [
+        ['Valid until', ends[0], ''],
+        ['Ends on', ends[1], 'soon'],
+        ['Ended on', ends[2], 'ended'],
+        ['', undefined, undefined],
+      ];
+      const deb = await openDeb('remote', { upstreamKeys: 'BLOCK', upstreamKeyList: list });
+      await openTab(deb, 'Debian (APT)');
+      expect(rows(deb.root)).toEqual(want);
+      const rpm = await open((fake) => {
+        fake.formatsResult = [GENERIC_FORMAT, RPM_FORMAT];
+        fake.repositories.push({
+          key: 'rocky',
+          project: 'web',
+          class: 'remote',
+          format: 'rpm',
+          description: 'Rocky Linux',
+          remote: { url: 'https://dl.rockylinux.org/pub/rocky/' },
+          rpm: { upstreamKeys: 'BLOCK', upstreamKeyList: list },
+        } as never);
+      }, 'rocky');
+      expect(rows(rpm.root)).toEqual(want);
+      expect(rpm.root.querySelector<HTMLTextAreaElement>('#f-rpm-upstreamKeys')!.value).toBe('');
+      await expectAccessible(rpm.root);
+      // Remove the keys says what an RPM remote does without them.
+      button(rpm.root.querySelector<HTMLElement>('[data-testid="upstream-keys"]')!, 'Remove the keys').click();
+      await settle(rpm.fixture);
+      const dialog = rpm.root.ownerDocument.body.querySelector<HTMLElement>('[role="dialog"]')!;
+      expect(text(dialog)).toContain('stores what its upstream sends without checking its signature');
+      expect(text(dialog)).not.toContain('apt');
+      button(dialog, 'Remove the keys').click();
+      await settle(rpm.fixture);
+      expect((rpm.get(RepositoriesApi) as FakeRepositoriesApi).patches.map((p) => p.patch)).toEqual([{ rpm: { upstreamKeys: null } }]);
     });
 
     it('R-DEB-020 Replace the keys sends the new block, an emptied field keeps the stored one, and the list is never written back', async () => {
@@ -766,7 +811,7 @@ describe('Repository edit form', () => {
       const r = await openDeb('remote', { upstreamKeys: 'BLOCK', upstreamKeyList: KEYS });
       await openTab(r, 'Debian (APT)');
       const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
-      const section = r.root.querySelector<HTMLElement>('[data-testid="deb-upstream-keys"]')!;
+      const section = r.root.querySelector<HTMLElement>('[data-testid="upstream-keys"]')!;
       type(r.root.querySelector<HTMLTextAreaElement>('#f-deb-upstreamKeys')!, 'NEW BLOCK');
       await settle(r.fixture);
       const removeButton = button(section, 'Remove the keys');
@@ -826,7 +871,7 @@ describe('Repository edit form', () => {
       const r = await openDeb('remote', { upstreamKeys: 'BLOCK', upstreamKeyList: KEYS });
       await openTab(r, 'Debian (APT)');
       const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
-      const keys = r.root.querySelector<HTMLElement>('[data-testid="deb-upstream-keys"]')!;
+      const keys = r.root.querySelector<HTMLElement>('[data-testid="upstream-keys"]')!;
       const box = r.root.querySelector<HTMLInputElement>('#f-deb-acceptExpiredKeys')!;
       expect(box.checked).toBe(false);
       expect(keys.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -854,7 +899,7 @@ describe('Repository edit form', () => {
       expect(r.root.querySelector<HTMLInputElement>('#f-deb-acceptExpiredReleases')!.checked).toBe(true);
       expect([...r.root.querySelectorAll('.banner-warning')].filter((b) => text(b).includes(warning))).toHaveLength(1);
       expect(text(r.root)).not.toContain('signatures of keys that have expired since');
-      button(r.root.querySelector<HTMLElement>('[data-testid="deb-upstream-keys"]')!, 'Remove the keys').click();
+      button(r.root.querySelector<HTMLElement>('[data-testid="upstream-keys"]')!, 'Remove the keys').click();
       await settle(r.fixture);
       button(r.root.ownerDocument.body.querySelector<HTMLElement>('[role="dialog"]')!, 'Remove the keys').click();
       await settle(r.fixture);

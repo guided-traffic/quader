@@ -1,6 +1,6 @@
 # Runbook
 
-Every alert of the chart is here once.
+Every alert of the chart, once.
 
 ## Start here
 
@@ -9,7 +9,7 @@ Every alert of the chart is here once.
 | The pods | `kubectl -n quader get pods,pdb` | A role down, restarting or `Terminating`; a drain that would block |
 | One replica | `/readyz?verbose=1` on port 8081 (below) | Which check fails and why; works while PostgreSQL is down |
 | **System status** | [Monitor](monitor.md#system-status) | Every replica, Valkey, tasks, jobs; needs PostgreSQL |
-| One request | `X-Request-Id`, then the log records with that `trace_id` | What failed for it ([Follow one request](monitor.md#follow-one-request)) |
+| One request | `X-Request-Id`, then the log records with that `trace_id` | [What failed for it](monitor.md#follow-one-request) |
 | An error code | [Errors and troubleshooting](troubleshooting.md#requests-answered-503), [Error codes](../reference/error-codes.md) | What the code means |
 
 ```shell
@@ -28,19 +28,19 @@ Do not restart Quader when a dependency fails: readiness returns by itself; a re
 ### Replicas, jobs and PostgreSQL
 
 While PostgreSQL is gone, **System status** and sign-in answer `503` too: use the ops port. A write whose connection dropped after its
-commit answers `503`; repeating it is safe.
+commit answers `503`: repeat it.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
 | `QuaderReplicasNotReady` | C | A role or pool has fewer than two available replicas (needs kube-state-metrics) | The pod's events and `/readyz?verbose=1` |
 | `QuaderDatabaseUnreachable` | C | Replicas retry PostgreSQL and answer `503 database_unavailable` | The primary, its Service and the pooler (`kubectl cnpg status`). A PgBouncer pooler needs `server_login_retry` 1 and `server_connect_timeout` 5 ([Configure](configuration.md#behind-a-transaction-mode-pooler)) |
 | `QuaderDatabasePoolSaturated` | W | A replica waits over 100 ms for a request connection | Database CPU; `database.pool.max_conns` within the [budget](maintenance.md#scale-the-roles) |
-| `QuaderControlConnectionWaits` | W | A replica waits over a second for its control connection, which nearly fails its readiness | The pooler endpoint and the database latency |
+| `QuaderControlConnectionWaits` | W | A replica waits over a second for its control connection, which nearly fails its readiness | The pooler endpoint, the database latency |
 | `QuaderJobsStuck` | W | A job waited over 15 minutes | A worker (or `worker.pools`) claims the queue in the label `kind`; the Jobs tab |
 | `QuaderLeaseLost` | W | A singleton task lost its lease over three times in 15 minutes | A transaction-mode pooler on the session endpoint, idle timeouts, resets |
 | `QuaderMixedVersions` | W | Two versions run for two hours | Each Deployment's image; a stuck rollout ([Upgrade](upgrades.md)) |
 | `QuaderSpoolNearlyFull` | W | A spool is over 90 % used; `role` names the unit | [Spool full](#without-an-alert) |
-| `QuaderGCStale` | W | No garbage collection succeeded for two days | The `gc` jobs and the object store |
+| `QuaderGCStale` | W | No garbage collection succeeded for two days | The `gc` jobs, the object store |
 | `QuaderDeletionsPaused` | W | Deletions paused over a day | [Storage](storage.md#deletions-paused) says why |
 | `QuaderAuditEventsDropped` | C | Access events missed the audit table this hour; the log has them (`log: audit`), `reason` says why | `buffer_full`: PostgreSQL did not take them; the database alerts; a larger `audit.async_buffer`. `refused`: the app log's `an event the table refuses was dropped`, often a clock months off. `shutdown`: a drain ended without PostgreSQL; the last warning counts them |
 | `QuaderLocalAdministratorSignedIn` | W | The local administrator signed in this hour | Expected in a recovery, else an incident: `auth.breakglass.login` names address, session and key. [End the sessions, rotate the Secret, drop a lost key](../administer/sign-in-and-identity.md#the-local-administrator) |
@@ -54,7 +54,7 @@ Valkey holds no only copy: while it is gone nothing fails, and replicas run degr
 |---|---|---|---|
 | `QuaderValkeyUnavailable` | C | Every replica runs without Valkey | The Sentinels and the primary. `auth_failed` or `config_error`: a rotated credential, certificate or ACL user does not match (`secrets.valkey`, `secrets.valkeyCA`); new pods stay unready until it does |
 | `QuaderValkeyUnavailableSingleReplica` | W | Some replicas lost Valkey | The path of those pods (node, policy, DNS), on `quader_valkey_available`; else delete the pod |
-| `QuaderValkeySentinelsDegraded` | W | A replica reaches fewer than two Sentinels: no failover can be elected | The Sentinel pods and the path to them |
+| `QuaderValkeySentinelsDegraded` | W | A replica reaches fewer than two Sentinels: no failover can be elected | The Sentinel pods, their path |
 | `QuaderValkeyFailoverFlapping` | W | The primary changed over twice in an hour | Valkey's restarts, memory and node; `down-after-milliseconds` against the latency |
 | `QuaderValkeyPrimaryDisagreement` | C | Replicas name different primaries | `GET /api/v1/system/replicas`; restart the replica on the old primary |
 
@@ -67,7 +67,7 @@ or quota raises no alert: uploads answer `507 quota_exceeded`, which names the c
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
 | `QuaderObjectStoreUnreachable` | C | Every replica has every connection's circuit open: stored content answers `503 object_store_unavailable` | The endpoint, its certificate, the credential (the log names `the object store rejects the credential`) |
-| `QuaderObjectStoreConnectionUnreachable` | W | One connection's circuit is open everywhere, another answers | As above, for that connection |
+| `QuaderObjectStoreConnectionUnreachable` | W | One connection's circuit is open everywhere, another answers | As above |
 | `QuaderObjectStoreUnreachableSingleReplica` | W | A connection's circuit is open on some replicas only | The path of those pods, on `quader_storage_s3_circuit_open`; else delete the pod |
 | `QuaderStorageReplicationBacklog` | W | A copy has waited over an hour on a connection that is not filling | Its circuit, `quader_storage_reconcile_failures_total{reason}`, the task `storage-reconcile` |
 | `QuaderStorageCopyDamaged` | W | A connection has held a missing or corrupt copy for an hour | [Storage](storage.md#availability); the reconciliation rewrites it from another connection |
@@ -88,6 +88,7 @@ Quader re-reads every file, keeps the old one when a new one does not load, and 
 | `QuaderTLSCertificateExpired` | C | It has ended and is still served | Renew it; the issuer, the Secret, a `subPath` mount (never updated) |
 | `QuaderTLSRevocationListStale` | W | A client CA's revocation list is past its next update | The job that writes its Secret |
 | `QuaderClientCertificateExpiring` | W | An upstream's client certificate ends within 14 days or has | [Renew it](../administer/client-certificates.md#watch-the-expiry) under a new name, switch the remotes |
+| `QuaderUpstreamKeysExpiring` | W | A remote's upstream keys end within 30 days or have | Add the archive's new key beside the old one; once all have ended, the last index is served until a valid key is saved |
 
 ### Backup and the revocation journal
 
@@ -166,12 +167,12 @@ The first eight need `backup.enabled: true`, those on base backups a declared `c
 | `QuaderBastionSuspicious` | W | Unusual behaviour. Not raised yet | [Compare seen and expected](../bastion/run-a-bastion.md#alerts) |
 | `QuaderBastionAttackPassing` | W | An attack by a Bastion's clients. Not raised yet | [Its blocks and flood limits](../bastion/run-a-bastion.md#alerts) |
 
-The alerts of `quader-bastion`: [Run a Bastion](../bastion/run-a-bastion.md#alerts).
+[The alerts of `quader-bastion`](../bastion/run-a-bastion.md#alerts).
 
 ## An image scanner that does not answer
 
 The worker calls a `vuln-scanner-<tool>` pod per image, which pulls the image and the advisory database from the scan listener of the
-`packages` pods over mutual TLS. A postponed scan is retried after a minute, spending no attempt.
+`packages` pods over mutual TLS. A postponed scan retries after a minute, spending no attempt.
 `quader_vuln_image_scans_total` counts the codes:
 
 | Code | Cause | Do |
@@ -182,7 +183,7 @@ The worker calls a `vuln-scanner-<tool>` pod per image, which pulls the image an
 | `database_loading` | No pod holds the database in use yet | Minutes after a new database; for long, `kubectl logs <pod> -c database` |
 | `scanner_busy` | Every slot is taken | Raise `vulnScanner<Tool>.replicaCount` |
 | `scanner_disk_failed` | A pod could not write its spool | The pod's `spool` volume and node |
-| `scanner_versions_differ` | Two analyser versions answer during a rollout | Nothing; images are analysed again |
+| `scanner_versions_differ` | Two analyser versions answer during a rollout | Nothing; the scans repeat |
 
 A certificate refused on a link must list `TLS Web Client Authentication` beside server authentication
 ([TLS](tls-and-certificates.md#the-links-of-the-image-scanning)).
@@ -192,14 +193,14 @@ A certificate refused on a link must list `TLS Web Client Authentication` beside
 1. Install a new identity with a new key first; with cert-manager, delete the Secret `<fullname>-signing`.
 2. After the switch, **Retire** the old one under **Previous identities** of **Admin area › Settings › Signatures**: its key leaves
    npm's keys, none of its signatures is served, and Quader signs again what it signed.
-3. Have the CA revoke the old certificate, and find how the key left (the `signing.*` audit events, who reads the Secret).
+3. Have the CA revoke the old certificate; find how the key left (the `signing.*` audit events, who reads the Secret).
 
 ## Without an alert
 
 | You see | Cause | Do |
 |---|---|---|
-| A `503` without `X-Request-Id` | The ingress or a proxy answered: no ready endpoint | The pods and the Service |
-| `kubectl drain` waits on a PodDisruptionBudget | A role's other replica is not ready | Find why; never delete the budget. Check **Not drain-safe** before draining |
+| A `503` without `X-Request-Id` | The ingress or a proxy answered: no ready endpoint | The pods, the Service |
+| `kubectl drain` waits on a PodDisruptionBudget | A role's other replica is not ready | Find why; never delete the budget. Check **Not drain-safe** first |
 | A pod `Terminating` past its grace period | The node or kubelet does not act | Force-delete only when the node is gone: `kubectl delete pod <pod> --grace-period=0 --force` |
 | Connection errors on every drain | The drain delay is shorter than the ingress's endpoint removal | Raise `health.shutdown_drain_delay` and the grace period ([drains](maintenance.md#shutdown-and-node-drains)) |
 | A replica **Lost without draining** | It crashed, was `OOMKilled`, lost its node, or cannot reach PostgreSQL | `kubectl get pod <name>`: gone, nothing to do; alive, its `/readyz?verbose=1` and log; `OOMKilled`, more memory |
@@ -211,4 +212,4 @@ A certificate refused on a link must list `TLS Web Client Authentication` beside
 | A `gc` job counts `refused`, or the log warns of a refused delete | An Object Lock retention or a bucket policy denies it | Grant it or let the retention end; each run retries |
 | A mirror shows **Waiting** or a pass hangs | A rate limit, or the queue `mirror` is not claimed | **Run a pass now**, **Pause**; cancel a hanging `mirror-pass` job on the Jobs tab |
 
-Failed upgrades: [Upgrade](upgrades.md). Quader holds no Kubernetes permissions: every platform change is yours.
+Failed upgrades: [Upgrade](upgrades.md).

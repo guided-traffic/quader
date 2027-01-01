@@ -26,7 +26,8 @@ type proxyArea struct {
 // the scope-all invalidation of R-REPO-011 in the transaction of an update that
 // changed what the cached answers are evidence of (the invalidation area). The
 // engine that uses the clients is wired by its own area. Every role starts the background check of the credentials read from
-// files: the replica that answers a repository's read shows its own state, and readiness never depends on it.
+// files: the replica that answers a repository's read shows its own state, and readiness never depends on it. Every role exports when
+// the upstream keys of the remotes end (Q-DEB-76180).
 func (a *App) wireProxy(ctx context.Context, in infra, repo repositoryArea, inv invalidationArea) (proxyArea, error) {
 	if err := requireInputs(AreaProxy, given("repository service", repo.service), given("repository snapshot", repo.snapshot),
 		given("invalidation service", inv.svc), given("upstream contact", in.contact)); err != nil {
@@ -50,6 +51,11 @@ func (a *App) wireProxy(ctx context.Context, in infra, repo repositoryArea, inv 
 	check := clients.SecretCheck(upstream.SecretCheckOptions{Repos: repo.snapshot, Metrics: a.tele.metrics.Registry(), Replica: a.id.Instance})
 	a.tele.metrics.Repos().OnForget(check.Forget)
 	if err := a.startComponent(ctx, check); err != nil {
+		return proxyArea{}, err
+	}
+	expiry := upstream.NewKeyExpiry(repo.snapshot, a.tele.metrics.Registry(), a.log.With("component", "proxy"))
+	a.tele.metrics.Repos().OnForget(expiry.Forget)
+	if err := a.startComponent(ctx, expiry); err != nil {
 		return proxyArea{}, err
 	}
 	return proxyArea{clients: clients, check: check}, nil

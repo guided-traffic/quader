@@ -14,7 +14,7 @@ import (
 )
 
 // The rules of the Debian format's member of a document that the document alone decides (R-DEB-020): the upstream keys of a remote are
-// checked when they are saved, each key's fingerprint, user ID and creation time are stored read-only beside them, a mirror needs them, and a remote without them
+// checked when they are saved, each key's fingerprint, user ID, creation time and end are stored read-only beside them, a mirror needs them, and a remote without them
 // carries a warning. What needs the other repositories (a remote that is a member of a virtual repository needs keys) is decided with
 // the members (members.go, debMemberUnverified).
 
@@ -24,8 +24,8 @@ const (
 	// warningDebUpstreamUnverified is raised for a remote without upstream keys: it stores what its upstream sends, and its clients
 	// verify with their own keyrings (R-DEB-020).
 	warningDebUpstreamUnverified = "deb_upstream_unverified"
-	// debKeyList is the read-only member of the deb member that lists the keys of upstreamKeys: each key's fingerprint, user ID and
-	// creation time, in the order they are saved (R-DEB-020, Q-UI-2064).
+	// debKeyList is the read-only member of the deb, rpm and apk member that lists the keys of upstreamKeys in the order they are saved: for
+	// deb and rpm each key's fingerprint, user ID, creation time and end (R-DEB-020, R-RPM-017, Q-UI-2064).
 	debKeyList     = "upstreamKeyList"
 	debKeysPointer = "/deb/upstreamKeys"
 	// acceptPassedMember is the member of deb that lets a remote take releases whose Valid-Until has passed (R-DEB-019, Q-DEB-23060), and
@@ -34,19 +34,21 @@ const (
 	warningDebExpiredReleasesAccepted = "deb_expired_releases_accepted"
 )
 
-// stripDebReadOnly takes the read-only member out of the deb member before the member is validated against its schema: a client that
-// writes back what it read sends it, and it is derived again from the keys in validateDeb.
-func stripDebReadOnly(info catalog.Entry, d *Document) {
-	if string(info.ID) != debFormat || len(d.Deb) == 0 {
+// stripArchiveKeyList takes the read-only list of keys out of the deb or rpm member before the member is validated against its schema: a
+// client that writes back what it read sends it, and it is derived again from the keys in validateDeb and validateRPM.
+func stripArchiveKeyList(info catalog.Entry, d *Document) {
+	member := &d.Deb
+	switch string(info.ID) {
+	case debFormat:
+	case rpmFormat:
+		member = &d.RPM
+	default:
 		return
 	}
-	m := debMemberMap(d.Deb)
-	if m == nil {
-		return
-	}
+	m := debMemberMap(*member)
 	if _, ok := m[debKeyList]; ok {
 		delete(m, debKeyList)
-		d.Deb = remarshalMember(m, d.Deb)
+		*member = remarshalMember(m, *member)
 	}
 }
 
@@ -66,7 +68,7 @@ func validateDeb(v *validation, info catalog.Entry, d *Document) {
 		if !ok {
 			return
 		}
-		m[debKeyList] = debKeyListOf(certs)
+		m[debKeyList] = archiveKeyListOf(certs)
 		d.Deb = remarshalMember(m, d.Deb)
 	} else {
 		v.warnings = append(v.warnings, Warning{
@@ -101,12 +103,13 @@ func checkExpiredReleasesAccepted(v *validation, m map[string]json.RawMessage, k
 	})
 }
 
-// debListedKey is one key of deb.upstreamKeyList: what a person recognises a key by (its user ID and its creation date), and its
-// fingerprint, the detail that compares it with what the archive publishes (Q-UI-2064).
-type debListedKey struct {
-	Fingerprint string    `json:"fingerprint"`
-	UserID      string    `json:"userId"`
-	Created     time.Time `json:"created"`
+// listedKey is one key of upstreamKeyList of a Debian or an RPM remote: what a person recognises a key by (its user ID and its creation
+// date), when it ends, and its fingerprint, the detail that compares it with what the archive publishes (Q-UI-2064).
+type listedKey struct {
+	Fingerprint string     `json:"fingerprint"`
+	UserID      string     `json:"userId"`
+	Created     time.Time  `json:"created"`
+	ExpiresAt   *time.Time `json:"expiresAt,omitempty"`
 }
 
 // listedUserIDMax is the most characters of a key's user ID that a list of keys shows: OpenPGP bounds a user ID by its packet alone,
@@ -121,14 +124,23 @@ func listedUserID(id string) string {
 	return id
 }
 
-// debKeyListOf is the read-only list of the certificates of deb.upstreamKeys, in their order.
-func debKeyListOf(certs []openpgp.Certificate) json.RawMessage {
-	list := make([]debListedKey, 0, len(certs))
+// archiveKeyListOf is the read-only list of the certificates of upstreamKeys of a Debian or an RPM remote, in their order.
+func archiveKeyListOf(certs []openpgp.Certificate) json.RawMessage {
+	list := make([]listedKey, 0, len(certs))
 	for _, c := range certs {
-		list = append(list, debListedKey{Fingerprint: c.Fingerprint, UserID: listedUserID(c.UserID), Created: c.Created.UTC()})
+		list = append(list, listedKey{Fingerprint: c.Fingerprint, UserID: listedUserID(c.UserID), Created: c.Created.UTC(), ExpiresAt: keyEndOf(c)})
 	}
 	raw, _ := json.Marshal(list) // strings and times always marshal
 	return raw
+}
+
+// keyEndOf is when a listed key ends, nil for one without an end and for one that verifies nothing anyway.
+func keyEndOf(c openpgp.Certificate) *time.Time {
+	end, _ := c.Ends(time.Now())
+	if end.IsZero() {
+		return nil
+	}
+	return &end
 }
 
 // remoteMode reads remote.mode of a document without resolving the whole section.

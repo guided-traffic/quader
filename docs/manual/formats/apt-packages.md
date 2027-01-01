@@ -144,9 +144,9 @@ gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.g
 
 A new file with one valid key replaces the stored ones; archives often republish expired keys.
 
-![Settings of a Debian remote: Upstream keys, each named by user ID and created date, Remove the keys, Replace the keys](../shots/deb-remote-keys.light.webp)
+![Settings of a Debian remote: Upstream keys, each named by user ID and created date with its end, Remove the keys, Replace the keys](../shots/deb-remote-keys.light.webp)
 
-Compare each key's fingerprint with the archive's. When it adds a key, replace the keys first: a release no key verifies answers `502`. Metadata stay cached 600 seconds, "not found" 300.
+Each key shows its end. Compare its fingerprint with the archive's, and add the next key beside the old one before that end: a release no key verifies answers `502`.
 
 In the mode [**Mirror**](../administer/remote-repositories.md#mirror) a remote copies the named suites, components and architectures (`dep11`, `cnf` included), so `apt-get` works while the archive is away. `Contents`, installer indexes and `.udeb` files stay pull-through. The page names what a pass left out and why; stored packages stay. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. Timings are keys of [`deb`](../reference/configuration.md#deb).
 

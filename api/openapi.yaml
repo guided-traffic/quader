@@ -45456,8 +45456,8 @@ components:
     UpstreamArchiveKey:
       type: object
       description: |
-        One OpenPGP key of `deb.upstreamKeys`: what a person recognises it by, its user ID and its creation time, and its fingerprint,
-        the detail to compare with what the archive publishes (Q-UI-2064).
+        One OpenPGP key of `deb.upstreamKeys` or `rpm.upstreamKeys`: what a person recognises it by, its user ID and its creation time,
+        when it ends, and its fingerprint, the detail to compare with what the archive publishes (Q-UI-2064).
       required: [fingerprint, userId, created]
       properties:
         fingerprint:
@@ -45472,6 +45472,12 @@ components:
           type: string
           format: date-time
           description: The creation time of the key's primary key.
+        expiresAt:
+          type: string
+          format: date-time
+          description: |
+            When the key ends: the moment from which none of its signing keys is valid any more. Absent for a key without an end and for
+            one that verifies nothing anyway, such as a revoked one.
     UpstreamApkKey:
       type: object
       description: |
@@ -59018,6 +59024,15 @@ components:
             since still verifies what it signed while it was valid, and a file whose keys have all expired is taken. A revoked key, one
             too weak to trust and a signature dated after the key's expiry verify nothing either way. It needs `upstreamKeys`, and every
             write of a remote that has it on answers the warning `rpm_expired_keys_accepted`.
+        upstreamKeyList:
+          type: array
+          readOnly: true
+          maxItems: 32
+          description: |
+            Remote, read-only. The keys of `upstreamKeys` in their order, as `deb.upstreamKeyList` lists them: each with its user ID, its
+            creation time, its end and its fingerprint (R-RPM-017).
+          items:
+            $ref: "#/components/schemas/UpstreamArchiveKey"
         paths:
           type: array
           maxItems: 256
@@ -59445,8 +59460,8 @@ components:
           readOnly: true
           maxItems: 32
           description: |
-            Remote, read-only. The certificates of `upstreamKeys` in their order, each with its user ID, its creation time and its v4
-            fingerprint, so that an operator recognises each key and compares its fingerprint through a second channel (R-DEB-020,
+            Remote, read-only. The certificates of `upstreamKeys` in their order, each with its user ID, its creation time, its end and its
+            v4 fingerprint, so that an operator recognises each key and compares its fingerprint through a second channel (R-DEB-020,
             Q-UI-2064).
           items:
             $ref: "#/components/schemas/UpstreamArchiveKey"

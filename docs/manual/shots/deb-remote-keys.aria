@@ -7,45 +7,63 @@
       - button "Fingerprints of Debian Archive Automatic Signing Key (11/bullseye) <ftpmaster@debian.org>"
       - text: Created
       - time: <time>
+      - text: Valid until
+      - time: <time>
     - listitem:
       - text: Debian Security Archive Automatic Signing Key (11/bullseye) <ftpmaster@debian.org>
       - button "Fingerprints of Debian Security Archive Automatic Signing Key (11/bullseye) <ftpmaster@debian.org>"
       - text: Created
+      - time: <time>
+      - text: Valid until
       - time: <time>
     - listitem:
       - text: Debian Stable Release Key (11/bullseye) <debian-release@lists.debian.org>
       - button "Fingerprints of Debian Stable Release Key (11/bullseye) <debian-release@lists.debian.org>"
       - text: Created
       - time: <time>
+      - text: Valid until
+      - time: <time>
     - listitem:
       - text: Debian Stable Release Key (12/bookworm) <debian-release@lists.debian.org>
       - button "Fingerprints of Debian Stable Release Key (12/bookworm) <debian-release@lists.debian.org>"
       - text: Created
+      - time: <time>
+      - text: Valid until
       - time: <time>
     - listitem:
       - text: Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>
       - button "Fingerprints of Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>"
       - text: Created
       - time: <time>
+      - text: Valid until
+      - time: <time>
     - listitem:
       - text: Debian Security Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>
       - button "Fingerprints of Debian Security Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>"
       - text: Created
+      - time: <time>
+      - text: Valid until
       - time: <time>
     - listitem:
       - text: Debian Archive Automatic Signing Key (13/trixie) <ftpmaster@debian.org>
       - button "Fingerprints of Debian Archive Automatic Signing Key (13/trixie) <ftpmaster@debian.org>"
       - text: Created
       - time: <time>
+      - text: Valid until
+      - time: <time>
     - listitem:
       - text: Debian Security Archive Automatic Signing Key (13/trixie) <ftpmaster@debian.org>
       - button "Fingerprints of Debian Security Archive Automatic Signing Key (13/trixie) <ftpmaster@debian.org>"
       - text: Created
       - time: <time>
+      - text: Valid until
+      - time: <time>
     - listitem:
       - text: Debian Stable Release Key (13/trixie) <debian-release@lists.debian.org>
       - button "Fingerprints of Debian Stable Release Key (13/trixie) <debian-release@lists.debian.org>"
       - text: Created
+      - time: <time>
+      - text: Valid until
       - time: <time>
   - paragraph:
     - button "Remove the keys"

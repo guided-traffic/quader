@@ -1103,7 +1103,7 @@ Priority: **MVP** · Covers: quader-only
   level too deep (Q-API-75).
 - A JSON body holds at most 100,000 values, the members of its objects and the elements of its arrays together; more is
   `413 payload_too_large`, decided before the body is decoded. The operations whose lists may hold more have a bound of their own:
-  250,000 for a property set and for a repository's claims, 1,500,000 for a batch of repositories (100 entries, the default of
+  250,000 for a property set and for a repository's claims, 1,600,000 for a batch of repositories (100 entries, the default of
   `repositories.batch_limit`, each of the largest document), and for a Bastion's batch what its events and rows hold at their most.
   `TestR_API_017_NoOperationTakesALargerDocumentThanItsBound` counts the largest document of every operation by the `maxItems` of its
   lists; a list that only its handler bounds counts as one element, and the batches have a test each.
@@ -42668,8 +42668,8 @@ principal are what a reader who reports or looks it up needs, and the card gives
 Status: **Decided by the development agent** on 2026-12-13 (FU-6) — selected from the options below; it stands until the owner objects.
 Built: `upstreamKeyList` of `DebSettings` and `created` of `UpstreamArchiveKey` ([validate_deb.go](../../internal/repository/validate_deb.go),
 [upstream_ops.go](../../internal/repository/upstream_ops.go)), `<quader-archive-keys>` of
-[archive-keys.ts](../../web/src/app/shared/archive-keys.ts) in the format tab of a Debian remote
-([deb-upstream-keys.ts](../../web/src/app/features/repositories/deb-upstream-keys.ts)) and on the page of an upstream registry; Go unit
+[archive-keys.ts](../../web/src/app/shared/archive-keys.ts) in the format tab of a Debian or an RPM remote
+([upstream-keys.ts](../../web/src/app/features/repositories/upstream-keys.ts)) and on the page of an upstream registry; Go unit
 `TestR_DEB_020_ValidateDebChecksTheKeysAndListsThem`, web unit `R-DEB-020 a remote repository has no signing keys … shows its upstream keys by user ID and date …` and
 `R-DEB-020 Replace the keys sends the new block …` of `repository-detail.spec.ts`, the integration case of `test/integration/debremote`
 that reads the list back.
@@ -42684,7 +42684,8 @@ not by its armored text or its fingerprint (R-UI-283).
 | (b) The text area, closed under a disclosure, beside the fingerprints | No new member | The block is still the thing shown, and the keys are still named by fingerprints |
 | (c) One key per row with its own remove and add | Fine-grained changes | A keyring is published and replaced as a whole by its archive; a per-key edit invites a partial keyring |
 
-**Choice:** (a). The list is `deb.upstreamKeyList`, read-only, derived on every save from the block and rewritten by the replay of R-REPO-061
+**Choice:** (a), for a Debian and an RPM remote, each key with how long it is valid
+([Q-DEB-76180](formats/debian.md#q-deb-76180--an-alert-warns-30-days-before-a-remotes-last-upstream-key-ends)). The list is `upstreamKeyList` of `deb` and `rpm`, read-only, derived on every save from the block and rewritten by the replay of R-REPO-061
 step 8; a save never writes it. **Rationale:** the key a person compares is the one the archive's page names by its owner and date, and a
 keyring changes as a whole, as the upstream registry's **Replace the keys** already did.
 **Applied in the spec:** [formats/debian.md](formats/debian.md) R-DEB-020, R-DEB-030, Q-DEB-101.
@@ -43060,8 +43061,8 @@ virtual one's address.
 ### Q-UI-2097 · Remove the keys of a Debian remote is asked and sent at once
 
 Status: **Decided by the development agent** on 2026-12-14 (FC-38) — selected from the options below; it stands until the owner
-objects. Built: `removeDebKeys` of [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts), the button of
-[deb-upstream-keys.ts](../../web/src/app/features/repositories/deb-upstream-keys.ts) between the keys and **Replace the keys**
+objects. Built: `removeUpstreamKeys` of [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts), the button of
+[upstream-keys.ts](../../web/src/app/features/repositories/upstream-keys.ts) between the keys and **Replace the keys**
 (`<ng-content>` of [archive-keys.ts](../../web/src/app/shared/archive-keys.ts)); web unit `R-DEB-020 Remove the keys asks first …` of
 `repository-detail.spec.ts`; render `repository-settings-deb-remote`, step `keys-remove`.
 
@@ -43074,7 +43075,8 @@ what its upstream sends unchecked (R-DEB-020), a step a person takes on purpose.
 | (b) A check box "Remove every key" saved with the section | One save for the section | A destructive change waits unseen for a later save, and its confirmation would come at the save, far from the act |
 | (c) An emptied **Replace the keys** field removes them | No new control | Empty keeps the keys today (Q-UI-2064); one field meaning both invites a removal by mistake |
 
-**Choice:** (a). A replacement typed before the removal goes with it; the list follows the store. **Applied in the spec:**
+**Choice:** (a), for a Debian and an RPM remote, each with the sentence of what it then stores unchecked. A replacement typed before the
+removal goes with it; the list follows the store. **Applied in the spec:**
 [formats/debian.md](formats/debian.md) R-DEB-020.
 
 ### Q-UI-2098 · Invalidate cache is a closed section of the settings, and its question invalidates everything unless Advanced says otherwise

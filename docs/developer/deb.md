@@ -369,7 +369,7 @@ without the validity check, so a key that expired after it was saved does not br
 keyring (9 certificates, 55,918 bytes binary, 75,803 armored) is a test fixture. `deb.upstreamKeys` and `rpm.upstreamKeys` are read by
 `ParseArchiveKeys` on save and `ParseStoredArchiveKeys` afterwards ([archive.go](../../internal/openpgp/archive.go), Q-RPM-1870): the same
 rules, but text around the blocks is passed over, and one certificate that can verify a signature now (`signersNow`) is enough beside expired, revoked and not yet valid ones; a
-file whose keys have expired is an `ExpiredKeysError` with their names, unless the policy accepts them. `rows.UpstreamKeys` carries the keys and the policy
+file whose keys have expired is an `ExpiredKeysError` with their names, unless the policy accepts them. `Ends` gives the end of a certificate's last signing key, `LastEnd` of a set's (Q-DEB-76180). `rows.UpstreamKeys` carries the keys and the policy
 through the fill, the parse, the re-verification and the virtual build; switching the setting off clears `verified_by` of the releases an expired key
 verified ([Q-DEB-7390](../spec/formats/debian.md#q-deb-7390--switching-acceptexpiredkeys-off-verifies-the-releases-of-expired-keys-again)).
 

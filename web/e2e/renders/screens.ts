@@ -200,6 +200,7 @@ import { downloadPreviewFailedExpected, downloadPreviewFailedWalk, mirrorFailure
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
 import { debExpiredReleaseTest, debExpiredReleasesAccepted } from './deb-expired-releases';
 import { debSuiteTest } from './deb-suite-test';
+import { upstreamKeysEnding } from './upstream-keys-end';
 import { debMemberDates } from './deb-member-dates';
 import { debSetForm, debUnnamedPage, debUnnamedSettings, debVirtualForm } from './deb-virtual-scope';
 import { documentationRefused, explainPath } from './explain-path';
@@ -2475,22 +2476,23 @@ async function* remoteSections(page: Page): AsyncGenerator<string> {
  * A Debian remote's settings (R-DEB-030, Q-UI-2064): after the sections of remoteSections, the upstream keys with **Replace the keys**
  * open, its field empty, and the question of **Remove the keys**, which names every key (Q-UI-2097); it is cancelled. The preset's
  * keyring is the archive's real one, so the list is as long as Debian's. Then the banner of a remote that takes releases past their
- * Valid-Until.
+ * Valid-Until, and the keys with one near its end and one past it.
  */
 async function* debRemoteKeys(page: Page): AsyncGenerator<string> {
   for await (const step of remoteSections(page)) yield step;
   // By its place, not its English name: the German pass renders this walk too.
-  await page.locator('main [data-testid="deb-upstream-keys"] quader-disclosure button.inline-toggle').click();
-  await expect(page.locator('main [data-testid="deb-upstream-keys"] textarea')).toBeVisible();
+  await page.locator('main [data-testid="upstream-keys"] quader-disclosure button.inline-toggle').click();
+  await expect(page.locator('main [data-testid="upstream-keys"] textarea')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'keys-replace';
-  await page.locator('main [data-testid="deb-upstream-keys"] .remove button').click();
+  await page.locator('main [data-testid="upstream-keys"] .remove button').click();
   const dialog = page.locator('.cdk-overlay-container [role="dialog"]');
   await expect(dialog.locator('.items li').first()).toBeVisible();
   yield 'keys-remove';
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   yield* debExpiredReleasesAccepted(page);
+  yield* upstreamKeysEnding(page, 'deb', '**/api/v1/projects/*/repositories/debian');
 }
 
 /**

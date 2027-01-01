@@ -291,3 +291,65 @@ func TestR_DEB_020_R_RPM_017_ARemoteThatAcceptsExpiredKeysRelaxesTheExpiryNowAlo
 		}
 	}
 }
+
+// TestR_DEB_020_ACertificateNamesItsEnd: a certificate ends with the last of its signing keys, a subkey with the primary key at the latest;
+// one without an end, a revoked one and an empty one name none, and a set of keys ends with its last valid key. Keys made by the test,
+// milliseconds.
+func TestR_DEB_020_ACertificateNamesItsEnd(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	created := now.Add(-100 * 24 * time.Hour)
+	const day = 24 * 3600
+	at := func(days int) time.Time { return created.Add(time.Duration(days) * 24 * time.Hour) }
+	cert := func(primaryDays uint32, primarySigns bool, subkeyDays ...uint32) Certificate {
+		e := newEntity(t, "key", created, func(c *packet.Config) { c.KeyLifetimeSecs = primaryDays * day })
+		if !primarySigns {
+			e.Identities["key"].SelfSignature.FlagSign = false
+			rebind(t, e, created)
+		}
+		for _, d := range subkeyDays {
+			if err := e.AddSigningSubkey(&packet.Config{
+				Algorithm: packet.PubKeyAlgoEdDSA, DefaultHash: crypto.SHA512, Time: func() time.Time { return created }, KeyLifetimeSecs: d * day,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return newCertificate(e)
+	}
+	revoked := newEntity(t, "revoked", created, nil)
+	if err := revoked.RevokeKey(packet.KeySuperseded, "", &packet.Config{Time: func() time.Time { return created }}); err != nil {
+		t.Fatal(err)
+	}
+	primary, subkeys, endless, past := cert(200, true), cert(0, false, 120, 150), cert(0, true), cert(50, true)
+	for name, c := range map[string]struct {
+		cert  Certificate
+		end   time.Time
+		signs bool
+	}{
+		"the primary key":                    {primary, at(200), true},
+		"the only signing subkey":            {cert(0, false, 120), at(120), true},
+		"the later of two subkeys":           {subkeys, at(150), true},
+		"a subkey after its primary key":     {cert(130, false, 300), at(130), true},
+		"a subkey without an end beside one": {cert(0, false, 120, 0), time.Time{}, true},
+		"a key without an end":               {endless, time.Time{}, true},
+		"a key that has ended":               {past, at(50), true},
+		"a revoked key":                      {newCertificate(revoked), time.Time{}, false},
+		"no certificate":                     {Certificate{}, time.Time{}, false},
+	} {
+		if end, signs := c.cert.Ends(now); !end.Equal(c.end) || signs != c.signs {
+			t.Errorf("%s: ends at %v (%v), want %v (%v)", name, end, signs, c.end, c.signs)
+		}
+	}
+	for name, c := range map[string]struct {
+		certs []Certificate
+		last  time.Time
+	}{
+		"the last of several":             {[]Certificate{past, subkeys, primary, newCertificate(revoked)}, at(200)},
+		"one without an end among them":   {[]Certificate{primary, endless}, time.Time{}},
+		"keys that verify nothing anyway": {[]Certificate{newCertificate(revoked)}, time.Time{}},
+		"none":                            {nil, time.Time{}},
+	} {
+		if last, ok := LastEnd(c.certs, now); !last.Equal(c.last) || ok == c.last.IsZero() {
+			t.Errorf("%s: %v (%v), want %v", name, last, ok, c.last)
+		}
+	}
+}

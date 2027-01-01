@@ -13722,3 +13722,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | the screen `new-deb-remote-suite` in two more states | about 5 s | none | the same in one of the six parts of `ui-renders` |
 
 With 25 formats the same: a format that ships its upstream's keys offers them in its own unit test.
+
+## 880. What the end of the upstream keys adds (SRF-KEYEXPIRYSOON-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/openpgp`, `internal/repository`, `internal/proxy/upstream` | `TestR_DEB_020_ACertificateNamesItsEnd`, `TestR_DEB_020_R_RPM_017_AListedKeyNamesItsEnd`, `TestR_DEB_020_R_RPM_017_TheEndOfARemotesKeysIsExported` | under 0.1 s each | keys of 1 KB made in the test | none measurable |
+| Chart | one case of `rules_test.yaml`, three series | under 0.1 s | none | none measurable |
+| Web unit | one case of `repository-detail.spec.ts` | 0.7 s | none | none measurable |
+| Renders | the state `keys-ending` of `repository-settings-deb-remote` and of `repository-settings-rpm-remote` | about 4 s | none | the same in one of the six parts of `ui-renders` |
+
+With 25 formats the same: a format whose remotes hold OpenPGP keys takes part in the export by its settings.

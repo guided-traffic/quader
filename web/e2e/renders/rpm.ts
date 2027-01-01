@@ -8,6 +8,7 @@ import { openScripts } from './debdocs';
 import { changeReal } from './deb-member-dates';
 import { answerUploadToken } from './upload-token';
 import { ui } from '../texts';
+import { upstreamKeysEnding } from './upstream-keys-end';
 import { settleAct } from './settle';
 
 /*
@@ -807,7 +808,7 @@ async function settled(page: Page): Promise<void> {
  * The settings of the remote of Rocky Linux (R-RPM-018, api-and-ui.md Q-UI-2379): with the preset's keys it says nothing of the upstream's
  * signatures; then its read answered in the browser without the keys, as after an administrator removed them, and the stored signature
  * of a root answered unchecked, since the profile's remote fetches nothing: the notice under Upstream with Test the connection and Enter
- * the keys yourself. Nothing is changed on the server.
+ * the keys yourself; last the keys with one near its end and one past it. Nothing is changed on the server.
  */
 export async function* rpmRemoteUnchecked(page: Page): AsyncGenerator<string> {
   const upstream = page.locator('quader-upstream-settings');
@@ -817,7 +818,7 @@ export async function* rpmRemoteUnchecked(page: Page): AsyncGenerator<string> {
   await expect(notice).toHaveCount(0);
   yield 'checked';
   const repo = `**/api/v1/projects/${otherProject}/repositories/${rpmRepos.remote}`;
-  await page.route(repo, (route) => changeReal<'Repository'>(route, (body) => ({ ...body, rpm: { depth: 0, paths: [], acceptExpiredKeys: false, ...body.rpm, upstreamKeys: null } })));
+  await page.route(repo, (route) => changeReal<'Repository'>(route, (body) => ({ ...body, rpm: { depth: 0, paths: [], acceptExpiredKeys: false, ...body.rpm, upstreamKeys: null, upstreamKeyList: [] } })));
   await page.route('**/upstream-signatures', (route) =>
     answer<'UpstreamSignatures'>(route, { setting: '/rpm/upstreamKeys', uncheckedRoots: ['9/BaseOS/x86_64/os'] }),
   );
@@ -836,6 +837,7 @@ export async function* rpmRemoteUnchecked(page: Page): AsyncGenerator<string> {
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'expired-accepted';
   await page.unroute(repo);
+  yield* upstreamKeysEnding(page, 'rpm', repo);
 }
 
 /**

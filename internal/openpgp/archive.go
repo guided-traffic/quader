@@ -208,23 +208,66 @@ func (c Certificate) HasExpiredSigner(now time.Time) bool {
 	return c.entity != nil && !c.lastEnd(now).IsZero()
 }
 
-// lastEnd is the latest expiry before now of the certificate's signing keys, each of which ends with the primary key at the latest; the
-// zero time without one.
-func (c Certificate) lastEnd(now time.Time) time.Time {
-	var primaryEnd, last time.Time
-	if self, _ := c.entity.PrimarySelfSignature(); self != nil {
-		primaryEnd = keyEnd(c.entity.PrimaryKey, self)
+// Ends is the moment from which no signing key of the certificate is valid any more, the zero time for one without an end. signs is false
+// for a certificate that verifies nothing whatever the time: it is revoked, or has no signing key strong enough to trust.
+func (c Certificate) Ends(now time.Time) (end time.Time, signs bool) {
+	if c.entity == nil || c.entity.Revoked(now) {
+		return time.Time{}, false
 	}
-	for _, k := range signingKeys(c.entity) {
-		end := keyEnd(k.pub, k.binding)
-		if end.IsZero() || (!primaryEnd.IsZero() && primaryEnd.Before(end)) {
-			end = primaryEnd
+	ends := c.signerEnds()
+	for _, e := range ends {
+		if e.IsZero() {
+			return time.Time{}, true
 		}
+		if e.After(end) {
+			end = e
+		}
+	}
+	return end, len(ends) > 0
+}
+
+// LastEnd is the moment from which no certificate of a remote's keys is valid any more; ok is false where one has no end, and where none of
+// them verifies anything.
+func LastEnd(certs []Certificate, now time.Time) (last time.Time, ok bool) {
+	for _, c := range certs {
+		end, signs := c.Ends(now)
+		switch {
+		case !signs:
+		case end.IsZero():
+			return time.Time{}, false
+		case end.After(last):
+			last = end
+		}
+	}
+	return last, !last.IsZero()
+}
+
+// lastEnd is the latest expiry before now of the certificate's signing keys, the zero time without one.
+func (c Certificate) lastEnd(now time.Time) time.Time {
+	var last time.Time
+	for _, end := range c.signerEnds() {
 		if !end.IsZero() && end.Before(now) && end.After(last) {
 			last = end
 		}
 	}
 	return last
+}
+
+// signerEnds is when each signing key of the certificate ends, with the primary key at the latest; the zero time for one without an end.
+func (c Certificate) signerEnds() []time.Time {
+	var primaryEnd time.Time
+	if self, _ := c.entity.PrimarySelfSignature(); self != nil {
+		primaryEnd = keyEnd(c.entity.PrimaryKey, self)
+	}
+	var out []time.Time
+	for _, k := range signingKeys(c.entity) {
+		end := keyEnd(k.pub, k.binding)
+		if end.IsZero() || (!primaryEnd.IsZero() && primaryEnd.Before(end)) {
+			end = primaryEnd
+		}
+		out = append(out, end)
+	}
+	return out
 }
 
 // keyEnd is when a key expires by the self-signature that carries its lifetime, the zero time for one without an end.

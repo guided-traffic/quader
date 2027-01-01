@@ -11,12 +11,17 @@ export interface ArchiveKey {
   readonly fingerprint: string;
   readonly userId: string;
   readonly created: string;
+  /** When the key ends; absent for one without an end. */
+  readonly expiresAt?: string | null;
 }
 
+/** How long before its end a key's date stands out, as long as the alert `QuaderUpstreamKeysExpiring` warns ahead. */
+const SOON_MS = 30 * 24 * 60 * 60 * 1000;
+
 /**
- * The keys an APT archive is verified with (R-DEB-020, Q-UI-2064): each named by what a person recognises, its user ID and the date it
- * was created, its fingerprint a detail behind the button at the end of its name (R-UI-283), to compare with what the archive publishes.
- * A keyring of a thousand lines is a few lines here. **Replace the keys** takes a new armored block where the reader may change them; an
+ * The keys a Debian or an RPM archive is verified with (R-DEB-020, R-RPM-017, Q-UI-2064): each named by what a person recognises, its user
+ * ID and the date it was created, with how long it is valid, its fingerprint a detail behind the button at the end of its name
+ * (R-UI-283), to compare with what the archive publishes. A keyring of a thousand lines is a few lines here. **Replace the keys** takes a new armored block where the reader may change them; an
  * empty field keeps the keys. The field is the caller's (`replacement`), with the id an error summary links to (`fieldId`); what the
  * caller projects stands between the keys and the fold.
  */
@@ -40,11 +45,21 @@ export interface ArchiveKey {
                 k.created | time: 'date'
               }}</time></span
             >
+            @if (k.expiresAt; as at) {
+              @let end = endOf(at);
+              <span class="key-end" [class.soon]="end === 'soon'" [class.ended]="end === 'ended'" data-testid="archive-key-end"
+                >@switch (end) {
+                  @case ('ended') {<ng-container i18n="@@archive-keys.ended-on">Ended on</ng-container>}
+                  @case ('soon') {<ng-container i18n="@@archive-keys.ends-on">Ends on</ng-container>}
+                  @default {<ng-container i18n="@@archive-keys.valid-until">Valid until</ng-container>}
+                }&ngsp;<time [attr.datetime]="at">{{ at | time: 'date' }}</time></span
+              >
+            }
           </li>
         }
       </ul>
     }
-    <!-- What the caller does with the keys besides replacing them (a Debian remote's Remove the keys). -->
+    <!-- What the caller does with the keys besides replacing them (a remote's Remove the keys). -->
     <ng-content />
     @if (replaceable()) {
       <quader-disclosure [inline]="true" i18n-heading="@@wellknown.keys.replace" heading="Replace the keys" [(expanded)]="open">
@@ -94,9 +109,16 @@ export interface ArchiveKey {
     .key-name quader-hash-details {
       margin-inline-start: var(--quader-space-1);
     }
-    .key-created {
+    .key-created,
+    .key-end {
       color: var(--quader-text-muted);
       font-size: var(--quader-text-muted-size);
+    }
+    .key-end.soon {
+      color: var(--quader-status-warn);
+    }
+    .key-end.ended {
+      color: var(--quader-status-bad);
     }
   `,
 })
@@ -128,6 +150,12 @@ export class ArchiveKeys {
 
   protected nameOf(k: ArchiveKey): string {
     return k.userId.trim() === '' ? this.noUserId : k.userId;
+  }
+
+  /** How the end of a key stands now: past, within 30 days, or later. */
+  protected endOf(at: string): 'ended' | 'soon' | 'later' {
+    const left = Date.parse(at) - Date.now();
+    return left <= 0 ? 'ended' : left <= SOON_MS ? 'soon' : 'later';
   }
 
   protected fact(fingerprint: string): HashFact {

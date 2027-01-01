@@ -1103,9 +1103,12 @@ Priority: **P2** · Covers: PKG-DEB-021
   answers a file whose keys have expired with the reason `expired` and their user IDs in `names`; a signing key too weak to trust (RSA or
   DSA below 2048 bits, [Q-DEB-380](#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) with `weak_key`; a block that
   does not parse, secret key material, a non-signing key and more than 32 keys with `public_key`. The detail names the key by its user ID,
-  then its fingerprint. The repository document lists them read-only in `deb.upstreamKeyList`, each with its fingerprint, its user ID and its
-  creation time ([api-and-ui.md](../api-and-ui.md) Q-UI-2064). `deb.upstreamKeys: null` removes them; the remote's settings offer it as
+  then its fingerprint. The repository document lists them read-only in `deb.upstreamKeyList`, each with its fingerprint, its user ID, its
+  creation time and its end ([api-and-ui.md](../api-and-ui.md) Q-UI-2064). `deb.upstreamKeys: null` removes them; the remote's settings offer it as
   **Remove the keys**, asked first with every key named ([api-and-ui.md](../api-and-ui.md) Q-UI-2097).
+- The settings show when each upstream key ends. When the last one of a remote ends within 30 days, the alert
+  `QuaderUpstreamKeysExpiring` fires
+  ([Q-DEB-76180](#q-deb-76180--an-alert-warns-30-days-before-a-remotes-last-upstream-key-ends)).
 - **With keys**, a release document is stored only when at least one of its signatures verifies with a key of the set that is
   valid **now** (not expired, not revoked) and was valid at the signature's creation time, whose creation time lies before the
   signature's, with a signature creation time no more than 10 minutes after the PostgreSQL time, and a hash of SHA-256 or
@@ -6599,6 +6602,31 @@ and where every key it holds has expired. RPM's offer is the one key that verifi
 the preset fills it in, with `offeredKeys`, the number of its keys. A Debian test without keys passes, and the offer stands below its
 stages. Only a person's click puts the keys in the field. **Applied in the spec:** R-DEB-020; [rpm.md](rpm.md) R-RPM-018;
 [api-and-ui.md](../api-and-ui.md) R-UI-288.
+
+### Q-DEB-76180 · An alert warns 30 days before a remote's last upstream key ends
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-KEYEXPIRYSOON-1) — selected from the options below; it stands until
+the owner objects. **Built:** `LastEnd` of [archive.go](../../../internal/openpgp/archive.go), `UpstreamKeysEnd` of
+[upstream_key_expiry.go](../../../internal/repository/upstream_key_expiry.go), the gauge
+`quader_upstream_keys_expiry_timestamp_seconds{format,repo}` of [key_expiry.go](../../../internal/proxy/upstream/key_expiry.go), the alert
+`QuaderUpstreamKeysExpiring` of [_rules.tpl](../../../deploy/helm/quader/templates/_rules.tpl), `<quader-archive-keys>` of
+[archive-keys.ts](../../../web/src/app/shared/archive-keys.ts). Tests: `TestR_DEB_020_ACertificateNamesItsEnd`,
+`TestR_DEB_020_R_RPM_017_AListedKeyNamesItsEnd`, `TestR_DEB_020_R_RPM_017_TheEndOfARemotesKeysIsExported` (unit), the case "R-DEB-020
+R-RPM-017 each upstream key …" of `repository-detail.spec.ts` (web unit), `rules_test.yaml` (chart).
+
+Context: once the last key of a Debian or an RPM remote has ended, the remote serves its last index and takes no newer one. The new key
+has to be found and compared with what the archive publishes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One gauge per remote, the end of its last valid key; a warning from 30 days before it (chosen) | One alert per remote, and only where its updates are at stake; an old key beside the new one is quiet | The end of a single key is read in the settings |
+| (b) One gauge per key | Each key's end in the metrics | An alert for every old key a keyring carries |
+| (c) 14 days, as for a client certificate | One period | Short for a key that another party publishes |
+
+**Choice:** (a). A key ends when none of its signing keys is valid any more. There is no series for a remote with a key without an end, a
+disabled one, and one that accepts expired keys; the alert stays after the end until a later key is in the settings. The list of the keys
+shows "Valid until", within 30 days "Ends on" and past it "Ended on" with the date. **Applied in the spec:** R-DEB-020; [rpm.md](rpm.md)
+R-RPM-017; [operations-and-observability.md](../operations-and-observability.md) R-OPS-007; [ha-and-helm.md](../ha-and-helm.md) R-HA-045.
 
 ## What this does not cover
 

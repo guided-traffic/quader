@@ -442,7 +442,7 @@ const maxBodyValues = 100_000
 
 // repositoryBatchValues bounds the values of a batch of repositories: as many entries as repositories.batch_limit has by default, each the
 // largest repository document.
-const repositoryBatchValues = repository.DefaultBatchLimit * 15_000
+const repositoryBatchValues = repository.DefaultBatchLimit * 16_000
 
 // bodyValues is the bound of the operation of pattern. These documents may hold more than maxBodyValues: a property set of 200 properties
 // with 1,000 choices each, a repository's 1,000 claims with 100 owners each, a batch of repositories, and a Bastion's batch, whose rows
