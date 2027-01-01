@@ -88,7 +88,7 @@ count.
 |---|---|
 | **Queued**, **Scanning** | On its own |
 | **No scanner**, **No database**, **No advisory data** | Once an administrator provides it |
-| **Scan failed** | Tried again, or waits for raised limits; the code is under **Technical details** |
+| **Scan failed** | Tried again, or waits for raised limits; its details say why, **Technical details** the code |
 | **Scanning off**, **Not imported**, **Not matched**, **Internal**, **No release**, **Not scanned**, **Not an image**, **No packages found** | Never by itself: a setting, or what the artifact is |
 
 **No packages found**: often an image of one program, of which the scan says nothing; **C** past its OS's end of life. It can be pulled.

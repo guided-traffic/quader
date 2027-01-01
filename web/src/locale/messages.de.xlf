@@ -114314,7 +114314,7 @@
     </unit>
     <unit id="vuln.check.off-installation">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:344</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:347</note>
       </notes>
       <segment>
         <source>Vulnerability scanning is switched off for this installation.</source>
@@ -114323,7 +114323,7 @@
     </unit>
     <unit id="vuln.check.not-imported">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:346</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:349</note>
       </notes>
       <segment>
         <source>This installation does not import the advisory data of its ecosystem, so it is not checked. An administrator can add the ecosystem to the imported ones.</source>
@@ -114332,7 +114332,7 @@
     </unit>
     <unit id="vuln.check.off-repository">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:348</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:351</note>
       </notes>
       <segment>
         <source>Vulnerability scanning is switched off for this repository.</source>
@@ -114341,7 +114341,7 @@
     </unit>
     <unit id="vuln.check.not-matched">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:350</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:353</note>
       </notes>
       <segment>
         <source>This repository is set not to match public advisories.</source>
@@ -114350,7 +114350,7 @@
     </unit>
     <unit id="vuln.check.unknown-upstream">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:352</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:355</note>
       </notes>
       <segment>
         <source>Its upstream is not a known public registry, so public advisories are not matched. The repository&apos;s settings can match them.</source>
@@ -114359,7 +114359,7 @@
     </unit>
     <unit id="vuln.check.internal">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:354</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:357</note>
       </notes>
       <segment>
         <source>An internal name: public advisories do not apply.</source>
@@ -114368,7 +114368,7 @@
     </unit>
     <unit id="vuln.check.no-release.apk">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:359</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:362</note>
       </notes>
       <segment>
         <source>Its directory names no release of Alpine, or one without advisories, so none are matched. Published below the directory of a release that has advisories, such as v3.25/main, it is checked.</source>
@@ -114377,7 +114377,7 @@
     </unit>
     <unit id="vuln.check.no-release.rpm">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:362</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:365</note>
       </notes>
       <segment>
         <source>It stands in no release of its distribution, or in one without advisories, so none are matched. A package of Rocky Linux or AlmaLinux names its release in its version, such as el9, one of openSUSE in its directory, such as leap/15.6.</source>
@@ -114386,7 +114386,7 @@
     </unit>
     <unit id="vuln.check.no-release">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:364</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:367</note>
       </notes>
       <segment>
         <source>Its suites name no release of Debian, so Debian&apos;s advisories, which name a release, are not matched. Published into a suite named after a release, such as bookworm or trixie-security, it is checked.</source>
@@ -114395,7 +114395,7 @@
     </unit>
     <unit id="vuln.check.not-an-image">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:366</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:369</note>
       </notes>
       <segment>
         <source>Not a container image: this kind of artifact is not scanned for vulnerabilities.</source>
@@ -114404,7 +114404,7 @@
     </unit>
     <unit id="vuln.check.no-packages">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:368</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:371</note>
       </notes>
       <segment>
         <source>The scan found no packages in this image, so there was nothing to compare with the advisories. This says nothing about the programs in it.</source>
@@ -114413,7 +114413,7 @@
     </unit>
     <unit id="vuln.check.pending">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:370</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:373</note>
       </notes>
       <segment>
         <source>This version has not been checked for vulnerabilities yet.</source>
@@ -114422,7 +114422,7 @@
     </unit>
     <unit id="vuln.check.not-checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:372</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:375</note>
       </notes>
       <segment>
         <source>This version is not checked for vulnerabilities.</source>
@@ -114431,16 +114431,25 @@
     </unit>
     <unit id="vuln.check.format-not-scanned">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:375</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:378</note>
       </notes>
       <segment>
         <source>Packages of this type are not scanned for vulnerabilities.</source>
         <target>Pakete dieses Typs werden nicht auf Schwachstellen geprüft.</target>
       </segment>
     </unit>
+    <unit id="vuln.check.failed-reason">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:385</note>
+      </notes>
+      <segment>
+        <source>Reason: <ph id="0" equiv="reason" disp="reason"/>.</source>
+        <target>Grund: <ph id="0" equiv="reason" disp="reason"/>.</target>
+      </segment>
+    </unit>
     <unit id="vuln.grade.count.critical">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:387</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:396</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:28</note>
       </notes>
       <segment>
@@ -114450,7 +114459,7 @@
     </unit>
     <unit id="vuln.grade.count.high">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:388</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:397</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:30</note>
       </notes>
       <segment>
@@ -114460,7 +114469,7 @@
     </unit>
     <unit id="vuln.grade.count.medium">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:389</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:398</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:32</note>
       </notes>
       <segment>
@@ -114470,7 +114479,7 @@
     </unit>
     <unit id="vuln.grade.count.low">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:390</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:399</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:34</note>
       </notes>
       <segment>
@@ -114480,7 +114489,7 @@
     </unit>
     <unit id="vuln.grade.count.unknown">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:391</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:400</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:36</note>
       </notes>
       <segment>
@@ -114490,7 +114499,7 @@
     </unit>
     <unit id="vuln.col.help.package">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:414</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:423</note>
       </notes>
       <segment>
         <source>The grade of the newest version, from S (no known vulnerabilities) to E (more than 5 Critical); N/A when it is not checked, with the reason beside it. C at best when the OS of an image or the runtime a package needs is at its end of life. Open the grade for when, by what and against which data it was checked.</source>
@@ -114499,7 +114508,7 @@
     </unit>
     <unit id="vuln.col.help.version">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:415</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:424</note>
       </notes>
       <segment>
         <source>The grade of the version, from S (no known vulnerabilities) to E (more than 5 Critical); N/A when it is not checked, with the reason beside it. C at best when the OS of an image or the runtime a package needs is at its end of life. Open the grade for when, by what and against which data it was checked.</source>
@@ -114508,7 +114517,7 @@
     </unit>
     <unit id="repo.content.col.vulnerabilities">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:424</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:433</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>

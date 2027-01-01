@@ -9378,7 +9378,8 @@ Priority: **P1** · Covers: quader-only
   an apk version none of whose directories names a branch of Alpine that has advisories, or an RPM of a remote that names no release with
   advisories, the last two with a sentence of their own ([formats/alpine.md](formats/alpine.md) Q-APK-11840,
   [formats/rpm.md](formats/rpm.md) Q-RPM-13860). Its sentence, why and what comes ("Waits for its
-  vulnerability scan since 25 Nov 2026, 08:31. It is scanned in turn, without anyone having to act."), is the cell's accessible
+  vulnerability scan since 25 Nov 2026, 08:31. It is scanned in turn, without anyone having to act."), of a failed scan with its reason
+  after it ("Reason: The scan took longer than its limit."), is the cell's accessible
   description and the first line of its details, and the rule of the version page's card, which folds a failed or put-off scan's `stateCode` under
   **Technical details** ([technical-details.ts](../../web/src/app/shared/technical-details.ts), R-UI-214). One component says it in every
   list of every format (`<quader-grade>`), so a list's new rows take it as it is. `<quader-grade>` and `<quader-grade-card>` take

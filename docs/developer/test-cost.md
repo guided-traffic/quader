@@ -15499,3 +15499,13 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration, `vulnimage` | six reads more in `TestR_VULN_015_AnIndexAndAnAttestationPassTheGateAndThePlatformImageIsGated` | under 0.5 s | no image more | under 0.5 s |
 
 With 25 formats the same: only images are scanned for packages. No end-to-end case is added.
+
+## 1041. What the reason of a failed image scan adds (SRF-SCANREASON-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web, Vitest | the sentence with a reason, without one and with a code that adds nothing; the German sentence | milliseconds | none | none measurable |
+
+With 25 formats the same: only images are scanned. No integration or end-to-end case is added.
