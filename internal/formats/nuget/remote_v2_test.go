@@ -1,6 +1,8 @@
 package nuget
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha512"
 	"encoding/base64"
@@ -252,6 +254,52 @@ func TestR_NUGET_045_TheShadowingProbeOfAV2UpstreamReadsTheFirstPageOfTheFeed(t 
 		if got := a.ReadShadowProbe(rc, probe, tc.status, tc.body, tc.cut); got != tc.want {
 			t.Errorf("%s: %v, want %v", name, got, tc.want)
 		}
+	}
+}
+
+// TestR_NUGET_045_TheShadowingProbeReadsAPageThatIsCut: a first page longer than the probe reads decides by the entries that were read
+// whole (Q-NUGET-239): one of the ID says served, wherever behind it the page ends; none, be it that the page ends inside its first entry or
+// shows entries of another ID alone, is undetermined, and so is a page without an entry so far, a compressed one and one that breaks before
+// its end. A cut page never says not served. Microseconds, a page of 2 KB.
+func TestR_NUGET_045_TheShadowingProbeReadsAPageThatIsCut(t *testing.T) {
+	up, _ := url.Parse(v2Upstream)
+	rc := formats.RemoteContext{Upstream: up, Discovery: &remote.Discovery{V2: true}}
+	probe := formats.Path{Path: V2PagePath("acme.widgets", 0)}
+	versions := []string{"1.0.0", "1.1.0", "1.2.0", "2.0.0-é"}
+	page := string(v2FeedPage("Acme.Widgets", versions, nil, "FindPackagesById?$skip=4"))
+	other := string(v2FeedPage("Other.Thing", versions, nil, ""))
+	const end = "</entry>"
+	first := strings.Index(page, end) + len(end)
+	for n := strings.Index(page, "<feed"); n < len(page); n++ {
+		want := formats.ShadowUndetermined
+		if n >= first {
+			want = formats.ShadowServed
+		}
+		if got := (remoteAdapter{}).ReadShadowProbe(rc, probe, http.StatusOK, []byte(page[:n]), true); got != want {
+			t.Fatalf("a page cut after %d bytes, its first entry ends at %d: %v, want %v", n, first, got, want)
+		}
+	}
+	var coded bytes.Buffer
+	zw := gzip.NewWriter(&coded)
+	if _, err := zw.Write([]byte(page)); err != nil || zw.Close() != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		"entries of another ID":          other[:len(other)-20],
+		"another ID, every entry whole":  other,
+		"no entry, the feed whole":       string(v2FeedPage("Acme.Widgets", nil, nil, "")),
+		"a compressed page":              coded.String()[:coded.Len()-1],
+		"a compressed page, all of it":   coded.String(),
+		"a page broken before it is cut": page[:first] + "<a></b>" + page[first:len(page)-20],
+		"a page of something else":       "<html><body><p>maintenance</p>",
+		"nothing":                        "",
+	} {
+		if got := (remoteAdapter{}).ReadShadowProbe(rc, probe, http.StatusOK, []byte(body), true); got != formats.ShadowUndetermined {
+			t.Errorf("%s: %v, want undetermined", name, got)
+		}
+	}
+	if got := (remoteAdapter{}).ReadShadowProbe(rc, probe, http.StatusServiceUnavailable, []byte(page[:first]), true); got != formats.ShadowUndetermined {
+		t.Errorf("a 503: %v", got)
 	}
 }
 

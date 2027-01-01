@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -377,6 +378,24 @@ func readV2Page(plain []byte, bounds V2Bounds, lowerID string, origin *url.URL, 
 		}
 	}
 	return p, nil
+}
+
+// CutV2PageServes reports whether the start of a page of the feed of lowerID, whose rest was cut off, holds an entry of the ID that was read
+// whole, by the rules of ReadV2Page. A start that shows none says nothing of the ID, and neither does one that cannot be read or that came
+// compressed.
+func CutV2PageServes(start []byte, bounds V2Bounds, lowerID string, origin *url.URL) bool {
+	if gzipCoded(start) || int64(len(start)) > bounds.PageBytes {
+		return false
+	}
+	feed, err := odata.ReadFeedStart(start, bounds.Entries, v2Properties())
+	if err != nil {
+		return false
+	}
+	base, p := feedBase(feed.Base, origin), newV2Page()
+	return slices.ContainsFunc(feed.Entries, func(e odata.UpstreamEntry) bool {
+		_, ok := p.add(e, lowerID, base)
+		return ok
+	})
 }
 
 // addOfFeed is add for an entry of an ID's feed, whose tags are kept by keptTags.

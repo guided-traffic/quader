@@ -625,9 +625,9 @@ type DocumentSpeller interface {
 // formats/nuget.md R-NUGET-045): the probe of the shadowing check (repositories-and-proxy.md R-REPO-048 step 5) asks the document
 // ShadowProbe names in place of the package document, through the remote's client like any probe, and the format decides by the
 // answer's status and at most maxBody bytes of its body (ADR-731). ok is false for a document whose own answer's status decides.
-// ReadShadowProbe answers ShadowUndetermined for every doubt (an answer it cannot read, a body past the bound, a status that says
-// nothing), never ShadowNotServed: an undetermined probe refuses the publish with 503, a wrong "not served" lets it shadow the
-// upstream's name.
+// ReadShadowProbe answers ShadowUndetermined for every doubt (an answer it cannot read, a body past the bound that decides nothing, a
+// status that says nothing), never ShadowNotServed: an undetermined probe refuses the publish with 503, a wrong "not served" lets it
+// shadow the upstream's name.
 type ShadowProber interface {
 	ShadowProbe(rc RemoteContext, doc Path) (probe Path, maxBody int64, ok bool)
 	ReadShadowProbe(rc RemoteContext, probe Path, status int, body []byte, cut bool) ShadowVerdict

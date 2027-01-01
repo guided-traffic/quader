@@ -509,8 +509,8 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 	return formats.Digests{SHA512: e.sha512}, nil
 }
 
-// MaxShadowProbeBytes bounds the first page of an ID's feed the shadowing probe reads (Q-NUGET-239): a gallery's page of 100 entries
-// is a few hundred KiB; a longer one is undetermined.
+// MaxShadowProbeBytes bounds what the shadowing probe reads of the first page of an ID's feed (Q-NUGET-239). A longer page is cut there and
+// decided by the entries read whole.
 const MaxShadowProbeBytes = 4 << 20
 
 var _ formats.ShadowProber = remoteAdapter{}
@@ -531,15 +531,22 @@ func (remoteAdapter) ShadowProbe(rc formats.RemoteContext, doc formats.Path) (fo
 }
 
 // ReadShadowProbe implements [formats.ShadowProber]: the ID is served when the page holds an entry of it and not served when the page
-// is a feed without an entry. Every doubt is undetermined: another status than 2xx, a body past the bound, a page that is no feed,
-// and a page whose entries are all of another ID or of no version.
+// is a feed without an entry. A page that was cut can say served alone, by an entry of the ID read whole. Every doubt is undetermined:
+// another status than 2xx, a cut page without such an entry, a page that is no feed, and a page whose entries are all of another ID or of
+// no version.
 func (a remoteAdapter) ReadShadowProbe(rc formats.RemoteContext, probe formats.Path, status int, body []byte, cut bool) formats.ShadowVerdict {
 	t, err := parseTarget(probe)
-	if err != nil || t.kind != kindV2Page || cut || status < 200 || status > 299 {
+	if err != nil || t.kind != kindV2Page || status < 200 || status > 299 {
 		return formats.ShadowUndetermined
 	}
 	bounds := a.v2Bounds()
 	bounds.PageBytes = MaxShadowProbeBytes
+	if cut {
+		if remote.CutV2PageServes(body, bounds, t.id, rc.Upstream) {
+			return formats.ShadowServed
+		}
+		return formats.ShadowUndetermined
+	}
 	page, err := remote.ReadV2Page(body, bounds, t.id, rc.Upstream, remote.NewMeter(context.Background()))
 	switch {
 	case err != nil:

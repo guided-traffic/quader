@@ -15872,3 +15872,13 @@ Measured on the first development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/nuget/remote` | 4 tests of `v2bounds_test.go` | 0.03 s | pages of up to 17 KB | none measurable |
 
 With 25 formats the same: the feed is NuGet's.
+
+## 1071. What a cut first page of a NuGet v2 feed adds (SRF-V2SHADOWPAGE-1, 2027-01-02)
+
+Measured on the first development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget` | `TestR_NUGET_045_TheShadowingProbeReadsAPageThatIsCut`: a page cut at every byte, eight bodies that say nothing | 0.1 s | a page of 2 KB | none measurable |
+
+With 25 formats the same: the feed is NuGet's.

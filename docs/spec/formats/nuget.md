@@ -789,7 +789,8 @@ API ([package publish](https://learn.microsoft.com/en-us/nuget/api/package-publi
   check looks up and probes is the ID's package document, the flat-container version list
   `{lower_id}/index.json` (R-NUGET-015). A remote of a v2 upstream, which has no version list and answers 200 for any ID, is probed
   at the first page of the ID's feed, `FindPackagesById()?id='<id>'`, which the format reads: an entry of the ID is served, a feed
-  without an entry not served, and every doubt (another status, a body past 4 MiB, a page it cannot read) undetermined, the 503
+  without an entry not served, and every doubt (another status, a page past 4 MiB that shows no whole entry of the ID in them, a page it
+  cannot read) undetermined, the 503
   ([Q-NUGET-239](#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed), R-NUGET-045). `PUT <feed>/package` answers with these codes, and
   `dotnet nuget push` and `nuget push` report them as status code and reason phrase
   (`403 (Forbidden)`, `503 (Service Unavailable)`), because a failed push prints no response body;
@@ -3632,7 +3633,8 @@ is not stored is answered as the upstream's failure.
   without an entry is an ID the upstream does not have: the version list and the registration answer 404. The gone rule (R-REPO-079)
   reads a first page that names no next page as every version of the ID, an empty one as none; a feed of more pages is recorded as
   every version of the ID when it is read whole (a rendering, a v2 read, a virtual's merge), once per content of its pages and
-  replica (H-4206 closed). The shadowing probe of R-REPO-048 reads the first page of the ID's feed
+  replica (H-4206 closed). The shadowing probe of R-REPO-048 reads the first page of the ID's feed, up
+  to 4 MiB of it; a longer page decides by the entries read whole: one of the ID says served, and it never says not served
   ([Q-NUGET-239](#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed)).
 - An entry: the ID from `d:Id`, else from the Atom `title` (Chocolatey writes no `d:Id` [V-live]); an entry of another ID, or whose
   version does not parse, is dropped and counted; listed is a `Published` after 1901; the dependencies from `d:Dependencies`
@@ -3737,7 +3739,8 @@ Acceptance criteria:
   of a page (`TestR_NUGET_045_AFetchedPageOfAV2FeedRecordsItsNextPageAndItsPackages`); the version list and the registration over two
   pages (`TestR_NUGET_045_ARemoteOfAV2UpstreamRendersItsDocumentsFromTheFeed`); the SHA-512 announced
   (`TestR_NUGET_045_TheSHA512OfAV2EntryBindsTheFillOfItsPackage`); the shadowing probe's three answers
-  (`TestR_NUGET_045_TheShadowingProbeOfAV2UpstreamReadsTheFirstPageOfTheFeed`). Built.
+  (`TestR_NUGET_045_TheShadowingProbeOfAV2UpstreamReadsTheFirstPageOfTheFeed`) and a page longer than it reads
+  (`TestR_NUGET_045_TheShadowingProbeReadsAPageThatIsCut`). Built.
 - Integration (`nuget`, the NuGet stub's v2 face, under 15 s): the remote's v3 version list and registration over a v2 upstream of 200
   versions in pages of 40 with skiptokens, each page asked once; a package fetched before that from its entry alone; a package through its entry's address and the redirect to the second
   host; a package whose bytes differ from its hash is refused with 502 and none is stored (`TestR_NUGET_045_ARemoteOfAV2Upstream`,
@@ -8363,7 +8366,8 @@ origin or an extra host (R-REPO-043, [nuget-remote.md](../../security/nuget-remo
 Status: **Decided by the development agent** on 2026-12-18 (NV2-4); it stands until the owner objects. **Built:** `ShadowProbe` and
 `ReadShadowProbe` of [remote_v2.go](../../../internal/formats/nuget/remote_v2.go) over the contract's `ShadowProber`
 ([ADR-731](../../decisions.md#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads)). Tests:
-`TestR_NUGET_045_TheShadowingProbeOfAV2UpstreamReadsTheFirstPageOfTheFeed` (unit, microseconds),
+`TestR_NUGET_045_TheShadowingProbeOfAV2UpstreamReadsTheFirstPageOfTheFeed`,
+`TestR_NUGET_045_TheShadowingProbeReadsAPageThatIsCut` (unit),
 `TestR_NUGET_045_AV2UpstreamShadowsAFirstPush` (integration).
 
 Context: the shadowing check (R-NUGET-006, R-REPO-048) probes the ID's version list `{lower_id}/index.json`. A v2 upstream has none; its
@@ -8372,12 +8376,15 @@ Q-NUGET-222), so no status says whether it serves the ID.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Ask the first page of the ID's feed and read it, up to 4 MiB: an entry of the ID served, a feed without an entry not served, every doubt undetermined (chosen) | The check decides for a v2 upstream as for a v3 one; one request | A page past 4 MiB, an answer other than 2xx and a page whose entries are all of another ID refuse the push with 503 |
+| (a) Ask the first page of the ID's feed and read it, up to 4 MiB: an entry of the ID served, a feed without an entry not served, every doubt undetermined (chosen) | The check decides for a v2 upstream as for a v3 one; one request | A page past 4 MiB that shows no whole entry of the ID in them, an answer other than 2xx and a page whose entries are all of another ID refuse the push with 503 |
 | (b) Count a v2 member as not served | No request | A push of a name the upstream serves is admitted: the check fails open |
 | (c) Count a v2 member as undetermined | Safe | Every first push into a local beside a v2 remote answers 503 |
 
-**Choice:** (a). The galleries' pages are a few hundred KiB at 100 entries; the bound only has to hold the first page.
+**Choice:** (a). The bound only has to hold one entry of the first page.
 **Applied in the spec:** R-NUGET-006, R-NUGET-045, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048.
+
+*Amended on 2027-01-02 (SRF-V2SHADOWPAGE-1):* a page longer than the probe reads decides by the entries read whole: one of the ID says
+served; it never says not served. A page that came compressed and is cut stays undetermined.
 
 ### Q-NUGET-240 · A v2 search page asks the upstream at most 8 times
 

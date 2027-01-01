@@ -93,6 +93,17 @@ func ReadFeed(doc []byte, maxBytes int64, maxEntries int, keep Properties) (*Ups
 	return r.feed, nil
 }
 
+// ReadFeedStart reads the entries of a feed whose end was cut off, within the bounds of ReadFeed: those whose end tag stands before the cut.
+// A document that is broken before its end is an error, as it is to ReadFeed.
+func ReadFeedStart(doc []byte, maxEntries int, keep Properties) (*UpstreamFeed, error) {
+	r := feedReader{feed: &UpstreamFeed{}, maxEntries: maxEntries, keep: keep}
+	if err := walk(doc, r.element, r.chars); err != nil && !errors.As(err, new(endedEarly)) {
+		return nil, err
+	}
+	r.feed.Entries = r.feed.Entries[:r.ended]
+	return r.feed, nil
+}
+
 // ErrNotAnEntry is the error of a document that is no Atom entry.
 var ErrNotAnEntry = errors.New("the document is no Atom entry")
 
@@ -124,6 +135,8 @@ type feedReader struct {
 	entry      *UpstreamEntry
 	// props is the number of properties the entry being read has so far, those its reader does not keep included.
 	props int
+	// ended is the number of entries whose end tag was read.
+	ended int
 	// prop is the local name of the property being read, "" outside one; title is set inside the entry's Atom title, count
 	// inside the feed's m:count.
 	prop         string
@@ -198,6 +211,9 @@ func (r *feedReader) close(depth int) error {
 		n, err := strconv.ParseInt(strings.TrimSpace(r.buf.String()), 10, 64)
 		r.feed.Count, r.feed.HasCount, r.count = max(n, 0), err == nil, false
 	case depth == 2:
+		if r.entry != nil {
+			r.ended++
+		}
 		r.entry = nil
 	case depth == 3 && r.title:
 		r.entry.Title, r.title = strings.TrimSpace(r.buf.String()), false
@@ -251,6 +267,9 @@ func ReadService(doc []byte, maxBytes int64) (base string, err error) {
 	return base, nil
 }
 
+// endedEarly is the error of a document that ends inside an element, a text or a tag.
+type endedEarly struct{ error }
+
 // walk reads a document token by token, refusing a nesting deeper than MaxReadDepth, a DTD and any processing instruction but the
 // XML declaration. element is called for a start tag and an end tag with the element's depth, text with character data.
 func walk(doc []byte, element func(name xml.Name, attrs []xml.Attr, depth int, end bool) error, text func([]byte)) error {
@@ -261,12 +280,16 @@ func walk(doc []byte, element func(name xml.Name, attrs []xml.Attr, depth int, e
 		tok, err := dec.Token()
 		if errors.Is(err, io.EOF) {
 			if depth != 0 {
-				return errors.New("the document ends inside an element")
+				return endedEarly{errors.New("the document ends inside an element")}
 			}
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("the document is no XML: %w", shortened(err))
+			err = fmt.Errorf("the document is no XML: %w", shortened(err))
+			if dec.InputOffset() == int64(len(doc)) {
+				return endedEarly{err}
+			}
+			return err
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
