@@ -2,9 +2,11 @@ import { clearTranslations, loadTranslations } from '@angular/localize';
 import { describe, expect, it } from 'vitest';
 import { formatTime } from '../../shared/time-format';
 import { germanTranslations } from '../../testing/german';
+import { commitTagName } from '../../shared/commit-tag';
 import { CleanupRun } from '../../api/cleanup-api';
 import { cleanupRule, cleanupRun } from '../../api/testing/fakes-cleanup';
 import {
+  CleanupUnit,
   capsOf,
   capsOfAll,
   capsOfRepository,
@@ -97,7 +99,7 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
 
     // A revision is named by its version and its time (R-UI-283), and a run counts in the unit of the rule as it ran.
     const at = '2026-12-19T10:30:00Z';
-    expect(itemVersion({ version: '1.3.1', createdAt: null, revisedAt: at })).toBe(`1.3.1, revision of ${formatTime(at)}`);
+    expect(itemVersion({ version: '1.3.1', createdAt: null, revisedAt: at }, 'revision')).toBe(`1.3.1, revision of ${formatTime(at)}`);
     const ran = { action: 'schedule', spec: { conditions: { keepNewestRevisions: 3 } } } as unknown as CleanupRun['rule'];
     expect(runOutcome(cleanupRun({ kind: 'apply', marked: 2, unmarked: 0, kept: 0, rule: ran }), 'version')).toBe('2\u00a0revisions scheduled for deletion');
   });
@@ -207,13 +209,32 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
     expect(keptReasonText({ kind: 'latest', detail: '' }, 'file')).toBe('The latest version of its module');
     // R-UI-283: a commit is named by the refs that keep it, else by when it was stored; any other version as it is.
     const hash = '0123456789abcdef0123456789abcdef01234567';
-    expect(itemVersion({ version: hash, createdAt: null, reasons: [{ kind: 'ref', detail: 'main' }, { kind: 'ref', detail: 'v1.0' }] })).toBe('main, v1.0');
-    expect(itemVersion({ version: hash, createdAt: null, reasons: [] })).toBe('Commit');
-    expect(itemVersion({ version: '1.2.3', createdAt: null })).toBe('1.2.3');
-    // An image's short commit tag too, sha- before it or not (formats/oci.md Q-OCI-356); a name that holds a hash stays.
-    expect(itemVersion({ version: '076e179', createdAt: null })).toBe('Commit');
-    expect(itemVersion({ version: 'sha-076e179', createdAt: null })).toBe('Commit');
-    expect(itemVersion({ version: 'main-076e179', createdAt: null })).toBe('main-076e179');
+    expect(itemVersion({ version: hash, createdAt: null, reasons: [{ kind: 'ref', detail: 'main' }, { kind: 'ref', detail: 'v1.0' }] }, 'version')).toBe('main, v1.0');
+    expect(itemVersion({ version: hash, createdAt: null, reasons: [] }, 'version')).toBe('Commit');
+    expect(itemVersion({ version: '1.2.3', createdAt: null }, 'version')).toBe('1.2.3');
+    // An image's commit tag too, short or long, sha- before it or not (formats/oci.md Q-OCI-356); a name that holds a hash stays.
+    for (const tag of ['076e179', 'sha-076e179', hash]) expect(itemVersion({ version: tag, createdAt: null }, 'tag')).toBe('Commit tag');
+    expect(itemVersion({ version: 'main-076e179', createdAt: null }, 'tag')).toBe('main-076e179');
+  });
+
+  it("R-UI-283 names an image's commit tag by the words of the image's screens and a model's commit by its own, in English and German", () => {
+    const at = '2031-03-14T09:30:00Z';
+    const named = (unit: CleanupUnit): string => itemVersion({ version: '076e179', createdAt: at }, unit);
+    const lang = $localize as { locale?: string };
+    const before = lang.locale;
+    const read = (): string[] => [named('tag'), named('model-tag'), named('version')];
+    const stamp = (): string => formatTime(at, { part: 'stamp', inSentence: true });
+    expect(named('tag')).toBe(commitTagName(at));
+    expect(read()).toEqual([`Commit tag from ${stamp()}`, `Commit stored ${stamp()}`, `Commit stored ${stamp()}`]);
+    loadTranslations(germanTranslations());
+    lang.locale = 'de';
+    try {
+      expect(named('tag')).toBe(commitTagName(at));
+      expect(read()).toEqual([`Commit-Tag vom ${stamp()}`, `Commit gespeichert ${stamp()}`, `Commit gespeichert ${stamp()}`]);
+    } finally {
+      clearTranslations();
+      lang.locale = before;
+    }
   });
 
   it('R-STOR-042 says under the kept fold how many kept units the report lists with why and how many are only counted', () => {

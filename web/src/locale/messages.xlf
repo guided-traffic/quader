@@ -19817,7 +19817,7 @@
     </unit>
     <unit id="cleanup.unit.revision-of">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:520</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:523</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="version" disp="i.version"/>, revision of <ph id="1" equiv="time" disp="at"/></source>
@@ -19825,7 +19825,7 @@
     </unit>
     <unit id="cleanup.outcome.marked">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:547</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:550</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="units" disp="n"/> scheduled for deletion</source>
@@ -19833,7 +19833,7 @@
     </unit>
     <unit id="cleanup.outcome.unmarked">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:550</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:553</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="units" disp="u"/> no longer scheduled</source>
@@ -19841,7 +19841,7 @@
     </unit>
     <unit id="cleanup.outcome.removed">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:554</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:557</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="units" disp="n"/> deleted</source>
@@ -19849,7 +19849,7 @@
     </unit>
     <unit id="cleanup.outcome.freed">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:555</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:558</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="freed" disp="freed"/> freed</source>
@@ -19857,7 +19857,7 @@
     </unit>
     <unit id="cleanup.outcome.unmatched">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:559</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:562</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="units" disp="u"/> no longer matching</source>
@@ -19865,7 +19865,7 @@
     </unit>
     <unit id="cleanup.outcome.failed">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:563</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:566</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="units" disp="u"/> failed</source>
@@ -19873,7 +19873,7 @@
     </unit>
     <unit id="cleanup.check.range">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:863</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:866</note>
       </notes>
       <segment>
         <source>Enter a whole number from 1 to <ph id="0" equiv="max" disp="top"/>.</source>
@@ -19881,7 +19881,7 @@
     </unit>
     <unit id="cleanup.check.key">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:872</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:875</note>
       </notes>
       <segment>
         <source>Use 3 to 64 letters, digits, hyphens or underscores.</source>
@@ -19889,7 +19889,7 @@
     </unit>
     <unit id="cleanup.check.condition">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:882</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:885</note>
       </notes>
       <segment>
         <source>Tick at least one condition, so that the rule never selects everything.</source>
@@ -19897,7 +19897,7 @@
     </unit>
     <unit id="cleanup.check.schedule">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:901</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:904</note>
       </notes>
       <segment>
         <source>Enter a time of day such as 02:30, or a schedule of five fields.</source>
@@ -19905,8 +19905,8 @@
     </unit>
     <unit id="cleanup.check.date">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:904</note>
         <note category="location">src/app/features/cleanup/cleanup-model.ts:907</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:910</note>
       </notes>
       <segment>
         <source>Choose a date and a time.</source>
@@ -19914,7 +19914,7 @@
     </unit>
     <unit id="cleanup.check.formats">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:914</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:917</note>
       </notes>
       <segment>
         <source>Choose at least one format.</source>
@@ -19922,7 +19922,7 @@
     </unit>
     <unit id="cleanup.check.repositories">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:916</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:919</note>
       </notes>
       <segment>
         <source>Name at least one repository selector, such as @any-local.</source>

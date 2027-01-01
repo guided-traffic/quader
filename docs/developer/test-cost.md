@@ -14645,3 +14645,11 @@ With 25 formats the same: the port is every format's.
 | Web unit | `rubygems-api.spec.ts`: 20 file names by the server's rule, two uploads the server stores under another spelling of the platform | 0.09 s [V] | two gems of 1.5 KB, built in the test | none measurable |
 
 With 25 formats the same: only RubyGems names its files so.
+
+## 964. What the name of an image's commit tag in the cleanup lists adds (SRF-COMMITWORD-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | `cleanup-model.spec.ts`: a commit tag, a model's tag and a version that is a hash, in both languages | 2 ms [V] | literals | none measurable |
+
+With 25 formats the same: an image alone has commit tags, every other format's commit has one name.

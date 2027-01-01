@@ -349,7 +349,7 @@ describe('A cleanup rule\'s page (R-STOR-041, R-STOR-042)', () => {
     expect(text(root)).not.toContain(hash);
   });
 
-  it('R-STOR-041 R-UI-283 a scheduled and a kept commit tag of an image read Commit, the tag behind the button beside it', async () => {
+  it('R-STOR-041 R-UI-283 a scheduled and a kept commit tag of an image read Commit tag, the tag behind the button beside it', async () => {
     const { root, fixture } = await renderScreen(CleanupRulePage, {
       inputs: { project: 'web', key: 'images', rule: 'stale-versions' },
       setup: (g) => {
@@ -361,8 +361,8 @@ describe('A cleanup rule\'s page (R-STOR-041, R-STOR-042)', () => {
       },
     });
     const cells = (at: string) => [...root.querySelectorAll(`${at} tbody tr`)].map((tr) => text(tr.querySelector('td [translate="no"]')!));
-    expect(cells('quader-cleanup-marks')).toEqual(['Commit', '1.1.0']);
-    expect(cells('quader-cleanup-exceptions')).toEqual(['Commit']);
+    expect(cells('quader-cleanup-marks')).toEqual(['Commit tag', '1.1.0']);
+    expect(cells('quader-cleanup-exceptions')).toEqual(['Commit tag']);
     expect(text(root)).not.toMatch(/sha-[0-9a-f]{7}/);
     const buttons = [...root.querySelectorAll<HTMLButtonElement>('quader-hash-details button')];
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Checksums of team/app', 'Checksums of team/app']);

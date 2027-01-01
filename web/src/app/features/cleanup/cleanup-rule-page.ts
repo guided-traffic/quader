@@ -331,7 +331,7 @@ export class CleanupRulePage {
     return i.package || i.path;
   }
   protected itemVersion(i: CleanupRunItem): string {
-    return itemVersion(i);
+    return itemVersion(i, this.unit());
   }
   protected kind(run: CleanupRun): string {
     return runKindText(run);

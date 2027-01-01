@@ -246,7 +246,7 @@ export class CleanupRuns {
 
 /** The units of a list as a person knows them, a commit's hash as a fact for the button beside its name (R-UI-283). */
 function named<T extends { readonly version: string; readonly revisedAt: string | null }>(units: readonly T[], unit: CleanupUnit): readonly (T & { readonly name: string; readonly hashes: readonly HashFact[] })[] {
-  return units.map((u) => ({ ...u, name: itemVersion({ version: u.version, createdAt: null, revisedAt: u.revisedAt }), hashes: itemHashes(u.version, unit) }));
+  return units.map((u) => ({ ...u, name: itemVersion({ version: u.version, createdAt: null, revisedAt: u.revisedAt }, unit), hashes: itemHashes(u.version, unit) }));
 }
 
 /**
@@ -461,7 +461,7 @@ export class CleanupKept {
   ]);
 
   protected version(i: CleanupRunItem): string {
-    return itemVersion(i);
+    return itemVersion(i, this.unit());
   }
   protected reasons(i: CleanupRunItem): string[] {
     return i.reasons.map((r) => keptReasonText(r, this.unit()));

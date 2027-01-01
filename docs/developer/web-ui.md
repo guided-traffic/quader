@@ -3012,7 +3012,7 @@ The cleanup rules of [cleanup.md](cleanup.md) (api-and-ui.md R-UI-282) in [featu
 
 | File | Responsibility |
 |---|---|
-| `cleanup-model.ts` | Pure: the conditions a format offers (`capsOf`), a rule and a run in words, why a run kept a version (`keptReasonText`) and a model's commit by its refs (`itemVersion`), the editor's draft and the input it sends, the draft's own problems |
+| `cleanup-model.ts` | Pure: the conditions a format offers (`capsOf`), a rule and a run in words, why a run kept a version (`keptReasonText`) and the name of a commit, an image's commit tag in the words of the image's screens (`itemVersion`), the editor's draft and the input it sends, the draft's own problems |
 | `repository-cleanup.ts` | The tab **Cleanup** of a repository (`…/cleanup`, a tab of [repository-content](../../web/src/app/features/repositories/content/repository-content.ts)) |
 | `cleanup-rule-page.ts` / `.html` | A rule's page, of a repository and of the instance: preview, run, a run's details with what it kept (`readDetail`, Q-UI-2136), the scheduled versions, runs, a person's exceptions |
 | `cleanup-rule-editor.ts` / `.html` | The editor; a Conan rule's revisions stand in **Advanced settings** (`caps().revisions`, `REVISION_FORMATS`; Q-CONAN-10510); **Preview** asks the engine's preview of an unsaved rule, nothing stored (Q-UI-1703, Q-STOR-554) |

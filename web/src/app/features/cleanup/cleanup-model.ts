@@ -13,7 +13,7 @@ import { withoutDirectionMarks } from '../../shared/direction-marks';
 import { formatTime, isToday, stampSentence } from '../../shared/time-format';
 import { formatSize } from '../packages/format-size';
 import { commitName } from '../../views/packages/commit-name';
-import { commitTagFact, isCommitTag } from '../../shared/commit-tag';
+import { commitTagFact, commitTagName, isCommitTag } from '../../shared/commit-tag';
 import { HashFact, revisionFact } from '../../shared/ui/hash-details';
 
 /*
@@ -505,23 +505,26 @@ export function keptReasonText(r: CleanupKeptReason, unit: CleanupUnit): string 
 }
 
 /**
- * The name of a run's unit as a person knows it (R-UI-283): its version, and a commit's hash (a Hugging Face commit, an image's commit
- * tag, formats/oci.md Q-OCI-356) by the refs that keep it, else by when it was stored; a revision by its version and its time, as the
- * version's page names it. The hash stays in the report.
+ * The name of a run's unit as a person knows it (R-UI-283): its version, and a commit's hash by the refs that keep it, else by when it was
+ * stored: an image's commit tag in the words of the image's screens (formats/oci.md Q-OCI-356, api-and-ui.md Q-UI-2418), any other commit
+ * in a model's; a revision by its version and its time, as the version's page names it. The hash stays in the report.
  */
-export function itemVersion(i: {
-  readonly version: string;
-  readonly createdAt: string | null;
-  readonly revisedAt?: string | null;
-  readonly reasons?: readonly CleanupKeptReason[];
-}): string {
+export function itemVersion(
+  i: {
+    readonly version: string;
+    readonly createdAt: string | null;
+    readonly revisedAt?: string | null;
+    readonly reasons?: readonly CleanupKeptReason[];
+  },
+  unit: CleanupUnit,
+): string {
   if (i.revisedAt) {
     const at = formatTime(i.revisedAt);
     return $localize`:@@cleanup.unit.revision-of:${i.version}:version:, revision of ${at}:time:`;
   }
   if (!isCommitTag(i.version)) return i.version;
   const refs = (i.reasons ?? []).filter((r) => r.kind === 'ref').map((r) => ({ kind: 'branch' as const, name: r.detail }));
-  return commitName(refs, null, i.createdAt);
+  return unit === 'tag' && !refs.length ? commitTagName(i.createdAt) : commitName(refs, null, i.createdAt);
 }
 
 /**

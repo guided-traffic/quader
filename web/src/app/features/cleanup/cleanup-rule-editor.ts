@@ -496,7 +496,7 @@ export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
     return keptText(p.kept, this.unit());
   }
   protected itemVersion(i: CleanupDraftPreview['items'][number]): string {
-    return itemVersion(i);
+    return itemVersion(i, this.unit());
   }
   protected readonly keptHint = $localize`:@@cleanup.kept.hint:The rule matched them, but a protection keeps them: the latest version, a person's exception or what the format protects.`;
   protected size(n: number): string {
