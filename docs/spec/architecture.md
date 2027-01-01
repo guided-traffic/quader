@@ -23507,17 +23507,20 @@ bounds, then take the time of the linter, and the job's bound ends it. Semantic 
 | (c) No bounds of the steps, only the job's | Fewer lines | A hung download holds the job to its end and is not named |
 | (d) The job is started again when its bound ended it | Nothing to size | Hides a job that hangs |
 
-**Choice:** (a), for `lint` and the gating jobs that run only make targets after the same set-up steps: `gosec`, `govulncheck`,
-`cyclomatic-complexity`, `generate`, `workflows` and `release-tooling`. The step `make lint` has 30 minutes, above the linter's own limit of
+**Choice:** (a), for every gating job. The step `make lint` has 30 minutes, above the linter's own limit of
 20 (`LINT_TIMEOUT`), so a hung linter ends with its own message.
 
 **Rationale:** a job's bound is there for what no step's bound catches. Below the sum it ends healthy runs.
 
-The other gating jobs keep a limit of their own until their steps are sized: the image builds, the scans, the web's and the chart's checks,
-the unit tests, the smaller checks beside them, and Semantic Release itself.
+Every gating job is sized this way. A step has three times the slowest time the last 20 green runs showed (read on 2027-01-01), at least 2
+minutes and never less than the worst case of the script it runs; a checkout and an artifact's upload have 10, a login 3. Two have more than
+their times ask for: the first scan of `container-scan` 10, because it alone downloads Trivy's database, and the step that releases 10,
+because a release ended between its tag and its publication has to be finished by hand. The sums of `unit`, `web` and `container-scan` are above
+two hours and stay: `make test` alone is 70 minutes of the first, and one step for the builds or for the scans of the last would save a few
+minutes of a bound and lose the name of the image that hangs.
 
-**Applied:** [release.yml](../../.github/workflows/release.yml); `TestAGatingJobsBoundCoversItsSteps`, whose `ownLimit` names the jobs that
-are left ([workflows_test.go](../../internal/tools/ciworkflows/workflows_test.go));
+**Applied:** [release.yml](../../.github/workflows/release.yml); `TestAGatingJobsBoundCoversItsSteps`
+([workflows_test.go](../../internal/tools/ciworkflows/workflows_test.go));
 [releasing.md](../developer/releasing.md#the-steps-that-download-in-the-gating-jobs).
 
 ### Q-ARCH-64490 · The lander's gate asks for the Terraform CLI before its first check

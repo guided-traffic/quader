@@ -14077,3 +14077,11 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/tools/ciworkflows` | `TestR_HA_047_AReleasesTagIsSetOnce` (ten cases, stubs of `docker` and `git`), `TestR_HA_047_EveryTagOfTheReleaseIsAskedForFirst` | 0.4 s together | answers of bytes | the same in the job `unit` |
 
 With 25 formats the same.
+
+## 913. What the bounds of every gating job's steps add (SRF-JOBBOUNDS-3, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestAGatingJobsBoundCoversItsSteps` reads the steps of twelve more jobs | 0.02 s [V] | the workflow | nothing measurable |
+
+With 25 formats the same: no step of a gating job is a format's own.

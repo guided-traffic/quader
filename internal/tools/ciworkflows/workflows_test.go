@@ -470,13 +470,6 @@ func TestTheGatingJobsBoundTheirDownloads(t *testing.T) {
 	}
 }
 
-// ownLimit are the gating jobs whose bound is still a limit of its own: a step of theirs has no bound, or the job's does not cover
-// them (Q-ARCH-64480). A job leaves the list with the change that bounds its steps; none joins it.
-var ownLimit = []string{
-	"versions", "nuget-vectors", "build-no-node", "unit", "web", "malware-scan", "chart", "image", "sbom-generator", "container-scan",
-	"coverage", "semantic-release",
-}
-
 // A gating job's bound never ends a job whose steps are all inside theirs: every step has a bound, and the job's covers their sum and
 // the five minutes left for what the runner does before the first step and after the last (Q-ARCH-64480).
 func TestAGatingJobsBoundCoversItsSteps(t *testing.T) {
@@ -498,13 +491,9 @@ func TestAGatingJobsBoundCoversItsSteps(t *testing.T) {
 			sum += limit
 		}
 		limit, ok := minutes(j.TimeoutMinutes)
-		covers := ok && len(unbounded) == 0 && limit >= sum+runnersOwn
-		switch listed := slices.Contains(ownLimit, name); {
-		case !covers && !listed:
+		if !ok || len(unbounded) > 0 || limit < sum+runnersOwn {
 			t.Errorf("job %s: timeout-minutes %d, its steps' bounds are %d in all and the runner needs %d; steps without a bound: %q",
 				name, limit, sum, runnersOwn, unbounded)
-		case covers && listed:
-			t.Errorf("job %s covers its steps now: take it out of ownLimit", name)
 		}
 	}
 }

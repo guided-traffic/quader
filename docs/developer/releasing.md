@@ -325,7 +325,7 @@ job downloads a pinned archive from a GitHub release, the download can fail on t
 3. otherwise a download of the release asset with [tools/github-download.sh](../../tools/github-download.sh): with the job's token
    (`GITHUB_TOKEN`, sent to github.com only, [Q-ARCH-356](../spec/architecture.md#q-arch-356--how-do-ci-jobs-download-github-release-assets-while-the-release-host-is-degraded)),
    the bounds of the script: a hard budget of 900 s for the whole download (each curl call is limited to the time left; the step has a
-   16-minute timeout, and the `versions` and `chart` jobs, which are 20 minutes long, give the download 600 s), up to three rounds for a
+   16-minute timeout; the jobs `versions` and `chart` give a download 600 s of it), up to three rounds for a
    signed redirect that expires, and an attempt that stalls under 50 KiB/s for 30 s is aborted;
 4. the archive is used only when its SHA-256 equals `BUILDX_SHA256_LINUX_AMD64` or `_ARM64` of `tools/versions.env`;
 5. the plugin is installed into `${DOCKER_CONFIG:-$HOME/.docker}/cli-plugins`, and the CLI is checked to resolve that file.
@@ -496,7 +496,7 @@ The numbers, measured in the green run before it (Test and Release 44372205911, 
 | `apt-get update` | 60 s | 3 to 35 s, median 8 s; 34 MB of indexes; the 35 s held the stall of 22 s | about 1.7 times the slowest, which itself held a stall |
 | Download of the packages | 90 s | 2 to 14 s for 82 to 102 MB (`build-essential` is 87 packages, with ClamAV 99) | more than six times the slowest; 1 MB/s still finishes |
 | Unpacking | 120 s | the whole install step, update and download included, took 7 to 45 s | several times the longest whole step |
-| Step `timeout-minutes` of a package step in a gating job | 9 | – | above the script's worst case, 2 × 70 + 2 × 100 + 130 = 470 s, so the script's own message comes first; below the 15 minutes of the shortest job that installs packages (`build without Node.js`) |
+| Step `timeout-minutes` of a package step in a gating job | 9 | – | above the script's worst case, 2 × 70 + 2 × 100 + 130 = 470 s, so the script's own message comes first; the job's bound covers it beside every other step's ([below](#the-steps-that-download-in-the-gating-jobs)) |
 
 Not chosen: `Acquire::ForceIPv4`. The hung run's log names no address family, and the outage of F-117 broke IPv6 and IPv4
 alike; forcing IPv4 would take away the family that works when IPv4 is the broken one.
@@ -521,19 +521,20 @@ earlier update in place, and three suites on the silent host took 121 s without 
 
 Every job among the `needs` of Semantic Release, and Semantic Release itself, gives each step that downloads outside its main
 make target a step timeout, so a host that does not answer fails that step in minutes and names it, instead of holding the job
-until its limit: 9 minutes for a package step (above), 5 for `actions/setup-go`, `actions/setup-node`, `azure/setup-helm`,
-`azure/setup-kubectl`, `freshclam` and `npm ci` (the set-up steps of Go and Node.js restore no cache), 10 for the Go modules ([go-modules](../../.github/actions/go-modules/action.yml), whose download is bounded at
+until its limit: 9 minutes for a package step (above), at least 5 for `actions/setup-go`, `actions/setup-node`, `azure/setup-helm`,
+`azure/setup-kubectl`, `freshclam` and `npm ci` (the set-up steps of Go and Node.js restore no cache), at least 10 for the Go modules ([go-modules](../../.github/actions/go-modules/action.yml), whose download is bounded at
 300 s by [go-mod-download.sh](../../.github/scripts/go-mod-download.sh)) and for a Go tool ([go-tool](../../.github/actions/go-tool/action.yml),
 `go install` bounded at 300 s; 8 in the job `workflows`). `TestTheGatingJobsBoundTheirDownloads` holds this, and that a
 package step's bound lies between the script's worst case and the job's limit. The modules are downloaded in that step and nowhere
 else: it comes right after the Go setup, before any step that runs make or go (`TestEveryGoJobRestoresTheCompleteModuleCache`), and a
 make target after it finds every module of `go.sum` in the cache (F-156: before, `make chart-test` downloaded 75 modules inside the
 target, and one stalled for 16 minutes). 
-In `lint`, `gosec`, `govulncheck`, `cyclomatic-complexity`, `generate`, `workflows` and `release-tooling` every step has a bound, the
-checkout and the make target too, and the job's bound covers their sum and five minutes for the runner's own work, so it never ends a job
-whose steps are all inside theirs ([Q-ARCH-64480](../spec/architecture.md#q-arch-64480--a-gating-jobs-bound-covers-the-sum-of-its-steps-bounds)).
-`TestAGatingJobsBoundCoversItsSteps` holds this and lists the other gating jobs, which leave to the job's limit: `actions/checkout`, the
-artifact and cache actions, `npx semantic-release`, and the make targets themselves (the image builds and the scans).
+In every gating job every step has a bound, the checkout and the make target too, and the job's bound covers their sum and five minutes
+for the runner's own work, so it never ends a job whose steps are all inside theirs ([Q-ARCH-64480](../spec/architecture.md#q-arch-64480--a-gating-jobs-bound-covers-the-sum-of-its-steps-bounds)).
+`TestAGatingJobsBoundCoversItsSteps` holds this. A new step gets three times the slowest time a green run showed, at least 2 minutes; a
+checkout and an artifact's upload 10, a login 3. When a healthy step comes near its bound, raise it and the job's with it. The long ones
+are `unit` (129 minutes, 70 of them `make test`; a package that hangs ends at Go's own 20, `UNIT_TIMEOUT`), `web` (142) and `container-scan` (163):
+a sum of many steps, which no healthy run comes near.
 
 Outside the gating jobs the script bounds itself; the Playwright steps of the kind legs, whose `--with-deps` runs apt itself
 on a runner that lacks the browser's libraries, have `timeout-minutes: 25`: the step took 101 s in a green run (`npm ci` included), and over 10 minutes on the night of

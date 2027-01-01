@@ -83,14 +83,16 @@ jobs:
   versions:
     name: versions
     runs-on: self-hosted
-    timeout-minutes: 20
+    timeout-minutes: 101
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Load the tool pins
+        timeout-minutes: 2
         uses: ./.github/actions/load-pins
 
       - name: Install build tools
@@ -116,7 +118,7 @@ jobs:
           .github/scripts/apt-install.sh libatomic1
 
       - name: Set up Node.js
-        timeout-minutes: 5
+        timeout-minutes: 7
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
@@ -151,6 +153,7 @@ jobs:
           download-budget: '600'
 
       - name: Show the tool versions in the log
+        timeout-minutes: 2
         run: |
           set -euo pipefail
           go version
@@ -161,9 +164,11 @@ jobs:
           docker buildx version
 
       - name: make versions-check
+        timeout-minutes: 4
         run: make versions-check
 
       - name: Unit tests of the pin scripts
+        timeout-minutes: 2
         run: make pins-test
 
   lint:
@@ -470,9 +475,10 @@ jobs:
   nuget-vectors:
     name: nuget vectors
     runs-on: self-hosted
-    timeout-minutes: 20
+    timeout-minutes: 31
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -482,20 +488,22 @@ jobs:
         uses: ./.github/actions/build-tools
 
       - name: make nuget-vectors-check
+        timeout-minutes: 7
         run: make nuget-vectors-check
 
   build-no-node:
     name: build without Node.js, and the kit's time bounds
     runs-on: self-hosted
-    timeout-minutes: 15
+    timeout-minutes: 64
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Set up Go
-        timeout-minutes: 5
+        timeout-minutes: 6
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -512,6 +520,7 @@ jobs:
           commands: file
 
       - name: Build with Node.js off PATH and check the binary
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           # The runner image puts Node.js on PATH. Drop every PATH entry that holds a Node.js
@@ -557,6 +566,7 @@ jobs:
       # the Go backend's SIMD kernels of each, and the binary stays static for its distroless base. Its index is never built per push
       # (R-AGENT-016); the release builds it once.
       - name: Build the docs search for both architectures and check that it is static
+        timeout-minutes: 7
         run: |
           set -euo pipefail
           for arch in amd64 arm64; do
@@ -572,14 +582,16 @@ jobs:
       # The conformance kit's time bounds (R-ARCH-028) without the race detector, with the build's flags: it takes the packages the step
       # above compiled. The unit job runs the kit under the race detector, which stretches the bounds (Q-ARCH-1278).
       - name: make test-kit-bounds
+        timeout-minutes: 7
         run: make test-kit-bounds
 
   unit:
     name: unit tests
     runs-on: self-hosted
-    timeout-minutes: 30
+    timeout-minutes: 129
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -600,10 +612,12 @@ jobs:
         uses: ./.github/actions/build-tools
 
       - name: make test
+        timeout-minutes: 70
         run: make test
 
       - name: Upload the go test -json report
         if: always()
+        timeout-minutes: 10
         uses: actions/upload-artifact@v7
         with:
           name: test-unit
@@ -613,6 +627,7 @@ jobs:
 
       - name: Upload the unit coverage profile
         if: always()
+        timeout-minutes: 10
         uses: actions/upload-artifact@v7
         with:
           name: profile-unit
@@ -623,13 +638,14 @@ jobs:
   web:
     name: web (Angular)
     runs-on: self-hosted
-    timeout-minutes: 30
+    timeout-minutes: 142
     env:
       # The small pod's memory limit, which sits on the pod's cgroup, above the runner's container, where Vitest cannot see it: the
       # workers of the web's tests follow it (web/scripts/test-workers.mjs, docs/developer/build-and-test.md#the-web-tests-memory).
       WEB_TEST_MEMORY: 10Gi
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -652,12 +668,12 @@ jobs:
       # registry (Q-ARCH-72460).
       - name: Restore the npm cache of web/package-lock.json
         id: npm_cache
-        timeout-minutes: 5
+        timeout-minutes: 6
         continue-on-error: true
         uses: ./.github/actions/npm-cache
 
       - name: Set up Go
-        timeout-minutes: 5
+        timeout-minutes: 10
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -689,28 +705,34 @@ jobs:
       # The type check of web/e2e holds the renders' answers to the API's schemas (Q-ARCH-1108): a mock that lost a member the API
       # made required fails here, not in a layout leg.
       - name: make web-lint (ESLint, the type check of the end-to-end code and the project rules)
+        timeout-minutes: 7
         run: make web-lint
 
       - name: make web-test
+        timeout-minutes: 18
         run: make web-test
 
       # The translation source and the German file against a fresh extraction (R-UI-047): a stale or missing unit and a moved
       # location note fail here instead of drifting.
       - name: make web-i18n-check (the translation files against a fresh extraction)
+        timeout-minutes: 6
         run: make web-i18n-check
 
       # The web workspace's generated files (the API's TypeScript types, the brand files, the status badges' outlines, the README
       # banner's SVGs) against a fresh generation: the job generate has no Node.js, so make generate-check leaves them out there.
       # About two seconds, no network.
       - name: make web-generate-check (the web's generated files against a fresh generation)
+        timeout-minutes: 2
         run: make web-generate-check
 
       - name: make web-embed (build both applications and embed them into internal/webui and internal/bastion/gui)
+        timeout-minutes: 7
         run: make web-embed
 
       # The notices of the bundled software in the embedded build (R-UI-001, R-BAS-116, Q-UI-144). Only this job holds a built UI;
       # the unit job runs the same tests on the placeholder, where they are skipped, so only this job's report holds them passed.
       - name: make web-embed-test (the embedded notices)
+        timeout-minutes: 3
         run: make web-embed-test
 
       # The npm registry's advisories on the packages of web/package-lock.json, into the job's summary, with a warning for a heavy one
@@ -725,6 +747,7 @@ jobs:
       # and the embedded build's go test -json stream. Uploaded whatever became of the steps before, so a red test still vetoes.
       - name: Upload the test reports
         if: always()
+        timeout-minutes: 10
         uses: actions/upload-artifact@v7
         with:
           name: test-web
@@ -975,14 +998,16 @@ jobs:
   malware-scan:
     name: Malware Scan (source code)
     runs-on: self-hosted
-    timeout-minutes: 30
+    timeout-minutes: 81
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Load the tool pins
+        timeout-minutes: 2
         uses: ./.github/actions/load-pins
 
       - name: Set up Go
@@ -997,6 +1022,7 @@ jobs:
         uses: ./.github/actions/build-tools
 
       - name: Log in to Docker Hub (the ClamAV image)
+        timeout-minutes: 3
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
@@ -1006,12 +1032,13 @@ jobs:
       # once a day: a run restores the newest one and fetches the day's differences, ClamAV's network sees one whole download per
       # cache eviction and no more. Neither the restore nor the save can end the job (Q-ARCH-72460).
       - name: The day of the ClamAV database
+        timeout-minutes: 2
         id: day
         run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
       - name: Restore the ClamAV database
         id: clamav_db
-        timeout-minutes: 5
+        timeout-minutes: 6
         continue-on-error: true
         uses: actions/cache/restore@v6
         env:
@@ -1040,10 +1067,12 @@ jobs:
           key: clamav-db-${{ steps.day.outputs.day }}
 
       - name: make malware-scan
+        timeout-minutes: 17
         run: make malware-scan
 
       - name: Upload the ClamAV report
         if: always()
+        timeout-minutes: 10
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -1055,25 +1084,27 @@ jobs:
   chart:
     name: chart
     runs-on: self-hosted
-    timeout-minutes: 20
+    timeout-minutes: 95
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Load the tool pins
+        timeout-minutes: 2
         uses: ./.github/actions/load-pins
 
       - name: Set up Go
-        timeout-minutes: 5
+        timeout-minutes: 7
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: false
 
       - name: Download the Go modules of go.sum
-        timeout-minutes: 10
+        timeout-minutes: 11
         uses: ./.github/actions/go-modules
 
       - name: Install build tools
@@ -1093,28 +1124,32 @@ jobs:
           version: ${{ env.KUBECTL_VERSION }}
 
       - name: Check the installed versions against the pins
+        timeout-minutes: 2
         run: |
           set -euo pipefail
           test "$(helm version --template '{{.Version}}')" = "$HELM_VERSION"
           grep -q "\"gitVersion\": \"$KUBECTL_VERSION\"" < <(kubectl version --client -o json)
 
       - name: make chart-lint
+        timeout-minutes: 2
         run: make chart-lint
 
       - name: Fetch the pinned promtool
         timeout-minutes: 16
         env:
-          # The chart job is 20 minutes long: the download gets 10 of them, and the named error comes first.
+          # The step has 16 minutes: the download gets 10 of them, and the named error comes first.
           QUADER_DOWNLOAD_BUDGET: "600"
           # Read by tools/github-download.sh: sent to github.com only (Q-ARCH-356).
           GITHUB_TOKEN: ${{ github.token }}
         run: make promtool
 
       - name: make chart-test
+        timeout-minutes: 11
         run: make chart-test
 
       - name: Upload the chart render report
         if: always()
+        timeout-minutes: 10
         uses: actions/upload-artifact@v7
         with:
           name: test-chart
@@ -1127,18 +1162,20 @@ jobs:
   image:
     name: image (host architecture, no push)
     runs-on: self-hosted
-    timeout-minutes: 45
+    timeout-minutes: 109
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Load the tool pins
+        timeout-minutes: 2
         uses: ./.github/actions/load-pins
 
       - name: Set up Go
-        timeout-minutes: 5
+        timeout-minutes: 6
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -1155,12 +1192,14 @@ jobs:
           version: ${{ env.BUILDX_VERSION }}
 
       - name: Set up Docker Buildx
+        timeout-minutes: 2
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
           driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (base image pulls)
+        timeout-minutes: 3
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
@@ -1171,15 +1210,18 @@ jobs:
       # carries the build tag e2etestkeys: the vuln case's database is signed with the tests' keys (docs/developer/e2e.md). Every kind leg
       # shares it; the release image of build.yml is built without the tag.
       - name: make image-e2e
+        timeout-minutes: 27
         run: make image-e2e IMAGE=guidedtraffic/quader:dev VERSION=dev
 
       # The Bastion's image (R-BAS-001), the Containerfile's target bastion: the stages web and source come from the build above, only
       # the binary quader-bastion is compiled. The legs that install a Bastion (e2e-bastion, e2e-oci) load it from the artifact
       # quader-bastion-image (.github/actions/quader-image with bastion: 'true'); no other leg downloads it.
       - name: make image-bastion
+        timeout-minutes: 5
         run: make image-bastion IMAGE_BASTION=guidedtraffic/quader-bastion:dev VERSION=dev
 
       - name: The images run as a non-root user
+        timeout-minutes: 2
         run: |
           set -euo pipefail
           for image in guidedtraffic/quader:dev guidedtraffic/quader-bastion:dev; do
@@ -1189,6 +1231,7 @@ jobs:
           done
 
       - name: Save the images for the kind legs
+        timeout-minutes: 2
         run: |
           set -euo pipefail
           mkdir -p .out
@@ -1220,14 +1263,16 @@ jobs:
   sbom-generator:
     name: SBOM generator (pinned syft, test image)
     runs-on: self-hosted
-    timeout-minutes: 30
+    timeout-minutes: 49
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Load the tool pins
+        timeout-minutes: 2
         uses: ./.github/actions/load-pins
 
       - name: Install make and jq
@@ -1245,18 +1290,21 @@ jobs:
       # The check starts a registry and builds a test image from Docker Hub. Without an account the pulls count against the
       # limit of the runners' shared address, which a neighbour on that address can use up.
       - name: Log in to Docker Hub (the registry and the test image's base)
+        timeout-minutes: 3
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Set up Docker Buildx
+        timeout-minutes: 2
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
           driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: make sbom-generator-check
+        timeout-minutes: 2
         run: make sbom-generator-check
 
   # Trivy on every image a release builds (the product's, the Bastion's, the documentation's and the docs search's program), as
@@ -1266,18 +1314,20 @@ jobs:
   container-scan:
     name: Container Scan (Trivy, built image)
     runs-on: self-hosted
-    timeout-minutes: 45
+    timeout-minutes: 163
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Load the tool pins
+        timeout-minutes: 2
         uses: ./.github/actions/load-pins
 
       - name: Set up Go
-        timeout-minutes: 5
+        timeout-minutes: 7
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -1294,30 +1344,36 @@ jobs:
           version: ${{ env.BUILDX_VERSION }}
 
       - name: Set up Docker Buildx
+        timeout-minutes: 2
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
           driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (base and analyser image pulls)
+        timeout-minutes: 3
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: make image (for the scan)
+        timeout-minutes: 24
         run: make image IMAGE=quader:scan
 
       # The Bastion's own image (R-BAS-001) is scanned as the product's is, before any release (Q-HA-281): the target bastion of the
       # same Containerfile, whose stages web and source come from the build above.
       - name: make image-bastion (for the scan)
+        timeout-minutes: 4
         run: make image-bastion IMAGE_BASTION=quader-bastion:scan
 
       - name: make image-docs (for the scan)
+        timeout-minutes: 3
         run: make image-docs IMAGE_DOCS=quader-docs:scan
 
       # Without the model, 390 MB of data: the released image adds nothing else to this one.
       - name: make image-docs-search-program (for the scan)
+        timeout-minutes: 4
         run: make image-docs-search-program IMAGE_DOCS_SEARCH=quader-docs-search:scan
 
       # The scanner's own analyser: make trivy takes the binary out of TRIVY_IMAGE of tools/versions.env by its index digest (the
@@ -1329,38 +1385,47 @@ jobs:
         run: make trivy
 
       # .trivyignore.yaml: the findings accepted for a time, each with its path in the image and the day it ends.
+      # The first scan of the job downloads Trivy's vulnerability database, the others read it: hence 10 minutes here and 2 to 4 there.
       - name: Run Trivy vulnerability scan
+        timeout-minutes: 10
         run: make scan-image IMAGE=quader:scan IGNORE=.trivyignore.yaml
 
       # The same gate on the other images; each runs after a failed scan too, so that one run names the findings of all.
       - name: Run Trivy vulnerability scan of the Bastion image
         if: always() && steps.trivy_install.outcome == 'success'
+        timeout-minutes: 3
         run: make scan-image IMAGE=quader-bastion:scan IGNORE=.trivyignore.yaml
 
       - name: Run Trivy vulnerability scan of the documentation image
         if: always() && steps.trivy_install.outcome == 'success'
+        timeout-minutes: 2
         run: make scan-image IMAGE=quader-docs:scan IGNORE=.trivyignore.yaml
 
       - name: Run Trivy vulnerability scan of the docs search image
         if: always() && steps.trivy_install.outcome == 'success'
+        timeout-minutes: 3
         run: make scan-image IMAGE=quader-docs-search:scan IGNORE=.trivyignore.yaml
 
       # Runs after a failed scan too (the report is wanted), but not when the Trivy install failed: that failure is the cause, and this
       # step would only repeat it.
       - name: Run Trivy scan (SARIF output)
         if: always() && steps.trivy_install.outcome == 'success'
+        timeout-minutes: 3
         run: make scan-image IMAGE=quader:scan IGNORE=.trivyignore.yaml FORMAT=sarif OUTPUT=trivy-results.sarif EXIT_CODE=0
 
       - name: Run Trivy scan of the Bastion image (SARIF output)
         if: always() && steps.trivy_install.outcome == 'success'
+        timeout-minutes: 3
         run: make scan-image IMAGE=quader-bastion:scan IGNORE=.trivyignore.yaml FORMAT=sarif OUTPUT=trivy-results-bastion.sarif EXIT_CODE=0
 
       - name: Run Trivy scan of the documentation image (SARIF output)
         if: always() && steps.trivy_install.outcome == 'success'
+        timeout-minutes: 3
         run: make scan-image IMAGE=quader-docs:scan IGNORE=.trivyignore.yaml FORMAT=sarif OUTPUT=trivy-results-docs.sarif EXIT_CODE=0
 
       - name: Run Trivy scan of the docs search image (SARIF output)
         if: always() && steps.trivy_install.outcome == 'success'
+        timeout-minutes: 4
         run: make scan-image IMAGE=quader-docs-search:scan IGNORE=.trivyignore.yaml FORMAT=sarif OUTPUT=trivy-results-docs-search.sarif EXIT_CODE=0
 
       # Both analysers the image scanning can run, each on the fixture image against its fixture database (R-VULN-041, R-VULN-057): the
@@ -1369,11 +1434,12 @@ jobs:
       # both.
       - name: Test the image scanning's analysers on the fixture image
         if: always() && steps.trivy_install.outcome == 'success'
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: make test-analysers GRYPE_IMAGE=quader:scan
 
       - name: Upload Trivy scan results
         if: always()
+        timeout-minutes: 10
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -1392,6 +1458,7 @@ jobs:
       # (runner, daemon and containers), as deploy/dev/e2e-evidence.sh reads them; a runner without that layout prints "unknown".
       - name: Peak memory of the job
         if: always()
+        timeout-minutes: 2
         run: |
           docker run --rm --pull never --network none --cgroupns host -v /sys/fs/cgroup:/cg:ro --entrypoint sh "$BUILDKIT_IMAGE" -c 'p=$(sed -n "s|^0::||p" /proc/self/cgroup); d=${p%/*}; pod=${d%/*}; g() { awk "{ if (\$1 == \"max\") print \"no limit\"; else printf \"%.1f GiB\", \$1 / 1073741824 }" "/cg$1/$2" 2>/dev/null || echo unknown; }; echo "memory.peak: the Docker containers of the job $(g "$d" memory.peak), the runner pod $(g "$pod" memory.peak) of its memory.max $(g "$pod" memory.max)"' || true
 
@@ -3533,15 +3600,16 @@ jobs:
   coverage:
     name: coverage generator (links and rules)
     runs-on: self-hosted
-    timeout-minutes: 15
+    timeout-minutes: 36
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Set up Go
-        timeout-minutes: 5
+        timeout-minutes: 7
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -3552,9 +3620,11 @@ jobs:
         uses: ./.github/actions/go-modules
 
       - name: Rules and the committed pages
+        timeout-minutes: 2
         run: go run ./internal/tools/coverage -check
 
       - name: Relative links and anchors
+        timeout-minutes: 2
         run: go run ./internal/tools/coverage -links
 
   # The evidence record (docs/developer/coverage.md#how-ci-feeds-it, Q-ARCH-811): the generator writes implemented.txt and the
@@ -3803,7 +3873,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [versions, lint, gosec, govulncheck, cyclomatic-complexity, generate, nuget-vectors, build-no-node, unit, web, malware-scan, chart, image, sbom-generator, container-scan, workflows, coverage, release-tooling]
     runs-on: self-hosted
-    timeout-minutes: 30
+    timeout-minutes: 68
     permissions:
       contents: read
       actions: read  # the record and the badge of earlier runs (tools/publish-coverage-record.sh); the push uses the App's token
@@ -3812,6 +3882,7 @@ jobs:
       # and is revoked at the end of the job. Not GITHUB_TOKEN: a release created with it would not
       # start "Release Docker & Helm" (build.yml).
       - name: Create GitHub App token
+        timeout-minutes: 2
         id: app-token
         uses: actions/create-github-app-token@v3
         with:
@@ -3822,6 +3893,7 @@ jobs:
           permission-contents: write
 
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -3848,9 +3920,12 @@ jobs:
         run: .github/scripts/fetch.sh "npm ci of the release tools" 90 3 npm ci --ignore-scripts
 
       - name: Verify the integrity of provenance attestations and registry signatures for installed dependencies
+        timeout-minutes: 2
         run: npm audit signatures
 
+      # 10 minutes, far above what it takes (seconds): a release ended between its tag and its publication has a tag and nothing else.
       - name: Release
+        timeout-minutes: 10
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
         run: npx semantic-release

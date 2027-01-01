@@ -429,7 +429,7 @@ func TestE2ELegsOfAPush(t *testing.T) {
 			".github/workflows/release.yml": strings.Replace(workflow, "  # The Debian (APT) acceptance suite", "  # The Debian (APT) suite", 1),
 		}, []string{"deb"}},
 		{"release.yml: a line of the unit job", map[string]string{
-			".github/workflows/release.yml": replaceAfter(t, workflow, "  unit:", "timeout-minutes: 30", "timeout-minutes: 31"),
+			".github/workflows/release.yml": replaceAfter(t, workflow, "  unit:", "timeout-minutes: 129", "timeout-minutes: 130"),
 		}, nil},
 		// Every format's leg calls the template: it is shared code, which runs the reference leg; every format's leg runs it in the
 		// nightly.
