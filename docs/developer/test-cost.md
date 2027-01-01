@@ -15410,3 +15410,14 @@ fact added later needs no row.
 
 No test is added in Go: three tests of `internal/formats/apk` assert more. Web unit: one case of `connection-test.spec.ts`, milliseconds. No
 CI leg gains time. With 25 formats the same: the code and the facts are apk's own.
+
+## 1033. What reading the package list in the test of an RPM remote adds (SRF-RPMSTAGE-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm` | ten lists of the stage and two whose time ends | 0.2 s | 4 KB | none measurable |
+| Web unit | one case of `connection-test.spec.ts` | milliseconds | the fakes' test | none measurable |
+| Integration `rpmremote` | one more stage read from a test that runs already | one request to the stub | 1 KB | none measurable |
+| Renders, `new-rpm-remote-test` | one state more: the list names another server | about 2 s | fakes | 2 s in the renders' leg of a change under `web/` |
+
+With 25 formats the same: the stage is RPM's own, and the tests that run stages in general have one format's.

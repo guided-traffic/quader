@@ -61,7 +61,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `oci` | Docker Hub, Quay, GitHub (ghcr.io), GitLab | `v2/` | yes | yes | – | – | yes | yes | namespace | – |
 | `ollama` | Ollama, Hugging Face GGUF | `v2/` | yes | – | – | – | yes | – | – | – |
 | `pypi` | PyPI | – | – | yes | – | – | yes | – | – | – |
-| `rpm` | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | `repodata/repomd.xml`, or `<folder>/repodata/repomd.xml` | – | yes | yes | – | yes | yes | root | – |
+| `rpm` | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | `repodata/repomd.xml`, or `<folder>/repodata/repomd.xml` | – | yes | yes | packageList | yes | yes | root | – |
 | `rubygems` | rubygems.org | `versions` | – | yes | – | index | yes | yes | – | – |
 | `terraform` | Terraform Registry, OpenTofu Registry | `.well-known/terraform.json` | – | – | – | – | yes | – | – | – |
 | `vsx` | Open VSX | `api/-/search?size=1` | – | yes | – | registry, extension, signingKey | yes | yes | – | – |

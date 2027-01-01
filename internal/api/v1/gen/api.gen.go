@@ -20456,7 +20456,8 @@ type ConnectionTestStage struct {
 	// `vsx_extension_unreadable`, `vsx_rate_limited` or `vsx_upstream_key_untrusted`, Hex's `hex_key_missing`, `hex_key_list_absent`, `hex_key_list_expired`,
 	// `hex_key_list_unverified`, `hex_names_unverified`, `hex_names_not_current`, `hex_names_expired`, `hex_names_unreadable` or
 	// `hex_other_repository`, RubyGems' `rubygems_index_host_unreadable`, Conda's `conda_shard_index_unreadable`,
-	// `conda_host_not_allowed`, `conda_shard_absent` or `conda_classic_index_unreadable`, and `foreign_host_denied` for a file a stage asks on a host that is neither the
+	// `conda_host_not_allowed`, `conda_shard_absent` or `conda_classic_index_unreadable`, RPM's `rpm_package_list_elsewhere` or
+	// `rpm_package_list_unreadable`, and `foreign_host_denied` for a file a stage asks on a host that is neither the
 	// upstream's nor one of the repository's further hosts, which is not asked (Q-ARCH-33800). The formats' hints, of the
 	// upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
 	// `ansible_api_root_expected`, `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`,

@@ -91,9 +91,10 @@ export const EXPIRED_KEYS = ['Example Vendor 2020 <release@vendor.example.com>',
  * The test of an RPM remote of `url` that ends with the stage Signature (formats/rpm.md R-RPM-018): `missing`, the upstream signs and no
  * keys are entered, with the key of repomd.xml.key offered where `offer` (Q-RPM-94, Q-RPM-95), or a key Quader ships with its preset
  * openSUSE where `offer` is `shipped`, asking no key file (Q-RPM-100); `verified`, the key entered verifies the signature; `unsigned`, the
- * upstream signs nothing and no keys are entered; `expired`, the two keys entered have expired (Q-RPM-1873).
+ * upstream signs nothing and no keys are entered; `expired`, the two keys entered have expired (Q-RPM-1873). Where that stage passes, the
+ * stage Package list follows (Q-RPM-99680): `elsewhere`, as `verified`, and the list names another server.
  */
-export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'unsigned' | 'expired', offer: boolean | 'shipped' = true): ConnectionTestResult {
+export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'unsigned' | 'expired' | 'elsewhere', offer: boolean | 'shipped' = true): ConnectionTestResult {
   const repomd = `${url}repodata/repomd.xml`;
   const passed = upstreamTestPassed(repomd, 'none');
   const asc = [
@@ -107,7 +108,7 @@ export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'un
     return { ...passed, passed: false, stages: [...passed.stages, failed] };
   }
   const signature =
-    state === 'verified'
+    state === 'verified' || state === 'elsewhere'
       ? testStage('signature', { facts: [...asc, { name: 'dataFiles', value: '5' }, { name: 'upstreamKeys', value: '1' }, { name: 'signedBy', value: k.userId }] })
       : state === 'unsigned'
         ? testStage('signature', { facts: [...asc, { name: 'dataFiles', value: '5' }, { name: 'upstreamKeys', value: 'none' }] })
@@ -143,7 +144,26 @@ export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'un
                 }
               : null,
           });
-  return { ...passed, passed: state !== 'missing', stages: [...passed.stages, signature] };
+  const list = `${url}repodata/3f2a6c1d9b70-primary.xml.gz`;
+  const listed = [
+    { name: 'request', value: `GET ${list}` },
+    { name: 'status', value: '200 OK' },
+  ];
+  const packageList =
+    state === 'missing'
+      ? []
+      : state === 'elsewhere'
+        ? [
+            testStage('packageList', {
+              state: 'failed',
+              reason: 'rpm_package_list_elsewhere',
+              detail: `${list} sends its clients to "https://packages.vendor.example.com/el10/" for its files, where Quader checks nothing; a remote passes on only metadata whose files lie below its own URL.`,
+              facts: listed,
+              exchange: { method: 'GET', url: list, status: 200, header: [], body: '', bodyCut: false, bodyBinary: true },
+            }),
+          ]
+        : [testStage('packageList', { facts: [...listed, { name: 'size', value: '48213' }] })];
+  return { ...passed, passed: state !== 'missing' && state !== 'elsewhere', stages: [...passed.stages, signature, ...packageList] };
 }
 
 /**

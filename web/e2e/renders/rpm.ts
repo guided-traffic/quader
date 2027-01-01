@@ -508,7 +508,6 @@ const vendorKey = {
   created: '2025-03-14',
 } as const;
 
-/** The test of an RPM remote of url as the server answers it, ending with the stage Signature in one of its three outcomes. */
 /** The openSUSE Project Signing Key as Quader ships it with the preset openSUSE (formats/rpm.md Q-RPM-100); its value is a stand-in. */
 const openSUSEKey = {
   userId: 'openSUSE Project Signing Key <opensuse@opensuse.org>',
@@ -517,22 +516,44 @@ const openSUSEKey = {
   value: '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmQINBGKwfiIBEADe9bKROWax5CI83KUly\n=oSUS\n-----END PGP PUBLIC KEY BLOCK-----\n',
 };
 
-function rpmTest(url: string, state: 'missing' | 'shipped' | 'verified' | 'unsigned' | 'expired' | 'accepted'): TestResult {
+/**
+ * The test of an RPM remote of url as the server answers it: the stage Signature in one of its outcomes, then the stage
+ * Package list, not reached where that failed (Q-RPM-99680); `elsewhere` is a verified signature over a list that names another server.
+ */
+function rpmTest(url: string, state: 'missing' | 'shipped' | 'verified' | 'unsigned' | 'expired' | 'accepted' | 'elsewhere'): TestResult {
   const repomd = `${url}repodata/repomd.xml`;
   const passed = passedTest({ asked: repomd, format: { probePath: 'repodata/repomd.xml', contentType: 'text/xml' } });
   const asc = { request: `GET ${repomd}.asc`, status: state === 'unsigned' ? '404 Not Found' : '200 OK' };
+  const list = `${url}repodata/5d0c8f2e71a94b36c2e8d7f0a1b9436e-primary.xml.gz`;
+  const listed = stage('packageList', 88, { request: `GET ${list}`, status: '200 OK', size: '48213' });
+  const unread = stage('packageList', 0, {}, { state: 'not_reached' });
   if (state === 'unsigned') {
-    return { ...passed, stages: [...passed.stages, stage('signature', 31, { ...asc, dataFiles: '6', upstreamKeys: 'none' })] };
+    return { ...passed, stages: [...passed.stages, stage('signature', 31, { ...asc, dataFiles: '6', upstreamKeys: 'none' }), listed] };
   }
-  if (state === 'verified') {
+  if (state === 'verified' || state === 'elsewhere') {
     const signed = { ...asc, dataFiles: '6', upstreamKeys: '1', signedBy: vendorKey.userId };
-    return { ...passed, stages: [...passed.stages, stage('signature', 34, signed)] };
+    const whole = { ...passed, stages: [...passed.stages, stage('signature', 34, signed), listed] };
+    if (state === 'verified') return whole;
+    return failedTest(
+      whole,
+      'packageList',
+      'rpm_package_list_elsewhere',
+      `${list} sends its clients to "https://dl.vendor.example.net/el10/x86_64/" for its files, where Quader checks nothing; a remote passes ` +
+        'on only metadata whose files lie below its own URL.',
+      {
+        facts: [
+          { name: 'request', value: `GET ${list}` },
+          { name: 'status', value: '200 OK' },
+        ],
+        exchange: { ...exchange(list, 200, { 'Content-Type': 'application/x-gzip', 'Content-Length': '48213' }), bodyBinary: true },
+      },
+    );
   }
   // A key file whose one key has expired: refused by its name, and with Accept signatures of expired keys (Q-RPM-14500) named with its day.
   const old = 'Acme Vendor Release Key 2019 <release@packages.vendor.example.com>';
   if (state === 'accepted') {
     const accepted = { ...asc, dataFiles: '6', upstreamKeys: '1', signedBy: old, signerExpired: '2024-03-14' };
-    return { ...passed, stages: [...passed.stages, stage('signature', 33, accepted)] };
+    return { ...passed, stages: [...passed.stages, stage('signature', 33, accepted), listed] };
   }
   if (state === 'expired') {
     const expired = stage(
@@ -541,7 +562,7 @@ function rpmTest(url: string, state: 'missing' | 'shipped' | 'verified' | 'unsig
       { ...asc, dataFiles: '6', upstreamKeys: '1', expiredKey: old },
       { state: 'failed', reason: 'upstream_keys_expired', detail: `the key "${old}" has expired.` },
     );
-    return { ...passed, passed: false, stages: [...passed.stages, expired] };
+    return { ...passed, passed: false, stages: [...passed.stages, expired, unread] };
   }
   if (state === 'shipped') {
     const shipped = stage(
@@ -574,7 +595,7 @@ function rpmTest(url: string, state: 'missing' | 'shipped' | 'verified' | 'unsig
         },
       },
     );
-    return { ...passed, passed: false, stages: [...passed.stages, shipped] };
+    return { ...passed, passed: false, stages: [...passed.stages, shipped, unread] };
   }
   const missing = stage(
     'signature',
@@ -607,7 +628,7 @@ function rpmTest(url: string, state: 'missing' | 'shipped' | 'verified' | 'unsig
       },
     },
   );
-  return { ...passed, passed: false, stages: [...passed.stages, missing] };
+  return { ...passed, passed: false, stages: [...passed.stages, missing, unread] };
 }
 
 /**
@@ -615,7 +636,8 @@ function rpmTest(url: string, state: 'missing' | 'shipped' | 'verified' | 'unsig
  * so no upstream is asked: an upstream that signs nothing passes with Upstream keys empty; openSUSE Leap without keys fails the stage
  * Signature and offers the key Quader ships for openSUSE (Q-RPM-100); another that signs fails the stage Signature and offers its key with
  * what to compare; Use this key opens Advanced settings with the key in Upstream keys and tests again, which
- * passes; keys that have expired fail the stage with the way for an archive, and Accept signatures of expired keys passes it (Q-RPM-14500).
+ * passes; keys that have expired fail the stage with the way for an archive, and Accept signatures of expired keys passes it (Q-RPM-14500);
+ * a package list that names another server fails the stage after it (Q-RPM-99680).
  * The default preset's keyring stands in the field until the address changes, so the key put in after it stands open. Nothing is
  * created.
  */
@@ -665,6 +687,12 @@ export async function* rpmRemoteTest(page: Page): AsyncGenerator<string> {
     await expect(upstream.locator(`[data-stage="signature"].state-${state === 'accepted' ? 'passed' : 'failed'}`)).toBeVisible();
     yield `keys-${state}`;
   }
+  // The signature is right, and the package list sends clients to another server.
+  await page.unroute('**/upstream-tests');
+  await page.route('**/upstream-tests', (route) => testStream(route, rpmTest(url, 'elsewhere')));
+  await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
+  await expect(upstream.locator('[data-stage="packageList"].state-failed')).toBeVisible();
+  yield 'list-elsewhere';
   await page.unroute('**/upstream-tests');
 }
 

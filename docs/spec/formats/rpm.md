@@ -1062,7 +1062,8 @@ Q-UI-2378), and the settings page's notice of a saved remote whose stored signat
 `TestR_RPM_018_ARemoteWithoutKeysWhoseStoredSignatureAKeyCouldCheckIsNamed`,
 the web's `repository-create.spec.ts` and `repository-detail.spec.ts`, the subtest "R-RPM-018 a remote without keys names the roots …" of
 integration `rpmremote`. Built (2026-12-25, package SRF-TESTEXPIRED-1): the stage names keys that have expired (Q-RPM-1873); unit
-`TestR_RPM_018_TheConnectionTestNamesAnExpiredKey`.
+`TestR_RPM_018_TheConnectionTestNamesAnExpiredKey`. Built (2027-01-01, package SRF-RPMSTAGE-1): the stage Package list
+([Q-RPM-99680](#q-rpm-99680--the-connection-test-reads-the-package-list)); unit `TestR_RPM_018_TheConnectionTestReadsThePackageList`.
 
 The presets (R-REPO-062; Q-RPM-23), each a tree whose `baseurl`s the setup knows (R-RPM-025), with the file its probe reads:
 
@@ -1080,7 +1081,7 @@ a mirror near the asker (`mirror.stadtwerke-soest.de` from Germany), a host no p
 `downloadcontentcdn.opensuse.org` answers every file itself, the same `repomd.xml` included [V-live], so the preset names that host
 (Q-RPM-62).
 
-- **The connection test** (R-UI-288) of an RPM remote ends with the stage Signature (Q-RPM-63): it reads the probe's `repomd.xml` whole
+- **The connection test** (R-UI-288) of an RPM remote checks the signature in the stage Signature (Q-RPM-63): it reads the probe's `repomd.xml` whole
   and `repomd.xml.asc` beside it, and says how many metadata files `repomd.xml` lists (`dataFiles`), the request for the signature and
   its status, how many keys `rpm.upstreamKeys` holds (`upstreamKeys`, `none` without) and the key that verified the pair by its user
   ID (`signedBy`; its fingerprint is a detail, [api-and-ui.md](../api-and-ui.md) R-UI-283). With keys, a signature they do not verify,
@@ -1092,7 +1093,13 @@ a mirror near the asker (`mirror.stadtwerke-soest.de` from Germany), a host no p
   the pair, it is offered beside them as it is without keys
   ([Q-DEB-76170](debian.md#q-deb-76170--the-connection-test-offers-the-keys-quader-ships-that-verify-what-it-has-read)). A
   `repomd.xml` Quader does not read fails it with `rpm_repomd_unreadable`.
-- **Without keys** the stage passes where the upstream signs nothing, or signs only with a signature packet of a version Quader does not
+- **The stage *Package list*** (`packageList`) follows the signature. It reads the `primary` that `repomd.xml` names and fails when it sends
+  clients to another server (`rpm_package_list_elsewhere`, whose message names the address). A list larger than the test reads passes as
+  not checked. So does a `repomd.xml` that names no `primary` Quader reads, such as the SQLite form alone. A list that does not come, or
+  that a remote refuses for another reason, fails it with `rpm_package_list_unreadable`. The test reads at most 64 MiB of the list as it is
+  served and keeps nothing of it; its facts are `size` and, where the list was not checked, `checkedAgainst`
+  ([Q-RPM-99680](#q-rpm-99680--the-connection-test-reads-the-package-list)).
+- **Without keys** the stage Signature passes where the upstream signs nothing, or signs only with a signature packet of a version Quader does not
   read (`signatureVersion`). Where `repomd.xml.asc` holds a signature of a version Quader verifies, 3 as openSUSE's (Q-RPM-89), 4 or 6, it
   fails with `rpm_upstream_keys_missing` (Q-RPM-94). Where a key Quader ships with a preset verifies the pair, that key is offered for
   `rpm.upstreamKeys` with its user ID, fingerprint, creation date and the preset (Q-RPM-100); otherwise the stage asks `repomd.xml.key`
@@ -1109,6 +1116,11 @@ flowchart LR
   http["HTTP: GET &lt;root&gt;/repodata/repomd.xml"] --> fmt["Format: the hint"]
   fmt --> sig["Signature: repomd.xml read,<br/>GET repomd.xml.asc"]
   sig -- "keys, one verifies" --> ok["passed: signedBy"]
+  ok --> list["Package list: GET the primary<br/>that repomd.xml names, scanned"]
+  none --> list
+  list -- "names another server" --> away["rpm_package_list_elsewhere"]
+  list -- "not served, or refused" --> nolist["rpm_package_list_unreadable"]
+  list -- "clean, or larger than the test reads" --> pass["passed: size"]
   sig -- "keys, all expired, not accepted" --> old["upstream_keys_expired:<br/>expiredKey"]
   sig -- "keys, refused" --> bad["rpm_upstream_signature_invalid,<br/>the .asc request and answer"]
   sig -- "no keys, no signature a key checks" --> none["passed: upstreamKeys none"]
@@ -5254,6 +5266,31 @@ recommended and feature updates (RU, FU) name a CVE but for one, which is a secu
 
 **Applied in the spec:** R-RPM-027, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-006.
 
+### Q-RPM-99680 · The connection test reads the package list
+
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the owner objects.
+R-RPM-018.
+
+Context: a remote refuses a `primary` that names another server (Q-RPM-212), which nothing but the list itself shows.
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| Where it shows | **(a) A stage of its own after the signature (chosen)** | The signature's answer stays what it is, and the stage shows the list's own request | One stage more |
+| | (b) Within the stage Signature | No stage more | A verified signature would stand as failed |
+| How much is read | **(a) The `primary` alone, at most 64 MiB as it is served, scanned while it arrives (chosen)** | The list names the packages; the bound is that of CRAN's package file | A larger list is not checked |
+| | (b) Every list | `filelists` and `other` too | Several times the bytes for what one list shows of a repository built with a base address |
+| A list not read to its end | **(a) The stage passes as not checked (chosen)** | A large repository or a slow line is no fault of the upstream | The remote may still refuse it |
+| | (b) The stage fails | Nothing is missed | A repository that works looks broken |
+| A `repomd.xml` without a `primary` Quader reads | **(a) The stage passes as not checked (chosen)** | The remote passes such files on as named (H-5022) | – |
+| | (b) The stage fails | – | The remote serves the repository |
+
+**Choice:** (a) in each. A list still arriving when the time of its request ends is told as not checked; one of
+which nothing came fails as any request. A list in a compression Quader does not read fails, as the remote refuses it (Q-RPM-215).
+
+**Applied in the spec:** R-RPM-018, H-4986. Code: [probe_package_list.go](../../../internal/formats/rpm/probe_package_list.go). Tests:
+`TestR_RPM_018_TheConnectionTestReadsThePackageList`, `TestR_RPM_018_AListStillArrivingAsItsTimeEndsPasses`, integration `rpmremote`, a case
+R-RPM-018 of `connection-test.spec.ts`.
+
 ## What this does not cover
 
 ### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
@@ -5332,7 +5369,7 @@ Component: the remote (R-RPM-016, [Q-RPM-212](#q-rpm-212--a-repository-whose-met
 Subject: an upstream built with `createrepo_c --baseurl`, or whose `repomd.xml` or packages name an address of their own, also where that
 address is the upstream's own. Every file that does is `502`, its packages are not listed, and a virtual over it keeps the root's previous
 generation. The shadowing check (R-RPM-018) goes by the names of the root's last parse, and stays unknown for a root that never had one:
-a first upload beside such a root is `503 shadow_check_unavailable` without `manage`. The connection test reads `repomd.xml` alone, so it passes where only `primary` names the address. Live since SRF-RPMBASE-1.
+a first upload beside such a root is `503 shadow_check_unavailable` without `manage`. The connection test shows it, except for a list larger than it reads. Live since SRF-RPMBASE-1.
 What makes it real: a vendor's repository built that way; none of the presets' is. What would end it: the packages at a base below the
 remote's URL read as paths of the remote, or a rebuild of the metadata (option (b) of Q-RPM-212).
 

@@ -47,8 +47,14 @@ func (s stage) fact(name string) string {
 	return ""
 }
 
-// signatureOf reads the stage Signature of a connection test's stream, whose event done carries the whole result (R-UI-288).
+// signatureOf reads the stage Signature of a connection test's stream.
 func signatureOf(t *testing.T, a testenv.Answer) stage {
+	t.Helper()
+	return stageOf(t, a, "signature")
+}
+
+// stageOf reads the stage name of a connection test's stream, whose event done carries the whole result (R-UI-288).
+func stageOf(t *testing.T, a testenv.Answer, name string) stage {
 	t.Helper()
 	_, done, ok := strings.Cut(string(a.Body), "event: done\ndata: ")
 	var res struct{ Stages []stage }
@@ -56,11 +62,11 @@ func signatureOf(t *testing.T, a testenv.Answer) stage {
 		t.Fatalf("the connection test: %d %s", a.Status, a.Body)
 	}
 	for _, s := range res.Stages {
-		if s.Name == "signature" {
+		if s.Name == name {
 			return s
 		}
 	}
-	t.Fatalf("no stage signature: %s", a.Body)
+	t.Fatalf("no stage %s: %s", name, a.Body)
 	return stage{}
 }
 
@@ -68,7 +74,7 @@ func signatureOf(t *testing.T, a testenv.Answer) stage {
 // repomd.xml.asc and verifies them with the key a, names that key, and refuses the key b with the signature's request as the stage's
 // last request (Q-ARCH-1339); without keys it fails with rpm_upstream_keys_missing and offers the key a of repomd.xml.key for
 // rpm.upstreamKeys (Q-RPM-94, Q-RPM-95). A form whose only key has expired is tested, not refused: the stage names the key (Q-RPM-1873).
-// The test of a tree's top asks repomd.xml in the folder its path names, and refuses a path that names another file (Q-RPM-27630).
+// The test of a tree's top asks repomd.xml, and the package list it names (Q-RPM-99680), in the folder its path names, and refuses a path that names another file (Q-RPM-27630).
 // Six tests, one refused before a request, each two or three requests to the stub of about 3 KB together.
 func connectionTest(e *env) {
 	t := e.t
@@ -115,8 +121,13 @@ func connectionTest(e *env) {
 			"settings": map[string]any{"upstreamKeys": e.stub.KeyArmored("a")},
 		})
 	}
-	if s := signatureOf(t, top(repoMD)); s.State != "passed" || s.fact("request") != "GET "+e.srv.URL+"/"+repoMD+".asc" {
+	below := top(repoMD)
+	if s := signatureOf(t, below); s.State != "passed" || s.fact("request") != "GET "+e.srv.URL+"/"+repoMD+".asc" {
 		t.Errorf("a folder below the tree's top: %+v", s)
+	}
+	if s := stageOf(t, below, "packageList"); s.State != "passed" || s.fact("size") == "" || s.fact("checkedAgainst") != "" ||
+		!strings.HasPrefix(s.fact("request"), "GET "+e.srv.URL+"/"+rpmstub.Root+"/repodata/") {
+		t.Errorf("the package list of a folder below the tree's top: %+v", s)
 	}
 	if a := top(rpmstub.Root); a.Status != http.StatusUnprocessableEntity || !strings.Contains(string(a.Body), `"pointer":"/path"`) {
 		t.Errorf("a path without repodata/repomd.xml: %d %s, want 422 at /path", a.Status, a.Body)

@@ -5,7 +5,7 @@ import { EXPIRED_KEYS, rpmUpstreamTest } from '../../api/testing/fakes-upstream-
 import { germanTranslations } from '../../testing/german';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { ConnectionTest } from './connection-test';
-import { connectionTestReport, factValue, reasonText, stageFacts, stageReason } from './connection-test-words';
+import { connectionTestReport, factValue, reasonText, stageFacts, stageReason, stageTitle } from './connection-test-words';
 
 const AT = new Date('2026-12-17T10:42:07Z');
 
@@ -221,6 +221,19 @@ describe('A connection test in stages (R-UI-288)', () => {
     );
     const passed = testStage('signature', { facts: [{ name: 'leftOut', value: '1' }, { name: 'firstLeftOut', value: 'entry 2: no version' }] });
     expect(stageFacts(passed, 'en-US').map((f) => [f.label, f.text])).toEqual([['Entries left out', '1'], ['First one left out because', 'entry 2: no version']]);
+  });
+
+  it('R-UI-288 R-RPM-018 the stage Package list says that a list names another server, and why one was not checked', () => {
+    const failed = rpmUpstreamTest('https://rpm.example.com/el10/', 'elsewhere').stages.at(-1)!;
+    expect(stageTitle(failed.name)).toBe('Package list');
+    expect(stageReason(failed)).toBe(
+      "The package list sends clients to another server for the packages, so Quader does not serve this repository. The server's note names the address.",
+    );
+    const passed = testStage('packageList', { facts: ['not_checked', 'no_list_read'].map((value) => ({ name: 'checkedAgainst', value })) });
+    expect(stageFacts(passed, 'en-US').map((f) => f.text)).toEqual([
+      'Not checked: larger than the test reads',
+      'Not checked: the repository names no package list in a form Quader reads',
+    ]);
   });
 
   it('R-UI-288 the German build says "None" in the gender of its label, in the view and in the report', () => {

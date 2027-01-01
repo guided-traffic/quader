@@ -32,6 +32,7 @@ const STAGES: Readonly<Record<string, string>> = {
   signingKey: $localize`:@@conntest.stage.signing-key:Signing key`,
   names: $localize`:@@conntest.stage.names:Package list`,
   directories: $localize`:@@conntest.stage.directories:Directories`,
+  packageList: $localize`:@@conntest.stage.names:Package list`,
 };
 
 const STATES: Readonly<Record<ConnectionTestStage['state'], string>> = {
@@ -135,6 +136,8 @@ const REASONS: Readonly<Record<string, string>> = {
   rpm_root_expected: $localize`:@@upstream.test.hint.rpm-root-expected:The address answered with a web page. An RPM remote's URL is the top of a distribution's tree, such as https://dl.rockylinux.org/pub/rocky/, or a root, the folder that holds repodata/.`,
   rpm_root_absent: $localize`:@@upstream.test.hint.rpm-root-absent:The address holds no repodata/repomd.xml, so it is no folder dnf reads itself. The top of a distribution's tree is tested at one of its folders.`,
   rpm_upstream_signature_invalid: $localize`:@@upstream.test.rpm-signature-invalid:No key of the upstream keys verifies the repository's repomd.xml; the server's note says why.`,
+  rpm_package_list_elsewhere: $localize`:@@upstream.test.rpm-package-list-elsewhere:The package list sends clients to another server for the packages, so Quader does not serve this repository. The server's note names the address.`,
+  rpm_package_list_unreadable: $localize`:@@upstream.test.rpm-package-list-unreadable:The package list that repomd.xml names does not come, or Quader does not read it; the server's note says why.`,
   rpm_repomd_unreadable: $localize`:@@upstream.test.rpm-repomd-unreadable:The address answered, but not with a repomd.xml dnf reads.`,
   cran_web_page: $localize`:@@upstream.test.hint.cran-web-page:The address answered with a web page, not as an R package repository. Use the address R takes in repos, the one with src/contrib below it, such as https://cloud.r-project.org/.`,
   cran_no_index: $localize`:@@upstream.test.hint.cran-no-index:The address has no src/contrib/PACKAGES.gz or PACKAGES. Use the repository's root, the address R takes in repos, not a directory below it.`,
@@ -303,6 +306,7 @@ const VALUES: Readonly<Record<string, string>> = {
   basic: $localize`:@@conntest.value.basic:User name and password`,
   bearer: $localize`:@@conntest.value.bearer:Token`,
   not_checked: $localize`:@@conntest.value.not-checked:Not checked: larger than the test reads`,
+  no_list_read: $localize`:@@conntest.value.no-list-read:Not checked: the repository names no package list in a form Quader reads`,
   hexpm_root_keys: $localize`:@@conntest.value.hexpm-root-keys:hex.pm's root keys`,
   upstream_root_keys: $localize`:@@conntest.value.upstream-root-keys:The upstream root keys entered`,
   upstream_public_key: $localize`:@@conntest.value.upstream-public-key:The upstream public key entered`,

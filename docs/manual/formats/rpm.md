@@ -51,8 +51,8 @@ how many days it is announced.
 ## Create a repository
 
 **New RPM repository** asks class and key. A remote offers
-**Rocky Linux**, **AlmaLinux**, **CentOS Stream**, **Fedora**, **EPEL** and **openSUSE**; **Test connection** reads a
-folder's `repomd.xml` and checks its signature. A virtual asks its **Members**, **Deployment target** and, with a remote member,
+**Rocky Linux**, **AlmaLinux**, **CentOS Stream**, **Fedora**, **EPEL** and **openSUSE**; **Test connection** checks a
+folder's `repomd.xml`, signature and package list. A virtual asks its **Members**, **Deployment target** and, with a remote member,
 **Paths of remote members**, filled from it.
 
 The stage **Signature** of **Test connection**, for any other remote:
@@ -67,10 +67,9 @@ The top of a mirror's tree fails: enter a folder like `10/BaseOS/x86_64/os`, the
 
 A remote's **Indexes** list its folders with **Revision** and **Last change**. RPM metadata never expire: an old revision may mean a stale
 mirror. **Update refused** says why; clients keep the stored state. Compare a vendor's new key by fingerprint, then add it to the
-**Upstream keys** before the end shown there. **Older than before**: a stale mirror, or a withdrawn release.
+**Upstream keys** before the end shown there. **Older than before**: a stale mirror or withdrawn release.
 
-A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`) or are not
-what their name says.
+A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`; the stage **Package list** fails) or are misnamed.
 
 A package whose metadata Quader cannot read is left out; the log says why. Yum of Enterprise Linux 7 and older is unsupported.
 
