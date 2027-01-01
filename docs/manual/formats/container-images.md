@@ -79,24 +79,24 @@ The Docker CLI cannot delete; `skopeo delete`, `crane delete` or `curl -X DELETE
 | `DELETE …/manifests/sha256:<hex>` | the manifest, its tags, referrers and signature tags, and an index's platform manifests nothing else names |
 | `DELETE …/blobs/sha256:<hex>` | a layer no manifest references |
 
-A manifest an index lists, or a referenced layer, answers `409 DENIED`. A layer nothing references is swept after [`oci.unreferenced_blob_grace`](../reference/configuration.md#oci). An untagged image stays pullable by digest for 90 days after the later of losing its last tag and its last pull by digest, then goes with what only it uses. [`oci.untagged_manifest_retention`](../reference/configuration.md#oci) sets the days; a repository's **Keep untagged images (days)** overrides it, at once, even mid-sweep. Before the first sweep of many old untagged images, read the result of the task `oci-sweep` with `{"dryRun": true}`.
+A manifest an index lists, or a referenced layer, answers `409 DENIED`. An unreferenced layer is swept after [`oci.unreferenced_blob_grace`](../reference/configuration.md#oci). An untagged image stays pullable by digest for 90 days after the later of losing its last tag and its last pull, then goes with what only it uses. [`oci.untagged_manifest_retention`](../reference/configuration.md#oci) sets the days; a repository's **Keep untagged images (days)** overrides it at once. Before the first sweep of many old images, read the result of the task `oci-sweep` with `{"dryRun": true}`.
 
 ## Settings
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-Choose a key that reads well in an image reference (`docker-local`, `docker-hub`). Registry clients sign in with HTTP Basic, so [`auth.clients.basic.enabled`](../reference/configuration.md#auth) stays on. A local or virtual OCI repository has no settings of its format. A remote offers **Docker Hub** (the default), **Quay**, **GitHub (ghcr.io)** and **GitLab**, with a metadata period and a remembered "not found" of 300 seconds each and a **Largest file in bytes** of `161061273600` (150 GiB), room for a model's layer.
+Choose a key that reads well in image references (`docker-local`, `docker-hub`). Registry clients sign in with HTTP Basic, so [`auth.clients.basic.enabled`](../reference/configuration.md#auth) stays on. Only a remote has format settings. It offers **Docker Hub** (default), **Quay**, **GitHub (ghcr.io)** and **GitLab**, with a metadata period and a remembered "not found" of 300 seconds each and a **Largest file in bytes** of `161061273600` (150 GiB), for a model's layer.
 
 - **Docker Hub** gets `auth.docker.io` as a further host that receives the credential. It limits pulls per address, shared by all clients: beyond a few an hour, or for a mirror, add an account and access token. Without one, [callers not signed in are limited](../administer/download-limits.md#the-built-in-profiles). A stale tag costs a `HEAD`, no pull.
-- **Another registry** whose token service lives on another host: **Test connection** names that host and offers **Allow**; without it pulls fail with `foreign_host_denied`.
-- **Platforms** (default `linux/amd64`, `linux/arm64`, empty: all): what the remote downloads ahead of a multi-platform tag, and what a mirror copies. Each platform manifest is a pull at Docker Hub; untick **Start the download when a version is asked for** when the allowance is tight; [pulls awaiting a scan](../administer/remote-downloads.md#downloads-a-client-only-asked-about) download anyway.
+- **Another registry** with its token service elsewhere: **Test connection** names that host and offers **Allow**; else pulls fail with `foreign_host_denied`.
+- **Platforms** (default `linux/amd64`, `linux/arm64`, empty: all): what the remote downloads ahead of a multi-platform tag, and a mirror copies. Each platform manifest is a pull at Docker Hub; untick **Start the download when a version is asked for** when the allowance is tight; [pulls awaiting a scan](../administer/remote-downloads.md#downloads-a-client-only-asked-about) download anyway.
 - **Tags to mirror** (`latest`) and **Tags never mirrored**, read in the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)). Docker Hub and ghcr.io offer no catalog, so a mirror reads the exact names of **Mirror only these packages**. A mirror of Docker Hub needs patterns that start with a literal part, or a storage limit.
 
 Every manifest and layer is stored only when its digest matches, else `502`.
 
 ## Models
 
-An OCI repository also stores models: Docker Model Runner's, ModelPack (`modctl`, `docker model package --format cncf`), KitOps ModelKits and ORAS artifacts. A model gets no image scan and grades **N/A · Not an image**; its files are checked for malware. An image that only calls itself a model is scanned.
+An OCI repository also stores models: Docker Model Runner's, ModelPack (`modctl`, `docker model package --format cncf`), KitOps ModelKits and ORAS artifacts. A model, or an OCI artifact with the empty config (`{}`), gets no image scan and grades **N/A · Not an image**; its files are checked for malware. An image that only calls itself a model is scanned, as is a manifest of Docker's type with an image's config or layer type.
 
 With ORAS under a model's `--config`, name each file's layer type (`model.gguf:application/vnd.cncf.model.weight.v1.raw`): ORAS's default makes it an image whose scan fails.
 
@@ -120,7 +120,7 @@ A person whose access excludes the blobs (`**/_blobs/**`) sees the kind and the 
 | KitOps (`kit`) | `kit login <host> --password-stdin` | `kit pull …` and `kit unpack … -d ./model`; `kit pack . -t …` then `kit push …` | ModelKits |
 | ORAS | `oras login <host> --password-stdin` | `oras pull …`; `oras push … ./model.gguf` | any other artifact: ORAS files, signatures, SBOMs, attestations |
 
-Model Runner reads `~/.docker/config.json` whatever `DOCKER_CONFIG` says. Every Model Runner speaks plain HTTP to a registry named `localhost` or `*.local`: serve Quader under another host name. Its mirror of Docker Hub's `ai/` models is a host bound to a Docker Hub remote ([below](#a-docker-engine-mirror-on-a-bound-host)): `export MODEL_RUNNER_REGISTRY_MIRRORS=https://mirror.example.com`.
+Model Runner reads `~/.docker/config.json` whatever `DOCKER_CONFIG` says. It speaks plain HTTP to a registry named `localhost` or `*.local`: serve Quader under another name. Its mirror of Docker Hub's `ai/` models is a host bound to a Docker Hub remote ([below](#a-docker-engine-mirror-on-a-bound-host)): `export MODEL_RUNNER_REGISTRY_MIRRORS=https://mirror.example.com`.
 
 ## Build caches, WebAssembly
 

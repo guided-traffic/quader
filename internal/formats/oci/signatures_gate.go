@@ -125,37 +125,38 @@ func attachmentIndex(m *manifest.Manifest) bool {
 // application/vnd.docker. or of those three (its distribution/registry.go); containerd unpacks the root filesystem's types
 // (rootfsLayerType). What is left out holds neither (a Helm chart, a Flux artifact, a signature): nothing a runtime runs.
 //
-// Two configs leave a manifest out whatever begins like a runtime's in its layers, each by its bytes and never by its media type
-// (vulnerability-scanning.md R-VULN-059, Q-OCI-5740): the empty config, which is one blob and known by its digest (an ORAS artifact, whose
-// file layer is application/vnd.oci.image.layer.v1.tar), and BuildKit's cache config once it was read and names no root filesystem
-// (formats/oci.md R-OCI-053: the layers are a build's, read by `--cache-from`). config says what is known of the latter; while it is not
-// read, the manifest is an image. Other bytes under either type are a config nobody knows. A model's config (R-OCI-047), whose layers may
+// A config leaves a manifest out in an OCI image manifest alone: under Docker's manifest type a config's type says nothing of what the
+// manifest is, so its config's type, else its layers decide there. Two configs leave one out whatever begins like a runtime's in its
+// layers, each by its bytes (vulnerability-scanning.md R-VULN-059, Q-OCI-5740): the empty config, which is one blob and known by its digest,
+// under any type but an image's (an ORAS artifact, whose file layer is application/vnd.oci.image.layer.v1.tar), and BuildKit's cache config
+// once it was read and names no root filesystem (formats/oci.md R-OCI-053: the layers are a build's, read by `--cache-from`). config says
+// what is known of the latter; while it is not read, the manifest is an image. A model's config (R-OCI-047), whose layers may
 // be application/vnd.docker.ai.*, leaves a manifest out only while no layer is a root filesystem's (rootfsLayerType), and an artifactType
 // never does: it is the pusher's word, and no runtime reads it (Q-OCI-364). A modelcar carries an image config and is an image.
 func IsImage(m *manifest.Manifest, config manifest.CacheConfig) bool {
 	if m == nil || m.Type != manifest.TypeImage || IsAttachment(m) {
 		return false
 	}
-	unpacked := runtimeLayerType
+	unpacked, oci := runtimeLayerType, m.MediaType == manifest.MediaTypeImageManifest
 	if m.Config != nil {
 		switch {
-		case m.Config.Digest == emptyConfigDigest && baseType(m.Config.MediaType) == mediaTypeEmpty:
-			return false
-		case config == manifest.CacheConfigCache && manifest.BuildCache(m):
-			return false
 		case runtimeConfigType(m.Config.MediaType):
 			return true
-		case manifest.ModelConfigPackaging(m.Config.MediaType) != "":
+		case oci && m.Config.Digest == emptyConfigDigest:
+			return false
+		case oci && config == manifest.CacheConfigCache && manifest.BuildCache(m):
+			return false
+		case oci && manifest.ModelConfigPackaging(m.Config.MediaType) != "":
 			unpacked = rootfsLayerType
 		}
 	}
 	return slices.ContainsFunc(m.Layers, func(l manifest.Descriptor) bool { return unpacked(l.MediaType) })
 }
 
-// waitsForCacheConfig reports whether only the bytes of its cache config decide that a manifest is no image: it names BuildKit's cache
-// config and has a layer a runtime unpacks (Q-OCI-5740).
+// waitsForCacheConfig reports whether only the bytes of its cache config decide that a manifest is no image (Q-OCI-5740): it is one while
+// they are not read and would be none once they are a cache's.
 func waitsForCacheConfig(m *manifest.Manifest) bool {
-	return manifest.BuildCache(m) && IsImage(m, manifest.CacheConfigUnread)
+	return IsImage(m, manifest.CacheConfigUnread) && !IsImage(m, manifest.CacheConfigCache)
 }
 
 // runtimeLegacyTypes are the types Docker Engine takes for an image's config or layer from registries that served no better one.

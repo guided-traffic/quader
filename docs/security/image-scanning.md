@@ -223,9 +223,10 @@ the commit (`oci_manifests.image`, [R-VULN-033](../spec/vulnerability-scanning.m
 | Manifest | Scanned |
 |---|---|
 | config of an image type, or a layer a runtime unpacks (`application/vnd.oci.image.*`, `application/vnd.docker.*`, `application/vnd.erofs.layer.*`, Docker Engine's legacy types; [Q-OCI-367](../spec/formats/oci.md#q-oci-367--every-layer-type-a-runtime-unpacks-makes-an-image-erofs-and-encrypted-layers-included)) | yes, whatever `subject` or `artifactType` it carries, a model's included |
-| a model's config, no layer of a root filesystem's type (`application/vnd.oci.image.layer.*`, `application/vnd.docker.image.rootfs.*`, `application/vnd.erofs.layer.*`) | no: a model ([R-VULN-059](../spec/vulnerability-scanning.md#r-vuln-059--a-model-and-an-artifact-of-the-empty-config-are-no-image)); with such a layer yes |
-| the empty config, the blob `{}` (an ORAS artifact), or BuildKit's cache config whose bytes name no root filesystem | no: such a config is no image's ([Q-OCI-5740](../spec/formats/oci.md#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type)) |
-| other bytes under either of these two types, over a layer a runtime unpacks | yes: a holder of `deploy` or a remote's upstream writes the type, so it exempts nothing |
+| in an OCI manifest: a model's config, no layer of a root filesystem's type (`application/vnd.oci.image.layer.*`, `application/vnd.docker.image.rootfs.*`, `application/vnd.erofs.layer.*`) | no: a model ([R-VULN-059](../spec/vulnerability-scanning.md#r-vuln-059--a-model-and-an-artifact-of-the-empty-config-are-no-image)); with such a layer yes |
+| in an OCI manifest: the blob `{}` under any type but an image's (an ORAS artifact), or BuildKit's cache config whose bytes name no root filesystem | no: such a config is no image's ([Q-OCI-5740](../spec/formats/oci.md#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type)) |
+| a Docker manifest (`application/vnd.docker.distribution.manifest.v2+json`) | by its config's type and its layers alone: no config takes it out |
+| other bytes than `{}` under the empty or the cache config's type, over a layer a runtime unpacks | yes: a holder of `deploy` or a remote's upstream writes the type, so it exempts nothing |
 | a cache config a remote has not stored yet | held as an image until the job `oci-describe` read it once |
 | every layer a signature, attestation or SBOM type ([R-SIG-063](../spec/signatures.md#r-sig-063--what-the-gate-judges-the-format-names-it)) | no: no runtime unpacks such a layer |
 | config and layers of other types (a Helm chart, a Flux artifact) | no: no runtime runs it |
@@ -528,7 +529,7 @@ Subject: images pulled by the nodes below. Of this list only the comparison in t
 | A node that converts a tar layer into a file system of its own | the same stream, compared with the diff ID, by a second tar reader | Live on such nodes | An archive the two readers take differently; where they differ was not surveyed |
 | A runtime whose operator configured other layer processors or layer types | whatever these make of the layer | Dormant: no default names one | The operator's configuration |
 | A runtime that compares no diff ID | what it unpacks itself, held to nothing | Dormant: every runtime run on 2026-12-25 compares the diff IDs; an image whose configuration names none ends the scan with `manifest_invalid`, so it never reads as clean | An older version or another runtime |
-| A runtime that unpacks a manifest under the empty or the cache config although that config names no root filesystem | the layers, by their media types alone | Dormant: every runtime run on 2026-12-25 refuses it (run with the empty config, derived for a cache's) | An older version or another runtime |
+| A runtime that unpacks an OCI manifest under the empty or the cache config although that config names no root filesystem | the layers, by their media types alone | Dormant: the runtimes refuse both configs | An older version or another runtime |
 
 ### H-4853 · What the analyser does not find in the files it read
 

@@ -14165,3 +14165,14 @@ Measured on the development machine (`darwin/arm64`) beside other builds [V].
 | Unit, `internal/observability` | Two more cases of `TestRedaction` | under 0.1 s | bytes | none measurable |
 
 With 25 formats the same: an event knows no format.
+
+## 922. What the rule for the config of an OCI manifest adds (SRF-OLDARTIFACTCONFIG-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/oci` | `TestR_VULN_059_OnlyAnOCIManifestIsLeftOutByItsConfig`, 17 manifests | under 0.01 s | a recorded manifest of 521 bytes, the others a few hundred | none measurable |
+| Integration, area `oci` | an artifact of the older layout in `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage` | under 0.2 s | one push of 112 bytes | none measurable |
+
+With 25 formats the same: only OCI has an image scan.

@@ -1,7 +1,9 @@
 package oci
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -83,6 +85,69 @@ func TestR_VULN_059_AConfigLeavesAManifestOutByItsBytes(t *testing.T) {
 		{"another type, whatever was read of a cache", signatureManifest("", descOf("application/vnd.example.config+json", configuration), nil, nil, layer), manifest.CacheConfigCache, true},
 	} {
 		m := parsed(t, tc.body, ctImage)
+		in := manifestInput(1, "app", m, nil, tc.cache)
+		if in.Image != tc.image || in.CacheConfigUnread != nil {
+			t.Errorf("%s: an image %v, waits for %x; want %v and no wait", tc.name, in.Image, in.CacheConfigUnread, tc.image)
+		}
+		if kind := artifactKind(m.MediaType, in.ArtifactType, m.Config.MediaType, in.Image); (kind == "image") != tc.image {
+			t.Errorf("%s: kind %q", tc.name, kind)
+		}
+	}
+}
+
+// TestR_VULN_059_OnlyAnOCIManifestIsLeftOutByItsConfig: in an OCI image manifest the blob {} under any config type but an image's leaves the
+// manifest out of the scanning, an artifact of the older layout among them, also where the document names no media type; under Docker's
+// manifest type no config does, since its type says nothing there of what the manifest is, and nothing waits for a cache config to be read.
+// Unit, milliseconds, a recorded manifest of 521 bytes and manifests of a few hundred.
+func TestR_VULN_059_OnlyAnOCIManifestIsLeftOutByItsConfig(t *testing.T) {
+	const unknown, fileLayer = "application/vnd.unknown.config.v1+json", "application/vnd.oci.image.layer.v1.tar"
+	older, err := os.ReadFile(filepath.Join("manifest", "testdata", "oras", "older-layout.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := func(manifestType string, config sigDesc, layerType string) []byte {
+		b, err := json.Marshal(map[string]any{
+			"schemaVersion": 2, "mediaType": manifestType, "config": config, "layers": []sigDesc{descOf(layerType, seedLayer)},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	empty, other := []byte(emptyConfigJSON), []byte(`{"example":1}`)
+	docker := manifest.MediaTypeDockerManifest
+	type row struct {
+		name, contentType string
+		body              []byte
+		cache             manifest.CacheConfig
+		image             bool
+	}
+	rows := []row{
+		{"an artifact of the older layout", ctImage, older, manifest.CacheConfigUnread, false},
+		{"the empty object under an artifact's type", ctImage, named(ctImage, descOf("application/vnd.example.report", empty), fileLayer), manifest.CacheConfigUnread, false},
+		{"the empty object under the cache config's type", ctImage, named(ctImage, descOf(manifest.MediaTypeBuildCacheConfig, empty), fileLayer), manifest.CacheConfigUnread, false},
+		{"the empty object in a document that names no media type", ctImage, bytes.Replace(named(ctImage, descOf(mediaTypeEmpty, empty), fileLayer),
+			[]byte(`,"mediaType":"`+ctImage+`"`), nil, 1), manifest.CacheConfigUnread, false},
+		{"another object under the unknown type", ctImage, named(ctImage, descOf(unknown, other), fileLayer), manifest.CacheConfigUnread, true},
+	}
+	for _, imageType := range []string{
+		manifest.MediaTypeImageConfig, manifest.MediaTypeDockerConfig, "application/octet-stream", "application/json", "text/html",
+	} {
+		rows = append(rows, row{"the empty object under " + imageType, ctImage, named(ctImage, descOf(imageType, empty), fileLayer), manifest.CacheConfigUnread, true})
+	}
+	const rootfs = "application/vnd.docker.image.rootfs.diff.tar.gzip"
+	for _, configType := range []string{mediaTypeEmpty, unknown, manifest.MediaTypeDockerConfig} {
+		rows = append(rows, row{"Docker's manifest type, the empty object under " + configType, docker, named(docker, descOf(configType, empty), rootfs), manifest.CacheConfigUnread, true})
+	}
+	for name, cache := range map[string]manifest.CacheConfig{"unread": manifest.CacheConfigUnread, "read": manifest.CacheConfigCache} {
+		rows = append(rows, row{"Docker's manifest type under a cache config, " + name, docker, named(docker, descOf(manifest.MediaTypeBuildCacheConfig, other), rootfs), cache, true})
+	}
+	rows = append(rows,
+		row{"Docker's manifest type under a model's config", docker, named(docker, descOf(manifest.MediaTypeDockerModelConfigV01, other), "application/vnd.docker.ai.gguf.v3"), manifest.CacheConfigUnread, true},
+		row{"Docker's manifest type over a chart's config and layer", docker, named(docker, descOf(manifest.MediaTypeHelmConfig, other), manifest.MediaTypeHelmContent), manifest.CacheConfigUnread, false},
+	)
+	for _, tc := range rows {
+		m := parsed(t, tc.body, tc.contentType)
 		in := manifestInput(1, "app", m, nil, tc.cache)
 		if in.Image != tc.image || in.CacheConfigUnread != nil {
 			t.Errorf("%s: an image %v, waits for %x; want %v and no wait", tc.name, in.Image, in.CacheConfigUnread, tc.image)

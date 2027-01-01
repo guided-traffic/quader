@@ -2191,6 +2191,7 @@ from Docker Hub's `ai/smollm2` (manifests and configs only) [V]:
 | ModelPack, first names | `modctl` v0.2.1 to v0.2.3, every release so far | `application/vnd.cnai.model.manifest.v1+json` | `application/vnd.cnai.model.config.v1+json`, the same document | `application/vnd.cnai.model.` + `weight`, `weight.config`, `code`, `doc` + `.v1.raw`, `.v1.tar` | `org.cnai.model.filepath` |
 | KitOps ModelKit | `kit pack` v1.17.0 | `application/vnd.kitops.modelkit.manifest.v1+json` | `application/vnd.kitops.modelkit.config.v1+json`, the Kitfile in JSON | `application/vnd.kitops.modelkit.` + `model`, `modelpart`, `dataset`, `code`, `docs`, `mcpb` + `.v1.tar` (default, uncompressed) or `.v1.raw`, `+gzip`, `+zstd` | the Kitfile's path of the layer [I] |
 | ORAS artifact | `oras push` v1.4.0 | `--artifact-type`, else `application/vnd.unknown.artifact.v1` | the empty descriptor `application/vnd.oci.empty.v1+json` | a file `application/vnd.oci.image.layer.v1.tar` whatever it holds; a folder `…tar+gzip` | `org.opencontainers.image.title` |
+| ORAS artifact, older layout (image specification 1.0) | `oras-go` v2.6.3 | none | the blob `{}` under `application/vnd.unknown.config.v1+json` or the artifact's own type | a file `application/vnd.oci.image.layer.v1.tar` whatever it holds | `org.opencontainers.image.title` |
 | Modelcar, RamaLama `car` and `raw` | `docker build`, `podman build`, `ramalama push --type car\|raw` | none | an image's | an image's | — (an image) |
 
 Docker Hub's `ai/smollm2:latest` is a Docker model (a GGUF layer of 270,590,624 bytes and a licence); its `:360m` (one GGUF) and
@@ -2199,7 +2200,7 @@ Docker Hub's `ai/smollm2:latest` is a Docker model (a GGUF layer of 270,590,624 
 ### R-OCI-047 · What a model is, and that it is no image
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (OM-1; an image that calls itself a model, SRF-OCI-1; EROFS layers, SRF-EROFS-1; the empty config by its digest, SRF-EXEMPTCONFIG-1): `PackagingOf` of [manifest/model.go](../../../internal/formats/oci/manifest/model.go),
+Status: **Built** (OM-1; an image that calls itself a model, SRF-OCI-1; EROFS layers, SRF-EROFS-1; the empty config by its digest, SRF-EXEMPTCONFIG-1, in an OCI manifest, SRF-OLDARTIFACTCONFIG-1): `PackagingOf` of [manifest/model.go](../../../internal/formats/oci/manifest/model.go),
 `IsImage` of [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go), `setKind` of
 [view_facts.go](../../../internal/formats/oci/view_facts.go); unit `TestR_OCI_047_R_VULN_059_AModelIsNoImage`, integration
 `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`.
@@ -2222,10 +2223,12 @@ Status: **Built** (OM-1; an image that calls itself a model, SRF-OCI-1; EROFS la
   `application/vnd.oci.image.layer.v1.tar` and is therefore an image whose scan fails; with the packaging's own layer types it is a model.
 - **A model is no image.** `oci_manifests.image` is false (`IsImage`) for every packaging of the table, so no image
   scanner pulls it ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-059), though Docker's `application/vnd.docker.ai.*`
-  layers begin like Docker's image layers. The same holds for a manifest whose config is the empty descriptor, whatever its layers: the
-  blob `{}` (`sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a`) under `application/vnd.oci.empty.v1+json`. An
-  ORAS artifact, whose file layer is `application/vnd.oci.image.layer.v1.tar`, is no image either; its kind stays what its `artifactType`
-  says (`other` unless known). Other bytes under that type exempt nothing: its layers decide
+  layers begin like Docker's image layers. The empty configuration is one blob, `{}`, known by its digest
+  (`sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a`). It leaves a manifest out of the scan, whatever its layers, under
+  every configuration type but those a runtime reads as an image's. So an ORAS artifact, whose file layer is
+  `application/vnd.oci.image.layer.v1.tar`, is no image in either layout; its kind stays what its `artifactType` says (`other` unless known).
+  Other bytes under such a type exempt nothing: its layers decide. All of this holds in an OCI image manifest alone; under Docker's manifest
+  type the config's type, else the layers decide
   ([Q-OCI-5740](#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type)). A row stored before keeps the `image` it was given; a push of the manifest again does not change it.
 - **An image stays an image.** A modelcar (KServe), a RamaLama `car` or `raw` image and any image whose layers hold a model carry an image
   config: they are images and scanned as images ([vulnerability-scanning.md](../vulnerability-scanning.md#h-3143--a-modelcar-larger-than-the-image-bound-fails-its-vulnerability-scan)
@@ -6963,7 +6966,7 @@ that one field to a runnable image: it got no scan, read **Not an image**, and p
 | An image under a model's `artifactType` | an image's | any | an image |
 | A model's config over an image's layers | a model's | at least one root filesystem's | an image |
 | A model of Model Runner, ModelPack or KitOps | a model's | the packaging's own | a model |
-| An ORAS artifact, with or without a model's `artifactType` | the empty descriptor, the blob `{}` (Q-OCI-5740) | any | no image |
+| An ORAS artifact, with or without a model's `artifactType` | the blob `{}` under a type that is no image's (Q-OCI-5740) | any | no image |
 
 | Option | For | Against |
 |---|---|---|
@@ -7065,20 +7068,24 @@ Context: the empty config and BuildKit's cache config took a manifest out of the
 or a remote's upstream, could write either type over an image's configuration: no scan, **Not an image**, and past `onMissingData: block`. Only
 the image scan and its gate are meant: the malware scan exempts nothing and checks every stored blob (R-MAL-017).
 
-**The rule: a config takes a manifest out of the image scan only when its bytes name no root filesystem.**
+**The rule: a config takes a manifest out of the image scan only in an OCI image manifest and only when its bytes name no root filesystem.**
 
 ```mermaid
 flowchart TD
-  M["image manifest"] --> T{"config's type"}
-  T -->|empty| D{"digest of {}?"}
+  M["image manifest"] --> C{"config of an image's type?"}
+  C -->|yes| I["image"]
+  C -->|no| O{"an OCI manifest?"}
+  O -->|no| L{"a layer a runtime unpacks?"}
+  O -->|yes| D{"digest of {}?"}
   D -->|yes| N["no image"]
-  D -->|no| L{"a layer a runtime unpacks?"}
-  T -->|"BuildKit's cache"| L2{"a layer a runtime unpacks?"}
+  D -->|no| T{"BuildKit's cache config?"}
+  T -->|no| L
+  T -->|yes| L2{"a layer a runtime unpacks?"}
   L2 -->|no| N
   L2 -->|yes| S{"config stored?"}
   S -->|yes| R{"names a root filesystem?"}
   R -->|no| N
-  R -->|yes| I["image"]
+  R -->|yes| I
   S -->|"not yet"| W["image, waits:<br/>oci-describe reads it once"] --> R
   L -->|yes| I
   L -->|no| N
@@ -7093,7 +7100,8 @@ flowchart TD
 
 | Question | Choice | Why |
 |---|---|---|
-| The empty config | By the digest of `{}` in the manifest; no read, no wait | It was exempt because it is nothing, and that is one blob. The writers read (oras-go v2.6.3, BuildKit v0.32.2, Docker's test tools) write exactly it |
+| Which manifest | An OCI image manifest alone (SRF-OLDARTIFACTCONFIG-1, 2027-01-01) | Under Docker's manifest type a config's type says nothing of what the manifest is; no model, cache or artifact is written under it |
+| The empty config | By the digest of `{}` in the manifest, under any type but an image's; no read, no wait | It was exempt because it is nothing, and that is one blob. The writers read (oras-go v2.6.3, BuildKit v0.32.2, Docker's test tools) write exactly it |
 | What names no root filesystem | One JSON object without a top-level `rootfs`, read as strictly as a manifest | It says what a runtime needs, whatever the member's value. Recognising BuildKit's own members instead would break on its next field |
 | The bound | 4 MiB, a manifest's | A recorded cache of 100 steps has 37 KB, so about 11,000 steps. Above it the config is not opened and the manifest is an image |
 | A config not stored yet | An image with a mark, decided once by the job | Fail closed. The flag only ever goes from image to no image, and the digest names bytes that cannot change: nothing served is refused later |

@@ -185,13 +185,15 @@ func TestR_SIG_063_ARunnableImageNeverPassesAsAnAttachment(t *testing.T) {
 // built by the test.
 func TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns(t *testing.T) {
 	imageConfig := descOf(manifest.MediaTypeImageConfig, seedConfig)
+	// A config nobody knows, other than the empty object, which is no image's (TestR_VULN_059_AConfigLeavesAManifestOutByItsBytes).
+	foreign := descOf("application/vnd.example.config+json", []byte(`{"example":1}`))
 	layer := descOf("application/vnd.oci.image.layer.v1.tar+gzip", seedLayer)
 	images := map[string][]byte{
 		"an image":                          signatureManifest("", imageConfig, nil, nil, layer),
 		"an image with a subject":           signatureManifest("", imageConfig, seedSubject(), nil, layer),
 		"an image under a chart's type":     signatureManifest(manifest.MediaTypeHelmConfig, imageConfig, nil, nil, layer),
 		"an image under an SPDX type":       signatureManifest("application/spdx+json", imageConfig, seedSubject(), nil, layer),
-		"an image under a foreign config":   signatureManifest("", descOf("application/vnd.example.config+json", seedConfig), nil, nil, layer),
+		"an image under a foreign config":   signatureManifest("", foreign, nil, nil, layer),
 		"an image of Docker's legacy types": signatureManifest("", descOf("application/octet-stream", seedConfig), nil, nil, descOf("application/octet-stream", seedLayer)),
 	}
 	images["an EROFS layer under the empty type over other bytes"] = signatureManifest("", descOf(mediaTypeEmpty, seedLayer), nil, nil,
@@ -201,8 +203,7 @@ func TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns(t *testing.T) {
 		"application/vnd.oci.image.layer.v1.tar+encrypted", "application/vnd.oci.image.layer.v1.tar+gzip+encrypted",
 		"application/vnd.docker.image.rootfs.diff.tar.gzip+encrypted",
 	} {
-		images["a "+layerType+" layer under a foreign config"] = signatureManifest("", descOf("application/vnd.example.config+json", seedConfig),
-			nil, nil, descOf(layerType, seedLayer))
+		images["a "+layerType+" layer under a foreign config"] = signatureManifest("", foreign, nil, nil, descOf(layerType, seedLayer))
 	}
 	for name, body := range images {
 		if !IsImage(parsed(t, body, ctImage), manifest.CacheConfigUnread) {

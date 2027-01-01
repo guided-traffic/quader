@@ -66,14 +66,14 @@ type modelLayer struct {
 }
 
 // TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage: a Docker model (Docker Hub's ai/smollm2:latest config, a GGUF of 112 bytes and a
-// licence), a ModelPack (ai/smollm2:360m's config, the GGUF under its path) and an ORAS file (the empty config) pushed in process are
-// stored as every artifact; the two models are of the kind model with their packaging, the ORAS file another artifact, and none is an
+// licence), a ModelPack (ai/smollm2:360m's config, the GGUF under its path) and an ORAS file (the empty config), also in its older
+// layout, pushed in process are stored as every artifact; the two models are of the kind model with their packaging, the ORAS files other artifacts, and none is an
 // image (oci_manifests.image false): the image scanning's discovery makes no row for any, and each version grades N/A with the word
 // Not an image, as every artifact that is no image (R-VULN-059), and so does the recorded build cache of BuildKit, whose config the push
 // reads. An image pushed under a ModelPack's artifactType is the image it holds (Q-OCI-364): of the kind image in the version and in both
 // lists, and queued by the discovery; so is one pushed under the empty config's type or BuildKit's cache config's (Q-OCI-5740). The push reads a model's config: its facts stand for whoever may read the
 // config blob (R-OCI-048), and a layer keeps the path it names (R-OCI-049). The files of a model's folder, a tar, are listed
-// (layerFilesListed). One replica and one of the role api; eight pushes of a few hundred bytes to 5 KiB; about 3 s.
+// (layerFilesListed). One replica and one of the role api; nine pushes of a few hundred bytes to 5 KiB; about 3 s.
 func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 	p := newProto(t, protoOptions{replicas: 1, setup: func(p *proto) {
 		p.pathUser("noblobs", []string{"read"}, nil, []string{"**/_blobs/**"})
@@ -93,6 +93,9 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 	want(t, p.pushImage(p.as("admin"), repoLocal, "ai/smollm2", "latest", docker), http.StatusCreated, "")
 	want(t, p.pushImage(p.as("admin"), repoLocal, "ai/smollm2", "360m", modelpack), http.StatusCreated, "")
 	want(t, p.pushImage(p.as("admin"), repoLocal, "files/model", "1.0", oras), http.StatusCreated, "")
+	older := modelImage(t, "", "application/vnd.unknown.config.v1+json", []byte("{}"),
+		modelLayer{mediaType: "application/vnd.oci.image.layer.v1.tar", pathKey: "org.opencontainers.image.title", path: "model.gguf", body: gguf})
+	want(t, p.pushImage(p.as("admin"), repoLocal, "files/older", "1.0", older), http.StatusCreated, "")
 
 	disguised := modelImage(t, "application/vnd.cncf.model.manifest.v1+json", "application/vnd.oci.image.config.v1+json",
 		[]byte(`{"architecture":"amd64","os":"linux"}`), modelLayer{mediaType: "application/vnd.oci.image.layer.v1.tar+gzip", body: []byte("busybox")})
@@ -142,6 +145,7 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 		{"ai/smollm2", "latest", "model", "docker"},
 		{"ai/smollm2", "360m", "model", "modelpack"},
 		{"files/model", "1.0", "other", ""},
+		{"files/older", "1.0", "other", ""},
 		{"acme/app", "1.0", "image", ""},
 		{"acme/empty", "1.0", "image", ""},
 		{"acme/cache", "1.0", "image", ""},
@@ -219,6 +223,7 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 		{"ai/smollm2", "latest", false},
 		{"ai/smollm2", "360m", false},
 		{"files/model", "1.0", false},
+		{"files/older", "1.0", false},
 		{"builds/cache", "buildcache", false},
 		{"acme/app", "1.0", true},
 		{"acme/empty", "1.0", true},
