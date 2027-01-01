@@ -52933,7 +52933,7 @@ components:
       type: object
       additionalProperties: false
       description: A format's facts in the handshake's format table (R-BAS-057, R-BAS-058).
-      required: [id, registryRoot, replayHeaders, rateLimitedStatus, retryAfterMaxSeconds, boundPrefixes, errorShape, readWithBody, matrixParameters, pairedDocuments]
+      required: [id, registryRoot, replayHeaders, rateLimitedStatus, retryAfterMaxSeconds, boundPrefixes, errorShape, readWithBody, matrixParameters, pairedDocuments, constantRoutes]
       properties:
         id:
           type: string
@@ -53007,6 +53007,31 @@ components:
               signature:
                 type: string
                 example: repodata/repomd.xml.asc
+        constantRoutes:
+          type: array
+          description: >-
+            The paths of the format with one answer for every caller of every repository name (architecture.md Q-ARCH-1500), which a
+            Bastion gives itself (R-BAS-019, Q-BAS-151980): a path pattern from the host root, and a body with its media type, or the
+            page of the main installation's web interface the path leads to. Empty where the default endpoint admits no request
+            without a credential.
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, contentType, body, page]
+            properties:
+              path:
+                type: string
+                example: /api/hex/{project}/{repo}/installs/hex-1.x.csv
+              contentType:
+                type: string
+                example: text/csv; charset=utf-8
+              body:
+                type: string
+                maxLength: 4096
+                example: ""
+              page:
+                type: string
+                example: ""
     BastionCheckRequest:
       type: object
       additionalProperties: false

@@ -663,6 +663,7 @@ without `rq.Repo`'s record, and decides the repository for the credential it is 
 | A `GET` of the kind `Computed` with the action `read` below `/api/<id>/`; a literal `Template` that is its one example; every class; no `Handler`, `Match`, `PackageParam`, credential, grant, probe or decision of its own; a media type and at most 4 KiB of body, or a page (segments of `a-z`, `0-9` and `-`) | `Register` (`checkConstant`, [formats.go](../../internal/formats/formats.go)), so kit check 1 too |
 | The fields are constant expressions, written once | archtest `CheckConstantAnswers` ([constanswer.go](../../internal/archtest/constanswer.go)) |
 | `200`, the body's strong SHA-256 `ETag`, `Cache-Control: no-cache`, `304` to `If-None-Match`, the headers of R-ARCH-007; with a page `303` to it on the endpoint's web interface, `404` on an endpoint that names no page | `formats.ServeConstant` ([serve.go](../../internal/formats/serve.go)) |
+| A Bastion answers it too, from the handshake; the format declares nothing for it | `answerConstant` ([constant.go](../../internal/bastion/engine/constant.go), [R-BAS-019](../spec/bastion.md#r-bas-019--credentials-at-the-bastion)) |
 | The stage reads no `Authorization`, cookie or certificate there: a wrong one changes nothing | `Dispatcher.ConstantRoute` → `EndpointRules.CredentialsIgnored` ([wire_identity.go](../../internal/app/wire_identity.go)) |
 
 Declaring today: `hex.installs.get`, `cargo.me`, and `vsx.version.get`, ovsx's `api/version`, without which ovsx puts its token into the

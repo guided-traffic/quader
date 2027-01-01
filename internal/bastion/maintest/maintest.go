@@ -319,14 +319,14 @@ func Configuration(handover bool) iface.Configuration {
 // notice and NuGet with its warning as a replay header (R-BAS-099 row 5); Terraform with its discovery document as a bound prefix;
 // Hugging Face with the six headers its client reads of an answer (formats/huggingface.md R-HF-010, R-HF-033); Ollama with the manifest's
 // digest as a replay header (formats/ollama.md R-OLL-003) and the bound prefix /v2/ its BoundRegistry derives (R-EP-022); Maven with
-// matrix parameters (formats/maven.md Q-MVN-51); apk and Conda with the defaults; Debian with the defaults and Release paired with its signature; RPM with its text errors (formats/rpm.md R-RPM-014) and repomd.xml paired with its signature (Q-BAS-45060); Hex with the defaults and its Erlang terms (formats/hex.md R-HEX-026); Cargo with the defaults and its galaxy errors (formats/cargo.md R-CARGO-008); RubyGems with the defaults and its text errors (formats/rubygems.md R-GEMS-007); pub with the defaults and its own errors (formats/pub.md R-PUB-005); Conan with the capabilities of its ping as a replay header and its text errors (formats/conan.md R-CONAN-007, R-CONAN-010); CRAN with the defaults and its text errors (formats/cran.md R-CRAN-007); VS Code extensions with npm's errors and the gallery's query as a read with a body (formats/vsx.md R-VSX-011). The error shapes and the read routes that take a body are the formats' declarations (R-BAS-095): npm's npm
+// matrix parameters (formats/maven.md Q-MVN-51); apk and Conda with the defaults; Debian with the defaults and Release paired with its signature; RPM with its text errors (formats/rpm.md R-RPM-014) and repomd.xml paired with its signature (Q-BAS-45060); Hex with the defaults and its Erlang terms (formats/hex.md R-HEX-026); Cargo with the defaults and its galaxy errors (formats/cargo.md R-CARGO-008); RubyGems with the defaults and its text errors (formats/rubygems.md R-GEMS-007); pub with the defaults and its own errors (formats/pub.md R-PUB-005); Conan with the capabilities of its ping as a replay header and its text errors (formats/conan.md R-CONAN-007, R-CONAN-010); CRAN with the defaults and its text errors (formats/cran.md R-CRAN-007); VS Code extensions with npm's errors and the gallery's query as a read with a body (formats/vsx.md R-VSX-011). Cargo, Hex and VS Code extensions each have a constant route (Q-BAS-151980). The error shapes and the read routes that take a body are the formats' declarations (R-BAS-095): npm's npm
 // with its three audit routes, Hugging Face's npm with the paths-info routes of a model and of a dataset, NuGet's text, OCI's and Ollama's distribution,
 // OCI's with the token service's POST, Ansible Galaxy's and Cargo's galaxy, problem for the rest. Generic, which /files/ serves, has no entry.
 func Formats() iface.HandshakeFormats {
 	plain := func(id string) iface.HandshakeFormat {
 		return iface.HandshakeFormat{
 			ID: id, ReplayHeaders: []string{}, RateLimitedStatus: http.StatusTooManyRequests, BoundPrefixes: []string{},
-			ErrorShape: iface.ErrorShapeProblem, ReadWithBody: []iface.BodyRoute{}, PairedDocuments: []iface.DocumentPair{},
+			ErrorShape: iface.ErrorShapeProblem, ReadWithBody: []iface.BodyRoute{}, PairedDocuments: []iface.DocumentPair{}, ConstantRoutes: []iface.ConstantRoute{},
 		}
 	}
 	oci := plain("oci")
@@ -373,6 +373,7 @@ func Formats() iface.HandshakeFormats {
 	deb.PairedDocuments = []iface.DocumentPair{{Document: "Release", Signature: "Release.gpg"}}
 	cargo := plain("cargo")
 	cargo.ErrorShape = iface.ErrorShapeGalaxy
+	cargo.ConstantRoutes = []iface.ConstantRoute{{Path: "/api/cargo/{project}/{repo}/me", Page: "user-settings/tokens"}}
 	composer := plain("composer")
 	composer.ErrorShape = iface.ErrorShapeNPM
 	composer.ReadWithBody = []iface.BodyRoute{{Method: http.MethodPost, Path: "/api/composer/{project}/{repo}/api/security-advisories"}}
@@ -387,8 +388,10 @@ func Formats() iface.HandshakeFormats {
 	cran.ErrorShape = iface.ErrorShapeText
 	hex := plain("hex")
 	hex.ErrorShape = iface.ErrorShapeErlangTerm
+	hex.ConstantRoutes = []iface.ConstantRoute{{Path: "/api/hex/{project}/{repo}/installs/hex-1.x.csv", ContentType: "text/csv; charset=utf-8"}}
 	vsx := plain("vsx")
 	vsx.ErrorShape = iface.ErrorShapeNPM
+	vsx.ConstantRoutes = []iface.ConstantRoute{{Path: "/api/vsx/{project}/{repo}/api/version", ContentType: "application/json", Body: `{"version":"1.5.0"}`}}
 	vsx.ReadWithBody = []iface.BodyRoute{{Method: http.MethodPost, Path: "/api/vsx/{project}/{repo}/vscode/gallery/extensionquery"}}
 	return iface.HandshakeFormats{ansible, plain("apk"), cargo, clamav, composer, conan, plain("conda"), cran, deb, gomod, helm, hex, hf, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform, vsx}
 }

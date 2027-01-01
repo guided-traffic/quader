@@ -158,5 +158,7 @@ package iface
 // main installation accepts a token as a password. Where it does not, the Bastion refuses every password by its form.
 //
 // Version 42 (R-BAS-016, Q-BAS-30161): the number of a report is the batch's and covers its events ([DownloadsRequest.Stream],
-// [DownloadsRequest.Sequence]), its dropped count and its usage, so a batch whose answer was lost is counted once.
+// [DownloadsRequest.Sequence]), its dropped count and its usage, so a batch whose answer was lost is counted once. And
+// (R-BAS-019, Q-BAS-151980) the format table's constantRoutes, the paths of a format whose one answer a Bastion gives itself
+// ([ConstantRoute]).
 const InterfaceVersion = 42

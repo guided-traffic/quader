@@ -14253,3 +14253,14 @@ Measured on the development machines (`darwin/arm64`) [V].
 | Unit, `internal/bastion/link`, `internal/bastion/mainclient` | `TestR_BAS_006_TheLogNamesTheTokenOfTheRequestItSpeaksOf`; four calls more in `TestR_BAS_006_ARefusedTokenAndAMismatchAreTypedErrors` | under 0.1 s | none | none measurable |
 
 With 25 formats the same: a token knows no format.
+
+## 930. What a Bastion's constant answers add (SRF-BASROUTES-1, 2027-01-01)
+
+Measured on the development machines (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine`, `internal/bastion/iface`, `internal/api/v1`, `internal/app` | `TestR_BAS_019_AConstantRoute…` (two), `TestR_BAS_019_NoConstantNamesAPageOfTheBastion`, `TestR_BAS_019_TheFormatTableNamesConstantRoutes`, `TestR_BAS_019_AClosedEndpointNamesNoConstantRoute`; the constants in `TestR_BAS_057_TheHandshakeCarriesTheFormatTable` | 0.03 s | the constants, 19 bytes | none measurable |
+| Integration, area `bastion` | `ConstantRoutes`, a case of `TestR_BAS_021_R_BAS_094_AnAnonymousPullAndAnAnonymousDocumentSpareTheMainInstallation` | 0.07 s | one empty repository, no artifact | `integration` 0.07 s |
+
+With 25 formats the same: the engine reads the table, and a format without a constant adds nothing.

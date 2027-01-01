@@ -425,9 +425,9 @@ func (a *App) credentialsIgnoredRoute(rt *endpointRuntime) func(*http.Request) b
 
 // queryCredentialRefused tells the stage which requests carry, in their query below a format's prefix, the parameter in which that
 // format's clients have carried a credential (formats.Descriptor.QueryCredential, formats/vsx.md Q-VSX-112): the dispatcher's reading of
-// the request line. A request a Bastion forwards is left out: a Bastion answers an anonymous caller's api/version of a VS Code extension
-// repository itself while the main installation has no public repository (H-4673), so ovsx behind it still adds its token to the query
-// beside the header, and the forward is decided by the header as before (H-4685). A replica without the format host serves no format
+// the request line. A request a Bastion forwards is left out: a replica of a Bastion refuses api/version of a VS Code extension repository
+// before its first handshake and where the default endpoint admits no request without a credential (R-BAS-019), so ovsx behind it can add
+// its token to the query beside the header, and the forward is decided by the header (H-4685). A replica without the format host serves no format
 // route, so no request is one.
 func (a *App) queryCredentialRefused() func(*http.Request) bool {
 	disp := part[formatHostArea](a.parts).disp

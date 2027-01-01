@@ -3100,7 +3100,7 @@ nothing, so nobody learns it leaked.
 |---|---|---|
 | (a) `401 credentials_required` with the challenge before any credential is read, on an endpoint that admits anonymous requests; a Bastion's forward and a closed endpoint are decided by their header (chosen) | The token in the URL never authenticates and is not looked up; the publish fails where its user sees it, with the sentence that says what to do | The request has reached a proxy's log already (H-4684); the two exceptions leave ovsx's query there (H-4685) |
 | (b) Ignored, as before | Nothing fails | The leak stays silent |
-| (c) Refused everywhere | One rule | Behind a Bastion and on a closed endpoint `api/version` is `401` (H-4673, Q-REPO-724), so ovsx always adds the query there: no publish would pass |
+| (c) Refused everywhere | One rule | On a closed endpoint `api/version` is `401` (Q-REPO-724), at a Bastion of it too, so ovsx always adds the query there: no publish would pass |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-027; [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-001;
 [architecture.md](../architecture.md) Q-ARCH-1505.
@@ -3514,12 +3514,13 @@ the exchange's token lives minutes.
 
 ### H-4685 · Behind a Bastion and on a closed endpoint ovsx still puts its token into the URL
 
-Component: R-VSX-027, Q-VSX-112. Subject: a Bastion answers `api/version` as a read, `401` while the main installation has no public
-repository (H-4673 of [roles-and-trust-boundaries.md](../../security/roles-and-trust-boundaries.md#h-4673--behind-a-bastion-the-constant-answer-is-the-repositorys-read)),
-and an endpoint with `auth.anonymous: false` answers it `401` (Q-REPO-724); ovsx then adds `?token=` to its publish. **Live**: the
-stage does not refuse such a request, so the publish works and is decided by its header; the token reaches the Bastion's and a proxy's
-URL as before, and Quader's request log redacts it. The owner left it so on 2026-12-22 ("Option B, wir sind nicht verantwortlich für schlecht konfigurierte Reverse-Proxys oder schlecht konfiguriertes Logging", [decisions.md](../../projektplan/decisions.md#2026-12-22--ovsxs-token-in-a-url-stays-the-clients-behind-a-bastion-and-on-a-closed-endpoint)): what a proxy in front or a log keeps of a URL is its operator's to configure. What would end it: the constant routes in the Bastion's interface (H-4673); on a closed
-endpoint, nothing short of a header ovsx sends before it knows the version.
+Component: R-VSX-027, Q-VSX-112. Subject: an endpoint with `auth.anonymous: false` answers `api/version` `401` (Q-REPO-724), and so does a
+Bastion of an installation whose default endpoint is such a one; a Bastion's replica before its first handshake answers it `503`. ovsx then
+adds `?token=` to its publish. Every other Bastion answers `api/version` itself ([R-BAS-019](../bastion.md#r-bas-019--credentials-at-the-bastion)), and ovsx
+sends the header alone. **Live**: the stage does not refuse such a request on a closed endpoint, so the publish works and is decided by its
+header; a Bastion refuses it as every write. The token reaches the URL a proxy or the Bastion sees, and Quader's request log redacts it.
+The owner left it so on 2026-12-22 ("Option B, wir sind nicht verantwortlich für schlecht konfigurierte Reverse-Proxys oder schlecht konfiguriertes Logging", [decisions.md](../../projektplan/decisions.md#2026-12-22--ovsxs-token-in-a-url-stays-the-clients-behind-a-bastion-and-on-a-closed-endpoint)): what a proxy in front or a log keeps of a URL is its operator's to configure. On a closed endpoint nothing
+ends it short of a header ovsx sends before it knows the version.
 
 ### H-4678 · ovsx's hint after a refused exchange names a page Quader does not have
 

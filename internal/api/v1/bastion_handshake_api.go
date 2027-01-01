@@ -110,7 +110,7 @@ func (b BastionServices) configuration(r *http.Request, rec bastionmain.Recognit
 // BastionFormatTable is the handshake's format table of the formats fs (R-BAS-057, Q-BAS-170): one entry per format with routes, in the
 // order of fs, with the facts each declares in catalog.Facts - the registry root, the headers a cached answer replays besides the core's,
 // the status of a rate limit, the longest wait its clients are told, the bound-host prefixes, the error shape, the read routes that take a
-// body (R-BAS-095), whether it reads matrix parameters (Q-MVN-51) and the documents paired with a signature (Q-BAS-45060). The lists are empty, never nil, so the wire shows [] (the members
+// body (R-BAS-095), whether it reads matrix parameters (Q-MVN-51), the documents paired with a signature (Q-BAS-45060) and the routes that declare a constant answer (Q-BAS-151980). The lists are empty, never nil, so the wire shows [] (the members
 // are required). The composition root builds it once from formats.List(); a format without routes, and one whose protocol is /files/
 // (catalog.Facts.ServedAtFiles: its routes are reached through the raw handler, Q-ARCH-1172), has no family of its own at a Bastion and no
 // entry, and /files/ takes the defaults of the table's Lookup.
@@ -132,7 +132,20 @@ func BastionFormatTable(fs []formats.Format) iface.HandshakeFormats {
 			ReadWithBody:         bodyRoutes(string(d.ID), d.RegistryRoot, d.Bastion.ReadWithBody),
 			MatrixParameters:     d.MatrixParameters,
 			PairedDocuments:      documentPairs(d.Bastion.PairedDocuments),
+			ConstantRoutes:       constantRoutes(string(d.ID), f.Routes()),
 		})
+	}
+	return out
+}
+
+// constantRoutes are a format's routes that declare a constant answer (formats.Route.Constant, Q-ARCH-1500) as the handshake names
+// them: the route's own values, so a format declares nothing for a Bastion.
+func constantRoutes(id string, routes []formats.Route) []iface.ConstantRoute {
+	out := []iface.ConstantRoute{}
+	for _, r := range routes {
+		if c := r.Constant; c != nil {
+			out = append(out, iface.ConstantRoute{Path: "/api/" + id + "/{project}/{repo}" + r.Template, ContentType: c.ContentType, Body: c.Body, Page: c.Page})
+		}
 	}
 	return out
 }

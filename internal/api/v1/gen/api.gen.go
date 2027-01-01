@@ -17559,6 +17559,14 @@ type BastionHandshakeFormat struct {
 	// BoundPrefixes The literal bound-host patterns of the format (R-EP-006), paths from the host root.
 	BoundPrefixes []string `json:"boundPrefixes"`
 
+	// ConstantRoutes The paths of the format with one answer for every caller of every repository name (architecture.md Q-ARCH-1500), which a Bastion gives itself (R-BAS-019, Q-BAS-151980): a path pattern from the host root, and a body with its media type, or the page of the main installation's web interface the path leads to. Empty where the default endpoint admits no request without a credential.
+	ConstantRoutes []struct {
+		Body        string `json:"body"`
+		ContentType string `json:"contentType"`
+		Page        string `json:"page"`
+		Path        string `json:"path"`
+	} `json:"constantRoutes"`
+
 	// ErrorShape The shape of a Bastion's own answers on the format's family (R-BAS-095, Q-BAS-337).
 	ErrorShape string `json:"errorShape"`
 

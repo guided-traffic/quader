@@ -575,7 +575,8 @@ integration `cargovirtual`.
   `cargo login` prints opens the place a token is made. It reads no credential and no repository: every name, also one that does not
   exist, gets the same answer
   ([Q-ARCH-1602](../architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)).
-  On an endpoint that names no page of the web interface (Q-EP-112) it is `404`.
+  On an endpoint that names no page of the web interface (Q-EP-112), and at a Bastion
+  ([R-BAS-019](../bastion.md#r-bas-019--credentials-at-the-bastion)), it is `404`.
 
 Acceptance criteria:
 

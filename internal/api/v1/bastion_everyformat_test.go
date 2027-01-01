@@ -125,6 +125,27 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 			t.Errorf("%s pairs %v", f.ID, f.PairedDocuments)
 		}
 	}
+	// The constant answers a Bastion gives itself (R-BAS-019, Q-BAS-151980): every route that declares one, with its own values.
+	for _, f := range formats.List() {
+		id := string(f.Descriptor().ID)
+		want := 0
+		for _, rt := range f.Routes() {
+			if rt.Constant == nil {
+				continue
+			}
+			want++
+			c, ok := table.Lookup(id).ConstantRoute(http.MethodGet, "/api/"+id+"/web/any/"+rt.Examples[0])
+			if !ok || c.ContentType != rt.Constant.ContentType || c.Body != rt.Constant.Body || c.Page != rt.Constant.Page {
+				t.Errorf("%s: the constant route %s is %+v %v in the table", id, rt.Name, c, ok)
+			}
+		}
+		if got := table.Lookup(id).ConstantRoutes; len(got) != want || seen[id] && got == nil {
+			t.Errorf("%s: %d constant routes in the table, want %d and never null", id, len(got), want)
+		}
+	}
+	if iface.MaxConstantBody != formats.MaxConstantBody {
+		t.Errorf("the interface bounds a constant body by %d bytes, the formats by %d", iface.MaxConstantBody, formats.MaxConstantBody)
+	}
 	// The Bastion's tests read the table of maintest: it is the table of the registered formats.
 	if !reflect.DeepEqual(table, maintest.Formats()) {
 		t.Errorf("maintest.Formats() differs from the table of the registered formats:\n%+v\n%+v", maintest.Formats(), table)

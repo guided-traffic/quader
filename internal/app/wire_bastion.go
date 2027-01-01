@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -323,7 +324,7 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 			Spooled: bastionmain.NewSpooledLedger(in.db), Batches: in.db, Served: in.db,
 		}),
 		// The handshake's format table (R-BAS-057) and the binding of the Bastion's host as the match of /v2/ reads it.
-		Formats:         a.bastionFormats(),
+		Formats:         handshakeFormats(a.bastionFormats(), rt.cfg.Anonymous),
 		BoundRepository: a.bastionBoundRepository(),
 		Configuration:   a.bastionConfiguration(),
 		// The public catalogue the builder keeps (R-BAS-101, wire_bastion_catalogue.go).
@@ -714,6 +715,19 @@ func (a *App) bastionBoundRepository() func(*http.Request) (qname.Repo, string, 
 func (a *App) bastionFormats() iface.HandshakeFormats {
 	a.bastionFmtOnce.Do(func() { a.bastionFmt = v1.BastionFormatTable(formats.List()) })
 	return a.bastionFmt
+}
+
+// handshakeFormats is the table as the handshake names it: on an endpoint that admits no request without a credential without the
+// constant routes, which that endpoint answers 401 itself (Q-REPO-724), so that a Bastion answers them no wider (Q-BAS-151980).
+func handshakeFormats(table iface.HandshakeFormats, anonymous bool) iface.HandshakeFormats {
+	if anonymous {
+		return table
+	}
+	out := slices.Clone(table)
+	for i := range out {
+		out[i].ConstantRoutes = []iface.ConstantRoute{}
+	}
+	return out
 }
 
 // bastionBinding is the binding of the host a forward reached, by the reading the handshake names it with (R-BAS-014); none on a replica

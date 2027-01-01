@@ -375,9 +375,8 @@ kit, integration `hexlocal`.
 credential once a day, and an empty list is "no newer Hex version" [V-doc], so Mix never hints at a newer Hex client. The route declares a
 constant answer (Q-HEX-113, [architecture.md](../architecture.md) Q-ARCH-1500): the dispatcher gives it before the repository is looked up
 and reads no credential, so a private, an internal, a hidden and a missing repository name get the same bytes, and the file tells nobody
-which repositories exist. Behind a Bastion an anonymous caller can still hear the challenge
-([H-4673](../../security/roles-and-trust-boundaries.md#h-4673--behind-a-bastion-the-constant-answer-is-the-repositorys-read)), and an
-endpoint that admits no anonymous request answers it `401` ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-724). Quader
+which repositories exist. A Bastion answers it itself, alike
+([R-BAS-019](../bastion.md#r-bas-019--credentials-at-the-bastion)), and an endpoint that admits no anonymous request answers it `401` ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-724). Quader
 stores no such file and fetches none from an upstream; a deploy of it is refused (R-HEX-011).
 
 Acceptance criteria:
@@ -2437,7 +2436,7 @@ repository: it names nothing of one.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The route declares a constant answer: the empty `text/csv` before the repository is looked up, no credential read (chosen) | No failed check; every name gets the same bytes, so nothing is revealed; no handler runs | A route the core answers; a Bastion still refuses as for any path (H-4673) |
+| (a) The route declares a constant answer: the empty `text/csv` before the repository is looked up, no credential read (chosen) | No failed check; every name gets the same bytes, so nothing is revealed; no handler runs | A route the core answers; the Bastion learns it in the handshake (R-BAS-019) |
 | (b) The read rule (Q-HEX-56) | Nothing to build | The daily line on every repository an anonymous caller cannot read |
 | (c) The route answers anonymous callers after the lookup | No failed check on an existing repository | A `200` for a private name and a `404` or `401` for a missing one name the private repositories |
 

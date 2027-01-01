@@ -16,7 +16,7 @@ import (
 
 // TestR_VSX_027_TheStageRefusesOvsxsQueryTokenExceptOnABastionsForward: the composition root hands the stage the dispatcher's reading of
 // the VS Code extension format's query credential (Q-VSX-112): ovsx's ?token= below /api/vsx/ is named, the same request without it is
-// not, and a request a Bastion forwards is not either, since ovsx behind a Bastion still adds it (H-4685). Unit: in-memory requests.
+// not, and a request a Bastion forwards is not either, since ovsx behind a Bastion can add it (H-4685). Unit: in-memory requests.
 func TestR_VSX_027_TheStageRefusesOvsxsQueryTokenExceptOnABastionsForward(t *testing.T) {
 	d, err := dispatch.New(dispatch.Options{
 		Host: struct{ formats.Host }{}, Decider: struct{ authz.Decider }{}, Repos: struct{ repository.Reader }{},

@@ -57,7 +57,7 @@ func registryDetail(t *testing.T, w *httptest.ResponseRecorder) string {
 	return d
 }
 
-// TestR_BAS_050_EveryFormatsReadRoutesReachTheReadFlow: an example of every read route of every format with routes,
+// TestR_BAS_050_EveryFormatsReadRoutesReachTheReadFlow: an example of every read route of every format with routes, but for the constant answers,
 // addressed through the Bastion, reaches the read flow and is forwarded with the caller's credential; the registry-root
 // format's at /v2/<projectKey>/<repoKey>/…, every other format's at /api/<format>/<projectKey>/<repoKey>/…. The Bastion holds
 // no knowledge of a format: a format to come is served the same way (Q-BAS-179).
@@ -71,8 +71,8 @@ func TestR_BAS_050_EveryFormatsReadRoutesReachTheReadFlow(t *testing.T) {
 	for _, f := range formats.List() {
 		d := f.Descriptor()
 		for _, rt := range f.Routes() {
-			if rt.Action != formats.ActionRead || (rt.Method != http.MethodGet && rt.Method != http.MethodHead) {
-				continue
+			if rt.Action != formats.ActionRead || (rt.Method != http.MethodGet && rt.Method != http.MethodHead) || rt.Constant != nil {
+				continue // a constant answer is the Bastion's own (constant_test.go)
 			}
 			prefix := "/api/" + string(d.ID) + "/web/repo"
 			if d.RegistryRoot {

@@ -208,6 +208,9 @@ func (e *engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			e.versionChallenge(q)
 			return
 		}
+		if e.answerConstant(q) {
+			return
+		}
 		if !e.stepCredentials(q) || !e.stepBudget(q) || !e.stepKeptInvalid(q) {
 			return
 		}

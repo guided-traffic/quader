@@ -16735,8 +16735,8 @@ after the lookup would tell a private name from a missing one.
   that is no constant expression.
 - Hex's `hex.installs.get` declares the empty `text/csv` (Q-HEX-113).
 
-**Consequences.** Every repository name gets the same bytes, so the path tells nobody which repositories exist. Behind a Bastion the path is
-still decided as any other (H-4673). `internal/formats/testdata/contract.txt` records the field, the type, `MaxConstantBody` and
+**Consequences.** Every repository name gets the same bytes, so the path tells nobody which repositories exist. A Bastion answers the
+path itself (R-BAS-019, Q-BAS-151980). `internal/formats/testdata/contract.txt` records the field, the type, `MaxConstantBody` and
 `ServeConstant`.
 
 **Alternatives considered.** A list of constant paths in the descriptor (a second matcher beside the route table). `AnswersAnonymous` of
@@ -19724,10 +19724,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-559 questions on [spec/bastion.md](spec/bastion.md).
+560 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 559 questions</summary>
+<summary>Q-BAS: 560 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20290,6 +20290,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-136530](spec/bastion.md#q-bas-136530--kept-bytes-that-cannot-be-opened-are-fetched-as-a-miss-is-once-for-all-who-wait) | Kept bytes that cannot be opened are fetched as a miss is, once for all who wait | Decided by the development agent on 2026-12-31 | (a) The request takes the shared fetch of a miss, once | — |
 | [Q-BAS-137430](spec/bastion.md#q-bas-137430--a-bastion-finds-a-misspelled-name-by-the-words-of-the-names-it-holds) | A Bastion finds a misspelled name by the words of the names it holds | Decided by the development agent on 2026-12-31 | (a) Each index keeps the distinct words of its names; a search follows the 8 words most like the text by the rule there is in Go | — |
 | [Q-BAS-137440](spec/bastion.md#q-bas-137440--an-address-of-the-main-installation-is-part-of-what-every-document-is-rendered-from) | An address of the main installation is part of what every document is rendered from | Decided by the development agent on 2026-12-31 | (a) The addresses are part of the salt, sorted, each once | — |
+| [Q-BAS-151980](spec/bastion.md#q-bas-151980--a-formats-constant-routes-travel-in-the-handshakes-format-table-and-a-bastion-answers-them-itself) | A format's constant routes travel in the handshake's format table, and a Bastion answers them itself | Decided by the development agent on 2027-01-01 | (a), interface version 42. | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 
 </details>
 

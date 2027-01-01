@@ -759,8 +759,10 @@ The Bastion interface has a version of its own, separate from the release number
   [Q-BAS-106140](#q-bas-106140--a-stored-file-a-documents-route-answers-is-a-transfer-and-stays-a-document)); 41, the configuration's
   `tokenAsPassword` (R-BAS-019, [Q-BAS-115890](#q-bas-115890--a-bastion-is-told-whether-a-token-is-accepted-as-a-password-and-refuses-one-by-its-form),
   built on 2026-12-31); 42, the batch's own number over its events, its dropped count and its usage (R-BAS-016,
-  [Q-BAS-30161](#q-bas-30161--a-batch-of-a-bastions-report-is-numbered-and-the-main-installation-takes-each-number-once),
-  built on 2027-01-01). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  [Q-BAS-30161](#q-bas-30161--a-batch-of-a-bastions-report-is-numbered-and-the-main-installation-takes-each-number-once)),
+  and the format table's `constantRoutes` (R-BAS-019,
+  [Q-BAS-151980](#q-bas-151980--a-formats-constant-routes-travel-in-the-handshakes-format-table-and-a-bastion-answers-them-itself)),
+  built on 2027-01-01. The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -1545,6 +1547,13 @@ without sessions:
   without a request, for `bastion.answers.period`
   ([Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)).
   What an anonymous caller is answered on a repository it may not read depends on the requests of its own address alone.
+- **Constant routes.** A path whose format gives every caller of every repository name one answer (the format table's `constantRoutes`,
+  R-BAS-057: Hex's `installs/hex-1.x.csv`, `api/version` of a VS Code extension repository) the Bastion answers itself, after the limits
+  of R-BAS-035 and before it looks at a credential: the main installation's bytes, `ETag` and headers, for a repository that exists, is
+  private or is missing alike, without a request. One that leads to a page (Cargo's `me`) answers `404`: a Bastion has pages of the public
+  catalogue alone. A replica before its first handshake, and one whose main installation's default endpoint admits no request without a
+  credential, decides the path as a read ([Q-BAS-151980](#q-bas-151980--a-formats-constant-routes-travel-in-the-handshakes-format-table-and-a-bastion-answers-them-itself);
+  unit `TestR_BAS_019_AConstantRouteIsAnsweredAsTheMainInstallationAnswersIt`, `TestR_BAS_019_AConstantRouteWaitsForTheLimitsAndTheHandshake`).
 - **Client address.** R-ARCH-006 with the Bastion's `server.trusted_proxies` and `server.forwarded_header`. For the limits and
   blocks of R-BAS-035 to R-BAS-037 an IPv6 address counts as its `/64`.
 
@@ -7295,6 +7304,12 @@ the Bastion's place, and a marking that names limits for a subject other than a 
 - `pairedDocuments`: a list of `{"document": "repodata/repomd.xml", "signature": "repodata/repomd.xml.asc"}`, the ends of the paths of a
   document and its detached signature below the repository, whole literal segments; `[]` where there are none (R-BAS-023,
   [Q-BAS-45060](#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair); `HandshakeFormat.Pair`). RPM and Debian declare one each.
+- `constantRoutes`: a list of `{"path": "/api/hex/{project}/{repo}/installs/hex-1.x.csv", "contentType": "text/csv; charset=utf-8", "body": "", "page": ""}`,
+  *since interface version 42*, the routes that declare a constant answer ([architecture.md](architecture.md) Q-ARCH-1500): the path as
+  `readWithBody` names it, and a body of at most 4 KiB with its media type, or the page of the main installation's web interface the route
+  leads to; `[]` where there are none and where the default endpoint admits no request without a credential (R-BAS-019,
+  [Q-BAS-151980](#q-bas-151980--a-formats-constant-routes-travel-in-the-handshakes-format-table-and-a-bastion-answers-them-itself); `HandshakeFormat.ConstantRoute`). Hex,
+  VS Code extensions and Cargo have one each.
 
 **The problem codes** (R-BAS-029, Q-BAS-321): `bastion_read_only` becomes `read_only`, `bastion_not_served` `not_found`,
 `main_unreachable` `unavailable`, `main_failed` `bad_gateway`, `main_timeout` `gateway_timeout`, `bastion_busy` `busy`. The constants of
@@ -21648,6 +21663,38 @@ for the same bytes and the same repository. So a xorb's grant, of which no answe
 A second loss within one request is fetched by that request alone. A caller whose filtered rendition is the shared document takes part; a
 file the spool has no room for is passed through as before. **Applied in the spec:** R-BAS-025, R-BAS-032. Code: `refetch`, `miss` and
 `allowed` of [readflow.go](../../internal/bastion/engine/readflow.go). Tests: the last two acceptance criteria of R-BAS-025 (unit, 0.8 s).
+
+### Q-BAS-151980 · A format's constant routes travel in the handshake's format table, and a Bastion answers them itself
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-BASROUTES-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: R-BAS-018, R-BAS-019, R-BAS-057. A route with a constant answer ([architecture.md](architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route)
+Q-ARCH-1500) is what a client reads without its credential (Mix's daily `installs/hex-1.x.csv`, ovsx's `api/version`) or a person opens in
+a browser. The main installation answers it before any decision; the Bastion holds no knowledge of a format.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The handshake's format table names them, and the Bastion answers (chosen)** | One source, the format's own declaration; no request; answered while the main installation is unreachable | An interface version |
+| (b) The Bastion asks the main installation as an anonymous caller | No new member | A request for a constant, and none while the link is down |
+| (c) The path stays a read at a Bastion | No code | A client's warning a day, and a token in a URL (ovsx) |
+
+**Choice:** (a), interface version 42.
+
+- *Where:* after the block list, the request limit and the disable, before the credential: a wrong token gets the same answer and is no failed
+  authentication, and no budget is charged. The answer is that of `content.Constant`, which the main installation writes it with too.
+- *What it tells:* nothing of a repository. The path is matched, no name is looked up, and a missing repository gets what a private one gets.
+- *A page:* `404`. A constant names a page of the main installation's web interface, which a Bastion does not have and does not name;
+  `TestR_BAS_019_NoConstantNamesAPageOfTheBastion` fails once one names a page of the Bastion's own.
+- *A closed endpoint:* where the default endpoint admits no request without a credential it answers a constant `401`
+  ([Q-REPO-724](repositories-and-proxy.md#q-repo-724--an-endpoint-that-admits-no-anonymous-request-refuses-the-constant-answer-too)), so its
+  handshake names none and the Bastion answers as it does. That nothing is public (`anonymousReads`) is no such endpoint. A replica without a
+  handshake does not know which it is and decides the path as a read.
+
+**Applied in the spec:** R-BAS-009, R-BAS-019, R-BAS-057; [formats/hex.md](formats/hex.md) R-HEX-009. Code: `answerConstant` of
+[constant.go](../../internal/bastion/engine/constant.go), `ConstantRoute` of [wire.go](../../internal/bastion/iface/wire.go), `constantRoutes`
+of [bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go), `handshakeFormats` of
+[wire_bastion.go](../../internal/app/wire_bastion.go).
 
 ## What this does not cover
 

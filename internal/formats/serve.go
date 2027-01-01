@@ -2,17 +2,12 @@ package formats
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"path"
 	"runtime/debug"
-	"strconv"
-	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver/content"
@@ -139,8 +134,8 @@ func ServeConstant(w http.ResponseWriter, r *http.Request, route *Route, page fu
 	return writeConstant(content.Wrap(w, content.Document, path.Base(route.Template), false), r, route.Constant, page)
 }
 
-// writeConstant is the answer of a constant: 200 with the body, its content type and the strong ETag of its SHA-256, revalidated by
-// If-None-Match with 304; a HEAD gets the headers alone. A constant that names a page is 303 to it.
+// writeConstant is the answer of a constant: [content.Constant], the function a Bastion answers the same route with, or for a constant
+// that names a page 303 to it.
 func writeConstant(w http.ResponseWriter, r *http.Request, c *ConstantAnswer, page func(route string) string) error {
 	if c.Page != "" {
 		address := page(c.Page)
@@ -152,33 +147,8 @@ func writeConstant(w http.ResponseWriter, r *http.Request, c *ConstantAnswer, pa
 		w.WriteHeader(http.StatusSeeOther)
 		return nil
 	}
-	sum := sha256.Sum256([]byte(c.Body))
-	etag := `"` + hex.EncodeToString(sum[:]) + `"`
-	h := w.Header()
-	h.Set("ETag", etag)
-	h.Set("Cache-Control", "no-cache")
-	if namesETag(r.Header.Get("If-None-Match"), etag) {
-		w.WriteHeader(http.StatusNotModified)
-		return nil
-	}
-	h.Set("Content-Type", c.ContentType)
-	h.Set("Content-Length", strconv.Itoa(len(c.Body)))
-	w.WriteHeader(http.StatusOK)
-	if r.Method != http.MethodHead {
-		_, _ = io.WriteString(w, c.Body)
-	}
+	content.Constant(w, r, c.ContentType, c.Body)
 	return nil
-}
-
-// namesETag reports whether an If-None-Match header names the ETag, by the weak comparison of RFC 9110 section 13.1.2, or is "*".
-func namesETag(header, etag string) bool {
-	for _, c := range strings.Split(header, ",") {
-		c = strings.TrimSpace(c)
-		if c == "*" || strings.TrimPrefix(c, "W/") == etag {
-			return true
-		}
-	}
-	return false
 }
 
 // WrapsContent reports whether the core wraps the response of a route of this kind

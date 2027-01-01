@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"slices"
 	"strings"
@@ -119,6 +120,62 @@ type HandshakeFormat struct {
 	// (R-BAS-023, Q-BAS-45060): the Bastion fills and revalidates the two together and serves neither from its cache beside a
 	// half of another generation. Always present, [] when there are none.
 	PairedDocuments []DocumentPair `json:"pairedDocuments"`
+	// ConstantRoutes are the paths of the format that answer every caller of every repository name alike (R-BAS-019,
+	// Q-BAS-151980): the Bastion answers them itself ([HandshakeFormat.ConstantRoute]). Always present, [] when there are none, and
+	// when the main installation's endpoint admits no request without a credential.
+	ConstantRoutes []ConstantRoute `json:"constantRoutes"`
+}
+
+// MaxConstantBody is the largest body of a [ConstantRoute], the main installation's own bound (formats.MaxConstantBody).
+const MaxConstantBody = 4096
+
+// ConstantRoute is a GET route with one answer (architecture.md Q-ARCH-1500): a path pattern from the host root as [BodyRoute] has
+// it, and the body with its media type, or the page of the main installation's web interface the route leads to.
+type ConstantRoute struct {
+	Path        string `json:"path"`
+	ContentType string `json:"contentType"`
+	Body        string `json:"body"`
+	Page        string `json:"page"`
+}
+
+// valid reports whether the route is one fixed path below a repository of the format, /api/<id>/{project}/{repo}/ and literals without a
+// placeholder or an escape, as the main installation declares it, with a page, or with a media type and a body within
+// [MaxConstantBody], and not with both.
+func (c ConstantRoute) valid(id string) bool {
+	literal, below := strings.CutPrefix(c.Path, "/api/"+id+"/{project}/{repo}/")
+	if !below || strings.ContainsAny(literal, "{}%") || !validPattern(c.Path) {
+		return false
+	}
+	if c.Page != "" {
+		return c.ContentType == "" && c.Body == ""
+	}
+	_, _, err := mime.ParseMediaType(c.ContentType)
+	return err == nil && len(c.Body) <= MaxConstantBody
+}
+
+// checkConstantRoutes returns the error of the first constant route that is not valid or named twice.
+func (f HandshakeFormat) checkConstantRoutes() error {
+	paths := map[string]bool{}
+	for _, c := range f.ConstantRoutes {
+		if !c.valid(f.ID) || paths[c.Path] {
+			return fmt.Errorf("bastion handshake: format %q has the constant route %q", f.ID, c.Path)
+		}
+		paths[c.Path] = true
+	}
+	return nil
+}
+
+// ConstantRoute finds the constant route a request of the method on the escaped path reaches, by GET or HEAD.
+func (f HandshakeFormat) ConstantRoute(method, escapedPath string) (ConstantRoute, bool) {
+	if method != http.MethodGet && method != http.MethodHead {
+		return ConstantRoute{}, false
+	}
+	for _, c := range f.ConstantRoutes {
+		if matchesPattern(c.Path, escapedPath) {
+			return c, true
+		}
+	}
+	return ConstantRoute{}, false
 }
 
 // DocumentPair names a document and its detached signature by the ends of their paths below the repository, such as
@@ -212,10 +269,18 @@ type BodyRoute struct {
 // whose placeholders are whole segments.
 func (b BodyRoute) valid() bool {
 	if b.Method == "" || b.Method == http.MethodGet || b.Method == http.MethodHead || strings.ToUpper(b.Method) != b.Method ||
-		strings.ContainsAny(b.Method, " \t\r\n/:;,") || !strings.HasPrefix(b.Path, "/") {
+		strings.ContainsAny(b.Method, " \t\r\n/:;,") {
 		return false
 	}
-	for _, seg := range strings.Split(b.Path[1:], "/") {
+	return validPattern(b.Path)
+}
+
+// validPattern reports whether a path pattern starts at the root and has whole literal segments and placeholders alone.
+func validPattern(pattern string) bool {
+	if !strings.HasPrefix(pattern, "/") {
+		return false
+	}
+	for _, seg := range strings.Split(pattern[1:], "/") {
 		inner, isParam := strings.CutPrefix(seg, "{")
 		if isParam {
 			inner, isParam = strings.CutSuffix(inner, "}")
@@ -234,11 +299,14 @@ func (b BodyRoute) valid() bool {
 // matches reports whether an escaped path is matched by the route's pattern: the same number of segments, a literal
 // segment byte for byte, a placeholder any non-empty segment. A path that spells a literal segment encoded does not match:
 // the request is then a write and refused, so a spelling the table does not name fails closed.
-func (b BodyRoute) matches(escapedPath string) bool {
+func (b BodyRoute) matches(escapedPath string) bool { return matchesPattern(b.Path, escapedPath) }
+
+// matchesPattern is that comparison for the pattern of any route.
+func matchesPattern(pattern, escapedPath string) bool {
 	if !strings.HasPrefix(escapedPath, "/") {
 		return false
 	}
-	pat, got := strings.Split(b.Path[1:], "/"), strings.Split(escapedPath[1:], "/")
+	pat, got := strings.Split(pattern[1:], "/"), strings.Split(escapedPath[1:], "/")
 	if len(pat) != len(got) {
 		return false
 	}
@@ -307,7 +375,8 @@ func (t HandshakeFormats) RegistryRoot() (HandshakeFormat, bool) {
 // at most one declares the registry root; a rate-limit status is 429 or 503; the
 // longest wait is not negative; a replay header is a canonical header name without the prefix "Quader-"; a bound
 // prefix starts with "/"; the error shape is one of the seven; a read route with a body has a method other than GET and
-// HEAD and a pattern of whole segments; a pair names two documents by literal paths, and no document belongs to two pairs. The main installation's catalog holds the formats to
+// HEAD and a pattern of whole segments; a pair names two documents by literal paths, and no document belongs to two pairs; a constant
+// route is a pattern below the format's addresses, named once, with a page or a typed body within its bound. The main installation's catalog holds the formats to
 // stricter rules (catalog.BastionFacts); this is what the Bastion relies on.
 func (t HandshakeFormats) Validate() error {
 	seen := map[string]bool{}
@@ -334,6 +403,9 @@ func (t HandshakeFormats) Validate() error {
 				return fmt.Errorf("bastion handshake: format %q pairs the document %q with the signature %q", f.ID, p.Document, p.Signature)
 			}
 			names[p.Document], names[p.Signature] = true, true
+		}
+		if err := f.checkConstantRoutes(); err != nil {
+			return err
 		}
 		seen[f.ID] = true
 		if f.RegistryRoot {

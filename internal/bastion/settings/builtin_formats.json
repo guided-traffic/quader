@@ -9,7 +9,8 @@
     "errorShape": "galaxy",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "apk",
@@ -21,7 +22,8 @@
     "errorShape": "problem",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "cargo",
@@ -33,7 +35,15 @@
     "errorShape": "galaxy",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": [
+      {
+        "path": "/api/cargo/{project}/{repo}/me",
+        "contentType": "",
+        "body": "",
+        "page": "user-settings/tokens"
+      }
+    ]
   },
   {
     "id": "clamav",
@@ -45,7 +55,8 @@
     "errorShape": "problem",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "composer",
@@ -62,7 +73,8 @@
       }
     ],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "conan",
@@ -76,7 +88,8 @@
     "errorShape": "text",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "conda",
@@ -88,7 +101,8 @@
     "errorShape": "problem",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "cran",
@@ -100,7 +114,8 @@
     "errorShape": "text",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "deb",
@@ -117,7 +132,8 @@
         "document": "Release",
         "signature": "Release.gpg"
       }
-    ]
+    ],
+    "constantRoutes": []
   },
   {
     "id": "go",
@@ -129,7 +145,8 @@
     "errorShape": "text",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "helm",
@@ -141,7 +158,8 @@
     "errorShape": "npm",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "hex",
@@ -153,7 +171,15 @@
     "errorShape": "erlang-term",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": [
+      {
+        "path": "/api/hex/{project}/{repo}/installs/hex-1.x.csv",
+        "contentType": "text/csv; charset=utf-8",
+        "body": "",
+        "page": ""
+      }
+    ]
   },
   {
     "id": "huggingface",
@@ -190,7 +216,8 @@
       }
     ],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "maven",
@@ -202,7 +229,8 @@
     "errorShape": "text",
     "readWithBody": [],
     "matrixParameters": true,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "npm",
@@ -229,7 +257,8 @@
       }
     ],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "nuget",
@@ -243,7 +272,8 @@
     "errorShape": "text",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "oci",
@@ -267,7 +297,8 @@
       }
     ],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "ollama",
@@ -283,7 +314,8 @@
     "errorShape": "distribution",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "pub",
@@ -295,7 +327,8 @@
     "errorShape": "pub",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "pypi",
@@ -307,7 +340,8 @@
     "errorShape": "text",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "rpm",
@@ -324,7 +358,8 @@
         "document": "repodata/repomd.xml",
         "signature": "repodata/repomd.xml.asc"
       }
-    ]
+    ],
+    "constantRoutes": []
   },
   {
     "id": "rubygems",
@@ -336,7 +371,8 @@
     "errorShape": "text",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "terraform",
@@ -350,7 +386,8 @@
     "errorShape": "problem",
     "readWithBody": [],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": []
   },
   {
     "id": "vsx",
@@ -367,6 +404,14 @@
       }
     ],
     "matrixParameters": false,
-    "pairedDocuments": []
+    "pairedDocuments": [],
+    "constantRoutes": [
+      {
+        "path": "/api/vsx/{project}/{repo}/api/version",
+        "contentType": "application/json",
+        "body": "{\"version\":\"1.5.0\"}",
+        "page": ""
+      }
+    ]
   }
 ]

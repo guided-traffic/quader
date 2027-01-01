@@ -111,6 +111,7 @@ const LinkPrefix = "/files/-/"
 const MaxCatalogueFrameHeaderBytes = 8 << 10
 const MaxCataloguePathBytes = 4096
 const MaxCatalogueSegmentBytes = 512
+const MaxConstantBody = 4096
 const MaxDeployments = 1000
 const MaxHandoverBytes = 8 << 10
 const MaxHandoverConnectionBytes = 128
@@ -207,6 +208,7 @@ func (HandoverOffer) Set(h http.Header)
 func (HandoverOffer) String() string
 func (Handshake) ValidateBinding() error
 func (HandshakeFormat) CapRetryAfter(d time.Duration) time.Duration
+func (HandshakeFormat) ConstantRoute(method, escapedPath string) (ConstantRoute, bool)
 func (HandshakeFormat) Pair(rest string) (other string, signature, ok bool)
 func (HandshakeFormat) ReadsWithBody(method, escapedPath string) bool
 func (HandshakeFormats) Lookup(id string) HandshakeFormat
@@ -397,6 +399,11 @@ type Configuration: field Switches Switches `json:"switches"`
 type Configuration: field TokenAsPassword bool `json:"tokenAsPassword"`
 type ConfigurationInForce struct
 type ConfigurationInForce: field Revision int64 `json:"revision"`
+type ConstantRoute struct
+type ConstantRoute: field Body string `json:"body"`
+type ConstantRoute: field ContentType string `json:"contentType"`
+type ConstantRoute: field Page string `json:"page"`
+type ConstantRoute: field Path string `json:"path"`
 type Cursor struct
 type Cursor: field At time.Time
 type Cursor: field ID string
@@ -525,6 +532,7 @@ type HandshakeFeed struct
 type HandshakeFeed: field Cursor string `json:"cursor"`
 type HandshakeFormat struct
 type HandshakeFormat: field BoundPrefixes []string `json:"boundPrefixes"`
+type HandshakeFormat: field ConstantRoutes []ConstantRoute `json:"constantRoutes"`
 type HandshakeFormat: field ErrorShape ErrorShape `json:"errorShape"`
 type HandshakeFormat: field ID string `json:"id"`
 type HandshakeFormat: field MatrixParameters bool `json:"matrixParameters"`

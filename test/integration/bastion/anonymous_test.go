@@ -3,6 +3,7 @@
 package bastion
 
 import (
+	"bytes"
 	"net/http"
 	"net/url"
 	"testing"
@@ -111,4 +112,32 @@ func TestR_BAS_021_R_BAS_094_AnAnonymousPullAndAnAnonymousDocumentSpareTheMainIn
 	if n := w.front.Cost(m); n != 0 {
 		t.Errorf("a warm pull from another address that HEADs the tag cost the main installation %d requests, want 0: %+v", n, w.front.Since(m))
 	}
+
+	// A format's constant route (R-BAS-019, Q-BAS-151980): Mix reads Hex's installs file without a credential.
+	t.Run("ConstantRoutes", func(t *testing.T) {
+		w := w.at(t)
+		start := time.Now()
+		private := testenv.DefaultProject + "/hex-private"
+		w.st.Repository(private, "local", "hex", `{}`)
+		m := w.front.Mark()
+		for _, repo := range []string{private, testenv.DefaultProject + "/hex-missing"} {
+			path := "/api/hex/" + repo + "/installs/hex-1.x.csv"
+			want, got := w.api("GET", path, "", nil), r.do(t, "GET", path, callOpts{})
+			if want.Status != http.StatusOK || got.Status != want.Status || !bytes.Equal(got.Body, want.Body) {
+				t.Errorf("%s: %d %q, want the main installation's %d %q", path, got.Status, got.Body, want.Status, want.Body)
+			}
+			for _, h := range []string{"Etag", "Content-Type", "Cache-Control", "Content-Security-Policy", "X-Content-Type-Options"} {
+				if got.Header.Get(h) != want.Header.Get(h) || want.Header.Get(h) == "" {
+					t.Errorf("%s: %s %q, want %q", path, h, got.Header.Get(h), want.Header.Get(h))
+				}
+			}
+		}
+		if n := w.front.Cost(m); n != 0 {
+			t.Errorf("the constant answers cost the main installation %d requests through the Bastion, want 0", n)
+		}
+		if got := r.do(t, "GET", "/api/hex/"+private+"/names", callOpts{}); got.Status != http.StatusUnauthorized {
+			t.Errorf("another path of the private repository: %d %s", got.Status, got.Body)
+		}
+		t.Logf("the constant routes took %v", time.Since(start))
+	})
 }

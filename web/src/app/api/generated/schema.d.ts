@@ -25888,6 +25888,17 @@ export interface components {
                 /** @example repodata/repomd.xml.asc */
                 signature: string;
             }[];
+            /** @description The paths of the format with one answer for every caller of every repository name (architecture.md Q-ARCH-1500), which a Bastion gives itself (R-BAS-019, Q-BAS-151980): a path pattern from the host root, and a body with its media type, or the page of the main installation's web interface the path leads to. Empty where the default endpoint admits no request without a credential. */
+            constantRoutes: {
+                /** @example /api/hex/{project}/{repo}/installs/hex-1.x.csv */
+                path: string;
+                /** @example text/csv; charset=utf-8 */
+                contentType: string;
+                /** @example  */
+                body: string;
+                /** @example  */
+                page: string;
+            }[];
         };
         BastionCheckRequest: {
             /** @description The token string the caller presented, or `null` for an anonymous caller. */
