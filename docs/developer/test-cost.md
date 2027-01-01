@@ -15760,5 +15760,7 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Unit, `internal/api/bastionmark`, `internal/api/v1` | one check more in each of two cases | none measurable | what the cases have | none measurable |
 | Integration, `valkey` | `TestR_BAS_9350_ReplicasAddUpWhatABastionTakes` | 1.7 s, most of it two clients that connect | nine additions | its own area |
 | Integration, `bastionreg` | `TestR_BAS_9350_AWindowIsCountedOnceByAllReplicas` | 4.1 s, most of it the area's two replicas on a new database | one row | its own area |
+| Web unit | three cases of `bastion-signs.spec.ts` | 0.8 s, most of it axe | fixtures of the fake API | none measurable |
+| Render | two states more of `admin-bastions-signs` | the time of two states | two registrations | none: renders run locally |
 
 With 25 formats the same: nothing here knows a format.

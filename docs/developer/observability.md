@@ -154,7 +154,7 @@ stage for every request on `/api/v1/bastion/…` (the outcome from the status of
 `interface_mismatch` from the stage's own refusals), `quader_bastion_forwarded_requests_total{bastion,class,egress}`, counted by the marking
 (`egress` `unlisted` when the Bastion connected from outside its registration's networks, which `QuaderBastionCallersPooled` alerts on), and
 `quader_bastion_forwarded_bytes_total{bastion,class}`, the body bytes the marking stage's writer passes for a recognized forward, its `class` the
-caller's (`anonymous`, `authenticated`, R-BAS-090) and not the marking's, `quader_bastion_sign_open{bastion,reason,kind}`, 1 while a sign is open (R-BAS-9350, a gauge source of `bastionmain.Signs` that every replica
+caller's (`anonymous`, `authenticated`, R-BAS-090) and not the marking's: whom the main installation accepted, where the rule `over_limits` of R-BAS-9350 counts a request without a credential by what it carries; `quader_bastion_sign_open{bastion,reason,kind}`, 1 while a sign is open (R-BAS-9350, a gauge source of `bastionmain.Signs` that every replica
 reads from PostgreSQL), and `quader_bastion_refused_requests_total{bastion,reason}`, what a
 recognized Bastion's request was refused for before a handler did its work, a forward and an interface call alike; all four are
 defined once in [bastionmain/metrics.go](../../internal/bastionmain/metrics.go) and registered once by `App.bastionMetrics`. The `bastion` label is the registration's

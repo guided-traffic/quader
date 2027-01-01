@@ -13453,12 +13453,14 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
 - **Signs** ([bastion.md](bastion.md#r-bas-9350--the-main-installation-notices-what-no-bastion-does) R-BAS-9350,
   [Q-UI-94880](#q-ui-94880--a-bastions-signs-stand-first-on-its-card-and-the-acts-that-help-stand-once-under-them)), only while one is open,
   before the main settings: one block per sign in the API's order, a line at its start in the tone's colour. It says what happened, how often
-  ("41 times since 14:05, most recently 2 minutes ago", a time of another day with its date), what helps, and holds **Acknowledge**, which closes the
-  sign without a dialog. A closed **Details** holds **Seen**, **Expected**, **Replica** and **Address**, each left out where the sign does not
-  say it, and for a holder of `audit:read` the link **Audit log of this Bastion** from the sign's first minute on. A route's pattern is shown
-  as code. Under the blocks stand **Disable…** and **Rotate token** once, the card's own acts, while a `certain` sign is open. A sign of the
-  kind `through` begins with "This can come from a client outside. The Bastion itself need not be the cause." and offers neither. A reader
-  without `endpoints:write` sees the blocks and no act.
+  ("41 times since 14:05, most recently 2 minutes ago", a time of another day with its date; of `over_limits` and `over_throughput` "In 4
+  time windows since 14:05, …"), what helps, and holds **Acknowledge**, which closes the sign without a dialog. A closed **Details** holds
+  **Seen**, **Expected**, **Replica** and **Address**, each left out where the sign does not say it, and for a holder of `audit:read` the
+  link **Audit log of this Bastion** from the sign's first minute on. A route's pattern is shown as code. Under the blocks stand
+  **Disable…** and **Rotate token** once, the card's own acts, while a `certain` sign is open. A sign of the kind `through` begins with
+  "This can come from a client outside. The Bastion itself need not be the cause."; it and a `likely` one offer neither. Of `over_limits`
+  and `over_throughput` **Expected** shows the configured figure over the time window and, under it, that a sign opens above twice the
+  figure and a reserve. A reader without `endpoints:write` sees the blocks and no act.
 - **Main settings**, rows of name and control ([Q-UI-1621](#q-ui-1621--a-bastions-main-settings-are-rows-of-name-and-control-a-reader-reads-the-word),
   `<quader-setting>` of R-UI-267), each with its help behind the info sign after its name: **Web interface** and **Documentation**
   (W-35's switches, [bastion.md](bastion.md) R-BAS-102, in the card's plain view by

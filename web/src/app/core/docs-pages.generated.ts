@@ -595,8 +595,10 @@ export interface DocPages {
   'bastion/run-a-bastion':
     | 'alerts'
     | 'disable-or-delete-a-bastion'
+    | 'it-takes-more-than-its-limits-allow'
     | 'its-metrics'
     | 'its-state-on-the-card'
+    | 'more-is-sent-to-it-than-its-throughput-allows'
     | 'renew-the-token'
     | 'the-traffic-between-the-two-sides'
     | 'when-a-bastion-does-what-no-bastion-does'

@@ -12,13 +12,15 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { Help } from '../../shared/ui/help';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { Unavailable } from '../../shared/ui/unavailable';
+import { formatBytes } from '../limits/limit-text';
 import { signTone } from './bastion-fold';
-import { judgedAt } from './bastion-state';
+import { judgedAt, megabytesPerSecond } from './bastion-state';
 
 type Rule = BastionSign['rule'];
 type Seen = BastionSign['seen'];
 type Family = NonNullable<Seen['family']>;
 type Switch = NonNullable<Seen['switch']>;
+type Measure = NonNullable<Seen['measure']>;
 
 /** What a sign's rule says, one sentence whose "It" is the Bastion (R-BAS-9350). A rule without one does not compile. */
 export function signSentence(rule: Rule): string {
@@ -83,7 +85,7 @@ export function seenText(sign: BastionSign, now: number, locale: string): SeenTe
       return text(s.switch && s.calls && sign.expected.since ? offText(s.switch, requests(s.calls, locale), moment(sign.expected.since, now)) : null);
     case 'over_limits':
     case 'over_throughput':
-      return null;
+      return text(s.measure && s.value ? takenText(s.measure, s.value, locale) : null);
   }
 }
 
@@ -108,8 +110,42 @@ export function expectedText(sign: BastionSign, locale: string): string | null {
       return within ? $localize`:@@bastion.sign.expected.off:none after ${formatDuration(within, locale)}:duration:` : null;
     }
     case 'over_limits':
-    case 'over_throughput':
-      return null;
+    case 'over_throughput': {
+      const { figure, perSecond } = sign.expected;
+      return sign.seen.measure && figure ? allowedText(sign.seen.measure, figure, perSecond, locale) : null;
+    }
+  }
+}
+
+/** What the Bastion took in a time window, over all its replicas. */
+function takenText(measure: Measure, value: number, locale: string): string {
+  const count = formatCount(value, locale);
+  switch (measure) {
+    case 'anon5m':
+      return $localize`:@@bastion.sign.seen.anon-5m:${count}:count:\u00a0requests without a sign-in within 5\u00a0minutes`;
+    case 'anon1h':
+      return $localize`:@@bastion.sign.seen.anon-1h:${count}:count:\u00a0requests without a sign-in within an hour`;
+    case 'bytes10m':
+      return $localize`:@@bastion.sign.seen.bytes-10m:${formatBytes(value, locale)}:size: sent to it within 10\u00a0minutes`;
+    case 'flights5m':
+      return $localize`:@@bastion.sign.seen.flights-5m:${count}:count:\u00a0requests at the same time, on average over 5\u00a0minutes`;
+  }
+}
+
+/** What its limits allowed in that time, with the figure the card's own field shows; null where a figure a second is missing. */
+function allowedText(measure: Measure, figure: number, perSecond: number | undefined, locale: string): string | null {
+  const count = formatCount(figure, locale);
+  switch (measure) {
+    case 'anon5m':
+      return perSecond ? $localize`:@@bastion.sign.expected.anon-5m:at most ${count}:count: at the configured ${formatCount(perSecond, locale)}:rate: a second` : null;
+    case 'anon1h':
+      return $localize`:@@bastion.sign.expected.anon-1h:at most ${count}:count: an hour, as configured`;
+    case 'bytes10m':
+      return perSecond
+        ? $localize`:@@bastion.sign.expected.bytes-10m:about ${formatBytes(figure, locale)}:size: at the configured ${megabytesPerSecond(perSecond, locale)}:rate:`
+        : null;
+    case 'flights5m':
+      return $localize`:@@bastion.sign.expected.flights-5m:at most ${count}:count:, as configured`;
   }
 }
 
@@ -215,6 +251,10 @@ function rangeStart(iso: string): string {
               <p class="what"><span class="material-icons" aria-hidden="true">{{ b.tone === 'bad' ? 'error' : 'warning' }}</span><span>{{ b.sentence }}</span></p>
               @if (b.sign.count === 1) {
                 <p class="often" i18n="@@bastion.sign.once">Once, <quader-time-ago [at]="b.sign.lastAt" absolute="title" [now]="now()" /></p>
+              } @else if (b.windows) {
+                <p class="often" i18n="@@bastion.sign.windows"
+                  >In {{ b.count }}&nbsp;time windows since <time [attr.datetime]="b.sign.firstAt" [attr.title]="b.firstTitle">{{ b.since }}</time>, most recently <quader-time-ago [at]="b.sign.lastAt" absolute="title" [now]="now()" /></p
+                >
               } @else {
                 <p class="often" i18n="@@bastion.sign.times"
                   >{{ b.count }}&nbsp;times since <time [attr.datetime]="b.sign.firstAt" [attr.title]="b.firstTitle">{{ b.since }}</time>, most recently <quader-time-ago [at]="b.sign.lastAt" absolute="title" [now]="now()" /></p
@@ -241,7 +281,12 @@ function rangeStart(iso: string): string {
                   }
                   @if (b.expected; as expected) {
                     <dt i18n="@@bastion.sign.expected">Expected</dt>
-                    <dd>{{ expected }}</dd>
+                    <dd data-testid="bastion-sign-expected">
+                      {{ expected }}
+                      @if (b.windows) {
+                        <p class="reserve" i18n="@@bastion.sign.reserve">A sign opens above twice the figure and a reserve.</p>
+                      }
+                    </dd>
                   }
                   @if (b.sign.replica; as replica) {
                     <dt i18n="@@bastion.sign.replica">Replica</dt>
@@ -342,6 +387,10 @@ function rangeStart(iso: string): string {
     .sign > .often {
       color: var(--quader-text-muted);
     }
+    .reserve {
+      margin: 0;
+      color: var(--quader-text-muted);
+    }
     .sign > quader-disclosure {
       inline-size: 100%;
     }
@@ -389,6 +438,8 @@ export class BastionSigns {
       sentence: signSentence(sign.rule),
       remedy: signRemedy(sign.rule),
       count: formatCount(sign.count, this.locale),
+      // The count of these two is of time windows, every other's of calls.
+      windows: sign.rule === 'over_limits' || sign.rule === 'over_throughput',
       since: sinceMoment(sign.firstAt, now),
       firstTitle: formatTime(sign.firstAt),
       seen: seenText(sign, now, this.locale),

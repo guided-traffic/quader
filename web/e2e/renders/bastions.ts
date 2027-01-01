@@ -958,9 +958,10 @@ function sign(over: Pick<Schema<'BastionSign'>, 'rule' | 'seen'> & Partial<Schem
 
 /**
  * Bastions with open signs (R-BAS-9350): `artifacts` made calls no Bastion makes and uses its web interface after it was switched off, the
- * latter with a pod name of 63 characters and an IPv6 address; `dmz-bonn` has a certain sign and a likely one, so its folded head counts
- * one more; `partners`, declared in the Helm configuration and disabled, whose token was used elsewhere once; `dmz-leipzig`, through which
- * an attack passes; `dmz-essen`, healthy.
+ * latter with a pod name of 63 characters and an IPv6 address; `dmz-bonn` has a certain sign and, by its slots, takes more than its limits
+ * allow, so its folded head counts one more; `partners`, declared in the Helm configuration and disabled, whose token was used elsewhere
+ * once; `dmz-leipzig` takes more requests without a sign-in than its limits allow; `dmz-koeln` is sent more than its throughput allows;
+ * `dmz-essen`, healthy.
  */
 function signRegistrations(): Schema<'BastionList'> {
   const id = (n: number): string => `0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a${n}`;
@@ -987,7 +988,15 @@ function signRegistrations(): Schema<'BastionList'> {
       one('dmz-bonn', 81, {
         signs: [
           sign({ rule: 'forbidden_call', count: 3, seen: { what: 'credential' } }),
-          sign({ rule: 'no_handshake', kind: 'likely', count: 57, seen: { calls: 57 }, expected: { handshakeWithinSeconds: 60 }, replica: 'build-agent-7' }),
+          sign({
+            rule: 'over_limits',
+            kind: 'likely',
+            count: 1,
+            seen: { measure: 'flights5m', value: 210, windowSeconds: 300, from: at(-5 / 1440) },
+            expected: { figure: 64, threshold: 160 },
+            replica: '',
+            address: null,
+          }),
         ],
       }),
       one('partners', 82, {
@@ -999,7 +1008,30 @@ function signRegistrations(): Schema<'BastionList'> {
         signs: [sign({ rule: 'token_elsewhere', count: 1, seen: { route: 'GET /api/v1/projects/{key}', method: 'GET' }, replica: '', address: '203.0.113.7' })],
       }),
       one('dmz-leipzig', 83, {
-        signs: [sign({ rule: 'no_handshake', kind: 'through', count: 900, seen: { names: 257 }, expected: { handshakeWithinSeconds: 60 }, replica: 'build-agent-257' })],
+        signs: [
+          sign({
+            rule: 'over_limits',
+            kind: 'likely',
+            count: 2,
+            seen: { measure: 'anon5m', value: 118_204, windowSeconds: 300, from: at(-5 / 1440) },
+            expected: { figure: 32_000, perSecond: 100, threshold: 65_000 },
+            replica: '',
+            address: null,
+          }),
+        ],
+      }),
+      one('dmz-koeln', 85, {
+        signs: [
+          sign({
+            rule: 'over_throughput',
+            kind: 'through',
+            count: 4,
+            seen: { measure: 'bytes10m', value: 512_000_000_000, windowSeconds: 600, from: at(-10 / 1440) },
+            expected: { figure: 120_000_000_000, perSecond: 200_000_000, threshold: 308_719_476_736 },
+            replica: '',
+            address: null,
+          }),
+        ],
       }),
       one('dmz-essen', 84, {}),
     ],
@@ -1009,8 +1041,10 @@ function signRegistrations(): Schema<'BastionList'> {
 /**
  * **Admin area › Bastions**, what the main installation noticed about a Bastion (R-BAS-9350, R-UI-240, Q-UI-94880): every card folded, a
  * sign first in the head of each that has one; `artifacts` opened, its two blocks with **Acknowledge** and the acts once under them
- * (`open`), then with both **Details** (`details`); then `partners`, disabled and declared, and `dmz-leipzig`, whose attack comes from
- * outside, with their details (`others`). Locators are the markup's: the walk renders in German too. Nothing is saved.
+ * (`open`), then with both **Details** (`details`); then `dmz-koeln`, whose sign by its bytes can come from outside and offers **Acknowledge** alone
+ * (`throughput`), and `dmz-bonn`, whose sign by its slots stands under a certain one with the acts (`limits-beside`); then `partners`,
+ * disabled and declared, and `dmz-leipzig`, over its limits alone, each with their details (`others`). Locators are the markup's: the walk
+ * renders in German too. Nothing is saved.
  */
 export async function* bastionSigns(page: Page): AsyncGenerator<string> {
   await clearFolds(page);
@@ -1021,7 +1055,7 @@ export async function* bastionSigns(page: Page): AsyncGenerator<string> {
   await page.waitForLoadState('networkidle');
   await expect(page.locator('main quader-bastion-card')).toHaveCount(registrations.items.length);
   const marks = page.locator('main [data-testid="bastion-head-warning"]');
-  await expect(marks).toHaveCount(4);
+  await expect(marks).toHaveCount(5);
   yield '';
   const signsOf = (name: string): Locator => cardOf(page, name).locator('[data-testid="bastion-signs"]');
   const details = async (name: string): Promise<void> => {
@@ -1040,8 +1074,20 @@ export async function* bastionSigns(page: Page): AsyncGenerator<string> {
   yield 'details';
   await cardOf(page, 'artifacts').locator('.head button.fold').click();
   await settleAct(page);
-  await openCards(page, 'dmz-bonn', 'partners', 'dmz-leipzig');
-  for (const name of ['dmz-bonn', 'partners', 'dmz-leipzig']) await details(name);
+  for (const [name, state, acts] of [
+    ['dmz-koeln', 'throughput', 0],
+    ['dmz-bonn', 'limits-beside', 1],
+  ] as const) {
+    await openCards(page, name);
+    await details(name);
+    await expect(signsOf(name).locator('[data-testid="bastion-sign-acts"]')).toHaveCount(acts);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    yield state;
+    await cardOf(page, name).locator('.head button.fold').click();
+    await settleAct(page);
+  }
+  await openCards(page, 'partners', 'dmz-leipzig');
+  for (const name of ['partners', 'dmz-leipzig']) await details(name);
   await page.evaluate(() => window.scrollTo(0, 0));
   yield 'others';
   await clearFolds(page);

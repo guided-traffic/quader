@@ -21,6 +21,27 @@ const RULES: readonly BastionSign['rule'][] = ['forbidden_call', 'token_elsewher
 const elsewhere = (over: Partial<BastionSign> = {}): BastionSign =>
   sampleBastionSign({ rule: 'token_elsewhere', seen: { route: 'GET /api/v1/projects/{key}', method: 'GET' }, replica: '', ...over });
 
+const overLimits = (over: Partial<BastionSign> = {}): BastionSign =>
+  sampleBastionSign({
+    rule: 'over_limits',
+    kind: 'likely',
+    count: 4,
+    seen: { measure: 'flights5m', value: 210, windowSeconds: 300, from: inDays(-1 / 288) },
+    expected: { figure: 64, threshold: 160 },
+    replica: '',
+    address: null,
+    ...over,
+  });
+
+const overThroughput = (over: Partial<BastionSign> = {}): BastionSign =>
+  overLimits({
+    rule: 'over_throughput',
+    kind: 'through',
+    seen: { measure: 'bytes10m', value: 512e9, windowSeconds: 600, from: inDays(-1 / 144) },
+    expected: { figure: 120e9, perSecond: 200e6, threshold: 308_719_476_736 },
+    ...over,
+  });
+
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
 const blocks = (root: HTMLElement): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('[data-testid="bastion-sign"]')];
 const acts = (root: HTMLElement): HTMLElement | null => root.querySelector<HTMLElement>('[data-testid="bastion-sign-acts"]');
@@ -105,6 +126,58 @@ describe("What a Bastion's signs say (R-BAS-9350)", () => {
     expect(expected({ rule: 'no_handshake', expected: { handshakeWithinSeconds: 120 } })).toBe('a handshake at least every 2 minutes');
     expect(expected({ rule: 'switched_off', expected: { since: inDays(-1), withinSeconds: 300 } })).toBe('none after 5 minutes');
     expect([expected({ rule: 'no_handshake' }), expected({ rule: 'switched_off' })]).toEqual([null, null]);
+  });
+});
+
+describe('What a Bastion over its limits or its throughput shows (R-BAS-9350)', () => {
+  const words = (seen: BastionSign['seen'], expected: BastionSign['expected'], sign = overLimits({ seen, expected })): (string | null)[] =>
+    [seenText(sign, Date.now(), 'en')?.text ?? null, expectedText(sign, 'en')].map((t) => t && t.replace(/\u00a0/g, ' '));
+
+  it('R-BAS-9350 each measure says what was taken and, with the configured figure, what the limits allow', () => {
+    expect(words({ measure: 'anon5m', value: 118_000 }, { figure: 32_000, perSecond: 100, threshold: 65_000 })).toEqual([
+      '118,000 requests without a sign-in within 5 minutes',
+      'at most 32,000 at the configured 100 a second',
+    ]);
+    expect(words({ measure: 'anon1h', value: 95_000 }, { figure: 36_000, threshold: 73_000 })).toEqual([
+      '95,000 requests without a sign-in within an hour',
+      'at most 36,000 an hour, as configured',
+    ]);
+    expect(words({}, {}, overThroughput())).toEqual([
+      '512 GB sent to it within 10 minutes',
+      'about 120 GB at the configured 200 MB/s',
+    ]);
+    expect(words({ measure: 'flights5m', value: 210 }, { figure: 64, threshold: 160 })).toEqual([
+      '210 requests at the same time, on average over 5 minutes',
+      'at most 64, as configured',
+    ]);
+    // What the sign does not say is left out.
+    expect(words({}, {})).toEqual([null, null]);
+    expect(words({}, {}, overThroughput({ expected: { figure: 1 } }))[1]).toBeNull();
+  });
+
+  it('R-UI-240 the card counts time windows, says that the bound lies above the figure, and offers Acknowledge alone; passes axe', async () => {
+    const { fixture, root } = await openCard(sampleBastion({ signs: [overLimits(), overThroughput()] }));
+    const [limits, throughput] = blocks(root);
+    expect(text(limits!.querySelector('.what')!)).toBe('warningIt takes more than its limits allow.');
+    expect(text(throughput!.querySelector('.what')!)).toBe('warningMore is sent to it than its throughput allows.');
+    expect([acts(root), acknowledgeButtons(root).length]).toEqual([null, 2]);
+    for (const block of [limits!, throughput!]) {
+      expect(text(block.querySelector('.often')!)).toMatch(/^In 4 time windows since .+, most recently 2 minutes ago$/);
+      expect(block.classList).not.toContain('tone-bad');
+      block.querySelector<HTMLButtonElement>('quader-disclosure button[aria-expanded]')!.click();
+    }
+    await settle(fixture);
+    const facts = (block: HTMLElement): string[] => [...block.querySelectorAll('dl.facts > *')].map((e) => text(e));
+    expect(facts(limits!)).toEqual(['Seen', '210 requests at the same time, on average over 5 minutes', 'Expected', 'at most 64, as configured A sign opens above twice the figure and a reserve.']);
+    expect(facts(throughput!)).toEqual([
+      'Seen',
+      '512 GB sent to it within 10 minutes',
+      'Expected',
+      'about 120 GB at the configured 200 MB/s A sign opens above twice the figure and a reserve.',
+    ]);
+    expect(await seriousViolations(root)).toEqual([]);
+    const once = await openCard(sampleBastion({ signs: [overLimits({ count: 1 })] }));
+    expect(text(blocks(once.root)[0]!.querySelector('.often')!)).toBe('Once, 2 minutes ago');
   });
 });
 
@@ -208,7 +281,7 @@ describe("A Bastion's signs on its open card (R-UI-240, R-BAS-9350)", () => {
   });
 
   it('R-BAS-9350 more than its throughput allows is sent to it: the block names broken-off downloads first and the release last, and offers neither act', async () => {
-    const { root } = await openCard(sampleBastion({ signs: [sampleBastionSign({ rule: 'over_throughput', kind: 'through', seen: {}, expected: {} })] }));
+    const { root } = await openCard(sampleBastion({ signs: [overThroughput()] }));
     const block = text(blocks(root)[0]!);
     expect(block).toMatch(/^This can come from a client outside\. The Bastion itself need not be the cause\./);
     expect(block).toContain('More is sent to it than its throughput allows.');

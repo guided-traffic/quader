@@ -163,9 +163,9 @@ The first eight need `backup.enabled: true`, those on base backups a declared `c
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
 | `QuaderBastionCallersPooled` | W | A Bastion forwards from an unlisted address: its callers share one budget and block | [List the address](../bastion/set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
-| `QuaderBastionForbiddenBehaviour` | C | A Bastion's token did what no healthy Bastion does; `reason` names it | [What to do](../bastion/run-a-bastion.md#when-a-bastion-does-what-no-bastion-does) |
-| `QuaderBastionSuspicious` | W | Unusual behaviour. Not raised yet | [Compare seen and expected](../bastion/run-a-bastion.md#alerts) |
-| `QuaderBastionAttackPassing` | W | An attack by a Bastion's clients. Not raised yet | [Its blocks and flood limits](../bastion/run-a-bastion.md#alerts) |
+| `QuaderBastionForbiddenBehaviour` | C | A Bastion's token did what no Bastion does; `reason` names it | [What to do](../bastion/run-a-bastion.md#when-a-bastion-does-what-no-bastion-does) |
+| `QuaderBastionSuspicious` | W | A Bastion exceeds its limits | [What to do](../bastion/run-a-bastion.md#it-takes-more-than-its-limits-allow) |
+| `QuaderBastionAttackPassing` | W | More is sent to a Bastion than its throughput allows | [What to do](../bastion/run-a-bastion.md#more-is-sent-to-it-than-its-throughput-allows) |
 
 [The alerts of `quader-bastion`](../bastion/run-a-bastion.md#alerts).
 
