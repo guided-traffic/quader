@@ -167,8 +167,15 @@ func TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish(t *testing.T)
 			if body := restore(t, repo, tgz, r.tokA); !strings.Contains(body, "shadows_remote_package") || r.versions(repo, name) != 1 || r.claims(repo, name) != 0 {
 				t.Fatalf("a deploy holder's restore: %s, %d versions, %d claims", body, r.versions(repo, name), r.claims(repo, name))
 			}
-			if body := restore(t, repo, tgz, r.tokL); strings.Contains(body, "shadows_remote_package") || r.versions(repo, name) != 2 {
+			body := restore(t, repo, tgz, r.tokL)
+			if strings.Contains(body, "shadows_remote_package") || r.versions(repo, name) != 2 {
 				t.Fatalf("a manage holder's restore: %s, %d versions", body, r.versions(repo, name))
+			}
+			// The answer says it as the copy's does, with the claim the restore made (Q-REPO-219780).
+			var said struct{ InFront []repository.InFront }
+			if err := json.Unmarshal([]byte(body), &said); err != nil || len(said.InFront) != 1 ||
+				said.InFront[0].Repository != "it/"+repo || said.InFront[0].Claimed != (want == 1) || len(said.InFront[0].Pairs) == 0 {
+				t.Errorf("a manage holder's restore says %+v, %v: %s", said.InFront, err, body)
 			}
 			a := r.st.Do(rep, http.MethodGet, "/api/v1/projects/it/repositories/"+repo+"/claims?include=auto", r.tokL, nil)
 			var got struct {

@@ -6040,7 +6040,9 @@ flowchart LR
   (Q-UI-2086). The count of the rest, "and N more files", links to the deletion's page `…/trash/{id}`, headed by the deletion's name,
   which lists every file with its size and checksums a page at a time with **Load more**, reads itself again while it is seen and says
   when the deletion is gone; the trail names it by the deletion (Q-UI-2091).
-- **Restore** brings the deletion back where it was ([storage.md](storage.md) Q-STOR-747). A whole restore removes the row and says so; a
+- **Restore** brings the deletion back where it was ([storage.md](storage.md) Q-STOR-747). A whole restore removes the row and says so; one
+  that put a package in front of a remote repository's says above the list where the package comes from now and how to undo it, by the
+  deletion's name, until the next restore (`<quader-in-front>`, Q-REPO-219780); a
   restore that left files behind says how many and why in the row, one sentence per reason; for a path another file holds, the row offers
   **Restore and replace** (`overwrite: true`), which sends the occupant to the trash can. A restore that runs as a job
   ([storage.md](storage.md) R-STOR-023) shows the job in the row (R-UI-042), then what its result says, as the request's answer is shown;

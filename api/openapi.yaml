@@ -39240,6 +39240,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RestoreMessage"
+        inFront:
+          type: array
+          maxItems: 20
+          description: |
+            Where a package whose first version came back stands in front of the one a remote repository serves, as the note of a copy
+            says it (Q-REPO-219780); what reads alike for several packages is listed once. Absent where nothing does.
+          items:
+            $ref: "#/components/schemas/InFront"
     # <<< M8-P2 trash can
     JobReferenceEnvelope:
       type: object

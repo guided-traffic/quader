@@ -16182,6 +16182,11 @@ export interface components {
             /** @description The files of the units skipped; they stay in the trash can. */
             skipped: number;
             messages: components["schemas"]["RestoreMessage"][];
+            /**
+             * @description Where a package whose first version came back stands in front of the one a remote repository serves, as the note of a copy
+             *     says it (Q-REPO-219780); what reads alike for several packages is listed once. Absent where nothing does.
+             */
+            inFront?: components["schemas"]["InFront"][];
         };
         JobReferenceEnvelope: {
             job: components["schemas"]["JobReference"];

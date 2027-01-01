@@ -142,10 +142,11 @@ func (s *Store) linkPointer(ctx context.Context, tx meta.Tx, qs *q.Queries, res 
 	}
 	lifted := 0
 	refusal, err := inUnit(ctx, tx, unitSavepoint{qs}, func() error {
-		var err error
-		if lifted, _, err = s.restoreUnit(ctx, tx, qs, RestoreSpec{Actor: replayActor, replay: true}, unit, map[string]bool{}); err != nil {
+		back, err := s.restoreUnit(ctx, tx, qs, RestoreSpec{Actor: replayActor, replay: true}, unit, map[string]bool{})
+		if err != nil {
 			return err
 		}
+		lifted = back.files
 		if twin != nil {
 			if err := asRefusal(s.link(ctx, tx, repo, target.EntryFile, twin.Size, target.MediaType), f.Path); err != nil {
 				return err

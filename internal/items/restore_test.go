@@ -2,6 +2,7 @@ package items
 
 import (
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -107,5 +108,26 @@ func TestR_STOR_023_AUnitClaimsForTheVersionsThatComeBack(t *testing.T) {
 	}
 	if got := spec.claimOf(TrashUnit{Key: "op/held", Package: "held", Files: []TrashFile{own}}); got != nil {
 		t.Errorf("a unit without a claim makes %+v", got)
+	}
+}
+
+// TestR_REPO_048_ARestoreSaysOnceWhatStandsInFrontOfARemote: a restore's answer says where its packages stand in front of a remote
+// repository's, what reads alike for several packages and several batches of a job once, and at most MaxRestoredInFront of them
+// (Q-REPO-219780). Unit tier, microseconds, no data.
+func TestR_REPO_048_ARestoreSaysOnceWhatStandsInFrontOfARemote(t *testing.T) {
+	front := func(virtual string, claimed bool) repository.InFront {
+		return repository.InFront{Repository: "web/npm-local", Claimed: claimed, Pairs: []repository.InFrontPair{{Virtual: virtual, Remote: "web/npmjs"}}}
+	}
+	res := RestoreResult{}
+	res.Add(RestoreResult{Restored: 2, InFront: []repository.InFront{front("web/npm-all", false)}})
+	res.Add(RestoreResult{Restored: 1, InFront: []repository.InFront{front("web/npm-all", false), front("web/npm-all", true)}})
+	if len(res.InFront) != 2 || res.InFront[0].Claimed || !res.InFront[1].Claimed || res.Restored != 3 {
+		t.Errorf("the restore says %+v", res)
+	}
+	for i := range MaxRestoredInFront + 1 {
+		res.Add(RestoreResult{InFront: []repository.InFront{front("web/npm-"+strconv.Itoa(i), false)}})
+	}
+	if len(res.InFront) != MaxRestoredInFront {
+		t.Errorf("the restore says %d, want %d", len(res.InFront), MaxRestoredInFront)
 	}
 }

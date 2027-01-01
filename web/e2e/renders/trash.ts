@@ -132,6 +132,19 @@ export async function* repositoryTrash(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="trash-answer"] [data-testid="trash-replace"]')).toBeVisible();
   yield 'restore-taken';
   await page.unroute(restores);
+  // A version that came back in front of a remote repository's package (Q-REPO-219780): the answer alone is the walk's.
+  await page.route(restores, (r) =>
+    answer<'TrashRestoreResult'>(r, {
+      restored: 1,
+      skipped: 0,
+      messages: [],
+      inFront: [{ repository: 'web-frontend/assets', claimed: true, pairs: [{ virtual: 'web-frontend/all-assets', remote: 'web-frontend/partner-assets' }], more: false }],
+    }),
+  );
+  await row(page, trashSeed.folder).locator('[data-testid="trash-restore"]').click();
+  await expect(page.locator('main [data-testid="in-front"]')).toBeVisible();
+  yield 'restore-in-front';
+  await page.unroute(restores);
 }
 
 /** The folder's details with the link of the count, then the page of every file of the deletion it leads to (Q-UI-2091). */

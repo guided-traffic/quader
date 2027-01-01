@@ -234,6 +234,7 @@ func (s *Server) RestoreTrash(w http.ResponseWriter, r *http.Request) {
 		for _, m := range out.Result.Messages {
 			res.Messages = append(res.Messages, gen.RestoreMessage{Level: gen.RestoreMessageLevel(m.Level), Path: m.Path, Code: m.Code, Text: m.Text})
 		}
+		res.InFront = inFrontReps(out.Result.InFront)
 		writeJSON(w, r, http.StatusOK, res)
 	}
 }

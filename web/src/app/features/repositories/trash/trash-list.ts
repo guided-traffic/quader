@@ -11,6 +11,7 @@ import { Notifier } from '../../../core/notifier';
 import { fileWords, fileTitle } from '../../../shared/blob-name';
 import { Confirm } from '../../../shared/confirm-dialog';
 import { ErrorNotice } from '../../../shared/error-notice';
+import { InFront, InFrontNotice } from '../../../shared/in-front';
 import { JobProgress } from '../../../shared/job-progress';
 import { PagedResource, asApiError } from '../../../shared/paged-resource';
 import { personName } from '../../../shared/person-name';
@@ -58,7 +59,8 @@ interface RowFiles {
  * a detail). A restore that leaves files behind says why in the row, and offers **Restore and replace** where another file holds a path; a
  * restore above the synchronous bound runs as a job whose progress the row shows. The list grows the page (R-UI-215) and reads itself
  * again while it is seen, fast while a restore runs (R-UI-213). A deletion the purge could not remove for good says so below its row, with
- * the next attempt and the reason in its technical details (Q-STOR-859). One repository's (`repository`, narrowed by `path`), or every repository's
+ * the next attempt and the reason in its technical details (Q-STOR-859). A restore whose package stands in front of a remote repository's
+ * says so above the list (Q-REPO-219780). One repository's (`repository`, narrowed by `path`), or every repository's
  * with the repository named in its column (the admin area's).
  */
 @Component({
@@ -71,6 +73,7 @@ interface RowFiles {
     DataTable,
     ErrorNotice,
     HashDetails,
+    InFrontNotice,
     JobProgress,
     Loading,
     RouterLink,
@@ -78,6 +81,10 @@ interface RowFiles {
     TimeAgo,
   ],
   template: `
+    <!-- The row of what came back is gone, so what it stands in front of is said here, until the next act (Q-REPO-219780). -->
+    @if (inFront(); as f) {
+      <quader-in-front [of]="f.notes" [name]="f.name" />
+    }
     <quader-data-table
       [caption]="caption()"
       [columns]="columns()"
@@ -432,6 +439,8 @@ export class TrashList {
 
   private readonly states = signal<Readonly<Record<string, RowState>>>({});
   protected readonly files = signal<Readonly<Record<string, RowFiles>>>({});
+  /** What the last restore put in front of a remote repository's packages, null for nothing. */
+  protected readonly inFront = signal<{ readonly name: string; readonly notes: readonly InFront[] } | null>(null);
   private readonly open = signal<ReadonlySet<string>>(new Set());
   /** A restore runs as a job in a row: the list reads itself again fast (R-UI-213). */
   private readonly running = computed(() => Object.values(this.states()).some((s) => !!s.job));
@@ -528,6 +537,7 @@ export class TrashList {
    */
   protected async restore(op: TrashOperation, overwrite: boolean): Promise<void> {
     if (this.rowState(op.id).busy) return;
+    this.inFront.set(null);
     this.setState(op.id, {
       ...this.rowState(op.id),
       busy: overwrite ? 'replace' : 'restore',
@@ -549,6 +559,7 @@ export class TrashList {
    *  the list has changed. */
   private showRestored(op: TrashOperation, result: TrashRestoreResult): boolean {
     const o = restoreOutcome(result);
+    if (result.inFront?.length) this.inFront.set({ name: deletionName(op), notes: result.inFront });
     if (o.skipped > 0) {
       this.setState(op.id, { outcome: o });
       return o.restored > 0;

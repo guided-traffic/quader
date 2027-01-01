@@ -25,7 +25,8 @@ repository have none. Deleting asks first and says which of the two happens.
 
 A restore that cannot bring every file back says which and why in the row: another file at the path, a version published again, the
 repository's patterns, its storage quota, or a remote repository beside it that serves the name. Where the remote could not be asked, restore again later. If
-the repository claims names at the first publish, a restored version claims its name too. A Hugging Face model or
+the repository claims names at the first publish, a restored version claims its name too. Where the restored
+package now comes before a remote repository's, a notice above the list says so and how to undo it. A Hugging Face model or
 dataset stays in the trash can when it was created again since, or would then have too many branches and tags.
 
 ## Settings and the whole installation

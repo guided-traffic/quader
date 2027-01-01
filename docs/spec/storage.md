@@ -3649,7 +3649,7 @@ flowchart LR
 |---|---|---|---|---|
 | `GET` | `/api/v1/trash-can/operations` | `repository`, `path` (prefix), `operationId` (one deletion, the page of its files, [api-and-ui.md](api-and-ui.md) Q-UI-2091), `purgeFailed` (`true`: those that could not be purged), `cursor`, `limit` | deletions `{id, repository, path, cause, package, version, items, bytes, trashedAt, trashedBy, expiresAt}`; `package` where the items are one package's, `version` where they are one version's, a file that names no version (an image's manifest) taking its neighbours' ([api-and-ui.md](api-and-ui.md) Q-API-540); to a system administrator also `purgeFailure` `{failures, failedAt, retryAt, code, reason}` where the purge failed | visibility rule of R-STOR-022, on the path the deletion named (Q-STOR-768) |
 | `GET` | `/api/v1/trash-can/items` | `operationId` or `repository` + `path` (prefix), `cursor`, `limit` | entries `{id, repository, path, kind, size, sha256, trashedAt, trashedBy, operationId, expiresAt}` | visibility rule of R-STOR-022 |
-| `POST` | `/api/v1/trash-can/restorations` | `{"operationId": "…"}` or `{"ids": [..]}` or `{"source": {"repository": "web/generic-local", "path": "…"}}`; `"overwrite": false` | `200 {"restored": n, "skipped": n, "messages": [..]}`; `202` with job URL above `storage.delete.max_sync_items`, or where an upstream has to be asked first | `deploy` and `delete` on each item's original path |
+| `POST` | `/api/v1/trash-can/restorations` | `{"operationId": "…"}` or `{"ids": [..]}` or `{"source": {"repository": "web/generic-local", "path": "…"}}`; `"overwrite": false` | `200 {"restored": n, "skipped": n, "messages": [..], "inFront": [..]}`; `202` with job URL above `storage.delete.max_sync_items`, or where an upstream has to be asked first | `deploy` and `delete` on each item's original path |
 | `DELETE` | `/api/v1/trash-can/items` | `operationId`, `ids` or `repository` + `path` | `204` | `delete` or `manage` on the original path |
 | `POST` | `/api/v1/trash-can/purge` | — | `202` | system administrator; a session after a recent sign-in ([api-and-ui.md](api-and-ui.md) R-API-007) |
 | `GET` | `/api/v1/trash-can/settings` | — | `{"enabled": true, "retentionDays": 14}`, the two settings of R-STOR-022 | signed in ([api-and-ui.md](api-and-ui.md) Q-API-539) |
@@ -3689,7 +3689,8 @@ flowchart LR
   - A refused entry is reported in `messages` with `shadows_remote_package` or
     `shadow_check_unavailable`, counted as `skipped`, and stays in the trash can.
   - A caller holding `manage` on the coordinate in L, or `content:bypass`, proceeds as R-REPO-048
-    says, with the audit event in the restore transaction.
+    says, with the audit event in the restore transaction. The answer's `inFront` says where the package stands in front of the remote
+    repository's ([Q-REPO-219780](repositories-and-proxy.md#q-repo-219780--who-puts-a-version-in-front-of-a-remotes-package-is-told-after-the-act)).
   - Without this check, a restore would bring back a name that a claim no longer covers, past the
     check its publish would meet now.
 - **Automatic claim.** The first version of its own that a restore gives a repository claims the name as a first publish does

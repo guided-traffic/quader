@@ -618,7 +618,7 @@ func (s *Service) shadowTrash(ctx context.Context, c Caller, store TrashStore, u
 			continue
 		}
 		if len(res.Shadowed) > 0 || res.Undetermined {
-			out.shadow[u.Key] = items.ShadowNote{Package: name, Shadowed: res.Shadowed, Undetermined: res.Undetermined}
+			out.shadow[u.Key] = items.ShadowNote{Package: name, Shadowed: res.Shadowed, Undetermined: res.Undetermined, InFront: res.InFront}
 		}
 		out.claims[u.Key] = items.RestoreClaim{Repo: repo, Package: name, Origin: key.origin, Basis: res.Basis}
 		out.allowed = append(out.allowed, u)

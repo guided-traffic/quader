@@ -2258,7 +2258,8 @@ The role `api` probes nothing: where no stored state shows that a remote serves 
   ([R-HF-022](formats/huggingface.md#r-hf-022--create_repo-and-delete_repo)).
 - Who passes on `manage` or `content:bypass` while R serves n is told after the act, in which virtual repositories the package comes from
   L now and how to undo it: a copy in the version's note `shadows_remote`, also in its dry run, an upload in the header
-  `Quader-Shadows` of its `2xx`, which the upload dialogs show as a sentence. V is named where the caller reads V, R where they read R too
+  `Quader-Shadows` of its `2xx`, which the upload dialogs show as a sentence, a restore in `inFront` of its answer, which stands above the
+  trash can's list. V is named where the caller reads V, R where they read R too
   ([Q-REPO-219780](#q-repo-219780--who-puts-a-version-in-front-of-a-remotes-package-is-told-after-the-act)).
 - The check comes in addition to `deploy` and package ownership ([R-AUTHZ-018](authorization.md));
   it never grants anything. A refusal is audited as a denial with reason `deny.shadowing`.
@@ -19583,9 +19584,9 @@ sequenceDiagram
 
 Status: **Decided by the development agent on 2027-01-01** (package SRF-COPYFETCHDETAILS-1) — it stands until the owner objects. R-REPO-048.
 Built: [in_front.go](../../internal/repository/in_front.go), `ShadowOutcome.InFront` of [shadow.go](../../internal/virtual/shadow.go),
-`tellInFront` of [state.go](../../internal/formathost/state.go) and of [copy.go](../../internal/files/copy.go),
-[in-front.ts](../../web/src/app/shared/in-front.ts). Tests: `TestR_REPO_048_*` of these packages, of `internal/formats` and of the
-integration area `npm`; `in-front.spec.ts`, `upload-transfer.spec.ts`, `copy-dialog.spec.ts`.
+`tellInFront` of [state.go](../../internal/formathost/state.go), of [copy.go](../../internal/files/copy.go) and of
+[restore.go](../../internal/items/restore.go), [in-front.ts](../../web/src/app/shared/in-front.ts). Tests: `TestR_REPO_048_*` of these packages, of `internal/formats` and of the
+integration area `npm`; `in-front.spec.ts`, `upload-transfer.spec.ts`, `copy-dialog.spec.ts`, `trash.spec.ts`.
 
 Context: a holder of `manage` passes the shadowing check, and from then on the clients of a virtual repository get the package from the
 local repository. The security event `repository.remote_package_shadowed` records it for the auditor.
@@ -19605,7 +19606,8 @@ local repository. The security event `repository.remote_package_shadowed` record
   with exposure rules nothing is told: every action but a read is refused there ([endpoints.md](endpoints.md) R-EP-013), and the header is
   removed as `Quader-Resolved-From` is.
 - The header is a dictionary of RFC 8941: `repository="web/npm-local", claimed, in=("web/npm-all";remote="web/npm-remote"), more`. The
-  note carries the same as `inFront`.
+  note carries the same as `inFront`, and so does the answer of a restore, its job's result too: what reads alike for several packages
+  once, at most 20 entries.
 - `claimed` says that the repository claims the name by itself (R-REPO-023): the virtual repositories then ask no remote member for it,
   and the sentence reads "no longer from web/npm-remote". Without a claim both are merged and the local versions come first: "before
   web/npm-remote".
@@ -19614,7 +19616,7 @@ local repository. The security event `repository.remote_package_shadowed` record
 - A version has a list `notes`: what its format says of it and this one stand beside each other.
 
 **Choice:** (a) in each. **Applied in the spec:** R-REPO-048, [storage.md](storage.md) R-STOR-019,
-[api-and-ui.md](api-and-ui.md) R-UI-012, R-UI-013.
+R-STOR-023, [api-and-ui.md](api-and-ui.md) R-UI-012, R-UI-013, R-UI-014.
 
 ## What this does not cover
 

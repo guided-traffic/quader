@@ -756,7 +756,8 @@ func (s *Store) liftUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, res jo
 			if err != nil {
 				return err
 			}
-			n, _, err = s.restoreUnit(ctx, tx, qs, spec, u, map[string]bool{})
+			back, err := s.restoreUnit(ctx, tx, qs, spec, u, map[string]bool{})
+			n = back.files
 			return err
 		})
 		if err != nil {

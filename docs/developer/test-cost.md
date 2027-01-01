@@ -15346,6 +15346,9 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Unit, `web` | the header's reader and the notice, the transfer's three calls, the link to the downloads, the targets that hold a version, the badge's two tooltips | 0.4 s | literals | none measurable |
 | Lint rule, `web` | `upload-notice-rule.mjs` and its case | under 0.01 s | the sources | none measurable |
 | Integration, `npm`, `conanremote`, `govirtual` | assertions in existing cases; one case more in `npm` | about 1 s | packages of a few hundred bytes | the job `integration` about 1 s |
+| Unit, `internal/items`, `internal/formathost`, and `web` | what a restore says, once for what reads alike, and the notice above the trash can's list | under 0.1 s | literals | none measurable |
+| Integration, `npm` | assertions in two existing restores | none measurable | no more than they have | none measurable |
+| Renders | one step more of `trash-repository`; the nightly's | 2 s | the walk answers it | no leg of a push |
 | Dialog states | `copy-dialog-all-held`, `copy-dialog-in-front`, `ansible-upload-in-front` in two windows and two languages | 9 s on a loaded machine | the fakes | the job `ui-layout-fixtures` 4 to 9 s |
 
 With 25 formats the same: the notice and the header are every format's, shown once with one dialog; the lint rule reads the others.

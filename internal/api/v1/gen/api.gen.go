@@ -33795,6 +33795,9 @@ type TrashRestoreInput struct {
 
 // TrashRestoreResult What a restore did (R-STOR-023).
 type TrashRestoreResult struct {
+	// InFront Where a package whose first version came back stands in front of the one a remote repository serves, as the note of a copy
+	// says it (Q-REPO-219780); what reads alike for several packages is listed once. Absent where nothing does.
+	InFront  *[]InFront       `json:"inFront,omitempty"`
 	Messages []RestoreMessage `json:"messages"`
 
 	// Restored The files back where they were.

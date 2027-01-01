@@ -1,9 +1,9 @@
-import { Component, Injectable, LOCALE_ID, computed, inject, signal } from '@angular/core';
+import { Component, Injectable, LOCALE_ID, computed, inject, input, signal } from '@angular/core';
 import type { Schema } from '../api/types';
 
 /**
  * Where a package's first version in a local repository stands in front of the one a remote repository serves (R-REPO-048,
- * Q-REPO-219780): a copy says it in a version's note, an upload in the header `Quader-Shadows` of its answer. The server names a virtual
+ * Q-REPO-219780): a copy says it in a version's note, an upload in the header `Quader-Shadows` of its answer, a restore in its answer. The server names a virtual
  * repository only where the caller reads it, and its remote member only where they read that one too.
  */
 export type InFront = Schema<'InFront'>;
@@ -70,32 +70,53 @@ export class UploadsInFront {
   }
 }
 
-/** The notice of an upload dialog, for every format alike: a line for each package the dialog's uploads put in front of a remote repository's. */
+/** The notice of an act that put packages in front of a remote repository's: a line for each `InFront` an answer carried. */
 @Component({
-  selector: 'quader-uploads-in-front',
+  selector: 'quader-in-front',
   template: `
     @for (line of lines(); track line) {
-      <p class="banner-warning" role="status" data-testid="upload-in-front">
+      <p class="banner-warning" role="status" data-testid="in-front">
         <span class="material-icons" aria-hidden="true">info</span>
-        <span>{{ line }}</span>
+        <span class="said">
+          @if (name()) {
+            <strong translate="no">{{ name() }}</strong>&ngsp;
+          }
+          <span>{{ line }}</span>
+        </span>
       </p>
     }
   `,
   styles: `
-    span {
+    .said {
       min-inline-size: 0;
       overflow-wrap: anywhere;
+    }
+    strong {
+      display: block;
     }
     .material-icons {
       flex: none;
     }
   `,
 })
-export class UploadsInFrontNotice {
-  private readonly uploads = inject(UploadsInFront);
+export class InFrontNotice {
   private readonly locale = inject(LOCALE_ID);
 
-  protected readonly lines = computed(() => this.uploads.all().map((f) => inFrontText(f, this.locale)));
+  readonly of = input.required<readonly InFront[]>();
+  /** What the act was about, where the notice outlives its row: a restored version's name. */
+  readonly name = input('');
+
+  protected readonly lines = computed(() => this.of().map((f) => inFrontText(f, this.locale)));
+}
+
+/** The notice of an upload dialog, for every format alike: a line for each package the dialog's uploads put in front of a remote repository's. */
+@Component({
+  selector: 'quader-uploads-in-front',
+  imports: [InFrontNotice],
+  template: `<quader-in-front [of]="uploads.all()" />`,
+})
+export class UploadsInFrontNotice {
+  protected readonly uploads = inject(UploadsInFront);
 
   constructor() {
     this.uploads.clear();

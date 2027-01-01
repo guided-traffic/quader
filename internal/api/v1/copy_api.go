@@ -172,6 +172,18 @@ func inFrontRep(f *repository.InFront) *gen.InFront {
 	return out
 }
 
+// inFrontReps is where the packages of a restore stand in front of a remote repository's, absent for none.
+func inFrontReps(fs []repository.InFront) *[]gen.InFront {
+	if len(fs) == 0 {
+		return nil
+	}
+	out := make([]gen.InFront, len(fs))
+	for i := range fs {
+		out[i] = *inFrontRep(&fs[i])
+	}
+	return &out
+}
+
 // copyFetchRep is the failed fetch of a refusal, absent for any other; a job's result, which is stored as the items package writes it,
 // has the same members.
 func copyFetchRep(f *items.CopyFetchFailure) *gen.CopyFetchFailure {

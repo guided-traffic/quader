@@ -248,6 +248,8 @@ type RestoreClaim struct {
 	Package string
 	Origin  repository.NameOrigin
 	Basis   repository.ShadowBasis
+	// Created is set by the hook whose claim the restore's transaction made (R-REPO-023).
+	Created bool
 }
 
 // Restorer is an optional interface of [Hooks]: OnItemsRestored runs in a restore's transaction after the files and their version rows
@@ -308,13 +310,30 @@ type RestoreResult struct {
 	Restored int           `json:"restored"`
 	Skipped  int           `json:"skipped"`
 	Messages []CopyMessage `json:"messages"`
+	// InFront says where a package that came back stands in front of a remote repository's (Q-REPO-219780): what reads alike for several
+	// packages once, at most MaxRestoredInFront of them.
+	InFront []repository.InFront `json:"inFront,omitempty"`
 }
 
-// Add adds the counts and messages of o.
+// MaxRestoredInFront is the most entries RestoreResult.InFront holds.
+const MaxRestoredInFront = 20
+
+// Add adds the counts and messages of o, and what it says of a remote repository's packages.
 func (r *RestoreResult) Add(o RestoreResult) {
 	r.Restored += o.Restored
 	r.Skipped += o.Skipped
 	r.Messages = append(r.Messages, o.Messages...)
+	for _, f := range o.InFront {
+		r.tellInFront(f)
+	}
+}
+
+// tellInFront adds f where nothing that reads alike is told yet.
+func (r *RestoreResult) tellInFront(f repository.InFront) {
+	said := func(o repository.InFront) bool { return o.Header() == f.Header() }
+	if len(r.InFront) < MaxRestoredInFront && !slices.ContainsFunc(r.InFront, said) {
+		r.InFront = append(r.InFront, f)
+	}
 }
 
 // Restore brings the units of spec back where they were (R-STOR-023, Q-STOR-747), in one transaction, each in a savepoint: a unit whose
@@ -350,11 +369,10 @@ func (s *Store) Restore(ctx context.Context, spec RestoreSpec) (RestoreResult, e
 func (s *Store) restoreUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, spec RestoreSpec, res *RestoreResult, touched map[int64]bool) error {
 	noted := map[string]bool{}
 	for _, u := range spec.Units {
-		var n int
-		var held []CopyMessage
+		var back unitBack
 		refusal, err := inUnit(ctx, tx, unitSavepoint{qs}, func() error {
 			var err error
-			n, held, err = s.restoreUnit(ctx, tx, qs, spec, u, noted)
+			back, err = s.restoreUnit(ctx, tx, qs, spec, u, noted)
 			return err
 		})
 		switch {
@@ -364,12 +382,19 @@ func (s *Store) restoreUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, spe
 			res.Skipped += len(u.Files)
 			res.Messages = append(res.Messages, skippedUnit(u, refusal)...)
 		default:
-			res.Restored += n
-			res.Skipped += len(held)
-			res.Messages = append(res.Messages, held...)
+			res.Restored += back.files
+			res.Skipped += len(back.held)
+			res.Messages = append(res.Messages, back.held...)
 			touched[u.Repo.ID] = true
-			if sh := spec.Shadow[u.Key]; len(sh.Shadowed) > 0 {
-				noted[u.Repo.Name.String()+"/"+sh.Package] = true
+			sh := spec.Shadow[u.Key]
+			name := u.Repo.Name.String() + "/" + sh.Package
+			if sh.InFront != nil && back.files > 0 && !noted[name] {
+				f := *sh.InFront
+				f.Claimed = back.claimed
+				res.tellInFront(f)
+			}
+			if len(sh.Shadowed) > 0 {
+				noted[name] = true
 			}
 		}
 	}
@@ -387,11 +412,19 @@ func skippedUnit(u TrashUnit, r *unitRefusal) []CopyMessage {
 	return msgs
 }
 
-// restoreUnit restores one unit in its savepoint and returns the files it brought back. The files of a version published again while
+// unitBack is what the restore of a unit did: the files back where they were, a message per file that stayed in the trash can, and
+// whether the repository claims the unit's name since.
+type unitBack struct {
+	files   int
+	held    []CopyMessage
+	claimed bool
+}
+
+// restoreUnit restores one unit in its savepoint and returns what it brought back. The files of a version published again while
 // it lay in the trash stay there, each reported with version_republished, and the rest of the unit is restored (R-STOR-023).
-func (s *Store) restoreUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec RestoreSpec, u TrashUnit, noted map[string]bool) (int, []CopyMessage, error) {
+func (s *Store) restoreUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec RestoreSpec, u TrashUnit, noted map[string]bool) (unitBack, error) {
 	if len(u.Files) == 0 {
-		return 0, nil, nil
+		return unitBack{}, nil
 	}
 	paths := make([]string, len(u.Files))
 	for i, f := range u.Files {
@@ -399,11 +432,11 @@ func (s *Store) restoreUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 	}
 	// The format's locks first, in the order its writers take them (a package row), as a removal takes them.
 	if err := s.lockOfFormat(ctx, tx, u.Repo, paths); err != nil {
-		return 0, nil, err
+		return unitBack{}, err
 	}
 	u, held, err := withoutRepublished(ctx, qs, u)
 	if err != nil || len(u.Files) == 0 {
-		return 0, held, err
+		return unitBack{held: held}, err
 	}
 	ids := make([]int64, len(u.Files))
 	var versions []int64
@@ -415,18 +448,18 @@ func (s *Store) restoreUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 	}
 	for _, f := range u.Files {
 		if err := s.clearPath(ctx, tx, qs, spec, u.Repo, f.Path); err != nil {
-			return 0, nil, err
+			return unitBack{}, err
 		}
 	}
 	back, err := qs.UntrashItems(ctx, q.UntrashItemsParams{Ids: ids, RepoID: u.Repo.ID})
 	if err != nil {
-		return 0, nil, err
+		return unitBack{}, err
 	}
 	if len(back) != len(ids) {
-		return 0, nil, &unitRefusal{path: u.Files[0].Path, code: RestoreGone, text: "The entry left the trash can while the restore ran."}
+		return unitBack{}, &unitRefusal{path: u.Files[0].Path, code: RestoreGone, text: "The entry left the trash can while the restore ran."}
 	}
 	if err := s.untrashVersions(ctx, qs, versions); err != nil {
-		return 0, nil, err
+		return unitBack{}, err
 	}
 	ev := RestoredEvent{
 		Repo: u.Repo, Operation: u.Operation, Actor: actorID(spec.Actor), By: spec.Actor, Source: spec.Source, Endpoint: spec.Endpoint,
@@ -438,30 +471,30 @@ func (s *Store) restoreUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 		ev.Items = append(ev.Items, it)
 	}
 	if err := s.restored(ctx, tx, ev); err != nil {
-		return 0, nil, err
+		return unitBack{}, err
 	}
 	if sh := spec.Shadow[u.Key]; len(sh.Shadowed) > 0 && !noted[u.Repo.Name.String()+"/"+sh.Package] {
 		ev, err := shadowedEvent(CopySpec{To: u.Repo, Actor: spec.Actor, Source: spec.Source, Endpoint: spec.Endpoint}, sh)
 		if err != nil {
-			return 0, nil, err
+			return unitBack{}, err
 		}
 		if err := s.rec.RecordTx(ctx, tx, ev); err != nil {
-			return 0, nil, err
+			return unitBack{}, err
 		}
 	}
 	if err := s.leaveOperations(ctx, qs, u, back); err != nil {
-		return 0, nil, err
+		return unitBack{}, err
 	}
 	entries, err := s.restoreEntries(spec, u, back)
 	if err != nil {
-		return 0, nil, err
+		return unitBack{}, err
 	}
 	for j, r := range back {
 		if err := s.recordTrashEvent(ctx, tx, audit.EventArtifactRestored, spec.Actor, spec.Source, spec.Endpoint, spec.Job, u, r.Path, r.BlobSha256, r.Size, entries[j]); err != nil {
-			return 0, nil, err
+			return unitBack{}, err
 		}
 	}
-	return len(back), held, nil
+	return unitBack{files: len(back), held: held, claimed: ev.Claim != nil && ev.Claim.Created}, nil
 }
 
 // withoutRepublished takes the files of the unit's versions that were published again out of the unit, each reported with

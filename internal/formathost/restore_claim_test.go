@@ -12,8 +12,8 @@ import (
 )
 
 // TestR_STOR_023_ARestoredUnitClaimsItsNameForTheCaller: the storage hook makes the claim a restored unit carries once, with the unit's
-// origin, the basis of its check and the restore's caller, in a format without a restore hook of its own too, and hands on what the claim
-// refuses; a unit that carries none and a backup's replay claim nothing, and a host without the seam refuses (R-REPO-023). Unit,
+// origin, the basis of its check and the restore's caller, in a format without a restore hook of its own too, tells the restore whether it
+// made one, and hands on what the claim refuses; a unit that carries none and a backup's replay claim nothing, and a host without the seam refuses (R-REPO-023). Unit,
 // microseconds, no data.
 func TestR_STOR_023_ARestoredUnitClaimsItsNameForTheCaller(t *testing.T) {
 	repo := items.RepoRef{ID: 7, Name: qr("npm-release"), Class: "local", Format: "named"}
@@ -29,9 +29,12 @@ func TestR_STOR_023_ARestoredUnitClaimsItsNameForTheCaller(t *testing.T) {
 		return NewHooks(Deps{Formats: func(string) (formats.Format, bool) { return namedFormat{}, true }, AutoClaim: a})
 	}
 	for _, origin := range []repository.NameOrigin{repository.OwnName, repository.FetchedName} {
-		auto := &fakeAutoClaim{}
-		if err := hooks(auto).OnItemsRestored(t.Context(), nil, event(origin)); err != nil {
+		auto, e := &fakeAutoClaim{creates: origin == repository.OwnName}, event(origin)
+		if err := hooks(auto).OnItemsRestored(t.Context(), nil, e); err != nil {
 			t.Fatal(err)
+		}
+		if e.Claim.Created != auto.creates {
+			t.Errorf("origin %d: the restore is told %t of a claim made %t", origin, e.Claim.Created, auto.creates)
 		}
 		if auto.asked != 1 || auto.repo.ID != "7" || auto.name != "@acme/ui" || auto.origin != origin || auto.by.Actor != lead ||
 			auto.by.Source.ClientAddr != "192.0.2.7" || auto.by.Endpoint != "default" {

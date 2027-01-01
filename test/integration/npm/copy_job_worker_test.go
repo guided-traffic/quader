@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -32,6 +33,7 @@ func TestR_STOR_019_ACopyJobOnAWorkerChecksANameAsTheRequestDoes(t *testing.T) {
 	type outcome struct {
 		Files, Restored, Skipped int
 		Messages                 []struct{ Level, Path, Code string }
+		InFront                  []repository.InFront
 	}
 	job := func(kind, path, token string, body map[string]any) outcome {
 		t.Helper()
@@ -77,7 +79,8 @@ func TestR_STOR_019_ACopyJobOnAWorkerChecksANameAsTheRequestDoes(t *testing.T) {
 	if out := job("trash-restore", "/api/v1/trash-can/restorations", r.tokA, restore); !slices.Equal(codes(out), refused) || out.Restored != 0 || r.versions(rLocal, name) != 0 {
 		t.Errorf("a deploy holder's restore: %+v, %d versions", out, r.versions(rLocal, name))
 	}
-	if out := job("trash-restore", "/api/v1/trash-can/restorations", r.tokL, restore); len(codes(out)) != 0 || r.versions(rLocal, name) != 2 || recorded() == before {
+	if out := job("trash-restore", "/api/v1/trash-can/restorations", r.tokL, restore); len(codes(out)) != 0 || r.versions(rLocal, name) != 2 || recorded() == before ||
+		len(out.InFront) != 1 || out.InFront[0].Repository != "it/"+rLocal || out.InFront[0].Claimed || len(out.InFront[0].Pairs) == 0 {
 		t.Errorf("a manage holder's restore: %+v, %d versions, %d records of the shadowed package before and %d after", out, r.versions(rLocal, name), before, recorded())
 	}
 }

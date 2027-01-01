@@ -87,6 +87,25 @@ describe('The trash screens', () => {
     expect([...details.querySelectorAll('.file-name')].map(text)).toEqual(['Manifest of image app', 'Tag latest of image app']);
   });
 
+  it('R-UI-014 R-REPO-048 a restore whose package stands in front of a remote repository\'s says so above the list, by name, until the next one', async () => {
+    const front = { repository: 'web/generic-local', claimed: false, pairs: [{ virtual: 'web/all', remote: 'web/remote' }], more: false };
+    const { root, fixture } = await openRepository((trash) => {
+      trash.restoreAnswer = (id) => ({ done: true, result: restoreResult(id === 'op-lib' ? { inFront: [front] } : {}) });
+    });
+    const restore = async (name: string) => {
+      rows(root).find((r) => text(r).includes(name))!.querySelector<HTMLButtonElement>('[data-testid="trash-restore"]')!.click();
+      await settle(fixture);
+    };
+    await restore('lib');
+    expect(text(root.querySelector('[data-testid="in-front"] .said')!)).toBe(
+      'lib 4.3.0 With this version the package comes from web/generic-local first in web/all, before web/remote. To undo it, delete the version.',
+    );
+    expect(rows(root)).toHaveLength(1);
+    await expectAccessible(root);
+    await restore('installers/1.4');
+    expect(root.querySelector('[data-testid="in-front"]')).toBeNull();
+  });
+
   it('R-UI-014 R-UI-215 a deletion of more than eight files shows eight and links the count to the page of all its files', async () => {
     const { root, fixture } = await openRepository((trash) => {
       trash.deletions = [{ ...MSI, items: 9 }];

@@ -299,7 +299,8 @@ func (h *Hooks) claimRestored(ctx context.Context, tx meta.Tx, e items.RestoredE
 		return errs.E(errs.Internal, errs.CodeInternal, "The auto claim is not wired on this replica; the restore is refused.")
 	}
 	by := repository.Caller{Actor: e.By, Source: e.Source, Endpoint: e.Endpoint}
-	_, err := h.d.AutoClaim.AutoClaimTx(ctx, tx, e.Claim.Repo, e.Claim.Package, e.Claim.Origin, by, e.Claim.Basis)
+	res, err := h.d.AutoClaim.AutoClaimTx(ctx, tx, e.Claim.Repo, e.Claim.Package, e.Claim.Origin, by, e.Claim.Basis)
+	e.Claim.Created = res.Created
 	return err
 }
 

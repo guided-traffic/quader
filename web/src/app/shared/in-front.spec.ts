@@ -61,7 +61,7 @@ describe('A package in front of a remote repository (R-REPO-048)', () => {
     const first = TestBed.createComponent(UploadsInFrontNotice);
     for (const h of [null, cases[0]![2], cases[0]![2], cases[1]![2]]) uploads.tell(h);
     await settle(first);
-    const lines = (root: HTMLElement) => [...root.querySelectorAll('[data-testid="upload-in-front"] span:last-child')].map((e) => text(e));
+    const lines = (root: HTMLElement) => [...root.querySelectorAll('[data-testid="in-front"] .said')].map((e) => text(e));
     expect(lines(first.nativeElement)).toEqual([cases[0]![3], cases[1]![3]]);
     const later = TestBed.createComponent(UploadsInFrontNotice);
     await settle(later);
