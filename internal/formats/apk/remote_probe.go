@@ -24,12 +24,20 @@ var probeIndexLimits = untrusted.Limits{UncompressedBytes: 64 << 20}
 // probeIndexUnreadable is the stage's code of an answer that is no index apk reads: the probe path's file is something else.
 const probeIndexUnreadable = "apk_index_unreadable"
 
-// Fact names of the stage Signature.
+// probeIndexRefused is the stage's code of an index apk reads and Quader does not take: its pkgname-spec leaves the directory (Q-APK-84).
+const probeIndexRefused = "apk_index_refused"
+
+// Fact names of the stage Signature; the last two stand only where the index has entries that do not read (Q-APK-8170).
 const (
-	factSignedBy = "signedBy"
-	factKeyID    = "keyId"
-	factPackages = "packages"
+	factSignedBy     = "signedBy"
+	factKeyID        = "keyId"
+	factPackages     = "packages"
+	factLeftOut      = "leftOut"
+	factFirstLeftOut = "firstLeftOut"
 )
+
+// maxLeftOutReason bounds the reason of factFirstLeftOut, which quotes the upstream's entry.
+const maxLeftOutReason = 300
 
 var _ formats.ProbeVerifier = remoteAdapter{}
 
@@ -48,16 +56,24 @@ func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage
 	if err != nil {
 		return verdictOf(a, err)
 	}
-	return formats.ProbeVerdict{Facts: []formats.ProbeFact{
+	facts := []formats.ProbeFact{
 		{Name: factSignedBy, Value: key.Algorithm + " " + strconv.Itoa(key.Bits)},
 		{Name: factKeyID, Value: hex.EncodeToString(key.ID[:])},
 		{Name: factPackages, Value: strconv.Itoa(len(f.entries()))},
-	}}
+	}
+	if s := f.skipped(); s.Count > 0 {
+		why := s.First.Error()
+		if len(why) > maxLeftOutReason {
+			why = strings.ToValidUTF8(why[:maxLeftOutReason], "") + "…"
+		}
+		facts = append(facts, formats.ProbeFact{Name: factLeftOut, Value: strconv.Itoa(s.Count)}, formats.ProbeFact{Name: factFirstLeftOut, Value: why})
+	}
+	return formats.ProbeVerdict{Facts: facts}
 }
 
 // verdictOf is the failed stage of an error of the verification: apk_upstream_signature_invalid with its sentence, or
-// apk_index_unreadable for an answer that is no index, or whose entries do not read though a key verifies it; an index refused for its
-// pkgname-spec has that code too and a sentence of its own.
+// apk_index_unreadable for an answer that is no index, or whose entries do not read though a key verifies it, or apk_index_refused for an
+// index refused for its pkgname-spec.
 func verdictOf(a formats.ProbeAnswer, err error) formats.ProbeVerdict {
 	e, ok := errs.As(err)
 	if !ok {
@@ -67,7 +83,7 @@ func verdictOf(a formats.ProbeAnswer, err error) formats.ProbeVerdict {
 		return formats.ProbeVerdict{Code: e.Code, Message: e.Detail}
 	}
 	if errors.Is(err, errSentElsewhere) {
-		return formats.ProbeVerdict{Code: probeIndexUnreadable, Message: "GET " + a.Address + " answered an index Quader does not take. " + e.Detail}
+		return formats.ProbeVerdict{Code: probeIndexRefused, Message: "GET " + a.Address + " answered an index Quader does not take. " + e.Detail}
 	}
 	return formats.ProbeVerdict{Code: probeIndexUnreadable, Message: "GET " + a.Address + " answered no index apk reads: " + e.Detail}
 }

@@ -19,7 +19,7 @@ import (
 
 // TestR_APK_015_R_APK_018_AnUnreadableEntryCostsOnlyItself: an upstream's index of three packages, one with a dependency apk does not
 // write, is taken (Q-APK-8170): the fill has the rows of the other two and counts the third in the log, the connection test passes with
-// two packages, the remote serves the file as it came and answers 404 for the third package, and a virtual repository's merge lists the
+// two packages and says that one was left out and why, the remote serves the file as it came and answers 404 for the third package, and a virtual repository's merge lists the
 // two in a file written anew, so that its key signs nothing Quader did not read. Quader's own index with such an entry is refused.
 // Unit tier, three packages of about 600 bytes, indexes of under 1 KB.
 func TestR_APK_015_R_APK_018_AnUnreadableEntryCostsOnlyItself(t *testing.T) {
@@ -54,7 +54,12 @@ func TestR_APK_015_R_APK_018_AnUnreadableEntryCostsOnlyItself(t *testing.T) {
 		}
 
 		v := remoteAdapter{f: New()}.ProbeVerify(formats.ProbeAnswer{Address: "https://apk.upstream.test/" + path, Status: http.StatusOK, Body: doc}, trusted)
-		if v.Code != "" || !slices.Contains(v.Facts, formats.ProbeFact{Name: factPackages, Value: "2"}) {
+		facts := map[string]string{}
+		for _, f := range v.Facts {
+			facts[f.Name] = f.Value
+		}
+		if v.Code != "" || facts[factPackages] != "2" || facts[factLeftOut] != "1" ||
+			!strings.HasPrefix(facts[factFirstLeftOut], "entry ") || !strings.Contains(facts[factFirstLeftOut], "a=") {
 			t.Errorf("the connection test of %s: %+v", path, v)
 		}
 

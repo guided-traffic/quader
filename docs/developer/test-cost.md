@@ -15405,3 +15405,8 @@ With 25 formats the same: every connection test has the one exchange and the one
 
 Web unit: one case of `connection-test.spec.ts`, which reads the German file, under 0.1 s. No CI leg gains time. With 25 formats the same: a
 fact added later needs no row.
+
+## 1032. What the words of an Alpine index refused or read in part add (SRF-APKSTAGE-1, 2027-01-01)
+
+No test is added in Go: three tests of `internal/formats/apk` assert more. Web unit: one case of `connection-test.spec.ts`, milliseconds. No
+CI leg gains time. With 25 formats the same: the code and the facts are apk's own.

@@ -82,10 +82,10 @@ directory.
 ## Create a repository
 
 **New Alpine (apk) repository** asks the class and the key, generated for a local repository. A remote offers **Alpine Linux** and
-**OpenWrt** with one click; their keys come with it, under **Advanced settings** as **Upstream keys**, which an upstream of another address
+**OpenWrt**; their keys come with it, under **Advanced settings** as **Upstream keys**, which an upstream of another address
 needs. Changed keys hold from the next request. **Test connection** checks the index's signature. An index that sends apk to
-another server is refused. A package whose entry Quader cannot read answers `404`, and no virtual repository lists it. An index is read up
-to 64 MiB, as sent and uncompressed. Where a host answers `403` for missing files, Quader reads the directory's other package list; once
+another server is refused. A package whose entry Quader cannot read answers `404` and no virtual lists it; the test counts them. An index
+is read up to 64 MiB, as sent and uncompressed. Where a host answers `403` for missing files, Quader reads the directory's other package list; once
 it read one directory, a search skips those without, until `cache.notFoundTtlSeconds` passed or the remote's settings change. A virtual asks its **Members** and **Deployment target**.
 
 **Test connection** also lists the directories. One **Missing** fails nothing. **Use these directories** takes over those **Found below the

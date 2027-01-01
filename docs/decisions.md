@@ -18515,10 +18515,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-109 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+110 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 109 questions</summary>
+<summary>Q-APK: 110 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18631,6 +18631,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-93770](spec/formats/alpine.md#q-apk-93770--a-failed-member-answers-for-a-package-it-could-hold-for-the-caller) | A failed member answers for a package it could hold for the caller | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-APK-108070](spec/formats/alpine.md#q-apk-108070--the-directories-of-the-tree-and-those-a-mirror-keeps-are-two-settings) | The directories of the tree and those a mirror keeps are two settings | Decided by the development agent on 2026-12-29 (package SRF-APKDIRSETTING-1) | (b). | — |
 | [Q-APK-108080](spec/formats/alpine.md#q-apk-108080--the-connection-test-reads-the-trees-directories-and-offers-likely-ones) | The connection test reads the tree's directories and offers likely ones | Decided by the development agent on 2026-12-29 (package SRF-APKDIRSETTING-1) | (b). | — |
+| [Q-APK-122410](spec/formats/alpine.md#q-apk-122410--the-connection-test-says-what-quader-refuses-of-an-index-and-what-it-left-out) | The connection test says what Quader refuses of an index, and what it left out | Decided by the development agent on 2027-01-01 | (a) in each. | — |
 
 </details>
 

@@ -385,7 +385,7 @@ func TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex(t *testing.T) {
 	for _, f := range v.Facts {
 		facts[f.Name] = f.Value
 	}
-	if v.Code != "" || facts[factSignedBy] != "RSA 2048" || facts[factKeyID] != hex.EncodeToString(id[:]) || facts[factPackages] != "1" {
+	if v.Code != "" || facts[factSignedBy] != "RSA 2048" || facts[factKeyID] != hex.EncodeToString(id[:]) || facts[factPackages] != "1" || len(facts) != 3 {
 		t.Fatalf("the right key: %+v", v)
 	}
 	if v := ra.ProbeVerify(a, keyMember(otherKey())); v.Code != errs.CodeAPKUpstreamSignatureInvalid || !strings.Contains(v.Message, "upstream.rsa.pub") {

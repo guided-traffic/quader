@@ -766,7 +766,10 @@ leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and 
   (the stage `signature`, [Q-ARCH-1335](../architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own)):
   a key of the form's `apk.upstreamKeys` verifies the probe index and its entries read ("Signed by a key of the upstream keys", with the key's
   algorithm and size, its key id and the number of packages Quader reads in the index), or the stage fails with `apk_upstream_signature_invalid` naming the key
-  the index names, or with `apk_index_unreadable` for an answer that is no index and for a verified one of which no entry reads or whose `pkgname-spec` Quader refuses, which its message names (Q-APK-84). The test of an unsaved section takes the form's member as `settings`
+  the index names, or with `apk_index_unreadable` for an answer that is no index and for a verified one of which no entry reads, or with `apk_index_refused` for
+  one whose `pkgname-spec` Quader refuses, which its message names (Q-APK-84). A passed stage of an index with entries Quader left out
+  (Q-APK-8170) says how many (`leftOut`) and why the first (`firstLeftOut`)
+  ([Q-APK-122410](#q-apk-122410--the-connection-test-says-what-quader-refuses-of-an-index-and-what-it-left-out)). The test of an unsaved section takes the form's member as `settings`
   ([Q-API-601](../api-and-ui.md#q-api-601--the-test-of-an-unsaved-upstream-takes-the-formats-settings-member)); a section without keys
   reaches the stage, which says that none verifies the index. The answer, what it inflates to and what its entries decode to are charged to
   the replica's memory guard until the test ends; without room the stage fails with `server_busy`, which says nothing about the upstream (Q-REPO-69060).
@@ -3435,3 +3438,24 @@ view of the members has a date of its own, so the index of the new view can be o
 may not read: a package file is decided at each request. What makes it real: a client that asks with the date of its kept index right after
 the change of a grant. What would end it: one date for all views of a directory, which costs a full index at each request that follows one
 of another view.
+
+### Q-APK-122410 · The connection test says what Quader refuses of an index, and what it left out
+
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the owner objects.
+R-APK-017.
+
+Context: an index refused for its `pkgname-spec` reads, and apk takes it; entries that do not read are left out of an index that is taken.
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| The refused index | **(a) A code of its own, `apk_index_refused` (chosen)** | The sentence says that the refusal is Quader's and what it is for | One code more |
+| | (b) `apk_index_unreadable` with the value in the message | No code | The screen's sentence says that apk does not read the index |
+| The entries left out | **(a) Two facts of the passed stage, only where there are any (chosen)** | Whoever sets the remote up sees it; the other packages install | – |
+| | (b) The stage fails | Nobody misses it | A remote that serves every other package looks broken |
+| | (c) The log alone | Nothing to build | A project's Owner does not read the log |
+
+**Choice:** (a) in each. The facts have the names CRAN's and Conda's tests use for the same. The reason of the first entry is cut at 300 bytes.
+
+**Applied in the spec:** R-APK-017. Code: [remote_probe.go](../../../internal/formats/apk/remote_probe.go). Tests:
+`TestR_APK_015_AnIndexThatSendsApkElsewhereIsRefused`, `TestR_APK_015_R_APK_018_AnUnreadableEntryCostsOnlyItself`,
+`TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex`, a case R-APK-017 of `connection-test.spec.ts`.

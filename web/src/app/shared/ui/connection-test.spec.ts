@@ -214,6 +214,15 @@ describe('A connection test in stages (R-UI-288)', () => {
     expect(new Set(said).size).toBe(reasons.length);
   });
 
+  it('R-UI-288 R-APK-017 an Alpine index that does not read and one that Quader refuses have a sentence each, and what was left out its labels', () => {
+    expect(reasonText('apk_index_unreadable')).toBe('The address answered, but not with an index apk reads.');
+    expect(reasonText('apk_index_refused')).toBe(
+      "The index tells apk to fetch its packages from outside the index's own folder, so Quader does not take it. The server's note names the value.",
+    );
+    const passed = testStage('signature', { facts: [{ name: 'leftOut', value: '1' }, { name: 'firstLeftOut', value: 'entry 2: no version' }] });
+    expect(stageFacts(passed, 'en-US').map((f) => [f.label, f.text])).toEqual([['Entries left out', '1'], ['First one left out because', 'entry 2: no version']]);
+  });
+
   it('R-UI-288 the German build says "None" in the gender of its label, in the view and in the report', () => {
     const said: Readonly<Record<string, readonly string[]>> = {
       Keine: ['policy', 'credential', 'searchUrl', 'upstreamKeys', 'packageFile', 'checkedAgainst', 'extensionAsked', 'algorithms'],
