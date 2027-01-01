@@ -1780,6 +1780,7 @@ type Descriptor struct {
 	catalog.Facts                    // ID, DisplayName, Classes (the authoritative class matrix), Layout, ProtocolBasePath ("/api/<id>/{project}/{key}/" for a format with routes, "/v2/{project}/{key}/" for the one that sets RegistryRoot, Q-OCI-4), RegistryRoot, UpstreamPresets (R-REPO-062), ...
 	ContractVersion  int             // the literal the format was written against; Register panics on a mismatch
 	Names            catalog.Names   // the one package-name normaliser; nil exactly when !PackageNames
+	Fold             *catalog.NameFold // the key of a name's spellings in a local repository that holds one of them, for package ownership (R-AUTHZ-018 rule 1); nil where each name stands alone
 	Clients          []Client        // native clients and tested versions (FMT-002, FMT-003)
 	// SettingsSchema ([]byte, JSON Schema 2020-12 of the settings member named after the format) is a catalog fact: catalog.Facts, Q-ARCH-229
 	PropertyPrefix   string          // reserved property namespace, e.g. "npm." (FMT-008)
@@ -5050,7 +5051,8 @@ own tests:
     have no document (`Facts.NoPackageDocument`, with the reason) returns no path for any of them instead, and the writers of grants
     refuse a path pattern that restricts on its repositories ([authorization.md](authorization.md) Q-AUTHZ-343). For every spelling, a
     pattern that begins as the spelling does, folded with the format's name rule, matches the normalized name
-    ([formats/ansible.md](formats/ansible.md) Q-ANS-250).
+    ([formats/ansible.md](formats/ansible.md) Q-ANS-250). The key of a format's `Fold` is not empty and its own key, keeps a `*`, and
+    drops no character unless `Exact` says so ([authorization.md](authorization.md) Q-AUTHZ-66410).
 11. For a format with a view adapter (`View()` is not nil): `Compare` is a total order over the fixture's sample
     versions (reflexive, antisymmetric, transitive, never equal for two different versions, and a string that is no
     version sorts before every version); `Withheld` and `Stored` answer an empty repository of the local and the remote

@@ -17937,6 +17937,26 @@ what a format queues, to drop it: the ports queue in their own transactions.
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048; [architecture.md](spec/architecture.md) R-ARCH-008,
 R-ARCH-009, R-ARCH-010, R-ARCH-025.
 
+### ADR-955 · A format declares the key of a name's spellings
+
+**Status:** Decided by the development agent on 2027-01-01, building package SRF-NAMEFOLD-1
+([Q-AUTHZ-66410](spec/authorization.md#q-authz-66410--a-reservation-and-an-owner-hold-for-every-spelling-a-format-takes-as-one-name)); it stands
+until the owner objects. An addition: `ContractVersion` stays 46.
+
+**Context.** A local repository of CRAN, Go, Helm, npm, Pub and RubyGems holds one spelling of a name. Package ownership decides who starts a
+name and has to know which spellings are one.
+
+**Decision.** The descriptor has the optional field `Fold`, a `catalog.NameFold`, beside `Names`: `Key` is the key of a normalized name, and
+`Exact` says that it drops characters, so that a pattern with `*` is compared as written. `Registry.FoldOf` reads it.
+
+**Consequences.** The six formats declare the function their upload compares names with. Kit check 10 holds a key to its rules. Grants,
+claims and delivery rules compare names with `Names` alone. `internal/formats/testdata/contract.txt` records the names.
+
+**Alternatives considered.** A map where ownership is wired: a format added later is missing there. A method on `Names`: every format would
+implement it, and most have nothing to say.
+
+**Spec:** [authorization.md](spec/authorization.md) R-AUTHZ-018; [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-010, R-ARCH-025.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19399,10 +19419,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-217 questions on [spec/authorization.md](spec/authorization.md).
+218 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 217 questions</summary>
+<summary>Q-AUTHZ: 218 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19623,6 +19643,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-42960](spec/authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item) | A download is counted for a caller who may download the item | Decided by the development agent on 2026-12-30 (package SRF-TAGMANIFESTREAD-1) | (a). | — |
 | [Q-AUTHZ-52950](spec/authorization.md#q-authz-52950--a-read-asks-for-manage-as-a-question-and-a-refused-act-records-its-refusal-once) | A read asks for `manage` as a question, and a refused act records its refusal once | Decided by the development agent on 2026-12-31 (package SRF-MANAGEASK-1) | (a). | — |
 | [Q-AUTHZ-53040](spec/authorization.md#q-authz-53040--inside-an-exposed-repository-an-explanation-tells-what-the-endpoint-it-is-asked-on-shows) | Inside an exposed repository an explanation tells what the endpoint it is asked on shows | Decided by the development agent on 2026-12-31 (package SRF-EXPLAINEP-1) | (a). | — |
+| [Q-AUTHZ-66410](spec/authorization.md#q-authz-66410--a-reservation-and-an-owner-hold-for-every-spelling-a-format-takes-as-one-name) | A reservation and an owner hold for every spelling a format takes as one name | Decided by the development agent on 2027-01-01 (package SRF-NAMEFOLD-1) | (a). | [ADR-955](#adr-955--a-format-declares-the-key-of-a-names-spellings) |
 
 </details>
 
@@ -22811,10 +22832,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-137 questions on [spec/formats/npm.md](spec/formats/npm.md).
+138 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 137 questions</summary>
+<summary>Q-NPM: 138 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22955,6 +22976,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-33570](spec/formats/npm.md#q-npm-33570--npms-pass-over-a-tarball-charges-what-it-keeps-of-the-entries-itself) | npm's pass over a tarball charges what it keeps of the entries itself | Decided by the development agent on 2026-12-31 | (a), in steps of 64 KiB, each entry before it is kept. | — |
 | [Q-NPM-44605](spec/formats/npm.md#q-npm-44605--the-importer-and-the-upload-from-the-screens-tell-a-plain-tar-by-its-first-bytes) | The importer and the upload from the screens tell a plain tar by its first bytes | Decided by the development agent on 2026-12-31 (package SRF-NPMPLAINTARUI-1) | (a). | — |
 | [Q-NPM-46410](spec/formats/npm.md#q-npm-46410--packagejson-has-one-spelling-at-the-top-of-a-tarball) | `package.json` has one spelling at the top of a tarball | Decided by the development agent on 2026-12-31 | (a) npm's pass asks the shared readers' comparison for the name `package.json` | — |
+| [Q-NPM-59780](spec/formats/npm.md#q-npm-59780--an-exact-reservation-covers-the-look-alikes-of-its-name) | An exact reservation covers the look-alikes of its name | Decided by the development agent on 2027-01-01 (package SRF-NAMEFOLD-1) | (a). | — |
 
 </details>
 

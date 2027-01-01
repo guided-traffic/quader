@@ -131,6 +131,10 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 			[]formattest.Check{formattest.CheckClassify},
 		},
 		{
+			"R-AUTHZ-018 a fold of names that drops characters and is not exact fails check 10", testformat.FoldDropsSeparators, formattest.CheckNames, "drops or adds characters",
+			nil,
+		},
+		{
 			// Check 9 fails with it: LocalDocument is asked at the document path, which names no package of the change.
 			"R-ARCH-010 a document path no GET route resolves fails check 10", testformat.WrongDocumentPath, formattest.CheckNames, "does not match a route",
 			[]formattest.Check{formattest.CheckRevision},

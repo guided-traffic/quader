@@ -73,6 +73,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           moduleNames{},
+		Fold:            &catalog.NameFold{Key: modpath.Fold}, // one spelling ignoring case (Q-GO-2)
 		PropertyPrefix:  "go.",
 		Clients:         clients(), // the go command, and its setup with the publish by git archive and curl (setup.go, R-GO-018)
 		// The zip is the version; a read of its .mod, which the module graph reads of many versions, is no fetch (R-GO-001).

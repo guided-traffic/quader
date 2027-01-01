@@ -19,6 +19,14 @@ SELECT state FROM package_ownership
  WHERE domain = sqlc.arg(domain)::text AND format = sqlc.arg(format)::text
    AND package_name = sqlc.arg(package_name)::text;
 
+-- name: OwnershipOtherSpelling :many
+-- The claimed name that the format takes for the same name in another spelling (R-AUTHZ-018 rule 1), the first in byte order.
+SELECT package_name FROM package_ownership
+ WHERE domain = sqlc.arg(domain)::text AND format = sqlc.arg(format)::text AND name_fold = sqlc.arg(name_fold)::text
+   AND package_name <> sqlc.arg(package_name)::text AND state = 'claimed'
+ ORDER BY package_name COLLATE "C"
+ LIMIT 1;
+
 -- name: OwnershipOwners :many
 -- The owners of a name in the order they came; display_name and avatar_sha256 are a user's as it is shown today, display is the name
 -- it was recorded with.
@@ -42,8 +50,8 @@ SELECT o.id::text AS id, o.owner_kind, COALESCE(o.principal_id::text, '')::text 
 -- name: OwnershipInsertClaim :many
 -- No row back means a claim exists: under READ COMMITTED the insert waited for a
 -- concurrent one to commit and then did nothing (R-AUTHZ-018 rule 5).
-INSERT INTO package_ownership (domain, format, package_name, state, claim_event)
-VALUES (sqlc.arg(domain)::text, sqlc.arg(format)::text, sqlc.arg(package_name)::text, 'claimed',
+INSERT INTO package_ownership (domain, format, package_name, name_fold, state, claim_event)
+VALUES (sqlc.arg(domain)::text, sqlc.arg(format)::text, sqlc.arg(package_name)::text, NULLIF(sqlc.arg(name_fold)::text, ''), 'claimed',
         sqlc.arg(claim_event)::text::uuid)
 ON CONFLICT DO NOTHING
 RETURNING domain;
@@ -120,6 +128,25 @@ SELECT h.package_name::text AS package_name, COALESCE(h.principal_id::text, ''):
          CROSS JOIN LATERAL (SELECT o.package_name, o.principal_id, o.ci_issuer_id, o.ci_repository_id FROM package_owner o
                               WHERE o.domain = sqlc.arg(domain)::text AND o.format = sqlc.arg(format)::text
                                 AND o.package_name >= p.prefix AND o.package_name < p.prefix || chr(1114111) OFFSET 0) x) h
+ ORDER BY h.package_name COLLATE "C";
+
+-- name: OwnershipOwnersUnderFolds :many
+-- OwnershipOwnersUnder by the folds of the names, for a format that takes several spellings for one name: names and prefixes are folds,
+-- package_name is the name as it is written. Every name and every prefix is one range of the index package_ownership_fold.
+SELECT h.package_name::text AS package_name, COALESCE(o.principal_id::text, '')::text AS principal_id,
+       COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_repository_id, '')::text AS ci_repository_id
+  FROM (SELECT x.*
+          FROM unnest(sqlc.arg(names)::text[]) AS n(name)
+         CROSS JOIN LATERAL (SELECT s.package_name FROM package_ownership s
+                              WHERE s.domain = sqlc.arg(domain)::text AND s.format = sqlc.arg(format)::text
+                                AND s.name_fold = n.name OFFSET 0) x
+        UNION ALL
+        SELECT x.*
+          FROM unnest(sqlc.arg(prefixes)::text[]) AS p(prefix)
+         CROSS JOIN LATERAL (SELECT s.package_name FROM package_ownership s
+                              WHERE s.domain = sqlc.arg(domain)::text AND s.format = sqlc.arg(format)::text
+                                AND s.name_fold >= p.prefix AND s.name_fold < p.prefix || chr(1114111) OFFSET 0) x) h
+  JOIN package_owner o ON o.domain = sqlc.arg(domain)::text AND o.format = sqlc.arg(format)::text AND o.package_name = h.package_name
  ORDER BY h.package_name COLLATE "C";
 
 -- name: OwnershipReservedNames :many

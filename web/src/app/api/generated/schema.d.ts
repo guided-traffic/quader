@@ -20202,7 +20202,7 @@ export interface components {
             state: ("claimed" | "released" | "unclaimed") | null;
             /** @description The name holds a live version, so a name without owners needs `manage` (rule 3). */
             versions: boolean;
-            /** @description The name's owners; they decide its next version. */
+            /** @description The name's owners; they decide its next version. Of a name that its claimed other spelling decides, that one's owners, for a caller who holds `policies:read` or may read that spelling; none for every other. */
             owners: components["schemas"]["PackageOwner"][];
             /** @description The reservation that decides a name without owners or versions (R-AUTHZ-018 rule 1), for a namespace the most specific one that covers every name of it; `null` for none. */
             reservation: components["schemas"]["EffectiveReservation"] | null;
@@ -20235,7 +20235,7 @@ export interface components {
             /** @description The actions the sources give together. */
             actions: ("annotate" | "delete" | "deploy" | "manage" | "overwrite" | "read")[];
             sources: components["schemas"]["EffectiveSource"][];
-            /** @description For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly, through an owning group or, for a CI mapping, through the CI projects of `ownerIdentities`), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked for the principal), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository. */
+            /** @description For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly, through an owning group or, for a CI mapping, through the CI projects of `ownerIdentities`), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked for the principal), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository, and where only owners the caller is not shown decide. */
             publish: ("bypass" | "manage" | "owner" | "free" | "not-owner" | "none") | null;
             /** @description For a CI mapping whose `publish` is `owner` only through CI projects: those projects among the owners that decide the name, as `ci:<issuer>:repo:<repository id>`. Only their jobs publish; every other job of the mapping is refused. Empty for every other principal, and for a mapping that is an owner itself. */
             ownerIdentities: string[];

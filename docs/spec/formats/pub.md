@@ -201,7 +201,8 @@ Two leaves hold pub's grammar: `internal/formats/pub/names` (Q-PUB-5) and `inter
   (`reservedWords` of `utils.dart`, which leaves `async`, `base`, `dynamic`, `extension`, `factory`, `get` and a few more allowed), at most
   64 characters (Quader's bound; pub has none [V-doc]). A name is its identity as written: the client asks `api/packages/<name>` and matches
   advisories with the exact spelling [V-doc]. **A local holds one spelling per name ignoring case**: a publish of `Acme_core` to a
-  repository holding `acme_core` answers `409` `pub_name_taken`. Upper case is accepted, as the client only warns about it.
+  repository holding `acme_core` answers `409` `pub_name_taken`, and a reservation or an owner of `acme_core` decides who starts
+  `Acme_core` too ([authorization.md](../authorization.md) R-AUTHZ-018 rule 1). Upper case is accepted, as the client only warns about it.
 - **Versions** follow pub_semver 2.2.1 [V-doc]: `<major>.<minor>.<patch>`, then `-<pre-release>` and `+<build>`, each a dot-separated list
   of identifiers; an identifier of digits alone within 63 bits (`7`, `01`) is a number, every other (`rc`, `0x10`, `-1`) a text (Q-PUB-61).
   Ordering: the three numbers; a pre-release below its release; pre-release lists compared item by item, numbers below texts; a version

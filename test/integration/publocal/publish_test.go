@@ -132,6 +132,13 @@ func TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue(t *testing.T)
 		}
 	})
 
+	t.Run("a reserved name in another spelling", func(t *testing.T) {
+		e := e.at(t)
+		e.st.Reserve(e.r, e.admin, repo, "Acme_Kit", "user:carol")
+		a, _ := e.publish(repo, e.tokA, pubtest.Spec{Name: "acme_kit", Version: "1.0.0"})
+		refused(t, a, http.StatusForbidden, "name_reserved")
+	})
+
 	t.Run("a deploy by path", func(t *testing.T) {
 		e := e.at(t)
 		files := "/files/" + project + "/" + repo + "/"

@@ -131,6 +131,9 @@ func (e *Engine) decisionEvent(name string, sub Subject, c Coordinate, d Decisio
 		// The reservation that refused a first publish (R-AUTHZ-018 rule 1), by its pattern.
 		details["reservation"] = d.reserved.pattern
 	}
+	if d.spelling != "" {
+		details["spelling"] = d.spelling
+	}
 	if sub.CertSerial != "" {
 		// The certificate subject's serial stands where a token stands (Q-CLAMAV-12); the audit's token column holds token IDs only.
 		details["client_cert_serial"] = sub.CertSerial

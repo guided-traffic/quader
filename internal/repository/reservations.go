@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -346,20 +347,19 @@ func ownershipDomain(repoID int64) string { return "repo:" + strconv.FormatInt(r
 // namesOwnedWarnings returns the warning reservation_names_owned for each new reservation that covers names whose owners are not
 // all among the reservation's: those names keep their owners (R-AUTHZ-018 rule 1 decides an owned name), and the count says how
 // many. The names are not listed: the caller need not be able to read their owners. The owners under all new reservations are read once.
-func namesOwnedWarnings(ctx context.Context, qs *q.Queries, row q.Repository, want wantClaims, wanted map[string][]ClaimOwner, d reservationDiff) ([]Warning, error) {
+func namesOwnedWarnings(ctx context.Context, qs *q.Queries, row q.Repository, fold *catalog.NameFold, want wantClaims, wanted map[string][]ClaimOwner, d reservationDiff) ([]Warning, error) {
 	if len(d.reserved) == 0 {
 		return nil, nil
 	}
-	names, prefixes := claimRanges(d.reserved)
-	rows, err := qs.OwnershipOwnersUnder(ctx, q.OwnershipOwnersUnderParams{Domain: ownershipDomain(row.ID), Format: row.Format, Names: names, Prefixes: prefixes})
+	counts, err := namesOwned(ctx, qs, row, fold, d.reserved, wanted)
 	if err != nil {
 		return nil, err
 	}
 	var out []Warning
-	for i, n := range otherwiseOwned(d.reserved, wanted, rows) {
-		if n > 0 {
+	for _, p := range d.reserved {
+		if n := counts[p]; n > 0 {
 			out = append(out, Warning{
-				Code: WarningReservationNamesOwned, Pointer: "/claims/" + strconv.Itoa(want.index[d.reserved[i]]) + "/reservation",
+				Code: WarningReservationNamesOwned, Pointer: "/claims/" + strconv.Itoa(want.index[p]) + "/reservation",
 				Detail: strconv.Itoa(n) + " names under the pattern already have other owners and keep them; the reservation decides new names only",
 			})
 		}
@@ -367,13 +367,64 @@ func namesOwnedWarnings(ctx context.Context, qs *q.Queries, row q.Repository, wa
 	return out, nil
 }
 
+// namesOwned counts by pattern the names under it that other owners hold (otherwiseOwned). A pattern covers the names the ownership check
+// decides by it: with a fold those of its key in every spelling, as it is written without one and, with an exact fold, for a wildcard.
+func namesOwned(ctx context.Context, qs *q.Queries, row q.Repository, fold *catalog.NameFold, patterns []string, wanted map[string][]ClaimOwner) (map[string]int, error) {
+	written, folded := splitByFold(patterns, fold)
+	counts := make(map[string]int, len(patterns))
+	if len(written) > 0 {
+		names, prefixes := claimRanges(written)
+		rows, err := qs.OwnershipOwnersUnder(ctx, q.OwnershipOwnersUnderParams{Domain: ownershipDomain(row.ID), Format: row.Format, Names: names, Prefixes: prefixes})
+		if err != nil {
+			return nil, err
+		}
+		for i, n := range otherwiseOwned(written, wanted, rows, asWritten) {
+			counts[written[i]] = n
+		}
+	}
+	if len(folded) > 0 {
+		keys := make([]string, len(folded))
+		for i, p := range folded {
+			keys[i] = fold.Key(p)
+		}
+		names, prefixes := claimRanges(keys)
+		found, err := qs.OwnershipOwnersUnderFolds(ctx, q.OwnershipOwnersUnderFoldsParams{Domain: ownershipDomain(row.ID), Format: row.Format, Names: names, Prefixes: prefixes})
+		if err != nil {
+			return nil, err
+		}
+		rows := make([]q.OwnershipOwnersUnderRow, len(found))
+		for i, r := range found {
+			rows[i] = q.OwnershipOwnersUnderRow(r)
+		}
+		for i, n := range otherwiseOwned(folded, wanted, rows, fold.Key) {
+			counts[folded[i]] = n
+		}
+	}
+	return counts, nil
+}
+
+// splitByFold splits patterns into those compared as written and those compared by the fold's key.
+func splitByFold(patterns []string, fold *catalog.NameFold) (written, folded []string) {
+	for _, p := range patterns {
+		if fold == nil || fold.Exact && strings.Contains(p, "*") {
+			written = append(written, p)
+		} else {
+			folded = append(folded, p)
+		}
+	}
+	return written, folded
+}
+
+// asWritten is the key of a name without a fold.
+func asWritten(name string) string { return name }
+
 // otherwiseOwned counts, for each of the patterns, the names it covers that have an owner the wanted reservation of the pattern does not
-// name. rows are the owners in the order of their names.
-func otherwiseOwned(patterns []string, wanted map[string][]ClaimOwner, rows []q.OwnershipOwnersUnderRow) []int {
+// name. rows are the owners in the order of their names; patterns and names are compared by key.
+func otherwiseOwned(patterns []string, wanted map[string][]ClaimOwner, rows []q.OwnershipOwnersUnderRow, key func(string) string) []int {
 	var set patSet[int]
 	mine := make([]map[string]bool, len(patterns))
 	for i, p := range patterns {
-		pat, err := ParseClaimPattern(p)
+		pat, err := ParseClaimPattern(key(p))
 		if err != nil {
 			continue
 		}
@@ -388,7 +439,7 @@ func otherwiseOwned(patterns []string, wanted map[string][]ClaimOwner, rows []q.
 	name := ""
 	for _, r := range rows {
 		if r.PackageName != name {
-			name, covering = r.PackageName, set.matches(r.PackageName)
+			name, covering = r.PackageName, set.matches(key(r.PackageName))
 		}
 		id := ClaimOwner{PrincipalID: r.PrincipalID, CIIssuerID: r.CiIssuerID, CIRepositoryID: r.CiRepositoryID}.identity()
 		for _, e := range covering {

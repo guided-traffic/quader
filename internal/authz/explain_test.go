@@ -450,6 +450,20 @@ func TestR_AUTHZ_024_ExplainOwnership(t *testing.T) {
 				t.Fatalf("%s %+v: ownership %+v", tc.who.Name, tc.in, own)
 			}
 		}
+		narrow := tokenScop(bobSub, scope.Scope{Repositories: []scope.Grant{{
+			Repositories: []string{"it/npm-internal"}, Packages: scope.Patterns{Include: []string{"@web/*"}}, Actions: []string{"read", "deploy"},
+		}}})
+		for spelling, hidden := range map[string]bool{"@web/NewLib": false, "@secret/new-lib": true} {
+			other := o.decide(OwnershipCheck{
+				Applies: true, State: StateUnclaimed, reservation: &reservation{spelling: spelling, owners: []Owner{web}}, key: k, write: first,
+				facts: o.factsOf(idx, narrow, k, c), sub: narrow, c: c, epoch: idx.Epoch(),
+			})
+			x := Explanation{Coordinate: ExplainCoordinate{Repository: qr("npm-internal"), Package: "@web/new-lib"}}
+			o.e.finish(idx, &x, narrow, asked{self: true}, []actionTrace{{action: Deploy, c: c, d: other.Decision, steps: []ExplainStep{ownershipStepOf(other, false, asked{})}}})
+			if own := x.Steps[0].Ownership; own.State != StateClaimed || own.OwnersHidden != hidden {
+				t.Errorf("another spelling %s: ownership %+v, want its owners hidden %t", spelling, own, hidden)
+			}
+		}
 	})
 }
 

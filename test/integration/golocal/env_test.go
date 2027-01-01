@@ -67,7 +67,7 @@ func newEnvOn(t *testing.T, endpoints string) *env {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "golocal"})
 	e := &env{t: t, st: st}
 	alice, carol := st.User("alice"), st.User("carol")
-	st.Repository(repo, "local", "go", "")
+	st.Repository(repo, "local", "go", `{"local":{"packageOwnership":"enforce"}}`)
 	st.Policy("go-writers", []string{"read", "deploy", "delete"}, []string{repo}, alice)
 	st.Policy("go-readers", []string{"read"}, []string{repo}, carol)
 	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())

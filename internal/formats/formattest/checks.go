@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"text/template"
 	"time"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -1491,9 +1492,38 @@ func (r *run) namePattern(spelling, norm string) {
 	}
 }
 
+// nameFold holds the format's fold of names (catalog.NameFold) to what package ownership needs of it: a name has a key, the key is its own
+// key, a * stays and, unless the fold is exact, each character of the name is one of the key, so a pattern's key covers the spellings of
+// the names it covers and no other name.
+func (r *run) nameFold(n string) {
+	if r.d.Fold == nil {
+		return
+	}
+	key := r.d.Fold.Key
+	k := key(n)
+	switch {
+	case k == "" || key(k) != k:
+		r.failf("the fold of %q is %q, whose fold is %q", n, k, key(k))
+	case key(n+"*") != k+"*":
+		r.failf("the fold of the pattern %q is %q", n+"*", key(n+"*"))
+	}
+	if r.d.Fold.Exact {
+		return
+	}
+	if utf8.RuneCountInString(k) != utf8.RuneCountInString(n) {
+		r.failf("the fold %q of %q drops or adds characters and is not exact", k, n)
+	}
+	for i := range n {
+		if !strings.HasPrefix(k, key(n[:i])) {
+			r.failf("the fold of the prefix %q of %q is no prefix of its fold %q", n[:i], n, k)
+			return
+		}
+	}
+}
+
 // names is check 10: the document path of every sample name is a GET route, the
-// spellings of one name lead to one path, and a pattern written in any of them
-// matches the name.
+// spellings of one name lead to one path, a pattern written in any of them
+// matches the name, and the fold of names keeps its rules (nameFold).
 func (r *run) names() {
 	if !r.d.PackageNames {
 		r.failf("the format has no package names and the check is not skipped")
@@ -1515,6 +1545,7 @@ func (r *run) names() {
 				// A listing's statement compares the stored name with patterns folded once (Q-API-165): a normalized name normalizes to itself.
 				r.failf("the normalized name %q of %q normalizes to %q", n, sp, again)
 			}
+			r.nameFold(n)
 			r.namePattern(sp, n)
 			p, ok := r.f.PackageDocumentPath(n)
 			r.documentRewrite(n, p.Path, ok && p.Path != "")

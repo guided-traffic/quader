@@ -490,6 +490,7 @@ stores whenever a local repository's document sets none (Q-AUTHZ-155,
 | owned, the subject is an owner (user, group, service account, CI mapping by principal ID) | change it | change it | — |
 | owned by others | — (403 `package_owned_by_other_owner`) | change it | — |
 | unclaimed or released, no stored version (`FirstVersion`) | change it | change it | yes, for the grants' principals |
+| the same, another spelling of it is claimed | an owner of that one; anyone else 403 `package_owned_by_other_owner` | change it | yes, for that one's owners |
 | the same, under a reservation | an owner of the reservation; anyone else 403 `name_reserved` | change it | yes, for the reservation's owners |
 | unclaimed or released, with versions | — | change it | yes |
 | claimed without owners | — | change it | yes |
@@ -509,6 +510,13 @@ pattern. `recordClaim` writes the reservation's owners with the reason `reserved
 with owners covers the name, whoever claimed; a reservation without owners leaves the claim to rule 2. The claims API resolves
 a reservation's owner references with `ReservationOwners`, which the repository service calls in its write transaction
 (`repository.OwnerResolver`; the repository package cannot import authz). `Owners` names the covering reservation.
+
+**Spellings** ([Q-AUTHZ-66410](../spec/authorization.md#q-authz-66410--a-reservation-and-an-owner-hold-for-every-spelling-a-format-takes-as-one-name)).
+`ownKey.fold` is the format's `catalog.NameFold`, read with `Engine.foldOf`. A claim stores the key in `package_ownership.name_fold`. For a
+name without a claim and without a version, `readOtherSpelling` reads the claimed name of the same key before the reservations
+(`OwnershipOtherSpelling`); it is a `reservation` with `spelling` set, so `judge` and `recordClaim` treat its owners as a reservation's. The
+refusal carries `Decision.spelling`, for the audit event alone. `coveringPattern` compares patterns by the key, and
+`repository.namesOwned` counts the warning by it; with `NameFold.Exact` both take a pattern with `*` as written.
 
 **In the writer's transaction.** A writer decides the actions with `DecideOn` first, takes its package row lock, and then
 calls `EnforceTx(ctx, tx, idx, sub, c, OwnershipWrite{Publish, FirstVersion})` (or `CheckTx`, then `ClaimTx(ctx, tx, chk)`)
@@ -556,8 +564,7 @@ creates, and `copyWriter.copied` of [formathost/copy.go](../../internal/formatho
 (Q-STOR-861). All refuse when no ownership rule is bound.
 
 **Wiring.** [wire_ownership.go](../../internal/app/wire_ownership.go): `ownershipService` builds `authz.NewOwnership` over the
-engine of step 8 and the database (the engine's recorder records the events), with `OneSpelling`, the key under which a format's local
-repository holds one spelling of a name, for the reservations (RubyGems, Q-GEMS-38940); `authzServices` hands it to the handlers as
+engine of step 8 and the database (the engine's recorder records the events); `authzServices` hands it to the handlers as
 `AuthzServices.Owners`, and `wireFormats` binds it as `formathost.Deps.Ownership` (`ownershipSeam`), which the package writer and
 the files seam share. `ownershipHook` is the last entry of the hook list in `wireRepository`.
 
@@ -585,7 +592,8 @@ evaluator.
   (`readCheckState` without a lock), `OwnershipHasVersions`, for a namespace `repository.CoveringAll` over
   `ReservedClaimPatterns`, the mappings (`AuthzEffectiveCIMappings`), the principals' rows (`AuthzEffectivePrincipals`; a row
   that is not active and the local administrator are left out) and the memberships of the holders in the owning groups
-  (`AuthzEffectiveMemberships`, only where a group owns). `publishVerdict` applies `judge`'s order to each holder; a CI mapping is an
+  (`AuthzEffectiveMemberships`, only where a group owns). The owners of a claimed other spelling are left out, and with them the verdicts
+  that rest on them, unless the caller holds `policies:read` or `readsPackage` admits that spelling. `publishVerdict` applies `judge`'s order to each holder; a CI mapping is an
   owner also through the CI projects among the owners that its issuer and its condition can admit (`ownerIdentitiesOf`,
   `claims.Node.MayAdmit`, Q-AUTHZ-17000).
 - **Cost.** The pass is linear in the repository's grants, members and bindings; the transaction holds at most eight statements (five for

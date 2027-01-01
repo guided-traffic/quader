@@ -95,6 +95,9 @@ type ExplainOwnership struct {
 	Owners       []Owner
 	OwnersHidden bool
 	Reservation  *EffectiveReservation
+
+	// spelling is the claimed name of another spelling whose state and owners these are, "" for the name's own.
+	spelling string
 }
 
 // ExplainStep is one check of the evaluation.

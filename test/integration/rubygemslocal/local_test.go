@@ -367,13 +367,44 @@ func TestR_GEMS_002_To_R_GEMS_012_R_GEMS_014_AGemSourceOfOneRepository(t *testin
 
 	t.Run("a reserved name in another spelling", func(t *testing.T) {
 		e := e.at(t)
-		claims := map[string]any{"claims": []any{map[string]any{"pattern": "KitCore", "reservation": map[string]any{"owners": []string{"user:bob"}}}}}
-		if a := e.st.Do(e.r, http.MethodPut, "/api/v1/projects/"+project+"/repositories/"+release+"/claims", e.admin, claims, "If-Match", "*"); a.Status != http.StatusOK {
-			t.Fatalf("the reservation: %d %s", a.Status, a.Body)
-		}
+		e.st.Reserve(e.r, e.admin, release, "KitCore", "user:bob")
 		kit := gemtest.Gem(gemtest.Spec{Name: "kitcore", Version: "1.0.0"})
 		status(t, e.pushTo(release, e.tokA, kit), http.StatusForbidden, "name_reserved")
 		status(t, e.pushTo(release, e.tokB, kit), http.StatusOK, "")
+	})
+
+	t.Run("a name assigned in another spelling", func(t *testing.T) {
+		e := e.at(t)
+		owners := "/api/v1/projects/" + project + "/repositories/" + release + "/packages/kitpre/owners"
+		if a := e.st.Do(e.r, http.MethodPost, owners, e.admin, map[string]any{"owner": "user:bob"}); a.Status != http.StatusCreated {
+			t.Fatalf("the assignment: %d %s", a.Status, a.Body)
+		}
+		// The effective read of the name as it is not claimed yet shows the other spelling's owners to who may read that one (R-AUTHZ-024).
+		for _, c := range []struct{ who, token, want string }{
+			{"rita, who holds policies:read", e.admin, "claimed [user:bob] alice:not-owner bob:owner"},
+			{"carol, who reads kitpre", e.tokC, "claimed [user:bob] alice:not-owner bob:owner"},
+			{"kim, who reads Kit* alone", e.tokK, "claimed [] alice:null bob:null"},
+		} {
+			if got := e.effective(release, "KitPre", c.token, "alice", "bob"); got != c.want {
+				t.Errorf("%s is shown %q, want %q", c.who, got, c.want)
+			}
+		}
+		status(t, e.pushTo(release, e.tokA, gemtest.Gem(gemtest.Spec{Name: "KitPre", Version: "1.0.0"})), http.StatusForbidden, "package_owned_by_other_owner")
+		for _, v := range []string{"1.0.0", "1.1.0"} {
+			status(t, e.pushTo(release, e.tokB, gemtest.Gem(gemtest.Spec{Name: "KitPre", Version: v})), http.StatusOK, "")
+		}
+	})
+
+	t.Run("a reservation of a name that is owned in another spelling", func(t *testing.T) {
+		e := e.at(t)
+		for _, c := range []struct {
+			pattern, owner string
+			warned         bool
+		}{{"KITPRE", "user:alice", true}, {"KITP*", "user:alice", true}, {"KITPRE", "user:bob", false}} {
+			if got := e.st.Reserve(e.r, e.admin, release, c.pattern, c.owner); strings.Contains(got, "reservation_names_owned") != c.warned {
+				t.Errorf("%s reserved for %s: %s, want the warning: %t", c.pattern, c.owner, got, c.warned)
+			}
+		}
 	})
 
 	t.Run("signin and owners", func(t *testing.T) {

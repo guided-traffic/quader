@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -231,8 +232,24 @@ func TestR_REPO_023_TheNamesOfNewReservationsAreReadOnce(t *testing.T) {
 		{PackageName: "acme-lib", CiIssuerID: "gl", CiRepositoryID: "4711"},
 	}
 	wanted := map[string][]ClaimOwner{"@acme/*": {{PrincipalID: "ann"}}, "acme-lib": {{CIIssuerID: "gl", CIRepositoryID: "4711"}}}
-	got := otherwiseOwned([]string{"@acme/*", "@acme/ui-*", "acme-lib", "acme-*", "lib"}, wanted, rows)
+	got := otherwiseOwned([]string{"@acme/*", "@acme/ui-*", "acme-lib", "acme-*", "lib"}, wanted, rows, asWritten)
 	if want := []int{1, 1, 0, 1, 0}; !slices.Equal(got, want) {
 		t.Errorf("names with other owners %v, want %v", got, want)
+	}
+
+	// A fold: a pattern counts every spelling of the names it covers; with an exact one a wildcard is compared as written.
+	lower := &catalog.NameFold{Key: strings.ToLower}
+	written, folded := splitByFold([]string{"Kit*", "kitpre"}, lower)
+	if len(written) != 0 || !slices.Equal(folded, []string{"Kit*", "kitpre"}) {
+		t.Errorf("with a fold %q are compared as written and %q by the key", written, folded)
+	}
+	written, folded = splitByFold([]string{"ui-*", "ui-kit"}, &catalog.NameFold{Key: strings.ToLower, Exact: true})
+	if !slices.Equal(written, []string{"ui-*"}) || !slices.Equal(folded, []string{"ui-kit"}) {
+		t.Errorf("with an exact fold %q are compared as written and %q by the key", written, folded)
+	}
+	rows = []q.OwnershipOwnersUnderRow{{PackageName: "KITCORE", PrincipalID: "ann"}, {PackageName: "KitPre", PrincipalID: "ben"}}
+	got = otherwiseOwned([]string{"Kit*", "kitpre"}, map[string][]ClaimOwner{"Kit*": {{PrincipalID: "ann"}}}, rows, lower.Key)
+	if want := []int{1, 1}; !slices.Equal(got, want) {
+		t.Errorf("names with other owners by a fold %v, want %v", got, want)
 	}
 }

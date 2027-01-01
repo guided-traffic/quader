@@ -684,7 +684,7 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 	if err != nil {
 		return ClaimSet{}, err
 	}
-	owned, err := namesOwnedWarnings(ctx, qs, row, want, wanted, res)
+	owned, err := namesOwnedWarnings(ctx, qs, row, s.cat.FoldOf(row.Format), want, wanted, res)
 	if err != nil {
 		return ClaimSet{}, err
 	}

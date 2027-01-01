@@ -284,6 +284,9 @@ type Descriptor struct {
 	// Names is the format's one package-name normaliser (R-AUTHZ-005); nil exactly
 	// when PackageNames is false.
 	Names catalog.Names
+	// Fold is the key under which a local repository holds one spelling of a name, where Names tells more spellings apart (R-AUTHZ-018
+	// rule 1); nil: a local repository holds each name Names tells apart. Register refuses one without a key, names or the class local.
+	Fold *catalog.NameFold
 	// Clients are the native clients and their tested versions (FMT-002, FMT-003).
 	Clients []Client
 	// PropertyPrefix is the reserved property namespace, "npm."; Inspect and
@@ -876,7 +879,7 @@ func CapabilitiesFor(id ID) Capabilities {
 // path inside a package, and the exposure facts of its adapter.
 func CatalogEntry(f Format) catalog.Entry {
 	d := f.Descriptor()
-	e := catalog.Entry{Facts: d.Facts, Names: d.Names, VersionCanon: d.VersionCanon, PropertyPrefix: d.PropertyPrefix, FileProperties: d.FileProperties}
+	e := catalog.Entry{Facts: d.Facts, Names: d.Names, Fold: d.Fold, VersionCanon: d.VersionCanon, PropertyPrefix: d.PropertyPrefix, FileProperties: d.FileProperties}
 	if v := f.View(); v != nil {
 		e.VersionOrder = v
 	}

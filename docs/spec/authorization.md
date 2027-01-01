@@ -2207,12 +2207,23 @@ Rules:
    a name under it (rule 6, R-AUTHZ-031). A reservation never grants: its owners still need
    `deploy`. It is read in the commit transaction with the ownership rows, so every format whose
    writer asks the ownership check gets it with no code of its own; it is in force only while
-   `packageOwnership` is `enforce`. It covers a name as the format compares names; in a local RubyGems
-   repository, which holds one spelling of a name ignoring case, it covers each spelling
-   ([Q-GEMS-38940](formats/rubygems.md#q-gems-38940--a-reservation-covers-a-gems-name-in-every-spelling-of-case)). The text of `name_reserved` names the name, the pattern and the
+   `packageOwnership` is `enforce`. The text of `name_reserved` names the name, the pattern and the
    repository, never an owner: "`@acme/new` lies under the reservation `@acme/*` of
    web/npm-internal; an owner of the reservation or a holder of manage can publish it or add you."
    A generic repository has no names, so no reservation (#32-D2, H-21).
+
+   **Spellings** ([Q-AUTHZ-66410](#q-authz-66410--a-reservation-and-an-owner-hold-for-every-spelling-a-format-takes-as-one-name)).
+   Where a local repository holds one spelling of a name, the spellings are one name to this rule:
+
+   | Format | One name | A reservation with `*` |
+   |---|---|---|
+   | CRAN, Go, Helm, Pub, RubyGems | the spellings that differ by case | covers every spelling |
+   | npm | the names that differ by case, `-`, `_` and `.` (R-NPM-002) | covers names as they are written |
+   | every other | as the format's name rule compares names | the same |
+
+   A name without a claim and without a version is decided by the owners of its claimed other spelling, before a
+   reservation: they, `manage` and `content:bypass` start it, everyone else gets 403
+   `package_owned_by_other_owner`, which does not name the other spelling. What starts belongs to the same owners.
 
    The first version of a name in a local repository must in addition pass the shadowing check of
    [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048 (R-AUTHZ-007, "First version
@@ -2227,6 +2238,7 @@ Rules:
    - if a reservation with owners covers the name: the reservation's owners, with the reason
      `reserved`, whoever published it (a member of the owning group, a holder of `manage`,
      `content:bypass`); a reservation without owners leaves the claim to the bullets below;
+   - if another spelling of the name is claimed and has owners (rule 1): those owners, each with its reason there;
    - if a CI inline grant with `ownership: bind_project` allowed the write: the token's project
      identity only;
    - if `content:bypass` allowed it: the user or service account itself;
@@ -2275,11 +2287,13 @@ CREATE TABLE package_ownership (
     CHECK (domain ~ '^(repo:[0-9]+|domain:.+)$'),  -- no foreign key: rule 8 removes a repository's rows
   format        text NOT NULL,
   package_name  text NOT NULL,            -- normalized name (R-AUTHZ-005)
+  name_fold     text COLLATE "C" NULL CHECK (name_fold <> ''),  -- the key of the name's spellings (rule 1)
   state         text NOT NULL CHECK (state IN ('claimed', 'released')),
   claimed_at    timestamptz NOT NULL DEFAULT now(),
   claim_event   uuid NULL,                -- the claim's ID, carried by its audit event (R-AUTHZ-029, Q-AUTHZ-158)
   PRIMARY KEY (domain, format, package_name)
 );
+CREATE INDEX package_ownership_fold ON package_ownership (domain, format, name_fold) WHERE name_fold IS NOT NULL;
 
 CREATE TABLE package_owner (
   id            uuid PRIMARY KEY,
@@ -2714,6 +2728,8 @@ Both halves are built: the effective read (#113, Q-AUTHZ-361) and the explanatio
     nobody owns or reserves), `owner` (an owner of the name, or of the reservation that decides a name without owners and versions,
     itself or through an owning group it is a member of), `not-owner` (the name has other owners, lies under another's
     reservation, or needs `manage`: claimed without owners, or versions without a claim). `null` for a remote or virtual repository.
+    A name that its claimed other spelling decides shows that one's state, and its owners to a caller who holds `policies:read` or may
+    read that spelling; to every other caller `publish` is `null` where those owners decide.
     A CI mapping whose grant binds the project is judged by the name's owners also where the repository does not check ownership.
   - `ownerIdentities`, for a CI mapping, are the CI projects (`ci:<issuer>:repo:<id>`, R-CI-015) through which its `publish` is
     `owner`: those among the owners that decide the name whose issuer is the mapping's and whose jobs its condition can admit. Only
@@ -9793,6 +9809,39 @@ name holds versions, for whatever the question names.
 | A write on what it shows | — | Explained in full, but for the ownership of a name. That such an endpoint takes no write is told when the question names it |
 
 **Applied in the spec:** R-AUTHZ-024, Q-AUTHZ-472; [endpoints.md](endpoints.md) R-EP-014.
+
+### Q-AUTHZ-66410 · A reservation and an owner hold for every spelling a format takes as one name
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-NAMEFOLD-1) — selected from the options below; it stands until the
+owner objects. **Built:** `catalog.NameFold`, `readOtherSpelling` and `coveringPattern` of
+[reservation.go](../../internal/authz/reservation.go), `namesOwned` of [reservations.go](../../internal/repository/reservations.go),
+migration `00432_package_ownership_fold`. Tests, unit: `TestR_AUTHZ_018_AClaimUnderAReservationRecordsItsOwners`,
+`TestR_REPO_023_TheNamesOfNewReservationsAreReadOnce`, kit check 10; integration: one case each in `publocal`, `cranlocal`, `helmlocal`,
+`golocal` and `npm`, the owners, the effective read and the warning in `rubygemslocal`, the migration in `postgres`.
+
+Context: a local repository of six formats holds one spelling of a name. Whoever starts one spelling has the name there.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The format declares the key of a name's spellings beside its name rule; ownership reads it for reservations, owners and the warning's count (chosen)** | One declaration, held by the kit; a format says it where it says its names | One column on `package_ownership` |
+| (b) A map of the keys where ownership is wired | No change of the contract | A format added later is forgotten there |
+| (c) The name rule itself folds | Nothing new | Grants, claims and delivery rules compare names as written, as the clients do; an upstream's two spellings would become one |
+| (d) The format's writer asks for the held spelling first | No column | Six writers, and a name assigned before its first publish has no row to find |
+
+**Choice:** (a).
+
+| Question | Answer |
+|---|---|
+| Two spellings are claimed, a third is started | The first in byte order decides |
+| A reservation and another spelling's owners meet | The owners: an owned name is not decided by a reservation |
+| The 403 | Does not name the other spelling, since the caller need not be able to read it; the audit event does (`spelling`) |
+| `GET …/owners` | Answers for the name as it is written |
+| `POST /authz/explain` of the caller itself | Names the other spelling's owners to a caller who may read both names |
+| `GET /authz/effective` | Shows the other spelling's state, and its owners to a caller who holds `policies:read` or may read that spelling |
+| The claim API's warning | Counts the names of every spelling |
+
+**Applied in the spec:** R-AUTHZ-018, R-AUTHZ-024; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023;
+[architecture.md](architecture.md) R-ARCH-008; the name rule of each of the six formats.
 
 ## What this does not cover
 

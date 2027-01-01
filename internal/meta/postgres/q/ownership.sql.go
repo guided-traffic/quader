@@ -58,9 +58,9 @@ func (q *Queries) OwnershipHasVersions(ctx context.Context, arg OwnershipHasVers
 }
 
 const ownershipInsertClaim = `-- name: OwnershipInsertClaim :many
-INSERT INTO package_ownership (domain, format, package_name, state, claim_event)
-VALUES ($1::text, $2::text, $3::text, 'claimed',
-        $4::text::uuid)
+INSERT INTO package_ownership (domain, format, package_name, name_fold, state, claim_event)
+VALUES ($1::text, $2::text, $3::text, NULLIF($4::text, ''), 'claimed',
+        $5::text::uuid)
 ON CONFLICT DO NOTHING
 RETURNING domain
 `
@@ -69,6 +69,7 @@ type OwnershipInsertClaimParams struct {
 	Domain      string
 	Format      string
 	PackageName string
+	NameFold    string
 	ClaimEvent  string
 }
 
@@ -79,6 +80,7 @@ func (q *Queries) OwnershipInsertClaim(ctx context.Context, arg OwnershipInsertC
 		arg.Domain,
 		arg.Format,
 		arg.PackageName,
+		arg.NameFold,
 		arg.ClaimEvent,
 	)
 	if err != nil {
@@ -185,6 +187,47 @@ func (q *Queries) OwnershipLockState(ctx context.Context, arg OwnershipLockState
 			return nil, err
 		}
 		items = append(items, state)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ownershipOtherSpelling = `-- name: OwnershipOtherSpelling :many
+SELECT package_name FROM package_ownership
+ WHERE domain = $1::text AND format = $2::text AND name_fold = $3::text
+   AND package_name <> $4::text AND state = 'claimed'
+ ORDER BY package_name COLLATE "C"
+ LIMIT 1
+`
+
+type OwnershipOtherSpellingParams struct {
+	Domain      string
+	Format      string
+	NameFold    string
+	PackageName string
+}
+
+// The claimed name that the format takes for the same name in another spelling (R-AUTHZ-018 rule 1), the first in byte order.
+func (q *Queries) OwnershipOtherSpelling(ctx context.Context, arg OwnershipOtherSpellingParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, ownershipOtherSpelling,
+		arg.Domain,
+		arg.Format,
+		arg.NameFold,
+		arg.PackageName,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var package_name string
+		if err := rows.Scan(&package_name); err != nil {
+			return nil, err
+		}
+		items = append(items, package_name)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -395,6 +438,70 @@ func (q *Queries) OwnershipOwnersUnder(ctx context.Context, arg OwnershipOwnersU
 	items := []OwnershipOwnersUnderRow{}
 	for rows.Next() {
 		var i OwnershipOwnersUnderRow
+		if err := rows.Scan(
+			&i.PackageName,
+			&i.PrincipalID,
+			&i.CiIssuerID,
+			&i.CiRepositoryID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ownershipOwnersUnderFolds = `-- name: OwnershipOwnersUnderFolds :many
+SELECT h.package_name::text AS package_name, COALESCE(o.principal_id::text, '')::text AS principal_id,
+       COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_repository_id, '')::text AS ci_repository_id
+  FROM (SELECT x.package_name
+          FROM unnest($1::text[]) AS n(name)
+         CROSS JOIN LATERAL (SELECT s.package_name FROM package_ownership s
+                              WHERE s.domain = $2::text AND s.format = $3::text
+                                AND s.name_fold = n.name OFFSET 0) x
+        UNION ALL
+        SELECT x.package_name
+          FROM unnest($4::text[]) AS p(prefix)
+         CROSS JOIN LATERAL (SELECT s.package_name FROM package_ownership s
+                              WHERE s.domain = $2::text AND s.format = $3::text
+                                AND s.name_fold >= p.prefix AND s.name_fold < p.prefix || chr(1114111) OFFSET 0) x) h
+  JOIN package_owner o ON o.domain = $2::text AND o.format = $3::text AND o.package_name = h.package_name
+ ORDER BY h.package_name COLLATE "C"
+`
+
+type OwnershipOwnersUnderFoldsParams struct {
+	Names    []string
+	Domain   string
+	Format   string
+	Prefixes []string
+}
+
+type OwnershipOwnersUnderFoldsRow struct {
+	PackageName    string
+	PrincipalID    string
+	CiIssuerID     string
+	CiRepositoryID string
+}
+
+// OwnershipOwnersUnder by the folds of the names, for a format that takes several spellings for one name: names and prefixes are folds,
+// package_name is the name as it is written. Every name and every prefix is one range of the index package_ownership_fold.
+func (q *Queries) OwnershipOwnersUnderFolds(ctx context.Context, arg OwnershipOwnersUnderFoldsParams) ([]OwnershipOwnersUnderFoldsRow, error) {
+	rows, err := q.db.Query(ctx, ownershipOwnersUnderFolds,
+		arg.Names,
+		arg.Domain,
+		arg.Format,
+		arg.Prefixes,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OwnershipOwnersUnderFoldsRow{}
+	for rows.Next() {
+		var i OwnershipOwnersUnderFoldsRow
 		if err := rows.Scan(
 			&i.PackageName,
 			&i.PrincipalID,

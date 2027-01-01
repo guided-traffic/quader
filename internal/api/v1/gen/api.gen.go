@@ -21683,7 +21683,7 @@ type EffectiveMember struct {
 type EffectiveOwnership struct {
 	Checked bool `json:"checked"`
 
-	// Owners The name's owners; they decide its next version.
+	// Owners The name's owners; they decide its next version. Of a name that its claimed other spelling decides, that one's owners, for a caller who holds `policies:read` or may read that spelling; none for every other.
 	Owners []PackageOwner `json:"owners"`
 
 	// Reservation The reservation that decides a name without owners or versions (R-AUTHZ-018 rule 1), for a namespace the most specific one that covers every name of it; `null` for none.
@@ -21765,7 +21765,7 @@ type EffectivePrincipal struct {
 	// Project The project of a project's service account.
 	Project *string `json:"project"`
 
-	// Publish For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly, through an owning group or, for a CI mapping, through the CI projects of `ownerIdentities`), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked for the principal), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository.
+	// Publish For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly, through an owning group or, for a CI mapping, through the CI projects of `ownerIdentities`), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked for the principal), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository, and where only owners the caller is not shown decide.
 	Publish *EffectivePrincipalPublish `json:"publish"`
 	Sources []EffectiveSource          `json:"sources"`
 }

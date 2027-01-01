@@ -38,7 +38,8 @@ const (
 )
 
 // env is one installation with a private local CRAN repository whose uploads are bounded and a public one, and a login provider for a
-// browser's session: alice may read, deploy, delete and manage both, carol may only read the private one, dave only its packages whose names begin with acme.
+// browser's session: alice may read, deploy, delete and manage both, carol may only read the private one, dave only its packages whose names
+// begin with acme, and may deploy to the public one, which enforces package ownership.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
@@ -57,11 +58,12 @@ func newEnv(t *testing.T) *env {
 	e := &env{t: t, st: st}
 	alice, carol, dave := st.User("alice"), st.User("carol"), st.User("dave")
 	st.Repository(repo, "local", "cran", `{"storage": {"maxUploadSize": 65536}}`)
-	st.Repository(public, "local", "cran", "")
+	st.Repository(public, "local", "cran", `{"local": {"packageOwnership": "enforce"}}`)
 	st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
 	st.Policy("cran-maintainers", []string{"read", "deploy", "delete", "manage"}, []string{repo, public}, alice)
 	st.Policy("cran-readers", []string{"read"}, []string{repo}, carol)
+	st.Policy("cran-publishers", []string{"read", "deploy"}, []string{public}, dave)
 	st.Policy("cran-acme-readers", []string{"read"}, []string{repo}, dave)
 	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
 		SELECT id, 'package', 'include', 'acme*' FROM authz_policy WHERE name = 'cran-acme-readers'`)

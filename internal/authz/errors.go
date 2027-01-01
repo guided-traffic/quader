@@ -199,6 +199,9 @@ func (d Decision) narrowedText() string {
 // ownedText names the coordinate the caller sent and never an owner: who owns a
 // name is for those who may read the owners (R-AUTHZ-019).
 func (d Decision) ownedText() string {
+	if d.spelling != "" {
+		return fmt.Sprintf("%s is another spelling of a name that is owned by another owner; an owner or a holder of manage can add you.", d.Target)
+	}
 	if d.Target != "" {
 		return fmt.Sprintf("%s is owned by another owner; an owner or a holder of manage can add you.", d.Target)
 	}

@@ -15435,3 +15435,17 @@ Web unit: one case of `problem.spec.ts`, milliseconds, and one of `upstream-sett
 
 Web unit: one case of `settings-sections.spec.ts`, under 0.5 s; the case of **Resume** in `mirror-tab.spec.ts` asserts one thing more. No CI
 leg gains time. With 25 formats the same: the act is the page's.
+
+## 1036. What one name in several spellings adds to package ownership (SRF-NAMEFOLD-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit | two subtests of `TestR_AUTHZ_018_AClaimUnderAReservationRecordsItsOwners`, the folds of `TestR_REPO_023_TheNamesOfNewReservationsAreReadOnce`, two rows of `TestR_AUTHZ_024_ThePublishVerdict`, three entries of the catalogue's refusals | under 0.01 s | names | the unit job: none measurable |
+| Contract kit | `Fold` within check 10, one named defect of the test format | under 0.1 s | the fixtures' names | the unit job: none measurable |
+| Integration | one reserved name in another spelling in `publocal`, `cranlocal`, `helmlocal`, `golocal` and `npm` | 0.05 s, 0.05 s, 0.4 s, 0.04 s and 0.06 s | one package of a few hundred bytes each | their shards: together 0.6 s |
+| Integration | the step that adds the key in `postgres` | 2 s, of which the migrated database is almost all | nine rows of a name | its shard: 2 s |
+| Integration | the owners of another spelling, the effective read of it and the warning's count in `rubygemslocal` | 0.17 s, 0.05 s and 0.12 s | two gems of a few hundred bytes | its shard: 0.3 s |
+
+With 25 formats: the rule is tested once; a format that declares a `Fold` adds one case of its own.

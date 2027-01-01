@@ -180,7 +180,11 @@ Priority: **MVP** · Covers: PKG-NPM-003, PKG-NPM-004
 - A new name that equals an existing name of the same local repository once both are lower-cased
   and stripped of `-`, `_` and `.`, without being that name, MUST be rejected with 400. This keeps
   look-alikes from appearing next to an internal package; remote and virtual repositories serve
-  upstream names unchanged.
+  upstream names unchanged. The scope is compared the same way: `@ac-me/kit` and `@acme/kit` are one name to this rule, to an
+  owner and to a reservation of the exact name; a reservation `@acme/*` covers the scope as it is written. A reservation of an exact name and an owner of a name decide who starts its
+  look-alikes; a reservation with `*` covers names as they are written
+  ([Q-NPM-59780](#q-npm-59780--an-exact-reservation-covers-the-look-alikes-of-its-name),
+  [authorization.md](../authorization.md) R-AUTHZ-018 rule 1).
 
 Acceptance criteria:
 
@@ -6952,6 +6956,24 @@ a pass of its own.
 **Choice:** (a). `package.json5`, `package.json.bak` and a file of a folder below are other files. So is a named stream
 (`package.json:Zone.Identifier`), which a tree copied from Windows holds beside a file and which has content of its own; the default stream
 (`package.json::$DATA`) is the file itself. **Applied in the spec:** R-NPM-007.
+
+### Q-NPM-59780 · An exact reservation covers the look-alikes of its name
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-NAMEFOLD-1) — selected from the options below; it stands until the
+owner objects. **Built:** `Fold` of the descriptor in [format.go](../../../internal/formats/npm/format.go) with `NameFold.Exact`. Tests, unit:
+`TestR_AUTHZ_018_AClaimUnderAReservationRecordsItsOwners`; integration: `npm`, "a reserved name covers its look-alikes".
+
+Context: a local repository takes one of several names that differ only by case, `-`, `_` and `.` (R-NPM-002). The key that compares them
+drops characters.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A reservation without `*` and an owner hold for every look-alike; a reservation with `*` covers names as written (chosen)** | Who starts `acme-kit` also decides `acmekit`; a prefix covers what it shows | A team that reserves a prefix reserves a look-alike of it on its own |
+| (b) Every reservation by the key | One rule | `ui-*` would cover `uikit-react` and `uint8`, names it does not mean |
+| (c) Names as written | Nothing to compare | The first publish of a look-alike takes the reserved name |
+
+**Choice:** (a). Of several exact reservations of one key the one that is the name decides, else the first in byte order; an exact one comes
+before a wildcard. **Applied in the spec:** R-NPM-002, [authorization.md](../authorization.md) R-AUTHZ-018.
 
 ## What this does not cover
 

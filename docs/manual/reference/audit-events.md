@@ -127,11 +127,11 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 
 | Event | Recorded | Details |
 |---|---|---|
-| `authz.denied` | after the request | `actions`, `class`, `client_cert_serial`, `count`, `credential`, `endpoint`, `epoch`, `format`, `package`, `path`, `permission`, `project`, `reason`, `repeat_of`, `replica`, `repository`, `required_action`, `reservation`, `sources`, `status` |
-| `authz.ownership.added` | with the change | `ciIssuerId`, `ciRepositoryId`, `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
-| `authz.ownership.claimed` | with the change | `ciIssuerId`, `ciRepositoryId`, `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
-| `authz.ownership.released` | with the change | `ciIssuerId`, `ciRepositoryId`, `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
-| `authz.ownership.removed` | with the change | `ciIssuerId`, `ciRepositoryId`, `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
+| `authz.denied` | after the request | `actions`, `class`, `client_cert_serial`, `count`, `credential`, `endpoint`, `epoch`, `format`, `package`, `path`, `permission`, `project`, `reason`, `repeat_of`, `replica`, `repository`, `required_action`, `reservation`, `sources`, `spelling`, `status` |
+| `authz.ownership.added` | with the change | `ciIssuerId`, `ciRepositoryId`, `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation`, `spelling` |
+| `authz.ownership.claimed` | with the change | `ciIssuerId`, `ciRepositoryId`, `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation`, `spelling` |
+| `authz.ownership.released` | with the change | `ciIssuerId`, `ciRepositoryId`, `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation`, `spelling` |
+| `authz.ownership.removed` | with the change | `ciIssuerId`, `ciRepositoryId`, `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation`, `spelling` |
 | `authz.policy.created` | with the change | `after`, `as`, `before`, `epoch`, `project`, `version` |
 | `authz.policy.deleted` | with the change | `after`, `as`, `before`, `epoch`, `project`, `version` |
 | `authz.policy.updated` | with the change | `after`, `as`, `before`, `epoch`, `project`, `version` |

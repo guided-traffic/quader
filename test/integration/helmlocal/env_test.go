@@ -65,7 +65,7 @@ func newEnv(t *testing.T) *env {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "helmlocal"})
 	e := &env{t: t, st: st}
 	alice, carol, dave := st.User("alice"), st.User("carol"), st.User("dave")
-	st.Repository(repo, "local", "helm", "")
+	st.Repository(repo, "local", "helm", `{"local":{"packageOwnership":"enforce"}}`)
 	st.Policy("helm-writers", []string{"read", "deploy", "delete"}, []string{repo}, alice)
 	st.Policy("helm-readers", []string{"read"}, []string{repo}, carol)
 	st.Policy("helm-partial", []string{"read"}, []string{repo}, dave)

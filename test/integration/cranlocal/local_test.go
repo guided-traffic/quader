@@ -120,6 +120,13 @@ func TestR_CRAN_002_R_CRAN_006_To_R_CRAN_012_ALocalRepository(t *testing.T) {
 		}
 	})
 
+	t.Run("a reserved name in another spelling", func(t *testing.T) {
+		e := e.at(t)
+		e.st.Reserve(e.r, e.alice, public, "AcmeKit", "user:carol")
+		refused(t, e.send(http.MethodPut, "/api/cran/"+project+"/"+public+"/src/contrib/acmekit_1.0.0.tar.gz", e.dave, false,
+			crantest.Build(crantest.Source("acmekit", "1.0.0")), 0), http.StatusForbidden, "name_reserved", "the reservation AcmeKit")
+	})
+
 	t.Run("a version is uploaded once", func(t *testing.T) {
 		e := e.at(t)
 		uploaded(t, e.put(e.alice, srcPath, crantest.Build(src)), "acmehello 1.0.0 is in "+repo+" at "+srcPath+".")

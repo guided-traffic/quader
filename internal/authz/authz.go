@@ -274,6 +274,9 @@ type Decision struct {
 	// reserved is the reservation that refused an ownership check (R-AUTHZ-018 rule 1): the 403 is name_reserved and names its
 	// pattern. Nil for every other decision.
 	reserved *reservedBy
+	// spelling is the claimed name of another spelling whose owners refused an ownership check (R-AUTHZ-018 rule 1), for the audit
+	// event; the 403 does not name it, since the caller need not be able to read it (R-AUTHZ-016). "" for every other decision.
+	spelling string
 	// noTarget says that the write was refused because the virtual repository it was addressed to has no deploy target
 	// ([Decision.NoDeployTarget]).
 	noTarget bool

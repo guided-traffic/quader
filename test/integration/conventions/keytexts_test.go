@@ -165,6 +165,7 @@ var keyTexts = map[string]keyText{
 
 	"package_ownership.domain":       {len("repo:") + idText, "authz.domainOf"},
 	"package_ownership.format":       {identifier, "a format's ID"},
+	"package_ownership.name_fold":    {storedName, "catalog.NameFold of a stored name, no longer than it"},
 	"package_ownership.package_name": {storedName, "a stored name"},
 	"package_versions.version":       {storedVersion, "a stored version"},
 	"packages.name":                  {storedName, "a stored name"},

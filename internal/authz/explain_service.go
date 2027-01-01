@@ -487,11 +487,11 @@ func (o *Ownership) ownershipStep(ctx context.Context, idx *Index, sub Subject, 
 		if err != nil {
 			return err
 		}
-		state, owners, res, err := readCheckState(ctx, qs, k, false)
-		if err != nil {
+		if versions, err = qs.OwnershipHasVersions(ctx, q.OwnershipHasVersionsParams{RepoID: k.repo.ID, PackageName: k.name}); err != nil {
 			return err
 		}
-		if versions, err = qs.OwnershipHasVersions(ctx, q.OwnershipHasVersionsParams{RepoID: k.repo.ID, PackageName: k.name}); err != nil {
+		state, owners, res, err := readCheckState(ctx, qs, k, !versions, false)
+		if err != nil {
 			return err
 		}
 		facts, err := ciResolveClaimers(ctx, qs, o.factsOf(idx, sub, k, c))
@@ -523,9 +523,10 @@ func refusalOf(chk OwnershipCheck) *Decision {
 // allow by manage or content:bypass its sources. A CI mapping explained without a token has no project identity, which a job's
 // token owns and claims through (R-CI-015): a refusal that a job of one of its projects does not meet is conditional.
 func ownershipStepOf(chk OwnershipCheck, versions bool, in asked) ExplainStep {
-	own := &ExplainOwnership{State: chk.State, Versions: versions, Owners: chk.Owners}
-	if res := chk.reservation; res != nil {
-		own.Reservation = &EffectiveReservation{Pattern: res.pattern, Owners: res.owners}
+	own := &ExplainOwnership{Versions: versions}
+	own.State, own.Owners, own.Reservation = shownOwnership(chk.State, chk.Owners, chk.reservation)
+	if chk.reservation != nil {
+		own.spelling = chk.reservation.spelling
 	}
 	step := ExplainStep{Check: CheckOwnership, Action: Deploy, Result: ResultAllow, Reason: chk.Decision.Reason, Ownership: own}
 	src := chk.Decision.Sources
@@ -543,7 +544,7 @@ func ownershipStepOf(chk OwnershipCheck, versions bool, in asked) ExplainStep {
 			step.Detail = "A publish would claim the name for the job's project, which only a job's token names; the mapping alone claims for no one."
 		}
 	case len(src) == 1 && src[0] == SourceOwnership:
-		own.Verdict, step.Detail = PublishOwner, "The subject is an owner of the name, or of the reservation that decides it."
+		own.Verdict, step.Detail = PublishOwner, "The subject is an owner of the name, of its other spelling or of the reservation that decides it."
 	case len(src) == 0:
 		own.Verdict, step.Detail = PublishFree, "Nobody owns or reserves the name and it holds no version: the publish claims it."
 	default:
@@ -555,7 +556,7 @@ func ownershipStepOf(chk OwnershipCheck, versions bool, in asked) ExplainStep {
 	return step
 }
 
-// refusingOwners are the owners a refused publish is none of: the name's, or those of the reservation that decides a new name.
+// refusingOwners are the owners a refused publish is none of: the name's, or those of its other spelling or of the reservation that decides a new name.
 func refusingOwners(chk OwnershipCheck) []Owner {
 	if len(chk.Owners) == 0 && chk.reservation != nil && chk.State != StateClaimed && chk.write.FirstVersion {
 		return chk.reservation.owners
@@ -568,6 +569,8 @@ func notOwnerDetail(chk OwnershipCheck) string {
 	switch {
 	case len(chk.Owners) > 0:
 		return "The name has owners, and the subject is none of them and holds no manage on it."
+	case chk.Decision.spelling != "":
+		return "Another spelling of the name is claimed, and the subject is none of its owners and holds no manage."
 	case chk.reservation != nil && chk.State != StateClaimed && chk.write.FirstVersion:
 		return fmt.Sprintf("The name lies under the reservation %s, and the subject is none of its owners and holds no manage.", chk.reservation.pattern)
 	case chk.State == StateClaimed || !chk.write.FirstVersion:
@@ -647,7 +650,7 @@ func (e *Engine) conditionalGrants(r *repoInfo, in asked, at *actionTrace) {
 
 // finish combines the actions' traces into the answer: the steps in order, each action's deciding step marked, the decision, the
 // status, whether a CI template may change it, the principals' references, and the owners hidden from a caller who explains itself
-// and may not read the package (R-API-048).
+// and may not read the package, or the other spelling whose owners they are (R-API-048).
 func (e *Engine) finish(idx *Index, out *Explanation, sub Subject, in asked, ats []actionTrace) {
 	for i := range ats {
 		markDecides(&ats[i])
@@ -656,13 +659,14 @@ func (e *Engine) finish(idx *Index, out *Explanation, sub Subject, in asked, ats
 	out.Decision = combine(ats, out.Epoch)
 	out.Status = statusOf(out.Decision.Outcome)
 	nameSources(out.Steps, refsOf(idx, sub))
-	hide := in.self && !in.full && !e.readsPackage(idx, sub, out.Coordinate)
+	hidden := func(c ExplainCoordinate) bool { return in.self && !in.full && !e.readsPackage(idx, sub, c) }
+	hide := hidden(out.Coordinate)
 	for i := range out.Steps {
 		s := &out.Steps[i]
 		if s.Result == ResultConditional {
 			out.Conditional = true
 		}
-		if s.Ownership != nil && hide {
+		if own := s.Ownership; own != nil && (hide || own.spelling != "" && hidden(ExplainCoordinate{Repository: out.Coordinate.Repository, Package: own.spelling})) {
 			s.Ownership.Owners, s.Ownership.OwnersHidden = nil, true
 			if s.Ownership.Reservation != nil {
 				s.Ownership.Reservation.Owners = nil

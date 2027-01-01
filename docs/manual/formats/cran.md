@@ -223,12 +223,13 @@ with other content; upload a new version.`
 
 | Code | Means |
 |---|---|
-| `unauthenticated`, `invalid_token` | no token, or one that is unknown, expired or revoked: check the netrc file |
-| `cran_wrong_path` | the file belongs at another path, which the sentence names |
-| `cran_invalid_package` | no readable R package, or a path too long for plain tar: the sentence names the member |
+| `unauthenticated`, `invalid_token` | no token, or an invalid one: check the netrc file |
+| `cran_wrong_path` | the file belongs at the path the sentence names |
+| `cran_invalid_package` | no readable R package, or a path too long for plain tar: the member is named |
 | `cran_version_exists` | the version is stored with other bytes, as a version R holds equal, or in the trash |
-| `cran_name_taken` | the repository holds the name in another spelling |
+| `cran_name_taken` | the name is stored in another spelling |
+| `name_reserved`, `package_owned_by_other_owner` | the name, in any case, is reserved or owned |
 | `payload_too_large` | larger than the repository takes |
-| `shadows_remote_package` | a remote repository serves a package of this name |
+| `shadows_remote_package` | a remote repository serves this name |
 | `no_deploy_target` | the virtual repository takes no upload: upload to a local repository |
-| `shadow_check_unavailable` | an online remote member has no index yet and its upstream does not answer; retry, or upload with **manage** |
+| `shadow_check_unavailable` | an online remote member has no index yet, its upstream does not answer; retry, or upload with **manage** |

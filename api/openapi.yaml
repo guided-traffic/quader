@@ -44606,7 +44606,9 @@ components:
           description: The name holds a live version, so a name without owners needs `manage` (rule 3).
         owners:
           type: array
-          description: The name's owners; they decide its next version.
+          description: >-
+            The name's owners; they decide its next version. Of a name that its claimed other spelling decides, that one's owners, for a
+            caller who holds `policies:read` or may read that spelling; none for every other.
           maxItems: 1000
           items:
             $ref: "#/components/schemas/PackageOwner"
@@ -44676,7 +44678,8 @@ components:
             name or of the reservation that decides it, directly, through an owning group or, for a CI mapping, through the CI projects
             of `ownerIdentities`), `free` (`deploy` on a name nobody owns or
             reserves, or where ownership is not checked for the principal), `not-owner` (`deploy`, but the name has other owners, lies
-            under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository.
+            under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual
+            repository, and where only owners the caller is not shown decide.
           oneOf:
             - type: string
               enum: [bypass, manage, owner, free, not-owner, none]

@@ -74,6 +74,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		ContractVersion: formats.ContractVersion,
 		Clients:         clients(), // helm and its push plugin, and their setup (setup.go, R-HELM-020)
 		Names:           chartNames{},
+		Fold:            &catalog.NameFold{Key: names.Fold}, // one spelling ignoring case (Q-HELM-3)
 		PropertyPrefix:  "helm.",
 		// The archive is the version; its provenance file is no fetch (R-HELM-001).
 		VersionFetch: formats.FetchLeadFile,

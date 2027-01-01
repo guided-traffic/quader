@@ -9,12 +9,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/cran/rows"
+	"github.com/guided-traffic/quader/internal/formats/cran/version"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -124,15 +124,11 @@ func (s *Store) PutFile(ctx context.Context, tx meta.Tx, r rows.File) error {
 	})
 }
 
-// fold is a name as cran_names keys it (R-CRAN-003): R's names are ASCII letters, digits and dots, so lower case is the whole fold, done
-// here and not by the database (R-HA-013).
-func fold(name string) string { return strings.ToLower(name) }
-
 // Spelling implements the port.
 func (s *Store) Spelling(ctx context.Context, repoID int64, name string) (string, error) {
 	var held string
 	err := s.run(ctx, nil, func(qs *q.Queries) error {
-		rs, err := qs.CranSpelling(ctx, q.CranSpellingParams{RepoID: repoID, NameFold: fold(name)})
+		rs, err := qs.CranSpelling(ctx, q.CranSpellingParams{RepoID: repoID, NameFold: version.FoldName(name)})
 		if err == nil && len(rs) > 0 {
 			held = rs[0]
 		}
@@ -145,7 +141,7 @@ func (s *Store) Spelling(ctx context.Context, repoID int64, name string) (string
 func (s *Store) TakeName(ctx context.Context, tx meta.Tx, repoID int64, name string) (string, error) {
 	var out string
 	err := s.run(ctx, tx, func(qs *q.Queries) error {
-		held, err := qs.CranLockName(ctx, q.CranLockNameParams{RepoID: repoID, NameFold: fold(name), Name: name})
+		held, err := qs.CranLockName(ctx, q.CranLockNameParams{RepoID: repoID, NameFold: version.FoldName(name), Name: name})
 		if err != nil || held == name {
 			out = held
 			return err
@@ -159,7 +155,7 @@ func (s *Store) TakeName(ctx context.Context, tx meta.Tx, repoID int64, name str
 			return nil
 		}
 		out = name
-		return qs.CranRespell(ctx, q.CranRespellParams{RepoID: repoID, NameFold: fold(name), Name: name})
+		return qs.CranRespell(ctx, q.CranRespellParams{RepoID: repoID, NameFold: version.FoldName(name), Name: name})
 	})
 	return out, err
 }

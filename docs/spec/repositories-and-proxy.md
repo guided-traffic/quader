@@ -1839,7 +1839,8 @@ patterns.
   `packageOwnership: enforce` (422 with the reason `not_for_kind` at `/claims/<i>/reservation` otherwise); switching
   ownership off answers the warning `reservations_inert` and keeps them, decided by nothing until it is
   switched on again, and they may still be written with the other claims. A new reservation over names
-  that already have other owners answers the warning `reservation_names_owned` with their count; they
+  that already have other owners, in any spelling the format takes as one name
+  ([Q-AUTHZ-66410](authorization.md#q-authz-66410--a-reservation-and-an-owner-hold-for-every-spelling-a-format-takes-as-one-name)), answers the warning `reservation_names_owned` with their count; they
   keep their owners. Every format whose local repositories hold claims gets reservations; a generic
   repository has none (H-21).
 - **Claim scope.** Every claim has a scope. `members` (the default, and the only scope an auto

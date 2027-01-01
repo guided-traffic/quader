@@ -139,7 +139,8 @@ type OwnershipCheck struct {
 	// under a reservation; deny.ownership).
 	Decision Decision
 
-	// reservation is the reservation that covers a name without owners (R-AUTHZ-018 rule 1), nil for none.
+	// reservation is what holds a name without owners (R-AUTHZ-018 rule 1): the claimed name of another spelling or the reservation
+	// that covers it, nil for none.
 	reservation *reservation
 	key         ownKey
 	write       OwnershipWrite
@@ -153,13 +154,21 @@ type OwnershipCheck struct {
 type ownKey struct {
 	repo                 *repoInfo
 	domain, format, name string
-	// one is the format's OwnershipOptions.OneSpelling, nil for none.
-	one func(name string) string
+	// fold is the fold of the format's names, nil for a format that compares them as they are written.
+	fold *catalog.NameFold
 }
 
 // key is the key of a normalized name in a repository.
 func (o *Ownership) key(r *repoInfo, name string) ownKey {
-	return ownKey{repo: r, domain: domainOf(r), format: r.Format, name: name, one: o.one[r.Format]}
+	return ownKey{repo: r, domain: domainOf(r), format: r.Format, name: name, fold: o.e.foldOf(r.Format)}
+}
+
+// folded is the key of the name's fold, "" without one: what package_ownership.name_fold stores.
+func (k ownKey) folded() string {
+	if k.fold == nil {
+		return ""
+	}
+	return k.fold.Key(k.name)
 }
 
 func (k ownKey) lockParams() q.OwnershipLockStateParams {
@@ -203,10 +212,6 @@ type OwnershipOptions struct {
 	// Recorder records the ownership events in the transaction of the change; nil
 	// is the engine's recorder.
 	Recorder audit.Recorder
-	// OneSpelling is, by format, the key under which a local repository holds one spelling of a name, for a format whose names are compared
-	// as written: a reservation covers a name in every spelling of its key (R-AUTHZ-018 rule 1). A format without one holds each name the
-	// name rule tells apart.
-	OneSpelling map[string]func(name string) string
 }
 
 // Ownership is package ownership on top of the decision point: the check and the
@@ -216,7 +221,6 @@ type Ownership struct {
 	e   *Engine
 	db  meta.Runner
 	rec audit.Recorder
-	one map[string]func(name string) string
 }
 
 // NewOwnership creates the ownership service.
@@ -227,7 +231,7 @@ func NewOwnership(o OwnershipOptions) (*Ownership, error) {
 	if o.Recorder == nil {
 		o.Recorder = o.Engine.rec
 	}
-	return &Ownership{e: o.Engine, db: o.DB, rec: o.Recorder, one: o.OneSpelling}, nil
+	return &Ownership{e: o.Engine, db: o.DB, rec: o.Recorder}, nil
 }
 
 // domainOf is the ownership domain of a repository: the repository itself in the
@@ -428,7 +432,11 @@ func (o *Ownership) decide(chk OwnershipCheck) OwnershipCheck {
 	}
 	chk.Decision = Decision{Outcome: DenyVisible, Reason: ReasonOwnership, Missing: missing, Target: targetOf(chk.c), Epoch: chk.epoch}
 	if res := chk.reservation; res != nil && len(chk.Owners) == 0 && chk.State != StateClaimed && chk.write.FirstVersion {
-		chk.Decision.reserved = &reservedBy{name: chk.key.name, pattern: res.pattern, repository: chk.key.repo.Name.String()}
+		if res.spelling != "" {
+			chk.Decision.spelling = res.spelling
+		} else {
+			chk.Decision.reserved = &reservedBy{name: chk.key.name, pattern: res.pattern, repository: chk.key.repo.Name.String()}
+		}
 	}
 	return chk
 }
@@ -499,7 +507,7 @@ func (o *Ownership) CheckTx(ctx context.Context, tx meta.Tx, idx *Index, sub Sub
 	if err != nil {
 		return OwnershipCheck{}, err
 	}
-	state, owners, res, err := readCheckState(ctx, qs, k, true)
+	state, owners, res, err := readCheckState(ctx, qs, k, w.FirstVersion, true)
 	if err != nil {
 		return OwnershipCheck{}, err
 	}
@@ -538,7 +546,7 @@ func (o *Ownership) PrecheckWrite(ctx context.Context, idx *Index, sub Subject, 
 		if err != nil {
 			return err
 		}
-		state, owners, res, err := readCheckState(ctx, qs, k, false)
+		state, owners, res, err := readCheckState(ctx, qs, k, w.FirstVersion, false)
 		if err != nil {
 			return err
 		}
@@ -600,7 +608,7 @@ func (o *Ownership) ClaimTx(ctx context.Context, tx meta.Tx, chk OwnershipCheck)
 	for range maxClaimAttempts {
 		claim := newID()
 		if chk.State == StateUnclaimed {
-			rows, err := qs.OwnershipInsertClaim(ctx, q.OwnershipInsertClaimParams{Domain: k.domain, Format: k.format, PackageName: k.name, ClaimEvent: claim})
+			rows, err := qs.OwnershipInsertClaim(ctx, q.OwnershipInsertClaimParams{Domain: k.domain, Format: k.format, PackageName: k.name, NameFold: k.folded(), ClaimEvent: claim})
 			if err != nil {
 				return err
 			}
@@ -627,7 +635,7 @@ func (o *Ownership) ClaimTx(ctx context.Context, tx meta.Tx, chk OwnershipCheck)
 }
 
 // recordClaim writes the owners of a claim and its audit event: the owners of the
-// reservation that covers the name, or the claimers of rule 2.
+// reservation that covers the name or of its other spelling, or the claimers of rule 2.
 func (o *Ownership) recordClaim(ctx context.Context, tx meta.Tx, qs *q.Queries, chk OwnershipCheck, claim string) error {
 	k := chk.key
 	if claimsForReservation(chk) {
@@ -638,9 +646,11 @@ func (o *Ownership) recordClaim(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 			}
 			refs = append(refs, ow.Owner)
 		}
-		return o.rec.RecordTx(ctx, tx, ownershipEvent(EventOwnershipClaimed, chk.sub, k, map[string]any{
-			"claim": claim, "reason": OwnerReserved, "owners": refs, "reservation": chk.reservation.pattern,
-		}, nil))
+		details := map[string]any{"claim": claim, "reason": OwnerReserved, "owners": refs, "reservation": chk.reservation.pattern}
+		if s := chk.reservation.spelling; s != "" {
+			details = map[string]any{"claim": claim, "reason": chk.reservation.owners[0].Reason, "owners": refs, "spelling": s}
+		}
+		return o.rec.RecordTx(ctx, tx, ownershipEvent(EventOwnershipClaimed, chk.sub, k, details, nil))
 	}
 	refs := make([]string, 0, len(chk.facts.claimers))
 	for _, c := range chk.facts.claimers {
@@ -1117,7 +1127,7 @@ func (o *Ownership) claimRow(ctx context.Context, qs *q.Queries, k ownKey, state
 	if state == StateReleased {
 		return qs.OwnershipReclaim(ctx, q.OwnershipReclaimParams{ClaimEvent: claim, Domain: k.domain, Format: k.format, PackageName: k.name})
 	}
-	_, err := qs.OwnershipInsertClaim(ctx, q.OwnershipInsertClaimParams{Domain: k.domain, Format: k.format, PackageName: k.name, ClaimEvent: claim})
+	_, err := qs.OwnershipInsertClaim(ctx, q.OwnershipInsertClaimParams{Domain: k.domain, Format: k.format, PackageName: k.name, NameFold: k.folded(), ClaimEvent: claim})
 	return err
 }
 

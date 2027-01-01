@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
 
 // TestR_AUTHZ_018_AReservationDecidesTheFirstPublishUnderItsPattern is rule 1 under a reservation (the owner's #32-D1): a new
@@ -138,12 +139,46 @@ func TestR_AUTHZ_018_AClaimUnderAReservationRecordsItsOwners(t *testing.T) {
 		for name, want := range map[string]string{
 			"KitCore": "KitCore", "kitcore": "kitcore", "KITCORE": "KitCore", "kitty": "Kit*", "OTHER": "Other", "ki": "",
 		} {
-			if got := coveringPattern(7, patterns, name, strings.ToLower); got != want {
+			if got := coveringPattern(7, patterns, name, &catalog.NameFold{Key: strings.ToLower}); got != want {
 				t.Errorf("%s: pattern %q, want %q", name, got, want)
 			}
 		}
 		if got := coveringPattern(7, patterns, "kitty", nil); got != "" {
 			t.Errorf("without a key a name is covered as written: %q", got)
+		}
+	})
+	t.Run("R-AUTHZ-018 R-NPM-002 an exact fold covers the look-alikes of an exact pattern, and a wildcard as it is written", func(t *testing.T) {
+		fold := &catalog.NameFold{Key: func(s string) string { return strings.ToLower(strings.ReplaceAll(s, "-", "")) }, Exact: true}
+		patterns := []string{"ui-*", "acme-kit", "ac-mekit", "acmekit-*", "uikit"}
+		for name, want := range map[string]string{
+			"acme-kit": "acme-kit", "acmekit": "ac-mekit", "AcmeKit": "ac-mekit", "ui-kit": "uikit", "ui-core": "ui-*", "uicore": "", "acmekit-x": "acmekit-*",
+		} {
+			if got := coveringPattern(7, patterns, name, fold); got != want {
+				t.Errorf("%s: pattern %q, want %q", name, got, want)
+			}
+		}
+	})
+	t.Run("R-AUTHZ-018 another spelling that is owned decides a new name by its owners", func(t *testing.T) {
+		held := &reservation{spelling: "kitpre", owners: []Owner{{Owner: "user:bob", Reason: OwnerPreAssigned, principalID: "bob"}}}
+		check := func(who string, first bool) OwnershipCheck {
+			return o.decide(OwnershipCheck{
+				Applies: true, State: StateUnclaimed, reservation: held, key: k, write: OwnershipWrite{Publish: true, FirstVersion: first},
+				facts: ownFacts{manage: Decision{Outcome: DenyVisible}, identities: map[string]bool{who: true}, claimers: []claimOwner{{principalID: who}}},
+				c:     c,
+			})
+		}
+		if chk := check("bob", true); chk.Decision.Outcome != Allow || !chk.Claim {
+			t.Errorf("the owner of the other spelling: %+v", chk.Decision)
+		}
+		d := check("alice", true).Decision
+		ee, ok := errs.As(d.Err())
+		want := targetOf(c) + " is another spelling of a name that is owned by another owner; an owner or a holder of manage can add you."
+		if !ok || ee.Status() != 403 || ee.Code != errs.CodePackageOwnedByOtherOwner || ee.Detail != want || d.spelling != "kitpre" {
+			t.Errorf("another subject: %#v, spelling %q", d.Err(), d.spelling)
+		}
+		state, owners, res := shownOwnership(StateUnclaimed, nil, held)
+		if state != StateClaimed || len(owners) != 1 || res != nil {
+			t.Errorf("shown as %s with %d owners and the reservation %v", state, len(owners), res)
 		}
 	})
 }

@@ -84,6 +84,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		ContractVersion: formats.ContractVersion,
 		Clients:         clients(),
 		Names:           pubNames{},
+		Fold:            &catalog.NameFold{Key: names.Fold}, // one spelling ignoring case (Q-PUB-5)
 		PropertyPrefix:  "pub.",
 		MarksUnread:     true,
 		// The archive is the version; a resolution reads listings and no archive, which is no fetch (R-PUB-001).

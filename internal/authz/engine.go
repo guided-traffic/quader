@@ -173,6 +173,9 @@ func New(o Options) (*Engine, error) {
 // namesOf returns the name rule of a format, nil when it has none.
 func (e *Engine) namesOf(format string) catalog.Names { return namesIn(e.o.Formats, format) }
 
+// foldOf returns the fold of a format's names, nil for a format that compares names as they are written.
+func (e *Engine) foldOf(format string) *catalog.NameFold { return e.o.Formats.FoldOf(format) }
+
 // systemOnly reports the catalog fact Facts.SystemOnly of a format (R-CLAMAV-001): only the product writes its repository.
 func (e *Engine) systemOnly(format string) bool {
 	f, _ := e.o.Formats.Lookup(format)

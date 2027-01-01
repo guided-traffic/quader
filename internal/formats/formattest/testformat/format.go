@@ -106,6 +106,8 @@ const (
 	RemovalNeedsARequest Defect = "removal-needs-a-request"
 	// NamesCaseSensitive lets the name rule keep the case of a spelling: check 10.
 	NamesCaseSensitive Defect = "names-case-sensitive"
+	// FoldDropsSeparators lets the fold of names drop the hyphens and not say that it is exact: check 10.
+	FoldDropsSeparators Defect = "fold-drops-separators"
 	// WrongDocumentPath lets PackageDocumentPath answer a path no GET route
 	// resolves: check 10.
 	WrongDocumentPath Defect = "wrong-document-path"
@@ -807,6 +809,10 @@ func (f Format) Descriptor() formats.Descriptor {
 		noProbe = ""
 		probes = []formats.ProbeRoute{{Route: "tf.tarball.get", Method: http.MethodHead, What: "a HEAD of a tarball", File: f.probesAFile()}}
 	}
+	var fold *catalog.NameFold
+	if f.has(string(FoldDropsSeparators)) {
+		fold = &catalog.NameFold{Key: func(n string) string { return strings.ReplaceAll(n, "-", "") }}
+	}
 	return formats.Descriptor{
 		Facts: catalog.Facts{
 			ID: ID, DisplayName: "Test format", Classes: []formats.Class{formats.Local, formats.Remote, formats.Virtual},
@@ -830,6 +836,7 @@ func (f Format) Descriptor() formats.Descriptor {
 		VersionFetch:     formats.FetchLeadFile,
 		DownloadUnit:     formats.DownloadUnitVersion,
 		Names:            names{caseSensitive: f.has(string(NamesCaseSensitive))},
+		Fold:             fold,
 		Clients:          []formats.Client{{ID: "tf", DisplayName: "tf", Versions: []string{"1"}}},
 		PropertyPrefix:   "tf.",
 		FileProperties:   fileKeys,

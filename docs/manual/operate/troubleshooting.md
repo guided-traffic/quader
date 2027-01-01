@@ -177,10 +177,10 @@ Creating, downloading and deleting are audit events `system.support_bundle_*`.
 | You see | Cause | Do |
 |---|---|---|
 | `E401` with a token configured | `QUADER_TOKEN` is unset where the client runs; the credential line misses the exact address with its trailing slash; Yarn lacks `always-auth=true` or `npmAlwaysAuth: true`; the token is invalid; a further endpoint accepts only service-account tokens bound to it | Fix the line or the token |
-| `E404` for a package that exists | Unpublished, or withdrawn upstream before Quader cached it; a namespace claim keeps the name to a local repository; a member you cannot read; an exposure rule or a name pattern; an offline remote without a copy (`not_cached_offline`); a public registry of the project `upstream` not switched on (the sentence says so); the address lacks the project key | Check each; Quader does not say which, by design |
+| `E404` for a package that exists | Unpublished, or withdrawn upstream before Quader cached it; a namespace claim keeps the name to a local repository; a member you cannot read; an exposure rule or a name pattern; an offline remote without a copy (`not_cached_offline`); a public registry of the project `upstream` not switched on (the sentence says so); the address lacks the project key | Check each; Quader never says which |
 | `E403` `forbidden` on publish | Publishing needs deploy, unpublishing delete | Ask for it, or use a token whose scope has it |
-| `E403` `package_owned_by_other_owner`, `shadows_remote_package` | You are no owner, or a first publish would hide a package a remote member serves | An owner adds you; a holder of manage publishes first or claims the name |
-| `E403` `endpoint_read_only`, `populate_not_permitted` | A write on an endpoint with exposure rules; no right to fill the remote's cache | Publish through the default endpoint; ask for the permission |
+| `E403` `package_owned_by_other_owner`, `name_reserved`, `shadows_remote_package` | The name, whatever its case, `-`, `_` and `.`, is owned or reserved; or it hides a remote's package | An owner adds you; a holder of manage publishes or claims it first |
+| `E403` `endpoint_read_only`, `populate_not_permitted` | A write on an endpoint with exposure rules; no right to fill the cache | Publish through the default endpoint; ask for the permission |
 | `E409` `npm_version_exists`, `npm_version_unpublished` | The number is taken for good | Publish a new version |
 | `E409` `npm_stale_rev` | Another change came between read and write | Run the command again |
 | `EINTEGRITY` | The lockfile was written against a registry that served other bytes | Check where the lockfile came from |

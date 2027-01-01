@@ -186,7 +186,8 @@ unit `TestR_HELM_010_AVersionIsPublishedOnce`; the delivery rules HELM-5).
 - **The name is the identity as written, case and all**: `helm install repo/Foo` and `repo/foo` are two charts to Helm. A name that
   differs from a chart the repository holds only by case is refused with `409`, naming the chart held (Q-HELM-3): two names one person
   reads as one are a confusion, and a client's cache on a case-insensitive file system holds one of them.
-- Patterns, claims and delivery rules match the name as written.
+- Patterns, claims and delivery rules match the name as written. A reservation or an owner of one spelling decides who starts the others in
+  a local repository ([authorization.md](../authorization.md) R-AUTHZ-018 rule 1).
 
 Acceptance criteria:
 

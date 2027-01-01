@@ -167,6 +167,8 @@ func TestR_AUTHZ_024_ThePublishVerdict(t *testing.T) {
 		{"reservation of others", deploy, EffectiveOwnership{Checked: true, State: StateReleased, Reservation: &EffectiveReservation{Owners: []Owner{team}}}, nil, PublishNotOwner},
 		{"reservation without owners", deploy, EffectiveOwnership{Checked: true, Reservation: &EffectiveReservation{}}, nil, PublishNotOwner},
 		{"free", deploy, EffectiveOwnership{Checked: true, State: StateReleased}, nil, PublishFree},
+		{"owners withheld", deploy, EffectiveOwnership{Checked: true, State: StateClaimed, withheld: true}, nil, ""},
+		{"owners withheld, manage", Holder{Actions: SetOf(Deploy, Manage)}, EffectiveOwnership{Checked: true, State: StateClaimed, withheld: true}, nil, PublishManage},
 	} {
 		if got, ids := publishVerdict(c.h, c.own, c.inGroups, nil); got != c.want || ids != nil {
 			t.Errorf("%s: %s %v, want %s", c.name, got, ids, c.want)

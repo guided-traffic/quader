@@ -183,7 +183,8 @@ through the view adapter ([view.go](../../../internal/formats/cran/view.go)); in
 - **A name** matches R's `[[:alpha:]][[:alnum:].]*[[:alnum:]]` in ASCII, at most 128 bytes [I]; names are case-sensitive, as R reads
   them (`Matrix` and `matrix` are two packages) [V-doc]. R's classes take letters outside ASCII in a UTF-8 locale (`café` in R 4.6.2);
   Quader does not. A local repository takes one spelling per name ignoring case, so that two
-  packages that differ only by case never meet in one directory of a case-insensitive file system.
+  packages that differ only by case never meet in one directory of a case-insensitive file system. A reservation or an owner of one
+  spelling decides who starts the others ([authorization.md](../authorization.md) R-AUTHZ-018 rule 1).
 - **A version** matches R's `([0-9]+[.-]){1,}[0-9]+`, at most 64 bytes, each part at most 9 digits [I] (R takes a part up to 2^31-1 and
   prints a longer one as `NA`); versions compare as R 4.6.2's
   `package_version` does (Q-CRAN-4): part by part as numbers, `-` and `.` alike, missing parts as `0` [V-run: `1.2` equals `1.2.0`].

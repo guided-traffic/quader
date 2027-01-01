@@ -70,6 +70,11 @@ type EffectiveOwnership struct {
 	// Reservation is the reservation that decides the name, or a new name of the namespace (the most specific reserved claim that
 	// covers every name of it); nil for none.
 	Reservation *EffectiveReservation
+
+	// spelling is the claimed other spelling whose state and owners these are, "" for the name's own; withheld says that the caller may
+	// not read it, so Owners is nil and no verdict rests on them.
+	spelling string
+	withheld bool
 }
 
 // EffectivePrincipal is one holder as the read shows it.
@@ -84,7 +89,7 @@ type EffectivePrincipal struct {
 	// Covers is set for a namespace (Holder.Covers).
 	Covers      string
 	Conditional bool
-	// Publish is the verdict for a local repository, "" for a remote or a virtual one.
+	// Publish is the verdict for a local repository, "" for a remote or a virtual one and where it rests on withheld owners.
 	Publish string
 	// OwnerIdentities are the CI projects a CI mapping is PublishOwner through (ci:<issuer>:repo:<id>): only their jobs publish. Nil for
 	// every other principal and for a mapping that is an owner itself.
@@ -154,6 +159,10 @@ func (o *Ownership) Effective(ctx context.Context, idx *Index, sub Subject, eq E
 		if err != nil {
 			return err
 		}
+		if own.spelling != "" && !o.e.HoldsOn(idx, sub, string(PoliciesRead)) &&
+			!o.e.readsPackage(idx, sub, ExplainCoordinate{Repository: r.Name, Package: own.spelling}) {
+			own.Owners, own.withheld = nil, true
+		}
 		if own.Checked {
 			out.Ownership = own // where it is not checked, the answer names no owner but in a binding mapping's verdict
 		}
@@ -213,16 +222,31 @@ func (o *Ownership) effectiveOwnership(ctx context.Context, qs *q.Queries, r *re
 	}
 	out.Checked = enforced
 	k := o.key(r, hq.Package)
-	state, owners, res, err := readCheckState(ctx, qs, k, false)
+	var err error
+	if out.Versions, err = qs.OwnershipHasVersions(ctx, q.OwnershipHasVersionsParams{RepoID: r.ID, PackageName: hq.Package}); err != nil {
+		return out, err
+	}
+	state, owners, res, err := readCheckState(ctx, qs, k, !out.Versions, false)
 	if err != nil {
 		return out, err
 	}
-	out.State, out.Owners = state, owners
+	out.State, out.Owners, out.Reservation = shownOwnership(state, owners, res)
 	if res != nil {
-		out.Reservation = &EffectiveReservation{Pattern: res.pattern, Owners: res.owners}
+		out.spelling = res.spelling
 	}
-	out.Versions, err = qs.OwnershipHasVersions(ctx, q.OwnershipHasVersionsParams{RepoID: r.ID, PackageName: hq.Package})
-	return out, err
+	return out, nil
+}
+
+// shownOwnership is the ownership of a name as the effective read and the explanation show it: a name decided as the claimed name of
+// another spelling shows that name's state and owners, every other one its own and the reservation that covers it.
+func shownOwnership(state string, owners []Owner, res *reservation) (string, []Owner, *EffectiveReservation) {
+	switch {
+	case res == nil:
+		return state, owners, nil
+	case res.spelling != "":
+		return StateClaimed, res.owners, nil
+	}
+	return state, owners, &EffectiveReservation{Pattern: res.pattern, Owners: res.owners}
 }
 
 // reservationOwnersOf reads the owners of one reserved pattern of a repository.
@@ -372,7 +396,8 @@ func deciding(own EffectiveOwnership) []Owner {
 }
 
 // publishVerdict applies R-AUTHZ-018 and the reservation to what the holder holds, in judge's order: content:bypass; no deploy;
-// manage; ownership not checked for the holder (a mapping that binds is always checked, keyFor); a name with owners; a name without owners and versions that a reservation decides; a free name;
+// manage; ownership not checked for the holder (a mapping that binds is always checked, keyFor); owners withheld from the caller, which
+// give no verdict; a name with owners; a name without owners and versions that a reservation decides; a free name;
 // every other name without owners needs manage (rule 3, rule 6). inGroups are the owning groups the holder is a member of, origin is
 // where a CI mapping's jobs come from, nil for every other holder. identities are the CI projects the verdict PublishOwner rests on, nil
 // where the holder is an owner itself.
@@ -386,6 +411,8 @@ func publishVerdict(h Holder, own EffectiveOwnership, inGroups map[string]bool, 
 		return PublishManage, nil
 	case !own.Checked && !h.Binds:
 		return PublishFree, nil
+	case own.withheld:
+		return "", nil
 	case len(own.Owners) > 0:
 		return ownerOr(h, own.Owners, inGroups, origin)
 	case own.State == StateClaimed || own.Versions:

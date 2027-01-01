@@ -15,6 +15,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -54,15 +55,15 @@ const customersHost = "gems.acme.test"
 const customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
 
 // env is one installation with a private, a public and a release local RubyGems repository, the last of which enforces package
-// ownership, and six subjects: alice may read, deploy and delete, bob may read and deploy, carol may only read, dave may read the gems
-// acme-* alone, rita administers the installation (the trash can, the anchors, the endpoints), the service account customer-acme reads
+// ownership, and seven subjects: alice may read, deploy and delete, bob may read and deploy, carol may only read and manages the gems
+// Kit* of the release repository, kim reads and manages those alone, dave may read the gems acme-* alone, rita administers the installation (the trash can, the anchors, the endpoints), the service account customer-acme reads
 // the private repository through the endpoint customers.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokA, tokB, tokC, tokD, admin, acme string
+	tokA, tokB, tokC, tokD, tokK, admin, acme string
 }
 
 func newEnv(t *testing.T) *env {
@@ -71,7 +72,7 @@ func newEnv(t *testing.T) *env {
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_JOBS_POLL_INTERVAL=200ms",
 	}})
 	e := &env{t: t, st: st}
-	alice, bob, carol, dave, rita := st.User("alice"), st.User("bob"), st.User("carol"), st.User("dave"), st.User("rita")
+	alice, bob, carol, dave, kim, rita := st.User("alice"), st.User("bob"), st.User("carol"), st.User("dave"), st.User("kim"), st.User("rita")
 	st.Repository(repo, "local", "rubygems", "")
 	st.Repository(public, "local", "rubygems", "")
 	st.Repository(release, "local", "rubygems", `{"local":{"packageOwnership":"enforce"}}`)
@@ -81,12 +82,14 @@ func newEnv(t *testing.T) *env {
 	st.Policy("gems-publishers", []string{"read", "deploy"}, []string{repo, release}, bob)
 	st.Policy("gems-readers", []string{"read"}, []string{repo, public, release}, carol)
 	st.Policy("gems-acme-readers", []string{"read"}, []string{repo}, dave)
+	st.Policy("gems-kit-managers", []string{"read", "manage"}, []string{release}, carol, kim)
 	acme := st.ServiceAccount("customer-acme")
 	st.Policy("gems-customers", []string{"read"}, []string{repo}, acme)
 	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
-		SELECT id, 'package', 'include', 'acme-*' FROM authz_policy WHERE name = 'gems-acme-readers'`)
+		SELECT id, 'package', 'include', 'acme-*' FROM authz_policy WHERE name = 'gems-acme-readers'
+		UNION ALL SELECT id, 'package', 'include', 'Kit*' FROM authz_policy WHERE name = 'gems-kit-managers'`)
 	e.tokA, e.tokB = st.Token(alice, scope.Default()), st.Token(bob, scope.Default())
-	e.tokC, e.tokD = st.Token(carol, scope.Default()), st.Token(dave, scope.Default())
+	e.tokC, e.tokD, e.tokK = st.Token(carol, scope.Default()), st.Token(dave, scope.Default()), st.Token(kim, scope.Default())
 	st.Bind("admin", rita)
 	e.admin = st.Token(rita, scope.Scope{Inherit: true, Admin: true})
 	e.acme = st.Token(acme, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
@@ -185,4 +188,41 @@ func status(t *testing.T, a testenv.Answer, want int, code string) {
 		a.Header.Get("Content-Type") != "text/plain; charset=utf-8" {
 		t.Fatalf("got %d %q (%s), want one line %q and a sentence", a.Status, body, a.Header.Get("Content-Type"), code+": …")
 	}
+}
+
+// effective is what the effective read shows token of a package: the state, the owners, and the publish verdicts of the users named.
+func (e *env) effective(repo, pkg, token string, users ...string) string {
+	e.t.Helper()
+	a := e.st.Do(e.r, http.MethodGet, "/api/v1/authz/effective?repository="+project+"/"+repo+"&package="+pkg, token, nil)
+	var got struct {
+		Ownership struct {
+			State  string
+			Owners []struct{ Owner string }
+		}
+		Principals []struct {
+			Principal string
+			Publish   *string
+		}
+	}
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &got) != nil {
+		e.t.Fatalf("the effective read of %s: %d %s", pkg, a.Status, a.Body)
+	}
+	owners := []string{}
+	for _, o := range got.Ownership.Owners {
+		owners = append(owners, o.Owner)
+	}
+	out := got.Ownership.State + " [" + strings.Join(owners, " ") + "]"
+	for _, u := range users {
+		verdict := "missing"
+		for _, p := range got.Principals {
+			if p.Principal != "user:"+u {
+				continue
+			}
+			if verdict = "null"; p.Publish != nil {
+				verdict = *p.Publish
+			}
+		}
+		out += " " + u + ":" + verdict
+	}
+	return out
 }

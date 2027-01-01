@@ -94,6 +94,12 @@ func TestR_HELM_010_AVersionIsPublishedOnce(t *testing.T) {
 	wantError(t, e.push(e.tokAdmin, "", "nginx-1.0.0.tgz", other), http.StatusConflict, "deleted")
 	wantSaved(t, e.push(e.tokA, "", "nginx-1.0.0.tgz", one))
 
+	t.Run("a reserved name in another spelling", func(t *testing.T) {
+		e := e.at(t)
+		e.st.Reserve(e.r, e.tokAdmin, repo, "AcmeKit", "user:carol")
+		wantError(t, e.push(e.tokA, "", "acmekit-1.0.0.tgz", chart(t, "acmekit", "1.0.0", "k")), http.StatusForbidden, "the reservation AcmeKit")
+	})
+
 	t.Run("a deploy through /files/", func(t *testing.T) {
 		e := e.at(t)
 		redis := chart(t, "redis", "7.0.0", "r")

@@ -56,6 +56,9 @@ func TestR_REPO_003_RegisterRefusesAMalformedEntry(t *testing.T) {
 		},
 		// R-AUTHZ-018: an ownership default needs package names and is enforce or off.
 		"an ownership default without package names": {Facts: Facts{ID: "noown", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectPath, OwnershipDefault: OwnershipEnforce}},
+		"a name fold without a key":                  {Facts: Facts{ID: "nokey", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectName, PackageNames: true}, Names: lower{}, Fold: &NameFold{}},
+		"a name fold without a name rule":            {Facts: Facts{ID: "foldonly", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectPath}, Fold: &NameFold{Key: strings.ToLower}},
+		"a name fold without the class local":        {Facts: Facts{ID: "foldremote", Classes: []Class{Remote}, Layout: "x", PatternSubject: SubjectName, PackageNames: true}, Names: lower{}, Fold: &NameFold{Key: strings.ToLower}},
 		"an ownership default out of the set":        {Facts: Facts{ID: "badown", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectName, PackageNames: true, OwnershipDefault: "sometimes"}, Names: lower{}},
 		// Q-DEB-76160: a probe at a place a person names is a relative path with one place holder, of a format with package names.
 		"a probe below the URL without a place holder":  {Facts: below("dists/Release", ""), Names: lower{}},

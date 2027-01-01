@@ -120,10 +120,12 @@ func (f *Format) Descriptor() formats.Descriptor {
 		},
 		// The upstream catalogue (remote-curation.md R-CUR-007, formats/npm.md R-NPM-049): the registry's search, the scopes of the
 		// public registry through its replication host, the full package document (catalogue.go).
-		Catalogue:        formats.CatalogueDeclaration{Lookup: true, Search: true, Levels: []string{"scope"}},
-		VersionCanon:     versionCanon{},
-		DownloadUnit:     formats.DownloadUnitVersion, // a version's files one caller fetches at once (R-OPS-049)
-		Names:            names{},
+		Catalogue:    formats.CatalogueDeclaration{Lookup: true, Search: true, Levels: []string{"scope"}},
+		VersionCanon: versionCanon{},
+		DownloadUnit: formats.DownloadUnitVersion, // a version's files one caller fetches at once (R-OPS-049)
+		Names:        names{},
+		// One name of its look-alikes, which differ by case, -, _ and . alone (R-NPM-002).
+		Fold:             &catalog.NameFold{Key: name.Fold, Exact: true},
 		Clients:          clients(),
 		PropertyPrefix:   "npm.",
 		MaxDocumentBytes: MaxDocumentBytes,

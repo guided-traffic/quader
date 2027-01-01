@@ -250,6 +250,7 @@ formats.Descriptor: field DataPort reflect.Type
 formats.Descriptor: field DocumentRows bool
 formats.Descriptor: field DownloadUnit DownloadUnit
 formats.Descriptor: field FileProperties []string
+formats.Descriptor: field Fold *catalog.NameFold
 formats.Descriptor: field Limits Limits
 formats.Descriptor: field MarksUnread bool
 formats.Descriptor: field MaxDocumentBytes int64
@@ -1522,6 +1523,7 @@ catalog.Entry: field Ecosystem string
 catalog.Entry: field Ecosystems []string
 catalog.Entry: field Exposure Exposure
 catalog.Entry: field FileProperties []string
+catalog.Entry: field Fold *NameFold
 catalog.Entry: field Hint func(ProbeAnswer) (ProbeHint, bool)
 catalog.Entry: field ImageEcosystem string
 catalog.Entry: field InPackage func(string) (string, bool)
@@ -1620,6 +1622,8 @@ catalog.Facts: method RefusesKey(string) (string, bool)
 catalog.Facts: method ServedAtFiles() bool
 catalog.Facts: method Supports(Class) bool
 catalog.ID: type string
+catalog.NameFold: field Exact bool
+catalog.NameFold: field Key func(string) string
 catalog.Names: method Normalize(string) (string, bool)
 catalog.NamespaceKind: type string
 catalog.NamespaceRule: field Kind NamespaceKind
@@ -1672,6 +1676,7 @@ catalog.ProbeVerdict: field Message string
 catalog.ProbeVerdict: field Offer *ProbeOffer
 catalog.Registry: method CanonicalVersion(string, string) (string, bool)
 catalog.Registry: method FileProperties() []string
+catalog.Registry: method FoldOf(string) *NameFold
 catalog.Registry: method Freeze()
 catalog.Registry: method List() []Entry
 catalog.Registry: method Lookup(string) (Entry, bool)

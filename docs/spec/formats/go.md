@@ -185,7 +185,8 @@ test asks a remote for both spellings.
   match, and what screens show. The URL and the storage path carry its case-encoded form (`!` and the lower-case letter, [V-doc]
   `module.EscapePath`), so two paths that differ by case never share a file on any file system.
 - **Case confusion**: in a local repository a module path that differs from one the repository holds only by case is refused with `409`
-  naming the one held (Q-GO-2). A remote stores both, as its upstream serves both (`github.com/Sirupsen/logrus` and
+  naming the one held (Q-GO-2), and a reservation or an owner of one spelling decides who starts the others
+  ([authorization.md](../authorization.md) R-AUTHZ-018 rule 1). A remote stores both, as its upstream serves both (`github.com/Sirupsen/logrus` and
   `github.com/sirupsen/logrus` are two modules to Go).
 
 Acceptance criteria:

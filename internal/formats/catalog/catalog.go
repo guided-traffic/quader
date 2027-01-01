@@ -560,6 +560,18 @@ type Names interface {
 	Normalize(name string) (norm string, ok bool)
 }
 
+// NameFold is the key under which a local repository of a format holds one spelling of a name, for a format whose [Names] tells apart
+// spellings its local repositories do not hold beside each other (R-AUTHZ-018 rule 1): Rack and rack of RubyGems. Package ownership decides
+// by it who starts a name. Routing, grants and rules compare names with [Names] alone.
+type NameFold struct {
+	// Key returns the key of a normalized name. It is idempotent, leaves * unchanged and, unless Exact is set, folds a name character by
+	// character, so that the key of a prefix is the prefix of the key.
+	Key func(name string) string
+	// Exact says that the key drops characters (npm's separators): a pattern with * is compared as written, since its key would cover names
+	// it does not mean.
+	Exact bool
+}
+
 // VersionCanon is the canonical form of a version of a format (remote-curation.md R-CUR-006): the form a delivery rule stores and the
 // form the rules' decision folds what it is asked into, so that two spellings of one version meet (NuGet's 1.0 and 1.0.0). Every format
 // with the class remote declares one beside its [Names].
@@ -652,6 +664,9 @@ type Entry struct {
 	Facts
 	// Names is nil exactly when the format has no package names.
 	Names Names
+	// Fold is the key of a name's spellings in a local repository; nil for a format whose local repositories hold each name Names tells
+	// apart.
+	Fold *NameFold
 	// VersionCanon is the format's canonical form of a version (R-CUR-006); nil for a format without the class remote.
 	VersionCanon VersionCanon
 	// VersionOrder is the format's order of versions, its view adapter's (R-API-029); nil for a format without one, whose package's
@@ -1076,10 +1091,6 @@ func check(e Entry) error {
 		return fmt.Errorf("%q has no layout", e.ID)
 	case e.PatternSubject != SubjectName && e.PatternSubject != SubjectPath:
 		return fmt.Errorf("%q has pattern subject %q", e.ID, e.PatternSubject)
-	case e.PackageNames && e.Names == nil:
-		return fmt.Errorf("%q has package names and no name rule", e.ID)
-	case !e.PackageNames && e.Names != nil:
-		return fmt.Errorf("%q has a name rule and no package names", e.ID)
 	case e.OwnershipDefault != "" && e.OwnershipDefault != OwnershipEnforce && e.OwnershipDefault != OwnershipOff:
 		return fmt.Errorf("%q has the ownership default %q", e.ID, e.OwnershipDefault)
 	case e.OwnershipDefault != "" && !e.PackageNames:
@@ -1095,9 +1106,10 @@ func check(e Entry) error {
 	case e.SystemOnly && (e.Supports(Remote) || e.Supports(Virtual)):
 		return fmt.Errorf("%q is system only and declares the class remote or virtual: only the product writes its repository (R-CLAMAV-001)", e.ID)
 	}
+	names := func(Facts) error { return checkNames(e) }
 	signature := func(Facts) error { return checkSignatureSuffix(e) }
 	stages := func(Facts) error { return checkStages(e) }
-	for _, checkFacts := range []func(Facts) error{checkRemoteFacts, checkPresets, checkBastion, checkBoundPaths, checkRefusedKeys, signature, stages} {
+	for _, checkFacts := range []func(Facts) error{names, checkRemoteFacts, checkPresets, checkBastion, checkBoundPaths, checkRefusedKeys, signature, stages} {
 		if err := checkFacts(e.Facts); err != nil {
 			return err
 		}
@@ -1108,6 +1120,19 @@ func check(e Entry) error {
 			return fmt.Errorf("%q lists class %q invalidly", e.ID, c)
 		}
 		seen[c] = true
+	}
+	return nil
+}
+
+// checkNames refuses a format whose name rule does not fit its package names, and a fold of names without what it folds by.
+func checkNames(e Entry) error {
+	switch {
+	case e.PackageNames && e.Names == nil:
+		return fmt.Errorf("%q has package names and no name rule", e.ID)
+	case !e.PackageNames && e.Names != nil:
+		return fmt.Errorf("%q has a name rule and no package names", e.ID)
+	case e.Fold != nil && (e.Fold.Key == nil || e.Names == nil || !e.Supports(Local)):
+		return fmt.Errorf("%q has a name fold without a key, a name rule or the class local", e.ID)
 	}
 	return nil
 }
@@ -1315,6 +1340,13 @@ func (r *Registry) NormalizeName(format, name string) (string, bool) {
 		return name, true
 	}
 	return e.Names.Normalize(name)
+}
+
+// FoldOf returns the key of a name's spellings in a local repository of the format; nil for a format without one and for one the registry
+// does not know.
+func (r *Registry) FoldOf(format string) *NameFold {
+	e, _ := r.Lookup(format)
+	return e.Fold
 }
 
 // VersionOrderOf returns the format's order of versions; ok is false for a format the registry does not know and for one without an

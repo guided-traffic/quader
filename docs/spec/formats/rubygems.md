@@ -229,7 +229,7 @@ A leaf `internal/formats/rubygems/gemver` holds RubyGems' grammar (Q-GEMS-7), an
 - **Names** follow `Gem::SpecificationPolicy` [V-doc]: `[a-zA-Z0-9._-]+`, at least one letter, not starting with `.`, `-` or `_`, at most
   128 characters (Quader's bound [I]). A name is its own identity, as written: RubyGems and Bundler ask `info/<name>` and `gems/<full>.gem`
   with the exact spelling. **A local holds one spelling per name ignoring case**: a push of `Rack` to a repository holding `rack` answers
-  `409` (Q-GEMS-6), and a reservation on `Rack` (R-AUTHZ-018 rule 1) decides who starts `rack` as well (Q-GEMS-38940). A remote holds
+  `409` (Q-GEMS-6), and a reservation or an owner of `Rack` (R-AUTHZ-018 rule 1) decides who starts `rack` as well (Q-GEMS-38940). A remote holds
   each name as its upstream writes it: two spellings are two gems (Q-GEMS-38910).
 - **Versions** follow `Gem::Version` [V-doc]: the grammar above; a version holding a letter is a pre-release; ordering splits on `.` and on
   the boundary between digits and letters, compares numbers numerically and strings below numbers, ignores trailing zero segments, and
@@ -2877,9 +2877,9 @@ repository and the claims that route a name from the replica's copies, which fol
 ### Q-GEMS-38940 · A reservation covers a gem's name in every spelling of case
 
 Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMRESERVEDFOLD-1) — selected from the options below; it stands
-until the owner objects. Built: `OwnershipOptions.OneSpelling` and `coveringPattern` of
-[reservation.go](../../../internal/authz/reservation.go), bound to `names.Fold` in
-[wire_ownership.go](../../../internal/app/wire_ownership.go). Tests: unit
+until the owner objects. Built: the descriptor's `Fold` (`names.Fold`, since
+[Q-AUTHZ-66410](../authorization.md#q-authz-66410--a-reservation-and-an-owner-hold-for-every-spelling-a-format-takes-as-one-name)) and
+`coveringPattern` of [reservation.go](../../../internal/authz/reservation.go). Tests: unit
 `TestR_AUTHZ_018_AReservationDecidesTheFirstPublishUnderItsPattern`; integration `rubygemslocal`, "a reserved name in another spelling".
 
 Context: a reservation names who may start a name in a local repository ([authorization.md](../authorization.md) R-AUTHZ-018 rule 1). A gem's
@@ -2888,7 +2888,7 @@ the name there.
 
 | Option | For | Against |
 |---|---|---|
-| (a) In a local RubyGems repository a reservation covers every spelling its row stands for; the most specific decides, and of two that differ only by case the one that covers the name as written (chosen) | Who starts a name is decided once for all its spellings, on every road that asks the ownership check: a push, a deploy, a copy, a move | The format is named where the ownership check is wired |
+| (a) In a local RubyGems repository a reservation covers every spelling its row stands for; the most specific decides, and of two that differ only by case the one that covers the name as written (chosen) | Who starts a name is decided once for all its spellings, on every road that asks the ownership check: a push, a deploy, a copy, a move | The format declares its key |
 | (b) Every claim of the format ignores case | One rule for claims and reservations | A claim also routes names between a virtual repository's members, where `Rack` and `rack` of an upstream are two gems (Q-GEMS-38910) |
 | (c) Reservations ignore case in every format | One line | Where two spellings are two packages, a reservation of a short prefix would refuse names it does not mean |
 

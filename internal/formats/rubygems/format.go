@@ -91,6 +91,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           gemNames{},
+		Fold:            &catalog.NameFold{Key: names.Fold}, // one spelling ignoring case (Q-GEMS-6)
 		PropertyPrefix:  "gem.",
 		MarksUnread:     true,
 		Clients:         clients(), // Bundler installs a project's gems, gem installs, pushes and yanks (setup.go, R-GEMS-022)

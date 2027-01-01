@@ -2829,3 +2829,12 @@ the column. Exported with the rows of `items`. Expand phase only, nothing is fil
 [00431_signature_publisher_digest](../../internal/meta/postgres/migrations/00431_signature_publisher_digest.sql) replaces the unique
 constraint of 00248 by a unique index over the statement's SHA-256: see
 [A signature's publisher statement](#a-signatures-publisher-statement-00248). Expand phase only, nothing is filled.
+
+## The key of an owned name's spellings (00432)
+
+[00432_package_ownership_fold](../../internal/meta/postgres/migrations/00432_package_ownership_fold.sql) adds
+`package_ownership.name_fold`, the key under which the format takes several spellings for one name
+([Q-AUTHZ-66410](../spec/authorization.md#q-authz-66410--a-reservation-and-an-owner-hold-for-every-spelling-a-format-takes-as-one-name)), and the
+partial index `package_ownership_fold` on `(domain, format, name_fold)`. `OwnershipInsertClaim` writes it with the claim, and the
+migration gives every stored claim of the six formats its key; it is NULL only where the format declares no `Fold` or the key is empty (an
+npm name of nothing but `-`, `_` and `.`). Expand phase only. Test: integration `TestR_AUTHZ_018_TheStepThatAddsTheKeyOfSpellings`.

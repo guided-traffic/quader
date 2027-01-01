@@ -234,7 +234,11 @@ func (o *Ownership) ciConflict(ctx context.Context, chk OwnershipCheck) {
 		p = *chk.facts.ci.project
 	}
 	owners := make([]string, 0, len(chk.Owners))
-	for _, ow := range chk.Owners {
+	held := chk.Owners
+	if chk.Decision.spelling != "" {
+		held = chk.reservation.owners
+	}
+	for _, ow := range held {
 		owners = append(owners, ow.Owner)
 	}
 	o.rec.Record(ctx, ciOwnershipEvent(audit.EventCIOwnershipConflict, chk, p, owners))

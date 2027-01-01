@@ -2281,6 +2281,7 @@ type PackageOwnership struct {
 	State       string
 	ClaimedAt   pgtype.Timestamptz
 	ClaimEvent  pgtype.UUID
+	NameFold    pgtype.Text
 }
 
 type PackageRuntime struct {

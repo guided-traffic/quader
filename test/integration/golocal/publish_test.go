@@ -97,6 +97,13 @@ func TestR_GO_006_APublishByPUTOfAModuleZip(t *testing.T) {
 		want(t, e.put(e.tokA, "github.com/azure/sdk", "v0.2.0", module(t, "github.com/azure/sdk", "v0.2.0", "e")), http.StatusConflict, azure)
 	})
 
+	t.Run("a reserved path in another spelling", func(t *testing.T) {
+		e := e.at(t)
+		e.st.Reserve(e.r, e.tokAdmin, repo, "corp.example/Team/*", "user:carol")
+		const kit = "corp.example/team/kit"
+		want(t, e.put(e.tokA, kit, "v1.0.0", module(t, kit, "v1.0.0", "k")), http.StatusForbidden, "the reservation corp.example/Team/*")
+	})
+
 	t.Run("R-GO-003 R-REPO-023 a module of the longest path is stored and claimed", func(t *testing.T) {
 		e := e.at(t)
 		path := "git.example.com/" + strings.Repeat(strings.Repeat("m", 30)+"/", 16) // 512 bytes

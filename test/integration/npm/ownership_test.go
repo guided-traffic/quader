@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -23,6 +24,9 @@ func (e *env) owners(repo, name string) string {
 // and nothing is stored; an owner publishes on.
 func TestR_AUTHZ_018_OwnershipAtPublish(t *testing.T) {
 	e := newEnv(t)
+	ops := e.st.User("ops")
+	e.st.Bind("admin", ops)
+	admin := e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	a := e.replica("web-a")
 	b := e.replica("web-b")
 	e.mustPublish(a, "npm-local", e.tokA, pkg{Name: "@acme/owned", Version: "1.0.0"})
@@ -85,6 +89,13 @@ func TestR_AUTHZ_018_OwnershipAtPublish(t *testing.T) {
 		code(t, ans)
 		if h := ans.Header.Get("WWW-Authenticate"); h == "" || contains(lower(h), "otp") || contains(lower(h), "ipaddress") {
 			t.Fatalf("WWW-Authenticate %q", h)
+		}
+	})
+	t.Run("R-AUTHZ-018 R-NPM-002 a reserved name covers its look-alikes", func(t *testing.T) {
+		e := e.at(t)
+		e.st.Reserve(a, admin, "npm-local", "acme-kit", "user:carol")
+		if ans := e.publish(a, "npm-local", e.tokB, pkg{Name: "acmekit"}); ans.Status != 403 || code(t, ans) != "name_reserved" {
+			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
 	})
 	t.Run("R-AUTHZ-018 two concurrent first publishes of one name by different principals: one wins, one is refused", func(t *testing.T) {

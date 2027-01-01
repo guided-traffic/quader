@@ -40,6 +40,8 @@ beside **Private module paths**. Its **Test connection** says when the address i
 
 **Upload module** on a local repository's page takes the zip that `git archive --prefix=<module>@<version>/` writes of a tag. Quader
 reads the module and the version from the zip's folder and runs every check of an upload; a module version is published once.
+`403` `name_reserved` or `package_owned_by_other_owner`: the module path, in any spelling of case, is reserved for others or theirs; ask
+one of them or a manager.
 
 ## Go toolchains
 

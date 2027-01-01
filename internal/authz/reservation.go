@@ -3,8 +3,10 @@ package authz
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -21,12 +23,15 @@ import (
 // OwnerReserved is the reason of an owner that a publish under a reservation recorded.
 const OwnerReserved = "reserved"
 
-// reservation is the reserved claim that decides a name: the most specific reserved claim of the name's repository that covers
-// it. An unreserved claim does not take part, however specific, so the auto claim of a released name cannot reopen a reserved
-// prefix.
+// reservation is what holds a new name without owners for others: the most specific reserved claim of the name's repository that covers
+// it, or the claimed name of another spelling (ownKey.fold), which comes first. An unreserved claim does not take part, however
+// specific, so the auto claim of a released name cannot reopen a reserved prefix.
 type reservation struct {
+	// pattern is the reserved claim's; "" for another spelling.
 	pattern string
-	owners  []Owner
+	// spelling is the claimed name of another spelling; "" for a reserved claim.
+	spelling string
+	owners   []Owner
 }
 
 // ownedBy reports whether one of the subject's owner identities is an owner of the reservation (the test of rule 1 for owners).
@@ -62,7 +67,7 @@ func readReservation(ctx context.Context, qs *q.Queries, k ownKey) (*reservation
 	if err != nil {
 		return nil, err
 	}
-	pattern := coveringPattern(k.repo.ID, patterns, k.name, k.one)
+	pattern := coveringPattern(k.repo.ID, patterns, k.name, k.fold)
 	if pattern == "" {
 		return nil, nil
 	}
@@ -87,23 +92,36 @@ func readReservationOwners(ctx context.Context, qs *q.Queries, repoID int64, pat
 }
 
 // coveringPattern is the most specific of the reserved patterns of a repository that covers the normalized name, by the claims'
-// order (R-REPO-023 "most specific wins"); "" when none does. one is the format's key of a name's spellings
-// (OwnershipOptions.OneSpelling), nil for none: a pattern then covers the name in every spelling, and of two patterns of one key the one
-// that covers it as written decides.
-func coveringPattern(repoID int64, patterns []string, name string, one func(string) string) string {
-	if one == nil {
-		return mostSpecific(repoID, patterns, name)
+// order (R-REPO-023 "most specific wins"); "" when none does. With a fold a pattern covers the name in every spelling, and of two
+// patterns of one key the one that covers it as written decides. An exact fold compares only the patterns without "*" by their key, after
+// an exact pattern that is the name and before a wildcard that covers it as written; of several the first in byte order decides.
+func coveringPattern(repoID int64, patterns []string, name string, fold *catalog.NameFold) string {
+	written := mostSpecific(repoID, patterns, name)
+	if fold == nil || fold.Exact && written == name {
+		return written
 	}
-	keys, written := make([]string, 0, len(patterns)), make(map[string]string, len(patterns))
+	if fold.Exact {
+		alike, key := "", fold.Key(name)
+		for _, p := range patterns {
+			if !strings.Contains(p, "*") && fold.Key(p) == key && (alike == "" || p < alike) {
+				alike = p
+			}
+		}
+		if alike != "" {
+			return alike
+		}
+		return written
+	}
+	keys, of := make([]string, 0, len(patterns)), make(map[string]string, len(patterns))
 	for _, p := range patterns {
-		k := one(p)
-		if _, held := written[k]; !held {
-			keys, written[k] = append(keys, k), p
+		k := fold.Key(p)
+		if _, held := of[k]; !held {
+			keys, of[k] = append(keys, k), p
 		} else if mostSpecific(repoID, []string{p}, name) != "" {
-			written[k] = p
+			of[k] = p
 		}
 	}
-	return written[mostSpecific(repoID, keys, one(name))]
+	return of[mostSpecific(repoID, keys, fold.Key(name))]
 }
 
 // mostSpecific is the most specific of the patterns that covers the name as it stands, "" for none.
@@ -119,35 +137,59 @@ func mostSpecific(repoID int64, patterns []string, name string) string {
 }
 
 // readCheckState reads what the check of a write decides on: the state and the owners of the name and, for a name without
-// owners, the reservation that covers it. lock takes the claim row FOR UPDATE first.
-func readCheckState(ctx context.Context, qs *q.Queries, k ownKey, lock bool) (string, []Owner, *reservation, error) {
+// owners, what holds it: the claimed name of another spelling, which only a name without a claim and without a live version (first)
+// has, else the reservation that covers it. lock takes the claim row FOR UPDATE first.
+func readCheckState(ctx context.Context, qs *q.Queries, k ownKey, first, lock bool) (string, []Owner, *reservation, error) {
 	state, owners, err := readOwnership(ctx, qs, k, lock)
 	if err != nil || len(owners) > 0 {
 		return state, owners, nil, err
+	}
+	if first && state != StateClaimed {
+		if res, err := readOtherSpelling(ctx, qs, k); err != nil || res != nil {
+			return state, owners, res, err
+		}
 	}
 	res, err := readReservation(ctx, qs, k)
 	return state, owners, res, err
 }
 
-// claimsForReservation reports whether a claim of the check records the owners of the reservation that covers the name: a
-// reservation with owners. A reservation whose owners are all gone leaves the claim to rule 2, as a name without a reservation.
+// readOtherSpelling reads the claimed name that differs from this one in its spelling only, nil for none: the format holds the two as one
+// name, so the owners of the one decide the other (R-AUTHZ-018 rule 1). Of several the first in byte order decides. It takes no lock: a
+// claim committed before the statement counts, as a reservation does.
+func readOtherSpelling(ctx context.Context, qs *q.Queries, k ownKey) (*reservation, error) {
+	key := k.folded()
+	if key == "" {
+		return nil, nil
+	}
+	names, err := qs.OwnershipOtherSpelling(ctx, q.OwnershipOtherSpellingParams{Domain: k.domain, Format: k.format, NameFold: key, PackageName: k.name})
+	if err != nil || len(names) == 0 {
+		return nil, err
+	}
+	other := k
+	other.name = names[0]
+	_, owners, err := readOwnership(ctx, qs, other, false)
+	return &reservation{spelling: names[0], owners: owners}, err
+}
+
+// claimsForReservation reports whether a claim of the check records the owners of the reservation that covers the name or of its other
+// spelling: one with owners. A reservation whose owners are all gone leaves the claim to rule 2, as a name without a reservation.
 func claimsForReservation(chk OwnershipCheck) bool {
 	return chk.reservation != nil && len(chk.reservation.owners) > 0
 }
 
-// recordReservedOwner writes one owner of a claim under a reservation, with the reason reserved: a principal, or the repository
-// of a CI issuer (R-CI-015).
+// recordReservedOwner writes one owner of a claim under a reservation or of a further spelling, with the owner's reason: a principal, or
+// the repository of a CI issuer (R-CI-015).
 func recordReservedOwner(ctx context.Context, qs *q.Queries, k ownKey, ow Owner) error {
 	if ow.ciIssuerID != "" {
 		_, err := qs.CiOwnershipInsertRepositoryOwner(ctx, q.CiOwnershipInsertRepositoryOwnerParams{
 			ID: newID(), Domain: k.domain, Format: k.format, PackageName: k.name, CiIssuerID: ow.ciIssuerID,
-			CiRepositoryID: ow.ciRepositoryID, Display: ow.Display, Reason: OwnerReserved,
+			CiRepositoryID: ow.ciRepositoryID, Display: ow.Display, Reason: ow.Reason,
 		})
 		return err
 	}
 	_, err := qs.OwnershipInsertOwner(ctx, q.OwnershipInsertOwnerParams{
 		ID: newID(), Domain: k.domain, Format: k.format, PackageName: k.name, PrincipalID: ow.principalID,
-		Display: ow.Display, Reason: OwnerReserved,
+		Display: ow.Display, Reason: ow.Reason,
 	})
 	return err
 }

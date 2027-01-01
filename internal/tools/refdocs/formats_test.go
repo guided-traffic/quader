@@ -99,6 +99,7 @@ var notShown = map[string]map[string]string{
 	"Descriptor": {
 		"ContractVersion":        "the contract version, equal for every format",
 		"Names":                  "the name rule, worded in each format's page",
+		"Fold":                   "the spellings a local repository takes as one name, worded in each format's page",
 		"FileProperties":         "the properties of a file; the column Property prefix names their prefix",
 		"MaxDocumentBytes":       "a bound, named in each format's page",
 		"VerifyAnnouncedDigests": "equal to Facts.ChecksumAlwaysVerified, which the column Announced digest shows",

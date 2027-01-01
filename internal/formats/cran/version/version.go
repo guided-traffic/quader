@@ -55,6 +55,10 @@ func ValidName(s string) bool {
 	return true
 }
 
+// FoldName is the key under which a local repository holds one spelling of a name (Q-CRAN-50): the name in lower case. A name is ASCII, so
+// lower case is the whole fold, done here and not by the database (R-HA-013).
+func FoldName(name string) string { return strings.ToLower(name) }
+
 func alpha(c byte) bool { return c|0x20 >= 'a' && c|0x20 <= 'z' }
 func digit(c byte) bool { return c >= '0' && c <= '9' }
 func alnum(c byte) bool { return alpha(c) || digit(c) }
