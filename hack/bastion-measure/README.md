@@ -56,4 +56,38 @@ installation does not use; the stub and the second replica `bastion2` share two 
 | `attack.sh` | items 2 and 3 |
 | `shapes.sh` | item 4 |
 | `galaxy-stub.py` | W34-E15's one run of ansible-galaxy 2.17 against the `galaxy` shape: a stub run inside the client's container, whose command is in [docs/developer/bastion.md](../../docs/developer/bastion.md#the-galaxy-shape-against-ansible-galaxy-217-measured-2026-11-26) |
-| [tools/bastionmeasure](../../tools/bastionmeasure) | the Go tool `e4` the scripts build (Go code lives under `tools/`, the tree the architecture tests leave to the repository's own tooling): `seed`, `tally`, `stub` (the four error shapes of the specification), `flood` (the attack) and `latency` |
+| `healthy.sh` | the measurement of a healthy Bastion at the main installation, on the kind cluster of the profile `bastion` and not on the two processes above: registrations, content, client pods, five runs, and a signed-in restore (next section) |
+| `healthy-client.sh` | one client of `healthy.sh` in its pod: the same command again and again with an empty cache |
+| `healthy-values.yaml` | the values of the two Bastions of `healthy.sh`: the chart's default periods over the short ones of the end-to-end set |
+| `healthy-edge.yaml` | run 5 of `healthy.sh`: the main installation behind the edge for one Bastion, applied and deleted by the script |
+| [tools/bastionmeasure](../../tools/bastionmeasure) | the Go tool `e4` the scripts build (Go code lives under `tools/`, the tree the architecture tests leave to the repository's own tooling): `seed`, `tally`, `stub` (the four error shapes of the specification), `flood` (the attack), `latency`, and `windows` (the busiest five minutes, ten minutes and hour of a run of `healthy.sh`) |
+
+## A healthy Bastion at the main installation
+
+`healthy.sh` measures what the main installation sees of two Bastions that work as they should. It needs a kind cluster of its own with
+the profile `bastion`, and Docker needs about 16 GiB of memory: with thirty client pods under load 3.7 GiB of it stayed free. The client
+images must be in the local Docker under the checkout's tag; the script builds and fetches none.
+
+```shell
+QUADER_PROFILE=bastion make dev-up
+deploy/dev/bastion.sh infra
+hack/bastion-measure/healthy.sh setup            # registrations with the built-in figures, tokens, both releases
+hack/bastion-measure/healthy.sh seed             # once; about a minute
+hack/bastion-measure/healthy.sh clients 30
+for v in volume bucket; do hack/bastion-measure/healthy.sh run 1 $v; done    # a cold cache, 12 minutes each
+for v in volume bucket; do hack/bastion-measure/healthy.sh run 2 $v; done    # a rollout, 28 minutes each
+hack/bastion-measure/healthy.sh run 3 volume     # a large CI run, 70 minutes
+hack/bastion-measure/healthy.sh run 4 bucket     # configurations with a mistake, 18 minutes
+hack/bastion-measure/healthy.sh edge-up          # the main installation behind the edge
+hack/bastion-measure/healthy.sh run 5 volume     # broken-off downloads, about 14 minutes
+hack/bastion-measure/healthy.sh edge-down
+hack/bastion-measure/healthy.sh restore volume   # a signed-in restore of 1,000 packages, 3 minutes
+```
+
+The result of 2027-01-01 is in
+[docs/developer/bastion.md](../../docs/developer/bastion.md#a-healthy-bastion-at-the-main-installation-measured-2027-01-01). The figures of
+an hour count per client address: before a run is repeated within an hour, delete the client pods and run `clients 30` again.
+
+`run <n> <variant> <seconds> <clients>` tries a run with less. The machine should do nothing else while runs 1 to 3 record. Each run
+leaves a directory below `.dev/healthy/runs`: `result.json` (the output of `e4 windows`), `commands.tsv` (the clients' commands and their
+failures), the logs of the main installation's pods and the samples of the counters, every ten seconds.

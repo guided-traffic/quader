@@ -24,7 +24,10 @@ type rec struct {
 	ResponseBytes int64     `json:"response_bytes"`
 	DurationMS    float64   `json:"duration_ms"`
 	UserAgent     string    `json:"user_agent"`
+	PeerAddr      string    `json:"peer_addr"`
+	TraceID       string    `json:"trace_id"`
 	PrincipalType string    `json:"principal_type"`
+	DenyReason    string    `json:"deny_reason"`
 	Class         string    `json:"bastion_class"`
 	Result        string    `json:"bastion_result"`
 }

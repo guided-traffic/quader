@@ -3009,7 +3009,7 @@ handshake, and the card warns where a configured per-address figure lies above i
   the former default of 100 refused it at the ingress.
 - The defaults, 2,500 requests a second and 1,024 in flight (one replica's `server.max_in_flight`), hold a `dotnet restore` of 1,000
   packages, cold or warm, and three `npm ci` at once from one address (R-BAS-092, measured on 2026-12-04); a signed-in restore of 1,000
-  is about 4,000 requests (derived, H-2276).
+  is 4,002 requests and passes, its busiest second above 2,500 (measured on 2027-01-01, H-2276).
 - Volumetric attacks on bandwidth are the network provider's, not the Bastion's (H-382).
 
 Acceptance criteria:
@@ -22331,11 +22331,31 @@ packages of bytes, so the rates are the clients' upper bound:
 A `dotnet restore` sends every package's version list at once, so its requests in flight are its package references, and NuGet sends each
 refused request again at once, so a few refusals fail the restore. *Narrowed on 2026-12-04 (#102b):* the defaults were 1,000 a second, 256
 in flight and an anonymous burst and misses of 1,000, which refused an anonymous restore of 500 packages and in flight one of more than
-256; they are raised to the measurement's recommendation. What stays: a restore of more than about 1,000 packages, several such commands
-of one NAT at once, and a signed-in restore of 1,000, which sends each request first without its credential, about 4,000 requests (derived,
-not run): its anonymous half fits the anonymous burst, its signed-in half the burst of 4,000, but from a warm Bastion it may pass the
-edge's 2,500 a second. `edgeLimit` and the registration's flood figures can be raised per installation, or the address exempted
-(`limits.flood.exemptNetworks`); what would close it is a run of a signed-in restore of 1,000 packages through a Bastion behind its edge.
+256; they are raised to the measurement's recommendation.
+
+*Measured on 2027-01-01*, a signed-in restore of 1,000 packages through a Bastion behind its edge
+([developer/bastion.md](../developer/bastion.md#a-signed-in-restore-of-1000-packages-measured-2027-01-01)): it
+sends each request first without its credential, 4,002 requests, and it passes, cold and warm. Its busiest second was 3,048 and 3,282
+requests, above the edge's 2,500. Two replicas of the edge each counted about half of them. With one replica the restore passed as well,
+but on a loaded host, which kept the busiest second at 2,009 and 1,677. One replica on a quiet machine was not measured.
+
+What stays, each a refusal of a legitimate command:
+
+- A restore of more than about 1,000 packages.
+- Several such commands of one NAT at once.
+- A second signed-in restore of 1,000 packages from the same address too soon after the first, and it ends in a block. The half without
+  the credential takes 2,001 of the address's anonymous burst of 2,500, which fills again at 50 a second, so the next one needs a pause of
+  about 30 s (derived, not measured). One 14 s after the first was answered `429 rate_limited` 3,002 times within 7 s and failed after
+  13 s, and both replicas blocked the address for 15 minutes (measured on 2027-01-01: the log line `bastion address blocked`, `duration`
+  15m0s, `refusals` 3002). The client sends each refused request again at once, each refusal counts toward R-BAS-037's threshold of 3,000
+  a minute, and a blocked address is answered `429 address_blocked` for every request, with or without a credential (read in the code:
+  `refused` in [instance.go](../../internal/bastion/guard/instance.go), `stepBlocked` in
+  [request.go](../../internal/bastion/engine/request.go)). So one person's command blocks everybody behind the address, which Q-BAS-314
+  rules out for normal use. The end of the block was not measured: the replicas were restarted before the next run. A warm restore 60 s
+  after a cold one passed (measured, on the restarted replicas).
+
+`edgeLimit` and the registration's flood figures can be raised per installation, or the address exempted
+(`limits.flood.exemptNetworks`).
 
 ### H-2277 · Many clients with credentials behind one address are held to one person's figures
 

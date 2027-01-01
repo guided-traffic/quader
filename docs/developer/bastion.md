@@ -1341,12 +1341,152 @@ Against the defaults (`edgeLimit` 1,000 a second and 256 in flight; the preset I
 **Recommendation**, applied the same day by #102b (R-BAS-092): `edgeLimit.connections` 1,024, one replica's
 `server.max_in_flight`, which holds a cold restore of 1,000 packages; `edgeLimit.requestsPerSecond` 2,500, a warm restore of 1,000 (2,001)
 with a quarter of room and three `npm ci` at once; and the preset Internet's anonymous burst and misses a minute 2,500, a cold anonymous
-restore of 1,000. *Derived, not run:* with a credential the restore is twice as many requests (each first without it, above), so a
-signed-in restore of 1,000 packages is about 4,000 requests, the authenticated burst.
+restore of 1,000. With a credential the restore is twice as many requests, each first without it:
+[measured on 2027-01-01](#a-signed-in-restore-of-1000-packages-measured-2027-01-01).
 
 Not measured: real content in size; a restore over several feeds; HAProxy itself (the edge's counts are read from the Bastion's records,
 which count what R-BAS-038 says HAProxy counts); TCP connections (a sampler of `netstat` saw none of the forwarded container connections on
 this machine, so in flight counts requests, which HAProxy counts too).
+
+## A healthy Bastion at the main installation (measured 2027-01-01)
+
+What the main installation sees of a Bastion that works as it should: through a cold cache, a rollout, a large CI run, clients with a
+mistake in their configuration, and downloads that are broken off. It is a measurement, run once, and no test. Its last part is a table of
+thresholds that stand at least twice above what was measured.
+
+**The set-up** is [healthy.sh](../../hack/bastion-measure/README.md#a-healthy-bastion-at-the-main-installation) on commit `cb7e79876a`: a
+kind cluster of its own on the workstation named [above](#what-a-clients-command-costs-through-a-bastion-measured-2026-11-26), Docker
+with 15.8 GiB, Kubernetes 1.37.0. The main installation runs there with two Bastions of two replicas each: one on the volume backend
+without a Valkey, one on the bucket backend with a Valkey. Both registrations carry the built-in figures (anonymous ceiling 100 requests
+a second, burst 2,000, 36,000 an hour; 64 slots; 200 MB/s), and the Bastions the chart's default periods.
+
+- The image was built from the commit on top of a released image: its web interface is a placeholder, and its scanner binary is the
+  release's. No run uses either.
+- The clients are npm 11.21.1 on Node 26.13.0, the .NET SDK 10.0.403 and Docker 29.9.3, each client in a pod with an address of its own.
+- The content is generated: 475 npm packages of about 1 KiB, 1,000 NuGet packages of about 470 bytes, an image of 40 layers of 1 to 2 KiB,
+  and one of eight layers of 128 MiB.
+- A forward is counted from the main installation's request records, a check and the body bytes from its counters every ten seconds.
+
+**The runs:**
+
+| Run | Bastion | What | Recorded | Host load average, highest | Docker memory free, least |
+|---|---|---|---|---|---|
+| 1 | volume; bucket | ten `npm ci` at once on an empty cache, half of them signed in; then once more, warm | 10 min; 10 min | 13; 12 | 8.6; 7.1 GiB |
+| 2 | volume; bucket | the same load without a pause; a restart of the Bastion, one of the main installation's `packages`, three replicas and back to two | 27 min; 27 min | 56; 23 | 6.6; 6.6 GiB |
+| 3 | volume | twenty `npm ci` in a loop, half of them signed in, and one `docker pull` of the 40 layers in a loop | 67 min | 27 | 5.3 GiB |
+| 4, configurations with a mistake | bucket | twenty `npm ci` with a repository name that does not exist, ten with a revoked token, five `dotnet restore` of 50 packages with a second source that is empty | 18 min | 123 | 3.7 GiB |
+| 5 | volume, through the main installation's edge | 64 `curl` of the 128 MiB layers, each cut after 1 MiB; then the same to the end | 7 min; 7 min | 72; 86 | 7.2; 7.7 GiB |
+
+Nothing else of the project ran on the machine during runs 1 to 3; it had light other use, and one foreign compilation fell into run 2
+on the volume. During runs 4 and 5 others compiled on it, so their times mean nothing; their counts of requests and bytes do. Run 4 was
+repeated, because the second source was not readable in the first try; where the first try's value is higher, it is named.
+
+**What was measured**, the highest value of each run:
+
+| # | Measure | 1 volume | 1 bucket | 2 volume | 2 bucket | 3 | 4 | 5 cut | 5 whole |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | anonymous forwards in 5 min | 156 | 168 | 1,053 | 1,144 | 648 | 1,062 | 1,398 | 1 |
+|   | the same in an hour | 156 | 168 | 1,143 | 1,232 | 2,343 | 2,784 | 1,398 | 1 |
+| 2 | checks in 5 min; in an hour | 0; 0 | 0; 0 | 6; 9 | 6; 20 | 10; 37 | 31; 55 | 0; 0 | 3; 3 |
+|   | 1 and 2 together, of what the ceiling allows in 5 min; in an hour | 0.5 %; 0.4 % | 0.5 %; 0.5 % | 3.3 %; 3.2 % | 3.6 %; 3.5 % | 2.0 %; 6.6 % | 3.4 %; 7.9 % | 4.4 %; 3.9 % | 0 %; 0 % |
+| 3 | body bytes in 10 min | 116 kB | 117 kB | 512 kB | 0 | 184 kB | 98 kB | 18.5 GB | 312 kB |
+| 4 | requests in flight, mean over 5 min; highest second | 0.01; 12 | 0; 10 | 0.4; 30 | 0.2; 50 | 0; 17 | 0.1; 14 | 4.1; 31 | 0; 4 |
+| 5 | checks answered "invalid" in 10 min | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 6 | names not distributed in 10 min | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 |
+| 7 | forwards refused for their credential in 10 min | 0 | 0 | 0 | 0 | 0 | 187 (238 in the first try) | 0 | 0 |
+| 8 | forwards from an address not listed | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 9 | requests the main installation refused as a Bastion's, any reason | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 | bytes sent that the Bastion did not read, for each broken-off download | | | | | | | at most 4.9 MB | |
+| 11 | the Bastion's usage report against the main installation's count | 0 % | 0 % | 0 % | no bytes | −90 % | −16 % | −72 % | −100 % |
+
+- **Measure 1 leaves out the forwards refused for their credential** (measure 7): the main installation's record calls their caller
+  anonymous, though they carried one.
+- **Measure 2 counts every check**, whoever it was for; no counter tells them apart.
+- **Measure 5 is read from the length of the main installation's answer**, which for an invalid credential names nothing but that. The
+  audit log cannot show it: `token.rejected` is written at most once for a token in an hour, and not at all for a deleted one.
+  It did not occur: a dead token showed in the answers to forwards instead (measure 7).
+- **Measure 7 comes in bursts.** A Bastion keeps the answer "invalid" for five minutes. When it ends, the client's requests in flight all
+  go through until the first is answered, 7 to 13 for each token. So the value grows with the number of clients that hold a dead token:
+  about 24 in 10 minutes for each (derived from ten).
+- **Measure 10:** 2,700 broken-off downloads reached the main installation. It sent 18.5 GB, and the Bastion passed 5.2 GB on and read at
+  most 6.6 GB. The rest lay in the buffers of the edge and of the connections. Another edge may buffer more.
+- **The whole downloads of run 5 came from the Bastion's cache**, which the first half had filled; the 312 kB are answers of the token
+  service.
+- **Measure 11 is explained by what a report counts** ([R-BAS-096](../spec/bastion.md#r-bas-096--limits-at-a-bastion)). A report names
+  the bytes the Bastion wrote to a caller, for a repository. It leaves out the answers of the token service (all of the difference in run
+  3, 759 kB of 843 kB, and in the second half of run 5), the body of a `401` (all of it in run 4), and bytes the Bastion never read or
+  that only its cache received (run 5). Where no such request occurs, the two counts are equal to the byte.
+- **The figures for callers refused many of the clients' commands**, since a loop asks for more than one person does: in run 3 by the
+  requests of an hour (below), in run 5 by the requests an hour to the main installation (24,041 of 50,081 cut downloads). The main
+  installation therefore saw the most that these clients can cause within the built-in figures.
+
+### A signed-in restore of 1,000 packages (measured 2027-01-01)
+
+On the same stack, through the volume Bastion behind its edge, right after run 3 with the machine quiet. NuGet sends each request first
+without its credential and once more with it after the `401`.
+
+| `dotnet restore`, 1,000 packages, signed in | Requests at the Bastion | Busiest second | In flight | Wall s | Result |
+|---|---|---|---|---|---|
+| cold, two replicas of the edge | 4,002 | 3,048 | 846 | 4.2 | passes |
+| warm, 60 s later | 4,002 | 3,282 | 273 | 3.0 | passes |
+| cold, one replica of the edge, host load 20 | 4,021 | 2,009 | 317 | 15.1 | passes |
+| warm, one replica of the edge, host load 18 | 4,002 | 1,677 | 676 | 7.1 | passes |
+| warm, 14 s after a cold one ended, two replicas | 6,334: 3,002 `429` | 3,234 | 11 | 13.3 | **fails**, and the address is blocked for 15 minutes |
+
+The busiest second lies above the edge's default of 2,500 a second. Two replicas of the edge share the requests and count them apart. A
+single replica on a quiet machine may refuse some of them: its two runs here had a loaded host. That case was not measured.
+
+### Two open questions
+
+- **A second signed-in restore soon after the first is refused**
+  ([H-2276](../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-1000-packages-from-one-address-meets-the-edges-defaults)).
+  - *What the client sees:* `error NU1301: … 429 (Too Many Requests)` for many packages, exit code 1 after 13 s.
+  - *Which limit answers:* the anonymous rate of one address, 50 requests a second with a burst of 2,500 (`rate_limited`). The half of the
+    restore without a credential takes 2,001 of the burst, although the client has a credential.
+  - *How it ends:* with a block of the address. The restore 14 s after the first was refused 3,002 times within 7 s, 1,501 times by each
+    replica, and each replica then blocked the address for 15 minutes (measured: the log line `bastion address blocked`, `duration` 15m0s,
+    `refusals` 3002). NuGet sends a refused request again at once, and every refusal counts toward the block (read in the code:
+    `refused` in `internal/bastion/guard/instance.go`; 3,000 refusals in a minute, 15 minutes, doubled for each earlier block within
+    24 h).
+  - *What the block means:* every request from the address is answered `429 address_blocked` until it ends, with or without a
+    credential, for everybody behind the address (read in the code: `stepBlocked` in `internal/bastion/engine/request.go`). These
+    requests are in no request record, so the 3,002 are the refusals before the block.
+  - *What avoids it:* a pause between the two restores, about 30 s, until the burst holds 2,001 again (derived, not measured). A warm
+    restore 60 s after a cold one passed (measured, on replicas started anew).
+  - *Not measured:* the end of the block. The next run restarted the replicas, and without a Valkey a replica's blocks are in its
+    memory (read in the code: `NewLocal` in `internal/bastion/shared/shared.go`).
+- **A loop of builds uses up the hourly figures, and then hardly a build passes**
+  ([R-BAS-096](../spec/bastion.md#r-bas-096--limits-at-a-bastion)).
+  - *One address, anonymous, 20,000 requests an hour:* each of five clients that had not run before passed 37 `npm ci` of 475 packages in
+    its first 6 min. In the remaining 59 min it passed none of 49. One `npm ci` every 86 s would fit the hour (derived).
+  - *One service account, 100,000 requests an hour,* shared by ten `npm ci` loops and every second `docker pull`: 56 `npm ci` passed in the
+    first 5 min and 28 in the following hour, 482 failed. The `docker pull` loop passed 416 times in 18 min and then never again.
+  - *What the client sees:* npm prints `E429` and `The request limit of 20000 requests per hour is used up. Try again in 1 second.` The
+    second is right for one request. A command of 475 requests does not fit into what the sliding hour gives back: about 5.6 requests a
+    second, and npm gives up after 71 s. What the failed command did get is counted, so the next one finds the hour just as full
+    (derived).
+
+**What was not measured:** checks for each kind of caller; an edge that writes a whole answer to disk before it sends it; real content in
+size; a Bastion of more than three replicas; a rollout of both installations at once; a run longer than 67 minutes; a broken-off download
+straight from the object store.
+
+### The thresholds
+
+**P** is the highest value of the runs, *measured*. **D** is the design's figure, *derived* from a registration's figures. Where P is not
+above D, the threshold is the larger of D and twice P, rounded up; no P lies above its D, so no measure is left out.
+
+| Measure | P, measured | D, derived | Threshold |
+|---|---|---|---|
+| anonymous forwards and checks (1 and 2) in 5 min | 1,398 | twice (rate × 300 + burst): 64,000 | twice (rate × 300 + burst) |
+| the same in an hour | 2,839 | twice the hour's figure: 72,000 | twice the hour's figure |
+| body bytes (3 and 10) in 10 min | 18.5 GB | twice the throughput × 600, and 1 GiB for each slot: 309 GB | twice the throughput × 600, and 1 GiB for each slot |
+| requests in flight (4), mean over 5 min | 4.1 | twice the slots: 128 | twice the slots |
+| checks answered "invalid" (5) in 10 min | 0 | more than 60, and more than half of all checks | more than 60, and more than half of all checks |
+| names not distributed (6) in 10 min | 1 | more than 300 | more than 300 |
+| forwards refused for their credential (7) in 10 min | 238 | more than 300 | more than 500 |
+
+The last threshold holds for the ten clients with a dead token that were measured. Each further one adds about 24 in 10 minutes, so about
+twenty reach it (derived).
 
 ## The Bastion's binary (measured 2026-12-06)
 

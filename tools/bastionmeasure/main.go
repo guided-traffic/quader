@@ -1,6 +1,6 @@
 // Command e4 is the tool of the measurement W34-E4 (docs/developer/bastion.md, "What a client's command costs through a
 // Bastion"): it fills the main installation with generated content (seed), sums the request records of the two processes over a
-// window (tally), answers the Bastion's specified refusals for the clients (stub) and asks a Bastion for distinct artifacts
+// window (tally), finds the busiest windows of a healthy Bastion at the main installation (windows), answers the Bastion's specified refusals for the clients (stub) and asks a Bastion for distinct artifacts
 // faster than its cache holds them (flood). It is a measurement aid, run by hack/bastion-measure/run.sh, never part of the
 // product.
 package main
@@ -20,7 +20,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: e4 seed|tally|stub|flood|latency [flags]")
+		fmt.Fprintln(os.Stderr, "usage: e4 seed|tally|windows|stub|flood|latency [flags]")
 		os.Exit(2)
 	}
 	var err error
@@ -29,6 +29,8 @@ func main() {
 		err = seed(os.Args[2:])
 	case "tally":
 		err = tally(os.Args[2:])
+	case "windows":
+		err = windows(os.Args[2:])
 	case "stub":
 		err = stub(os.Args[2:])
 	case "flood":

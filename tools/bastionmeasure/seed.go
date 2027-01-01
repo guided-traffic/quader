@@ -49,8 +49,8 @@ type seeder struct {
 	out     string // where the client files go: the lockfile, the project, the configuration snippets
 	floodN  int
 	nugetN  int // the packages of the NuGet project: 200 for "a project of about 200 packages", more for a large restore
-	// bastionReg is the registration that distributes the project's repositories.
-	bastionReg string
+	// bastionRegs are the registrations that distribute the project's repositories.
+	bastionRegs []string
 }
 
 func seed(args []string) error {
@@ -65,11 +65,12 @@ func seed(args []string) error {
 	fs.StringVar(&s.out, "out", "", "the directory for the client files")
 	fs.IntVar(&s.floodN, "flood", 768, "distinct artifacts of 4 MiB for the overflow attack (768 are 3 GiB)")
 	fs.IntVar(&s.nugetN, "nuget", 200, "packages of the NuGet project, all referenced by one project")
-	fs.StringVar(&s.bastionReg, "registration", "e4-bastion", "the Bastion registration that distributes the repositories")
+	regs := fs.String("registration", "e4-bastion", "the Bastion registrations that distribute the repositories, comma-separated; each exists already")
 	only := fs.String("only", "", "comma-separated parts: repos,reader,npm,nuget,oci,deb,galaxy,generic,flood (all when empty)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	s.bastionRegs = strings.Split(*regs, ",")
 	tok, err := readToken(*tokenFile)
 	if err != nil {
 		return err
@@ -129,8 +130,10 @@ func (s *seeder) repos() error {
 	}
 	// A Bastion serves only the repositories it distributes (R-BAS-134): the project is allowed for the registration, and each
 	// repository names it.
-	if _, err := s.adm.must("allow the project", "PUT", "/api/v1/bastions/"+s.bastionReg+"/projects/"+s.project, nil, []int{204}); err != nil {
-		return err
+	for _, reg := range s.bastionRegs {
+		if _, err := s.adm.must("allow the project", "PUT", "/api/v1/bastions/"+reg+"/projects/"+s.project, nil, []int{204}); err != nil {
+			return err
+		}
 	}
 	for key, format := range s.repoKeys() {
 		if _, err := s.adm.must("repository "+key, "POST", "/api/v1/projects/"+s.project+"/repositories",
@@ -138,7 +141,7 @@ func (s *seeder) repos() error {
 			return err
 		}
 		if _, err := s.adm.must("repository public "+key, "PATCH", "/api/v1/projects/"+s.project+"/repositories/"+key,
-			jsonBody(map[string]any{"visibility": map[string]any{"artifacts": "public", "wiki": "public"}, "bastions": []string{s.bastionReg}}), []int{200},
+			jsonBody(map[string]any{"visibility": map[string]any{"artifacts": "public", "wiki": "public"}, "bastions": s.bastionRegs}), []int{200},
 			"Content-Type", "application/merge-patch+json", "If-Match", "*"); err != nil {
 			return err
 		}

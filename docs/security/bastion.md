@@ -900,8 +900,9 @@ marked [derived] are calculated from the defaults, not measured.
   size asks for costs a listing of the area, at most one a second per replica (live under a sustained churn; a load on the bucket);
 - [H-2276](../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-1000-packages-from-one-address-meets-the-edges-defaults):
   a `dotnet restore` holds one request in flight per package and resends a refusal at once; the defaults hold one of 1,000 packages
-  (measured), not more, and a signed-in one of 1,000 may pass the edge's rate (derived; live, a refusal of a legitimate client, not a
-  weakness against a flood);
+  (measured), not more, and a second signed-in one of 1,000 from the same address 14 s later is refused and its address blocked for
+  15 minutes, for every caller behind it, signed in or not (the refusals and the block measured, the reach of the block read in the code;
+  live, a refusal of legitimate clients that one of them causes, not a weakness against a flood);
 - [H-2277](../spec/bastion.md#h-2277--many-clients-with-credentials-behind-one-address-are-held-to-one-persons-figures):
   many clients with credentials behind one address are held to one person's figures, and the remedy, `exempt_cidrs`, takes every limit off
   that address.

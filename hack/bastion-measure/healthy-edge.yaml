@@ -1,0 +1,28 @@
+# Run 5 of healthy.sh: the main installation behind the profile's edge for the Bastion bastion-volume, which otherwise calls the main
+# installation's Services directly. `healthy.sh edge-up` applies it, adds the Ingress (a copy of the chart's for this host) and the host
+# to server.additional_base_urls; `healthy.sh edge-down` takes all of it away.
+apiVersion: v1
+kind: Service
+metadata:
+  name: main-edge
+  namespace: quader-bastion
+  labels: {app.kubernetes.io/part-of: quader-healthy}
+spec:
+  type: ExternalName
+  externalName: haproxy-ingress.ingress-controller.svc.cluster.local
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: quader-healthy-edge-tls
+  namespace: quader
+  labels: {app.kubernetes.io/part-of: quader-healthy}
+spec:
+  secretName: quader-healthy-edge-tls
+  commonName: main-edge.quader-bastion.svc
+  duration: 2160h
+  renewBefore: 720h
+  privateKey: {algorithm: ECDSA, size: 256}
+  usages: [digital signature, key encipherment, server auth]
+  dnsNames: [main-edge.quader-bastion.svc]
+  issuerRef: {name: quader-dev-ca, kind: Issuer, group: cert-manager.io}

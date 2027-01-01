@@ -1,0 +1,13 @@
+# The values of the measurement healthy.sh, layered over the e2e Bastions' (deploy/dev/bastion-chart-common.yaml, -volume.yaml and
+# -bucket.yaml): what the e2e set shortens so that its scenarios end in minutes stands at the chart's default again, because short
+# periods cause conditional requests and checks no installation has. The feed's poll interval stays at the e2e set's 1 s.
+config:
+  bastion:
+    answers:
+      period: 5m                        # default
+      grace_period: 15m                 # default
+    cache:
+      metadata_revalidate_after: 1m     # default
+      artifact_revalidate_after: 10m    # default
+edgeLimit:
+  connections: 1024                     # default
