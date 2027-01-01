@@ -113,7 +113,7 @@ func (remoteAdapter) Readme(ctx context.Context, u discover.Upstream, name, ver 
 			} `json:"collection_readme"`
 		} `json:"docs_blob"`
 	}
-	if err := galaxydoc.Decode(doc, "a docs-blob", &b); err != nil {
+	if err := galaxydoc.DecodeDocs(doc, &b); err != nil {
 		return discover.Readme{}, err
 	}
 	if b.DocsBlob == nil {

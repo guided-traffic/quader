@@ -21966,7 +21966,8 @@ Context: these documents were bounded in bytes alone and built whole: 15 MB of e
 | (b) 32,768 entries, as NuGet's versions | One number | Refuses `pip install ddtrace` |
 | (c) 500,000 values for Terraform too | One number of values | The module caf would pass it after about 30 more releases |
 
-**Choice:** (a) 100,000 files, 20,000 versions, 500,000 values of an Ansible document. The entries are counted while the document is read, and the one past the bound is never built. A module's list describes
+**Choice:** (a) 100,000 files, 20,000 versions, 500,000 values of an Ansible document, 2,000,000 of its documentation document, whose items are
+read one at a time. The entries are counted while the document is read, and the one past the bound is never built. A module's list describes
 the root module and every submodule of each version; that part is passed over. A PyPI page has 656 bytes a file in JSON, so its count and
 its 64 MiB meet at about the same page: raise them together. A virtual reads a member's Terraform list with the default bounds alone,
 since a local member's list is Quader's own. The refusal is Quader's bound in the failed download (`upstream_list_entries`,

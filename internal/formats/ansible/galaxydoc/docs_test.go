@@ -3,12 +3,14 @@ package galaxydoc_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
@@ -171,5 +173,44 @@ func TestR_ANS_035_TheDocumentIsRenderedFromAnyClassWithTheHostsRenderer(t *test
 	}
 	if href := galaxydoc.UpstreamHref([]byte(`{"href":"/api/x/versions/1.0.0/"}`)); href != "/api/x/versions/1.0.0/" || galaxydoc.UpstreamHref([]byte(`nope`)) != "" {
 		t.Errorf("href = %q", href)
+	}
+}
+
+// lower sets the values of a bound for the test.
+func lower(t *testing.T, l *untrusted.Limits, values int) {
+	t.Helper()
+	was := *l
+	l.JSONMembers = values
+	t.Cleanup(func() { *l = was })
+}
+
+// TestR_ANS_031_TheDocumentationAGeneratorKeepsIsReadByARemote: the items of a documentation document are kept as text and read one at a time,
+// so the values inside them are held to a bound of their own and not to the one of every other document; what is built at once, the
+// document's lists, is held to that one. The bounds are lowered. Unit tier, 5 KB.
+func TestR_ANS_031_TheDocumentationAGeneratorKeepsIsReadByARemote(t *testing.T) {
+	lower(t, &galaxydoc.DocumentLimits, 300)
+	options := make([]string, 200)
+	for i := range options {
+		options[i] = fmt.Sprintf(`"o%03d":0`, i)
+	}
+	doc := json.RawMessage(`{"doc":{"options":{` + strings.Join(options, ",") + `}}}`)
+	set := rows.DocSet{Source: rows.DocSourceGenerated}
+	for _, name := range []string{"ping", "pong"} {
+		set.Entries = append(set.Entries, rows.DocEntry{Type: "module", Name: name, HasDocs: true, Doc: doc})
+	}
+	out, err := galaxydoc.RenderDocsBlob(set, markup{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read, err := galaxydoc.ParseUpstreamDocs(out); err != nil || len(read.Entries) != 2 || !read.Entries[0].HasDocs {
+		t.Errorf("a remote reads %d entries of the documentation of %d bytes: %v", len(read.Entries), len(out), err)
+	}
+	long := []byte(`{"docs_blob":{"contents":[0` + strings.Repeat(",0", 300) + `]}}`)
+	if _, err := galaxydoc.ParseUpstreamDocs(long); !errors.Is(err, galaxydoc.ErrDocsTooLarge) {
+		t.Errorf("a list past the bound of every document: %v", err)
+	}
+	lower(t, &galaxydoc.DocsLimits, 50)
+	if _, err := galaxydoc.ParseUpstreamDocs(out); !errors.Is(err, galaxydoc.ErrDocsTooLarge) {
+		t.Errorf("the same document past the bound of its values: %v", err)
 	}
 }

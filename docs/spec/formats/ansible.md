@@ -911,8 +911,8 @@ serves the three role operations of the client, in the `v1` shape:
   `quader_ansible_role_versions_dropped_total`. A served entry carries no `source`, and a role of a lookup no `github_user` or
   `github_repo`, the two addresses the client falls back to for a version the list lacks
   ([Q-ANS-165](#q-ans-165--a-role-answer-names-no-github-repository)): a client downloads a role from this repository or not at all. A role
-  document's other fields pass unchanged (`github_branch`, `summary_fields`, …). Every document of the upstream above 500,000 JSON values is
-  refused before it is built; Galaxy's largest page, 1,000 roles, holds 40,391 (R-ANS-031).
+  document's other fields pass unchanged (`github_branch`, `summary_fields`, …). Every document of the upstream above 500,000 JSON values
+  (the documentation document: 2,000,000) is refused before it is built; Galaxy's largest page, 1,000 roles, holds 40,391 (R-ANS-031).
 - **A protected name is not looked up** ([Q-ANS-1360](#q-ans-1360--a-role-lookup-of-a-protected-name-is-not-sent)). A lookup whose `<owner>.<name>` a rule blocks or a claim or a pin rule keeps from the remote is
   answered with no role and not sent; so is every lookup in mode `onlyAllowed` while no rule can allow a role. The name is read in lower
   case with `_` for `-`, as a rule or a claim could name it.
@@ -1286,6 +1286,7 @@ The archive a client uploads, an upstream's archive that a fill inspects and the
 | README text read for a screen | 64 KiB | the view |
 | Stored upstream document (`MaxDocumentBytes`) | 16 MiB | remote fill |
 | JSON values of any document of the upstream | 500,000 ([Q-ARCH-1583](../architecture.md#q-arch-1583--a-pypi-page-is-read-up-to-100000-files-a-terraform-list-up-to-20000-versions)) | remote answer, catalogue, mirror |
+| JSON values of the documentation document, in all | 2,000,000: an item of its `contents` is kept as text and read alone (R-ANS-035); its lists are held to the 500,000 | remote answer, catalogue |
 | Pages / versions read for one list | 512 / 51,200 | remote list |
 | Role archive (`ansible.role_archive_max_bytes`) | 256 MiB, no entry a client would write through a link of it (Q-ARCH-1597) and none with two extension headers of a kind (Q-ARCH-1600) | role fetch |
 | Discovery document | 64 KiB | `ParseDiscovery` |

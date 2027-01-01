@@ -18,7 +18,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/docgen"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
-	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // The docs-blob document of a collection version (R-ANS-035): {"docs_blob": {"collection_readme", "documentation_files", "contents"}},
@@ -104,14 +103,14 @@ var docKeys = [...]string{
 }
 
 // ParseUpstreamDocs parses the docs-blob document of an upstream (R-ANS-035) into a [rows.DocSet] with the source upstream and the
-// generator 0. The document is read within the bounds of [Decode] ([ErrDocsTooLarge]), its shape is checked before anything is built, and an item
-// without a content_name or a content_type, with a name or a type outside their grammar, or a document that is not the shape, is
+// generator 0. The document is read within the bounds of [DecodeDocs] ([ErrDocsTooLarge]), its shape is checked before anything is built, and
+// an item without a content_name or a content_type, with a name or a type outside their grammar, or a document that is not the shape, is
 // [ErrDocsInvalid]. An item above 1 MiB of doc_strings is kept as a name and short description with no documentation, and the set is marked
 // truncated; the contents beyond 5,000 items are an error. The HTML members stay as received: they are sanitized on every serving. Only what
 // the database refuses is replaced, in the whole document and before anything of it is measured (Q-ANS-220).
 func ParseUpstreamDocs(doc []byte) (rows.DocSet, error) {
 	var b blobDoc
-	err := decode(doc, MaxDocumentBytes, "a documentation document", storedtext.JSON, &b)
+	err := DecodeDocs(doc, &b)
 	if Crossed(err) != nil {
 		return rows.DocSet{}, fmt.Errorf("%w: %w", ErrDocsTooLarge, err)
 	}
