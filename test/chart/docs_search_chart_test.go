@@ -447,8 +447,8 @@ func TestR_AGENT_019_TheReleasePublishesTheDocsSearchChart(t *testing.T) {
 	if err := job.Needs.Decode(&needs); err != nil || !slices.Equal(needs, []string{"build", "docs-search"}) {
 		t.Errorf("release-helm-gh needs %v (%v), want [build docs-search]", needs, err)
 	}
-	if w.Jobs["docs-search"].Outputs["search_digest"] != "${{ steps.build_search.outputs.digest }}" ||
-		w.Jobs["docs-search"].Outputs["postgres_digest"] != "${{ steps.build_postgres.outputs.digest }}" {
+	if w.Jobs["docs-search"].Outputs["search_digest"] != "${{ steps.tag_both.outputs.search_digest }}" ||
+		w.Jobs["docs-search"].Outputs["postgres_digest"] != "${{ steps.tag_both.outputs.postgres_digest }}" {
 		t.Errorf("docs-search outputs %v", w.Jobs["docs-search"].Outputs)
 	}
 	var version, check, assets bool

@@ -14067,3 +14067,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/tools/ciworkflows` | `TestTheTableOfTheNightlysImagesIsWhatItsJobsLoad`, `TestTheImageJobsOfTheNightlyAskWhatADispatchUses`, `TestADispatchOfTheNightlyMakesTheImagesItsSetsUse` | 0.6 s together, beside other work | the workflow, the table, 198 starts of a short script | the same in the job `unit` |
 
 With 25 formats one more start of the script per case.
+
+## 912. What the question before a release's tag adds (SRF-BUILDRERUNTAGS-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestR_HA_047_AReleasesTagIsSetOnce` (ten cases, stubs of `docker` and `git`), `TestR_HA_047_EveryTagOfTheReleaseIsAskedForFirst` | 0.4 s together | answers of bytes | the same in the job `unit` |
+
+With 25 formats the same.

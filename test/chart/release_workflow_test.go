@@ -293,16 +293,16 @@ func TestR_HA_047_TheImageAttestationUsesThePinnedSyft(t *testing.T) {
 }
 
 // TestR_HA_047_TheChartsPullTheReleasesImagesByDigest guards that the charts a release publishes name the image indexes the same
-// release pushed: the job build hands the digests of its three build steps on, the chart job writes each into the one digest line
+// release pushed: the job build hands the digests of its three tag steps on, the chart job writes each into the one digest line
 // of its chart's values.yaml (quader-bastion takes the Bastion's own image, R-BAS-001), and its check of the packages runs before the
 // push to gh-pages. Before a digest is written, the registry must resolve the release's tag of every image to it: the charts name both.
 func TestR_HA_047_TheChartsNameTheReleasesImagesByTagAndDigest(t *testing.T) {
 	t.Parallel()
 	w := loadBuildWorkflow(t)
 	for out, want := range map[string]string{
-		"image_digest":   "${{ steps.build.outputs.digest }}",
-		"docs_digest":    "${{ steps.build_docs.outputs.digest }}",
-		"bastion_digest": "${{ steps.build_bastion.outputs.digest }}",
+		"image_digest":   "${{ steps.tag_image.outputs.digest }}",
+		"docs_digest":    "${{ steps.tag_docs.outputs.digest }}",
+		"bastion_digest": "${{ steps.tag_bastion.outputs.digest }}",
 	} {
 		if got := w.Jobs["build"].Outputs[out]; got != want {
 			t.Errorf("job build output %s is %q, want %q", out, got, want)

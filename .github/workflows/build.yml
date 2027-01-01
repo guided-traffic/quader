@@ -30,11 +30,12 @@ jobs:
     # Nothing else of the token is used: no OIDC token, no attestation API, no pages.
     permissions:
       contents: write
-    # The digests of the three image indexes this job pushed, asserted and tagged: release-helm-gh writes them into the charts.
+    # The digests the release's tag of the three images stands for, each pushed, asserted and tagged: release-helm-gh writes them into the
+    # charts. They are the digests of this run's builds, or, for an image an earlier run of this release tagged, the one that is out.
     outputs:
-      image_digest: ${{ steps.build.outputs.digest }}
-      docs_digest: ${{ steps.build_docs.outputs.digest }}
-      bastion_digest: ${{ steps.build_bastion.outputs.digest }}
+      image_digest: ${{ steps.tag_image.outputs.digest }}
+      docs_digest: ${{ steps.tag_docs.outputs.digest }}
+      bastion_digest: ${{ steps.tag_bastion.outputs.digest }}
     env:
       QUADER_SBOM_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -219,7 +220,9 @@ jobs:
       # The tags of image-meta.sh (version, major.minor, major, sha, latest) point at the index that was
       # asserted. imagetools create adds them to that index as it is: the attestation manifests are part of it, and the tags
       # resolve to the same digest.
+      # image-tags.sh --free says first which digest the release's tag may be set to: a tag that is out is never set to another one.
       - name: Tag the asserted image
+        id: tag_image
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           TAGS: ${{ steps.tag_names.outputs.tags }}
@@ -230,8 +233,10 @@ jobs:
             [ -z "$tag" ] || args+=(-t "$tag")
           done <<< "$TAGS"
           [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag"; exit 1; }
-          docker buildx imagetools create "${args[@]}" "guidedtraffic/quader@${DIGEST}"
-          .github/scripts/image-tags.sh "$GITHUB_REF_NAME" "guidedtraffic/quader=${DIGEST}"
+          digest="$(.github/scripts/image-tags.sh --free "$GITHUB_REF_NAME" "guidedtraffic/quader=${DIGEST}")"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+          docker buildx imagetools create "${args[@]}" "guidedtraffic/quader@${digest}"
+          .github/scripts/image-tags.sh "$GITHUB_REF_NAME" "guidedtraffic/quader=${digest}"
 
       - name: The documentation image's SBOM attestations name the pinned syft
         env:
@@ -242,6 +247,7 @@ jobs:
           tools/sbom-generator/creators.sh image "guidedtraffic/quader-docs@${DIGEST}"
 
       - name: Tag the asserted documentation image
+        id: tag_docs
         env:
           DIGEST: ${{ steps.build_docs.outputs.digest }}
           TAGS: ${{ steps.tag_names_docs.outputs.tags }}
@@ -252,8 +258,10 @@ jobs:
             [ -z "$tag" ] || args+=(-t "$tag")
           done <<< "$TAGS"
           [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag"; exit 1; }
-          docker buildx imagetools create "${args[@]}" "guidedtraffic/quader-docs@${DIGEST}"
-          .github/scripts/image-tags.sh "$GITHUB_REF_NAME" "guidedtraffic/quader-docs=${DIGEST}"
+          digest="$(.github/scripts/image-tags.sh --free "$GITHUB_REF_NAME" "guidedtraffic/quader-docs=${DIGEST}")"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+          docker buildx imagetools create "${args[@]}" "guidedtraffic/quader-docs@${digest}"
+          .github/scripts/image-tags.sh "$GITHUB_REF_NAME" "guidedtraffic/quader-docs=${digest}"
 
       - name: The Bastion image's SBOM attestations name the pinned syft
         env:
@@ -264,6 +272,7 @@ jobs:
           tools/sbom-generator/creators.sh image "guidedtraffic/quader-bastion@${DIGEST}"
 
       - name: Tag the asserted Bastion image
+        id: tag_bastion
         env:
           DIGEST: ${{ steps.build_bastion.outputs.digest }}
           TAGS: ${{ steps.tag_names_bastion.outputs.tags }}
@@ -274,8 +283,10 @@ jobs:
             [ -z "$tag" ] || args+=(-t "$tag")
           done <<< "$TAGS"
           [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag"; exit 1; }
-          docker buildx imagetools create "${args[@]}" "guidedtraffic/quader-bastion@${DIGEST}"
-          .github/scripts/image-tags.sh "$GITHUB_REF_NAME" "guidedtraffic/quader-bastion=${DIGEST}"
+          digest="$(.github/scripts/image-tags.sh --free "$GITHUB_REF_NAME" "guidedtraffic/quader-bastion=${DIGEST}")"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+          docker buildx imagetools create "${args[@]}" "guidedtraffic/quader-bastion@${digest}"
+          .github/scripts/image-tags.sh "$GITHUB_REF_NAME" "guidedtraffic/quader-bastion=${digest}"
 
       # The SPDX file of the release is written by the pinned syft image (SYFT_IMAGE, the same version as the attestation above,
       # Q-HA-204). The image is read from the registry by the tag asserted above (`registry:` keeps syft off the runner's Docker
@@ -354,8 +365,8 @@ jobs:
     # The digests of the two image indexes this job pushed, asserted and tagged: release-helm-gh writes them into the chart
     # quader-docs-search, which the chart quader carries as its subchart.
     outputs:
-      search_digest: ${{ steps.build_search.outputs.digest }}
-      postgres_digest: ${{ steps.build_postgres.outputs.digest }}
+      search_digest: ${{ steps.tag_both.outputs.search_digest }}
+      postgres_digest: ${{ steps.tag_both.outputs.postgres_digest }}
     env:
       QUADER_SBOM_RUN: ${{ github.run_id }}-${{ github.run_attempt }}-docs-search
     steps:
@@ -496,6 +507,7 @@ jobs:
           tools/sbom-generator/package.sh image "guidedtraffic/quader-docs-search@${SEARCH_DIGEST}" "${model[0]}" "${model[1]}"
 
       - name: Tag both asserted images
+        id: tag_both
         env:
           SEARCH_DIGEST: ${{ steps.build_search.outputs.digest }}
           SEARCH_TAGS: ${{ steps.tag_names_search.outputs.tags }}
@@ -504,16 +516,18 @@ jobs:
         run: |
           set -euo pipefail
           tag() {
-            local image="$1" digest="$2" tags="$3" args=() t
+            local output="$1" image="$2" digest="$3" tags="$4" args=() t
             while IFS= read -r t; do
               [ -z "$t" ] || args+=(-t "$t")
             done <<< "$tags"
             [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag for $image"; exit 1; }
+            digest="$(.github/scripts/image-tags.sh --free "$GITHUB_REF_NAME" "${image}=${digest}")"
+            echo "${output}_digest=${digest}" >> "$GITHUB_OUTPUT"
             docker buildx imagetools create "${args[@]}" "${image}@${digest}"
             .github/scripts/image-tags.sh "$GITHUB_REF_NAME" "${image}=${digest}"
           }
-          tag guidedtraffic/quader-docs-search "$SEARCH_DIGEST" "$SEARCH_TAGS"
-          tag guidedtraffic/quader-docs-search-postgres "$POSTGRES_DIGEST" "$POSTGRES_TAGS"
+          tag search guidedtraffic/quader-docs-search "$SEARCH_DIGEST" "$SEARCH_TAGS"
+          tag postgres guidedtraffic/quader-docs-search-postgres "$POSTGRES_DIGEST" "$POSTGRES_TAGS"
 
       - name: Generate the SPDX SBOMs at the syft pin
         env:

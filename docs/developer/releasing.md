@@ -1387,7 +1387,9 @@ released by the next push.
   anywhere in the message. A dispatched run (`gh run … workflow_dispatch`) does not release either: the job
   runs on a push only. Push a new commit without the marker (an empty `ci:` commit when nothing else is due).
 - **The release is published but its image or chart is not:** the run of that tag in
-  `Release Docker & Helm`, then `gh run rerun <id> --failed`; the job pushes the same tags again.
+  `Release Docker & Helm`, then `gh run rerun <id> --failed`; an image whose tag is out already is kept: the log says so, its tag stays on
+  the digest it has, and the charts take that digest. A run started again as a whole once its charts are out ends at the first tag that is
+  out, with a sentence that names the command above ([Q-HA-77110](../spec/ha-and-helm.md#q-ha-77110--a-releases-tag-of-an-image-is-set-once)).
   Where a signal ended the web build (`build-embed: ng build … ended with the signal …`), keep the lines below it: they say what it
   ran on ([Q-ARCH-5540](../spec/architecture.md#q-arch-5540--the-images-web-stage-builds-the-bundle-as-the-job-that-gates-the-release)).
   A `memory.peak` near the pod's limit or an `oom_kill` above 0 means memory; `memory.max max` only that the pod's limit is not visible there.
@@ -1470,8 +1472,8 @@ no installation, and the release checks the pair itself (R-HA-047,
 
 | Job | Step | What it does with the digest |
 |---|---|---|
-| `build` | `Build and push`, `Build and push the documentation image`, `Build and push the Bastion image` | pushes each index by digest; its output `image_digest`, `docs_digest`, `bastion_digest` |
-| `build` | `Tag the asserted image`, `… documentation image`, `… Bastion image` | tags the index only after its SBOM attestations are asserted, and checks the version tag resolves to the digest ([image-tags.sh](../../.github/scripts/image-tags.sh)) |
+| `build` | `Build and push`, `Build and push the documentation image`, `Build and push the Bastion image` | pushes each index by digest, without a tag |
+| `build` | `Tag the asserted image`, `… documentation image`, `… Bastion image` | tags the index only after its SBOM attestations are asserted and `image-tags.sh --free` has said that the release's tag is not out with another digest, and checks the version tag resolves to the digest ([image-tags.sh](../../.github/scripts/image-tags.sh)); its output is the digest the tag stands for |
 | `docs-search` | `Build and push the docs search image`, `Build the index and push the docs search database image`; `Tag both asserted images` | the same for `guidedtraffic/quader-docs-search` and `guidedtraffic/quader-docs-search-postgres`; its outputs `search_digest`, `postgres_digest` |
 | `release-helm-gh` (`needs: [build, docs-search]`) | `The release's tag of every image resolves to its digest` | the same script over all five images, before a digest is written into a chart: a tag that names another image, or none, fails the job and publishes no chart |
 | `release-helm-gh` | `Update Chart Versions` | refuses a value that is not `sha256:<64 hex>`; rewrites the one line `  digest:` of each chart's `values.yaml` (`quader`: the product's index; `quader-bastion`: the Bastion's; `quader-docs`: the documentation's; `quader-docs-search`: the search's) and the one line `    digest:` of `quader-docs-search` (`postgres.image.digest`: the database's) |

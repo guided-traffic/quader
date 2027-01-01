@@ -7042,7 +7042,8 @@ Priority: **P1** · Covers: HA-056
   [build.yml](../../.github/workflows/build.yml) ("Release Docker & Helm"), runs on every published
   release and publishes to two places:
   - image `docker.io/guidedtraffic/quader` on Docker Hub, with the tags `v<version>`, `v<major>.<minor>`, `v<major>`,
-    `sha-<commit>` and `latest` (each other image of the release the same);
+    `sha-<commit>` and `latest` (each other image of the release the same). A release's tag of an image is set once: a run started again
+    keeps the image whose tag is out, or ends with a sentence that names it ([Q-HA-77110](#q-ha-77110--a-releases-tag-of-an-image-is-set-once));
   - chart in the chart repository `https://guided-traffic.github.io/quader/`, served from the
     `gh-pages` branch: the release adds its package `quader-<version>.tgz` and the merged `index.yaml`.
 
@@ -16289,3 +16290,26 @@ any other. A switch does what its name says, or it does not exist
 **Rationale:** an operator who sets a key may rely on it. The development agent would revisit this for a key read by reflection.
 
 **Applied in the spec:** R-HA-029, R-ARCH-029, R-STOR-033, R-OPS-009, R-BAS-042.
+
+### Q-HA-77110 · A release's tag of an image is set once
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-BUILDRERUNTAGS-1) — selected from the options below; it stands
+until the owner objects. **Built:** `image-tags.sh --free` ([image-tags.sh](../../.github/scripts/image-tags.sh)), which
+[build.yml](../../.github/workflows/build.yml) runs before each `docker buildx imagetools create`. **Test:**
+`TestR_HA_047_AReleasesTagIsSetOnce`, `TestR_HA_047_EveryTagOfTheReleaseIsAskedForFirst` (unit, `internal/tools/ciworkflows`).
+
+Context: a build of the same commit gives an index with another digest each time, by its attestations alone. A release's run can be started
+again, as a whole or its failed jobs alone, and its charts name each image by the release's tag and its digest (Q-HA-2130).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The job asks the registry before it tags; an image that is out is kept while the release has no charts, and ends the job once it has (chosen) | One version stands for one image, and a release whose job failed between two images is finished by running its failed jobs again | One request to the registry per image, and one fetch of `gh-pages` where a tag is out |
+| (b) Every tag that is out with another digest ends the job | Shorter | A job that failed between two images can only be finished after somebody deletes the first one's tag |
+| (c) Tags made immutable at the registry | Holds for every writer | `latest`, `v<major>` and `v<major>.<minor>` move by their meaning; a setting outside the repository |
+
+**Choice:** (a). The digest the step prints is what is tagged, what the job hands on and what the charts carry, so the three agree. The image
+that is out passed the checks of its attestations before it was tagged. "There is no such tag" is read from Buildx's own words (`<image>:<tag>: not
+found`); every other failure of the registry ends the step. **Rationale:** whoever pulls by tag gets the image the release's charts name.
+The development agent would revisit this if Buildx gave the two cases different exit codes.
+
+**Applied in the spec:** R-HA-047.
