@@ -41,6 +41,10 @@ export function repositoryWarningText(w: RepositoryWarning, members: readonly st
     case 'pattern_unscoped_only':
       return $localize`:@@repo.warning.unscoped-only:The pattern * matches names without a scope only. Add @*/* for every scoped name, or use ** for every name.`;
     case 'claim_overlaps':
+      // A repository switched on again: its stored claims, whose number only the API's sentence names.
+      if (w.pointer === '/disabled') {
+        return $localize`:@@repo.warning.claims-overlap:At least one claim of this repository overlaps a claim of another repository; the more specific claim decides where a name is resolved from.`;
+      }
       return $localize`:@@repo.warning.claim-overlaps:A pattern overlaps a claim of another repository; the more specific claim decides where a name is resolved from.`;
     case 'reservation_names_owned':
       return $localize`:@@repo.warning.reservation-names-owned:Names under a reservation that already have other owners keep them; the reservation decides only who publishes a new name.`;

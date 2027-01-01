@@ -858,6 +858,12 @@
             @if (advancedFailure(); as f) {
               <quader-error-notice [error]="f" />
             }
+            @for (w of enableWarnings(); track w) {
+              <p class="banner-warning" role="status" data-testid="enable-warning">
+                <span class="material-icons inline warn" aria-hidden="true">warning</span>
+                <span>{{ w }}</span>
+              </p>
+            }
             <section class="advanced-action" aria-labelledby="repo-disable">
               @if (repo.disabled) {
                 <h3 id="repo-disable" i18n="@@repo.enable.heading">Enable repository</h3>

@@ -212,6 +212,31 @@ describe('The sections of the repository settings page (R-UI-087)', () => {
       expect(r.fake.patches.at(-1)?.patch).toEqual({ disabled: false });
     });
 
+    it('R-UI-087 R-REPO-023 Enable repository shows the warnings of its answer at the act, and the next act clears them', async () => {
+      const r = await openSettings({ ...OCI_REMOTE, disabled: true } as Repository);
+      await openSection(r.fixture, r.root, 'Advanced');
+      const patch = r.fake.patch.bind(r.fake);
+      r.fake.patch = async (...args) => {
+        const saved = await patch(...args);
+        const warnings = [{ code: 'claim_overlaps' as const, pointer: '/disabled', detail: 'the API sentence' }];
+        return { ...saved, value: { ...saved.value, warnings } };
+      };
+      const act = async (name: string) => {
+        button(r.root, name).click();
+        await settle(r.fixture);
+        button(r.root.ownerDocument.body.querySelector<HTMLElement>('[role="dialog"]')!, name).click();
+        await settle(r.fixture);
+      };
+      const shown = () => [...r.root.querySelectorAll('.banner-warning[data-testid="enable-warning"] span:last-child')].map((e) => text(e));
+      await act('Enable repository');
+      expect(shown()).toEqual([
+        'At least one claim of this repository overlaps a claim of another repository; the more specific claim decides where a name is resolved from.',
+      ]);
+      await expectAccessible(r.root);
+      await act('Disable repository');
+      expect(shown()).toEqual([]);
+    });
+
     it('R-UI-011 a disabled remote offers Delete cache under Advanced: a question that names what goes, then the job in its place', async () => {
       const held = (fake: FakeStorageQuotaApi) =>
         fake.repositories.set('web/docker-hub', { quotaBytes: null, usedBytes: 1_610_612_736, scheduledBytes: 0, reached: false });

@@ -15426,3 +15426,8 @@ With 25 formats the same: the stage is RPM's own, and the tests that run stages 
 
 Web unit: one case of `problem.spec.ts`, milliseconds, and one of `upstream-settings.spec.ts`, under 0.5 s. Go: a test of
 `internal/repository` expects another reason. No CI leg gains time. With 25 formats the same: every remote has the one form.
+
+## 1035. What the warnings of enabling a repository add (SRF-ENABLEOVERLAPSHOWN-1, 2027-01-01)
+
+Web unit: one case of `settings-sections.spec.ts`, under 0.5 s; the case of **Resume** in `mirror-tab.spec.ts` asserts one thing more. No CI
+leg gains time. With 25 formats the same: the act is the page's.

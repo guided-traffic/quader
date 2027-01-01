@@ -9169,7 +9169,8 @@ The settings page follows the style guide's settings pages: one column of at mos
    the reindex answers, R-UI-291), **Import tasks** and **Tombstones**
    (Ansible), **Details** (class, format, layout, project,
    client address, created, last changed, last activity), **API** (the stored document; each section's unsaved change as a request),
-   **Advanced** ([Q-UI-352](#q-ui-352--disable-move-and-delete-are-in-advanced)): **Disable repository** or **Enable repository**;
+   **Advanced** ([Q-UI-352](#q-ui-352--disable-move-and-delete-are-in-advanced)): **Disable repository** or **Enable repository**,
+   which shows the warnings of its answer above the act ([Q-UI-142900](#q-ui-142900--enabling-a-repository-shows-the-warnings-of-its-answer-at-the-act));
    for a disabled remote whose cache holds files and a caller the server admits to `delete` on it **Delete cache** ("Its cache holds 1.5
    GiB that take storage while the repository is disabled."), with the question and the job in the button's place of R-UI-188's line
    **Cache** and the figure read again when the job ends ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-505); **Move to
@@ -51267,3 +51268,26 @@ a name may hold.
 **Applied in the spec:** R-UI-044, R-REPO-036. Code: `removeRow` of [problem.ts](../../web/src/app/api/problem.ts), `rowRemoved` of
 [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts). Tests: `problem.spec.ts`, a case R-UI-044 of
 `upstream-settings.spec.ts`, `TestR_REPO_036_CustomHeaders`.
+
+### Q-UI-142900 · Enabling a repository shows the warnings of its answer at the act
+
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the owner objects.
+R-UI-087, R-REPO-023.
+
+Context: a claim of a disabled repository can overlap one written since, and the answer that enables the repository says so.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The warnings stand in Advanced above the act, until the next act or the next load (chosen)** | Who clicked sees them where they look | A second place for warnings on the page |
+| (b) The banners at the top of the page, as a saved section's | One place | Far above the act, out of sight |
+| (c) In the notification | Seen at once | Gone after seconds |
+
+**Choice:** (a). **Resume** of a mirror shows its answer's warnings in the page's banners, as its section's save does: a mirror without a bound
+starts to fill again. The acts that store one setting of their own (malware, vulnerabilities, signatures, quota, links, delivery, syncs, the
+copy of downloads) show none: the server's warnings are about other settings. The warning at `/disabled` is about the stored claims, so its
+sentence speaks of at least one claim; the number stands in the API's `detail`.
+
+**Applied in the spec:** R-UI-087. Code: `sendDisabled` and `sendPause` of
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts), `repositoryWarningText` of
+[repository-warnings.ts](../../web/src/app/features/repositories/repository-warnings.ts). Tests: a case R-UI-087 of
+`settings-sections.spec.ts`, the case of **Resume** in `mirror-tab.spec.ts`.

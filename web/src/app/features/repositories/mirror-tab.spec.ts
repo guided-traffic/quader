@@ -175,12 +175,18 @@ describe('The section Mirror of the settings page: status, pause, resume, run (R
       expect(r.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
     });
 
-    it('R-UI-021 Resume sends paused false with the ETag of the pause', async () => {
+    it('R-UI-021 Resume sends paused false with the ETag of the pause, and shows the warnings of the answer', async () => {
       const { r, fake } = await open(stored('mirror', { paused: true }), {
         statuses: [sampleMirrorStatus({ state: 'paused' }), sampleMirrorStatus()],
       });
+      const patch = fake.patch.bind(fake);
+      fake.patch = async (...args) => {
+        const saved = await patch(...args);
+        return { ...saved, value: { ...saved.value, warnings: [{ code: 'mirror_unbounded', pointer: '/remote/mode', detail: 'the API sentence' }] } };
+      };
       button(r.root, 'Resume').click();
       await settle(r.fixture);
+      expect(text(r.root.querySelector('.banner-warning[role="status"]')!)).toContain('The mirror has neither a scope with a fixed prefix nor a storage limit');
       expect(fake.patches[0]).toMatchObject({ patch: { remote: { mirror: { paused: false } } }, etag: '"1"' });
       expect(stateOf(r.root)).toBe('scheduled');
       expect(control(r.root, 'f-remote-mirror-paused').checked).toBe(false);

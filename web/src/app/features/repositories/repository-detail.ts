@@ -1274,6 +1274,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
     this.baseline.set(stored);
     this.form.set(this.drafts.take<RepositoryForm>() ?? stored);
     this.warnings.set([]);
+    this.enableWarnings.set([]);
   }
 
   /**
@@ -1877,6 +1878,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
   private async sendPause(paused: boolean, etag: string): Promise<void> {
     const saved = await this.api.patch(this.ref(), { remote: { mirror: { paused } } }, etag);
     this.takeStoredPaused(saved.value, saved.etag);
+    // A mirror that runs again fills as its settings let it: what they warn of is said now too (Q-UI-142900).
+    this.warnings.set(paused ? [] : writeWarnings(saved.value.warnings));
     this.notifier.status(
       paused ? $localize`:@@mirror.paused-notice:Mirror paused.` : $localize`:@@mirror.resumed-notice:Mirror resumed.`,
     );
@@ -1937,6 +1940,9 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly advancedBusy = signal(false);
   protected readonly advancedFailure = signal<ApiError | null>(null);
 
+  /** What the answer that enabled the repository warns of, shown at the act (Q-UI-142900): the page's banners stand far above it. */
+  protected readonly enableWarnings = signal<readonly string[]>([]);
+
   /** Disables or enables the repository after a confirmation that says what stops or starts again (Q-UI-352). */
   protected async toggleDisabled(): Promise<void> {
     const repo = this.stored();
@@ -1962,6 +1968,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
     if (answer === null) return;
     this.advancedBusy.set(true);
     this.advancedFailure.set(null);
+    this.enableWarnings.set([]);
     try {
       await this.sendDisabled(disable, this.etag);
     } catch (e) {
@@ -1992,6 +1999,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
     );
     if (!saved) return;
     this.takeStored(saved.value, saved.etag);
+    if (!disabled) this.enableWarnings.set(writeWarnings(saved.value.warnings));
     this.notifier.status(
       disabled
         ? $localize`:@@repo.disable.done:Repository ${this.ref()}:key: disabled.`
