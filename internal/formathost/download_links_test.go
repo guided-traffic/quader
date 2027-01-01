@@ -74,7 +74,7 @@ type linkServe struct {
 	format formats.Format // the format "probe" is registered as; nil leaves it unregistered
 	decide *fakeDecider   // nil: every read is allowed
 	record bool           // the format answers and records the download itself (RecordDownload) instead of serving the item
-	own    bool           // the format fetched the item for itself (FetchOwn) and reads it from the store
+	to     audience       // who reads the item: the client, or the format that fetched it for itself (FetchOwn)
 	enf    *enforce.Enforcer
 }
 
@@ -178,7 +178,7 @@ func (c *linkServe) serve() *httptest.ResponseRecorder {
 		h.Items().RecordDownload(ctx, rq, it)
 		return rec
 	}
-	if err := (itemStore{h}).serve(ctx, rq, rec, it, formats.ServeStored, c.own); err != nil {
+	if err := (itemStore{h}).serve(ctx, rq, rec, it, formats.ServeStored, c.to); err != nil {
 		e, _ := errs.As(err)
 		rec.Code = e.Status()
 		rec.Header().Set("X-Code", e.Code)

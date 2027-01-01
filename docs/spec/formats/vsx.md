@@ -382,7 +382,8 @@ and of a web resource are the file route's (VSX-6, integration `vsxremote`, `adv
   a stored `.vsix` whose item checks hold, so a `.vsix` the malware gate or the vulnerability block refuses gives no member either; a
   document only at an address the upstream's version lists. Both answer only for a version the delivery rules deliver and, until it is
   stored, the release age lets through. A member's first read of a remote's version fills the `.vsix` as the file's own download does: the
-  fill is an artifact's `GET`, so step 9a decides it with the parallel lease (R-LIM-022), whatever the kind of the route.
+  fill is an artifact's `GET`, so step 9a decides it with the parallel lease (R-LIM-022), whatever the kind of the route. A request that
+  waits for that fill reads nothing of the file but its member.
 
 Acceptance criteria:
 

@@ -585,12 +585,13 @@ func (s itemStore) Check(ctx context.Context, rq *formats.Request, it formats.It
 // conditional headers, Range, Repr-Digest and the streaming of the generic layer,
 // and the download statistics.
 func (s itemStore) Serve(ctx context.Context, rq *formats.Request, w http.ResponseWriter, it formats.Item, mode formats.ServeMode) error {
-	return s.serve(ctx, rq, w, it, mode, false)
+	return s.serve(ctx, rq, w, it, mode, toClient)
 }
 
-// serve is Serve, and with own the read of a file the format fetched for itself (fetch_own.go): every check and limit of Serve decides it,
-// it records no download, and its bytes come from the store, never by a signed link or a handover.
-func (s itemStore) serve(ctx context.Context, rq *formats.Request, w http.ResponseWriter, it formats.Item, mode formats.ServeMode, own bool) error {
+// serve is Serve, and for another audience than the client the read of a file the format fetched for itself (fetch_own.go): every check and
+// limit of Serve decides it, it records no download, and its bytes come from the store, never by a signed link or a handover. A file
+// nobody reads is not opened.
+func (s itemStore) serve(ctx context.Context, rq *formats.Request, w http.ResponseWriter, it formats.Item, mode formats.ServeMode, to audience) error {
 	if err := s.h.handsOutItem(stateOf(rq), it); err != nil {
 		return err
 	}
@@ -643,7 +644,13 @@ func (s itemStore) serve(ctx context.Context, rq *formats.Request, w http.Respon
 	// status line of an answer this serve counts carries Quader-Bastion-Counted (R-BAS-059, Q-BAS-186).
 	o := edge.ServeOptions{Admit: admit, Buffer: s.h.o.DownloadBuffer}
 	open := func(rng *items.Range) (io.ReadCloser, error) { return s.h.o.Items.Open(ctx, row, rng) }
-	if own {
+	if to == toStore { // every check and limit passed: the object is not opened
+		if admit == nil {
+			return nil
+		}
+		return admit()
+	}
+	if to == toFormat {
 		return edge.ServeItem(w, rq.Request, row, open, o)
 	}
 	if s.h.countsDownload(ctx, rq, row.Path) {

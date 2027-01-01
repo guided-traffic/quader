@@ -14777,3 +14777,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formathost` | one subtest of `TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload` | under 0.01 s | a body of ten bytes | none measurable |
 
 With 25 formats the same: the fetch knows no format.
+
+## 977. What an own fetch that keeps nothing adds (SRF-OWNFETCHUNREAD-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | four rows of `TestR_STOR_015_AnOwnFetchOfAStoredFileMeetsEveryCheckAndRecordsNothing`, one subtest of `TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload` | under 0.01 s | a file of a few bytes in memory | none measurable |
+
+With 25 formats the same: the fetch knows no format.

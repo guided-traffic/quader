@@ -961,8 +961,11 @@ type RemoteFetcher interface {
 	// FetchOwn fetches an artifact for the format itself: a part it reads to answer another request. It is decided, checked, limited
 	// and stored as Artifact's is, asks the upstream with a GET of the whole file whatever the client's request was, and is nobody's
 	// download: no audit event and no count (storage.md R-STOR-015). It returns the bytes, at most keep; a longer file is an
-	// [ErrOwnFetchTooLong], and one that did not arrive whole an [ErrOwnFetchCut]. With keep 0 it returns none and the file is only stored. It
-	// takes no writer, so that nothing of it reaches the client's response.
+	// [ErrOwnFetchTooLong], and one that did not arrive whole an [ErrOwnFetchCut]. It takes no
+	// writer, so that nothing of it reaches the client's response.
+	//
+	// With keep 0 nothing of the file is read: a stored file passes its checks and the limits and its object is not opened. A nil says the
+	// fetch ended, not that the file is stored; the caller reads it from the store.
 	FetchOwn(ctx context.Context, rq *Request, p Path, expected Digests, keep int64) ([]byte, error)
 	// Cached reads the cache tier and never contacts the upstream. An item whose object is lost is a 503
 	// content_unavailable error, not a miss: the cache holds it and cannot serve it (Q-REPO-205).

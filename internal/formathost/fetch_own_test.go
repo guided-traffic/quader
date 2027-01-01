@@ -55,8 +55,8 @@ func (e *fillingEngine) Artifact(ctx context.Context, rq proxy.Request, w http.R
 
 // TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload: Artifact hands the engine what records a download, FetchOwn does not, and
 // asks with a plain GET of the whole file whatever the client asked; it returns the bytes up to what the format keeps, and an answer
-// that is longer, is none or is cut is an error. On a route of metadata it is the fetch of an artifact too. Unit, microseconds, a body of ten
-// bytes.
+// that is longer, is none or is cut is an error. A file the format only stores is not asked for while it arrives. On a route of metadata it
+// is the fetch of an artifact too. Unit, microseconds, a body of ten bytes.
 func TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload(t *testing.T) {
 	const body = "ten bytes!"
 	repo := backgroundTestRepo(t, "16", "4")
@@ -133,6 +133,21 @@ func TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload(t *testing.T
 		}
 	})
 
+	t.Run("a file the format only stores is not read while it arrives", func(t *testing.T) {
+		e := &fillingEngine{}
+		r, rq := setup(e)
+		client := *rq
+		client.Request = plainGet(rq.Context(), rq.Request)
+		if err := r.Artifact(rq.Context(), &client, p, formats.Digests{}, &ownBody{h: http.Header{}}); err != nil || e.got.Arriving == nil {
+			t.Errorf("a client's GET: arriving %v (%v), want it", e.got.Arriving != nil, err)
+		}
+		for _, keep := range []int64{0, int64(len(body))} {
+			if _, err := r.FetchOwn(rq.Context(), rq, p, formats.Digests{}, keep); err != nil || (e.got.Arriving != nil) != (keep > 0) {
+				t.Errorf("FetchOwn keeping %d: arriving %v (%v)", keep, e.got.Arriving != nil, err)
+			}
+		}
+	})
+
 	refusal := errs.E(errs.Forbidden, errs.CodePopulateNotPermitted, "no")
 	r, rq := setup(&fillingEngine{fail: refusal})
 	if _, err := r.FetchOwn(rq.Context(), rq, p, formats.Digests{}, 0); !errors.Is(err, refusal) {
@@ -142,9 +157,10 @@ func TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload(t *testing.T
 
 // TestR_STOR_015_AnOwnFetchOfAStoredFileMeetsEveryCheckAndRecordsNothing: at the serve point an own fetch is refused as a download is (an
 // infected file, a blocked version, the caller's used-up hour), and otherwise reads the bytes from the store, never by a signed link,
-// and records no download; the same item served to a client by a stream records one. Unit, milliseconds, a file of a few bytes in memory.
+// and records no download; where the format keeps none of them, the object is not opened. The same item served to a client by a stream
+// records one. Unit, milliseconds, a file of a few bytes in memory.
 func TestR_STOR_015_AnOwnFetchOfAStoredFileMeetsEveryCheckAndRecordsNothing(t *testing.T) {
-	for _, own := range []bool{true, false} {
+	for to, name := range map[audience]string{toClient: "a client", toFormat: "the format", toStore: "only stored"} {
 		for _, c := range []struct {
 			name, code string
 			mod        func(*linkServe)
@@ -161,21 +177,24 @@ func TestR_STOR_015_AnOwnFetchOfAStoredFileMeetsEveryCheckAndRecordsNothing(t *t
 			{"the hour used up", limits.CodeDownloadLimitReached, func(l *linkServe) { l.figs[limits.CachedBytesPerHour], l.used = 1_000, true }},
 		} {
 			l := newLinkServe(t)
-			l.format, l.route, l.own = testformat.New(), formats.Route{Name: "probe.tarball", Kind: formats.Download}, own
-			if own { // every condition of a signed link is met (R-STOR-070)
+			l.format, l.route, l.to = testformat.New(), formats.Route{Name: "probe.tarball", Kind: formats.Download}, to
+			if to != toClient { // every condition of a signed link is met (R-STOR-070)
 				l.format, l.route = nil, newLinkServe(t).route
 			}
 			c.mod(l)
 			rec := l.serve()
-			served := 0
-			if c.code == "" && !own {
+			served, opened := 0, 0
+			if c.code == "" && to == toClient {
 				served = 1
 			}
-			if got := rec.Header().Get("X-Code"); got != c.code || len(l.items.served) != served {
-				t.Errorf("own %v, %s: %d %q with %d downloads recorded, want %q and %d", own, c.name, rec.Code, got, len(l.items.served), c.code, served)
+			if c.code == "" && to != toStore {
+				opened = 1
 			}
-			if whole := rec.Code == http.StatusOK && slices.Equal(rec.Body.Bytes(), l.items.body); whole != (c.code == "") {
-				t.Errorf("own %v, %s: %d with %q", own, c.name, rec.Code, strings.ToValidUTF8(rec.Body.String(), "?"))
+			if got := rec.Header().Get("X-Code"); got != c.code || len(l.items.served) != served || l.items.opened != opened {
+				t.Errorf("%s, %s: %d %q with %d downloads recorded and %d opened, want %q, %d and %d", name, c.name, rec.Code, got, len(l.items.served), l.items.opened, c.code, served, opened)
+			}
+			if whole := rec.Code == http.StatusOK && slices.Equal(rec.Body.Bytes(), l.items.body); whole != (opened == 1) || opened == 0 && rec.Body.Len() != 0 {
+				t.Errorf("%s, %s: %d with %q", name, c.name, rec.Code, strings.ToValidUTF8(rec.Body.String(), "?"))
 			}
 		}
 	}

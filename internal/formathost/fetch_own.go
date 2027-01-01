@@ -12,6 +12,15 @@ import (
 	"github.com/guided-traffic/quader/internal/proxy"
 )
 
+// audience is who reads the file an artifact's request is answered with.
+type audience uint8
+
+const (
+	toClient audience = iota // the client's response, a download
+	toFormat                 // the format, which fetched the file for itself ([remote.FetchOwn])
+	toStore                  // nobody: the format wants the file stored and keeps none of its bytes (FetchOwn with keep 0)
+)
+
 // FetchOwn implements [formats.RemoteFetcher]: [remote.artifact] into a writer of the host's, for a plain GET of the file. The engine ends
 // an answer that has begun with http.ErrAbortHandler, which would cut the client's response here; it is this call's error instead.
 func (r *remote) FetchOwn(ctx context.Context, rq *formats.Request, p formats.Path, expected formats.Digests, keep int64) (_ []byte, err error) {
@@ -29,8 +38,11 @@ func (r *remote) FetchOwn(ctx context.Context, rq *formats.Request, p formats.Pa
 	}()
 	own := *rq
 	own.Request = plainGet(ctx, rq.Request)
-	w := &ownBody{h: http.Header{}, keep: keep}
-	if err := r.artifact(ctx, &own, p, expected, w, true); err != nil {
+	w, to := &ownBody{h: http.Header{}, keep: keep}, toFormat
+	if keep == 0 {
+		to = toStore
+	}
+	if err := r.artifact(ctx, &own, p, expected, w, to); err != nil {
 		return nil, err
 	}
 	switch {

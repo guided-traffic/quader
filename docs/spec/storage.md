@@ -2687,7 +2687,8 @@ Priority: **P1** · Covers: ART-029
 - A file a format fetches through a remote for itself, to answer another request (the part of a Conda index that names a package, a Conan
   revision's manifest, a `.vsix` of which one file is asked, a manifest by digest that is judged before it is served), is no download: nobody received it. It is decided, checked and limited as every
   fetch, and it writes no `artifact.downloaded` (`RemoteFetcher.FetchOwn`,
-  [Q-STOR-79970](#q-stor-79970--a-file-a-format-fetches-for-itself-is-fetched-by-a-call-that-takes-no-writer)).
+  [Q-STOR-79970](#q-stor-79970--a-file-a-format-fetches-for-itself-is-fetched-by-a-call-that-takes-no-writer)). Where the format keeps none
+  of its bytes, the file is stored and not read: a stored file passes its checks and the limits, and its object is not opened.
 - Each `web` replica aggregates counts in memory and flushes them every
   `storage.stats.flush_interval` with one upsert per item (`downloads = downloads + n`,
   `last_download_at = greatest(…)`, `last_downloader` of the latest download), in one transaction
@@ -17486,8 +17487,9 @@ fetch is.
 
 **Choice:** (a). An own fetch asks the upstream with a plain `GET` of the whole file whatever the client's request was. Every check of a
 served file and every limit holds, and it is never answered with a signed link or a handover, which would put no bytes into the format's
-hands. A check of the source holds each format to `Artifact` for the client's response alone. The contract gains a method and two errors;
-`ContractVersion` stays.
+hands. Where the format keeps nothing (`keep` 0), a stored file passes the same checks and limits and its object is not opened, and a
+request that waits for the fill is answered once the file is stored. A check of the source holds each format to `Artifact` for the client's
+response alone. The contract gains a method and two errors; `ContractVersion` stays.
 **Applied in the spec:** R-STOR-015, [architecture.md](architecture.md) R-ARCH-008, [operations-and-observability.md](operations-and-observability.md)
 R-OPS-015.
 
