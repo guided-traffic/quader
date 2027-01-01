@@ -22564,10 +22564,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-186 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+187 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 186 questions</summary>
+<summary>Q-MAL: 187 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22757,6 +22757,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-88260](spec/malware-scanning.md#q-mal-88260--a-verdict-names-the-bound-that-was-met) | A verdict names the bound that was met | Decided by the development agent on 2026-12-31 in building package SRF-ENTRYBOUNDNAME-1 | (a) The bounds of the parts read again have a name of their own, `unpack_parts`, without a value | — |
 | [Q-MAL-88270](spec/malware-scanning.md#q-mal-88270--content-that-gets-a-pickles-name-is-checked-again-at-once) | Content that gets a pickle's name is checked again at once | Decided by the development agent on 2026-12-31 in building package SRF-PICKLENAMEDUE-1 | (a) A stored file that later gets the name of a pickle is checked again at once | — |
 | [Q-MAL-101810](spec/malware-scanning.md#q-mal-101810--an-arrays-description-is-given-back-once-the-array-is-read) | An array's description is given back once the array is read | Decided by the development agent on 2027-01-01 in building package SRF-JOBLIBFOREST-1 | (a). | — |
+| [Q-MAL-116770](spec/malware-scanning.md#q-mal-116770--a-rar-5-archive-is-announced-to-clamd-at-any-place-of-a-part) | A RAR 5 archive is announced to `clamd` at any place of a part | Decided by the development agent on 2027-01-01 in building package SRF-RAR5EMBED-1 | (a). | — |
 
 </details>
 

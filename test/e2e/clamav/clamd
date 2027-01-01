@@ -21,5 +21,7 @@ mkdir -p "$view"
 for name in main daily bytecode; do
   [ -f "$db/$name.cvd" ] && ln -s "$db/$name.cvd" "$view/$name.cud"
 done
+# The file types the loader keeps beside the set (Q-MAL-116770).
+[ -f "$db/quader.ftm" ] && ln -s "$db/quader.ftm" "$view/quader.ftm"
 sed "s|^DatabaseDirectory .*|DatabaseDirectory $view|" "$conf" > "$view.conf"
 exec /usr/sbin/clamd --foreground --config-file="$view.conf"

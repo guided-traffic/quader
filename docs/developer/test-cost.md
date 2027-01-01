@@ -15594,3 +15594,14 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `debremote` | `TestR_DEB_019_TheRequestToJudgeDatesOutlivesItsJob`: two remotes, one release each, no wait for a retry | 0.9 s past the stack | releases of 6.5 KB | the area's shard as much |
 
 With 25 formats the same: the dates are Debian's.
+
+## 1049. What a RAR 5 archive behind other bytes adds (SRF-RAR5EMBED-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V]; the end-to-end row is estimated [E].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/database` | `TestR_MAL_007_TheFileTypesStandBesideEverySet`, one more reading of the directory in the fake `clamd` | 0.04 s | three sets of a few hundred bytes | none measurable |
+| End to end, `vuln` | one file more in `TestVuln_R_MAL_030_TheRealClamdFindsTheTestsMarker`, scanned in the run the case waits for | milliseconds [E] | 79 bytes | its own leg |
+
+With 25 formats the same: no format is part of it.
