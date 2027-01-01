@@ -469,8 +469,11 @@ export class CopyDialog {
 
   protected readonly source = this.data.source;
   protected readonly move = !!this.data.move && this.data.source.kind === 'path';
-  /** What the title names: the last segment of the path, or what a file its upstream names by a content address is built for. */
-  protected readonly name = this.source.kind === 'path' ? fileTitle(this.source.path, this.source.label) : '';
+  /**
+   * What the title names: the last segment of the path, what a file its upstream names by a content address is built for, or the recipe and
+   * the version of a Conan folder (Q-UI-142700).
+   */
+  protected readonly name = this.source.kind === 'path' ? fileTitle(this.source.path, this.source.label, this.source.format) : '';
   protected readonly lines = REPORT_LINES;
   protected readonly parentOf = parentOf;
   protected readonly joinPath = joinPath;

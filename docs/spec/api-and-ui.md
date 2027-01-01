@@ -15991,6 +15991,7 @@ The audit of 2026-12-11 (the renders of every screen with the check, English):
 | An image's tag that is a git commit: a version of the tab Upstream, an image's leading or other tag, a tag's heading and trail, a package's Latest (audit of 2026-12-19, HASH-TAGS, LATEST-COMMIT) | `repository-oci-upstream-lookup`, `repository-oci-commit-tags`, `package-oci-commit-tags`, `package-oci-commit-tags-only`, `package-oci-branch-commit-tags`, `package-version-oci-commit-tag` | a commit tag, behind **Commit tags** or the button, named "Commit tag" and its time where nothing else names it ([Q-UI-2395](#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)); Latest the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357) |
 | A model's commit in the tab **Downloads**, the panel **Downloads**, the tab **Upstream** and its requests | `remote-downloads-renamed`, `topbar-downloads-panel` | by its refs, its former ref, its date, or "Commit", the hash behind the row's button ([Q-UI-128010](#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it)) |
 | An image's commit tag in the copy dialog's title and its dry run's line (COPY-NAME, 2026-12-19) | `copy-oci-commit-tag` | the tag's name as its page gives it, the hash behind the line's button (R-UI-013) |
+| A folder of a Conan recipe or package in the copy dialog's title (SRF-CONANCOPYTITLE-1, 2027-01-01) | the dialog state `copy-dialog-conan-refused` | the recipe and its version, or "Package of acme/1.0.0", the hash in the path under **Lands at** ([Q-UI-142700](#q-ui-142700--a-conan-folder-is-copied-under-its-recipes-name)) |
 
 Built (UI-HASH): the check `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts), run by [render.spec.ts](../../web/e2e/renders/render.spec.ts);
 [hash-details.ts](../../web/src/app/shared/ui/hash-details.ts) (`<quader-hash-details>`); [commit-name.ts](../../web/src/app/views/packages/commit-name.ts)
@@ -51110,3 +51111,22 @@ stages. The copy's answer names the cause, whose failure it was and the trace ID
 connection's: a refusal of Quader's own fetched nothing.
 
 **Applied in the spec:** R-UI-013, R-UI-299.
+
+### Q-UI-142700 · A Conan folder is copied under its recipe's name
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-CONANCOPYTITLE-1) — it stands until the owner objects. R-UI-283,
+R-UI-013. Built: `fileTitle` of [blob-name.ts](../../web/src/app/shared/blob-name.ts),
+[copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts). Tests: `blob-name.spec.ts`, `copy-dialog.spec.ts`, the
+dialog state `copy-dialog-conan-refused`.
+
+Context: the folders of a Conan recipe revision, of a package and of its revision are named by hashes, and the copy dialog names a folder
+by the last part of its path.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The recipe and its version, "acme/1.0.0@team/stable", and "Package of acme/1.0.0" for a package (chosen)** | What a person knows, read from the path alone | Two packages of a recipe read alike; the path below tells them apart |
+| (b) The package's settings, "Linux, x86_64, Release" | Tells two packages apart | A request for the title, and two builds may share their settings |
+
+**Choice:** (a). A file below such a folder keeps its own name. The hash stands in the path under **Lands at**, as the copy's target.
+
+**Applied in the spec:** R-UI-283.

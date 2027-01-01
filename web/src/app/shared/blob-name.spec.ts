@@ -36,4 +36,31 @@ describe('A stored blob is named by the files that hold it, never by its digest 
       expect(pathWords(own)).toBe(own);
     }
   });
+
+  it('R-UI-283 a folder of a Conan repository is named by its recipe and version, a package by the recipe it is of, a file below them and every other path by its last part', () => {
+    const recipe = `acme/1.0.0/_/_/${'5b'.repeat(16)}`;
+    const binary = `${recipe}/package/${'8f'.repeat(20)}`;
+    const cases: readonly [string, string][] = [
+      ['acme', 'acme'],
+      ['acme/1.0.0', 'acme/1.0.0'],
+      ['acme/1.0.0/_/_', 'acme/1.0.0'],
+      [recipe, 'acme/1.0.0'],
+      [`acme/1.0.0/_/_/${'5b'.repeat(20)}`, 'acme/1.0.0'], // a revision of a commit
+      [`${recipe}/export`, 'acme/1.0.0'],
+      [`${recipe}/package`, 'acme/1.0.0'],
+      [`acme/1.0.0/platform/stable/${'5b'.repeat(16)}`, 'acme/1.0.0@platform/stable'],
+      ['acme/1.0.0/platform/_', 'acme/1.0.0@platform'],
+      [binary, 'Package of acme/1.0.0'],
+      [`${binary}/${'c3'.repeat(16)}`, 'Package of acme/1.0.0'],
+      [`acme/1.0.0/platform/stable/${'5b'.repeat(16)}/package/${'8f'.repeat(20)}`, 'Package of acme/1.0.0@platform/stable'],
+      [`${recipe}/export/conanfile.py`, 'conanfile.py'],
+      [`${binary}/${'c3'.repeat(16)}/conan_package.tgz`, 'conan_package.tgz'],
+      ['acme/1.0.0/_/_/notes', 'notes'],
+      [`${recipe}/other`, 'other'],
+      [`${recipe}/package/notes`, 'notes'],
+    ];
+    for (const [path, name] of cases) expect(fileTitle(path, undefined, 'conan'), path).toBe(name);
+    expect(fileTitle(recipe, undefined, 'generic')).toBe('5b'.repeat(16));
+    expect(fileTitle(recipe)).toBe('5b'.repeat(16));
+  });
 });

@@ -15349,3 +15349,13 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Dialog states | `copy-dialog-all-held`, `copy-dialog-in-front`, `ansible-upload-in-front` in two windows and two languages | 9 s on a loaded machine | the fakes | the job `ui-layout-fixtures` 4 to 9 s |
 
 With 25 formats the same: the notice and the header are every format's, shown once with one dialog; the lint rule reads the others.
+
+## 1027. What the name of a Conan folder in the copy dialog adds (SRF-CONANCOPYTITLE-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `web` | the folders, packages and files of a Conan path by name, and the dialog's title | 0.05 s | literals | none measurable |
+
+With 25 formats the same: only Conan names its folders by hashes.

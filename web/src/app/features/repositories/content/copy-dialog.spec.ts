@@ -82,6 +82,18 @@ describe('The copy and move dialog (R-UI-013)', () => {
     expect(text(d.button('copy-preview'))).toContain('/gems/acme-1.0.gem, arm64-darwin, Ruby 4.0');
   });
 
+  it('R-UI-283 a folder of a Conan recipe or package is named by the recipe and its version in the title, its hash only in where it lands', async () => {
+    const recipe = `acme/1.0.0/_/_/${'5b'.repeat(16)}`;
+    for (const [path, title] of [
+      [recipe, 'Copy acme/1.0.0'],
+      [`${recipe}/package/${'8f'.repeat(20)}`, 'Copy Package of acme/1.0.0'],
+    ] as const) {
+      const d = await open({ source: { kind: 'path', repository: 'web/generic-local', format: 'conan', path } });
+      expect(text(d.root.querySelector('h2')!)).toBe(title);
+      expect(text(d.button('copy-preview'))).toContain(path.slice(path.lastIndexOf('/') + 1));
+    }
+  });
+
   it('R-UI-013 offers the repositories the caller may deploy to, the source first, grouped by project, and lands a file at the folder browsed', async () => {
     const d = await open(SOURCE_FILE);
     expect(text(d.root.querySelector('h2')!)).toBe('Copy app.zip');

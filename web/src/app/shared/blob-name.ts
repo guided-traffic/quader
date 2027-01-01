@@ -24,11 +24,32 @@ const GEM_FILE = /^(?:gems|quick\/Marshal\.4\.8)\/[^/]+-\d[0-9A-Za-z.]*-[0-9a-f]
 const GEM_ADDRESS = /-[0-9a-f]{8,64}(\.gem(?:spec\.rz)?)$/;
 
 /**
+ * A folder of a Conan repository at or below a recipe's version, by the stored path of formats/conan.md:
+ * `<name>/<version>[/<user>[/<channel>[/<rrev>[/export|/package[/<pkgid>[/<prev>]]]]]]`, the revisions and the package's ID by their
+ * hashes, `_` for no user and channel. A file below them, and any other path, does not match.
+ */
+const CONAN_FOLDER =
+  /^([^/]+)\/([^/]+)(?:\/([^/]+)(?:\/([^/]+)(?:\/[0-9a-f]{32}(?:[0-9a-f]{8})?(?:\/export|\/package(?:(\/[0-9a-f]{40})(?:\/[0-9a-f]{32})?)?)?)?)?)?$/;
+
+/** A Conan folder by what a person knows: the recipe and its version, "acme/1.0.0@team/stable", or "Package of acme/1.0.0"; null for another path. */
+function conanFolder(path: string): string | null {
+  const folder = CONAN_FOLDER.exec(path);
+  if (!folder) return null;
+  const [, name, version, user, channel, binary] = folder;
+  const owner = [user, channel].filter((p) => p && p !== '_').join('/');
+  const recipe = `${name}/${version}${owner && `@${owner}`}`;
+  return binary ? $localize`:@@blob.conan-package:Package of ${recipe}:recipe:` : recipe;
+}
+
+/**
  * A file's name outside its version (R-UI-283, Q-UI-2625): the last part of its path; a file whose upstream names it by a content address,
  * which the API gives a `label`, without the address and with what it is built for: "acme-1.0.gem, arm64-darwin, Ruby 4.0". The real name
- * is a detail of the file ({@link realName}).
+ * is a detail of the file ({@link realName}). With the repository's `format`, a folder of a Conan repository by its recipe and version,
+ * "acme/1.0.0", or as "Package of acme/1.0.0" (Q-UI-142700): its last part is a revision's or a package's hash.
  */
-export function fileTitle(path: string, label?: string | null): string {
+export function fileTitle(path: string, label?: string | null, format?: string): string {
+  const conan = format === 'conan' && !label ? conanFolder(path) : null;
+  if (conan) return conan;
   const last = path.split('/').filter((p) => p !== '').pop() ?? path;
   return label ? `${last.replace(GEM_ADDRESS, '$1')}, ${label}` : last;
 }
