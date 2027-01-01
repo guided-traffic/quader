@@ -1391,6 +1391,8 @@ released by the next push.
   `Release Docker & Helm`, then `gh run rerun <id> --failed`; an image whose tag is out already is kept: the log says so, its tag stays on
   the digest it has, and the charts take that digest. A run started again as a whole once its charts are out ends at the first tag that is
   out, with a sentence that names the command above ([Q-HA-77110](../spec/ha-and-helm.md#q-ha-77110--a-releases-tag-of-an-image-is-set-once)).
+  Once a newer release is tagged, such a run leaves `latest`, `v<major>` and `v<major>.<minor>` to it, and the log names each tag it left
+  ([Q-HA-91940](../spec/ha-and-helm.md#q-ha-91940--a-moving-tag-of-an-image-stays-on-the-newest-release-of-its-range)).
   Where a signal ended the web build (`build-embed: ng build … ended with the signal …`), keep the lines below it: they say what it
   ran on ([Q-ARCH-5540](../spec/architecture.md#q-arch-5540--the-images-web-stage-builds-the-bundle-as-the-job-that-gates-the-release)).
   A `memory.peak` near the pod's limit or an `oom_kill` above 0 means memory; `memory.max max` only that the pod's limit is not visible there.
@@ -1413,7 +1415,7 @@ released by the next push.
 ## The release pipeline
 
 [`build.yml`](../../.github/workflows/build.yml) ("Release Docker & Helm") runs on `release: published`.
-The tag is the version: `v0.1.0` gives each image the tags `v0.1.0`, `v0.1`, `v0`, `sha-<7 digits of the commit>` and `latest`,
+The tag is the version: `v0.1.0` gives each image the tags `v0.1.0`, `v0.1`, `v0`, `sha-<7 digits of the commit>` and `latest` (`v0.1`, `v0` and `latest` only while no newer release of their range is tagged),
 the binary the version `v0.1.0`, and the four charts the `appVersion` `v0.1.0` and the `version` `0.1.0`
 ([Q-HA-2131](../spec/ha-and-helm.md#q-ha-2131--an-image-tag-is-the-release-tag-with-its-v-and-a-charts-version-is-the-number-alone)). Every job checks out the tag. The tags and the labels come from
 [image-meta.sh](../../.github/scripts/image-meta.sh), which reads the tag, the commit and the checkout and asks GitHub's API nothing
@@ -1474,7 +1476,7 @@ no installation, and the release checks the pair itself (R-HA-047,
 | Job | Step | What it does with the digest |
 |---|---|---|
 | `build` | `Build and push`, `Build and push the documentation image`, `Build and push the Bastion image` | pushes each index by digest, without a tag |
-| `build` | `Tag the asserted image`, `… documentation image`, `… Bastion image` | tags the index only after its SBOM attestations are asserted and `image-tags.sh --free` has said that the release's tag is not out with another digest, and checks the version tag resolves to the digest ([image-tags.sh](../../.github/scripts/image-tags.sh)); its output is the digest the tag stands for |
+| `build` | `Tag the asserted image`, `… documentation image`, `… Bastion image` | tags the index only after its SBOM attestations are asserted and `image-tags.sh --free` has said that the release's tag is not out with another digest, leaves out the moving tags that `image-tags.sh --moving` holds back for a newer release, and checks the version tag resolves to the digest ([image-tags.sh](../../.github/scripts/image-tags.sh)); its output is the digest the tag stands for |
 | `docs-search` | `Build and push the docs search image`, `Build the index and push the docs search database image`; `Tag both asserted images` | the same for `guidedtraffic/quader-docs-search` and `guidedtraffic/quader-docs-search-postgres`; its outputs `search_digest`, `postgres_digest` |
 | `release-helm-gh` (`needs: [build, docs-search]`) | `The release's tag of every image resolves to its digest` | the same script over all five images, before a digest is written into a chart: a tag that names another image, or none, fails the job and publishes no chart |
 | `release-helm-gh` | `Update Chart Versions` | refuses a value that is not `sha256:<64 hex>`; rewrites the one line `  digest:` of each chart's `values.yaml` (`quader`: the product's index; `quader-bastion`: the Bastion's; `quader-docs`: the documentation's; `quader-docs-search`: the search's) and the one line `    digest:` of `quader-docs-search` (`postgres.image.digest`: the database's) |

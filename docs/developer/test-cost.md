@@ -14893,3 +14893,11 @@ With 25 formats the same: the sum counts model checks, not formats.
 | Unit, `internal/tools/ciworkflows` | `TestEveryGoStageOfTheImageBoundsItsWorkers`, `TestTheChartJobFetchesOneCommit`, `TestEveryHelmInstallHasABound` | under 0.1 s | the Containerfile and the workflows | none measurable |
 
 With 25 formats the same: a new leg's Helm step is held by the same test.
+
+## 988. What the rule of the moving image tags adds (SRF-MOVINGTAGS-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestR_HA_047_AMovingTagStaysOnTheNewestReleaseOfItsRange` (seven runs of the script with a stub of git), one expression more in `TestR_HA_047_EveryTagOfTheReleaseIsAskedForFirst` | 0.2 s | lines of text | none measurable |
+
+With 25 formats the same: the images are the release's. Each image's tagging asks the repository for its tags once.

@@ -7029,7 +7029,9 @@ Priority: **P1** · Covers: HA-056
   release and publishes to two places:
   - image `docker.io/guidedtraffic/quader` on Docker Hub, with the tags `v<version>`, `v<major>.<minor>`, `v<major>`,
     `sha-<commit>` and `latest` (each other image of the release the same). A release's tag of an image is set once: a run started again
-    keeps the image whose tag is out, or ends with a sentence that names it ([Q-HA-77110](#q-ha-77110--a-releases-tag-of-an-image-is-set-once));
+    keeps the image whose tag is out, or ends with a sentence that names it ([Q-HA-77110](#q-ha-77110--a-releases-tag-of-an-image-is-set-once)).
+    `v<major>.<minor>`, `v<major>` and `latest` stay on the newest release of their range
+    ([Q-HA-91940](#q-ha-91940--a-moving-tag-of-an-image-stays-on-the-newest-release-of-its-range));
   - chart in the chart repository `https://guided-traffic.github.io/quader/`, served from the
     `gh-pages` branch: the release adds its package `quader-<version>.tgz` and the merged `index.yaml`.
 
@@ -16272,6 +16274,30 @@ any other. A switch does what its name says, or it does not exist
 **Rationale:** an operator who sets a key may rely on it. The development agent would revisit this for a key read by reflection.
 
 **Applied in the spec:** R-HA-029, R-ARCH-029, R-STOR-033, R-OPS-009, R-BAS-042.
+
+### Q-HA-91940 · A moving tag of an image stays on the newest release of its range
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-MOVINGTAGS-1) — selected from the options below; it stands until the
+owner objects. **Built:** `image-tags.sh --moving` ([image-tags.sh](../../.github/scripts/image-tags.sh)), which
+[build.yml](../../.github/workflows/build.yml) runs before it tags an image, for all five images. **Test:**
+`TestR_HA_047_AMovingTagStaysOnTheNewestReleaseOfItsRange`, `TestR_HA_047_EveryTagOfTheReleaseIsAskedForFirst` (unit,
+`internal/tools/ciworkflows`).
+
+Context: `v<major>.<minor>`, `v<major>` and `latest` mean the newest release of their range. The run of an earlier release can be started
+again at any time, and two releases soon after each other can end in either order.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The job asks the repository for its release tags right before it tags, and leaves out a moving tag that has a newer release in its range (chosen) | One request without a credential; the same answer for every image; right also for two runs that overlap | While the newer release's own run has not tagged its image, the moving tag stays where it was |
+| (b) The job asks the registry which version each moving tag names now | Follows what is out | The registry names a digest, so the version is read from the image's labels: three more requests per image, and an answer that differs between two images of one release |
+| (c) A run started again sets no moving tag | No request | A newest release that is finished by running its failed jobs again never gets `latest` |
+
+**Choice:** (a). The release's own tags, `v<version>` and `sha-<commit>`, are set as before (Q-HA-77110). A repository that does not answer ends
+the step before anything is tagged. The charts need no such rule: their index holds every version, and Helm picks the highest.
+**Rationale:** the meaning of the tag decides, not the order in which the runs end. The development agent would revisit this if a release
+could be withdrawn while its tag stays.
+
+**Applied in the spec:** R-HA-047.
 
 ### Q-HA-77110 · A release's tag of an image is set once
 

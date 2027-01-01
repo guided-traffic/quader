@@ -11,7 +11,34 @@
 #   exist or names it already. A tag that names another digest was released by an earlier run of this release, and a release's tag is
 #   set once: the job ends with the sentence that names the way on. Where the run is started again before its charts are out, the image that
 #   is out stays and its digest is printed, so the charts name it. Messages go to the standard error.
+#        image-tags.sh --moving <tag>      reads the tags of image-meta.sh, one per line, from the standard input
+#   prints those this release may set: v<major>.<minor>, v<major> and latest only while the repository has no newer release tag in the
+#   tag's range, so a run started again after a newer release leaves them where they are (Q-HA-91940); every other tag as it is read.
 set -euo pipefail
+
+# moving <tag>: see above. The release tags come from the repository itself: the job's checkout holds one commit and no other tag.
+moving() {
+  local released major minor patch
+  [[ "$1" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "::error::the release tag is not vX.Y.Z" >&2; exit 1; }
+  major="${BASH_REMATCH[1]}" minor="${BASH_REMATCH[2]}" patch="${BASH_REMATCH[3]}"
+  released="$(git ls-remote --tags --refs origin 'refs/tags/v*')" || { echo "::error::the repository did not name its release tags" >&2; exit 1; }
+  # The first input is the release tags, the second the tags to set.
+  awk -F '[/.]' -v major="$major" -v minor="$minor" -v patch="$patch" '
+    NR == FNR {
+      if ($0 !~ /refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/) next
+      x = substr($3, 2) + 0; y = $4 + 0; z = $5 + 0
+      if (x > major) held["latest"] = 1
+      if (x == major && y > minor) held["latest"] = held["v" major] = 1
+      if (x == major && y == minor && z > patch) held["latest"] = held["v" major] = held["v" major "." minor] = 1
+      next
+    }
+    {
+      name = $0; sub(/.*:/, "", name)
+      if (name in held) print "kept  " $0 " stays on a newer release" > "/dev/stderr"
+      else print
+    }' <(printf '%s\n' "$released") -
+}
+[ "${1:-}" != --moving ] || { [ "$#" -eq 2 ] || { echo "usage: $0 --moving <tag> < tags" >&2; exit 2; }; moving "$2"; exit; }
 
 free=""
 [ "${1:-}" != --free ] || { free=1; shift; }

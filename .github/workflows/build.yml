@@ -220,7 +220,8 @@ jobs:
       # The tags of image-meta.sh (version, major.minor, major, sha, latest) point at the index that was
       # asserted. imagetools create adds them to that index as it is: the attestation manifests are part of it, and the tags
       # resolve to the same digest.
-      # image-tags.sh --free says first which digest the release's tag may be set to: a tag that is out is never set to another one.
+      # image-tags.sh --moving leaves out major.minor, major and latest where a newer release has them, and image-tags.sh --free says
+      # which digest the release's tag may be set to: a tag that is out is never set to another one.
       - name: Tag the asserted image
         id: tag_image
         env:
@@ -228,10 +229,11 @@ jobs:
           TAGS: ${{ steps.tag_names.outputs.tags }}
         run: |
           set -euo pipefail
+          tags="$(.github/scripts/image-tags.sh --moving "$GITHUB_REF_NAME" <<< "$TAGS")"
           args=()
           while IFS= read -r tag; do
             [ -z "$tag" ] || args+=(-t "$tag")
-          done <<< "$TAGS"
+          done <<< "$tags"
           [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag"; exit 1; }
           digest="$(.github/scripts/image-tags.sh --free "$GITHUB_REF_NAME" "guidedtraffic/quader=${DIGEST}")"
           echo "digest=${digest}" >> "$GITHUB_OUTPUT"
@@ -253,10 +255,11 @@ jobs:
           TAGS: ${{ steps.tag_names_docs.outputs.tags }}
         run: |
           set -euo pipefail
+          tags="$(.github/scripts/image-tags.sh --moving "$GITHUB_REF_NAME" <<< "$TAGS")"
           args=()
           while IFS= read -r tag; do
             [ -z "$tag" ] || args+=(-t "$tag")
-          done <<< "$TAGS"
+          done <<< "$tags"
           [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag"; exit 1; }
           digest="$(.github/scripts/image-tags.sh --free "$GITHUB_REF_NAME" "guidedtraffic/quader-docs=${DIGEST}")"
           echo "digest=${digest}" >> "$GITHUB_OUTPUT"
@@ -278,10 +281,11 @@ jobs:
           TAGS: ${{ steps.tag_names_bastion.outputs.tags }}
         run: |
           set -euo pipefail
+          tags="$(.github/scripts/image-tags.sh --moving "$GITHUB_REF_NAME" <<< "$TAGS")"
           args=()
           while IFS= read -r tag; do
             [ -z "$tag" ] || args+=(-t "$tag")
-          done <<< "$TAGS"
+          done <<< "$tags"
           [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag"; exit 1; }
           digest="$(.github/scripts/image-tags.sh --free "$GITHUB_REF_NAME" "guidedtraffic/quader-bastion=${DIGEST}")"
           echo "digest=${digest}" >> "$GITHUB_OUTPUT"
@@ -517,6 +521,7 @@ jobs:
           set -euo pipefail
           tag() {
             local output="$1" image="$2" digest="$3" tags="$4" args=() t
+            tags="$(.github/scripts/image-tags.sh --moving "$GITHUB_REF_NAME" <<< "$tags")"
             while IFS= read -r t; do
               [ -z "$t" ] || args+=(-t "$t")
             done <<< "$tags"
