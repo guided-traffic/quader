@@ -495,7 +495,7 @@ func signerName(sid asn1.RawValue) string {
 	}
 	var n pkix.Name
 	n.FillFromRDNSequence(&rdn)
-	return "the serial " + ias.SerialNumber.Text(16) + " of " + n.String()
+	return "the serial " + ias.SerialNumber.Text(16) + " of " + signatures.NameText(n)
 }
 
 // digestHash is the hash a digest algorithm names: SHA-256, SHA-384 or SHA-512; SHA-1 is weak.

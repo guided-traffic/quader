@@ -14619,3 +14619,11 @@ With 25 formats the same: the reasons are every scheme's.
 | Web unit | `signatures.spec.ts`: the origin of a pipeline with and without a job, a commit and an issuer | 0.05 s [V] | literals | none measurable |
 
 With 25 formats the same: one template draws every format's signatures.
+
+## 961. What the words of a certificate's name add (SRF-SIGNERNAME-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures` | `TestR_SIG_005_ADomainComponentAndAnEMailAddressAreNamedInWords` (12 names), `TestR_SIG_005_ANamesWordsReadAsNoOtherNames` (six pairs) | below 0.01 s [V] | names of a few bytes | none measurable |
+
+With 25 formats the same: a name is read by one function for every scheme.

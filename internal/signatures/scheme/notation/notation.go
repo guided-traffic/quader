@@ -194,6 +194,6 @@ func checkTimestamp(ctx context.Context, si *signature.SignerInfo, l scheme.Limi
 		return nil, pki.Invalid(signatures.ReasonTimestampInvalid, "the timestamp does not verify with its authority's certificate")
 	}
 	ordered := pki.Order(chain[0], st.Certificates, l.MaxChain)
-	rd.Signer.Timestamps = append(rd.Signer.Timestamps, signatures.TimestampInfo{Time: info.GenTime.UTC(), Authority: chain[0].Subject.String()})
+	rd.Signer.Timestamps = append(rd.Signer.Timestamps, signatures.TimestampInfo{Time: info.GenTime.UTC(), Authority: signatures.NameText(chain[0].Subject)})
 	return []scheme.Timestamp{{Token: tok, Time: info.GenTime.UTC(), Chain: pki.DERs(ordered)}}, nil
 }

@@ -52,9 +52,9 @@ func CheckCertificate(c *x509.Certificate, l scheme.Limits) error {
 	if !bytes.Equal(c.RawIssuer, c.RawSubject) {
 		switch c.SignatureAlgorithm {
 		case x509.SHA1WithRSA, x509.ECDSAWithSHA1, x509.DSAWithSHA1, x509.DSAWithSHA256, x509.MD5WithRSA, x509.MD2WithRSA:
-			return Unsupported(signatures.ReasonWeakAlgorithm, "the certificate %q is signed with %s", c.Subject.String(), c.SignatureAlgorithm)
+			return Unsupported(signatures.ReasonWeakAlgorithm, "the certificate %q is signed with %s", signatures.NameText(c.Subject), c.SignatureAlgorithm)
 		case x509.UnknownSignatureAlgorithm:
-			return Unsupported(signatures.ReasonVersionUnsupported, "the certificate %q is signed with an algorithm Quader does not read", c.Subject.String())
+			return Unsupported(signatures.ReasonVersionUnsupported, "the certificate %q is signed with an algorithm Quader does not read", signatures.NameText(c.Subject))
 		}
 	}
 	return CheckKey(c.PublicKey, l)
@@ -123,10 +123,10 @@ func ChainSigns(chain []*x509.Certificate) error {
 	for i := 0; i+1 < len(chain); i++ {
 		c, parent := chain[i], chain[i+1]
 		if !bytes.Equal(c.RawIssuer, parent.RawSubject) {
-			return Invalid(signatures.ReasonChainBroken, "certificate %q is not issued by %q", c.Subject.String(), parent.Subject.String())
+			return Invalid(signatures.ReasonChainBroken, "certificate %q is not issued by %q", signatures.NameText(c.Subject), signatures.NameText(parent.Subject))
 		}
 		if err := parent.CheckSignature(c.SignatureAlgorithm, c.RawTBSCertificate, c.Signature); err != nil {
-			return Invalid(signatures.ReasonChainBroken, "the signature of %q by %q does not verify", c.Subject.String(), parent.Subject.String())
+			return Invalid(signatures.ReasonChainBroken, "the signature of %q by %q does not verify", signatures.NameText(c.Subject), signatures.NameText(parent.Subject))
 		}
 	}
 	return nil
@@ -179,7 +179,7 @@ func DERs(chain []*x509.Certificate) [][]byte {
 }
 
 // CertificateKeyIDs are the key IDs of a chain (R-SIG-005): the lower-case hex SHA-256 of every certificate's DER, and the leaf's
-// "<issuer DN>|<serial decimal>".
+// "<issuer DN>|<serial decimal>", which a block names, so the name is the library's text and not NameText's.
 func CertificateKeyIDs(chain []*x509.Certificate) []string {
 	out := make([]string, 0, len(chain)+1)
 	for _, c := range chain {
@@ -194,7 +194,7 @@ func CertificateKeyIDs(chain []*x509.Certificate) []string {
 // subjects of the chain and the leaf's key algorithm.
 func ChainSigner(chain []*x509.Certificate, s *signatures.Signer) {
 	leaf := chain[0]
-	s.Subject, s.Issuer = leaf.Subject.String(), leaf.Issuer.String()
+	s.Subject, s.Issuer = signatures.NameText(leaf.Subject), signatures.NameText(leaf.Issuer)
 	s.AlternativeNames = AlternativeNames(leaf)
 	if len(s.AlternativeNames) > 0 {
 		s.Identity = s.AlternativeNames[0]
@@ -203,7 +203,7 @@ func ChainSigner(chain []*x509.Certificate, s *signatures.Signer) {
 	s.CertificateNotBefore, s.CertificateNotAfter = leaf.NotBefore.UTC(), leaf.NotAfter.UTC()
 	s.Chain = nil
 	for _, c := range chain {
-		s.Chain = append(s.Chain, c.Subject.String())
+		s.Chain = append(s.Chain, signatures.NameText(c.Subject))
 	}
 	s.Algorithm = AlgorithmName(leaf.PublicKey)
 }

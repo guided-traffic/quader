@@ -251,7 +251,7 @@ export class BlockDialog {
       case 'fingerprint':
         return $localize`:@@sig.block.hint-fingerprint:The SHA-256 fingerprint of a certificate, or an OpenPGP key's fingerprint.`;
       case 'serial':
-        return $localize`:@@sig.block.hint-serial:The issuer's name and the certificate's serial, separated by a vertical bar.`;
+        return $localize`:@@sig.block.hint-serial:The issuer's name and the certificate's serial, separated by a vertical bar, as the signature's key identifiers show them.`;
       case 'keyid':
         return $localize`:@@sig.block.hint-keyid:npm's key ID, or the SHA-256 of a raw public key.`;
       default:

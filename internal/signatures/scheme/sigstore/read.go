@@ -140,7 +140,7 @@ func subjectNames(st *statement) (names []string, cut string) {
 // readCertificates fills the signer from the leaf and the chain.
 func readCertificates(s *signatures.Signer, certs []*x509.Certificate) {
 	leaf := certs[0]
-	s.Subject, s.Issuer = leaf.Subject.String(), leaf.Issuer.String()
+	s.Subject, s.Issuer = signatures.NameText(leaf.Subject), signatures.NameText(leaf.Issuer)
 	s.Serial = leaf.SerialNumber.String()
 	s.CertificateNotBefore, s.CertificateNotAfter = leaf.NotBefore.UTC(), leaf.NotAfter.UTC()
 	s.AlternativeNames = alternativeNames(leaf)
@@ -148,7 +148,7 @@ func readCertificates(s *signatures.Signer, certs []*x509.Certificate) {
 		s.Identity = s.AlternativeNames[0]
 	}
 	for _, c := range certs {
-		s.Chain = append(s.Chain, c.Subject.String())
+		s.Chain = append(s.Chain, signatures.NameText(c.Subject))
 	}
 	ext, err := certificate.ParseExtensions(leaf.Extensions)
 	if err != nil {
@@ -205,7 +205,7 @@ func signerCI(e certificate.Extensions) *signatures.SignerCI {
 }
 
 // certificateKeyIDs are the key IDs of a chain (R-SIG-005): the lower-case hex SHA-256 of every certificate's DER, and the leaf's
-// "<issuer DN>|<serial decimal>".
+// "<issuer DN>|<serial decimal>", as pki.CertificateKeyIDs spells it.
 func certificateKeyIDs(certs []*x509.Certificate) []string {
 	var out []string
 	for _, c := range certs {

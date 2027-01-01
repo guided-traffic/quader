@@ -122,6 +122,6 @@ func oneTimestamp(tok, signatureValue []byte, l scheme.Limits, rd *pki.Reading) 
 	}
 	at := info.GenTime.UTC()
 	chain := pki.Order(leaf, sd.certs, l.MaxChain)
-	rd.Signer.Timestamps = append(rd.Signer.Timestamps, signatures.TimestampInfo{Time: at, Authority: leaf.Subject.String()})
+	rd.Signer.Timestamps = append(rd.Signer.Timestamps, signatures.TimestampInfo{Time: at, Authority: signatures.NameText(leaf.Subject)})
 	return &scheme.Timestamp{Token: tok, Time: at, Chain: pki.DERs(chain)}, nil
 }

@@ -13,7 +13,7 @@ A signed version carries a badge beside its number and page head, a file in its 
 
 | Badge | Means |
 |---|---|
-| **Verified · public** | The signature matches, and an anchor Quader ships knows the signer: public Sigstore, npm, nuget.org, Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, CentOS Stream, openSUSE, SUSE |
+| **Verified · public** | The signature matches; an anchor Quader ships knows the signer: public Sigstore, npm, nuget.org, Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, CentOS Stream, openSUSE, SUSE |
 | **Verified · internal** | The same with your installation's or project's anchor |
 | **Signed** | No anchor knows the signer or its key (**signer not trusted**), an administrator blocked it (**signer blocked**), or the signature **expired** |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
@@ -23,7 +23,7 @@ Otherwise: **Not checked yet**, **Could not be checked** (retried daily), **Sche
 **Verifier's note**), **Not verified: too large** (signature or artifact) or **Signature could not be read**. A registry's signature
 (**Registry signature verified**) or a receipt alone reads **No signature of the publisher**.
 
-After a change of a remote's **Upstream keys**, unmatched signatures are checked again; matched ones stay.
+After a remote's **Upstream keys** change, unmatched signatures are checked again; matched ones stay.
 
 The tab **Signatures** names the origin, to your company the uploader, and each signature's signer, time, certificate, anchor and CI job
 (**Published from**). A virtual repository lists each readable member.
@@ -78,7 +78,7 @@ or an hour, renewed with the malware verdict.
 **Set up client › Verify** shows the offline command:
 
 ```shell
-# example: an image of the repository web/docker-local
+# example: an image of web/docker-local
 Q=https://quader.example.com
 T=https://github.com/guided-traffic/quader/blob/main/docs/spec
 curl -fsSo root.json $Q/api/v1/signing/trusted-root.json
@@ -122,12 +122,12 @@ cosign 3 with your CA's certificate writes a format neither `cosign verify` nor 
 `--new-bundle-format=false` or Notation.
 
 **Project owners may add trust anchors for their project** (off by default): under
-**Settings › Trust anchors**, at most 32. **Block signer** (fingerprint, issuer and serial, key ID or identity; with reason) makes its signatures
+**Settings › Trust anchors**, at most 32. **Block signer** (fingerprint, key ID or issuer and serial as under **Key identifiers**, or identity; with reason) makes its signatures
 **Signed · signer blocked**. **Withdraw these releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off first counts the refusals.
 
 ## Signing identity
 
-One key with your CA's code-signing certificate signs local npm versions and the receipts.
+One key with your CA's code-signing certificate signs local npm versions and receipts.
 Set it in the Helm values (`signing.identity.existingSecret`, or `certManager`), or here:
 
 1. **Create signing key** with a common name and the installation's address; the key never leaves Quader.

@@ -10,6 +10,7 @@ import (
 	"github.com/sigstore/sigstore-go/pkg/root"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/signatures"
 )
 
 // AgreesWithPublicRoot refuses, at save, a Sigstore anchor's own trust root that names a timestamp authority of the public trusted_root.json
@@ -36,7 +37,7 @@ func AgreesWithPublicRoot(kind string, m Material, public []byte) error {
 		knows := func(a *root.SigstoreTimestampingAuthority) bool { return knowsAuthority(a, p.Leaf) }
 		verifies := func(a *root.SigstoreTimestampingAuthority) bool { return verifiesLike(a, p) }
 		if all := authoritiesOf(own); slices.ContainsFunc(all, knows) && !slices.ContainsFunc(all, verifies) {
-			return refuse(ptr, errs.ReasonTrustedRoot, "the trusted root names the public timestamp authority "+p.Leaf.Subject.String()+
+			return refuse(ptr, errs.ReasonTrustedRoot, "the trusted root names the public timestamp authority "+signatures.NameText(p.Leaf.Subject)+
 				" with another certificate chain or validity than Sigstore's public root, so the authority's timestamps would not verify")
 		}
 	}

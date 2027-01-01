@@ -353,7 +353,9 @@ integrity check and the trust step confirm it; the screens say which (R-SIG-035)
 | `openvsx-ed25519` | the 64 bytes of the `.sigzip`'s `.signature.sig`; once a key verifies it, the key's SHA-256, its algorithm Ed25519 and its ID of Open VSX (the last segment of `api/-/public-key/<id>`), else the key's SHA-256; no `signed_digest`, as pure Ed25519 hashes the whole `.vsix` with the key ([formats/vsx.md](formats/vsx.md) Q-VSX-66) |
 
 - `key_ids` holds every identifier a trust anchor or a block can match: the SHA-256 fingerprint of each certificate of the chain, the issuer
-  and serial of the leaf (`<issuer DN>|<serial>`), an OpenPGP fingerprint and key ID, an npm `keyid`, the SHA-256 of a raw public key.
+  and serial of the leaf (`<issuer DN>|<serial>`, the name as Go's library writes it), an OpenPGP fingerprint and key ID, an npm `keyid`, the SHA-256 of a raw public key.
+- A certificate's name (the subject, the issuer, the chain, a timestamp's authority) is written for a person: domain components and an e-mail
+  address are written as `DC=` and `emailAddress=` ([Q-SIG-77930](#q-sig-77930--a-domain-component-and-an-e-mail-address-of-a-certificates-name-have-their-words)).
 - The read keeps at most the bounds of R-SIG-013; what lies beyond them is cut and the cut is recorded in `signer.cut`.
 - The text is the object's, read before anything is verified. What the row cannot hold is `malformed` (R-SIG-013); bytes that are no UTF-8
   in a key identifier, the issuer of an old certificate, become U+FFFD and refuse nothing: the certificate's SHA-256 names it exactly.
@@ -10318,6 +10320,24 @@ is the signature's own size or that of the content a check reads (`signatures.ma
 verifier's note says which. A signature that does not parse reads **Signature could not be read**. **Applied in the spec:** R-SIG-003,
 R-SIG-009, R-SIG-035. Code: `unsupportedWords`, `entrySentence` and `receiptIntegrityWords` of
 [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts).
+
+### Q-SIG-77930 · A domain component and an e-mail address of a certificate's name have their words
+
+Status: **Decided by the development agent** (package SRF-SIGNERNAME-1) — selected from the options below; it stands until the owner objects.
+
+Context: Go's library has words for nine attributes of a name and writes any other by its number, so a signer named by domain components
+read "CN=jane,0.9.2342.19200300.100.1.25=example,…".
+
+| Option | For | Against |
+|---|---|---|
+| (a) The library's text with `DC=` and `emailAddress=` for the two attributes real certificates use, in every text a person reads (chosen) | The order and the escapes stay the library's, so no name reads as another's | A name and a signature's key identifier spell the same issuer in two ways |
+| (b) The same text in the key identifier `<issuer DN>\|<serial>` too | One spelling | A block compares the identifier exactly: one set for a stored signature would match no longer |
+| (c) The screen rewrites the text | No change of the server | A second reader of names, in the browser; the API, the receipts and the events keep the numbers |
+
+**Choice:** (a). A value with a character that does not print keeps the number, as does every other attribute. An anchor compares the
+certificate's own attributes, a block the key identifiers, never this text; the dialog **Block signer** says that an issuer and serial is
+taken from them. A signature keeps the text of its last check. **Applied in the spec:** R-SIG-005. Code: `NameText` of
+[name.go](../../internal/signatures/name.go).
 
 ### Q-SIG-66270 · A remote of every format whose signatures are fetched on their own says what the fetch switched off refuses
 

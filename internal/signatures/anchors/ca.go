@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/signatures"
 )
 
 // minRSABits and maxRSABits are the bounds of an anchor's RSA key: those of the key of a signature it is asked about (R-SIG-013).
@@ -47,7 +48,7 @@ func checkCA(m *CAMaterial, c checking) (*Parsed, error) {
 			return nil, err
 		}
 		out.Describes = append(out.Describes, Fingerprint{
-			Kind: "sha256", Value: sha256Hex(cert.Raw), Subject: cert.Subject.String(),
+			Kind: "sha256", Value: sha256Hex(cert.Raw), Subject: signatures.NameText(cert.Subject),
 			NotAfter: cert.NotAfter.UTC(),
 		})
 	}

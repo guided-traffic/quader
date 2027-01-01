@@ -107526,8 +107526,8 @@
         <note category="location">src/app/shared/signatures/block-dialog.ts:254</note>
       </notes>
       <segment>
-        <source>The issuer&apos;s name and the certificate&apos;s serial, separated by a vertical bar.</source>
-        <target>Der Name des Ausstellers und die Seriennummer des Zertifikats, getrennt durch einen senkrechten Strich.</target>
+        <source>The issuer&apos;s name and the certificate&apos;s serial, separated by a vertical bar, as the signature&apos;s key identifiers show them.</source>
+        <target>Der Name des Ausstellers und die Seriennummer des Zertifikats, getrennt durch einen senkrechten Strich, wie die Schlüsselkennungen der Signatur sie zeigen.</target>
       </segment>
     </unit>
     <unit id="sig.block.hint-keyid">

@@ -24440,10 +24440,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-333 questions on [spec/signatures.md](spec/signatures.md).
+334 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 333 questions</summary>
+<summary>Q-SIG: 334 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24775,6 +24775,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-68460](spec/signatures.md#q-sig-68460--every-rsa-key-entered-to-verify-with-has-2048-to-8192-bits) | Every RSA key entered to verify with has 2048 to 8192 bits | Decided by the development agent on 2027-01-01 | (a) 2048 to 8192 bits for every entered key, judged where it is saved; a larger key answers with the field's own reason, `public_key`, `certificate` or `trusted_root` | — |
 | [Q-SIG-68640](spec/signatures.md#q-sig-68640--a-signature-the-tables-cannot-hold-is-left-out-and-its-artifact-is-stored) | A signature the tables cannot hold is left out, and its artifact is stored | Decided by the development agent on 2027-01-01 in building package SRF-TEXT-3 | (a). | — |
 | [Q-SIG-77920](spec/signatures.md#q-sig-77920--a-signature-past-a-bound-or-of-an-unread-version-says-so) | A signature past a bound, or of an unread version, says so | Decided by the development agent | (a), under Q-SIG-542's rule: the artifact takes a reason's words only where every deciding signature has it. | — |
+| [Q-SIG-77930](spec/signatures.md#q-sig-77930--a-domain-component-and-an-e-mail-address-of-a-certificates-name-have-their-words) | A domain component and an e-mail address of a certificate's name have their words | Decided by the development agent | (a) The library's text with `DC=` and `emailAddress=` for the two attributes real certificates use, in every text a person reads | — |
 | [Q-SIG-80720](spec/signatures.md#q-sig-80720--a-change-of-a-remotes-upstream-keys-has-its-signatures-checked-again) | A change of a remote's upstream keys has its signatures checked again | Decided by the development agent on 2027-01-01 (package SRF-UPSTREAMKEYSRECHECK-1) | (a) The save makes due the signatures the remote attaches that the keys may decide otherwise, and a verdict is written only under the keys it was checked with | — |
 | [Q-SIG-80730](spec/signatures.md#q-sig-80730--keys-a-remote-stores-with-other-content-have-its-signatures-checked-again) | Keys a remote stores with other content have its signatures checked again | Decided by the development agent on 2027-01-01 (package SRF-STOREDKEYSRECHECK-1) | (a), with the states of [Q-SIG-80720](spec/signatures.md#q-sig-80720--a-change-of-a-remotes-upstream-keys-has-its-signatures-checked-again). | — |
 | [Q-SIG-80740](spec/signatures.md#q-sig-80740--a-line-of-the-replay-names-the-anchor-with-its-scope-or-project-and-prints-the-journaled-state-without-a-certificate-or-a-key) | A line of the replay names the anchor with its scope or project and prints the journaled state without a certificate or a key | Decided by the development agent on 2026-12-29 | — | — |

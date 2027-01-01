@@ -155,7 +155,7 @@ func checkStatement(o *object, in scheme.Input) error {
 func checkChain(o *object) error {
 	for i := 0; i+1 < len(o.certs); i++ {
 		if err := o.certs[i].CheckSignatureFrom(o.certs[i+1]); err != nil {
-			return invalid(signatures.ReasonChainBroken, "the certificate %q is not signed by %q", o.certs[i].Subject.String(), o.certs[i+1].Subject.String())
+			return invalid(signatures.ReasonChainBroken, "the certificate %q is not signed by %q", signatures.NameText(o.certs[i].Subject), signatures.NameText(o.certs[i+1].Subject))
 		}
 	}
 	return nil

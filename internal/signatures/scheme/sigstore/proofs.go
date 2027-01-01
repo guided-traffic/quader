@@ -242,7 +242,7 @@ func (st *stamp) matches(sig []byte) bool {
 func (st *stamp) authority() string {
 	for _, c := range st.certs {
 		if bytes.Equal(c.RawIssuer, st.issuer) && st.serial != nil && c.SerialNumber.Cmp(st.serial) == 0 {
-			return c.Subject.String()
+			return signatures.NameText(c.Subject)
 		}
 	}
 	var rdn pkix.RDNSequence
@@ -251,7 +251,7 @@ func (st *stamp) authority() string {
 	}
 	var n pkix.Name
 	n.FillFromRDNSequence(&rdn)
-	return "a certificate of " + n.String()
+	return "a certificate of " + signatures.NameText(n)
 }
 
 // chain is the authority's chain as the token carries it, DER.
