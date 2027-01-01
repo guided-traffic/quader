@@ -140,6 +140,11 @@ storage:
       secret_access_key_file: "$secrets/s3-secret"
   spool:
     dir: "$state/spool"
+backup:
+  signing:
+    # The profile trusts one backup signing key, the public half in backup-signing.pub (R-BAK-033), so that the backups the render seed
+    # writes read as signed (web/e2e/renders/backups.ts). Its private half was not kept: the profile signs no backup.
+    trusted_keys: ["$(cat "$root/deploy/ui-dev/backup-signing.pub")"]
 secrets:
   encryption_key_files: ["$secrets/keys/dev.key"]
   active_key_id: dev

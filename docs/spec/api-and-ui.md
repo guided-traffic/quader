@@ -4670,8 +4670,12 @@ Summary:
     "asOf": "2026-10-27T02:47:31.009Z",
     "runId": "01933a1b-8c22-7e41-b0f3-2a6d9e4c7b10",
     "items": [
-      {"backupId": "20261027T020000Z-1c9e", "snapshotAt": "2026-10-27T02:00:08.913Z", "quaderVersion": "0.4.0", "schemaStep": 42, "databaseBytes": 183500800, "blobCount": 51234, "blobBytes": 412316860416, "damaged": false}
-    ]
+      {"backupId": "20261027T020000Z-1c9e", "snapshotAt": "2026-10-27T02:00:08.913Z", "quaderVersion": "0.4.0", "schemaStep": 42, "databaseBytes": 183500800, "blobCount": 51234, "blobBytes": 412316860416, "damaged": false, "signature": "verified", "signatureKeyId": "bk-3f9a1c07de52b864"}
+    ],
+    "refused": [
+      {"backupId": "20990102T000000Z-9e07", "signature": "unknown_key", "signatureKeyId": "bk-00112233aabbccdd"}
+    ],
+    "refusedTotal": 1
   },
   "restoredFrom": null,
   "manualRun": {"namespace": "quader", "cronJob": "quader-backup"},
@@ -4702,8 +4706,12 @@ Summary:
 - `storedBackups` and `retention` come from the newest create or delete run that listed the
   target: the complete backups it found after its own deletions, and the `keep_last` and
   `keep_within` it applied (Q-API-11; the run result's `retained` and `retention`, cross-page to
-  R-BAK-016). A backup no trusted key signed is not among them; the run's `result.refused` and its warning name it, and
-  `result.signatureKeyId` the key a create signed with (backup-and-restore.md R-BAK-033, R-BAK-034). `asOf` and `runId` name that run, so
+  R-BAK-016). Each names its signature (`verified`; where the run had no trusted key `not_checked`, `unsigned` or, for a malformed one,
+  `invalid`) and its key. A backup recorded as `verified` is judged with the keys the replica trusts now: `unknown_key` when its key is
+  not among them, `not_checked` when there are none. A backup no trusted key signed is not among them but in `refused`, with what was
+  found (`unsigned`, `unknown_key`, `invalid`): the newest ten, `refusedTotal` counts all. `signatureKeyId` is `null`
+  where the signature names no key; a run's `result.signatureKeyId` is the key a create signed
+  with (backup-and-restore.md R-BAK-033, R-BAK-034). `asOf` and `runId` name that run, so
   the view says how old it is. Backups written or
   removed outside Quader appear only after the next run; `quader backup list` reads the target
   itself (R-BAK-018). `null` until such a run exists. The run is the one with the newest finish
@@ -8546,9 +8554,10 @@ configured through the chart and the configuration file, and restored by a Helm 
   one line, the rows stacked where they do not fit (R-UI-174); in tables of their own a pod's name broke into four lines and both
   lists scrolled sideways once the render seed held runs (2026-11-29).
 - **Stored backups.** The complete backups that the newest listing run found in the target, with
-  backup ID, snapshot time, Quader version, schema step, database and blob sizes and a "damaged"
-  mark, headed "as recorded by run <id> at <time>" and the note that `quader backup list` reads the
-  target itself (Q-API-11). Next to it, read-only: the target, `keep_last` and `keep_within` as
+  backup ID, snapshot time, what is known of the signature, Quader version, schema step, database and blob sizes and a "damaged"
+  mark beside the ID, and under them the backups Quader refuses, each with its reason
+  ([Q-UI-142330](#q-ui-142330--a-stored-backup-reads-signed-only-when-a-trusted-key-signed-it)), headed "as recorded by run <id> at
+  <time>" and the note that `quader backup list` reads the target itself (Q-API-11). Next to it, read-only: the target, `keep_last` and `keep_within` as
   that run applied them, and the expected interval.
 - **Start a backup now.** No button starts one. A panel shows the command with a copy button,
   filled from `manualRun`:
@@ -8558,7 +8567,7 @@ configured through the chart and the configuration file, and restored by a Helm 
   ([Job](https://kubernetes.io/docs/concepts/workloads/controllers/job/)), so the browser shortens
   the CronJob part when a long release name would exceed it. Without `manualRun`, the namespace
   and CronJob name appear as placeholders. The panel says that the run appears in the list once its
-  pod has started, that it records `trigger: schedule` and is told apart by its pod name
+  pod has started, that its trigger is **Scheduled** and that it is told apart by its pod name
   (R-BAK-012), and that one backup runs at a time (R-BAK-010).
 - **Restore.** When `restoredFrom` is set, a notice names the backup ID and snapshot time this
   installation was restored from. Restoring is a Helm operation on an empty installation
@@ -8573,6 +8582,8 @@ Acceptance criteria:
   interrupted, not failed, and the status shows no failure.
 - After two runs with `keep_last: 1`, "Stored backups" lists one backup, recorded by the second
   run.
+- No backup reads "Signed" alone that no trusted key signed, and a refused one stands under the table with its reason
+  (`backups-page.spec.ts`).
 - The network log of a visit to the screen, including a click on the copy button, contains no
   request with a method other than GET or HEAD.
 - With `manualRun.cronJob` set to a 52-character name, the copied command, run with `kubectl`,
@@ -47308,6 +47319,40 @@ Context: a remote member of a virtual Debian repository contributes to the suite
 | Virtual repository | those of its effective members |
 
 **Applied in the spec:** R-UI-081, R-UI-023, [formats/debian.md](formats/debian.md) R-DEB-030, [formats/rpm.md](formats/rpm.md) R-RPM-026.
+
+### Q-UI-142330 · A stored backup reads "Signed" only when a trusted key signed it
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-BAKUI-1) — it stands until the owner objects. Built:
+[backups-page.html](../../web/src/app/features/system/backups/backups-page.html),
+[backups-model.ts](../../web/src/app/features/system/backups/backups-model.ts). Tests: `backups-page.spec.ts`,
+`TestR_BAK_034_AKeptBackupIsRecordedWithWhatIsKnownOfItsSignature`, `TestR_API_050_BackupSummary`; rendered
+`admin-system-backups-signatures`.
+
+Context: the newest listing run judged the signature of every backup of the target (backup-and-restore.md R-BAK-034). With a trusted key it
+keeps those the key signed and refuses the others; without one it keeps every backup and can only say what lies beside it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A column with a word for each state, the refused ones in a warning under the table, a key's ID behind a button (chosen) | Every backup of the target is accounted for; the word says what was checked | One more column |
+| (b) A mark only where something is not in order | No column for an installation whose backups are all signed | A missing mark reads as "checked", also where no key is trusted |
+| (c) The refused ones as rows of the table | One list | The table is what the retention counts; of a refused backup nothing but its ID may be read |
+
+**Choice:** (a).
+
+| State | Word | Look |
+|---|---|---|
+| `verified` | Signed | green, the only one |
+| `unknown_key`: the run's trusted key, trusted no more | Key not trusted | a warning |
+| `not_checked` | Signed, not checked | neutral |
+| `unsigned` | Not signed | neutral |
+| `invalid`: a malformed signature where no key is trusted | Signature not valid | a warning |
+| none recorded | – | |
+
+The reasons of a refused backup: not signed, signed with an unknown key, its signature is not valid. The list holds the newest ten and, where
+there are more, their number and the command that names all, `quader backup list`. The words are of the run's time, which the section's
+heading names. A backup recorded as signed whose key is trusted no more reads "Key not trusted" at once; a key trusted
+since then counts from the next run. The replicas know the trusted keys from `backup.signing.trusted_keys`: the chart gives them and the
+backup's Jobs one configuration file.
 
 ## What this does not cover
 

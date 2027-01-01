@@ -53,6 +53,7 @@ A restore refuses it, and the retention neither counts nor deletes it. Backups m
 | The next backup | It ends **with warnings** and names the backup; unused blobs stay in the target until it is gone |
 | The verification | The finding **Not signed with a trusted key** |
 | `quader backup list` | The state `refused` with the reason |
+| **System status › Backups** | Below **Stored backups**, with the reason |
 
 Find out who wrote it, then remove it with `quader backup delete <id>`, your own older ones once a signed backup is there.
 

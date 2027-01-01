@@ -3,9 +3,11 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -91,7 +93,7 @@ func newBakEnvWith(t *testing.T, val *apitest.Validator, access Access, restored
 		}}
 		o.Backup = BackupServices{
 			Runs: mem, Verifications: ver, ExpectedInterval: 24 * time.Hour, VerifyExpectedInterval: 24 * time.Hour, BackupLoginSeparate: true,
-			Namespace: "quader", CronJob: "quader-backup",
+			TrustedKeyIDs: []string{"bk-00112233aabbccdd"}, Namespace: "quader", CronJob: "quader-backup",
 			RestoredFrom: func(context.Context) (*gen.BackupRestoredFrom, error) { return restored, nil },
 		}
 		if mut != nil {
@@ -114,7 +116,9 @@ func (e bakEnv) json(t *testing.T, path string, into any) *httptest.ResponseReco
 }
 
 const retained = `{"retention":{"keepLast":7,"keepWithinSeconds":0},"retained":[
- {"backupId":"20261027T020000Z-1c9e","snapshotAt":"2026-10-27T02:00:08.913Z","quaderVersion":"0.4.0","schemaStep":42,"databaseBytes":183500800,"blobCount":51234,"blobBytes":412316860416,"damaged":false}]}`
+ {"backupId":"20261027T020000Z-1c9e","snapshotAt":"2026-10-27T02:00:08.913Z","quaderVersion":"0.4.0","schemaStep":42,"databaseBytes":183500800,"blobCount":51234,"blobBytes":412316860416,"damaged":false,"signature":"verified","signatureKeyId":"bk-00112233aabbccdd"},
+ {"backupId":"20261026T020000Z-0b2e","snapshotAt":"2026-10-26T02:00:08.913Z","quaderVersion":"0.4.0","schemaStep":42,"databaseBytes":183500800,"blobCount":51230,"blobBytes":412316860000,"damaged":false,"signature":"unsigned"}],
+ "refused":[{"backupId":"20270101T020000Z-aaaa","signature":"unknown_key","signatureKeyId":"bk-ffeeddcc00112233"},{"backupId":"20270102T020000Z-aaaa","signature":"unsigned"}]}`
 
 func TestR_API_050_BackupRuns(t *testing.T) {
 	val := newValidator(t)
@@ -426,11 +430,22 @@ func TestR_API_050_BackupSummary(t *testing.T) {
 			t.Fatalf("summary = %+v", s)
 		}
 		sb := s.StoredBackups
-		if sb.RunId.String() != listed.ID || !sb.AsOf.Equal(*listed.FinishedAt) || len(sb.Items) != 1 {
-			t.Errorf("storedBackups = %+v", sb)
+		if sb.RunId.String() != listed.ID || !sb.AsOf.Equal(*listed.FinishedAt) || len(sb.Items) != 2 {
+			t.Fatalf("storedBackups = %+v", sb)
 		}
 		if it := sb.Items[0]; it.BackupId != "20261027T020000Z-1c9e" || it.SchemaStep != 42 || it.BlobBytes != 412316860416 || it.Damaged {
 			t.Errorf("item = %+v", it)
+		}
+		// what is known of each backup's signature, and the refused ones apart; no key is null
+		signed, unsigned := sb.Items[0], sb.Items[1]
+		if signed.Signature != "verified" || signed.SignatureKeyId == nil || *signed.SignatureKeyId != "bk-00112233aabbccdd" ||
+			unsigned.Signature != "unsigned" || unsigned.SignatureKeyId != nil {
+			t.Errorf("the signatures of the stored backups: %+v, %+v", signed, unsigned)
+		}
+		if len(sb.Refused) != 2 || sb.RefusedTotal != 2 || sb.Refused[0].BackupId != "20270101T020000Z-aaaa" || sb.Refused[0].Signature != "unknown_key" ||
+			sb.Refused[0].SignatureKeyId == nil || *sb.Refused[0].SignatureKeyId != "bk-ffeeddcc00112233" ||
+			sb.Refused[1].Signature != "unsigned" || sb.Refused[1].SignatureKeyId != nil {
+			t.Errorf("refused = %+v", sb.Refused)
 		}
 		// the create without pruning is the newest run: the target still comes from it
 		if s.Target == nil {
@@ -439,13 +454,45 @@ func TestR_API_050_BackupSummary(t *testing.T) {
 
 		later := bakFinished(4, backup.OpCreate, backup.StateCompletedWithWarning, time.Hour, 30*time.Minute, `{"retention":{"keepLast":5,"keepWithinSeconds":86400},"retained":[]}`, "")
 		s = summary(t, newBakEnv(t, val, nil, nil, older, listed, noPrune, later))
-		if s.StoredBackups == nil || s.StoredBackups.RunId.String() != later.ID || len(s.StoredBackups.Items) != 0 || s.Retention.KeepWithinSeconds != 86400 {
+		if s.StoredBackups == nil || s.StoredBackups.RunId.String() != later.ID || len(s.StoredBackups.Items) != 0 || s.StoredBackups.Refused == nil || s.Retention.KeepWithinSeconds != 86400 {
 			t.Errorf("the newest listing run was not taken: %+v", s.StoredBackups)
 		}
 		failedLater := bakFinished(5, backup.OpCreate, backup.StateFailed, 30*time.Minute, 5*time.Minute, retained, `{"code":"x"}`)
 		s = summary(t, newBakEnv(t, val, nil, nil, older, listed, later, failedLater))
 		if s.StoredBackups == nil || s.StoredBackups.RunId.String() != later.ID {
 			t.Errorf("a failed run recorded the stored backups: %+v", s.StoredBackups)
+		}
+	})
+
+	t.Run("R-API-050 R-BAK-034 a backup recorded as signed is verified only while its key is trusted", func(t *testing.T) {
+		run := bakFinished(1, backup.OpCreate, backup.StateCompleted, time.Hour, time.Minute, retained, "")
+		for _, c := range []struct {
+			name    string
+			trusted []string
+			want    string
+		}{
+			{"its key is trusted", []string{"bk-ffeeddcc00112233", "bk-00112233aabbccdd"}, "verified"},
+			{"its key is trusted no more", []string{"bk-ffeeddcc00112233"}, "unknown_key"},
+			{"no key is trusted any more", nil, "not_checked"},
+		} {
+			s := summary(t, newBakEnvWith(t, val, nil, nil, func(b *BackupServices) { b.TrustedKeyIDs = c.trusted }, run))
+			signed, unsigned := s.StoredBackups.Items[0], s.StoredBackups.Items[1]
+			if signed.Signature != c.want || signed.SignatureKeyId == nil || *signed.SignatureKeyId != "bk-00112233aabbccdd" || unsigned.Signature != "unsigned" {
+				t.Errorf("%s: %q by %v, and %q; want %q", c.name, signed.Signature, signed.SignatureKeyId, unsigned.Signature, c.want)
+			}
+		}
+	})
+
+	t.Run("R-API-050 R-BAK-034 the summary lists the newest refused backups up to its bound and counts all", func(t *testing.T) {
+		entries := make([]string, maxListedRefused+1)
+		for i := range entries {
+			entries[i] = fmt.Sprintf(`{"backupId":"20270101T0200%02dZ-aaaa","signature":"unsigned"}`, len(entries)-i)
+		}
+		result := `{"retention":{"keepLast":7,"keepWithinSeconds":0},"retained":[],"refused":[` + strings.Join(entries, ",") + `]}`
+		s := summary(t, newBakEnv(t, val, nil, nil, bakFinished(1, backup.OpCreate, backup.StateCompletedWithWarning, time.Hour, time.Minute, result, "")))
+		sb := s.StoredBackups
+		if len(sb.Refused) != maxListedRefused || sb.RefusedTotal != len(entries) || sb.Refused[0].BackupId != "20270101T020011Z-aaaa" {
+			t.Errorf("%d refused backups of %d, the first %+v; want %d of %d from the newest on", len(sb.Refused), sb.RefusedTotal, sb.Refused[0], maxListedRefused, len(entries))
 		}
 	})
 

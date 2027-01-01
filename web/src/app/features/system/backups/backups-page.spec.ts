@@ -8,6 +8,7 @@ import {
   FakeBackupsApi,
   RUN_ACTIVE,
   RUN_FAILED,
+  SIGNING_KEY,
   VERIFICATION_FAILED,
   VERIFICATION_FINDINGS,
   sampleFinding,
@@ -295,7 +296,103 @@ describe('The backups screen: stored backups, the manual command and a restore (
     const summary = sampleSummary();
     summary.storedBackups!.items = [{ ...summary.storedBackups!.items[0]!, damaged: true }];
     const { root } = await renderScreen(BackupsPage, { setup: (get) => (fake(get).summaryResult = summary) });
-    expect(text(root.querySelector('section[aria-labelledby="bk-stored"] .badge.bad')!)).toContain('Damaged');
+    // The mark stands beside the backup's ID; a backup without damage has none.
+    expect(text(root.querySelector('section[aria-labelledby="bk-stored"] tbody th .badge.bad')!)).toContain('Damaged');
+  });
+
+  it('R-UI-048 R-BAK-034 says of each stored backup what is known of its signature, and calls none signed that no trusted key signed', async () => {
+    const one = sampleSummary().storedBackups!.items[0]!;
+    const summary = sampleSummary();
+    summary.storedBackups!.items = [
+      one,
+      { ...one, backupId: 'b-2', signature: 'not_checked' },
+      { ...one, backupId: 'b-3', signature: 'unsigned', signatureKeyId: null },
+      { ...one, backupId: 'b-4', signature: 'invalid', signatureKeyId: null },
+      { ...one, backupId: 'b-5', signature: '', signatureKeyId: null },
+      { ...one, backupId: 'b-6', signature: 'unknown_key' },
+    ];
+    const { root } = await renderScreen(BackupsPage, { setup: (get) => (fake(get).summaryResult = summary) });
+    const card = root.querySelector('section[aria-labelledby="bk-stored"]')!;
+    const cells = [...card.querySelectorAll('tbody tr')].map((r) => r.querySelectorAll('td')[1]!);
+    expect(cells.map((c) => text(c.querySelector('.badge') ?? c).replace(/^[a-z_]+ /, ''))).toEqual([
+      'Signed',
+      'Signed, not checked',
+      'Not signed',
+      'Signature not valid',
+      text(cells[4]!),
+      'Key not trusted',
+    ]);
+    expect(text(cells[4]!)).not.toMatch(/sign/i);
+    expect(cells.map((c) => c.querySelector('.badge.ok') !== null)).toEqual([true, false, false, false, false, false]);
+    // A key's ID is a detail (R-UI-283): no text of a cell, a button where the signature names a key.
+    expect(text(card)).not.toContain('bk-');
+    expect(cells.map((c) => c.querySelector('quader-hash-details button')?.getAttribute('aria-label') ?? null)).toEqual([
+      `Key named by the signature of backup ${one.backupId}`,
+      'Key named by the signature of backup b-2',
+      null,
+      null,
+      null,
+      'Key named by the signature of backup b-6',
+    ]);
+    expect(helpSigns(card.querySelector('thead')!)).toEqual([
+      [
+        'About the column Signature',
+        'Signed: a key this installation trusts signed the backup. Key not trusted: it is signed with a key this installation does not trust. Not checked: it is signed, but the run had no trusted key, or none is trusted now. A restore takes only a backup that a trusted key signed, unless another is accepted for that restore.',
+      ],
+    ]);
+    expect(card.querySelector('[data-testid="refused-backups"]')).toBeNull();
+  });
+
+  it('R-UI-048 R-BAK-034 names the backups of the target that were refused, each with its reason', async () => {
+    const summary = sampleSummary();
+    summary.storedBackups!.items = [];
+    summary.storedBackups!.refused = [
+      { backupId: 'f-1', signature: 'unsigned', signatureKeyId: null },
+      { backupId: 'f-2', signature: 'unknown_key', signatureKeyId: 'bk-00112233aabbccdd' },
+      { backupId: 'f-3', signature: 'invalid', signatureKeyId: SIGNING_KEY },
+    ];
+    summary.storedBackups!.refusedTotal = 3;
+    const { root } = await renderScreen(BackupsPage, { setup: (get) => (fake(get).summaryResult = summary) });
+    const refused = root.querySelector('[data-testid="refused-backups"]')!;
+    expect(text(refused)).toContain('Refused backups: no trusted key signed them. A restore refuses them, and the retention neither counts nor deletes them.');
+    expect([...refused.querySelectorAll('li')].map((li) => text(li).replace(/ ?fingerprint$/, ''))).toEqual([
+      'f-1: not signed',
+      'f-2: signed with an unknown key',
+      'f-3: its signature is not valid',
+    ]);
+    expect(text(refused)).not.toContain('bk-');
+    expect(refused.querySelectorAll('quader-hash-details button')).toHaveLength(2);
+    expect(text(refused)).not.toContain('quader backup list');
+  });
+
+  it('R-UI-048 R-BAK-034 says how many backups were refused and where all are named when the list holds only the newest', async () => {
+    const summary = sampleSummary();
+    summary.storedBackups!.refused = Array.from({ length: 10 }, (_, i) => ({ backupId: `f-${i}`, signature: 'unsigned', signatureKeyId: null }));
+    summary.storedBackups!.refusedTotal = 1234;
+    const { root } = await renderScreen(BackupsPage, { setup: (get) => (fake(get).summaryResult = summary) });
+    expect(text(root.querySelector('[data-testid="refused-backups"]')!)).toContain('These are the newest 10 of 1,234; quader backup list names all.');
+  });
+
+  it('R-UI-048 a run\'s detail names its trigger in the words of the verification beside it', async () => {
+    for (const [trigger, word] of [['schedule', 'Scheduled'], ['manual', 'Manual']] as const) {
+      const { root, fixture } = await renderScreen(BackupsPage, { setup: (get) => (fake(get).runList = [sampleRun({ trigger })]) });
+      button(root, 'Details').click();
+      await settle(fixture);
+      expect(text(root.querySelector('section[aria-labelledby="bk-detail"] dl')!)).toContain(`Trigger${word}`);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('R-UI-048 R-UI-283 the run\'s detail says that it signed with a key, whose ID is behind the button', async () => {
+    const { root, fixture } = await renderScreen(BackupsPage, {
+      setup: (get) => (fake(get).runList = [sampleRun({ result: { backupId: 'b-1', signatureKeyId: SIGNING_KEY } })]),
+    });
+    button(root, 'Details').click();
+    await settle(fixture);
+    const facts = root.querySelector('section[aria-labelledby="bk-detail"] dl')!;
+    expect(text(facts)).toContain('Signed with a key');
+    expect(text(facts)).not.toContain(SIGNING_KEY);
+    expect(facts.querySelector('quader-hash-details button')?.getAttribute('aria-label')).toBe('Signing key of this run');
   });
 
   it('R-UI-048 shows the command filled from manualRun with a copy button, and no button that starts a backup', async () => {
@@ -310,8 +407,7 @@ describe('The backups screen: stored backups, the manual command and a restore (
     expect(writeText).toHaveBeenCalledWith(command);
     expect(text(panel)).toContain('One backup runs at a time');
     expect(text(panel)).toContain('pod name');
-    // The trigger is the value a run records, not a word of the sentence: it stays code in every language.
-    expect([...panel.querySelectorAll('li code')].map((c) => text(c))).toContain('schedule');
+    expect(text(panel)).toContain('Its trigger is Scheduled');
     const labels = [...root.querySelectorAll('button, a')].map((b) => text(b));
     expect(labels.filter((l) => /^(start|run|create|delete|verify|restore)\b/i.test(l))).toEqual([]);
   });

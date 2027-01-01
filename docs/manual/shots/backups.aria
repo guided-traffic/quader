@@ -156,41 +156,52 @@
   - table "Complete backups found in the target":
     - caption: Complete backups found in the target
     - rowgroup:
-      - row "Backup ID Snapshot Quader version Schema step Database Blobs Blob size Damaged":
+      - row "Backup ID Snapshot Signature About the column Signature Quader version Schema step Database Blobs Blob size":
         - columnheader "Backup ID"
         - columnheader "Snapshot"
+        - columnheader "Signature About the column Signature":
+          - text: Signature
+          - button "About the column Signature"
         - columnheader "Quader version"
         - columnheader "Schema step"
         - columnheader "Database"
         - columnheader "Blobs"
         - columnheader "Blob size"
-        - columnheader "Damaged"
     - rowgroup:
-      - row "<time>-00b1 Snapshot <time> Quader version 0.61.0 Schema step 165 Database 392.9 MiB Blobs 18240 Blob size 61.0 GiB":
+      - row "<time>-00b1 Snapshot <time> Signature Signed Key named by the signature of backup <time>-00b1 Quader version 0.61.0 Schema step 165 Database 392.9 MiB Blobs 18240 Blob size 61.0 GiB":
         - rowheader "<time>-00b1"
         - cell "Snapshot <time>":
           - text: Snapshot
           - time: <time>
+        - cell "Signature Signed Key named by the signature of backup <time>-00b1":
+          - text: Signature Signed
+          - button "Key named by the signature of backup <time>-00b1"
         - cell "Quader version 0.61.0"
         - cell "Schema step 165"
         - cell "Database 392.9 MiB"
         - cell "Blobs 18240"
         - cell "Blob size 61.0 GiB"
-      - row "<time>-00b2 Snapshot <time> Quader version 0.61.0 Schema step 165 Database 390.1 MiB Blobs 18102 Blob size 60.0 GiB":
+      - row "<time>-00b2 Snapshot <time> Signature Signed Key named by the signature of backup <time>-00b2 Quader version 0.61.0 Schema step 165 Database 390.1 MiB Blobs 18102 Blob size 60.0 GiB":
         - rowheader "<time>-00b2"
         - cell "Snapshot <time>":
           - text: Snapshot
           - time: <time>
+        - cell "Signature Signed Key named by the signature of backup <time>-00b2":
+          - text: Signature Signed
+          - button "Key named by the signature of backup <time>-00b2"
         - cell "Quader version 0.61.0"
         - cell "Schema step 165"
         - cell "Database 390.1 MiB"
         - cell "Blobs 18102"
         - cell "Blob size 60.0 GiB"
-      - row "<time>-7e3a Snapshot <time> Quader version 0.61.0 Schema step 165 Database 382.4 MiB Blobs 17866 Blob size 59.0 GiB":
+      - row "<time>-7e3a Snapshot <time> Signature Signed Key named by the signature of backup <time>-7e3a Quader version 0.61.0 Schema step 165 Database 382.4 MiB Blobs 17866 Blob size 59.0 GiB":
         - rowheader "<time>-7e3a"
         - cell "Snapshot <time>":
           - text: Snapshot
           - time: <time>
+        - cell "Signature Signed Key named by the signature of backup <time>-7e3a":
+          - text: Signature Signed
+          - button "Key named by the signature of backup <time>-7e3a"
         - cell "Quader version 0.61.0"
         - cell "Schema step 165"
         - cell "Database 382.4 MiB"
@@ -213,7 +224,7 @@
   - list:
     - listitem: The run appears in the list of runs once its pod has started.
     - listitem:
-      - text: It records the trigger
-      - code: schedule
-      - text: ", like a scheduled run, and is told apart by its pod name, which is the name of the Job."
+      - text: Its trigger is
+      - strong: Scheduled
+      - text: ", as a scheduled run's. It is told apart by its pod name, which is the name of the Job."
     - listitem: One backup runs at a time. A run started while another is active ends without writing.

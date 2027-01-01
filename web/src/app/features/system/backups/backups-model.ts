@@ -139,6 +139,47 @@ export function manualRunCommand(manualRun: BackupSummary['manualRun'], unixSeco
   return `kubectl -n ${namespace} create job --from=cronjob/${cronJob} ${base}${suffix}`;
 }
 
+/**
+ * What is known of a stored backup's signature (R-UI-048, backup-and-restore.md R-BAK-034), or `null` for a state this screen does not
+ * know. Only `verified` is green and reads "Signed" alone: a signature nobody checked says nothing about who made the backup.
+ */
+export function signatureView(signature: string): StateView | null {
+  switch (signature) {
+    case 'verified':
+      return { tone: 'ok', icon: 'verified', text: $localize`:@@backups.signature.verified:Signed`, hint: null };
+    case 'unknown_key':
+      return { tone: 'warn', icon: 'gpp_maybe', text: $localize`:@@backups.signature.unknown-key:Key not trusted`, hint: null };
+    case 'not_checked':
+      return { tone: '', icon: 'help_outline', text: $localize`:@@backups.signature.not-checked:Signed, not checked`, hint: null };
+    case 'unsigned':
+      return { tone: '', icon: 'key_off', text: $localize`:@@backups.signature.unsigned:Not signed`, hint: null };
+    case 'invalid':
+      return { tone: 'warn', icon: 'gpp_maybe', text: $localize`:@@backups.signature.invalid:Signature not valid`, hint: null };
+    default:
+      return null;
+  }
+}
+
+/** Why Quader refused a backup of the target (R-BAK-034): what it found out about its signature. */
+export function refusedReason(signature: string): string {
+  switch (signature) {
+    case 'unsigned':
+      return $localize`:@@backups.refused.unsigned:not signed`;
+    case 'unknown_key':
+      return $localize`:@@backups.refused.unknown-key:signed with an unknown key`;
+    case 'invalid':
+      return $localize`:@@backups.refused.invalid:its signature is not valid`;
+    default:
+      return signature;
+  }
+}
+
+/** The key a create signed its backup with, by its ID, or `null` where the run signed none (R-BAK-033). */
+export function resultKeyId(run: BackupRun): string | null {
+  const v = run.result?.['signatureKeyId'];
+  return typeof v === 'string' && v !== '' ? v : null;
+}
+
 /** A count in the viewer's language, with grouping: "12,345". */
 export function grouped(n: number): string {
   return new Intl.NumberFormat(($localize as { locale?: string }).locale || 'en-US').format(n);
@@ -177,7 +218,7 @@ export function verificationView(state: string, findingsCount: number): StateVie
   }
 }
 
-/** The translated name of what started a verification (`schedule`: the CronJob or a Job made from it, R-BAK-019). */
+/** The translated name of what started a run or a verification (`schedule`: the CronJob or a Job made from it, R-BAK-012, R-BAK-019). */
 export function triggerText(trigger: string): string {
   switch (trigger) {
     case 'schedule':

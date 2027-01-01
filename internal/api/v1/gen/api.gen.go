@@ -27820,6 +27820,17 @@ type PublicObjects struct {
 	Truncated bool `json:"truncated"`
 }
 
+// RefusedBackup A backup that no trusted key signed (R-BAK-034). A restore refuses it, and the retention neither counts nor deletes it.
+type RefusedBackup struct {
+	BackupId string `json:"backupId"`
+
+	// Signature `unsigned`, `unknown_key` (signed with a key that is not trusted) or `invalid` (the signature does not hold).
+	Signature string `json:"signature"`
+
+	// SignatureKeyId The key the signature names; `null` where it names none.
+	SignatureKeyId *string `json:"signatureKeyId"`
+}
+
 // RegistryPreset One registry of the installation (R-REPO-076, Q-REPO-417): its format, the label of its button, its address and the further
 // hosts a repository of it needs, the registry's token service among them. No credential: each project enters its own.
 type RegistryPreset struct {
@@ -32559,21 +32570,33 @@ type StorageTrashSettings struct {
 
 // StoredBackup defines model for StoredBackup.
 type StoredBackup struct {
-	BackupId      string    `json:"backupId"`
-	BlobBytes     int64     `json:"blobBytes"`
-	BlobCount     int64     `json:"blobCount"`
-	Damaged       bool      `json:"damaged"`
-	DatabaseBytes int64     `json:"databaseBytes"`
-	QuaderVersion string    `json:"quaderVersion"`
-	SchemaStep    int       `json:"schemaStep"`
-	SnapshotAt    time.Time `json:"snapshotAt"`
+	BackupId      string `json:"backupId"`
+	BlobBytes     int64  `json:"blobBytes"`
+	BlobCount     int64  `json:"blobCount"`
+	Damaged       bool   `json:"damaged"`
+	DatabaseBytes int64  `json:"databaseBytes"`
+	QuaderVersion string `json:"quaderVersion"`
+	SchemaStep    int    `json:"schemaStep"`
+
+	// Signature What is known of the backup's signature (R-BAK-034): `verified` (the run found it signed by a key that is still trusted), `unknown_key` (the key that signed it is not trusted any more), `not_checked` (signed, and the run had no trusted key or none is trusted now), `unsigned` or `invalid` (its signature is malformed).
+	Signature string `json:"signature"`
+
+	// SignatureKeyId The key the signature names; `null` where it names none.
+	SignatureKeyId *string   `json:"signatureKeyId"`
+	SnapshotAt     time.Time `json:"snapshotAt"`
 }
 
-// StoredBackups The complete backups the newest create or delete run found after its own deletions (Q-API-11).
+// StoredBackups The complete backups the newest create or delete run found after its own deletions (Q-API-11), and beside them those it refused by their signature.
 type StoredBackups struct {
-	AsOf  time.Time          `json:"asOf"`
-	Items []StoredBackup     `json:"items"`
-	RunId openapi_types.UUID `json:"runId"`
+	AsOf  time.Time      `json:"asOf"`
+	Items []StoredBackup `json:"items"`
+
+	// Refused The newest of the refused backups; `quader backup list` names all.
+	Refused []RefusedBackup `json:"refused"`
+
+	// RefusedTotal How many backups the run refused.
+	RefusedTotal int                `json:"refusedTotal"`
+	RunId        openapi_types.UUID `json:"runId"`
 }
 
 // SupportBundle defines model for SupportBundle.

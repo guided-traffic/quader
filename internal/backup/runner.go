@@ -410,6 +410,10 @@ type Retained struct {
 	// R-STOR-100).
 	PoolKeyIDs   []string `json:"poolKeyIds"`
 	SealedKeyIDs []string `json:"sealedKeyIds"`
+	// Signature is what the run found out about the backup's signature: verified, or, in a run without a trusted key, not_checked, unsigned
+	// or invalid (a malformed signature object). A backup refused by it is among Refused and never here (R-BAK-034).
+	Signature      format.SignatureState `json:"signature"`
+	SignatureKeyID string                `json:"signatureKeyId,omitempty"`
 }
 
 // Runners is the set of implementations cmd/quader calls. A work package fills one field; until it does, the constructor

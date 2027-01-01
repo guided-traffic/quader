@@ -43,6 +43,11 @@ func TestR_BAK_034_AForgedBackupNeitherCountsNorEvictsAGenuineOne(t *testing.T) 
 	if len(e.poolKeys()) != 3 || res.PoolSweptAt != nil {
 		t.Errorf("the pool was swept beside backups nobody could read: %v", e.poolKeys())
 	}
+	for _, r := range res.Retained {
+		if r.Signature != format.SignatureVerified || r.SignatureKeyID != key.Public().ID() {
+			t.Errorf("backup %s is recorded as %q by %q, want verified by the trusted key %s", r.BackupID, r.Signature, r.SignatureKeyID, key.Public().ID())
+		}
+	}
 	var states []string
 	for _, r := range res.Refused {
 		states = append(states, r.BackupID+" "+string(r.Signature))
@@ -53,6 +58,32 @@ func TestR_BAK_034_AForgedBackupNeitherCountsNorEvictsAGenuineOne(t *testing.T) 
 	}
 	if res.Outcome != string(backup.StateCompletedWithWarning) || len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], theirs.Public().ID()) {
 		t.Errorf("outcome %s, warnings %v", res.Outcome, res.Warnings)
+	}
+}
+
+// Without a trusted key every backup is kept, and the record of a kept one never says verified: signed by whomever, it was not checked.
+func TestR_BAK_034_AKeptBackupIsRecordedWithWhatIsKnownOfItsSignature(t *testing.T) {
+	e := newEnv(t, Policy{KeepLast: 7})
+	key, _ := fixture.SigningKey(t)
+	e.put(t, fixture.Spec{ID: fixture.ID(1)})
+	e.put(t, fixture.Spec{ID: fixture.ID(2), SigningKey: key})
+	e.put(t, fixture.Spec{ID: fixture.ID(3), SigningKey: key})
+	e.mem.Set(e.l.ManifestSignature(fixture.ID(3)), []byte("no signature"))
+
+	res := &backup.Result{BackupID: string(fixture.ID(3))}
+	if err := e.stage.prune(context.Background(), &fakeFence{}, res, false); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range res.Retained {
+		got = append(got, fmt.Sprintf("%s %s %q", r.BackupID, r.Signature, r.SignatureKeyID))
+	}
+	want := []string{
+		fmt.Sprintf("%s invalid %q", fixture.ID(3), ""), fmt.Sprintf("%s not_checked %q", fixture.ID(2), key.Public().ID()),
+		fmt.Sprintf("%s unsigned %q", fixture.ID(1), ""),
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) || len(res.Refused) != 0 {
+		t.Errorf("retained = %v, want %v; refused %v", got, want, res.Refused)
 	}
 }
 

@@ -22252,8 +22252,8 @@
         <note category="location">src/app/features/search/search-files.ts:339</note>
         <note category="location">src/app/features/settings/storage/damaged-blobs.ts:126</note>
         <note category="location">src/app/features/settings/storage/findings-list.ts:194</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:139</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:200</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:142</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:207</note>
         <note category="location">src/app/features/system/job-table.ts:153</note>
         <note category="location">src/app/features/system/tasks-card.ts:134</note>
         <note category="location">src/app/views/files/folder-view.ts:247</note>
@@ -78347,7 +78347,7 @@
     <unit id="backups.state.failed">
       <notes>
         <note category="location">src/app/features/system/backups/backups-model.ts:48</note>
-        <note category="location">src/app/features/system/backups/backups-model.ts:167</note>
+        <note category="location">src/app/features/system/backups/backups-model.ts:208</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -78356,7 +78356,7 @@
     <unit id="backups.state.interrupted">
       <notes>
         <note category="location">src/app/features/system/backups/backups-model.ts:53</note>
-        <note category="location">src/app/features/system/backups/backups-model.ts:172</note>
+        <note category="location">src/app/features/system/backups/backups-model.ts:213</note>
       </notes>
       <segment>
         <source>Interrupted</source>
@@ -78434,9 +78434,73 @@
         <source>pruning</source>
       </segment>
     </unit>
-    <unit id="backups.verify.one-finding">
+    <unit id="backups.signature.verified">
       <notes>
         <note category="location">src/app/features/system/backups/backups-model.ts:149</note>
+      </notes>
+      <segment>
+        <source>Signed</source>
+      </segment>
+    </unit>
+    <unit id="backups.signature.unknown-key">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-model.ts:151</note>
+      </notes>
+      <segment>
+        <source>Key not trusted</source>
+      </segment>
+    </unit>
+    <unit id="backups.signature.not-checked">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-model.ts:153</note>
+      </notes>
+      <segment>
+        <source>Signed, not checked</source>
+      </segment>
+    </unit>
+    <unit id="backups.signature.unsigned">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-model.ts:155</note>
+      </notes>
+      <segment>
+        <source>Not signed</source>
+      </segment>
+    </unit>
+    <unit id="backups.signature.invalid">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-model.ts:157</note>
+      </notes>
+      <segment>
+        <source>Signature not valid</source>
+      </segment>
+    </unit>
+    <unit id="backups.refused.unsigned">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-model.ts:167</note>
+      </notes>
+      <segment>
+        <source>not signed</source>
+      </segment>
+    </unit>
+    <unit id="backups.refused.unknown-key">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-model.ts:169</note>
+      </notes>
+      <segment>
+        <source>signed with an unknown key</source>
+      </segment>
+    </unit>
+    <unit id="backups.refused.invalid">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-model.ts:171</note>
+      </notes>
+      <segment>
+        <source>its signature is not valid</source>
+      </segment>
+    </unit>
+    <unit id="backups.verify.one-finding">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-model.ts:190</note>
       </notes>
       <segment>
         <source>1 finding</source>
@@ -78444,7 +78508,7 @@
     </unit>
     <unit id="backups.verify.findings">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-model.ts:151</note>
+        <note category="location">src/app/features/system/backups/backups-model.ts:192</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> findings</source>
@@ -78452,7 +78516,7 @@
     </unit>
     <unit id="backups.verify.clean">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-model.ts:164</note>
+        <note category="location">src/app/features/system/backups/backups-model.ts:205</note>
       </notes>
       <segment>
         <source>No findings</source>
@@ -78460,7 +78524,7 @@
     </unit>
     <unit id="backups.verify.interrupted-hint">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-model.ts:173</note>
+        <note category="location">src/app/features/system/backups/backups-model.ts:214</note>
       </notes>
       <segment>
         <source>Interrupted by a drain or eviction; it says nothing about the target.</source>
@@ -78468,7 +78532,7 @@
     </unit>
     <unit id="backups.trigger.schedule">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-model.ts:184</note>
+        <note category="location">src/app/features/system/backups/backups-model.ts:225</note>
       </notes>
       <segment>
         <source>Scheduled</source>
@@ -78476,7 +78540,7 @@
     </unit>
     <unit id="backups.trigger.manual">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-model.ts:186</note>
+        <note category="location">src/app/features/system/backups/backups-model.ts:227</note>
       </notes>
       <segment>
         <source>Manual</source>
@@ -78484,7 +78548,7 @@
     </unit>
     <unit id="backups.finding.missing">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-model.ts:196</note>
+        <note category="location">src/app/features/system/backups/backups-model.ts:237</note>
       </notes>
       <segment>
         <source>Missing</source>
@@ -78492,7 +78556,7 @@
     </unit>
     <unit id="backups.finding.size-mismatch">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-model.ts:198</note>
+        <note category="location">src/app/features/system/backups/backups-model.ts:239</note>
       </notes>
       <segment>
         <source>Wrong size</source>
@@ -78500,7 +78564,7 @@
     </unit>
     <unit id="backups.finding.digest-mismatch">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-model.ts:200</note>
+        <note category="location">src/app/features/system/backups/backups-model.ts:241</note>
       </notes>
       <segment>
         <source>Wrong content</source>
@@ -78508,7 +78572,7 @@
     </unit>
     <unit id="backups.finding.file-checksum-mismatch">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-model.ts:202</note>
+        <note category="location">src/app/features/system/backups/backups-model.ts:243</note>
       </notes>
       <segment>
         <source>Wrong checksum</source>
@@ -78516,7 +78580,7 @@
     </unit>
     <unit id="backups.finding.not-authenticated">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-model.ts:204</note>
+        <note category="location">src/app/features/system/backups/backups-model.ts:245</note>
       </notes>
       <segment>
         <source>Not signed with a trusted key</source>
@@ -78592,7 +78656,7 @@
       <notes>
         <note category="location">src/app/features/system/backups/backups-page.html:42,43</note>
         <note category="location">src/app/features/system/backups/backups-page.html:134,135</note>
-        <note category="location">src/app/features/system/backups/backups-page.html:574,575</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:626,627</note>
       </notes>
       <segment>
         <source>Expected interval</source>
@@ -78617,7 +78681,7 @@
     <unit id="backups.verify.heading">
       <notes>
         <note category="location">src/app/features/system/backups/backups-page.html:68,69</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:178</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:185</note>
       </notes>
       <segment>
         <source>Verification</source>
@@ -78685,8 +78749,8 @@
         <note category="location">src/app/features/system/backups/backups-page.html:132</note>
         <note category="location">src/app/features/system/backups/backups-page.html:172</note>
         <note category="location">src/app/features/system/backups/backups-page.html:312</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:131</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:187</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:134</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:194</note>
       </notes>
       <segment>
         <source>Pod</source>
@@ -78704,8 +78768,8 @@
       <notes>
         <note category="location">src/app/features/system/backups/backups-page.html:143,144</note>
         <note category="location">src/app/features/system/backups/backups-page.html:305,306</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:132</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:190</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:135</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:197</note>
       </notes>
       <segment>
         <source>State</source>
@@ -78715,7 +78779,7 @@
       <notes>
         <note category="location">src/app/features/system/backups/backups-page.html:145,146</note>
         <note category="location">src/app/features/system/backups/backups-page.html:307,308</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:130</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:133</note>
       </notes>
       <segment>
         <source>Operation</source>
@@ -78780,7 +78844,7 @@
     <unit id="backups.filter.operation">
       <notes>
         <note category="location">src/app/features/system/backups/backups-page.html:198,200</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:255</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:262</note>
       </notes>
       <segment>
         <source>Operation</source>
@@ -78789,7 +78853,7 @@
     <unit id="backups.filter.state">
       <notes>
         <note category="location">src/app/features/system/backups/backups-page.html:203</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:257</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:264</note>
       </notes>
       <segment>
         <source>State</source>
@@ -78798,7 +78862,7 @@
     <unit id="backups.details">
       <notes>
         <note category="location">src/app/features/system/backups/backups-page.html:267,268</note>
-        <note category="location">src/app/features/system/backups/backups-page.html:409,410</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:418,419</note>
       </notes>
       <segment>
         <source> Details </source>
@@ -78839,7 +78903,7 @@
     <unit id="backups.detail.version">
       <notes>
         <note category="location">src/app/features/system/backups/backups-page.html:313,314</note>
-        <note category="location">src/app/features/system/backups/backups-page.html:467,468</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:476,477</note>
       </notes>
       <segment>
         <source>Quader version</source>
@@ -78848,16 +78912,33 @@
     <unit id="backups.detail.target">
       <notes>
         <note category="location">src/app/features/system/backups/backups-page.html:315,316</note>
-        <note category="location">src/app/features/system/backups/backups-page.html:439,440</note>
-        <note category="location">src/app/features/system/backups/backups-page.html:560,561</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:448,449</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:612,613</note>
       </notes>
       <segment>
         <source>Target</source>
       </segment>
     </unit>
+    <unit id="backups.stored.signature">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-page.html:318,320</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:149</note>
+      </notes>
+      <segment>
+        <source>Signature</source>
+      </segment>
+    </unit>
+    <unit id="backups.detail.signed">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-page.html:321,322</note>
+      </notes>
+      <segment>
+        <source>Signed with a key</source>
+      </segment>
+    </unit>
     <unit id="backups.detail.heartbeat">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:317,318</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:326,327</note>
       </notes>
       <segment>
         <source>Last heartbeat</source>
@@ -78865,8 +78946,8 @@
     </unit>
     <unit id="backups.detail.finished">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:320,321</note>
-        <note category="location">src/app/features/system/backups/backups-page.html:469,470</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:329,330</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:478,479</note>
       </notes>
       <segment>
         <source>Finished</source>
@@ -78874,7 +78955,7 @@
     </unit>
     <unit id="backups.detail.error">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:325,326</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:334,335</note>
       </notes>
       <segment>
         <source>Error</source>
@@ -78882,7 +78963,7 @@
     </unit>
     <unit id="backups.detail.warnings">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:334,336</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:343,345</note>
       </notes>
       <segment>
         <source>Warnings</source>
@@ -78890,7 +78971,7 @@
     </unit>
     <unit id="backups.detail.result">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:341,343</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:350,352</note>
       </notes>
       <segment>
         <source>Result</source>
@@ -78898,7 +78979,7 @@
     </unit>
     <unit id="backups.detail.no-result">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:345,349</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:354,358</note>
       </notes>
       <segment>
         <source>The run has no result yet.</source>
@@ -78906,7 +78987,7 @@
     </unit>
     <unit id="backups.verifications.heading">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:354,356</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:363,365</note>
       </notes>
       <segment>
         <source>Verifications</source>
@@ -78914,7 +78995,7 @@
     </unit>
     <unit id="backups.verifications.loading">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:361,362</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:370,371</note>
       </notes>
       <segment>
         <source>Loading the verifications.</source>
@@ -78922,7 +79003,7 @@
     </unit>
     <unit id="backups.verifications.id">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:437,438</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:446,447</note>
       </notes>
       <segment>
         <source>Verification ID</source>
@@ -78930,7 +79011,7 @@
     </unit>
     <unit id="backups.verifications.complete">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:441,442</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:450,451</note>
       </notes>
       <segment>
         <source>Complete backups in the target</source>
@@ -78938,9 +79019,9 @@
     </unit>
     <unit id="backups.col.snapshot">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:444,445</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:134</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:143</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:453,454</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:137</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:146</note>
       </notes>
       <segment>
         <source>Snapshot</source>
@@ -78948,7 +79029,7 @@
     </unit>
     <unit id="backups.verifications.depth">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:447,449</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:456,458</note>
       </notes>
       <segment>
         <source>Depth</source>
@@ -78956,7 +79037,7 @@
     </unit>
     <unit id="backups.verifications.deep">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:450,451</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:459,460</note>
       </notes>
       <segment>
         <source>Every object downloaded and hashed (--deep)</source>
@@ -78964,7 +79045,7 @@
     </unit>
     <unit id="backups.verifications.shallow">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:452,454</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:461,463</note>
       </notes>
       <segment>
         <source>Checksums of the files, size of every object</source>
@@ -78972,7 +79053,7 @@
     </unit>
     <unit id="backups.verifications.not-authenticated">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:456,457</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:465,466</note>
       </notes>
       <segment>
         <source>Not authenticated</source>
@@ -78980,7 +79061,7 @@
     </unit>
     <unit id="backups.verifications.superseded">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:460,461</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:469,470</note>
       </notes>
       <segment>
         <source>Deleted by retention meanwhile</source>
@@ -78988,7 +79069,7 @@
     </unit>
     <unit id="backups.verifications.job">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:465</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:474</note>
       </notes>
       <segment>
         <source>Job</source>
@@ -78996,7 +79077,7 @@
     </unit>
     <unit id="backups.verifications.findings">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:473,474</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:482,483</note>
       </notes>
       <segment>
         <source>Findings</source>
@@ -79004,7 +79085,7 @@
     </unit>
     <unit id="backups.stored.heading">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:517,518</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:526,527</note>
       </notes>
       <segment>
         <source>Stored backups</source>
@@ -79012,7 +79093,7 @@
     </unit>
     <unit id="backups.stored.as-of">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:521,523</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:530,532</note>
       </notes>
       <segment>
         <source>As recorded by run <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ stored.runId }}"/></pc> at <pc id="2" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;stored.asOf&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="3" equiv="INTERPOLATION_1" disp="{{ stored.asOf | time }}"/></pc>.</source>
@@ -79020,7 +79101,7 @@
     </unit>
     <unit id="backups.stored.note">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:524,525</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:533,534</note>
       </notes>
       <segment>
         <source>Backups written or removed outside Quader appear after the next run; <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">quader backup list</pc> reads the target itself.</source>
@@ -79028,7 +79109,7 @@
     </unit>
     <unit id="backups.stored.empty">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:529,531</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:538,540</note>
       </notes>
       <segment>
         <source>The target held no complete backup then.</source>
@@ -79036,15 +79117,31 @@
     </unit>
     <unit id="backups.stored.damaged-mark">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:546,548</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:550,551</note>
       </notes>
       <segment>
         <source>Damaged</source>
       </segment>
     </unit>
+    <unit id="backups.refused">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-page.html:587,588</note>
+      </notes>
+      <segment>
+        <source> Refused backups: no trusted key signed them. A restore refuses them, and the retention neither counts nor deletes them. </source>
+      </segment>
+    </unit>
+    <unit id="backups.refused.more">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-page.html:601,603</note>
+      </notes>
+      <segment>
+        <source> These are the newest <ph id="0" equiv="INTERPOLATION" disp="{{ grouped(stored.refused.length) }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ grouped(stored.refusedTotal) }}"/>; <pc id="2" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">quader backup list</pc> names all. </source>
+      </segment>
+    </unit>
     <unit id="backups.stored.none">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:557,559</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:609,611</note>
       </notes>
       <segment>
         <source>No run has listed the target yet.</source>
@@ -79052,7 +79149,7 @@
     </unit>
     <unit id="backups.retention.keep-last">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:563,564</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:615,616</note>
       </notes>
       <segment>
         <source>Keep the newest</source>
@@ -79060,7 +79157,7 @@
     </unit>
     <unit id="backups.retention.keep-within">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:565,567</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:617,619</note>
       </notes>
       <segment>
         <source>Keep newer than</source>
@@ -79068,7 +79165,7 @@
     </unit>
     <unit id="backups.retention.keep-within-off">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.html:570,573</note>
+        <note category="location">src/app/features/system/backups/backups-page.html:622,625</note>
       </notes>
       <segment>
         <source>Not set</source>
@@ -79076,7 +79173,7 @@
     </unit>
     <unit id="backups.runs.caption">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:120</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:123</note>
       </notes>
       <segment>
         <source>Backup runs, newest first</source>
@@ -79084,7 +79181,7 @@
     </unit>
     <unit id="backups.active.blobs-label">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:121</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:124</note>
       </notes>
       <segment>
         <source>Blobs copied</source>
@@ -79092,7 +79189,7 @@
     </unit>
     <unit id="backups.stored.caption">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:122</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:125</note>
       </notes>
       <segment>
         <source>Complete backups found in the target</source>
@@ -79100,8 +79197,8 @@
     </unit>
     <unit id="backups.col.started">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:129</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:185</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:132</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:192</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -79109,8 +79206,8 @@
     </unit>
     <unit id="backups.col.backup-id">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:133</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:142</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:136</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:145</note>
       </notes>
       <segment>
         <source>Backup ID</source>
@@ -79118,8 +79215,8 @@
     </unit>
     <unit id="backups.col.duration">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:135</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:199</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:138</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:206</note>
       </notes>
       <segment>
         <source>Duration</source>
@@ -79127,8 +79224,8 @@
     </unit>
     <unit id="backups.col.database">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:136</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:146</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:139</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:154</note>
       </notes>
       <segment>
         <source>Database</source>
@@ -79136,7 +79233,7 @@
     </unit>
     <unit id="backups.col.blobs-copied">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:137</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:140</note>
       </notes>
       <segment>
         <source>Blobs copied</source>
@@ -79144,15 +79241,23 @@
     </unit>
     <unit id="backups.col.warnings">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:138</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:141</note>
       </notes>
       <segment>
         <source>Warnings</source>
       </segment>
     </unit>
+    <unit id="backups.stored.signature-help">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-page.ts:150</note>
+      </notes>
+      <segment>
+        <source>Signed: a key this installation trusts signed the backup. Key not trusted: it is signed with a key this installation does not trust. Not checked: it is signed, but the run had no trusted key, or none is trusted now. A restore takes only a backup that a trusted key signed, unless another is accepted for that restore.</source>
+      </segment>
+    </unit>
     <unit id="backups.stored.version">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:144</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:152</note>
       </notes>
       <segment>
         <source>Quader version</source>
@@ -79160,7 +79265,7 @@
     </unit>
     <unit id="backups.stored.schema">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:145</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:153</note>
       </notes>
       <segment>
         <source>Schema step</source>
@@ -79168,7 +79273,7 @@
     </unit>
     <unit id="backups.stored.blobs">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:147</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:155</note>
       </notes>
       <segment>
         <source>Blobs</source>
@@ -79176,23 +79281,15 @@
     </unit>
     <unit id="backups.stored.blob-size">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:148</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:156</note>
       </notes>
       <segment>
         <source>Blob size</source>
       </segment>
     </unit>
-    <unit id="backups.stored.damaged">
-      <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:149</note>
-      </notes>
-      <segment>
-        <source>Damaged</source>
-      </segment>
-    </unit>
     <unit id="backups.runs.empty-none">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:157</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:164</note>
       </notes>
       <segment>
         <source>There is no backup run yet.</source>
@@ -79200,7 +79297,7 @@
     </unit>
     <unit id="backups.runs.empty">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:158</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:165</note>
       </notes>
       <segment>
         <source>No backup run matches.</source>
@@ -79208,8 +79305,8 @@
     </unit>
     <unit id="backups.filter.any">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:160</note>
-        <note category="location">src/app/features/system/backups/backups-page.ts:164</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:167</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:171</note>
       </notes>
       <segment>
         <source>Any</source>
@@ -79217,7 +79314,7 @@
     </unit>
     <unit id="backups.verify.login-note">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:180</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:187</note>
       </notes>
       <segment>
         <source>The backup uses the replicas&apos; database login (database.backup_role is empty), so it could write this record too.</source>
@@ -79225,7 +79322,7 @@
     </unit>
     <unit id="backups.verifications.caption">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:181</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:188</note>
       </notes>
       <segment>
         <source>Verifications of the target, newest first</source>
@@ -79233,7 +79330,7 @@
     </unit>
     <unit id="backups.verifications.empty">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:182</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:189</note>
       </notes>
       <segment>
         <source>There is no verification yet.</source>
@@ -79241,7 +79338,7 @@
     </unit>
     <unit id="backups.col.trigger">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:186</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:193</note>
       </notes>
       <segment>
         <source>Trigger</source>
@@ -79249,7 +79346,7 @@
     </unit>
     <unit id="backups.verifications.state-help">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:191</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:198</note>
       </notes>
       <segment>
         <source>What the verification found in the target, or that it could not end.</source>
@@ -79257,7 +79354,7 @@
     </unit>
     <unit id="backups.col.backup-verified">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:195</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:202</note>
       </notes>
       <segment>
         <source>Newest backup</source>
@@ -79265,7 +79362,7 @@
     </unit>
     <unit id="backups.verifications.backup-help">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:196</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:203</note>
       </notes>
       <segment>
         <source>The newest complete backup the target held when the verification ran, which it checked.</source>
@@ -79273,7 +79370,7 @@
     </unit>
     <unit id="backups.col.findings">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:198</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:205</note>
       </notes>
       <segment>
         <source>Findings</source>
@@ -79281,15 +79378,31 @@
     </unit>
     <unit id="backups.verifications.open">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:306</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:313</note>
       </notes>
       <segment>
         <source>Details of the verification of pod <ph id="0" equiv="pod" disp="v.pod"/></source>
       </segment>
     </unit>
+    <unit id="backups.signature.key-of-run">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-page.ts:326</note>
+      </notes>
+      <segment>
+        <source>Signing key of this run</source>
+      </segment>
+    </unit>
+    <unit id="backups.signature.key-of">
+      <notes>
+        <note category="location">src/app/features/system/backups/backups-page.ts:329</note>
+      </notes>
+      <segment>
+        <source>Key named by the signature of backup <ph id="0" equiv="id" disp="backupId"/></source>
+      </segment>
+    </unit>
     <unit id="backups.verifications.show-all">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:338</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:357</note>
       </notes>
       <segment>
         <source>Show all findings (<ph id="0" equiv="count" disp="n"/>)</source>
@@ -79297,7 +79410,7 @@
     </unit>
     <unit id="backups.verifications.unstored">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:343</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:362</note>
       </notes>
       <segment>
         <source>Findings the record does not keep: <ph id="0" equiv="count" disp="n"/>. quader backup verify prints every one.</source>
@@ -79305,7 +79418,7 @@
     </unit>
     <unit id="backups.copy-result">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:410</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:429</note>
       </notes>
       <segment>
         <source>Copy the result</source>
@@ -79313,7 +79426,7 @@
     </unit>
     <unit id="backups.details.label">
       <notes>
-        <note category="location">src/app/features/system/backups/backups-page.ts:417</note>
+        <note category="location">src/app/features/system/backups/backups-page.ts:436</note>
       </notes>
       <segment>
         <source>Details of the run of pod <ph id="0" equiv="pod" disp="run.pod"/></source>
@@ -79356,7 +79469,7 @@
         <note category="location">src/app/features/system/backups/manual-run-panel.ts:36,38</note>
       </notes>
       <segment>
-        <source> It records the trigger <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">schedule</pc>,</pc> like a scheduled run, and is told apart by its pod name, which is the name of the Job. </source>
+        <source> Its trigger is <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Scheduled</pc>, as a scheduled run&apos;s. It is told apart by its pod name, which is the name of the Job. </source>
       </segment>
     </unit>
     <unit id="backups.manual.one-at-a-time">

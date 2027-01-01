@@ -19,6 +19,9 @@ export const RUN_DONE = '01933a1b-8c22-7e41-b0f3-2a6d9e4c7b10';
 export const RUN_INTERRUPTED = '01933b00-1111-7e41-b0f3-2a6d9e4c7b11';
 export const RUN_FAILED = '01933b00-2222-7e41-b0f3-2a6d9e4c7b12';
 
+/** The ID of the key the sample backups are signed with (R-BAK-033). */
+export const SIGNING_KEY = 'bk-3f9a1c07de52b864';
+
 export function sampleRun(over: Partial<BackupRun> = {}): BackupRun {
   return {
     id: RUN_DONE,
@@ -107,8 +110,12 @@ export function sampleSummary(over: Partial<BackupSummary> = {}): BackupSummary 
           blobCount: 51_234,
           blobBytes: 412_316_860_416,
           damaged: false,
+          signature: 'verified',
+          signatureKeyId: SIGNING_KEY,
         },
       ],
+      refused: [],
+      refusedTotal: 0,
     },
     restoredFrom: null,
     manualRun: { namespace: 'quader', cronJob: 'quader-backup' },

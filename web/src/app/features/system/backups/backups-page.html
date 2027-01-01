@@ -307,13 +307,22 @@
           <dt i18n="@@backups.col.operation">Operation</dt>
           <dd>{{ operationText(run.operation) }}</dd>
           <dt i18n="@@backups.detail.trigger">Trigger</dt>
-          <dd translate="no">{{ run.trigger }}</dd>
+          <dd>{{ triggerText(run.trigger) }}</dd>
           <dt i18n="@@backups.col.pod">Pod</dt>
           <dd translate="no">{{ run.pod }}</dd>
           <dt i18n="@@backups.detail.version">Quader version</dt>
           <dd translate="no">{{ run.quaderVersion }}</dd>
           <dt i18n="@@backups.detail.target">Target</dt>
           <dd translate="no">{{ run.target }}</dd>
+          @if (resultKeyId(run); as key) {
+            <dt i18n="@@backups.stored.signature">Signature</dt>
+            <dd>
+              <span class="signature"
+                ><ng-container i18n="@@backups.detail.signed">Signed with a key</ng-container
+                ><quader-hash-details [hashes]="[keyOf(key)]" [label]="runKeyLabel"
+              /></span>
+            </dd>
+          }
           <dt i18n="@@backups.detail.heartbeat">Last heartbeat</dt>
           <dd><time [attr.datetime]="run.heartbeatAt">{{ run.heartbeatAt | time }}</time></dd>
           @if (run.finishedAt; as end) {
@@ -532,26 +541,69 @@
         <quader-data-table [caption]="storedCaption" [columns]="storedColumns">
           @for (b of stored.items; track b.backupId) {
             <tr>
-              <th scope="row" translate="no">{{ b.backupId }}</th>
+              <th scope="row">
+                <span class="name-line"
+                  ><span translate="no">{{ b.backupId }}</span>
+                  @if (b.damaged) {
+                    <span class="badge bad">
+                      <span class="material-icons" aria-hidden="true">error</span>
+                      <ng-container i18n="@@backups.stored.damaged-mark">Damaged</ng-container>
+                    </span>
+                  }
+                </span>
+              </th>
               <td><time [attr.datetime]="b.snapshotAt">{{ b.snapshotAt | time }}</time></td>
-              <td translate="no">{{ b.quaderVersion }}</td>
-              <td translate="no">{{ b.schemaStep }}</td>
-              <td class="num" translate="no">{{ formatSize(b.databaseBytes) }}</td>
-              <td class="num" translate="no">{{ b.blobCount }}</td>
-              <td class="num" translate="no">{{ formatSize(b.blobBytes) }}</td>
               <td>
-                @if (b.damaged) {
-                  <span class="badge bad">
-                    <span class="material-icons" aria-hidden="true">error</span>
-                    <ng-container i18n="@@backups.stored.damaged-mark">Damaged</ng-container>
+                <!-- What is known of the signature; the key's ID is a detail behind the button (R-UI-283). -->
+                @if (signatureView(b.signature); as view) {
+                  <span class="signature">
+                    <span class="badge" [class]="view.tone">
+                      <span class="material-icons" aria-hidden="true">{{ view.icon }}</span>
+                      {{ view.text }}
+                    </span>
+                    @if (b.signatureKeyId; as key) {
+                      <quader-hash-details [hashes]="[keyOf(key)]" [label]="keyLabel(b.backupId)" />
+                    }
                   </span>
                 } @else {
                   <quader-no-value />
                 }
               </td>
+              <td translate="no">{{ b.quaderVersion }}</td>
+              <td translate="no">{{ b.schemaStep }}</td>
+              <td class="num" translate="no">{{ formatSize(b.databaseBytes) }}</td>
+              <td class="num" translate="no">{{ b.blobCount }}</td>
+              <td class="num" translate="no">{{ formatSize(b.blobBytes) }}</td>
             </tr>
           }
         </quader-data-table>
+      }
+      @if (stored.refused.length > 0) {
+        <!-- The backups of the target that no trusted key signed (R-BAK-034): not among the rows above, so they are named here. -->
+        <div class="refused" data-testid="refused-backups">
+          <span class="material-icons" aria-hidden="true">warning</span>
+          <div>
+            <p id="bk-refused" i18n="@@backups.refused">
+              Refused backups: no trusted key signed them. A restore refuses them, and the retention neither counts nor deletes them.
+            </p>
+            <ul aria-labelledby="bk-refused">
+              @for (b of stored.refused; track b.backupId) {
+                <li>
+                  <span translate="no">{{ b.backupId }}</span>: {{ refusedReason(b.signature) }}
+                  @if (b.signatureKeyId; as key) {
+                    <quader-hash-details [hashes]="[keyOf(key)]" [label]="keyLabel(b.backupId)" />
+                  }
+                </li>
+              }
+            </ul>
+            @if (stored.refusedTotal > stored.refused.length) {
+              <p class="more" i18n="@@backups.refused.more">
+                These are the newest {{ grouped(stored.refused.length) }} of {{ grouped(stored.refusedTotal) }};
+                <code translate="no">quader backup list</code> names all.
+              </p>
+            }
+          </div>
+        </div>
       }
     } @else {
       <p class="empty" i18n="@@backups.stored.none">No run has listed the target yet.</p>

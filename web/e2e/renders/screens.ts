@@ -5,7 +5,7 @@ import { TestResult, exchange, failedTest, passedTest, stage, testStream } from 
 import { changeAnswer, reloadWith } from './reload';
 import { settle, settleAct } from './settle';
 import { expandHoldsColumns } from './expand-holds';
-import { backupVerifications, dashboardVerification } from './backups';
+import { backupSignatures, backupVerifications, dashboardVerification } from './backups';
 import { engine, locale } from './paths';
 import { ui } from '../texts';
 import { earlierImages, earlierImagesAll, earlierImagesBlock, earlierImagesNone } from './earlier-images';
@@ -9452,6 +9452,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-system-backups', path: '/ui/admin/system/backups', kinds: admins },
   // The verification of the target (R-BAK-019): the seed's findings and failure opened in their rows, then the card after a verification
   // with findings, after a failed one, and on an installation never verified (renders/backups.ts).
+  // What is known of the stored backups' signatures, and the refused ones (R-BAK-034, renders/backups.ts).
+  { id: 'admin-system-backups-signatures', path: '/ui/admin/system/backups', kinds: ['admin'], walk: backupSignatures, only: narrowAndWide, de: true },
   { id: 'admin-system-backups-verification', path: '/ui/admin/system/backups', kinds: admins, walk: backupVerifications, de: true },
   // In German: the longest word of a heading, "Authentifizierungseinstellungen", which broke inside itself at 390 px (Q-UI-1091).
   { id: 'admin-settings-auth', path: '/ui/admin/settings/auth', kinds: admins, de: true },

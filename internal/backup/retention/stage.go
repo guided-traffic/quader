@@ -192,6 +192,7 @@ func (s *Stage) finish(ctx context.Context, f Fencer, into *backup.Result, scan 
 			Damaged: len(m.Blobs.Damaged) > 0,
 			// the keys the destruction of a retired connection's keys reads (R-BAK-016, R-BAK-032); null without storageKeys
 			PoolKeyIDs: m.PoolKeyIDs(), SealedKeyIDs: m.SealedKeyIDs(),
+			Signature: b.Authenticity.State, SignatureKeyID: b.Authenticity.KeyID,
 		})
 	}
 	if create {

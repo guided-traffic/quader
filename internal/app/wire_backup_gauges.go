@@ -11,6 +11,7 @@ import (
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/backup"
+	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/gauges"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -76,6 +77,13 @@ func (a *App) backupAPI() v1.BackupServices {
 	out := v1.BackupServices{
 		ExpectedInterval: b.ExpectedInterval, VerifyExpectedInterval: b.VerifyExpectedInterval, BackupLoginSeparate: a.cfg.Database.BackupRole != "",
 		Namespace: b.ManualRun.Namespace, CronJob: b.ManualRun.CronJob,
+	}
+	// The chart gives the replicas and the backup's Jobs one configuration file, so these are the keys the next run and a restore trust.
+	// With a list the backup refuses to start with, the replica trusts none and calls no backup verified.
+	if trusted, err := format.ParseTrustedKeys(b.Signing.TrustedKeys); err != nil {
+		a.log.Warn("backup.signing.trusted_keys cannot be read, so no stored backup is shown as signed by a trusted key", "error", err)
+	} else {
+		out.TrustedKeyIDs = trusted.IDs()
 	}
 	if db := a.database(); db != nil {
 		store := backup.NewPGStore(db)

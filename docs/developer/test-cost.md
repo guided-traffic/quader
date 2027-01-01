@@ -14995,3 +14995,17 @@ Measured on the second development machine (`darwin/arm64`) with three other run
 | Integration, `pypiremote`, `terraformremote`, `signing` | the waits for a verdict or an attestation print the state of the signature jobs when their time is up | nothing | none | nothing |
 
 With 25 formats the same: Helm stands for the formats whose own address takes no matrix parameters, and the gate knows no format.
+
+## 997. What the signatures of the stored backups add (SRF-BAKUI-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/backup/retention` | `TestR_BAK_034_AKeptBackupIsRecordedWithWhatIsKnownOfItsSignature`, and one check in a case that is there | 0.01 s | three manifests in memory | none measurable |
+| Unit, `internal/api/v1` | two cases of `TestR_API_050_BackupSummary` and checks in a third | milliseconds | eleven entries of a recorded result | none measurable |
+| Unit, `internal/app` | `TestR_BAK_034_TheBackupsAPIKnowsTheTrustedKeysOfTheConfiguration` | milliseconds | one key | none measurable |
+| Web unit | five cases of `backups-page.spec.ts` | milliseconds | none | none measurable |
+| Render | `admin-system-backups-signatures`: five states for one kind of user, two widths, two languages | seconds | the seed's rows | the renders' leg |
+
+With 25 formats the same: a backup knows no format.

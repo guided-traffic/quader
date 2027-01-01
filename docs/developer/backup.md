@@ -439,7 +439,9 @@ One reading of `backup_run` and `backup_verification` serves every replica-side 
   ([Q-API-206](../spec/api-and-ui.md#q-api-206--a-runs-leaseexpired-and-the-overdue-mark-are-judged-on-the-databases-clock)). A list
   or a single run reads it only when a run of the answer is active.
 - **The stored backups** of the summary are the `retained` list of the newest successful create or delete run that recorded a
-  `retention`, found among the newest 25 runs of each operation (Q-BAK-41).
+  `retention`, found among the newest 25 runs of each operation (Q-BAK-41); each carries the signature's state the run found, judged
+  again with the keys the replica trusts (`signatureNow`), and the summary's `refused` is the newest ten of that run's `refused` list, with
+  `refusedTotal` (R-BAK-034).
 - **Who registers the families.** `App.laneMetrics` is the one place; the worker job that ships the revocation journal takes
   `journal.Metrics` from it, because a second `journal.NewMetrics` on the registry panics.
 - **Tests.** Unit: `go test ./internal/backup/gauges/... ./internal/api/v1/ -run 'R_API_050|R_OPS_004|R_BAK_014'`. Integration:

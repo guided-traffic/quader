@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/backup"
+	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/gauges"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -34,6 +36,9 @@ type BackupServices struct {
 	VerifyExpectedInterval time.Duration
 	// BackupLoginSeparate is database.backup_role set: only then can the backup not write the verifications' record (H-555).
 	BackupLoginSeparate bool
+	// TrustedKeyIDs are the IDs of backup.signing.trusted_keys as this replica has them: a backup a run found signed by a key that is not
+	// among them is no longer said to be signed by a trusted one (R-BAK-034).
+	TrustedKeyIDs []string
 	// Namespace and CronJob are backup.manual_run, which the chart renders; "" is unset and shown as null.
 	Namespace, CronJob string
 	// RestoredFrom reads system_state restored_from; nil, or a nil answer, is an installation that was never restored.
@@ -44,6 +49,10 @@ type BackupServices struct {
 // target (storedBackups, retention). A create with --no-prune records neither (R-BAK-016), so the newest run is not always
 // the one; more than this many such runs in a row leave both null until the next listing run.
 const listedRunsLookback = 25
+
+// maxListedRefused is how many refused backups the summary lists, the newest: whoever may write to the target decides how many there are,
+// and the screen reads the summary again while it is open. refusedTotal counts all, and quader backup list names them.
+const maxListedRefused = 10
 
 func (s *Server) backupRuns() (backup.RunReader, error) {
 	if s.o.Backup.Runs == nil {
@@ -167,7 +176,7 @@ func (s *Server) GetBackupSummary(w http.ResponseWriter, r *http.Request) {
 	if len(newest) > 0 {
 		out.Target = nonEmpty(newest[0].Target)
 	}
-	out.Retention, out.StoredBackups, err = listedTarget(ctx, reader)
+	out.Retention, out.StoredBackups, err = s.o.Backup.listedTarget(ctx, reader)
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.getBackupSummary"))
 		return
@@ -324,7 +333,7 @@ func (s *Server) backupInfo(ctx context.Context) *gen.BackupInfo {
 
 // listedTarget finds the run that last listed the target, a create or delete run whose result records the retention it
 // applied, and returns what it recorded (R-BAK-016, Q-API-11): both are nil until such a run exists.
-func listedTarget(ctx context.Context, reader backup.RunReader) (*gen.BackupRetention, *gen.StoredBackups, error) {
+func (b BackupServices) listedTarget(ctx context.Context, reader backup.RunReader) (*gen.BackupRetention, *gen.StoredBackups, error) {
 	var newest *backup.Run
 	var result backup.Result
 	for _, op := range []backup.Operation{backup.OpCreate, backup.OpDelete} {
@@ -348,14 +357,33 @@ func listedTarget(ctx context.Context, reader backup.RunReader) (*gen.BackupRete
 		return nil, nil, nil
 	}
 	items := make([]gen.StoredBackup, 0, len(result.Retained))
-	for _, b := range result.Retained {
+	for _, r := range result.Retained {
 		items = append(items, gen.StoredBackup{
-			BackupId: b.BackupID, SnapshotAt: b.SnapshotAt, QuaderVersion: b.QuaderVersion, SchemaStep: b.SchemaStep,
-			DatabaseBytes: b.DatabaseBytes, BlobCount: b.BlobCount, BlobBytes: b.BlobBytes, Damaged: b.Damaged,
+			BackupId: r.BackupID, SnapshotAt: r.SnapshotAt, QuaderVersion: r.QuaderVersion, SchemaStep: r.SchemaStep,
+			DatabaseBytes: r.DatabaseBytes, BlobCount: r.BlobCount, BlobBytes: r.BlobBytes, Damaged: r.Damaged,
+			Signature: string(b.signatureNow(r.Signature, r.SignatureKeyID)), SignatureKeyId: nonEmpty(r.SignatureKeyID),
 		})
 	}
+	// The scan, and so the record, is newest first.
+	listed := result.Refused[:min(len(result.Refused), maxListedRefused)]
+	refused := make([]gen.RefusedBackup, 0, len(listed))
+	for _, r := range listed {
+		refused = append(refused, gen.RefusedBackup{BackupId: r.BackupID, Signature: string(r.Signature), SignatureKeyId: nonEmpty(r.SignatureKeyID)})
+	}
 	return &gen.BackupRetention{KeepLast: result.Retention.KeepLast, KeepWithinSeconds: result.Retention.KeepWithinSeconds},
-		&gen.StoredBackups{AsOf: *newest.FinishedAt, RunId: parseUUID(newest.ID), Items: items}, nil
+		&gen.StoredBackups{AsOf: *newest.FinishedAt, RunId: parseUUID(newest.ID), Items: items, Refused: refused, RefusedTotal: len(result.Refused)}, nil
+}
+
+// signatureNow is what a recorded signature is worth with the keys trusted now: a restore judges with these, so a backup whose key was
+// taken out of them since the run is not called verified (R-BAK-034). Every other state stays as the run found it.
+func (b BackupServices) signatureNow(recorded format.SignatureState, keyID string) format.SignatureState {
+	switch {
+	case recorded != format.SignatureVerified || slices.Contains(b.TrustedKeyIDs, keyID):
+		return recorded
+	case len(b.TrustedKeyIDs) == 0:
+		return format.SignatureNotChecked
+	}
+	return format.SignatureUnknownKey
 }
 
 // backupNow is the database's clock when a run in the answer is in an active state, the only case in which a lease is

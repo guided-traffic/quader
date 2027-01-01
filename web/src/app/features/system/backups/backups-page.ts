@@ -33,10 +33,13 @@ import {
   grouped,
   operationText,
   phaseText,
+  refusedReason,
+  resultKeyId,
   resultNumber,
   resultWarnings,
   resultIds,
   runSeconds,
+  signatureView,
   stateView,
   triggerText,
   verificationFindings,
@@ -51,7 +54,7 @@ import { Loading } from '../../../shared/ui/loading';
 import { Busy } from '../../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { docHref } from '../../../core/help-topics';
-import { HashDetails, checksumsOf, sha256Fact } from '../../../shared/ui/hash-details';
+import { HashDetails, checksumsOf, keyIdFact, sha256Fact } from '../../../shared/ui/hash-details';
 
 /** Runs per page of the list; the automatic refresh keeps the first page current and leaves a longer list alone. */
 export const RUNS_PAGE_SIZE = 25;
@@ -141,12 +144,16 @@ export class BackupsPage {
   protected readonly storedColumns: readonly TableColumn[] = [
     { id: 'backupId', label: $localize`:@@backups.col.backup-id:Backup ID` },
     { id: 'snapshot', label: $localize`:@@backups.col.snapshot:Snapshot` },
+    {
+      id: 'signature',
+      label: $localize`:@@backups.stored.signature:Signature`,
+      help: $localize`:@@backups.stored.signature-help:Signed: a key this installation trusts signed the backup. Key not trusted: it is signed with a key this installation does not trust. Not checked: it is signed, but the run had no trusted key, or none is trusted now. A restore takes only a backup that a trusted key signed, unless another is accepted for that restore.`,
+    },
     { id: 'version', label: $localize`:@@backups.stored.version:Quader version`, wrap: true },
     { id: 'schema', label: $localize`:@@backups.stored.schema:Schema step`, wrap: true },
     { id: 'database', label: $localize`:@@backups.col.database:Database`, numeric: true },
     { id: 'blobs', label: $localize`:@@backups.stored.blobs:Blobs`, numeric: true },
     { id: 'blobSize', label: $localize`:@@backups.stored.blob-size:Blob size`, numeric: true, wrap: true },
-    { id: 'damaged', label: $localize`:@@backups.stored.damaged:Damaged` },
   ];
 
   protected readonly now = signal(Date.now());
@@ -309,6 +316,18 @@ export class BackupsPage {
   protected readonly findingObject = findingObject;
   protected readonly checksumsOf = checksumsOf;
   protected readonly digestOf = sha256Fact;
+
+  protected readonly signatureView = signatureView;
+  protected readonly refusedReason = refusedReason;
+  protected readonly grouped = grouped;
+  protected readonly resultKeyId = resultKeyId;
+  /** A key's ID is a detail (R-UI-283): it opens from the button beside what is known of the signature. */
+  protected readonly keyOf = keyIdFact;
+  protected readonly runKeyLabel = $localize`:@@backups.signature.key-of-run:Signing key of this run`;
+
+  protected keyLabel(backupId: string): string {
+    return $localize`:@@backups.signature.key-of:Key named by the signature of backup ${backupId}:id:`;
+  }
 
   /** The findings an opened verification shows: the first `FINDINGS_SHOWN`, or every one the record stores after **Show all**. */
   protected shownFindings(v: BackupVerification): readonly VerificationFinding[] {

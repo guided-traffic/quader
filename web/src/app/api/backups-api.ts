@@ -13,6 +13,7 @@ import { Schema } from './types';
 export type BackupRun = Schema<'BackupRun'>;
 export type BackupSummary = Schema<'BackupSummary'>;
 export type StoredBackup = Schema<'StoredBackup'>;
+export type RefusedBackup = Schema<'RefusedBackup'>;
 export type StoredBackups = Schema<'StoredBackups'>;
 export type BackupProgress = Schema<'BackupProgress'>;
 export type BackupVerification = Schema<'BackupVerification'>;

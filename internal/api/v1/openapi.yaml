@@ -28961,7 +28961,10 @@ paths:
                   asOf: "2026-10-27T02:47:31.009Z"
                   runId: 01933a1b-8c22-7e41-b0f3-2a6d9e4c7b10
                   items:
-                    - {backupId: 20261027T020000Z-1c9e, snapshotAt: "2026-10-27T02:00:08.913Z", quaderVersion: v0.4.0, schemaStep: 42, databaseBytes: 183500800, blobCount: 51234, blobBytes: 412316860416, damaged: false}
+                    - {backupId: 20261027T020000Z-1c9e, snapshotAt: "2026-10-27T02:00:08.913Z", quaderVersion: v0.4.0, schemaStep: 42, databaseBytes: 183500800, blobCount: 51234, blobBytes: 412316860416, damaged: false, signature: verified, signatureKeyId: bk-3f9a1c07de52b864}
+                  refused:
+                    - {backupId: 20990102T000000Z-9e07, signature: unknown_key, signatureKeyId: bk-00112233aabbccdd}
+                  refusedTotal: 1
                 restoredFrom: null
                 manualRun: {namespace: quader, cronJob: quader-backup}
                 verification:
@@ -58648,7 +58651,7 @@ components:
           format: int64
     StoredBackup:
       type: object
-      required: [backupId, snapshotAt, quaderVersion, schemaStep, databaseBytes, blobCount, blobBytes, damaged]
+      required: [backupId, snapshotAt, quaderVersion, schemaStep, databaseBytes, blobCount, blobBytes, damaged, signature, signatureKeyId]
       properties:
         backupId:
           type: string
@@ -58670,10 +58673,29 @@ components:
           format: int64
         damaged:
           type: boolean
+        signature:
+          type: string
+          description: "What is known of the backup's signature (R-BAK-034): `verified` (the run found it signed by a key that is still trusted), `unknown_key` (the key that signed it is not trusted any more), `not_checked` (signed, and the run had no trusted key or none is trusted now), `unsigned` or `invalid` (its signature is malformed)."
+        signatureKeyId:
+          type: [string, "null"]
+          description: The key the signature names; `null` where it names none.
+    RefusedBackup:
+      type: object
+      description: A backup that no trusted key signed (R-BAK-034). A restore refuses it, and the retention neither counts nor deletes it.
+      required: [backupId, signature, signatureKeyId]
+      properties:
+        backupId:
+          type: string
+        signature:
+          type: string
+          description: "`unsigned`, `unknown_key` (signed with a key that is not trusted) or `invalid` (the signature does not hold)."
+        signatureKeyId:
+          type: [string, "null"]
+          description: The key the signature names; `null` where it names none.
     StoredBackups:
       type: object
-      description: The complete backups the newest create or delete run found after its own deletions (Q-API-11).
-      required: [asOf, runId, items]
+      description: The complete backups the newest create or delete run found after its own deletions (Q-API-11), and beside them those it refused by their signature.
+      required: [asOf, runId, items, refused, refusedTotal]
       properties:
         asOf:
           type: string
@@ -58685,6 +58707,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StoredBackup"
+        refused:
+          type: array
+          maxItems: 10
+          description: The newest of the refused backups; `quader backup list` names all.
+          items:
+            $ref: "#/components/schemas/RefusedBackup"
+        refusedTotal:
+          type: integer
+          description: How many backups the run refused.
     BackupRestoredFrom:
       type: object
       description: "`system_state.restored_from` after a restore (R-BAK-022)."

@@ -1301,7 +1301,8 @@ Priority: **MVP** · Covers: OPS-032
   target also records in `result`:
   - `retention: {keepLast, keepWithinSeconds}`, as applied;
   - `retained`, the complete backups left after its deletions, each with `backupId`, `snapshotAt`,
-    `quaderVersion`, `schemaStep`, `databaseBytes`, `blobCount`, `blobBytes`, `damaged`, and `poolKeyIds` and `sealedKeyIds`, copied
+    `quaderVersion`, `schemaStep`, `databaseBytes`, `blobCount`, `blobBytes`, `damaged`, `signature` and `signatureKeyId` (R-BAK-034), and
+    `poolKeyIds` and `sealedKeyIds`, copied
     from `storageKeys.pool` and `storageKeys.sealed` of that backup's manifest (R-BAK-003); a manifest without `storageKeys` gives
     `null`, which the destruction of a retired connection's keys counts as unknown ([storage.md](storage.md) R-STOR-100, R-BAK-032);
   - `refused`, the refused backups left, each with `backupId`, `signature` and `signatureKeyId`, and one warning that names the first ten
@@ -2404,6 +2405,8 @@ What a refused backup is to each reader; without a trusted key every reader but 
 - A restore, retention and the sweep read table files and blob lists only as the signed manifest names them: each is hashed as it is read
   ([Q-BAK-148](#q-bak-148--a-blob-list-is-held-to-its-manifest-at-every-read)).
 - The replicas read no backup and take no part in this.
+- The screen of the backups shows the state of each stored backup and lists the refused ones ([api-and-ui.md](api-and-ui.md) R-UI-048,
+  Q-UI-142330).
 
 Acceptance criteria:
 
@@ -2412,6 +2415,8 @@ Acceptance criteria:
   (`TestR_BAK_034_OpenManifestRefusesWhatNoTrustedKeySigned`).
 - Forged backups newer than the genuine ones (unsigned, signed with another key, changed) do not make retention delete a genuine one,
   and none of them is deleted (`TestR_BAK_034_AForgedBackupNeitherCountsNorEvictsAGenuineOne`).
+- A kept backup is recorded as `verified` only when a trusted key signed it
+  (`TestR_BAK_034_AKeptBackupIsRecordedWithWhatIsKnownOfItsSignature`).
 - A backup whose table file and manifest were replaced consistently in the target is refused by the restore with exit `6`, and the
   database stays empty (`TestR_BAK_034_RestoreRefusesAManifestTheTargetWriterMade`; with PostgreSQL and S3 in
   `TestR_BAK_021_ABackupOfTheCreatePipelineRestoresIntoAFreshInstallation`, which then restores the signed one).

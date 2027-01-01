@@ -31,6 +31,9 @@ const target = 's3://quader-backups/quader';
 const version = '0.61.0';
 const GiB = 1024 ** 3;
 
+/** The ID of the key the seed's creates signed with, the one the profile trusts (deploy/ui-dev/backup-signing.pub, R-BAK-033). */
+const signingKey = 'bk-428329687c34171c';
+
 /**
  * The three backups the last create kept, newest first: the ages in hours of their runs' starts (the snapshot is a minute later), the
  * ends of their IDs (the first two are the runs' below, the third's run is older than the history shows) and their sizes.
@@ -61,6 +64,7 @@ const runs: readonly BackupRunSeed[] = [
       durationSeconds: 14 * 60,
       retention: { keepLast: 3, keepWithinSeconds: 7 * 86_400 },
       backupsDeleted: [],
+      signatureKeyId: signingKey,
     },
     error: null,
   },
@@ -129,7 +133,7 @@ export function seedBackupRuns(): void {
           `jsonb_build_object('backupId', ${backupId(at, k.suffix)}, 'snapshotAt', to_jsonb(${at}), 'quaderVersion', ${lit(version)}, ` +
           `'schemaStep', 165, ` +
           `'databaseBytes', ${k.databaseBytes}, 'blobCount', ${k.blobCount}, 'blobBytes', ${k.blobBytes}, 'damaged', false, ` +
-          `'poolKeyIds', '[]'::jsonb, 'sealedKeyIds', '[]'::jsonb)`
+          `'poolKeyIds', '[]'::jsonb, 'sealedKeyIds', '[]'::jsonb, 'signature', 'verified', 'signatureKeyId', ${lit(signingKey)})`
         );
       });
       result = `jsonb_set(${result}, '{retained}', jsonb_build_array(${retained.join(', ')}))`;
@@ -274,6 +278,69 @@ export async function* backupVerifications(page: Page): AsyncGenerator<string> {
     yield state;
     await page.unroute(SUMMARY);
   }
+}
+
+/** The summary of a target that holds three backups no trusted key signed, one for each reason (R-BAK-034). */
+function withRefused(s: Summary): Summary {
+  const refused = [
+    { backupId: '20990103T000000Z-c41d', signature: 'unsigned', signatureKeyId: null },
+    { backupId: '20990102T000000Z-9e07', signature: 'unknown_key', signatureKeyId: 'bk-00112233aabbccdd' },
+    { backupId: '20990101T000000Z-5b2f', signature: 'invalid', signatureKeyId: signingKey },
+  ];
+  return { ...s, storedBackups: { ...s.storedBackups!, refused, refusedTotal: refused.length } };
+}
+
+/** The summary after the signing key was replaced and the older key is trusted no more, with more refused backups than it lists. */
+function withReplacedKey(s: Summary): Summary {
+  const items = s.storedBackups!.items.map((b, i) => (i === 0 ? b : { ...b, signature: 'unknown_key', signatureKeyId: 'bk-7c20d4e1a95b6f38' }));
+  const refused = Array.from({ length: 10 }, (_, i) => ({ backupId: `202611${30 - i}T020000Z-${(0x3a10 + i * 7).toString(16)}`, signature: 'unsigned', signatureKeyId: null }));
+  return { ...s, storedBackups: { ...s.storedBackups!, items, refused, refusedTotal: 23 } };
+}
+
+/** The summary of an installation that trusts no key: a backup that is signed, one that is not and is damaged, and one whose signature is malformed. */
+function withoutTrustedKey(s: Summary): Summary {
+  const states = ['not_checked', 'unsigned', 'invalid'];
+  const items = s.storedBackups!.items.map((b, i) => ({ ...b, damaged: i === 1, signature: states[i % 3]!, signatureKeyId: i % 3 === 0 ? signingKey : null }));
+  return { ...s, storedBackups: { ...s.storedBackups!, items } };
+}
+
+/**
+ * The stored backups by what is known of their signatures (R-UI-048, R-BAK-034): beside refused ones with a key's ID opened, after a
+ * key was replaced, and on an installation that trusts no key; then the detail of a run that signed. The controls are found by their place.
+ */
+export async function* backupSignatures(page: Page): AsyncGenerator<string> {
+  const stored = page.locator('main section[aria-labelledby="bk-stored"]');
+  await answerSummary(page, withRefused);
+  await page.reload();
+  const refused = stored.getByTestId('refused-backups');
+  await expect(refused.locator('li')).toHaveCount(3);
+  await refused.scrollIntoViewIfNeeded();
+  yield 'refused';
+  await refused.locator('quader-hash-details button').first().click();
+  await expect(page.locator('.hash-facts')).toBeVisible();
+  await settleAct(page);
+  yield 'key';
+  await page.unroute(SUMMARY);
+
+  await answerSummary(page, withReplacedKey);
+  await page.reload();
+  await expect(stored.locator('tbody .badge.warn')).toHaveCount(2);
+  await expect(refused.locator('li')).toHaveCount(10);
+  await stored.scrollIntoViewIfNeeded();
+  yield 'replaced';
+  await page.unroute(SUMMARY);
+
+  await answerSummary(page, withoutTrustedKey);
+  await page.reload();
+  await expect(stored.locator('tbody .badge.warn')).toHaveCount(1);
+  await stored.scrollIntoViewIfNeeded();
+  yield 'unchecked';
+  await page.unroute(SUMMARY);
+
+  await page.reload();
+  await page.locator('main tbody td.actions button:not([aria-expanded])').first().click();
+  await expect(page.locator('main section[aria-labelledby="bk-detail"] .signature')).toBeVisible();
+  yield 'run';
 }
 
 /** The dashboard's row Last backup with the newest verification's findings beside it (R-UI-165, Q-UI-1742). */

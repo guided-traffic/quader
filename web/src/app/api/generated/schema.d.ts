@@ -29766,14 +29766,30 @@ export interface components {
             /** Format: int64 */
             blobBytes: number;
             damaged: boolean;
+            /** @description What is known of the backup's signature (R-BAK-034): `verified` (the run found it signed by a key that is still trusted), `unknown_key` (the key that signed it is not trusted any more), `not_checked` (signed, and the run had no trusted key or none is trusted now), `unsigned` or `invalid` (its signature is malformed). */
+            signature: string;
+            /** @description The key the signature names; `null` where it names none. */
+            signatureKeyId: string | null;
         };
-        /** @description The complete backups the newest create or delete run found after its own deletions (Q-API-11). */
+        /** @description A backup that no trusted key signed (R-BAK-034). A restore refuses it, and the retention neither counts nor deletes it. */
+        RefusedBackup: {
+            backupId: string;
+            /** @description `unsigned`, `unknown_key` (signed with a key that is not trusted) or `invalid` (the signature does not hold). */
+            signature: string;
+            /** @description The key the signature names; `null` where it names none. */
+            signatureKeyId: string | null;
+        };
+        /** @description The complete backups the newest create or delete run found after its own deletions (Q-API-11), and beside them those it refused by their signature. */
         StoredBackups: {
             /** Format: date-time */
             asOf: string;
             /** Format: uuid */
             runId: string;
             items: components["schemas"]["StoredBackup"][];
+            /** @description The newest of the refused backups; `quader backup list` names all. */
+            refused: components["schemas"]["RefusedBackup"][];
+            /** @description How many backups the run refused. */
+            refusedTotal: number;
         };
         /** @description `system_state.restored_from` after a restore (R-BAK-022). */
         BackupRestoredFrom: {
@@ -57140,9 +57156,19 @@ export interface operations {
                      *             "databaseBytes": 183500800,
                      *             "blobCount": 51234,
                      *             "blobBytes": 412316860416,
-                     *             "damaged": false
+                     *             "damaged": false,
+                     *             "signature": "verified",
+                     *             "signatureKeyId": "bk-3f9a1c07de52b864"
                      *           }
-                     *         ]
+                     *         ],
+                     *         "refused": [
+                     *           {
+                     *             "backupId": "20990102T000000Z-9e07",
+                     *             "signature": "unknown_key",
+                     *             "signatureKeyId": "bk-00112233aabbccdd"
+                     *           }
+                     *         ],
+                     *         "refusedTotal": 1
                      *       },
                      *       "restoredFrom": null,
                      *       "manualRun": {
