@@ -24,28 +24,49 @@ import (
 // not all follow it: a message signature is verified over the digest its bundle names, an envelope and cosign's simple-signing payload,
 // which name no hash, over the hashes a signer's key is used with (pki.SigningHashes). The trust step takes the same ones.
 
-// verifiedBy verifies the signature of o with pub and answers the hash it is over: 0 for Ed25519 over the bytes themselves.
-func (o *object) verifiedBy(pub crypto.PublicKey) (crypto.Hash, bool) {
+// keyAnswer is what a key says of a signature, as the trust step reads it (Q-SIG-14380): it made it, it did not, or the signature does not
+// hold what the key would sign.
+type keyAnswer int
+
+const (
+	notAsked keyAnswer = iota
+	verifies
+	refutes
+)
+
+func answered(ok bool) keyAnswer {
+	if ok {
+		return verifies
+	}
+	return refutes
+}
+
+// verifiedBy asks pub about the signature of o and answers the hash it is over: 0 for Ed25519 over the bytes themselves. An Ed25519
+// signature beside a digest of another hash than SHA-512 is over bytes the signature does not hold: such a key is not asked.
+func (o *object) verifiedBy(pub crypto.PublicKey) (crypto.Hash, keyAnswer) {
 	msg, named := o.signedBytes(), o.artifactAlg
 	if k, ok := pub.(ed25519.PublicKey); ok {
 		if msg != nil {
-			return 0, ed25519.Verify(k, msg, o.sig)
+			return 0, answered(ed25519.Verify(k, msg, o.sig))
+		}
+		if named != pki.HashKey(crypto.SHA512) && keyKind(o.sig, nil) == rawkey.KindEd25519 {
+			return 0, notAsked
 		}
 		// The pre-hashed form, the one Sigstore gives an Ed25519 message signature.
 		ph := &ed25519.Options{Hash: crypto.SHA512}
-		return crypto.SHA512, named == pki.HashKey(crypto.SHA512) && ed25519.VerifyWithOptions(k, o.artifactDigest, o.sig, ph) == nil
+		return crypto.SHA512, answered(ed25519.VerifyWithOptions(k, o.artifactDigest, o.sig, ph) == nil)
 	}
 	kind := keyKind(o.sig, pub)
 	if msg == nil {
 		_, ok := rawkey.Verify(kind, pub, named, o.artifactDigest, o.sig)
-		return pki.HashOf(named), ok
+		return pki.HashOf(named), answered(ok)
 	}
 	for _, h := range pki.SigningHashes(pub) {
 		if _, ok := rawkey.Verify(kind, pub, pki.HashKey(h), digestOf(h, msg), o.sig); ok {
-			return h, true
+			return h, verifies
 		}
 	}
-	return 0, false
+	return 0, refutes
 }
 
 // signedBytes are the bytes a signature that names no hash is made over: an envelope's pre-authentication encoding or cosign's

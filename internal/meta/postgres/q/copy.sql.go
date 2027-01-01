@@ -73,6 +73,40 @@ func (q *Queries) CopyItemProperties(ctx context.Context, arg CopyItemProperties
 	return result.RowsAffected(), nil
 }
 
+const copyRecheckMismatch = `-- name: CopyRecheckMismatch :execrows
+WITH held AS (
+     SELECT s.id, s.due
+       FROM signatures s
+      WHERE (s.due OR (s.state = 'invalid' AND s.reason = 'signature_mismatch'))
+        AND s.id IN (SELECT a.signature_id FROM signature_attachments a
+                      WHERE a.repo_id = $1::bigint AND a.item_id = ANY($2::bigint[]))
+        AND EXISTS (SELECT 1 FROM signature_objects o WHERE o.sha256 = s.object_sha256 AND o.scheme = 'sigstore-bundle')
+        AND NOT EXISTS (SELECT 1 FROM signature_attachments x WHERE x.signature_id = s.id AND x.repo_id = $3::bigint)
+      ORDER BY s.id
+        FOR NO KEY UPDATE OF s)
+UPDATE signatures u SET due = true, priority = 3, attempts = 0, not_before = now()
+  FROM held
+ WHERE u.id = held.id AND NOT held.due
+`
+
+type CopyRecheckMismatchParams struct {
+	SourceRepoID int64
+	SourceItems  []int64
+	TargetRepoID int64
+}
+
+// Before a copy attaches its sources' signatures in the target: those of the scheme sigstore-bundle that a named key refuted and that the
+// target holds no attachment of yet, due again at discovery's priority, as SignatureRecheckMismatchAttached does for a detector's batch
+// (signatures.md R-SIG-012, Q-SIG-95520). A row that is due is locked and left as it is: a verdict written meanwhile is judged here once it
+// has committed, and one written later waits for the copy and reads its attachments.
+func (q *Queries) CopyRecheckMismatch(ctx context.Context, arg CopyRecheckMismatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, copyRecheckMismatch, arg.SourceRepoID, arg.SourceItems, arg.TargetRepoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const copySignatureAttachments = `-- name: CopySignatureAttachments :execrows
 INSERT INTO signature_attachments (repo_id, signature_id, location, item_id, source, name)
 SELECT $1::bigint, a.signature_id, m.target_path || substr(a.location, length(m.source_path) + 1), m.target_item,

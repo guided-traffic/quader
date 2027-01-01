@@ -80,6 +80,9 @@ func TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures(t *testing.T) {
 		      WHERE r.key = 'oci-local' AND i.path = 'app/_manifests/sha256:' || $2 AND i.trashed_at IS NULL`, role, strings.TrimPrefix(index, "sha256:"))
 	}
 
+	// A key the registry signature names refuted it, and none of another project's was asked.
+	f.e.exec(`UPDATE signatures SET state = 'invalid', reason = 'signature_mismatch', due = false, attempts = 3 WHERE role = 'registry'`)
+
 	copyRoute := "/api/v1/projects/it/repositories/oci-local/packages/app/versions/1.0/copy"
 	release := "SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'oci-release' AND i.trashed_at IS NULL"
 
@@ -162,6 +165,9 @@ func TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures(t *testing.T) {
 	}
 	if n := f.count(`SELECT count(*) FROM job WHERE kind = 'signature-trust' AND state = 'queued'`); n != 1 {
 		t.Errorf("%d queued signature-trust jobs, want the copy's wake-up", n)
+	}
+	if n := f.count(`SELECT count(*) FROM signatures WHERE role = 'registry' AND state = 'invalid' AND due AND attempts = 0`); n != 1 {
+		t.Errorf("%d refuted signatures due again, want the one that reaches the target's project now (Q-SIG-95520)", n)
 	}
 	if n := f.count(`SELECT count(*) FROM signature_attachments a JOIN repositories r ON r.id = a.repo_id JOIN items i ON i.id = a.item_id
 		WHERE r.key = 'oci-release' AND i.repo_id = r.id AND i.path = a.location AND a.name = 'app' AND i.trashed_at IS NULL`); n != 3 {

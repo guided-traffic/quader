@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/signatures"
+	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 )
 
@@ -71,7 +72,8 @@ func lockSettings(ctx context.Context, qs *q.Queries) (q.SignatureLockSettingsRo
 
 // UpdateSettings changes the switch under the row's version (R-SIG-019): a version that is not the row's any more is errs.Stale. A
 // change of the value records signature.settings.changed (journaled when it was switched off, Q-SIG-42), raises the anchor epoch,
-// announces the change area and wakes the trust job, which drops or computes the project rows (R-SIG-012).
+// announces the change area and wakes the trust job, which drops or computes the project rows (R-SIG-012). Switched on, the public keys of
+// the projects' anchors are asked about the signatures a named key refuted (recheckRefuted).
 func (s *Store) UpdateSettings(ctx context.Context, actor audit.Actor, projectAnchors bool, version int64) (signatures.Settings, error) {
 	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
 		cur, err := lockSettings(ctx, qs)
@@ -102,8 +104,10 @@ func (s *Store) UpdateSettings(ctx context.Context, actor audit.Actor, projectAn
 		if err := s.o.Audit.RecordTx(ctx, tx, ev); err != nil {
 			return err
 		}
-		_, err = s.changed(ctx, qs, tx)
-		return err
+		if _, err = s.changed(ctx, qs, tx); err != nil || !projectAnchors {
+			return err
+		}
+		return s.recheckRefuted(ctx, qs, tx, anchors.ScopeProject, "")
 	})
 	if err != nil {
 		return signatures.Settings{}, err

@@ -49,9 +49,11 @@ type reading struct {
 	claimed time.Time
 	proven  time.Time
 	proof   string
-	// noKey is a bundle signed with a key that no known key verifies (Q-SIG-23); key is the known key that verified it.
-	noKey bool
-	key   crypto.PublicKey
+	// noKey is a bundle signed with a key that no known key verifies (Q-SIG-23), refuted that a key its hint names was asked and did not
+	// make it; key is the known key that verified it.
+	noKey   bool
+	refuted bool
+	key     crypto.PublicKey
 	// signedDigest and digestAlg are what a key signature commits to; stamps the timestamps that matched the signature.
 	signedDigest []byte
 	digestAlg    string

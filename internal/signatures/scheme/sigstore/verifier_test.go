@@ -16,7 +16,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"math/big"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -251,7 +253,78 @@ func checkPaths(t *testing.T, form string, k crypto.Signer, h crypto.Hash, leaf 
 	}
 	named := signedAs(t, form, k, h, nil, hintOf(t, k.Public()), nil)
 	named.Keys.Public = known
-	want(named, signatures.StateInvalid, signatures.ReasonSignatureMismatch)
+	wantRefuted(t, want(named, signatures.StateNoKey, ""), !verifies)
+}
+
+// wantRefuted checks whether the evidence says that a named key of the check did not make the signature, and that the signer's detail says
+// the same.
+func wantRefuted(t *testing.T, out scheme.Output, refuted bool) {
+	t.Helper()
+	if out.Evidence == nil || out.Evidence.Key == nil || out.Evidence.Key.Refuted != refuted {
+		t.Fatalf("the evidence %+v, want refuted %v", out.Evidence, refuted)
+	}
+	if detail := signerOf(t, out).Detail; strings.Contains(detail, "the key its hint names") != refuted {
+		t.Fatalf("detail %q, want it to name the hint's key: %v", detail, refuted)
+	}
+}
+
+// signsPlain signs a digest as it stands, whatever hash the caller names: an Ed25519 signature no verifier of the family reads over a
+// SHA-256 digest.
+type signsPlain struct{ ed25519.PrivateKey }
+
+func (k signsPlain) Sign(_ io.Reader, msg []byte, _ crypto.SignerOpts) ([]byte, error) {
+	return ed25519.Sign(k.PrivateKey, msg), nil
+}
+
+// TestR_SIG_006_AHintOrdersTheKeysAndNeverDecidesAlone: a known key that made the signature makes it valid under its own identifiers also
+// where the hint names another known key, whose identifier a block still matches; without one the answer is no_key, and the evidence says
+// whether the named key was asked and refuted. A key whose signed bytes the signature does not hold is not asked. Unit, milliseconds, bytes.
+func TestR_SIG_006_AHintOrdersTheKeysAndNeverDecidesAlone(t *testing.T) {
+	_, ed, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, other := newKey(t), newKey(t)
+	for _, form := range []string{formMessage, formEnvelope} {
+		t.Run(form, func(t *testing.T) {
+			in := signedAs(t, form, signer, crypto.SHA256, nil, hintOf(t, other.Public()), nil)
+			for _, keys := range [][]anchors.ParsedKey{
+				{publicKeyOf(other.Public()), publicKeyOf(signer.Public())}, {publicKeyOf(signer.Public()), publicKeyOf(other.Public())},
+			} {
+				in.Keys.Public = keys
+				out := check(t, in)
+				wantState(t, out, signatures.StateValid, "")
+				wantRefuted(t, out, false)
+				id := keyID(signer.Public())
+				if !slices.Equal(out.Result.KeyIDs, []string{keyID(other.Public()), id}) || signerOf(t, out).KeyID != id {
+					t.Fatalf("key IDs %v, signer %+v, want the key %s that signed", out.Result.KeyIDs, signerOf(t, out), id)
+				}
+			}
+			in.Keys.Public = []anchors.ParsedKey{publicKeyOf(other.Public())}
+			out := check(t, in)
+			wantState(t, out, signatures.StateNoKey, "")
+			wantRefuted(t, out, true)
+			in.Keys.Public = []anchors.ParsedKey{publicKeyOf(newKey(t).Public())}
+			out = check(t, in)
+			wantState(t, out, signatures.StateNoKey, "")
+			wantRefuted(t, out, false)
+		})
+	}
+	for name, tc := range map[string]struct {
+		signer  crypto.Signer
+		refuted bool
+	}{
+		"an Ed25519 key over a SHA-256 is not asked":           {signsPlain{ed}, false},
+		"an Ed25519 key beside a signature of another kind is": {signer, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := signedAs(t, formMessage, tc.signer, crypto.SHA256, nil, hintOf(t, ed.Public()), nil)
+			in.Keys.Public = []anchors.ParsedKey{publicKeyOf(ed.Public())}
+			out := check(t, in)
+			wantState(t, out, signatures.StateNoKey, "")
+			wantRefuted(t, out, tc.refuted)
+		})
+	}
 }
 
 // wantHash checks that a valid answer names the hash h the signature verified over; Ed25519 over the bytes themselves (h 0) names none.
@@ -293,9 +366,10 @@ func TestR_SIG_006_ASubjectNamedBySHA384IsHashedWithinItsBound(t *testing.T) {
 }
 
 // TestR_SIG_006_AKeyTheSigstoreFamilyDoesNotReadIsUnsupportedAndNamed: a certificate or a named key of a curve or a kind Quader does
-// not read is unsupported with what it is, never a mismatch; a key no hint names is passed over. Unit, milliseconds, bytes.
+// not read is unsupported with what it is, never a mismatch, also beside another key that did not make the signature; a known key that made
+// it wins over the named one, and a key no hint names is passed over. Unit, milliseconds, bytes.
 func TestR_SIG_006_AKeyTheSigstoreFamilyDoesNotReadIsUnsupportedAndNamed(t *testing.T) {
-	p224, p256 := ecdsaKey(t, elliptic.P224()), ecdsaKey(t, elliptic.P256())
+	p224, p256, p384 := ecdsaKey(t, elliptic.P224()), ecdsaKey(t, elliptic.P256()), ecdsaKey(t, elliptic.P384())
 	ml, err := mldsa.GenerateKey(mldsa.MLDSA65())
 	if err != nil {
 		t.Fatal(err)
@@ -323,8 +397,22 @@ func TestR_SIG_006_AKeyTheSigstoreFamilyDoesNotReadIsUnsupportedAndNamed(t *test
 			named := signedAs(t, formEnvelope, tc.signer, crypto.SHA256, nil, hintOf(t, tc.leaf), nil)
 			named.Keys.Public = []anchors.ParsedKey{publicKeyOf(tc.leaf)}
 			unread(named)
+			named.Keys.Public = append(named.Keys.Public, publicKeyOf(newKey(t).Public()))
+			unread(named)
+			// The ID of the named key, as npm's keyid stands beside a key, names a second key, which is asked and refutes.
+			stranger := publicKeyOf(newKey(t).Public())
+			stranger.KeyID = hintOf(t, tc.leaf)
+			named.Keys.Public = []anchors.ParsedKey{publicKeyOf(tc.leaf), stranger}
+			unread(named)
+			byAnother := signedAs(t, formEnvelope, p384, crypto.SHA384, nil, hintOf(t, tc.leaf), nil)
+			byAnother.Keys.Public = []anchors.ParsedKey{publicKeyOf(tc.leaf), publicKeyOf(p384.Public())}
+			out := check(t, byAnother)
+			wantState(t, out, signatures.StateValid, "")
+			if id := keyID(p384.Public()); signerOf(t, out).KeyID != id || !slices.Contains(out.Result.KeyIDs, id) {
+				t.Fatalf("key IDs %v, signer %+v, want the key %s that signed", out.Result.KeyIDs, signerOf(t, out), id)
+			}
 			unnamed := signedAs(t, formEnvelope, tc.signer, crypto.SHA256, nil, "", nil)
-			unnamed.Keys.Public = named.Keys.Public
+			unnamed.Keys.Public = []anchors.ParsedKey{publicKeyOf(tc.leaf)}
 			wantState(t, check(t, unnamed), signatures.StateNoKey, "")
 		})
 	}

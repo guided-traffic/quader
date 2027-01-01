@@ -13,8 +13,8 @@
 //     verifies the evidence's key signature against the stored digest (an Ed25519 key of a Sigstore signature against the stored bytes,
 //     Q-SIG-14380) and was valid then; a Sigstore anchor when the bundle verifies
 //     against its trust root and the leaf's issuer and identity are its own.
-//  3. A no_key signature is decided by the anchors' keys (R-SIG-012): one that verifies makes it valid, one the signature names that was
-//     tried and does not makes it invalid, none leaves it untrusted.
+//  3. A no_key signature is decided by the anchors' keys (R-SIG-012): one that verifies makes it valid; where none does, one the signature
+//     names that was asked and refuted, here or by the check, makes it invalid, and none leaves it untrusted.
 //  4. A block that matches one of the key IDs (or the key of an anchor that verified it) or the Sigstore identity makes it blocked whatever
 //     anchors know it (R-SIG-020); else internal when an anchor of the Helm values, the administrator or the project knows it (internal
 //     wins, Q-SIG-25), public when only a shipped one does, untrusted otherwise.
@@ -146,7 +146,7 @@ func Judge(sig Signature, sc *Scope, blocks []Block) Verdict {
 		switch {
 		case j.keyVerified:
 			v.Integrity = signatures.StateValid
-		case j.keyFailed:
+		case j.keyFailed, sig.Evidence != nil && sig.Evidence.Key != nil && sig.Evidence.Key.Refuted:
 			v.Integrity, v.Reason, v.State, v.KeyIDs = signatures.StateInvalid, signatures.ReasonSignatureMismatch, StateUntrusted, nil
 			return v
 		}
@@ -389,31 +389,35 @@ func (j *judgement) openPGPKnows(certs []anchors.OpenPGPCertificate) bool {
 	return knows
 }
 
-// publicKeyKnows reports whether a key of a public-key anchor verifies the signature and had not expired at the time: the keys the evidence
-// names (sigstore.HintNames) when it names one of them, else every key, whose failures then say nothing. A key the check takes no signature
-// of (pki.KeyRefusal) is not tried.
+// publicKeyKnows reports whether a key of a public-key anchor verifies the signature and had not expired at the time. Of a Sigstore
+// signature every key is asked, those its hint names (sigstore.HintNames) first, and only a named one's refutation counts: the hint is not
+// signed and never decides alone (Q-SIG-95520). Of any other scheme the keys the evidence names are asked when it names one of them, as
+// the format's own clients do, else every key, whose failures then say nothing. A key the check takes no signature of (pki.KeyRefusal) is
+// not tried.
 func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey) bool {
 	ev := j.sig.Evidence
 	if ev == nil || ev.Key == nil || ev.Key.Kind == openpgp.KindOpenPGP || len(j.sig.SignedDigest) == 0 {
 		return false
 	}
-	var named []anchors.ParsedKey
+	var try, others []anchors.ParsedKey
 	for _, k := range keys {
 		if sigstore.HintNames(ev.Key.KeyID, k) {
-			named = append(named, k)
+			try = append(try, k)
+		} else {
+			others = append(others, k)
 		}
 	}
-	try, counts := named, true
-	if len(named) == 0 {
-		try, counts = keys, false
+	named := len(try)
+	if named == 0 || ev.Sigstore != nil {
+		try = append(try, others...)
 	}
 	knows, limits := false, pki.Limits(j.sc.Limits)
-	for _, k := range try {
+	for i, k := range try {
 		if reason, _ := pki.KeyRefusal(k.Key, limits); reason != "" {
 			continue
 		}
 		if a := j.answerOf(k.Key); a != verifies {
-			j.keyFailed = j.keyFailed || (counts && a == refutes)
+			j.keyFailed = j.keyFailed || (i < named && a == refutes)
 			continue
 		}
 		j.keyVerified = true

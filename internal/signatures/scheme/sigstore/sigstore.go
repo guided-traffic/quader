@@ -150,7 +150,7 @@ func evidenceOf(o *object, rd *reading) *scheme.Evidence {
 		ev.Chain = append(ev.Chain, c.Raw)
 	}
 	if o.leaf() == nil {
-		ev.Key = &scheme.KeyEvidence{Kind: keyKind(o.sig, rd.key), Signature: o.sig, KeyID: o.hint, Hash: rd.digestAlg, Digests: rd.laterDigests}
+		ev.Key = &scheme.KeyEvidence{Kind: keyKind(o.sig, rd.key), Signature: o.sig, KeyID: o.hint, Hash: rd.digestAlg, Digests: rd.laterDigests, Refuted: rd.refuted}
 		if o.legacy != nil && ev.Key.Kind == rawkey.KindEd25519 {
 			ev.Key.Signed = o.payload
 		}

@@ -27,6 +27,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 	"github.com/secure-systems-lab/go-securesystemslib/dsse"
 
 	"github.com/guided-traffic/quader/internal/meta"
@@ -685,8 +686,8 @@ func attestation(t *testing.T, id int64, k ed25519.PrivateKey) trust.Signature {
 // TestR_SIG_012_TheTrustStepPerSignature: the scopes are the installation's and one per project with anchors of its own while the
 // switch is on; a signature gets a row in the installation's scope and in each project scope that reaches it; a block wins over every
 // anchor; a no_key signature an anchor's key verifies becomes valid, one an installation anchor's key the issuer names refutes becomes
-// invalid with no trust row and its event, while a project anchor's refuting key leaves it as it is and its project's row untrusted, and
-// a project's keys are never handed to the integrity check (anchors only add).
+// invalid with no trust row and its event, unless a key of a project that reaches it verifies it; a project anchor's refuting key leaves it
+// as it is and its project's row untrusted, and a project's keys are never handed to the integrity check (anchors only add).
 func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	key, projectAnchor := ecdsaAnchor(t, 11, anchors.ScopeProject)
@@ -746,7 +747,7 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 		sc := buildScopes(material(true), scheme.Limits{}, log)
 		f.sigs[2] = noKey(t, 2, key, "signed something else")
 		f.reach[2] = []string{"p-web"}
-		if err := applyTrust(context.Background(), nil, f, sc, []int64{2}, nil); err != nil {
+		if _, err := applyTrust(context.Background(), nil, f, sc, "", []int64{2}, nil); err != nil {
 			t.Fatal(err)
 		}
 		if _, ok := f.integrity[2]; ok || len(f.invalids) != 0 || len(f.deleted) != 0 || len(f.trustRows) != 2 ||
@@ -760,12 +761,42 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 		sc := buildScopes(store.TrustMaterial{Epoch: 4, Anchors: []store.ScopedAnchor{{Anchor: instAnchor}}}, scheme.Limits{}, log)
 		f.sigs[2] = noKey(t, 2, instKey, "signed something else")
 		f.reach[2] = []string{"p-web"}
-		if err := applyTrust(context.Background(), nil, f, sc, []int64{2}, nil); err != nil {
+		if _, err := applyTrust(context.Background(), nil, f, sc, "", []int64{2}, nil); err != nil {
 			t.Fatal(err)
 		}
 		if f.integrity[2] != signatures.StateInvalid || !slices.Equal(f.invalids, []int64{2}) || !slices.Equal(f.deleted, []int64{2}) ||
 			len(f.trustRows) != 0 {
 			t.Fatalf("integrity %v, events %v, removed %v, rows %+v", f.integrity, f.invalids, f.deleted, f.trustRows)
+		}
+	})
+	t.Run("a project's key that verifies it wins over the installation's that refutes it, where the project reaches it", func(t *testing.T) {
+		_, edKey, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		signer := edKey.Public().(ed25519.PublicKey)
+		a := projectAnchor
+		a.Parsed = &anchors.Parsed{Public: []anchors.ParsedKey{{Key: signer, SHA256: pki.KeyID(signer)}}}
+		_, named := ecdsaAnchor(t, 12, anchors.ScopeInstallation)
+		sc := buildScopes(store.TrustMaterial{ProjectAnchors: true, Anchors: []store.ScopedAnchor{{Anchor: named}, {Anchor: a, Project: "p-web"}}},
+			scheme.Limits{}, log)
+		for name, sig := range map[string]trust.Signature{
+			"asked by the trust step": misnamed(attestation(t, 5, edKey), func(k *scheme.KeyEvidence) { k.KeyID = testKeyID }),
+			"asked by the check":      misnamed(attestation(t, 5, edKey), func(k *scheme.KeyEvidence) { k.Refuted = true }),
+		} {
+			got := decide(sig, sc, []string{"p-web"})
+			if got.integrity != signatures.StateValid || len(got.rows) != 2 || got.rows[0].State != trust.StateUntrusted ||
+				got.rows[1].Project != "p-web" || got.rows[1].State != trust.StateInternal {
+				t.Errorf("%s: decision %+v", name, got)
+			}
+			f := newFake()
+			f.sigs[5] = sig
+			if _, err := applyTrust(context.Background(), nil, f, sc, "", []int64{5}, nil); err != nil {
+				t.Fatal(err)
+			}
+			if f.integrity[5] != signatures.StateInvalid || !slices.Equal(f.invalids, []int64{5}) || len(f.trustRows) != 0 {
+				t.Errorf("%s, no project reaches it: integrity %v, events %v, rows %+v", name, f.integrity, f.invalids, f.trustRows)
+			}
 		}
 	})
 	t.Run("a block wins", func(t *testing.T) {
@@ -783,6 +814,72 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 	})
 }
 
+// misnamed is sig with its key evidence changed.
+func misnamed(sig trust.Signature, change func(*scheme.KeyEvidence)) trust.Signature {
+	change(sig.Evidence.Key)
+	return sig
+}
+
+// TestR_SIG_012_ARefutedSignatureIsInvalidOnce: a check that answers no_key with a named key that refuted leaves the signature invalid by
+// the trust step of the same write. The event signature.invalid is recorded when it was not invalid before the check and never again, and
+// evidence above its bound, which no later key could be asked about, makes it invalid by the check's own write. The metric of the checks
+// counts it as invalid. Unit, milliseconds; one
+// document of 700 KB, above the bound.
+func TestR_SIG_012_ARefutedSignatureIsInvalidOnce(t *testing.T) {
+	_, edKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name    string
+		before  signatures.State
+		tooLong bool
+		events  []int64
+	}{
+		{"a first check", signatures.StatePending, false, []int64{1}},
+		{"no_key before", signatures.StateNoKey, false, []int64{1}},
+		{"invalid before", signatures.StateInvalid, false, nil},
+		{"evidence above its bound", signatures.StatePending, true, []int64{1}},
+		{"evidence above its bound, invalid before", signatures.StateInvalid, true, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sig := misnamed(attestation(t, 1, edKey), func(k *scheme.KeyEvidence) { k.Refuted = true })
+			f := newFake()
+			f.before, f.queue = tc.before, []store.Check{due(1, 1, t0)}
+			m, err := NewMetrics(prometheus.NewRegistry())
+			if err != nil {
+				t.Fatal(err)
+			}
+			j := newJob(t, f, Options{Concurrency: 1, Metrics: m})
+			j.check = func(_ context.Context, in scheme.Input, _ time.Duration) (scheme.Output, error) {
+				ev := *sig.Evidence
+				if tc.tooLong {
+					ev.Chain = [][]byte{make([]byte, maxEvidence)}
+				} else {
+					f.sigs[1] = sig
+				}
+				return scheme.Output{Result: signatures.Result{State: signatures.StateNoKey, Role: in.Role}, Evidence: &ev}, nil
+			}
+			w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, scheme.Limits{}, j.o.Log)}
+			if _, _, err := w.loop(context.Background(), time.Time{}); err != nil {
+				t.Fatal(err)
+			}
+			state, reason := f.results[1].State, f.results[1].Reason
+			if !tc.tooLong {
+				state, reason = f.integrity[1], signatures.ReasonSignatureMismatch
+			}
+			if state != signatures.StateInvalid || reason != signatures.ReasonSignatureMismatch || !slices.Equal(f.invalids, tc.events) ||
+				!slices.Equal(f.deleted, []int64{1}) || len(f.trustRows) != 0 {
+				t.Fatalf("state %s (%s), events %v, rows removed %v, rows %+v; want invalid, events %v", state, reason, f.invalids, f.deleted, f.trustRows, tc.events)
+			}
+			var counted dto.Metric
+			if err := m.checks.WithLabelValues(signatures.SchemeNotationJWS, string(signatures.StateInvalid)).Write(&counted); err != nil || counted.GetCounter().GetValue() != 1 {
+				t.Errorf("the checks counted as invalid: %v, %v; want 1", counted.GetCounter().GetValue(), err)
+			}
+		})
+	}
+}
+
 // TestR_SIG_066_AKeyTheTrustStepLearntIsBlockedAtOnce: a raw signature of cosign sign-blob carries no key ID and reads no_key at its
 // check; the trust step verifies it with an installation anchor's key, makes it valid and adds the key's SHA-256 to its key IDs in the
 // same write, so that a block of that key created after the trust row makes the gate's subtraction refuse it before the trust job runs
@@ -797,7 +894,7 @@ func TestR_SIG_066_AKeyTheTrustStepLearntIsBlockedAtOnce(t *testing.T) {
 	sig.Evidence.Key.KeyID = ""
 	f := newFake()
 	f.sigs[7] = sig
-	if err := applyTrust(context.Background(), nil, f, sc, []int64{7}, nil); err != nil {
+	if _, err := applyTrust(context.Background(), nil, f, sc, "", []int64{7}, nil); err != nil {
 		t.Fatal(err)
 	}
 	keySHA := anchor.Parsed.Public[0].SHA256

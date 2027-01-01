@@ -14814,3 +14814,17 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration, `signatures` | `TestR_SIG_018_TheChangesOfADeclaredAnchorAreRecorded` | 0.3 s after the stack | one anchor, one certificate | the `integration` leg under 1 s |
 
 With 25 formats the same: no test names a format.
+
+## 980. What the keys a signature does not name add (SRF-SIGHINTSAME-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/scheme/sigstore`, `internal/signatures/trust` | `TestR_SIG_006_AHintOrdersTheKeysAndNeverDecidesAlone`, `TestR_SIG_012_NpmsKeyIDNamesTheOneKeyThatDecides`; cases more in `TestR_SIG_006_AKeyTheSigstoreFamilyDoesNotReadIsUnsupportedAndNamed` and `TestR_SIG_012_AKeyGivesOneAnswerWhereverItIsKnown` | 0.05 s | keys and documents of a kilobyte | none measurable |
+| Unit, `internal/signatures/job`, `internal/signatures/store` | `TestR_SIG_012_ARefutedSignatureIsInvalidOnce`, a case of `TestR_SIG_012_TheTrustStepPerSignature`, `TestR_SIG_016_AnAddedPublicKeyAsksAgainInItsScope` | 0.02 s | literals, one document of 700 KB above the evidence's bound | none measurable |
+| Integration, `signatures` | `TestR_SIG_012_AProjectsKeyThatMadeASignatureWinsOverTheKeyItNames` | 2 s with the start of its stack and two replicas | a file of four bytes and a bundle of 400 bytes in two projects | the `integration` leg 2 s |
+| Integration, `signatures` | `TestR_SIG_016_WhichRefutedSignaturesAPublicKeyAnchorAsksAgain` | 1 s with its stack, no replica | seven signature rows of bytes | the `integration` leg 1 s |
+| Integration, `files` | one assertion more in `TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures` | under 0.01 s | one row changed | none measurable |
+
+With 25 formats the same: no test names a format's client, and the rule is the scheme's.

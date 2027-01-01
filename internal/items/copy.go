@@ -991,9 +991,10 @@ type copiedRecord struct {
 }
 
 // copySignatures attaches the signatures of a unit's sources to the target items linked to the same blobs (Q-STOR-764): the target reads
-// the signatures and the verdicts of their checks that the content has, as its signature gate reads those of a publish. The trust rows of
-// the installation that the target's project may judge otherwise go first, and the trust step is woken to compute them again. Only the
-// sources that had an attachment when they were read are asked about.
+// the signatures and the verdicts of their checks that the content has, as its signature gate reads those of a publish. Before that
+// ([ReopenVerdicts]) a signature a named key refuted is due again, which the next run of signature-verify takes: a key of the target's
+// project may verify it; and the trust rows of the installation that the target's project may judge otherwise go, and the trust step is
+// woken to compute them again. Only the sources that had an attachment when they were read are asked about.
 func copySignatures(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, sources map[string]copySource, copied []CopiedItem) error {
 	p := q.CopySignatureAttachmentsParams{SourceRepoID: spec.From.ID, TargetRepoID: spec.To.ID}
 	if v := u.Version; v != nil {
@@ -1011,7 +1012,7 @@ func copySignatures(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpe
 	if len(p.SourceItems) == 0 {
 		return nil
 	}
-	forgot, err := qs.CopyForgetTrust(ctx, q.CopyForgetTrustParams{SourceRepoID: spec.From.ID, SourceItems: p.SourceItems, TargetRepoID: spec.To.ID})
+	forgot, err := ReopenVerdicts(ctx, qs, spec.From.ID, p.SourceItems, spec.To.ID)
 	if err != nil {
 		return err
 	}
@@ -1022,6 +1023,16 @@ func copySignatures(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpe
 		return spec.WakeTrust(ctx, tx)
 	}
 	return nil
+}
+
+// ReopenVerdicts has the signatures of the source items judged again with the projects of the target, before a copy attaches them there, and
+// answers how many trust rows it removed. It locks the signatures that are due or refuted before it deletes a trust row, the order of a
+// check's write, and so waits for a check while it holds nothing that check needs.
+func ReopenVerdicts(ctx context.Context, qs *q.Queries, source int64, items []int64, target int64) (forgot int64, err error) {
+	if _, err = qs.CopyRecheckMismatch(ctx, q.CopyRecheckMismatchParams{SourceRepoID: source, SourceItems: items, TargetRepoID: target}); err != nil {
+		return 0, err
+	}
+	return qs.CopyForgetTrust(ctx, q.CopyForgetTrustParams{SourceRepoID: source, SourceItems: items, TargetRepoID: target})
 }
 
 // copySource is a source file as the copy's transaction holds it; ID is 0 for a remote's document, which has neither properties nor

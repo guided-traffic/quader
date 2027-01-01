@@ -228,6 +228,9 @@ type KeyEvidence struct {
 	// Signed is the payload of cosign's older layout where the signature is an Ed25519 one: such a key signs the bytes themselves, which no
 	// digest replaces (Q-SIG-14380). An envelope's bytes are in the bundle the evidence keeps.
 	Signed []byte `json:"signed,omitempty"`
+	// Refuted says that a key the signature names was asked by the check and did not make it: where no key of an anchor verifies the
+	// signature, it is invalid (R-SIG-012).
+	Refuted bool `json:"refuted,omitempty"`
 }
 
 // ParseChain parses a DER chain of evidence, at most max certificates.

@@ -641,10 +641,45 @@ SELECT l.version::text, l.version::text, p.repo_id::bigint, l.document_sha256, '
 -- The signatures whose invalid verdict an anchor's material of the installation may have decided (R-SIG-012): a log entry or a timestamp
 -- a trust root refuted, a signature a key the issuer names refuted, and a publisher's mismatch, whose record that the public root
 -- verified the bundle the root decided (R-SIG-084). A write that takes such an anchor away or changes its material makes them due again,
--- so that no verdict outlives the material that decided it. The state stays invalid until the check writes its verdict (fail closed),
+-- so that no verdict outlives the material that decided it, and so does one that gives the installation a public-key anchor, whose key may
+-- verify what the named key refuted (Q-SIG-95520). The state stays invalid until the check writes its verdict (fail closed),
 -- and a check that finds the same verdict records no new event.
 UPDATE signatures SET due = true, attempts = 0, not_before = now()
  WHERE state = 'invalid' AND reason IN ('log_entry_invalid', 'timestamp_invalid', 'signature_mismatch', 'publisher_mismatch') AND NOT due;
+
+-- name: SignatureRecheckMismatch :execrows
+-- The signatures a public-key anchor of a project may make valid (R-SIG-016, Q-SIG-95520), due again when such an anchor is created,
+-- switched on or given another material: those of the scheme sigstore-bundle, the one whose hint orders the keys, that a named key refuted
+-- and that the project reaches by one of the two ways of SignatureReachingProjects. An empty project names every project that holds a
+-- public-key anchor that is switched on: the switch of project anchors turned on. The state stays invalid until the check writes its
+-- verdict. A row that is due is left as it is and waited for by nobody: a check in flight holds only such rows, and its verdict of the
+-- older epoch is not written (holdEpoch).
+WITH keyed AS (
+     SELECT a.project_id FROM signature_anchors a
+      WHERE a.scope = 'project' AND a.kind = 'public-key' AND a.enabled
+        AND (sqlc.arg(project)::text = '' OR a.project_id::text = sqlc.arg(project)::text))
+UPDATE signatures s SET due = true, attempts = 0, not_before = now()
+ WHERE s.state = 'invalid' AND s.reason = 'signature_mismatch' AND NOT s.due
+   AND EXISTS (SELECT 1 FROM signature_objects o WHERE o.sha256 = s.object_sha256 AND o.scheme = 'sigstore-bundle')
+   AND (EXISTS (SELECT 1 FROM signature_attachments a
+                  JOIN repositories r ON r.id = a.repo_id
+                 WHERE a.signature_id = s.id AND r.project_id IN (SELECT k.project_id FROM keyed k))
+        OR EXISTS (SELECT 1 FROM signature_attachments a
+                     JOIN repositories m ON m.id = a.repo_id
+                     JOIN project up ON up.id = m.project_id AND up.key = sqlc.arg(upstream_key)::text
+                     JOIN virtual_members vm ON vm.member_id = m.id
+                     JOIN repositories v ON v.id = vm.virtual_id
+                    WHERE a.signature_id = s.id AND v.project_id IN (SELECT k.project_id FROM keyed k)));
+
+-- name: SignatureRecheckMismatchAttached :execrows
+-- The signatures of a batch of the scheme sigstore-bundle that a named key refuted, due again at discovery's priority where the repository
+-- holds no attachment of them yet (R-SIG-012, Q-SIG-95520): a project that starts to reach one has its anchors' keys asked too. It runs
+-- before the batch's attachments are written; the rows are the batch's, which its insert holds (SignatureInsertRows), so a check in flight
+-- has written its verdict or reads the new attachment.
+UPDATE signatures s SET due = true, priority = 3, attempts = 0, not_before = now()
+ WHERE s.id = ANY(sqlc.arg(signature_ids)::bigint[]) AND NOT s.due AND s.state = 'invalid' AND s.reason = 'signature_mismatch'
+   AND EXISTS (SELECT 1 FROM signature_objects o WHERE o.sha256 = s.object_sha256 AND o.scheme = 'sigstore-bundle')
+   AND NOT EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = sqlc.arg(repo_id)::bigint);
 
 -- name: SignatureRecheckVSXKey :execrows
 -- The no_key signatures of openvsx-ed25519 a VS Code extension remote attaches whose .vsix names the key the remote has just stored

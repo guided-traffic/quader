@@ -120,6 +120,10 @@ that ships that state, or one whose snapshot was read after the refresh they are
   an entry of it, a root that lists a certificate transparency log wants the certificate's proof of publication, as the public root does
   both. A timestamp alone counts only under a root without a log
   ([Q-SIG-620](../spec/signatures.md#q-sig-620--the-trust-root-says-what-a-sigstore-bundle-must-prove)).
+- **A name proves nothing.** A Sigstore signature may name the key that made it; the name is not signed. It orders the keys Quader asks.
+  `valid` needs a key that verifies the signature, and trust needs that key in an anchor of the scope. A block matches the key that
+  verified, whatever the signature names, and the named key too
+  ([Q-SIG-95520](../spec/signatures.md#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone)).
 - **A keyless scheme** (OpenPGP, npm's registry signature, a raw key) keeps the digest its signature commits to, computed by Quader over the
   content it stored (R-SIG-006, [Q-SIG-23](../spec/signatures.md#q-sig-23--a-keyless-scheme-keeps-the-digest-its-signature-commits-to)); a key
   added later checks against it. The digest is as trustworthy as the worker that computed it and the database row that holds it. An Ed25519
@@ -141,8 +145,8 @@ that ships that state, or one whose snapshot was read after the refresh they are
 - **A Sigstore signature is verified with the hash its signer used**, SHA-256, SHA-384 or SHA-512: the one a message signature names, else
   the hash of the key's curve or SHA-256, an Ed25519 key's the bytes. It verifies with ECDSA keys on P-256, P-384 and P-521, RSA keys of any
   size within the bounds of R-SIG-013 and Ed25519 keys, whether the check knew the key or it was added later (Q-SIG-14380). `invalid` means
-  that a key Quader reads does not verify it; a key of another curve or kind, or an RSA key too small, is `unsupported` and named, and
-  called weak only where it is
+  that a key Quader reads does not verify it; a key of another curve or kind, or an RSA key too small, is `unsupported` and named where no
+  key the check holds verifies the signature, and called weak only where it is
   ([Q-SIG-8750](../spec/signatures.md#q-sig-8750--a-sigstore-signature-is-verified-with-the-hash-its-signer-used),
   [Q-SIG-8751](../spec/signatures.md#q-sig-8751--a-key-quader-does-not-read-is-named-not-called-weak)).
 - **SHA-1 is not accepted, but for an apk package** ([H-4025](../spec/formats/alpine.md#h-4025--a-v2-package-is-held-to-a-sha-1-identity)). An OpenPGP or a CMS signature names its hash and is refused before it is

@@ -181,6 +181,25 @@ DELETE FROM signature_trust t
    AND t.signature_id = s.id AND t.project_id IS NULL
    AND NOT EXISTS (SELECT 1 FROM signature_attachments x WHERE x.signature_id = s.id AND x.repo_id = sqlc.arg(target_repo_id)::bigint);
 
+-- name: CopyRecheckMismatch :execrows
+-- Before a copy attaches its sources' signatures in the target: those of the scheme sigstore-bundle that a named key refuted and that the
+-- target holds no attachment of yet, due again at discovery's priority, as SignatureRecheckMismatchAttached does for a detector's batch
+-- (signatures.md R-SIG-012, Q-SIG-95520). A row that is due is locked and left as it is: a verdict written meanwhile is judged here once it
+-- has committed, and one written later waits for the copy and reads its attachments.
+WITH held AS (
+     SELECT s.id, s.due
+       FROM signatures s
+      WHERE (s.due OR (s.state = 'invalid' AND s.reason = 'signature_mismatch'))
+        AND s.id IN (SELECT a.signature_id FROM signature_attachments a
+                      WHERE a.repo_id = sqlc.arg(source_repo_id)::bigint AND a.item_id = ANY(sqlc.arg(source_items)::bigint[]))
+        AND EXISTS (SELECT 1 FROM signature_objects o WHERE o.sha256 = s.object_sha256 AND o.scheme = 'sigstore-bundle')
+        AND NOT EXISTS (SELECT 1 FROM signature_attachments x WHERE x.signature_id = s.id AND x.repo_id = sqlc.arg(target_repo_id)::bigint)
+      ORDER BY s.id
+        FOR NO KEY UPDATE OF s)
+UPDATE signatures u SET due = true, priority = 3, attempts = 0, not_before = now()
+  FROM held
+ WHERE u.id = held.id AND NOT held.due;
+
 -- name: CopySignatureAttachments :execrows
 -- The signatures of a unit's source items, attached to the target items the copy linked to the same blobs (signatures.md R-SIG-004,
 -- Q-STOR-764): the location's path is the target's, the name the target's package where it was the source's, none in a repository without

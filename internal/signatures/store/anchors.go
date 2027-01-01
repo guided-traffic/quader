@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/textfold"
+	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
 // AnchorRemovedEntry is the journal entry of signature.anchor.removed (Q-SIG-42): the anchor of the id, scope and key goes again. The
@@ -190,8 +191,10 @@ func (s *Store) CreateAnchor(ctx context.Context, actor audit.Actor, in signatur
 		if err := s.o.Audit.RecordTx(ctx, tx, createdEvent(actor, out)); err != nil {
 			return err
 		}
-		_, err = s.changed(ctx, qs, tx)
-		return err
+		if _, err = s.changed(ctx, qs, tx); err != nil || !addsPublicKey(in.Kind, false, enabled, nil, material) {
+			return err
+		}
+		return s.recheckRefuted(ctx, qs, tx, in.Scope, project)
 	})
 	if err != nil {
 		return signatures.AnchorRecord{}, err
@@ -241,7 +244,7 @@ func projectAnchorsFit(ctx context.Context, qs *q.Queries, project string) error
 // UpdateAnchor changes an anchor under its version (0: no check) (R-SIG-016, R-SIG-034): a shipped anchor takes only Enabled, an anchor
 // of the Helm values nothing (Conflict anchor_managed); a project anchor while the switch is off is Forbidden. It records
 // signature.anchor.updated, journaled unless the change only adds ([onlyAdds], R-SIG-039), raises the anchor epoch and wakes the trust
-// job.
+// job. Where it may bring a key that made a signature a named key refuted, that signature is checked again (recheckRefuted).
 func (s *Store) UpdateAnchor(ctx context.Context, actor audit.Actor, id int64, p signatures.AnchorPatch, version int64) (signatures.AnchorRecord, error) {
 	var out signatures.AnchorRecord
 	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
@@ -287,8 +290,11 @@ func (s *Store) UpdateAnchor(ctx context.Context, actor audit.Actor, id int64, p
 		if err := markNarrowed(ctx, qs, cur.ID, epoch, cur.Enabled, next.Enabled, cur.Material, next.Material); err != nil {
 			return err
 		}
-		if cur.Scope != anchors.ScopeProject && narrowsForGate(cur.Enabled, next.Enabled, cur.Material, next.Material) {
+		switch {
+		case cur.Scope != anchors.ScopeProject && narrowsForGate(cur.Enabled, next.Enabled, cur.Material, next.Material):
 			return s.recheckInvalid(ctx, qs, tx)
+		case addsPublicKey(cur.Kind, cur.Enabled, next.Enabled, cur.Material, next.Material):
+			return s.recheckRefuted(ctx, qs, tx, cur.Scope, cur.ProjectID)
 		}
 		return nil
 	})
@@ -313,6 +319,12 @@ func narrowsForGate(wasOn, isOn bool, before, after json.RawMessage) bool {
 	return wasOn && (!isOn || string(before) != string(after))
 }
 
+// addsPublicKey reports whether a write may give an anchor's scope a public key it did not hold: the anchor is of the kind public-key and
+// on, and was off or held another material.
+func addsPublicKey(kind string, wasOn, isOn bool, before, after json.RawMessage) bool {
+	return kind == anchors.KindPublicKey && isOn && (!wasOn || string(before) != string(after))
+}
+
 // invalidRechecker is the statement recheckInvalid runs; *q.Queries implements it.
 type invalidRechecker interface {
 	SignatureRecheckInvalid(ctx context.Context) (int64, error)
@@ -320,10 +332,31 @@ type invalidRechecker interface {
 
 // recheckInvalid makes due again the invalid verdicts an anchor's material of the installation may have decided, in the transaction of a
 // write that took such material away (R-SIG-016), and wakes the job signature-verify in it when it made any due: only that job takes a
-// due row, and without the wake the verdict waited for the task's next scheduled run. A project's anchor never takes part in the
-// integrity check, so its writes need none.
+// due row, and without the wake the verdict waited for the task's next scheduled run. A project's anchor makes nothing invalid, so taking
+// its material away needs none; a key a write adds is recheckRefuted's.
 func (s *Store) recheckInvalid(ctx context.Context, qs invalidRechecker, tx meta.Tx) error {
 	n, err := qs.SignatureRecheckInvalid(ctx)
+	if err != nil || n == 0 || s.o.Wake == nil {
+		return err
+	}
+	return s.o.Wake(ctx, tx)
+}
+
+// refutedRechecker are the statements recheckRefuted runs; *q.Queries implements them.
+type refutedRechecker interface {
+	invalidRechecker
+	SignatureRecheckMismatch(ctx context.Context, arg q.SignatureRecheckMismatchParams) (int64, error)
+}
+
+// recheckRefuted makes due again, in the transaction of a write that gave a scope a public key, the signatures a named key refuted that
+// this key may have made, and wakes the job signature-verify when it made any due (R-SIG-016, Q-SIG-95520): a key of the installation is
+// asked about every one (recheckInvalid), a project's about those of the Sigstore family its project reaches. An empty project names every
+// project that holds a public-key anchor.
+func (s *Store) recheckRefuted(ctx context.Context, qs refutedRechecker, tx meta.Tx, scope, project string) error {
+	if scope != anchors.ScopeProject {
+		return s.recheckInvalid(ctx, qs, tx)
+	}
+	n, err := qs.SignatureRecheckMismatch(ctx, q.SignatureRecheckMismatchParams{Project: project, UpstreamKey: wellknown.ProjectKey})
 	if err != nil || n == 0 || s.o.Wake == nil {
 		return err
 	}

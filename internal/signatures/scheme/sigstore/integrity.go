@@ -162,12 +162,12 @@ func checkChain(o *object) error {
 }
 
 // checkSignature verifies the signature with the leaf's key, or, for a bundle signed with a key, with a key of the input (the hint's key
-// first). No known key: the signature is no_key and keeps what a key added later verifies it against (Q-SIG-23). It answers the trust
-// material of the key the log entries are compared with.
+// first). No key that verifies it: the signature is no_key and keeps what a key added later verifies it against (Q-SIG-23). It answers the
+// trust material of the key the log entries are compared with.
 func checkSignature(o *object, in scheme.Input, rd *reading) (root.TrustedMaterial, error) {
 	if leaf := o.leaf(); leaf != nil {
-		h, ok := o.verifiedBy(leaf.PublicKey)
-		if !ok {
+		h, a := o.verifiedBy(leaf.PublicKey)
+		if a != verifies {
 			return nil, invalid(signatures.ReasonSignatureMismatch, "the signature does not verify with the certificate's key")
 		}
 		return nil, signedOver(o, rd, h)
@@ -179,9 +179,10 @@ func checkSignature(o *object, in scheme.Input, rd *reading) (root.TrustedMateri
 	return checkKeySignature(o, in, rd)
 }
 
-// checkKeySignature verifies a key-signed bundle with the known keys: the keys its hint names first, every key when the hint names none
-// (or there is no hint). A named key Quader does not read is unsupported, one that does not verify the signature signature_mismatch; no
-// key that verifies it is no_key, whose log entries are compared with the key the log recorded.
+// checkKeySignature verifies a key-signed bundle with the known keys: those its hint names first, then every other one. The hint is not
+// signed, so it orders the keys and decides nothing: a key that verifies wins (Q-SIG-95520). Where none does, a named key Quader does not
+// read makes the signature unsupported; else it is no_key, whose log entries are compared with the key the log recorded, and the reading
+// says whether a named key was asked and refuted, which the trust step reads once it has asked the keys of every scope.
 func checkKeySignature(o *object, in scheme.Input, rd *reading) (root.TrustedMaterial, error) {
 	var named, others []anchors.ParsedKey
 	for _, k := range in.Keys.Public {
@@ -191,18 +192,18 @@ func checkKeySignature(o *object, in scheme.Input, rd *reading) (root.TrustedMat
 			others = append(others, k)
 		}
 	}
-	try := others
-	if len(named) > 0 {
-		try = named
-	}
 	var unread error
-	for _, k := range try {
+	refuted := false
+	for i, k := range append(named, others...) {
 		if err := checkKey(k.Key, in.Limits); err != nil {
-			unread = err
+			if i < len(named) {
+				unread = err
+			}
 			continue
 		}
-		h, ok := o.verifiedBy(k.Key)
-		if !ok {
+		h, a := o.verifiedBy(k.Key)
+		if a != verifies {
+			refuted = refuted || (i < len(named) && a == refutes)
 			continue
 		}
 		tm, err := keyMaterial(o, k.Key)
@@ -212,14 +213,15 @@ func checkKeySignature(o *object, in scheme.Input, rd *reading) (root.TrustedMat
 		keyFound(rd, k)
 		return tm, signedOver(o, rd, h)
 	}
-	switch {
-	case len(named) > 0 && unread != nil:
+	if unread != nil {
 		return nil, unread
-	case len(named) > 0:
-		return nil, invalid(signatures.ReasonSignatureMismatch, "the signature does not verify with the key its hint names")
 	}
-	rd.noKey, rd.laterDigests = true, o.laterDigests()
-	rd.signer.Detail = joinDetail(rd.signer.Detail, "no known key verifies this signature yet")
+	rd.noKey, rd.refuted, rd.laterDigests = true, refuted, o.laterDigests()
+	detail := "no known key verifies this signature yet"
+	if refuted {
+		detail = "the signature does not verify with the key its hint names"
+	}
+	rd.signer.Detail = joinDetail(rd.signer.Detail, detail)
 	return loggedKeyMaterial(o, in.Limits)
 }
 
@@ -279,7 +281,7 @@ func loggedKeyMaterial(o *object, l scheme.Limits) (root.TrustedMaterial, error)
 	if checkKey(pub, l) != nil {
 		return tm, nil //nolint:nilerr // the refused key is only compared with the entry's
 	}
-	if h, ok := o.verifiedBy(pub); ok && h != 0 {
+	if h, a := o.verifiedBy(pub); a == verifies && h != 0 {
 		return tm, o.nameHash(h)
 	}
 	return tm, nil

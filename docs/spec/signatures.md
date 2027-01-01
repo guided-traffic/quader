@@ -379,7 +379,7 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
 
 | Scheme | The signature matches its subject when | Content read |
 |---|---|---|
-| `sigstore-bundle` | the bundle's signature verifies with its leaf certificate (or its public key) over the subject's digest or the DSSE payload, with the hash its signer used ([Q-SIG-8750](#q-sig-8750--a-sigstore-signature-is-verified-with-the-hash-its-signer-used)) and an RSA key of any size within R-SIG-013 ([Q-SIG-14380](#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known)), the payload's subject digest equals the subject, and every log entry and timestamp the bundle carries verifies against the trust root of an anchor's scope that knows its log or authority (a bundle whose log or authority no trust root knows is `valid` with `time_proof` unset) | none: the digest is the blob's SHA-256 or SHA-512 ([storage.md](storage.md) R-STOR-002); the subject once, up to `signatures.max_content_size`, for a message signature that names its SHA-384 |
+| `sigstore-bundle` | the bundle's signature verifies with its leaf certificate (or its public key; the known keys are asked in the order of the bundle's hint, the named ones first, [Q-SIG-95520](#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone)) over the subject's digest or the DSSE payload, with the hash its signer used ([Q-SIG-8750](#q-sig-8750--a-sigstore-signature-is-verified-with-the-hash-its-signer-used)) and an RSA key of any size within R-SIG-013 ([Q-SIG-14380](#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known)), the payload's subject digest equals the subject, and every log entry and timestamp the bundle carries verifies against the trust root of an anchor's scope that knows its log or authority (a bundle whose log or authority no trust root knows is `valid` with `time_proof` unset) | none: the digest is the blob's SHA-256 or SHA-512 ([storage.md](storage.md) R-STOR-002); the subject once, up to `signatures.max_content_size`, for a message signature that names its SHA-384 |
 | `cosign-legacy` | the payload names the subject's digest, the signature verifies over the payload with the annotated certificate (or the anchor's public key), with the hash its signer used and the same keys (Q-SIG-8750, Q-SIG-14380), the annotated chain signs the certificate, and the annotated log entry's signed timestamp verifies against a trust root of the scope | the payload layer (kilobytes) |
 | `notation-jws`, `notation-cose` | notation-core-go verifies the envelope with its leaf certificate, the chain signs the leaf, the payload's descriptor names the subject's digest and size | none |
 | `nuget-cms` | the CMS signature verifies with its signer's certificate over the signature content, the signed attributes the commitment type requires are there ([NuGet's technical details](https://github.com/NuGet/Home/wiki/Package-Signatures-Technical-Details)), and the content's hash equals the hash of the package's unsigned bytes: the package without the `.signature.p7s` entry's local header, data and central directory record, with the offsets of the later entries and of the central directory as they were before the signature was added; a countersignature verifies over the primary signature's value; the content's declared type is id-data and the signed content-type attribute names it ([Q-SIG-1252](#q-sig-1252--a-nuget-signatures-content-type-is-id-data-and-its-attribute-says-so)) | the package once, streamed, under the format's size limits |
@@ -794,8 +794,9 @@ artifact is read again.
   notifies the change area `signature_anchors` and wakes the job `signature-trust` (queue `signatures`, `coalesce`, 3 attempts).
 - **The run** works the signatures whose trust rows were computed under an older epoch, in batches of 10,000 in ID order, one transaction
   each: it builds the scopes once per run, judges each signature from its stored fields (the chain, `key_ids`, `signed_digest`, the
-  evidence, the times) and writes its rows; a `no_key` signature becomes `valid` here by an added key that verifies it, `invalid` by one it
-  names that does not, and stays `no_key` where the key cannot be asked (Q-SIG-14380); and the identifiers of an
+  evidence, the times) and writes its rows; a `no_key` signature becomes `valid` here by a key of any scope that verifies it, `invalid`
+  where a key it names that the installation holds does not and no key of any scope does (Q-SIG-95520), and stays `no_key` where the keys
+  cannot be asked (Q-SIG-14380); and the identifiers of an
   anchor's key that verified it (an OpenPGP primary key's fingerprint, a public key's SHA-256 and keyid) join its `key_ids` in the same
   write, so that the gate's subtraction (R-SIG-066) matches a later block of that key as one the check read. It reads no blob, no item and
   no upstream. After the batches, once per epoch, it hands the provenances held to another repository (R-SIG-084), which have no trust
@@ -820,7 +821,9 @@ artifact is read again.
 - **What reaches a project** is computed when the trust job runs. A batch that attaches a checked signature (`valid`, `no_key`) in a
   repository that held no attachment of it deletes the signature's installation row in its transaction and wakes the trust job, which
   computes it again with the projects that reach it now (`SignatureTrustForgetAttached`); until it has run, a reader reads the signature
-  as signed by a signer not trusted, never as more. Recording an attachment again changes nothing.
+  as signed by a signer not trusted, never as more. An attachment that lets a project reach a signature of the scheme `sigstore-bundle`
+  that is `invalid` with `signature_mismatch` makes it due for its check (`SignatureRecheckMismatchAttached`, a copy's
+  `CopyRecheckMismatch`), which asks the keys of the projects that reach it now. Recording an attachment again changes nothing.
 
 Acceptance criteria:
 
@@ -1020,7 +1023,7 @@ Priority: **P1** · Covers: quader-only
   installation) only; a project's anchor acts in its project's trust step alone. There a key of the project that verifies a `no_key`
   signature makes it `valid` (a fact of the bytes, shown everywhere, trusted in that project only), and one the issuer names that
   refutes it leaves the project's row `untrusted` and the verdict as it was; only a refuting key of the installation's scopes makes it
-  `invalid`. Until 2026-11-30 every scope's roots and keys took part, and a project Owner's root that claimed the public log's ID turned
+  `invalid`, and only where no key of the installation or of a project that reaches the signature verifies it. Until 2026-11-30 every scope's roots and keys took part, and a project Owner's root that claimed the public log's ID turned
   publicly logged signatures `invalid` in every project (the security read before the beta).
 - A shipped or a configuration anchor cannot be edited or removed through the API (409 `anchor_managed`); a shipped one can be switched
   off and on.
@@ -1031,17 +1034,27 @@ Priority: **P1** · Covers: quader-only
   every `invalid` verdict such material can have decided (`signature_mismatch`, `log_entry_invalid`, `timestamp_invalid`) is due for its check again in the same transaction
   (`SignatureRecheckInvalid`), which wakes the job `signature-verify` when it made any due (only that job takes a due row; without the
   wake the verdict waited for the task's next run, up to five minutes): it stays `invalid` until the check writes its verdict, and a check
-  that finds the same records no new event. A project anchor decides no integrity verdict, so its writes need none.
+  that finds the same records no new event.
+- **What a new public key does to stored verdicts:** a public-key anchor that is created, switched on or given another material asks again
+  for the signatures that are `invalid` with `signature_mismatch`: one of the installation for all (`SignatureRecheckInvalid`), one of a
+  project for those of the scheme `sigstore-bundle` its project reaches (`SignatureRecheckMismatch`), and switching project anchors on for
+  those of every project that holds one. The check runs as above ([Q-SIG-95520](#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone)).
 
 Acceptance criteria: those of R-SIG-012 and R-SIG-019; this one adds the unit test of the precedence table (`internal/signatures/trust`,
 milliseconds), and:
 
 - Unit (`internal/signatures/job`, `TestR_SIG_012_TheTrustStepPerSignature`, milliseconds): a project's keys are not handed to the check;
-  a project's refuting key leaves the verdict alone and its row `untrusted`, an installation anchor's makes it `invalid`.
+  a project's refuting key leaves the verdict alone and its row `untrusted`, an installation anchor's makes it `invalid`, unless a key of a
+  project that reaches the signature verifies it.
 - Unit (`internal/signatures/anchors`, milliseconds): an own root that claims a log ID its key does not make is refused; every log of the
   shipped public root (Rekor v1 and v2, the CT logs) passes the same rule.
 - Unit (`internal/signatures/store`, `TestR_SIG_016_AnInvalidVerdictMadeDueAgainWakesTheCheck`, milliseconds): a write that made a
   verdict due wakes the job `signature-verify`, one that made none wakes nothing.
+- Integration in process (area `signatures`, `TestR_SIG_016_WhichRefutedSignaturesAPublicKeyAnchorAsksAgain`, about 1 s, seven rows): which
+  signatures each write of a public-key anchor, the switch, a first attachment and a copy make due, and that a copy is ordered with a
+  verdict being written.
+- Integration (area `signatures`, `TestR_SIG_012_AProjectsKeyThatMadeASignatureWinsOverTheKeyItNames`, about 2 s): an Owner's anchor of the
+  key that made a signature makes it `valid`, trusted in the Owner's project alone, with one `signature.invalid` in all.
 - Integration (area `signatures`, `TestR_SIG_011_…`, a second more): with the uploads' checks done, removing an administrator's anchor
   makes an anchor-decidable `invalid` verdict due, its check computes it again and records no second `signature.invalid`.
 
@@ -2230,7 +2243,7 @@ the caller of the operation; of `signature.attestation_refused` the uploader (PY
 
 | Metric | Type | Labels | Where |
 |---|---|---|---|
-| `quader_signatures_checks_total` | counter | `scheme`, `result` (a state of R-SIG-003) | worker |
+| `quader_signatures_checks_total` | counter | `scheme`, `result` (a state of R-SIG-003; `invalid` also where the trust step of the same write refutes the signature, Q-SIG-95520) | worker |
 | `quader_signatures_check_duration_seconds` | histogram | `scheme` | worker |
 | `quader_signatures_backlog` | gauge | `priority` | worker |
 | `quader_signatures_oldest_pending_seconds` | gauge | — | worker |
@@ -10407,7 +10420,8 @@ only. **Applied in the spec:** R-SIG-006. Code:
 
 Status: **Decided by the development agent on 2026-12-25** (package SRF-SIGSTOREP384-1) — selected from the options below; it stands until
 the owner objects. Amended by [Q-SIG-14380](#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known):
-the Sigstore family refuses no RSA key for its size within R-SIG-013.
+the Sigstore family refuses no RSA key for its size within R-SIG-013; and by [Q-SIG-95520](#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone):
+a key that verifies wins over a named key Quader does not read.
 
 Context: every scheme answered `weak_algorithm` for a curve other than P-256, P-384 and P-521 and for any kind of key it does not know,
 although such a key need not be weak; the Sigstore family answered `signature_mismatch` for a key its library does not load.
@@ -10418,9 +10432,9 @@ although such a key need not be weak; the Sigstore family answered `signature_mi
 | (b) A reason `key_unsupported` | The exact word | A contract change and a screen for keys hardly anybody signs with; the cases that share the looseness would have to move too |
 | (c) Keep `weak_algorithm` | No work | A sound key is called weak |
 
-**Choice:** (a). `weak_algorithm` stays for an RSA key below the minimum and for DSA. In the Sigstore family the leaf's key or the key a
-hint names is judged before the signature, an RSA key of another size than 2048, 3072 and 4096 bits included; a key no hint names is
-passed over. A certificate whose curve Go's parser does not know stays `malformed`. **Applied in the spec:** R-SIG-003, R-SIG-006. Code:
+**Choice:** (a). `weak_algorithm` stays for an RSA key below the minimum and for DSA. In the Sigstore family the leaf's key is judged
+before the signature. The key a hint names is judged where no key the check holds verifies the signature; a key that verifies wins over a
+named key Quader does not read. A key no hint names is passed over. A certificate whose curve Go's parser does not know stays `malformed`. **Applied in the spec:** R-SIG-003, R-SIG-006. Code:
 `KeyRefusal` of [certs.go](../../internal/signatures/scheme/rawkey/pki/certs.go).
 
 ### Q-SIG-14380 · A key gives a Sigstore signature one answer wherever it is known
@@ -10459,14 +10473,21 @@ trust step asks a key as the check does:
 |---|---|---|
 | outside the bounds of R-SIG-013 | not asked | nothing |
 | that verifies what was signed | verifies | `valid` |
-| that does not, and that the signature's hint names | refutes | `invalid`, `signature_mismatch` |
+| that does not, and that the signature's hint names | refutes | `invalid`, `signature_mismatch`, where the installation holds the key and no other key verifies the signature |
 | that does not, and that no hint names | — | nothing |
 | of Ed25519, where the evidence holds neither the bytes nor their SHA-512 | cannot be asked | nothing |
 
-A hint names a key by the base64 or the hex of its SHA-256, or by its keyid, in both steps. **Limit:** a Sigstore identity anchor knows a
+A hint is not part of what is signed: it orders the keys, and a key that verifies wins whatever the hint says
+([Q-SIG-95520](#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone)). A key that refutes in one scope does not end
+the asking: every key of the installation and of the projects that reach the signature is asked before it is `invalid`.
+
+A hint names a key by the base64 or the hex of its SHA-256, or by its keyid, in both steps. **Limits:** a Sigstore identity anchor knows a
 certificate on an RSA key of 2048, 3072 or 4096 bits only, as its library judges it
 ([H-5121](../security/artifact-signatures.md#h-5121--a-sigstore-identity-anchor-knows-an-rsa-certificate-of-the-three-usual-sizes-only)); a
-CA anchor knows one of any size. **Applied in the spec:** R-SIG-006, R-SIG-008, R-SIG-012,
+CA anchor knows one of any size. A signature that names a key the check holds and Quader does not read is `unsupported` where no key the
+check holds verifies it (Q-SIG-8751), and the trust step does not judge it: a key that verifies it and stands only in a project's anchor
+is not asked. What helps: that key in an anchor of the installation, or the unread key taken out of its anchor. **Applied in the spec:**
+R-SIG-006, R-SIG-008, R-SIG-012,
 [R-OPS-009](operations-and-observability.md#r-ops-009--log-stream-and-record-format). Code: `HintNames` of
 [read.go](../../internal/signatures/scheme/sigstore/read.go), `SignedBytes` of
 [judge.go](../../internal/signatures/scheme/sigstore/judge.go), `answerOf` of [trust.go](../../internal/signatures/trust/trust.go).
@@ -10672,6 +10693,43 @@ that was on narrows. An anchor that was off decides nothing, so its change narro
 a part of them, so then neither state shows any. **Applied in the spec:** R-SIG-039, R-SIG-041, R-SIG-075; R-BAS-015
 ([bastion.md](bastion.md)). Code: `updatedEvent` of [anchors.go](../../internal/signatures/store/anchors.go), `mapAnchorUpdated` of
 [feed.go](../../internal/bastionmain/feed.go).
+
+### Q-SIG-95520 · A hint orders the keys and never decides alone
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-SIGHINTSAME-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: a Sigstore bundle signed with a key may carry a hint, which its specification calls optional and unauthenticated. The keys that
+can verify it stand in the installation's anchors, in a project's and with a remote's upstream.
+
+| Option, a named key that does not verify beside a key that does | For | Against |
+|---|---|---|
+| (a) The key that verifies wins (chosen) | The same bytes read alike with and without the hint, and whatever the order in which an administrator adds keys | A signature whose hint names the wrong key reads as verified by the key that made it, which is what the details show |
+| (b) The named key alone decides | A wrong hint is noticed | A good signature reads **Invalid signature**; without the hint it reads verified, so nothing is protected |
+| (c) As (a), and an Ed25519 key that names SHA-256 or SHA-384 is asked over the content | One more case is decided | The content is read once more for one more form of a signature |
+
+| Option, how the check's refutation reaches the projects' keys | For | Against |
+|---|---|---|
+| (a) The check answers `no_key` and its evidence says that a named key refuted; the trust step of the same transaction decides (chosen) | One place decides; the evidence is stored, so the projects' keys can be asked; no state and no column more | The check alone does not say `invalid` for this case |
+| (b) The check says `invalid`, and the readers of a verdict treat this one as `no_key` | The check's answer stands alone | Four readers learn an exception, and every such row is judged again at each epoch |
+
+**Choice:** (a) of each:
+
+1. Both steps ask the keys the hint names first, then every other key they hold. A key that cannot be asked says nothing: an Ed25519 key
+   beside a message signature that names SHA-256 or SHA-384.
+2. `valid` when any key verifies: one of the check's, of an anchor of the installation, or of an anchor of a project that reaches the
+   signature.
+3. `invalid`, `signature_mismatch`, only when a named key the installation or the check holds was asked and refuted and no key of 2
+   verifies. A project's refuting key leaves its project's row `untrusted` alone. Evidence above its bound is not kept, so such a signature
+   is `invalid` at once.
+4. Such an `invalid` is not final: a public-key anchor that is created, switched on or given another material makes it due (R-SIG-016), and
+   so does an attachment that lets a further project reach it (R-SIG-012).
+
+For OpenPGP and npm's registry signature the name still says which keys are asked: these formats find a key by its name. The order of the scopes is the same for every scheme: a key of a project that reaches the signature and verifies it wins
+over a key of the installation that refutes it. The named key's identifier stays among the signature's `key_ids` beside the one of the key
+that verified it, so a block of either matches. **Applied in the spec:** R-SIG-006, R-SIG-012, R-SIG-016, R-SIG-039; Q-SIG-8751, Q-SIG-14380. Code: `checkKeySignature` of
+[integrity.go](../../internal/signatures/scheme/sigstore/integrity.go), `publicKeyKnows` of [trust.go](../../internal/signatures/trust/trust.go),
+`decide` of [job/trust.go](../../internal/signatures/job/trust.go), `recheckRefuted` of [anchors.go](../../internal/signatures/store/anchors.go).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

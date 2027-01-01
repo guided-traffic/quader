@@ -422,7 +422,8 @@ func wantIntegrity(t *testing.T, v Verdict, state signatures.State) {
 
 // TestR_SIG_012_AKeyGivesOneAnswerWhereverItIsKnown: for each kind of key and each form of a Sigstore signature, the key that signed is
 // known by its anchor when the check had it, and makes the signature valid when it was added later, whether and however the bundle names
-// it; another key a hint names refutes it, one it does not name says nothing. Unit, 0.1 s (one RSA key), documents of 200 bytes.
+// it; another key a hint names refutes it where no key of the scope verifies it, in one anchor or in two and in either order, and one it
+// does not name says nothing. A named key the check asked refutes it as an anchor's does. Unit, 0.1 s (one RSA key), documents of 200 bytes.
 func TestR_SIG_012_AKeyGivesOneAnswerWhereverItIsKnown(t *testing.T) {
 	_, ed, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -488,13 +489,50 @@ func TestR_SIG_012_AKeyGivesOneAnswerWhereverItIsKnown(t *testing.T) {
 					if hint == "" || form == "cosign-legacy" {
 						return
 					}
-					v = Judge(stored(t, hintsOf(other.Key)[named]), keyScope(other), nil)
+					misnamed := stored(t, hintsOf(other.Key)[named])
+					v = Judge(misnamed, keyScope(other), nil)
 					wantVerdict(t, v, StateUntrusted)
 					wantIntegrity(t, v, signatures.StateInvalid)
+					for order, keys := range map[string][]anchors.ParsedKey{"named first": {other, own}, "named last": {own, other}} {
+						one, two := keyScope(keys...), keyScope(keys[0])
+						second := keyScope(keys[1]).Anchors[0]
+						second.ID = 4
+						two.Anchors = append(two.Anchors, second)
+						for anchors, sc := range map[string]*Scope{"one anchor": one, "two anchors": two} {
+							v := Judge(misnamed, sc, nil)
+							if v.State != StateInternal || !slices.Equal(v.KeyIDs, []string{own.SHA256}) {
+								t.Fatalf("%s, %s: %+v, want the key that signed to decide", order, anchors, v)
+							}
+							wantIntegrity(t, v, signatures.StateValid)
+						}
+					}
+					refuted := stored(t, hintsOf(other.Key)[named], other)
+					if refuted.State != signatures.StateNoKey {
+						t.Fatalf("the check answers %s with the named key known", refuted.State)
+					}
+					wantIntegrity(t, Judge(refuted, &Scope{}, nil), signatures.StateInvalid)
+					wantIntegrity(t, Judge(refuted, keyScope(own), nil), signatures.StateValid)
 				})
 			}
 		}
 	}
+}
+
+// TestR_SIG_012_NpmsKeyIDNamesTheOneKeyThatDecides: the keyid of an npm registry signature is how a client finds its key, so the key it
+// names decides alone: one that did not make the signature refutes it beside another key that did. Unit, milliseconds, bytes.
+func TestR_SIG_012_NpmsKeyIDNamesTheOneKeyThatDecides(t *testing.T) {
+	k := pkitest.Key(t)
+	message := sha256.Sum256([]byte("left-pad@1.3.0:sha512-example"))
+	sig := Signature{
+		Scheme: signatures.SchemeNPMRegistry, State: signatures.StateNoKey, SignedDigest: message[:], DigestAlg: "sha256", ReceivedAt: time.Now(),
+		Evidence: &scheme.Evidence{Key: &scheme.KeyEvidence{
+			Kind: rawkey.KindECDSA, Signature: signOver(t, k, crypto.SHA256, []byte("left-pad@1.3.0:sha512-example")), KeyID: "SHA256:named", Hash: "sha256",
+		}},
+	}
+	signer, named := parsedKey(k.Public()), parsedKey(pkitest.Key(t).Public())
+	named.KeyID = "SHA256:named"
+	wantIntegrity(t, Judge(sig, keyScope(signer), nil), signatures.StateValid)
+	wantIntegrity(t, Judge(sig, keyScope(signer, named), nil), signatures.StateInvalid)
 }
 
 // TestR_SIG_012_AKeyThatCannotBeTriedSaysNothing: a named Ed25519 key that meets evidence without the signed bytes, and a named key outside

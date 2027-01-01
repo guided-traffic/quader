@@ -147,7 +147,8 @@ func (s *Store) Resolve(ctx context.Context, tx meta.Tx, repoID int64, paths []s
 // sources its carrier and its locations had: an attachment another writer recorded under another source stays (Q-SIG-217). At most
 // MaxPerSubject candidates per subject are recorded. An object larger than MaxObjectSize is recorded with a signature that is born
 // malformed (limits_exceeded) and not due. A signature that no key decided and that a remote whose upstream keys its check reads attaches
-// for the first time is due again (Q-SIG-81550).
+// for the first time is due again (Q-SIG-81550), and so is a Sigstore bundle that a named key refuted and that the repository attaches for
+// the first time (Q-SIG-95520).
 func (s *Store) Record(ctx context.Context, tx meta.Tx, b signatures.Batch) error {
 	qs, err := queries(tx)
 	if err != nil {
@@ -192,6 +193,10 @@ func (s *Store) Record(ctx context.Context, tx meta.Tx, b signatures.Batch) erro
 	// A remote whose upstream keys the check reads and that held none of a signature has it checked again where no key decided it
 	// (R-SIG-006, Q-SIG-81550).
 	if _, err := qs.SignatureRecheckAttached(ctx, q.SignatureRecheckAttachedParams{SignatureIds: at.Ids, RepoID: b.RepoID}); err != nil {
+		return err
+	}
+	// A project that starts to reach a signature a named key refuted may hold the key that made it (R-SIG-012, Q-SIG-95520).
+	if _, err := qs.SignatureRecheckMismatchAttached(ctx, q.SignatureRecheckMismatchAttachedParams{SignatureIds: at.Ids, RepoID: b.RepoID}); err != nil {
 		return err
 	}
 	if err := qs.SignatureUpsertAttachments(ctx, at); err != nil {

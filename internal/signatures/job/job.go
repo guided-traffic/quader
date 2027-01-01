@@ -521,13 +521,21 @@ func (w *work) one(ctx context.Context, c store.Check) error {
 		j.o.Metrics.check(c.Object.Scheme, string(signatures.StateFailed), j.o.Now().Sub(started))
 		return w.transient(ctx, c, err)
 	}
-	j.o.Metrics.check(c.Object.Scheme, string(out.Result.State), j.o.Now().Sub(started))
+	took, refuted := j.o.Now().Sub(started), false
 	err = j.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		if err := j.followed(ctx, tx, []int64{id}, func() error { return w.write(ctx, tx, c, source, in.ReceivedAt, out) }); err != nil {
+		if err := j.followed(ctx, tx, []int64{id}, func() (err error) {
+			refuted, err = w.write(ctx, tx, c, source, in.ReceivedAt, out)
+			return err
+		}); err != nil {
 			return err
 		}
 		return holdEpoch(ctx, tx, j.o.Store, w.sc.epoch)
 	})
+	counted := out.Result.State
+	if refuted {
+		counted = signatures.StateInvalid // the key its hint names did not make it, and no other key of a scope did
+	}
+	j.o.Metrics.check(c.Object.Scheme, string(counted), took)
 	switch {
 	case errors.Is(err, errKeysMoved):
 		j.o.Log.InfoContext(ctx, "the upstream keys of a signature changed while it was checked: it is checked again at once",
@@ -610,14 +618,15 @@ func (w *work) transient(ctx context.Context, c store.Check, cause error) error 
 // once under the run's epoch, and records signature.invalid when the state became invalid. A verdict of the scheme the check read is
 // not written over a rename of its object since (Q-SIG-497): the row stays due, and the run checks it again under the new scheme. Nor is
 // one whose upstream keys are no longer those of source: errKeysMoved. The settings' locks that question shares come after the package
-// rows followed locks, the order of a first publish.
-func (w *work) write(ctx context.Context, tx meta.Tx, c store.Check, source store.KeysSource, received time.Time, out scheme.Output) error {
+// rows followed locks, the order of a first publish. It answers whether a signature the check called no_key ended invalid: a key its hint
+// names refuted it, and the trust step found no key that verifies it.
+func (w *work) write(ctx context.Context, tx meta.Tx, c store.Check, source store.KeysSource, received time.Time, out scheme.Output) (refuted bool, err error) {
 	j := w.j
 	id := c.Signature.ID
 	if same, err := j.o.Store.KeysInForce(ctx, tx, id, source); err != nil {
-		return err
+		return false, err
 	} else if !same {
-		return errKeysMoved
+		return false, errKeysMoved
 	}
 	r := out.Result
 	if r.State == signatures.StateInvalid && r.Reason == signatures.ReasonPublisherMismatch && out.Evidence != nil {
@@ -632,26 +641,30 @@ func (w *work) write(ctx context.Context, tx meta.Tx, c store.Check, source stor
 	if len(r.Evidence) > maxEvidence {
 		j.o.Log.WarnContext(ctx, "the evidence of a signature is larger than its bound and is not kept", "signature", id, "size", len(r.Evidence))
 		r.Evidence = nil
+		if r.State == signatures.StateNoKey && out.Evidence != nil && out.Evidence.Key != nil && out.Evidence.Key.Refuted {
+			r.State, r.Reason, refuted = signatures.StateInvalid, signatures.ReasonSignatureMismatch, true // no key could be asked about it later
+		}
 	}
 	before, ok, err := j.o.Store.WriteCheck(ctx, tx, id, c.Object.Scheme, r, received)
 	if err != nil || !ok {
-		return err
+		return false, err
 	}
 	if out.Parts > 1 && c.Signature.Part == 0 {
 		if _, err := j.o.Store.AddParts(ctx, tx, id, out.Parts); err != nil {
-			return err
+			return false, err
 		}
 	}
 	if r.State == signatures.StateValid || r.State == signatures.StateNoKey {
-		return applyTrust(ctx, tx, j.o.Store, w.sc, []int64{id}, nil)
+		invalid, err := applyTrust(ctx, tx, j.o.Store, w.sc, before, []int64{id}, nil)
+		return len(invalid) > 0, err
 	}
 	if err := j.o.Store.DeleteTrust(ctx, tx, []int64{id}); err != nil {
-		return err
+		return false, err
 	}
 	if r.State == signatures.StateInvalid && before != signatures.StateInvalid {
-		return j.o.Store.RecordInvalid(ctx, tx, id)
+		err = j.o.Store.RecordInvalid(ctx, tx, id)
 	}
-	return nil
+	return refuted, err
 }
 
 // gauges sets the worker's gauges after a run (R-SIG-039).

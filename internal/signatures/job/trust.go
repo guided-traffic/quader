@@ -121,19 +121,16 @@ type decision struct {
 	keyIDs []string
 }
 
-// decide judges a signature in the installation's scope and in the scope of each project that reaches it (R-SIG-008). The integrity
-// verdict an anchor's key gives a no_key signature is a fact of the bytes and holds for every scope (R-SIG-012), but a project's anchors
-// only add (R-SIG-016, R-SIG-019): a key of any scope that verifies the signature makes it valid, a key the issuer names that refutes it
-// makes it invalid only when the installation's scope holds that key; a project's refuting key leaves its project's row untrusted.
+// decide judges a signature in the installation's scope and in the scope of each project that reaches it (R-SIG-008), and only then decides
+// the integrity of a no_key one, a fact of the bytes that holds for every scope (R-SIG-012): valid where a key of any of these scopes
+// verified it; else invalid where a key the issuer names, which the installation's scope or the check holds, refuted it. A project's anchors
+// only add (R-SIG-016, R-SIG-019): its refuting key leaves its project's row untrusted.
 func decide(sig trust.Signature, sc *scopes, reach []string) decision {
 	type judged struct {
 		project string
 		v       trust.Verdict
 	}
 	inst := trust.Judge(sig, sc.inst, sc.blocks)
-	if inst.Integrity == signatures.StateInvalid {
-		return decision{integrity: signatures.StateInvalid, reason: inst.Reason}
-	}
 	all := []judged{{project: "", v: inst}}
 	for _, p := range reach {
 		if s, ok := sc.projects[p]; ok {
@@ -145,6 +142,9 @@ func decide(sig trust.Signature, sc *scopes, reach []string) decision {
 		if x.v.Integrity == signatures.StateValid {
 			d.integrity = signatures.StateValid
 		}
+	}
+	if d.integrity == "" && inst.Integrity == signatures.StateInvalid {
+		return decision{integrity: signatures.StateInvalid, reason: inst.Reason}
 	}
 	for _, x := range all {
 		for _, id := range x.v.KeyIDs {
@@ -160,17 +160,17 @@ func decide(sig trust.Signature, sc *scopes, reach []string) decision {
 }
 
 // applyTrust computes and writes, in tx, the trust rows of the signatures named (sigs, or read by ids when sigs is nil) under the run's
-// epoch: the integrity verdict of a no_key signature an anchor's key decided is written first, an invalid one records signature.invalid
-// and keeps no trust row.
-func applyTrust(ctx context.Context, tx meta.Tx, st Store, sc *scopes, ids []int64, sigs []trust.Signature) error {
+// epoch: the integrity verdict of a no_key signature an anchor's key decided is written first, an invalid one keeps no trust row and
+// records signature.invalid. was is the state before the check whose write this is, "" for the trust job's: a signature that was invalid
+// and is again records nothing. It answers the signatures it made invalid.
+func applyTrust(ctx context.Context, tx meta.Tx, st Store, sc *scopes, was signatures.State, ids []int64, sigs []trust.Signature) (invalid []int64, err error) {
 	if sigs == nil {
-		var err error
 		if sigs, err = st.TrustOf(ctx, tx, ids); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if len(sigs) == 0 {
-		return nil
+		return nil, nil
 	}
 	all := make([]int64, 0, len(sigs))
 	for _, s := range sigs {
@@ -178,23 +178,22 @@ func applyTrust(ctx context.Context, tx meta.Tx, st Store, sc *scopes, ids []int
 	}
 	reach, err := st.ReachingProjects(ctx, tx, all, sc.projectIDs)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var rows []store.TrustRow
 	written := make([]int64, 0, len(sigs))
-	var invalid []int64
 	for _, s := range sigs {
 		d := decide(s, sc, reach[s.ID])
 		if d.integrity != "" && s.State == signatures.StateNoKey {
 			changed, err := st.SetIntegrity(ctx, tx, s.ID, d.integrity, d.reason)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if d.integrity == signatures.StateInvalid {
 				invalid = append(invalid, s.ID)
-				if changed {
+				if changed && was != signatures.StateInvalid {
 					if err := st.RecordInvalid(ctx, tx, s.ID); err != nil {
-						return err
+						return nil, err
 					}
 				}
 				continue
@@ -202,16 +201,16 @@ func applyTrust(ctx context.Context, tx meta.Tx, st Store, sc *scopes, ids []int
 		}
 		if len(d.keyIDs) > 0 {
 			if err := st.AddKeyIDs(ctx, tx, s.ID, d.keyIDs); err != nil {
-				return err
+				return nil, err
 			}
 		}
 		rows = append(rows, d.rows...)
 		written = append(written, s.ID)
 	}
 	if err := st.DeleteTrust(ctx, tx, invalid); err != nil {
-		return err
+		return nil, err
 	}
-	return st.WriteTrust(ctx, tx, sc.epoch, written, rows)
+	return invalid, st.WriteTrust(ctx, tx, sc.epoch, written, rows)
 }
 
 // RunTrust is the handler of signature-trust (R-SIG-012): it builds the scopes once, drops the trust rows of signatures in a state
@@ -258,7 +257,7 @@ func (j *Job) RunTrust(ctx context.Context, run Run) error {
 			for i, s := range sigs {
 				ids[i] = s.ID
 			}
-			if err := j.followed(ctx, tx, ids, func() error { return applyTrust(ctx, tx, j.o.Store, sc, nil, sigs) }); err != nil {
+			if err := j.followed(ctx, tx, ids, func() error { _, err := applyTrust(ctx, tx, j.o.Store, sc, "", nil, sigs); return err }); err != nil {
 				return err
 			}
 			return holdEpoch(ctx, tx, j.o.Store, sc.epoch)

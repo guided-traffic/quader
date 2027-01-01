@@ -24445,10 +24445,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-335 questions on [spec/signatures.md](spec/signatures.md).
+336 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 335 questions</summary>
+<summary>Q-SIG: 336 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24787,6 +24787,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-80750](spec/signatures.md#q-sig-80750--the-replay-keeps-the-switch-of-a-shipped-anchor-found-by-its-key) | The replay keeps the switch of a shipped anchor, found by its key | Decided by the development agent on 2026-12-29 | (a) The replay finds the anchor by its scope and key and stores the release's, switched off, where none stands | — |
 | [Q-SIG-81550](spec/signatures.md#q-sig-81550--a-first-attachment-in-a-remote-with-upstream-keys-has-the-signature-checked-again) | A first attachment in a remote with upstream keys has the signature checked again | Decided by the development agent on 2027-01-01 (package SRF-ATTACHKEYSRECHECK-1) | (a), at discovery's priority. | — |
 | [Q-SIG-95510](spec/signatures.md#q-sig-95510--the-event-of-an-anchors-change-says-whether-it-narrows) | The event of an anchor's change says whether it narrows | Decided by the development agent on 2027-01-01 (package SRF-ANCHORFEED-1) | (a) The event says `narrows` and shows the restrictions; the feed reads the word | — |
+| [Q-SIG-95520](spec/signatures.md#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone) | A hint orders the keys and never decides alone | Decided by the development agent on 2027-01-01 (package SRF-SIGHINTSAME-1) | (a) of each: | — |
 
 </details>
 
