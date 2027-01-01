@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/repository"
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
@@ -98,6 +99,9 @@ func TestR_AUTHZ_013_AMemberRequestIsRefusedForARepositoryThatIsNoMember(t *test
 	}
 	if got, err := rq.Member(nil); err == nil || got != nil {
 		t.Fatalf("nil accepted: %v, %v", got, err)
+	}
+	if got, err := rq.Member(&v); errs.KindOf(err) != errs.Internal || got != nil {
+		t.Fatalf("the addressed repository was made a member of itself: %v, %v", got, err)
 	}
 	local := vt.LocalRepo(1, "member-local")
 	direct := virtualRequest(t, local)

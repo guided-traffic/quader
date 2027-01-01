@@ -7545,7 +7545,9 @@ R-REPO-019 and R-REPO-023. Code: `ruleFor` and `pinFor` of [ruling.go](../../../
 [refused_names.go](../../../internal/repository/refused_names.go), [explain.go](../../../internal/virtual/explain.go). Tests:
 `TestR_OCI_027_APinRuleAndAClaimOnEitherNameDecideTheDockerHubMember`,
 `TestR_OCI_027_TheMostSpecificRuleOfEitherNameDecidesTheDockerHubMember`,
-`TestR_REPO_018_ANestedPinRuleOnEitherNameDecidesTheDockerHubMember`, `TestR_CUR_002_AClaimOnEitherNameKeepsBothWordsFromDockerHub`,
+`TestR_REPO_018_ANestedPinRuleOnEitherNameDecidesTheDockerHubMember`, `TestR_REPO_018_APatternBesideAPinRuleChangesTheReasonAlone`,
+`TestR_OCI_027_APrefixPinRuleBesidePatternsReadsTheLocalMemberAsTyped`, `TestR_ARCH_008_ANameThatCannotBeFoldedHasNoRuleInEitherSpelling`,
+`TestR_CUR_002_AClaimOnEitherNameKeepsBothWordsFromDockerHub`,
 `TestR_CUR_002_AnExcludePatternOfADockerHubRemoteKeepsBothWords`, `TestR_REPO_048_AClaimOnEitherNameCountsForTheShadowingChecks`,
 `TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses`.
 

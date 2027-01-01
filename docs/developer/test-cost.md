@@ -13607,3 +13607,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Renders, nightly | the screen `setup-terraform-bound-without-login`, one profile, English and German | 3.3 s a language | none | 7 s in the part that renders it |
 
 With 25 formats the kit's doubling stays milliseconds a format; the rest is Terraform's alone.
+
+## 870. What the names of an official image beside patterns, prefixes and include lists add (SRF-SPELLEDTESTS-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_018_APatternBesideAPinRuleChangesTheReasonAlone`, `TestR_OCI_027_APrefixPinRuleBesidePatternsReadsTheLocalMemberAsTyped`, `TestR_REPO_023_AClaimHoldsWhateverTheClaimantsIncludeListAdmits`, `TestR_ARCH_008_ANameThatCannotBeFoldedHasNoRuleInEitherSpelling` | under 0.01 s each | none | none measurable |
+| Unit, `internal/formathost` | the addressed repository itself in `TestR_AUTHZ_013_AMemberRequestIsRefusedForARepositoryThatIsNoMember` | under 0.01 s | none | none measurable |
+
+With 25 formats the same: the tests use one format of their own with two spellings of a name.

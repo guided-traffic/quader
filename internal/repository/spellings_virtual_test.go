@@ -275,6 +275,129 @@ func TestR_REPO_018_ANestedPinRuleOnEitherNameDecidesTheDockerHubMember(t *testi
 	}
 }
 
+// TestR_REPO_018_APatternBesideAPinRuleChangesTheReasonAlone: a pin rule of a nested virtual repository on either name of an official image
+// keeps the image from the Docker Hub member under both, and a prefix pin rule on the namespace as well, whatever the patterns of the outer
+// repository say: a pattern that refuses the name too is the reason shown, and the member stays left out by the rule, so its word is kept
+// from the upstream with or without the pattern. The fixture's in-memory snapshot; microseconds, no data.
+func TestR_REPO_018_APatternBesideAPinRuleChangesTheReasonAlone(t *testing.T) {
+	both := []string{"busybox", "library/busybox"}
+	for _, pattern := range []string{"busybox", "library/busybox", "library/*"} {
+		f := hubFixture(t)
+		f.virtual("inner", "img", []string{"own", "hub"}, []PinRule{{Packages: []string{pattern}, Members: []string{"own"}}})
+		for key, c := range map[string]struct {
+			patterns []repoOpt
+			refused  []string // the names the outer patterns refuse for the Docker Hub member
+		}{
+			"plain": {}, "admitting": {[]repoOpt{include("busybox")}, nil}, "elsewhere": {[]repoOpt{exclude("billing")}, nil},
+			"excluding": {[]repoOpt{exclude("busybox")}, both}, "narrow": {[]repoOpt{include("billing")}, both},
+		} {
+			outer := f.virtual(key, "img", []string{"inner"}, nil, c.patterns...)
+			for _, typed := range both {
+				want := DropPinnedOut
+				if slices.Contains(c.refused, typed) {
+					want = DropNotAdmitted
+				}
+				r := f.route(outer, typed)
+				if r.Dropped[rn("hub")] != want || r.keptOut[rn("hub")] != DropPinnedOut {
+					t.Errorf("pin %s, %s: %s is dropped at the remote as %q and left out as %q, want %q and %q", pattern, key, typed,
+						r.Dropped[rn("hub")], r.keptOut[rn("hub")], want, DropPinnedOut)
+				}
+				if !f.keeps(&outer, f.repos["hub"], typed, true) {
+					t.Errorf("pin %s, %s: the word %s is not kept from the remote", pattern, key, typed)
+				}
+			}
+		}
+	}
+}
+
+// TestR_OCI_027_APrefixPinRuleBesidePatternsReadsTheLocalMemberAsTyped: a pin rule on library/* that lists the Docker Hub member decides that
+// member for both names of an official image, and the local member, which it leaves out, for the name as typed alone; a pattern of the same
+// repository that refuses the name is the reason shown instead. The fixture's in-memory snapshot; microseconds, no data.
+func TestR_OCI_027_APrefixPinRuleBesidePatternsReadsTheLocalMemberAsTyped(t *testing.T) {
+	f := hubFixture(t)
+	members, toHub := []string{"own", "hub"}, []PinRule{{Packages: []string{"library/*"}, Members: []string{"hub"}}}
+	toOwn := []PinRule{{Packages: []string{"library/*"}, Members: []string{"own"}}}
+	for _, c := range []struct {
+		key      string
+		rules    []PinRule
+		patterns []repoOpt
+		typed    string
+		asked    []string
+		own, hub string // why each member is dropped, "" where it is asked
+	}{
+		{"to-hub", toHub, nil, "busybox", members, "", ""},
+		{"to-hub", toHub, nil, "library/busybox", []string{"hub"}, DropPinnedOut, ""},
+		{"to-hub-short", toHub, []repoOpt{include("busybox")}, "busybox", members, "", ""},
+		{"to-hub-short", toHub, []repoOpt{include("busybox")}, "library/busybox", []string{"hub"}, DropNotAdmitted, ""},
+		{"to-own", toOwn, nil, "busybox", []string{"own"}, "", DropPinnedOut},
+		{"to-own", toOwn, nil, "library/busybox", []string{"own"}, "", DropPinnedOut},
+		{"to-own-without", toOwn, []repoOpt{exclude("library/busybox")}, "busybox", []string{"own"}, "", DropNotAdmitted},
+		{"to-own-without", toOwn, []repoOpt{exclude("library/busybox")}, "library/busybox", []string{}, DropNotAdmitted, DropNotAdmitted},
+	} {
+		r := f.route(f.virtual(c.key, "img", members, c.rules, c.patterns...), c.typed)
+		if !slices.Equal(memberKeys(r), c.asked) || r.Dropped[rn("own")] != c.own || r.Dropped[rn("hub")] != c.hub {
+			t.Errorf("%s asks %v for %s, own dropped as %q and hub as %q; want %v, %q, %q", c.key, memberKeys(r), c.typed,
+				r.Dropped[rn("own")], r.Dropped[rn("hub")], c.asked, c.own, c.hub)
+		}
+	}
+}
+
+// TestR_REPO_023_AClaimHoldsWhateverTheClaimantsIncludeListAdmits: a claim of a local repository on either name of an official image keeps
+// both names from the Docker Hub member, as a search word, in a merged list and for a download, whether or not the repository's own include
+// list admits the image: a claim never opens the way to the upstream. The fixture's in-memory snapshot; microseconds, no data.
+func TestR_REPO_023_AClaimHoldsWhateverTheClaimantsIncludeListAdmits(t *testing.T) {
+	for _, claimed := range []string{"nginx", "library/nginx"} {
+		for list, opts := range map[string][]repoOpt{"no list": nil, "a list with the image": {include("nginx", "library/nginx")}, "a list without it": {include("billing")}} {
+			f := hubFixture(t)
+			f.repo("team", Local, "img", opts...)
+			v := f.virtual("v", "img", []string{"team", "hub"}, nil)
+			f.claim("team", claimed, ScopeMembers)
+			rt, idx := &Routing{cat: f.cat, refusal: func() bool { return true }}, buildClaimIndex(f.rows, slog.New(slog.DiscardHandler))
+			for name, kept := range map[string]bool{"nginx": true, "library/nginx": true, "redis": false} {
+				word, listed := keepsAway(rt, idx, &v, f.repos["hub"], name, true), keepsPackage(rt, idx, v, f.repos["hub"], name)
+				if asked := slices.Contains(memberKeys(f.route(v, name)), "hub"); word != kept || listed != kept || asked == kept {
+					t.Errorf("claim %s, %s: %s is kept from the remote as a word %v and in the list %v, and asked there %v; want kept %v", claimed, list, name, word, listed, asked, kept)
+				}
+			}
+		}
+	}
+}
+
+// refusingNames folds as lower does and takes no name with a space.
+type refusingNames struct{ lower }
+
+func (n refusingNames) Normalize(name string) (string, bool) {
+	folded, ok := n.lower.Normalize(name)
+	return folded, ok && !strings.Contains(name, " ")
+}
+
+// TestR_ARCH_008_ANameThatCannotBeFoldedHasNoRuleInEitherSpelling: a name the format cannot fold finds no pin rule and no claim under either
+// name of an image, not even one on everything below library/: no member has a decision, the virtual repository does not admit it and the
+// Docker Hub member is not asked. The fixture's in-memory snapshot; microseconds, no data.
+func TestR_ARCH_008_ANameThatCannotBeFoldedHasNoRuleInEitherSpelling(t *testing.T) {
+	f := hubFixture(t)
+	entry, _ := f.cat.Lookup("img")
+	entry.Names = refusingNames{}
+	f.cat = catalog.NewRegistry()
+	f.cat.Register(entry)
+	members := []string{"own", "hub"}
+	pinned := f.virtual("pinned", "img", members, []PinRule{{Packages: []string{"library/*"}, Members: []string{"hub"}}})
+	claimed := f.virtual("claimed", "img", members, nil)
+	nested := f.virtual("nested", "img", []string{"pinned"}, nil)
+	f.claim("own", "library/*", ScopeMembers)
+	for _, v := range []Repository{pinned, claimed, nested} {
+		for _, name := range []string{"busy box", "library/busy box"} {
+			r := f.route(v, name)
+			if r.Admitted || r.Decision.Kind != "" || len(r.MemberDecisions) != 0 || len(r.keptOut) != 0 || r.Dropped[rn("hub")] != DropNotAdmitted {
+				t.Errorf("%q through %s: %+v, want it not admitted, no decision and the remote not asked", name, v.Name, r)
+			}
+		}
+		if r := f.route(v, "busybox"); !r.Admitted || len(r.MemberDecisions) == 0 {
+			t.Errorf("busybox through %s: %+v, want it admitted and the remote decided by the rule on library/*", v.Name, r)
+		}
+	}
+}
+
 // TestR_CUR_002_AClaimOnEitherNameKeepsBothWordsFromDockerHub: what a search sends to the Docker Hub member follows the route, for a claim
 // on either name of an official image, and a word that a claimed name of either spelling starts with stays here as well. The fixture's
 // in-memory snapshot; microseconds, no data.

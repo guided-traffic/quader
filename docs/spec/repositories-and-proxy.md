@@ -1852,7 +1852,8 @@ patterns.
   n are consulted; if V has no such member, the answer is 404. Remote members are not asked: no
   cache lookup, no upstream request, no negative-cache entry. A name a claim or a pin rule keeps from a member is kept from it as a
   search word and in a merged list too, whether or not a pattern of the virtual repository, of a nested one or of the member refuses the
-  name as well (`TestR_REPO_023_AClaimOrAPinRuleKeepsANameWhateverThePatternsSay`).
+  name as well, and whether or not the claimant's own include list admits it
+  (`TestR_REPO_023_AClaimOrAPinRuleKeepsANameWhateverThePatternsSay`, `TestR_REPO_023_AClaimHoldsWhateverTheClaimantsIncludeListAdmits`).
 - **Remote refusal.** With `proxy.claims.remote_refusal: true`, every remote repository of the format,
   also when addressed directly, answers 404 for a name covered by a `global` claim and does not
   serve cached copies of it, unless the request comes through a virtual repository whose pin rule
