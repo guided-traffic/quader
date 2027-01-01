@@ -13442,3 +13442,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/conda` | `TestR_CONDA_005_ACopyReadsItsRecordsTogether`, one row of `TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs` | under 0.02 s | three packages of a few hundred bytes | none measurable |
 
 With 25 formats the same: the record is Conda's alone.
+
+## 854. What the connection test's count of a Conda index adds (SRF-CONDASKIPPEDSHOWN-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | `TestR_CONDA_016_TheStageCountsTheRecordsOfAClassicIndex` (eight channels), `TestR_CONDA_016_ACountTheStagesTimeEndsSaysAtLeast` (the 30 s of a stage in a bubble) | under 0.01 s | at most three records of a few bytes | none measurable |
+| Renders, `new-conda-remote` | one state more, `test-left-out` | about 1 s | answered by the route | about 1 s in one leg of `ui-layout` |
+
+With 25 formats the same: the stage is Conda's alone.

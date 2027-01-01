@@ -825,7 +825,9 @@ Status: **Built** (CONDA-7, Q-CONDA-39: the probe and the catalogue, [catalogue.
 `TestR_REPO_065_WhatAProbeOfCondaIs`, kit checks 22 and 28. CONDA-8: the presets, [presets.go](../../../internal/formats/conda/presets.go);
 the hint, [probe_hint.go](../../../internal/formats/conda/probe_hint.go), unit `TestR_CONDA_016_TheConnectionTestsHint`; the stage `index`,
 [probe_stage.go](../../../internal/formats/conda/probe_stage.go), unit `TestR_CONDA_016_TheTestReadsWhereAChannelKeepsItsShards` and
-`TestR_CONDA_016_TheStageIndexFailsAsAFillWould`; the shadowing check,
+`TestR_CONDA_016_TheStageIndexFailsAsAFillWould`, and its count of a classic index,
+[probe_classic.go](../../../internal/formats/conda/probe_classic.go), unit `TestR_CONDA_016_TheStageCountsTheRecordsOfAClassicIndex` and
+`TestR_CONDA_016_ACountTheStagesTimeEndsSaysAtLeast`; the shadowing check,
 [shadow.go](../../../internal/formats/conda/shadow.go), unit `TestR_CONDA_016_TheShadowingCheckReadsTheStoredIndexes` and
 `TestR_CONDA_016_AFirstPublishHasEverySubdirRead`, `TestR_CONDA_016_ALostIndexIsAskedOfTheUpstreamAgain`, integration `condaremote`; the refusal of a first publish through a virtual
 repository, integration `condavirtual` (CONDA-10)).
@@ -850,15 +852,19 @@ repository, integration `condavirtual` (CONDA-10)).
   a web page or another body where a channel's index belongs. A preset's URL gets none: a hint fails the test.
 - **Its stage `index`** (`ProbeStager`, Q-CONDA-20060) then reads `noarch/repodata_shards.msgpack.zst` as a fill does and holds the
   places the index names (R-CONDA-012) to the remote's hosts. Its facts: `packages`, `shardIndex` (`none`), `shardIndexStatus`
-  (the `403` of a refused one), and `shardsHost` and `filesHost` where they are another host than the channel's.
+  (the `403` of a refused one), and `shardsHost` and `filesHost` where they are another host than the channel's. Without a shard index the
+  stage reads noarch's classic index and says how many records it holds and how many Quader leaves out, with the reason of the first
+  (Q-CONDA-36220, Q-CONDA-109750): `records`, `recordsLeftOut`, `firstLeftOut`. The other subdirs are not read.
 
   | The upstream | The stage |
   |---|---|
-  | has no shard index (`404`, `410`) | passes: clients read the classic index |
+  | has no shard index (`404`, `410`) | clients read the classic index: passes with the count of its records, left out ones included |
+  | has neither a shard index nor a classic one of which a record reads | fails with `conda_classic_index_unreadable` |
+  | has a classic index that does not arrive whole in the stage's time | passes with what was read, `recordsAtLeast` in place of `records` |
   | names no other host | passes |
   | names a host for its shards or its files that is not in `extraHosts` | fails with `conda_host_not_allowed`, naming the host |
   | names a host of `extraHosts` for its shards | asks one shard there; without a `2xx` it fails with `conda_shard_absent` or the request's reason |
-  | answers `403` without `Retry-After` | passes: the test read `noarch/repodata.json` with the same credential, so clients read the classic index; the fact `shardIndexStatus` names the `403` (Q-CONDA-69390) |
+  | answers `403` without `Retry-After` | as without one: the test read `noarch/repodata.json` with the same credential, so clients read the classic index; the fact `shardIndexStatus` names the `403` (Q-CONDA-69390) |
   | answers otherwise, or with an index conda does not read | fails with `conda_shard_index_unreadable` |
 - **The catalogue** (`Catalogue`, Q-CONDA-45): a remote's names are the names of the shard indexes of `noarch` and the six platforms
   conda-forge builds for, its versions of a name those of the name's shards, newest first by conda's order; a subdir without shards, or
@@ -3190,8 +3196,8 @@ the entry ([Q-APK-8170](alpine.md#q-apk-8170--an-entry-of-an-upstreams-index-tha
   does not list the file. A remote's index without rules is the upstream's, the record included. The file itself, asked for by its
   path, is stored and marked `conda.unverified` (Q-CONDA-41, H-4042).
 - **The log** names the count and the first reason: a warning of the read that keeps a remote's files (Q-CONDA-85), once per changed index and
-  replica, once more a part for an index kept in parts, and of the job that builds an index. No screen shows it, and neither do a merge at
-  the request (H-4130), the catalogue or the fill.
+  replica, once more a part for an index kept in parts, and of the job that builds an index. The connection test shows both for noarch's
+  index of a channel without a shard index (Q-CONDA-109750). A merge at the request (H-4130), the catalogue and the fill name neither.
 
 Three `current_repodata.json` of conda-forge on disk (`linux-64`, `noarch`, `osx-arm64`; 263,943 records) read to the same records as before,
 none left out, in about the same time (1.00 s after 0.95 s) [V, measured once on 2026-12-29].
@@ -3739,6 +3745,27 @@ the records it wrote with one statement per 50 files. A restore changes a record
 when it was stored.
 
 **Applied in the spec:** R-CONDA-005, Q-CONDA-60770, Q-CONDA-60790; narrows H-4955.
+
+### Q-CONDA-109750 · The connection test counts the records of a channel's classic index
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-CONDASKIPPEDSHOWN-1) — selected from the options below; it stands
+until the owner objects. **Built:** [probe_classic.go](../../../internal/formats/conda/probe_classic.go).
+
+Context: a record of a classic index that does not read is left out alone and named in the log (Q-CONDA-36220). Who asks why a package is
+missing may have no access to the log.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The stage `index` counts noarch's records where the channel has no shard index, through the reader a remote reads with (chosen)** | Asked at any time, before the remote is saved too; nothing stored | One subdir; the whole index is transferred |
+| (b) A count on the repository's page | Seen without a test | A stored number per index and subdir, old until the next read |
+| (c) Every subdir in the test | Nothing is left out | As many transfers as the channel has platforms |
+
+**Choice:** (a). The index streams into the reader: nothing of it is held beyond a record. `repodata.json.zst` is asked first, `repodata.json`
+where the upstream has none or refuses it, as a remote does. The stage passes with records left out, since the others are served; an index
+with records of which none reads fails it, as a remote refuses that index. The count stops a second before the stage's time ends and
+then says "at least".
+
+**Applied in the spec:** R-CONDA-016, Q-CONDA-36220, repositories-and-proxy.md R-REPO-024.
 
 ## What this does not cover
 

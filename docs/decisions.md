@@ -20715,10 +20715,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-113 questions on [spec/formats/conda.md](spec/formats/conda.md).
+114 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 113 questions</summary>
+<summary>Q-CONDA: 114 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20835,6 +20835,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-98910](spec/formats/conda.md#q-conda-98910--the-link-scripts-named-are-those-a-client-runs-for-the-package-itself-and-for-another) | The link scripts named are those a client runs, for the package itself and for another | Decided by the development agent on 2026-12-31 | (c). | — |
 | [Q-CONDA-109730](spec/formats/conda.md#q-conda-109730--the-filter-of-a-caller-who-reads-some-packages-reads-the-subdir-in-pages-of-at-most-500000-names) | The filter of a caller who reads some packages reads the subdir in pages, of at most 500,000 names | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-CONDA-109740](spec/formats/conda.md#q-conda-109740--a-record-of-a-local-repository-is-as-deep-as-its-shard-is-read-and-its-depends-are-match-specs) | A record of a local repository is as deep as its shard is read, and its `depends` are match specs | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-CONDA-109750](spec/formats/conda.md#q-conda-109750--the-connection-test-counts-the-records-of-a-channels-classic-index) | The connection test counts the records of a channel's classic index | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 

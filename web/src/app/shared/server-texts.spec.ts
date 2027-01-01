@@ -217,6 +217,7 @@ describe('A server text in the screen\'s language (R-UI-214)', () => {
       'conda_shard_index_unreadable',
       'conda_host_not_allowed',
       'conda_shard_absent',
+      'conda_classic_index_unreadable',
       'pub_hosted_url_expected',
       'pub_probe_package_absent',
       'pub_listing_unreadable',

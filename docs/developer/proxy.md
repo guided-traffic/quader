@@ -245,7 +245,7 @@ URL is the top of a tree (RPM, Q-RPM-27630; `ProbePath` of [repository/upstream.
 saved yet (Q-ARCH-1492). CRAN's `index` and `file`, VS Code extensions' `registry` and `extension`, Hex's `keys` and `names`,
 RubyGems' `index` and Conda's `index` are the stages built ([cran/probe_hint.go](../../internal/formats/cran/probe_hint.go), [vsx/probe_hint.go](../../internal/formats/vsx/probe_hint.go),
 [hex/probe_hint.go](../../internal/formats/hex/probe_hint.go), [rubygems/probe_hint.go](../../internal/formats/rubygems/probe_hint.go),
-[conda/probe_stage.go](../../internal/formats/conda/probe_stage.go)).
+[conda/probe_stage.go](../../internal/formats/conda/probe_stage.go) and [probe_classic.go](../../internal/formats/conda/probe_classic.go)).
 A stage judges an address without asking it with `Answer.MayReach`, the host rule of `Ask`.
 
 What a stage may ask (Q-ARCH-33800):

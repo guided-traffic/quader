@@ -112,6 +112,7 @@ const REASONS: Readonly<Record<string, string>> = {
   conda_shard_index_unreadable: $localize`:@@upstream.test.conda-shard-index-unreadable:The channel's shard index, noarch/repodata_shards.msgpack.zst, did not come, or conda does not read what came; the server's note says why. Quader reads it before every download from this channel.`,
   conda_host_not_allowed: $localize`:@@upstream.test.conda-host-not-allowed:The channel keeps its package lists or its package files on a host this repository may not reach; the server's note names it. Add the host to the repository's further hosts.`,
   conda_shard_absent: $localize`:@@upstream.test.conda-shard-absent:The host the channel names for its package lists answered, but without the list the test asked for; the server's note names the address.`,
+  conda_classic_index_unreadable: $localize`:@@upstream.test.conda-classic-index-unreadable:The channel has no shard index, and its package list, noarch/repodata.json, did not come, or Quader does not read it; the server's note says why.`,
   cargo_sparse_index_expected: $localize`:@@upstream.test.hint.cargo-sparse-index-expected:The address answered with a web page, not as a sparse index. A sparse index's URL is what Cargo's index = "sparse+…" takes, such as https://index.crates.io/.`,
   cargo_git_index: $localize`:@@upstream.test.hint.cargo-git-index:The address is a git index. Quader reads sparse indexes only: crates.io's is https://index.crates.io/.`,
   cargo_config_unreadable: $localize`:@@upstream.test.hint.cargo-config-unreadable:The address answered, but not with a sparse index's config.json, which names dl.`,
@@ -263,6 +264,10 @@ const FACTS: Readonly<Record<string, string>> = {
   packageFile: $localize`:@@conntest.fact.package-file:Package file asked`,
   shardIndex: $localize`:@@conntest.fact.shard-index:Shard index`,
   shardIndexStatus: $localize`:@@conntest.fact.shard-index-status:Answer for the shard index`,
+  records: $localize`:@@conntest.fact.records:Records in noarch's index`,
+  recordsAtLeast: $localize`:@@conntest.fact.records-at-least:Records in noarch's index, at least`,
+  recordsLeftOut: $localize`:@@conntest.fact.records-left-out:Records left out`,
+  firstLeftOut: $localize`:@@conntest.fact.first-left-out:First one left out because`,
   shardsHost: $localize`:@@conntest.fact.shards-host:Package lists on`,
   filesHost: $localize`:@@conntest.fact.files-host:Package files on`,
   fileHost: $localize`:@@conntest.fact.file-host:File served from`,
@@ -341,6 +346,9 @@ export function stageReason(s: ConnectionTestStage): string | null {
 const COUNT = 'count';
 const COUNT_CUT = 'countCut';
 
+/** What the last stage of a Conda channel's test counted of its index (Q-CONDA-109750). */
+const RECORDS: ReadonlySet<string> = new Set(['records', 'recordsAtLeast', 'recordsLeftOut']);
+
 const COUNT_CUTS: Readonly<Record<string, string>> = {
   too_long: $localize`:@@conntest.count-cut.too-long:The list is longer than Quader reads.`,
   broken_off: $localize`:@@conntest.count-cut.broken-off:The list broke off.`,
@@ -361,7 +369,7 @@ export function stageFacts(s: ConnectionTestStage, locale: string): readonly Fac
     .filter((f) => f.name !== EXPIRED_KEY && f.name !== COUNT_CUT)
     .map((f) => ({
       label: factLabel(f.name),
-      ...(f.name === COUNT ? countWords(f.value, cut, locale) : { ...factValue(f.value, f.name), note: null }),
+      ...(f.name === COUNT || RECORDS.has(f.name) ? countWords(f.value, cut, locale) : { ...factValue(f.value, f.name), note: null }),
     }));
 }
 

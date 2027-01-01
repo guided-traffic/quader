@@ -182,6 +182,9 @@ describe('A connection test in stages (R-UI-288)', () => {
     expect(said(undefined, 'de')).toEqual([['Models listed', '3.950', null]]);
     expect(said('too_long', 'en-US')).toEqual([['Models listed', 'at least 3,950', 'The list is longer than Quader reads.']]);
     expect(said('broken_off', 'en-US')).toEqual([['Models listed', 'at least 3,950', 'The list broke off.']]);
+    const index = testStage('index', { facts: ['records', 'recordsAtLeast', 'recordsLeftOut'].map((name) => ({ name, value: '1234567' })) });
+    expect(stageFacts(index, 'en-US').map((f) => f.text)).toEqual(['1,234,567', '1,234,567', '1,234,567']);
+    expect(stageFacts(index, 'de').map((f) => f.text)).toEqual(['1.234.567', '1.234.567', '1.234.567']);
     const passed = agentTestPassed();
     const run = finishedRun({ ...passed, stages: passed.stages.map((s) => (s.name === 'models' ? models('too_long') : s)) });
     expect(connectionTestReport(run, AT, 'en-US')).toContain('   Models listed: at least 3,950\n     The list is longer than Quader reads.\n');

@@ -4405,9 +4405,27 @@ const condaShardsDenied = failedTest(
   },
 );
 
+/** The test of a channel without a shard index, one record of whose classic index Quader leaves out (formats/conda.md Q-CONDA-109750). */
+const condaLeftOut = ((): TestResult => {
+  const channel = 'https://conda.example.com/geo/noarch/';
+  const probed = passedTest({ asked: `${channel}repodata.json`, format: { probePath: 'noarch/repodata.json', contentType: 'application/json' } });
+  const asked = Object.entries({ 'repodata_shards.msgpack.zst': '404 Not Found', 'repodata.json.zst': '200 OK' }).flatMap(([file, value]) => [
+    { name: 'request', value: `GET ${channel}${file}` },
+    { name: 'status', value },
+  ]);
+  const learned = Object.entries({
+    shardIndex: 'none',
+    records: '18342',
+    recordsLeftOut: '1',
+    firstLeftOut: 'the record of "acme-geo-data-2.4.1-py_0.conda" is larger than 262144 bytes',
+  }).map(([name, value]) => ({ name, value }));
+  return { ...probed, stages: [...probed.stages, stage('index', 212, {}, { facts: [...asked, ...learned] })] };
+})();
+
 /**
  * A new Conda remote (formats/conda.md R-CONDA-022): conda-forge pressed with its channel URL in the field, bioconda and Anaconda's channels
- * beside it; prefix.dev's bioconda, whose shards lie on a host of their own, tested without and with that further host; then
+ * beside it; prefix.dev's bioconda, whose shards lie on a host of their own, tested without and with that further host; a channel without
+ * a shard index whose test counts the records of its classic one; then
  * anaconda.org's web page of conda-forge typed, whose test answers with the format's hint. The tests are answered by the route, so no
  * channel is contacted. Nothing is created.
  */
@@ -4428,6 +4446,12 @@ async function* condaRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(upstream.locator('[data-stage="index"]')).toBeVisible();
   await expect(upstream.locator('[data-testid="connection-test-reason"]')).toHaveCount(0);
   yield 'test';
+  await page.unroute('**/upstream-tests');
+  await page.locator('#f-remote-url').fill('https://conda.example.com/geo/');
+  await page.route('**/upstream-tests', (route) => testStream(route, condaLeftOut));
+  await pressTest(page, upstream);
+  await expect(upstream.locator('[data-stage="index"]')).toBeVisible();
+  yield 'test-left-out';
   await page.unroute('**/upstream-tests');
   await page.locator('#f-remote-url').fill('https://anaconda.org/conda-forge/');
   const body = hintTest(

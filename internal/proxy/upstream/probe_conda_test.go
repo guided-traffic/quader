@@ -19,8 +19,8 @@ import (
 
 // TestR_CONDA_016_TheTestReadsWhereAChannelKeepsItsShards: the test of a conda remote reads the channel's shard index in the stage index
 // and fails where the shards or the package files lie on a host the repository may not reach, as every fetch of them would; with the host
-// among the further hosts it asks one shard there. A channel that names no other host, or has no shards, is asked nothing more
-// (R-CONDA-016, Q-CONDA-20060, R-UI-288). Milliseconds; loopback stubs, one package of under a kilobyte.
+// among the further hosts it asks one shard there. A channel that names no other host is asked nothing more; of one without shards the
+// stage counts the records of the classic index (R-CONDA-016, Q-CONDA-20060, Q-CONDA-109750, R-UI-288). Milliseconds; loopback stubs, one package of under a kilobyte.
 func TestR_CONDA_016_TheTestReadsWhereAChannelKeepsItsShards(t *testing.T) {
 	const channel, cdn = "conda.example.com", "shards.example.com"
 	const probe, index = channel + "/c/noarch/repodata.json", channel + "/c/noarch/repodata_shards.msgpack.zst"
@@ -43,7 +43,11 @@ func TestR_CONDA_016_TheTestReadsWhereAChannelKeepsItsShards(t *testing.T) {
 		facts   map[string]string
 	}{
 		{"its own host", plain, nil, "", "", "", []string{probe, index}, map[string]string{"packages": "1", "shardsHost": "", "filesHost": ""}},
-		{"no shard index", plain, nil, "repodata_shards.msgpack.zst", "", "", []string{probe, index}, map[string]string{"shardIndex": "none"}},
+		{
+			"no shard index", plain, nil, "repodata_shards.msgpack.zst", "", "",
+			[]string{probe, index, channel + "/c/noarch/repodata.json.zst"},
+			map[string]string{"shardIndex": "none", "records": "1", "recordsLeftOut": "0", "firstLeftOut": ""},
+		},
 		{
 			"shards on a host not allowed", shards, nil, "", conda.ReasonHostNotAllowed, cdn,
 			[]string{probe, index},
