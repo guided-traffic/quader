@@ -1815,7 +1815,9 @@ Priority: **P1** · Covers: quader-only
   ([Q-SIG-37](#q-sig-37--ansible-signatures-of-a-local-version-arrive-through-the-management-api)).
 - **Checked** when the archive is stored: the signature over `MANIFEST.json`, then `MANIFEST.json`'s SHA-256 of `FILES.json` and
   `FILES.json`'s SHA-256 of every file against the archive's entries, as `ansible-galaxy collection verify` does; a mismatch anywhere is
-  `invalid` (`digest_mismatch`). Before the archive is stored the signature waits `subject_missing`.
+  `invalid` (`digest_mismatch`). Before the archive is stored the signature waits `subject_missing`. Both documents are read by their
+  members' exact names, each once, as the upload reads them
+  ([Q-SIG-68440](#q-sig-68440--a-signatures-check-reads-a-signed-document-and-a-packages-repository-by-exact-names)).
 - **A local version** accepts detached signatures through the management API (R-SIG-034, built:
   [ansible_signatures.go](../../internal/api/v1/ansible_signatures.go), [signatures_store.go](../../internal/formatdata/ansible/signatures_store.go)):
   `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{collection}/versions/{version}/signatures` with
@@ -5042,7 +5044,8 @@ Unit `TestR_SIG_084_*` (`internal/formats/npm`, its `manifest`, `internal/signat
 
   Normalized as npm writes it: `git+`, a `#committish` and a trailing `.git` or `/` dropped; `git://`, `ssh://git@` and `git@host:` to
   `https://`; `github:o/r` and `o/r` to `https://github.com/o/r`, `gitlab:o/r` to `https://gitlab.com/o/r`; the host lower-cased, the path
-  kept. One that is no such URL (user info, a query, another scheme, over 2048 bytes) gives `""`, in both classes.
+  kept. One that is no such URL (user info, a query, another scheme, over 2048 bytes) gives `""`, in both classes. An object is read by the
+  exact name `url`; one that names it twice names no repository (Q-SIG-68440).
 - **A document that changes its `repository`** (the upstream rewrote it): the stored value follows each fill that replaces the stored
   document, as the version's digests do. A verdict already recorded stays: the statement is part of its signature's row (Q-SIG-457), and
   the signature's `signer.publisher` names the repository it was held to. The attestations are recorded again, held to the new value as a row of their
@@ -9563,6 +9566,27 @@ a version whose check had failed every few seconds, as if an answer were due.
 not be checked** and that Quader tries again every day (R-SIG-011). A gate refuses such an artifact as `not_checked`, as before (R-SIG-068).
 
 **Applied in the spec:** R-SIG-009, R-SIG-034, R-SIG-079.
+
+### Q-SIG-68440 · A signature's check reads a signed document and a package's repository by exact names
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-TWINNAMES-1) — selected from the options below; it stands until
+the owner objects. Built: `manifestFile`, `listedFiles` and `readCollectionFile` of
+[ansible.go](../../internal/signatures/scheme/openpgp/ansible.go), `RepositoryURL` of
+[repository.go](../../internal/formats/npm/manifest/repository.go), `repositoryOf` and `urlOf` of
+[view.go](../../internal/formats/npm/view.go). Tests (unit): `TestR_SIG_031_AnAnsibleCollectionIsCheckedToEveryFile`,
+`TestR_SIG_084_TheRepositoryIsNormalizedAsNpmWritesIt`, `TestR_SIG_084_ThePagesLinkTheRepositoryTheCheckReads`.
+
+Context: the check of a collection follows `MANIFEST.json` and `FILES.json`, which the upload and `ansible-galaxy` read by exact names
+([Q-ARCH-1587](architecture.md#q-arch-1587--a-document-quader-decides-on-is-read-by-exact-names)). An npm provenance is held to the
+version's `repository`, which npm's clients read the same way; the version page and a remote's page link that repository.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each reader takes the few members it needs by exact names, each once (chosen) | The check, the upload and the client judge one reading | The four members of an entry stand in the check and in the upload |
+| (b) The check calls the upload's reader | One place | A signature scheme would depend on a format's package |
+
+**Choice:** (a). A bound crossed is `limits_exceeded`, any other refusal `content_unreadable`, both with the state `malformed`. Other members
+are passed over. **Applied in the spec:** R-SIG-031, R-SIG-084, Q-ARCH-1587.
 
 ## What this does not cover
 

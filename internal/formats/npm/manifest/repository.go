@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // maxRepositoryURL bounds a repository URL RepositoryURL takes; a longer one names no repository.
@@ -19,19 +21,16 @@ var scpRepository = regexp.MustCompile(`^git@([A-Za-z0-9.-]+):([^/].*)$`)
 // RepositoryURL normalizes a version's repository member, a string or an object with url, to the https URL a Sigstore certificate names as
 // its Source Repository URI (signatures.md R-SIG-084), as npm reads the spellings package.json allows: "git+" dropped, "git://",
 // "ssh://git@" and "git@<host>:" made https, "github:o/r" and "o/r" GitHub's, "gitlab:g/p" GitLab's, a trailing ".git" or "/" and a
-// "#<committish>" dropped, the host lower-cased. "" for a member that names no repository so read: none, another JSON type, another
-// scheme or shorthand (file:, bitbucket:), credentials in an https URL, a query, or no path. A local version's manifest and a remote's
+// "#<committish>" dropped, the host lower-cased. An object is read by the exact name url, as npm's clients read it. "" for a member that
+// names no repository so read: none, another JSON type, a url named twice, another scheme or shorthand (file:, bitbucket:), credentials in an https URL, a query, or no path. A local version's manifest and a remote's
 // stored package document are read alike.
 func RepositoryURL(raw []byte) string {
 	var s string
 	if json.Unmarshal(raw, &s) != nil {
-		var o struct {
-			URL string `json:"url"`
-		}
-		if json.Unmarshal(raw, &o) != nil {
+		o, err := untrusted.JSONObject(raw, untrusted.Limits{}, "url")
+		if err != nil || json.Unmarshal(o["url"], &s) != nil {
 			return ""
 		}
-		s = o.URL
 	}
 	s = strings.TrimSpace(s)
 	if len(s) > maxRepositoryURL {

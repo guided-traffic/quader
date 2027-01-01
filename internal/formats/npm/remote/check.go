@@ -361,11 +361,11 @@ func readVersions(dec *json.Decoder, name string, max int, tarballs, publishers 
 			rv.Repository, rv.NamesRepository = manifest.RepositoryURL(e.Repository), true
 		}
 		tarballs[v] = tarball
-		var u struct {
-			Name string `json:"name"`
-		}
-		if len(e.NpmUser) > 0 && json.Unmarshal(e.NpmUser, &u) == nil && u.Name != "" {
-			publishers[v] = u.Name
+		var publisher json.RawMessage
+		if readMembers(e.NpmUser, map[string]*json.RawMessage{"name": &publisher}) == nil {
+			if s, ok := asString(publisher); ok && s != "" {
+				publishers[v] = s
+			}
 		}
 		out = append(out, rv)
 	}

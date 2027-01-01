@@ -45,7 +45,6 @@ func aboutOf(p *remote.Parsed, ver string) discover.About {
 		License              json.RawMessage   `json:"license"`
 		Licenses             json.RawMessage   `json:"licenses"`
 		Homepage             json.RawMessage   `json:"homepage"`
-		Repository           json.RawMessage   `json:"repository"`
 		Bugs                 json.RawMessage   `json:"bugs"`
 		Deprecated           json.RawMessage   `json:"deprecated"`
 		Dependencies         map[string]string `json:"dependencies"`
@@ -68,7 +67,7 @@ func aboutOf(p *remote.Parsed, ver string) discover.About {
 		raw  json.RawMessage
 	}{
 		{discover.LinkHomepage, or(e.Homepage, "homepage")},
-		{discover.LinkRepository, or(e.Repository, "repository")},
+		{discover.LinkRepository, or(repositoryOf(raw), "repository")},
 		{discover.LinkIssues, or(e.Bugs, "bugs")},
 	} {
 		if s := urlOf(l.raw); s != "" {

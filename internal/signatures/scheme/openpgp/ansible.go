@@ -1,6 +1,7 @@
 package openpgp
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
@@ -25,22 +27,9 @@ const (
 	maxFiles    = 16 << 20
 )
 
-// collectionManifest is what MANIFEST.json says of FILES.json.
-type collectionManifest struct {
-	FileManifest *collectionFile `json:"file_manifest_file"`
-}
-
-// collectionFiles is FILES.json.
-type collectionFiles struct {
-	Files []collectionFile `json:"files"`
-}
-
 // collectionFile is one entry of FILES.json, or MANIFEST.json's entry of FILES.json.
 type collectionFile struct {
-	Name         string `json:"name"`
-	Type         string `json:"ftype"`
-	ChecksumType string `json:"chksum_type"`
-	SHA256       string `json:"chksum_sha256"`
+	Name, Type, ChecksumType, SHA256 string
 }
 
 // collection is what one pass over a collection archive keeps: the two documents, the SHA-256 of every other file and the targets of its
@@ -61,21 +50,22 @@ func ansibleManifest(ctx context.Context, in scheme.Input) ([]byte, error) {
 	if c.manifest == nil {
 		return nil, pki.Invalid(signatures.ReasonDigestMismatch, "the collection archive holds no MANIFEST.json")
 	}
-	var m collectionManifest
-	if err := decodeJSON(c.manifest, in.Limits, &m); err != nil {
-		return nil, err
+	limits := untrusted.Limits{JSONDepth: in.Limits.JSONDepth, JSONMembers: in.Limits.JSONValues}
+	named, err := manifestFile(c.manifest, limits)
+	if err != nil {
+		return nil, documentError(err)
 	}
-	if m.FileManifest == nil || m.FileManifest.Name != filesEntry || c.files == nil {
+	if named.Name != filesEntry || c.files == nil {
 		return nil, pki.Invalid(signatures.ReasonDigestMismatch, "MANIFEST.json names no FILES.json the archive holds")
 	}
-	if !sumMatches(c.files, *m.FileManifest) {
+	if !sumMatches(c.files, named) {
 		return nil, pki.Invalid(signatures.ReasonDigestMismatch, "FILES.json is not the one MANIFEST.json names")
 	}
-	var f collectionFiles
-	if err := decodeJSON(c.files, in.Limits, &f); err != nil {
-		return nil, err
+	files, err := listedFiles(c.files, limits)
+	if err != nil {
+		return nil, documentError(err)
 	}
-	if err := filesMatch(f, c.sums, c.links); err != nil {
+	if err := filesMatch(files, c.sums, c.links); err != nil {
 		return nil, err
 	}
 	return c.manifest, nil
@@ -84,13 +74,13 @@ func ansibleManifest(ctx context.Context, in scheme.Input) ([]byte, error) {
 // filesMatch checks every file FILES.json names against the archive, and that the archive holds no file FILES.json does not name. A
 // file that is a link is named with the digest of its target, as ansible-galaxy collection build lists it, and the target's digest is
 // the one compared; the targets stay in the archive's count of files, since FILES.json names them too.
-func filesMatch(f collectionFiles, sums, links map[string]string) error {
+func filesMatch(files []collectionFile, sums, links map[string]string) error {
 	matched := map[string]bool{}
-	for _, e := range f.Files {
+	for _, e := range files {
 		if e.Type != "file" {
 			continue
 		}
-		name := trimEntry(e.Name)
+		name := strings.TrimSuffix(trimEntry(e.Name), "/") // as the upload reads it
 		at := name
 		if _, isLink := links[name]; isLink {
 			target, ok := untrusted.ResolveLink(links, name)
@@ -123,14 +113,69 @@ func sumMatches(data []byte, e collectionFile) bool {
 	return strings.EqualFold(e.ChecksumType, "sha256") && strings.EqualFold(hex.EncodeToString(s[:]), e.SHA256)
 }
 
-func decodeJSON(data []byte, l scheme.Limits, v any) error {
-	if err := untrusted.CheckJSON(data, untrusted.Limits{JSONDepth: l.JSONDepth, JSONMembers: l.JSONValues}); err != nil {
+// manifestFile reads what MANIFEST.json says of FILES.json, nothing where it says nothing. Both documents are read by the exact names of
+// their members, each once, as the upload reads them (Q-ARCH-1587).
+func manifestFile(doc []byte, l untrusted.Limits) (collectionFile, error) {
+	m, err := untrusted.JSONObject(doc, l, "file_manifest_file")
+	if err != nil {
+		return collectionFile{}, err
+	}
+	raw := m["file_manifest_file"]
+	if isNull(raw) {
+		return collectionFile{}, nil
+	}
+	return readCollectionFile(raw, l)
+}
+
+// listedFiles reads the entries of FILES.json.
+func listedFiles(doc []byte, l untrusted.Limits) ([]collectionFile, error) {
+	m, err := untrusted.JSONObject(doc, l, "files")
+	if err != nil {
+		return nil, err
+	}
+	raw := m["files"]
+	if isNull(raw) {
+		return nil, nil
+	}
+	var files []collectionFile
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	err = untrusted.WalkArray(dec, untrusted.DefaultLimits().Tighten(l).JSONMembers, func() error {
+		var entry json.RawMessage
+		if err := dec.Decode(&entry); err != nil {
+			return untrusted.Refused("the list of files does not parse", errs.WithCause(err))
+		}
+		f, err := readCollectionFile(entry, l)
+		files = append(files, f)
+		return err
+	})
+	return files, err
+}
+
+func readCollectionFile(raw json.RawMessage, l untrusted.Limits) (collectionFile, error) {
+	var f collectionFile
+	m, err := untrusted.JSONObject(raw, l, "name", "ftype", "chksum_type", "chksum_sha256")
+	if err != nil {
+		return f, err
+	}
+	for member, into := range map[string]*string{"name": &f.Name, "ftype": &f.Type, "chksum_type": &f.ChecksumType, "chksum_sha256": &f.SHA256} {
+		if v := m[member]; !isNull(v) {
+			if err := json.Unmarshal(v, into); err != nil {
+				return f, untrusted.Refused(member+" of an entry is not a string", errs.WithCause(err))
+			}
+		}
+	}
+	return f, nil
+}
+
+// isNull is whether a member is missing or null.
+func isNull(raw json.RawMessage) bool { return raw == nil || string(raw) == "null" }
+
+// documentError is the refusal of one of the two documents.
+func documentError(err error) error {
+	if untrusted.IsTooLarge(err) {
 		return pki.TooLarge("a document of the collection is out of the JSON bounds")
 	}
-	if err := json.Unmarshal(data, v); err != nil {
-		return pki.Malformed("a document of the collection does not parse")
-	}
-	return nil
+	return pki.Malformed("a document of the collection does not parse")
 }
 
 // readCollection streams the archive once within signatures.max_content_size and the bounds of untrusted.NewTarGz, the compression ratio

@@ -13813,3 +13813,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit with the real analysers | `make test-analysers` copies `quader-grype` out of the scanned image | not measured on a runner | none | `container-scan` loses a build of `quader-grype` |
 
 With 25 formats the same: only images are scanned.
+
+## 888. What the exact names of a signature's check add (SRF-TWINNAMES-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/scheme/openpgp`, `internal/formats/npm` | rows of `TestR_SIG_031_AnAnsibleCollectionIsCheckedToEveryFile`, `TestR_NPM_007_AnArchiveOfTwoReadingsIsRefused`, `TestR_NPM_007_AnArchiveOfOneReadingIsRead`, `TestR_SIG_084_TheRepositoryIsNormalizedAsNpmWritesIt` and `TestR_NPM_037_CheckReadsWhatTheSearchFindsADocumentBy`, and `TestR_SIG_084_ThePagesLinkTheRepositoryTheCheckReads` | under 0.05 s | archives below 1 KiB | none measurable |
+
+With 25 formats the same: each row is its format's own.

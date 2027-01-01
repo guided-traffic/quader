@@ -21946,7 +21946,7 @@ Status: **Decided by the development agent on 2026-12-23** (package SRF-VSX-1) â
 owner objects. Built: `JSONObject` of [json.go](../../internal/formats/untrusted/json.go), on the standard library's `encoding/json/jsontext`.
 Used by `package.json` of a `.vsix` ([formats/vsx.md](formats/vsx.md) Q-VSX-118), by `index.json` and an upstream's record of a conda
 package ([formats/conda.md](formats/conda.md) Q-CONDA-76, Q-CONDA-77) and by `MANIFEST.json` and `FILES.json` of an Ansible collection
-([formats/ansible.md](formats/ansible.md) R-ANS-010).
+([formats/ansible.md](formats/ansible.md) R-ANS-010), also in its signature's check ([signatures.md](signatures.md) Q-SIG-68440).
 
 Context: `encoding/json` takes `Publisher` for `publisher` and the last of two members. A client in JavaScript or Python reads exact
 names, so a document could name one thing to Quader and another to the client (SR-238).

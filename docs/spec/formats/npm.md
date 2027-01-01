@@ -493,8 +493,9 @@ Processing:
      inside the package, a hard link names another entry below the same first component, no
      entry lies below a link, and no link target passes through another link of the archive
      (a link may name another link as the last component of its target; Q-NPM-55); no entry lies below a regular file, and no regular file has the
-     install path of a folder; no top-level entry differs from `package.json` only in letter case
-     (a case-insensitive file system would install it over the manifest);
+     install path of a folder; an entry at the top that some file system takes for `package.json` (another letter case, a dot or a
+     space at its end, a letter of another script that folds to one of its own, its data stream `package.json::$DATA`) is refused; a named
+     stream such as `package.json:Zone.Identifier` is a file of its own ([Q-NPM-46410](#q-npm-46410--packagejson-has-one-spelling-at-the-top-of-a-tarball));
    - reading stops at `npm.publish.max_unpacked_size` or `npm.publish.max_tar_entries` (413). Both
      bound a streaming pass that counts entries and sums their sizes without keeping content, and
      it additionally bounds what a stream can cost (Q-NPM-17): the decompressed bytes (a header
@@ -6926,6 +6927,26 @@ refuses it with its reason. The bound of the importer's reading (2 GiB) holds fo
 [npm.go](../../../internal/importer/npm.go), `readTopEntry` of [tar-gz.ts](../../../web/src/app/api/tar-gz.ts), which Helm's and CRAN's
 uploads share. Tests: `TestR_IMP_004_APlainTarIsReadAsItsGzipIs`, `R-NPM-036 a package that is a plain tar …` of
 [npm-api.spec.ts](../../../web/src/app/api/npm-api.spec.ts).
+
+### Q-NPM-46410 · `package.json` has one spelling at the top of a tarball
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-TWINNAMES-1) — selected from the options below; it stands until
+the owner objects. Built: `spellsManifest` of [tarball.go](../../../internal/formats/npm/tarball/tarball.go) over `SameFile` of
+[reserved.go](../../../internal/formats/untrusted/reserved.go). Tests (unit): `TestR_NPM_007_AnArchiveOfTwoReadingsIsRefused`,
+`TestR_NPM_007_AnArchiveOfOneReadingIsRead`.
+
+Context: a file system can take two names for one file. The shared archive readers know which
+([Q-ARCH-1587](../architecture.md#q-arch-1587--a-document-quader-decides-on-is-read-by-exact-names) and R-ARCH-028); npm reads a tarball with
+a pass of its own.
+
+| Option | For | Against |
+|---|---|---|
+| (a) npm's pass asks the shared readers' comparison for the name `package.json` (chosen) | One definition of "the same file" for every format | — |
+| (b) The shared tar reader with its guard of reserved names | The same | It refuses forms real packages have, which npm's pass admits (Q-NPM-141, Q-NPM-33570) |
+
+**Choice:** (a). `package.json5`, `package.json.bak` and a file of a folder below are other files. So is a named stream
+(`package.json:Zone.Identifier`), which a tree copied from Windows holds beside a file and which has content of its own; the default stream
+(`package.json::$DATA`) is the file itself. **Applied in the spec:** R-NPM-007.
 
 ## What this does not cover
 

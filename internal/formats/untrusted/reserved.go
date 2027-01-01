@@ -155,6 +155,9 @@ func foldName(segments []string) string {
 	return strings.Join(folded, "/")
 }
 
+// SameFile reports whether two segments of a name are one file on some disk a client unpacks to.
+func SameFile(a, b string) bool { return foldSegment(a) == foldSegment(b) }
+
 // foldSegment is what names one file system takes for the same have in common. A Mac's compares by the composed form and by full case
 // folding, so package.jſon (a long s) is package.json there; others compare upper case. Windows drops the dots and spaces a name ends
 // in, and reads what follows a colon as a stream of the file.

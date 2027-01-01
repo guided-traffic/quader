@@ -13,6 +13,7 @@ func TestR_SIG_084_TheRepositoryIsNormalizedAsNpmWritesIt(t *testing.T) {
 		`"github:acme/tools"`,
 		`"acme/tools"`,
 		`{"type":"git","url":"git+https://github.com/acme/tools.git"}`,
+		`{"url":"https://github.com/acme/tools","URL":"https://github.com/acme/other","directory":"a","directory":"b"}`,
 		`"https://github.com/acme/tools.git"`,
 		`"git+ssh://git@github.com/acme/tools.git"`,
 		`"git@github.com:acme/tools.git"`,
@@ -36,6 +37,7 @@ func TestR_SIG_084_TheRepositoryIsNormalizedAsNpmWritesIt(t *testing.T) {
 	}
 	for _, raw := range []string{
 		``, `null`, `42`, `{}`, `{"url":7}`, `["acme/tools"]`, `""`,
+		`{"URL":"acme/tools"}`, `{"url":"acme/other","url":"acme/tools"}`, `{"url":["acme/tools"]}`,
 		`"file:../tools"`, `"bitbucket:acme/tools"`, `"gist:11081aaa281"`, `"ftp://github.com/acme/tools"`,
 		`"https://user:secret@github.com/acme/tools"`, `"https://github.com/"`, `"https://github.com/acme/tools?x=1"`,
 		`"ssh://root@github.com/acme/tools"`, `"tools"`,

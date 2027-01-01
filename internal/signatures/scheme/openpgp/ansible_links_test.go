@@ -10,11 +10,11 @@ func TestR_SIG_031_ALinkOfACollectionIsCheckedByItsTargetsDigest(t *testing.T) {
 	file := func(name, digest string) collectionFile {
 		return collectionFile{Name: name, Type: "file", ChecksumType: "sha256", SHA256: digest}
 	}
-	listed := collectionFiles{Files: []collectionFile{file("remote.sh", sum), file("aix.sh", sum)}}
+	listed := []collectionFile{file("remote.sh", sum), file("aix.sh", sum)}
 	if err := filesMatch(listed, map[string]string{"remote.sh": sum}, map[string]string{"aix.sh": "remote.sh"}); err != nil {
 		t.Errorf("a link listed with its target's digest: %v", err)
 	}
-	if err := filesMatch(collectionFiles{Files: listed.Files[:1]}, map[string]string{"remote.sh": sum}, map[string]string{"aix.sh": "remote.sh"}); err == nil {
+	if err := filesMatch(listed[:1], map[string]string{"remote.sh": sum}, map[string]string{"aix.sh": "remote.sh"}); err == nil {
 		t.Error("a link FILES.json does not name was accepted")
 	}
 	if err := filesMatch(listed, map[string]string{"remote.sh": sum}, map[string]string{"aix.sh": "gone.sh"}); err == nil {

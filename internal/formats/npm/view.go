@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
 	"github.com/guided-traffic/quader/internal/formats/npm/semver"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 )
 
@@ -214,7 +215,6 @@ type manifestView struct {
 	Author       json.RawMessage `json:"author"`
 	Contributors json.RawMessage `json:"contributors"`
 	Homepage     json.RawMessage `json:"homepage"`
-	Repository   json.RawMessage `json:"repository"`
 	Bugs         json.RawMessage `json:"bugs"`
 	Types        json.RawMessage `json:"types"`
 	Typings      json.RawMessage `json:"typings"`
@@ -256,7 +256,7 @@ func describeManifest(d rows.ViewDetail, visible func(string) bool) (formats.Vie
 	if s := text(m.Homepage); s != "" {
 		md["homepage"] = s
 	}
-	if s := urlOf(m.Repository); s != "" {
+	if s := urlOf(repositoryOf(d.Manifest)); s != "" {
 		md["repositoryUrl"] = s
 	}
 	if s := urlOf(m.Bugs); s != "" {
@@ -481,18 +481,26 @@ func authors(author, contributors json.RawMessage) []string {
 	return out
 }
 
-// urlOf reads a repository or bugs member: a string, or an object with a url.
+// repositoryOf is the repository member of a version's manifest or of its entry in an upstream's document by its exact name, as the check
+// of its provenance reads it (manifest.RepositoryURL, R-SIG-084): a page links the repository that check holds the version to.
+func repositoryOf(doc json.RawMessage) json.RawMessage {
+	m, err := untrusted.JSONObject(doc, untrusted.Limits{}, "repository")
+	if err != nil {
+		return nil
+	}
+	return m["repository"]
+}
+
+// urlOf reads a repository or bugs member: a string, or an object with a url, by its exact name and named once.
 func urlOf(raw json.RawMessage) string {
 	if s := text(raw); s != "" {
 		return s
 	}
-	var o struct {
-		URL string `json:"url"`
+	o, err := untrusted.JSONObject(raw, untrusted.Limits{}, "url")
+	if err != nil {
+		return ""
 	}
-	if json.Unmarshal(raw, &o) == nil {
-		return strings.TrimSpace(o.URL)
-	}
-	return ""
+	return text(o["url"])
 }
 
 // Find asks the data port for the versions whose manifest matches.

@@ -3,12 +3,15 @@ package npm
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/npm/remote"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
 func TestR_API_029_NPMVersionOrderIsSemVerPrecedence(t *testing.T) {
@@ -330,5 +333,40 @@ func TestR_NPM_050_AVersionWithoutItsRowNamesItsTarballsContent(t *testing.T) {
 	}
 	if d := got[9]; d.ContentKey != "" {
 		t.Errorf("a version without a stored tarball names content %q", d.ContentKey)
+	}
+}
+
+// R-SIG-084: the repository the version page and a remote's page link is the one the version's provenance is held to: read by the exact
+// names repository and url, and none for a url named twice. Unit, documents below 100 bytes, microseconds.
+func TestR_SIG_084_ThePagesLinkTheRepositoryTheCheckReads(t *testing.T) {
+	const a, b = "https://github.com/acme/a", "https://github.com/acme/b"
+	for name, tc := range map[string]struct{ manifest, want string }{
+		"one member":                     {`{"repository":{"url":"` + a + `"}}`, a},
+		"a member a decoder folds to it": {`{"repository":{"url":"` + a + `"},"repo\u017fitory":{"url":"` + b + `"}}`, a},
+		"another letter case":            {`{"repository":{"url":"` + a + `"},"Repository":{"url":"` + b + `"}}`, a},
+		"the other letter case alone":    {`{"Repository":{"url":"` + b + `"}}`, ""},
+		"another letter case of its url": {`{"repository":{"url":"` + a + `","URL":"` + b + `"}}`, a},
+		"a url named twice":              {`{"repository":{"url":"` + a + `","url":"` + b + `"}}`, ""},
+		"a text":                         {`{"repository":"` + a + `"}`, a},
+	} {
+		t.Run(name, func(t *testing.T) {
+			data, err := describeManifest(detail(tc.manifest, "", nil), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := data.Metadata["repositoryUrl"].(string); got != tc.want {
+				t.Errorf("the version page links %q, want %q", got, tc.want)
+			}
+			var got string
+			about := aboutOf(&remote.Parsed{Versions: map[string]json.RawMessage{"1.0.0": json.RawMessage(tc.manifest)}}, "1.0.0")
+			for _, l := range about.Links {
+				if l.Kind == discover.LinkRepository {
+					got = l.URL
+				}
+			}
+			if got != tc.want {
+				t.Errorf("the remote's page links %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

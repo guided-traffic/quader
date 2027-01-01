@@ -192,17 +192,36 @@ func TestR_SIG_031_AnAnsibleCollectionIsCheckedToEveryFile(t *testing.T) {
 	plugin := []byte("def run(): pass\n")
 	good := buildCollection(t, plugin, sha256Hex(plugin))
 	other := buildCollection(t, plugin, sha256Hex([]byte("another plugin")))
+	// with is the good collection whose FILES.json has more members in the entry of the plugin, or in its own object.
+	with := func(entry, document string) collectionArchive {
+		return packCollection(t, plugin, collectionFilesDoc(sha256Hex(plugin), entry, document), "")
+	}
 	image := collectiontest.Entries(collectiontest.Spec{Namespace: "example", Name: "tools", Version: "1.0.0", Files: map[string]string{
 		"plugins/noise.bin": string(noise(64 << 10)), "tests/large_file.iso": strings.Repeat("\x00", 1<<20),
 	}})
 	for _, tc := range []struct {
-		name  string
-		c     collectionArchive
-		state signatures.State
+		name   string
+		c      collectionArchive
+		state  signatures.State
+		reason string
 	}{
-		{"every file matches", good, signatures.StateValid},
-		{"a file compresses far beyond the archive", collectionArchive{archive: collectiontest.Pack(image), manifest: image[0].Body}, signatures.StateValid},
-		{"FILES.json names another digest", other, signatures.StateInvalid},
+		{"every file matches", good, signatures.StateValid, ""},
+		{"a file compresses far beyond the archive", collectionArchive{archive: collectiontest.Pack(image), manifest: image[0].Body}, signatures.StateValid, ""},
+		{"FILES.json names another digest", other, signatures.StateInvalid, signatures.ReasonDigestMismatch},
+		{"an entry has a member of its own beside name", with(`,"Name":"README.md"`, ""), signatures.StateValid, ""},
+		{"FILES.json has a member of its own beside files", with("", `,"Files":[]`), signatures.StateValid, ""},
+		{"MANIFEST.json has a member of its own beside file_manifest_file", packCollection(t, plugin, collectionFilesDoc(sha256Hex(plugin), "", ""),
+			`,"File_Manifest_File":{"name":"other.json"}`), signatures.StateValid, ""},
+		{"an entry names its file with a slash at the end", packCollection(t, plugin, bytes.Replace(collectionFilesDoc(sha256Hex(plugin), "", ""),
+			[]byte(`"plugins/run.py"`), []byte(`"plugins/run.py/"`), 1), ""), signatures.StateValid, ""},
+		{"an entry names its digest twice", with(`,"chksum_sha256":"`+sha256Hex(plugin)+`"`, ""), signatures.StateMalformed, signatures.ReasonContentUnreadable},
+		{"FILES.json names its list twice", with("", `,"files":[]`), signatures.StateMalformed, signatures.ReasonContentUnreadable},
+		{"an entry is no object", packCollection(t, plugin, []byte(`{"files":[7]}`), ""), signatures.StateMalformed, signatures.ReasonContentUnreadable},
+		{
+			"an entry's digest is no text", packCollection(t, plugin, []byte(`{"files":[{"name":"plugins/run.py","ftype":"file","chksum_sha256":7}]}`), ""),
+			signatures.StateMalformed, signatures.ReasonContentUnreadable,
+		},
+		{"FILES.json is nested beyond the bound", with(`,"x":`+strings.Repeat("[", 200)+strings.Repeat("]", 200), ""), signatures.StateMalformed, signatures.ReasonLimitsExceeded},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			blobs := pkitest.NewBlobs()
@@ -212,11 +231,7 @@ func TestR_SIG_031_AnAnsibleCollectionIsCheckedToEveryFile(t *testing.T) {
 				ContentBlob: archive, ContentLocator: locatorEntry + manifestEntry, Blobs: blobs,
 				Keys: scheme.Keys{OpenPGP: []anchors.OpenPGPCertificate{cert}}, Limits: scheme.DefaultLimits(),
 			})
-			reason := ""
-			if tc.state == signatures.StateInvalid {
-				reason = signatures.ReasonDigestMismatch
-			}
-			wantState(t, out, tc.state, reason)
+			wantState(t, out, tc.state, tc.reason)
 		})
 	}
 }
@@ -236,10 +251,21 @@ type collectionArchive struct {
 // buildCollection builds a collection of one plugin whose FILES.json names pluginSum, and whose MANIFEST.json names that FILES.json.
 func buildCollection(t *testing.T, plugin []byte, pluginSum string) collectionArchive {
 	t.Helper()
-	files := fmt.Appendf(nil, `{"files":[{"name":".","ftype":"dir","chksum_type":null,"chksum_sha256":null,"format":1},`+
-		`{"name":"plugins/run.py","ftype":"file","chksum_type":"sha256","chksum_sha256":%q,"format":1}],"format":1}`, pluginSum)
+	return packCollection(t, plugin, collectionFilesDoc(pluginSum, "", ""), "")
+}
+
+// collectionFilesDoc is the FILES.json of a collection of one plugin; entry and document are written behind the last member of the
+// plugin's entry and of the document.
+func collectionFilesDoc(pluginSum, entry, document string) []byte {
+	return fmt.Appendf(nil, `{"files":[{"name":".","ftype":"dir","chksum_type":null,"chksum_sha256":null,"format":1},`+
+		`{"name":"plugins/run.py","ftype":"file","chksum_type":"sha256","chksum_sha256":%q,"format":1%s}],"format":1%s}`, pluginSum, entry, document)
+}
+
+// packCollection packs the plugin with this FILES.json and the MANIFEST.json that names it, which has more behind its last member.
+func packCollection(t *testing.T, plugin, files []byte, more string) collectionArchive {
+	t.Helper()
 	manifest := fmt.Appendf(nil, `{"collection_info":{"namespace":"example","name":"tools","version":"1.0.0"},`+
-		`"file_manifest_file":{"name":"FILES.json","ftype":"file","chksum_type":"sha256","chksum_sha256":%q,"format":1},"format":1}`, sha256Hex(files))
+		`"file_manifest_file":{"name":"FILES.json","ftype":"file","chksum_type":"sha256","chksum_sha256":%q,"format":1},"format":1%s}`, sha256Hex(files), more)
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)

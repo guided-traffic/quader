@@ -50,6 +50,9 @@ func TestR_NPM_007_AnArchiveOfOneReadingIsRead(t *testing.T) {
 		{"a folder twice", []ent{pkg, dir("package/dist/"), a, dir("package/dist/")}, "package.json dist/a.js", 2},
 		{"a folder twice, spelled with ./", []ent{dir("package/dist/"), dir("package/./dist/"), a, pkg}, "dist/a.js package.json", 2},
 		{"a folder after its entries, and again", []ent{pkg, a, dir("package/dist/"), dir("package/dist/")}, "package.json dist/a.js", 2},
+		{"names that only begin as package.json does", []ent{pkg, {name: "package/package.json5", body: "{}"}, {name: "package/package.json.bak", body: "{}"}}, "package.json package.json5 package.json.bak", 3},
+		{"a named stream of package.json", []ent{pkg, {name: "package/package.json:Zone.Identifier", body: "[ZoneTransfer]"}}, "package.json package.json:Zone.Identifier", 2},
+		{"another spelling of package.json in a folder", []ent{pkg, {name: "package/lib/package.json.", body: "{}"}}, "package.json lib/package.json.", 2},
 		{"the package folder three times", []ent{dir("package/"), dir("package/./"), pkg, dir("package/")}, "package.json", 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -108,7 +111,11 @@ func TestR_NPM_007_AnArchiveOfTwoReadingsIsRefused(t *testing.T) {
 		{"an equal copy, then another file", []ent{pkg, a, a, dotB}, differ("a.js")},
 		{"another package.json behind ./", []ent{pkg, {name: "package/./package.json", body: evil}}, differ("package.json")},
 		{"another package.json before its ./", []ent{{name: "package/./package.json", body: evil}, pkg}, differ("package.json")},
-		{"Package.json behind ./", []ent{pkg, {name: "package/./Package.json", body: pkgJSON}}, `entry "Package.json" differs from package.json only in letter case`},
+		{"Package.json behind ./", []ent{pkg, {name: "package/./Package.json", body: pkgJSON}}, `entry "Package.json" is another spelling of package.json`},
+		{"package.json with a dot at its end", []ent{pkg, {name: "package/package.json.", body: pkgJSON}}, `entry "package.json." is another spelling of package.json`},
+		{"package.json with a space at its end", []ent{pkg, {name: "package/package.json ", body: pkgJSON}}, `entry "package.json " is another spelling of package.json`},
+		{"the default stream of package.json", []ent{pkg, {name: "package/package.json::$DATA", body: pkgJSON}}, `entry "package.json::$DATA" is another spelling of package.json`},
+		{"package.json with a colon at its end", []ent{pkg, {name: "package/package.json:", body: pkgJSON}}, `entry "package.json:" is another spelling of package.json`},
 		{"a link where a file is", []ent{pkg, a, {name: "package/./a.js", typ: tar.TypeSymlink, link: "b.js"}}, `the install path "a.js" appears twice`},
 		{"a file where a link is", []ent{pkg, link, {name: "package/./l", body: "a"}}, `the install path "l" appears twice`},
 		{"a link twice", []ent{pkg, link, link}, `the install path "l" appears twice`},

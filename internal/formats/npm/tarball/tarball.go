@@ -528,8 +528,8 @@ func (w *walker) entry(hdr *tar.Header) error {
 	}
 
 	top := !strings.Contains(install, "/")
-	if top && install != "package.json" && strings.EqualFold(install, "package.json") {
-		return bad("entry %q differs from package.json only in letter case", shorten(install))
+	if top && spellsManifest(install) {
+		return bad("entry %q is another spelling of package.json", shorten(install))
 	}
 	if install == "package.json" && k != kindFile {
 		return bad("package.json is not a regular file")
@@ -544,6 +544,14 @@ func (w *walker) entry(hdr *tar.Header) error {
 		return nil
 	}
 	return w.file(hdr, install, top)
+}
+
+// spellsManifest reports whether a name at the top of the package is another spelling of package.json: one file on some disk a client
+// unpacks to. What follows a name's first colon is a stream of its file there: package.json::$DATA is the file's content, and a named
+// stream (package.json:Zone.Identifier, which a tree copied from Windows holds) is a file of its own.
+func spellsManifest(name string) bool {
+	file, stream, _ := strings.Cut(name, ":")
+	return name != "package.json" && (stream == "" || strings.EqualFold(stream, ":$DATA")) && untrusted.SameFile(file, "package.json")
 }
 
 // file reads a regular file: its sum, and what the pass keeps of package.json and the README.

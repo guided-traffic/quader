@@ -22767,10 +22767,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-136 questions on [spec/formats/npm.md](spec/formats/npm.md).
+137 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 136 questions</summary>
+<summary>Q-NPM: 137 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22910,6 +22910,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-23700](spec/formats/npm.md#q-npm-23700--the-package-document-a-remote-serves-carries-no-inline-tarball) | The package document a remote serves carries no inline tarball | Decided by the development agent on 2026-12-30 (package SRF-NPMATTACH-1), selected from the options below | (a). | — |
 | [Q-NPM-33570](spec/formats/npm.md#q-npm-33570--npms-pass-over-a-tarball-charges-what-it-keeps-of-the-entries-itself) | npm's pass over a tarball charges what it keeps of the entries itself | Decided by the development agent on 2026-12-31 | (a), in steps of 64 KiB, each entry before it is kept. | — |
 | [Q-NPM-44605](spec/formats/npm.md#q-npm-44605--the-importer-and-the-upload-from-the-screens-tell-a-plain-tar-by-its-first-bytes) | The importer and the upload from the screens tell a plain tar by its first bytes | Decided by the development agent on 2026-12-31 (package SRF-NPMPLAINTARUI-1) | (a). | — |
+| [Q-NPM-46410](spec/formats/npm.md#q-npm-46410--packagejson-has-one-spelling-at-the-top-of-a-tarball) | `package.json` has one spelling at the top of a tarball | Decided by the development agent on 2026-12-31 | (a) npm's pass asks the shared readers' comparison for the name `package.json` | — |
 
 </details>
 
@@ -24400,10 +24401,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-325 questions on [spec/signatures.md](spec/signatures.md).
+326 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 325 questions</summary>
+<summary>Q-SIG: 326 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24731,6 +24732,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-66850](spec/signatures.md#q-sig-66850--an-anchor-a-restore-suspended-is-marked-until-somebody-decides-about-it) | An anchor a restore suspended is marked until somebody decides about it | Decided by the development agent on 2026-12-31 (package SRF-ANCHORMARK-1) | (a) The anchor carries the time (`suspendedAt`), and its row says **Switched off by a restore** until the anchor is switched on or gets other material | — |
 | [Q-SIG-66870](spec/signatures.md#q-sig-66870--a-blocked-signature-and-an-anchor-of-the-installation-say-only-what-is-known) | A blocked signature and an anchor of the installation say only what is known | Decided by the development agent on 2026-12-31 (package SRF-BLOCKEDUNKNOWNKEY-1) | — | — |
 | [Q-SIG-66880](spec/signatures.md#q-sig-66880--a-private-sigstores-trusted-root-has-at-most-512-kib) | A private Sigstore's trusted root has at most 512 KiB | Decided by the development agent on 2026-12-31 (package SRF-ANCHORSIZEFORM-1) | (a) The save's bound is 512 KiB, half of the row's 1 MiB | — |
+| [Q-SIG-68440](spec/signatures.md#q-sig-68440--a-signatures-check-reads-a-signed-document-and-a-packages-repository-by-exact-names) | A signature's check reads a signed document and a package's repository by exact names | Decided by the development agent on 2026-12-31 | (a) Each reader takes the few members it needs by exact names, each once | — |
 | [Q-SIG-68640](spec/signatures.md#q-sig-68640--a-signature-the-tables-cannot-hold-is-left-out-and-its-artifact-is-stored) | A signature the tables cannot hold is left out, and its artifact is stored | Decided by the development agent on 2027-01-01 in building package SRF-TEXT-3 | (a). | — |
 
 </details>
