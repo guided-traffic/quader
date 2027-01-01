@@ -195,6 +195,10 @@ func (s *walkStore) Live(_ context.Context, ref items.RepoRef, path string) (ite
 	return it, true, nil
 }
 
+func (s *walkStore) LiveAll(ctx context.Context, ref items.RepoRef, keys []items.LiveKey) (map[string]items.Item, error) {
+	return liveAll(ctx, s.Live, ref, keys)
+}
+
 // askedVerdicts is the store of a malware gate whose verdicts never arrive.
 type askedVerdicts struct{ malware.Store }
 

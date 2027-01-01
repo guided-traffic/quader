@@ -593,11 +593,13 @@ func (q *Queries) ListVersionItems(ctx context.Context, arg ListVersionItemsPara
 }
 
 const lockMoveSources = `-- name: LockMoveSources :many
-SELECT id, path, blob_sha256, COALESCE(size, 0)::bigint AS size, COALESCE(version_id, 0)::bigint AS version_id
-  FROM items
- WHERE id = ANY($1::bigint[]) AND repo_id = $2::bigint AND kind = 'file' AND trashed_at IS NULL
- ORDER BY path
-   FOR UPDATE
+SELECT i.id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, COALESCE(i.version_id, 0)::bigint AS version_id,
+       EXISTS (SELECT 1 FROM item_properties p WHERE p.item_id = i.id) AS has_properties,
+       EXISTS (SELECT 1 FROM signature_attachments a WHERE a.item_id = i.id AND a.repo_id = i.repo_id) AS has_signatures
+  FROM items i
+ WHERE i.id = ANY($1::bigint[]) AND i.repo_id = $2::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
+ ORDER BY i.path
+   FOR UPDATE OF i
 `
 
 type LockMoveSourcesParams struct {
@@ -606,14 +608,16 @@ type LockMoveSourcesParams struct {
 }
 
 type LockMoveSourcesRow struct {
-	ID         int64
-	Path       string
-	BlobSha256 []byte
-	Size       int64
-	VersionID  int64
+	ID            int64
+	Path          string
+	BlobSha256    []byte
+	Size          int64
+	VersionID     int64
+	HasProperties bool
+	HasSignatures bool
 }
 
-// ShareCopySources for a move, which removes the sources in the same transaction.
+// ShareCopySources for a unit of a move, which removes the sources in the same transaction.
 func (q *Queries) LockMoveSources(ctx context.Context, arg LockMoveSourcesParams) ([]LockMoveSourcesRow, error) {
 	rows, err := q.db.Query(ctx, lockMoveSources, arg.Ids, arg.RepoID)
 	if err != nil {
@@ -629,6 +633,8 @@ func (q *Queries) LockMoveSources(ctx context.Context, arg LockMoveSourcesParams
 			&i.BlobSha256,
 			&i.Size,
 			&i.VersionID,
+			&i.HasProperties,
+			&i.HasSignatures,
 		); err != nil {
 			return nil, err
 		}
@@ -767,11 +773,13 @@ func (q *Queries) ShareCopyDocuments(ctx context.Context, arg ShareCopyDocuments
 }
 
 const shareCopySources = `-- name: ShareCopySources :many
-SELECT id, path, blob_sha256, COALESCE(size, 0)::bigint AS size, COALESCE(version_id, 0)::bigint AS version_id
-  FROM items
- WHERE id = ANY($1::bigint[]) AND repo_id = $2::bigint AND kind = 'file' AND trashed_at IS NULL
- ORDER BY path
-   FOR SHARE
+SELECT i.id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, COALESCE(i.version_id, 0)::bigint AS version_id,
+       EXISTS (SELECT 1 FROM item_properties p WHERE p.item_id = i.id) AS has_properties,
+       EXISTS (SELECT 1 FROM signature_attachments a WHERE a.item_id = i.id AND a.repo_id = i.repo_id) AS has_signatures
+  FROM items i
+ WHERE i.id = ANY($1::bigint[]) AND i.repo_id = $2::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
+ ORDER BY i.path
+   FOR SHARE OF i
 `
 
 type ShareCopySourcesParams struct {
@@ -780,15 +788,18 @@ type ShareCopySourcesParams struct {
 }
 
 type ShareCopySourcesRow struct {
-	ID         int64
-	Path       string
-	BlobSha256 []byte
-	Size       int64
-	VersionID  int64
+	ID            int64
+	Path          string
+	BlobSha256    []byte
+	Size          int64
+	VersionID     int64
+	HasProperties bool
+	HasSignatures bool
 }
 
-// The source files of a unit, read again in the copy's transaction and held FOR SHARE until it ends: a delete of a source waits for
-// the copy, and the copy links the blob the source holds now.
+// The source files of a copy's units, read again in the copy's transaction and held FOR SHARE until it ends: a delete of a source waits
+// for the copy, and the copy links the blob the source holds now. has_properties and has_signatures say whether the item has anything for
+// CopyItemProperties and CopySignatureAttachments to copy.
 func (q *Queries) ShareCopySources(ctx context.Context, arg ShareCopySourcesParams) ([]ShareCopySourcesRow, error) {
 	rows, err := q.db.Query(ctx, shareCopySources, arg.Ids, arg.RepoID)
 	if err != nil {
@@ -804,6 +815,8 @@ func (q *Queries) ShareCopySources(ctx context.Context, arg ShareCopySourcesPara
 			&i.BlobSha256,
 			&i.Size,
 			&i.VersionID,
+			&i.HasProperties,
+			&i.HasSignatures,
 		); err != nil {
 			return nil, err
 		}

@@ -3091,6 +3091,9 @@ Content-Type: application/json
 - A copy and a move take the package rows of all their versions first, by repository and name, where the format's writers take a row of
   the whole repository after them (`formats.PackagesLocker`: Helm, CRAN). A version that is refused leaves no package behind
   ([Q-STOR-60750](#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit)).
+- What does not differ from file to file is asked once per transaction: the sources' rows and locks, the target's folders, the audit's
+  rows. A move and a copy within one repository read each unit's sources with the unit
+  ([Q-STOR-192680](#q-stor-192680--a-copy-asks-once-per-transaction-what-its-files-share)).
 - `target.path` names the exact destination (Q-STOR-8). If a folder already exists there, the
   source content is merged into it; it is never nested inside. Repeating a request therefore yields
   the same tree.
@@ -17209,6 +17212,39 @@ version as a publish and a copy can, and asks the same check before it (R-REPO-0
 only its check confirmed at the commit, as a copy has. What the claim answers (`disabled`, `covered`, `skipped`, `limit`, `fetched`)
 refuses no restore. A backup's replay claims nothing: the journal holds the claims themselves. **Applied in the spec:** R-STOR-023,
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023.
+
+### Q-STOR-192680 · A copy asks once per transaction what its files share
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-COPYBATCH-1) — selected from the options below; it stands until
+the owner objects. **Built:** `sourceGates.readAll` of [copy_source.go](../../internal/files/copy_source.go), `LiveAll` of
+[read.go](../../internal/items/read.go), `shareSources`, `sharedFolders` and `copyRun` of [copy.go](../../internal/items/copy.go). Tests: unit
+`TestR_STOR_019_ACopyAsksOnceWhatItsFilesShare`, `TestR_STOR_019_ACopyForgetsAFolderItNoLongerHolds`,
+`TestR_STOR_019_ACopyLooksItsFilesUpTogether`; integration `TestR_STOR_019_AFileMoreCostsAFolderCopyFewStatements` (`querybudget`), a
+subtest of `TestR_STOR_019_CopyAndMove` (`files`).
+
+Context: a generic folder is copied file by file, each a unit in its own savepoint. Most of what a unit asks has the same answer for every
+file of the folder.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The reads in batches, one insert per file (chosen) | A unit is still taken or refused alone; no answer changes | A few statements a file are left |
+| (b) Many units in one savepoint, one by one when one is refused | Two statements a file less | Two ways through the same code, of which the slower runs only after a refusal |
+| (c) One insert for all files | Fewest statements | Units are decided together; every format's copier needs a batch form |
+
+**Choice:** (a).
+
+- The items the source's gates judge are read together, with what the source keeps from the caller. Every gate is still asked of every file.
+- The sources are locked together before the first unit, in the order of their paths. Each unit compares its own with the bytes the gates
+  judged. The same read says which of them have properties or signatures to copy, as they stand when the sources are locked. A signature a
+  source gets later is attached by the next copy of the file.
+- A move and a copy within one repository write the repository they read, so a unit can change the source of a later one. There each unit
+  reads and locks its own sources.
+- A folder of the target that the transaction holds is not asked about again. A refused unit's folders are, since its locks go with its
+  savepoint.
+- The target's row is inserted first. Only a path that is taken is read, and the rules for it are the same.
+- The events of the units that ran are recorded at the end, in the units' order; a dry run records none.
+
+**Applied in the spec:** R-STOR-019.
 
 ## What this does not cover
 

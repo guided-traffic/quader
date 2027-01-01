@@ -73,6 +73,7 @@ func newCopyEnv(t *testing.T) *copyEnv {
 		"tools/widget/2.3/a.bin": "alpha", "tools/widget/2.3/sub/b.bin": "beta",
 		"held/1/bad.bin": "bad", "held/1/good.bin": "good", "swap/1/s.bin": "planned",
 		"move/1/x.bin": "ex", "owned/1/o.bin": "oh", "job/1.bin": "one", "job/2.bin": "two", "job/3.bin": "three",
+		"chain/x/x/z": "deep", "chain/x/z": "flat",
 	} {
 		if res := r.put("ci", "/files/it/gen-staging/"+path, content); res.status != 201 {
 			t.Fatalf("upload %s: %d %s", path, res.status, res.body)
@@ -121,9 +122,9 @@ func codes(out map[string]any) []string {
 
 // TestR_STOR_019_CopyAndMove runs the copy and the move of R-STOR-019 against PostgreSQL and the object store, in process: a copy
 // between generic repositories repeated, a dry run without deploy, a target over its quota, a generic file into a format's repository,
-// an overwrite whose replaced content goes to the trash can, a move, a rename over a file and the replay of both moves' journal entries,
-// what the source refuses a download of and what was replaced since the plan, and the job of a tree above storage.delete.max_sync_items.
-// About 3 s; fourteen files of at most eight bytes.
+// an overwrite whose replaced content goes to the trash can, a copy that replaces one of its own sources, a move, a rename over a file and
+// the replay of both moves' journal entries, what the source refuses a download of and what was replaced since the plan, and the job of a
+// tree above storage.delete.max_sync_items. About 3 s; sixteen files of at most eight bytes.
 func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	c := newCopyEnv(t)
 	r := c.r
@@ -170,6 +171,21 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 		if n := c.e.number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id JOIN trash_operations o ON o.id = i.trash_operation
 			WHERE r.key = 'gen-release' AND i.path = 'over/v.bin' AND i.trashed_at IS NOT NULL AND i.size = 3 AND o.cause = 'overwrite'`); n != 1 {
 			t.Errorf("%d trashed entries of the replaced content, want one of the cause overwrite (Q-STOR-746)", n)
+		}
+	})
+
+	t.Run("R-STOR-019 a copy within a repository refuses a source that an earlier file of it replaced", func(t *testing.T) {
+		c := c.at(t)
+		r := r.at(t)
+		status, out := c.copy(t, "mover", "copy", "gen-staging", "chain/x", "gen-staging", "chain", map[string]any{"overwrite": true})
+		if cs := codes(out); status != 200 || out["files"] != 1.0 || len(cs) != 1 || cs[0] != "source_gone" {
+			t.Fatalf("copy: %d %v", status, out)
+		}
+		if got := r.get("ci", "/files/it/gen-staging/chain/x/z"); got.text() != "deep" {
+			t.Errorf("the replaced file serves %q, want the copy's content", got.body)
+		}
+		if got := r.get("ci", "/files/it/gen-staging/chain/z"); got.status != 404 {
+			t.Errorf("the file whose source was replaced is there: %d %q", got.status, got.body)
 		}
 	})
 

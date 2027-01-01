@@ -100,12 +100,14 @@ func (a *access) RecordAllowed(_ context.Context, _ meta.Tx, c authz.Coordinate,
 // store is an item store that holds nothing: it records the commit and runs the
 // callbacks the generic layer handed it, as the real store does in its transaction.
 type store struct {
-	live   items.Item
-	found  bool
-	commit *items.CommitSpec
-	denied bool
-	folder *items.FolderSpec
-	del    *items.DeleteSpec
+	// lookups are the keys of each LiveAll.
+	lookups [][]items.LiveKey
+	live    items.Item
+	found   bool
+	commit  *items.CommitSpec
+	denied  bool
+	folder  *items.FolderSpec
+	del     *items.DeleteSpec
 	// byPath, when set, is what Live finds at each path instead of live and found.
 	byPath map[string]items.Item
 	// sidecar is the last checksum file declared; applied the paths whose pending checksum files a commit checked.
@@ -182,6 +184,26 @@ func (s *store) Live(_ context.Context, _ items.RepoRef, path string) (items.Ite
 		return it, ok, nil
 	}
 	return s.live, s.found, nil
+}
+
+func (s *store) LiveAll(ctx context.Context, ref items.RepoRef, keys []items.LiveKey) (map[string]items.Item, error) {
+	s.lookups = append(s.lookups, keys)
+	return liveAll(ctx, s.Live, ref, keys)
+}
+
+// liveAll answers LiveAll by a fake's Live.
+func liveAll(ctx context.Context, live func(context.Context, items.RepoRef, string) (items.Item, bool, error), ref items.RepoRef, keys []items.LiveKey) (map[string]items.Item, error) {
+	found := map[string]items.Item{}
+	for _, k := range keys {
+		it, ok, err := live(ctx, ref, k.Path)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			found[k.Path] = it
+		}
+	}
+	return found, nil
 }
 
 // DeclareSidecar records the declaration and runs its callback; it is pending while Live finds no file at its path.

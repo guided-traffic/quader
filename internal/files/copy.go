@@ -811,15 +811,18 @@ func (s *Service) decideUnits(ctx context.Context, c Caller, op copyOp, k *kept,
 	var allowed []items.CopyUnit
 	var msgs []items.CopyMessage
 	var admitted int64
+	first, files := s.refusedTargets(op, units, srcOK, tgtOK)
 	gates := s.gatesOf(c, op, k)
-	si, ti := 0, 0
-	for _, u := range units {
-		refused, err := s.refuseUnit(ctx, op, gates, u, srcOK[si:si+len(u.Files)], tgtOK[ti:ti+len(u.Files)+len(u.Folders)], admitted)
-		if err != nil {
-			return nil, nil, nil, err
+	if err := gates.readAll(ctx, files); err != nil {
+		return nil, nil, nil, err
+	}
+	for i, u := range units[:len(first)] {
+		refused := first[i]
+		if refused == nil {
+			if refused, err = s.refuseUnit(ctx, op, gates, u, admitted); err != nil {
+				return nil, nil, nil, err
+			}
 		}
-		si += len(u.Files)
-		ti += len(u.Files) + len(u.Folders)
 		if refused != nil {
 			msgs = append(msgs, refused...)
 			if op.req.StopOnError {
@@ -833,6 +836,27 @@ func (s *Service) decideUnits(ctx context.Context, c Caller, op copyOp, k *kept,
 	return allowed, msgs, mayOverwrite, nil
 }
 
+// refusedTargets answers for each unit, in order, the messages of a refusal by its rights, its target's patterns or the limit, nil for none,
+// and returns the files of the units not refused, which the source's gates are asked about. It costs no statement, so it comes first.
+// Under stopOnError it ends with the first unit refused.
+func (s *Service) refusedTargets(op copyOp, units []items.CopyUnit, srcOK, tgtOK []bool) (refused [][]items.CopyMessage, files []items.CopyFile) {
+	si, ti := 0, 0
+	for _, u := range units {
+		path, code, text := s.refusedTarget(op, u, srcOK[si:si+len(u.Files)], tgtOK[ti:ti+len(u.Files)+len(u.Folders)])
+		si += len(u.Files)
+		ti += len(u.Files) + len(u.Folders)
+		if code == "" {
+			refused, files = append(refused, nil), append(files, u.Files...)
+			continue
+		}
+		refused = append(refused, refusedWith(u, path, code, text))
+		if op.req.StopOnError {
+			break
+		}
+	}
+	return refused, files
+}
+
 func unitSize(u items.CopyUnit) int64 {
 	var n int64
 	for _, f := range u.Files {
@@ -842,12 +866,8 @@ func unitSize(u items.CopyUnit) int64 {
 }
 
 // refuseUnit returns the messages of a refused unit, nil for an allowed one: the first refused item names the code, every other
-// item of the unit is reported as not copied with it. The rights, the patterns and the limit cost no statement and come first; the
-// source's gates read a row per file.
-func (s *Service) refuseUnit(ctx context.Context, op copyOp, gates *sourceGates, u items.CopyUnit, srcOK, tgtOK []bool, admitted int64) ([]items.CopyMessage, error) {
-	if path, code, text := s.refusedTarget(op, u, srcOK, tgtOK); code != "" {
-		return refusedWith(u, path, code, text), nil
-	}
+// item of the unit is reported as not copied with it. It asks the source's gates, whose items are read already, and the target's quota.
+func (s *Service) refuseUnit(ctx context.Context, op copyOp, gates *sourceGates, u items.CopyUnit, admitted int64) ([]items.CopyMessage, error) {
 	for i, f := range u.Files {
 		code, text, err := gates.refusal(ctx, f)
 		if err != nil {

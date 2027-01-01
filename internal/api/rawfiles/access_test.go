@@ -104,6 +104,11 @@ func (s *store) Live(context.Context, items.RepoRef, string) (items.Item, bool, 
 	return s.file, s.file.Path != "", nil
 }
 
+// LiveAll is a copy's lookup, which this transfer never makes.
+func (*store) LiveAll(context.Context, items.RepoRef, []items.LiveKey) (map[string]items.Item, error) {
+	return nil, nil
+}
+
 func (s *store) Open(context.Context, items.Item, *items.Range) (io.ReadCloser, error) {
 	return io.NopCloser(bytes.NewReader(s.body)), nil
 }

@@ -14002,3 +14002,16 @@ Measured on a development machine (`darwin/arm64`) [V].
 
 With 25 formats the same: the host claims for every format, and the formats' kit holds each format with claims to naming the package of a
 trashed file.
+
+## 906. What the statement budget of a folder's copy adds (SRF-COPYBATCH-1, 2027-01-01)
+
+Measured on a development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/items`, `internal/files` | `TestR_STOR_019_ACopyAsksOnceWhatItsFilesShare`, `TestR_STOR_019_ACopyForgetsAFolderItNoLongerHolds`, `TestR_STOR_019_ACopyLooksItsFilesUpTogether` | under 0.01 s | rows in memory | none measurable |
+| Integration, `querybudget` | `TestR_STOR_019_AFileMoreCostsAFolderCopyFewStatements` | 3.8 s, most of it the replica's start | 30 files of a byte | about 4 s in the leg of `querybudget` |
+| Integration, `files` | one subtest more in `TestR_STOR_019_CopyAndMove` | 0.02 s | two files of four bytes | none measurable |
+
+The count, in a repository without rules and signatures: a copy of 5 files runs 46 statements and one of 25 runs 185, so 7 for a file more.
+With every question asked per file they are 90 and 429, 17 for a file more. With 25 formats the same: the copy of a folder is the platform's.

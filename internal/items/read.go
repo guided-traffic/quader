@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/servefacts"
 )
 
 var errForeignTx = errors.New("items: the transaction is not one of internal/meta/postgres")
@@ -53,6 +55,57 @@ func (s *Store) Live(ctx context.Context, repo RepoRef, path string) (it Item, f
 		return err
 	})
 	return it, found, err
+}
+
+// LiveKey is a path [Store.LiveAll] looks up, with the key of the facts its format's serve check decides on ([RepoRef.Facts]).
+type LiveKey struct {
+	Path  string
+	Facts servefacts.Key
+}
+
+// liveBatch is how many paths one statement of LiveAll looks up.
+const liveBatch = 1000
+
+// LiveAll is [Store.Live] for many paths of a repository, a statement per liveBatch of them: the items found, by their path. Each key
+// carries the facts of its path, and those of repo are not read.
+func (s *Store) LiveAll(ctx context.Context, repo RepoRef, keys []LiveKey) (map[string]Item, error) {
+	found := make(map[string]Item, len(keys))
+	for page := range slices.Chunk(keys, liveBatch) {
+		err := s.run.Read(ctx, func(db q.DBTX) error { return liveItems(ctx, q.New(db), repo, page, found) })
+		if err != nil {
+			return nil, err
+		}
+	}
+	return found, nil
+}
+
+// liveItems is liveItem for the paths of keys, and puts what it finds into found.
+func liveItems(ctx context.Context, qs *q.Queries, repo RepoRef, keys []LiveKey, found map[string]Item) error {
+	prm := q.GetLiveItemsParams{RepoID: repo.ID, Enforce: repo.Vuln.QueryEnforce(), BlockMalicious: repo.Vuln.QueryBlockMalicious()}
+	if repo.Entry != nil {
+		prm.EntryProbe, prm.EntryVariant = true, repo.Entry.Variant
+	}
+	facts := make(map[string]servefacts.Key, len(keys))
+	for _, k := range keys {
+		if _, twice := facts[k.Path]; twice {
+			continue
+		}
+		facts[k.Path] = k.Facts
+		prm.Paths = append(prm.Paths, k.Path)
+		prm.FactsKinds = append(prm.FactsKinds, string(k.Facts.Kind))
+		prm.FactsPackages = append(prm.FactsPackages, k.Facts.Package)
+		prm.FactsVersions = append(prm.FactsVersions, k.Facts.Version)
+	}
+	rows, err := qs.GetLiveItems(ctx, prm)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		it := itemFrom(repo.Name, facts[r.Path], r)
+		it.Policy = repo.Vuln
+		found[r.Path] = it
+	}
+	return nil
 }
 
 func liveItem(ctx context.Context, qs *q.Queries, repo RepoRef, path string) (Item, bool, error) {

@@ -443,7 +443,11 @@ func (s *Store) restoreUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 		return 0, nil, err
 	}
 	if sh := spec.Shadow[u.Key]; len(sh.Shadowed) > 0 && !noted[u.Repo.Name.String()+"/"+sh.Package] {
-		if err := s.recordShadowed(ctx, tx, CopySpec{To: u.Repo, Actor: spec.Actor, Source: spec.Source, Endpoint: spec.Endpoint}, sh); err != nil {
+		ev, err := shadowedEvent(CopySpec{To: u.Repo, Actor: spec.Actor, Source: spec.Source, Endpoint: spec.Endpoint}, sh)
+		if err != nil {
+			return 0, nil, err
+		}
+		if err := s.rec.RecordTx(ctx, tx, ev); err != nil {
 			return 0, nil, err
 		}
 	}

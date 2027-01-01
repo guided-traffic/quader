@@ -563,12 +563,13 @@ func TestR_CUR_015_AFolderOfWithheldFilesIsHiddenHoweverManyItHolds(t *testing.T
 	}
 }
 
-// TestR_EP_014_EveryReadAsksWhatIsKept holds the package to one lookup: s.items.Live is called by kept.look, which asks what is kept from
-// the caller, and by the writes named here, which answer nothing of an item to a caller who may only read. A new read goes through
+// TestR_EP_014_EveryReadAsksWhatIsKept holds the package to one lookup: s.items.Live is called by kept.look and s.items.LiveAll by kept.lookAll,
+// which ask what is kept from the caller, and by the writes named here, which answer nothing of an item to a caller who may only read. A new read goes through
 // keptFrom. Unit tier, the package's own source.
 func TestR_EP_014_EveryReadAsksWhatIsKept(t *testing.T) {
 	allowed := map[string]string{
 		"look":        "the lookup that asks",
+		"lookAll":     "the lookup that asks, for many paths",
 		"commitSpec":  "a deploy's check of what it overwrites",
 		"Deployed":    "the caller's own deploy, just stored",
 		"Delete":      "a delete, which needs the right to delete the path",
@@ -594,11 +595,11 @@ func TestR_EP_014_EveryReadAsksWhatIsKept(t *testing.T) {
 				continue
 			}
 			ast.Inspect(fn, func(n ast.Node) bool {
-				if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "Live" {
+				if sel, ok := n.(*ast.SelectorExpr); ok && (sel.Sel.Name == "Live" || sel.Sel.Name == "LiveAll") {
 					if of, ok := sel.X.(*ast.SelectorExpr); ok && of.Sel.Name == "items" {
 						called[fn.Name.Name] = true
 						if allowed[fn.Name.Name] == "" {
-							t.Errorf("%s: %s reads an item with items.Live; a read asks what is kept from the caller (keptFrom)", name, fn.Name.Name)
+							t.Errorf("%s: %s reads an item with items.%s; a read asks what is kept from the caller (keptFrom)", name, fn.Name.Name, sel.Sel.Name)
 						}
 					}
 				}
@@ -608,7 +609,7 @@ func TestR_EP_014_EveryReadAsksWhatIsKept(t *testing.T) {
 	}
 	for fn := range allowed {
 		if !called[fn] {
-			t.Errorf("%s no longer calls items.Live; take it off the list", fn)
+			t.Errorf("%s no longer calls items.Live or items.LiveAll; take it off the list", fn)
 		}
 	}
 }

@@ -82,7 +82,10 @@ func TestR_STOR_019_ARefusedItemRefusesItsWholeUnit(t *testing.T) {
 	op := copyOp{target: repository.Repository{Format: "generic"}}
 	refuse := func(srcOK, tgtOK []bool) []items.CopyMessage {
 		t.Helper()
-		msgs, err := s.refuseUnit(t.Context(), op, s.gatesOf(Caller{}, op, s.keptFrom(Caller{}, op.source, nil, serves)), u, srcOK, tgtOK, 0)
+		if first, _ := s.refusedTargets(op, []items.CopyUnit{u}, srcOK, tgtOK); first[0] != nil {
+			return first[0]
+		}
+		msgs, err := s.refuseUnit(t.Context(), op, s.gatesOf(Caller{}, op, s.keptFrom(Caller{}, op.source, nil, serves)), u, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

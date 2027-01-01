@@ -163,11 +163,18 @@ func (s *Service) linkable(ctx context.Context, c Caller, sha [32]byte, refs []i
 			if !allowed[j] {
 				continue
 			}
-			it, found, code, err := s.asDownload(ctx, c, k, p, nil, false)
+			it, found, err := k.live(ctx, s.liveRef(repo, p, true), p)
 			if err != nil {
 				return items.Item{}, repository.Repository{}, false, err
 			}
-			if found && code == "" && it.Digest == sha { // not a file replaced since the references were read
+			if !found || it.Kind != items.KindFile {
+				continue
+			}
+			it, code, err := s.asDownload(ctx, c, repo, p, it, nil, false)
+			if err != nil {
+				return items.Item{}, repository.Repository{}, false, err
+			}
+			if code == "" && it.Digest == sha { // not a file replaced since the references were read
 				return it, repo, true, nil
 			}
 		}

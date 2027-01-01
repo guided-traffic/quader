@@ -42,6 +42,10 @@ func (s *treeStore) Live(_ context.Context, ref items.RepoRef, path string) (ite
 	return items.Item{}, false, nil
 }
 
+func (s *treeStore) LiveAll(ctx context.Context, ref items.RepoRef, keys []items.LiveKey) (map[string]items.Item, error) {
+	return liveAll(ctx, s.Live, ref, keys)
+}
+
 func (s *treeStore) Children(ctx context.Context, ref items.RepoRef, cq items.ChildrenQuery, visible items.Visibility) (items.ChildrenPage, error) {
 	if s.asked == nil {
 		s.asked = map[int64]int{}

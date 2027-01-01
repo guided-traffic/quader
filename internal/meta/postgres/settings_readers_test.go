@@ -60,7 +60,8 @@ var settingsReaders = map[string][]reading{
 	"MalwareSweepBatch":         {{job, "malware-scan"}},
 	"MalwareSweepStale":         {{job, "malware-scan"}},
 	"GetLiveItem":               {{serving, "the item of a download"}},
-	"live_item()":               {{serving, "GetLiveItem"}},
+	"GetLiveItems":              {{serving, "the files a copy asks the source's gates about"}},
+	"live_item()":               {{serving, "GetLiveItem, GetLiveItems"}},
 
 	// The remote's cache, delivery and downloads.
 	"ProxyRepositoryKeyShare":         {{afterLock, "fetcher.holdRepository, Store.PutRemoteRoot"}},

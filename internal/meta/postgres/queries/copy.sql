@@ -63,13 +63,16 @@ SELECT e.path, e.blob_sha256, b.size, b.content_status
  ORDER BY e.path;
 
 -- name: ShareCopySources :many
--- The source files of a unit, read again in the copy's transaction and held FOR SHARE until it ends: a delete of a source waits for
--- the copy, and the copy links the blob the source holds now.
-SELECT id, path, blob_sha256, COALESCE(size, 0)::bigint AS size, COALESCE(version_id, 0)::bigint AS version_id
-  FROM items
- WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND repo_id = sqlc.arg(repo_id)::bigint AND kind = 'file' AND trashed_at IS NULL
- ORDER BY path
-   FOR SHARE;
+-- The source files of a copy's units, read again in the copy's transaction and held FOR SHARE until it ends: a delete of a source waits
+-- for the copy, and the copy links the blob the source holds now. has_properties and has_signatures say whether the item has anything for
+-- CopyItemProperties and CopySignatureAttachments to copy.
+SELECT i.id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, COALESCE(i.version_id, 0)::bigint AS version_id,
+       EXISTS (SELECT 1 FROM item_properties p WHERE p.item_id = i.id) AS has_properties,
+       EXISTS (SELECT 1 FROM signature_attachments a WHERE a.item_id = i.id AND a.repo_id = i.repo_id) AS has_signatures
+  FROM items i
+ WHERE i.id = ANY(sqlc.arg(ids)::bigint[]) AND i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
+ ORDER BY i.path
+   FOR SHARE OF i;
 
 -- name: ShareCopyDocuments :many
 -- ShareCopySources for the documents of a remote: a refresh waits for the copy.
@@ -81,12 +84,14 @@ SELECT e.path, e.blob_sha256, b.size
    FOR SHARE OF e;
 
 -- name: LockMoveSources :many
--- ShareCopySources for a move, which removes the sources in the same transaction.
-SELECT id, path, blob_sha256, COALESCE(size, 0)::bigint AS size, COALESCE(version_id, 0)::bigint AS version_id
-  FROM items
- WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND repo_id = sqlc.arg(repo_id)::bigint AND kind = 'file' AND trashed_at IS NULL
- ORDER BY path
-   FOR UPDATE;
+-- ShareCopySources for a unit of a move, which removes the sources in the same transaction.
+SELECT i.id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, COALESCE(i.version_id, 0)::bigint AS version_id,
+       EXISTS (SELECT 1 FROM item_properties p WHERE p.item_id = i.id) AS has_properties,
+       EXISTS (SELECT 1 FROM signature_attachments a WHERE a.item_id = i.id AND a.repo_id = i.repo_id) AS has_signatures
+  FROM items i
+ WHERE i.id = ANY(sqlc.arg(ids)::bigint[]) AND i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
+ ORDER BY i.path
+   FOR UPDATE OF i;
 
 -- name: InsertCopiedFile :many
 -- A copied file: a new item row of the target on the source's blob, with the source's media type, declared digests, upstream URL and

@@ -727,7 +727,9 @@ type unitRefusal struct {
 func (u *unitRefusal) Error() string { return u.code + ": " + u.path }
 
 // Copy runs the units of spec in one transaction, each in a savepoint (Q-STOR-742): a refused unit leaves nothing and is reported
-// per item; dryRun rolls everything back. The package rows of all units come first ([Store.inPackageOrder]).
+// per item; dryRun rolls everything back. The package rows of all units come first ([Store.inPackageOrder]). What does not differ from
+// file to file is asked once (Q-STOR-192680): the sources' rows and locks ([shareSources]), the target's folders
+// ([sharedFolders]) and the audit's rows, which one call records at the end.
 func (s *Store) Copy(ctx context.Context, spec CopySpec) (CopyResult, error) {
 	var res CopyResult
 	err := s.run.InTx(ctx, func(tx meta.Tx) error {
@@ -761,11 +763,26 @@ func (s *Store) Copy(ctx context.Context, spec CopySpec) (CopyResult, error) {
 	return res, nil
 }
 
-// copyUnits runs the units of spec, each in its savepoint, and adds what they did to res; StopOnError ends them at the first refused one.
+// copyRun is what the units of one copy's transaction share.
+type copyRun struct {
+	// sources are the sources of every unit, held before the first savepoint; nil where each unit holds its own ([shareSources]).
+	sources map[string]copySource
+	// noted are the packages whose repository.remote_package_shadowed a released unit recorded.
+	noted map[string]bool
+	// events are the audit events of the released units, in the units' order.
+	events []audit.Event
+}
+
+// copyUnits runs the units of spec, each in its savepoint, adds what they did to res and records the events of the released ones;
+// StopOnError ends them at the first refused one. A dry run records nothing: its transaction never commits.
 func (s *Store) copyUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, res *CopyResult) error {
-	noted := map[string]bool{}
+	sources, err := shareSources(ctx, qs, spec)
+	if err != nil {
+		return err
+	}
+	run := &copyRun{sources: sources, noted: map[string]bool{}}
 	for _, u := range spec.Units {
-		out, err := s.copyUnit(ctx, tx, qs, spec, u, noted)
+		out, err := s.copyUnit(ctx, tx, qs, spec, u, run)
 		if err != nil {
 			return err
 		}
@@ -777,15 +794,19 @@ func (s *Store) copyUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, spec C
 			break
 		}
 	}
-	return nil
+	if spec.DryRun || len(run.events) == 0 {
+		return nil
+	}
+	return audit.RecordAllTx(ctx, s.rec, tx, run.events)
 }
 
-// copyUnit runs one unit in its savepoint. noted are the packages whose repository.remote_package_shadowed a released unit recorded.
-func (s *Store) copyUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, noted map[string]bool) (CopyResult, error) {
+// copyUnit runs one unit in its savepoint. A refused unit leaves nothing in run.
+func (s *Store) copyUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, run *copyRun) (CopyResult, error) {
 	var out CopyResult
+	var events []audit.Event
 	refusal, err := inUnit(ctx, tx, unitSavepoint{qs}, func() error {
 		var err error
-		out, err = s.linkUnit(ctx, tx, qs, spec, u, noted)
+		out, events, err = s.linkUnit(ctx, tx, qs, spec, u, run)
 		return err
 	})
 	switch {
@@ -794,8 +815,9 @@ func (s *Store) copyUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 	case refusal != nil:
 		return CopyResult{Messages: refusedUnit(u, refusal), Stopped: spec.StopOnError}, nil
 	}
+	run.events = append(run.events, events...)
 	if p := u.Shadow.Package; len(u.Shadow.Shadowed) > 0 {
-		noted[p] = true
+		run.noted[p] = true
 	}
 	return out, nil
 }
@@ -858,37 +880,37 @@ func refusedUnit(u CopyUnit, r *unitRefusal) []CopyMessage {
 	return msgs
 }
 
-// linkUnit links a unit's target items, runs the target's copier, records what the shadowing check let pass and, for a move, removes
-// the sources; each file's artifact.copied or artifact.moved is recorded last, so its entry of the journal ([ChangeEntry]) holds a move's
-// removal of its source too (Q-STOR-801).
-func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, noted map[string]bool) (CopyResult, error) {
+// linkUnit links a unit's target items, runs the target's copier and, for a move, removes the sources. It returns the unit's audit events:
+// what the shadowing check let pass, then each file's artifact.copied or artifact.moved, whose entry of the journal ([ChangeEntry]) holds
+// a move's removal of its source too (Q-STOR-801).
+func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, run *copyRun) (CopyResult, []audit.Event, error) {
 	var out CopyResult
 	if err := checkUnitTargets(u); err != nil {
-		return CopyResult{}, err
+		return CopyResult{}, nil, err
 	}
 	actor := actorID(spec.Actor)
 	for _, f := range u.Folders {
 		n, err := s.copyFolder(ctx, qs, spec.To.ID, actor, f)
 		if err != nil {
-			return CopyResult{}, err
+			return CopyResult{}, nil, err
 		}
 		out.Folders += n
 	}
 	if len(u.Files) == 0 {
-		return out, nil
+		return out, nil, nil
 	}
-	sources, err := s.lockSources(ctx, qs, spec, u)
+	sources, err := unitSources(ctx, qs, spec, u, run.sources)
 	if err != nil {
-		return CopyResult{}, err
+		return CopyResult{}, nil, err
 	}
 	ev := CopiedEvent{Source: spec.From, Target: spec.To, Version: u.Version, Actor: actor, Binding: spec.Binding}
 	ev.Note = func(n CopyNote) { out.Note = &n }
 	var recs []copiedRecord
 	for _, f := range u.Files {
 		src := sources[f.Source]
-		it, n, err := s.linkCopy(ctx, qs, spec, f, src, actor)
+		it, n, err := s.linkCopy(ctx, tx, qs, spec, f, src, actor)
 		if err != nil {
-			return CopyResult{}, err
+			return CopyResult{}, nil, err
 		}
 		out.Folders += n
 		if it.Unchanged {
@@ -903,24 +925,37 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 		}
 	}
 	if err := s.copied(ctx, tx, qs, ev); err != nil {
-		return CopyResult{}, err
+		return CopyResult{}, nil, err
 	}
-	if err := copySignatures(ctx, tx, qs, spec, u, ev.Items); err != nil {
-		return CopyResult{}, err
-	}
-	if sh := u.Shadow; len(sh.Shadowed) > 0 && !noted[sh.Package] {
-		if err := s.recordShadowed(ctx, tx, spec, sh); err != nil {
-			return CopyResult{}, err
-		}
+	if err := copySignatures(ctx, tx, qs, spec, u, sources, ev.Items); err != nil {
+		return CopyResult{}, nil, err
 	}
 	var removed map[string]json.RawMessage
 	if spec.Move {
 		kept, entries, err := s.moveSources(ctx, tx, qs, spec, u, sources)
 		if err != nil {
-			return CopyResult{}, err
+			return CopyResult{}, nil, err
 		}
 		out.Messages = append(out.Messages, kept...)
 		removed = entries
+	}
+	events, err := s.unitEvents(spec, u, recs, removed, run.noted)
+	if err != nil {
+		return CopyResult{}, nil, err
+	}
+	return out, events, nil
+}
+
+// unitEvents are the audit events of a unit: repository.remote_package_shadowed for the first unit of a package that is none of noted, and
+// an event for each of recs. removed are the journal's entries of a move's removals, by the source's path.
+func (s *Store) unitEvents(spec CopySpec, u CopyUnit, recs []copiedRecord, removed map[string]json.RawMessage, noted map[string]bool) ([]audit.Event, error) {
+	events := make([]audit.Event, 0, len(recs)+1)
+	if sh := u.Shadow; len(sh.Shadowed) > 0 && !noted[sh.Package] {
+		ev, err := shadowedEvent(spec, sh)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, ev)
 	}
 	for _, r := range recs {
 		entry := ChangeEntry{Removed: removed[r.source], Replaced: r.replaced}
@@ -928,17 +963,19 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 		var err error
 		if !r.unchanged {
 			if entry.Stored, err = s.storedEntry(spec.To, r.target, true, r.digest, spec.Actor); err != nil {
-				return CopyResult{}, err
+				return nil, err
 			}
 		}
 		if r.entry, err = entry.raw(); err != nil {
-			return CopyResult{}, err
+			return nil, err
 		}
-		if err := s.recordCopied(ctx, tx, spec, u.Shadow, r); err != nil {
-			return CopyResult{}, err
+		ev, err := copiedEvent(spec, u.Shadow, r)
+		if err != nil {
+			return nil, err
 		}
+		events = append(events, ev)
 	}
-	return out, nil
+	return events, nil
 }
 
 // copiedRecord is one file's artifact.copied or artifact.moved: the source's and the target's path, the bytes, the journal's entry of the
@@ -955,20 +992,24 @@ type copiedRecord struct {
 
 // copySignatures attaches the signatures of a unit's sources to the target items linked to the same blobs (Q-STOR-764): the target reads
 // the signatures and the verdicts of their checks that the content has, as its signature gate reads those of a publish. The trust rows of
-// the installation that the target's project may judge otherwise go first, and the trust step is woken to compute them again.
-func copySignatures(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, copied []CopiedItem) error {
-	if len(copied) == 0 {
-		return nil
-	}
+// the installation that the target's project may judge otherwise go first, and the trust step is woken to compute them again. Only the
+// sources that had an attachment when they were read are asked about.
+func copySignatures(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, sources map[string]copySource, copied []CopiedItem) error {
 	p := q.CopySignatureAttachmentsParams{SourceRepoID: spec.From.ID, TargetRepoID: spec.To.ID}
 	if v := u.Version; v != nil {
 		p.SourceName, p.TargetName = v.Package, v.TargetPackage
 	}
 	for _, it := range copied {
+		if !sources[it.Source.Path].Signed {
+			continue
+		}
 		p.SourceItems = append(p.SourceItems, it.Source.ID)
 		p.SourcePaths = append(p.SourcePaths, it.Source.Path)
 		p.TargetItems = append(p.TargetItems, it.Target.ID)
 		p.TargetPaths = append(p.TargetPaths, it.Target.Path)
+	}
+	if len(p.SourceItems) == 0 {
+		return nil
 	}
 	forgot, err := qs.CopyForgetTrust(ctx, q.CopyForgetTrustParams{SourceRepoID: spec.From.ID, SourceItems: p.SourceItems, TargetRepoID: spec.To.ID})
 	if err != nil {
@@ -983,43 +1024,80 @@ func copySignatures(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpe
 	return nil
 }
 
-// copySource is a source file as the copy's transaction holds it; ID is 0 for a remote's document.
+// copySource is a source file as the copy's transaction holds it; ID is 0 for a remote's document, which has neither properties nor
+// signatures of its own. Properties and Signed say whether the item has any.
 type copySource struct {
 	ID         int64
 	Path       string
 	BlobSha256 []byte
 	Size       int64
 	Version    int64
+	Properties bool
+	Signed     bool
 }
 
-// lockSources reads the unit's sources again in the transaction, by their path, FOR SHARE (FOR UPDATE for a move, whose sources are items):
-// a source that is gone, or that holds other bytes than the generic layer asked the source's gates about, refuses the unit.
-func (s *Store) lockSources(ctx context.Context, qs *q.Queries, spec CopySpec, u CopyUnit) (map[string]copySource, error) {
-	ids := make([]int64, 0, len(u.Files))
-	var documents []string
+// shareSources reads and holds the sources of all units before the first of them runs, one statement whatever their number, so that a
+// refused unit's rollback lets none of them go. It returns nil where the transaction writes the repository it reads, which a move and a
+// copy within one repository do: a unit there may remove or replace what a later one copies, so each unit reads its own ([unitSources]).
+func shareSources(ctx context.Context, qs *q.Queries, spec CopySpec) (map[string]copySource, error) {
+	if spec.Move || spec.From.ID == spec.To.ID {
+		return nil, nil
+	}
+	var files []CopyFile
+	for _, u := range spec.Units {
+		files = append(files, u.Files...)
+	}
+	return lockSources(ctx, qs, spec, files)
+}
+
+// unitSources are the sources of a unit: those of shared, or for a nil shared read and held now. A source that is gone, or that holds other
+// bytes than the generic layer asked the source's gates about, refuses the unit.
+func unitSources(ctx context.Context, qs *q.Queries, spec CopySpec, u CopyUnit, shared map[string]copySource) (map[string]copySource, error) {
+	sources := shared
+	if sources == nil {
+		var err error
+		if sources, err = lockSources(ctx, qs, spec, u.Files); err != nil {
+			return nil, err
+		}
+	}
 	for _, f := range u.Files {
+		if src, ok := sources[f.Source]; !ok || src.ID != f.ID || !bytes.Equal(src.BlobSha256, f.SHA256) {
+			return nil, &unitRefusal{path: f.Source, code: CopySourceGone, text: "The source was removed or replaced while the copy ran."}
+		}
+	}
+	return sources, nil
+}
+
+// lockSources reads the files again in the transaction, FOR SHARE (FOR UPDATE for a move, whose sources are items), and returns those that
+// are there by their path.
+func lockSources(ctx context.Context, qs *q.Queries, spec CopySpec, files []CopyFile) (map[string]copySource, error) {
+	var ids []int64
+	var documents []string
+	for _, f := range files {
 		if f.Document {
 			documents = append(documents, f.Source)
 		} else {
 			ids = append(ids, f.ID)
 		}
 	}
-	out := make(map[string]copySource, len(u.Files))
-	if spec.Move {
+	out := make(map[string]copySource, len(files))
+	switch {
+	case len(ids) == 0:
+	case spec.Move:
 		rows, err := qs.LockMoveSources(ctx, q.LockMoveSourcesParams{Ids: ids, RepoID: spec.From.ID})
 		if err != nil {
 			return nil, err
 		}
 		for _, r := range rows {
-			out[r.Path] = copySource{r.ID, r.Path, r.BlobSha256, r.Size, r.VersionID}
+			out[r.Path] = copySource{r.ID, r.Path, r.BlobSha256, r.Size, r.VersionID, r.HasProperties, r.HasSignatures}
 		}
-	} else {
+	default:
 		rows, err := qs.ShareCopySources(ctx, q.ShareCopySourcesParams{Ids: ids, RepoID: spec.From.ID})
 		if err != nil {
 			return nil, err
 		}
 		for _, r := range rows {
-			out[r.Path] = copySource{r.ID, r.Path, r.BlobSha256, r.Size, r.VersionID}
+			out[r.Path] = copySource{r.ID, r.Path, r.BlobSha256, r.Size, r.VersionID, r.HasProperties, r.HasSignatures}
 		}
 	}
 	if len(documents) > 0 {
@@ -1031,69 +1109,161 @@ func (s *Store) lockSources(ctx context.Context, qs *q.Queries, spec CopySpec, u
 			out[r.Path] = copySource{Path: r.Path, BlobSha256: r.BlobSha256, Size: r.Size}
 		}
 	}
-	for _, f := range u.Files {
-		if src, ok := out[f.Source]; !ok || src.ID != f.ID || !bytes.Equal(src.BlobSha256, f.SHA256) {
-			return nil, &unitRefusal{path: f.Source, code: CopySourceGone, text: "The source was removed or replaced while the copy ran."}
-		}
-	}
 	return out, nil
 }
 
+// sharedFolders are the folders of one repository that the copy's transaction created or found and holds FOR SHARE: no other transaction
+// removes one before this one ends, so a further file below them needs no statement for them. They stand in the transaction's slot,
+// where a unit's rollback, which lets the locks the unit took go, takes the unit's folders out again ([meta.Rewindable]), and where a
+// removal in the same transaction takes out the folder it empties ([Store.removeEmptied]).
+type sharedFolders struct {
+	at    map[string]bool
+	order []string
+}
+
+// sharedFoldersKey is the slot's key of the sharedFolders of a repository.
+type sharedFoldersKey struct{ repo int64 }
+
+// sharedFoldersOf are the folders the transaction holds of the repository.
+func sharedFoldersOf(tx meta.Tx, repo int64) *sharedFolders {
+	f, _ := tx.Value(sharedFoldersKey{repo}).(*sharedFolders)
+	if f == nil {
+		f = &sharedFolders{at: map[string]bool{}}
+		tx.SetValue(sharedFoldersKey{repo}, f)
+	}
+	return f
+}
+
+// hold adds the ancestors of path.
+func (f *sharedFolders) hold(path string) {
+	for _, a := range ancestors(path) {
+		if !f.at[a] {
+			f.at[a] = true
+			f.order = append(f.order, a)
+		}
+	}
+}
+
+// holds reports whether every ancestor of path is held.
+func (f *sharedFolders) holds(path string) bool {
+	for _, a := range ancestors(path) {
+		if !f.at[a] {
+			return false
+		}
+	}
+	return true
+}
+
+// dropShared takes a folder out that the transaction removed. The order is written anew, since a checkpoint may hold the one before.
+func dropShared(tx meta.Tx, repo int64, path string) {
+	f, _ := tx.Value(sharedFoldersKey{repo}).(*sharedFolders)
+	if f == nil || !f.at[path] {
+		return
+	}
+	delete(f.at, path)
+	f.order = slices.DeleteFunc(slices.Clone(f.order), func(a string) bool { return a == path })
+}
+
+// Checkpoint implements [meta.Rewindable]. hold only appends to the order, so its present part is the checkpoint.
+func (f *sharedFolders) Checkpoint() func() {
+	order := slices.Clip(f.order)
+	return func() {
+		f.order = order
+		clear(f.at)
+		for _, a := range order {
+			f.at[a] = true
+		}
+	}
+}
+
+// holdFolders creates the missing ancestors of a target's path and holds them all until the transaction ends; it returns how many it
+// created. Ancestors the transaction holds already cost nothing.
+func holdFolders(ctx context.Context, tx meta.Tx, qs *q.Queries, rid int64, actor, path string) (int, error) {
+	held := sharedFoldersOf(tx, rid)
+	if held.holds(path) {
+		return 0, nil
+	}
+	n, err := ensureParentsN(ctx, qs, rid, actor, path)
+	if err != nil {
+		return 0, err
+	}
+	locked, err := lockAncestors(ctx, qs, rid, path)
+	if err != nil {
+		return 0, err
+	}
+	if !locked {
+		return 0, errs.E(errs.Unavailable, errs.CodeUnavailable, "The target path is being changed by concurrent requests; retry.", errs.WithRetryAfter(retryAfter))
+	}
+	held.hold(path)
+	return n, nil
+}
+
 // linkCopy links one target item to the source's blob: a new row, the row the target holds with the same bytes (unchanged), or the
-// row it holds with other bytes when overwrite is asked and held. It returns the folders it created.
-func (s *Store) linkCopy(ctx context.Context, qs *q.Queries, spec CopySpec, f CopyFile, src copySource, actor string) (CopiedItem, int, error) {
+// row it holds with other bytes when overwrite is asked and held. The new row is written first, and only a path that is taken is read. It
+// returns the folders it created.
+func (s *Store) linkCopy(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, f CopyFile, src copySource, actor string) (CopiedItem, int, error) {
 	it := CopiedItem{
 		Source: Ref{ID: src.ID, Repo: spec.From, Path: src.Path}, Target: Ref{Repo: spec.To, Path: f.Target},
 		Version: src.Version, SHA256: src.BlobSha256, Size: src.Size, Read: f.Read,
 	}
-	refuse := func(code, text string) (CopiedItem, int, error) {
-		return CopiedItem{}, 0, &unitRefusal{path: f.Source, code: code, text: text}
-	}
-	n, err := ensureParentsN(ctx, qs, spec.To.ID, actor, f.Target)
+	n, err := holdFolders(ctx, tx, qs, spec.To.ID, actor, f.Target)
 	if codeOf(err) == errs.CodePathConflict {
-		return refuse(CopyTypeConflict, "A file of the target is where this file's folder would be.")
+		return CopiedItem{}, 0, &unitRefusal{path: f.Source, code: CopyTypeConflict, text: "A file of the target is where this file's folder would be."}
 	}
 	if err != nil {
 		return CopiedItem{}, 0, err
 	}
-	if locked, err := lockAncestors(ctx, qs, spec.To.ID, f.Target); err != nil || !locked {
-		if err == nil {
-			err = errs.E(errs.Unavailable, errs.CodeUnavailable, "The target path is being changed by concurrent requests; retry.", errs.WithRetryAfter(retryAfter))
-		}
+	ids, err := insertCopy(ctx, qs, spec, f, src, actor)
+	if err != nil {
 		return CopiedItem{}, 0, err
 	}
+	if len(ids) == 1 {
+		it.Target.ID = ids[0]
+	} else if err := s.linkTaken(ctx, qs, spec, f, src, actor, &it); err != nil || it.Unchanged {
+		return it, n, err
+	}
+	if src.Properties && (spec.CopyProperties || len(spec.Keep) > 0) {
+		if _, err := qs.CopyItemProperties(ctx, q.CopyItemPropertiesParams{
+			TargetID: it.Target.ID, SourceID: src.ID, UserKeys: spec.CopyProperties,
+			Reserved: spec.Reserved, Keep: spec.Keep,
+		}); err != nil {
+			return CopiedItem{}, 0, err
+		}
+	}
+	return it, n, nil
+}
+
+// insertCopy writes the target's row on the source's blob; no ID comes back when the path is taken.
+func insertCopy(ctx context.Context, qs *q.Queries, spec CopySpec, f CopyFile, src copySource, actor string) ([]int64, error) {
+	if f.Document {
+		return qs.InsertCopiedDocument(ctx, q.InsertCopiedDocumentParams{
+			RepoID: spec.To.ID, Path: f.Target, Parent: ParentOf(f.Target),
+			NameFold: NameFold(f.Target), Actor: actor, SourceRepoID: spec.From.ID, SourcePath: src.Path,
+		})
+	}
+	return qs.InsertCopiedFile(ctx, q.InsertCopiedFileParams{
+		RepoID: spec.To.ID, Path: f.Target, Parent: ParentOf(f.Target),
+		NameFold: NameFold(f.Target), Actor: actor, SourceID: src.ID,
+	})
+}
+
+// linkTaken links a target path that holds an item: the same bytes stay as they are (it.Unchanged), other bytes are replaced when
+// overwrite is asked and held, everything else refuses the unit.
+func (s *Store) linkTaken(ctx context.Context, qs *q.Queries, spec CopySpec, f CopyFile, src copySource, actor string, it *CopiedItem) error {
+	refuse := func(code, text string) error { return &unitRefusal{path: f.Source, code: code, text: text} }
 	rows, err := qs.LockLiveItem(ctx, q.LockLiveItemParams{RepoID: spec.To.ID, Path: f.Target})
 	if err != nil {
-		return CopiedItem{}, 0, err
+		return err
 	}
 	switch {
 	case len(rows) == 0:
-		var ids []int64
-		var err error
-		if f.Document {
-			ids, err = qs.InsertCopiedDocument(ctx, q.InsertCopiedDocumentParams{
-				RepoID: spec.To.ID, Path: f.Target, Parent: ParentOf(f.Target),
-				NameFold: NameFold(f.Target), Actor: actor, SourceRepoID: spec.From.ID, SourcePath: src.Path,
-			})
-		} else {
-			ids, err = qs.InsertCopiedFile(ctx, q.InsertCopiedFileParams{
-				RepoID: spec.To.ID, Path: f.Target, Parent: ParentOf(f.Target),
-				NameFold: NameFold(f.Target), Actor: actor, SourceID: src.ID,
-			})
-		}
-		if err != nil {
-			return CopiedItem{}, 0, err
-		}
-		if len(ids) != 1 {
-			return refuse(CopyExists, "A concurrent write took the target path.")
-		}
-		it.Target.ID = ids[0]
+		return refuse(CopyExists, "A concurrent write took the target path.")
 	case rows[0].Kind != KindFile:
 		return refuse(CopyTypeConflict, "The target path is a folder; a folder is never replaced by a file.")
 	case bytes.Equal(rows[0].BlobSha256, src.BlobSha256):
 		// The same bytes, a generated item of the same version copied before included: nothing is replaced.
 		it.Target.ID, it.Unchanged = rows[0].ID, true
-		return it, n, nil
+		return nil
 	case rows[0].Generated:
 		return refuse(errs.CodeGeneratedItem, "The target is generated by Quader from the repository's rows; a copy never replaces it.")
 	case !spec.Overwrite:
@@ -1105,14 +1275,14 @@ func (s *Store) linkCopy(ctx context.Context, qs *q.Queries, spec CopySpec, f Co
 		// and the journal's entry of the overwrite names it (Q-STOR-800).
 		op := ""
 		if trash, err := trashFor(ctx, qs, spec.To, true); err != nil {
-			return CopiedItem{}, 0, err
+			return err
 		} else if trash {
 			if op, err = s.trashReplaced(ctx, qs, spec.To, rows[0].ID, f.Target, spec.Actor); err != nil {
-				return CopiedItem{}, 0, err
+				return err
 			}
 		}
 		if it.entry, err = s.overwriteEntry(spec.To, true, op, f.Target, rows[0].BlobSha256, spec.Actor); err != nil {
-			return CopiedItem{}, 0, err
+			return err
 		}
 		if f.Document {
 			_, err = qs.ReplaceWithDocument(ctx, q.ReplaceWithDocumentParams{ID: rows[0].ID, SourceRepoID: spec.From.ID, SourcePath: src.Path, Actor: actor})
@@ -1120,22 +1290,14 @@ func (s *Store) linkCopy(ctx context.Context, qs *q.Queries, spec CopySpec, f Co
 			_, err = qs.ReplaceWithCopy(ctx, q.ReplaceWithCopyParams{ID: rows[0].ID, SourceID: src.ID, Actor: actor})
 		}
 		if err != nil {
-			return CopiedItem{}, 0, err
+			return err
 		}
 		it.Target.ID, it.Replaced = rows[0].ID, rows[0].BlobSha256
 		if err := qs.DeleteCopiedProperties(ctx, q.DeleteCopiedPropertiesParams{ItemID: it.Target.ID, Reserved: spec.Reserved, Keep: spec.Keep}); err != nil {
-			return CopiedItem{}, 0, err
+			return err
 		}
 	}
-	if spec.CopyProperties || len(spec.Keep) > 0 {
-		if _, err := qs.CopyItemProperties(ctx, q.CopyItemPropertiesParams{
-			TargetID: it.Target.ID, SourceID: src.ID, UserKeys: spec.CopyProperties,
-			Reserved: spec.Reserved, Keep: spec.Keep,
-		}); err != nil {
-			return CopiedItem{}, 0, err
-		}
-	}
-	return it, n, nil
+	return nil
 }
 
 // copyFolder creates an explicit folder of a copy with its ancestors, and counts the folders it created; a file at the path refuses
@@ -1275,11 +1437,11 @@ func (s *Store) keptByMove(ctx context.Context, tx meta.Tx, from RepoRef, u Copy
 	return out, nil
 }
 
-// recordCopied writes artifact.copied, or artifact.moved for a move, for one file: the source's repository and path are the event's,
+// copiedEvent is artifact.copied, or artifact.moved for a move, for one file: the source's repository and path are the event's,
 // the target's are in its data (operations-and-observability.md R-OPS-037), and `shadowCheck: undetermined` when the unit passed a
 // shadowing check that could not ask a remote, on the strength of manage (R-REPO-048); the record's entry is the journal's
 // ([ChangeEntry]).
-func (s *Store) recordCopied(ctx context.Context, tx meta.Tx, spec CopySpec, sh ShadowNote, r copiedRecord) error {
+func copiedEvent(spec CopySpec, sh ShadowNote, r copiedRecord) (audit.Event, error) {
 	typ := audit.EventArtifactCopied
 	if spec.Move {
 		typ = audit.EventArtifactMoved
@@ -1294,33 +1456,33 @@ func (s *Store) recordCopied(ctx context.Context, tx meta.Tx, spec CopySpec, sh 
 	}
 	raw, err := json.Marshal(details)
 	if err != nil {
-		return err
+		return audit.Event{}, err
 	}
 	name := spec.From.Name
-	return s.rec.RecordTx(ctx, tx, audit.Event{
+	return audit.Event{
 		Type: typ, Actor: spec.Actor, Outcome: audit.Success, Source: spec.Source, Endpoint: spec.Endpoint,
 		Subject: audit.Subject{Kind: "repository", Name: name.String()}, Repository: name.String(), Project: name.Project, Path: r.source, Details: raw,
 		Journal: r.entry,
-	})
+	}, nil
 }
 
-// recordShadowed writes repository.remote_package_shadowed for the first unit of a package that gives the target a name a remote
-// serves, on the strength of manage (R-STOR-019, R-REPO-048), in the unit's savepoint: a refused unit takes it back.
-func (s *Store) recordShadowed(ctx context.Context, tx meta.Tx, spec CopySpec, sh ShadowNote) error {
+// shadowedEvent is repository.remote_package_shadowed for a unit that gives the target a name a remote serves, on the strength of manage
+// (R-STOR-019, R-REPO-048).
+func shadowedEvent(spec CopySpec, sh ShadowNote) (audit.Event, error) {
 	exposure := make([]map[string]string, len(sh.Shadowed))
 	for i, p := range sh.Shadowed {
 		exposure[i] = map[string]string{"virtual": p.Virtual, "remote": p.Remote}
 	}
 	raw, err := json.Marshal(map[string]any{"package": sh.Package, "exposure": exposure})
 	if err != nil {
-		return err
+		return audit.Event{}, err
 	}
 	name := spec.To.Name
-	return s.rec.RecordTx(ctx, tx, audit.Event{
+	return audit.Event{
 		Type: audit.EventRepositoryRemotePackageShadowed, Actor: spec.Actor, Outcome: audit.Success, Source: spec.Source, Endpoint: spec.Endpoint,
 		Subject: audit.Subject{Kind: "package", Name: name.String() + "/" + sh.Package}, Repository: name.String(), Project: name.Project,
 		Path: sh.Package, Details: raw,
-	})
+	}, nil
 }
 
 // codeOf is the code of the first errs.Error in err's chain, "" for none.

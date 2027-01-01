@@ -69,7 +69,11 @@ func (s *Store) removeEmptied(ctx context.Context, tx meta.Tx, qs *q.Queries, ri
 		s.afterCommit(ctx, tx, heldFolder{repo: rid, path: path, force: force, removing: removing})
 		return false, nil
 	}
-	return removeLockedFolder(ctx, qs, rid, path, rows[0].ID, rows[0].ExplicitFolder, force)
+	gone, err := removeLockedFolder(ctx, qs, rid, path, rows[0].ID, rows[0].ExplicitFolder, force)
+	if gone {
+		dropShared(tx, rid, path)
+	}
+	return gone, err
 }
 
 // sweepAncestors is cleanAncestors in a removing transaction: the implicit folders above a

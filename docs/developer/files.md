@@ -300,9 +300,10 @@ flowchart TD
   without a record too (`writesOrKnows`), `TrashRepo` without the path a request names (Q-STOR-9230). `planSight` is `PlanSpec.See`: the store leaves out the rows it calls
   kept and names none it calls unread. A version is planned without that question, so `readUnits` asks `visible` (the read, then `kept.clear`) of
   every file, and once more of a version `fetchUnits` planned again. `asDownload` asks of one file what `Stat` and the gates would answer, for a copy and for a deploy by
-  checksum; `sourceGates` asks it once per source path and run, one read of the item each, and compares the digest with the plan's.
+  checksum. `sourceGates` asks it once per source path and run and compares the digest with the plan's; `readAll` looks up the items of all
+  units that `refusedTargets` leaves, in one statement (`kept.lookAll`, `Store.LiveAll`).
   `Serve.HoldAsking` also asks for a pending check; `copyOp.checks` counts the files a run may still ask for, over all batches of a job.
-  `lockSources` of items/copy.go compares it again in the transaction. A `CopyFile` with `Document` is a remote's cache entry, not an item:
+  `unitSources` of items/copy.go compares it again in the transaction. A `CopyFile` with `Document` is a remote's cache entry, not an item:
   its `ID` is 0, `sourceGates` asks the patterns alone, and `linkCopy` makes the item from the entry's row (`InsertCopiedDocument`).
 - A target path that breaks a rule of `repository.CheckPath`, in practice one that is too long, refuses the whole plan (`checkTarget`,
   `checkVersionTargets`; [Q-STOR-3800](../spec/storage.md#q-stor-3800--a-copy-or-a-move-whose-target-no-request-could-name-is-refused-whole)).
@@ -355,6 +356,14 @@ flowchart TD
 - `Store.Copy` first takes the package rows of all its units where the format's hooks take a row of the whole repository after them
   (`inPackageOrder`, `formats.PackagesLocker`, [Q-STOR-60750](../spec/storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit)),
   and drops those it made and no version uses after the last unit, a dry run's too.
+- Once per transaction ([Q-STOR-192680](../spec/storage.md#q-stor-192680--a-copy-asks-once-per-transaction-what-its-files-share)):
+  `shareSources` reads and locks the sources of all units before the first savepoint; `holdFolders` asks about a target's folders only when
+  the transaction does not hold them yet (`sharedFolders`, a `meta.Rewindable` of the slot; `removeEmptied` takes a removed folder out);
+  `copyRun` collects the events of the released units for one `audit.RecordAllTx`. A move and a copy within one repository lock each unit's
+  sources in its savepoint. A new question of a unit whose answer is the same for every file belongs here and not in `linkCopy`; the test
+  `TestR_STOR_019_AFileMoreCostsAFolderCopyFewStatements` counts the statements.
+- `linkCopy` inserts the target's row first; `linkTaken` reads and decides a path that is taken. Properties and signatures are copied only
+  for a source that has some (`copySource.Properties`, `Signed`).
 - `Store.Copy` turns a `unitRefusal` (a conflict, a gone source, a hook's 409/422/403/507) into per-item messages and rolls the unit's
   savepoint back; `dryRun` rolls the whole transaction back with `errDryRun`.
 - A copier that needs a stored document of the source gets what the closure read (`ClosureItem.Read`, handed on as `CopiedItem.Read`)

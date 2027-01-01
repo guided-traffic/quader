@@ -3,6 +3,7 @@ package files
 import (
 	"bytes"
 	"context"
+	"maps"
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/authz"
@@ -235,36 +236,31 @@ func sourcePaths(u items.CopyUnit) []string {
 	return sourceFiles([]items.CopyUnit{u})
 }
 
-// asDownload asks of the stored file at the path what its download would answer the caller now, by the checks of Stat after its decision
-// and in their order: what the repository keeps from the caller (k), its patterns, whether a stored copy of its bytes can be read, the
-// format's serve check and the gates, asked without a wait and without a record (Hold); ask has a check that is still pending asked for as
-// that download would (HoldAsking). code is the code of the refusal; found is false for a path that holds nothing or whose item is
-// kept, which read alike. mayWrite, when set, answers the writer's pass of the signature gate (signatures.md Q-SIG-211).
-func (s *Service) asDownload(ctx context.Context, c Caller, k *kept, path string, mayWrite func(context.Context) (bool, error), ask bool) (it items.Item, found bool, code string, err error) {
-	repo := k.repo
-	it, found, err = k.live(ctx, s.liveRef(repo, path, true), path)
-	if err != nil || !found || it.Kind != items.KindFile {
-		return items.Item{}, false, "", err
-	}
+// asDownload asks of a stored file, as the caller's lookup found it ([kept.live], [kept.lookAll]), what its download would answer the caller
+// now, by the checks of Stat after that lookup and in their order: the patterns of the repository, whether a stored copy of its bytes can
+// be read, the format's serve check and the gates, asked without a wait and without a record (Hold); ask has a check that is still pending
+// asked for as that download would (HoldAsking). code is the code of the refusal. mayWrite, when set, answers the writer's pass of the
+// signature gate (signatures.md Q-SIG-211).
+func (s *Service) asDownload(ctx context.Context, c Caller, repo repository.Repository, path string, it items.Item, mayWrite func(context.Context) (bool, error), ask bool) (_ items.Item, code string, err error) {
 	class := s.classify(repo, path, false)
 	if !admits(repo, path, false, class) {
-		return it, true, errs.CodeNotFound, nil
+		return it, errs.CodeNotFound, nil
 	}
 	if it, code, err = s.storedCopy(ctx, repo, path, it); code != "" || err != nil {
-		return it, err == nil, code, err
+		return it, code, err
 	}
 	if s.formats != nil {
 		if err := s.formats.ServeCheck(ctx, repo, it); err != nil {
 			// A refusal is an answer: the format hides the file, or holds it back for a moment. A failure ends the request.
 			if e, ok := errs.As(err); ok && e.Kind != errs.Internal {
-				return it, true, e.Code, nil
+				return it, e.Code, nil
 			}
-			return items.Item{}, false, "", err
+			return items.Item{}, "", err
 		}
 	}
 	srv, err := s.serveOf(ctx, c, repo.Name, repo, repo, it, class)
 	if err != nil {
-		return items.Item{}, false, "", err
+		return items.Item{}, "", err
 	}
 	srv.SignaturesOf.MayWrite = mayWrite
 	hold := srv.Hold
@@ -272,7 +268,7 @@ func (s *Service) asDownload(ctx context.Context, c Caller, k *kept, path string
 		hold = srv.HoldAsking
 	}
 	code, err = hold(ctx)
-	return it, true, code, err
+	return it, code, err
 }
 
 // storedCopy asks whether a stored copy of the file's bytes can be read, as a download does ([items.Store.Usable]); code is the code its
@@ -289,13 +285,16 @@ func (s *Service) storedCopy(ctx context.Context, repo repository.Repository, pa
 	return usable, e.Code, nil
 }
 
-// sourceGates asks the source's gates for the files of one run of a copy: what is kept is read once, and a file two units share (a layer
-// of two tags) is asked once.
+// sourceGates asks the source's gates for the files of one run of a copy: what is kept is read once, the items are looked up together
+// ([sourceGates.readAll]), and a file two units share (a layer of two tags) is asked once.
 type sourceGates struct {
 	s     *Service
 	c     Caller
 	kept  *kept
 	write func(path string) func(context.Context) (bool, error)
+	// found are the items looked up so far, by their path; a path of read that is none of them holds nothing the caller is told of.
+	read  map[string]bool
+	found map[string]items.Item
 	asked map[string]heldFile
 	// checks is how many files' pending checks the run may still ask for (maxCopyChecks), nil for a run that asks for none.
 	checks *int
@@ -314,7 +313,7 @@ type heldFile struct {
 
 // gatesOf are the gates of a run of op whose question what the source keeps from the caller is k.
 func (s *Service) gatesOf(c Caller, op copyOp, k *kept) *sourceGates {
-	g := &sourceGates{s: s, c: c, kept: k, asked: map[string]heldFile{}, checks: op.checks}
+	g := &sourceGates{s: s, c: c, kept: k, read: map[string]bool{}, found: map[string]items.Item{}, asked: map[string]heldFile{}, checks: op.checks}
 	if s.facts(op.source).ReadToSign {
 		g.write = func(path string) func(context.Context) (bool, error) {
 			return func(ctx context.Context) (bool, error) {
@@ -324,6 +323,26 @@ func (s *Service) gatesOf(c Caller, op copyOp, k *kept) *sourceGates {
 		}
 	}
 	return g
+}
+
+// readAll looks the files up that were not yet, all at once, with what the source keeps from the caller. A document is no item.
+func (g *sourceGates) readAll(ctx context.Context, files []items.CopyFile) error {
+	var keys []items.LiveKey
+	repo := g.kept.repo
+	ref := g.s.liveRef(repo, "", true)
+	for _, f := range files {
+		if f.Document || g.read[f.Source] {
+			continue
+		}
+		g.read[f.Source] = true
+		keys = append(keys, items.LiveKey{Path: f.Source, Facts: g.s.liveRef(repo, f.Source, true).Facts})
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	found, err := g.kept.lookAll(ctx, ref, keys)
+	maps.Copy(g.found, found)
+	return err
 }
 
 // asks says that the run may ask for one more file's pending checks.
@@ -365,15 +384,18 @@ func (g *sourceGates) refusal(ctx context.Context, f items.CopyFile) (code, text
 		if g.write != nil {
 			mayWrite = g.write(f.Source)
 		}
-		ask := g.asks()
-		it, found, code, err := g.s.asDownload(ctx, g.c, g.kept, f.Source, mayWrite, ask)
-		if err != nil {
+		if err := g.readAll(ctx, []items.CopyFile{f}); err != nil {
 			return "", "", err
 		}
-		if ask && sgate.Pends(code) {
-			*g.checks--
-		}
-		if found {
+		if it, found := g.found[f.Source]; found && it.Kind == items.KindFile {
+			ask := g.asks()
+			it, code, err := g.s.asDownload(ctx, g.c, g.kept.repo, f.Source, it, mayWrite, ask)
+			if err != nil {
+				return "", "", err
+			}
+			if ask && sgate.Pends(code) {
+				*g.checks--
+			}
 			h = heldFile{digest: it.Digest[:], code: code}
 		}
 		g.asked[f.Source] = h

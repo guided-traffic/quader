@@ -58,6 +58,7 @@ type Items interface {
 	Referrers(ctx context.Context, sha256 [32]byte, limit int) (items.Digests, []items.Referrer, bool, error)
 	CreateFolder(ctx context.Context, spec items.FolderSpec) (items.FolderResult, error)
 	Live(ctx context.Context, repo items.RepoRef, path string) (items.Item, bool, error)
+	LiveAll(ctx context.Context, repo items.RepoRef, keys []items.LiveKey) (map[string]items.Item, error)
 	Open(ctx context.Context, it items.Item, rng *items.Range) (io.ReadCloser, error)
 	Usable(ctx context.Context, it items.Item) (items.Item, error)
 	Children(ctx context.Context, repo items.RepoRef, cq items.ChildrenQuery, visible items.Visibility) (items.ChildrenPage, error)

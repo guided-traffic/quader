@@ -24750,10 +24750,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-440 questions on [spec/storage.md](spec/storage.md).
+441 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 440 questions</summary>
+<summary>Q-STOR: 441 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25197,6 +25197,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-104190](spec/storage.md#q-stor-104190--a-staged-fill-holds-one-part-on-its-callers-share-from-its-start-to-its-end) | A staged fill holds one part on its caller's share, from its start to its end | Decided by the development agent on 2026-12-31 | (a) One part, for as long as the fill runs | — |
 | [Q-STOR-104200](spec/storage.md#q-stor-104200--a-fetch-waits-for-another-fills-stage-before-it-takes-its-slot) | A fetch waits for another fill's stage before it takes its slot | Decided by the development agent on 2026-12-31 | (a) The look-up and the wait before the slot, the claim under it | — |
 | [Q-STOR-192670](spec/storage.md#q-stor-192670--a-restore-claims-the-name-it-gives-a-repository-as-a-first-publish-does) | A restore claims the name it gives a repository as a first publish does | Decided by the development agent on 2026-12-31 (package SRF-RESTORECLAIM-1) | (a) The restore claims the name in its transaction, for its caller | — |
+| [Q-STOR-192680](spec/storage.md#q-stor-192680--a-copy-asks-once-per-transaction-what-its-files-share) | A copy asks once per transaction what its files share | Decided by the development agent on 2027-01-01 (package SRF-COPYBATCH-1) | (a) The reads in batches, one insert per file | — |
 
 </details>
 

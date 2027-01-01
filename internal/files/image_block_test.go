@@ -86,7 +86,11 @@ func TestR_VULN_015_ABlockedImagesManifestIsRefusedOnFiles(t *testing.T) {
 			if code, err := svc.Hold(t.Context(), c, qr("images"), tc.path); err != nil || code != tc.code {
 				t.Errorf("a screen reads %q, %v, want %q", code, err, tc.code)
 			}
-			_, _, code, err := svc.asDownload(t.Context(), c, svc.keptFrom(c, repo, nil, serves), tc.path, nil, false)
+			it, _, err := svc.keptFrom(c, repo, nil, serves).live(t.Context(), svc.liveRef(repo, tc.path, true), tc.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, code, err := svc.asDownload(t.Context(), c, repo, tc.path, it, nil, false)
 			if err != nil || code != tc.code {
 				t.Errorf("a copy reads %q, %v, want %q", code, err, tc.code)
 			}

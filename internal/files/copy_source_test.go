@@ -339,6 +339,42 @@ func TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe(t *testing.T) {
 	}
 }
 
+// TestR_STOR_019_ACopyLooksItsFilesUpTogether: the gates of a copy look up the files of all units at once, a file two units share once and
+// one whose unit is refused before its gates not at all. Unit tier, three rows, microseconds.
+func TestR_STOR_019_ACopyLooksItsFilesUpTogether(t *testing.T) {
+	svc, st := heldSource(t, items.Item{ID: 1, Size: 1, Malware: malware.Verdict{Known: true, State: malware.StateClean}}, nil, nil, false)
+	file := func(source, target string) items.CopyFile {
+		return items.CopyFile{ID: st.byPath[source].ID, Source: source, Target: target, SHA256: make([]byte, 32)}
+	}
+	units := []items.CopyUnit{
+		{Key: "v1", Files: []items.CopyFile{file(heldPath, "a/1"), file(freePath, "a/2")}},
+		{Key: "v2", Files: []items.CopyFile{file(freePath, "b/2")}},
+		{Key: "v3", Files: []items.CopyFile{file("ui/other", "no/3")}},
+	}
+	repo := func(key string) repository.Repository {
+		r, err := svc.repos.ByName(t.Context(), qr(key))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	c := caller2(&rights{access: &access{}, denied: []string{"deploy open no/"}})
+	op := copyOp{req: CopyRequest{Source: qr("held"), Target: qr("open")}, source: repo("held"), target: repo("open")}
+	allowed, msgs, _, err := svc.decideUnits(t.Context(), c, op, svc.keptFrom(c, op.source, nil, serves), units)
+	if err != nil || len(allowed) != 2 || len(msgs) != 1 || msgs[0].Code != errs.CodeForbidden {
+		t.Fatalf("allowed %+v, messages %+v, %v", allowed, msgs, err)
+	}
+	var got []string
+	for _, keys := range st.lookups {
+		for _, k := range keys {
+			got = append(got, k.Path)
+		}
+	}
+	if len(st.lookups) != 1 || !slices.Equal(got, []string{heldPath, freePath}) {
+		t.Errorf("%d lookups of %v, want one of the two files the gates are asked about", len(st.lookups), got)
+	}
+}
+
 // TestR_STOR_019_ACopyTakesAFileWhoseBytesAreBack: a file marked missing whose object the store finds again is copied, as its download is
 // served. Unit tier, two rows, microseconds.
 func TestR_STOR_019_ACopyTakesAFileWhoseBytesAreBack(t *testing.T) {

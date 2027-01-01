@@ -24,7 +24,7 @@ import (
 //     package file by the version of its row (Q-EP-78360).
 //
 // A kept item answers as a path that holds nothing: a read is the 404 of a missing path, a listing and a search leave it out. [kept.look]
-// is the one lookup of a read; a test holds the package to it (TestR_EP_014_EveryReadAsksWhatIsKept).
+// is the one lookup of a read, and [kept.lookAll] the same for many paths; a test holds the package to it (TestR_EP_014_EveryReadAsksWhatIsKept).
 
 // road says what a read does with an item that a global claim keeps.
 type road int
@@ -154,6 +154,30 @@ func (k *kept) look(ctx context.Context, ref items.RepoRef, path string) (it ite
 		return items.Item{}, false, true, nil
 	}
 	return it, true, false, nil
+}
+
+// lookAll is look for many paths, the items by their path: one read and one question whatever their number. An item that is kept is not
+// among them.
+func (k *kept) lookAll(ctx context.Context, ref items.RepoRef, keys []items.LiveKey) (map[string]items.Item, error) {
+	found, err := k.s.items.LiveAll(ctx, ref, keys)
+	if err != nil || len(found) == 0 {
+		return nil, err
+	}
+	rows := make([]items.Child, 0, len(found))
+	for path, it := range found {
+		rows = append(rows, items.Child{Abs: path, Kind: it.Kind})
+	}
+	shown := slices.Repeat([]bool{true}, len(rows))
+	if err := k.clear(ctx, rows, shown); err != nil {
+		return nil, err
+	}
+	for i, r := range rows {
+		if !shown[i] {
+			bastionmain.NoteUnknown(ctx)
+			delete(found, r.Abs)
+		}
+	}
+	return found, nil
 }
 
 // live is look for a read to which a kept item is a missing one.
