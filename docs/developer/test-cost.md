@@ -7777,7 +7777,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formathost` | `TestR_STOR_019_ADocumentACopyCouldNotRenewSaysWhoseFailureItWas` | 0.06 s, of it 10 ms for each wait that runs out | none | none measurable |
+| Unit, `internal/formathost` | `TestR_STOR_019_ADocumentACopyCouldNotRenewSaysWhoseFailureItWas` | milliseconds, no wait on a clock | none | none measurable |
 | Unit, `internal/proxy` | `TestR_STOR_019_ADocumentAnsweredWithoutItsRenewalSaysWhy` | 0.01 s | a document of two bytes | none measurable |
 | Unit, `internal/formats/pypi`, `internal/items` | three cases in `TestR_PYPI_012_ACopyOutOfARemoteWhoseUpstreamDoesNotAnswerRefusesAStalePage`; one assertion in `TestR_OCI_059_AClosureItemTheSourceCannotGiveRefusesTheVersionPerItem` | about 0.01 s | files of a few hundred bytes | none measurable |
 | Unit, `web/` | three assertions in two cases of `copy-fetch-words.spec.ts` | under 0.01 s | none | none measurable |
