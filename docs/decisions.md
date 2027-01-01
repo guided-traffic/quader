@@ -19307,10 +19307,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-181 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+182 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 181 questions</summary>
+<summary>Q-AUTH: 182 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19495,6 +19495,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-36551](spec/identity-and-authentication.md#q-auth-36551--a-rejected-token-is-remembered-for-a-minute-read-once-and-counted-once) | A rejected token is remembered for a minute, read once and counted once | Decided by the development agent on 2026-12-29 (package SRF-THROTTLEREPEAT-1) | (a) Each replica remembers a rejection for the throttle's window | — |
 | [Q-AUTH-45840](spec/identity-and-authentication.md#q-auth-45840--the-cleanup-locks-a-technical-token-and-looks-at-its-secrets-again) | The cleanup locks a technical token and looks at its secrets again | Decided by the development agent on 2026-12-30 (package SRF-TOKENCLEANUPRACE-1) | (a), in batches of at most 1,000. | — |
 | [Q-AUTH-58710](spec/identity-and-authentication.md#q-auth-58710--a-connect-starts-only-at-the-address-its-session-was-given) | A connect starts only at the address its session was given | Decided by the development agent on 2027-01-01 | (a) The start's address carries a key of the session and the connection, compared in constant time beside the origin rule | — |
+| [Q-AUTH-72710](spec/identity-and-authentication.md#q-auth-72710--a-disabled-or-external-account-younger-than-the-backup-is-created-disabled-by-the-replay) | A disabled or external account younger than the backup is created disabled by the replay | Decided by the development agent on 2027-01-01 (package SRF-LATEACCOUNT-1) | (a) The entry names the account's origin and login identities, and the replay creates the account disabled | — |
 
 </details>
 

@@ -122,7 +122,7 @@ func TestR_AUTH_044_TheBreakGlassAccountIsNeverExternal(t *testing.T) {
 }
 
 // TestR_AUTH_044_ANewUserStartsInternal: a new user's own flag is false whatever created it, unless an administrator names it in
-// POST /users; nothing else sets it.
+// POST /users, which is recorded as a change of the flag with its journal entry; nothing else sets it.
 func TestR_AUTH_044_ANewUserStartsInternal(t *testing.T) {
 	e := newEnv(t)
 	a := e.newReplica("a", replicaOpts{valkey: vkDead})
@@ -144,8 +144,8 @@ func TestR_AUTH_044_ANewUserStartsInternal(t *testing.T) {
 	if flag("plain") || !flag("named") || flag("erin") {
 		t.Errorf("plain=%v named=%v erin=%v, want false true false", flag("plain"), flag("named"), flag("erin"))
 	}
-	if len(a.rec.named(audit.EventUserExternalChanged)) != 0 {
-		t.Error("creating a user with the flag recorded a change of the flag")
+	if evs := a.rec.named(audit.EventUserExternalChanged); len(evs) != 1 || evs[0].Subject.Name != "named" || len(evs[0].Journal) == 0 {
+		t.Errorf("%d changes of the flag recorded, want the one of the user created with it", len(evs))
 	}
 }
 

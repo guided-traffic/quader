@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/journal"
 )
 
@@ -39,5 +40,17 @@ func TestR_HA_054_EveryJournaledEventHasAReplayHandler(t *testing.T) {
 		if et, ok := audit.Lookup(name); !ok || et.Journal != audit.JournalRevocation {
 			t.Errorf("%s is listed as pending but is no journaled event", name)
 		}
+	}
+}
+
+// TestR_HA_054_AReplayKnowsTheConfigurationItRunsWith: both replays hand the handlers the configured storage connections and the local
+// administrator's name.
+func TestR_HA_054_AReplayKnowsTheConfigurationItRunsWith(t *testing.T) {
+	cfg := &config.Config{}
+	cfg.Auth.BreakGlass.Username = "root"
+	cfg.Storage.Connections = []config.StorageConnection{{ID: "archive"}}
+	o := replayOptions(cfg)
+	if o.LocalAdministrator != "root" || len(o.StorageConnections) != 1 || o.StorageConnections[0] != "archive" || o.AdminBinding == nil {
+		t.Errorf("the options of a replay: %+v", o)
 	}
 }

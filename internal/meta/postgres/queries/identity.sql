@@ -229,6 +229,13 @@ SELECT locked_until FROM auth_lockout WHERE account_key = 'break-glass' AND lock
 SELECT provider_id, issuer, (subject IS NOT NULL)::boolean AS linked FROM user_identity
  WHERE user_id = sqlc.arg(user_id)::text::uuid ORDER BY provider_id;
 
+-- name: IdentityAccountOfUser :many
+-- The origin and the login identities of a user for the journal entries a replay creates the account of (Q-AUTH-72710): one row per
+-- identity, one without a provider for a user that has none. A pending link has an empty subject.
+SELECT u.origin, coalesce(i.provider_id, '')::text AS provider_id, coalesce(i.issuer, '')::text AS issuer, coalesce(i.subject, '')::text AS subject
+  FROM app_user u LEFT JOIN user_identity i ON i.user_id = u.principal_id
+ WHERE u.principal_id = sqlc.arg(id)::text::uuid ORDER BY i.provider_id;
+
 -- name: IdentityUserMemberships :many
 SELECT p.name AS group_name, m.source
   FROM group_membership m JOIN principal p ON p.id = m.group_id

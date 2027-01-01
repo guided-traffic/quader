@@ -124,7 +124,7 @@ auth:
 |---|---|
 | The groups claim stops arriving | **Group claim missing at sign-in** (`user.groups.claim_missing`), once per user and reason; a warning on the user's **Groups** |
 | It is back | **Group claim back at sign-in** (`user.groups.claim_returned`) |
-| A rule yields no valid group name | **Invalid group name skipped at sign-in** (`user.groups.result_skipped`), the user gets no group for it |
+| A rule yields no valid group name | **Invalid group name skipped at sign-in** (`user.groups.result_skipped`), without a group |
 
 
 ## Administrators from the Helm values
@@ -160,7 +160,7 @@ you** keeps what you entered. An end holds on all replicas within `auth.revocati
 The local administrator (`admin` by default) signs in without OIDC, for setup and provider outages, and holds no
 provider identity or group.
 
-1. Put a password of 20 characters or more, or an Argon2id hash, in a Kubernetes Secret and name it in `secrets.breakGlass.existingSecret`;
+1. Put a password of 20 characters or more, or an Argon2id hash, in a Secret named in `secrets.breakGlass.existingSecret`;
    without it the account is off. A hand-written configuration sets `auth.break_glass.enabled: true` and `password_file`.
 2. Sign in at `https://quader.example.com/ui/login?auto_sign_in=false`.
 3. Remove the Secret once a provider administrator signs in.
@@ -201,9 +201,10 @@ signing in**. With `endpoints.default.auth.anonymous: false` only [the sign-in](
 
 ## Internal and external users
 
-**Internal** admits every signed-in person and token, but external users and their tokens. An external user reads what it
-is a member of, what a policy grants and what is **Public**, never the uploader. **External user** makes a user external, or a group with
+**Internal** admits every signed-in person and token, but external users and theirs. An external user reads its
+memberships, what a policy grants and what is **Public**, never the uploader. **External user** makes a user external, or a group with
 **Members are external**. Tick it on the provider's partners group: they start external. For a role holder, both need `roles:write`.
+One younger than a restored backup returns disabled: enable it.
 
 ![A group's page with Members are external ticked](../shots/admin-group-external.light.webp)
 

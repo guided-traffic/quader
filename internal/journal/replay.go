@@ -84,6 +84,9 @@ type Env struct {
 	// StorageConnections are the ids of storage.connections of the configuration the restore or post-restore runs with. The replay
 	// of a destruction of storage keys destroys nothing of a connection it names, and nothing at all when it is empty (Q-HA-417).
 	StorageConnections []string
+	// LocalAdministrator is auth.break_glass.username of that configuration, a name no user may hold: with a user under it a server
+	// whose local administrator is switched on does not start, so the replay creates none.
+	LocalAdministrator string
 	// Content is the item store, composed with the storage hooks of every format, that the platform's handlers of artifact.deleted,
 	// artifact.restored and the events that store a file withhold files and bring them back through (storage.md Q-STOR-792). The
 	// restore and `quader admin post-restore` set it; a replay without it reports those entries skipped.

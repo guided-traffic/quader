@@ -1860,8 +1860,8 @@ flowchart LR
   the delete of a marked group with one in it, answers `403` without `roles:write`
   ([Q-AUTHZ-1180](authorization.md#q-authz-1180--a-role-holder-becomes-external-or-internal-through-a-group-only-by-roleswrite)); SCIM
   and the group synchronization of a sign-in are not asked.
-- **Nothing else sets it.** A new user's flag is `false` unless an administrator names it in `POST /api/v1/users`; no
-  identity-provider claim, no SCIM attribute and no installation default writes it. The local administrator is never external: its
+- **Nothing else sets it.** A new user's flag is `false` unless an administrator names it in `POST /api/v1/users`, which records
+  `user.external_changed` beside `user.created`; no identity-provider claim, no SCIM attribute and no installation default writes it. The local administrator is never external: its
   flag answers 409 and no group makes it so. A project Owner can neither set the flag nor turn a group's switch.
 - **Only users.** Service accounts, CI mappings and Bastion registrations carry no status of their own (owner, 2026-11-20): a service
   account in a marked group stays internal, as its technical token and a private CI's token are while their issuer is; a public CI's
@@ -1885,7 +1885,8 @@ flowchart LR
 - **Journal.** Setting the flag and turning a switch on narrow, so a restore to a point before either sets it again; clearing
   either is not replayed (R-AUTH-041). A membership that was added is not replayed, since it grants what the group grants; a person it
   had made external gets their own flag instead ([Q-AUTH-27980](#q-auth-27980--a-restore-marks-who-a-group-had-made-external-and-brings-no-membership-back)), which stays when they leave the group,
-  until an administrator clears it.
+  until an administrator clears it. An account that did not exist at the restore point and was marked itself comes back external and
+  disabled ([Q-AUTH-72710](#q-auth-72710--a-disabled-or-external-account-younger-than-the-backup-is-created-disabled-by-the-replay)).
 - **What it does not change.** Project memberships, grants, roles, tokens and sessions stay; a credential the user issued is not
   revoked. The status never refuses a login.
 
@@ -4645,7 +4646,7 @@ is MVP. `quader admin post-restore` re-applies it after a platform restore (Q-HA
 |---|---|---|
 | `token.revoked` | Token ID and revocation reason; written for every token a revocation ends, including each token a disable with `revokeTokens` or a deletion of a user, service account or Bastion registration revokes (Q-AUTH-198) | Revoke the token with the cascade of R-AUTH-029; reason `leaked` also repeats the forward cascade over rotation successors |
 | `token.rotated` | The predecessor's token ID, its new `expires_at` and `overlapSeconds` (R-AUTH-030) | Set the predecessor's `expires_at` to the earlier of its current and its journaled value; revoke it when the overlap was 0 |
-| `user.disabled`, `user.deleted` | Principal ID and username; for `user.disabled` also `disabled_reason` | Disable the user, with the journaled reason for `user.disabled` and reason `admin` for `user.deleted` |
+| `user.disabled`, `user.deleted` | Principal ID and username; for `user.disabled` also `disabled_reason` and, for the reasons `admin` and `scim`, the account's origin and its login identities (provider, issuer, subject) | Disable the user, with the journaled reason for `user.disabled` and reason `admin` for `user.deleted`; an account the restored database does not hold is created disabled with the reason `admin` for `user.disabled` (rule below) |
 | `user.updated` | Principal ID and username; `pendingLinksRemoved`, the providers whose pending link the update removed, on every update (an empty list when it removed none) | Remove the pending link of each provider from the user of the ID; a linked identity is never removed ([Q-AUTH-205](#q-auth-205--userupdated-carries-the-pending-identity-links-it-removed-and-the-replay-removes-them)) |
 | `serviceaccount.disabled`, `serviceaccount.deleted` | Principal ID and name | Disable the service account |
 | `serviceaccount.updated` | Principal ID and name on every update; for a repository's account `actions` before and after (R-AUTHZ-039) | Update rule with the comparator below: set the actions of the account of the journaled ID to the after-set, never add one; a narrowing on top of a broadening the restored database lacks disables the account. An entry without `actions` is already in effect |
@@ -4657,13 +4658,23 @@ is MVP. `quader admin post-restore` re-applies it after a platform restore (Q-HA
 | `group.members.changed` | The group, and the removed memberships, each with its member and source (`manual`, `auto`, `scim`); `externalAdded`, the users who joined, by source, when the group marks its members external | Remove each removed membership with its source; set the `external` flag of each user who joined (rule below) |
 | `user.groups.synced` | The user, and the removed memberships, each with its group and source `oidc:<providerId>`; `externalAdded`, the joined groups that mark their members external | Remove each removed membership with its source; set the user's `external` flag for a joined one (rule below) |
 | `settings.auth.changed` | On every change: `tokens.pat.maxTTLSeconds` and `tokens.sat.maxTTLSeconds` before and after (`null` is the YAML value); the defaults and the expiry notice are not part of the entry | Update rule with the comparators below, value by value ([Q-AUTH-207](#q-auth-207--the-token-lifetime-maxima-are-journaled-and-the-replay-lowers-each-to-the-smaller-value)) |
-| `user.external_changed` | Principal ID and username; `external` before and after (R-AUTH-044) | Update rule with the comparator below: set the flag, never clear it |
+| `user.external_changed` | Principal ID and username; `external` before and after (R-AUTH-044); when the flag was set, the account's origin and its login identities | Update rule with the comparator below: set the flag, never clear it; an account the restored database does not hold is created external and disabled (rule below) |
 | `group.external_changed` | Principal ID and name of the group; `membersExternal` before and after (R-AUTH-044); when it was turned on `members`, the group's users by source, the 20,000 who joined last | The same comparator on the switch: turn it on, never off; set the `external` flag of the users whose membership the restored database lacks (rule below) |
 
 - **Replay never deletes a user or service account.** A replayed deletion disables the principal,
   which already makes its tokens fail with `principal_disabled` (R-AUTH-016, R-AUTH-020), and
   keeps a mistaken or forged entry reversible. With reason `admin`, no OIDC login re-enables the
   user (R-AUTH-021 re-enables only `dormant`); an administrator deletes the user again.
+- **An account younger than the restore point** ([Q-AUTH-72710](#q-auth-72710--a-disabled-or-external-account-younger-than-the-backup-is-created-disabled-by-the-replay)). An administrator's or SCIM's disable, and the external flag, hold for a
+  person whose account the restored database lacks: the replay creates the account with the journaled ID, name and login identities, always
+  disabled with the reason `admin`, without a membership and without the groups with auto-join. It grants nothing, also where
+  just-in-time creation is off. A role that `authz.role_bindings` declares for the name is bound to the account by the next
+  `quader migrate`, as to every account of that name, and acts once the account is enabled. An administrator enables it; SCIM's
+  `active: true` answers `409 conflict` until then, also for a user that SCIM had disabled. A disable for dormancy and a deletion create
+  nothing. An account that was disabled and then deleted comes back disabled, and the line of the deletion says to delete it again. Where
+  another account holds the name, or the configuration gives it to the local administrator (R-AUTH-007), nothing is created; a login
+  identity another account holds is not linked. The line says each, and names no subject. An entry with a name, an origin, a provider ID
+  or a length Quader never writes is malformed.
 - **Membership removals are the journaled part.** Every path that removes a membership writes one
   of the two membership events, including `PATCH /api/v1/users/{username}/groups` (as
   `group.members.changed`) and SCIM group changes. An added membership is never replayed.
@@ -9067,6 +9078,33 @@ holds. The readers of the membership entries accept 30,000 memberships, more tha
 person as well.
 
 **Applied in the spec:** R-AUTH-044, R-AUTH-041; [ha-and-helm.md](ha-and-helm.md) R-HA-054.
+
+### Q-AUTH-72710 · A disabled or external account younger than the backup is created disabled by the replay
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-LATEACCOUNT-1) — selected from the options below; it stands until
+the owner objects. Code: [journal_younger.go](../../internal/auth/principal/journal_younger.go). Tests: `journal_younger_test.go` (unit),
+`TestR_HA_054_AnAccountYoungerThanTheBackupComesBackDisabled` (integration area `backup`), `TestR_HA_054_AReplayKnowsTheConfigurationItRunsWith`
+(`cmd/quader`).
+
+Context: an account created after the restore point is in no backup, and the person's next sign-in creates one. A disable and the external
+flag have to hold for that sign-in too.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The entry names the account's origin and login identities, and the replay creates the account disabled (chosen) | The sign-in meets an account and is refused; one place decides who signs in; it grants nothing, and a role declared for the name acts once an administrator enabled the account | An account that was enabled again after the disable comes back disabled, since enabling is not journaled |
+| (b) As (a), but an account that was only marked external is active | The partner signs in at once | A replay would make an account that can sign in, also where just-in-time creation is off |
+| (c) A list of refused identities beside the accounts | No account is made | A second place that decides who signs in |
+| (d) A line in the replay's output | No new data in the journal | The sign-in is active until somebody reads it |
+
+**Choice:** (a). A disable for dormancy creates nothing, since a sign-in lifts it (R-AUTH-021), and a deletion creates nothing, since
+whoever was deleted may come back as somebody new (R-AUTH-016). SCIM's disable is in the entry as well: a person can sign in before the
+identity provider writes its user again. The account is an administrator's to enable, as every account the replay creates; the provider
+finds it by its name and updates it. A server whose local administrator is switched on does not start while a user holds that name, so the
+replay takes the name from the configuration (`journal.Env.LocalAdministrator`) and creates nobody under it. A user created with the external flag gets
+the event `user.external_changed` beside `user.created`, so that the journal knows it. Who was external only through a group is
+not covered ([H-5180](../security/visibility.md#h-5180--a-person-who-was-external-only-through-a-group-comes-back-internal-when-their-account-is-younger-than-the-restore-point)).
+
+**Applied in the spec:** R-AUTH-041, R-AUTH-044; [ha-and-helm.md](ha-and-helm.md) R-HA-054.
 
 ### Q-AUTH-36550 · A credential refused without a lookup is no failed credential
 

@@ -51,7 +51,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 |---|---|
 | A journal of Terraform's key rotations; Debian's covers only keys the backup holds | Repeat the promotions after a restore ([Backup and restore](backup-and-restore.md#after-the-restore)) |
 | A membership added since the backup. Who a group had made external gets **External user** instead | Add them to the group again, then clear **External user** ([Internal and external users](../administer/sign-in-and-identity.md#internal-and-external-users)) |
-| The external status of an account created since the backup: the next sign-in creates it anew, not external | Mark the person again |
+| The external status of an account created since the backup, where only a group gave it: the next sign-in creates it anew, not external | Add the person to the group again |
 | Bringing back an Alpine remote's directories changed since the backup. Only a mirror that would keep a directory taken off since is disabled | Compare them with the directories the remote should name when the replay's output and the restore's report warn of them; the repository's page does not |
 | Showing the last value of a setting tightened more than once since the backup: the `suspended` line names, under `setBy`, the ID of the entry that set it | Find the event of that ID in the `log: audit` stream: it leads to the day and the entry |
 | Verifying on a schedule, restoring one repository, restoring onto a prefix that holds objects, a target other than S3 | [Backup and restore](backup-and-restore.md#check-that-a-backup-restores) by hand |

@@ -1,6 +1,6 @@
 # Backup and restore
 
-Back Quader up into a bucket of its own, verify the backups, and restore the whole installation from one or to a point in time.
+Back Quader up into its own bucket, verify the backups, and restore from one or to a point in time.
 
 ```mermaid
 flowchart TD
@@ -17,11 +17,11 @@ flowchart TD
 | Layer | Protects | At worst you lose |
 |---|---|---|
 | Quader's backup | One database snapshot and every blob it references | Everything since the last backup, by default a day |
-| Your platform's recovery | PostgreSQL to a chosen time (archiving); deleted blobs (bucket versioning) | Minutes |
+| Your platform's recovery | PostgreSQL to a chosen time; deleted blobs (bucket versioning) | Minutes |
 | What you keep yourself | The stored-secret keys (`secrets.encryption`), the export of the storage keys, the backups' public key and age identity, your Helm values and Secrets | Every sealed secret, encrypted blob or encrypted backup whose key is lost |
 
 A restore brings back the whole installation, never one package. A backup holds no Valkey data, keys, Secrets, sessions or uploads in
-progress, nor audit events after its snapshot (they are in the log stream `audit`).
+progress, nor audit events after its snapshot (log stream `audit`).
 
 ## Set up the backup
 
@@ -38,7 +38,7 @@ config:
     expected_interval: 24h     # default: for Overdue and QuaderBackupStale
 ```
 
-A connection's bucket is refused as the target. Prefer another account, with Object Lock of at least `keep_last` times `expected_interval`.
+A connection's bucket is refused. Prefer another account, with Object Lock of at least `keep_last` times `expected_interval`.
 
 | The backup pod reaches | With |
 |---|---|
@@ -48,7 +48,7 @@ A connection's bucket is refused as the target. Prefer another account, with Obj
 
 > [!WARNING]
 > Keep a copy of `secrets.encryption` and the export of the storage keys (`quader admin storage keys export`) outside the cluster and
-> away from the target. A restore stops when the key ring cannot open the backup, and without the key ring every encrypted blob is lost.
+> away from the target. A restore stops when the key ring cannot open the backup, and without it every encrypted blob is lost.
 
 Values: [`backup` keys](../reference/configuration.md#backup), [Helm values](../reference/helm-values.md#chart-quader).
 
@@ -61,8 +61,8 @@ Without a signing key, whoever can write to the target decides what a restore lo
 
 ![The Backups tab: the last success, the verification and the newest runs](../shots/backups.light.webp)
 
-The read-only tab shows the last success (**Overdue** past 1.5 expected intervals), the **Last failure**, the **Run in progress**, the
-**Runs** and the **Stored backups**. **Start a backup now** gives the `kubectl` command; one backup runs at a time. A drain ends a run as
+The read-only tab shows the last success (**Overdue** past 1.5 expected intervals), **Last failure**, **Run in progress**,
+**Runs** and **Stored backups**. **Start a backup now** gives the `kubectl` command; one backup runs at a time. A drain ends a run as
 **Interrupted**; the Job retries it.
 
 **Verification** shows the target's newest check, **Verifications** all.
@@ -101,7 +101,7 @@ It exits `6` naming the first check that fails:
 | Object store | Every connection's prefix is empty and reachable; the blobs go to the first connection without `drain: true` |
 | Journal | A source connection's journal can be listed, [no key of it is missing](key-ring.md#a-restore-stops-for-a-missing-key), or `restore.skipRevocationJournal: true` |
 
-Suspend the old installation's backup (`backup.suspend: true`) and stop it before the switch.
+Suspend the old installation's backup (`backup.suspend: true`), then stop it.
 
 ```shell
 # example: the backup ID; every role at zero; the identity only for an encrypted backup
@@ -178,16 +178,17 @@ kubectl -n quader exec deploy/quader-worker -- \
 
 Both restores replay the **revocation journal** (`_journal/revocations/`): revoked tokens, disabled accounts, removed
 memberships, bindings, narrowed policies and removed files stay removed. The replay never grants access or deletes.
-Check [external users](limitations.md#backup-and-restore).
+An account created since and disabled or marked **External user** returns disabled, without groups: enable it if needed
+([external users](limitations.md#backup-and-restore)). Deleted afterwards, it returns too: delete it again.
 The last upgrade applies the Helm values again: restore with them in force.
 Credential-like parts of names read `[REDACTED]`.
 
 | Line | Means | Do |
 |---|---|---|
-| `applied`, `already in effect`, `subject unknown` | The removal holds | Nothing. With a note: disabled but holds more; compare before enabling ([trust anchors](limitations.md#trust-anchors-after-a-restore)) |
+| `applied`, `already in effect`, `subject unknown` | The removal holds | Nothing, or what the note says: compare one that holds more before enabling ([trust anchors](limitations.md#trust-anchors-after-a-restore)) |
 | `skipped` | Added access, a removal not replayed or a setting [only reported](limitations.md#backup-and-restore) | Grant, repeat or compare it |
 | `suspended` | Would loosen access, trust or settings: disabled now | Compare with the printed state, correct, enable: [repositories](../administer/repositories.md#after-a-restore), [trust anchors](limitations.md#trust-anchors-after-a-restore) |
-| `unreadable` | Could not be read | Repeat that removal |
+| `unreadable` | Could not be read | Repeat it |
 | `refused` | [Not written by Quader](key-ring.md#objects-quader-did-not-write), not applied | Find out who did |
 
 Entries not shipped (`QuaderRevocationJournalBacklog`), set aside (`QuaderRevocationJournalQuarantined`) or lost with the buckets
@@ -195,7 +196,7 @@ are not replayed: repeat them from the log stream `audit`.
 
 ## Read an encrypted bucket without Quader
 
-With the export of the storage keys, the key ring's files and read access to the bucket, `quader admin storage offline` reads an
+With the export of the storage keys, the key ring's files and read access, `quader admin storage offline` reads an
 encrypted connection without a database:
 
 ```shell
@@ -210,4 +211,4 @@ quader admin storage offline pull --connection-file archive.yaml \
 ```
 
 `archive.yaml` is the connection's element of `config.storage.connections`. Copy an encrypted bucket only with `pull` or a tool that keeps
-object metadata: each object's key is there.
+object metadata, which holds the keys.

@@ -7,7 +7,6 @@ import (
 	"log/slog"
 
 	"github.com/guided-traffic/quader/internal/app"
-	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/restore"
@@ -219,10 +218,9 @@ func restoreJournal(cfg *config.Config, out *outbound.Factory, log *slog.Logger)
 		if err := app.BindReplayHooks(e.Runner, e.Recorder, log); err != nil {
 			return nil, err
 		}
-		return replay.New(replay.Options{
-			DB: e.Runner, Reader: reader, Recorder: e.Recorder, StorageConnections: storageConnectionIDs(cfg), Content: content,
-			AdminBinding: authz.HasAdminBinding, Log: log,
-		}), nil
+		o := replayOptions(cfg)
+		o.DB, o.Reader, o.Recorder, o.Content, o.Log = e.Runner, reader, e.Recorder, content, log
+		return replay.New(o), nil
 	}
 }
 

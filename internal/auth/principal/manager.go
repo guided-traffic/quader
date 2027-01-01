@@ -387,6 +387,11 @@ func (m *Manager) createUser(ctx context.Context, tx meta.Tx, c Caller, in NewUs
 	}); err != nil {
 		return User{}, err
 	}
+	if in.External {
+		if err := m.recordExternal(ctx, tx, qs, c, userExternalEntry{PrincipalID: id, Name: in.Name, After: true}); err != nil {
+			return User{}, err
+		}
+	}
 	return loadUser(ctx, qs, in.Name)
 }
 
@@ -841,9 +846,8 @@ func patchIdentity(ctx context.Context, qs *q.Queries, userID string, i int, pi 
 		errs.WithFields(errs.Refused("/identities/"+strconv.Itoa(i)+"/subject", errs.CodeIdentityAlreadyLinked, detail)))
 }
 
-// setExternal sets the external flag of the user (R-AUTH-044) and records user.external_changed, journaled with the user by ID and
-// the value before and after. It reports whether the value changed. The principal cache of every replica drops the user within
-// auth.revocation_bound through the change area auth.
+// setExternal sets the external flag of the user (R-AUTH-044) and records the change. It reports whether the value changed. The
+// principal cache of every replica drops the user within auth.revocation_bound through the change area auth.
 func (m *Manager) setExternal(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, p UserPatch, id, name string) (bool, error) {
 	cur, err := qs.IdentityPrincipalByID(ctx, id)
 	if err != nil {
@@ -862,11 +866,24 @@ func (m *Manager) setExternal(ctx context.Context, tx meta.Tx, qs *q.Queries, c 
 	if err := NotifyPrincipals(m.notify, tx, ChangePrincipal, id); err != nil {
 		return false, err
 	}
-	return true, m.record(ctx, tx, audit.Event{
+	return true, m.recordExternal(ctx, tx, qs, c, userExternalEntry{PrincipalID: id, Name: name, Before: before, After: *p.External})
+}
+
+// recordExternal records user.external_changed, journaled with the user by ID, the value before and after and, when the flag was set, the
+// user's account (Q-AUTH-72710).
+func (m *Manager) recordExternal(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, e userExternalEntry) error {
+	if e.After {
+		account, err := entryAccountOf(ctx, qs, e.PrincipalID)
+		if err != nil {
+			return err
+		}
+		e.accountEntry = account
+	}
+	return m.record(ctx, tx, audit.Event{
 		Type: audit.EventUserExternalChanged, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
-		Subject: audit.Subject{Kind: "user", ID: id, Name: name},
-		Details: details(map[string]any{"source": sourceOf(c), "before": before, "after": *p.External}),
-		Journal: details(map[string]any{"principalId": id, "name": name, "before": before, "after": *p.External}),
+		Subject: audit.Subject{Kind: "user", ID: e.PrincipalID, Name: e.Name},
+		Details: details(map[string]any{"source": sourceOf(c), "before": e.Before, "after": e.After}),
+		Journal: details(e),
 	})
 }
 
@@ -962,11 +979,17 @@ func (m *Manager) disableUserTx(ctx context.Context, tx meta.Tx, c Caller, name 
 	if err := NotifyPrincipals(m.notify, tx, ChangePrincipal, id); err != nil {
 		return err
 	}
+	entry := userDisabledEntry{PrincipalID: id, Username: name, Reason: o.Reason}
+	if keepsOut(o.Reason) {
+		if entry.accountEntry, err = entryAccountOf(ctx, qs, id); err != nil {
+			return err
+		}
+	}
 	return m.record(ctx, tx, audit.Event{
 		Type: audit.EventUserDisabled, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
 		Subject: audit.Subject{Kind: "user", ID: id, Name: name}, Reason: o.Reason,
 		Details: details(map[string]any{"source": disableSource(c, o), "reason": o.Reason, "note": o.Note, "tokensRevoked": revoked, "sessionsEnded": len(ended)}),
-		Journal: details(map[string]string{"principalId": id, "username": name, "disabledReason": o.Reason}),
+		Journal: details(entry),
 	})
 }
 

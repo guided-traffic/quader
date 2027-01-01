@@ -18,6 +18,8 @@ import (
 //
 //   - a deleted user or service account is disabled, not deleted, so a mistaken entry stays reversible and the
 //     account's tokens fail all the same (R-AUTH-016, R-AUTH-020);
+//   - a user the restored database does not hold, because the account is younger than the restore point, is created disabled and with no
+//     grant for a disable by an administrator or SCIM and for the external flag (journal_younger.go);
 //   - a deleted group is deleted, which removes its memberships and the role bindings and policy entries that named it;
 //   - a removed membership is removed with its source; an added one is never replayed, and a user it made external is marked external
 //     instead (journal_external.go, Q-AUTH-27980);
@@ -42,6 +44,10 @@ func init() {
 
 // validDisabledReason reports whether app_user.disabled_reason accepts the value.
 func validDisabledReason(s string) bool { return s == "admin" || s == "dormant" || s == "scim" }
+
+// keepsOut reports whether a disable of the reason holds against the person's next sign-in: a sign-in lifts a disable for dormancy
+// (R-AUTH-021).
+func keepsOut(reason string) bool { return reason == "admin" || reason == "scim" }
 
 func replayPrincipal(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
 	switch o.Event {
@@ -78,10 +84,7 @@ func principalOf(ctx context.Context, qs *q.Queries, id string, kind Kind) (row 
 }
 
 func replayDisableUser(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
-	var e struct {
-		PrincipalID string `json:"principalId"`
-		Reason      string `json:"disabledReason"`
-	}
+	var e userDisabledEntry
 	if !o.Into(&e) || !journal.IsUUID(e.PrincipalID) {
 		return o.Malformed("principalId is not an ID"), nil
 	}
@@ -90,12 +93,14 @@ func replayDisableUser(ctx context.Context, tx meta.Tx, env journal.Env, o journ
 	switch {
 	case err != nil:
 		return journal.Result{}, err
+	case !found && o.Event == audit.EventUserDisabled && keepsOut(e.Reason):
+		return createDisabledUser(ctx, tx, env, o, youngerUser{ID: e.PrincipalID, Name: e.Username, Account: e.accountEntry})
 	case !found:
 		return o.Result(journal.SubjectUnknown, e.PrincipalID), nil
 	case u.IsBreakGlass:
 		return o.Malformed("the local administrator is not replayed"), nil
 	case u.Status == string(StatusDisabled):
-		return o.Result(journal.AlreadyInEffect, u.Name), nil
+		return disabledResult(o, journal.AlreadyInEffect, u.Name), nil
 	}
 	reason := e.Reason
 	if !validDisabledReason(reason) {
@@ -113,7 +118,17 @@ func replayDisableUser(ctx context.Context, tx meta.Tx, env journal.Env, o journ
 	if _, err := qs.WithdrawEndedSessionsOfPrincipal(ctx, u.ID); err != nil {
 		return journal.Result{}, err
 	}
-	return o.Result(journal.Applied, u.Name), NotifyPrincipals(env, tx, ChangePrincipal, u.ID)
+	return disabledResult(o, journal.Applied, u.Name), NotifyPrincipals(env, tx, ChangePrincipal, u.ID)
+}
+
+// disabledResult is the result of a disable or a deletion on a user the restored database holds: a deletion is replayed as a disable, so
+// its note says that the account is still there.
+func disabledResult(o journal.Object, outcome journal.Outcome, name string) journal.Result {
+	r := o.Result(outcome, name)
+	if o.Event == audit.EventUserDeleted {
+		r.Note = name + ": the account was deleted after the backup and is disabled here. Delete it again."
+	}
+	return r
 }
 
 // replayDisableAccount disables a service account, whose disable is the status alone: the status refuses every token of the
@@ -433,11 +448,14 @@ func replayRenameDetach(
 
 // replayUserExternal replays user.external_changed (R-AUTH-044, R-AUTH-041). Setting the flag narrows what the user reads, so an
 // entry whose after-value is true sets it; clearing it would widen and is never replayed. The break-glass account is never
-// external and never touched; a user of the restored database that already has the flag is in effect.
+// external and never touched; a user of the restored database that already has the flag is in effect, and one it does not hold is
+// created external and disabled, for an administrator to enable.
 func replayUserExternal(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
 	var e struct {
 		PrincipalID string `json:"principalId"`
+		Name        string `json:"name"`
 		After       *bool  `json:"after"`
+		accountEntry
 	}
 	if !o.Into(&e) || !journal.IsUUID(e.PrincipalID) || e.After == nil {
 		return o.Malformed("principalId or after is missing"), nil
@@ -447,6 +465,8 @@ func replayUserExternal(ctx context.Context, tx meta.Tx, env journal.Env, o jour
 	switch {
 	case err != nil:
 		return journal.Result{}, err
+	case !found && *e.After:
+		return createDisabledUser(ctx, tx, env, o, youngerUser{ID: e.PrincipalID, Name: e.Name, External: true, Account: e.accountEntry})
 	case !found:
 		return o.Result(journal.SubjectUnknown, e.PrincipalID), nil
 	case u.IsBreakGlass:

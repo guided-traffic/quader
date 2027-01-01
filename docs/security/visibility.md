@@ -387,11 +387,12 @@ cannot narrow its token to an `internal` repository that no grant of its mapping
 leaked technical token or private CI token on an installation that keeps content `internal` that such a caller should not read; that
 content belongs `private`, granted to the groups of the people who read it.
 
-### H-5180 · A person whose account is younger than the restore point comes back internal
+### H-5180 · A person who was external only through a group comes back internal when their account is younger than the restore point
 
 Component: the replay of the external status (R-AUTH-044) and just-in-time provisioning (R-AUTH-007). Subject: a person whose account was
-created after the restore point and was external, by their own flag or through a group. Live on an installation that restores and
-creates accounts at the first sign-in (`jit`). The restored database holds no such account, so the replay reports `subject unknown`; the
-person's next sign-in creates the account anew, and it is internal. What bounds it: a person whose identity provider puts them into a
-marked group is external from that sign-in on, and the credentials of the lost account are gone. What makes it real: a partner invited
-after the backup and marked by hand signs in after the restore and reads `internal` content before an administrator marks them again.
+created after the restore point and who was external because a group marks its members, not by their own flag. Live on an installation that
+restores and creates accounts at the first sign-in (`jit`). The entries of the membership and of the group's switch name principal IDs
+without their logins, up to 20,000 of them, so the replay cannot make these accounts; the next sign-in creates one, and it is internal. What
+bounds it: a person whose identity provider puts them into a marked group is external from that sign-in on, and one who was marked by hand
+or disabled comes back disabled. What makes it real: a partner who joined a marked group by hand after the backup signs in after the
+restore, before an administrator adds them to the group again.

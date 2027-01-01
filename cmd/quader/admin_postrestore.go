@@ -177,13 +177,20 @@ func (r postRestoreRunner) PostRestore(ctx context.Context, opts backup.PostRest
 			if err := app.BindReplayHooks(db, rec, r.env.log); err != nil {
 				return nil, err
 			}
-			return replay.New(replay.Options{
-				DB: db, Reader: reader, Recorder: rec, Notifier: changes, StorageConnections: storageConnectionIDs(cfg), Content: content,
-				AdminBinding: authz.HasAdminBinding, Log: r.env.log,
-			}), nil
+			o := replayOptions(cfg)
+			o.DB, o.Reader, o.Recorder, o.Notifier, o.Content, o.Log = db, reader, rec, changes, content, r.env.log
+			return replay.New(o), nil
 		},
 	})
 	return pr.PostRestore(ctx, opts)
+}
+
+// replayOptions are the options of a journal replay that come from the configuration, the same for a restore of a backup and for
+// post-restore.
+func replayOptions(cfg *config.Config) replay.Options {
+	return replay.Options{
+		StorageConnections: storageConnectionIDs(cfg), LocalAdministrator: cfg.Auth.BreakGlass.Username, AdminBinding: authz.HasAdminBinding,
+	}
 }
 
 // journalLocations are the journals of the installation's own connections, every one of the configuration, the draining ones

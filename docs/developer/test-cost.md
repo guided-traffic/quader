@@ -15813,3 +15813,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/maven/jar` | a bound of names and the format's own bounds, in `TestR_MVN_023_AHostileJARIsRefusedByTheBounds` | under 0.01 s | JARs of under 1 KiB | none measurable |
 
 With 25 formats the same: the bound is one format's.
+
+## 1066. What the accounts younger than a backup add (SRF-LATEACCOUNT-1, 2027-01-01)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/auth/principal` | `TestR_HA_054_TheAccountOfAnEntryIsReadStrictly`: 15 entries; `TestR_HA_054_TheNoteOfAnAccountSaysWhoEnablesIt`, `TestR_AUTH_007_TheReplayCreatesNoUserUnderTheLocalAdministratorsName`; in `cmd/quader` `TestR_HA_054_AReplayKnowsTheConfigurationItRunsWith` | under 0.01 s | literals | none measurable |
+| Integration, `backup` | `TestR_HA_054_AnAccountYoungerThanTheBackupComesBackDisabled`: one source and its copy, eleven accounts, two replays and four forged entries | 4.3 s, most of it the two databases | rows alone | the leg `integration (backup)` as much |
+
+With 25 formats the same: accounts have no format.

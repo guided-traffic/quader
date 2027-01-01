@@ -206,11 +206,17 @@ func (s *twinSide) ship(store journal.Store) int {
 	return n
 }
 
+// twinLocalAdministrator is the local administrator's name in the configuration a twin is restored with; no row of either side holds it.
+const twinLocalAdministrator = "quader-root"
+
 // replay runs the journal's replayer over the store on this side, with the default replay margin and the side's change
 // log as the notifier (nil leaves it out, as a restore without one), and returns the summary and the printed lines.
 func (s *twinSide) replay(store journal.Store, restoredTo time.Time, notifier journal.Notifier) (*journal.Summary, string) {
 	s.t.Helper()
-	r := replay.New(replay.Options{DB: s.db, Reader: replay.NewReader(journaltest.Auth(), store, twinPrefix), Notifier: notifier, Log: testenv.Quiet()})
+	r := replay.New(replay.Options{
+		DB: s.db, Reader: replay.NewReader(journaltest.Auth(), store, twinPrefix), Notifier: notifier, Log: testenv.Quiet(),
+		LocalAdministrator: twinLocalAdministrator,
+	})
 	var out strings.Builder
 	sum, err := r.Replay(context.Background(), journal.ReplayOptions{RestoredTo: restoredTo, Margin: 5 * time.Minute, Out: &out})
 	if err != nil {

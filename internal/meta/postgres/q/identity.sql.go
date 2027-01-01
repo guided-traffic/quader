@@ -12,6 +12,46 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const identityAccountOfUser = `-- name: IdentityAccountOfUser :many
+SELECT u.origin, coalesce(i.provider_id, '')::text AS provider_id, coalesce(i.issuer, '')::text AS issuer, coalesce(i.subject, '')::text AS subject
+  FROM app_user u LEFT JOIN user_identity i ON i.user_id = u.principal_id
+ WHERE u.principal_id = $1::text::uuid ORDER BY i.provider_id
+`
+
+type IdentityAccountOfUserRow struct {
+	Origin     string
+	ProviderID string
+	Issuer     string
+	Subject    string
+}
+
+// The origin and the login identities of a user for the journal entries a replay creates the account of (Q-AUTH-72710): one row per
+// identity, one without a provider for a user that has none. A pending link has an empty subject.
+func (q *Queries) IdentityAccountOfUser(ctx context.Context, id string) ([]IdentityAccountOfUserRow, error) {
+	rows, err := q.db.Query(ctx, identityAccountOfUser, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityAccountOfUserRow{}
+	for rows.Next() {
+		var i IdentityAccountOfUserRow
+		if err := rows.Scan(
+			&i.Origin,
+			&i.ProviderID,
+			&i.Issuer,
+			&i.Subject,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const identityActiveRepository = `-- name: IdentityActiveRepository :many
 SELECT r.id
   FROM repositories r JOIN project p ON p.id = r.project_id

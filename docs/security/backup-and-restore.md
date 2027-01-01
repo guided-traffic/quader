@@ -163,7 +163,8 @@ are small enough for one `CopyObject`).
 A restore undoes every access removal made after its point in time. The journal records them a second time outside PostgreSQL, in the
 transaction of the change (`revocation_outbox`, [audit.sql](../../internal/meta/postgres/queries/audit.sql)), and a replay re-applies the
 removals. Its objects are signed text, not encrypted: whoever reads the bucket reads the names, paths, patterns and addresses of the journaled
-changes as they were written ([H-5096](audit.md#h-5096--a-journal-entry-holds-what-its-producer-wrote)).
+changes as they were written ([H-5096](audit.md#h-5096--a-journal-entry-holds-what-its-producer-wrote)). The entries of a disabled user
+and of one marked external name the provider, the issuer and the subject of the person's logins; the database and its backups hold the same.
 
 Anyone who holds the runtime S3 credential can write an object below `_journal/`, but only a holder of the key ring can sign one
 ([authenticator.go](../../internal/journal/authenticator.go), [Q-HA-588](../spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). The replay checks the signature before it decodes anything:
@@ -318,7 +319,8 @@ one that is signed and does not say what the source did: only a holder of the ke
     login) and nothing else (Q-AUTH-205). `group.updated` with `renamedFrom` detaches the group of the journaled ID from group
     synchronization and deletes its `oidc:*` memberships; it never writes the name, so no entry can hand a group's grants to the members
     of a provider group of that name (Q-AUTH-206). A person who had become external through a group gets their own `external` flag, and
-    no membership comes back (Q-AUTH-27980). That detach can lock out administrators who hold `admin` only through a provider
+    no membership comes back (Q-AUTH-27980). A disabled or external user the restored database lacks is created disabled, without a grant
+    (Q-AUTH-72710). The detach of a renamed group can lock out administrators who hold `admin` only through a provider
     group: the replay prints a line for each detached group that holds a role binding, naming the roles, and its admin check counts
     `IdentityAdminHolders` (an active user or service account holding `admin` directly or through a group) and prints `no enabled
     administrator is left` otherwise. Remaining limit: a service account counts as a holder (it can act, nobody signs in as it), and a
@@ -441,6 +443,7 @@ the event name and the subject quoted, because both come from the object; the su
 | `repository.claims_changed` | Creates claims on a local repository (the limits of 1,000 manual and 10,000 automatic claims do not stop a replayed claim, and the replay warns about a repository above one): a broad `global` claim such as `**` makes the claimant the only source of every name of the format in every virtual repository and refuses every name at the remote repositories of the format; a manual claim, created or widened, that overlaps another repository's claim disables the claimant, whose claim stays in effect. It also makes a manual claim a reservation of owners the database holds, and takes owners from a reservation: new names under the pattern are then refused to them | Replace the claims with their reservations and owners (`PUT …/claims`, a `global` claim needs `repositories:write-config`) |
 | `group.updated` with `renamedFrom` | Detaches any group from group synchronization and deletes its `oidc:*` memberships: the members the provider filled lose the group's grants until recovery | `PATCH /api/v1/groups/<name>` with `{"syncDetached": false}`; the next sign-in of each member refills the group |
 | `group.members.changed`, `user.groups.synced`, `group.external_changed` | Marks any person but the local administrator external, or every member of a group: they read what is `public` and what a grant or a membership names | Clear **External user** of the person, or **Members are external** of the group |
+| `user.disabled`, `user.external_changed` | Disables any user but the local administrator or marks them external, or creates an account of the entry's name and login identities, disabled and without a group: nobody signs in to it until an administrator enables it, and then the login identities of the entry do | Before enabling a created account, find its disable or its mark in the `log: audit` stream of the source; delete an account that has none. Clear **External user** |
 | `settings.visibility.changed` | Sets the installation's default level to `private` and restricts the other levels to administrators | Change the visibility settings |
 | `user.updated` | Removes the pending identity link of any user for any provider: the provider's login no longer takes the user over | Add the link again with `PATCH /api/v1/users/<username>` |
 | `settings.auth.changed` | Lowers each token lifetime maximum, to 60 seconds at the least: new tokens live that long | Raise the maxima in the settings |
@@ -670,7 +673,8 @@ intrusion began, by the audit log stream.
 
 Component: the signature of the journal's entries ([Q-HA-588](../spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). Subject: the accounts, tokens, repositories, tags, version numbers and signing keys
 of the restored database. Every replica holds the key ring and the runtime S3 credential, so whoever took over a running pod can sign an entry and store
-it. What it can do is [the table above](#what-a-wrong-entry-can-do-and-how-an-administrator-recovers): it denies, narrows or withholds, and it grants no permission. One entry keeps something open:
+it. What it can do is [the table above](#what-a-wrong-entry-can-do-and-how-an-administrator-recovers): it denies, narrows or withholds, and it grants no permission. An account it creates stays disabled until an
+administrator enables it. One entry keeps something open:
 a `repository.narrowed` dated after a genuine one decides for the setting both name
 ([Q-REPO-61150](../spec/repositories-and-proxy.md#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)),
 so a repository can keep the restored value of a setting that was tightened since the backup. The same intruder

@@ -33,6 +33,8 @@ type Options struct {
 	// StorageConnections are the ids of the restoring configuration's storage.connections (journal.Env.StorageConnections): the
 	// replay of a destruction of storage keys skips a connection they name, and every such entry when they are empty (Q-HA-417).
 	StorageConnections []string
+	// LocalAdministrator is the restoring configuration's auth.break_glass.username (journal.Env.LocalAdministrator).
+	LocalAdministrator string
 	// Content is the item store the platform's handlers of a removal and a restore act through (journal.Env.Content, Q-STOR-792).
 	Content journal.Content
 	// AdminBinding fills Summary.NoAdminBinding; nil leaves it false.
@@ -100,7 +102,8 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 		line(opts, u.Line())
 	}
 	env := journal.Env{
-		Now: r.o.Now(), RestoredTo: opts.RestoredTo, Notifier: r.o.Notifier, StorageConnections: r.o.StorageConnections, Content: r.o.Content,
+		Now: r.o.Now(), RestoredTo: opts.RestoredTo, Notifier: r.o.Notifier, StorageConnections: r.o.StorageConnections,
+		LocalAdministrator: r.o.LocalAdministrator, Content: r.o.Content,
 	}
 	surveys := r.survey(entries)
 	var held groups
