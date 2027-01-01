@@ -58,7 +58,7 @@ func (s *Server) GetPackageNamespace(w http.ResponseWriter, r *http.Request, par
 
 // namespacePublishing is the member publishing (R-UI-220, Q-UI-1292): the active local repositories of the format, in the project when
 // one is given, whose configuration the caller may read and that the request's endpoint exposes, those with a claim that covers names
-// of the namespace first; nil for a caller who reads no such configuration.
+// of the namespace, made by hand or by a first publish, first; nil for a caller who reads no such configuration.
 func (s *Server) namespacePublishing(ctx context.Context, format, prefix string, deep bool, project string) (*gen.NamespacePublishing, error) {
 	own, err := s.configScope(ctx)
 	if err != nil || (!own.global && !own.anyOwned()) {
@@ -105,23 +105,23 @@ func (s *Server) namespacePublishing(ctx context.Context, format, prefix string,
 	out := &gen.NamespacePublishing{Repositories: make([]gen.NamespaceRepository, 0, len(exposed))}
 	for _, k := range exposed {
 		rp := byName[k]
+		within := claims[rp.NumericID()]
 		entry := gen.NamespaceRepository{
-			Project: k.Project, Key: k.Key, AutoClaim: rp.AutoClaim(), Claims: []gen.NamespaceClaim{},
+			Project: k.Project, Key: k.Key, AutoClaim: rp.AutoClaim(), AutoClaims: within.Auto, Claims: []gen.NamespaceClaim{},
 			PackageOwnership: gen.NamespaceRepositoryOwnershipOff,
 		}
 		if rp.PackageOwnership() == "enforce" {
 			entry.PackageOwnership = gen.NamespaceRepositoryOwnershipEnforce
 		}
-		for _, c := range claims[rp.NumericID()] {
+		for _, c := range within.Manual {
 			entry.Claims = append(entry.Claims, gen.NamespaceClaim{
-				Pattern: c.Pattern, Scope: gen.NamespaceClaimScope(c.Scope), Source: gen.NamespaceClaimSource(c.Source),
-				Covers: gen.NamespaceClaimCovers(c.Covers), Reservation: reservationRep(c.Reservation),
+				Pattern: c.Pattern, Scope: gen.NamespaceClaimScope(c.Scope), Covers: gen.NamespaceClaimCovers(c.Covers), Reservation: reservationRep(c.Reservation),
 			})
 		}
 		out.Repositories = append(out.Repositories, entry)
 	}
 	slices.SortStableFunc(out.Repositories, func(a, b gen.NamespaceRepository) int {
-		switch ac, bc := len(a.Claims) > 0, len(b.Claims) > 0; {
+		switch ac, bc := len(a.Claims) > 0 || a.AutoClaims > 0, len(b.Claims) > 0 || b.AutoClaims > 0; {
 		case ac && !bc:
 			return -1
 		case bc && !ac:

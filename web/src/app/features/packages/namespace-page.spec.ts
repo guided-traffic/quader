@@ -177,9 +177,11 @@ describe('The page of a name (R-UI-220)', () => {
               key: 'collections',
               packageOwnership: 'enforce',
               autoClaim: true,
-              claims: [{ pattern: 'acme.*', scope: 'members', source: 'manual', covers: 'all', reservation: null }],
+              autoClaims: 1234,
+              claims: [{ pattern: 'acme.*', scope: 'members', covers: 'all', reservation: null }],
             },
-            { project: 'platform', key: 'sandbox', packageOwnership: 'off', autoClaim: true, claims: [] },
+            { project: 'platform', key: 'first', packageOwnership: 'off', autoClaim: true, autoClaims: 1, claims: [] },
+            { project: 'platform', key: 'sandbox', packageOwnership: 'off', autoClaim: true, autoClaims: 0, claims: [] },
           ],
         },
       });
@@ -188,15 +190,22 @@ describe('The page of a name (R-UI-220)', () => {
     expect(text(section)).toContain('Who may publish into the name');
     expect(text(section)).toContain('acme.');
     const repos = [...section.querySelectorAll('.ns-repo')];
-    expect(repos.map((li) => text(li.querySelector('.ns-repo-name')!))).toEqual(['platform/collections', 'platform/sandbox']);
+    expect(repos.map((li) => text(li.querySelector('.ns-repo-name')!))).toEqual(['platform/collections', 'platform/first', 'platform/sandbox']);
     expect(text(repos[0]!)).toContain('Package ownership is enforced');
-    expect(text(repos[0]!)).toContain('Claims acme.* (every name of it; in the virtual repositories that contain this repository; set by hand)');
+    expect(text(repos[0]!)).toContain('Claims acme.* (every name of it; in the virtual repositories that contain this repository)');
     expect(text(repos[0]!)).not.toContain('A first publish of a new name claims');
-    expect(text(repos[1]!)).toContain('Package ownership is off');
-    expect(text(repos[1]!)).toContain('A first publish of a new name claims that name for this repository.');
+    // Of the names first publishes claimed the page gives the number, with the way to the repository's section Names.
+    const auto = repos.map((li) => li.querySelector('[data-testid="namespace-auto-claims"]'));
+    expect(text(auto[0]!)).toContain('1,234 names under it were claimed by their first publish.');
+    expect(text(auto[1]!)).toContain('1 name under it was claimed by its first publish.');
+    expect(auto[2]).toBeNull();
+    expect(repos.map((li) => text(li).includes('No claim of this repository covers a name of it.'))).toEqual([false, false, true]);
+    expect(text(repos[2]!)).toContain('Package ownership is off');
+    expect(text(repos[2]!)).toContain('A first publish of a new name claims that name for this repository.');
     expect([...repos[0]!.querySelectorAll('.ns-line a')].map((a) => a.getAttribute('href'))).toEqual([
       '/projects/platform/members',
       '/projects/platform/policies',
+      '/projects/platform/repositories/collections/settings#names',
     ]);
     await expectAccessible(r.root);
   });
@@ -215,9 +224,10 @@ describe('The page of a name (R-UI-220)', () => {
               key: 'collections',
               packageOwnership: 'enforce',
               autoClaim: true,
+              autoClaims: 0,
               claims: [
-                { pattern: 'acme.*', scope: 'members', source: 'manual', covers: 'all', reservation: reserved },
-                { pattern: 'acme.old*', scope: 'members', source: 'manual', covers: 'some', reservation: { owners: [] } },
+                { pattern: 'acme.*', scope: 'members', covers: 'all', reservation: reserved },
+                { pattern: 'acme.old*', scope: 'members', covers: 'some', reservation: { owners: [] } },
               ],
             },
           ],
@@ -269,7 +279,7 @@ describe('The page of a name (R-UI-220)', () => {
           format: 'ansible',
           name: 'acme',
           kind: 'namespace',
-          publishing: { repositories: [{ project: 'platform', key: 'collections', packageOwnership: 'enforce', autoClaim: true, claims: [] }] },
+          publishing: { repositories: [{ project: 'platform', key: 'collections', packageOwnership: 'enforce', autoClaim: true, autoClaims: 0, claims: [] }] },
         });
       },
     });

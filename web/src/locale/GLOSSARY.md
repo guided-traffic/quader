@@ -197,7 +197,7 @@ found with a second word gets an entry there and its row here.
 | technical details (a server's own text, folded under the sentence of the screen), verifier's note (of a signature) | Technische Details, Hinweis der Prüfung |
 | source network (of a remote repository) | Quellnetzwerk |
 | namespace (Ansible Galaxy), scope (npm), path (OCI: a path prefix of an image), the page of a name, inside (a namespace that holds another) | Namespace, Scope, Pfad, die Seite eines Namens, innerhalb |
-| package ownership (enforced, off), automatic claim, set by hand | Paket-Eigentümerschaft (erzwungen, aus), automatischer Claim, von Hand gesetzt |
+| package ownership (enforced, off), automatic claim | Paket-Eigentümerschaft (erzwungen, aus), automatischer Claim |
 | reservation (of a name prefix, R-AUTHZ-018), reserved for, lift (a reservation), name or prefix (the section Names of a repository) | Reservierung, reserviert für, aufheben, Name oder Präfix (der Abschnitt Namen) |
 | tag (of a collection or a package), downloads at the upstream, signed at the upstream | Tag, Downloads beim Upstream, beim Upstream signiert |
 | entry (of a collection's documentation: a module, a plugin, a role) | Eintrag |

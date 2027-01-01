@@ -14691,3 +14691,15 @@ Measured [V].
 | Integration, `search` | the repositories shown in the list, the versions and a version's page, in the existing case; one virtual repository more | 12 requests, about 0.6 s | no row more but the repository's | about 0.6 s in `integration` |
 
 With 25 formats the same: a claim decides by the name, whatever the format.
+
+## 969. What the number of names first publishes claimed adds to the page of a namespace (SRF-NAMESPACELIST-1, 2027-01-01)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `repository` | `TestR_UI_220_TheClaimsOfFirstPublishesWithinANamespaceAreCounted` | 3 s, its database included | two repositories, six claims | 3 s in `integration` |
+| Integration, `ansiblelocal` | the number in the existing case of the API | no request more | three rows | none measurable |
+| Web unit | one, many and no name, and the link, in the existing case of the page | no case more | literals | none measurable |
+
+With 25 formats the same: the statement knows no format.

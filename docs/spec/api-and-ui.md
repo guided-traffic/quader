@@ -16455,8 +16455,9 @@ description of its own. One screen for all formats."
   `acme.` there. Claims decide which repository a virtual repository serves such a name from."), then each local repository of the format
   whose configuration the reader may read, those with a claim first: who may publish there (the developers, maintainers and owners among
   the members of its project, a link, and whoever a permission policy gives the right, a link), its package ownership in a sentence, its
-  claims that cover names of the namespace (the pattern, every name or some names of it, in which virtual repositories, set by hand or by a
-  first publish), and, where no claim covers every name, whether a first publish claims the new name. `GET /api/v1/packages/namespace`
+  claims that cover names of the namespace (the pattern, every name or some names of it, in which virtual repositories), and, where no claim
+  covers every name, whether a first publish claims the new name. The claims made by hand are listed; of those a first publish made the page
+  gives the number, with a link to the repository's section **Names**. `GET /api/v1/packages/namespace`
   answers it; `publishing` is `null` for any other reader, who sees the packages only. No principal is named but the owners of a claim's
   reservation (R-AUTHZ-018 rule 1), which the answer carries with the claim and the page shows after it (**Reserved for**, each owner with
   its avatar or icon), and no repository the reader may not read the configuration of is named or counted: a `global` claim of another
@@ -16486,8 +16487,9 @@ description of its own. One screen for all formats."
 Acceptance criteria:
 
 - `TestR_UI_220_ANamespaceSaysWhoMayPublishToAReaderOfTheConfiguration` (integration `ansiblelocal`, under 1 s): a reader of the packages
-  gets no `publishing`; an administrator gets the repository with its covering claim and its ownership; another project names none; a text
-  that is no namespace answers 404.
+  gets no `publishing`; an administrator gets the repository with its covering claim, the number of names first publishes claimed and its
+  ownership; another project names none; a text that is no namespace answers 404.
+- `TestR_UI_220_TheClaimsOfFirstPublishesWithinANamespaceAreCounted` (integration `repository`): a name with a further separator counts.
 - `TestR_UI_220_NamespacesOfAName` and `TestR_UI_220_HowAClaimCoversANamespace` (unit, milliseconds).
 - The web unit tests: the page in a project and across projects, the publishing in plain words, a nested path's outer levels, the links of
   a name in the list and the hits.

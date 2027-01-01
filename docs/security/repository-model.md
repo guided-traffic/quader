@@ -190,7 +190,7 @@ The reduced form has an `ETag` of its own that no write takes. The owners of a p
 ### The page of a name shows claims to a reader of the configuration only
 
 The page of a namespace, a scope or a path prefix (R-UI-220, `GET /api/v1/packages/namespace`,
-[namespace_api.go](../../internal/api/v1/namespace_api.go)) answers the claims, the package ownership and the automatic claims of a
+[namespace_api.go](../../internal/api/v1/namespace_api.go)) answers the claims, the number of the automatic ones and the package ownership of a
 local repository only to a caller who may read that repository's configuration: a holder of `repositories:read-config`, or an Owner
 of its project, as `GET /api/v1/projects/{project}/repositories/{key}` decides its full document, and within what the request's
 endpoint exposes (`visibleKeys`). Any other caller gets `publishing: null` and the packages it may read through the package list. The

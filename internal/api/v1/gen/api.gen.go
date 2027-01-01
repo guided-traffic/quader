@@ -6352,24 +6352,6 @@ func (e NamespaceClaimScope) Valid() bool {
 	}
 }
 
-// Defines values for NamespaceClaimSource.
-const (
-	NamespaceClaimSourceAuto   NamespaceClaimSource = "auto"
-	NamespaceClaimSourceManual NamespaceClaimSource = "manual"
-)
-
-// Valid indicates whether the value is a known member of the NamespaceClaimSource enum.
-func (e NamespaceClaimSource) Valid() bool {
-	switch e {
-	case NamespaceClaimSourceAuto:
-		return true
-	case NamespaceClaimSourceManual:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for NamespaceRepositoryPackageOwnership.
 const (
 	NamespaceRepositoryOwnershipEnforce NamespaceRepositoryPackageOwnership = "enforce"
@@ -25095,9 +25077,8 @@ type NamespaceClaim struct {
 	Pattern string               `json:"pattern"`
 
 	// Reservation The claim's reservation with its owners (R-AUTHZ-018 rule 1); `null` for a claim without one.
-	Reservation *ClaimReservation    `json:"reservation"`
-	Scope       NamespaceClaimScope  `json:"scope"`
-	Source      NamespaceClaimSource `json:"source"`
+	Reservation *ClaimReservation   `json:"reservation"`
+	Scope       NamespaceClaimScope `json:"scope"`
 }
 
 // NamespaceClaimCovers Every name of the namespace (`all`), or some of them (`some`, a pattern of names inside it).
@@ -25105,9 +25086,6 @@ type NamespaceClaimCovers string
 
 // NamespaceClaimScope defines model for NamespaceClaim.Scope.
 type NamespaceClaimScope string
-
-// NamespaceClaimSource defines model for NamespaceClaim.Source.
-type NamespaceClaimSource string
 
 // NamespacePublishing defines model for NamespacePublishing.
 type NamespacePublishing struct {
@@ -25118,9 +25096,14 @@ type NamespacePublishing struct {
 // NamespaceRepository defines model for NamespaceRepository.
 type NamespaceRepository struct {
 	// AutoClaim A first publish of a name no claim of the repository covers claims the name for it (R-REPO-023).
-	AutoClaim bool             `json:"autoClaim"`
-	Claims    []NamespaceClaim `json:"claims"`
-	Key       string           `json:"key"`
+	AutoClaim bool `json:"autoClaim"`
+
+	// AutoClaims How many names under the namespace a first publish claimed for the repository (R-REPO-023).
+	AutoClaims int64 `json:"autoClaims"`
+
+	// Claims The claims made by hand that cover names of the namespace.
+	Claims []NamespaceClaim `json:"claims"`
+	Key    string           `json:"key"`
 
 	// PackageOwnership The first publisher of a name owns it and a later version needs an owner (`enforce`), or anyone who may publish there publishes every name (`off`, R-AUTHZ-018).
 	PackageOwnership NamespaceRepositoryPackageOwnership `json:"packageOwnership"`

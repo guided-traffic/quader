@@ -30191,9 +30191,25 @@
         <source>Reserved, no owner left: only whoever manages the repository starts a new name under it.</source>
       </segment>
     </unit>
+    <unit id="ns.publishing.auto-claims">
+      <notes>
+        <note category="location">src/app/features/packages/namespace-page.html:160</note>
+      </notes>
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {1 name under it was claimed by its first publish.} other {<ph id="0" equiv="INTERPOLATION"/> names under it were claimed by their first publish.}}</source>
+      </segment>
+    </unit>
+    <unit id="ns.publishing.auto-claims.link">
+      <notes>
+        <note category="location">src/app/features/packages/namespace-page.html:161,164</note>
+      </notes>
+      <segment>
+        <source>Names of the repository</source>
+      </segment>
+    </unit>
     <unit id="ns.publishing.no-claim">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:157,159</note>
+        <note category="location">src/app/features/packages/namespace-page.html:165,167</note>
       </notes>
       <segment>
         <source>No claim of this repository covers a name of it.</source>
@@ -30201,7 +30217,7 @@
     </unit>
     <unit id="ns.publishing.auto-on">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:162,163</note>
+        <note category="location">src/app/features/packages/namespace-page.html:170,171</note>
       </notes>
       <segment>
         <source>A first publish of a new name claims that name for this repository.</source>
@@ -30209,7 +30225,7 @@
     </unit>
     <unit id="ns.publishing.auto-off">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:164,166</note>
+        <note category="location">src/app/features/packages/namespace-page.html:172,174</note>
       </notes>
       <segment>
         <source>A first publish claims nothing.</source>
@@ -30217,7 +30233,7 @@
     </unit>
     <unit id="ns.publishing.list">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.html:174,175</note>
+        <note category="location">src/app/features/packages/namespace-page.html:182,183</note>
       </notes>
       <segment>
         <source>Who may publish a new name</source>
@@ -30225,7 +30241,7 @@
     </unit>
     <unit id="pkg.col.package">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:104</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:106</note>
         <note category="location">src/app/features/search/search-results.ts:530</note>
         <note category="location">src/app/views/packages/package-table.ts:169</note>
       </notes>
@@ -30235,7 +30251,7 @@
     </unit>
     <unit id="projects.col.project">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:105</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:107</note>
         <note category="location">src/app/features/projects/projects-home.ts:292</note>
         <note category="location">src/app/features/search/search-results.ts:544</note>
       </notes>
@@ -30245,7 +30261,7 @@
     </unit>
     <unit id="ns.list.empty">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:111</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:113</note>
       </notes>
       <segment>
         <source>No package of this name that you may read.</source>
@@ -30253,7 +30269,7 @@
     </unit>
     <unit id="ns.claim.global">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:173</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:175</note>
       </notes>
       <segment>
         <source>in every virtual repository of the format</source>
@@ -30261,7 +30277,7 @@
     </unit>
     <unit id="ns.claim.members">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:174</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:176</note>
       </notes>
       <segment>
         <source>in the virtual repositories that contain this repository</source>
@@ -30269,7 +30285,7 @@
     </unit>
     <unit id="ns.claim.all">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:179</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:181</note>
       </notes>
       <segment>
         <source>every name of it</source>
@@ -30277,26 +30293,10 @@
     </unit>
     <unit id="ns.claim.some">
       <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:180</note>
+        <note category="location">src/app/features/packages/namespace-page.ts:182</note>
       </notes>
       <segment>
         <source>some names of it</source>
-      </segment>
-    </unit>
-    <unit id="ns.claim.manual">
-      <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:207</note>
-      </notes>
-      <segment>
-        <source>set by hand</source>
-      </segment>
-    </unit>
-    <unit id="ns.claim.auto">
-      <notes>
-        <note category="location">src/app/features/packages/namespace-page.ts:207</note>
-      </notes>
-      <segment>
-        <source>claimed by a first publish</source>
       </segment>
     </unit>
     <unit id="owners.verdict.reservation-owner-jobs">

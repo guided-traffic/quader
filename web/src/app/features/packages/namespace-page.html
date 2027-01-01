@@ -136,7 +136,7 @@
               @for (c of r.claims; track c.pattern) {
                 <li>
                   <ng-container i18n="@@ns.publishing.claim">Claims</ng-container>&ngsp;<code translate="no">{{ c.pattern }}</code
-                  >&ngsp;({{ claimCovers(c) }}; {{ claimScope(c) }}; {{ claimSource(c) }})
+                  >&ngsp;({{ claimCovers(c) }}; {{ claimScope(c) }})
                   <!-- A reservation's owners alone start a new name under it (R-AUTHZ-018 rule 1): the one place the page names principals. -->
                   @if (c.reservation?.owners; as owners) {
                     <span class="ns-reserved" data-testid="namespace-reservation">
@@ -153,7 +153,15 @@
                 </li>
               }
             </ul>
-          } @else {
+          }
+          <!-- Of the names a first publish claimed the number: a repository may hold thousands, and its section Names lists them (Q-REPO-106). -->
+          @if (r.autoClaims > 0) {
+            <p class="ns-line" data-testid="namespace-auto-claims">
+              <ng-container i18n="@@ns.publishing.auto-claims">{r.autoClaims, plural, =1 {1&nbsp;name under it was claimed by its first publish.} other {{{ r.autoClaims | number }}&nbsp;names under it were claimed by their first publish.}}</ng-container>&ngsp;
+              <a [routerLink]="['/projects', r.project, 'repositories', r.key, 'settings']" fragment="names" i18n="@@ns.publishing.auto-claims.link">Names of the repository</a>
+            </p>
+          }
+          @if (r.claims.length === 0 && r.autoClaims === 0) {
             <p class="ns-line secondary" i18n="@@ns.publishing.no-claim">No claim of this repository covers a name of it.</p>
           }
           @if (!claimsAll(r)) {

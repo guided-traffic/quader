@@ -86,21 +86,29 @@ func CoveringAll(patterns []string, prefix string, deep bool) string {
 	return out
 }
 
-// NamespaceClaim is a claim of a repository that covers names of a namespace.
+// NamespaceClaims is what the claims of a repository say about a namespace.
+type NamespaceClaims struct {
+	// Manual are the claims made by hand that cover names of it, in pattern order.
+	Manual []NamespaceClaim
+	// Auto is how many names of it a first publish claimed.
+	Auto int64
+}
+
+// NamespaceClaim is a claim made by hand that covers names of a namespace.
 type NamespaceClaim struct {
 	Pattern string
 	Scope   string
-	Source  string
 	// Covers is [CoversAll] or [CoversSome].
 	Covers string
 	// Reservation is the claim's reservation with its owners (R-AUTHZ-018 rule 1), nil for a claim without one.
 	Reservation *Reservation
 }
 
-// ClaimsWithin reads the claims of the repositories (by numeric id) and keeps those that cover names starting with prefix, by
-// repository, in pattern order (R-UI-220). One statement whatever the number of repositories.
-func (s *Service) ClaimsWithin(ctx context.Context, repoIDs []int64, prefix string, deep bool) (map[int64][]NamespaceClaim, error) {
-	out := map[int64][]NamespaceClaim{}
+// ClaimsWithin reads what the claims of the repositories (by numeric id) say about the names starting with prefix, by repository
+// (R-UI-220): the manual claims that cover some, and the number of the automatic ones, which the database counts. One statement whatever
+// the number of repositories.
+func (s *Service) ClaimsWithin(ctx context.Context, repoIDs []int64, prefix string, deep bool) (map[int64]NamespaceClaims, error) {
+	out := map[int64]NamespaceClaims{}
 	if len(repoIDs) == 0 {
 		return out, nil
 	}
@@ -109,7 +117,7 @@ func (s *Service) ClaimsWithin(ctx context.Context, repoIDs []int64, prefix stri
 		if err != nil {
 			return err
 		}
-		rows, err := qs.ListClaimsOfRepositories(ctx, repoIDs)
+		rows, err := qs.ListClaimsWithin(ctx, q.ListClaimsWithinParams{RepoIds: repoIDs, Prefix: prefix})
 		if err != nil {
 			return err
 		}
@@ -124,21 +132,27 @@ func (s *Service) ClaimsWithin(ctx context.Context, repoIDs []int64, prefix stri
 			return err
 		}
 		for _, r := range rows {
-			out[r.RepoID] = appendWithin(out[r.RepoID], r, prefix, deep, owners[r.RepoID][r.Pattern])
+			of := out[r.RepoID]
+			if r.AutoClaims > 0 {
+				of.Auto = r.AutoClaims
+			} else {
+				of.Manual = appendWithin(of.Manual, r, prefix, deep, owners[r.RepoID][r.Pattern])
+			}
+			out[r.RepoID] = of
 		}
 		return nil
 	})
 	return out, err
 }
 
-func appendWithin(list []NamespaceClaim, r q.ListClaimsOfRepositoriesRow, prefix string, deep bool, owners []ClaimOwner) []NamespaceClaim {
+func appendWithin(list []NamespaceClaim, r q.ListClaimsWithinRow, prefix string, deep bool, owners []ClaimOwner) []NamespaceClaim {
 	pat, err := ParseClaimPattern(r.Pattern)
 	if err != nil {
 		return list // a stored claim that does not parse protects nothing (buildClaimIndex)
 	}
 	if c := pat.Within(prefix, deep); c != "" {
 		list = append(list, NamespaceClaim{
-			Pattern: r.Pattern, Scope: r.Scope, Source: r.Source, Covers: c, Reservation: reservationOf(r.Reserved, owners),
+			Pattern: r.Pattern, Scope: r.Scope, Covers: c, Reservation: reservationOf(r.Reserved, owners),
 		})
 	}
 	return list

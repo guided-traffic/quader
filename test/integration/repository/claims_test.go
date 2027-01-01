@@ -677,3 +677,37 @@ func TestClaimsGoWithTheRepository(t *testing.T) {
 		})
 	})
 }
+
+// TestR_UI_220_TheClaimsOfFirstPublishesWithinANamespaceAreCounted: what the page of a namespace reads of a repository's claims is the list of
+// the manual ones that cover names of it and the number of names of it a first publish claimed, a name with a further separator included
+// (acme/network/aws is a Terraform module of acme), a name outside not. Integration, a few rows, under 0.5 s.
+func TestR_UI_220_TheClaimsOfFirstPublishesWithinANamespaceAreCounted(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("namespace-claims", replicaOpts{catalog: pkgCatalog()})
+	ctx := context.Background()
+	a.mustCreate("within", "local", "pkgfmt", "")
+	a.mustCreate("within-none", "local", "pkgfmt", "")
+	for _, name := range []string{"acme/ui", "acme/network/aws", "acme/net", "acmes/ui"} {
+		if res, err := a.autoClaim("within", name); err != nil || !res.Created {
+			t.Fatalf("the first publish of %s: %s, %v", name, res, err)
+		}
+	}
+	in := repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "acme/n*"}, {Pattern: "other/*"}}}
+	if _, err := a.svc.PutClaims(ctx, caller, qr("within"), repository.MatchAny(), in, allowGlobal); err != nil {
+		t.Fatal(err)
+	}
+	id := func(key string) int64 {
+		return e.scalar(`SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = 'it' AND r.key = $1`, key)
+	}
+	got, err := a.svc.ClaimsWithin(ctx, []int64{id("within"), id("within-none")}, "acme/", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := got[id("within")]
+	if c.Auto != 3 || len(c.Manual) != 1 || c.Manual[0].Pattern != "acme/n*" || c.Manual[0].Covers != repository.CoversSome {
+		t.Errorf("the claims within acme/: %+v, want the manual acme/n* and three names", c)
+	}
+	if none := got[id("within-none")]; none.Auto != 0 || len(none.Manual) != 0 {
+		t.Errorf("a repository without claims: %+v", none)
+	}
+}

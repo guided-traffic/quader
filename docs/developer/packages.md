@@ -92,8 +92,9 @@ the client setup page of the admin UI ([web-ui.md](web-ui.md#package-screens-and
 
 The page of a name (`GET /api/v1/packages/namespace`, [namespace_api.go](../../internal/api/v1/namespace_api.go), R-UI-220) reads the format's
 `catalog.NamespaceRule`, and for a reader of a repository's configuration (`configScope`) the active local repositories of the format with
-their package ownership, their automatic claims and the claims that cover the namespace's prefix (`repository.Service.ClaimsWithin`, one
-statement, `ListClaimsOfRepositories`; `ClaimPattern.Within` says all or some). Its packages are the list with the filter `namespace`.
+their package ownership, whether a first publish claims, and the claims that cover the namespace's prefix (`repository.Service.ClaimsWithin`,
+one statement, `ListClaimsWithin`): the manual ones (`ClaimPattern.Within` says all or some) and the number of the automatic ones, which the
+database counts. Its packages are the list with the filter `namespace`.
 
 The documentation searched across collections (`GET /api/v1/search/documentation` and the suggestions' kind `documentation`,
 [docs_search_api.go](../../internal/api/v1/docs_search_api.go), R-ANS-058) starts at the index of the entries: the versions with a matching

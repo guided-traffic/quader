@@ -113,12 +113,12 @@ function acmePublishing(): Schema<'PackageNamespace'> {
           key: 'collections',
           packageOwnership: 'enforce',
           autoClaim: true,
+          autoClaims: 8412,
           claims: [
             // A reservation for the platform team, its release pipeline and a person (R-AUTHZ-018 rule 1): the page names its owners.
             {
               pattern: 'acme.*',
               scope: 'members',
-              source: 'manual',
               covers: 'all',
               reservation: {
                 owners: [
@@ -129,9 +129,8 @@ function acmePublishing(): Schema<'PackageNamespace'> {
               },
             },
             {
-              pattern: 'acme.kubernetes_operators_for_the_payment_and_settlement_platform',
+              pattern: 'acme.kubernetes_operators_for_the_payment_and_settlement_platform*',
               scope: 'global',
-              source: 'auto',
               covers: 'some',
               reservation: null,
             },
@@ -142,6 +141,7 @@ function acmePublishing(): Schema<'PackageNamespace'> {
           key: 'collections-sandbox',
           packageOwnership: 'off',
           autoClaim: true,
+          autoClaims: 0,
           claims: [],
         },
       ],

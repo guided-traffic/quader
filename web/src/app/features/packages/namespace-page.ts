@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
@@ -42,12 +43,13 @@ type NamespaceSort = (typeof NAMESPACE_SORTS)[number];
  * The page of a name (R-UI-220, Q-UI-1290 to Q-UI-1294): a namespace (Ansible Galaxy), a scope (npm) or a path prefix (OCI), made from
  * what exists, in every format that has one. It lists the packages of the name the reader may read, in the project of its address or,
  * at `/namespaces/…`, in every project; and, to a reader of a repository's configuration, what decides a publish into the name: the
- * local repositories of the format with their claims, their package ownership and their automatic claims, in plain words. It has no
- * description, logo or owner of its own: the name is no object. A reader of the packages alone sees the packages.
+ * local repositories of the format with their claims (those of first publishes as a number), their package ownership and whether a first
+ * publish claims, in plain words. It has no description, logo or owner of its own: the name is no object. A reader of the packages alone
+ * sees the packages.
  */
 @Component({
   selector: 'quader-namespace-page',
-  imports: [DataTable, DeprecationMark, Disclosure, ErrorNotice, GradeLabel, LatestCell, Loading, MalwareMark, SecurityCell, NoValue, PackageName, PackageTags, PageHeader, PrincipalLine, ProjectLink, PublishersTable, RouterLink, RowDescription, Sentence, SignatureBadge],
+  imports: [DataTable, DecimalPipe, DeprecationMark, Disclosure, ErrorNotice, GradeLabel, LatestCell, Loading, MalwareMark, SecurityCell, NoValue, PackageName, PackageTags, PageHeader, PrincipalLine, ProjectLink, PublishersTable, RouterLink, RowDescription, Sentence, SignatureBadge],
   templateUrl: './namespace-page.html',
   styleUrl: './namespace-page.scss',
 })
@@ -201,9 +203,5 @@ export class NamespacePage {
   /** A reservation's owner as the claim line names it: the avatar of a person, the icon of a group, an account or a CI mapping. */
   protected ownerOf(o: OwnerRef): PrincipalChoice {
     return ownerChoice(o);
-  }
-
-  protected claimSource(c: NamespaceClaim): string {
-    return c.source === 'manual' ? $localize`:@@ns.claim.manual:set by hand` : $localize`:@@ns.claim.auto:claimed by a first publish`;
   }
 }

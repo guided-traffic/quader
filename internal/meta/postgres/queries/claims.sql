@@ -274,13 +274,22 @@ UPDATE repositories
  WHERE id = sqlc.arg(id)::bigint
 RETURNING claims_version;
 
--- name: ListClaimsOfRepositories :many
--- The claims of several repositories in one statement: the page of a namespace reads those of the local repositories whose
--- configuration its reader may read (R-UI-220, R-REPO-023).
-SELECT repo_id, pattern, source, scope, reserved
-  FROM namespace_claims
- WHERE repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
- ORDER BY repo_id, pattern COLLATE "C";
+-- name: ListClaimsWithin :many
+-- What the page of a namespace reads of the claims of several repositories, those whose configuration its reader may read (R-UI-220,
+-- R-REPO-023): every manual claim, and, in a row of its own without a pattern, how many automatic claims of a repository name a package
+-- that starts with the prefix. An automatic claim is one exact name, so its pattern starts with the prefix as the claim of a name is
+-- written (claim_exact, 00396).
+SELECT x.repo_id, x.pattern, x.scope, x.reserved, x.auto_claims
+  FROM (SELECT m.repo_id, m.pattern, m.scope, m.reserved, 0::bigint AS auto_claims
+          FROM namespace_claims m
+         WHERE m.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND m.source = 'manual'
+         UNION ALL
+        SELECT a.repo_id, '', '', false, count(*)
+          FROM namespace_claims a
+         WHERE a.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND a.source = 'auto'
+           AND starts_with(a.pattern, claim_exact(sqlc.arg(prefix)::text))
+         GROUP BY a.repo_id) x
+ ORDER BY x.repo_id, x.pattern COLLATE "C";
 
 -- name: QueueAdvisoriesOfClaimedNames :execrows
 -- Queues for the evaluation the advisories of the ecosystem that name a package one of the claims covers, in the transaction that

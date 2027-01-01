@@ -7128,8 +7128,8 @@ export interface paths {
          *     packages are the list `GET /api/v1/packages?format=&namespace=`. `publishing` names the local repositories of the format
          *     (in `project` when it is given) whose configuration the caller may read: a holder of `repositories:read-config`, or an Owner
          *     of the repository's project (R-REPO-010); for each, its package ownership, whether its first publish of a name claims it, and
-         *     its claims that cover names of the namespace (R-REPO-023, R-AUTHZ-018), each with its reservation's owners. A repository whose
-         *     configuration the caller may not read is not named and not counted, and no principal is named but a reservation's owners:
+         *     its claims that cover names of the namespace (R-REPO-023, R-AUTHZ-018): those made by hand, each with its reservation's owners,
+         *     and of those a first publish made the number (`autoClaims`). A repository whose configuration the caller may not read is not named and not counted, and no principal is named but a reservation's owners:
          *     who may publish there is the role of the project's members (R-AUTHZ-026) and its permission policies, which the screen links
          *     to. `publishing` is `null` for a caller who may read no
          *     such configuration. A format without namespaces, or a text that is no namespace of the format, answers `404`.
@@ -30822,14 +30822,18 @@ export interface components {
             packageOwnership: "enforce" | "off";
             /** @description A first publish of a name no claim of the repository covers claims the name for it (R-REPO-023). */
             autoClaim: boolean;
+            /**
+             * Format: int64
+             * @description How many names under the namespace a first publish claimed for the repository (R-REPO-023).
+             */
+            autoClaims: number;
+            /** @description The claims made by hand that cover names of the namespace. */
             claims: components["schemas"]["NamespaceClaim"][];
         };
         NamespaceClaim: {
             pattern: string;
             /** @enum {string} */
             scope: "members" | "global";
-            /** @enum {string} */
-            source: "manual" | "auto";
             /**
              * @description Every name of the namespace (`all`), or some of them (`some`, a pattern of names inside it).
              * @enum {string}
@@ -49070,11 +49074,11 @@ export interface operations {
                      *             "key": "ansible-local",
                      *             "packageOwnership": "enforce",
                      *             "autoClaim": true,
+                     *             "autoClaims": 12,
                      *             "claims": [
                      *               {
                      *                 "pattern": "acme.*",
                      *                 "scope": "members",
-                     *                 "source": "manual",
                      *                 "covers": "all",
                      *                 "reservation": {
                      *                   "owners": [

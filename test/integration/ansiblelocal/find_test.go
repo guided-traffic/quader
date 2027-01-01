@@ -131,14 +131,16 @@ func TestR_ANS_057_CollectionsAreFoundAsOnGalaxy(t *testing.T) {
 }
 
 // TestR_UI_220_ANamespaceSaysWhoMayPublishToAReaderOfTheConfiguration: the page of a namespace names the local repositories whose
-// configuration the caller may read, with their claims that cover names of the namespace, their package ownership and their automatic
-// claims; a caller who may read only the packages gets none of it; a text that is no namespace of the format is 404.
+// configuration the caller may read, with their claims made by hand that cover names of the namespace, the number of names there a first
+// publish claimed, their package ownership and whether a first publish claims; a caller who may read only the packages gets none of it; a
+// text that is no namespace of the format is 404.
 func TestR_UI_220_ANamespaceSaysWhoMayPublishToAReaderOfTheConfiguration(t *testing.T) {
 	e := newEnv(t)
 	// The management API's requests go to a replica of the role api, which serves no package protocol and builds no format host
 	// (R-ARCH-001, Q-ARCH-1070).
 	apiRep := e.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
-	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) VALUES ($1, 'acme.*', 'manual', 'members'), ($1, 'other.x', 'manual', 'global')`, e.repoID())
+	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) VALUES ($1, 'acme.*', 'manual', 'members'), ($1, 'other.x', 'manual', 'global'),
+		($1, 'acme.first', 'auto', 'members'), ($1, 'acme.second', 'auto', 'members'), ($1, 'other.y', 'auto', 'members')`, e.repoID())
 	get := func(tok, q string) map[string]any {
 		t.Helper()
 		a := e.st.Do(apiRep, "GET", "/api/v1/packages/namespace?"+q, tok, nil)
@@ -159,6 +161,9 @@ func TestR_UI_220_ANamespaceSaysWhoMayPublishToAReaderOfTheConfiguration(t *test
 	claims := fmt.Sprint(r["claims"])
 	if r["key"] != repo || r["packageOwnership"] != "off" || !strings.Contains(claims, "acme.*") || !strings.Contains(claims, "all") || strings.Contains(claims, "other.x") {
 		t.Errorf("the repository: %v", r)
+	}
+	if strings.Contains(claims, "acme.first") || r["autoClaims"] != float64(2) {
+		t.Errorf("the claims of first publishes: %v, want their number alone", r)
 	}
 	if doc := get(e.tokAdmin, "format=ansible&name=acme&project=elsewhere"); doc["publishing"] != nil {
 		t.Errorf("another project: %v", doc)
