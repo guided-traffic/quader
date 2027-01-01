@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -13,16 +14,20 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // What a caller whose grants name packages gets of a virtual repository's package files (R-APK-019, R-REPO-019 steps 4 and 7): the plan is
 // the test's, as the virtual engine decides it per member; internal/virtual and the area apkvirtual hold the engine to it.
 
-// grantedMember is a member and the packages the caller's grants name in it, to read and to fill.
+// grantedMember is a member and the packages the caller's grants name in it, to read and to fill; index is a caller who reads the whole
+// member and may make it fetch its index.
 type grantedMember struct {
 	ref          formats.RepoRef
 	reads, fills []string
+	index        bool
 }
 
 // grantPlan plans the members as the engine does for a caller whose grants name packages: a package in the members whose grant names it, a
@@ -43,12 +48,13 @@ func (r grantPlan) Plan(_ context.Context, _ *formats.Request, _ formats.Path, i
 	}
 	out := &formats.VirtualPlan{Admitted: true}
 	for _, m := range r.members {
-		if !holds(m.reads) {
+		index := m.index && info.Package == ""
+		if !index && !holds(m.reads) {
 			continue
 		}
 		pm := formats.PlannedMember{Member: m.ref, Tier: formats.TierLocal, Position: len(out.Members)}
 		if m.ref.Class == formats.Remote {
-			pm.Tier, pm.MayFill = formats.TierRemote, holds(m.fills)
+			pm.Tier, pm.MayFill = formats.TierRemote, index || holds(m.fills)
 		}
 		out.Members = append(out.Members, pm)
 	}
@@ -62,13 +68,15 @@ func (grantPlan) KeepsAway(context.Context, *formats.Request, formats.RepoRef, s
 	return false, nil
 }
 
-// engineRemote answers as the remote engine does for a remote member that stored no package file: a stored index whatever the caller may
+// engineRemote answers as the remote engine does for a remote member that stored no package file but holds: a stored index whatever the caller may
 // do, one that is not stored only to a request that may go to the upstream (none of the cache view), and a package file to a caller who may
 // fill it. It counts the indexes and files it fetched.
 type engineRemote struct {
 	*formattest.MemRemote
 	indexStored, fills bool
 	fetched            []string
+	// holds is the one package file the member stored, "" for none.
+	holds string
 }
 
 func (r *engineRemote) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
@@ -81,8 +89,8 @@ func (r *engineRemote) Metadata(ctx context.Context, rq *formats.Request, p form
 	return r.MemRemote.Metadata(ctx, rq, p, variant)
 }
 
-func (r *engineRemote) Cached(context.Context, *formats.Request, formats.Path) (formats.Item, bool, error) {
-	return formats.Item{}, false, nil
+func (r *engineRemote) Cached(_ context.Context, _ *formats.Request, p formats.Path) (formats.Item, bool, error) {
+	return formats.Item{}, r.holds != "" && p.Path == r.holds, nil
 }
 
 func (r *engineRemote) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, d formats.Digests, w http.ResponseWriter) error {
@@ -98,8 +106,14 @@ func grantRef(id int64, key string, class formats.Class) formats.RepoRef {
 	return formats.RepoRef{ID: id, Name: qname.Repo{Project: "it", Key: key}, Class: class, Format: ID}
 }
 
-// grantHost is a virtual repository over the plan's members; a remote one trusts the upstream's key and is reached through up.
-func grantHost(t *testing.T, plan grantPlan, up formats.RemoteFetcher) *formattest.Host {
+// blocks is the delivery rule that holds one version of a package back.
+func blocks(name, version string) rules.Rule {
+	return rules.Rule{Kind: rc.KindVersion, Name: name, Version: version, Effect: rc.Block}
+}
+
+// grantHost is a virtual repository over the plan's members; a remote one trusts the upstream's key, is reached through up and delivers
+// everything but what the rules hold back.
+func grantHost(t *testing.T, plan grantPlan, up formats.RemoteFetcher, held ...rules.Rule) *formattest.Host {
 	t.Helper()
 	config, err := json.Marshal(map[string]any{"apk": keyMember(upstreamKey())})
 	if err != nil {
@@ -113,6 +127,11 @@ func grantHost(t *testing.T, plan grantPlan, up formats.RemoteFetcher) *formatte
 		}
 		if m.ref.Class == formats.Remote {
 			r.Config = config
+			if len(held) > 0 {
+				if r, err = repository.WithRules(r, rc.AllExceptBlocked, held, rules.Canon{Order: New().View()}); err != nil {
+					t.Fatal(err)
+				}
+			}
 		}
 		o.Members = append(o.Members, r)
 	}
@@ -201,5 +220,90 @@ func TestR_APK_019_ACallerWhoMayNotReadTheIndexMakesNoMemberFetchIt(t *testing.T
 	up.indexStored, up.fetched = true, nil
 	if r := must(get(h, file)); r.Code != http.StatusOK || !slices.Equal(up.fetched, []string{file}) {
 		t.Errorf("with the index stored: %d after fetching %q, want the file, fetched alone", r.Code, up.fetched)
+	}
+}
+
+// failing is a remote whose upstream answers neither index of remoteDir.
+func failing(pkgs ...remotePkg) *formattest.MemRemote {
+	up := upstreamOf(pkgs...)
+	down := errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream of it/apk-remote answered 503.")
+	up.Refused = map[string]error{remoteDir + "/" + IndexV2: down, remoteDir + "/" + IndexV3: down}
+	return up
+}
+
+// localLists stores a local member's two indexes of remoteDir that list the packages, and their files.
+func localLists(h *formattest.Host, pkgs ...remotePkg) {
+	h.PutItem(remoteDir+"/"+IndexV2, dirindex.MediaV2, indexV2("x86_64", upstreamKey(), pkgs...))
+	h.PutItem(remoteDir+"/"+IndexV3, dirindex.MediaV3, indexV3(upstreamKey(), pkgs...))
+	for _, p := range pkgs {
+		h.PutItem(remoteDir+"/"+FileName(p.info.Name, p.info.Version), "", p.body)
+	}
+}
+
+// answerOf is the status, the code and the sentence of the answer to GET of a package file of remoteDir.
+func answerOf(t *testing.T, h *formattest.Host, name, version string) string {
+	t.Helper()
+	r := must(get(h, remoteDir+"/"+FileName(name, version)))
+	var p struct{ Code, Detail string }
+	if r.Code != http.StatusOK {
+		if err := json.Unmarshal(r.Body.Bytes(), &p); err != nil {
+			t.Fatalf("%s %s: %v: %s", name, version, err, r.Body.String())
+		}
+	}
+	return strings.Join(strings.Fields(strings.Join([]string{strconv.Itoa(r.Code), p.Code, p.Detail, r.Header().Get(resolvedFromHeader)}, " ")), " ")
+}
+
+// TestR_APK_019_AFailedMemberAnswersWhereNoOtherListsThePackage: while a remote member's upstream fails, a package no other member lists
+// answers that failure and one the local member lists is served; so does one the caller may not fetch there and the member stored. A package
+// the caller may not read in the failed member, one it may not fetch there and the member did not store, and a version the member's delivery rules hold back answer as one no member holds (R-REPO-019 steps 4 and 7). In-memory
+// host, two packages of about 600 bytes.
+func TestR_APK_019_AFailedMemberAnswersWhereNoOtherListsThePackage(t *testing.T) {
+	const waiting, failed = "upstream/alpine is not switched on.", "502 upstream_error The upstream of it/apk-remote answered 503."
+	foo, tool := newRemotePkg("libfoo", "1.0-r0", "x86_64"), newRemotePkg("tool", "3.0-r0", "x86_64")
+	plan := grantPlan{waiting: waiting, members: []grantedMember{
+		{ref: grantRef(21, "apk-local", formats.Local), index: true, reads: []string{"tool", "libfoo", "unread", "unfilled", "kept"}},
+		{ref: grantRef(23, "apk-remote", formats.Remote), index: true, reads: []string{"tool", "libfoo", "unfilled", "kept"}, fills: []string{"tool", "libfoo"}},
+	}}
+	h := grantHost(t, plan, &engineRemote{MemRemote: failing(foo), fills: true, holds: remoteDir + "/" + FileName("kept", "1.0-r0")})
+	localLists(h, tool)
+	for _, c := range []struct{ name, version, want string }{
+		{"libfoo", "1.0-r0", failed},
+		{"tool", "3.0-r0", "200 it/apk-local"},
+		{"tool", "4.0-r0", failed},
+		{"unread", "1.0-r0", "404 not_found " + waiting},
+		{"unfilled", "1.0-r0", "404 not_found " + waiting},
+		{"kept", "1.0-r0", failed},
+		{"kept", "2.0-r0", "404 not_found " + waiting},
+	} {
+		if got := answerOf(t, h, c.name, c.version); got != c.want {
+			t.Errorf("%s %s = %q, want %q", c.name, c.version, got, c.want)
+		}
+	}
+
+	h = grantHost(t, plan, failing(foo), blocks("libfoo", "1.0-r0"))
+	localLists(h, tool)
+	if held, other := answerOf(t, h, "libfoo", "1.0-r0"), answerOf(t, h, "libfoo", "2.0-r0"); held != "404 not_found "+waiting || other != failed {
+		t.Errorf("a version the rules hold back = %q, another = %q, want the 404 and the failure", held, other)
+	}
+}
+
+// TestR_APK_019_AFailedIndexKeepsNoOtherMemberFromServing: the member whose index the caller reads fails, and a member whose grant names the
+// package serves it; the failure is no answer about a package the caller may not read there (R-REPO-019 step 4). In-memory host, one
+// package of about 600 bytes.
+func TestR_APK_019_AFailedIndexKeepsNoOtherMemberFromServing(t *testing.T) {
+	foo := newRemotePkg("libfoo", "1.0-r0", "x86_64")
+	local := grantedMember{ref: grantRef(21, "apk-local", formats.Local), reads: []string{"libfoo", "unread"}}
+	remote := grantedMember{ref: grantRef(23, "apk-remote", formats.Remote), index: true, reads: []string{"libfoo"}, fills: []string{"libfoo"}}
+	h := grantHost(t, grantPlan{members: []grantedMember{remote, local}}, failing(foo))
+	localLists(h, foo)
+	if got := answerOf(t, h, "libfoo", "1.0-r0"); got != "200 it/apk-local" {
+		t.Errorf("libfoo = %q, want it from the local member", got)
+	}
+	if got := answerOf(t, h, "libfoo", "9.0-r0"); !strings.HasPrefix(got, "502 ") {
+		t.Errorf("a version no member lists = %q, want the failure", got)
+	}
+	missing := answerOf(t, grantHost(t, grantPlan{members: []grantedMember{remote, local}}, upstreamOf(foo)), "unread", "1.0-r0")
+	if got := answerOf(t, h, "unread", "1.0-r0"); got != missing || !strings.HasPrefix(got, "404 ") {
+		t.Errorf("a package the caller may not read in the failed member = %q, with the member up %q, want one 404", got, missing)
 	}
 }

@@ -18504,10 +18504,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-106 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+107 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 106 questions</summary>
+<summary>Q-APK: 107 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18617,6 +18617,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-82810](spec/formats/alpine.md#q-apk-82810--a-file-whose-scripts-nothing-read-is-pending) | A file whose scripts nothing read is pending | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-APK-82820](spec/formats/alpine.md#q-apk-82820--only-the-scripts-apk-runs-are-named) | Only the scripts apk runs are named | Decided by the development agent on 2026-12-31 | (b). | — |
 | [Q-APK-93760](spec/formats/alpine.md#q-apk-93760--a-signatures-key-name-is-no-longer-than-a-file-name) | A signature's key name is no longer than a file name | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-APK-93770](spec/formats/alpine.md#q-apk-93770--a-failed-member-answers-for-a-package-it-could-hold-for-the-caller) | A failed member answers for a package it could hold for the caller | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 

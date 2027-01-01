@@ -13495,3 +13495,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/apk/apkfile`, `dirindex` | `TestR_APK_003_AKeysNameIsAFileName`, `TestR_APK_013_ALongLineIsQuadersBound` | under 0.1 s | two packages under 2 KiB, a text of 127 KiB in memory | none measurable |
 
 With 25 formats the same: the readers are Alpine's.
+
+## 859. What a failed member's answer for a package adds (SRF-APKMEMBERFAIL-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk` | `TestR_APK_019_AFailedMemberAnswersWhereNoOtherListsThePackage`, `TestR_APK_019_AFailedIndexKeepsNoOtherMemberFromServing` | under 0.2 s | two packages of about 600 bytes | none measurable |
+
+With 25 formats the same: the merge is Alpine's.

@@ -1,6 +1,6 @@
 # Alpine and OpenWrt (apk)
 
-Install and upload apk packages for Alpine Linux and OpenWrt, cache their distributions' trees, and sign your own indexes.
+Install and upload apk packages for Alpine Linux and OpenWrt, cache their trees, and sign your own indexes.
 
 | Class | What it serves | Who signs the indexes, whom the client trusts |
 |---|---|---|
@@ -56,7 +56,7 @@ apk add hello=1.0-r0
 
 - The path is `<directories>/<architecture>/<name>-<version>.apk`: name, version and architecture (or `noarch`) must be the package's.
 - `201` stores a new package, `200` finds the same bytes; other bytes at the same path answer
-  `409 apk_package_exists`. The directory's indexes are built a moment later.
+  `409 apk_package_exists`. Indexes are built a moment later.
 - A directory holds about five times the packages of Alpine's `community`. A full one answers `409 apk_directory_full`: delete packages or
   use another.
 - A package with a field or dependency too long for Quader's limit of 127 KiB per index line answers `413` with the field's name. Lists may
@@ -92,8 +92,8 @@ to 64 MiB, as sent and uncompressed. Some hosts answer `403` for missing files. 
 it read one directory, a search skips those without. It asks for a skipped directory again after `cache.notFoundTtlSeconds`, or once you
 change the remote's settings. A virtual asks its **Members** and **Deployment target**.
 
-The tab **Upstream** of a remote lists its directories, each with **Read the index** while Quader has not read it. A lookup you type
-reads them in turn until one lists the package, charged to you; one opened from a link offers the read as a button:
+The tab **Upstream** of a remote lists its directories, each with **Read the index** until it is read. A lookup you type
+reads them in turn until one lists the package, charged to you; one opened from a link offers a button:
 
 | Remote | Directories, in a lookup's order |
 |---|---|
@@ -109,7 +109,8 @@ An unreadable directory is named with the reason; **Try again** reads it. **Read
 **Signing keys** lists the key, its file's address and **Copy**; during a rotation, which needs a recent sign-in, the next
 too. The key's button shows the fingerprint and the key id of `apk adbdump`. **Indexes** lists the architecture
 directories with package counts and states; a **Failed** one keeps serving its last index. **Rebuild all indexes** builds them. A virtual
-repository merges at each request.
+repository merges at each request. While a remote member cannot be reached, a package no other member lists answers `502`, `503` or `504`,
+not `404`: run `apk add` again later.
 
 After a restore, a directory that lost a package since answers `503` until its indexes are rebuilt. `apk` then upgrades nothing;
 repeat the command ([Requests answered 503](../operate/troubleshooting.md#requests-answered-503)).
@@ -142,7 +143,7 @@ stay.
 ## Vulnerabilities
 
 A package is checked against Alpine's advisories by the release its directory names and its origin: `proftpd-mod_sql` `1.3.9f-r0` in
-`v3.25/main/x86_64` is checked as `proftpd` of Alpine 3.25. A remote's upstream address counts as part of the path, so a remote of
+`v3.25/main/x86_64` is checked as `proftpd` of Alpine 3.25. A remote's upstream address counts too:
 `…/alpine/v3.25/main/` is Alpine 3.25.
 
 | Where the package stands | What the version says |
@@ -151,8 +152,7 @@ A package is checked against Alpine's advisories by the release its directory na
 | `edge`, `latest-stable`, a layout of your own, a release Alpine has no advisories for (`v3.0`) | **No release**: no advisories for these |
 | a remote of OpenWrt (`downloads.openwrt.org`) | **Not scanned**: no public advisory source lists OpenWrt's packages |
 
-Where an upstream's index omits a package's origin (Alpine's name it), the first download starts once Quader holds the whole file,
-which names it.
+Where an upstream's index omits a package's origin, the first download starts once Quader holds the whole file.
 
 Findings, grades and the download block work as for [every format](../security/vulnerabilities.md). The advisories are
 Alpine's SecDB from osv.dev, under CC-BY-SA 4.0 ([Vulnerability sources](../security/vulnerability-sources.md)).

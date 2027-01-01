@@ -40,6 +40,7 @@ import (
 //	                 ─▶ kept and its claim decisions unchanged: served; else merged, signed, kept unless a member was left out
 //	GET <dir>/<name>-<version>.apk ─▶ the package's plan ─▶ the same merge ─▶ the member that won the name and version, if the plan has it
 //	                 ─▶ else the merge over the plan's members, a remote's index as it is stored unless the caller may make it fetch the index
+//	                 ─▶ no member lists it: the failure of a member of the plan that was left out, else 404
 
 // virtualFacts are the descriptor's rows of the class virtual (R-APK-001, R-APK-018).
 func virtualFacts(d *formats.Descriptor) { d.Classes = append(d.Classes, formats.Virtual) }
@@ -199,8 +200,9 @@ func (f *Format) handleVirtualIndex(ctx context.Context, rq *formats.Request, w 
 
 // serveVirtualPackage answers GET and HEAD of a package file through a virtual repository (R-APK-019): from the member whose entry the
 // merge of its directory kept (packageMember), so that its identity is the one the client checks. A package no member the caller may read
-// it in lists is the one 404 of the package's own plan. A local member serves its item, a remote one through its engine for a caller who may
-// fill it with the package (a HEAD a probe), else from its cache.
+// it in lists is the one 404 of the package's own plan, or the failure of such a member that could not be asked (R-REPO-019 step 7). A
+// local member serves its item, a remote one through its engine for a caller who may fill it with the package (a HEAD a probe), else from
+// its cache.
 func (f *Format) serveVirtualPackage(ctx context.Context, rq *formats.Request, w http.ResponseWriter, ap apkPath) error {
 	none := errs.NotFoundBecause("the repository holds no package file " + rq.Path.Path)
 	if ap.name == "" {
@@ -211,45 +213,87 @@ func (f *Format) serveVirtualPackage(ctx context.Context, rq *formats.Request, w
 		return err
 	}
 	gone := plan.Unknown(none)
-	m, err := f.packageMember(ctx, rq, plan, ap)
+	m, failure, err := f.packageMember(ctx, rq, plan, ap)
 	if err != nil {
 		return err
 	}
 	if m == nil {
 		rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
-		return gone
+		return cmp.Or(failure, gone)
 	}
 	return serveMember(ctx, rq, w, m, ap, gone)
 }
 
-// packageMember is the member that serves the package file of plan, the package's own plan, nil when none does: the one whose entry the
-// directory's index keeps, the merge over the members whose index the caller may read. Where that merge names no member of the plan (a
-// caller whose grants name packages reads no index), it is the one a second merge over the plan's members keeps (R-REPO-019 step 4). A
-// remote member fetches its index for neither unless the caller may make it fetch the index itself, as at the remote (Q-APK-29940).
-func (f *Format) packageMember(ctx context.Context, rq *formats.Request, plan *formats.VirtualPlan, ap apkPath) (*vmember, error) {
+// packageMember is the member that serves the package file of plan, the package's own plan: the one whose entry the directory's index
+// keeps, the merge over the members whose index the caller may read. Where that merge names no member of the plan (a caller whose grants
+// name packages reads no index), it is the one a second merge over the plan's members keeps (R-REPO-019 step 4); a first merge a member's
+// failure ended is no answer about the others. A remote member fetches its index for neither unless the caller may make it fetch the index
+// itself, as at the remote (Q-APK-29940). Where no member serves it, m is nil and failure is that of a member of the plan that could not be
+// asked, nil when each was (vresult.failed).
+func (f *Format) packageMember(ctx context.Context, rq *formats.Request, plan *formats.VirtualPlan, ap apkPath) (m *vmember, failure, err error) {
 	if !plan.Admitted || len(plan.Members) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	family := indexFamily(IndexV2)
 	indexes, err := f.indexPlan(ctx, rq, ap.dir, family)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	covered := covers(indexes, plan)
 	res, err := f.mergeOf(ctx, rq, indexes, indexes, ap.dir, family)
-	if err != nil {
-		return nil, err
-	}
-	m, listed := res.member(ap, plan)
-	res.release()
-	if m != nil || (!listed && covers(indexes, plan)) {
-		return m, nil
+	switch {
+	case err == nil:
+		m, listed := res.member(ap, plan)
+		res.release()
+		if m != nil {
+			return m, nil, nil
+		}
+		if !listed && covered {
+			failure, err = res.failed(ctx, ap, plan)
+			return nil, failure, err
+		}
+	case ctx.Err() != nil || !errs.IsMemberFailure(err) || (covered && len(indexes.Members) == len(plan.Members)):
+		return nil, nil, err
 	}
 	if res, err = f.mergeOf(ctx, rq, plan, indexes, ap.dir, family); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	m, _ = res.member(ap, plan)
 	res.release()
-	return m, nil
+	if m == nil {
+		failure, err = res.failed(ctx, ap, plan)
+	}
+	return m, failure, err
+}
+
+// failed is the answer for a package file the merge names in no member of plan, the package's own plan: the failure of the first member of
+// the plan, in its order, that was left out and could hold the file for the caller; nil where none was. Only a member of the plan is told,
+// so a failure says nothing of a member the caller may not read the package in. A member that would not let the version in if it answered
+// (admits), and one the caller may not fill whose cache lacks the file, count as not having it (R-REPO-019 step 7, Q-APK-93770).
+func (r *vresult) failed(ctx context.Context, ap apkPath, plan *formats.VirtualPlan) (failure, err error) {
+	for _, pm := range plan.Members {
+		i := slices.IndexFunc(r.m.ms, func(m *vmember) bool { return m.pm.Member.ID == pm.Member.ID && m.failure != nil })
+		if i < 0 {
+			continue
+		}
+		m := r.m.ms[i]
+		admitted := r.m.admits(ctx, i, m, apkfile.Info{Name: ap.name, Version: ap.version})
+		if r.m.askErr != nil {
+			return nil, r.m.askErr
+		}
+		if !admitted {
+			continue
+		}
+		if !pm.MayFill {
+			if _, found, err := r.m.rq.Host.Remote().Cached(ctx, m.mrq, r.m.rq.Path); err != nil {
+				return nil, err
+			} else if !found {
+				continue
+			}
+		}
+		return m.failure, nil
+	}
+	return nil, nil
 }
 
 // member is the member whose entry the merge kept for the package file, with its place and fill right in plan; nil when no member of the
@@ -333,13 +377,22 @@ func serveMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter
 	return nil
 }
 
-// virtualMerge is the merge of the family's files of the directory dir over the members whose index the request's caller may read.
+// virtualMerge is the merge of the family's files of the directory dir over the members whose index the request's caller may read; the first
+// failure when every one of them was left out.
 func (f *Format) virtualMerge(ctx context.Context, rq *formats.Request, dir string, family []string) (*vresult, error) {
 	plan, err := f.indexPlan(ctx, rq, dir, family)
 	if err != nil {
 		return nil, err
 	}
-	return f.mergeOf(ctx, rq, plan, plan, dir, family)
+	res, err := f.mergeOf(ctx, rq, plan, plan, dir, family)
+	if err != nil {
+		return nil, err
+	}
+	if first := res.m.allFailed(); first != nil {
+		res.release()
+		return nil, first
+	}
+	return res, nil
 }
 
 // indexPlan is the plan of the directory's index: the members whose index the caller may read, and which of them it may make fetch it.
@@ -349,9 +402,9 @@ func (f *Format) indexPlan(ctx context.Context, rq *formats.Request, dir string,
 }
 
 // mergeOf is the merge of the family's files of the directory dir over the members of the plan: kept when its key and its decisions
-// are unchanged, made and kept otherwise; a merge a member was left out of is made on every request and never kept (R-REPO-020). When
-// every member was left out and none holds a file, the first failure answers. indexes is the plan of the directory's index: a remote member
-// it does not let the caller fill is read as it is stored.
+// are unchanged, made and kept otherwise; a merge a member was left out of is made on every request and never kept (R-REPO-020), and one
+// every member was left out of names nothing (allFailed). indexes is the plan of the directory's index: a remote member it does not let the
+// caller fill is read as it is stored.
 func (f *Format) mergeOf(ctx context.Context, rq *formats.Request, plan, indexes *formats.VirtualPlan, dir string, family []string) (*vresult, error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
@@ -574,8 +627,8 @@ func (vm *vmerge) render(ctx context.Context) (_ *vresult, err error) {
 		}
 		parts, owners = append(parts, mergePart{files: files, keep: vm.keep(ctx, i, m)}), append(owners, i)
 	}
-	if first := vm.allFailed(); first != nil {
-		return nil, first
+	if vm.allFailed() != nil {
+		return &vresult{files: make([][]byte, len(vm.family)), tooLarge: make([]bool, len(vm.family)), partial: true, m: vm}, nil
 	}
 	repo := vm.rq.Repo.Name.String()
 	held := workmem.NewMeter(ctx, workStep)
@@ -641,7 +694,7 @@ func serveDated(ctx context.Context, rq *formats.Request, w http.ResponseWriter,
 	return writeDoc(rq, w, sum, when, status, body, contentType)
 }
 
-// allFailed is the first failure when every member was left out and none holds a file: the answer of R-REPO-019 step 7.
+// allFailed is the first failure when every member was left out, nil otherwise: the answer to a request for the index (R-REPO-019 step 7).
 func (vm *vmerge) allFailed() error {
 	var first error
 	for _, m := range vm.ms {
@@ -725,19 +778,21 @@ func heldMember(ctx context.Context, m *vmember, vf *vfile, v3 bool, charge func
 	})
 }
 
-// keep is what a member lets into the merge: on an endpoint with exposure rules nothing its view hides (Q-APK-74); a name the claims,
-// pin rules or patterns keep away from it is not (asked once per name and recorded), nor a version a remote member's delivery rules hold
-// back, nor, for a caller who may not fill a remote member (by its fill action or an endpoint that does not fill), a package it has not
-// stored with the identity the index names (Q-APK-49).
+// admits reports whether the member at place i may contribute the package, whatever it holds: on an endpoint with exposure rules nothing its
+// view hides (Q-APK-74); no name the claims, pin rules or patterns keep away from it (asked once per name and recorded), and no version a
+// remote member's delivery rules hold back.
+func (vm *vmerge) admits(ctx context.Context, i int, m *vmember, e apkfile.Info) bool {
+	if vm.exposed != nil && !vm.exposed(e) {
+		return false
+	}
+	return !vm.keptAway(ctx, i, e.Name) && (m.set == nil || m.set.Decide(e.Name, e.Version).Delivered)
+}
+
+// keep is what a member lets into the merge: what it may contribute (admits) and, for a caller who may not fill a remote member (by its fill
+// action or an endpoint that does not fill), only a package it has stored with the identity the index names (Q-APK-49).
 func (vm *vmerge) keep(ctx context.Context, i int, m *vmember) func(apkfile.Info) bool {
 	return func(e apkfile.Info) bool {
-		if vm.exposed != nil && !vm.exposed(e) {
-			return false
-		}
-		if vm.keptAway(ctx, i, e.Name) {
-			return false
-		}
-		if m.set != nil && !m.set.Decide(e.Name, e.Version).Delivered {
+		if !vm.admits(ctx, i, m, e) {
 			return false
 		}
 		if m.stored != nil {
