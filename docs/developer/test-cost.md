@@ -13977,3 +13977,14 @@ Measured on the development machine (`darwin/arm64`) [V] unless marked [I].
 | Integration, area `rpmvirtual` | one request more in its case `R-RPM-029`: a remote member's cached package under `/files/` | below 0.1 s [I] | none of its own | none measurable |
 
 With 25 formats the same: only RPM's file names leave out a part of the version.
+
+## 904. What a refused name of a copy's job adds (SRF-COPYSHADOWPATH-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files` | `TestR_STOR_019_ACopyJobKeepsARefusedNameRefused` | under 0.01 s | five rows in memory | none measurable |
+| Unit, `internal/formats/formattest` | `TestR_STOR_019_TheKitHoldsACopysPathToTheNameIndexer`; check 31 asks Conda's `NameIndexer` once | under 0.05 s | two tarballs of a few bytes | none measurable |
+
+With 25 formats the same: one call in check 31 for a format whose remotes keep indexes beside their packages.

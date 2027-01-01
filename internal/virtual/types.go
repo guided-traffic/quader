@@ -99,7 +99,8 @@ type Caller struct {
 	Subject authz.Subject
 	Index   *authz.Index
 	// Publish is the path the caller's write stores: a publish's, the first file's of a restored unit, a copy's first target (Q-STOR-8240);
-	// "" for a configuration change. The indexes a format keeps beside its packages are asked for by its directory (R-REPO-048, ADR-940).
+	// "" for a configuration change. The format names from it the index sets a first publish has to have read (NameIndexes), which may
+	// stand in other directories (R-REPO-048, ADR-945).
 	Publish string
 }
 

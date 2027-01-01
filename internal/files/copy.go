@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -152,6 +153,8 @@ type copyOp struct {
 	// checks is how many files' pending checks the run may still ask the source for, over all its batches (maxCopyChecks); nil for a dry
 	// run, which changes nothing.
 	checks *int
+	// refused are the names the shadowing check refused earlier in the attempt of a job (shadowUnits), nil for a request.
+	refused map[nameOf]ShadowResult
 	// limit is the target's storage.maxUploadSize in bytes, 0 for none: a file above it is refused as its deploy is.
 	limit int64
 }
@@ -488,13 +491,16 @@ func refusedVersions(units, allowed []items.CopyUnit, msgs []items.CopyMessage) 
 // shadowUnits runs the shadowing check of R-REPO-048 once per package name and origin of the units (nameOrigin), after their permission checks and before the
 // transaction (R-STOR-019, Q-STOR-761), with the caller in the publisher's place: a name the check refuses refuses every unit of it,
 // reported per item with the check's code; a unit that passes carries what the copy records, and the binding the membership the
-// check read. Under stopOnError the units after the first refused one are not run. An error of the check itself ends the copy.
+// check read. op.refused keeps the names the check refused for the later batches of a job's attempt, whose units are refused with the first
+// answer and ask nothing (Q-STOR-8300); a name that passed is asked again, since what it read is bound to its batch's transaction. Under
+// stopOnError the units after the first refused one are not run. An error of the check itself ends the copy.
 func (s *Service) shadowUnits(ctx context.Context, c Caller, op copyOp, units []items.CopyUnit, b *CopyBinding) ([]items.CopyUnit, []items.CopyMessage, error) {
 	seam, ok := s.formats.(CopyShadowing)
 	if !ok {
 		return nil, nil, errs.E(errs.Internal, errs.CodeInternal, "The shadowing check of a copy is not wired on this replica; the copy is refused.")
 	}
 	checked := map[nameOf]ShadowResult{}
+	maps.Copy(checked, op.refused)
 	b.Bases = map[string]repository.ShadowBasis{}
 	var allowed []items.CopyUnit
 	var msgs []items.CopyMessage
@@ -514,6 +520,9 @@ func (s *Service) shadowUnits(ctx context.Context, c Caller, op copyOp, units []
 			checked[key] = res
 			if _, known := b.Bases[name]; !known || key.origin == repository.OwnName {
 				b.Bases[name] = res.Basis
+			}
+			if !res.Proceed && op.refused != nil {
+				op.refused[key] = res
 			}
 		}
 		if !res.Proceed {
@@ -1003,8 +1012,9 @@ func (s *Service) CopyJob(begin CopyJobAccess, st Standings, charge CopyJobCharg
 	}
 }
 
-// runCopyJob is one attempt of the job.
-func (s *Service) runCopyJob(ctx context.Context, run *jobs.Run, a CopyJobArgs, j authz.JobSubject, begin CopyJobAccess, st Standings, charge CopyJobCharge) (items.CopyResult, error) {
+// runCopyJob is one attempt of the job. A name the shadowing check refused stays refused for the attempt: its versions in later batches are
+// refused with the first answer (Q-STOR-8300).
+func (s *Service) runCopyJob(ctx context.Context, run progressWriter, a CopyJobArgs, j authz.JobSubject, begin CopyJobAccess, st Standings, charge CopyJobCharge) (items.CopyResult, error) {
 	store, ok := s.items.(CopyStore)
 	if !ok {
 		return items.CopyResult{}, jobs.Permanent(errors.New("items-copy: the item store does not copy"))
@@ -1039,6 +1049,7 @@ func (s *Service) runCopyJob(ctx context.Context, run *jobs.Run, a CopyJobArgs, 
 	if err != nil {
 		return items.CopyResult{}, err
 	}
+	op.refused = map[nameOf]ShadowResult{}
 	// A path that holds nothing any more is done: an attempt before this one moved it.
 	plan, _, err := s.planCopy(ctx, c, store, op)
 	if err != nil {

@@ -3167,7 +3167,8 @@ Content-Type: application/json
   permission checks and before the operation's transaction, with the caller in the publisher's
   place. For a background job it runs before each batch transaction.
   - It runs once per (L, n) and operation, in a background job once per batch, and its outcome applies to every item of n in the
-    operation or the batch. The check is handed the target path of the first file of n's first unit
+    operation or the batch. A job keeps a refused name refused for its attempt
+    ([Q-STOR-8300](#q-stor-8300--a-restores-job-keeps-a-name-the-shadowing-check-refused-refused-for-its-attempt)). The check is handed the target path of the first file of n's first unit
     ([Q-STOR-8240](#q-stor-8240--a-restore-and-a-copy-hand-the-shadowing-check-the-path-they-store)). Its probes hold no transaction open
     and store nothing.
   - A refused item is reported per item with `shadows_remote_package` or `shadow_check_unavailable`
@@ -17291,8 +17292,9 @@ R-REPO-048; [formats/conda.md](formats/conda.md) H-4110, [formats/alpine.md](for
 ### Q-STOR-8300 · A restore's job keeps a name the shadowing check refused refused for its attempt
 
 Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWHELDMEMBER-1) — selected from the options below; it stands
-until the owner objects. **Built:** `shadowTrash` and `runRestoreJob` of [trash.go](../../internal/files/trash.go). Test:
-`TestR_STOR_023_ARestoreJobKeepsARefusedNameRefused` (unit).
+until the owner objects. **Built:** `shadowTrash` and `runRestoreJob` of [trash.go](../../internal/files/trash.go), `shadowUnits` and
+`runCopyJob` of [copy.go](../../internal/files/copy.go). Tests: `TestR_STOR_023_ARestoreJobKeepsARefusedNameRefused`,
+`TestR_STOR_019_ACopyJobKeepsARefusedNameRefused` (unit).
 
 Context: the job of a restore decides every batch again and asked the check again for each. The check is handed the first file of the name's
 first entry ([Q-STOR-8240](#q-stor-8240--a-restore-and-a-copy-hand-the-shadowing-check-the-path-they-store)), which is another file in
@@ -17304,8 +17306,8 @@ another batch, so the entries of one name could get different answers within one
 | (b) Asked again per batch, and said so | Nothing to build | One restore skips an entry of a name and brings back another |
 | (c) Every answer is kept, a pass too | Once per name, literally | A pass kept past a batch that failed is an answer of another moment; a name that passed is live after its batch and asks nothing more |
 
-**Choice:** (a). A copy's job asks per batch. The question is the same in each, but for Conda, whose versions of one name may have their
-first file in different subdirs: one copy can then refuse a version of a name and take another. **Applied in the spec:** R-STOR-023,
+**Choice:** (a). A copy's and a move's job keep a refused name refused for their attempt as well. A copy's name that passed is asked per
+batch: what the check read is confirmed in the transaction of the batch. **Applied in the spec:** R-STOR-023,
 R-STOR-019.
 
 ### Q-STOR-60750 · An act of several packages takes all their package rows before its first unit

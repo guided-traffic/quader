@@ -19,7 +19,9 @@ import (
 // source's display version and attributes, the lead item at the lead's target path, every copied item of the version linked to it,
 // and a raised revision, and the copier claimed the package for the copy's caller as a first version (R-AUTHZ-018). A format with a
 // PackagesLocker locks, for the paths of this copy and of a second package (Fixture.OtherPackage), the packages the copier locks and that
-// one, each once and in name order, and nothing for the paths of one package. A format that
+// one, each once and in name order, and nothing for the paths of one package. A format whose remotes keep their indexes beside the packages
+// (formats.NameIndexer) names, for the unit's first target path and a remote that stores nothing, the indexes the shadowing check of the
+// copy has to have read (Q-STOR-8240). A format that
 // declares Descriptor.NoCopy is skipped with that reason, one without package names or without
 // the class local because generic takes its copies as plain files; one with package names, the class local and neither is check 1's to
 // fail (formats.Validate).
@@ -75,6 +77,9 @@ func (r *run) copyCheck() {
 	}
 	r.judgeCopy(dst, pkg, version, sp, sv, pairs)
 	r.judgeCopyClaim(dst, pkg, version)
+	if ix := caps.Remote.NameIndexes; ix != nil && len(closure) > 0 {
+		r.judgeCopyIndexes(ix, dst, pkg, closure[0].Target)
+	}
 	if caps.PackagesLocker != nil {
 		r.judgePackagesLocker(caps.PackagesLocker, dst, closure, locked)
 	}
@@ -147,6 +152,17 @@ func (r *run) judgeCopyClaim(dst *Host, pkg, version string) {
 	if !first {
 		r.failf("%s: OnItemsCopied stored the first version %s of %s and asked no PackageWriter.Claim for that package as a publish's first version (R-AUTHZ-018)",
 			CheckCopy, version, pkg)
+	}
+}
+
+// judgeCopyIndexes holds the path a copy hands its shadowing check, the first target path of the unit, to the format's NameIndexer: a path
+// of which it names no index leaves the name undecided, and no upstream is asked.
+func (r *run) judgeCopyIndexes(ix formats.NameIndexer, dst *Host, pkg, path string) {
+	empty := dst.ref
+	empty.ID, empty.Class = dst.ref.ID+1, formats.Remote
+	sets, err := ix.NameIndexes(context.Background(), dst, formats.NameQuery{Remote: empty, Name: pkg, Path: path})
+	if err != nil || len(sets) == 0 {
+		r.failf("%s: NameIndexes names no index for %s, the first path of a copied unit, and a remote that stores nothing (%v)", CheckCopy, path, err)
 	}
 }
 

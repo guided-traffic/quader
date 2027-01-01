@@ -124,3 +124,36 @@ func TestR_STOR_019_TheKitCopiesAVersionIntoASecondRepository(t *testing.T) {
 		}
 	}
 }
+
+// indexedBeside is the test format whose remotes keep their indexes beside the packages: it names one for a path that ends with suffix.
+type indexedBeside struct {
+	testformat.Format
+	suffix string
+}
+
+func (f indexedBeside) Remote() formats.RemoteAdapter {
+	return indexedRemote{RemoteAdapter: f.Format.Remote(), suffix: f.suffix}
+}
+
+type indexedRemote struct {
+	formats.RemoteAdapter
+	suffix string
+}
+
+func (r indexedRemote) NameIndexes(_ context.Context, _ formats.Host, q formats.NameQuery) ([]formats.IndexSet, error) {
+	if !strings.HasSuffix(q.Path, r.suffix) {
+		return nil, nil
+	}
+	return []formats.IndexSet{{Paths: []formats.Path{{Path: "index"}}}}, nil
+}
+
+// TestR_STOR_019_TheKitHoldsACopysPathToTheNameIndexer: check 31 passes a format whose NameIndexer names an index for the first path of a
+// copied unit, and fails one that names none for it. Milliseconds, one tarball of a few bytes.
+func TestR_STOR_019_TheKitHoldsACopysPathToTheNameIndexer(t *testing.T) {
+	for suffix, want := range map[string]string{"": "", ".other": "names no index"} {
+		res := formattest.EvaluateChecks(indexedBeside{testformat.New(), suffix}, sharedFixture(), formattest.CheckCopy).Result(formattest.CheckCopy)
+		if got := strings.Join(res.Failures, " "); (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("an index for paths that end with %q: %q, want %q", suffix, got, want)
+		}
+	}
+}
