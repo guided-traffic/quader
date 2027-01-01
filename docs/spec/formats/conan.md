@@ -312,8 +312,8 @@ stored upstream answer in a remote (R-CONAN-017), merged in a virtual (R-CONAN-0
 - **The recipe search** matches the pattern rule of R-CONAN-003 [V-doc], over the versions the caller may read (R-AUTHZ-009), by name and
   then in Conan's order of versions (Q-CONAN-47); at most 10,000 references, a pattern that matches more answers
   `400 conan_search_too_large` "The pattern matches more than 10000 references; name more of the reference." (Q-CONAN-18).
-- **The binary search** answers at most 32 MiB of `conaninfo.txt` together, beyond it `400 conan_search_too_large` (Q-CONAN-46); a recipe
-  revision without a binary answers `{}`.
+- **The binary search** answers a body of at most 16 MiB, beyond it `400 conan_search_too_large` (Q-CONAN-46): the same bound a remote reads
+  of a search (R-CONAN-017). A remote reads at most 100,000 binaries of one search; a local does not count them. A recipe revision without a binary answers `{}`.
 - **`list_only`** of the binary search is accepted and changes nothing: `content` is the whole answer.
 - **A missing reference, revision or binary** answers `404` (R-CONAN-010); an incomplete revision is missing (R-CONAN-014).
 - **Conditional requests**: `ETag` of the body and `304`; `Cache-Control: private, no-cache` on every JSON answer, so a client or a proxy
@@ -322,7 +322,8 @@ stored upstream answer in a remote (R-CONAN-017), merged in a virtual (R-CONAN-0
 
 Acceptance criteria:
 
-- Unit (`conan`): every body above rendered from rows; the 10,001st match; the bound of the binary search.
+- Unit (`conan`): every body above rendered from rows; the 10,001st match; the bound of the binary search, which a remote reads
+  up to (`TestR_CONAN_017_ARemoteReadsTheBinarySearchALocalAnswers`).
 - Integration (`conanlocal`): the bodies after an upload, `Content-Type`, `304`, `404` for an absent revision and binary.
 
 ### R-CONAN-007 · `v1/ping` and the capabilities
@@ -674,8 +675,8 @@ Status: **Built** (CONAN-6: the adapter [remote.go](../../../internal/formats/co
 - **The upstream** is a Conan 2 remote's URL (ConanCenter's `https://center2.conan.io/`); every route of R-CONAN-002 maps to the same path
   below it.
 - **Documents** (Q-CONAN-20): every JSON answer (`latest`, `revisions`, `files`, the binary searches, a binary's `latest`, `revisions` and
-  `files`) is stored per path as the upstream's document, parsed within bounds (at most 4 MiB and 100,000 entries), read again after the
-  remote's metadata period (R-REPO-027) and rendered anew for each answer in R-CONAN-006's form: times in UTC with `Z`, references without
+  `files`) is stored per path as the upstream's document, parsed within bounds (at most 4 MiB and 100,000 entries; a binary search
+  16 MiB, Q-CONAN-46), read again after the remote's metadata period (R-REPO-027) and rendered anew for each answer in R-CONAN-006's form: times in UTC with `Z`, references without
   `@_/_`, a binary search entry reduced to its `content`. An entry without `content` is rendered from `settings`, `options` and `requires`
   as `conaninfo.txt` sections.
 - **An answer that is none of its path's** (no JSON, no list, a `latest` without a revision or a time, past a bound, which the refusal
@@ -806,11 +807,13 @@ shadowing check, [shadow.go](../../../internal/formats/conan/shadow.go); the mir
   first by Conan's order), its text read as a name, a reference, a command of the client or a recipe's page on conan.io (Q-CONAN-60), a
   name outside R-CONAN-003 refused `422 validation_failed` before any request; `Search` through `q=*<term>*`, one request, each name once
   with its newest version, the name the text spells first, then by name, the first 100 names with their total (Q-CONAN-59); a text with a
-  character no name has finds nothing and asks nothing; a remote whose search answers `404`, `405`, `410` or `501` offers none for the
+  character no name has finds nothing and asks nothing; an answer is read up to 100,000 references, charged to the memory guard
+  (Q-CONAN-34970); a remote whose search answers `404`, `405`, `410` or `501` offers none for the
   cache period (R-CUR-008). `VersionProbe` reads the version's `latest` and names the revision's `conanmanifest.txt` and `conanfile.py`.
 - **The shadowing check** (R-REPO-048, Q-CONAN-62) asks the upstream's search for `<name>/*` and reads the answer: served when it holds a
   reference of the name, not served when it holds none or answers `404` or `410` (ConanCenter answers `200` with no result for a name it
-  does not have [V-live 2026-12-20]), undetermined for anything else.
+  does not have [V-live 2026-12-20]), undetermined for anything else, a list of more than 100,000 references with none of the name among
+  those read included.
 - **The mirror** (R-REPO-051, Q-CONAN-61): `names` only, the names the include patterns name literally; a pass's plan is, for each version
   the version bounds and the delivery rules keep (R-REPO-052), newest first by Conan's order, the newest recipe revision with every recipe
   file its `files` answer names; a version outside the bounds costs no request. Binaries are fetched by clients, not by the mirror
@@ -819,7 +822,9 @@ shadowing check, [shadow.go](../../../internal/formats/conan/shadow.go); the mir
 Acceptance criteria:
 
 - Unit (`conan`): the hint for a web page, a `200` without the header, capabilities without `revisions`, ConanCenter's header (none);
-  the search's names and its order; the lookup's texts; the shadowing probe's verdicts.
+  the search's names and its order; the references it reads and their charge (`TestR_CONAN_020_ASearchReadsReferencesUpToItsBound`); the lookup's texts; the shadowing probe's verdicts: a list
+  past the bound that names the package among those read is served, one that does not is undetermined
+  (`TestR_CONAN_020_AShadowingCheckPastTheBoundIsServedOrUndetermined`).
 - Kit: the probe and the catalogue's cases, the search of a part of a name among them; a mirror pass and a download ahead store the same.
   Integration (`conanremote`): a mirror pass with `include: ["tiny"]` stores every recipe file and asks for no other name; a first upload
   of a name the remote serves `403 shadows_remote_package`, one it does not serve taken.
@@ -1207,7 +1212,7 @@ of `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
   lockfile's pin names the bytes Quader serves. Conan's identity rests on MD5: the check finds damage and a mismatched upload, not a
   collision someone crafted; who can upload can upload any new revision anyway (`deploy`). One exception carries a mark, which the
   version's page shows: a remote's archive past the bounds of the check (H-4391, Q-CONAN-66).
-- **An upstream's answers are untrusted input**: read within 4 MiB and 100,000 entries, every name, reference and revision held to
+- **An upstream's answers are untrusted input**: read within 4 MiB (a binary search 16 MiB) and 100,000 entries, every name, reference and revision held to
   Conan 2's form, rendered anew and never passed on; an error names the reference asked for, never the upstream's address.
 - **A revision never changes** once complete (R-CONAN-013); only its `metadata/` files do, with `overwrite`.
 - **Dependency confusion.** A virtual repository answers a name a local holds from the local alone (R-CONAN-021, R-REPO-023), and the first
@@ -1881,21 +1886,25 @@ Context: "latest" is the revision with the newest time (R-CONAN-005); two replic
 
 **Choice:** (a). It closes the gap this page named H-4353. **Applied in the spec:** R-CONAN-005.
 
-### Q-CONAN-46 · A binary search answers at most 32 MiB
+### Q-CONAN-46 · A binary search answers at most 16 MiB
 
 Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-4 — selected from the options below; it stands until
-the owner objects. Built: `handleBinaries` of [answers.go](../../../internal/formats/conan/answers.go).
+the owner objects. Built: `maxSearchBytes` and `renderSearch` of [answers.go](../../../internal/formats/conan/answers.go), `document.maxBytes`
+of [documents.go](../../../internal/formats/conan/documents.go).
 
 Context: the answer holds the `conaninfo.txt` of every binary of a recipe revision, each up to 1 MiB (R-CONAN-012), and nothing bounds how
 many binaries a holder of `deploy` uploads. Conan's protocol has no pages.
 
 | Option | For | Against |
 |---|---|---|
-| (a) At most 32 MiB of `conaninfo.txt`, beyond it `400 conan_search_too_large` (chosen) | A request's memory is bounded; a text has about 1 KB, so the bound lies at tens of thousands of binaries of one recipe revision | Such a recipe revision cannot be searched; an install reads a binary by its package ID and goes on |
+| (a) At most 16 MiB of the answer's body, beyond it `400 conan_search_too_large` (chosen) | A request's memory is bounded; a text has about 1 KB, so the bound lies at about 15,000 binaries of one recipe revision; a remote of another Quader reads a search of any length a local answers | Such a recipe revision cannot be searched; an install reads a binary by its package ID and goes on |
 | (b) No bound | Every search is answered | One uploader decides the memory of every reader's request |
-| (c) The first 32 MiB | An answer | Conan takes the rest for absent and builds or uploads it again |
+| (c) The first 16 MiB | An answer | Conan takes the rest for absent and builds or uploads it again |
 
-**Choice:** (a). **Applied in the spec:** R-CONAN-006.
+The bound is the one a remote fetches a Conan document within, so no search that is answered is longer than a
+remote reads.
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-006, R-CONAN-017.
 
 ### Q-CONAN-47 · The recipe search is sorted by name and Conan's order of versions
 
@@ -2599,6 +2608,25 @@ the whole wait, once it gives up [V-doc]; of an upload's file it prints the stat
 
 **Choice:** (a). How long the client takes to give up at 30 s is not measured; it depends on its own number of retries. **Applied in the
 spec:** R-CONAN-010, R-CONAN-029; [bastion.md](../bastion.md) R-BAS-029, R-BAS-058, R-BAS-091.
+
+### Q-CONAN-34970 · The catalogue reads a recipe search up to 100,000 references
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-CONANBOTHSIDES-1) — selected from the options below; it stands until
+the owner objects. Built: `readResults` of [query.go](../../../internal/formats/conan/query.go) over `ReadListing` of
+[listing.go](../../../internal/formats/untrusted/listing.go), `nameVersions` of [catalogue.go](../../../internal/formats/conan/catalogue.go).
+
+Context: a Conan remote answers a pattern with every reference it matches; the request names no number of them, and the answer names
+references, not packages, in an order of the remote's own. The tab Upstream shows the first 100 names of Q-CONAN-59, so it reads the
+whole answer before it knows them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Up to 100,000 references, the bound of every list of a Conan remote, each charged before it is read; a search past it ranks those and says that there are more; the versions of one name past it are refused (chosen) | The name the text spells comes first; the memory guard knows what a search costs; a part of a package's versions never passes for all of them | The names of a search past the bound are those of the references read |
+| (b) As many references as the tab shows names | The least to read | The name the text spells may stand behind them, and a name's newest version as well |
+| (c) A search past the bound refused | One rule for both questions | Nothing is shown where 100 names are wanted |
+
+**Choice:** (a). The client's own search of a remote (R-CONAN-019) and the shadowing check read the answer by the same function; past the
+bound the client is answered `502`, which names it, and the check is undetermined unless a reference read is of the name. **Applied in the spec:** R-CONAN-020.
 
 ## What this does not cover
 

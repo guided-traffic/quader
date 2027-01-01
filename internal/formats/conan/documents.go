@@ -29,8 +29,9 @@ import (
 //	…/search               ─▶ readAnswer ─▶ the upstream's binaries by conaninfo.txt, and the held ones it does not list
 //	…/files/metadata/…     ─▶ the bytes as they came
 
-// maxAnswerBytes bounds an upstream's JSON answer (R-CONAN-017).
-const maxAnswerBytes = 4 << 20
+// maxAnswerBytes bounds an upstream's JSON answer (R-CONAN-017), a binary search apart, which has the bound of the side that answers it
+// (maxSearchBytes); a variable for the tests.
+var maxAnswerBytes int64 = 4 << 20
 
 // maxAnswerEntries bounds what one of them lists; a variable for the tests.
 var maxAnswerEntries = 100_000
@@ -129,11 +130,19 @@ func pastEntries(n int) errs.Option {
 	return errs.WithBound(errs.BoundUpstreamListEntries, int64(maxAnswerEntries), int64(n))
 }
 
-// answerTooLarge is the 502 of an upstream's JSON answer of size bytes, above the bound.
-func answerTooLarge(size int64) error {
+// maxBytes bounds the document's JSON answer.
+func (d document) maxBytes() int64 {
+	if d.kind == docBinaries {
+		return maxSearchBytes
+	}
+	return maxAnswerBytes
+}
+
+// answerTooLarge is the 502 of an upstream's JSON answer of size bytes, above bound.
+func answerTooLarge(size, bound int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-		"The upstream's answer is larger than "+strconv.Itoa(maxAnswerBytes>>20)+" MiB, the most a Conan remote reads.",
-		errs.WithBound(errs.BoundUpstreamDocumentBytes, maxAnswerBytes, size))
+		"The upstream's answer is larger than "+sizeText(bound)+", the most a Conan remote reads of it.",
+		errs.WithBound(errs.BoundUpstreamDocumentBytes, bound, size))
 }
 
 // readAnswer reads an upstream's JSON answer within the bounds. A revision, a package ID or a file name of another form than Conan's is
@@ -161,11 +170,11 @@ func readAnswer(d document, body []byte) (docAnswer, error) {
 }
 
 func unmarshalAnswer(d document, body []byte, v any) error {
-	if len(body) > maxAnswerBytes {
-		return answerTooLarge(int64(len(body)))
+	if n := int64(len(body)); n > d.maxBytes() {
+		return answerTooLarge(n, d.maxBytes())
 	}
 	lim := untrusted.DefaultLimits()
-	lim.DocumentBytes = maxAnswerBytes
+	lim.DocumentBytes = d.maxBytes()
 	if err := untrusted.UnmarshalJSON(body, lim, v); err != nil {
 		return badAnswer(d, "its JSON does not read", errs.WithCause(err))
 	}
@@ -358,9 +367,9 @@ func joinBinaries(up, held []rows.Binary) []rows.Binary {
 	return out
 }
 
-// render is the body of a document as every class answers it.
-func (a docAnswer) render(kind docKind) ([]byte, error) {
-	switch kind {
+// render is the body of the document d as every class answers it.
+func (a docAnswer) render(d document) ([]byte, error) {
+	switch d.kind {
 	case docLatest:
 		return renderLatest(a.revisions[0])
 	case docRevisions:
@@ -368,7 +377,7 @@ func (a docAnswer) render(kind docKind) ([]byte, error) {
 	case docFiles:
 		return renderFiles(a.files)
 	case docBinaries:
-		return renderBinaries(a.binaries)
+		return renderSearch(d.l, a.binaries)
 	}
 	return nil, errs.E(errs.Internal, errs.CodeInternal, "conan: the document has no JSON answer")
 }
@@ -404,7 +413,7 @@ func (r *reading) handleDocument(ctx context.Context, w http.ResponseWriter, seg
 	if !has {
 		return r.absent()
 	}
-	body, err := a.render(d.kind)
+	body, err := a.render(d)
 	if err != nil {
 		return err
 	}
@@ -484,7 +493,7 @@ func (r *reading) withHeldBinaries(ctx context.Context, a *docAnswer, found bool
 		}
 		key.RRev = held[0].Revision
 	}
-	held, err := r.st.Binaries(ctx, key, maxBinaryBytes)
+	held, err := r.st.Binaries(ctx, key, maxSearchBytes)
 	if err != nil {
 		return false, err
 	}

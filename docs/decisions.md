@@ -20645,10 +20645,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-83 questions on [spec/formats/conan.md](spec/formats/conan.md).
+84 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 83 questions</summary>
+<summary>Q-CONAN: 84 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20697,7 +20697,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-43](spec/formats/conan.md#q-conan-43--an-errors-body-starts-with-its-code) | An error's body starts with its code | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) `<code>: <sentence>`, as NuGet, RPM and RubyGems answer | — |
 | [Q-CONAN-44](spec/formats/conan.md#q-conan-44--one-table-of-revisions-and-a-binary-is-no-row) | One table of revisions, and a binary is no row | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) `conan_revisions` for both kinds, `conan_files` by item | — |
 | [Q-CONAN-45](spec/formats/conan.md#q-conan-45--a-revisions-time-is-the-databases-read-under-the-packages-lock) | A revision's time is the database's, read under the package's lock | Decided by the development agent on 2026-12-20 in building package CONAN-3 | (a) The database's clock, read once the package's row is locked | — |
-| [Q-CONAN-46](spec/formats/conan.md#q-conan-46--a-binary-search-answers-at-most-32-mib) | A binary search answers at most 32 MiB | Decided by the development agent on 2026-12-20 in building package CONAN-4 | (a) At most 32 MiB of `conaninfo.txt`, beyond it `400 conan_search_too_large` | — |
+| [Q-CONAN-46](spec/formats/conan.md#q-conan-46--a-binary-search-answers-at-most-16-mib) | A binary search answers at most 16 MiB | Decided by the development agent on 2026-12-20 in building package CONAN-4 | (a) At most 16 MiB of the answer's body, beyond it `400 conan_search_too_large` | — |
 | [Q-CONAN-47](spec/formats/conan.md#q-conan-47--the-recipe-search-is-sorted-by-name-and-conans-order-of-versions) | The recipe search is sorted by name and Conan's order of versions | Decided by the development agent on 2026-12-20 in building package CONAN-4 | (a) By name, then in Conan's version order | — |
 | [Q-CONAN-48](spec/formats/conan.md#q-conan-48--a-remote-fetches-a-revisions-manifest-first-and-only-of-a-revision-its-upstream-lists) | A remote fetches a revision's manifest first, and only of a revision its upstream lists | Decided by the development agent on 2026-12-20 in building package CONAN-6 | (a) `latest`, else `revisions`, must name the revision; then the manifest; then the file | — |
 | [Q-CONAN-49](spec/formats/conan.md#q-conan-49--a-remotes-archive-past-the-bounds-of-the-check-is-stored-with-a-mark) | A remote's archive past the bounds of the check is stored with a mark | Decided by the development agent on 2026-12-20 in building package CONAN-6 | (b) Past the bounds: stored with `conan.unchecked`; unreadable or different: refused | — |
@@ -20735,6 +20735,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-10500](spec/formats/conan.md#q-conan-10500--a-copy-out-of-a-remote-asks-the-upstream-which-files-a-revision-has) | A copy out of a remote asks the upstream which files a revision has | Decided by the development agent on 2026-12-27 in building package GAP-58 | (a) Read the revision's `files` through the remote, then fetch what it lists; without a list, what the manifest says is missing under Conan's default name | — |
 | [Q-CONAN-10510](spec/formats/conan.md#q-conan-10510--a-rule-that-keeps-the-newest-revisions-has-the-recipe-revision-as-its-unit) | A rule that keeps the newest revisions has the recipe revision as its unit | Decided by the development agent on 2026-12-27 in building package GAP-58 | (a) A condition of the cleanup rules that makes the revision the rule's unit | — |
 | [Q-CONAN-20230](spec/formats/conan.md#q-conan-20230--a-conan-client-is-told-to-wait-at-most-30-seconds) | A Conan client is told to wait at most 30 seconds | Decided by the development agent on 2026-12-31 | (a) At most 30 s, declared by the format as NuGet and Ansible Galaxy do | [ADR-299](#adr-299--the-longest-wait-a-formats-client-is-told-is-a-fact-of-the-format) |
+| [Q-CONAN-34970](spec/formats/conan.md#q-conan-34970--the-catalogue-reads-a-recipe-search-up-to-100000-references) | The catalogue reads a recipe search up to 100,000 references | Decided by the development agent on 2027-01-01 | (a) Up to 100,000 references, the bound of every list of a Conan remote, each charged before it is read; a search past it ranks those and says that there are more; the versions of one name past it are refused | — |
 
 </details>
 

@@ -1,11 +1,14 @@
 package conan
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The shadowing check of a remote (repositories-and-proxy.md R-REPO-048 step 5; formats/conan.md R-CONAN-020, Q-CONAN-62): the document
@@ -36,7 +39,8 @@ func (remoteAdapter) ShadowProbe(_ formats.RemoteContext, doc formats.Path) (for
 }
 
 // ReadShadowProbe implements [formats.ShadowProber]: the name is served when the search answers a reference of it and not served when
-// it answers none, 404 or 410. Every doubt is undetermined: another status, a body past the bound and an answer that is no search's.
+// it answers none, 404 or 410. Every doubt is undetermined: another status, a body past the bound, an answer that is no search's, and one
+// that lists more references than are read with none of the name among those.
 func (remoteAdapter) ReadShadowProbe(_ formats.RemoteContext, probe formats.Path, status int, body []byte, cut bool) formats.ShadowVerdict {
 	name, ok := packageSearch(probe)
 	switch {
@@ -47,7 +51,7 @@ func (remoteAdapter) ReadShadowProbe(_ formats.RemoteContext, probe formats.Path
 	case status != http.StatusOK || cut:
 		return formats.ShadowUndetermined
 	}
-	found, err := readResults(body)
+	found, listed, err := readResults(body, workmem.NewMeter(context.Background(), untrusted.ListingStep))
 	if err != nil {
 		return formats.ShadowUndetermined
 	}
@@ -55,6 +59,9 @@ func (remoteAdapter) ReadShadowProbe(_ formats.RemoteContext, probe formats.Path
 		if r.Name == name {
 			return formats.ShadowServed
 		}
+	}
+	if listed > maxAnswerEntries {
+		return formats.ShadowUndetermined
 	}
 	return formats.ShadowNotServed
 }

@@ -54,7 +54,7 @@ flowchart LR
 |---|---|
 | What is "latest"? | The newest `revised_at`; of two with one time the revision whose text is later. `latest` and `revisions` share the statement |
 | Who filters a list? | `readable` alone: the endpoint's exposure and delivery view, then the caller's grant on the reference's `…/latest` path. A new list calls it |
-| What bounds an answer? | 10,000 references (Q-CONAN-18) and 32 MiB of `conaninfo.txt` (Q-CONAN-46), beyond it `400 conan_search_too_large` |
+| What bounds an answer? | 10,000 references (Q-CONAN-18); of a binary search a body of 16 MiB, which is also what a remote reads of one (`maxSearchBytes`, Q-CONAN-46). Beyond it `400 conan_search_too_large` |
 | What may a client keep? | A file of a revision for ever (`immutable`), a `metadata/` file and every JSON answer only by asking again |
 
 `ConanReferences` walks the index from one reference to the next, so a search costs the references it passes, not their binaries. The walk
@@ -67,7 +67,7 @@ references of 21 revisions each: `q=<name>/*`, which every version range asks, r
 ```mermaid
 flowchart TB
   j["latest, revisions, files, search<br/>of a reference"] --> hd["documents.go handleDocument"] --> md["the engine's Metadata<br/>300 s, absences too"]
-  md --> pf["PrepareFill, readAnswer<br/>4 MiB, 100,000 entries, else 502"] --> wh["withHeld<br/>what the remote holds"] --> rn["answers.go render…"]
+  md --> pf["PrepareFill, readAnswer<br/>4 MiB, a binary search 16 MiB,<br/>100,000 entries, else 502"] --> wh["withHeld<br/>what the remote holds"] --> rn["answers.go render…"]
   f["GET …/files/&lt;file&gt;"] --> ba["fill.go BeforeArtifact<br/>latest, else revisions, names the revision;<br/>the manifest stored first"]
   ba --> fe["one fetch<br/>X-Checksum-Sha256 as it passes"] --> ins["InspectFill<br/>the file against the manifest"] --> cf["commitFill<br/>conan_revisions, conan_files,<br/>the version"]
   q["v2/conans/search?q="] --> su["query.go searchUpstream<br/>a query kept 60 s, the held ones added"]
@@ -242,7 +242,7 @@ file the repository already holds runs no hook, so `arrived` of [upload.go](../.
 | [remote.go](../../internal/formats/conan/remote.go) | The remote adapter: the paths below the upstream, the types and the SHA-256 an answer states, the versions an answer names or takes with it (R-CONAN-017, R-CONAN-018) |
 | [documents.go](../../internal/formats/conan/documents.go) | An upstream's JSON answers: read within bounds, joined with what is held, rendered; `metadata/` files |
 | [fill.go](../../internal/formats/conan/fill.go) | A fetched file: its manifest first, the check, its rows and its version. `InspectFill` reads the stored manifest, the names of its revision and what `latest` and `revisions` say of it; `commitFill` compares their digests and holds the two answers before the package's row ([Q-ARCH-150040](../spec/architecture.md#q-arch-150040--what-a-hook-needs-of-a-stored-document-is-read-before-its-transaction-and-the-documents-digest-compared-in-it)) |
-| [query.go](../../internal/formats/conan/query.go) | The recipe search passed through, and its answer without the upstream (R-CONAN-019); `keptAway`: a pattern that spells a protected name is not sent (Q-CUR-1350) |
+| [query.go](../../internal/formats/conan/query.go) | The recipe search passed through, and its answer without the upstream (R-CONAN-019); `readResults`: the one reader of a recipe search's answer, which charges each reference and stops at the bound (Q-CONAN-34970); `keptAway`: a pattern that spells a protected name is not sent (Q-CUR-1350) |
 | [catalogue.go](../../internal/formats/conan/catalogue.go), [catalogue_read.go](../../internal/formats/conan/catalogue_read.go), [presets.go](../../internal/formats/conan/presets.go) | The search, the lookup by exact name and the probe of a version; the lookup's reading of a copied text (Q-CONAN-59, Q-CONAN-60); the preset ConanCenter (R-CONAN-020) |
 | [probe_hint.go](../../internal/formats/conan/probe_hint.go) | The connection test's hint and fact from the ping's header (Q-CONAN-24) |
 | [mirror.go](../../internal/formats/conan/mirror.go), [shadow.go](../../internal/formats/conan/shadow.go) | The mirror's names and plan, the recipe files of a revision (Q-CONAN-61); the shadowing check's reading of the search (Q-CONAN-62) |

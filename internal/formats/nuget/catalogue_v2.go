@@ -49,7 +49,8 @@ func v2CatalogueCaps() discover.CatalogueCaps {
 
 // v2Search answers one page of the upstream's Search() from the cursor's offset: one hit per package, its newest version pre-releases
 // included. The total is the upstream's m:count only where it counts past the page (Chocolatey's counts the page alone [V-live]); a page
-// shorter than asked ends the search.
+// shorter than asked ends the search. Of an answer with more entries than were asked for it takes those, as the search of a v3 upstream
+// does (Search), and what it reads is charged and given back with the answer (Q-NUGET-66300).
 func v2Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
 	limit := q.Limit
 	if limit <= 0 || limit > discover.MaxSearchHits {
@@ -74,21 +75,29 @@ func v2Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) 
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
-	body, err := fetchResponse(resp, "search")
+	body, err := answered(resp, "search")
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
-	feed, err := odata.ReadFeed(body, maxSearchAnswerBytes, odata.MaxTop)
+	budget := remote.NewBudget(ctx, maxSearchAnswerBytes)
+	defer budget.Release()
+	feed, err := budget.V2Search(body, odata.MaxTop)
 	if err != nil {
-		return discover.SearchPage{}, invalidDocument("The upstream's NuGet v2 search answer is no feed: " + err.Error())
+		return discover.SearchPage{}, err
 	}
+	rows := feed.Entries
+	if len(rows) > limit && feed.HasCount && int64(skip+len(rows)) > feed.Count {
+		// More than was asked for and than can follow skip: a feed of static files, which answers every package to every page.
+		rows = rows[min(skip, len(rows)):]
+	}
+	rows = rows[:min(limit, len(rows))]
 	page := discover.SearchPage{Total: -1}
-	for _, e := range feed.Entries {
+	for _, e := range rows {
 		if h, ok := v2Hit(e); ok {
 			page.Hits = append(page.Hits, h)
 		}
 	}
-	got := len(feed.Entries)
+	got := len(rows)
 	next := skip + got
 	switch {
 	case got < limit:

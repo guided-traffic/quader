@@ -123,6 +123,27 @@ func TestR_CONAN_020_TheShadowingCheckReadsTheSearchOfTheName(t *testing.T) {
 	}
 }
 
+// TestR_CONAN_020_AShadowingCheckPastTheBoundIsServedOrUndetermined: of an answer that lists more references than Quader reads, a reference
+// of the name among those read says that the name is served, and none among them leaves the check undetermined (Q-CONAN-34970). The bound
+// is lowered to two references. Unit, answers of a few dozen bytes.
+func TestR_CONAN_020_AShadowingCheckPastTheBoundIsServedOrUndetermined(t *testing.T) {
+	lowered(t, &maxAnswerEntries, 2)
+	doc, _ := (&Format{}).PackageDocumentPath("zlib")
+	for _, c := range []struct {
+		name string
+		body []byte
+		want formats.ShadowVerdict
+	}{
+		{"the name's reference past the bound", conantest.ResultsJSON("zlib-ng/2.2.4", "zlib-ng/2.2.5", "zlib/1.3.1"), formats.ShadowUndetermined},
+		{"the name's reference among those read", conantest.ResultsJSON("zlib/1.3.1", "zstd/1.5.6", "zstd/1.5.7"), formats.ShadowServed},
+		{"another name's references, at the bound", conantest.ResultsJSON("zlib-ng/2.2.4", "zlib-ng/2.2.5"), formats.ShadowNotServed},
+	} {
+		if got := (remoteAdapter{}).ReadShadowProbe(formats.RemoteContext{}, doc, http.StatusOK, c.body, false); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 // planAsks records the documents a plan reads; the upstream has none.
 type planAsks struct {
 	*cannedUpstream

@@ -14,8 +14,10 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conan/manifest"
 	"github.com/guided-traffic/quader/internal/formats/conan/recipe"
 	"github.com/guided-traffic/quader/internal/formats/conan/refs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The upstream catalogue of a remote (R-CONAN-020, Q-CONAN-25, remote-curation.md R-CUR-007): a Conan remote names no package but in its
@@ -59,7 +61,7 @@ type searchCursor struct {
 // Search implements [discover.Catalogue]: the names whose references the remote's recipe search answers for *<text>*, the name the text
 // spells first, then by name, each with its newest version; the first searchWindow of them, limit a call. The text is a part of a name, in
 // any case: one with a character no name has finds nothing and asks nobody, as a pattern character would ask another question. The answer
-// is whole, so the total is known.
+// is whole, so the total is known; of one past the bound the references within it are ranked, and the page says that there are more.
 func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
 	text := strings.ToLower(strings.TrimSpace(q.Text))
 	limit := q.Limit
@@ -75,7 +77,9 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 	if !searchable(text) {
 		return discover.SearchPage{Done: true}, nil
 	}
-	found, ok, err := searchReferences(ctx, u, "*"+text+"*")
+	m := workmem.NewMeter(ctx, untrusted.ListingStep)
+	defer m.Release()
+	found, listed, ok, err := searchReferences(ctx, u, "*"+text+"*", m)
 	if err != nil {
 		return discover.SearchPage{}, err
 	}
@@ -90,7 +94,7 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 		page.Hits = append(page.Hits, window[i])
 	}
 	if i == len(window) {
-		page.Done, page.Truncated = true, len(hits) > len(window)
+		page.Done, page.Truncated = true, len(hits) > len(window) || listed > maxAnswerEntries
 		return page, nil
 	}
 	page.Cursor, _ = json.Marshal(searchCursor{Offset: i}) //nolint:errchkjson // a struct of an int always encodes
@@ -135,31 +139,60 @@ func byName(found []refs.Ref, first string) []discover.Hit {
 	return hits
 }
 
-// searchReferences asks the remote's recipe search for a pattern and reads the references it answers; ok is false for a remote whose
-// search answers no search (404, 405, 501). Every other status but 200 fails.
-func searchReferences(ctx context.Context, u discover.Upstream, pattern string) (found []refs.Ref, ok bool, err error) {
+// searchReferences asks the remote's recipe search for a pattern and reads the references it answers up to the bound, charged to m, and
+// how many it lists; ok is false for a remote whose search answers no search (404, 405, 501). Every other status but 200 fails.
+func searchReferences(ctx context.Context, u discover.Upstream, pattern string, m *workmem.Meter) (found []refs.Ref, listed int, ok bool, err error) {
 	target, err := upstreamurl.Path(u.Base(), pathSearch)
 	if err != nil {
-		return nil, false, err
+		return nil, 0, false, err
 	}
 	target.RawQuery = url.Values{queryPattern: {pattern}}.Encode()
 	resp, err := u.Get(ctx, target, mediaJSON, maxAnswerBytes)
 	if err != nil {
-		return nil, false, err
+		return nil, 0, false, err
 	}
 	switch resp.Status {
 	case http.StatusOK:
 	case http.StatusNotFound, http.StatusGone, http.StatusMethodNotAllowed, http.StatusNotImplemented:
-		return nil, false, nil
+		return nil, 0, false, nil
 	default:
-		return nil, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The Conan remote's search answered "+strconv.Itoa(resp.Status)+".")
+		return nil, 0, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The Conan remote's search answered "+strconv.Itoa(resp.Status)+".")
 	}
-	if found, err = readResults(resp.Body); err != nil {
-		return nil, false, &discover.UnavailableError{
+	found, listed, err = readResults(resp.Body, m)
+	if m.Err() != nil {
+		return nil, 0, false, m.Err()
+	}
+	if err != nil {
+		return nil, 0, false, &discover.UnavailableError{
 			Reason: "The Conan remote's answer at v2/conans/search is no answer of a recipe search.", Hint: discover.SearchHintNoSearch, Shape: true,
 		}
 	}
-	return found, true, nil
+	return found, listed, true, nil
+}
+
+// nameVersions are the versions the remote's recipe search names for a package name, each once, newest first by Conan's order; none where
+// the remote has no package of the name or answers no search. A list past the bound is refused: a part of a package's versions is no list
+// of them.
+func nameVersions(ctx context.Context, u discover.Upstream, name string) ([]string, error) {
+	m := workmem.NewMeter(ctx, untrusted.ListingStep)
+	defer m.Release()
+	found, listed, _, err := searchReferences(ctx, u, name+"/*", m)
+	if err != nil {
+		return nil, err
+	}
+	if listed > maxAnswerEntries {
+		return nil, tooManyReferences(listed)
+	}
+	var versions []string
+	seen := map[string]bool{}
+	for _, r := range found {
+		if v := r.VersionText(); r.Name == name && !seen[v] {
+			seen[v] = true
+			versions = append(versions, v)
+		}
+	}
+	slices.SortFunc(versions, func(a, b string) int { return refs.CompareVersionTexts(b, a) })
+	return versions, nil
 }
 
 // Children implements [discover.Catalogue]: a package name has no levels.
@@ -174,21 +207,10 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	if !validName(name) {
 		return discover.PackageInfo{}, lookupShape()
 	}
-	found, _, err := searchReferences(ctx, u, name+"/*")
-	if err != nil {
+	versions, err := nameVersions(ctx, u, name)
+	if err != nil || len(versions) == 0 {
 		return discover.PackageInfo{}, err
 	}
-	var versions []string
-	for _, r := range found {
-		if r.Name == name {
-			versions = append(versions, r.VersionText())
-		}
-	}
-	if len(versions) == 0 {
-		return discover.PackageInfo{}, nil
-	}
-	slices.SortFunc(versions, func(a, b string) int { return refs.CompareVersionTexts(b, a) })
-	versions = slices.Compact(versions)
 	facts := make([]discover.VersionFacts, len(versions))
 	for i, v := range versions {
 		facts[i].Version = v

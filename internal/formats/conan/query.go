@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -11,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conan/refs"
 	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // searchTTL is how long a remote keeps an answer of its upstream's recipe search (Q-CONAN-22).
@@ -84,9 +86,14 @@ func askUpstream(ctx context.Context, rq *formats.Request, p refs.Pattern) ([]re
 	if err != nil {
 		return nil, err
 	}
-	list, err := readResults(res.Body)
+	m := workmem.NewMeter(ctx, untrusted.ListingStep)
+	defer m.Release()
+	list, listed, err := readResults(res.Body, m)
 	if err != nil {
 		return nil, err
+	}
+	if listed > maxAnswerEntries {
+		return nil, tooManyReferences(listed)
 	}
 	out := list[:0]
 	for _, r := range list {
@@ -97,6 +104,9 @@ func askUpstream(ctx context.Context, rq *formats.Request, p refs.Pattern) ([]re
 	return out, nil
 }
 
+// refBytes is what a reference that was read takes beside its text: the headers of its four parts.
+const refBytes = 64
+
 // oneName is the name a pattern asks for where it names one, "" for a pattern over several.
 func oneName(p refs.Pattern) string {
 	if from, to := p.Names(); to == from+"\x01" && validName(from) {
@@ -105,28 +115,33 @@ func oneName(p refs.Pattern) string {
 	return ""
 }
 
-// readResults reads an upstream's recipe search: its references, those of another form than Conan 2's left out.
-func readResults(body []byte) ([]refs.Ref, error) {
-	if len(body) > maxAnswerBytes {
-		return nil, answerTooLarge(int64(len(body)))
+// tooManyReferences is the 502 of a search that names n recipes, above the bound, where a part of them is no answer.
+func tooManyReferences(n int) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
+		"The upstream's answer to the search names more than "+strconv.Itoa(maxAnswerEntries)+" recipes, the most Quader reads.", pastEntries(n))
+}
+
+// readResults reads an upstream's recipe search, whose answer takes no number of hits: its first maxAnswerEntries references, those of
+// another form than Conan 2's left out, and how many it lists. Each is charged to m before it is read (Q-CONAN-34970).
+func readResults(body []byte, m *workmem.Meter) (found []refs.Ref, listed int, err error) {
+	if n := int64(len(body)); n > maxAnswerBytes {
+		return nil, 0, answerTooLarge(n, maxAnswerBytes)
 	}
-	var in struct {
-		Results []string `json:"results"`
+	results, listed, err := untrusted.ReadListing[string](body, untrusted.Listing{List: "results", First: maxAnswerEntries}, m)
+	if err != nil && !untrusted.IsRefused(err) && !untrusted.IsTooLarge(err) {
+		return nil, 0, err
 	}
-	lim := untrusted.DefaultLimits()
-	lim.DocumentBytes = maxAnswerBytes
-	if err := untrusted.UnmarshalJSON(body, lim, &in); err != nil || in.Results == nil {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer to the search is not one of a Conan remote.", errs.WithCause(err))
+	if err != nil || listed < 0 {
+		return nil, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer to the search is not one of a Conan remote.", errs.WithCause(err))
 	}
-	if n := len(in.Results); n > maxAnswerEntries {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
-			"The upstream's answer to the search names more than 100,000 recipes, the most Quader reads.", pastEntries(n))
+	if err := m.Add(int64(len(results)) * refBytes); err != nil {
+		return nil, 0, err
 	}
-	out := make([]refs.Ref, 0, len(in.Results))
-	for _, s := range in.Results {
+	found = make([]refs.Ref, 0, len(results))
+	for _, s := range results {
 		if r, err := refs.ParseResult(s); err == nil {
-			out = append(out, r)
+			found = append(found, r)
 		}
 	}
-	return out, nil
+	return found, listed, nil
 }

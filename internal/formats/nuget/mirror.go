@@ -128,15 +128,6 @@ func answered(resp *discover.Response, what string) ([]byte, error) {
 	return resp.Body, nil
 }
 
-// fetchResponse is the text of an answer of Get.
-func fetchResponse(resp *discover.Response, what string) ([]byte, error) {
-	body, err := answered(resp, what)
-	if err != nil {
-		return nil, err
-	}
-	return remote.Decode(body, maxDiscoveryBytes)
-}
-
 // invalidDocument is the error of a discovery document that is not what the resource promises.
 func invalidDocument(detail string) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeNuGetInvalidUpstreamDocument, detail)

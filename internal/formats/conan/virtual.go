@@ -194,9 +194,9 @@ func heldAnswer(ctx context.Context, st Store, d document, repoID int64) (docAns
 		}
 		return a, true, err
 	case docBinaries:
-		bs, err := st.Binaries(ctx, k, maxBinaryBytes)
-		if err == nil && size(bs) > maxBinaryBytes {
-			err = binariesTooLarge(d.l.rrev)
+		bs, err := st.Binaries(ctx, k, maxSearchBytes)
+		if err == nil {
+			err = checkTexts(d.l, bs)
 		}
 		return docAnswer{binaries: bs}, true, err
 	}

@@ -20,6 +20,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conan/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // remoteHost is a remote over the fake upstream up, which answers a miss as the engine answers a 404.
@@ -117,7 +119,7 @@ func TestR_CONAN_017_ConanCentersAnswersAreRenderedAnew(t *testing.T) {
 			t.Errorf("%s: %v", c.name, err)
 			continue
 		}
-		if got, err := a.render(d.kind); err != nil || string(got) != c.want {
+		if got, err := a.render(d); err != nil || string(got) != c.want {
 			t.Errorf("%s: %v\n%s\nwant\n%s", c.name, err, got, c.want)
 		}
 	}
@@ -149,7 +151,7 @@ func TestR_CONAN_017_AnAnswerThatIsNoneOfItsPathsIsNotStored(t *testing.T) {
 			t.Errorf("%s: %v is not read as Quader's refusal (R-CUR-034)", c.name, err)
 		}
 	}
-	if got := upstreamCode(fill(ref+"/revisions", strings.Repeat(" ", maxAnswerBytes+1))); got != errs.CodeUpstreamItemTooLarge {
+	if got := upstreamCode(fill(ref+"/revisions", strings.Repeat(" ", int(maxAnswerBytes)+1))); got != errs.CodeUpstreamItemTooLarge {
 		t.Errorf("an answer past the bound: %q", got)
 	}
 }
@@ -411,7 +413,10 @@ func TestR_CONAN_017_AnAnswerThatListsTooMuchNamesTheBound(t *testing.T) {
 		}
 	}
 	search := func(body []byte) error {
-		_, err := readResults(body)
+		_, listed, err := readResults(body, workmem.NewMeter(t.Context(), untrusted.ListingStep))
+		if err == nil && listed > maxAnswerEntries {
+			err = tooManyReferences(listed)
+		}
 		return err
 	}
 	for _, c := range []struct {

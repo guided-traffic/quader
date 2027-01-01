@@ -63,3 +63,29 @@ func TestR_NUGET_035_ASearchTakesTheHitsItAskedFor(t *testing.T) {
 		t.Errorf("an answer without hits: %+v, %v", p, err)
 	}
 }
+
+// TestR_NUGET_035_ASearchOfAV2UpstreamTakesTheHitsItAskedFor (Q-NUGET-66300): the feed a v2 upstream answers a search with is charged while
+// it is read and given back with the answer; of a feed with more entries than were asked for the search takes those, and of a feed of static
+// files, which answers every package to every page, a page is its part. Unit, five entries of some 300 bytes, milliseconds.
+func TestR_NUGET_035_ASearchOfAV2UpstreamTakesTheHitsItAskedFor(t *testing.T) {
+	address := v2Upstream + "Search()?$filter=IsAbsoluteLatestVersion&searchTerm=%27acme%27&targetFramework=%27%27&includePrerelease=true" +
+		"&semVerLevel=2.0.0&$inlinecount=allpages"
+	all := formattest.CannedAnswer{Body: v2SearchFeed(5, "acme.a", "acme.b", "acme.c", "acme.d", "acme.e")}
+	u, _, err := formattest.CatalogueUpstream(formattest.CatalogueCase{
+		Base: v2Upstream, Documents: map[string][]byte{canonDiscovery + "/" + indexFile: []byte(v2Service)},
+		Answers: map[string]formattest.CannedAnswer{address + "&$top=2": all, address + "&$skip=2&$top=2": all, address + "&$skip=4&$top=2": all},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := discover.SearchQuery{Text: "acme", Limit: 2}
+	search := func(ctx context.Context) (discover.SearchPage, error) { return remoteAdapter{}.Search(ctx, u, q) }
+	want := [][]string{{"acme.a", "acme.b"}, {"acme.c", "acme.d"}, {"acme.e"}}
+	for i, names := range want {
+		p := formattest.CheckSearchAnswer(t, search, names...)
+		if p.Total != 5 || p.Done != (i == len(want)-1) {
+			t.Errorf("page %d is %+v, want five in all and the end with the last", i, p)
+		}
+		q.Cursor = p.Cursor
+	}
+}

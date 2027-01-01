@@ -30,8 +30,9 @@ const mediaJSON = "application/json"
 // jsonCacheControl has a client and a proxy between ask again each time, which the ETag makes a 304.
 const jsonCacheControl = "private, no-cache"
 
-// maxBinaryBytes bounds the conaninfo.txt texts of one binary search together (Q-CONAN-46).
-const maxBinaryBytes = 32 << 20
+// maxSearchBytes bounds the body of a binary search, for the side that answers it and for the remote that reads it (Q-CONAN-46); a
+// variable for the tests.
+var maxSearchBytes int64 = maxDocumentBytes
 
 // timeLayout is a revision's time as every answer writes it: UTC with microseconds and Z (Q-CONAN-19).
 const timeLayout = "2006-01-02T15:04:05.000000Z"
@@ -296,30 +297,59 @@ func (f *Format) handleBinaries(ctx context.Context, rq *formats.Request, w http
 	} else if err := r.holds(ctx, r.key()); err != nil {
 		return err
 	}
-	bs, err := r.st.Binaries(ctx, r.key(), maxBinaryBytes)
+	bs, err := r.st.Binaries(ctx, r.key(), maxSearchBytes)
 	if err != nil {
 		return err
 	}
-	if size(bs) > maxBinaryBytes {
-		return binariesTooLarge(r.l.rrev)
-	}
-	body, err := renderBinaries(bs)
+	body, err := renderSearch(r.l, bs)
 	if err != nil {
 		return err
 	}
 	return writeJSON(w, rq, body)
 }
 
-func size(bs []rows.Binary) int64 {
+// renderSearch is the body of the binary search of l, refused where it passes its bound (Q-CONAN-46). The texts alone are held to it
+// first: a body is never shorter than they are.
+func renderSearch(l location, bs []rows.Binary) ([]byte, error) {
+	if err := checkTexts(l, bs); err != nil {
+		return nil, err
+	}
+	body, err := renderBinaries(bs)
+	if err == nil && int64(len(body)) > maxSearchBytes {
+		err = binariesTooLarge(l)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return body, nil
+}
+
+// checkTexts refuses binaries whose conaninfo.txt texts alone pass the bound of a binary search.
+func checkTexts(l location, bs []rows.Binary) error {
 	var n int64
 	for _, b := range bs {
 		n += int64(len(b.Conaninfo))
 	}
-	return n
+	if n > maxSearchBytes {
+		return binariesTooLarge(l)
+	}
+	return nil
 }
 
 // binariesTooLarge is the refusal of a binary search whose answer would pass its bound (Q-CONAN-46).
-func binariesTooLarge(rrev string) error {
+func binariesTooLarge(l location) error {
+	of := "the recipe revision " + l.rrev
+	if l.rrev == "" {
+		of = "the newest recipe revision of " + l.ref.String()
+	}
 	return errs.E(errs.Invalid, errs.CodeConanSearchTooLarge,
-		"The binaries of the recipe revision "+rrev+" have more than 32 MiB of conaninfo.txt; ask for one binary by its package ID.")
+		"The binaries of "+of+" make a search answer of more than "+sizeText(maxSearchBytes)+"; ask for one binary by its package ID.")
+}
+
+// sizeText writes a bound: a whole number of MiB or KiB.
+func sizeText(n int64) string {
+	if n >= 1<<20 {
+		return strconv.FormatInt(n>>20, 10) + " MiB"
+	}
+	return strconv.FormatInt(n>>10, 10) + " KiB"
 }

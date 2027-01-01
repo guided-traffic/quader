@@ -178,16 +178,15 @@ func TestR_CONAN_006_TheRecipeSearch(t *testing.T) {
 	}
 }
 
-// TestR_CONAN_006_ABinarySearchIsBounded: the binaries of a revision whose conaninfo.txt texts pass the bound together are refused
-// (Q-CONAN-46). One zero text of half the bound and a byte, for two binaries.
+// TestR_CONAN_006_ABinarySearchIsBounded: a recipe revision whose binaries make an answer past the bound is refused, with the revision and
+// what to ask for in its place (Q-CONAN-46). The bound is lowered to 1 KiB; two binaries of half of it and a byte.
 func TestR_CONAN_006_ABinarySearchIsBounded(t *testing.T) {
-	recipe := conantest.Recipe("acme-core/1.0.0", "one")
-	h, st := newHost(t, hostOptions(), uploaded(recipe, conantest.Binary(recipe, "Linux", "one"), conantest.Binary(recipe, "Windows", "one")))
-	text := make([]byte, maxBinaryBytes/2+1)
-	st.revisions[1].conaninfo, st.revisions[2].conaninfo = text, text
-	res := read(t, h, recipe.Dir()+"/search")
-	if want := "conan_search_too_large: The binaries of the recipe revision " + recipe.RRev; res.Code != http.StatusBadRequest || !strings.HasPrefix(res.Body.String(), want) {
-		t.Fatalf("%d %.200s", res.Code, res.Body)
+	lowered(t, &maxSearchBytes, 1<<10)
+	path, status, body := searchOf(t, 2, strings.Repeat("a", 513))
+	rrev := strings.Split(path, "/")[7]
+	if want := "conan_search_too_large: The binaries of the recipe revision " + rrev + " make a search answer of more than 1 KiB; " +
+		"ask for one binary by its package ID."; status != http.StatusBadRequest || body != want {
+		t.Fatalf("%d %.300s\nwant %s", status, body, want)
 	}
 }
 

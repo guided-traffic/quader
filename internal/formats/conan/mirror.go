@@ -88,19 +88,10 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 	if !validName(name) {
 		return plan, nil
 	}
-	found, _, err := searchReferences(ctx, u, name+"/*")
+	versions, err := nameVersions(ctx, u, name)
 	if err != nil {
 		return plan, err
 	}
-	var versions []string
-	seen := map[string]bool{}
-	for _, r := range found {
-		if v := r.VersionText(); r.Name == name && !seen[v] {
-			seen[v] = true
-			versions = append(versions, v)
-		}
-	}
-	slices.SortFunc(versions, func(a, b string) int { return refs.CompareVersionTexts(b, a) })
 	bounds := discover.BoundsOf(u)
 	delivers := discover.DeliveredBy(u)
 	kept := 0

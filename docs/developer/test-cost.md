@@ -15115,3 +15115,15 @@ runs (`darwin/arm64`) [V].
 | Unit, `internal/formats/ansible/galaxydoc` | `TestR_ANS_031_TheDocumentationAGeneratorKeepsIsReadByARemote` | under 0.01 s | a document of 4 KB | none measurable |
 
 With 25 formats the same: each bound is one format's own.
+
+## 1006. What the one bound of a Conan binary search adds (SRF-CONANBOTHSIDES-1, 2027-01-01)
+
+The bounds are lowered by the tests. Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conan` | `TestR_CONAN_017_ARemoteReadsTheBinarySearchALocalAnswers` | under 0.1 s | 32 binaries uploaded to the twin, answers of 7 and 11 KB | none measurable |
+| Unit, `internal/formats/conan` | `TestR_CONAN_006_TheBodyOfABinarySearchIsBounded`, `TestR_CONAN_006_ABinarySearchIsBounded` | under 0.02 s | texts under 1 KB | none measurable |
+| Unit, `internal/formats/conan` | `TestR_CONAN_020_ASearchReadsReferencesUpToItsBound` | under 0.01 s | answers of four references | none measurable |
+| Unit, `internal/formats/conan` | `TestR_CONAN_020_AShadowingCheckPastTheBoundIsServedOrUndetermined` | 0.01 s | answers of a few references | none measurable |
+| Unit, `internal/formats/nuget` | `TestR_NUGET_035_ASearchOfAV2UpstreamTakesTheHitsItAskedFor` | under 0.01 s | a feed of five entries, 2 KB | none measurable |

@@ -35,7 +35,7 @@ const (
 )
 
 // maxDocumentBytes bounds a document held in memory: a file below metadata/, a build log for one. A JSON answer has a bound of its own
-// (maxAnswerBytes).
+// (document.maxBytes).
 const maxDocumentBytes = 16 << 20
 
 // headerSHA256 is the SHA-256 an upstream states of a file it answers with, as ConanCenter does [V-live].
@@ -119,8 +119,8 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if resp.StatusCode != http.StatusOK {
 		return nil
 	}
-	if d, ok := documentOf(p); (ok && d.json() || p.Path == pathSearch) && resp.ContentLength > maxAnswerBytes {
-		return answerTooLarge(resp.ContentLength)
+	if d, ok := documentOf(p); (ok && d.json() || p.Path == pathSearch) && resp.ContentLength > d.maxBytes() {
+		return answerTooLarge(resp.ContentLength, d.maxBytes())
 	}
 	if _, ok := parseStored(p.Path); !ok || resp.Body == nil {
 		return nil
@@ -192,8 +192,8 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "conan: the path is no document of a remote")
 	case !d.json():
 		return formats.Prepared{}, nil
-	case size > maxAnswerBytes:
-		return formats.Prepared{}, answerTooLarge(size)
+	case size > d.maxBytes():
+		return formats.Prepared{}, answerTooLarge(size, d.maxBytes())
 	}
 	release, err := workmem.Charge(ctx, 3*size)
 	if err != nil {

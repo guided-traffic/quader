@@ -3080,7 +3080,8 @@ flowchart LR
   hives (paging over the delivered versions), the search and autocomplete of the protocol (forwarded results of R-NUGET-016 included,
   `totalHits` reduced by what was removed); an ID without a delivered version answers the refusal of R-CUR-004 at its version list and
   registration index, with the reason `outsideRange` where none of its versions lies in the range of its allow ([remote-curation.md](../remote-curation.md) R-CUR-026); the `.nupkg` and `.nuspec` of a refused version answer it.
-- **The answer of a search** is read hit by hit, at most the hits asked for, and charged to the memory guard (Q-NUGET-66300).
+- **The answer of a search** is read hit by hit, at most the hits asked for, and charged to the memory guard (Q-NUGET-66300); a v2
+  upstream's feed is read whole within 8 MiB, charged as well, and the hits asked for are taken of it.
 - **The search guard** of R-NUGET-016 withholds a term that a blocking rule covers, and in mode `onlyAllowed` a term that no allowing rule
   covers ([remote-curation.md](../remote-curation.md) R-CUR-002).
 - **What `dotnet` shows:** `dotnet restore` resolves a floating or ranged reference within the delivered versions; a refused package
@@ -9237,7 +9238,8 @@ the section "Mirror discovery" (Methods, Bodies, Cursor), Q-NUGET-106.
 
 **The search of the upstream catalogue** (R-NUGET-035) reads its answer the same way: it takes the hits it asked for and passes what the
 answer lists beside them, so an answer longer than asked for is cut and not refused. Of a feed that answers all it has to every page it
-takes the page's part. Its charge is given back with the answer, and without room the call answers `503 server_busy`. The searches of the
+takes the page's part. The feed of a v2 upstream is read whole, within 8 MiB inflated and 6,000 entries, and cut in the same way
+(`v2Search` of [catalogue_v2.go](../../../internal/formats/nuget/catalogue_v2.go)). Its charge is given back with the answer, and without room the call answers `503 server_busy`. The searches of the
 other formats that ask their upstream with a JSON request read it by the same function (Ansible, Cargo, Composer, npm, OCI, pub, RubyGems,
 VS Code extensions) or by their own walk (Hugging Face); one whose upstream takes no number of hits reads as many as its window. **Applied
 in the spec:** R-NUGET-035,

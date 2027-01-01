@@ -57,7 +57,7 @@ func (r *reading) handleVirtual(ctx context.Context, w http.ResponseWriter, seg 
 	if (d.kind == docLatest || d.kind == docRevisions) && len(a.revisions) == 0 {
 		return r.absent()
 	}
-	body, err := a.render(d.kind)
+	body, err := a.render(d)
 	if err != nil {
 		return err
 	}
@@ -81,10 +81,7 @@ func (r *reading) handleVirtualBinaries(ctx context.Context, w http.ResponseWrit
 	if err != nil {
 		return err
 	}
-	if size(a.binaries) > maxBinaryBytes {
-		return binariesTooLarge(r.l.rrev)
-	}
-	body, err := renderBinaries(a.binaries)
+	body, err := renderSearch(r.l, a.binaries)
 	if err != nil {
 		return err
 	}

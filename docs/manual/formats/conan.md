@@ -183,7 +183,7 @@ Conan prints Quader's code and sentence for a refused file.
 | `conan_invalid_manifest`, `conan_invalid_conaninfo`, `conan_invalid_archive` | unreadable, or an archive links outside or holds a file below a link, passes 100,000 files or 2 GiB unpacked, or its links cost too much |
 | `conan_revision_complete` | the revision is complete and the file has other bytes |
 | `conan_invalid_reference` | a name, version, user or channel outside Conan's rule: lower-case letters, digits, `_`, `+`, `.` and `-` |
-| `conan_search_too_large` | the pattern matches more than 10,000 references, or the binaries more than 32 MiB: name more |
+| `conan_search_too_large` | more than 10,000 references match, or the answer about the binaries passes 16 MiB: name more |
 | `upstream_integrity_mismatch` | the upstream's file is not what its revision says; nothing was stored |
 | `conan_recipe_missing` | a binary's recipe revision is missing in the target: restore or copy it first |
 | `conan_not_cached` | a copy out of a remote lacks a file; the message says why |
