@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 )
 
@@ -93,6 +94,14 @@ func refOfRow(kind, name string) string {
 		return "ci:" + name
 	}
 	return kind + ":" + name
+}
+
+// refOfActor renders the reference of an event's actor; the kind alone for one without a name.
+func refOfActor(a audit.Actor) string {
+	if a.Name == "" {
+		return a.Kind
+	}
+	return refOfRow(a.Kind, a.Name)
 }
 
 // IsLevelPrincipal reports whether the reference is anonymous or authenticated: the two that a visibility level replaced and

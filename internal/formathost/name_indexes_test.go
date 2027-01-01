@@ -12,6 +12,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/virtual"
@@ -596,4 +598,39 @@ type unreadStore struct{ *dirUpstream }
 
 func (unreadStore) StoredIndex(context.Context, int64, []string) (string, bool, error) {
 	return "", false, errors.New("the rows do not read")
+}
+
+// TestR_AUTHZ_008_AnIndexTheCheckHasStoredNamesWhoAsked: the fetch of an index a remote stores none of and the renewal of one that is due
+// carry the caller of the check, a publish's and a configuration change's alike, whom the event of the fill names. Milliseconds, no data.
+func TestR_AUTHZ_008_AnIndexTheCheckHasStoredNamesWhoAsked(t *testing.T) {
+	by := authz.AskedBy{Principal: audit.Actor{Kind: "user", ID: "u-1", Name: "alice"}, TraceID: "trace-1"}
+	publish := func(t *testing.T, n nameServers, x virtual.Exposure) {
+		if _, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a/mine-1.0-r0.apk", AskedBy: by}, x, "mine", virtual.Asking{}); err != nil {
+			t.Error(err)
+		}
+	}
+	change := func(t *testing.T, n nameServers, x virtual.Exposure) {
+		n.Held(t.Context(), virtual.Caller{AskedBy: by}, x, []virtual.HeldName{{Name: "mine", Path: "a/mine-1.0-r0.apk"}}).Ask(t.Context(), 1, time.Now().Add(10*time.Second))
+	}
+	for act, ask := range map[string]func(*testing.T, nameServers, virtual.Exposure){"a publish": publish, "a configuration change": change} {
+		for name, u := range map[string]*dirUpstream{
+			"a first fetch": {s: &dirNameServer{}, has: map[string]virtual.ProbeOutcome{"a/v2": virtual.Served}},
+			"a renewal": {
+				s:      &dirNameServer{stored: map[string]bool{"a": true}},
+				states: map[string]virtual.IndexState{"a/v2": {Stored: true, Age: time.Hour}},
+			},
+		} {
+			t.Run("R-AUTHZ-008 "+act+", "+name, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					n := dirServers(t, u, nil)
+					n.of = func(formats.ID) formats.NameServer { return folderNames{u.s} }
+					n.indexes = func(formats.ID) formats.NameIndexer { return folderNames{u.s} }
+					ask(t, n, dirExposure(t, 1, 600))
+					if len(u.fetched)+len(u.renewed) != 1 || u.askedBy != by {
+						t.Errorf("fetched %d, renewed %v, asked by %+v; want one for %+v", len(u.fetched), u.renewed, u.askedBy, by)
+					}
+				})
+			})
+		}
+	}
 }

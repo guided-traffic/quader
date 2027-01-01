@@ -16075,3 +16075,14 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration, `repository` | assertions in two existing cases of `TestVirtualMembers` | none measurable | no more than they have | none measurable |
 
 With 25 formats the same: a detach is every format's.
+
+## 1089. What the event of an index the shadowing check has stored adds (SRF-SHADOWCHECKAUDIT-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/authz`, `internal/formathost`, `internal/virtual` | the event's details and its trace, the caller that a fetch and a renewal carry, for a publish and for a change | under 0.1 s | literals | none measurable |
+| Integration, `apkvirtual` | one query in the case of a change that is not confirmed | none measurable | no more than it has | none measurable |
+
+With 25 formats the same: one place records the fill of every format's index.

@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/packages"
@@ -472,6 +473,7 @@ func (r *resolver) shadowCheck(ctx context.Context, c virtual.Caller, repo repos
 	if !has && r.caps(formats.ID(repo.Format)).Names == nil {
 		return local, virtual.ShadowOutcome{Proceed: true}, nil
 	}
+	c.AskedBy = c.Subject.AskedBy(httpserver.RequestID(ctx)) // no ID in a job
 	// A format without a package document and with a NameServer is checked per pair of the exposure set in the scope of the
 	// virtual repository (an empty document path, R-REPO-048, Q-REPO-270).
 	out, err := r.e.ShadowCheck(ctx, c, local, name, doc.Path, origin)

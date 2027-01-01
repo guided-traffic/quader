@@ -5,6 +5,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/qname"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/ci/claims"
@@ -267,6 +268,8 @@ type Decision struct {
 	// Sources names what allowed the request on Allow: policy names, "role:admin"
 	// for content:bypass (R-AUTHZ-029).
 	Sources []string
+	// AskedBy is whose act the system recorded an allowed write for; the zero value for every write a caller makes itself.
+	AskedBy AskedBy
 	// narrowed is the loss of a renewed subject that alone refused the decision ([Subject.Narrowed]), with the principal's name:
 	// the 403 names it. Nil for every other decision.
 	narrowed *Narrowing
@@ -280,6 +283,18 @@ type Decision struct {
 	// noTarget says that the write was refused because the virtual repository it was addressed to has no deploy target
 	// ([Decision.NoDeployTarget]).
 	noTarget bool
+}
+
+// AskedBy is a principal whose act made the system do something, with the trace ID of its request, "" for a job's. The event of what the
+// system did names both (R-AUTHZ-008).
+type AskedBy struct {
+	Principal audit.Actor
+	TraceID   string
+}
+
+// AskedBy is the subject as the one whose act, in the request with the trace ID, made the system do something.
+func (s Subject) AskedBy(traceID string) AskedBy {
+	return AskedBy{Principal: actorOf(s), TraceID: traceID}
 }
 
 // NoDeployTarget reports that the decision refused a write because the virtual repository it was addressed to has no deploy target

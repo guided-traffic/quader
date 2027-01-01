@@ -134,6 +134,12 @@ func (e *Engine) decisionEvent(name string, sub Subject, c Coordinate, d Decisio
 	if d.spelling != "" {
 		details["spelling"] = d.spelling
 	}
+	if by := d.AskedBy.Principal; by.Kind != "" {
+		details["askedBy"] = refOfActor(by)
+		if by.ID != "" {
+			details["askedById"] = by.ID
+		}
+	}
 	if sub.CertSerial != "" {
 		// The certificate subject's serial stands where a token stands (Q-CLAMAV-12); the audit's token column holds token IDs only.
 		details["client_cert_serial"] = sub.CertSerial
@@ -153,7 +159,7 @@ func (e *Engine) decisionEvent(name string, sub Subject, c Coordinate, d Decisio
 		Type: name, Actor: actorOf(sub), Outcome: audit.Denied, Reason: d.Reason,
 		Subject:    audit.Subject{Kind: "repository", Name: c.Repository.String()},
 		Repository: c.Repository.String(), Path: firstNonEmpty(c.Path, c.Package), Endpoint: sub.Endpoint,
-		Details: raw,
+		Source: audit.Source{TraceID: d.AskedBy.TraceID}, Details: raw,
 	}
 	if d.Outcome == Allow {
 		out.Outcome = audit.Success

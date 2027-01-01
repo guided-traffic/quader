@@ -447,6 +447,12 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		if n := e.stub.Counts().Requests(http.MethodGet, "/"+extra+"/APKINDEX.tar.gz"); n != 2 {
 			t.Errorf("%d requests for the directory's index, want one probe and one fetch for both names", n)
 		}
+		// The index stays though the change is not confirmed, and its event names who asked with the request it came from (R-AUTHZ-008).
+		if got, want := e.st.Text(`SELECT coalesce(string_agg(concat_ws(' ', actor_type, actor_name, reason, details->>'askedBy', trace_id), '; '), '')
+			FROM audit_event WHERE action = 'authz.write.allowed' AND path = $1`, extra+"/APKINDEX.tar.gz"),
+			"system mirror shadow-check user:ops "+a.Header.Get("X-Request-Id"); got != want {
+			t.Errorf("the fills of the directory's index are %q, want %q", got, want)
+		}
 		if a := set(false, refused.Confirmation); a.Status != http.StatusOK {
 			t.Fatalf("enable the remote, confirmed: %d %s", a.Status, a.Body)
 		}

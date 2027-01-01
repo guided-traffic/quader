@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -71,16 +72,16 @@ type shadowTask struct {
 // once, and the asking ends at end (Q-REPO-45760). A question beyond a count and a replica without the remote engine answer
 // ShadowUnchecked, an undetermined probe ShadowLate or ShadowFailed by its reason. One without an answer at end is ShadowLate where a
 // remote member was waited for on its account, ShadowUnsettled where the index a job reads was, ShadowUnread where nothing got to it; the end of ctx itself fails the check. A probe stores nothing; an index set that is found is
-// stored through the remote member, as at a publish. A name served where the change widens the scope of the virtual repository is looked up
+// stored through the remote member, as at a publish, and its event names by, the caller of the change. A name served where the change widens the scope of the virtual repository is looked up
 // in the scope before it (dropFormer), which is no probe and counts among no bound but the end.
-func (r *Resolver) ShadowAnswers(ctx context.Context, cands []repository.ShadowCandidate, end time.Time) (map[repository.ShadowKey]repository.ShadowAnswer, error) {
-	since := time.Now()
+func (r *Resolver) ShadowAnswers(ctx context.Context, by repository.Caller, cands []repository.ShadowCandidate, end time.Time) (map[repository.ShadowKey]repository.ShadowAnswer, error) {
+	since, c := time.Now(), Caller{AskedBy: authz.AskedBy{Principal: by.Actor, TraceID: by.Source.TraceID}}
 	asking, stop := askUntil(ctx, end)
 	defer stop()
 	qs := r.shadowQuestions(cands)
-	open, err := r.askStored(asking, qs)
+	open, err := r.askStored(asking, c, qs)
 	if err == nil {
-		err = r.probeAll(ctx, asking, allot(open), Asking{Mode: AskUntil, Since: since, End: end})
+		err = r.probeAll(ctx, asking, c, allot(open), Asking{Mode: AskUntil, Since: since, End: end})
 	}
 	if err == nil {
 		err = r.dropFormer(asking, qs)
@@ -149,7 +150,7 @@ func (t *shadowTask) settle(a repository.ShadowAnswer) {
 
 // askStored answers from what Quader holds and returns what that leaves open, in the order of the questions: a name whose document is
 // not stored, and a pair whose index the remote has not read or has to renew before a name counts as not served. A question the end of asking left unread stays open and is in no task.
-func (r *Resolver) askStored(asking context.Context, qs []*shadowQuestion) ([]*shadowTask, error) {
+func (r *Resolver) askStored(asking context.Context, c Caller, qs []*shadowQuestion) ([]*shadowTask, error) {
 	var tasks []*shadowTask
 	pairs := map[string]*shadowTask{}
 	stored := 0
@@ -191,7 +192,7 @@ func (r *Resolver) askStored(asking context.Context, qs []*shadowQuestion) ([]*s
 	var open []*shadowTask
 	for _, t := range tasks {
 		if t.qs[0].docPath == "" {
-			if err := r.readNames(asking, t); err != nil {
+			if err := r.readNames(asking, c, t); err != nil {
 				return nil, err
 			}
 			beside := r.o.Names.Directories(t.qs[0].x.Remote.Format)
@@ -202,7 +203,7 @@ func (r *Resolver) askStored(asking context.Context, qs []*shadowQuestion) ([]*s
 				return q.answer != 0
 			})
 			if beside && len(t.qs) > 0 {
-				if err := r.hold(asking, t); err != nil {
+				if err := r.hold(asking, c, t); err != nil {
 					return nil, err
 				}
 			}
@@ -216,7 +217,7 @@ func (r *Resolver) askStored(asking context.Context, qs []*shadowQuestion) ([]*s
 
 // hold makes the question of a pair whose format's indexes stand beside its packages, for the names the stored indexes left open: each with
 // the first file every local member of the virtual repository holds of it (Q-REPO-8360).
-func (r *Resolver) hold(asking context.Context, t *shadowTask) error {
+func (r *Resolver) hold(asking context.Context, c Caller, t *shadowTask) error {
 	var locals []repository.Repository
 	names := map[int64][]string{}
 	for _, q := range t.qs {
@@ -245,7 +246,7 @@ func (r *Resolver) hold(asking context.Context, t *shadowTask) error {
 			held, t.of = append(held, HeldName{Name: q.name, Path: first[repoID(l)][q.name]}), append(t.of, q)
 		}
 	}
-	t.held = r.o.Names.Held(asking, t.qs[0].x, held)
+	t.held = r.o.Names.Held(asking, c, t.qs[0].x, held)
 	return nil
 }
 
@@ -306,13 +307,13 @@ func uncheckedBy(w Why) repository.ShadowAnswer {
 
 // readNames asks the format's name server for the names of a pair without waiting. The first name alone shows whether the remote has
 // read the index and need not renew it; the first open answer ends the reads, and probeAll waits once for all names left.
-func (r *Resolver) readNames(asking context.Context, t *shadowTask) error {
+func (r *Resolver) readNames(asking context.Context, c Caller, t *shadowTask) error {
 	var unread atomic.Bool
 	read := func(q *shadowQuestion) error {
 		if unread.Load() {
 			return nil
 		}
-		if answered, _ := r.askName(asking, q, Asking{Mode: AskLook}); !answered {
+		if answered, _ := r.askName(asking, c, q, Asking{Mode: AskLook}); !answered {
 			unread.Store(true)
 		}
 		return nil
@@ -326,8 +327,8 @@ func (r *Resolver) readNames(asking context.Context, t *shadowTask) error {
 // askName asks the format's name server for one name, as the asking allows, and reports whether it answered: false leaves the question open,
 // for an index still unread or due, or the end of asking, and why says that the upstream did not give what the answer lacks. A server that
 // fails answers unchecked.
-func (r *Resolver) askName(asking context.Context, q *shadowQuestion, as Asking) (answered bool, why Why) {
-	res, err := r.o.Names.ServesName(asking, Caller{}, q.x, q.name, as)
+func (r *Resolver) askName(asking context.Context, c Caller, q *shadowQuestion, as Asking) (answered bool, why Why) {
+	res, err := r.o.Names.ServesName(asking, c, q.x, q.name, as)
 	switch {
 	case err == nil && res.Outcome == Served:
 		q.answer = repository.ShadowServed
@@ -343,7 +344,7 @@ func (r *Resolver) askName(asking context.Context, q *shadowQuestion, as Asking)
 
 // askPair answers the names of a pair whose index is unread or due. The first name waits for it, the others find it read. A pair without a
 // probe waits for nothing and goes by what is stored.
-func (r *Resolver) askPair(asking context.Context, t *shadowTask, as Asking) {
+func (r *Resolver) askPair(asking context.Context, c Caller, t *shadowTask, as Asking) {
 	if t.probes == 0 {
 		as = Asking{Mode: AskStored}
 	}
@@ -354,7 +355,7 @@ func (r *Resolver) askPair(asking context.Context, t *shadowTask, as Asking) {
 			}
 			return
 		}
-		answered, why := r.askName(asking, q, as)
+		answered, why := r.askName(asking, c, q, as)
 		switch {
 		case answered:
 		case asking.Err() == nil && why != 0:
@@ -421,18 +422,18 @@ func (r *Resolver) shadowQuestions(cands []repository.ShadowCandidate) []*shadow
 // of the upstream is unchecked; a probe that asking's end cut off is late, a wait for an index a job reads that it cut off is unsettled,
 // whatever the job met, and what it left unasked stays open. ctx is the request's own, which the question of a pair of held names takes: it ends its asking at end itself, and holds the sets
 // without an answer then.
-func (r *Resolver) probeAll(ctx, asking context.Context, open []*shadowTask, as Asking) error {
+func (r *Resolver) probeAll(ctx, asking context.Context, c Caller, open []*shadowTask, as Asking) error {
 	return inParallel(asking, r.o.Log, open, func(t *shadowTask) error {
 		if t.held != nil {
 			t.askHeld(ctx, as.End)
 			return nil
 		}
 		if t.qs[0].docPath == "" {
-			r.askPair(asking, t, as)
+			r.askPair(asking, c, t, as)
 			return nil
 		}
 		q := t.qs[0]
-		res := r.serves(asking, Caller{}, q.x, q.name, q.docPath)
+		res := r.serves(asking, c, q.x, q.name, q.docPath)
 		switch {
 		case res.err == nil && res.outcome == Served:
 			q.answer = repository.ShadowServed

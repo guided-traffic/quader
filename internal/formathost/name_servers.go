@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/panics"
@@ -111,9 +112,9 @@ func (n nameServers) ServesName(ctx context.Context, c virtual.Caller, x virtual
 	ix := n.indexer(x.Remote)
 	switch {
 	case ix == nil:
-		return n.byRows(ctx, ns, x, q, as)
+		return n.byRows(ctx, c.AskedBy, ns, x, q, as)
 	case as.Mode == virtual.AskPublish:
-		return n.besidePackages(ctx, ns, ix, x, q)
+		return n.besidePackages(ctx, c.AskedBy, ns, ix, x, q)
 	}
 	// A configuration change has the directories asked by Held; here it takes the names a stored index lists.
 	a, err := ns.ServesName(ctx, n.h, q)
@@ -158,7 +159,7 @@ func (n nameServers) indexer(r repository.Repository) formats.NameIndexer {
 // reason, is undetermined at once, since no fill is queued that a wait could see end.
 // What a reading decides is look's to say; one that decides nothing and names no set is made once more, since a reading that finds a stored
 // index lost names it only then. nameServersWait begins when the upstream is first asked: reading what is stored takes none of it.
-func (n nameServers) besidePackages(ctx context.Context, ns formats.NameServer, ix formats.NameIndexer, x virtual.Exposure, q formats.NameQuery,
+func (n nameServers) besidePackages(ctx context.Context, by authz.AskedBy, ns formats.NameServer, ix formats.NameIndexer, x virtual.Exposure, q formats.NameQuery,
 ) (virtual.ProbeResult, error) {
 	got, end := map[setKey]setAnswer{}, time.Time{}
 	for again := false; ; {
@@ -178,7 +179,7 @@ func (n nameServers) besidePackages(ctx context.Context, ns formats.NameServer, 
 		if end.IsZero() {
 			end = time.Now().Add(n.wait)
 		}
-		answers, delivered, err := n.upstream.ask(ctx, x, q.Name, r.left, end)
+		answers, delivered, err := n.upstream.ask(ctx, by, x, q.Name, r.left, end)
 		switch {
 		case err != nil || answers == nil && delivered:
 			return undecided(), err
@@ -334,6 +335,7 @@ func (n nameServers) Directories(format string) bool {
 // once, in the order of the names (Q-REPO-8360).
 type heldQuestion struct {
 	n     nameServers
+	by    authz.AskedBy
 	ns    formats.NameServer
 	ix    formats.NameIndexer
 	x     virtual.Exposure
@@ -355,8 +357,8 @@ type heldName struct {
 // Held implements [virtual.NameServers] for a format whose indexes stand beside its packages. A read that fails, or that ctx ends, leaves
 // its name without a set, and Ask reads it again. A set the replica holds in doubt is not one to ask, except a refused one that
 // has no proof yet (setDoubt).
-func (n nameServers) Held(ctx context.Context, x virtual.Exposure, names []virtual.HeldName) virtual.HeldQuestion {
-	h := &heldQuestion{n: n, ns: n.of(formats.ID(x.Remote.Format)), ix: n.indexer(x.Remote), x: x, names: make([]heldName, len(names))}
+func (n nameServers) Held(ctx context.Context, c virtual.Caller, x virtual.Exposure, names []virtual.HeldName) virtual.HeldQuestion {
+	h := &heldQuestion{n: n, by: c.AskedBy, ns: n.of(formats.ID(x.Remote.Format)), ix: n.indexer(x.Remote), x: x, names: make([]heldName, len(names))}
 	q := n.query(x)
 	for i, name := range names {
 		h.names[i].q = q
@@ -426,7 +428,7 @@ func (h *heldQuestion) Ask(ctx context.Context, most int, end time.Time) []virtu
 	// Asking until a time that has passed would hold every set without a request.
 	if sets := h.sets[:min(most, len(h.sets))]; len(sets) > 0 && time.Now().Before(end) {
 		// A failure that is no answer of the upstream, a replica that contacts none, leaves its sets open.
-		if answers, _ := h.n.upstream.settle(ctx, h.x, sets, end.Add(-time.Until(end)/heldReadShare)); answers != nil {
+		if answers, _ := h.n.upstream.settle(ctx, h.by, h.x, sets, end.Add(-time.Until(end)/heldReadShare)); answers != nil {
 			got = answers
 		}
 	}

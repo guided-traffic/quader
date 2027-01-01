@@ -26,7 +26,7 @@ type guardStub struct {
 	ends []time.Time
 }
 
-func (g *guardStub) ShadowAnswers(_ context.Context, cands []ShadowCandidate, end time.Time) (map[ShadowKey]ShadowAnswer, error) {
+func (g *guardStub) ShadowAnswers(_ context.Context, _ Caller, cands []ShadowCandidate, end time.Time) (map[ShadowKey]ShadowAnswer, error) {
 	time.Sleep(g.took)
 	g.ends = append(g.ends, end)
 	out := map[ShadowKey]ShadowAnswer{}
@@ -477,7 +477,7 @@ func TestR_REPO_048_AnAnswerCountsForTheRemoteAsItWasAsked(t *testing.T) {
 		cd := cand(version)
 		return map[ShadowKey]ShadowAnswer{cd.Key(cd.Remotes[0]): a}
 	}
-	fallback, err := (&Service{}).askGuard(t.Context(), []ShadowCandidate{cand(8)}, time.Now())
+	fallback, err := (&Service{}).askGuard(t.Context(), Caller{}, []ShadowCandidate{cand(8)}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

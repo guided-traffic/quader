@@ -102,6 +102,8 @@ type Caller struct {
 	// "" for a configuration change. The format names from it the index sets a first publish has to have read (NameIndexes), which may
 	// stand in other directories (R-REPO-048, ADR-945).
 	Publish string
+	// AskedBy is who the shadowing check is made for, whom the event of an index it has a remote store names.
+	AskedBy authz.AskedBy
 }
 
 // Strategy is how a format asks a path to be resolved (formats.Strategy).
@@ -345,6 +347,8 @@ type RemoteCall struct {
 	// upstream; a path the cache lacks answers NotFound or populate_not_permitted, which resolution
 	// counts as a miss.
 	MayFill bool
+	// AskedBy is set for an index the system has the remote store or renew for the shadowing check: whose act the check is for.
+	AskedBy authz.AskedBy
 }
 
 // RemoteDoc is a stored or fetched metadata document of a remote repository.

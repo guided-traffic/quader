@@ -131,9 +131,10 @@ const (
 
 // ShadowGuard answers the questions of the candidates outside every transaction: the stored state of the remote members first,
 // then a bounded number of probes (R-REPO-048 "Whether R serves n"). The asking ends at end: a question without an answer then is
-// ShadowLate or ShadowUnread, never an error; only the end of ctx, the request's own, fails it. The virtual engine implements it.
+// ShadowLate or ShadowUnread, never an error; only the end of ctx, the request's own, fails it. by is the caller of the change, whom the event
+// of an index the asking has a remote store names. The virtual engine implements it.
 type ShadowGuard interface {
-	ShadowAnswers(ctx context.Context, cands []ShadowCandidate, end time.Time) (map[ShadowKey]ShadowAnswer, error)
+	ShadowAnswers(ctx context.Context, by Caller, cands []ShadowCandidate, end time.Time) (map[ShadowKey]ShadowAnswer, error)
 }
 
 // BindShadowGuard binds the guard of the shadowing check of a configuration change once the virtual engine is built (it is wired
@@ -272,7 +273,7 @@ func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller
 		if err := s.asStored(ctx, ask); err != nil {
 			return err
 		}
-		answers, err := s.askGuard(ctx, ask.cands(), end)
+		answers, err := s.askGuard(ctx, c, ask.cands(), end)
 		if err != nil {
 			return err
 		}
@@ -399,9 +400,9 @@ func (s *Service) shadowAskEnd(ctx context.Context, now time.Time) time.Time {
 }
 
 // askGuard asks the bound guard until end; without one every question is unchecked.
-func (s *Service) askGuard(ctx context.Context, cands []ShadowCandidate, end time.Time) (map[ShadowKey]ShadowAnswer, error) {
+func (s *Service) askGuard(ctx context.Context, by Caller, cands []ShadowCandidate, end time.Time) (map[ShadowKey]ShadowAnswer, error) {
 	if g := s.guard.Load(); g != nil {
-		return (*g).ShadowAnswers(ctx, cands, end)
+		return (*g).ShadowAnswers(ctx, by, cands, end)
 	}
 	out := map[ShadowKey]ShadowAnswer{}
 	for _, c := range cands {

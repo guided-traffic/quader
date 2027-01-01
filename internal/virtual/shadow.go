@@ -108,8 +108,9 @@ type NameServers interface {
 	// asks a pair by Held, since ServesName without a path reads stored indexes alone.
 	Directories(format string) bool
 	// Held reads, without a request, what the names a local member holds beside the remote member of x still need of its upstream
-	// (Q-REPO-8360). x.Remote is the remote member as it is stored: its settings are what the upstream is asked with.
-	Held(ctx context.Context, x Exposure, names []HeldName) HeldQuestion
+	// (Q-REPO-8360). x.Remote is the remote member as it is stored: its settings are what the upstream is asked with. c is who the change is
+	// made by.
+	Held(ctx context.Context, c Caller, x Exposure, names []HeldName) HeldQuestion
 }
 
 // Asking says for whom a name server is asked and how long it may ask the upstream; the zero value is a first publish.

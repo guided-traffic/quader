@@ -1226,6 +1226,13 @@ the remote request path (R-REPO-025, step 9) is this setting.
   ([Q-REPO-626](repositories-and-proxy.md#q-repo-626--a-screens-refresh-asks-the-remotes-populate-check-without-the-session-cookies-refusal)):
   it brings in nothing the remote does not already store, so the refusal below has nothing to guard. The fill writes the populate
   event with `system:mirror` as actor and `reason: mirror`.
+- **The shadowing check populates as the system, and names who asked.** Before a first upload, a copy, a restore and a change of what
+  a virtual repository lists, the check fetches or renews the index of a remote member that says whether its upstream has the package
+  ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048): the configuration that puts the remote beside the local
+  repository is the populate decision, whatever `cacheFillAction` says. The fill writes the populate event with `system:mirror` as actor
+  and `reason: shadow-check`; `askedBy` and `askedById` name who made the upload or the change, and the event carries the trace ID of their
+  request, which a copy or a restore run as a job does not have. Questions for one index that run together are one request, and its
+  event names the one whose question made it (unit `TestR_AUTHZ_008_AnIndexTheCheckHasStoredNamesWhoAsked`).
 - **The image scanning's database populates as the system.** The task `vuln-sync-trivy-db` makes the database's repository hold the
   layer without a caller ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-044, [repositories-and-proxy.md](repositories-and-proxy.md)
   R-REPO-070): the decision to scan images is the populate decision, and each fill writes the populate event with

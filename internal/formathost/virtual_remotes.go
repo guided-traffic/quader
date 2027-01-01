@@ -376,9 +376,11 @@ func (p *callPopulate) Record(ctx context.Context, tx meta.Tx) error {
 	}
 	reason := authz.ReasonAllowGrant
 	if p.rc.Subject.Kind == mirrorSubject.Kind && p.rc.Subject.Name == mirrorSubject.Name {
-		reason = authz.ReasonMirror // the index fill of the shadowing check (nameServers.askUpstream)
+		reason = authz.ReasonShadowCheck // the index fill of the shadowing check (nameIndexes)
 	}
-	return p.d.RecordAllowed(ctx, tx, p.rc.Subject, c, authz.Decision{Outcome: authz.Allow, Reason: reason, Target: p.rc.Remote.Name.String()})
+	return p.d.RecordAllowed(ctx, tx, p.rc.Subject, c, authz.Decision{
+		Outcome: authz.Allow, Reason: reason, Target: p.rc.Remote.Name.String(), AskedBy: p.rc.AskedBy,
+	})
 }
 
 func (p *callPopulate) Endpoint() (string, bool) {

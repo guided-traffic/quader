@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -277,9 +278,10 @@ func undecided(open ...setAnswer) virtual.ProbeResult {
 
 // ask asks the upstream of a remote member for index sets, for a publish of name or a name a configuration change finds held (R-REPO-048).
 // A name the member's delivery rules do not deliver asks nobody (delivered false), and one that could not be decided is an answer without
-// sets. Else each set is asked once, those of questions that run at the same time together (settle). The error is the end of ctx, or
+// sets. Else each set is asked once, those of questions that run at the same time together (settle). by is whose act the check is for: the event of an index that is stored
+// names the one whose question asked for it. The error is the end of ctx, or
 // errs.ErrUpstreamElsewhere of a replica that contacts no upstream.
-func (a *nameIndexes) ask(ctx context.Context, x virtual.Exposure, name string, sets []askedSet, end time.Time,
+func (a *nameIndexes) ask(ctx context.Context, by authz.AskedBy, x virtual.Exposure, name string, sets []askedSet, end time.Time,
 ) (answers map[setKey]setAnswer, delivered bool, err error) {
 	delivered, err = a.delivers(ctx, x, name, sets[0])
 	switch {
@@ -290,7 +292,7 @@ func (a *nameIndexes) ask(ctx context.Context, x virtual.Exposure, name string, 
 	case !delivered:
 		return nil, false, nil
 	}
-	answers, err = a.settle(ctx, x, sets, end)
+	answers, err = a.settle(ctx, by, x, sets, end)
 	return answers, true, err
 }
 
@@ -306,12 +308,12 @@ func (a *nameIndexes) delivers(ctx context.Context, x virtual.Exposure, name str
 
 // settle asks the upstream for the sets until end and returns the answer of each, one that is not settled with the time until it is asked
 // again and the reason. The error is the end of ctx, or the first failure that is no answer of the upstream, whose set has none.
-func (a *nameIndexes) settle(ctx context.Context, x virtual.Exposure, sets []askedSet, end time.Time) (map[setKey]setAnswer, error) {
+func (a *nameIndexes) settle(ctx context.Context, by authz.AskedBy, x virtual.Exposure, sets []askedSet, end time.Time) (map[setKey]setAnswer, error) {
 	// A cancellation and no deadline: the remote engine counts no request its caller ended toward the circuit (R-REPO-029).
 	asking, stop := context.WithCancel(ctx)
 	defer stop()
 	defer time.AfterFunc(time.Until(end), stop).Stop()
-	answers, failed := a.askSets(ctx, asking, x, sets)
+	answers, failed := a.askSets(ctx, asking, by, x, sets)
 	first := a.refusedSets(ctx, asking, x, sets, answers)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
@@ -484,7 +486,7 @@ func (a *nameIndexes) atOnce(n int, do func(i int), failed func(i int, err error
 // askSets is the answer, or the error, for each of sets, asked nameIndexSetsAtOnce at a time until asking ends. A set that is not settled is
 // held in doubt, one the upstream refused with its refusal (refusedSets decides it) and one whose answer is out at the end as late; one
 // whose caller left (ctx) is not, since that says nothing about the upstream.
-func (a *nameIndexes) askSets(ctx, asking context.Context, x virtual.Exposure, sets []askedSet) ([]setAnswer, []error) {
+func (a *nameIndexes) askSets(ctx, asking context.Context, by authz.AskedBy, x virtual.Exposure, sets []askedSet) ([]setAnswer, []error) {
 	answers, failed := make([]setAnswer, len(sets)), make([]error, len(sets))
 	hold := func(k setKey, v setAnswer) {
 		if v.outcome == virtual.Undetermined {
@@ -500,7 +502,7 @@ func (a *nameIndexes) askSets(ctx, asking context.Context, x virtual.Exposure, s
 				if set.renew {
 					ask = a.renew
 				}
-				v, err := ask(asking, x, set)
+				v, err := ask(asking, by, x, set)
 				if errors.Is(err, context.Canceled) && ctx.Err() == nil {
 					// Before the flight ends, so that a question that joined it meets the hold.
 					a.inDoubt(k, setAnswer{outcome: virtual.Undetermined, why: virtual.WhyLate})
@@ -515,8 +517,8 @@ func (a *nameIndexes) askSets(ctx, asking context.Context, x virtual.Exposure, s
 // negative entry, and of the first that is there the engine's fetch, which verifies, bounds and stores it. A file the upstream lacks is noted
 // at once and one that is noted is not asked for; one it refuses does not end the asking (setAnswer.refusedAt), every other answer does. The
 // probe names no package, since the answer holds for every name. The fetch is the system's, as every index fill of the check is: the
-// publisher needs no cache-fill right for it and pays nothing. The error is the end of ctx or errs.ErrUpstreamElsewhere.
-func (a *nameIndexes) askSet(ctx context.Context, x virtual.Exposure, set askedSet) (setAnswer, error) {
+// publisher needs no cache-fill right for it and pays nothing; its event names them (by). The error is the end of ctx or errs.ErrUpstreamElsewhere.
+func (a *nameIndexes) askSet(ctx context.Context, by authz.AskedBy, x virtual.Exposure, set askedSet) (setAnswer, error) {
 	refused := setAnswer{outcome: virtual.Undetermined, retry: nameServersRetry, why: virtual.WhyFailed}
 	for _, p := range set.paths {
 		k := keyOfFile(x.Remote, p)
@@ -544,7 +546,7 @@ func (a *nameIndexes) askSet(ctx context.Context, x virtual.Exposure, set askedS
 			return setAnswer{outcome: virtual.Undetermined, retry: max(pr.RetryAfter, nameServersRetry), why: pr.Why}, nil //nolint:nilerr // a request that failed decides nothing
 		}
 		v := setAnswer{outcome: virtual.Served, read: p.Path, readAt: now}
-		call.Subject, call.MayFill = mirrorSubject, true
+		call.Subject, call.MayFill, call.AskedBy = mirrorSubject, true, by
 		if _, err := a.remotes.Metadata(limits.WithCharge(ctx, nil), call); err != nil {
 			v.outcome, v.retry, v.why = virtual.Undetermined, nameServersRetry, whyOf(proxy.WhyOf(err))
 			return v, ctx.Err()
@@ -561,10 +563,10 @@ func (a *nameIndexes) askSet(ctx context.Context, x virtual.Exposure, set askedS
 // verified, bounded and stored alike, by the system as every index fill of the check. Served is an index the upstream confirmed or replaced,
 // or no longer has: what the remote stores then is what it serves. The answer decides and not the index's period, which can be zero. It is
 // undetermined where the remote answers with what it had, for a refusal, a failure, an open circuit or its pace.
-func (a *nameIndexes) renew(ctx context.Context, x virtual.Exposure, set askedSet) (setAnswer, error) {
+func (a *nameIndexes) renew(ctx context.Context, by authz.AskedBy, x virtual.Exposure, set askedSet) (setAnswer, error) {
 	p := set.paths[0]
 	doc, err := a.remotes.Metadata(limits.WithCharge(ctx, nil), virtual.RemoteCall{
-		Remote: x.Remote, Addressed: x.Virtual, Path: p.Path, Subject: mirrorSubject, MayFill: true,
+		Remote: x.Remote, Addressed: x.Virtual, Path: p.Path, Subject: mirrorSubject, MayFill: true, AskedBy: by,
 	})
 	failed := setAnswer{outcome: virtual.Undetermined, retry: nameServersRetry}
 	switch {

@@ -467,6 +467,9 @@ func TestR_REPO_048_BridgeShadowCheck(t *testing.T) {
 	if b.eng.local.Name != qr("team-local") || b.eng.docPath != "lodash" || b.eng.origin != repository.OwnName {
 		t.Fatalf("the check ran for %q on %q: a deploy through a virtual repository is checked for its target", b.eng.local.Name, b.eng.docPath)
 	}
+	if by := b.eng.caller.AskedBy; by != b.rq.Subject.AskedBy("") || by.Principal.Kind == "" {
+		t.Errorf("the check is made for %+v, want the caller of the request", by)
+	}
 	if out.Proceed || out.Code != errs.CodeShadowsRemotePackage || !out.Undetermined || out.RetryAfter != time.Second {
 		t.Fatalf("outcome = %+v", out)
 	}

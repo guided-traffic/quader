@@ -61,6 +61,9 @@ const (
 	// ReasonImageDatabase is the reason of the populate event of a fill that the image scanning's task made: the system made the
 	// database's repository hold the layer of the analyser's database (vulnerability-scanning.md R-VULN-044).
 	ReasonImageDatabase = "image-database"
+	// ReasonShadowCheck is the reason of the populate event of an index that the shadowing check had a remote store or renew: the system
+	// filled the cache, for the upload or the change that Decision.AskedBy names (repositories-and-proxy.md R-REPO-048).
+	ReasonShadowCheck = "shadow-check"
 )
 
 // codeEndpointReadOnly is registered by the endpoints area (R-EP-013); authz

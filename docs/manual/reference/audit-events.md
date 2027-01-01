@@ -148,7 +148,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `authz.role.bound` | with the change | `epoch`, `previousSource`, `principal`, `principalId`, `role`, `source` |
 | `authz.role.unbound` | with the change | `epoch`, `previousSource`, `principal`, `principalId`, `role`, `source` |
 | `authz.settings.changed` | with the change | `after`, `before`, `cause`, `epoch`, `repository`, `repositoryId` |
-| `authz.write.allowed` | with the change | `actions`, `class`, `client_cert_serial`, `credential`, `endpoint`, `epoch`, `format`, `package`, `path`, `reason`, `replica`, `repository`, `required_action`, `sources`, `status`, `unit` |
+| `authz.write.allowed` | with the change | `actions`, `askedBy`, `askedById`, `class`, `client_cert_serial`, `credential`, `endpoint`, `epoch`, `format`, `package`, `path`, `reason`, `replica`, `repository`, `required_action`, `sources`, `status`, `unit` |
 | `ci.package_ownership.claimed` | with the change | `epoch`, `owner`, `owners`, `package`, `repository`, `tokenId` |
 | `ci.package_ownership.conflict` | after the request | `epoch`, `owner`, `owners`, `package`, `repository`, `tokenId` |
 | `endpoint.exposure.created` | with the change | `after`, `before`, `cause`, `changes`, `endpoint`, `epoch`, `name`, `repository`, `revision` |

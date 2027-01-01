@@ -603,7 +603,8 @@ the local repository holds an own version of the name, any version for the origi
 read) and, with nothing stored, `Remotes.Probe` with the call of the publisher without the populate check. A format whose names have no
 document is asked through `NameServers.ServesName`; `Caller.Publish` carries the path the write stores (a publish's, the first file's of a
 restored name, a copy's first target; none for a configuration change), whose directories, as the format names them, a remote that stored no
-index of them is asked for ([proxy.md](proxy.md)). The outcome follows the table of R-REPO-048;
+index of them is asked for ([proxy.md](proxy.md)). `Caller.AskedBy` goes with that fetch to the event of its fill (reason `shadow-check`, R-AUTHZ-008); `ShadowAnswers` takes it from the
+`repository.Caller` of the change. The outcome follows the table of R-REPO-048;
 over the read-only view of the role `api` a probe answers `errs.ErrUpstreamElsewhere`, and a check that no stored document settles is `Unasked`:
 no verdict and no count, and `Err` is that error, on which the files layer enqueues the job ([Q-ARCH-33160](../spec/architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job));
 `manage` is `Decider.CheckOn`, which audits nothing. `ShadowOutcome.Err(name)` is the 403 or 503; the formats see it as `formats.ShadowOutcome.Refusal`,

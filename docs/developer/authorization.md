@@ -666,7 +666,7 @@ evaluator that enforces decisions, run in trace mode (R-API-034): nothing of the
 |---|---|---|
 | `authz.denied` | async | a refusal (outcome `denied`): writes and management operations always, reads with `authz.audit.reads` `denied` or `all`, anonymous only with `audit.record_anonymous_denials`; `deny.stale` included |
 | `authz.read.allowed` | async | an allowed read with `authz.audit.reads: all` |
-| `authz.write.allowed` | transactional | the writer calls `Engine.RecordAllowed(ctx, tx, sub, coordinate, decision)` in the transaction of the change |
+| `authz.write.allowed` | transactional | the writer calls `Engine.RecordAllowed(ctx, tx, sub, coordinate, decision)` in the transaction of the change; a fill the shadowing check makes has the reason `shadow-check`, and `Decision.AskedBy` (`Subject.AskedBy`) puts who made the upload or the change into `askedBy` and `askedById`, with the trace ID of their request |
 | `authz.policy.created`, `.updated`, `.deleted`; `authz.role.bound`, `.unbound` | transactional | the writes of `Service`; updated, deleted and unbound are journaled |
 | `authz.project.created`, `.updated`, `.deleted`, `.admin_added`, `.admin_removed`, `.repository_assigned`, `.repository_unassigned` | transactional | the writes of the project service ([projects.md](projects.md)); updated, deleted, admin_removed and repository_unassigned are journaled |
 | `authz.settings.changed` | transactional, journaled | `SettingsHook`, called by the repository update when `hideExistence`, `cacheFillAction` or `packageOwnership` changed (and the levels, with the writes of work package 1b); the event and its journal entry name the changed settings, before and after |

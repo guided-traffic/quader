@@ -221,7 +221,7 @@ func TestR_REPO_048_AConfigurationChangeRenewsWhatItsHeldNamesRestOn(t *testing.
 				n := dirServers(t, u, nil)
 				n.of = func(formats.ID) formats.NameServer { return folderNames{s} }
 				n.indexes = func(formats.ID) formats.NameIndexer { return folderNames{s} }
-				q := n.Held(t.Context(), dirExposure(t, 1, 600), []virtual.HeldName{
+				q := n.Held(t.Context(), virtual.Caller{}, dirExposure(t, 1, 600), []virtual.HeldName{
 					{Name: "listed", Path: "a/listed-1.0-r0.apk"}, {Name: "gained", Path: "a/gained-1.0-r0.apk"},
 				})
 				if q.Sets() != 1 {

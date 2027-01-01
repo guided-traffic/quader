@@ -403,7 +403,7 @@ type nameServers struct {
 
 func (*nameServers) Directories(string) bool { return false }
 
-func (*nameServers) Held(context.Context, virtual.Exposure, []virtual.HeldName) virtual.HeldQuestion {
+func (*nameServers) Held(context.Context, virtual.Caller, virtual.Exposure, []virtual.HeldName) virtual.HeldQuestion {
 	return nil
 }
 

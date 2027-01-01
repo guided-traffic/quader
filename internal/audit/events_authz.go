@@ -38,7 +38,8 @@ func init() {
 			`"unit":` + longUnit + `}}`,
 	})
 	// An allowed write or populate, recorded by the writer in the transaction of
-	// the change: if the audit row cannot be written the change fails.
+	// the change: if the audit row cannot be written the change fails. askedBy and askedById name, of a fill the system made for somebody's
+	// act (reason shadow-check), the principal of that act.
 	Register(EventType{
 		Name: "authz.write.allowed", Category: CategoryAuthz, Mode: Transactional,
 		Schema: `{"type":"object","properties":{` +
@@ -47,6 +48,7 @@ func init() {
 			`"package":{"type":"string"},"path":{"type":"string"},"client_cert_serial":{"type":"string"},` +
 			`"sources":{"type":"array","maxItems":1000,"items":{"type":"string"}},` +
 			`"credential":{"type":"string"},"endpoint":{"type":"string"},"replica":{"type":"string"},"epoch":{"type":"integer"},` +
+			`"askedBy":{"type":"string"},"askedById":{"type":"string"},` +
 			`"unit":` + longUnit + `}}`,
 	})
 	// version is the version of the policy the event leaves behind, project its project; as says that a delegated

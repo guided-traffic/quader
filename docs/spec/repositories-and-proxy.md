@@ -2385,7 +2385,8 @@ sequenceDiagram
   leaves open, the index sets their paths name and of which R stores none, or an index that has to be renewed, are asked of R's upstream,
   once per pair (V, R); then the rows decide. A name is not served where every set its path names is stored or missing upstream and no row lists it; it is unchecked where one
   of them was not settled, late or failed as that set's answer was, also where the replica holds it in doubt. An index that is found is stored through
-  R as the system's fill, also where the change is then not confirmed.
+  R as the system's fill. It stays also where the change is then not confirmed; the audit names who asked
+  ([authorization.md](authorization.md) R-AUTHZ-008).
 - R is asked as it is stored, switched on: with its stored address, credentials and format settings, for a package's document, for the
   index a name server reads and for index sets alike ([Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)).
   A remote member whose `remote` section or format settings the same write changes, or for which it writes a credential (a value the write

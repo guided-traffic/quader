@@ -106,12 +106,20 @@ func TestVirtualRemotesPopulate(t *testing.T) {
 			t.Fatalf("%v", err)
 		}
 	})
-	t.Run("R-REPO-048 the index fill of the shadowing check is recorded as the system's", func(t *testing.T) {
-		for reason, sub := range map[string]authz.Subject{authz.ReasonMirror: mirrorSubject, authz.ReasonAllowGrant: {Kind: "user", Name: "mirror"}} {
+	t.Run("R-AUTHZ-008 the index fill of the shadowing check is the system's, with its own reason and who asked", func(t *testing.T) {
+		alice := authz.Subject{Kind: "user", ID: "7", Name: "alice"}.AskedBy("trace-1")
+		for _, c := range []struct {
+			sub    authz.Subject
+			by     authz.AskedBy
+			reason string
+		}{
+			{mirrorSubject, alice, authz.ReasonShadowCheck},
+			{authz.Subject{Kind: "user", Name: "mirror"}, authz.AskedBy{}, authz.ReasonAllowGrant},
+		} {
 			d := &recordingDecider{}
-			p := &callPopulate{d: d, rc: virtual.RemoteCall{Subject: sub}}
-			if err := p.Record(t.Context(), nil); err != nil || d.d.Reason != reason {
-				t.Errorf("%+v: recorded %+v, %v; want the reason %s", sub, d, err, reason)
+			p := &callPopulate{d: d, rc: virtual.RemoteCall{Subject: c.sub, AskedBy: c.by}}
+			if err := p.Record(t.Context(), nil); err != nil || d.d.Reason != c.reason || d.d.AskedBy != c.by || d.sub.Name != c.sub.Name {
+				t.Errorf("%+v: recorded %+v, %v; want the reason %s", c.sub, d, err, c.reason)
 			}
 		}
 	})

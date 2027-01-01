@@ -12,6 +12,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
@@ -47,7 +49,7 @@ func TestR_REPO_048_ConfigurationChangeReadsStoredStateFirstAndBoundsItsProbes(t
 	for i := range virtual.ConfigShadowProbes + extra {
 		cands = append(cands, repository.ShadowCandidate{Virtual: v, Local: local, Name: fmt.Sprintf("n-%03d", i), Remotes: []repository.Repository{remote}, AsStored: asStored(remote)})
 	}
-	answers, err := r.ShadowAnswers(t.Context(), cands, time.Now().Add(time.Minute))
+	answers, err := r.ShadowAnswers(t.Context(), repository.Caller{}, cands, time.Now().Add(time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +115,7 @@ type indexServer struct {
 
 func (*indexServer) Directories(string) bool { return false }
 
-func (*indexServer) Held(context.Context, virtual.Exposure, []virtual.HeldName) virtual.HeldQuestion {
+func (*indexServer) Held(context.Context, virtual.Caller, virtual.Exposure, []virtual.HeldName) virtual.HeldQuestion {
 	panic("a format without directories has no question of held names")
 }
 
@@ -181,7 +183,7 @@ func shadowQuestions(ctx context.Context, t *testing.T, remotes virtual.Remotes,
 	for i := range n {
 		cands = append(cands, repository.ShadowCandidate{Virtual: v, Local: local, Name: fmt.Sprintf("n-%03d", i), Remotes: []repository.Repository{remote}, AsStored: asStored(remote)})
 	}
-	answers, err := r.ShadowAnswers(ctx, cands, end)
+	answers, err := r.ShadowAnswers(ctx, repository.Caller{}, cands, end)
 	out := map[string]repository.ShadowAnswer{}
 	for k, a := range answers {
 		out[k.Name] = a
@@ -328,6 +330,12 @@ func TestR_REPO_048_AReadIndexAnswersEveryNameOfAConfigurationChange(t *testing.
 	}
 }
 
+// changer makes the changes heldServer is asked for, and changedBy is what it has to be told of them (R-AUTHZ-008).
+var (
+	changer   = repository.Caller{Actor: audit.Actor{Kind: "user", Name: "alice"}, Source: audit.Source{TraceID: "trace-1"}}
+	changedBy = authz.AskedBy{Principal: changer.Actor, TraceID: "trace-1"}
+)
+
 // heldServer is a name server of one format, whose indexes stand beside its packages: each pair needs sets index sets, whatever its
 // names, and its stored indexes list the names of listed.
 type heldServer struct {
@@ -351,6 +359,9 @@ func (s *heldServer) ServesName(_ context.Context, c virtual.Caller, x virtual.E
 	if c.Publish != "" {
 		panic("the stored indexes are read with a path")
 	}
+	if c.AskedBy != changedBy {
+		panic("the question does not say who makes the change")
+	}
 	s.mu.Lock()
 	s.read = append(s.read, x)
 	s.mu.Unlock()
@@ -360,7 +371,10 @@ func (s *heldServer) ServesName(_ context.Context, c virtual.Caller, x virtual.E
 	return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
 }
 
-func (s *heldServer) Held(_ context.Context, x virtual.Exposure, names []virtual.HeldName) virtual.HeldQuestion {
+func (s *heldServer) Held(_ context.Context, c virtual.Caller, x virtual.Exposure, names []virtual.HeldName) virtual.HeldQuestion {
+	if c.AskedBy != changedBy {
+		panic("the question does not say who makes the change")
+	}
 	s.asked, s.names = append(s.asked, x), append(s.names, names...)
 	return heldPair{s, names}
 }
@@ -414,7 +428,7 @@ func TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes(t *
 		if err != nil {
 			t.Fatal(err)
 		}
-		answers, err := r.ShadowAnswers(t.Context(), cands, time.Now().Add(time.Minute))
+		answers, err := r.ShadowAnswers(t.Context(), changer, cands, time.Now().Add(time.Minute))
 		if err != nil || len(answers) == 0 {
 			t.Fatalf("%v %v", answers, err)
 		}
@@ -595,7 +609,7 @@ func TestR_REPO_048_AConfigurationChangeRenewsADueIndexOncePerPair(t *testing.T)
 		pair(virtual.ConfigShadowProbes, "free", "gained", "void")
 		start := time.Now()
 		end := start.Add(10 * time.Second)
-		answers, err := r.ShadowAnswers(t.Context(), cands, end)
+		answers, err := r.ShadowAnswers(t.Context(), repository.Caller{}, cands, end)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -639,7 +653,7 @@ func TestR_REPO_048_AConfigurationChangeAsksARemoteMemberAsItIsStoredOrNotAtAll(
 		if err != nil {
 			t.Fatal(err)
 		}
-		answers, err := r.ShadowAnswers(t.Context(), []repository.ShadowCandidate{{
+		answers, err := r.ShadowAnswers(t.Context(), changer, []repository.ShadowCandidate{{
 			Virtual: v, Local: local, Name: name, Remotes: []repository.Repository{after}, AsStored: map[int64]repository.AskedAs{idRemote: as},
 		}}, time.Now().Add(time.Minute))
 		if err != nil || len(answers) != 1 {
@@ -751,7 +765,7 @@ func TestR_REPO_048_AnAnswerIsNotSharedWithARemoteMemberThatIsNotAsked(t *testin
 		if err != nil {
 			t.Fatal(err)
 		}
-		answers, err := r.ShadowAnswers(t.Context(), c.cands, time.Now().Add(time.Minute))
+		answers, err := r.ShadowAnswers(t.Context(), changer, c.cands, time.Now().Add(time.Minute))
 		if err != nil || rem.Count("probe:") != 1 || len(answers) != len(c.want) {
 			t.Errorf("%s: %v %v after the calls %v, want one probe", what, answers, err, rem.Calls())
 		}
@@ -852,7 +866,7 @@ func TestR_REPO_048_ANameServedInTheFormerScopeIsNotAskedAbout(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			answers, err := r.ShadowAnswers(t.Context(), tc.cands, time.Now().Add(time.Minute))
+			answers, err := r.ShadowAnswers(t.Context(), repository.Caller{}, tc.cands, time.Now().Add(time.Minute))
 			if err != nil {
 				t.Fatal(err)
 			}

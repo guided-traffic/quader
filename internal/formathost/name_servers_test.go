@@ -13,6 +13,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -250,6 +251,8 @@ type dirUpstream struct {
 	states  map[string]virtual.IndexState
 	renew   func(ctx context.Context, path string) (*virtual.RemoteDoc, error)
 	renewed []string
+	// askedBy is whom the last fetch or renewal was asked for.
+	askedBy authz.AskedBy
 	// noPeriod: the remote's period of an index is 0, so none is ever current.
 	noPeriod bool
 
@@ -338,6 +341,9 @@ func (u *dirUpstream) renewal(ctx context.Context, p string) (doc *virtual.Remot
 }
 
 func (u *dirUpstream) Metadata(ctx context.Context, c virtual.RemoteCall) (*virtual.RemoteDoc, error) {
+	u.mu.Lock()
+	u.askedBy = c.AskedBy
+	u.mu.Unlock()
 	if doc, due, err := u.renewal(ctx, c.Path); due {
 		return doc, err
 	}
@@ -726,7 +732,7 @@ func TestR_REPO_048_AConfigurationChangeHasTheDirectoriesOfHeldNamesRead(t *test
 	ask := func(t *testing.T, n nameServers, u *dirUpstream, x virtual.Exposure, held []virtual.HeldName, most int, wait time.Duration, sets, probes int, want ...virtual.HeldAnswer) {
 		t.Helper()
 		before := len(u.paths())
-		q := n.Held(t.Context(), x, held)
+		q := n.Held(t.Context(), virtual.Caller{}, x, held)
 		if q.Sets() != sets || len(u.paths()) != before {
 			t.Errorf("%d sets wanted and %d requests before the asking, want %d and none", q.Sets(), len(u.paths())-before, sets)
 		}
@@ -784,7 +790,7 @@ func TestR_REPO_048_AConfigurationChangeHasTheDirectoriesOfHeldNamesRead(t *test
 		n, x := servers(t, u, nil), dirExposure(t, 1, 600)
 		first := make(chan []virtual.HeldAnswer)
 		go func() {
-			first <- n.Held(t.Context(), x, names("a/a-1")).Ask(t.Context(), 50, time.Now().Add(10*time.Second))
+			first <- n.Held(t.Context(), virtual.Caller{}, x, names("a/a-1")).Ask(t.Context(), 50, time.Now().Add(10*time.Second))
 		}()
 		time.Sleep(time.Second)
 		ask(t, n, u, x, names("a/a-1"), 50, 10*time.Second, 1, 3, of(not)) // the proofs of both, and no index of a before them

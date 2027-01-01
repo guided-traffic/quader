@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/virtual"
@@ -27,6 +28,7 @@ const settledAge = time.Minute
 //	a renewed document's lists are not parsed yet            ─▶ the lists parsed before decide (formerHolds), a change waits for the parse
 type rowsQuestion struct {
 	n  nameServers
+	by authz.AskedBy
 	ns formats.NameServer
 	x  virtual.Exposure
 	q  formats.NameQuery
@@ -42,10 +44,10 @@ type rowsQuestion struct {
 }
 
 // byRows is ServesName for a format without a NameIndexer (rowsQuestion).
-func (n nameServers) byRows(ctx context.Context, ns formats.NameServer, x virtual.Exposure, q formats.NameQuery, as virtual.Asking) (virtual.ProbeResult, error) {
+func (n nameServers) byRows(ctx context.Context, by authz.AskedBy, ns formats.NameServer, x virtual.Exposure, q formats.NameQuery, as virtual.Asking) (virtual.ProbeResult, error) {
 	now := time.Now()
 	w := &rowsQuestion{
-		n: n, ns: ns, x: x, q: q, as: as, since: as.Since, end: as.End, got: map[setKey]setAnswer{}, current: map[string]bool{},
+		n: n, by: by, ns: ns, x: x, q: q, as: as, since: as.Since, end: as.End, got: map[setKey]setAnswer{}, current: map[string]bool{},
 	}
 	if as.Mode == virtual.AskPublish {
 		w.since, w.end = now, now.Add(n.wait)
@@ -222,7 +224,7 @@ func (w *rowsQuestion) renew(ctx context.Context, s *weighed) (again bool, res *
 	case !inTime || len(left) == 0:
 		return false, nil, nil
 	}
-	answers, delivered, err := up.ask(ctx, w.x, w.q.Name, left, w.readBy)
+	answers, delivered, err := up.ask(ctx, w.by, w.x, w.q.Name, left, w.readBy)
 	switch {
 	case errs.IsUpstreamElsewhere(err) && w.as.Mode == virtual.AskUntil:
 		// This replica renews nothing: the change goes by what is stored.
