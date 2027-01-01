@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/test/e2e/clientstatus"
 	"github.com/guided-traffic/quader/test/nugetstub"
 )
 
@@ -62,11 +63,12 @@ func TestNuGetLimits_R_LIM_020_R_LIM_039_WhatDotnetShowsAtARefusal(t *testing.T)
 		newAPI(t).withToken(fx.token).get(nugetAddr(key)+"/v3/flatcontainer/"+strings.ToLower(id)+"/index.json").want(t, "the version list", 200)
 		awaitFlush(t) // the bytes reach the window at the next round of the charge buffer
 		out, code, d := restore(t, key)
+		printed := clientstatus.NuGet(429)
 		noteRefusal(t, out, clientRefusal{
-			Client: "dotnet restore", Figure: "cachedBytesPerHour", Printed: firstLineWith(out, "429"),
-			Exit: code, Seconds: d.Seconds(), Retried: strings.Count(out, "429") > 1,
+			Client: "dotnet restore", Figure: "cachedBytesPerHour", Printed: firstLineWith(out, printed),
+			Exit: code, Seconds: d.Seconds(), Retried: strings.Count(out, printed) > 1,
 		})
-		if code == 0 || !strings.Contains(out, "429") {
+		if code == 0 || !strings.Contains(out, printed) {
 			t.Fatalf("dotnet restore with the hour's bytes used up exited %d:\n%s", code, tailLines(out, 30))
 		}
 	})

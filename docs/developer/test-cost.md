@@ -14358,3 +14358,13 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Layout fixture | `R-UI-121 a held word longer than the line breaks in a narrow window …`, `R-UI-121 a marked value of a narrow window …` (`layout-checks.spec.ts`) in Chromium, Firefox and WebKit | 0.7 to 2.2 s and 0.3 to 0.6 s in each engine | one fixture page at seven widths, one at one | the job `ui-layout-fixtures`: about 3 s |
 
 With 25 formats the same: the window is shared code, tested without a format's snippets.
+
+## 939. What the clients' words for a status add (R-LIM-039, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/e2e/clientstatus` | `TestR_LIM_039_TheStatusIsCountedInTheClientsOwnWords` | under 0.01 s | lines of text | none measurable |
+
+The end-to-end cases run what they ran before. A format whose client words a status in its own way adds one line to the package.

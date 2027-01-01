@@ -345,7 +345,8 @@ func (c *nugetClient) mustPush(what string, cmd ...string) {
 	}
 }
 
-// mustRefuse runs a command that has to fail with the HTTP status.
+// mustRefuse runs a command that has to fail and print the text: a NuGet code, or an HTTP status in the client's words
+// (clientstatus.NuGet).
 func (c *nugetClient) mustRefuse(what, status string, cmd ...string) string {
 	c.t.Helper()
 	out, err := c.try(cmd...)

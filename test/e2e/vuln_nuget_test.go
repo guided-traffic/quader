@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/test/e2e/clientstatus"
 )
 
 // vulnSDK is one .NET SDK of the clients image: global.json picks the newest feature band of its major, the project targets
@@ -173,7 +175,7 @@ func TestVuln_R_VULN_015_NuGetBlockedRestoreInTriage(t *testing.T) {
 			e.block(t, e.adm, f.ID)
 			c.exec("rm", "-rf", c.packages(), c.dir()+"/obj", c.dir()+"/httpcache")
 			out, err := c.restore()
-			if err == nil || !strings.Contains(out, "403") {
+			if err == nil || !strings.Contains(out, clientstatus.NuGet(403)) {
 				t.Fatalf("restore of %s while it is blocked in triage: err %v, want a failure with the 403:\n%s", id, err, tailLines(out, 30))
 			}
 			e.lift(t, e.adm, f.ID)

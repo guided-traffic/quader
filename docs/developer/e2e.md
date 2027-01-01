@@ -171,6 +171,9 @@ test/e2e/                   the Go tests, build tag `e2e`, package e2e
                             without a cluster (go test ./test/e2e/poolerlog/); TestHAPooler_Switchover uses it
   journeylog/               without the build tag: what the upgrade's browser journey prints, and which failure is the runner's network,
                             unit-tested without a cluster (go test ./test/e2e/journeylog/); the browser loop uses it
+  clientstatus/             without the build tag: how terraform, dotnet, npm and ansible-galaxy word the status of a refusal; a test counts
+                            these words, never the three digits, which a signed address, a duration or a path can hold too; unit-tested
+                            without a cluster (go test ./test/e2e/clientstatus/)
 web/e2e/                    the Playwright journeys of R-UI-047 (TypeScript, in the web workspace's lockfile)
   playwright.config.ts      Chromium, one worker, no retries, the edge URL and the IdP mapping from the environment
   global-setup.ts           verifies the TLS chains against the dev CA, removes alice and bob (JIT users of an earlier run)
@@ -2753,7 +2756,8 @@ With the v2 cases (2026-12-19): green, 122 tests and subtests, 664 s of test tim
 - **What the clients showed** (kept here because a test author meets them again):
   - `dotnet nuget push` sends `PUT <feed>/v3/package/`, with a trailing slash the index does not have ([Q-NUGET-66](../spec/formats/nuget.md#q-nuget-66--the-publish-resources-accept-a-trailing-slash)).
   - `dotnet nuget push` and `nuget push` print the status as `Response status code does not indicate success: 409 (Conflict)`; a
-    test matches the number.
+    test matches these words ([clientstatus](../../test/e2e/clientstatus/clientstatus.go)), not the number: an error of MSBuild can
+    name the path of its SDK, and the one of SDK 10.0.403 holds a `403`.
   - nuget.exe 7.9 cannot `list` a v3 source (it prints "does not support listing packages" and `No packages found`, exit 0); use
     `nuget search`, which takes the `nuget.config` of the working directory and has no `-ConfigFile`. `install` and `push` take `-ConfigFile`.
   - `dotnet package search --exact-match` shows the newest listed version only; a prerelease needs `--prerelease`.

@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/test/e2e/clientstatus"
 	"github.com/guided-traffic/quader/test/npmstub"
 )
 
@@ -472,7 +473,7 @@ func TestNPMUpstream(t *testing.T) {
 		s.publish(t, name, "1.0.0", nil, "latest")
 		dir := c.publishDir(name, "0.0.1", "marker:shadow")
 		r := c.run(dir, "publish")
-		if r.Code == 0 || !strings.Contains(r.Out, "403") {
+		if r.Code == 0 || !strings.Contains(r.Out, clientstatus.NPM(403)) {
 			t.Fatalf("a deploy holder published %s, which the upstream serves (exit %d):\n%s", name, r.Code, tailLines(r.Out, 15))
 		}
 		// npm prints the message of the refusal, not its code
@@ -491,7 +492,7 @@ func TestNPMUpstream(t *testing.T) {
 		c.token = deployer
 		other := c.publishDir("shadow-unknown-"+fx.run, "0.0.1", "marker:unavailable")
 		r = c.run(other, "publish")
-		if r.Code == 0 || !strings.Contains(r.Out, "503") {
+		if r.Code == 0 || !strings.Contains(r.Out, clientstatus.NPM(503)) {
 			t.Fatalf("with the upstream down a deploy holder's first publish of an upstream name exited %d, want a 503:\n%s", r.Code, tailLines(r.Out, 15))
 		}
 	})

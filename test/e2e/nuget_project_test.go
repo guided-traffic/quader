@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/test/e2e/clientstatus"
 )
 
 func TestNuGetProjectPartner(t *testing.T) {
@@ -104,6 +106,6 @@ func TestNuGetProjectPartner(t *testing.T) {
 		c := fx.client(t, 1, "proj-revoked")
 		c.token = tok.Token
 		c.config(virtualFeed, true)
-		c.mustRefuse("restore with the revoked token", "401", "dotnet", "restore", c.consumer("p", id, "1.0.0"), "--no-cache")
+		c.mustRefuse("restore with the revoked token", clientstatus.NuGet(401), "dotnet", "restore", c.consumer("p", id, "1.0.0"), "--no-cache")
 	})
 }

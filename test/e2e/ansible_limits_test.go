@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/e2e/clientstatus"
 )
 
 // TestAnsibleLimits_R_LIM_020_R_LIM_039_WhatAnsibleGalaxyShowsAtARefusal is Ansible Galaxy's one case of the download limits (R-LIM-039): how
@@ -56,9 +58,9 @@ func TestAnsibleLimits_R_LIM_020_R_LIM_039_WhatAnsibleGalaxyShowsAtARefusal(t *t
 		out, code, d := install(c, key)
 		noteRefusal(t, out, clientRefusal{
 			Client: "ansible-galaxy collection install (2.21)", Figure: "cachedBytesPerHour", Printed: firstLineWith(out, "[ERROR]"),
-			Exit: code, Seconds: d.Seconds(), Retried: strings.Count(out, "503") > 1,
+			Exit: code, Seconds: d.Seconds(), Retried: strings.Count(out, clientstatus.AnsibleGalaxy(503)) > 1,
 		})
-		if code != 1 || !strings.Contains(out, "Failed to download collection tar from 'quader': HTTP Error 503: Service Unavailable") {
+		if code != 1 || !strings.Contains(out, "Failed to download collection tar from 'quader': "+clientstatus.AnsibleGalaxy(503)+"Service Unavailable") {
 			t.Fatalf("ansible-galaxy with the hour's bytes used up exited %d:\n%s", code, tailLines(out, 20))
 		}
 	})

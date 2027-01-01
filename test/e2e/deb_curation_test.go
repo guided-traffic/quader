@@ -41,7 +41,7 @@ func TestDebCuration_R_CUR_004_WhatAptShowsOfARemoteThatDeliversOnlyWhatIsAllowe
 		}
 		start := time.Now()
 		out, err := c.install("quader-config")
-		noteCuration(t, out, clientCuration{Client: "apt-get install (APT 3.0)", Printed: firstLineWith(out, "403"), Exit: exitOf(err), Seconds: time.Since(start).Seconds()})
+		noteCuration(t, out, clientCuration{Client: "apt-get install (APT 3.0)", Printed: firstLineWith(out, "403  Forbidden"), Exit: exitOf(err), Seconds: time.Since(start).Seconds()})
 		if err == nil || !strings.Contains(out, "403  Forbidden") {
 			t.Fatalf("apt-get install of a package the rules refuse: %v, want the download refused with 403:\n%s", err, tailLines(out, 20))
 		}

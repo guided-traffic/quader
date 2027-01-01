@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/e2e/clientstatus"
 )
 
 // citOf exchanges a freshly minted ID token with the claim set and returns the CI token with its issuance record.
@@ -93,7 +95,7 @@ func TestCITokens(t *testing.T) {
 		cur.do(http.MethodGet, "/api/v1/tokens/current", nil).want(t, "GET /api/v1/tokens/current with a CI token", 200)
 		cur.do(http.MethodDelete, "/api/v1/tokens/current", nil).want(t, "DELETE /api/v1/tokens/current with a CI token", 204)
 		out, code = podExec(t, pod, "", 2*time.Minute, append(append([]string{}, npmEnv...), "npm11", "view", npmPackageName, "--registry", fx.base+npmAddr(ciNpmAll)+"/")...)
-		if code == 0 || !strings.Contains(out, "401") {
+		if code == 0 || !strings.Contains(out, clientstatus.NPM(401)) {
 			t.Errorf("npm view with the revoked token: exit %d, want a failure with 401:\n%s", code, tailLines(out, 20))
 		}
 		if recs := fx.issuancesOf(t, rec.JobID); len(recs) != 1 || recs[0].Active || recs[0].RevokedAt == nil {

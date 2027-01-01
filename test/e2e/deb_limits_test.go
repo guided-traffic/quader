@@ -38,7 +38,7 @@ func TestDebLimits_R_LIM_020_R_LIM_039_WhatAptShowsAtARefusal(t *testing.T) {
 		_, c := repo(t, "rps", map[string]any{"requestsPerSecond": 1, "requestsBurst": 1})
 		out, code, d := run(c, "apt-get update --error-on=any")
 		noteRefusal(t, out, clientRefusal{
-			Client: "apt-get update (APT 3.0)", Figure: "requestsPerSecond", Printed: firstLineWith(out, "429"),
+			Client: "apt-get update (APT 3.0)", Figure: "requestsPerSecond", Printed: firstLineWith(out, "429  Too Many Requests"),
 			Exit: code, Seconds: d.Seconds(), Retried: strings.Contains(out, "Ign:"),
 		})
 		if code != 0 || !strings.Contains(out, "Ign:") {

@@ -431,7 +431,7 @@ echo "platforms = [\"$p\"]" >>pixi.toml && pixi add `+condaHello)
 		home := condaHome(t)
 		e.configure(t, home, "", "conda")
 		out, err := condaTry(t, home, "", "rm .netrc && conda search "+condaHello)
-		if err == nil || !strings.Contains(out, "401") {
+		if err == nil || !strings.Contains(out, "HTTP 401") {
 			t.Errorf("conda search without a credential: %v %s, want a failure that names the 401", err, tailLines(out, 20))
 		}
 	})

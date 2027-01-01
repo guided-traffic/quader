@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/e2e/clientstatus"
 )
 
 // TestTerraformLimits_R_LIM_021_R_LIM_039_WhatEachClientPrintsAtARefusedDownload is the Terraform set's one case of the download limits
@@ -55,13 +57,13 @@ func TestTerraformLimits_R_LIM_021_R_LIM_039_WhatEachClientPrintsAtARefusedDownl
 			code, d := exitOf(err), time.Since(start)
 			out := tfPlain(raw)
 			// go-getter fetches the archive once and names the status, not the problem's detail (measured on 2026-12-11 with all three)
-			const printed = "bad response code: 429."
+			printed := clientstatus.GoGetter(429)
 			noteRefusal(t, out, clientRefusal{
 				Client: tc.img.cli + " init (" + tc.img.name + ")", Figure: "cachedBytesPerHour",
 				Printed: strings.TrimPrefix(firstLineWith(out, "Could not download module"), "│ ") + " … " + printed,
-				Exit:    code, Seconds: d.Seconds(), Retried: strings.Count(out, "429") > 1,
+				Exit:    code, Seconds: d.Seconds(), Retried: strings.Count(out, printed) > 1,
 			})
-			if code != 1 || !strings.Contains(out, printed) || strings.Count(out, "429") != 1 {
+			if code != 1 || strings.Count(out, printed) != 1 {
 				t.Fatalf("%s with the hour's bytes used up exited %d, want 1 after one refused fetch:\n%s", tc.img.name, code, tailLines(out, 20))
 			}
 		})

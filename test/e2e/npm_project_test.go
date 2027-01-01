@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/e2e/clientstatus"
 )
 
 func TestNPMProjectPartner(t *testing.T) {
@@ -94,6 +96,6 @@ func TestNPMProjectPartner(t *testing.T) {
 		d := c.project("consume", nil)
 		c.configure(d)
 		r := c.run(d, c.addCmd(name)...)
-		c.expectRefusal(t, "the install with the revoked token", r, "401", 30*time.Second)
+		c.expectRefusal(t, "the install with the revoked token", r, clientstatus.NPM(401), 30*time.Second)
 	})
 }

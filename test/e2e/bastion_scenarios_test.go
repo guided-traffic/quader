@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +19,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/test/e2e/clientstatus"
 )
 
 // The periods of deploy/dev/bastion-chart-common.yaml.
@@ -295,8 +295,6 @@ func TestBastion_R_BAS_049_RoutingByPath(t *testing.T) {
 
 // ── read-only ────────────────────────────────────────────────────────────────
 
-var e403 = regexp.MustCompile(`(?i)E403|403`)
-
 // TestBastion_R_BAS_049_ReadOnly (R-BAS-095): `npm publish` and `dotnet nuget push` pointing at a Bastion are refused by the Bastion
 // itself in the client's shape and name nothing of the main installation (R-BAS-099); the upload body is not read.
 func TestBastion_R_BAS_049_ReadOnly(t *testing.T) {
@@ -317,7 +315,7 @@ func TestBastion_R_BAS_049_ReadOnly(t *testing.T) {
 				before += msum(basMetrics(t, p.Name), "quader_http_received_bytes_total")
 			}
 			r := c.run(dir, "publish")
-			if r.Code == 0 || !e403.MatchString(r.Out) {
+			if r.Code == 0 || !strings.Contains(r.Out, clientstatus.NPM(403)) {
 				t.Fatalf("npm publish against the Bastion exited %d, want a failure with E403:\n%s", r.Code, tailLines(r.Out, 20))
 			}
 			// The refusal says that the address is read-only and names nothing of the main installation (R-BAS-099 row 1).
@@ -343,7 +341,7 @@ func TestBastion_R_BAS_049_ReadOnly(t *testing.T) {
 			file := c.place(id, "1.0.0", fx.pack(t, 1, id, "1.0.0", "never stored", false).nupkg)
 			feed := nugetFeed(t, site.host, basNuGetRepo)
 			out, err := c.try("dotnet", "nuget", "push", file, "--source", feed, "--api-key", env.pub)
-			if err == nil || pushedRE.MatchString(out) || !strings.Contains(out, "403") {
+			if err == nil || pushedRE.MatchString(out) || !strings.Contains(out, clientstatus.NuGet(403)) {
 				t.Fatalf("dotnet nuget push against the Bastion: err %v, want a failure with 403:\n%s", err, tailLines(out, 20))
 			}
 			if r := env.adm.get(nugetAddr(basNuGetRepo) + "/v3/flatcontainer/" + strings.ToLower(id) + "/index.json"); r.Status != 404 {

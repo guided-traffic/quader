@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/e2e/clientstatus"
 )
 
 // flatVersions reads the version list of the flat container (R-NUGET-008) with the publisher's token.
@@ -144,7 +146,7 @@ func TestNuGetPush(t *testing.T) {
 		c := fx.client(t, 1, "conflict")
 		c.config(auth, true)
 		file := c.place(az, "1.0.0", fx.nugetPack(t, az, "1.0.0", "rebuilt, other bytes"))
-		c.mustRefuse("push of other bytes", "409", "dotnet", "nuget", "push", file, "--source", auth, "--api-key", "az")
+		c.mustRefuse("push of other bytes", clientstatus.NuGet(409), "dotnet", "nuget", "push", file, "--source", auth, "--api-key", "az")
 		out, err := c.dotnetPush(file, auth, "az", "--skip-duplicate")
 		if err != nil {
 			t.Fatalf("--skip-duplicate: %v\n%s", err, out)
@@ -163,7 +165,7 @@ func TestNuGetPush(t *testing.T) {
 			c := fx.client(t, 0, "revoked-key")
 			c.config(tc.feed, tc.feed == auth)
 			file := c.place(id, "1.0.0", pkg)
-			c.mustRefuse("push "+tc.name, "401", "dotnet", "nuget", "push", file, "--source", tc.feed, "--api-key", tok.Token)
+			c.mustRefuse("push "+tc.name, clientstatus.NuGet(401), "dotnet", "nuget", "push", file, "--source", tc.feed, "--api-key", tok.Token)
 		}
 		if got := fx.adm.get(nugetAddr(nugetAuthKey) + "/v3/flatcontainer/" + strings.ToLower(id) + "/index.json"); got.Status != 404 {
 			t.Fatalf("the refused package is visible: %s", got)
@@ -177,7 +179,7 @@ func TestNuGetPush(t *testing.T) {
 		c.token = tok.Token
 		c.config(auth, true)
 		proj := c.consumer("p", az, "1.0.0")
-		c.mustRefuse("restore with a revoked password", "401", "dotnet", "restore", proj)
+		c.mustRefuse("restore with a revoked password", clientstatus.NuGet(401), "dotnet", "restore", proj)
 	})
 }
 
@@ -283,7 +285,7 @@ func TestNuGetExe(t *testing.T) {
 	t.Run("R-NUGET-006 nuget push of the identical file exits 0, of other bytes fails with 409", func(t *testing.T) {
 		c.mustPush("nuget.exe replay", "nuget", "push", file, "-Source", auth, "-ApiKey", fx.token, "-ConfigFile", "nuget.config", "-NonInteractive")
 		other := c.place(id+".other", "1.0.0", fx.nugetPack(t, id, "1.0.0", "other bytes"))
-		c.mustRefuse("nuget.exe push of other bytes", "409", "nuget", "push", other, "-Source", auth, "-ApiKey", fx.token, "-ConfigFile", "nuget.config", "-NonInteractive")
+		c.mustRefuse("nuget.exe push of other bytes", clientstatus.NuGet(409), "nuget", "push", other, "-Source", auth, "-ApiKey", fx.token, "-ConfigFile", "nuget.config", "-NonInteractive")
 	})
 
 	t.Run("R-NUGET-008 nuget install downloads the package with the token as Basic password", func(t *testing.T) {
@@ -392,7 +394,7 @@ func TestNuGetUnlistRelistDelete(t *testing.T) {
 		c.exec("dotnet", "nuget", "delete", hid, "1.1.0", "--source", hard, "--api-key", fx.token, "--non-interactive")
 		// the tombstone refuses the number, the identical bytes included
 		file := c.place(hid, "1.1.0", pkgs[1])
-		c.mustRefuse("push of a tombstoned version", "409", "dotnet", "nuget", "push", file, "--source", hard, "--api-key", "az")
+		c.mustRefuse("push of a tombstoned version", clientstatus.NuGet(409), "dotnet", "nuget", "push", file, "--source", hard, "--api-key", "az")
 		// and a dotnet restore of it fails: nothing serves the version
 		c.mustRefuse("restore of a deleted version", "NU1102", "dotnet", "restore", c.consumer("p", hid, "[1.1.0]"), "--no-cache")
 		// the next number is free
