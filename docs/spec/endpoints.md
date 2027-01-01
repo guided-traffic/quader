@@ -1323,8 +1323,10 @@ Priority: **MVP** · Covers: quader-only
   not exposed: no rule can say which versions of what it would show
   ([Q-EP-59](#q-ep-59--raw-paths-of-a-format-with-package-names-on-an-endpoint-with-rules)). A file whose
   path names a digest and no version (an image's manifest or layer) is exposed as the format's protocol exposes the
-  digest ([Q-EP-119](#q-ep-119--a-file-stored-under-a-digest-is-exposed-as-the-format-exposes-the-digest)). The
-  items operations of the management API decide their paths the same way.
+  digest ([Q-EP-119](#q-ep-119--a-file-stored-under-a-digest-is-exposed-as-the-format-exposes-the-digest)). A stored
+  file whose path names a package and no version is not exposed where the format's rules cut versions
+  ([Q-EP-78360](#q-ep-78360--a-stored-file-whose-path-names-no-version-is-not-exposed)).
+  The items operations of the management API decide their paths the same way.
 - **Generic repositories** are exposed through `paths`; a rule with a non-empty `packages`,
   `versions` or `distTags` for one answers `422` with the reason `not_for_kind`.
 - **Management API.** On an endpoint with `api`, every listing, search result, count and item read
@@ -3561,6 +3563,11 @@ other tag at `/files/`, in the items operations, in a listing and in a search, w
 | the tags list a remote stored (`_taglist`) | not exposed: it names every tag of the upstream, and the registry cuts it before it answers |
 | a folder of no package (`app/`, `app/_blobs/`) | not exposed ([Q-EP-59](#q-ep-59--raw-paths-of-a-format-with-package-names-on-an-endpoint-with-rules)) |
 
+A document a remote stores and that names no version (npm's package document, a Cargo index file, Composer's `p2` document) is not exposed
+as a file: it names every version of the upstream, and the protocol cuts it before it answers. This holds for every format whose rules cut
+versions; a class exposed whole keeps its documents
+([Q-EP-78360](#q-ep-78360--a-stored-file-whose-path-names-no-version-is-not-exposed)).
+
 A virtual repository's rules decide what its members store, as in the protocol. A virtual repository of another format than the member's has
 rules over paths, which decide every file; its members' formats are not asked. **Applied in the spec:** R-EP-014;
 [formats/oci.md](formats/oci.md) R-OCI-057.
@@ -3930,6 +3937,43 @@ told. A page of a Bastion keeps the Bastion's own address, which serves what it 
 
 **Applied in the spec:** R-EP-005; [api-and-ui.md](api-and-ui.md) R-API-022, R-API-088, R-UI-035, R-UI-052, R-UI-188, R-UI-278; [ci-federation.md](ci-federation.md)
 R-CI-027; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-010, R-REPO-073; [storage.md](storage.md) R-STOR-112.
+
+### Q-EP-78360 · A stored file whose path names no version is not exposed
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-FILESDOCS-1) — selected from the options below; it stands until
+the owner objects. **Built:** `FilesSeam.Unexposed` and `hiddenPaths` of [hooks.go](../../internal/formathost/hooks.go), `Classify` of
+[composer/routes.go](../../internal/formats/composer/routes.go). Tests: `TestR_EP_014_AStoredDocumentWithoutAVersionIsNotExposed` (unit, over
+the registered formats), a case of `TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository` (integration area `composerremote`).
+
+Context: the decision point decides a raw path by the package and the version it names, and has no version to decide where the path names a
+package alone. A file of one version can have such a path (a Composer archive whose address holds a hash in the version's place), and a
+document of a package names many versions, which the protocol cuts before it answers, while the raw view serves stored bytes and cuts
+nothing. A remote keeps its upstream's documents beside its files (`remote_cache_entries`), where `/files/` does not look, so the rule is the
+guard of a format or a hook that stores one as a file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The core hides a stored file whose path names no version, for every format whose rules cut versions (chosen) | One rule for every format, a new one included; no read and no query | A file without a version that lists none (a signing key) is hidden too; the protocol serves it |
+| (b) Each format answers by its own `PathExposer` | A format can keep a harmless file | The same answer written once per format, and a format that forgets it shows the file |
+| (c) The raw view serves the document cut | The path answers | The raw view would be a second protocol: a file's bytes, size and checksums would follow the endpoint |
+
+**Choice:** (a).
+
+| Stored path, on an endpoint with rules | Exposed |
+|---|---|
+| names a version | by the decision point, and by the version in the form the rules name it (Composer's `v2.1.0` is asked as `2.1.0`) |
+| names no version | no |
+| names no version, and the endpoint exposes the addressed repository's class whole ([Q-EP-115](#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts)) | yes |
+| names nothing the repository holds (Go's checksum database, [Q-EP-118](#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository)) | yes |
+| of a format that decides its stored paths itself (OCI, Q-EP-119) or whose rules cut no versions | as before |
+
+The addressed repository's class decides: a virtual repository cuts its documents, so its member's are not exposed through it, a member of a
+class that is exposed whole on its own included. A format's `Classify` therefore names the version of every file that is of one, whole and
+as its path writes it; a format whose file names leave a part of the version out answers for its stored paths itself (`PathExposer`).
+Composer's `Classify` names the version of a remote's archive, except where the address holds a hash in the version's place: that file is
+not exposed as a raw file, and the protocol serves it.
+
+**Applied in the spec:** R-EP-014, Q-EP-119.
 
 ## What this does not cover
 

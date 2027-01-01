@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/backup/fixup"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats/composer/composertest"
@@ -58,6 +59,8 @@ func TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository(t *tes
 	e.repo("composer-failing", "failing")
 	// R-COMPOSER-022: an upstream without filter lists.
 	e.stub.SetPackage("plain", "acme/hello", h100)
+	c100, c200 := version("acme/cut", "1.0.0"), version("acme/cut", "2.0.0")
+	e.stub.SetPackage("plain", "acme/cut", c200, c100)
 	e.repo("composer-plain", "plain")
 	// R-COMPOSER-014: a metadata-url on a host outside extraHosts.
 	e.stub.SetRegistry("foreign", composerstub.Registry{MetadataHost: composerstub.ForeignHost})
@@ -342,6 +345,49 @@ func TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository(t *tes
 	})
 
 	catalogueCases(t, e, uploader)
+
+	t.Run("R-EP-014 the raw files of an endpoint with rules hold the archives of the exposed versions alone", func(t *testing.T) {
+		e := e.at(t)
+		for _, v := range []composerstub.Version{c100, c200} {
+			if a := e.get("composer-plain", dist(v)); a.Status != http.StatusOK || e.items("composer-plain", dist(v)) != 1 {
+				t.Fatalf("the default endpoint stores %s: %d %.200s", v.Version, a.Status, a.Body)
+			}
+		}
+		acme := e.st.ServiceAccount("customer-acme")
+		e.st.Policy("composer-customer", []string{"read"}, []string{"composer-plain"}, acme)
+		tok := e.st.Token(acme, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
+		rule := e.st.Do(e.r, http.MethodPost, "/api/v1/endpoints/customers/exposure-rules", e.admin, `{"name":"cut-2","repository":"`+project+`/composer-plain",`+
+			`"packages":{"include":["acme/cut"],"exclude":[]},"versions":{"include":[],"exclude":[],"range":">=2.0"},"prereleases":false}`)
+		if rule.Status != http.StatusCreated {
+			t.Fatalf("create the rule: %d %s", rule.Status, rule.Body)
+		}
+		on := func(p string) testenv.Answer {
+			return e.st.DoAt(e.r.Addr("customers"), customersHost, http.MethodGet, p, tok, nil, "Quader-Authz-Min-Epoch", rule.Header.Get("Quader-Authz-Epoch"))
+		}
+		files := "/files/" + project + "/composer-plain/"
+		if a := on(files + dist(c200)); a.Status != http.StatusOK || !bytes.Equal(a.Body, c200.Body) {
+			t.Errorf("the exposed version's archive: %d %.200s", a.Status, a.Body)
+		}
+		if a := on(files + dist(c100)); a.Status != http.StatusNotFound {
+			t.Errorf("the hidden version's archive: %d, want the 404 of a missing file", a.Status)
+		}
+		list := on("/api/v1/projects/" + project + "/repositories/composer-plain/children?recursive=true&folders=false")
+		if list.Status != http.StatusOK || !bytes.Contains(list.Body, []byte(dist(c200))) || bytes.Contains(list.Body, []byte(dist(c100))) {
+			t.Errorf("the listing: %d %s, want 2.0.0's archive and not 1.0.0's", list.Status, list.Body)
+		}
+	})
+
+	t.Run("R-CUR-016 a discard of a version removes its archive", func(t *testing.T) {
+		e := e.at(t)
+		e.st.MustPutDeliveryRule(e.r, e.admin, "composer-plain", testenv.VersionRule("acme/cut", "1.0.0", "block"))
+		e.st.WaitDelivered(t, e.r, e.admin, "composer-plain", "acme/cut", "1.0.0", false)
+		a := e.st.Do(e.r, http.MethodPost, testenv.ManagementURL(project, "composer-plain")+"/examinations/discard", e.admin,
+			map[string]any{"name": "acme/cut", "version": "1.0.0"})
+		if a.Status != http.StatusOK || e.items("composer-plain", dist(c100)) != 0 || e.items("composer-plain", dist(c200)) != 1 {
+			t.Errorf("the discard of 1.0.0: %d %s, its archive %d times, 2.0.0's %d times, want none and once", a.Status, a.Body,
+				e.items("composer-plain", dist(c100)), e.items("composer-plain", dist(c200)))
+		}
+	})
 }
 
 // sha1Hex is the SHA-1 of b in hexadecimal.

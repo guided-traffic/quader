@@ -73,6 +73,9 @@ choose another endpoint's ceiling and a decision on a detached context keeps it 
   | tag `2.0`, a manifest or a layer only `2.0` reaches | `404` | the `404` of a missing file, in no listing |
   | the tags list a remote stored | cut to the exposed tags | the `404` of a missing file |
 
+  The same holds for the documents of every other format: a stored document that names no version is a missing file under `/files/` on an
+  endpoint with rules (`FilesSeam.Unexposed`, [Q-EP-78360](../spec/endpoints.md#q-ep-78360--a-stored-file-whose-path-names-no-version-is-not-exposed)).
+
   An endpoint whose rules cannot be read exposes nothing, and a process without the ceiling does not start.
 - A rule of a format without the versions dimension (the ClamAV definitions) admits every version of what its packages and paths
   name: the format cannot narrow versions, so its `prereleases` default narrows nothing either ([Q-EP-117](../spec/endpoints.md#q-ep-117--a-rule-of-a-format-without-the-versions-dimension-refuses-no-version)).

@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/composer"
 	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/proxy"
@@ -60,6 +61,32 @@ func TestRemoteRequestMode(t *testing.T) {
 			t.Fatal("currency mapping")
 		}
 	})
+}
+
+// TestR_VULN_015_TheEnginesRequestNamesTheVersionOfARemotesArchive: what the remote engine asks the vulnerability gate of a miss about is
+// the version the address of a Composer archive names, in the form of its catalogue (R-VULN-015, Q-EP-78360); an address that holds a hash
+// in the version's place names its package alone. Unit tier, microseconds, paths only.
+func TestR_VULN_015_TheEnginesRequestNamesTheVersionOfARemotesArchive(t *testing.T) {
+	repo, err := repository.Build(7, 1, qr("composer-remote"), repository.Remote, "composer", []byte(`{"remote":{"url":"https://upstream.example.org/"}}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &remote{h: &Host{o: Options{Deps: Deps{Formats: func(string) (formats.Format, bool) { return composer.New(), true }}}}}
+	rq := &formats.Request{Request: httptest.NewRequest(http.MethodGet, "/", nil), Repo: &repo, Route: &formats.Route{}}
+	sum := strings.Repeat("ab", 20)
+	for path, want := range map[string]string{
+		"dist/acme/hello/1.2.0/" + sum + ".zip":             "1.2.0",
+		"dist/acme/hello/v2.1.0/" + sum + ".zip":            "2.1.0",
+		"dist/acme/hello~dev/h-" + sum + "/" + sum + ".zip": "",
+	} {
+		preq, err := r.request(t.Context(), rq, formats.Path{Path: path}, "", proxy.Artifact)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if preq.Package != "acme/hello" || preq.Version != want {
+			t.Errorf("%s: the engine is asked for %s %q, want acme/hello %q", path, preq.Package, preq.Version, want)
+		}
+	}
 }
 
 func TestVirtualRemotesPopulate(t *testing.T) {

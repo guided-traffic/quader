@@ -619,7 +619,7 @@ func (s *FilesSeam) ImageManifest(repo repository.Repository, path string) (stri
 }
 
 // Unexposed implements [files.Formats]: what the format's layout holds under a digest and no exposed version reaches (formats.PathExposer,
-// Q-EP-119); nil for a format whose paths name what the rules decide.
+// Q-EP-119), and for any other format a stored file whose path names no version ([hiddenPaths], Q-EP-78360).
 func (s *FilesSeam) Unexposed(ctx context.Context, repo repository.Repository, x files.Exposure, paths []string) ([]bool, error) {
 	f, ok := s.d.lookup(repo.Format)
 	if !ok || x.View == nil {
@@ -627,7 +627,7 @@ func (s *FilesSeam) Unexposed(ctx context.Context, repo repository.Repository, x
 	}
 	p := formats.CapabilitiesOf(f).PathExposer
 	if p == nil {
-		return nil, nil
+		return hiddenPaths(f, repo, x, paths), nil
 	}
 	h, err := s.host()
 	if err != nil {
@@ -636,6 +636,43 @@ func (s *FilesSeam) Unexposed(ctx context.Context, repo repository.Repository, x
 	return p.Unexposed(ctx, h, formats.ExposureQuery{
 		Repo: repoRef(repo), Addressed: x.Addressed, Endpoint: x.Endpoint, Fingerprint: x.Fingerprint, View: x.View,
 	}, paths)
+}
+
+// hiddenPaths says for each path of a file whether the rules of the exposure hide it where the format cuts versions (Q-EP-78360): a path
+// that names no version is a document of many, which the protocol cuts before it answers and the raw view would show whole. An answer for the
+// repository as a whole names none. A path whose version the rules spell otherwise is asked in their spelling, since the decision point
+// took it as the path writes it. nil hides nothing: the format cuts no versions, or an endpoint exposes the addressed repository whole.
+func hiddenPaths(f formats.Format, repo repository.Repository, x files.Exposure, paths []string) []bool {
+	a := f.Exposure()
+	if a == nil {
+		return nil
+	}
+	dim, class := a.Dimensions(), repo.Class
+	if x.Addressed != repo.Name {
+		class = repository.Virtual // its rules decide what its members store
+	}
+	if _, whole := dim.Whole[class]; whole || !dim.Versions {
+		return nil
+	}
+	canon := dim.VersionCanon
+	if canon == nil {
+		canon = f.Descriptor().VersionCanon
+	}
+	out := make([]bool, len(paths))
+	for i, path := range paths {
+		info := f.Classify(formats.Path{Path: path})
+		if info.Version == "" {
+			out[i] = dim.RepositoryPaths == nil || !dim.RepositoryPaths(path)
+			continue
+		}
+		if canon == nil {
+			continue
+		}
+		if v, ok := canon.Canonical(info.Version); ok && v != info.Version {
+			out[i] = !x.View.Version(info.Package, v)
+		}
+	}
+	return out
 }
 
 // DeliverySubject implements [files.Formats]: what the delivery rules decide a stored file by, read from the facts of its lookup where

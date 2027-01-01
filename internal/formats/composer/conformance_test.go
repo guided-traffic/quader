@@ -61,7 +61,7 @@ func conformance() formattest.Fixture {
 			{Path: "p2/acme/hello~dev.json", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: "acme/hello"}},
 			{Path: FileRoot, Want: formats.PathInfo{Kind: formats.PathComputed}},
 			{Path: pathAdvisories, Want: formats.PathInfo{Kind: formats.PathVolatile}},
-			{Path: "dist/acme/hello/1.0.0/0a1b.zip", Want: formats.PathInfo{Kind: formats.Content, Package: "acme/hello"}},
+			{Path: "dist/acme/hello/1.0.0/0a1b.zip", Want: formats.PathInfo{Kind: formats.Content, Package: "acme/hello", Version: "1.0.0"}},
 			{Path: "notes.txt", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 			{Path: UpstreamDiscoveryPath, Want: formats.PathInfo{Kind: formats.PathMetadata}},
 		},

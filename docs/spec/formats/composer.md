@@ -1132,12 +1132,17 @@ The format implements `Exposure()` (R-EP-018), so its repositories can be served
 | Dimension (R-EP-012) | For Composer |
 |---|---|
 | `packages` | globs over the name |
-| `versions` | globs over the normalized version, the canon a rule's version is written in (`1.2.0.0`, R-EP-012), and `range`: a constraint of R-COMPOSER-004, at most 256 bytes (`^1.2`, `>=1.0 <2.0`), a pre-release in the range of its release |
+| `versions` | globs over the normalized version, in the form a rule's version is written in (`1.2.0`, Q-COMPOSER-41, R-EP-012), and `range`: a constraint of R-COMPOSER-004, at most 256 bytes (`^1.2`, `>=1.0 <2.0`), a pre-release in the range of its release |
 | `prereleases` | a version of stability `RC`, `beta` or `alpha`; `dev` versions are prereleases too |
 | `distTags` | none: Composer has no tags |
 
 - Filtered: both documents (a hidden version's entry left out, a name with none left `404`), archives of hidden versions `404`, the
   advisories of a hidden name withheld.
+- Under `/files/` an archive is decided by the version its path names, a remote's `dist/<name>/<version>/…` too; an
+  archive whose address holds a hash in the version's place is a missing file there
+  ([Q-EP-78360](../endpoints.md#q-ep-78360--a-stored-file-whose-path-names-no-version-is-not-exposed)). The version of a remote's archive is
+  the same wherever the core reads it: the delivery rules, the vulnerability gate of a miss, the download's unit and a discard decide it by
+  the version its address names.
 
 Acceptance criteria:
 

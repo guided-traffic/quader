@@ -94,8 +94,8 @@ type Formats interface {
 	// fact catalog.Facts.ChecksumSidecars, storage.md R-STOR-010).
 	ChecksumSidecars(repo repository.Repository) bool
 	// Unexposed says for each path of a file of the repository whether the endpoint of the exposure does not expose it: content a format
-	// names by a digest, which the rules cannot decide (an image's layer, Q-EP-119). The decision point admitted the paths before. nil says
-	// that every path is exposed: a format whose paths name what the rules decide.
+	// names by a digest, which the rules cannot decide (an image's layer, Q-EP-119), and a stored file whose path names no version where
+	// the rules cut versions (Q-EP-78360). The decision point admitted the paths before. nil says that every path is exposed.
 	Unexposed(ctx context.Context, repo repository.Repository, x Exposure, paths []string) ([]bool, error)
 	// CheckRemoval runs in the transaction that removes files of a repository, or
 	// that queues the job removing them, before anything is removed: the format's

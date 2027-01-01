@@ -58,8 +58,10 @@ type ExposureQuery struct {
 
 // PathExposer is an optional interface of a [Format] whose layout holds content under a name the exposure rules cannot decide: a digest
 // (an image's manifest or layer), which is exposed when an exposed version reaches it. The raw view of the files and the management API
-// ask it after the decision point admitted the paths of files, never for a folder; a format without one names every version in its paths
-// (Q-EP-119).
+// ask it after the decision point admitted the paths of files, never for a folder (Q-EP-119). For a format without one whose rules cut
+// versions the core hides a stored file whose path names no version (Q-EP-78360): such a format's Classify names the version of every file
+// that is of one, whole and as its path writes it; a format whose file names leave a part of the version out answers for its stored paths
+// itself.
 type PathExposer interface {
 	// Unexposed says for each path whether the endpoint does not expose it: it then answers as a path that holds nothing. It answers for
 	// every path or fails.

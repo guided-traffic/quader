@@ -9,7 +9,7 @@ import (
 )
 
 // Composer on an endpoint with exposure rules (R-COMPOSER-027, R-EP-018, Q-COMPOSER-31): the rules narrow packages by their name in
-// lower case and versions by globs over the normalized version (versionCanon: `1.2.0.0`, the form a rule's version is written in) and by
+// lower case and versions by globs over the normalized version (versionCanon: `1.2.0`, the form a rule's version is written in) and by
 // a range, a constraint of R-COMPOSER-004 (`^1.2`, `>=1.0 <2.0`) matched as Composer's solver matches a version: the rule's prereleases, not the constraint's stability, decides whether a version of a
 // stability below stable is exposed. The decision point decides an archive with the range and the view adapter's pre-release; a package's
 // documents and the advisories keep only what the view exposes (filter.go). packages.json names no version.

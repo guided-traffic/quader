@@ -13952,3 +13952,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/proxy` | `TestR_STOR_036_AStoredDocumentsReadTheStoreBreaksOffIsTheStoresOutage`, two roads and four errors each | below 0.01 s | none | none measurable |
 
 With 25 formats the same: two are Conda's own, and the third is the remote engine's, which every format shares.
+
+## 902. What the raw view of stored documents on an endpoint with rules adds (SRF-FILESDOCS-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/all` | `TestR_EP_014_AStoredDocumentWithoutAVersionIsNotExposed`, each registered format whose rules cut versions | 0.02 s | paths only | none measurable |
+| Unit, `internal/formathost` | `TestR_VULN_015_TheEnginesRequestNamesTheVersionOfARemotesArchive`, three addresses | below 0.01 s | paths only | none measurable |
+| Integration, area `composerremote` | one case more in `TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository`: two fills, one rule, three requests on the endpoint | 0.23 s (on the second development machine) | two archives of less than 400 bytes | `integration`: about 0.3 s [I] |
+| Integration, area `composerremote` | one case more there: one delivery rule and the discard of a version the case before stored | 0.1 s | none of its own | `integration`: about 0.1 s [I] |
+
+With 25 formats the unit test has a few paths more per format and the two integration cases stay two: the rule is the core's and no other format has one.

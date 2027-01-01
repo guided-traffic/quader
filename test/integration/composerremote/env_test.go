@@ -7,9 +7,10 @@
 // match, the stored SHA-1 stated, an unknown package's 404 remembered, an upstream's 500 and 429, a version the upstream drops kept, a
 // delivery rule's held-back version, a metadata-url and a dist on a host outside extraHosts, checksumPolicy require refused, the
 // upstream's abandoned and filter lists, the removal of a remote's archive and its next fill, a version promoted into a local, and the
-// purge of a restore (R-BAK-008) with the archive asked first after it, and of R-COMPOSER-018 the search packages.json names, a mirror
-// pass and the shadowing check of a local's first upload (catalogue_test.go). The reading of a document, the rewrite, the tokens, the held
-// entries of the data port, the catalogue and the probe are the unit tests' and the kit's (internal/formats/composer). The stub runs in
+// purge of a restore (R-BAK-008) with the archive asked first after it, the raw files of an endpoint with rules (R-EP-014), the discard of
+// a version (R-CUR-016), and of R-COMPOSER-018 the search packages.json names, a mirror pass and the shadowing check of a local's first
+// upload (catalogue_test.go). The reading of a document, the rewrite, the tokens, the held entries of the data port, the catalogue and the
+// probe are the unit tests' and the kit's (internal/formats/composer). The stub runs in
 // the test process on TLS as repo.composer.localhost, api.composer.localhost, files.composer.localhost and foreign.composer.localhost;
 // the replica reaches them through app.Options.DialOverride, and the egress rules admit the loopback address the stub listens on, as an
 // operator would.
@@ -44,6 +45,9 @@ const (
 	project = testenv.DefaultProject
 	// passwordRef names the password of the remote with a credential: a file of the folder localhost.
 	passwordRef = "localhost/composer-password"
+	// customers is an endpoint with exposure rules that serves the raw files and the management API beside the packages (R-EP-014).
+	customersHost     = "composer.acme.test"
+	customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages","files","api"]}}`
 )
 
 // tenv is one installation with one replica, the stub and an administrator's token.
@@ -138,7 +142,7 @@ func withPassword(remote map[string]any) {
 // start starts the replica of the role all once the repositories are written.
 func (e *tenv) start() {
 	e.t.Helper()
-	e.r = e.st.Start(e.t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: e.run.DialOverride()})
+	e.r = e.st.Start(e.t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: e.run.DialOverride(), Endpoints: customersEndpoint})
 }
 
 // get is a client's GET of a path below a repository's URL, as the administrator.

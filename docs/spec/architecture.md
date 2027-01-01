@@ -3011,7 +3011,7 @@ type Capabilities struct {
 	ReferenceReader  ReferenceReader   // nil for a format no other format's document names an artifact of (formats/helm.md R-HELM-022, ADR-938)
 	PackagePrefixer  PackagePrefixer   // nil for a format whose setup names no prefixes of the local members' packages (api-and-ui.md R-API-030, ADR-473)
 	SetupFacter      SetupFacter       // nil for a format whose setup reads nothing of a repository but its address (formats/rpm.md R-RPM-025, ADR-707)
-	PathExposer      PathExposer       // nil for a format whose stored paths all name the version they belong to (endpoints.md R-EP-014, Q-ARCH-1577)
+	PathExposer      PathExposer       // nil for a format that stores no content under a digest (endpoints.md R-EP-014, Q-ARCH-1577)
 }
 
 // ReferenceReader is the optional interface of a Format whose artifacts other formats' documents name by a text of its own grammar (a Helm
