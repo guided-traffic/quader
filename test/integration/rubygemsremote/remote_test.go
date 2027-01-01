@@ -193,6 +193,38 @@ func TestR_GEMS_015_ARemoteOfRubygemsOrg(t *testing.T) {
 		}
 	})
 
+	// R-GEMS-003, R-GEMS-004, Q-GEMS-52540: a version the gem writes with a hyphen is listed as the version before it and the rest as the last
+	// part, and its file is stored so beside the release's: two rows and one version of two files, whose properties name that version, and
+	// info lists each once. Two gems of 4 KB.
+	t.Run("a .gem whose version is written with a hyphen", func(t *testing.T) {
+		e := e.at(t)
+		release := version("hyphen", "1.0.0")
+		beta := rubygemsstub.Version{Version: "1.0.0", Part: "beta.1", Body: gemtest.Gem(gemtest.Spec{Name: "hyphen", Version: "1.0.0-beta.1"})}
+		e.stub.Publish("hyphen", beta, release)
+		for p, want := range map[string][]byte{gemPath("hyphen", "1.0.0-beta.1"): beta.Body, gemPath("hyphen", "1.0.0"): release.Body} {
+			for range 2 {
+				if a := e.get(remote, p); a.Status != http.StatusOK || !bytes.Equal(a.Body, want) {
+					t.Fatalf("%s: %d %.300s", p, a.Status, a.Body)
+				}
+			}
+		}
+		if n := e.requests(rubygemsstub.KindGem, "hyphen-1.0.0-beta.1.gem"); n != 1 {
+			t.Errorf("the .gem was asked %d times, want once", n)
+		}
+		if got := e.st.Text(`SELECT string_agg(version || ' ' || platform, ', ' ORDER BY platform) FROM rubygems_files WHERE repo_id = $1 AND name_fold = 'hyphen'`,
+			e.repoID(remote)); got != "1.0.0 beta.1, 1.0.0 ruby" {
+			t.Errorf("the rows are %q", got)
+		}
+		if got := e.st.Text(`SELECT string_agg(v.version || ' ' || i.path || ' ' || pr.value, ', ' ORDER BY i.path) FROM items i JOIN package_versions v ON v.id = i.version_id
+				JOIN item_properties pr ON pr.item_id = i.id AND pr.key = 'gem.version' WHERE i.repo_id = $1 AND i.path LIKE 'gems/hyphen-%'`,
+			e.repoID(remote)); got != "1.0.0 gems/hyphen-1.0.0-beta.1.gem 1.0.0, 1.0.0 gems/hyphen-1.0.0.gem 1.0.0" {
+			t.Errorf("the versions and properties are %q", got)
+		}
+		if a := e.get(remote, "info/hyphen"); !bytes.Equal(a.Body, e.stub.Info("hyphen")) {
+			t.Errorf("info/hyphen %q, want the upstream's %q", a.Body, e.stub.Info("hyphen"))
+		}
+	})
+
 	// R-GEMS-017, Q-GEMS-20: a .gem whose bytes differ from its line is 502 and stored nowhere; the next read asks again.
 	t.Run("a .gem that differs from its line is refused", func(t *testing.T) {
 		e := e.at(t)

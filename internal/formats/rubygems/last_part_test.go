@@ -258,6 +258,76 @@ func TestR_GEMS_005_AnUnlistedFilesLineNamesItAsItsPath(t *testing.T) {
 	}
 }
 
+// TestR_GEMS_004_AVersionWrittenWithAHyphenIsStoredAsItsLineReads: a pure gem whose specification writes its version as 1.0.0-beta.1 is
+// listed as the version 1.0.0 with the last part beta.1, and a remote stores it as that file: its inspection, its version, its property and
+// its row name what the path names, the row keeps the specification as read, and the line Quader writes where the stored info lists none
+// is headed as the upstream's. A copy into a local repository keeps the row and the property. A path whose rest is not the specification's
+// is refused. Unit, milliseconds, a .gem of 4 KB per case.
+func TestR_GEMS_004_AVersionWrittenWithAHyphenIsStoredAsItsLineReads(t *testing.T) {
+	ctx := context.Background()
+	hyphen := gemtest.Spec{Name: "acme", Version: "1.0.0-beta.1"}
+	body := gemtest.Gem(hyphen)
+	pure := func(version string) []byte { return gemtest.Gem(gemtest.Spec{Name: "acme", Version: version}) }
+	for _, c := range []struct {
+		what, full string
+		body       []byte
+		stored     bool
+	}{
+		{"the version's rest as the last part", "acme-1.0.0-beta.1", body, true},
+		{"the specification's own string", "acme-1.0.0.pre.beta.1", body, true},
+		{"the same version written without the hyphen", "acme-1.0.0-beta.1", pure("1.0.0.pre.beta.1"), true},
+		{"another rest", "acme-1.0.0-rc.1", body, false},
+		{"another version before the rest", "acme-1.0.1-beta.1", body, false},
+		{"the version without its rest", "acme-1.0.0", body, false},
+		{"the release at the path of the pre-release", "acme-1.0.0-beta.1", pure("1.0.0"), false},
+		{"a gem for a platform", "acme-1.0.0-beta.1", gemtest.Gem(gemtest.Spec{Name: "acme", Version: "1.0.0-beta.1", Platform: "java"}), false},
+		{"another gem", "acme-1.0.0-beta.1", gemtest.Gem(gemtest.Spec{Name: "other", Version: "1.0.0-beta.1"}), false},
+		{"a rest that is a content address", "acme-1.0.0-beefbeef", pure("1.0.0-beefbeef"), false},
+		{"a version whose rest is the word ruby", "acme-1.0.0", pure("1.0.0-ruby"), false},
+	} {
+		ins, err := remoteAdapter{f: New()}.InspectFill(ctx, formats.RemoteContext{}, formats.Path{Path: "gems/" + c.full + ".gem"}, formattest.Spool(c.body))
+		switch {
+		case c.stored && err != nil:
+			t.Errorf("%s: %v, want it stored", c.what, err)
+		case c.stored:
+			if want, _ := names.ParseFull(c.full); ins.Version != want.Version.String() || ins.Properties[propVersion] != ins.Version {
+				t.Errorf("%s: recorded as %s with %v, want the path's %s", c.what, ins.Version, ins.Properties, want.Version)
+			}
+		case codeOf(err) != errs.CodeUpstreamPackageMismatch:
+			t.Errorf("%s: %v, want %s", c.what, err, errs.CodeUpstreamPackageMismatch)
+		}
+	}
+
+	h := remoteHost(&formattest.MemRemote{NegativeMisses: true})
+	p := formats.Path{Path: "gems/acme-1.0.0-beta.1.gem"}
+	ins, err := remoteAdapter{f: New()}.InspectFill(ctx, h.FillContext(), p, formattest.Spool(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Fill(ctx, p, mediaGem, body, ins); err != nil {
+		t.Fatal(err)
+	}
+	o := hostOptions()
+	o.Data, o.RepoKey, o.RepoID, o.FirstID = h.FormatData(ID), "gems-release", 2, 1<<20
+	dst := formattest.NewHost(New(), o)
+	if err := copyGem(ctx, t, h, dst, gemtest.Spec{Name: "acme", Version: "1.0.0"}); err != nil {
+		t.Fatal(err)
+	}
+	for what, h := range map[string]*formattest.Host{"the remote": h, "a copy": dst} {
+		files, err := h.FormatData(ID).(*twin).Files(ctx, nil, h.Ref().ID, "acme")
+		if err != nil || len(files) != 1 {
+			t.Fatalf("%s holds %+v, %v", what, files, err)
+		}
+		if _, v, ok := h.VersionRows("acme", "1.0.0"); !ok || h.ItemProperties(v.LeadItem)[propVersion] != "1.0.0" {
+			t.Errorf("%s has the property %s %q", what, propVersion, h.ItemProperties(v.LeadItem)[propVersion])
+		}
+		f := files[0]
+		if f.Version != "1.0.0" || f.Platform != "beta.1" || f.Prerelease || !strings.HasPrefix(f.Line, "1.0.0-beta.1 |checksum:"+address(body, 64)) {
+			t.Errorf("%s keeps %s %s, a pre-release: %v, with the line %q", what, f.Version, f.Platform, f.Prerelease, f.Line)
+		}
+	}
+}
+
 // TestR_GEMS_002_ARuleOnAGemHoldsForItsFileAtAnAddressOfDigits: a content address of digits alone could be a version; a delivery rule on
 // the gem refuses the file, and the upstream is not asked for it. Unit, milliseconds, no gem.
 func TestR_GEMS_002_ARuleOnAGemHoldsForItsFileAtAnAddressOfDigits(t *testing.T) {

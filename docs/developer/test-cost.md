@@ -14486,3 +14486,14 @@ Measured [V].
 | Unit, `internal/repokeys` | `TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate`, over the fake kind: no key is made | 0.02 s | none | none measurable |
 
 With 25 formats the same: the gate belongs to the kind of key.
+
+## 950. What a gem's version written with a hyphen adds (SRF-GEMHYPHEN-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V]: the area `rubygemsremote` takes 9.9 s with it.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` | `TestR_GEMS_004_AVersionWrittenWithAHyphenIsStoredAsItsLineReads` | 0.02 s | a dozen gems of 4 KB built in the test | none measurable |
+| Integration, `rubygemsremote` | one case more of `TestR_GEMS_015_ARemoteOfRubygemsOrg` | five requests | two gems of 4 KB | none measurable |
+
+With 25 formats the same: only RubyGems has the line.

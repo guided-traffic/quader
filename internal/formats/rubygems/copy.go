@@ -264,7 +264,9 @@ func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 		if err != nil {
 			return err
 		}
-		if err := e.Packages.SetProperties(ctx, g.item.Target, properties(spec)); err != nil {
+		props := properties(spec)
+		props[propVersion] = g.row.Version // as the source's .gem has it: a remote's is its path's (filledGem.listedAs)
+		if err := e.Packages.SetProperties(ctx, g.item.Target, props); err != nil {
 			return err
 		}
 	}

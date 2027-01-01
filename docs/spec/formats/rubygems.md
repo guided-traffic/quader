@@ -238,7 +238,7 @@ A leaf `internal/formats/rubygems/gemver` holds RubyGems' grammar (Q-GEMS-7), an
 - **Platforms** follow `Gem::Platform` [V-doc]: `ruby`, or `<cpu>-<os>[-<version>]` such as `x86_64-linux`, `x86_64-linux-gnu`,
   `arm64-darwin`, `x64-mingw-ucrt`, `java`. It starts with a letter (Quader's rule): `1.0-java` would read as a part of the version. The
   platform of a specification, of a dependency and of a push is one as RubyGems writes it today.
-- **The last part of a file name** is one of four forms (Q-GEMS-63):
+- **The last part of a file name** is one of five forms (Q-GEMS-63, Q-GEMS-52540):
 
   | Last part | Example | Where it comes from |
   |---|---|---|
@@ -246,6 +246,7 @@ A leaf `internal/formats/rubygems/gemver` holds RubyGems' grammar (Q-GEMS-7), an
   | the file's content address: 8 to 64 lower-case hexadecimal digits, the beginning of its SHA-256 | `a6fa4896` | rubygems.org's name of a file built for one Ruby [V-doc] |
   | a platform in the gem's own spelling: at most 64 letters, digits, `.`, `_` and `-`, each part between hyphens beginning with a letter | `mswin32`, `i686-linux`, `x86_64-darwin10.7.0` | rubygems.org's name of a file whose specification writes its platform so [V-live] |
   | `x86-mingw32`, `x86-mswin32`, `x64-mingw32` or `x64-mingw-ucrt` with one or two Ruby versions | `x64-mingw-ucrt-3.2` | the same |
+  | the rest of a version the gem writes with a hyphen, beginning with a letter: `1.0.0-beta.1` is the version `1.0.0` with the last part `beta.1` | `beta.1` | a remote's upstream that lists the version so [V-live] |
 
   A version holds one `.gem` per last part. A remote's files end as their upstream lists them, and a copy keeps the name. **A
   pushed file is named by its own specification** (Q-GEMS-5800):
@@ -332,7 +333,9 @@ A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fi
   whatever the client named the file.
 - **A remote's file is what its name says** (Q-GEMS-63). Its name and version are the path's, and the path's last part is the
   specification's platform, the platform exactly as the specification itself writes it, or, for a gem that is not pure, a content address
-  that begins the file's SHA-256. Any other file is `502 upstream_package_mismatch`, and nothing is stored. A file Quader does not read
+  that begins the file's SHA-256. A pure gem whose version is the path's version, a hyphen and the path's last part is that file too
+  ([Q-GEMS-52540](#q-gems-52540--a-version-the-gem-writes-with-a-hyphen-is-stored-as-its-line-reads)). Any other file is
+  `502 upstream_package_mismatch`, and nothing is stored. A file Quader does not read
   (Q-GEMS-42) is held to a content address all the same.
 
 Acceptance criteria:
@@ -794,8 +797,8 @@ have, or whose line names no checksum, is filled unchecked and carries the prope
 
   | Of a `.gem` | Quader read | Quader did not read |
   |---|---|---|
-  | the version, its lead `.gem` | the specification's, which the path must name | the path's |
-  | properties | those of the specification | `gem.unread`, `gem.name`, `gem.version` |
+  | the version, its lead `.gem` | the path's, which is the specification's but for a version written with a hyphen (Q-GEMS-52540) | the path's |
+  | properties | those of the specification, `gem.version` the path's | `gem.unread`, `gem.name`, `gem.version` |
   | the row | the specification, the line | `unread`, an empty specification, the upstream's line of these bytes, else one of the path's facts |
   | a held line of `info`, the built index (R-GEMS-016, R-GEMS-020) | yes | no: Quader knows neither its dependencies nor its Ruby |
   | the version's facts, its page (R-GEMS-024, R-GEMS-025) | all | none; the page names the file, its platform, size and SHA-256 |
@@ -2891,6 +2894,50 @@ the name there.
 the reservation's owners. A claim without owners stays as written. **Applied in the spec:** R-GEMS-003,
 [authorization.md](../authorization.md) R-AUTHZ-018.
 
+### Q-GEMS-52540 · A version the gem writes with a hyphen is stored as its line reads
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-GEMHYPHEN-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: rubygems.org lists two files whose gem writes its version with a hyphen, `asciidoctor-reducer` `1.0.0-beta.1` and `1.0.0-rc.1`. A
+line of the compact index ends its version at the first hyphen, so it reads as the version `1.0.0` and the last part `beta.1`, and so does
+the path of the file. The specification in the gem reads as `1.0.0.pre.beta.1`, since RubyGems reads `-` as `.pre.` (R-GEMS-003).
+
+*As what a remote records the file:*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) As the path and the line read: version `1.0.0`, last part `beta.1` (chosen)** | The reading of the index and of every place that decides on a path before a fill, so access, delivery rules and the vulnerability gate decide the same before and after it is stored; the row gives its own path | The pre-release stands as a file of the release; an advisory that names only the pre-release does not meet it |
+| (b) As version `1.0.0-beta.1`, a pure gem | The version a person expects | `mswin32` and `beta.1` are one grammar, so no decision on a path can read it, and a rule typed for the shown version would never hold; two rows could claim one file name |
+| (c) As `1.0.0.pre.beta.1`, the specification's string | What a push stores | The row no longer gives its own path |
+| (d) Without a version | Smallest | Less than a gem Quader does not read has (Q-GEMS-2010) |
+| (e) Refused | Nothing to build | Files the registry serves answer `502`; a mirror of the gem never completes |
+
+*Where:*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) At a remote's fill alone (chosen)** | A pushed gem keeps `1.0.0.pre.beta.1`, its version as RubyGems reads it | The same gem pushed to a local and copied from a remote has two versions there, each with its own file name; a yank of the one does not reach the other's file |
+| (b) In every class | One reading | A pushed gem would be listed as a file of another version |
+
+**Choice:** (a) and (a). The path's version, a hyphen and its last part, read as a version, must be the specification's version, the gem must
+be pure, and a last part that is a content address is no rest of a version. Name and bytes are held as for any file, and the row keeps the
+specification as read.
+
+```mermaid
+flowchart LR
+  P["path: acme-1.0.0-beta.1"] --> R["version 1.0.0,<br/>last part beta.1"]
+  G["the gem's version:<br/>1.0.0.pre.beta.1"] --> E{"1.0.0-beta.1 read as<br/>a version is the gem's,<br/>and the gem is pure?"}
+  R --> E
+  E -- yes --> S["stored as a file of 1.0.0"]
+  E -- no --> X["502 upstream_package_mismatch"]
+```
+
+**Applied in the spec:** R-GEMS-003, R-GEMS-004, R-GEMS-017, H-4974. Code: `hyphenated` and `listedAs` of
+[hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go). Tests: unit
+`TestR_GEMS_004_AVersionWrittenWithAHyphenIsStoredAsItsLineReads`; integration `rubygemsremote`, "a .gem whose version is written with a
+hyphen".
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -2995,16 +3042,17 @@ listed on 2026-12-24 is one. What makes it real: an internal gem named so; it ne
 
 ### H-4974 · A few files of rubygems.org have no path in a remote
 
-Component: the remote (R-GEMS-002, R-GEMS-003, Q-GEMS-63). Subject: 66 of the 1,893,317 files rubygems.org listed on 2026-12-24. Live since
-GEMS-6, for these files alone since SRF-GEMPLATFORM-1.
+Component: the remote (R-GEMS-002, R-GEMS-003, Q-GEMS-63). Subject: 64 of the 1,893,353 files rubygems.org listed on 2026-12-24, of ten
+gems, `libnotify` and the gems of Rubinius most of them. Live since GEMS-6, for these files alone since SRF-GEMPLATFORM-1. Their last part
+holds a part that begins with a digit and is no platform of today: `universal-rubinius-1.2`, `universal-ruby-1.8.7`, `java-17`, `1.1.1`,
+`universal-.net-2.0`. 62 names read as another gem's, 2 as none.
 
-- 64 files of ten gems, `libnotify` and the gems of Rubinius most of them. Their last part holds a part that begins with a digit and is no
-  platform of today: `universal-rubinius-1.2`, `universal-ruby-1.8.7`, `java-17`, `1.1.1`, `universal-.net-2.0`. 62 names read as another
-  gem's, 2 as none.
-- `asciidoctor-reducer` `1.0.0-beta.1` and `1.0.0-rc.1`, versions listed with a hyphen, which read as version `1.0.0`.
-
-Such a file answers `404`, or `502` where the file is fetched; a mirror pass leaves the 64 out. What makes it real: a build that needs one of
+Such a file answers `404`, or `502` where the file is fetched; a mirror pass leaves them out. What makes it real: a build that needs one of
 them.
+
+`asciidoctor-reducer` `1.0.0-beta.1` and `1.0.0-rc.1`, versions listed with a hyphen, have a path: they stand as files of the version
+`1.0.0` with the last parts `beta.1` and `rc.1` (Q-GEMS-52540). A finding, a block or a rule of `1.0.0` covers them; an advisory or a rule
+for the pre-release alone does not.
 
 ### H-5016 · Two platforms RubyGems does not know are one in a local repository
 

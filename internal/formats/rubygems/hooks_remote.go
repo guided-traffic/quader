@@ -48,7 +48,7 @@ type filledGem struct {
 	// unread is the reader's code for a .gem it refused, "" for one it read; spec and specJSON are then empty.
 	unread string
 	// full is what the path names: the gem, the version and the last part of the file name, by which the upstream's index lists the file and
-	// the row keeps it. A .gem that was read is held to it, one that was not is known by it alone.
+	// the row, the version and the properties keep it. A .gem that was read is held to it, one that was not is known by it alone.
 	full names.Full
 	// info is what the info file the remote stores says of the file.
 	info formats.DocumentRead[listedGem]
@@ -69,7 +69,7 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool { return classifyRemote(p
 func (remoteAdapter) StreamsFill(p formats.Path) bool { return classifyRemote(p) == pathGem }
 
 // InspectFill implements [formats.FillInspector] (R-GEMS-004, Q-GEMS-42): the .gem read within the format's bounds after the engine held
-// it to its line's checksum. A .gem that is not the file its path names (names.ParseGemPath, servedAs) is 502 upstream_package_mismatch and
+// it to its line's checksum. A .gem that is not the file its path names (names.ParseGemPath, servedAs, hyphenated) is 502 upstream_package_mismatch and
 // is not stored. One Quader does not read, outside the reader's bounds or grammar, is stored as it came, as the version its path names and
 // with the reader's code as its property gem.unread (Q-GEMS-2010): the client reads it as rubygems.org serves it; at a content address it is
 // held to the address first.
@@ -96,7 +96,8 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		}
 		return nil, err
 	}
-	if full.Name != g.Spec.Name || full.Version.String() != g.Spec.Version.String() || !servedAs(full.Platform, g.Spec, sum) {
+	same := full.Version.String() == g.Spec.Version.String() && servedAs(full.Platform, g.Spec, sum)
+	if full.Name != g.Spec.Name || !same && !hyphenated(full, g.Spec) {
 		if err := names.ReadsBack(g.Spec.Full()); err != nil {
 			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The upstream's "+gemFile(p.Path)+
 				" is not stored: its name reads as another gem's.", errs.WithCause(errors.New(err.Error()))) // another gem, no reader's refusal
@@ -108,10 +109,28 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	if err != nil {
 		return nil, err
 	}
-	return &formats.Inspection{
-		Package: g.Spec.Name, Version: g.Spec.Version.String(), Properties: properties(g.Spec),
-		Payload: &filledGem{spec: g.Spec, specJSON: specJSON, full: full, info: listedUpstream(ctx, rc, full, sum)},
-	}, nil
+	filled := &filledGem{spec: g.Spec, specJSON: specJSON, full: full, info: listedUpstream(ctx, rc, full, sum)}
+	return &formats.Inspection{Package: full.Name, Version: full.Version.String(), Properties: properties(filled.listedAs()), Payload: filled}, nil
+}
+
+// hyphenated reports whether full is how an upstream lists the pure gem of the specification whose version the gem writes with a hyphen:
+// 1.0.0-beta.1, which RubyGems reads as 1.0.0.pre.beta.1. A line of the compact index ends its version at the first hyphen, so the file is
+// one of the version 1.0.0 whose last part is beta.1, to every reader of the line and of the path (Q-GEMS-52540). A last part that is a
+// content address is no rest of a version.
+func hyphenated(full names.Full, s gemfile.Spec) bool {
+	if s.Platform != gemver.Ruby || full.Platform == gemver.Ruby || names.Address(full.Platform) {
+		return false
+	}
+	v, err := gemver.Parse(full.Version.String() + "-" + full.Platform)
+	return err == nil && v.String() == s.Version.String()
+}
+
+// listedAs is the specification with the version the path and the line name, which is the specification's own but for a hyphenated file. The
+// row keeps the specification as it was read.
+func (g *filledGem) listedAs() gemfile.Spec {
+	s := g.spec
+	s.Version = g.full.Version
+	return s
 }
 
 // servedAs reports whether part may end the file name of a .gem of the specification and the SHA-256 sum (R-GEMS-004, Q-GEMS-63): the
@@ -134,15 +153,15 @@ func ownLine(g *filledGem, checksum string, at time.Time) string {
 			Version: g.full.Version.String(), Platform: indexPlatform(g.full.Platform), Checksum: checksum, CreatedAt: at.UTC().Format(time.RFC3339),
 		}.String()
 	}
-	return specLine(g.spec, g.full.Platform, checksum, at)
+	return specLine(g.listedAs(), g.full.Platform, checksum, at)
 }
 
-// properties are the item properties of a filled .gem: those of the specification, or, for a .gem Quader did not read, gem.unread and the
+// properties are the item properties of a filled .gem: those of the specification under the version of its path, or, for a .gem Quader did not read, gem.unread and the
 // name and the version of its path; gem.unchecked where nothing held the .gem.
 func (g *filledGem) properties(c formats.CommitEvent) map[string]string {
 	props := map[string]string{propUnread: g.unread, propName: g.full.Name, propVersion: g.full.Version.String()}
 	if g.unread == "" {
-		props = properties(g.spec)
+		props = properties(g.listedAs())
 	}
 	if !heldToLine(c) {
 		props[propUnchecked] = "true"
