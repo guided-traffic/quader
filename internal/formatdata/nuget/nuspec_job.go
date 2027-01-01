@@ -144,6 +144,12 @@ func (x *NuspecExtractor) extract(ctx context.Context, versionID int64, bound *r
 	if st == nil || x.Store.o.Blobs == nil {
 		return NuspecResult{}, errs.E(errs.Unavailable, errs.CodeUnavailable, "nuget-nuspec-extract: the item store is not wired on this replica yet")
 	}
+	return x.keep(ctx, st, t, versionID, bound)
+}
+
+// keep reads the .nuspec of the version t describes and stores it: [NuspecUnreadable] for a package the reader refuses, an error for a
+// store that fails for now.
+func (x *NuspecExtractor) keep(ctx context.Context, st NuspecItemStore, t q.NuGetNuspecTargetRow, versionID int64, bound *readBound) (NuspecResult, error) {
 	data, err := x.read(ctx, t, bound)
 	switch {
 	case bound.isSpent():
@@ -178,17 +184,23 @@ func (x *NuspecExtractor) target(ctx context.Context, versionID int64) (q.NuGetN
 	return rs[0], true, nil
 }
 
-// read reads the .nuspec entry of the stored .nupkg within the reader's limits, and within bound where one is set.
+// read reads the .nuspec entry of the stored .nupkg within the reader's limits, and within bound where one is set. An object store that
+// fails during the read is that failure, which the archive reader reports as a damaged archive.
 func (x *NuspecExtractor) read(ctx context.Context, t q.NuGetNuspecTargetRow, bound *readBound) ([]byte, error) {
 	lim := x.Limits.WithDefaults()
 	ctx, cancel := context.WithTimeout(ctx, lim.Deadline)
 	defer cancel()
 	size := t.Size.Int64
-	a, err := nupkg.Open(ctx, bound.wrap(x.Store.o.Blobs.ReaderAt(ctx, t.BlobSha256, size)), size, lim)
-	if err != nil {
-		return nil, err
+	from := &notedReader{r: x.Store.o.Blobs.ReaderAt(ctx, t.BlobSha256, size)}
+	var data []byte
+	a, err := nupkg.Open(ctx, bound.wrap(from), size, lim)
+	if err == nil {
+		data, err = a.Read(ctx, a.NuspecEntry(), lim.MaxNuspecBytes)
 	}
-	return a.Read(ctx, a.NuspecEntry(), lim.MaxNuspecBytes)
+	if from.err != nil {
+		return nil, from.err
+	}
+	return data, err
 }
 
 // store commits the .nuspec as the version's item.

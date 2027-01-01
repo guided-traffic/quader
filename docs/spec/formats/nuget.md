@@ -7620,6 +7620,8 @@ copy's transaction, as the symbol indexing does (Q-NUGET-11), and as an Ansible 
   system's (`system:nuget-nuspec-extract` in the audit), in the request as in the job, not the copy's caller, whom `package.published`
   names already; a version that left, a path a write took meanwhile and a `.nuspec` held already end it without a write; a `.nupkg` that
   no longer reads leaves the version without one, and only the job warns of it (the request logs it at debug and leaves it to the job).
+  An object store that fails during the read says nothing of the package: the attempt fails and the queue retries it
+  (`TestR_NUGET_005_AFailingObjectStoreIsNoUnreadablePackage`).
 - **The bound:** the versions in the order the copy brought them, until four have read their package, a read would pass 32 MiB of the
   packages together, or five seconds have passed. A version that left or holds its `.nuspec` reads nothing and does not count. The bound
   counts the bytes read, not the package's size: a large package whose directory and `.nuspec` are small is done in the request. The
