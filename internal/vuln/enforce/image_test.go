@@ -86,6 +86,7 @@ func TestR_VULN_016_AnImagesMissingDataRefusalNamesTheStateOfItsScan(t *testing.
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t, states{advisory.EcosystemOCI: {Complete: tc.database}}, vuln.EnforceBlocks)
+			tc.v.Held = true
 			f.e.o.Images, f.e.o.ImageScanAttempts = imageReader{tc.v}, 10
 			err := f.e.gateImage(context.Background(), imagePolicy(true), imagePull())
 			e, ok := errs.As(err)
@@ -112,6 +113,64 @@ func TestR_VULN_016_AnImagesMissingDataRefusalNamesTheStateOfItsScan(t *testing.
 				t.Errorf("scanError = %q, want %q", got, tc.v.ErrorCode)
 			}
 		})
+	}
+}
+
+// TestR_VULN_015_ABlockIsRecordedOfAManifestTheRepositoryHolds: a refusal that awaits the scan of a manifest the repository does not
+// hold leaves its count and its event to the caller that lets it stand, which then writes one of each; every other block, one no scan ends and
+// one only reported too, is counted and recorded at once. The event says whether the manifest is stored. Unit, milliseconds, no data.
+func TestR_VULN_015_ABlockIsRecordedOfAManifestTheRepositoryHolds(t *testing.T) {
+	failed := store.ImageVerdict{Image: true, ScanState: store.ImageScanFailed, ErrorCode: "layer_format", Judged: vuln.JudgedReleasePrefix + "0.90.0"}
+	for _, tc := range []struct {
+		name           string
+		mode           vuln.Enforcement
+		v              store.ImageVerdict
+		held           bool
+		refused, waits bool
+		recorded       int // by the gate itself
+	}{
+		{"held", vuln.EnforceBlocks, store.ImageVerdict{Image: true}, true, true, true, 1},
+		{"not held", vuln.EnforceBlocks, store.ImageVerdict{Image: true}, false, true, true, 0},
+		{"held, in report mode", vuln.EnforceReport, store.ImageVerdict{Image: true}, true, false, false, 1},
+		{"not held, in report mode", vuln.EnforceReport, store.ImageVerdict{Image: true}, false, false, false, 1},
+		{"not held, its scan failed for good", vuln.EnforceBlocks, failed, false, true, false, 1},
+		{"not held, with a finding", vuln.EnforceBlocks, store.ImageVerdict{Image: true, Row: malRow()}, false, true, false, 1},
+	} {
+		f := newFixture(t, states{advisory.EcosystemOCI: {Complete: true}}, tc.mode)
+		tc.v.Held = tc.held
+		f.e.o.Images = imageReader{tc.v}
+		p := imagePolicy(true)
+		p.Enforcement = tc.mode
+		err := f.e.gateImage(context.Background(), p, imagePull())
+		if (err != nil) != tc.refused || errs.AwaitsScan(err) != tc.waits {
+			t.Errorf("%s: gate = %v, awaits its scan %v; want refused %v, %v", tc.name, err, errs.AwaitsScan(err), tc.refused, tc.waits)
+		}
+		mode, reason := "enforce", "missing_data"
+		if tc.mode == vuln.EnforceReport {
+			mode = "report"
+		}
+		if tc.v.Row.FindingID != "" {
+			reason = "malicious"
+		}
+		if got := counter(t, f.m.DownloadsBlocked.WithLabelValues("oci", reason, mode)); len(f.rec.evs) != tc.recorded || got != float64(tc.recorded) {
+			t.Errorf("%s: %d events and a count of %v, want %d of each", tc.name, len(f.rec.evs), got, tc.recorded)
+		}
+		record := errs.Unrecorded(err)
+		if (record != nil) != (tc.recorded == 0) {
+			t.Errorf("%s: left to the caller to record: %v", tc.name, record != nil)
+		}
+		if record != nil {
+			record()
+			if got := counter(t, f.m.DownloadsBlocked.WithLabelValues("oci", reason, mode)); len(f.rec.evs) != 1 || got != 1 {
+				t.Errorf("%s: %d events and a count of %v once it stands, want one of each", tc.name, len(f.rec.evs), got)
+			}
+		}
+		for _, ev := range f.rec.evs {
+			var det map[string]any
+			if err := json.Unmarshal(ev.Details, &det); err != nil || det["stored"] != tc.held {
+				t.Errorf("%s: details %v, %v, want stored %v", tc.name, det, err, tc.held)
+			}
+		}
 	}
 }
 

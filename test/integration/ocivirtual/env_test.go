@@ -85,6 +85,8 @@ type options struct {
 	// jobs runs the jobs in the replica (the role all), polled every 200 ms: a signature's check and its trust (R-SIG-011, R-SIG-008), a
 	// remote's fetch of signatures (R-SIG-026).
 	jobs bool
+	// unscanned makes hub-a refuse an image until it is scanned (onMissingData: block, R-VULN-015); no scan runs in this area.
+	unscanned bool
 	// endpoints are the replica's further endpoints (QUADER_ENDPOINTS), such as a host bound to a repository (R-OCI-029).
 	endpoints string
 }
@@ -135,6 +137,9 @@ func newEnv(t *testing.T, o options) *venv {
 	host := func(h string) map[string]any { return map[string]any{"pattern": h, "sendCredentials": false} }
 	e.remote(rHubA, urls[0], host(ocistub.LoopbackRealmHost), host(ocistub.LoopbackCDNHost))
 	e.remote(rHubB, urls[1], host(ocistub.LoopbackRealmHost), host(ocistub.LoopbackCDNHost))
+	if o.unscanned {
+		e.st.Exec(`UPDATE repositories SET config = config || '{"vulnerabilities":{"onMissingData":"block"}}' WHERE key = $1`, rHubA)
+	}
 	local := `{"local":{"autoClaim":false}}`
 	if o.autoClaim {
 		local = "{}"

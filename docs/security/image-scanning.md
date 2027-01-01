@@ -279,11 +279,15 @@ Live for every remote that does not set `onMissingData: block`. A scan is asynch
 The first client of a new image gets it before any finding exists. The setting refuses it instead, at the cost of a failed first pull, whose
 text tells the client that the image is not scanned yet and to try again in a minute (R-VULN-016, Q-VULN-272). The refused read starts the
 image's download, by tag and by digest and with `remote.downloadOnProbe` off too, so the scan has its layers
-([Q-REPO-8570](../spec/repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image)). Who can cause
-it: a caller who may read and fill the remote. What bounds it: one upstream request of the caller per start, one download of an image at a
-time, the queue, the remote's ceiling. What is left under the setting:
+([Q-REPO-8570](../spec/repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image)). A digest the
+repository does not hold is first fetched from the upstream and stored, into nobody's response: one the upstream does not have answers
+`404 MANIFEST_UNKNOWN` and is not "not scanned yet"
+([Q-OCI-70660](../spec/formats/oci.md#q-oci-70660--a-digest-is-called-not-scanned-yet-only-when-the-repository-or-its-upstream-has-it)).
+Who can cause it: a caller who may read and fill the remote. What bounds it: an upstream request of the caller for the manifest and one for
+each start, the manifest's 4 MiB, one download of an image at a time, the queue, the remote's ceiling. What is left under the setting:
 
-- A caller who may not fill the remote starts nothing, and reads the same text. The image comes once a caller who may fill asks.
+- A caller who may not fill the remote starts nothing: a stored image answers the same text; for one that is not stored the answer is that
+  the caller may not fill the cache. The image comes once a caller who may fill asks.
 - A start that the caller's limits or a full queue refused is made by the next try.
 - An image above the remote's `limits.maxArtifactBytes` is never stored whole, so it stays refused.
 - An image above the scan's size bound is downloaded once before the scan says so; it then stays refused until the bound is raised.

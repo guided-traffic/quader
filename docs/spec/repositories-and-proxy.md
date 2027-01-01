@@ -6404,7 +6404,8 @@ holds each format to its declaration. The handler of a probe tells the host of i
 the format's `RemoteAdapter.ProbeContent` names.
 
 **A held read** is no probe and starts the same download ([Q-REPO-8570](#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image)): a `GET` or `HEAD` of an image's manifest, by tag or by digest,
-that `onMissingData: block` refuses because the image is not scanned yet (R-VULN-015). The scan needs the layers, and nobody else
+that `onMissingData: block` refuses because the image is not scanned yet (R-VULN-015); by a digest the cache does not hold, once the
+manifest was fetched and the gate still refuses it ([formats/oci.md](formats/oci.md) Q-OCI-70660). The scan needs the layers, and nobody else
 fetches them. The handler marks it `formats.Probe.Held`; the decision below differs for it in steps 1 and 6. Only OCI has one: for every
 other format the missing data is the ecosystem's advisories, which an import brings.
 
@@ -17204,9 +17205,9 @@ flowchart LR
 
 | Question | Choice | Why |
 |---|---|---|
-| By digest, whose `GET` is no probe | It starts the download | It is no probe because it fetches its own content. Refused, it fetches nothing: it names one file without fetching it, the owner's trigger (W-25). `oci.platforms` bounds what nobody asked for; this client asked |
+| By digest, whose `GET` is no probe | It starts the download | It is no probe because it fetches its own content. Refused, it fetches the manifest alone and no layer: it asks for an image without fetching it, the owner's trigger (W-25). `oci.platforms` bounds what nobody asked for; this client asked |
 | `remote.downloadOnProbe` off | It does not hold the download back | The switch spares an upstream what nobody asked for. This pull was asked for, and would send the same requests without the rule. The alternative is a remote that serves nothing new, by a switch that does not say so |
-| Who pays | The start counts one upstream request of the caller; the download is the system's, in the remote's ceiling, as a probe's (R-LIM-037) | A probe's own request was counted; a read refused by digest sent none, so without the count no figure of the caller would bound what it starts. Charging the caller the whole download would charge it the other platforms too (Q-LIM-315) |
+| Who pays | The start counts one upstream request of the caller; the download is the system's, in the remote's ceiling, as a probe's (R-LIM-037) | A probe's own request was counted; a read refused by digest fetched the manifest alone, so without the count no figure of the caller would bound the layers it starts. Charging the caller the whole download would charge it the other platforms too (Q-LIM-315) |
 | What else bounds it | All of R-REPO-065: the caller may fill the remote, one row per version at a time, the queue's bound, the files and bytes of a download | |
 | How the host knows | `formats.Probe.Held`; the refusal carries an unrendered mark (`errs.AwaitsScan`), so no format reads its text | [ADR-919](../decisions.md#adr-919--a-format-hands-the-host-a-read-that-is-refused-until-its-image-is-scanned) |
 

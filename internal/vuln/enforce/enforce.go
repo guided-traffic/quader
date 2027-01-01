@@ -208,7 +208,8 @@ type Download struct {
 	Package, Version string
 	// Ecosystem names the advisory page of a miss without a finding.
 	Ecosystem string
-	// Stored is false for a remote miss refused before the fetch.
+	// Stored is false for a remote miss refused before the fetch. On the registry's routes it says of an image whether the
+	// repository holds a row of the manifest.
 	Stored bool
 	Block  vuln.Block
 	Actor  audit.Actor
@@ -235,7 +236,12 @@ func (e *Enforcer) Refuse(ctx context.Context, d Download) error {
 	if !d.Block.Refused() {
 		return nil
 	}
-	return refusal(func(route string) string { return e.page(ctx, route) }, d, pkg, version)
+	return e.refusalOf(ctx, d, pkg, version)
+}
+
+// refusalOf is the refusal of a blocked download, which the client reads.
+func (e *Enforcer) refusalOf(ctx context.Context, d Download, pkg, version string, opts ...errs.Option) error {
+	return refusal(func(route string) string { return e.page(ctx, route) }, d, pkg, version, opts...)
 }
 
 // page is the address of a page of the web interface for the refusal's link (Options.Page).
@@ -376,6 +382,10 @@ type ImagePull struct {
 // and its platform images are pulled and gated one by one, each on its own findings and its own scan. Neither does it hold an image of a
 // repository that is not covered (matchPublicAdvisories never), as for every other format. The refusal names the cause by the state of
 // the image's scan (vuln.ImageMissingCause), not by advisory data.
+//
+// A refusal that awaits the scan of a manifest the repository holds no row of is returned with its count and its event still to write
+// (errs.Unrecorded). A remote's read by digest finds out whether the manifest exists and asks again (formats/oci.md Q-OCI-70660); every other
+// caller lets the refusal stand and has it recorded. A block that is only reported is recorded here.
 func (e *Enforcer) GateImage(ctx context.Context, im ImagePull) error {
 	if e == nil || e.o.States == nil || e.o.Images == nil {
 		return nil
@@ -385,7 +395,7 @@ func (e *Enforcer) GateImage(ctx context.Context, im ImagePull) error {
 
 // gateImage is GateImage for a resolved policy.
 func (e *Enforcer) gateImage(ctx context.Context, p vuln.Policy, im ImagePull) error {
-	block, version, err := e.DecideImage(ctx, p, im.Repo, im.Name, im.Digest)
+	block, version, held, err := e.decideImage(ctx, p, im.Repo, im.Name, im.Digest)
 	if err != nil {
 		return err
 	}
@@ -393,27 +403,40 @@ func (e *Enforcer) gateImage(ctx context.Context, p vuln.Policy, im ImagePull) e
 	if addressed == "" {
 		addressed = im.Repo.Name.String()
 	}
-	return e.Refuse(ctx, Download{
+	d := Download{
 		Addressed: addressed, Store: im.Repo.Name.String(), RepoID: im.Repo.ID, Format: im.Repo.Format, Path: im.Path,
-		Package: im.Name, Version: version, Ecosystem: p.Ecosystem, Stored: true, Block: block, Actor: im.Actor, Source: im.Source, Endpoint: im.Endpoint,
-	})
+		Package: im.Name, Version: version, Ecosystem: p.Ecosystem, Stored: held, Block: block, Actor: im.Actor, Source: im.Source, Endpoint: im.Endpoint,
+	}
+	if !held && block.AwaitsScan() && block.Refused() {
+		return e.refusalOf(ctx, d, im.Name, version, errs.WithUnrecorded(func() {
+			e.count(d)
+			e.record(ctx, d, im.Name, version)
+		}))
+	}
+	return e.Refuse(ctx, d)
 }
 
 // DecideImage is the verdict on a download of a stored image manifest under the repository's policy, and the version its findings are
 // filed under, by which a refusal names it. It is the one decision of the registry's routes (GateImage) and of the raw view of the
 // repository (/files/, R-VULN-015). It costs one read of the manifest's findings, none for a repository without a policy.
 func (e *Enforcer) DecideImage(ctx context.Context, p vuln.Policy, r repository.Repository, name string, digest [32]byte) (b vuln.Block, version string, err error) {
+	b, version, _, err = e.decideImage(ctx, p, r, name, digest)
+	return b, version, err
+}
+
+// decideImage is DecideImage, and whether the repository holds the manifest (store.ImageVerdict.Held).
+func (e *Enforcer) decideImage(ctx context.Context, p vuln.Policy, r repository.Repository, name string, digest [32]byte) (b vuln.Block, version string, held bool, err error) {
 	version = "sha256:" + hex.EncodeToString(digest[:])
 	if e == nil || e.o.States == nil || e.o.Images == nil || !p.Enabled {
-		return vuln.Block{}, version, nil
+		return vuln.Block{}, version, false, nil
 	}
 	repoID, err := strconv.ParseInt(r.ID, 10, 64)
 	if err != nil {
-		return vuln.Block{}, version, err
+		return vuln.Block{}, version, false, err
 	}
 	v, err := e.o.Images.Verdict(ctx, repoID, name, digest, version, p.QueryBlockMalicious())
 	if err != nil {
-		return vuln.Block{}, version, err
+		return vuln.Block{}, version, false, err
 	}
 	b = vuln.Verdict(p, v.Row, advisory.DataState{Complete: v.Detected || !v.Image || !p.Covered})
 	if b.Reason == vuln.BlockMissingData {
@@ -423,7 +446,7 @@ func (e *Enforcer) DecideImage(ctx context.Context, p vuln.Policy, r repository.
 			b.ScanError, b.RetrySoon = v.ErrorCode, v.Judged == "" && v.Attempts < e.o.ImageScanAttempts && v.RetryIn <= soon
 		}
 	}
-	return b, version, nil
+	return b, version, v.Held, nil
 }
 
 // Miss is a remote artifact that is about to be fetched.
@@ -494,7 +517,7 @@ func (e *Enforcer) gate(ctx context.Context, p vuln.Policy, m Miss) (provisional
 // refusal builds the 403 of R-VULN-016: the code, a text that names the package, version, repository, reason and where to
 // look, the advisory and finding as extension members of the problem, and Cache-Control: no-store so that no cache keeps the
 // refusal after a dismissal.
-func refusal(page func(route string) string, d Download, pkg, version string) error {
+func refusal(page func(route string) string, d Download, pkg, version string, more ...errs.Option) error {
 	name := pkg
 	if pkg != "" && version != "" {
 		name = pkg + "@" + version
@@ -502,7 +525,7 @@ func refusal(page func(route string) string, d Download, pkg, version string) er
 	if name == "" {
 		name = d.Path
 	}
-	opts := []errs.Option{errs.WithHeader("Cache-Control", "no-store")}
+	opts := append([]errs.Option{errs.WithHeader("Cache-Control", "no-store")}, more...)
 	if d.Block.AdvisoryID != "" {
 		opts = append(opts, errs.WithExtension("advisory", d.Block.AdvisoryID))
 	}

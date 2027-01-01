@@ -874,7 +874,8 @@ job remote-download (queue downloads, one attempt, exclusive per row)
 ```
 
 - **A held read** (Q-REPO-8570) is the one caller of `Probed` that answered with a refusal: OCI's `bringHeldTag` and `bringHeldDigest` hand it
-  over when `errs.AwaitsScan` says that a scan ends the refusal.
+  over when `errs.AwaitsScan` says that a scan ends the refusal, a digest the cache does not hold only once `FetchOwn` has stored it and
+  the gate still refuses it (`heldDigest`, Q-OCI-70660).
 - **The charge.** `proxy.Request.Charge` carries the resumed charge into `fetcher.run`, which calls `Charge.Exchange` instead of step 9a: the
   first exchange was counted at the decision, every further one at the flush ([usage-and-limits.md](usage-and-limits.md), Q-LIM-54).
 - **The patterns.** `MirrorHost.fillPath` refuses a file the repository's patterns do not admit (`mirror.RefusedPatterns`), for passes and

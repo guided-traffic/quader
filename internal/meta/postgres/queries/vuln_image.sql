@@ -320,14 +320,15 @@ UPDATE vuln_finding SET components = sqlc.arg(components)::jsonb
 -- manifest has been scanned, and whether it is an image to scan at all. image is VulnImageDiscover's selection of the manifest's row
 -- (oci_manifests.image): an index, an attachment, a chart and every other artifact that holds nothing a runtime runs are never scanned, so
 -- the missing-data rule does not hold them (Q-VULN-271); the platform image a client fetches next is gated on its own. A manifest the
--- repository holds no row of (a remote's miss by digest, before its fetch) counts as an image: what it is is not known yet. error_code and
--- judged say why a scan failed and whether it is tried again, attempts and retry_seconds (until the row is due) whether that is soon, for
--- the text of the refusal. One statement, the finding's unique index and the keys of the scan row and of the manifest row.
+-- repository holds no row of (a remote's miss by digest, before its fetch) counts as an image: what it is is not known yet, and held is
+-- false. error_code and judged say why a scan failed and whether it is tried again, attempts and retry_seconds (until the row is due)
+-- whether that is soon, for the text of the refusal. One statement, the finding's unique index and the keys of the scan row and of the
+-- manifest row.
 SELECT COALESCE(blk.id::text, '')::text AS finding_id, COALESCE(blk.advisory_id, '')::text AS advisory_id,
        COALESCE(blk.kind, '')::text AS kind, COALESCE(blk.status, '')::text AS status, COALESCE(s.state, '')::text AS scan_state,
        COALESCE(s.detected, false)::boolean AS detected, COALESCE(s.error_code, '')::text AS error_code, COALESCE(s.judged, '')::text AS judged,
        COALESCE(s.attempts, 0)::int AS attempts, COALESCE(GREATEST(EXTRACT(EPOCH FROM s.not_before - now()), 0), 0)::float8 AS retry_seconds,
-       (m.digest IS NULL OR m.image)::boolean AS image
+       (m.digest IS NULL OR m.image)::boolean AS image, (m.digest IS NOT NULL)::boolean AS held
   FROM (SELECT 1) AS one
   LEFT JOIN vuln_image_scan s ON s.repo_id = sqlc.arg(repo_id)::bigint AND s.name = sqlc.arg(name)::text AND s.digest = sqlc.arg(digest)
   LEFT JOIN oci_manifests m ON m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = sqlc.arg(name)::text AND m.digest = sqlc.arg(digest)

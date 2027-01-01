@@ -13,9 +13,10 @@ import (
 )
 
 // R-REPO-065, R-VULN-015: a read of a manifest that a remote refuses because the image is not scanned yet starts the download of the image,
-// by tag and by digest, whatever remote.downloadOnProbe says, so a later try passes: a single image by its tag, an index by its digest and
-// a platform oci.platforms leaves out by its digest, and a single image through a virtual repository, whose member downloads it; with the
-// switch off a single image still, while the tag of an index starts nothing ahead. Integration, about 5 s, the stub's images of kilobytes.
+// by tag and by digest, whatever remote.downloadOnProbe says, so a later try passes: a single image by its tag, a platform oci.platforms
+// leaves out by its digest, and a single image through a virtual repository, whose member downloads it; with the switch off a single image
+// still, while the tag of an index starts nothing ahead. An index by its digest is no image: its first read is served and starts nothing
+// (Q-OCI-70660). Integration, about 5 s, the stub's images of kilobytes.
 func TestR_VULN_015_ARefusedReadOfARemotesImageBringsTheImageAndALaterTryPasses(t *testing.T) {
 	const virtual = "all"
 	hub := newHub(t, map[string]any{"platforms": []string{"linux/amd64"}})
@@ -71,10 +72,14 @@ func TestR_VULN_015_ARefusedReadOfARemotesImageBringsTheImageAndALaterTryPasses(
 	arm, _ := childrenOf(t, image("acme/b", "1.0"), "linux/arm64/v8")
 	passLater(
 		read{"a single image by its tag", hubKey, "other/c", "1.0"},
-		read{"an index by its digest", hubKey, "library/alpine", image("library/alpine", "3.20").Digest},
 		read{"a platform outside oci.platforms by its digest", hubKey, "acme/b", arm.Digest},
 		read{"a single image by its tag through a virtual repository", virtual, "library/busybox", "1.35"},
 	)
+
+	byDigest := read{"an index by its digest", hubKey, "library/alpine", image("library/alpine", "3.20").Digest}
+	if a := get(byDigest); a.Status != http.StatusOK {
+		t.Errorf("the first read of %s: %d %s", byDigest.what, a.Status, a.Body)
+	}
 
 	patch(`{"remote":{"downloadOnProbe":false}}`)
 	passLater(read{"a single image by its tag, the switch off", hubKey, "library/alpine", "3.19"})
@@ -87,6 +92,9 @@ func TestR_VULN_015_ARefusedReadOfARemotesImageBringsTheImageAndALaterTryPasses(
 	})
 	if n := downloads(index); n != 0 {
 		t.Errorf("%s started %d downloads", index.what, n)
+	}
+	if n := downloads(byDigest); n != 0 {
+		t.Errorf("%s started %d downloads", byDigest.what, n)
 	}
 }
 

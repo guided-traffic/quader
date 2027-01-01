@@ -189,8 +189,18 @@ func (f *Format) handleManifestGet(ctx context.Context, rq *formats.Request, w h
 }
 
 // refuseBlockedImage asks the scanning whether the manifest about to be served is blocked (R-VULN-015); the refusal is rendered by
-// [Format.WriteError] as the registry's DENIED, the shape of R-VULN-016.
+// [Format.WriteError] as the registry's DENIED, the shape of R-VULN-016. Its answer stands: a refusal the scanning left unrecorded, of a
+// manifest without a row, is recorded here (errs.Unrecorded). Only heldDigest asks without letting the first answer stand.
 func refuseBlockedImage(ctx context.Context, rq *formats.Request, name string, digest [32]byte) error {
+	err := askImageBlock(ctx, rq, name, digest)
+	if record := errs.Unrecorded(err); record != nil {
+		record()
+	}
+	return err
+}
+
+// askImageBlock is the question of refuseBlockedImage alone.
+func askImageBlock(ctx context.Context, rq *formats.Request, name string, digest [32]byte) error {
 	return rq.Host.Vulnerabilities().RefuseImage(ctx, rq, rq.RepoRef(), name, digest)
 }
 

@@ -166,6 +166,8 @@ type Error struct {
 	// awaitsScan marks a refusal that the scan of the image ends ([WithAwaitsScan]). It is found through any wrapper that keeps the cause
 	// ([AwaitsScan]) and never leaves the process.
 	awaitsScan bool
+	// record writes a refusal that nobody recorded yet ([WithUnrecorded]). It never leaves the process.
+	record func()
 	// heldBack marks a member's refusal of an item it stores that a check it cannot make here would end ([WithHeldBack]).
 	heldBack bool
 	// installationOnly are the extension members a caller of a Bastion does not read ([WithInstallationExtension]).
@@ -351,6 +353,20 @@ func AwaitsScan(err error) bool {
 		}
 	}
 	return false
+}
+
+// WithUnrecorded marks a refusal that is neither counted nor recorded yet, because its caller may find another answer (formats/oci.md
+// Q-OCI-70660): the caller that lets it stand calls record ([Unrecorded]). What a client reads is unchanged.
+func WithUnrecorded(record func()) Option { return func(e *Error) { e.record = record } }
+
+// Unrecorded returns what records the refusal err when it stands, nil for every error that carries no mark of [WithUnrecorded].
+func Unrecorded(err error) func() {
+	for e, ok := As(err); ok; e, ok = As(e.Err) {
+		if e.record != nil {
+			return e.record
+		}
+	}
+	return nil
 }
 
 // WithHeldBack marks the refusal of a stored item that a check of its repository's format has to pass first and that this road cannot

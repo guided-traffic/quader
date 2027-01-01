@@ -2684,7 +2684,7 @@ Priority: **P1** · Covers: ART-029
   bytes of an item (a remote OCI tag's manifest) counts on that item through `ItemStore.RecordDownload` (Q-OCI-222). Which downloads are
   the fetches of a version is the format's rule ([api-and-ui.md](api-and-ui.md) R-API-079).
 - A file a format fetches through a remote for itself, to answer another request (the part of a Conda index that names a package, a Conan
-  revision's manifest, a `.vsix` of which one file is asked), is no download: nobody received it. It is decided, checked and limited as every
+  revision's manifest, a `.vsix` of which one file is asked, a manifest by digest that is judged before it is served), is no download: nobody received it. It is decided, checked and limited as every
   fetch, and it writes no `artifact.downloaded` (`RemoteFetcher.FetchOwn`,
   [Q-STOR-79970](#q-stor-79970--a-file-a-format-fetches-for-itself-is-fetched-by-a-call-that-takes-no-writer)).
 - Each `web` replica aggregates counts in memory and flushes them every

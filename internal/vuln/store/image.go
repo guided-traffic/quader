@@ -345,6 +345,8 @@ type ImageVerdict struct {
 	// Image says that the manifest is an image to scan (VulnImageDiscover's selection), or one the repository holds no row of yet; an
 	// index, an attachment and an artifact that holds nothing a runtime runs are not (Q-VULN-271).
 	Image bool
+	// Held says that the repository holds a row of the manifest; a digest a remote was asked for and never stored has none.
+	Held bool
 }
 
 // Verdict reads the finding that blocks a manifest and how far the manifest has been scanned, in one statement.
@@ -358,7 +360,7 @@ func (s *Images) Verdict(ctx context.Context, repoID int64, name string, digest 
 		if r.FindingID != "" {
 			out.Row = vuln.BlockRow{FindingID: r.FindingID, AdvisoryID: r.AdvisoryID, Kind: advisory.Kind(r.Kind), Status: vuln.Status(r.Status)}
 		}
-		out.ScanState, out.Detected, out.Image, out.ErrorCode, out.Judged = r.ScanState, r.Detected, r.Image, r.ErrorCode, r.Judged
+		out.ScanState, out.Detected, out.Image, out.ErrorCode, out.Judged, out.Held = r.ScanState, r.Detected, r.Image, r.ErrorCode, r.Judged, r.Held
 		out.Attempts, out.RetryIn = int(r.Attempts), time.Duration(r.RetrySeconds*float64(time.Second))
 		return nil
 	})

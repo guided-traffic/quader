@@ -84,6 +84,36 @@ func (f *Format) bringHeldTag(ctx context.Context, rq *formats.Request, name, ta
 	}
 }
 
+// heldDigest asks the image block about a manifest by digest that a remote repository is about to serve; nil where the read goes on. "Not
+// scanned yet" is said only of a manifest the repository or its upstream has (Q-OCI-70660), so a refusal of a manifest the repository had no
+// row of (errs.Unrecorded) does not stand yet: one the cache does not hold by now is fetched and stored, into nobody's response, and the
+// gate is asked again; that answer stands. An index or an artifact is no image and passes then. What the upstream lacks is a manifest the
+// registry does not know, and where it cannot be asked the engine's answer stands, so that the walk of a virtual repository goes on as
+// after every read.
+func heldDigest(ctx context.Context, rq *formats.Request, name string, sum [32]byte) error {
+	refusal := askImageBlock(ctx, rq, name, sum)
+	if refusal == nil {
+		return nil
+	}
+	digest := "sha256:" + hex.EncodeToString(sum[:])
+	if errs.Unrecorded(refusal) != nil {
+		p := formats.Path{Path: ManifestPath(name, digest)}
+		// A stored manifest whose object is lost is held all the same: the download fills it again.
+		if _, held, err := rq.Host.Remote().Cached(ctx, rq, p); err != nil && !errs.ContentLost(err) {
+			return err
+		} else if !held && err == nil {
+			if _, err := rq.Host.Remote().FetchOwn(ctx, rq, p, formats.Digests{}, 0); err != nil {
+				return missing(err, errManifestUnknown)
+			}
+		}
+		if refusal = refuseBlockedImage(ctx, rq, name, sum); refusal == nil {
+			return nil
+		}
+	}
+	bringHeldDigest(ctx, rq, name, digest, refusal)
+	return refusal
+}
+
 // bringHeldDigest is bringHeldTag for a read by digest, GET or HEAD: it names the manifest alone, which the repository may not hold yet;
 // ProbeContent reads it and names the rest.
 func bringHeldDigest(ctx context.Context, rq *formats.Request, name, digest string, refusal error) {

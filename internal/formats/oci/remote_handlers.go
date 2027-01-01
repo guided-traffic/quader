@@ -166,8 +166,7 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 			if err := refuseForeignImage(ctx, rq, name, sum); err != nil {
 				return err
 			}
-			if err := refuseBlockedImage(ctx, rq, name, sum); err != nil {
-				bringHeldDigest(ctx, rq, name, ref, err)
+			if err := heldDigest(ctx, rq, name, sum); err != nil {
 				return err
 			}
 		}

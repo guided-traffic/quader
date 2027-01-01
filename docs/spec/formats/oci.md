@@ -1035,6 +1035,10 @@ Priority: **P1** · Covers: PKG-DOCKER-017, PKG-DOCKER-034
 - A manifest by digest is content: fetched once, verified against the digest (R-OCI-020), never revalidated.
 - A read by tag or digest that `onMissingData: block` refuses until the image is scanned starts the image's download in the background
   ([Q-REPO-8570](../repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image)), so a later try passes or is refused on a verdict.
+  A digest the repository does not hold is first fetched from the upstream and stored, into nobody's response: one the upstream does not
+  have answers `404 MANIFEST_UNKNOWN` and is not "not scanned yet"; one it has is judged as stored, so an index or an artifact that is no
+  image is served at once and an image is refused and downloaded
+  ([Q-OCI-70660](#q-oci-70660--a-digest-is-called-not-scanned-yet-only-when-the-repository-or-its-upstream-has-it)).
 - **A remote that passes artifacts through** (`cache.storeArtifacts: false`, [repositories-and-proxy.md](../repositories-and-proxy.md)
   R-REPO-044) passes a manifest by digest and a blob (R-OCI-023) through and keeps a tag's manifest as above, a metadata document with its
   digest's alias, so a pull by tag costs the tag's period one request and the manifest's row is written; it fetches no signature and its
@@ -1213,7 +1217,10 @@ Virtual resolution follows R-REPO-019 with these format rules (Q-OCI-18):
   `vulnerability_data_missing`, `malware_found` or `malware_not_checked`), a pending malware verdict (`503 malware_check_pending`), the
   signature gate's `403 signature_not_verified` and `503 signature_check_pending`, and any refusal written later, because the member that
   holds the item decides ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-015, [malware-scanning.md](../malware-scanning.md)
-  R-MAL-018, [signatures.md](../signatures.md) R-SIG-065, [Q-OCI-240](#q-oci-240--a-block-of-a-member-ends-the-walk)). A digest is taken in three passes: the local members, the caches of the remote members, then the upstreams of
+  R-MAL-018, [signatures.md](../signatures.md) R-SIG-065, [Q-OCI-240](#q-oci-240--a-block-of-a-member-ends-the-walk)). A remote member answers `vulnerability_data_missing` only for a manifest that it or its upstream has
+  ([Q-OCI-70660](#q-oci-70660--a-digest-is-called-not-scanned-yet-only-when-the-repository-or-its-upstream-has-it)).
+  A member that cannot be asked holds nothing of the digest: the walk goes on as by tag, and the member that serves decides under its own
+  setting. A virtual repository holds images back until their scan only where each of its remote members is set to. A digest is taken in three passes: the local members, the caches of the remote members, then the upstreams of
   the remote members the caller may fill.
 - **Lists** ([Q-OCI-161](#q-oci-161--the-tags-list-and-the-referrers-of-a-virtual-repository-are-unions-decided-for-the-caller-in-every-member-and-on-the-virtual-repository)).
   The tags list is the union of the tags each member holds and the caller may read in it, read again on the virtual repository itself, sorted, without repeats,
@@ -1235,6 +1242,9 @@ Acceptance criteria:
   and the stub records no request (the OCI area, about 2 s, bytes; the malware gate's case is [malware-scanning.md](../malware-scanning.md) R-MAL-018's).
 - With two remote members, the first in member order is asked first although the second holds a stored copy of the tag; a digest that only the second
   holds in its cache is served from it before the first member's upstream is asked, and the first member's stub records no request.
+- With two remote members, the first with `onMissingData: block`: a digest only the second's upstream has is served by the second, the
+  first's stub records one `GET`, and no `vulnerability.download_blocked` is written; a digest both have answers `403 DENIED` with one
+  event, and the second's stub records no request (area `ocivirtual`, about 2 s, kilobytes).
 
 ### R-OCI-028 · Virtual repository: pushes through a virtual repository
 Priority: **P1** · Covers: PKG-DOCKER-018, PKG-DOCKER-039
@@ -7652,6 +7662,45 @@ R-STOR-019, Q-STOR-764 and Q-STOR-801. Code: `closureWalk.edges` of [copy.go](..
 [hooks_remove.go](../../../internal/formats/oci/hooks_remove.go), `removeRows` of [delete.go](../../../internal/items/delete.go). Tests:
 `TestR_OCI_059_ACopyLeavesQuadersReceiptBehind`, `TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures`,
 `TestR_STOR_119_AMoveLeavesWhatAKeptTagNamesInTheSource`, `TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState`.
+
+### Q-OCI-70660 · A digest is called "not scanned yet" only when the repository or its upstream has it
+
+Status: **Decided by the development agent** on 2027-01-01 (SRF-VIRTUALDIGESTHELD-1) — selected from the options below; it stands until the
+owner objects. **Built.** R-OCI-022, R-OCI-027. Completes
+[Q-REPO-8570](../repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image); Q-OCI-240 and Q-OCI-245 stand.
+
+Context: under `onMissingData: block` the image gate refuses every manifest it has no scan of, and a digest the repository never saw is one.
+"Not scanned yet, try again" is a statement about an image that exists, and in a virtual repository it ends the walk.
+
+```mermaid
+flowchart LR
+  G["the gate: not scanned yet,<br/>no row of the manifest"] --> C{"in the cache?"}
+  C -->|yes| J
+  C -->|no| U{"fetched from the upstream"}
+  U -->|"has it"| J{"the gate, again"}
+  J -->|"an image"| R["403, recorded,<br/>the download starts"]
+  J -->|"no image"| S["served"]
+  U -->|"lacks it"| N["404, the walk goes on"]
+  U -->|"cannot be asked"| F["the engine's answer:<br/>a failure or a miss of the walk"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The upstream is asked by `HEAD` before the refusal | Nothing is stored before the refusal | A fetch into a writer of the format's own is not allowed (R-STOR-015), so a new method of the contract; asked again at every refused read; an index fails its first read |
+| (b) The walk goes on past a member that has no row of the digest | No request | A member whose upstream has the image would be passed over, and a later one with a looser setting would serve what the first holds back |
+| (c) The manifest is fetched and stored for nobody, then judged, as by tag (chosen) | The contract as it is; the `GET` the download would send; the next read asks no upstream; the block is recorded of a manifest the repository holds | At most 4 MiB stored before the refusal, by a caller who may fill, on its budget |
+
+**Choice:** (c). The fetch is the caller's: the circuit, the negative entries, the right to fill and step 9a apply as to every fetch, and
+nothing of it reaches the response. A refusal that rests on a scan (a finding, a scan that ended for good) is answered without it. A refusal of
+a manifest the repository holds no row of carries its record with it (`errs.Unrecorded`): the read by digest drops it and asks again, and
+every other caller has it recorded.
+
+**Applied in the spec:** R-OCI-022, R-OCI-027, R-VULN-016, R-STOR-015, [image-scanning.md](../../security/image-scanning.md) H-814. Code:
+`heldDigest` of [probe.go](../../../internal/formats/oci/probe.go), `refuseBlockedImage` of
+[handlers_manifest.go](../../../internal/formats/oci/handlers_manifest.go), `gateImage` of
+[enforce.go](../../../internal/vuln/enforce/enforce.go). Tests: `TestR_OCI_027_ADigestAMemberDoesNotHaveIsServedByTheNext`,
+`TestR_OCI_022_ADigestTheUpstreamLacksIsUnknownAndNotUnscanned`, `TestR_VULN_015_ABlockIsRecordedOfAManifestTheRepositoryHolds` (unit),
+`TestR_OCI_027_AMemberRefusesAsUnscannedOnlyWhatItsUpstreamHas` (area `ocivirtual`).
 
 ### H-5166 · A chart's dependency on a chart of the other kind of repository is not under Used by
 

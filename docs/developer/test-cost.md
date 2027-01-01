@@ -14176,3 +14176,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, area `oci` | an artifact of the older layout in `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage` | under 0.2 s | one push of 112 bytes | none measurable |
 
 With 25 formats the same: only OCI has an image scan.
+
+## 923. What a digest that is fetched before it is judged adds (SRF-VIRTUALDIGESTHELD-1, 2027-01-01)
+
+Measured on the development machines (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/oci` | `TestR_OCI_027_ADigestAMemberDoesNotHaveIsServedByTheNext`, `TestR_OCI_022_ADigestTheUpstreamLacksIsUnknownAndNotUnscanned` | under 0.1 s | one manifest of bytes | none measurable |
+| Unit, `internal/vuln/enforce` | `TestR_VULN_015_ABlockIsRecordedOfAManifestTheRepositoryHolds` | under 0.1 s | none | none measurable |
+| Integration, area `ocivirtual` | `TestR_OCI_027_AMemberRefusesAsUnscannedOnlyWhatItsUpstreamHas` | 2.0 s | the stub's images of kilobytes, manifests alone | the integration leg 2.0 s |
+
+With 25 formats the same: only OCI has an image gate.

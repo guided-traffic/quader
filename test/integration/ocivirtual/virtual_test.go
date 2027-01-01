@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -191,6 +192,47 @@ func TestR_OCI_027_ADigestIsServedFromACacheBeforeAnUpstreamIsAsked(t *testing.T
 	zero := "sha256:" + strings.Repeat("0", 64)
 	if b := e.get(rTwo, "acme/tool/manifests/"+zero); b.Status != http.StatusNotFound || !strings.Contains(string(b.Body), "MANIFEST_UNKNOWN") {
 		t.Errorf("an unknown digest: %d %s", b.Status, b.Body)
+	}
+}
+
+// TestR_OCI_027_AMemberRefusesAsUnscannedOnlyWhatItsUpstreamHas (Q-OCI-70660): hub-a refuses images until they are scanned. A digest only
+// hub-b's upstream has is served by hub-b after one GET at hub-a's, and is unknown at hub-a itself; one both upstreams have is refused and
+// hub-b is not asked. The trail names the one image that was refused. Integration, about 2 s, images of kilobytes.
+func TestR_OCI_027_AMemberRefusesAsUnscannedOnlyWhatItsUpstreamHas(t *testing.T) {
+	e := newEnv(t, options{unscanned: true})
+	onlyB, _ := e.stubB.Digest("app", "1")
+	both, _ := e.stubA.Digest("app", "1")
+	e.stubA.Reset()
+	e.stubB.Reset()
+
+	a := e.get(rTwo, "app/manifests/"+onlyB)
+	if a.Status != http.StatusOK || a.Header.Get("Quader-Resolved-From") != rHubB {
+		t.Fatalf("%d from %q: %s", a.Status, a.Header.Get("Quader-Resolved-From"), a.Body)
+	}
+	if c := e.stubA.Counts(); c.ManifestHeads("app", onlyB) != 0 || c.ManifestGets("app", onlyB) != 1 {
+		t.Errorf("the first member's upstream saw %d HEAD and %d GET, want one GET", c.ManifestHeads("app", onlyB), c.ManifestGets("app", onlyB))
+	}
+	if a := e.get(rHubA, "app/manifests/"+onlyB); a.Status != http.StatusNotFound || !strings.Contains(string(a.Body), "MANIFEST_UNKNOWN") {
+		t.Errorf("of hub-a itself: %d %s", a.Status, a.Body)
+	}
+	if a := e.get(rTwo, "app/manifests/"+both); a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "refuses unscanned images") {
+		t.Errorf("a digest the first member's upstream has: %d %s", a.Status, a.Body)
+	}
+	if n := e.stubB.Counts().ManifestEntries("app", both, ""); len(n) != 0 {
+		t.Errorf("the second member's upstream was asked for what the first holds back: %+v", n)
+	}
+	// The events are written in the order of the requests, so the one of the refusal that stands closes the list.
+	const blocked = `SELECT COALESCE(string_agg(concat_ws(' ', repository, details->>'version', details->>'stored'), '; ' ORDER BY occurred_at), '')
+		FROM audit_event WHERE action = 'vulnerability.download_blocked'`
+	want := testenv.DefaultProject + "/" + rHubA + " " + both + " true"
+	var got string
+	for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		if got = e.st.Text(blocked); strings.Contains(got, both) {
+			break
+		}
+	}
+	if got != want {
+		t.Errorf("the blocked downloads recorded are %q, want %q", got, want)
 	}
 }
 
