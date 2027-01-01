@@ -9,6 +9,18 @@ const frozenKey = 'debian-security';
 
 const HOUR = 3_600_000;
 
+/** The settings of the virtual repository: the suites and components merged from the remote members, and the defaults. */
+const mergedSuites: Schema<'DebSettings'> = {
+  architectures: ['amd64', 'arm64'],
+  compression: [],
+  origin: 'quader',
+  suites: ['stable', 'testing', 'oldstable'],
+  components: ['main', 'contrib'],
+  upstreamKeys: null,
+  acceptExpiredKeys: false,
+  acceptExpiredReleases: false,
+};
+
 /** A time `hours` before `now`, as the API writes it (RFC 3339, seconds). */
 function before(now: number, hours: number): string {
   return new Date(now - hours * HOUR).toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -50,6 +62,8 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
         members,
         effectiveMembers: members.map((key) => ({ key, chain: [] })),
       },
+      // The suites merged from the remote members are named, or the page says that nothing of them is served.
+      deb: mergedSuites,
     })),
   );
   await page.route(list, (route) =>
@@ -93,6 +107,7 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   await page.reload();
   await answered;
   await expect(page.locator('[data-testid="vm-release"]')).toHaveCount(3);
+  await expect(page.locator('[data-testid="scope-unnamed"]')).toHaveCount(0);
   yield '';
   const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: ui('repo.settings.index-state', locale) });
   await toggle.click();
