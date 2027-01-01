@@ -10991,7 +10991,7 @@
     </unit>
     <unit id="bastion.replicas.silent-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:371</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:375</note>
       </notes>
       <segment>
         <source>1 of <ph id="0" equiv="count" disp="h.total"/> replicas not heard for <ph id="1" equiv="duration" disp="duration"/></source>
@@ -10999,7 +10999,7 @@
     </unit>
     <unit id="bastion.replicas.silent-some">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:372</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:376</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="silent" disp="count"/> of <ph id="1" equiv="count" disp="h.total"/> replicas not heard for <ph id="2" equiv="duration" disp="duration"/></source>
@@ -11007,7 +11007,7 @@
     </unit>
     <unit id="bastion.replicas.behind-single">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:378</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:382</note>
       </notes>
       <segment>
         <source>The replica has an older configuration</source>
@@ -11015,7 +11015,7 @@
     </unit>
     <unit id="bastion.replicas.behind-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:380</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:384</note>
       </notes>
       <segment>
         <source>1 of <ph id="0" equiv="count" disp="h.total"/> replicas has an older configuration</source>
@@ -11023,7 +11023,7 @@
     </unit>
     <unit id="bastion.replicas.behind">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:381</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:385</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="behind" disp="h.behind"/> of <ph id="1" equiv="count" disp="h.total"/> replicas have an older configuration</source>
@@ -11031,7 +11031,7 @@
     </unit>
     <unit id="bastion.unlisted.heading-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:420</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:424</note>
       </notes>
       <segment>
         <source>1 unlisted contact</source>
@@ -11039,7 +11039,7 @@
     </unit>
     <unit id="bastion.unlisted.heading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:420</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:424</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n, locale)"/> unlisted contacts</source>
@@ -11047,7 +11047,7 @@
     </unit>
     <unit id="bastion.token.use-none">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:453</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:457</note>
       </notes>
       <segment>
         <source>No replica uses it</source>
@@ -11055,7 +11055,7 @@
     </unit>
     <unit id="bastion.token.use-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:454</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:458</note>
       </notes>
       <segment>
         <source>Used by 1 replica</source>
@@ -11063,7 +11063,7 @@
     </unit>
     <unit id="bastion.token.use">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:454</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:458</note>
       </notes>
       <segment>
         <source>Used by <ph id="0" equiv="count" disp="n"/> replicas</source>
@@ -11071,7 +11071,7 @@
     </unit>
     <unit id="bastion.token.use-silent-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:459</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:463</note>
       </notes>
       <segment>
         <source>Last used by 1 replica, without contact for <ph id="0" equiv="duration" disp="duration"/></source>
@@ -11079,7 +11079,7 @@
     </unit>
     <unit id="bastion.token.use-silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:460</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:464</note>
       </notes>
       <segment>
         <source>Last used by <ph id="0" equiv="count" disp="m"/> replicas, without contact for <ph id="1" equiv="duration" disp="duration"/></source>
@@ -11087,7 +11087,7 @@
     </unit>
     <unit id="bastion.token.use-one-silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:463</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:467</note>
       </notes>
       <segment>
         <source>Used by 1 replica, <ph id="0" equiv="silent" disp="m"/> without contact for <ph id="1" equiv="duration" disp="duration"/></source>
@@ -11095,7 +11095,7 @@
     </unit>
     <unit id="bastion.token.use-some-silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:464</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:468</note>
       </notes>
       <segment>
         <source>Used by <ph id="0" equiv="count" disp="n"/> replicas, <ph id="1" equiv="silent" disp="m"/> without contact for <ph id="2" equiv="duration" disp="duration"/></source>
@@ -11103,7 +11103,7 @@
     </unit>
     <unit id="bastion.invalidate-more">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:479</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:483</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="more"/> more</source>
@@ -11111,7 +11111,7 @@
     </unit>
     <unit id="bastion.invalidate-using">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:483</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:487</note>
       </notes>
       <segment>
         <source>Still used by <ph id="0" equiv="replicas" disp="list(using.map((c) =&gt; c.replica))"/>.</source>
@@ -11119,7 +11119,7 @@
     </unit>
     <unit id="bastion.invalidate-silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:488</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:492</note>
       </notes>
       <segment>
         <source>Without contact for <ph id="0" equiv="duration" disp="duration"/>: <ph id="1" equiv="replicas" disp="list(since.map((s) =&gt; s.replica))"/>.</source>
@@ -11127,7 +11127,7 @@
     </unit>
     <unit id="bastion.invalidate-silent-each">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:489</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:493</note>
       </notes>
       <segment>
         <source>Without contact: <ph id="0" equiv="replicas" disp="list(since.map((s) =&gt; `${s.replica} (${s.duration})`))"/>.</source>
@@ -11135,7 +11135,7 @@
     </unit>
     <unit id="bastion.invalidate-restart-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:492</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:496</note>
       </notes>
       <segment>
         <source>If it starts again with this token, it cannot reach the main installation until its Secret holds a valid one.</source>
@@ -11143,7 +11143,7 @@
     </unit>
     <unit id="bastion.invalidate-restart">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:493</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:497</note>
       </notes>
       <segment>
         <source>If one of them starts again with this token, it cannot reach the main installation until its Secret holds a valid one.</source>

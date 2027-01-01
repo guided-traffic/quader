@@ -1962,6 +1962,10 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     expect(contactHealth({ ...enabled, contacts: [contact('a', 1, { release: '0.42.0' }), contact('b', 2, { release: '0.41.3' })] }, now)).toMatchObject({
       releases: ['0.42.0', '0.41.3'],
     });
+    // The newest version first, whichever replica was heard last: a live card names the same versions in the same order.
+    expect(
+      contactHealth({ ...enabled, contacts: [contact('b', 1, { release: '0.9.3' }), contact('a', 2, { release: '0.42.0' }), contact('c', 3, { release: '0.9.3' })] }, now),
+    ).toMatchObject({ releases: ['0.42.0', '0.9.3'] });
     // A pair of deployments under one registration is legitimate (Q-UI-1643): two base URLs are no warning, a replica that reported no
     // base URL is no other deployment, and a deployment silent for 12 minutes beside a current one warns with its host.
     expect(

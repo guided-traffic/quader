@@ -291,7 +291,7 @@ export function heardAt(bastion: Pick<Bastion, 'contacts' | 'status'>): (c: Bast
  * outside the listed networks, a warning unless the registration is disabled; `silent` when no replica runs, since the
  * newest was heard (a contact or a status report, `heardAt`), a warning only while the registration is not disabled and that is more than
  * five minutes ago (`REPORT_FRESH_MS`), which is exactly when the badge says **Contact lost**; otherwise `current` with the replicas that
- * run, when the newest of them was heard and its version, the versions those replicas run (newest first, each
+ * run, when the newest of them was heard and its version, the versions those replicas run (the newest version first, each
  * once), the number of deployments they report, the deployments that divide the registration's figures (`sharing`, those whose contact
  * lies within `DEPLOYMENT_WINDOW_MS`, as the main installation counts them, Q-UI-1668), and the deployments heard within 24 hours but not
  * in the last five minutes beside a current one (`silentDeployments`, each a warning). Of the replicas that run or are silent
@@ -318,6 +318,9 @@ export type ContactHealth =
       readonly behind: number;
     };
 
+/** Compares two versions of Quader part by part, a number as a number. */
+const VERSION_ORDER = new Intl.Collator('en', { numeric: true });
+
 export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | 'status'>, now: number): ContactHealth {
   const contacts = replicasOf(bastion.contacts);
   if (contacts.length === 0) return bastion.contacts.length === 0 ? { kind: 'none' } : { kind: 'outside', warn: !bastion.disabled };
@@ -330,7 +333,8 @@ export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | '
     const since = latest(contacts);
     return { kind: 'silent', since, warn: !bastion.disabled && now - Date.parse(since) > REPORT_FRESH_MS };
   }
-  const releases = [...new Set(current.map((c) => c.release))];
+  // Not by the time a replica was heard, which would turn the order round with every report.
+  const releases = [...new Set(current.map((c) => c.release))].sort((a, b) => VERSION_ORDER.compare(b, a));
   const silentDeployments = deployments(bastion)
     .filter((d) => d.host !== '')
     .map((d) => ({ baseUrl: d.baseUrl, host: d.host, since: latest(d.contacts) }))

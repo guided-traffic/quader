@@ -13533,7 +13533,8 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   contact 1 minute ago · version 0.42.0", or a warning, which opens the section by itself: "No replica has made contact for 20 minutes."
   (no replica heard in the last 5 minutes while the registration is not disabled, heard being a contact or a status report as for the
   badge, R-BAS-133, so the warning stands exactly beside **Contact lost**; a disabled one says "Last contact …" muted), "The
-  replicas run different versions: 0.42.0, 0.41.3.", "pkgs-us.example.com: no contact for 12 minutes." (a deployment heard within 24
+  replicas run different versions: 0.42.0, 0.41.3." (the newest version first, whichever replica was heard last),
+  "pkgs-us.example.com: no contact for 12 minutes." (a deployment heard within 24
   hours but not in the last 5 minutes beside a current one). Different base URLs are no warning: they are a pair of deployments. Inside,
   the table **Replica** (the address it connected from and "Version 0.42.0" under its name) and **Last contact** (when it was last heard),
   its rows grouped by deployment under a row "pkgs-eu.example.com · 2 replicas" where there are several. Without a contact, "No replica
