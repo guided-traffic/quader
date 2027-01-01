@@ -60,17 +60,46 @@ export async function* debExpiredReleaseTest(page: Page): AsyncGenerator<string>
   await page.unroute('**/upstream-tests');
 }
 
+/**
+ * A text that is no key in Replace the keys of a Debian remote's settings, saved: the server refuses it and the sentence stands at the
+ * field (R-DEB-020). Nothing is stored.
+ */
+export async function* debKeysRefused(page: Page): AsyncGenerator<string> {
+  await page.reload();
+  const keys = page.getByTestId('upstream-keys');
+  const section = page.locator('main quader-disclosure').filter({ has: keys });
+  await section.locator('button').first().click();
+  await settleAct(page);
+  await keys.locator('quader-disclosure button.inline-toggle').click();
+  await settleAct(page);
+  await keys.locator('textarea').fill('archive.example.com signing key, see https://archive.example.com/keys');
+  await section.locator('button[type="submit"]').click();
+  await expect(keys.locator('.field-error')).toBeVisible();
+  await keys.locator('.field-error').scrollIntoViewIfNeeded();
+  await settled(page);
+  yield 'keys-refused';
+}
+
+/** A Debian remote's settings read with Accept signatures of expired keys on: the banner that stands as long as the setting (Q-RPM-14500). */
+export async function* debExpiredKeysAccepted(page: Page): AsyncGenerator<string> {
+  yield* accepted(page, 'acceptExpiredKeys', 'expired-keys');
+}
+
 /** A Debian remote's settings read with Accept releases past their Valid-Until on: the banner that stands as long as the setting (Q-DEB-23060). */
 export async function* debExpiredReleasesAccepted(page: Page): AsyncGenerator<string> {
+  yield* accepted(page, 'acceptExpiredReleases', 'expired-releases');
+}
+
+async function* accepted(page: Page, setting: 'acceptExpiredKeys' | 'acceptExpiredReleases', state: string): AsyncGenerator<string> {
   const repo = `**/api/v1/projects/${otherProject}/repositories/debian`;
-  await page.route(repo, (route) => changeReal<'Repository'>(route, (body) => ({ ...body, deb: { ...body.deb!, acceptExpiredReleases: true } })));
+  await page.route(repo, (route) => changeReal<'Repository'>(route, (body) => ({ ...body, deb: { ...body.deb!, [setting]: true } })));
   await page.reload();
   await expect(page.locator('main .banner-warning').first()).toBeVisible();
-  const box = page.locator('#f-deb-acceptExpiredReleases');
+  const box = page.locator(`#f-deb-${setting}`);
   await page.locator('main quader-disclosure').filter({ has: box }).locator('button').first().click();
   await expect(box).toBeChecked();
   await expect(box).toBeVisible();
   await settled(page);
-  yield 'expired-releases';
+  yield state;
   await page.unroute(repo);
 }

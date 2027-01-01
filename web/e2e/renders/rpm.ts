@@ -819,6 +819,15 @@ export async function* rpmRemoteIndex(page: Page): AsyncGenerator<string> {
   const table = await open(state);
   await expect(table.locator('tbody tr')).toHaveCount(6);
   await settled(page);
+  // A badge keeps to its cell at every width, its words on two lines where one has no room.
+  const past = await table.locator('td > .badge').evaluateAll((badges) =>
+    badges.map((b) => {
+      const cell = b.parentElement!;
+      const end = cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingInlineEnd);
+      return Math.max(0, Math.round(b.getBoundingClientRect().right - end));
+    }),
+  );
+  expect(past.filter((px) => px > 0), 'px a badge reaches past its cell').toEqual([]);
   yield 'index';
   await table.locator('quader-hash-details button').first().click();
   await expect(page.locator('.hash-facts')).toContainText(vendorKey.fingerprint);

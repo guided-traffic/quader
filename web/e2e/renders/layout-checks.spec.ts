@@ -2435,6 +2435,19 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     ).toEqual(['23:38 (Mo.)']);
   });
 
+  test("R-UI-174 a badge longer than its field's column of values wraps inside itself and stays in its card; one broken with room is found", async ({
+    page,
+  }) => {
+    const badge = (style: string): string =>
+      timeFacts(`<span class="badge bad" style="${style}"><span class="material-icons inline" aria-hidden="true">error</span> Aktualisierung abgewiesen</span><p>Seit gestern</p>`);
+    const ok = await check(page, badge(''), '', true, 'de');
+    expect([...only(ok, 'broken'), ...only(ok, 'label-apart'), ...only(ok, 'card-overflow')], describe(ok)).toEqual([]);
+    const past = await page.$eval('.badge', (b) => b.getBoundingClientRect().right - b.closest('td')!.getBoundingClientRect().right);
+    expect(past).toBeLessThanOrEqual(0);
+    const squeezed = await check(page, badge('inline-size:110px;max-inline-size:none'), '', true, 'de');
+    expect(only(squeezed, 'broken'), describe(squeezed)).toHaveLength(1);
+  });
+
   // The same time on one line, as it stood before its rule (Q-UI-2370), ran past its card's frame, which no check saw: the card stands in
   // the panel with room, and cell-overflow leaves a stacked list out (Q-UI-2375). A value a box in the card cuts, and a row of one cell
   // across the list, which has no frame, are not the check's.

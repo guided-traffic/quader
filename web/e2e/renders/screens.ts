@@ -198,7 +198,7 @@ import { downloadsRenamedWalk, modelRenamed } from './downloads-renamed';
 import { downloadsRunningWalk } from './downloads-running';
 import { downloadPreviewFailedExpected, downloadPreviewFailedWalk, mirrorFailureItems, upstreamUnknownHostWalk, upstreamVersionFailedWalk } from './downloads-why';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
-import { debExpiredReleaseTest, debExpiredReleasesAccepted } from './deb-expired-releases';
+import { debExpiredKeysAccepted, debExpiredReleaseTest, debExpiredReleasesAccepted, debKeysRefused } from './deb-expired-releases';
 import { debSuiteTest } from './deb-suite-test';
 import { upstreamKeysEnding } from './upstream-keys-end';
 import { debMemberDates, debMemberUnnamed } from './deb-member-dates';
@@ -2526,8 +2526,9 @@ async function* remoteSections(page: Page): AsyncGenerator<string> {
 /**
  * A Debian remote's settings (R-DEB-030, Q-UI-2064): after the sections of remoteSections, the upstream keys with **Replace the keys**
  * open, its field empty, and the question of **Remove the keys**, which names every key (Q-UI-2097); it is cancelled. The preset's
- * keyring is the archive's real one, so the list is as long as Debian's. Then the banner of a remote that takes releases past their
- * Valid-Until, and the keys with one near its end and one past it.
+ * keyring is the archive's real one, so the list is as long as Debian's. Then a text that is no key, refused at its field; the banner of a
+ * remote that takes the signatures of expired keys and of one that takes releases past their Valid-Until; and the keys with one near its
+ * end and one past it.
  */
 async function* debRemoteKeys(page: Page): AsyncGenerator<string> {
   for await (const step of remoteSections(page)) yield step;
@@ -2542,6 +2543,8 @@ async function* debRemoteKeys(page: Page): AsyncGenerator<string> {
   yield 'keys-remove';
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  yield* debKeysRefused(page);
+  yield* debExpiredKeysAccepted(page);
   yield* debExpiredReleasesAccepted(page);
   yield* upstreamKeysEnding(page, 'deb', '**/api/v1/projects/*/repositories/debian');
 }
@@ -9193,7 +9196,14 @@ export const screens: readonly Screen[] = [
   // A Go remote's settings (formats/go.md R-GO-012, R-GO-014): its checksum database and its private module paths among the format's.
   { id: 'repository-settings-go-remote', path: `${P}/repositories/${goRepos.cache}/settings`, kinds: admins, walk: remoteSections, de: true },
   // A Debian remote's upstream keys, each by its user ID and created date, and Replace the keys open (Q-UI-2064).
-  { id: 'repository-settings-deb-remote', path: `${O}/repositories/debian/settings`, kinds: admins, walk: debRemoteKeys, de: true },
+  {
+    id: 'repository-settings-deb-remote',
+    path: `${O}/repositories/debian/settings`,
+    kinds: admins,
+    walk: debRemoteKeys,
+    de: true,
+    expected: [{ match: /^PATCH \/api\/v1\/projects\/[^/]+\/repositories\/debian answered 422$/, why: 'the save the walk has refused at the keys' }],
+  },
   // The section Mirror of an OCI and a Debian remote switched to the mode mirror, with the format's own mirror settings (G5-65).
   { id: 'repository-settings-oci-mirror', path: `${O}/repositories/docker-hub-remote/settings`, kinds: ['admin'], walk: mirrorMode },
   { id: 'repository-settings-deb-mirror', path: `${O}/repositories/debian/settings`, kinds: ['admin'], walk: mirrorMode },

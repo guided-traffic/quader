@@ -28,7 +28,7 @@ const reasonWordsTable = (): Readonly<Record<FieldReason, string>> => ({
   header_value: $localize`:@@field.reason.header-value:Remove colons, line breaks and NUL characters: the value is sent in an HTTP header.`,
   header_name: $localize`:@@field.reason.header-name:Use letters, digits and !#$%&'*+-.^_\`|~ only, without spaces, such as X-Api-Key.`,
   regexp: $localize`:@@field.reason.regexp:Correct the regular expression: it is not valid.`,
-  public_key: $localize`:@@field.reason.public-key:Paste a public key in PEM form.`,
+  public_key: $localize`:@@field.reason.public-key:Paste a public key in the form this field asks for.`,
   certificate: $localize`:@@field.reason.certificate:Paste a valid certificate in PEM form.`,
   json_object: $localize`:@@field.reason.json-object:Enter a JSON object.`,
   cron: $localize`:@@field.reason.cron:Enter a schedule of five cron fields, such as 30 2 * * *.`,

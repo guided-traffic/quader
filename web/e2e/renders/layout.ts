@@ -554,9 +554,9 @@ export function layoutFindings(): LayoutFinding[] {
   };
   // In a block of a stacked list an identifier longer than its field's column of values cannot stand on one line, and breaks there
   // (Q-UI-1050): an image's media type of 45 characters at 390 px. Measured, not named: one that would fit and broke is a finding. An
-  // item of a list of identifiers (`.id-item`, Q-UI-2348) and a time (Q-UI-2370) are measured against their cell's column of values.
+  // item of a list of identifiers (`.id-item`, Q-UI-2348), a time (Q-UI-2370) and a badge are measured against their cell's column of values.
   const widerThanItsField = (el: Element): boolean => {
-    const cell = el.matches('td') ? el : el.matches('.id-item, time') ? el.closest('td') : null;
+    const cell = el.matches('td') ? el : el.matches('.id-item, time, .badge') ? el.closest('td') : null;
     if (!cell || !stackedTable(cell)) return false;
     const before = getComputedStyle(cell, '::before');
     const name =
@@ -567,10 +567,10 @@ export function layoutFindings(): LayoutFinding[] {
       parseFloat(cs.paddingLeft) -
       parseFloat(cs.paddingRight) -
       name;
-    // A time is a box as wide as its field's column of values at most (`max-inline-size: 100%`, Q-UI-2370): it is wider than its field
+    // A time and a badge are a box as wide as their field's column of values at most (`max-inline-size: 100%`, Q-UI-2370): one is wider than its field
     // where it is wider on one line than that box. It breaks at its spaces, which its lines' widths leave out, so it is measured on one
     // line, for a moment within this task.
-    if (el instanceof HTMLElement && el.matches('time')) {
+    if (el instanceof HTMLElement && el.matches('time, .badge')) {
       if (getComputedStyle(el).maxInlineSize !== '100%') return false;
       const box = el.getBoundingClientRect().width;
       const { whiteSpace, maxInlineSize } = el.style;
@@ -618,7 +618,7 @@ export function layoutFindings(): LayoutFinding[] {
       )
         continue;
       if (kind === 'header' && stackedTable(el)) continue;
-      if (kind === 'time' && widerThanItsField(el)) continue;
+      if ((kind === 'time' || (kind === 'status' && el.matches('.badge'))) && lineCount(textRects(el, true)) > 1 && widerThanItsField(el)) continue;
       const lines = lineCount(textRects(el, true));
       if (lines > 1)
         add(
@@ -1005,7 +1005,11 @@ export function layoutFindings(): LayoutFinding[] {
     for (const cell of namedCells(row)) {
       const parts = [lines(cell)[0]?.reduce((a, b) => (a.top <= b.top ? a : b)) ?? null];
       for (const unit of Array.from(cell.querySelectorAll(UNIT)))
-        if (outermost(unit) && shown(unit) && !positioned(unit)) parts.push(boxOf(unit));
+        if (outermost(unit) && shown(unit) && !positioned(unit)) {
+          // A badge of several lines starts with its first one: its box reaches below the name's line.
+          const text = unit.matches('.badge') ? textRects(unit, true) : [];
+          parts.push(lineCount(text) > 1 ? text.reduce((a, b) => (a.top <= b.top ? a : b)) : boxOf(unit));
+        }
       const value = parts
         .filter((r): r is DOMRect => r !== null)
         .reduce<DOMRect | null>((a, b) => (a && a.top <= b.top ? a : b), null);

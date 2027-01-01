@@ -132,6 +132,7 @@ export function endOfLifeColumn(): TableColumn {
   return {
     id: 'end-of-life',
     label: $localize`:@@index-state.deb.col.end-of-life:End of life`,
+    wrap: true,
     help: $localize`:@@index-state.deb.help.end-of-life:The release of Debian or Ubuntu whose codename the suite's name is, and whether it is still supported, by the data of endoflife.date. A dash: the name is no codename of a release.`,
   };
 }

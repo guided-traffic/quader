@@ -15534,3 +15534,15 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Render, `repository-consumer-deb-virtual-manage` | a walk of two states: the index panel without the member's name | 4 s | six rows | none: renders run at a landing |
 
 With 25 formats the same: the merge is Debian's.
+
+## 1044. What the walks of a Debian remote's key settings add (SRF-DEBEOLHEADER-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Render, `repository-settings-deb-remote` | two states more: keys that are refused, expired keys accepted | 5 s | one line of text that is no key, the keys in place | none: renders run at a landing |
+| Render, `repository-settings-rpm-remote-index` | a badge stays inside its cell | none measurable | the rows in place | none |
+| The renders' layout check | a badge longer than its field's column of values: one case | 0.1 s | two short documents | the web checks as much |
+
+With 25 formats the same: the states are Debian's, the check reads a list that is drawn already.
