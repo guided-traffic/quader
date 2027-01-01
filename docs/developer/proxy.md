@@ -949,6 +949,7 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   the fill, by the version the gate's facts name after the gate and before the upstream is asked (`fileUndelivered` of [delivery_file.go](../../internal/formathost/delivery_file.go)), and at the serve
   point by the version the item lookup's facts name: the stored file's version row, which its fill took from its control data (R-DEB-036) or from its row or header (R-RPM-016). What neither
   names is held (`holdUndecided`) and decided there; where the request stores nothing (`reads`) it is a 404 at once.
+  A file the rules let pass by a row its bytes are not held to (`Request.Held`) waits for the stored one too (`waitsForFile`).
 
 ### Wiring
 

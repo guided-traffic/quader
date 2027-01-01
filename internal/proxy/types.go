@@ -557,7 +557,8 @@ type StagedFill interface {
 }
 
 // UnlistedFill is an optional interface of an [Adapter] whose fill hook refuses nothing of the artifact at path and only learns what the
-// upstream's metadata do not say of it: the hook runs where [Request.Expected] is empty and the remote stores the artifact ([inspects]).
+// upstream's metadata do not say of it: the hook runs where no announced digest holds the artifact ([Request.Held]) and the remote stores it
+// ([inspects]).
 type UnlistedFill interface {
 	InspectsUnlistedFill(path string) bool
 }
@@ -568,7 +569,7 @@ func inspects(rq Request) bool {
 		return false
 	}
 	u, ok := rq.Adapter.(UnlistedFill)
-	return !ok || !u.InspectsUnlistedFill(rq.Path) || rq.Expected.Empty() && !passesThrough(rq)
+	return !ok || !u.InspectsUnlistedFill(rq.Path) || !rq.Held() && !passesThrough(rq)
 }
 
 // SharedContent is an optional interface of an [Adapter] whose repository can hold the content of a missing artifact under another of

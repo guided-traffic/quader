@@ -102,8 +102,10 @@ func TestR_DEB_036_AStoredPackageFileHasTheVersionItsOwnControlDataDeclares(t *t
 			t.Errorf("%s: versions %v, marked %q, %v; want %s, marked %q", c.name, vs, unread, err, c.want, c.unread)
 		}
 	}
-	if vs, err := fill([]byte("no package"), nil); err != nil || len(vs) != 0 || unread == "" {
-		t.Errorf("a file Quader cannot read and no index lists: versions %v, marked %q, %v; want none and the mark", vs, unread, err)
+	for name, entries := range map[string]map[string]rows.Entry{"no index lists": nil, "an index lists with other bytes": listed("1:2.0-1", sum)} {
+		if vs, err := fill([]byte("no package"), entries); err != nil || len(vs) != 0 || unread == "" {
+			t.Errorf("a file Quader cannot read and %s: versions %v, marked %q, %v; want none and the mark", name, vs, unread, err)
+		}
 	}
 	vs, err := fill(d.Bytes, listed("2.0-1", sum))
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamPackageMismatch || len(vs) != 0 {

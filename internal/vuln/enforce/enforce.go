@@ -471,6 +471,9 @@ type Miss struct {
 	Unstored bool
 	// Head marks a request for the header fields alone, which stores nothing: where the verdict waits for the stored file, none comes.
 	Head bool
+	// Unheld marks a file whose bytes nothing holds to the row of its path: no digest is announced for it, or the repository's checksum
+	// policy compares none. The row's version may then be another one than the file's.
+	Unheld bool
 }
 
 // GateMiss is the gate of the remote miss (R-VULN-015 "Remote miss"): the version a path maps to is evaluated before anything
@@ -479,7 +482,7 @@ type Miss struct {
 // file may be judged otherwise (vuln.Block.Provisional): a caller that streams the fetched file to its client holds it until then. A block
 // on an assumed version (vuln.Block.Assumed) is provisional too and refuses nothing here: the stored file's own version decides, and counts.
 // So is a file neither its row nor its name gives a version; a body of it that is not stored is refused while the rule is enforced, and so is
-// a HEAD wherever the stored file would decide.
+// a HEAD wherever the stored file would decide. A row's version is provisional for a file nothing holds to the row ([Miss.Unheld]).
 func (e *Enforcer) GateMiss(ctx context.Context, m Miss) (provisional bool, refused error) {
 	if e == nil || e.o.States == nil || m.Version == "" && !m.AtPath {
 		return false, nil
@@ -502,6 +505,7 @@ func (e *Enforcer) gate(ctx context.Context, p vuln.Policy, m Miss) (provisional
 		provisional = b.Provisional
 		if b.Version != "" {
 			m.Package, m.Version = b.Package, b.Version // the row's: what the refusal and its record name
+			provisional = provisional || m.Unheld       // and the file's own may be another one
 		}
 		unnamed = b.Provisional && m.Version == "" && (m.Unstored || m.Head) || b.Assumed && !m.Unstored && m.Head
 		switch {

@@ -18,8 +18,9 @@ import (
 // metadata file and any other file of the tree is no version. A package is named by the first that says something of it (Q-RPM-59,
 // Q-RPM-20090):
 //
-//	the parsed row of its path ─▶ its own header, epoch included ─▶ its file name, with the mark rpm.unread
-//	       a listed package          no row yet, or never               a header Quader does not read
+//	the parsed row of its path ─▶ its own header, epoch included ─▶ the row, else its file name, with the mark rpm.unread
+//	 a package held to the row's     no row, or a checksum policy      a header Quader does not read
+//	 checksum                        that compares nothing
 
 var (
 	_ formats.FillInspector         = remoteAdapter{}
@@ -34,7 +35,7 @@ func (a remoteAdapter) InspectsFill(p formats.Path) bool {
 }
 
 // InspectsUnlistedFill implements [formats.UnlistedFillInspector]: a package is read for its name and version alone, which its row says
-// where there is one; BeforeArtifact announces the row's checksum then.
+// where the package is held to the row's checksum (BeforeArtifact).
 func (remoteAdapter) InspectsUnlistedFill(p formats.Path) bool { return isPackagePath(p) }
 
 func isPackagePath(p formats.Path) bool {
@@ -46,7 +47,7 @@ func isPackagePath(p formats.Path) bool {
 // refusal, which only a metadata file meets, cuts that answer short, and every later request is told why (Q-REPO-726).
 func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 
-// InspectFill implements [formats.FillInspector]: the scan of a metadata file, the identity of a package.
+// InspectFill implements [formats.FillInspector]: the scan of a metadata file, the identity of a package not held to a row.
 func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	rp, ok := parsePath(p.Path)
 	switch {
@@ -176,39 +177,40 @@ func markUnread(ctx context.Context, c formats.CommitEvent, code string) error {
 	return c.Packages.SetProperties(ctx, c.Item, props)
 }
 
-// digestOfRow is the digest of d of the type of the row's checksum, nil where d has none.
-func digestOfRow(r rows.RemotePackage, d formats.Digests) []byte {
+// namesBytes says that the row's checksum is that of the stored bytes with these digests, compared in the type the row names; a stored file
+// has the digest of every type a row can name.
+func namesBytes(r rows.RemotePackage, d formats.Digests) bool {
+	var sum []byte
 	switch r.ChecksumType {
 	case "sha256":
-		return d.SHA256
+		sum = d.SHA256
 	case "sha512":
-		return d.SHA512
+		sum = d.SHA512
 	case "sha1":
-		return d.SHA1
+		sum = d.SHA1
 	}
-	return nil
+	return len(sum) > 0 && bytes.Equal(sum, r.Checksum)
 }
 
-// fillIdentity is the package and version of a cached file, "" for none: those of the parsed row of its path at the commit, which may have
-// come since the hook ran, else those of its header, else those of its name. A file held to a checksum is named by the row with that
-// checksum alone. unread is the code the header was refused with, "" where a row names the file. Where the row the file was held to is
-// gone, the file is to be inspected: [errs.DocumentChanged].
+// fillIdentity is the package and version of a cached file, "" for none: those of the parsed row of its path where the file was held to the
+// row's checksum, else those of its header, else the row's, which the commit reads anew, or those of its name. unread is the code the header
+// was refused with, "" where it was not read. Where the row the file was held to is gone, it is to be inspected: [errs.DocumentChanged].
 func (f *Format) fillIdentity(ctx context.Context, tx formats.Tx, c formats.CommitEvent) (name, version, unread string, err error) {
+	if c.Inspection != nil {
+		if c.Inspection.Package != "" {
+			return c.Inspection.Package, c.Inspection.Version, "", nil
+		}
+		if u, ok := c.Inspection.Payload.(*unreadPackage); ok {
+			unread = u.code
+		}
+	}
 	if st, ok := c.Data.(RemoteStore); ok && st != nil {
-		held := len(c.Verified.SHA256)+len(c.Verified.SHA512)+len(c.Verified.SHA1)+len(c.Verified.MD5) > 0
-		if r, found, err := remotePackageRow(ctx, st, tx, c.Repo.ID, c.Path.Path); err == nil && found &&
-			(!held || bytes.Equal(digestOfRow(r, c.Verified), r.Checksum)) {
-			return r.Name, r.EVR, "", nil
+		if r, found, err := remotePackageRow(ctx, st, tx, c.Repo.ID, c.Path.Path); err == nil && found && namesBytes(r, c.Digests) {
+			return r.Name, r.EVR, unread, nil
 		}
 	}
 	if c.Inspection == nil {
 		return "", "", "", errs.DocumentChanged()
-	}
-	if c.Inspection.Package != "" {
-		return c.Inspection.Package, c.Inspection.Version, "", nil
-	}
-	if u, ok := c.Inspection.Payload.(*unreadPackage); ok {
-		unread = u.code
 	}
 	info := f.Classify(c.Path)
 	return info.Package, info.Version, unread, nil

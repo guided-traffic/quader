@@ -2,7 +2,8 @@
 --
 -- The item lookup: the function of 00413 with the facts kind rpm_remote, what a remote RPM repository knows of a package file
 -- (formats/rpm.md R-RPM-016, Q-RPM-85330): the checksum the parsed row of its path names, and the package and version, with its epoch, the
--- delivery rules decide it by: the file's version row, else the parsed row. Columns of the result are added, so the function is created anew.
+-- delivery rules decide it by: the file's version row, else the parsed row. A parsed row, and an index row of deb_remote, names the file's
+-- package only where its checksum is that of the stored bytes. Columns of the result are added, so the function is created anew.
 DROP FUNCTION live_item(bigint, text, boolean, boolean, text, text, text, boolean, text);
 CREATE FUNCTION live_item(p_repo_id bigint, p_path text, p_enforce boolean, p_block_malicious boolean, p_facts_kind text,
                           p_facts_package text, p_facts_version text, p_entry_probe boolean, p_entry_variant text)
@@ -234,6 +235,8 @@ BEGIN
         IF NOT FOUND THEN
             fact_deb_remote_known := false; fact_deb_remote_sha256 := ''::bytea; fact_deb_remote_size := 0;
             fact_deb_remote_package := ''; fact_deb_remote_version := '';
+        ELSIF fact_deb_remote_sha256 IS DISTINCT FROM v_blob THEN
+            fact_deb_remote_package := ''; fact_deb_remote_version := '';
         END IF;
         IF v_version IS NOT NULL THEN
             SELECT p.name, pv.version INTO fact_deb_remote_package, fact_deb_remote_version
@@ -250,6 +253,9 @@ BEGIN
          LIMIT 1;
         IF NOT FOUND THEN
             fact_rpm_remote_listed := false; fact_rpm_remote_checksum_type := ''; fact_rpm_remote_checksum := ''::bytea;
+            fact_rpm_remote_package := ''; fact_rpm_remote_version := '';
+        ELSIF fact_rpm_remote_checksum IS DISTINCT FROM
+              (CASE fact_rpm_remote_checksum_type WHEN 'sha512' THEN blob_sha512 WHEN 'sha1' THEN blob_sha1 ELSE v_blob END) THEN
             fact_rpm_remote_package := ''; fact_rpm_remote_version := '';
         END IF;
         -- A file marked rpm.unread has the version its name says, which decides nothing.

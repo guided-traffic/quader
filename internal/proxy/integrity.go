@@ -38,6 +38,12 @@ func binding(policy string, always bool) bool {
 	return policy == repository.ChecksumVerifyIfAvailable || policy == repository.ChecksumRequire
 }
 
+// Held reports whether the artifact's bytes are compared with a digest the upstream announced before anything of them is stored: one was
+// announced, and it binds. What the metadata say of a file that is not held need not be true of its bytes.
+func (rq Request) Held() bool {
+	return !rq.Expected.Empty() && binding(rq.Remote.Settings.Integrity.ChecksumPolicy, rq.AlwaysVerify)
+}
+
 // admitsDigests refuses a request before any byte is fetched when the policy
 // require finds no announced SHA-256 or stronger digest (R-REPO-041), unless the
 // format's own fill check binds the artifact (Request.FormatChecked).
@@ -48,7 +54,7 @@ func admitsDigests(rq Request) bool {
 // verify compares the digests the upstream announced with those computed while the
 // body was spooled.
 func verify(rq Request, got blob.Digests) verdict {
-	if !binding(rq.Remote.Settings.Integrity.ChecksumPolicy, rq.AlwaysVerify) || rq.Expected.Empty() {
+	if !rq.Held() {
 		return verdictOK
 	}
 	want := rq.Expected

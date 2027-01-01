@@ -27,7 +27,7 @@ func TestR_RPM_016_ACachedPackageIsTheVersionItsRowNames(t *testing.T) {
 		t.Errorf("the path says %+v; want a package file of no version", info)
 	}
 	identity := func() [2]string {
-		name, version, _, err := f.fillIdentity(context.Background(), nil, formats.CommitEvent{Path: p, Data: tw, Inspection: &formats.Inspection{}})
+		name, version, _, err := f.fillIdentity(context.Background(), nil, formats.CommitEvent{Path: p, Data: tw, Digests: digestsOf(nil), Inspection: &formats.Inspection{}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -36,10 +36,18 @@ func TestR_RPM_016_ACachedPackageIsTheVersionItsRowNames(t *testing.T) {
 	if got := identity(); got != [2]string{} {
 		t.Errorf("without a row the file is stored as %q; want no version", got)
 	}
-	tw.remote.pkgs = []rows.RemotePackage{{Path: file, Name: "quader-test-rpm", EVR: "1:1.0-1.el9"}}
+	tw.remote.pkgs = []rows.RemotePackage{{
+		Path: file, Name: "quader-test-rpm", EVR: "1:1.0-1.el9", ChecksumType: "sha256", Checksum: digestsOf(nil).SHA256,
+	}}
 	if got := identity(); got != [2]string{"quader-test-rpm", "1:1.0-1.el9"} {
 		t.Errorf("with a row the file is stored as %q; want the row's version", got)
 	}
+}
+
+// digestsOf is what a row with a SHA-256 announces of body.
+func digestsOf(body []byte) formats.Digests {
+	sum := sha256.Sum256(body)
+	return formats.Digests{SHA256: sum[:]}
 }
 
 // fetched stores body at p of a remote as the engine does: the format's hook reads it, then the commit.
@@ -59,37 +67,52 @@ func fetched(t *testing.T, h *formattest.Host, p string, body []byte) {
 	}
 }
 
-// R-RPM-016 (Q-RPM-59): a cached package is stored under what the parsed row of its path says of it, else under what its own header says,
-// its epoch included, else under what its file name says; a file whose header does not read is stored and marked. Whatever named it, the
-// fill queues its description (R-RPM-026), and the version goes with the file. Unit, milliseconds, packages of a few hundred bytes.
+// R-RPM-016 (Q-RPM-59, Q-RPM-85330): a cached package is stored under what the parsed row of its path says of it where its bytes were held
+// to the row's checksum, else under what its own header says, its epoch included, else under the row's or its file name's version; a file
+// whose header does not read is stored and marked. Whatever named it, the fill queues its description (R-RPM-026), and the version goes with
+// the file. Unit, milliseconds, packages of a few hundred bytes.
 func TestR_RPM_016_ACachedPackageIsNamedByItsRowElseItsHeaderElseItsFileName(t *testing.T) {
 	const name, file = "quader-tiny", "Packages/quader-tiny-1.0-1.noarch.rpm"
 	epoch := func(e uint32) []byte { return rpmtest.Build(rpmtest.Spec{Epoch: e, HasEpoch: true}) }
 	for _, c := range []struct {
 		name, path string
 		row        *rows.RemotePackage
+		of         []byte // the bytes the row names, nil for the body
+		held       bool
 		body       []byte
 		want, mark string
 	}{
-		{"the row names it, whatever the header says", file, &rows.RemotePackage{Name: name, EVR: "3:1.0-1"}, epoch(2), "3:1.0-1", ""},
-		{"the row names a file whose name names no package", "Packages/current.rpm", &rows.RemotePackage{Name: name, EVR: "3:1.0-1"}, epoch(2), "3:1.0-1", ""},
-		{"no row: the header's epoch is part of the version", file, nil, epoch(2), "2:1.0-1", ""},
-		{"no row: a header of epoch 0", file, nil, epoch(0), "1.0-1", ""},
-		{"no row: a header without an epoch", file, nil, rpmtest.Build(rpmtest.Spec{}), "1.0-1", ""},
-		{"no row: a file whose name names no package", "Packages/current.rpm", nil, epoch(2), "2:1.0-1", ""},
-		{"no row: a file that is no package", file, nil, []byte("no package"), "1.0-1", "rpm_malformed"},
-		{"no row: a header whose name no package has", file, nil, rpmtest.Build(rpmtest.Spec{Name: "-dash"}), "1.0-1", "rpm_name_invalid"},
-		{"the row names a file that is no package", file, &rows.RemotePackage{Name: name, EVR: "3:1.0-1"}, []byte("no package"), "3:1.0-1", ""},
+		{"held to its row: the row names it", file, &rows.RemotePackage{Name: name, EVR: "3:1.0-1"}, nil, true, epoch(2), "3:1.0-1", ""},
+		{"held to its row, whose file name names no package", "Packages/current.rpm", &rows.RemotePackage{Name: name, EVR: "3:1.0-1"}, nil, true, epoch(2), "3:1.0-1", ""},
+		{"held to its row, a file that is no package", file, &rows.RemotePackage{Name: name, EVR: "3:1.0-1"}, nil, true, []byte("no package"), "3:1.0-1", ""},
+		{"a row nothing held it to: the header names it", file, &rows.RemotePackage{Name: "extra", EVR: "3:1.0-1"}, []byte("other bytes"), false, epoch(2), "2:1.0-1", ""},
+		{"the row of its bytes, a file that is no package", file, &rows.RemotePackage{Name: name, EVR: "3:1.0-1"}, nil, false, []byte("no package"), "3:1.0-1", "rpm_malformed"},
+		{"a row of other bytes, a file that is no package", file, &rows.RemotePackage{Name: "extra", EVR: "3:1.0-1"}, []byte("other bytes"), false, []byte("no package"), "1.0-1", "rpm_malformed"},
+		{"no row: the header's epoch is part of the version", file, nil, nil, false, epoch(2), "2:1.0-1", ""},
+		{"no row: a header of epoch 0", file, nil, nil, false, epoch(0), "1.0-1", ""},
+		{"no row: a header without an epoch", file, nil, nil, false, rpmtest.Build(rpmtest.Spec{}), "1.0-1", ""},
+		{"no row: a file whose name names no package", "Packages/current.rpm", nil, nil, false, epoch(2), "2:1.0-1", ""},
+		{"no row: a file that is no package", file, nil, nil, false, []byte("no package"), "1.0-1", "rpm_malformed"},
+		{"no row: a header whose name no package has", file, nil, nil, false, rpmtest.Build(rpmtest.Spec{Name: "-dash"}), "1.0-1", "rpm_name_invalid"},
 	} {
 		t.Run("R-RPM-016 "+c.name, func(t *testing.T) {
 			o := hostOptions()
 			o.Class = formats.Remote
 			h := formattest.NewHost(New(), o)
 			if c.row != nil {
-				c.row.Path = c.path
+				c.row.Path, c.row.ChecksumType = c.path, "sha256"
+				if c.row.Checksum = digestsOf(c.body).SHA256; c.of != nil {
+					c.row.Checksum = digestsOf(c.of).SHA256
+				}
 				twinOf(h).parsed(h.Ref().ID, "", *c.row)
 			}
-			fetched(t, h, c.path, c.body)
+			if c.held {
+				if _, err := h.FillHeld(context.Background(), formats.Path{Path: c.path}, MediaType, c.body, nil, digestsOf(c.body)); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				fetched(t, h, c.path, c.body)
+			}
 			vs := h.StoredVersions()
 			if len(vs) != 1 || vs[0].Package != name || vs[0].Version != c.want {
 				t.Fatalf("stored as %+v, want %s %s", vs, name, c.want)
@@ -128,12 +151,6 @@ func TestR_RPM_016_APackageWhoseRowWentDuringItsFetchIsNamedByItsHeader(t *testi
 	if vs := h.StoredVersions(); len(vs) != 1 || vs[0].Version != "2:1.0-1" {
 		t.Errorf("stored as %+v, want the header's 2:1.0-1", vs)
 	}
-}
-
-// digestsOf is what a row with a SHA-256 announces of body.
-func digestsOf(body []byte) formats.Digests {
-	sum := sha256.Sum256(body)
-	return formats.Digests{SHA256: sum[:]}
 }
 
 // R-RPM-016 (Q-RPM-20090): a package held to a checksum is the version of the row with that checksum alone: where the row of its path names

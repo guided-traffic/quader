@@ -5,6 +5,7 @@ package postgres
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
 	"sync"
@@ -109,48 +110,93 @@ func TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps(t *testing.T) {
 		f := f.at(t)
 		rpmRemoteFacts(t, admin, f, qs)
 	})
+	t.Run("R-DEB-036 the kind deb_remote names a package file by the index row of its bytes", func(t *testing.T) {
+		f := f.at(t)
+		debRemoteFacts(t, admin, f, qs)
+	})
 }
 
 // rpmRemoteFacts: the facts of a remote's RPM package file (servefacts.RPMRemote) are the checksum the parsed row of its first root names, and
 // the package and version of its version row, else those of the parsed row; the version row of a file marked rpm.unread, which its file name
-// gave it, names nothing. One item and three rows.
+// gave it, names nothing, and neither does a parsed row whose checksum is not that of the stored bytes. One item and three rows.
 func rpmRemoteFacts(t *testing.T, admin *pgx.Conn, f *m2Fixture, qs *q.Queries) {
 	t.Helper()
 	repo, path := f.repo("rpm-facts-remote", "rpm", "remote"), "Packages/tool.rpm"
-	item := f.item(repo, path, f.blob())
+	sum := f.blob() // its SHA-1 and its SHA-512 are zeros
+	item := f.item(repo, path, sum)
 	hash := func(b byte) []byte { return bytes.Repeat([]byte{b}, 32) }
-	want := func(what string, listed bool, pkg, version string) {
+	var row []byte // the checksum of the first root's row
+	want := func(what string, pkg, version string) {
 		t.Helper()
 		rows, err := qs.GetLiveItem(context.Background(), q.GetLiveItemParams{RepoID: repo, Path: path, FactsKind: "rpm_remote"})
 		if err != nil || len(rows) != 1 {
 			t.Fatalf("%s: %d rows, %v", what, len(rows), err)
 		}
 		r := rows[0]
-		sum := []byte(nil)
-		if listed {
-			sum = hash(1)
-		}
-		if r.FactKind != "rpm_remote" || r.FactRpmRemoteListed != listed || string(r.FactRpmRemoteChecksum) != string(sum) ||
+		listed := row != nil
+		if r.FactKind != "rpm_remote" || r.FactRpmRemoteListed != listed || !bytes.Equal(r.FactRpmRemoteChecksum, row) ||
 			r.FactRpmRemotePackage != pkg || r.FactRpmRemoteVersion != version {
 			t.Errorf("%s: kind %q, listed %v, checksum %x, %q %q; want %v %q %q", what, r.FactKind, r.FactRpmRemoteListed, r.FactRpmRemoteChecksum,
 				r.FactRpmRemotePackage, r.FactRpmRemoteVersion, listed, pkg, version)
 		}
 	}
-	want("nothing names it", false, "", "")
+	want("nothing names it", "", "")
 	mustExec(t, admin, `WITH p AS (INSERT INTO quader.packages (repo_id, name, display_name) VALUES ($1, 'tool', 'tool') RETURNING id),
 		v AS (INSERT INTO quader.package_versions (package_id, version, display_version, lead_item_id, sort_key, prerelease)
 		        SELECT id, '1:1.0-1', '1:1.0-1', $2, '\x00', false FROM p RETURNING id)
 		UPDATE quader.items SET version_id = (SELECT id FROM v) WHERE id = $2`, repo, item)
-	want("its version row", false, "tool", "1:1.0-1")
+	want("its version row", "tool", "1:1.0-1")
 	mustExec(t, admin, `INSERT INTO quader.item_properties (item_id, key, value) VALUES ($1, 'rpm.unread', 'rpm_malformed')`, item)
-	want("a version row of its file name", false, "", "")
+	want("a version row of its file name", "", "")
 	for i, root := range []string{"a", "b"} {
 		mustExec(t, admin, `INSERT INTO quader.rpm_remote_roots (repo_id, root, repomd, repomd_sha256, keys_sha256, fetched_at) VALUES ($1, $2, '\x00', $3, $3, now())`,
 			repo, root, hash(9))
 		mustExec(t, admin, `INSERT INTO quader.rpm_remote_packages (repo_id, root, path, name, evr, arch, size, checksum_type, checksum)
-			VALUES ($1, $2, $3, 'listed', $4, 'noarch', 1, 'sha256', $5)`, repo, root, path, []string{"2:1.0-1", "3:1.0-1"}[i], hash(byte(1+i)))
+			VALUES ($1, $2, $3, 'listed', $4, 'noarch', 1, 'sha256', $5)`, repo, root, path, []string{"2:1.0-1", "3:1.0-1"}[i], [][]byte{hash(250), sum}[i])
 	}
-	want("the row of the first root", true, "listed", "2:1.0-1")
+	row = hash(250)
+	want("the row of the first root, of other bytes", "", "")
+	for _, c := range []struct {
+		typ          string
+		sum          []byte
+		pkg, version string
+	}{
+		{"sha256", sum, "listed", "2:1.0-1"},
+		{"sha512", make([]byte, 64), "listed", "2:1.0-1"},
+		{"sha1", make([]byte, 20), "listed", "2:1.0-1"},
+		{"sha512", bytes.Repeat([]byte{1}, 64), "", ""},
+		{"sha1", bytes.Repeat([]byte{1}, 20), "", ""},
+	} {
+		row = c.sum
+		mustExec(t, admin, `UPDATE quader.rpm_remote_packages SET checksum_type = $2, checksum = $3 WHERE repo_id = $1 AND root = 'a'`, repo, c.typ, c.sum)
+		want(fmt.Sprintf("a row of the %s %x", c.typ, c.sum[:1]), c.pkg, c.version)
+	}
 	mustExec(t, admin, `DELETE FROM quader.item_properties WHERE item_id = $1`, item)
-	want("its version row beside the parsed rows", true, "tool", "1:1.0-1")
+	want("its version row beside the parsed rows", "tool", "1:1.0-1")
+}
+
+// debRemoteFacts: the facts of a remote's Debian package file (servefacts.DebRemote) name the package of the index row that lists the
+// digest of the stored bytes; a row of other bytes leaves its digest and names nothing. One item and one row.
+func debRemoteFacts(t *testing.T, admin *pgx.Conn, f *m2Fixture, qs *q.Queries) {
+	t.Helper()
+	repo, path := f.repo("deb-facts-remote", "deb", "remote"), "pool/tool.deb"
+	sum, other := f.blob(), bytes.Repeat([]byte{250}, 32)
+	f.item(repo, path, sum)
+	mustExec(t, admin, `INSERT INTO quader.deb_remote_indexes (repo_id, dir, path, sha256, entries, generation, last_generation)
+		VALUES ($1, 'dists/stable', 'main/binary-amd64/Packages', $2, 1, 1, 1)`, repo, other)
+	mustExec(t, admin, `INSERT INTO quader.deb_remote_entries (repo_id, dir, index_path, generation, package, version, architecture, path, sha256, size)
+		VALUES ($1, 'dists/stable', 'main/binary-amd64/Packages', 1, 'listed', '2:1.0', 'amd64', $2, $3, 1)`, repo, path, other)
+	for _, c := range []struct {
+		sum          []byte
+		pkg, version string
+	}{{other, "", ""}, {sum, "listed", "2:1.0"}} {
+		mustExec(t, admin, `UPDATE quader.deb_remote_entries SET sha256 = $2 WHERE repo_id = $1`, repo, c.sum)
+		rows, err := qs.GetLiveItem(context.Background(), q.GetLiveItemParams{RepoID: repo, Path: path, FactsKind: "deb_remote"})
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("%d rows, %v", len(rows), err)
+		}
+		if r := rows[0]; !r.FactDebRemoteKnown || !bytes.Equal(r.FactDebRemoteSha256, c.sum) || r.FactDebRemotePackage != c.pkg || r.FactDebRemoteVersion != c.version {
+			t.Errorf("a row of %x: known %v, %x, %q %q; want %q %q", c.sum[:1], r.FactDebRemoteKnown, r.FactDebRemoteSha256[:1], r.FactDebRemotePackage, r.FactDebRemoteVersion, c.pkg, c.version)
+		}
+	}
 }

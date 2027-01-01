@@ -2188,8 +2188,9 @@ type StagedFillInspector interface {
 }
 
 // UnlistedFillInspector: a FillInspector whose hook refuses nothing of the artifact at p and only learns from it what the upstream's
-// metadata do not say yet (an RPM package's name and version, R-RPM-016): the hook runs only where BeforeArtifact announced no
-// digest and the remote stores the artifact. Every other fetch of it is one without a hook, staged above one part included (ADR-924).
+// metadata do not say yet (an RPM package's name and version, R-RPM-016): the hook runs only where no digest BeforeArtifact announced
+// holds the artifact (none was announced, or integrity.checksumPolicy compares none) and the remote stores it. Every other fetch of it is
+// one without a hook, staged above one part included (ADR-924).
 type UnlistedFillInspector interface {
 	InspectsUnlistedFill(p Path) bool
 }
@@ -2471,7 +2472,7 @@ type RemoteCaps struct {
 	Fill      FillInspector
 	FillStreams FillStreamer // the hooked artifacts that stream to the leader's client; nil holds every one back
 	FillStaged StagedFillInspector // the hooked artifacts whose hook reads size and digests alone, so they are staged; nil for none
-	FillUnlisted UnlistedFillInspector // the hooked artifacts whose hook runs only where the metadata announce nothing of them; nil runs every hook always
+	FillUnlisted UnlistedFillInspector // the hooked artifacts whose hook runs only where no announced digest holds them; nil runs every hook always
 	FillLead   LeadFillInspector   // the hooked artifacts that are their versions' lead files; nil counts every hooked artifact as one
 	Mirror    MirrorLister
 	Gate      FactsGate
@@ -4342,7 +4343,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `FillInspector` | `Fill` | a fetched artifact inspected before it is stored | R-NUGET-015, Q-ARCH-267 |
 | `FillStreamer` (of a `FillInspector`) | `FillStreams` | the hooked artifacts that stream to the leading client while they arrive | Q-ARCH-267 |
 | `StagedFillInspector` (of a `FillInspector`) | `FillStaged` | the hooked artifacts whose hook reads size and digests alone, so a large fill is staged | R-STOR-118, [ADR-392](../decisions.md#adr-392--a-formats-fill-hook-may-say-that-it-reads-a-staged-fills-size-and-digests-alone) |
-| `UnlistedFillInspector` (of a `FillInspector`) | `FillUnlisted` | the hooked artifacts whose hook runs only where the metadata announce nothing of them (an RPM package) | R-RPM-016, [ADR-924](../decisions.md#adr-924--a-formats-fill-hook-may-run-only-for-an-artifact-the-metadata-do-not-list) |
+| `UnlistedFillInspector` (of a `FillInspector`) | `FillUnlisted` | the hooked artifacts whose hook runs only where no announced digest holds them (an RPM package) | R-RPM-016, [ADR-924](../decisions.md#adr-924--a-formats-fill-hook-may-run-only-for-an-artifact-the-metadata-do-not-list) |
 | `LeadFillInspector` (of a `FillInspector`) | `FillLead` | the hooked artifacts that are their versions' lead files, by which a virtual counts a remote member's version as cached | R-AUTHZ-008, R-MVN-016 |
 | `MirrorLister` | `Mirror` | the upstream's packages discovered, so the remote can be a mirror; `Entry.Mirror` | R-REPO-050, [ADR-152](../decisions.md#adr-152--the-format-contract-gains-the-optional-mirror-lister) |
 | `FactsGate` | `Gate` | the decision on the rows the item lookup read for a cached artifact | R-ARCH-027, Q-ARCH-291 |

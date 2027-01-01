@@ -877,9 +877,9 @@ package's row or its header, `RPMRemote` of [servefacts.go](../../../internal/se
 
   | Source | When | The version |
   |---|---|---|
-  | The parsed row of its path | the upstream's metadata list it; for a file held to a checksum, with that checksum | the row's `<EVR>` |
-  | Its own header | no row yet, or never; the fill reads the header, and only then | the header's `<EVR>`, spelled as a row's |
-  | Its file name | a header Quader does not read | `<version>-<release>` without an epoch; the file is marked `rpm.unread` ([Q-RPM-20110](#q-rpm-20110--a-cached-package-whose-header-does-not-read-is-stored-and-marked)) |
+  | The parsed row of its path | the package was held to a checksum, and the row still names that one | the row's `<EVR>` |
+  | Its own header | no row yet, or never, or `integrity.checksumPolicy` compares no checksum; the fill reads the header, and only then | the header's `<EVR>`, spelled as a row's |
+  | The row with the checksum of its bytes, else its file name | a header Quader does not read | the row's `<EVR>`, or `<version>-<release>` without an epoch; the file is marked `rpm.unread` ([Q-RPM-20110](#q-rpm-20110--a-cached-package-whose-header-does-not-read-is-stored-and-marked)) |
 
   The version goes with its last cached file, whatever the files are named. While another architecture's file is stored it stays, and that
   file becomes its lead ([Q-RPM-70720](#q-rpm-70720--a-cached-version-stays-while-one-of-its-files-is-stored)). What can still keep a file name's version: [H-5120](#h-5120--a-cached-package-can-keep-the-version-of-its-file-name).
@@ -892,6 +892,7 @@ package's row or its header, `RPMRemote` of [servefacts.go](../../../internal/se
   |---|---|---|
   | stored | its version's row | at every download |
   | not stored, listed by a parsed row | that row | before the fetch |
+  | the same, where `integrity.checksumPolicy` is `ignore` or `pass-through` and the row passes | its header too: the fetch is held, and no byte leaves before the decision. A package whose header Quader does not read answers `404` until a row names its bytes. A package the remote does not store, and a `HEAD`, are decided by the row alone | after the fetch |
   | not stored, listed by none | the package its name says, where the rules refuse that package whole | before the fetch |
   | the same, not refused so | its header: the fetch is held, and no byte leaves before the decision | after the fetch |
   | the same, with a header Quader does not read | nothing names it: `404` with `Cache-Control: no-store`, until a parsed row does | after the fetch |
@@ -912,12 +913,14 @@ package's row or its header, `RPMRemote` of [servefacts.go](../../../internal/se
 Acceptance criteria:
 
 - Unit (`formats/rpm`, `TestR_RPM_016_*`): a hashed metadata file is held to its name and the snapshot, a package to its row; a stored
-  package becomes the version of its row, else of its header with the epoch, else of its file name with the mark, and goes with its file; a
+  package becomes the version of the row it was held to, else of its header with the epoch, else of its row or its file name with the mark, and
+  goes with its file; a
   header and a row of one package spell one version.
 - Unit (`formats/rpm`): a listed package is refused by its row's version and epoch without a request upstream, whatever its file name says;
   one no row lists is refused by its header, and no byte of it reaches the client; a refused package answers the same, stored or not.
 - Integration `rpmremote`: the same over the stub, listed and not; a `HEAD` of an unlisted package, and any request of one in a remote that
-  stores no packages, is a `404` without a request upstream.
+  stores no packages, is a `404` without a request upstream; under a checksum policy that compares nothing a listed package of a blocked
+  version in its header is refused, and no byte of it reaches the client.
 - Integration `rpmremote`: a package fetched before its row exists and the file of a second architecture fetched after it are one version; the
   removal of its files removes it, also where the file name names no package.
 - Unit (`rpm/repodata`, `TestR_RPM_016_*`): each length at its bound reads and is refused one byte above it, as a second of each element is; the
@@ -4563,10 +4566,10 @@ list was never corrected.
 ```mermaid
 flowchart LR
   f["a package is fetched"] --> r{"a row names<br/>its path?"}
-  r -- yes --> rv["the row's name and EVR;<br/>no header is read"]
+  r -- "yes, and its checksum holds" --> rv["the row's name and EVR;<br/>no header is read"]
   r -- no --> h{"its header<br/>reads?"}
   h -- yes --> hv["the header's name and EVR"]
-  h -- no --> n["the file name's version,<br/>marked rpm.unread"]
+  h -- no --> n["the version of the row of its<br/>bytes, else of the file name,<br/>marked rpm.unread"]
 ```
 
 | Option | For | Against |
@@ -4579,8 +4582,8 @@ flowchart LR
 
 **Choice:** (b).
 
-- The metadata decide first, as in Q-RPM-59: a row that arrived during the fetch wins over the header. A file held to a checksum
-  is named by the row with that checksum alone. Where that row went or was replaced during the fetch, the commit asks for the header and is repeated (`errs.DocumentChanged`); a file staged in parts answers a retryable `503` and is fetched anew.
+- The row decides for a package held to its checksum (Q-RPM-59); any other is what its header says. Where the row went or was
+  replaced during the fetch, the commit asks for the header and is repeated (`errs.DocumentChanged`); a file staged in parts answers a retryable `503` and is fetched anew.
 - The header is held to an upload's rules for a name and a version (R-RPM-004). One that breaks them is one Quader does not read ([Q-RPM-20110](#q-rpm-20110--a-cached-package-whose-header-does-not-read-is-stored-and-marked)).
 - The hook refuses nothing, so the file streams while it arrives and the last 64 KiB wait for the read. A remote that passes packages
   through stores no version and reads no header.
@@ -5112,6 +5115,11 @@ A file no row lists, in a repository with rules:
 
 **Choice:** (a) and (c).
 
+- **A row that binds nothing.** The row speaks for a package only through its checksum. Under `integrity.checksumPolicy` `ignore` or
+  `pass-through` it can refuse the package before the fetch, and the header decides what is delivered, for the rules and the check alike.
+- **A row names a stored file only by its bytes.** The lookup, and the fill of a package whose header does not read, compare the row's
+  checksum with the stored file's digest of the same type: SHA-256, SHA-512 or SHA-1. A stored file has all three, so every row compares. A
+  row of other bytes names nothing. Debian's rows compare by SHA-256, which each has.
 - **Mode.** (c) holds in both modes: an allow is for a package, and only the header says which one the file is.
 - **The vulnerability check** asks the row of the path also for a file whose name gives no version, and its refusal names the row's package and
   version. With neither a row nor a version in the name, the file is held like one of (c). One whose name gives a version stays compared by

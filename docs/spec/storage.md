@@ -847,7 +847,7 @@ flowchart LR
   part at a time, each part sent with `UploadPart` to the staging object's multipart upload. A fill of at most one part is spooled whole as
   today, and so is one whose format's fill hook reads the body: every hook but one that says it reads the size and the digests alone
   (`StagedFillInspector`, [ADR-392](../decisions.md#adr-392--a-formats-fill-hook-may-say-that-it-reads-a-staged-fills-size-and-digests-alone)).
-  An RPM package's hook runs only while the upstream's metadata do not list it (`UnlistedFillInspector`,
+  An RPM package's hook runs only where no listed checksum holds it (`UnlistedFillInspector`,
   [ADR-924](../decisions.md#adr-924--a-formats-fill-hook-may-run-only-for-an-artifact-the-metadata-do-not-list)); a listed one is staged.
   A body above 10,000 parts is refused with 502 `upstream_item_too_large`, naming `storage.uploads.part_size`.
 - **The client.** The first client reads the window too, and the staging waits where the window would pass it

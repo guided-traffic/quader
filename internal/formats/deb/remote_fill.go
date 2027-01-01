@@ -37,7 +37,7 @@ type unreadPackage struct{ code string }
 
 // InspectFill reads the control data of the spooled package file within the bounds of R-DEB-034, as an upload's (R-DEB-007). A file
 // whose control data Quader's reader refuses is stored as before and marked with the refusal's code (propUnread, Q-DEB-1170): it is
-// described by the index row that lists it, if any (R-DEB-037), and no copy brings it into a local repository. Whether the file is the
+// described by the index row that lists its digest, if any (R-DEB-037), and no copy brings it into a local repository. Whether the file is the
 // one its index lists is decided in the commit (commitFill), which reads the index row.
 func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, _ formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	ra, err := sp.ReaderAt()
@@ -59,18 +59,19 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 }
 
 // fillIdentity is the package and the version a package file a remote fetched is listed under (R-API-081): what its own control data
-// declares (InspectFill), else what the newest parsed index row of its path lists. ok is false for a file neither names, and for a
-// source package's file. A file whose control data names another package or version than the index row that lists its digest is not
+// declares (InspectFill), else what the newest parsed index row of its path lists where the row's SHA-256 is the file's. ok is false for a
+// file neither names, and for a source package's file. A file whose control data names another package or version than the index row that lists its digest is not
 // the file the signed index describes: it is refused with 502 upstream_package_mismatch and nothing is stored.
 func fillIdentity(c formats.CommitEvent, e rows.Entry, listed bool) (name, version string, ok bool, err error) {
 	in := inspected(c)
+	own := listed && e.SHA256 == digestOf(c.Digests.SHA256) // the row is of these bytes
 	if in == nil {
-		if !listed || e.Architecture == archSource || e.Package == "" || e.Version == "" {
+		if !own || e.Architecture == archSource || e.Package == "" || e.Version == "" {
 			return "", "", false, nil
 		}
 		return e.Package, e.Version, true, nil
 	}
-	if listed && e.SHA256 == digestOf(c.Digests.SHA256) && (e.Package != in.name() || e.Version != in.version()) {
+	if own && (e.Package != in.name() || e.Version != in.version()) {
 		return "", "", false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
 			"The upstream's index lists "+c.Path.Path+" as "+e.Package+" "+e.Version+", but the file declares "+in.name()+" "+in.version()+"; it is not stored.")
 	}

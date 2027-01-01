@@ -2555,7 +2555,7 @@ answers what `apt search` answers.
 - **The rules** see a binary package's name (`Package`) and its version; a source package's name is no subject of a rule.
   No rule reaches a source package's files.
 - **A package file is decided by its package, whatever it is called.** The package comes from where the version comes from (next point):
-  the stored file's version row, else the newest parsed index row of the path. A file whose name says another package than that is
+  the stored file's version row, else the newest parsed index row of the path, for a stored file only where its SHA-256 is the file's. A file whose name says another package than that is
   delivered only when the rules deliver both. One that nothing names yet, by its name, a row or a version row:
 
   | Mode | What happens |
@@ -2566,6 +2566,9 @@ answers what `apt search` answers.
 
   A `HEAD` of such a file stores nothing, and neither does a remote with `cache.storeArtifacts: false`: both answer that 404 without a request
   upstream ([Q-DEB-17210](#q-deb-17210--a-package-file-of-another-name-is-decided-by-the-package-its-index-or-its-control-data-names)).
+- **A file nothing holds to its row waits for its control data.** Where `integrity.checksumPolicy` is `ignore` or `pass-through` and the row
+  passes the rules, no byte leaves before the stored file is decided, as for one nothing names; a file the remote does not store, and a
+  `HEAD`, are decided by the row.
 - **A pool file is decided by its version with the epoch.** Its name has none (`hello_2.0_amd64.deb` is the file of `1:2.0`).
   A stored file is held to the version its own control data declares, the one dpkg installs: the fill reads it from the spooled file
   (the remote adapter's `FillInspector`, which streams, `FillStreamer`) and the commit writes it as the file's version row, so it is
@@ -2579,8 +2582,8 @@ answers what `apt search` answers.
 - **The index and the file agree.** An honest archive's index copies `Package` and `Version` from the file's control data. A file whose
   control data names another package or version than the parsed index row that lists its digest is not the file the signed index
   describes: the fill answers 502 `upstream_package_mismatch` and stores nothing (a leader whose transfer streamed is cut before its
-  last bytes). A file whose control data Quader's reader refuses is stored as it came, under its index row's version, and under none while
-  no index lists it ([H-5283](../../security/deb-remote.md#h-5283--a-cached-package-that-nothing-names-has-no-version)).
+  last bytes). A file whose control data Quader's reader refuses is stored as it came, under the version of the index row that lists its
+  digest, else under none ([H-5283](../../security/deb-remote.md#h-5283--a-cached-package-that-nothing-names-has-no-version)).
 - **Documents** (Q-CUR-9): a Debian remote passes its upstream's `InRelease`, `Release` and indexes through byte for byte (R-DEB-019), so
   a client that uses it directly lists every package and is refused the files the rules refuse, with the status line `403 Forbidden`
   only (apt shows no body). The filtered view is a virtual repository over the remote: its merge (R-DEB-025) leaves out the rows that its

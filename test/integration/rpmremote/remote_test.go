@@ -175,20 +175,21 @@ func (e *env) create(key string, ttl int, keys ...string) {
 		}
 		text = b.String()
 	}
-	e.created(key, map[string]any{"metadataTtlSeconds": ttl}, text)
+	e.created(key, map[string]any{"cache": map[string]any{"metadataTtlSeconds": ttl}}, text)
 }
 
-// createWith makes an RPM remote of the upstream with these settings of its cache.
-func (e *env) createWith(key string, cache map[string]any) {
+// createWith makes an RPM remote of the upstream with these settings beside its address.
+func (e *env) createWith(key string, remote map[string]any) {
 	e.t.Helper()
-	e.created(key, cache, nil)
+	e.created(key, remote, nil)
 }
 
-func (e *env) created(key string, cache map[string]any, keys any) {
+func (e *env) created(key string, remote map[string]any, keys any) {
 	e.t.Helper()
+	remote["url"] = e.srv.URL + "/"
 	a := e.api(http.MethodPost, reposPath, map[string]any{
 		"key": key, "class": "remote", "format": "rpm",
-		"remote": map[string]any{"url": e.srv.URL + "/", "cache": cache},
+		"remote": remote,
 		"rpm":    map[string]any{"upstreamKeys": keys},
 	})
 	if a.Status != http.StatusCreated {
@@ -471,6 +472,10 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 	t.Run("R-RPM-016 the delivery rules decide a package by its row, and one no row lists by its header before its first byte", func(t *testing.T) {
 		e := e.at(t)
 		e.rulesByRow()
+	})
+	t.Run("R-RPM-016 a package its checksum policy does not hold to its row is decided by its header before its first byte", func(t *testing.T) {
+		e := e.at(t)
+		e.rulesUnheld()
 	})
 
 	t.Run("R-RPM-017 a pair a key signed before it expired is served by a remote told to accept expired keys", func(t *testing.T) {

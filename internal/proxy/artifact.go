@@ -151,7 +151,7 @@ func missOf(rq Request) enforce.Miss {
 	return enforce.Miss{
 		Repo: rq.Remote.Repo, Addressed: rq.Addressed, Package: rq.Package, Version: rq.Version, Path: rq.Path,
 		AtPath: rq.Facts.Kind.VersionAtPath(), Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
-		NoClient: rq.background(), Unstored: passesThrough(rq),
+		NoClient: rq.background(), Unstored: passesThrough(rq), Unheld: !rq.Held(),
 	}
 }
 
@@ -411,7 +411,7 @@ func (e *Engine) liveRef(r repository.Repository, facts servefacts.Key) items.Re
 // metadata now announces another digest for an artifact that is cached. The cached
 // artifact is kept and served, and the security event names both.
 func (e *Engine) checkAnnounced(ctx context.Context, rq Request, it items.Item) {
-	if rq.Expected.Empty() || !binding(rq.Remote.Settings.Integrity.ChecksumPolicy, rq.AlwaysVerify) {
+	if !rq.Held() {
 		return
 	}
 	have := blob.Digests{SHA256: it.Digest}

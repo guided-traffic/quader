@@ -65,8 +65,8 @@ type NPMRemoteFacts struct {
 // DebRemoteFacts are the columns of the Debian remote kind: whether a parsed index lists the path and, when it does, the digest and
 // size the newest parsed index gives it. The remote adapter's [formats.FactsGate] decides on them (R-DEB-022). Package and Version, with
 // its epoch, are what the delivery rules decide the file by (R-DEB-036): for a stored file those of its version row, which the fill took
-// from the file's own control data, else those the newest parsed index lists for the path, "" when neither is known and for a source
-// package's file.
+// from the file's own control data, else those the newest parsed index lists for the path, for a stored file only where it lists the file's
+// digest; "" when neither is known and for a source package's file.
 type DebRemoteFacts struct {
 	Known   bool
 	Package string
@@ -77,8 +77,8 @@ type DebRemoteFacts struct {
 
 // RPMRemoteFacts are the columns of the RPM remote kind (R-RPM-016): whether a parsed row names the path and, when it does, its checksum,
 // the type as the metadata write it and the digest in hex. Package and Version, with its epoch, are for a stored file those of its version
-// row, which the fill took from the parsed row or the file's own header, else those of the parsed row, "" when nothing names them: a file
-// nothing lists that is not stored, or whose header does not read.
+// row, which the fill took from the parsed row or the file's own header, else those of the parsed row, for a stored file only where the row's
+// checksum is the file's; "" when nothing names them: a file nothing lists that is not stored, or whose header does not read.
 type RPMRemoteFacts struct {
 	Listed                 bool
 	ChecksumType, Checksum string

@@ -14,7 +14,7 @@ Every remote repository has a delivery mode, set in the section **Delivery** of 
 
 | Mode | A client gets |
 |---|---|
-| **Everything except what is blocked** (default) | every package and version of the upstream that no rule blocks |
+| **Everything except what is blocked** (default) | every package and version no rule blocks |
 | **Only what is allowed** | only what a rule allows; readers ask for the rest on the tab **Upstream** |
 
 A rule allows or blocks a name pattern, a package with every version, or one exact version. The narrowest
@@ -53,13 +53,16 @@ newest delivered version. A rule binds administrators too. Through a virtual rep
 refused package counts as not found in that member.
 
 > [!NOTE]
-> Allowing is not releasing. A version that the malware scan, the vulnerability block or the signature check refuses stays refused
-> until an auditor releases it; the tab says which of them holds it back.
+> Allowing is not releasing. A version the malware scan, the vulnerability block or the signature check refuses stays refused
+> until an auditor releases it; the tab says which one.
 
 > [!WARNING]
 > A Debian or an RPM remote passes its upstream's metadata unchanged: APT, dnf and zypper list every package and are refused only the
-> download. A virtual repository over the remote lists only what the rules deliver. Its index follows a changed rule at its next merge:
+> download. A virtual repository over it lists only what the rules deliver. Its index follows a changed rule at its next merge:
 > when the member's metadata or a setting changes, or after a reindex.
+
+With the checksum policy `ignore` or `pass-through`, a remote that stores no packages decides an RPM or a Debian package by the
+upstream's list alone: Quader does not check that the file is the listed one.
 
 Before **Only what is allowed** is saved, Quader offers, ticked, to allow every stored package no rule allows.
 Back to **Everything except what is blocked**, the allow rules stay.
@@ -76,7 +79,7 @@ Back to **Everything except what is blocked**, the allow rules stay.
 | Levels | A Debian remote's suites and components; type an npm scope or a Docker Hub namespace to open it |
 | A package's row | Newest version, state (**Delivered**, **Allowed**, **Blocked**, **Not allowed**, **Requested**) and **Stored** |
 | An opened package | Its versions, newest first, 100 a page: published, size, state, deciding rule, cache state, verdicts, download button |
-| What the registry tells | For npm, NuGet, Ansible Galaxy and Hugging Face before a version is stored: deprecation, licence, links, **README** and **Dependencies**, read live and not kept; NuGet and Galaxy switch to an older version's README with the button beside its heading |
+| What the registry tells | For npm, NuGet, Ansible Galaxy and Hugging Face before a version is stored: deprecation, licence, links, **README** and **Dependencies**, read live, not kept; for NuGet and Galaxy a button beside the heading shows an older version's README |
 
 Where only allowed packages are delivered, other readers see those and a count; one they look up that is not allowed offers only
 **Request every version**. A search, level, lookup, request or client's query naming what a block protects (`acme` of `acme/*`)
@@ -90,21 +93,20 @@ Terraform, Go, Maven, PyPI, Ollama, ghcr.io and GitLab answer no search, so the 
 
 | Part | What it does |
 |---|---|
-| **Search … on** *the registry's site* | Opens the registry's own search in a new tab, with your text, unless a block or claim protects a name here |
-| **How to find a package's name** | Where the site shows the name, and the forms the lookup takes with an example each |
-| "The upstream has no package named …" | The registry lacks it: check the name on the site |
-| "The lookup does not read this name" | The name has none of the forms listed under it |
+| **Search … on** *the registry's site* | Opens the registry's search in a new tab with your text, unless a block or claim protects a name here |
+| **How to find a package's name** | Where the site shows the name, and the forms with an example each |
+| "The upstream has no package named …" | The registry lacks it: check the name there |
+| "The lookup does not read this name" | The name has none of the forms listed |
 | "Quader has not read a package index …" | Debian, RPM, Alpine: click **Read the package index of …**, or a client's install reads one |
 | "Reading the package index of … failed" | The lookup left that index out: **Try again** reads it |
 
 ### npm tags
 
-An npm tag such as `latest` names one version and stands as a badge on its row, and **Filter versions and npm
-tags** finds a version by it.
+An npm tag such as `latest` stands as a badge on its version's row; **Filter versions and npm tags** finds it.
 
 ## Ask for a package
 
-1. On the tab **Upstream**, look up the package's exact name.
+1. On the tab **Upstream**, look up the exact name.
 2. Where you may download it, select **Request** for a version, or **Request every version**, and say why.
 3. Follow the request under **Your requests**: **Waiting for a decision**, **Allowed** or **Declined** with the reason. **Withdraw** takes back an open one.
 
@@ -120,7 +122,7 @@ Quader usually fetches and scans it at once, on your download budget; you see it
 | A version's switch | On delivers the version. Quader writes a rule only where your choice differs from the package's, and removes it when you switch back |
 | The package's switch | Decides every version without a setting of its own, future ones included; asks before it resets those |
 | **Limit versions…** | Delivers a range: from a version on, up to one (**included** or **below it**), or between two |
-| **Rules** | The repository's rules and notes; adds a name-pattern rule, removes rules |
+| **Rules** | The rules and notes; adds a name-pattern rule, removes rules |
 
 Versions compare in the format's own order. A tag such as an image's `latest` lies outside every range:
 switch it on in its row if clients pull it. Downloading ahead and keeping in sync:
@@ -128,8 +130,8 @@ switch it on in its row if clients pull it. Downloading ahead and keeping in syn
 
 ## What your client shows when the rules refuse
 
-The client gets `403` with the code `not_allowed_in_repository` and a text that names the package, the version, the repository, the
-reason and where to ask. For example: `left-pad any version is not allowed in web/npmjs: this repository delivers only what is allowed. Ask
+The client gets `403` with the code `not_allowed_in_repository` and a text that names package, version, repository, reason and
+where to ask: `left-pad any version is not allowed in web/npmjs: this repository delivers only what is allowed. Ask
 for it at https://quader.example.com/ui/projects/web/repositories/npmjs/upstream?name=left-pad`.
 
 A refusal is never cached: an allow reaches every client within seconds, through a Bastion too. Measured on 2026-11-24:
@@ -142,5 +144,5 @@ A refusal is never cached: an allow reaches every client within seconds, through
 | APT 3.0 | `E: Failed to fetch <address>  403  Forbidden`, without the reason | 100 |
 | ansible-core 2.21 | `[ERROR]: … (HTTP Code: 403, Message: <text> Code: not_allowed_in_repository)` | 1 |
 
-Through a virtual repository the client gets the first member's refusal only when no member serves the package. To get the version,
-open the address the text names and select **Request**.
+Through a virtual repository the client gets the first member's refusal only when no member serves the package. To ask for it,
+open the address in the text and select **Request**.

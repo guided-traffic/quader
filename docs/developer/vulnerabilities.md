@@ -508,7 +508,7 @@ Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (t
   stored file may be judged otherwise; `GateMiss` hands it to the engine, which holds the fill (R-VULN-015). `Block.Assumed` says that the
   block rests on a version only the path's file name says (`MissKeys.Assumed`, an RPM no row names): `gate` refuses and counts nothing and
   answers provisional, unless the body is not stored (`Miss.Unstored`), where the block holds (Q-RPM-20100). A `HEAD` (`Miss.Head`) waits for
-  no stored file: `versionUnknown`.
+  no stored file: `versionUnknown`. A row's version is provisional where no digest holds the file to the row (`Miss.Unheld`).
 - **The npm remote fill** records the version (Q-VULN-37) in the commit that caches the tarball, and the removal of a cached tarball deletes it: see
   [npm.md](npm.md#remote-fills-record-the-version). No other path gives a cached file a version (Q-VULN-67).
 - **Kind, merge, re-key.** `VulnAffectedForNames` returns the kind of the record the entry belongs to; `matchVersion` makes a match malicious when a record of the group whose entry affects the

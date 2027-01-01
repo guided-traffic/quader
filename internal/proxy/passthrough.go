@@ -38,7 +38,7 @@ func passSpools(rq Request, contentLength int64) bool {
 // ([StagedFill]), and the engine itself holds the body to a digest the upstream announced. A body with no such digest still goes
 // to the hook, which may be the only check of it (a git file of a Hugging Face model, R-HF-007).
 func hookNeedless(rq Request) bool {
-	return hookTakesStaged(rq) && !rq.Expected.Empty() && binding(rq.Remote.Settings.Integrity.ChecksumPolicy, rq.AlwaysVerify)
+	return hookTakesStaged(rq) && rq.Held()
 }
 
 // passStatus is the Cache-Status of an artifact passed through.

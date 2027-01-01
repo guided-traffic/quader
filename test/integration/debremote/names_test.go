@@ -4,6 +4,7 @@ package debremote
 
 import (
 	"bytes"
+	"encoding/hex"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -38,6 +39,7 @@ func (a *tinyArchive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	w.Header().Set("Content-Length", strconv.Itoa(len(b))) // a file without one is held whatever decides it
 	_, _ = w.Write(b)
 }
 
@@ -103,21 +105,25 @@ func buildDeb(t *testing.T, spec debgen.Spec) []byte {
 // rows.
 func (e *denv) tinyRemote(key string, a *tinyArchive, mode string, rule testenv.Rule) {
 	e.t.Helper()
-	e.createTiny(key, a, mode)
+	e.tinyRemoteWith(key, a, map[string]any{"delivery": map[string]any{"mode": mode}}, rule)
+}
+
+// tinyRemoteWith is tinyRemote with these settings beside the address.
+func (e *denv) tinyRemoteWith(key string, a *tinyArchive, remote map[string]any, rule testenv.Rule) {
+	e.t.Helper()
+	e.createTiny(key, a, remote)
 	e.st.MustPutDeliveryRule(e.r, e.admin, key, rule)
 	e.st.WaitDelivered(e.t, e.r, e.admin, key, rule.Name, "", rule.Effect == "allow")
 	e.readTiny(key)
 }
 
-// createTiny creates a remote of the archive without a rule.
-func (e *denv) createTiny(key string, a *tinyArchive, mode string) {
+// createTiny creates a remote of the archive with these settings beside the address, without a rule.
+func (e *denv) createTiny(key string, a *tinyArchive, remote map[string]any) {
 	e.t.Helper()
 	srv := httptest.NewServer(a)
 	e.t.Cleanup(srv.Close)
-	st, _, raw := e.api(http.MethodPost, reposPath, map[string]any{
-		"key": key, "class": "remote", "format": "deb",
-		"remote": map[string]any{"url": srv.URL + "/", "delivery": map[string]any{"mode": mode}},
-	})
+	remote["url"] = srv.URL + "/"
+	st, _, raw := e.api(http.MethodPost, reposPath, map[string]any{"key": key, "class": "remote", "format": "deb", "remote": remote})
 	if st != http.StatusCreated {
 		e.t.Fatalf("create %s: %d %s", key, st, raw)
 	}
@@ -160,7 +166,7 @@ func (e *denv) longNameSkipped() {
 
 // namesDecided: a package file whose name does not say its package is decided by the package its index row names before the upstream is
 // asked, and one no index lists by its own control data once it is stored, on the protocol and on /files/; onlyAllowed refuses the second
-// without a request (R-DEB-036, Q-DEB-17210). Two remotes of a test's installation, seven files of a kilobyte.
+// without a request (R-DEB-036, Q-DEB-17210). Three remotes of a test's installation, eight small files and one of 106 KB.
 func namesDecided(t *testing.T, e *denv) {
 	t.Helper()
 	const (
@@ -210,17 +216,36 @@ func namesDecided(t *testing.T, e *denv) {
 	check("deb-allowed", allowed, listed, http.StatusOK, 1)
 	check("deb-allowed", allowed, other, http.StatusForbidden, 0)
 	check("deb-allowed", allowed, old, http.StatusForbidden, 0)
+
+	// Where the checksum policy compares nothing, the row's digest says nothing of the file's bytes: its control data decides before its
+	// first byte leaves, and the row names nothing of a file without any. The first file is larger than a small body the engine holds anyway.
+	const garbled = "pool/other-2.0-amd64.deb"
+	unheld := newTinyArchive(t, map[string]debgen.Spec{
+		other: {Package: "other", Version: "1.0", Architecture: "amd64"}, garbled: {Package: "other", Version: "2.0", Architecture: "amd64"},
+	}, nil)
+	unheld.files[garbled] = []byte("no package")
+	big := tool
+	text := make([]byte, 100<<10)
+	rnd := rand.NewChaCha8([32]byte{})
+	_, _ = rnd.Read(text)
+	big.Copyright = hex.EncodeToString(text)
+	unheld.files[other] = buildDeb(t, big)
+	e.tinyRemoteWith("deb-unheld", unheld, map[string]any{"integrity": map[string]any{"checksumPolicy": "ignore"}}, testenv.PackageRule("tool", "block"))
+	check("deb-unheld", unheld, other, http.StatusForbidden, 1)
+	check("deb-unheld", unheld, other, http.StatusForbidden, 1) // the stored file
+	check("deb-unheld", unheld, garbled, http.StatusNotFound, 1)
+	check("deb-unheld", unheld, garbled, http.StatusNotFound, 1) // the stored file
 }
 
 // unreadDecided: a stored package file whose control data Quader cannot read and that no index lists has no version, whatever its name says.
 // It is delivered by the decision of the package its name says, and refused with 404 while a rule names a version of that package; once an
-// index lists its path, the version listed there decides it, with its epoch (R-DEB-036, R-DEB-037). One remote of a test's installation, one
+// index lists its digest, the version listed there decides it, with its epoch (R-DEB-036, R-DEB-037). One remote of a test's installation, one
 // file of a few bytes, fetched once.
 func unreadDecided(t *testing.T, e *denv) {
 	t.Helper()
 	const key, path = "deb-unread", "pool/main/h/hello/hello_2.0_amd64.deb"
 	a := newTinyArchive(t, map[string]debgen.Spec{path: debgen.Hello("hello", "1:2.0", "amd64")}, map[string][]byte{path: []byte("no package")})
-	e.createTiny(key, a, "allExceptBlocked")
+	e.createTiny(key, a, map[string]any{"delivery": map[string]any{"mode": "allExceptBlocked"}})
 	check := func(what string, status int) {
 		t.Helper()
 		r := e.get(key, path)

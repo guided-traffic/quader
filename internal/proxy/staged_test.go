@@ -1,12 +1,14 @@
 package proxy
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"net/http"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/uploads"
 )
 
@@ -89,7 +91,7 @@ func TestR_STOR_118_AFillAboveOnePartIsAdmittedPastTheSpool(t *testing.T) {
 }
 
 // TestR_RPM_016_AHookOfUnlistedArtifactsRunsForNoOther: the hook of a format that only learns what the metadata do not say runs for an
-// artifact without an announced digest that the remote stores, and any other hook for every artifact. Unit, microseconds, no body.
+// artifact the remote stores whose bytes no announced digest holds, and any other hook for every artifact. Unit, microseconds, no body.
 func TestR_RPM_016_AHookOfUnlistedArtifactsRunsForNoOther(t *testing.T) {
 	hooked := admittingStreamed{admitting{inspecting{hook: true}}}
 	listed := Digests{SHA256: make([]byte, 32)}
@@ -99,17 +101,21 @@ func TestR_RPM_016_AHookOfUnlistedArtifactsRunsForNoOther(t *testing.T) {
 		expected Digests
 		through  bool
 		want     bool
+		policy   string
 	}{
-		{"unlisted", unlistedHook{hooked}, Digests{}, false, true},
-		{"listed", unlistedHook{hooked}, listed, false, false},
-		{"unlisted, passed through", unlistedHook{hooked}, Digests{}, true, false},
-		{"another hook, listed", hooked, listed, false, true},
-		{"another hook, passed through", hooked, Digests{}, true, true},
-		{"no hook", unlistedHook{}, Digests{}, false, false},
+		{"unlisted", unlistedHook{hooked}, Digests{}, false, true, ""},
+		{"listed, a policy that compares nothing", unlistedHook{hooked}, listed, false, true, repository.ChecksumIgnore},
+		{"listed, passed through by such a policy's remote", unlistedHook{hooked}, listed, true, false, repository.ChecksumIgnore},
+		{"listed", unlistedHook{hooked}, listed, false, false, ""},
+		{"unlisted, passed through", unlistedHook{hooked}, Digests{}, true, false, ""},
+		{"another hook, listed", hooked, listed, false, true, ""},
+		{"another hook, passed through", hooked, Digests{}, true, true, ""},
+		{"no hook", unlistedHook{}, Digests{}, false, false, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rem := testRemote()
 			rem.Settings.Cache.StoreArtifacts = !c.through
+			rem.Settings.Integrity.ChecksumPolicy = cmp.Or(c.policy, repository.ChecksumVerifyIfAvailable)
 			if got := inspects(Request{Kind: Artifact, Remote: rem, Adapter: c.ad, Expected: c.expected}); got != c.want {
 				t.Errorf("got %v, want %v", got, c.want)
 			}

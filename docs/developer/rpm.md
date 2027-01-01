@@ -112,8 +112,8 @@ lock before it reads the depth, so a second change of the depth waits for one ba
 writes its root.
 
 **Versions.** A version is the `<EVR>` (R-RPM-004); `Classify` names the version `<version>-<release>` of the file name, which has no
-epoch, and the row and the version screens carry the `<EVR>` with it. In a remote the version of a stored package is its row's, else its
-header's, else the file name's (`fillIdentity`, below); `rpmver.EVR.String()` spells all but the last.
+epoch, and the row and the version screens carry the `<EVR>` with it. In a remote the version of a stored package is that of the row it was held to, else
+its header's, else that of the row of its bytes or the file name's (`fillIdentity`, below); `rpmver.EVR.String()` spells all but the last.
 
 ## The remote
 
@@ -145,7 +145,7 @@ flowchart LR
 | [remote_snapshot.go](../../internal/formats/rpm/remote_snapshot.go) | The root's pair (Q-RPM-55): fetched through the engine in its period, verified, stored with both bytes; a refused pair keeps the stored one and records why (`refusalOf`: the code, the sentence, the keys the signature names), until the upstream answers with the stored pair again (`keepUnchanged`); a stored pair older than the newest before it is named as such, by the statement that stores it (`RpmRemotePutRoot`, Q-RPM-60590); `FetchRoot` and `ReadRootFile` for the job |
 | [remote_handlers.go](../../internal/formats/rpm/remote_handlers.go) | The reads of a remote: the snapshot, an artifact (a package, a hashed metadata file), a document of the period (`.treeinfo`, a key file, an attached document), each under Quader's media type, `signing-key.asc` from `rpm.upstreamKeys` |
 | [remote_files.go](../../internal/formats/rpm/remote_files.go) | The other files of a tree (Q-RPM-680, Q-RPM-6120): what `UpstreamRequest`, `AcceptResponse` and `PrepareFill` let through (`namedRepoMD` for a file of `repodata/`, `checkTreeFile` for a key file or text, `checkUpstreamDocument` for an attached document), what of a key file is served (Q-RPM-1871), their media type, the `404` |
-| [remote_fill.go](../../internal/formats/rpm/remote_fill.go) | The hook of a fill (`InspectsFill`, `InspectFill`): a hashed metadata file, and a package only while no row names it (`InspectsUnlistedFill`, ADR-924). `commitFill` makes a cached package the version of its row, else of its header, else of its file name with the mark `rpm.unread` (Q-RPM-59, Q-RPM-20090, Q-RPM-20110), asks for the header where the row the file was held to went or was replaced meanwhile (`errs.DocumentChanged`), and queues its description; `removeCached` takes the version out with its last file (`PackageWriter.KeepVersion`, Q-RPM-70720), found by the removed item's version (`PackageWriter.LockPackageOf`) |
+| [remote_fill.go](../../internal/formats/rpm/remote_fill.go) | The hook of a fill (`InspectsFill`, `InspectFill`): a hashed metadata file, and a package only where no row's checksum holds it (`InspectsUnlistedFill`, ADR-924). `commitFill` makes a cached package the version of the row it was held to, else of its header, else of the row of its bytes or its file name with the mark `rpm.unread` (Q-RPM-59, Q-RPM-20090, Q-RPM-20110), asks for the header where the row went or was replaced meanwhile (`errs.DocumentChanged`), and queues its description; `removeCached` takes the version out with its last file (`PackageWriter.KeepVersion`, Q-RPM-70720), found by the removed item's version (`PackageWriter.LockPackageOf`) |
 | [remote_catalogue.go](../../internal/formats/rpm/remote_catalogue.go) | `Bind`, which also gives the data port the counter `quader_rpm_index_rollbacks_total`, the catalogue over the rows (Q-RPM-60), its level `root` (`Children`: the roots with `Unread`, a root's packages; `levelRoots` holds a search to one, Q-RPM-101) and `ServesName`, the shadowing lookup in a virtual's `rpm.paths` (Q-RPM-58), for an offline remote over what it stores (`storedUnparsed`, Q-RPM-200, Q-RPM-201) |
 | [read_index.go](../../internal/formats/rpm/read_index.go) | `formats.IndexReader` (remote-curation.md Q-CUR-297): a root as a level (`.` the top), its snapshot by `FetchRoot` and its primary parsed in the run through the data port's `IndexStore`; `presetIndexRoots` and `namedRoots`, the roots a remote names in the order a lookup reads them (Q-RPM-101, else `.`, Q-CUR-302); `indexRoots`, those and the held ones with which are unread; `unreadIndexes`, the unread roots a miss names, in that order (Q-CUR-301, Q-CUR-9860) |
 | [presets.go](../../internal/formats/rpm/presets.go), [keys/](../../internal/formats/rpm/keys/keys.go) | The six presets (R-RPM-018) and the release keys three of them carry as `rpm.upstreamKeys` ([below](#the-presets-keys)) |
@@ -165,7 +165,7 @@ packages, keyed by root and path, and goes with its root. The remote writes no `
 the delete of `rpm_remote_roots` added.
 
 **What is checked where.** A package is held to its row's checksum by the engine (`integrity.checksumPolicy`, `verify-if-available` by
-default), a hashed metadata file to its name whatever the policy (`AddressedByDigest`). A package fetched before its root's rows exist is
+default; under a policy that compares none its header names it), a hashed metadata file to its name whatever the policy (`AddressedByDigest`). A package fetched before its root's rows exist is
 stored unchecked, under the version of its header; the parse that names it removes it if its SHA-256 differs, and the next request fetches it
 again ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)). The parse never changes a stored
 version ([H-5120](../spec/formats/rpm.md#h-5120--a-cached-package-can-keep-the-version-of-its-file-name)).

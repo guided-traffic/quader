@@ -258,6 +258,7 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 - What a rule does not reach: content by digest of an image whose tags are partly allowed ([H-1724](#h-1724--a-blob-of-a-refused-tag-can-be-fetched-by-its-digest-when-the-image-is-partly-allowed));
   the indexes of a Debian remote addressed directly, which list what its rules refuse ([H-1726](#h-1726--a-debian-remote-addressed-directly-lists-what-its-rules-refuse));
   the metadata of an RPM remote addressed directly ([H-5281](#h-5281--an-rpm-remote-addressed-directly-lists-what-its-rules-refuse));
+  another file than the listed one from a remote that neither compares checksums nor stores packages ([H-5282](#h-5282--a-remote-that-compares-no-checksum-and-stores-no-packages-decides-by-the-upstreams-list));
   a replica that has not rebuilt its snapshot ([H-132](repository-model.md#h-132--a-replica-enforces-the-previous-repository-settings-until-its-snapshot-is-rebuilt)).
 - A narrowing (a block added, an allow removed, a range of versions set on a package's allow, the mode set to `onlyAllowed`) is
   journaled, so a restore keeps it; a widening is not. The replay of a range keeps the narrower of the restored and the journaled one and
@@ -465,6 +466,15 @@ repository over it. Live. The upstream's metadata and its signature, where it ha
 package and are refused the file; the refused content is not served. What makes it real: a client set up against a remote with rules that
 refuse a version. A virtual repository over the remote lists only what the rules deliver. The virtual repository's index follows a changed
 rule at its next merge: when the member's metadata or a setting changes, or after a reindex.
+
+### H-5282 · A remote that compares no checksum and stores no packages decides by the upstream's list
+
+Component: the delivery rules and the vulnerability check of an RPM or a Debian remote (R-RPM-016, R-DEB-036, R-VULN-015). Subject: a
+client of a remote with `integrity.checksumPolicy` `ignore` or `pass-through` and `cache.storeArtifacts: false`. Dormant: neither is the
+default. The file passes to the client as it arrives, so nothing reads its header or control data, and no digest holds it to the row
+that lists it: the row alone decides. What makes it real: a mirror that answers a listed path with another file. dnf, zypper and APT
+compare the file with the list and refuse it; a plain download does not. What would end it: refusing `storeArtifacts: false` together
+with such a policy for a repository with rules.
 
 ### H-1727 · Content fetched for examination lies in the object store until it is discarded
 

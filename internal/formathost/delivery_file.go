@@ -32,17 +32,37 @@ func undelivered(rq *formats.Request, p formats.Path, info formats.PathInfo, kin
 // upstream is asked for the file; nil for every other file, decided by undelivered alone (R-CUR-003, R-DEB-036, R-RPM-016). The requests of a
 // background pass and of the upstream catalogue are not refused by the rules (R-CUR-014, R-CUR-008).
 func (r *remote) fileUndelivered(ctx context.Context, rq *formats.Request, p formats.Path, facts formats.ServeFacts) error {
-	if !serveKeyOf(rq.RepoRef(), p).Kind.VersionInFacts() || ctx.Value(catalogueFlow{}) != nil {
-		return nil
-	}
-	if _, bg := backgroundFrom(ctx); bg {
-		return nil
-	}
-	f, ok := r.h.o.Formats(rq.Repo.Format)
+	info, ok := r.decidedByFacts(ctx, rq, p)
 	if !ok {
 		return nil
 	}
-	return formats.UndeliveredFile(rq, p, f.Classify(p), facts, true, rules.KindArtifact)
+	return formats.UndeliveredFile(rq, p, info, facts, true, rules.KindArtifact)
+}
+
+// decidedByFacts says that the rules decide the file of a client's request by what its facts name, and what the format classifies its path
+// as. A source package's file of a Debian repository is none: no rule names it.
+func (r *remote) decidedByFacts(ctx context.Context, rq *formats.Request, p formats.Path) (formats.PathInfo, bool) {
+	key := serveKeyOf(rq.RepoRef(), p)
+	if _, bg := backgroundFrom(ctx); bg || ctx.Value(catalogueFlow{}) != nil || !key.Kind.VersionInFacts() {
+		return formats.PathInfo{}, false
+	}
+	f, ok := r.h.o.Formats(rq.Repo.Format)
+	if !ok {
+		return formats.PathInfo{}, false
+	}
+	info := f.Classify(p)
+	return info, !servefacts.FileSubject(key, info.Package, info.Version, info.Unnamed, formats.ServeFacts{}).Read
+}
+
+// waitsForFile says that the rules let a file pass by an index row its bytes are not held to: no digest is announced for it, or the
+// checksum policy compares none. Its first byte then waits for the stored file, which they decide by its own control data or header
+// (holdUndecided). For a request that stores nothing (reads) the row decides.
+func (r *remote) waitsForFile(ctx context.Context, preq *proxy.Request, rq *formats.Request, p formats.Path) bool {
+	if formats.Delivery(rq) == nil || preq.Held() || !reads(preq, rq) {
+		return false
+	}
+	_, ok := r.decidedByFacts(ctx, rq, p)
+	return ok
 }
 
 // reads says that the request stores the file, so that its control data or its header is read and decides it: not a HEAD, nor a request of a
@@ -51,8 +71,8 @@ func reads(preq *proxy.Request, rq *formats.Request) bool {
 	return rq.Method != http.MethodHead && preq.Remote.Settings.Cache.StoreArtifacts
 }
 
-// holdUndecided makes the fill of a file nothing read before it names the package of wait for what the file itself says (R-DEB-036,
-// Q-DEB-17210, R-RPM-016): no byte leaves while it arrives, the commit links it to the package its control data or its header declares, and
+// holdUndecided makes the fill of a file wait for what the file itself says, where nothing read before it names its package, or an index row
+// its bytes are not held to (waitsForFile; R-DEB-036, Q-DEB-17210, R-RPM-016): no byte leaves while it arrives, the commit links it to the package its control data or its header declares, and
 // the serve point decides the stored file by it. A body the engine does not store never gets there, and is refused.
 func holdUndecided(preq *proxy.Request, rq *formats.Request, path string) {
 	repo := rq.Repo.Name

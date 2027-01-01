@@ -173,7 +173,7 @@ func (r *remote) artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 	if preq.BodyGate, err = r.h.bodyGate(ctx, rq, p.Path); err != nil {
 		return err
 	}
-	if undecided {
+	if undecided || r.waitsForFile(ctx, &preq, rq, p) {
 		holdUndecided(&preq, rq, p.Path)
 	}
 	preq.Serve = func(ctx context.Context, w http.ResponseWriter, it items.Item) error {

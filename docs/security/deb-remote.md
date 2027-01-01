@@ -249,8 +249,8 @@ still checked, and a release older than the newest one verified is still refused
 
 ### H-5283 · A cached package that nothing names has no version
 
-A package file that Quader could not read and that no index lists is stored with the mark `deb.unread` and without a version. No page of a
-version shows it, the vulnerability check has no version to compare, and a cleanup rule, which selects versions, does not see it; it leaves
-the cache with the unused-retention period, as every file that is no longer used, or when a person removes it. An index that lists its path
-gives it its version. The delivery rules refuse it where one names a version of its package
+A package file that Quader could not read and whose digest no index lists is stored with the mark `deb.unread` and without a version. No page
+of a version shows it, the vulnerability check has no version to compare, and a cleanup rule, which selects versions, does not see it; it
+leaves the cache with the unused-retention period, as every file that is no longer used, or when a person removes it. An index that lists its
+digest gives it its version. The delivery rules refuse it where one names a version of its package
 ([R-DEB-036](../spec/formats/debian.md#r-deb-036--the-upstream-catalogue-and-the-delivery-rules-of-a-debian-remote)).

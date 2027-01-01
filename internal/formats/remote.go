@@ -328,8 +328,9 @@ type StagedFillInspector interface {
 
 // UnlistedFillInspector is an optional interface of a [FillInspector] whose hook refuses nothing of an artifact and only learns from it what
 // the upstream's metadata do not say yet (the name and version of an RPM package): for the artifact at p the hook runs only where
-// [RemoteAdapter.BeforeArtifact] announced no digest and the remote stores the artifact. An artifact the metadata announce, and one a remote
-// passes through, is fetched as one without a hook, staged above one part included.
+// no digest [RemoteAdapter.BeforeArtifact] announced holds the artifact (none was announced, or the remote's checksum policy compares none)
+// and the remote stores it. An artifact held to its digest, and one a remote passes through, is fetched as one without a hook, staged above
+// one part included.
 type UnlistedFillInspector interface {
 	InspectsUnlistedFill(p Path) bool
 }

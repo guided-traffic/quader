@@ -356,8 +356,8 @@ func TestR_VULN_015_AMissOfAFileItsRowNamesIsGatedByTheRow(t *testing.T) {
 	m.Repo.Name = qr("rpm-remote")
 	unstored := m
 	unstored.Unstored = true
-	head := m
-	head.Head = true
+	head, unheld := m, m
+	head.Head, unheld.Unheld = true, true
 	report := scanned
 	report.Enforcement = vuln.EnforceReport
 	blocked := vuln.Block{Reason: vuln.BlockMalicious, AdvisoryID: "MAL-2026-1234", Package: "quader-test-rpm", Version: "1:1.0-1.el9"}
@@ -373,6 +373,8 @@ func TestR_VULN_015_AMissOfAFileItsRowNamesIsGatedByTheRow(t *testing.T) {
 		{"its row is not", vuln.Block{Package: "quader-test-rpm", Version: "1:1.0-1.el9"}, scanned, m, false, "", ""},
 		{"no row", vuln.Block{Provisional: true}, scanned, m, true, "", ""},
 		{"no row, not stored", vuln.Block{Provisional: true}, scanned, unstored, true, errs.CodeNotFound, m.Path},
+		{"its row is blocked, whose bytes nothing holds to it", blocked, scanned, unheld, true, errs.CodeVulnerabilityBlocked, "quader-test-rpm@1:1.0-1.el9"},
+		{"its row is not, whose bytes nothing holds to it", vuln.Block{Package: "quader-test-rpm", Version: "1:1.0-1.el9"}, scanned, unheld, true, "", ""},
 		{"no row, a HEAD", vuln.Block{Provisional: true}, scanned, head, true, errs.CodeNotFound, m.Path},
 		{"no row, a HEAD, report mode", vuln.Block{Provisional: true}, report, head, true, "", ""},
 		{"its row is not, a HEAD", vuln.Block{Package: "quader-test-rpm", Version: "1:1.0-1.el9", Provisional: true}, scanned, head, true, "", ""},

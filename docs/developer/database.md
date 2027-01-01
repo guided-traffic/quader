@@ -2751,6 +2751,7 @@ with the kind `rpm_remote` and its columns
 | Column `fact_rpm_remote_…` | From |
 |---|---|
 | `listed`, `checksum_type`, `checksum` | the parsed row of the path in `rpm_remote_packages` |
-| `package`, `version` | the version row of a stored file, unless the file is marked `rpm.unread`; else the parsed row; else `''` |
+| `package`, `version` | the version row of a stored file, unless the file is marked `rpm.unread`; else the parsed row, where its checksum is that of the stored bytes; else `''` |
 
+`fact_deb_remote_package` and `fact_deb_remote_version` come from the index row only where its SHA-256 is that of the stored bytes.
 The scan side is [q/live_item.go](../../internal/meta/postgres/q/live_item.go). Expand phase only, no table changes.
