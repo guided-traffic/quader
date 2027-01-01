@@ -178,7 +178,8 @@ func (s *selection) scanned(name, digest string) {
 // Discovery queues the two images and not the attestations, and drops the failed row an attestation had from before (the owner's
 // installation on 2026-11-24: layer_format, due in 25 days). The tag's evaluation is its platform images': pending while one waits,
 // evaluated with both scanned, scan_failed while one failed; a child the index names and the repository does not store (a platform a
-// remote has not fetched) does not count. The version view and the package list answer the same. Integration, about 3 s, bytes.
+// remote has not fetched) does not count. The version view and the package list answer the same, and a question for many tags answers each
+// by its kind. Integration, about 4 s, bytes.
 func TestR_VULN_034_AnImageIsItsPlatformImagesAndAnAttestationIsNoImageToScan(t *testing.T) {
 	s := newSelection(t)
 	images, attestations := s.multiPlatform("library/ubuntu")
@@ -248,6 +249,62 @@ func TestR_VULN_034_AnImageIsItsPlatformImagesAndAnAttestationIsNoImageToScan(t 
 	}
 	if g := s.listGrade("library/ubuntu"); g == nil || g.Grade != "N/A" || g.Evaluation != "scan_failed" {
 		t.Fatalf("the package list grades the image %+v with a platform failed", g)
+	}
+
+	s.whatATagStandsFor()
+}
+
+// whatATagStandsFor pushes the kinds of tags of one image and reads what its grades read of them, all tags in one question: an index its
+// stored platform images and not itself, an index without one the index alone, a chart an artifact that is no image, a plain image itself,
+// and two tags of one digest the same manifest each.
+func (s *selection) whatATagStandsFor() {
+	s.t.Helper()
+	const name = "team/kinds"
+	index := func(tag string, entries ...any) string {
+		return s.pushManifest(name, tag, indexType, map[string]any{"schemaVersion": 2, "mediaType": indexType, "manifests": entries})
+	}
+	amd, arm := s.platformImage(name, "amd64"), s.platformImage(name, "arm64")
+	index("index", amd, arm)
+	gone := s.platformImage(name, "s390x")
+	bare := index("bare", gone)
+	s.st.Exec(`DELETE FROM oci_manifests WHERE repo_id = $1 AND name = $2 AND digest = decode($3, 'hex')`, s.repoID, name, strings.TrimPrefix(gone["digest"].(string), "sha256:"))
+	cfg, layer := []byte(`{"name":"kinds","version":"0.1.0","apiVersion":"v2"}`), []byte("chart bytes")
+	s.pushBlob(name, cfg)
+	s.pushBlob(name, layer)
+	chart := s.pushManifest(name, "chart", manifestType, map[string]any{
+		"schemaVersion": 2, "mediaType": manifestType,
+		"config": map[string]any{"mediaType": "application/vnd.cncf.helm.config.v1+json", "digest": digestOf(cfg), "size": len(cfg)},
+		"layers": []any{map[string]any{"mediaType": "application/vnd.cncf.helm.chart.content.v1.tar+gzip", "digest": digestOf(layer), "size": len(layer)}},
+	})
+	plain := s.do("GET", v2(name)+"/manifests/"+amd["digest"].(string), nil, "Accept", manifestType)
+	for _, tag := range []string{"plain", "same"} {
+		if a := s.do("PUT", v2(name)+"/manifests/"+tag, plain.Body, "Content-Type", manifestType); a.Status != http.StatusCreated {
+			s.t.Fatalf("the tag %s: %d %s", tag, a.Status, a.Body)
+		}
+	}
+	var pairs []store.NameVersion
+	for _, tag := range []string{"index", "bare", "chart", "plain", "same", "absent"} {
+		pairs = append(pairs, store.NameVersion{Name: name, Version: tag})
+	}
+	rows, err := s.images.GradeScans(s.t.Context(), []int64{s.repoID}, pairs)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	var got []string
+	for _, r := range rows {
+		got = append(got, strings.Join([]string{r.Tag, r.Platform, r.Kind, r.Digest}, " "))
+	}
+	slices.Sort(got)
+	want := []string{
+		"bare  " + store.ImageKindIndex + " " + bare,
+		"chart  " + store.ImageKindOther + " " + chart,
+		"index linux/amd64 " + store.ImageKindImage + " " + amd["digest"].(string),
+		"index linux/arm64 " + store.ImageKindImage + " " + arm["digest"].(string),
+		"plain  " + store.ImageKindImage + " " + amd["digest"].(string),
+		"same  " + store.ImageKindImage + " " + amd["digest"].(string),
+	}
+	if !slices.Equal(got, want) {
+		s.t.Errorf("the tags stand for\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 

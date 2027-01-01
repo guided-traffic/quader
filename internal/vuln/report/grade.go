@@ -318,13 +318,72 @@ func (s *Service) grades(ctx context.Context, sc Scope, format string, holders [
 	return out, err
 }
 
-// eachGrade grades each holder, a version in one repository, and hands the grade to fn in the order of holders.
+// gradePart is how many holders one round of the grades' statements asks for: above a page of the package list and GradeBatch, which stay
+// one round, and few enough that no statement grows with the versions of a package (Q-VULN-94670).
+const gradePart = 1000
+
+// covered is what the scanning says of a name in a repository before a version's release or scans refine it.
+type covered struct {
+	eval  vuln.Evaluation
+	state vuln.CheckState
+}
+
+// nameIn is what a repository's coverage of a version depends on: the name and the version's mark fetched (R-VULN-010).
+type nameIn struct {
+	repo    int64
+	name    string
+	fetched bool
+}
+
+// grading is what the parts of one answer's grades share: the state of the advisory data, the coverage per name and the scanners'
+// presence, each read or decided once.
+type grading struct {
+	s        *Service
+	sc       Scope
+	format   string
+	f        store.Filter
+	data     map[string]DataInfo
+	evals    map[nameIn]covered
+	scanners *presenceOnce
+}
+
+// eachGrade grades each holder, a version in one repository, and hands the grade to fn in the order of holders. It reads gradePart holders
+// at a time.
 func (s *Service) eachGrade(ctx context.Context, sc Scope, format string, holders []store.Candidate, f store.Filter,
 	fn func(k holderKey, g VersionGrade),
 ) error {
 	if len(holders) == 0 {
 		return nil
 	}
+	data, _, err := s.dataStates(ctx)
+	if err != nil {
+		return err
+	}
+	g := &grading{s: s, sc: sc, format: format, f: f, data: data, evals: map[nameIn]covered{}, scanners: &presenceOnce{s: s.scanners}}
+	return g.each(ctx, holders, fn)
+}
+
+// each grades the holders part by part.
+func (g *grading) each(ctx context.Context, holders []store.Candidate, fn func(k holderKey, g VersionGrade)) error {
+	for part := range slices.Chunk(holders, gradePart) {
+		if err := g.part(ctx, part, fn); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// facts are what the statements of one part read of its holders.
+type facts struct {
+	open       map[holderKey]tally
+	scans      map[holderKey][]ImageState
+	judged     map[holderKey]runtimeeol.Judgement
+	unreleased map[holderKey]bool
+	fetched    map[holderKey]bool
+}
+
+// read reads the facts of a part's holders: a fixed number of statements.
+func (g *grading) read(ctx context.Context, holders []store.Candidate) (facts, error) {
 	var pairs []store.NameVersion
 	var repos []int64
 	seen := map[gradeKey]bool{}
@@ -338,91 +397,79 @@ func (s *Service) eachGrade(ctx context.Context, sc Scope, format string, holder
 			repos = append(repos, h.RepoID)
 		}
 	}
-	data, _, err := s.dataStates(ctx)
-	if err != nil {
-		return err
-	}
-	image := format == imageFormat
+	out := facts{open: map[holderKey]tally{}}
 	var counts []store.GradeCount
-	if image {
-		counts, err = s.st.ImageGradeCounts(ctx, sc.Scope, pairs, f)
+	var err error
+	if g.format == imageFormat {
+		counts, err = g.s.st.ImageGradeCounts(ctx, g.sc.Scope, pairs, g.f)
 	} else {
-		counts, err = s.st.GradeCounts(ctx, sc.Scope, format, pairs, f)
+		counts, err = g.s.st.GradeCounts(ctx, g.sc.Scope, g.format, pairs, g.f)
 	}
 	if err != nil {
-		return err
+		return out, err
 	}
-	open := map[holderKey]tally{}
 	for _, c := range counts {
 		k := holderKey{c.RepoID, gradeKey{Name: c.Name, Version: c.Version}}
-		o := open[k]
+		o := out.open[k]
 		o.add(c)
-		open[k] = o
+		out.open[k] = o
 	}
-	var scans map[holderKey][]ImageState
-	if image {
-		if scans, err = s.tagScans(ctx, repos, pairs); err != nil {
-			return err
+	if g.format == imageFormat {
+		if out.scans, err = g.s.tagScans(ctx, repos, pairs); err != nil {
+			return out, err
 		}
 	}
-	judged, err := s.judgements(ctx, format, holders)
+	if out.judged, err = g.s.judgements(ctx, g.format, holders); err != nil {
+		return out, err
+	}
+	if out.unreleased, err = g.s.unreleased(ctx, g.format, holders, g.data); err != nil {
+		return out, err
+	}
+	out.fetched, err = g.s.fetchedHolders(ctx, g.sc.snap, holders)
+	return out, err
+}
+
+// part grades the holders of one part in their order.
+func (g *grading) part(ctx context.Context, holders []store.Candidate, fn func(k holderKey, g VersionGrade)) error {
+	s, sc := g.s, g.sc
+	read, err := g.read(ctx, holders)
 	if err != nil {
 		return err
 	}
-	unreleased, err := s.unreleased(ctx, format, holders, data)
-	if err != nil {
-		return err
-	}
-	fetched, err := s.fetchedHolders(ctx, sc.snap, holders)
-	if err != nil {
-		return err
-	}
-	// The evaluation of a repository depends on the name and the version's mark fetched (R-VULN-010); an image's is refined by its scans.
-	type covered struct {
-		eval  vuln.Evaluation
-		state vuln.CheckState
-	}
-	type nameIn struct {
-		repo    int64
-		name    string
-		fetched bool
-	}
-	evals := map[nameIn]covered{}
-	scanners := &presenceOnce{s: s.scanners}
 	for _, h := range holders {
 		r, ok := sc.snap.Repository(h.RepoID)
 		if !ok {
 			continue
 		}
 		k := holderKey{h.RepoID, gradeKey{Name: h.Package, Version: h.Version}}
-		ek := nameIn{h.RepoID, h.Package, fetched[k]}
-		base, done := evals[ek]
+		ek := nameIn{h.RepoID, h.Package, read.fetched[k]}
+		base, done := g.evals[ek]
 		if !done {
-			base.eval, base.state = s.coverage(ctx, r, h.Package, ek.fetched, data)
-			evals[ek] = base
+			base.eval, base.state = s.coverage(ctx, r, h.Package, ek.fetched, g.data)
+			g.evals[ek] = base
 		}
 		var images []ImageState
-		eval, state := releaseCoverage(base.eval, base.state, unreleased[k])
+		eval, state := releaseCoverage(base.eval, base.state, read.unreleased[k])
 		check := Check{State: state}
-		if image {
-			images = scans[k]
+		if g.format == imageFormat {
+			images = read.scans[k]
 			if images == nil {
 				images = []ImageState{}
 			}
 			eval = imageEvaluation(base.eval, images)
-			presence, err := scanners.get(ctx, images)
+			presence, err := g.scanners.get(ctx, images)
 			if err != nil {
 				return err
 			}
 			check = imageCheck(base.state, images, presence, s.now(), s.cfg.ScanCallBound)
 		}
 		p := s.policy(sc.snap, h.RepoID)
-		g := gradeIn(r.Name.String(), eval, open[k], images, judged[k], data[p.Ecosystem].SyncedAt)
-		g.Check = check
+		v := gradeIn(r.Name.String(), eval, read.open[k], images, read.judged[k], g.data[p.Ecosystem].SyncedAt)
+		v.Check = check
 		if sc.anonymous {
-			g = publicGrade(g)
+			v = publicGrade(v)
 		}
-		fn(k, g)
+		fn(k, v)
 	}
 	return nil
 }
@@ -483,8 +530,8 @@ func (s *Service) LatestGrades(ctx context.Context, sc Scope, entries []LatestEn
 }
 
 // HeldGrades grades versions of one format, each in the one repository that holds it, by that triple (formats/helm.md R-HELM-022: the images
-// a chart uses), in the scope of the caller; a fixed number of statements whatever their number. A version the caller may not read the findings of, or that its
-// repository no longer holds, has no grade.
+// a chart uses), in the scope of the caller; a fixed number of statements per gradePart of them. A version the caller may not read the
+// findings of, or that its repository no longer holds, has no grade.
 func (s *Service) HeldGrades(ctx context.Context, sn *Snapshot, c Caller, format string, held []store.Candidate) (map[store.Candidate]VersionGrade, error) {
 	f := store.Filter{HasRepos: true, Formats: []string{format}, Statuses: vuln.OpenStatuses()}
 	pairs := make([]store.NameVersion, 0, len(held))

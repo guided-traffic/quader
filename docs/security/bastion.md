@@ -1297,7 +1297,7 @@ add about 5 s, Q-BAS-44950). Live with every narrowing;
 the window is the debounce plus a run (measured 0.9 to 1.7 s for three packages in the integration suite). A signal missed (Valkey
 unavailable) leaves a change to the hourly reconciliation, but a level, a grant and a block arrive through change areas (`repo_config`,
 `authz`), whose poll does not lose one. What holds: the package API of a Bastion decides every download at the main installation (R-BAS-011);
-the catalogue only shows.
+the catalogue only shows. A package whose rendering fails keeps its documents until a run renders it; the log names it.
 
 ### H-2312 · What the fingerprint does not see waits for another change of the package
 

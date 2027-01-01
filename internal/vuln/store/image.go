@@ -463,7 +463,8 @@ type TagManifest struct {
 	ImageManifest
 }
 
-// GradeScans lists what the tags stand for in the repositories, in one statement however many tags (R-VULN-038).
+// GradeScans lists what the tags stand for in the repositories, in one statement whose cost follows the tags asked for (R-VULN-038); the
+// report asks for a part at a time.
 func (s *Images) GradeScans(ctx context.Context, repos []int64, pairs []NameVersion) ([]TagManifest, error) {
 	names, tags := split(pairs)
 	var out []TagManifest

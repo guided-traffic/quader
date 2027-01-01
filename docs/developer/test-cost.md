@@ -15661,3 +15661,15 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Web unit, `signature-settings.spec.ts` | three cases: the question before an authority is removed or switched off, and a project's removal | 0.1 s | literals | none measurable |
 
 With 25 formats the same: no test names a format.
+
+## 1055. What the grades of an image with many tags add (SRF-GRADESCANSLOW-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/report` | `TestR_VULN_039_TheGradesOfAPackageAreReadInParts`: 2,500 versions in memory | 0.07 s | literals | none measurable |
+| Integration, `vulnimage` | `TestR_VULN_039_TheGradesOfAnImageReadItsTagsOnce`: an image of 300 tags beside 300 of one tag, by SQL; the plans of three statements, twelve runs | 2.7 to 3.2 s with its stack | rows of bytes | the area's shard as much |
+| Integration, `vulnimage` | `TestR_VULN_034_AnImageIsItsPlatformImagesAndAnAttestationIsNoImageToScan`: six tags more in one question | 1.1 s | manifests of 1 KB | the area's shard as much |
+
+With 25 formats the same: the statements are the images'.

@@ -473,21 +473,35 @@ WITH wanted AS (
       FROM wanted w
       JOIN packages p ON p.name = w.name
       JOIN repositories r ON r.id = p.repo_id
-      JOIN package_versions pv ON pv.package_id = p.id AND pv.version = w.tag
+      CROSS JOIN LATERAL (SELECT v.version, v.lead_item_id FROM package_versions v
+                           WHERE v.package_id = p.id AND v.version = w.tag AND v.trashed_at IS NULL OFFSET 0) pv
       JOIN items i ON i.id = pv.lead_item_id
-     WHERE r.format = 'oci' AND pv.trashed_at IS NULL
+     WHERE r.format = 'oci'
     UNION ALL
-    SELECT t.repo_id, t.name, t.version AS tag, t.manifest_sha256 AS digest
+    SELECT p.repo_id, p.name, e.tag::text, e.blob_sha256
       FROM wanted w
-      JOIN oci_remote_tags t ON t.name = w.name AND t.version = w.tag
+      JOIN packages p ON p.name = w.name
+      JOIN repositories r ON r.id = p.repo_id
+      CROSS JOIN LATERAL (SELECT c.tag, c.tag_name, c.kind, c.blob_sha256, c.background_sha256 FROM remote_cache_entries c
+                           WHERE c.repo_id = p.repo_id AND c.path = p.name || '/_tags/' || w.tag AND c.variant = '' OFFSET 0) e
+     WHERE r.class = 'remote' AND r.format = 'oci'
+       AND e.kind = 'metadata' AND e.tag_name = p.name AND e.tag = w.tag AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
+       AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = p.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
+       AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = p.repo_id OFFSET 0)
+            OR e.background_sha256 = e.blob_sha256
+            OR EXISTS (SELECT 1 FROM items d JOIN item_download_stats s ON s.item_id = d.id
+                        WHERE d.repo_id = p.repo_id AND d.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
+                          AND d.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
 ), images AS (
     SELECT repo_id, name, tag, digest FROM tagged
     UNION
-    SELECT t.repo_id, t.name, t.tag, r.target
-      FROM tagged t JOIN oci_references r ON r.repo_id = t.repo_id AND r.name = t.name AND r.manifest = t.digest AND r.kind = 'manifest'
+    SELECT t.repo_id, t.name, t.tag, c.target
+      FROM tagged t
+      CROSS JOIN LATERAL (SELECT r.target FROM oci_references r
+                           WHERE r.repo_id = t.repo_id AND r.name = t.name AND r.manifest = t.digest AND r.kind = 'manifest' OFFSET 0) c
 )
-SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS version, f.severity::text AS severity, count(DISTINCT f.id)::bigint AS n,
-       (count(DISTINCT f.id) FILTER (WHERE f.fix_available))::bigint AS fixable
+SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS version, f.severity::text AS severity, count(*)::bigint AS n,
+       (count(*) FILTER (WHERE f.fix_available))::bigint AS fixable
   FROM images g
   JOIN vuln_finding f ON f.repo_id = g.repo_id AND f.ecosystem = 'OCI' AND f.package_name = g.name AND f.version = ('sha256:' || encode(g.digest, 'hex'))
  WHERE f.status IN ('needs_triage', 'confirmed', 'blocked')
@@ -524,7 +538,8 @@ type VulnImageGradeCountsRow struct {
 
 // The open findings of the given (name, tag) pairs of images that the caller can read, per repository, tag and severity: a finding
 // counts for the tag whose manifest it names or whose index names that manifest (R-VULN-037), the counts behind the grades of R-VULN-039,
-// with how many of them have a fixed version (fixable). names and tags are parallel arrays.
+// with how many of them have a fixed version (fixable). names and tags are parallel arrays. images holds a manifest once per tag and a
+// finding names one manifest, so no finding is counted twice. tagged reads as VulnImageGradeScans', in the same order.
 func (q *Queries) VulnImageGradeCounts(ctx context.Context, arg VulnImageGradeCountsParams) ([]VulnImageGradeCountsRow, error) {
 	rows, err := q.db.Query(ctx, vulnImageGradeCounts,
 		arg.HasRepos,
@@ -566,25 +581,39 @@ const vulnImageGradeScans = `-- name: VulnImageGradeScans :many
 WITH wanted AS (
     SELECT unnest($1::text[]) AS name, unnest($2::text[]) AS tag
 ), tagged AS (
-    SELECT p.repo_id, p.name, pv.version AS tag, i.blob_sha256 AS digest, ''::text AS platform
+    SELECT p.repo_id, p.name, pv.version AS tag, i.blob_sha256 AS digest
       FROM wanted w
       JOIN packages p ON p.name = w.name
-      JOIN package_versions pv ON pv.package_id = p.id AND pv.version = w.tag
+      CROSS JOIN LATERAL (SELECT v.version, v.lead_item_id FROM package_versions v
+                           WHERE v.package_id = p.id AND v.version = w.tag AND v.trashed_at IS NULL OFFSET 0) pv
       JOIN items i ON i.id = pv.lead_item_id
-     WHERE p.repo_id = ANY($3::bigint[]) AND pv.trashed_at IS NULL
+     WHERE p.repo_id = ANY($3::bigint[])
     UNION ALL
-    SELECT t.repo_id, t.name, t.version, t.manifest_sha256, ''::text
+    SELECT p.repo_id, p.name, e.tag::text, e.blob_sha256
       FROM wanted w
-      JOIN oci_remote_tags t ON t.name = w.name AND t.version = w.tag
-     WHERE t.repo_id = ANY($3::bigint[])
-), images AS (
-    SELECT tagged.repo_id, tagged.name, tagged.tag, tagged.digest, tagged.platform, false AS child FROM tagged
+      JOIN packages p ON p.name = w.name
+      JOIN repositories r ON r.id = p.repo_id
+      CROSS JOIN LATERAL (SELECT c.tag, c.tag_name, c.kind, c.blob_sha256, c.background_sha256 FROM remote_cache_entries c
+                           WHERE c.repo_id = p.repo_id AND c.path = p.name || '/_tags/' || w.tag AND c.variant = '' OFFSET 0) e
+     WHERE r.class = 'remote' AND r.format = 'oci' AND p.repo_id = ANY($3::bigint[])
+       AND e.kind = 'metadata' AND e.tag_name = p.name AND e.tag = w.tag AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
+       AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = p.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
+       AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = p.repo_id OFFSET 0)
+            OR e.background_sha256 = e.blob_sha256
+            OR EXISTS (SELECT 1 FROM items d JOIN item_download_stats s ON s.item_id = d.id
+                        WHERE d.repo_id = p.repo_id AND d.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
+                          AND d.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
+), manifests AS (
+    SELECT repo_id, name, tag, digest, ''::text AS platform, false AS child FROM tagged
     UNION
-    SELECT t.repo_id, t.name, t.tag, r.target, COALESCE(r.platform, ''), true
+    SELECT t.repo_id, t.name, t.tag, c.target, COALESCE(c.platform, ''), true
       FROM tagged t
-      JOIN oci_references r ON r.repo_id = t.repo_id AND r.name = t.name AND r.manifest = t.digest AND r.kind = 'manifest'
-      JOIN oci_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
-     WHERE c.image AND NOT c.layers_unread
+      CROSS JOIN LATERAL (SELECT r.target, r.platform FROM oci_references r
+                           WHERE r.repo_id = t.repo_id AND r.name = t.name AND r.manifest = t.digest AND r.kind = 'manifest' OFFSET 0) c
+      CROSS JOIN LATERAL (SELECT 1 FROM oci_manifests o
+                           WHERE o.repo_id = t.repo_id AND o.name = t.name AND o.digest = c.target AND o.image AND NOT o.layers_unread OFFSET 0) o
+), images AS (
+    SELECT repo_id, name, tag, digest, platform, child, bool_or(child) OVER (PARTITION BY repo_id, name, tag) AS has_child FROM manifests
 )
 SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS version, ('sha256:' || encode(g.digest, 'hex'))::text AS digest,
        g.platform::text AS platform, COALESCE(s.state, '')::text AS state,
@@ -603,8 +632,7 @@ SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS versio
   FROM images g
   LEFT JOIN vuln_image_scan s ON s.repo_id = g.repo_id AND s.name = g.name AND s.digest = g.digest
   LEFT JOIN oci_manifests m ON NOT g.child AND m.repo_id = g.repo_id AND m.name = g.name AND m.digest = g.digest
- WHERE g.child OR NOT EXISTS (
-         SELECT 1 FROM images c WHERE c.repo_id = g.repo_id AND c.name = g.name AND c.tag = g.tag AND c.child)
+ WHERE g.child OR NOT g.has_child
  ORDER BY g.repo_id, g.name, g.tag, g.platform, g.digest
 `
 
@@ -646,6 +674,11 @@ type VulnImageGradeScansRow struct {
 // the index alone only while no platform image is stored. created_us, started_us, detected, error_code and judged say why a manifest is not scanned
 // (R-VULN-039, Q-VULN-274), and kind what the tag's own manifest is when it stands alone: an image (or one the repository holds no row of
 // yet), an index without a stored platform image, or another artifact (a chart, a signature), which is never scanned (Q-VULN-275).
+// The cost follows the tags asked for, whatever the planner knows of the image (Q-VULN-94670): each step is a LATERAL that OFFSET 0 keeps
+// a lookup per row by a whole key: the tag's version, or a remote's cache entry by its path, the manifests its index names, and their
+// rows. A join by the image's name lets the planner read every tag of the name per tag asked. A remote's tag counts by the rules of the
+// view oci_remote_tags (00190), written here, in VulnImageGradeCounts and in VulnChartRuntimeNeeds as checks per entry: a change of the
+// view's rules changes them here too. has_child says in one sort whether a tag has a platform image.
 func (q *Queries) VulnImageGradeScans(ctx context.Context, arg VulnImageGradeScansParams) ([]VulnImageGradeScansRow, error) {
 	rows, err := q.db.Query(ctx, vulnImageGradeScans, arg.Names, arg.Tags, arg.Repos)
 	if err != nil {

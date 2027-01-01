@@ -113,16 +113,27 @@ WITH h AS (
     SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS name,
            unnest($3::text[]) AS version
 ), tagged AS (
-    SELECT h.repo_id, h.name, h.version, i.blob_sha256 AS digest
+    SELECT p.repo_id, p.name, pv.version, i.blob_sha256 AS digest
       FROM h
       JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
-      JOIN package_versions pv ON pv.package_id = p.id AND pv.version = h.version
+      CROSS JOIN LATERAL (SELECT v.version, v.lead_item_id FROM package_versions v
+                           WHERE v.package_id = p.id AND v.version = h.version AND v.trashed_at IS NULL OFFSET 0) pv
       JOIN items i ON i.id = pv.lead_item_id
-     WHERE pv.trashed_at IS NULL
     UNION ALL
-    SELECT h.repo_id, h.name, h.version, t.manifest_sha256
+    SELECT p.repo_id, p.name, e.tag::text, e.blob_sha256
       FROM h
-      JOIN oci_remote_tags t ON t.repo_id = h.repo_id AND t.name = h.name AND t.version = h.version
+      JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
+      JOIN repositories r ON r.id = p.repo_id
+      CROSS JOIN LATERAL (SELECT c.tag, c.tag_name, c.kind, c.blob_sha256, c.background_sha256 FROM remote_cache_entries c
+                           WHERE c.repo_id = p.repo_id AND c.path = p.name || '/_tags/' || h.version AND c.variant = '' OFFSET 0) e
+     WHERE r.class = 'remote' AND r.format = 'oci'
+       AND e.kind = 'metadata' AND e.tag_name = p.name AND e.tag = h.version AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
+       AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = p.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
+       AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = p.repo_id OFFSET 0)
+            OR e.background_sha256 = e.blob_sha256
+            OR EXISTS (SELECT 1 FROM items d JOIN item_download_stats s ON s.item_id = d.id
+                        WHERE d.repo_id = p.repo_id AND d.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
+                          AND d.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
 )
 SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.version::text AS version,
        (m.config_facts -> 'chart' ->> 'kubeVersion')::text AS declared
@@ -148,7 +159,8 @@ type VulnChartRuntimeNeedsRow struct {
 // The kubeVersion of the Helm charts the given holders of OCI tags stand for (R-VULN-038, Q-VULN-340): read through the digest of the tag's
 // manifest from the chart's facts of its configuration (oci_manifests.config_facts, R-OCI-042), so that a local tag and a remote's tag,
 // which has no version row, are read alike, as VulnImageGradeScans reads their scans. The parallel arrays are VulnRuntimeNeeds'; one
-// statement however many holders (R-VULN-039). A tag of an image, of another artifact or of a chart without kubeVersion has no row.
+// statement however many holders (R-VULN-039), which reads each holder's tag by its whole key in VulnImageGradeScans' form (Q-VULN-94670).
+// A tag of an image, of another artifact or of a chart without kubeVersion has no row.
 func (q *Queries) VulnChartRuntimeNeeds(ctx context.Context, arg VulnChartRuntimeNeedsParams) ([]VulnChartRuntimeNeedsRow, error) {
 	rows, err := q.db.Query(ctx, vulnChartRuntimeNeeds, arg.RepoIds, arg.Names, arg.Versions)
 	if err != nil {
@@ -1392,9 +1404,9 @@ SELECT p.repo_id, p.name, pv.version
   FROM (SELECT unnest($1::text[]) AS name, unnest($2::text[]) AS version) AS w
   JOIN packages p ON p.name = w.name
   JOIN repositories r ON r.id = p.repo_id
-  JOIN package_version_listing pv ON pv.package_id = p.id AND pv.version = w.version
- WHERE pv.trashed_at IS NULL
-   AND r.format = $3::text
+  CROSS JOIN LATERAL (SELECT l.version FROM package_version_listing l
+                       WHERE l.package_id = p.id AND l.version = w.version AND l.trashed_at IS NULL OFFSET 0) pv
+ WHERE r.format = $3::text
    AND (NOT $4::boolean OR p.repo_id = ANY($5::bigint[]))
    AND (p.repo_id = ANY($6::bigint[])
           OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($7::text[])
@@ -1425,7 +1437,8 @@ type VulnGradeHoldersRow struct {
 
 // The repositories that hold the given (name, version) pairs of one format and that the caller may read, narrowed by has_repos to
 // the repositories in repos: whose grades decide the grade of a version (R-VULN-038, R-VULN-039). names and versions are parallel
-// arrays, one pair per entry; the listing holds the cached tags of a remote OCI repository as well (R-OCI-036).
+// arrays, one pair per entry; the listing holds the cached tags of a remote OCI repository as well (R-OCI-036). OFFSET 0 keeps the
+// listing a read per pair: joined, the planner reads every cached tag of every remote first (Q-VULN-94670).
 func (q *Queries) VulnGradeHolders(ctx context.Context, arg VulnGradeHoldersParams) ([]VulnGradeHoldersRow, error) {
 	rows, err := q.db.Query(ctx, vulnGradeHolders,
 		arg.Names,

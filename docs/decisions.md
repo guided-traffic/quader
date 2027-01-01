@@ -26964,10 +26964,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-288 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+289 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 288 questions</summary>
+<summary>Q-VULN: 289 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -27259,6 +27259,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-78610](spec/vulnerability-scanning.md#q-vuln-78610--a-copied-version-stays-matched-when-a-file-of-the-repositorys-own-joins-it) | A copied version stays matched when a file of the repository's own joins it | Decided by the development agent on 2027-01-01 | (c) The version stays matched for as long as it is stored | — |
 | [Q-VULN-78630](spec/vulnerability-scanning.md#q-vuln-78630--an-image-without-a-package-has-no-grade) | An image without a package has no grade | Decided by the development agent on 2027-01-01 | (c) N/A with a state of its own where no platform yielded a package, and a note where only some did not | — |
 | [Q-VULN-79610](spec/vulnerability-scanning.md#q-vuln-79610--the-last-failure-of-the-image-scans-names-no-image-its-repository-keeps-from-the-caller) | The last failure of the image scans names no image its repository keeps from the caller | Decided by the development agent on 2027-01-01 | (a), by the question every list of stored files asks (`malwareScope.withholds`), so a name under a global claim ([repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-023) is kept the same way. | — |
+| [Q-VULN-94670](spec/vulnerability-scanning.md#q-vuln-94670--the-grades-of-a-package-are-read-1000-versions-at-a-time-each-tag-by-its-whole-key) | The grades of a package are read 1,000 versions at a time, each tag by its whole key | Decided by the development agent on 2027-01-01 | (a) Each step of the statements is a lookup by a whole key in an order the statement fixes, and the report asks for 1,000 versions at a time | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

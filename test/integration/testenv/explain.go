@@ -42,7 +42,8 @@ func QueryText(tb testing.TB, file, name string, args map[string]string) string 
 }
 
 // RowsRead runs a statement under EXPLAIN (ANALYZE, FORMAT JSON) and returns, per relation, the rows its scan nodes produced and those
-// their filters removed, summed over their loops: what a statement read of a table, which a test bounds by the rows it asked for.
+// their filters removed, summed over their loops: what a statement read of a table, which a test bounds by the rows it asked for. The scans
+// of a CTE count under "CTE <name>".
 // The arguments are those of the statement's parameters, such as a Statement a replica ran (RequestTransactions.Ran); the plan is
 // the one the statement gets for those values.
 func (s *Stack) RowsRead(sql string, args ...any) map[string]float64 {
@@ -58,6 +59,7 @@ func (s *Stack) RowsRead(sql string, args ...any) map[string]float64 {
 	walk = func(raw json.RawMessage) {
 		var n struct {
 			Relation  string            `json:"Relation Name"`
+			CTE       string            `json:"CTE Name"`
 			Rows      float64           `json:"Actual Rows"`
 			Loops     float64           `json:"Actual Loops"`
 			Filtered  float64           `json:"Rows Removed by Filter"`
@@ -66,6 +68,9 @@ func (s *Stack) RowsRead(sql string, args ...any) map[string]float64 {
 		}
 		if json.Unmarshal(raw, &n) != nil {
 			return
+		}
+		if n.Relation == "" && n.CTE != "" {
+			n.Relation = "CTE " + n.CTE
 		}
 		if n.Relation != "" {
 			out[n.Relation] += (n.Rows + n.Filtered + n.Rechecked) * n.Loops
