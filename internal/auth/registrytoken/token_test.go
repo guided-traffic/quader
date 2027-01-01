@@ -344,8 +344,7 @@ func TestR_ARCH_021_RegistryTokenKeyRingRotation(t *testing.T) {
 }
 
 // R-OCI-034 (the request log holds no registry token): named in the test name by WP3 once /v2/ is mounted and the grant
-// check runs. The scrubber cuts the claims to the prefix and at most four characters; the MAC after the dot stays, worthless
-// without the claims it signs.
+// check runs. The scrubber knows a registry token by [Prefix] and leaves neither its claims nor its MAC.
 func TestTheLogScrubberHidesARegistryToken(t *testing.T) {
 	s := signer(t, "k1", keyFile(t, t.TempDir(), "k1", 1))
 	tok, err := s.Issue(patClaims())
@@ -353,14 +352,14 @@ func TestTheLogScrubberHidesARegistryToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	scrub := observability.NewScrubber(observability.DefaultQueryParams())
-	long := regexp.MustCompile(`qdr_rgt_[0-9A-Za-z_\-]{5,}`)
+	claims, mac, _ := strings.Cut(strings.TrimPrefix(tok, Prefix), ".")
 	for _, line := range []string{
 		"Authorization: Bearer " + tok,
 		"GET /v2/web/docker-local/app/manifests/1?access_token=" + tok,
 		"GET /v2/web/docker-local/app/manifests/1?x=" + tok,
 		"failed to verify " + tok,
 	} {
-		if out := scrub.String(line); long.MatchString(out) || strings.Contains(out, tok[len(Prefix):len(Prefix)+16]) {
+		if out := scrub.String(line); strings.Contains(out, claims[:5]) || strings.Contains(out, mac[:5]) {
 			t.Errorf("the log keeps the token: %q", out)
 		}
 	}

@@ -4,6 +4,8 @@ import (
 	"encoding/hex"
 	"regexp"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 var scannerPattern = regexp.MustCompile(`\bqdr_(?:pat|sat|cit|bst|lnk)_[0-9A-Za-z]{49}\b`)
@@ -54,6 +56,32 @@ func TestR_AUTH_022_GeneratedTokens(t *testing.T) {
 				t.Fatalf("Check(%q) = %q, %v", s, got, err)
 			}
 		}
+	}
+}
+
+// TestR_OPS_013_TheLogScrubberHidesEveryTokenType holds the scrubber's list of types to this package's: whichever three letters have a
+// [Prefix], a token of that type is hidden in both spellings. Unit, milliseconds, no data.
+func TestR_OPS_013_TheLogScrubberHidesEveryTokenType(t *testing.T) {
+	types := 0
+	for i := range 26 * 26 * 26 {
+		typ := Type([]byte{'a' + byte(i/676), 'a' + byte(i/26%26), 'a' + byte(i%26)})
+		if Prefix(typ) == "" {
+			continue
+		}
+		types++
+		tok, err := Generate(typ)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := observability.Scrub(tok), Prefix(typ)+observability.RedactedValue; got != want {
+			t.Errorf("a token of the type %s reads %q, want %q", typ, got, want)
+		}
+		if got, want := observability.Scrub("hf_qdr"+string(typ)+tok[prefixLength:]), "hf_qdr"+string(typ)+observability.RedactedValue; got != want {
+			t.Errorf("a token of the type %s in the Hub spelling reads %q, want %q", typ, got, want)
+		}
+	}
+	if types < 5 {
+		t.Fatalf("%d types have a prefix", types)
 	}
 }
 

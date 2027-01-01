@@ -73,7 +73,7 @@ Applied by the handler to every record, in every format, including the ring buff
 | Rule | Where |
 |---|---|
 | attribute keys containing `password`, `secret`, `token`, `authorization`, `cookie`, `api_key`, `apikey`, `private_key`, `credential` (case-insensitive) get the value `[REDACTED]`; `token_id` and `token_type` are exempt | `SensitiveKey` |
-| `qdr_<type>_<body>` becomes `qdr_<type>_[REDACTED]`; `Bearer x`, `Basic x`, URL user information, query parameters of `log.request.redact_query_params`, the segment after `/auth/cli/`, the whole query of `/auth/oidc/<provider>/callback` and of `/auth/connect/<provider>/callback` and `/start`, and the value of `id_token_hint` (Q-OPS-91); the query of every absolute `http`/`https` address keeps its names and only the values of `ProductQueryParams` (rule 7, Q-OPS-426) | `Scrubber.String`, applied to `msg` and every string attribute and error text |
+| `qdr_<type>_<body>` of a type Quader issues (`quaderTokenTypes`, and `rgt`), and of any other three letters where the body has a token's length, becomes `qdr_<type>_[REDACTED]`; `Bearer x`, `Basic x`, URL user information, query parameters of `log.request.redact_query_params`, the segment after `/auth/cli/`, the whole query of `/auth/oidc/<provider>/callback` and of `/auth/connect/<provider>/callback` and `/start`, and the value of `id_token_hint` (Q-OPS-91); the query of every absolute `http`/`https` address keeps its names and only the values of `ProductQueryParams` (rule 7, Q-OPS-426) | `Scrubber.String`, applied to `msg` and every string attribute and error text |
 | an address of another system (rule 7, Q-OPS-426): scheme, host, port, path, no user information, no fragment, the query's names; a value only for a parameter of `ProductQueryParams` (the ones Quader writes: search terms, pages, filters, a registry token's `service` and `scope`, the object store's listing, the OIDC requests' `client_id` and `redirect_uri`) that is not on the redaction list; a name that does not look like one, and a bare word longer than 24 characters, is redacted whole | `Scrubber.URL` (an address Quader built), `Scrubber.HandedURL` (an address an upstream handed back: every value redacted), `Scrubber.RequestURL` (an outbound request: handed when `http.Request.Response` is set, a redirect's hop), `Scrubber.URLPath` (no query at all, for the records whose screens say so); the package's `ScrubURL`, `ScrubHandedURL`, `ScrubRequestURL`, `ScrubURLPath`, `ScrubAddress` use the default list |
 | URL user information runs from `scheme://` to the **last** `@` before the authority ends (`/`, `?`, `#`, `<`, `>`, whitespace), so a password with an unencoded `@`, a `'` or a `"` is redacted whole; `user:secret@` keeps the user name, a bare `token@` keeps nothing. The rule errs towards hiding: text that follows a path-less URL up to a later `@` is redacted too | `Scrubber.String` |
 | values of kind `Any`: an `error`, a `fmt.Stringer` and a `*url.URL`/`url.URL` are logged as their scrubbed text (URLs through `Scrubber.URL`, without user information); an `http.Header` keeps its names, values of sensitive headers (`SensitiveKey` of the name with `-` read as `_`: `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`, …) become `[REDACTED]`, the others are scrubbed; anything else (maps, slices, structs, pointers) is encoded as JSON, decoded again (numbers kept exact), and every string is scrubbed and every value under a sensitive key redacted; a typed nil is `null` | `Logging.scrubAny` |
@@ -92,7 +92,7 @@ Rules for code:
   format starts to write into its requests joins `ProductQueryParams` if its value is to stay readable; until then it reads
   `[REDACTED]`.
 - `Quader-Bastion-Authorization` is a secret header (R-BAS-008): `SensitiveKey` matches the word `authorization` in a header name, so a logged
-  `http.Header` shows it as `[REDACTED]`, and `qdr_bst_…` is a token for the scrubber like every `qdr_<type>_` value. The Recognize stage also
+  `http.Header` shows it as `[REDACTED]`, and `qdr_bst_…` is a token for the scrubber like one of every other type. The Recognize stage also
   removes the header from the request the later stages receive.
 - `Quader-Bastion-Handover` is a secret header too (R-BAS-073): on an answer it holds a signed link and, for an encrypted copy, a data key.
   `SensitiveKey` names it as a whole key (`sensitiveWholeKeys`: `quader_bastion_handover`, with `-` read as `_`), so `bastion_handover`, a
@@ -100,7 +100,10 @@ Rules for code:
   value by its start `eyJsaW5rIjoi`. The other `Quader-Bastion-*` headers carry no secret.
 - Never log bodies or headers other than `User-Agent`, `Content-Type`, `Content-Length`, `Accept`.
 - A stored JSON record passes `ScrubJSON` ([redact_json.go](../../internal/observability/redact_json.go)): it decodes the document and runs
-  `Scrub` over every string, so a new rule of the scrubber needs nothing there (Q-OPS-551). It takes one valid document, or nothing.
+  `Scrub` over every string and every member's name, so a new rule of the scrubber needs nothing there (Q-OPS-551). It takes one valid
+  document, or nothing.
+- A new token type joins `quaderTokenTypes` of [redact.go](../../internal/observability/redact.go); a test of `internal/auth/token` fails
+  until it does.
 - Span attributes are scrubbed again right before export (`scrubExporter`), so a missed call site cannot leak.
 
 ### Support bundles (R-OPS-027)

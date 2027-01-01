@@ -2325,9 +2325,12 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
    - the value of `Quader-Bastion-Handover` after the header's name becomes `[REDACTED]`, except the
      Bastion's offer `accept; …`, and so does a bare handover value, recognised by its start
      `eyJsaW5rIjoi` (the base64url of `{"link":"`, R-BAS-073);
-   - Quader token formats (`qdr_pat_`, `qdr_sat_`, `qdr_cit_` followed by the token body,
-     INV-8) become `qdr_<type>_[REDACTED]`; a token's public hint (the prefix and four characters, R-AUTH-022) stays, so
-     `token.rejected` names the token it refused; the same token in the Hugging Face Hub's spelling (`hf_qdrpat…`,
+   - Quader token formats (`qdr_pat_`, `qdr_sat_`, `qdr_cit_`, `qdr_bst_`, `qdr_lnk_` and `qdr_rgt_`, followed by the token's body,
+     INV-8) become `qdr_<type>_[REDACTED]`; other text that starts with `qdr_`, such as the name `qdr_demo_packages`, stays.
+     A name that itself has a token's form, a type Quader issues and five letters or digits behind it as in `qdr_pat_images`, reads as
+     a token. So does `qdr_`, any other three letters, `_` and 43 or more letters and digits (the random part of a token has 43): a
+     token whose type is mistyped, or one of a type a newer version issues. A token's public hint (the prefix and four characters,
+     R-AUTH-022) stays, so `token.rejected` names the token it refused; the same token in the Hugging Face Hub's spelling (`hf_qdrpat…`,
      [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-022) becomes `hf_qdr<type>[REDACTED]` by the same rule;
    - `Bearer <value>` becomes `Bearer [REDACTED]`;
    - user information in URLs becomes `user:[REDACTED]@`;
@@ -2361,15 +2364,16 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
    connection test, Q-REPO-489). The functions of `internal/observability` build every such address
    (`ScrubURL`, `ScrubHandedURL`, `ScrubRequestURL`, `ScrubURLPath`), and a log field `url` takes its value from one of
    them (the check `CheckURLLogFields` of [internal/archtest](../../internal/archtest/urlfield.go)).
-8. **Audit details.** The audit writer runs the same scrubber over every string value of an event's details before it stores them
-   (`scrubbed` of [row.go](../../internal/audit/row.go)); a value the scrubber does not recognise stays
+8. **Audit details.** The audit writer runs the same scrubber over every string value and every member's name of an event's details
+   before it stores them (`scrubbed` of [row.go](../../internal/audit/row.go)); a value the scrubber does not recognise stays
    ([H-3630](../security/data-and-secret-flow.md#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle-or-an-audit-event)). The event's journal entry
    ([ha-and-helm.md](ha-and-helm.md) R-HA-054) is not scrubbed: it is stored as its producer wrote it, and its producer leaves secrets out.
    What a replay prints and reports passes the scrubber ([Q-OPS-5530](#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it)).
 9. **Stored failure texts.** A record that keeps the error text of another system's answer or of a transport passes the scrubber where
    the row is written, whichever producer made the text: a job's error (the worker), the signature database's failure, an image
    scan's failure detail, a blob copy's last error, a backup run's error and report. Of a JSON record (`ScrubJSON`, the audit details of
-   rule 8 too) every string value passes it, decoded, however the producer escaped it
+   rule 8 too) every string value and every member's name passes it, decoded, however the producer escaped it; of two names that become
+   the same the second gets ` (2)` behind it
    ([Q-OPS-551](#q-ops-551--the-scrubber-reads-the-decoded-strings-of-a-stored-record-and-nothing-decides-before-it)). A producer that
    names an address in a stricter form (rule 7) still does so itself.
 

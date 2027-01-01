@@ -2,10 +2,10 @@ package observability
 
 import "testing"
 
-// TestR_OPS_013_ScrubJSONScrubsEveryStringValue: every string value of a stored JSON record passes the scrubber at any depth, numbers
-// keep their text, and a record without a secret is answered byte for byte. A value is found however the document escapes it. Unit,
-// microseconds, bytes.
-func TestR_OPS_013_ScrubJSONScrubsEveryStringValue(t *testing.T) {
+// TestR_OPS_013_ScrubJSONScrubsEveryString: every string value and every member's name of a stored JSON record passes the scrubber at
+// any depth, numbers keep their text, no member is lost when two names become one, and a record without a secret is answered byte for
+// byte. A string is found however the document escapes it. Unit, microseconds, bytes.
+func TestR_OPS_013_ScrubJSONScrubsEveryString(t *testing.T) {
 	for _, tc := range []struct{ name, in, want string }{
 		{"no secret", `{"code":"failed", "n":1.50}`, `{"code":"failed", "n":1.50}`},
 		{
@@ -18,6 +18,13 @@ func TestR_OPS_013_ScrubJSONScrubsEveryStringValue(t *testing.T) {
 		{"an ampersand as json.Marshal writes it", `{"e":"a=1\u0026password=x"}`, `{"e":"a=1&password=[REDACTED]"}`},
 		{"a query behind a semicolon", `{"e":"a=1;password=x"}`, `{"e":"a=1;password=[REDACTED]"}`},
 		{"an escaped token", `{"e":["qdr\u005fpat\u005fabcdefghijkl"]}`, `{"e":["qdr_pat_[REDACTED]"]}`},
+		{"a token as a name", `{"labels":{"qdr_pat_abcdefghijkl":"main"}}`, `{"labels":{"qdr_pat_[REDACTED]":"main"}}`},
+		{
+			"names that become one, and one that reads so already",
+			`{"qdr_pat_bbbbbbbb":2,"qdr_pat_aaaaaaaa":{"qdr_pat_cccccccc":"qdr_pat_dddddddd"},"qdr_pat_[REDACTED]":0,"z":1}`,
+			`{"qdr_pat_[REDACTED]":0,"qdr_pat_[REDACTED] (2)":{"qdr_pat_[REDACTED]":"qdr_pat_[REDACTED]"},"qdr_pat_[REDACTED] (3)":2,"z":1}`,
+		},
+		{"names without a secret", `{ "b":1, "a":{"qdr_demo_packages":"x"} }`, `{ "b":1, "a":{"qdr_demo_packages":"x"} }`},
 		{"empty", ``, ``},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -14095,3 +14095,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `vulnapi` | `TestR_VULN_028_TheSearchesOfTheDashboardAtScale` compares the cost of the list's generic plan with the one for a search's values | 0.2 s | the test's own 100,000 findings, one more request and two plans that do not run | the same in the area's shard |
 
 With 25 formats the same.
+
+## 915. What the scrubber's form of a token adds (SRF-SCRUBTOKEN-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/observability` | `TestR_OPS_013_OnlyTheFormOfAQuaderTokenIsHidden`; three more cases of `TestR_OPS_013_ScrubJSONScrubsEveryString` | under 0.1 s | bytes | none measurable |
+| Unit, `internal/auth/token` | `TestR_OPS_013_TheLogScrubberHidesEveryTokenType` | under 0.1 s | none | none measurable |
+
+With 25 formats the same: a token knows no format.

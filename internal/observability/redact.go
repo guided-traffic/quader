@@ -140,14 +140,23 @@ var productQueryParams = func() map[string]bool {
 	return m
 }()
 
+// quaderTokenTypes are the types of a Quader token, the three letters between qdr_ and the body (R-AUTH-022). This package cannot
+// import their owner; a test of internal/auth/token holds the list to it, and one of internal/auth/registrytoken the prefix qdr_rgt_.
+func quaderTokenTypes() []string { return []string{"pat", "sat", "cit", "bst", "lnk"} }
+
 // NewScrubber builds a scrubber that redacts the values of the given query
 // parameters in addition to the fixed patterns.
 func NewScrubber(queryParams []string) *Scrubber {
+	types := strings.Join(quaderTokenTypes(), "|")
 	s := &Scrubber{
-		// More than the four characters of a token's public hint (R-AUTH-022): a hint stays readable, anything longer is redacted.
-		token: regexp.MustCompile(`qdr_([a-z]{2,8})_[0-9A-Za-z_\-]{5,}`),
+		// A token by its type and the alphabet of its body, so that a name such as qdr_demo_packages stays. More than the four characters
+		// of a token's public hint (R-AUTH-022) are redacted, a cut token included. What follows the fifth character without a break goes
+		// too, whatever it is: it may be a second token. A registry token (R-OCI-005) is two parts of base64url with a dot between them.
+		// Any other three letters are a token's type where a body of a token's length follows: a mistyped token, or a newer version's.
+		token: regexp.MustCompile(`qdr_(?:(` + types + `)_[0-9A-Za-z]{5}[0-9A-Za-z_\-]*|(rgt)_[0-9A-Za-z_\-]{5,}(?:\.[0-9A-Za-z_\-]+)?|` +
+			`([a-z]{3})_[0-9A-Za-z]{43}[0-9A-Za-z_\-]*)`),
 		// A token in the Hub spelling (R-AUTH-022, ADR-368), hf_qdr<type><rest>, by the same rule: up to four characters stay readable.
-		hubToken: regexp.MustCompile(`hf_qdr(pat|sat|cit|bst|lnk)[0-9A-Za-z]{5,}`),
+		hubToken: regexp.MustCompile(`hf_qdr(` + types + `)[0-9A-Za-z]{5,}`),
 		bearer:   regexp.MustCompile(`(?i)\bBearer\s+[^\s",;]+`),
 		basic:    regexp.MustCompile(`(?i)\bBasic\s+[A-Za-z0-9+/=_\-]{8,}`),
 		// The user information of a URL runs from "//" to the last "@" before
@@ -204,7 +213,7 @@ func (s *Scrubber) String(in string) string {
 	}
 	out := in
 	if strings.Contains(out, "qdr_") {
-		out = s.token.ReplaceAllString(out, "qdr_${1}_"+RedactedValue)
+		out = s.token.ReplaceAllString(out, "qdr_${1}${2}${3}_"+RedactedValue)
 	}
 	if strings.Contains(out, "hf_qdr") {
 		out = s.hubToken.ReplaceAllString(out, "hf_qdr${1}"+RedactedValue)
