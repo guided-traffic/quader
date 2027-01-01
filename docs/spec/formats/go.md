@@ -1910,7 +1910,7 @@ long as it was read. It now keeps a name twice at most, once after the zip is op
 | (b) 32 MiB for Go alone (chosen) | 1.46 times the most seen; the memory below | A read of the worst zip keeps 20 MiB more than before |
 | (c) 24 MiB | Less memory | 1.09 times the most seen: the module grows with every service of the cloud |
 
-**Choice:** (b). Every other format keeps 16 MiB. The largest heap a read held, measured once on a development machine; the comments and
+**Choice:** (b). Every other format but Maven ([Q-MVN-27750](maven.md#q-mvn-27750--a-jars-facts-are-read-up-to-200000-entries)) keeps 16 MiB. The largest heap a read held, measured once on a development machine; the comments and
 extra fields are 16 MiB, the most the reader takes:
 
 | | resource-manager | doubleclick | 200,000 entries, short names | 16 MiB of names | 16 MiB, and comments | 32 MiB of names | 32 MiB, and comments |

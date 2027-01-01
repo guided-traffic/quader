@@ -15801,3 +15801,15 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `vulnsync`, `vulnrestore` | nothing added: the cases that read the times of names are gone | 0 s | none | 0 s |
 
 With 25 formats the same: no other format dates its advisories.
+
+## 1065. What the bound of a JAR's entries adds (SRF-MAVENENTRIES-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/maven` | `TestR_MVN_010_AJAROfManyEntriesHasItsFactsRead` | under 0.05 s | one JAR of 1 MiB, built in memory | none measurable |
+| Unit, `internal/formats/maven` | `TestR_MVN_010_AJARsReadHasATimeOfItsOwn`, under a clock of the test's own | under 0.01 s | one JAR of under 1 KiB | none measurable |
+| Unit, `internal/formats/maven/jar` | a bound of names and the format's own bounds, in `TestR_MVN_023_AHostileJARIsRefusedByTheBounds` | under 0.01 s | JARs of under 1 KiB | none measurable |
+
+With 25 formats the same: the bound is one format's.

@@ -500,8 +500,9 @@ Quader computes the three documents of a local repository from its rows at each 
 - **The plugin prefix is taken at the upload.** The deploy of a main JAR (no classifier, extension `jar`) reads its descriptor within
   untrusted's bounds and keeps the prefix and the descriptor's name in the version's facts beside the POM's, with the build it came from;
   a prefix of other than 1 to 128 letters, digits and `._-`, a name that is not text of at most 1,024 bytes, and a JAR the reader refuses
-  name no plugin and are stored as they are. The reader refuses a JAR of more than 10,000 entries or 2 GiB declared in all (R-ARCH-028), a
-  fat JAR for one. A newer build's prefix replaces an older one's; the POM's arrival keeps it. The document names the prefix of the newest
+  name no plugin and are stored as they are. The reader refuses a JAR of more than 200,000 entries, 32 MiB of entry names or 2 GiB
+  declared in all ([Q-MVN-27750](#q-mvn-27750--a-jars-facts-are-read-up-to-200000-entries)), in a remote as in a local repository; the JAR is stored, only its
+  facts are not taken. A newer build's prefix replaces an older one's; the POM's arrival keeps it. The document names the prefix of the newest
   version alone, so where a plugin changed its prefix the older one stops resolving.
 - **A group's document costs two statements whatever its size**: the group's main JARs, then the facts of each artifact's newest
   readable version in one statement (`GroupPluginFacts` of the data port).
@@ -2378,6 +2379,31 @@ the version holds them too, since a client resolves them there ([api-and-ui.md](
 **Choice:** (a). The list answers only what the reader may read, so an artifact they may not read looks as one nobody holds. A
 part the relocation leaves out (group, name, version) is the artifact's own, as the POM's rule says; a relocation that changes the version
 alone links nothing, since it leads to the same page. **Applied in the spec:** R-MVN-021.
+
+### Q-MVN-27750 · A JAR's facts are read up to 200,000 entries
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-MAVENENTRIES-1) — selected from the options below; it stands until
+the owner objects. Built: `MaxEntries`, `MaxNameBytes` and `Limits` of [jar.go](../../../internal/formats/maven/jar/jar.go), `readJAR` of
+[facts.go](../../../internal/formats/maven/facts.go); tests `TestR_MVN_010_AJAROfManyEntriesHasItsFactsRead`, `TestR_MVN_010_AJARsReadHasATimeOfItsOwn`,
+`TestR_MVN_023_AHostileJARIsRefusedByTheBounds`.
+
+Context: a main JAR is read for its plugin prefix, its Java line, its annotation processors and an archetype's descriptor. A JAR that bundles
+its dependencies holds their entries too, and public ones pass the 10,000 entries of R-ARCH-028. A JAR past a bound is stored without its
+facts; no build is refused.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 10,000 entries | The shared default | A JAR with bundled dependencies has no Java line and names no plugin |
+| (b) 200,000 entries and 32 MiB of names (chosen) | The bounds of a Go module zip, read in a request by the same reader at a measured cost ([Q-GO-350](go.md#q-go-350--a-module-zip-holds-at-most-200000-entries), [Q-GO-781](go.md#q-go-781--the-names-of-a-module-zips-entries-may-take-32-mib)) | More memory for a read, bounded by both figures |
+| (c) A figure of its own from a survey of public JARs | Maven's own figure | The bound guards memory, not content; a survey would not change what a read may cost |
+| (d) No bound of entries | No figure to hold | The directory is held in memory |
+
+**Choice:** (b). Every other bound stays: 2 GiB declared in all, a ratio of 100:1, a descriptor of 1 MiB, 64 classes, the read's deadline.
+What the reader keeps of the entries is charged to the work memory of the request, as for a module zip, so that reads beside one another
+share one bound. The reader held at most 73 MiB for 200,000 entries of short names and 128 MiB for 32 MiB of names
+([Q-GO-781](go.md#q-go-781--the-names-of-a-module-zips-entries-may-take-32-mib)). A JAR that is not read within the deadline is stored
+without its facts, as one past a bound is. A JAR stored before keeps no facts until it is stored again. **Applied in the spec:** R-MVN-010,
+[R-ARCH-028](../architecture.md#r-arch-028--resource-limits-for-untrusted-package-content).
 
 ## What this does not cover
 

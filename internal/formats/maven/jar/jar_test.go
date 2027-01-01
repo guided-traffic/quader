@@ -76,7 +76,7 @@ func open(t *testing.T, data []byte, l untrusted.Limits) (*JAR, error) {
 
 func mustOpen(t *testing.T, data []byte) *JAR {
 	t.Helper()
-	j, err := open(t, data, untrusted.Limits{})
+	j, err := open(t, data, Limits(untrusted.Limits{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,11 +148,11 @@ func TestR_MVN_010_APluginsGoalPrefixIsRead(t *testing.T) {
 	}
 }
 
-// TestR_MVN_023_AHostileJARIsRefusedByTheBounds: a ZIP bomb's declared size, a class and a descriptor past their bounds, too many
-// entries for the limits given, no zip at all. Unit, JARs of under 1 KiB; nothing large is inflated.
+// TestR_MVN_023_AHostileJARIsRefusedByTheBounds: a ZIP bomb's declared size, a class and a descriptor past their bounds, more
+// entries or names than the limits given, no zip at all; Limits states the format's own bounds of the two. Unit, JARs of under 1 KiB; nothing large is inflated.
 func TestR_MVN_023_AHostileJARIsRefusedByTheBounds(t *testing.T) {
 	bomb := build(t, entry{name: "a/A.class", content: class(52), declared: 3 << 30})
-	if _, err := open(t, bomb, untrusted.Limits{}); !errors.Is(err, ErrInvalid) || !untrusted.IsTooLarge(err) {
+	if _, err := open(t, bomb, Limits(untrusted.Limits{})); !errors.Is(err, ErrInvalid) || !untrusted.IsTooLarge(err) {
 		t.Errorf("a class declaring 3 GiB: %v", err)
 	}
 	ratio := build(t, entry{name: "a/A.class", content: class(52), declared: 1 << 20})
@@ -163,10 +163,21 @@ func TestR_MVN_023_AHostileJARIsRefusedByTheBounds(t *testing.T) {
 	if _, _, err := mustOpen(t, big).Plugin(); !errors.Is(err, ErrInvalid) || !untrusted.IsTooLarge(err) {
 		t.Errorf("a descriptor of 2 MiB: %v", err)
 	}
-	if _, err := open(t, plugin(t), untrusted.Limits{Entries: 3}); !errors.Is(err, ErrInvalid) || !untrusted.IsTooLarge(err) {
-		t.Errorf("four entries under a bound of three: %v", err)
+	l := Limits(untrusted.Limits{Entries: 3, NameBytes: 3, UncompressedBytes: 512 << 10})
+	if d := untrusted.DefaultLimits(); l.Entries != 200_000 || l.NameBytes != 32<<20 || l.UncompressedBytes != 512<<10 || l.StreamBytes != d.StreamBytes || l.Ratio != d.Ratio {
+		t.Errorf("the bounds of a JAR are %+v; want its own of entries and names, and the caller's or the defaults of the rest", l)
 	}
-	if _, err := open(t, []byte("PK not a zip"), untrusted.Limits{}); !errors.Is(err, ErrInvalid) {
+	for what, bound := range map[string]func(*untrusted.Limits){
+		"four entries under a bound of three": func(l *untrusted.Limits) { l.Entries = 3 },
+		"the names under a bound of 64 bytes": func(l *untrusted.Limits) { l.NameBytes = 64 },
+	} {
+		l := Limits(untrusted.Limits{})
+		bound(&l)
+		if _, err := open(t, plugin(t), l); !errors.Is(err, ErrInvalid) || !untrusted.IsTooLarge(err) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	if _, err := open(t, []byte("PK not a zip"), Limits(untrusted.Limits{})); !errors.Is(err, ErrInvalid) {
 		t.Errorf("no zip: %v", err)
 	}
 }

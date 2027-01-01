@@ -22845,10 +22845,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-65 questions on [spec/formats/maven.md](spec/formats/maven.md).
+66 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 65 questions</summary>
+<summary>Q-MVN: 66 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22917,6 +22917,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-850](spec/formats/maven.md#q-mvn-850--a-copy-asks-the-targets-version-policy-as-a-deploy-does) | A copy asks the target's version policy as a deploy does | Decided by the development agent on 2026-12-25 | (a) The copy asks the deploy's rule and answers its code, `version_policy` | — |
 | [Q-MVN-5720](spec/formats/maven.md#q-mvn-5720--a-repositorys-archetype-catalogxml-is-computed-from-what-the-caller-can-fetch-in-every-class) | A repository's `archetype-catalog.xml` is computed from what the caller can fetch, in every class | Decided by the development agent on 2026-12-26 | (b) Computed in every class, an archetype known by the descriptor in its JAR | — |
 | [Q-MVN-13650](spec/formats/maven.md#q-mvn-13650--moved-to-links-to-the-new-coordinates-wherever-the-project-holds-them) | Moved to links to the new coordinates wherever the project holds them | Decided by the development agent on 2026-12-28 | (a). | — |
+| [Q-MVN-27750](spec/formats/maven.md#q-mvn-27750--a-jars-facts-are-read-up-to-200000-entries) | A JAR's facts are read up to 200,000 entries | Decided by the development agent on 2027-01-01 (package SRF-MAVENENTRIES-1) | (b) 200,000 entries and 32 MiB of names | — |
 
 </details>
 

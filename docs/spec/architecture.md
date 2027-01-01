@@ -8571,7 +8571,7 @@ Priority: **MVP** · Covers: quader-only
   conda sets the entries alone, for a walk that keeps three files of `info/`, [formats/conda.md](formats/conda.md) Q-CONDA-86, and so do
   PyPI, which keeps the one metadata file, [formats/pypi.md](formats/pypi.md) Q-PYPI-380, and pub, [formats/pub.md](formats/pub.md)
   Q-PUB-18940), and on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46, Q-PYPI-380,
-  [formats/go.md](formats/go.md) Q-GO-24, Q-GO-350 and Q-GO-781).
+  [formats/go.md](formats/go.md) Q-GO-24, Q-GO-350 and Q-GO-781, [formats/maven.md](formats/maven.md) Q-MVN-27750).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
   place of a manifest, a ZIP member whose headers disagree) are rejected by
   the format's `Inspect`; the format pages define the rule per archive type. A file held twice with equal content has one reading: a

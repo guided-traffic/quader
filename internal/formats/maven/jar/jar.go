@@ -1,8 +1,8 @@
 // Package jar reads the facts Quader takes from a JAR (formats/maven.md R-MVN-010, R-MVN-023, R-MVN-4900): the `goalPrefix` of a Maven
 // plugin's descriptor `META-INF/maven/plugin.xml` (Q-MVN-12), the class-file version of the main JAR's classes, which declares the Java a
 // version needs (Q-MVN-20), the classes it names as annotation processors, and whether the JAR holds an archetype's descriptor. They are
-// read through untrusted's zip reader, within its bounds: 10,000 entries, a declared total of 2 GiB, a ratio of 100:1, the descriptor at
-// most 1 MiB, and of a class only its first eight bytes are inflated.
+// read through untrusted's zip reader, within the bounds of Limits: 200,000 entries, 32 MiB of entry names, a declared total of
+// 2 GiB, a ratio of 100:1, the descriptor at most 1 MiB, and of a class only its first eight bytes are inflated.
 //
 // It is a leaf: it imports the untrusted readers and the standard library only.
 package jar
@@ -26,6 +26,21 @@ const PluginDescriptor = "META-INF/maven/plugin.xml"
 // MaxClasses is how many classes ClassVersion reads (Q-MVN-20).
 const MaxClasses = 64
 
+// The format's own declared bounds of a JAR's directory (Q-MVN-27750), those of a Go module zip (formats/go.md Q-GO-350, Q-GO-781): a JAR
+// that bundles its dependencies holds their entries too. What the reader keeps of the entries is charged to the request's work memory.
+const (
+	MaxEntries   = 200_000
+	MaxNameBytes = 32 << 20
+)
+
+// Limits are the bounds a JAR is read within: MaxEntries and MaxNameBytes over l, whose other bounds stay, the defaults of R-ARCH-028
+// where l leaves one unset.
+func Limits(l untrusted.Limits) untrusted.Limits {
+	d := untrusted.DefaultLimits().Tighten(l)
+	d.Entries, d.NameBytes = MaxEntries, MaxNameBytes
+	return d
+}
+
 // classMagic starts every class file.
 const classMagic = 0xCAFEBABE
 
@@ -42,10 +57,10 @@ type JAR struct {
 	l untrusted.Limits
 }
 
-// Open opens the JAR in ra, size bytes long, within l (untrusted.DefaultLimits where a field is unset). The central directory is read
-// and checked here; an archive of more than l's entries, or one that declares more than l's stream bytes in all, is refused.
+// Open opens the JAR in ra, size bytes long, within l as it is given, which Limits makes: a bound left unset is an error. The central
+// directory is read and checked here; an archive of more than l's entries, or one that declares more than l's stream bytes in all, is refused.
 func Open(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (*JAR, error) {
-	z, err := untrusted.NewZip(ctx, ra, size, l)
+	z, err := untrusted.NewZipDeclared(ctx, ra, size, l)
 	if err != nil {
 		return nil, invalid(err)
 	}

@@ -37,15 +37,19 @@ func (j *jarFacts) isArchetype() bool { return j != nil && j.archetype }
 // maxPrefixBytes bounds a goal prefix a group's document takes.
 const maxPrefixBytes = 128
 
-// readJAR reads a main JAR's plugin prefix, its Java line, its annotation processors and an archetype's descriptor within lim (R-MVN-010,
-// R-MVN-023, R-MVN-4900). A JAR the zip reader refuses, one past its bounds (R-ARCH-028), and one with neither a descriptor naming a prefix of
-// 1 to 128 letters, digits and `._-` nor a class file nor an annotation processor nor an archetype's descriptor name nothing: the JAR is
-// stored as it is, only its facts are not taken. The error is the memory guard's alone, which says nothing of the JAR.
+// readJAR reads a main JAR's plugin prefix, its Java line, its annotation processors and an archetype's descriptor within jar.Limits of lim
+// (R-MVN-010, R-MVN-023, R-MVN-4900). A JAR the zip reader refuses, one past these bounds (Q-MVN-27750), and one with neither a descriptor naming a prefix of
+// 1 to 128 letters, digits and `._-` nor a class file nor an annotation processor nor an archetype's descriptor name nothing, and neither
+// does one that is not read within the deadline of lim: the JAR is stored as it is, only its facts are not taken. The error is the memory
+// guard's alone, which says nothing of the JAR.
 func readJAR(ctx context.Context, sp formats.Spooled, build int, lim untrusted.Limits) (*jarFacts, error) {
 	ra, err := sp.ReaderAt()
 	if err != nil {
 		return nil, nil //nolint:nilerr // the commit reads the same spool and reports its failure
 	}
+	lim = jar.Limits(lim)
+	ctx, cancel := lim.Context(ctx)
+	defer cancel()
 	j, err := jar.Open(ctx, ra, sp.Size(), lim)
 	if untrusted.NoRoom(err) {
 		return nil, err
@@ -63,6 +67,11 @@ func readJAR(ctx context.Context, sp formats.Spooled, build int, lim untrusted.L
 	}
 	if cv, ok, err := j.ClassVersion(); err == nil && ok && cv.Line() >= 1 {
 		out.java = strconv.Itoa(cv.Line())
+	}
+	if err := untrusted.Ended(ctx); untrusted.NoRoom(err) {
+		return nil, err
+	} else if err != nil {
+		return nil, nil //nolint:nilerr // what an interrupted read found is not the whole of it
 	}
 	if out.prefix == "" && out.java == "" && len(out.processors) == 0 && !out.archetype {
 		return nil, nil
