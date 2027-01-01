@@ -1483,7 +1483,8 @@ Priority: **P1** · Covers: quader-only
 
 Not built: a separate content origin is a global feature [kept for
 later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first); the key `server.content_base_url`
-exists, and nothing is served from it.
+exists, and nothing is served from it. The lifetime of a signed URL, `server.content_url_ttl` with the default `300s`, becomes a key with
+the code that reads it ([Q-HA-77060](ha-and-helm.md#q-ha-77060--every-key-of-the-configuration-is-read-by-the-binary-that-loads-it)).
 
 With `server.content_base_url` set, package content that a browser could render is served from a
 second origin. That origin never sees the UI's session cookie and is not the UI's origin. The header
@@ -1557,7 +1558,6 @@ Further rules:
 server:
   content_base_url: ""            # default (proposed): empty = one origin (R-ARCH-007)
   # content_base_url: "https://quader-content.example.net"   # example
-  content_url_ttl: 300s           # default (proposed): lifetime of a signed content URL
 ```
 
 Acceptance criteria:

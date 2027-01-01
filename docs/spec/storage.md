@@ -4679,8 +4679,9 @@ none. What a provider does with them (the acceptance criterion above) is not tes
 ### R-STOR-033 · Connection pool, timeouts, retries and circuit breaker
 Priority: **MVP** · Covers: STOR-024, STOR-017
 
-- The S3 client of each connection uses one HTTP connection pool per replica with `storage.object_store.http.max_connections`, and
-  explicit dial, TLS-handshake, response-header and idle timeouts. Body transfers have no fixed
+- The S3 client of each connection uses one HTTP connection pool per replica and explicit dial, TLS-handshake, response-header and idle
+  timeouts. The dial and response-header timeouts are keys; the handshake (10 s), the idle timeout (90 s) and the idle connections kept (16)
+  are the outbound layer's for every client, and the number of connections has no limit. Body transfers have no fixed
   total timeout; they fail when no byte moves for `storage.object_store.http.idle_transfer_timeout`.
 - Over HTTP/2, the store may send at most `storage.object_store.http.receive_window` bytes of one object
   ahead of what Quader has read; the transport's own default, 4 MiB, would let every slow download
@@ -4712,11 +4713,8 @@ Configuration (shared by every connection, R-STOR-050):
 storage:
   object_store:
     http:
-      max_connections: 256         # default (proposed)
       dial_timeout: 5s             # default (proposed)
-      tls_handshake_timeout: 5s    # default (proposed)
       response_header_timeout: 30s # default (proposed)
-      idle_conn_timeout: 90s       # default (proposed)
       idle_transfer_timeout: 60s   # default (proposed)
       receive_window: 256KiB       # default; 16KiB to 1GiB, HTTP/2 only
     retry:
@@ -5061,11 +5059,8 @@ storage:
       capacity: ""                        # default: empty = none stated; example: 5TiB; shown, the base of the capacity guard (R-STOR-029, R-STOR-106)
   object_store:                           # the client of every connection (R-STOR-033 to R-STOR-035)
     http:
-      max_connections: 256                # default; per connection and replica
       dial_timeout: 5s                    # default
-      tls_handshake_timeout: 5s           # default
       response_header_timeout: 30s        # default
-      idle_conn_timeout: 90s              # default
       idle_transfer_timeout: 60s          # default
       receive_window: 256KiB              # default; HTTP/2 only
       proxy_url: ""                       # default: empty = environment
@@ -8426,11 +8421,8 @@ storage:
       capacity: ""                       # default: empty = none stated; example: 5TiB, at least 1GiB; shown, the base of the capacity guard (R-STOR-029, R-STOR-106)
   object_store:                          # every connection's client (R-STOR-033 to R-STOR-035)
     http:
-      max_connections: 256               # default (proposed)
       dial_timeout: 5s                   # default (proposed)
-      tls_handshake_timeout: 5s          # default (proposed)
       response_header_timeout: 30s       # default (proposed)
-      idle_conn_timeout: 90s             # default (proposed)
       idle_transfer_timeout: 60s         # default (proposed)
       receive_window: 256KiB             # default; HTTP/2 only (R-STOR-033)
       proxy_url: ""                      # default (proposed)
@@ -9506,6 +9498,10 @@ are applied rather than defaulted.
 reloaded like every other bundle ([blob/s3/client.go](../../internal/blob/s3/client.go)). The option (c) reasoning holds
 for the timeouts and the connection limit, which still take the factory's defaults. `proxy_credentials_file` is read since package
 RS-3 (R-STOR-034).
+
+**Revisited on 2027-01-01 (package SRF-CONFIGKEYREADER-1):** `max_connections`, `tls_handshake_timeout` and `idle_conn_timeout` are no keys: a
+key exists with the code that reads it ([Q-HA-77060](ha-and-helm.md#q-ha-77060--every-key-of-the-configuration-is-read-by-the-binary-that-loads-it)).
+The outbound layer's values hold (R-STOR-033).
 
 **Applied in the spec:** R-STOR-033 names the metric label `operation` (replacing `op`, Q-OPS-26) in its metrics line,
 and the acceptance criterion of R-STOR-005 that reads the same counter uses `operation` too; no other requirement text changed

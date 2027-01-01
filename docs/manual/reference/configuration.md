@@ -868,14 +868,13 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `server`
 
 <details>
-<summary>41 keys</summary>
+<summary>40 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
 | `server.additional_base_urls` `QUADER_SERVER_ADDITIONAL_BASE_URLS` | list; default `[]` |  |
 | `server.base_url` `QUADER_SERVER_BASE_URL` | string; default `""` | Canonical external origin: http or https, a DNS name or an IP address, an optional port. An international name is written in its xn-- form. Empty is allowed for development only. |
 | `server.content_base_url` `QUADER_SERVER_CONTENT_BASE_URL` | string; default `""` | Separate content origin (P1); empty means one origin. |
-| `server.content_url_ttl` `QUADER_SERVER_CONTENT_URL_TTL` | duration; default `5m` | Lifetime of a signed content URL. |
 | `server.download_grant_ttl` `QUADER_SERVER_DOWNLOAD_GRANT_TTL` | duration, 1s to 1h; default `5m` | Lifetime of a download grant, the query of a URL a client fetches without its credential (Terraform's archives and checksum files); never longer than its token's. |
 | `server.endpoint_rate_limits` `QUADER_SERVER_ENDPOINT_RATE_LIMITS` | map; default `{"external":{"burst":4000,"key":"principal","requests_per_second":200}}` | Rate-limit classes by name. |
 | `server.endpoints` `QUADER_SERVER_ENDPOINTS` | map; default `{}` | Further endpoints by name: each needs listen and base\_url. The entry default may set only hosts, wildcard\_host, host\_roots, surface, auth, exposure, cache\_fill, rate\_limit\_class and replica\_header. |
@@ -969,7 +968,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `storage`
 
 <details>
-<summary>99 keys</summary>
+<summary>96 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -1024,15 +1023,12 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `storage.object_store.circuit_breaker.failure_threshold` `QUADER_STORAGE_OBJECT_STORE_CIRCUIT_BREAKER_FAILURE_THRESHOLD` | integer, at least 1; default `5` |  |
 | `storage.object_store.circuit_breaker.open_duration` `QUADER_STORAGE_OBJECT_STORE_CIRCUIT_BREAKER_OPEN_DURATION` | duration, at least 100ms; default `10s` |  |
 | `storage.object_store.http.dial_timeout` `QUADER_STORAGE_OBJECT_STORE_HTTP_DIAL_TIMEOUT` | duration, at least 100ms; default `5s` |  |
-| `storage.object_store.http.idle_conn_timeout` `QUADER_STORAGE_OBJECT_STORE_HTTP_IDLE_CONN_TIMEOUT` | duration; default `1m30s` |  |
 | `storage.object_store.http.idle_transfer_timeout` `QUADER_STORAGE_OBJECT_STORE_HTTP_IDLE_TRANSFER_TIMEOUT` | duration; default `1m` |  |
-| `storage.object_store.http.max_connections` `QUADER_STORAGE_OBJECT_STORE_HTTP_MAX_CONNECTIONS` | integer, at least 1; default `256` | Per connection and replica. |
 | `storage.object_store.http.no_proxy` `QUADER_STORAGE_OBJECT_STORE_HTTP_NO_PROXY` | string; default `""` |  |
 | `storage.object_store.http.proxy_credentials_file` `QUADER_STORAGE_OBJECT_STORE_HTTP_PROXY_CREDENTIALS_FILE` | path of a secret file; default `""` | One line user:password, sent as Proxy-Authorization: Basic to proxy\_url alone and read again within a second of a change. Needs proxy\_url. |
 | `storage.object_store.http.proxy_url` `QUADER_STORAGE_OBJECT_STORE_HTTP_PROXY_URL` | string; default `""` | Empty means the environment. |
 | `storage.object_store.http.receive_window` `QUADER_STORAGE_OBJECT_STORE_HTTP_RECEIVE_WINDOW` | size, 16KiB to 1GiB; default `256KiB` | HTTP/2 only: how far the store may send ahead of what Quader has read of one object; it bounds what a slow download holds. The transport's own default is 4 MiB. |
 | `storage.object_store.http.response_header_timeout` `QUADER_STORAGE_OBJECT_STORE_HTTP_RESPONSE_HEADER_TIMEOUT` | duration, at least 1s; default `30s` |  |
-| `storage.object_store.http.tls_handshake_timeout` `QUADER_STORAGE_OBJECT_STORE_HTTP_TLS_HANDSHAKE_TIMEOUT` | duration, at least 100ms; default `5s` |  |
 | `storage.object_store.multipart.concurrency` `QUADER_STORAGE_OBJECT_STORE_MULTIPART_CONCURRENCY` | integer, at least 1; default `4` | Parallel parts per upload. |
 | `storage.object_store.multipart.max_concurrent_parts` `QUADER_STORAGE_OBJECT_STORE_MULTIPART_MAX_CONCURRENT_PARTS` | integer, at least 1; default `64` | Per replica, over all connections. |
 | `storage.object_store.multipart.part_size` `QUADER_STORAGE_OBJECT_STORE_MULTIPART_PART_SIZE` | size, at least 5MiB; default `16MiB` |  |
@@ -1315,20 +1311,17 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 </details>
 
 <details>
-<summary>log · 10 keys</summary>
+<summary>log · 7 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
 | `log.add_source` `QUADER_LOG_ADD_SOURCE` | boolean; default `false` |  |
 | `log.format` `QUADER_LOG_FORMAT` | one of `json`, `text`; default `json` |  |
-| `log.level` `QUADER_LOG_LEVEL` | one of `debug`, `info`, `warn`, `error`; default `info` | Level of Quader's own messages and of the upstream log. The request log (log.request.enabled) and the log copy of the audit trail are written whatever it says. |
+| `log.level` `QUADER_LOG_LEVEL` | one of `debug`, `info`, `warn`, `error`; default `info` | Level of Quader's own messages and of the upstream log. The request log (log.request.enabled) is written whatever it says. |
 | `log.levels` `QUADER_LOG_LEVELS` | map; default `{}` | Per-component level, e.g. {"proxy":"debug"}. |
-| `log.override_max_duration` `QUADER_LOG_OVERRIDE_MAX_DURATION` | duration, at least 1m; default `24h` |  |
 | `log.request.enabled` `QUADER_LOG_REQUEST_ENABLED` | boolean; default `true` |  |
 | `log.request.ops_listener` `QUADER_LOG_REQUEST_OPS_LISTENER` | boolean; default `false` | Also log probe and metrics requests. |
 | `log.request.redact_query_params` `QUADER_LOG_REQUEST_REDACT_QUERY_PARAMS` | list; default `["token","access_token","password","secret","sig","signature","X-Amz-Signature","X-Amz-Credential","X-Amz-Security-Token","X-Goog-Signature","X-Goog-Credential","validate_token","verify","jwt","hmac","cf_sign"]` | Query parameters whose value is redacted in the request path and in logged URLs. |
-| `log.ring_buffer_bytes` `QUADER_LOG_RING_BUFFER_BYTES` | size, at least 0; default `8MiB` | Upper bound of the bytes the ring buffer holds; the oldest records go first. A record above 16 KiB is kept as a stub. |
-| `log.ring_buffer_records` `QUADER_LOG_RING_BUFFER_RECORDS` | integer, at least 0; default `5000` |  |
 
 </details>
 

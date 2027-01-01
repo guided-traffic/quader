@@ -2061,14 +2061,14 @@ Fields present in every record:
   pipelines, and the release notes MUST name it.
 - **`log.format: text`** switches to slog's text handler for local development. Field names stay
   the same.
-- **The ring buffer.** Every replica keeps its last `log.ring_buffer_records` records in memory,
+- **The ring buffer.** Every replica of the main installation keeps its last `log.ring_buffer_records` records in memory,
   after redaction, and never more than `log.ring_buffer_bytes` bytes (default `8MiB`); the oldest records go
   first when either bound is reached. A record above 16 KiB is kept as the JSON stub
   `{"ring_truncated":true,"original_bytes":N,"head":"…"}`, so the line stays valid JSON and the bundle shows
   where the cut was. Standard output carries the whole record, which is
   [H-70](../security/data-and-secret-flow.md#h-70--the-standard-output-log-carries-every-record-in-full).
   Support bundles (R-OPS-027) take their logs from the ring, because Quader itself
-  holds no log files. The buffer dies with its pod; a drained or deleted replica's records exist
+  holds no log files; no bundle reads a Bastion, so a Bastion keeps no ring. The buffer dies with its pod; a drained or deleted replica's records exist
   only in the platform's log stack from then on.
 
 ```yaml
@@ -4213,7 +4213,7 @@ sections it owns, in the requirements above and below.
 
 | Section | Owner |
 |---|---|
-| `server` | [architecture.md](architecture.md) (listeners, timeouts, shutdown, the content origin `content_base_url` and `content_url_ttl` of R-ARCH-029); this page (`base_url`, `trusted_proxies`, `additional_base_urls`, `replica_header`); [endpoints.md](endpoints.md) (`endpoints`, `endpoint_rate_limits`) |
+| `server` | [architecture.md](architecture.md) (listeners, timeouts, shutdown, the content origin `content_base_url` of R-ARCH-029); this page (`base_url`, `trusted_proxies`, `additional_base_urls`, `replica_header`); [endpoints.md](endpoints.md) (`endpoints`, `endpoint_rate_limits`) |
 | `database`, `migrate`, `runtime` | [ha-and-helm.md](ha-and-helm.md) |
 | `valkey` | [ha-and-helm.md](ha-and-helm.md) R-HA-056; [architecture.md](architecture.md) R-ARCH-031 adds `valkey.sentinel.refresh_interval` |
 | `backup` | [backup-and-restore.md](backup-and-restore.md) R-BAK-011; [ha-and-helm.md](ha-and-helm.md) adds `backup.recovery_window` and `backup.object_versioning` (R-HA-023) and `backup.revocation_journal` (R-HA-054) |
@@ -4257,7 +4257,6 @@ log:
   ring_buffer_records: 5000                        # default (proposed)
   override_max_duration: 24h                       # default (proposed)
   request: {enabled: true, ops_listener: false}    # default (proposed)
-  upstream: {enabled: true}                        # default (proposed)
 metrics:
   enabled: true                                    # default (proposed)
   auth: none                                       # default (proposed)

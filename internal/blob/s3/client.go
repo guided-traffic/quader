@@ -60,8 +60,7 @@ var _ object.Store = (*Client)(nil)
 // without a restart (R-ARCH-035, R-STOR-030). A bundle that does not load at
 // start is a configuration error.
 //
-// Three HTTP settings need options the factory does not have yet
-// (max_connections, tls_handshake_timeout, idle_conn_timeout use its defaults).
+// The TLS handshake's and the idle connections' bounds are the factory's.
 // The proxy's credential, proxy_credentials_file, is read again at use and sent
 // to the proxy alone (R-STOR-034).
 func NewFromFactory(ctx context.Context, cfg config.StorageS3, f *outbound.Factory, opts ...Option) (*Client, error) {

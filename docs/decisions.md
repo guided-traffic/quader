@@ -21704,10 +21704,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-331 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+332 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 331 questions</summary>
+<summary>Q-HA: 332 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22041,6 +22041,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-62140](spec/ha-and-helm.md#q-ha-62140--the-server-of-the-compose-setup-has-15-gib-and-its-long-queues-half-the-default-slots) | The server of the Compose setup has 1.5 GiB, and its long queues half the default slots | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-HA-63320](spec/ha-and-helm.md#q-ha-63320--one-alert-says-that-a-remotes-fetch-queue-is-full-and-leaves-a-single-caller-out) | One alert says that a remote's fetch queue is full, and leaves a single caller out | Decided by the development agent on 2026-12-31 (package SRF-COLLAPSEDSTATUS-1) | (a), a warning. | — |
 | [Q-HA-63450](spec/ha-and-helm.md#q-ha-63450--one-handler-repeats-the-marks-of-every-format) | One handler repeats the marks of every format | Decided by the development agent on 2026-12-31 (package SRF-MARKSJOURNAL-1) | (a) One handler, with a part per format | — |
+| [Q-HA-77060](spec/ha-and-helm.md#q-ha-77060--every-key-of-the-configuration-is-read-by-the-binary-that-loads-it) | Every key of the configuration is read by the binary that loads it | Decided by the development agent on 2027-01-01 (package SRF-CONFIGKEYREADER-1) | (a) A test asks the types which fields the code of each binary selects | — |
 | [Q-HA-77310](spec/ha-and-helm.md#q-ha-77310--suspended-is-said-by-the-run-that-switched-the-object-off) | `suspended` is said by the run that switched the object off | Decided by the development agent on 2026-12-29 | (b) `suspended` by the run that switched the object off, later `already in effect` with a note | — |
 
 </details>

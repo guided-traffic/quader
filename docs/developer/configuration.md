@@ -105,7 +105,9 @@ key (with its line and the closest key) and an unknown variable are all listed t
 5. Add a test for the rule. A test that verifies a requirement carries the ID in a subtest name.
 6. Update the owning spec page's YAML block and this table of sections when the key is new to the spec.
 
-A new section is a new file next to the others and a field on `Config`.
+A new section is a new file next to the others and a field on `Config`. The key and the code that reads it are one change:
+`CheckConfigKeysRead` ([configkeys.go](../../internal/archtest/configkeys.go)) names a key no code of `cmd/quader`, or for the Bastion's tree
+of `cmd/quader-bastion`, reads.
 
 ## JSON Schema
 

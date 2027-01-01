@@ -14015,3 +14015,13 @@ Measured on a development machine (`darwin/arm64`) [V].
 
 The count, in a repository without rules and signatures: a copy of 5 files runs 46 statements and one of 25 runs 185, so 7 for a file more.
 With every question asked per file they are 90 and 429, 17 for a file more. With 25 formats the same: the copy of a folder is the platform's.
+
+## 907. What the check that every key is read adds (SRF-CONFIGKEYREADER-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/archtest` | `TestR_HA_029_EveryKeyIsReadByTheBinaryThatLoadsIt` | 0.8 s beside the typed load of the tree, which other checks make already | a fixture module of seven small files | the same in the unit job |
+
+With 25 formats one pass more over the syntax of their packages, which are loaded already.

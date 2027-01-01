@@ -3352,6 +3352,8 @@ Priority: **MVP** · Covers: quader-only
   fixed for the role); the main installation accepts the Bastion's context when the Bastion's addresses are among its
   `tracing.trusted_peers`.
 - `Authorization`, `Quader-Bastion-Authorization`, the token file and the signing key are redacted everywhere (R-OPS-013).
+- The section `log` is the main installation's without `ring_buffer_records`, `ring_buffer_bytes` and `override_max_duration`: no support
+  bundle and no log-level override reaches a Bastion (`BastionLog` of [bastion_role.go](../../internal/config/bastion_role.go)).
 - **A connection's own lines.** A TLS handshake a client breaks off at the client listener is one `DEBUG` line, a client certificate that
   was presented and refused is one `WARN` line with the reason, and every line net/http writes about a connection of it leaves out the peer's
   address

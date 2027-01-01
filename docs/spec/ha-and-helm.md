@@ -4643,6 +4643,8 @@ The chart MUST refuse to render, naming the offending value, before anything is 
   CI regenerates it from the Go configuration types and fails on drift. A typo in a configuration
   key therefore fails `helm install`, not silently at runtime (catalog trap HA-036). The binary
   rejects unknown keys at startup as a second line.
+- Every key of the configuration is read by the binary whose configuration it is
+  ([Q-HA-77060](#q-ha-77060--every-key-of-the-configuration-is-read-by-the-binary-that-loads-it)).
 - Offline rendering (`helm template`) has no cluster capabilities. CI passes
   `--api-versions gateway.networking.k8s.io/v1/HTTPRoute --api-versions monitoring.coreos.com/v1`
   where needed.
@@ -16254,3 +16256,36 @@ stores more than the journaled state, except a shipped trust anchor's, whose mat
 R-SIG-041 ([signatures.md](signatures.md)). Code: `UpdateActions.Off` and `Result.KeepsMore` of
 [replay.go](../../internal/journal/replay.go). Tests: `TestApplyUpdate`, `TestR_HA_054_TheReplayPrintsTheStateOfAnObjectThatKeepsMore`,
 `TestR_AUTHZ_039_TheReplaySwitchesAnAccountOffOnce`, `TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold`.
+
+### Q-HA-77060 · Every key of the configuration is read by the binary that loads it
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-CONFIGKEYREADER-1) — selected from the options below; it stands
+until the owner objects. **Built:** `CheckConfigKeysRead` ([configkeys.go](../../internal/archtest/configkeys.go)). **Test:**
+`TestR_HA_029_EveryKeyIsReadByTheBinaryThatLoadsIt` (unit, `internal/archtest`).
+
+Context: the schema, the reference and the charts are made from the structs of `internal/config`, so a field nobody reads looks there like
+any other. A switch does what its name says, or it does not exist
+([Q-OPS-9800](operations-and-observability.md#q-ops-9800--the-upstream-log-has-no-switch-of-its-own-the-level-of-the-component-governs-it)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A test asks the types which fields the code of each binary selects (chosen) | Holds for every key and both configurations, with nothing to declare | A few keys have their effect in the validation or the defaults and need an entry with its reason |
+| (b) Each key names its reader in a tag | Readable beside the key | A second list, which says what somebody wrote and not what the code does |
+| (c) Search the sources for the key's name | No types needed | A name stands in comments, in tests and in other structs |
+
+**Choice:** (a).
+
+- A key counts as read where a package the binary links selects its field. The loader, the schema, the defaults and the validation read
+  nothing. A key whose value only becomes another field is read when that field is, and a section handed on whole when its receiver
+  selects it.
+- The Bastion's keys are asked of `cmd/quader-bastion` alone. A section of the main tree with a key only the main installation reads
+  gets a type of its own there, as `BastionLog`, `BastionMetrics` and `BastionUI`.
+- `ConfigTrees` lists the exceptions, each with where its effect is: `allow_insecure` of Valkey and tracing, which the validation alone
+  asks, and the grace period, from which `Finalize` derives the shutdown timeout. An exception whose key is read fails too.
+- A key exists with the code that reads it. So the object store's client has no `max_connections`, `tls_handshake_timeout` and
+  `idle_conn_timeout` ([storage.md](storage.md) R-STOR-033), the server no `content_url_ttl` ([architecture.md](architecture.md)
+  R-ARCH-029), and a Bastion's `log` neither a ring buffer nor an override's bound ([bastion.md](bastion.md) R-BAS-042).
+
+**Rationale:** an operator who sets a key may rely on it. The development agent would revisit this for a key read by reflection.
+
+**Applied in the spec:** R-HA-029, R-ARCH-029, R-STOR-033, R-OPS-009, R-BAS-042.

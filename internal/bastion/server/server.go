@@ -162,7 +162,7 @@ func New(o Options) (*Server, error) {
 		environ = os.Environ()
 	}
 	s := &Server{o: o, cfg: cfg, instance: instanceName(environ), fatal: make(chan error, 1)}
-	s.logging = observability.NewLogging(cfg.Log, o.LogWriter, observability.WithIdentity(s.instance, config.BastionRole))
+	s.logging = observability.NewLogging(cfg.Log.Log(), o.LogWriter, observability.WithIdentity(s.instance, config.BastionRole))
 	s.log = s.logging.Logger()
 	s.setMemoryLimit(environ)
 	s.metrics = observability.NewMetrics(config.BastionRole, observability.WithMetricsConfig(cfg.MetricsSection()))

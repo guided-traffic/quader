@@ -576,7 +576,7 @@
         },
         "level": {
           "default": "info",
-          "description": "Level of Quader's own messages and of the upstream log. The request log (log.request.enabled) and the log copy of the audit trail are written whatever it says.",
+          "description": "Level of Quader's own messages and of the upstream log. The request log (log.request.enabled) is written whatever it says.",
           "enum": [
             "debug",
             "info",
@@ -591,14 +591,6 @@
           "description": "Per-component level, e.g. {\"proxy\":\"debug\"}.",
           "type": "object",
           "x-quader-env": "QUADER_LOG_LEVELS"
-        },
-        "override_max_duration": {
-          "default": "24h",
-          "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
-          "type": "string",
-          "x-quader-env": "QUADER_LOG_OVERRIDE_MAX_DURATION",
-          "x-quader-minimum": "1m",
-          "x-quader-type": "duration"
         },
         "request": {
           "additionalProperties": false,
@@ -642,23 +634,6 @@
             }
           },
           "type": "object"
-        },
-        "ring_buffer_bytes": {
-          "default": "8MiB",
-          "description": "Upper bound of the bytes the ring buffer holds; the oldest records go first. A record above 16 KiB is kept as a stub.",
-          "type": [
-            "string",
-            "integer"
-          ],
-          "x-quader-env": "QUADER_LOG_RING_BUFFER_BYTES",
-          "x-quader-minimum": "0",
-          "x-quader-type": "bytes"
-        },
-        "ring_buffer_records": {
-          "default": 5000,
-          "minimum": 0,
-          "type": "integer",
-          "x-quader-env": "QUADER_LOG_RING_BUFFER_RECORDS"
         }
       },
       "type": "object"

@@ -4840,14 +4840,6 @@
           "type": "string",
           "x-quader-env": "QUADER_SERVER_CONTENT_BASE_URL"
         },
-        "content_url_ttl": {
-          "default": "5m",
-          "description": "Lifetime of a signed content URL.",
-          "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
-          "type": "string",
-          "x-quader-env": "QUADER_SERVER_CONTENT_URL_TTL",
-          "x-quader-type": "duration"
-        },
         "download_grant_ttl": {
           "default": "5m",
           "description": "Lifetime of a download grant, the query of a URL a client fetches without its credential (Terraform's archives and checksum files, R-EP-021); never longer than its token's.",
@@ -6061,26 +6053,12 @@
                   "x-quader-minimum": "100ms",
                   "x-quader-type": "duration"
                 },
-                "idle_conn_timeout": {
-                  "default": "1m30s",
-                  "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
-                  "type": "string",
-                  "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_HTTP_IDLE_CONN_TIMEOUT",
-                  "x-quader-type": "duration"
-                },
                 "idle_transfer_timeout": {
                   "default": "1m",
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_HTTP_IDLE_TRANSFER_TIMEOUT",
                   "x-quader-type": "duration"
-                },
-                "max_connections": {
-                  "default": 256,
-                  "description": "Per connection and replica.",
-                  "minimum": 1,
-                  "type": "integer",
-                  "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_HTTP_MAX_CONNECTIONS"
                 },
                 "no_proxy": {
                   "default": "",
@@ -6118,14 +6096,6 @@
                   "type": "string",
                   "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_HTTP_RESPONSE_HEADER_TIMEOUT",
                   "x-quader-minimum": "1s",
-                  "x-quader-type": "duration"
-                },
-                "tls_handshake_timeout": {
-                  "default": "5s",
-                  "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
-                  "type": "string",
-                  "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_HTTP_TLS_HANDSHAKE_TIMEOUT",
-                  "x-quader-minimum": "100ms",
                   "x-quader-type": "duration"
                 }
               },

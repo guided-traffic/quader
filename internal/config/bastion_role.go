@@ -29,11 +29,34 @@ type BastionConfig struct {
 	Server  BastionServer   `yaml:"server"`
 	Bastion BastionSettings `yaml:"bastion"`
 	Valkey  BastionValkey   `yaml:"valkey"`
-	Log     Log             `yaml:"log"`
+	Log     BastionLog      `yaml:"log"`
 	Metrics BastionMetrics  `yaml:"metrics"`
 	Tracing BastionTracing  `yaml:"tracing"`
 	Runtime Runtime         `yaml:"runtime"`
 	UI      BastionUI       `yaml:"ui"`
+}
+
+// BastionLog is the log section of the role (R-BAS-042): the keys of the main installation's section except the ones only the main
+// installation reads, the bounds of the ring buffer its support bundles take (R-OPS-009) and of a log-level override (R-OPS-012).
+type BastionLog struct {
+	Format    string            `yaml:"format" default:"json" validate:"oneof=json|text"`
+	Level     string            `yaml:"level" default:"info" validate:"oneof=debug|info|warn|error" doc:"Level of Quader's own messages and of the upstream log. The request log (log.request.enabled) is written whatever it says."`
+	Levels    map[string]string `yaml:"levels" default:"{}" doc:"Per-component level, e.g. {\"proxy\":\"debug\"}."`
+	AddSource bool              `yaml:"add_source" default:"false"`
+	Request   LogRequest        `yaml:"request"`
+}
+
+// Log returns the section in the form of the main tree, which the logger reads: without a ring buffer.
+func (l BastionLog) Log() Log {
+	return Log{
+		Format: l.Format, Level: l.Level, Levels: l.Levels, AddSource: l.AddSource, Request: l.Request,
+	}
+}
+
+// Validate checks the section with the rules of the main tree's log section.
+func (l *BastionLog) Validate(r *Report) {
+	asMain := l.Log()
+	asMain.Validate(r)
 }
 
 // BastionUI is the ui section of the role: the imprint and the privacy notice and nothing else (R-BAS-100). They are the

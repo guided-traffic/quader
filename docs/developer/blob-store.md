@@ -256,9 +256,7 @@ file fails the request, never sends it without the credential.
 
 Gaps against the specification, all visible at construction (nothing is silently ignored):
 
-- `http.max_connections`, `tls_handshake_timeout`, `idle_conn_timeout`: the outbound factory has
-  no options for them, so its defaults apply (`proxy_url` and `no_proxy` as host patterns are passed through; CIDR
-  patterns in `no_proxy` are not).
+- `proxy_url` and `no_proxy` as host patterns are passed through; CIDR patterns in `no_proxy` are not.
 - `quader_storage_s3_requests_total` counts calls of the `object.Store` interface, not the SDK's retry attempts.
 
 ## Download verification (R-STOR-013, Q-STOR-6)
