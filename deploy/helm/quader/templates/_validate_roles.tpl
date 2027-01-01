@@ -9,7 +9,7 @@ root context.
 {{- $fullname := include "quader.fullname" . -}}
 {{- include "quader.validatePools" . -}}
 
-{{- $drain := include "quader.seconds" (dig "health" "shutdown_drain_delay" "5s" $cfg) | int64 -}}
+{{- $drain := include "quader.seconds" (dict "key" "config.health.shutdown_drain_delay" "value" (dig "health" "shutdown_drain_delay" "5s" $cfg)) | int64 -}}
 {{- $preStop := include "quader.preStopSleep" . | int64 -}}
 {{- $handlerTimeout := dig "api" "handler_timeout" "25s" $cfg -}}
 {{- $handlerMs := include "quader.durationMs" (dict "key" "config.api.handler_timeout" "value" $handlerTimeout) | int64 -}}

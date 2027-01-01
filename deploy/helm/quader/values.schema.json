@@ -5249,7 +5249,8 @@
                       "lnk",
                       "olk"
                     ]
-                  }
+                  },
+                  "minItems": 1
                 },
                 "boundTokensOnly": {
                   "type": "boolean"
@@ -5338,7 +5339,8 @@
                     "lnk",
                     "olk"
                   ]
-                }
+                },
+                "minItems": 1
               },
               "boundTokensOnly": {
                 "type": "boolean"

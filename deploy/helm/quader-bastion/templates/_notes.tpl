@@ -25,7 +25,7 @@ replica and log an error, quader_bastion_shared_state{state="refused"} is 1 and 
 
 The Ingress carries annotations of HAProxy Ingress (haproxy-ingress.github.io/…) for the edge limit
 {{- if .Values.cacheVolume.routeByPath }} and for routing by path{{ end }}. Any other ingress controller ignores them: the Bastion's own limits and
-blocking (config.bastion.limits, config.bastion.blocking) still hold, the coarse limit in front of them does not{{ if .Values.cacheVolume.routeByPath }}, and
+blocking (set in its registration at the main installation) still hold, the coarse limit in front of them does not{{ if .Values.cacheVolume.routeByPath }}, and
 a replica fills its own copy of every path{{ end }}. HAProxy Ingress counts per TCP peer address: behind a load balancer that does not preserve the
 client address, every caller shares one budget (set the controller's proxy protocol option, or turn edgeLimit.enabled off).
 {{- end }}

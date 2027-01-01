@@ -40,14 +40,14 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
 {{- define "quader.rules.all" -}}
 {{- $ns := printf "namespace=%q" .Release.Namespace -}}
 {{- $roles := printf "%s-(api|packages|worker|vuln-scanner-grype|vuln-scanner-trivy|malware-scanner-clamav)(-.*)?" (include "quader.fullname" .) -}}
-{{- $stale := include "quader.seconds" (dig "vulnerabilities" "stale_after" "24h" .Values.config) -}}
-{{- $interval := include "quader.seconds" (dig "backup" "expected_interval" "24h" .Values.config) -}}
-{{- $verifyInterval := include "quader.seconds" (dig "backup" "verify_expected_interval" "24h" .Values.config) -}}
+{{- $stale := include "quader.seconds" (dict "key" "config.vulnerabilities.stale_after" "value" (dig "vulnerabilities" "stale_after" "24h" .Values.config)) -}}
+{{- $interval := include "quader.seconds" (dict "key" "config.backup.expected_interval" "value" (dig "backup" "expected_interval" "24h" .Values.config)) -}}
+{{- $verifyInterval := include "quader.seconds" (dict "key" "config.backup.verify_expected_interval" "value" (dig "backup" "verify_expected_interval" "24h" .Values.config)) -}}
 {{- $window := toString (default "0s" (dig "backup" "recovery_window" "0s" .Values.config)) -}}
 {{- $windowSeconds := div (include "quader.durationMs" (dict "key" "config.backup.recovery_window" "value" (ternary "0s" $window (eq $window "0"))) | int64) 1000 -}}
 {{- $baseBackup := tpl (default "" .Values.metrics.prometheusRule.baseBackupTimestamp) . | trim -}}
 {{- $firstPoint := tpl (default "" .Values.metrics.prometheusRule.firstRecoverabilityPoint) . | trim -}}
-{{- $malwareStale := include "quader.seconds" (dig "malware" "database" "stale_after" "48h" .Values.config) -}}
+{{- $malwareStale := include "quader.seconds" (dict "key" "config.malware.database.stale_after" "value" (dig "malware" "database" "stale_after" "48h" .Values.config)) -}}
 - alert: QuaderReplicasNotReady
   expr: min by (deployment) (kube_deployment_status_replicas_available{ {{ $ns }},deployment=~{{ $roles | quote }} }) < 2
   for: 5m

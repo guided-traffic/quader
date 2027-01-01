@@ -184,12 +184,13 @@ net.ipv4.tcp_wmem, when the buffer is left to autotuning. internal/app/memory.go
 {{- end -}}
 
 {{/*
-Seconds of a duration made of whole hours, minutes and seconds (1h30m, 90s, 5s).
+Seconds of a duration made of whole hours, minutes and seconds (1h30m, 90s, 5s). Argument: dict "key" <the value's name> "value" <the
+duration>.
 */}}
 {{- define "quader.seconds" -}}
-{{- $s := toString . | trim -}}
+{{- $s := toString .value | trim -}}
 {{- if not (regexMatch "^([0-9]+h)?([0-9]+m)?([0-9]+s)?$" $s) -}}
-{{- fail (printf "quader: %q is not a duration of whole hours, minutes and seconds (for example 5s or 1m30s)" $s) -}}
+{{- fail (printf "quader: %s %q is not a duration of whole hours, minutes and seconds (for example 5s or 1m30s)" .key $s) -}}
 {{- end -}}
 {{- $h := regexFind "[0-9]+h" $s | trimSuffix "h" | default "0" | int64 -}}
 {{- $m := regexFind "[0-9]+m" $s | trimSuffix "m" | default "0" | int64 -}}

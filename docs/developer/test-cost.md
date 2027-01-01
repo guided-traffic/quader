@@ -14863,3 +14863,13 @@ With 25 formats the same: the charge is the shared decoders' and is tested there
 | Unit, `internal/meta/postgres` | `TestR_HA_013_AServerOlderThanPostgreSQL18IsRefused` | under 0.01 s | four stubbed rows | none measurable |
 
 With 25 formats the same: the check is the database's.
+
+## 984. What the settings the charts name add (SRF-CHARTDURATIONKEY-1, 2027-01-01)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Chart, `test/chart` | `TestR_HA_029_ARefusedDurationNamesItsSetting` (four renders), `TestR_EP_010_AnEmptyListOfTokenTypesIsRefusedAtHelm` (four), `TestR_BAS_093_TheNotesPointAtTheRegistrationForLimitsAndBlocking` (one) | 1 s, in parallel with the others | values of a few lines | about 1 s in the chart job |
+
+With 25 formats the same: no format takes part.
