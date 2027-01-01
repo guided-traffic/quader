@@ -79,6 +79,13 @@ func (b *budget) hold(n int) error {
 // file, held 1,818,843 bytes and 250,196 fields (23,944 packages) on 2026-12-21.
 func DefaultLimits() Limits { return Limits{Bytes: 16 << 20, Values: 2_000_000} }
 
+// EnvelopeBytes is the room a signed file needs beside its payload: the signature of the longest key a repository takes, 1,024 bytes
+// (repokeys.RSAMaxBits, to which the data port's test holds the room), and the fields' headers, under 16.
+const EnvelopeBytes = 2 << 10
+
+// MaxPayload is the longest payload whose signed file is read within l: l bounds the decompressed file, its envelope included.
+func MaxPayload(l Limits) int64 { return l.Bytes - EnvelopeBytes }
+
 // keyListBytes is the largest decompressed key list file a client reads (registry-signing-keys.md, "File size").
 const keyListBytes = KeyListBytes
 

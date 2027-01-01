@@ -48,6 +48,24 @@ func publicPEM(t *testing.T, k *rsa.PrivateKey) []byte {
 	return pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})
 }
 
+// TestR_HEX_004_TheLargestResourceRenderedIsRead: a payload of the most a repository renders is read back from its signed file, whose
+// bound counts the envelope too, with the signature of the longest key a repository takes (repokeys.RSAMaxBits). The test stands at the
+// port because a format's own code does not import the custody (R-REPO-080). Unit, 8 KiB.
+func TestR_HEX_004_TheLargestResourceRenderedIsRead(t *testing.T) {
+	lim := registry.Limits{Bytes: 8 << 10, Values: 1000}
+	signature := make([]byte, repokeys.RSAMaxBits/8)
+	signed, err := registry.Unpack(registry.File(make([]byte, registry.MaxPayload(lim)), signature), lim)
+	if err != nil {
+		t.Fatalf("a payload of %d bytes in a file of at most %d: %v", registry.MaxPayload(lim), lim.Bytes, err)
+	}
+	if int64(len(signed.Payload)) != registry.MaxPayload(lim) {
+		t.Errorf("the payload read back has %d bytes, want %d", len(signed.Payload), registry.MaxPayload(lim))
+	}
+	if _, err := registry.Unpack(registry.File(make([]byte, lim.Bytes), signature), lim); err == nil {
+		t.Error("a payload as long as the file's bound was read")
+	}
+}
+
 // TestR_HEX_006_ThePortSignsARegistryResourceAsTheKeyDid: the data port's SignRegistry gives the registry file the bytes the format made
 // when it held the key (registry.Build with the key itself: RSA PKCS #1 v1.5 is deterministic), signs with the primary alone, clears
 // every secret the custody opened, and signs nothing for a pem of another key or a repository without a key (Q-ARCH-1503, Q-HEX-117).

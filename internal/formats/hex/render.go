@@ -22,8 +22,9 @@ import (
 // so no shared cache keeps it, and a client asks again with If-None-Match.
 const docCacheControl = "private, no-cache"
 
-// maxRendered is the largest decoded resource Quader renders (R-HEX-004): hex_core's 16 MiB, which a client applies.
-const maxRendered = 16 << 20
+// maxRendered is the largest decoded resource Quader renders (R-HEX-004): what leaves its signed file within hex_core's 16 MiB, which a
+// client and a remote apply.
+var maxRendered = registry.MaxPayload(registry.DefaultLimits())
 
 // handleNames is GET and HEAD of names (R-HEX-012): the packages the caller may read, each with the newest change of its releases.
 func (f *Format) handleNames(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
@@ -190,7 +191,7 @@ const renderVersion = 1
 // input while the cache keeps it. A change of any row a caller sees, of an advisory or of the key is another input, and a caller's own
 // view is in its payload, so no entry is ever another view's or out of date.
 func (f *Format) writeSigned(ctx context.Context, rq *formats.Request, w http.ResponseWriter, what string, payload []byte) error {
-	if len(payload) > maxRendered {
+	if int64(len(payload)) > maxRendered {
 		return errs.E(errs.Internal, errs.CodeInternal, "The registry resource "+short(what)+" is larger than a client reads.",
 			errs.WithBound(errs.BoundHexRegistryBytes, maxRendered, int64(len(payload))))
 	}

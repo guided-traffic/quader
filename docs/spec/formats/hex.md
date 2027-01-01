@@ -222,8 +222,9 @@ unit `TestR_HEX_012_*`, integration `hexlocal`).
   resources differ per user to keep shared caches out; Q-HEX-16); a strong `ETag`, the digest of the resource's input (Q-HEX-118), and
   `304` to a matching `If-None-Match`; a tarball's
   `200` carries a strong `ETag` too, which rebar3 requires [V-run].
-- **Bounds** (hex_core's defaults, which a client applies [V-doc]): a decoded resource Quader renders stays below 16 MiB; a package with
-  more releases than fit answers `500` with an error in the log, never a cut resource (Q-HEX-16).
+- **Bounds** (hex_core's defaults, which a client applies [V-doc]): a decoded resource Quader renders stays below 16 MiB less 2 KiB, the
+  room of its signature in the file the bound counts (Q-HEX-46); a package with more releases than fit answers `500` with an error in
+  the log, never a cut resource (Q-HEX-16).
 - The leaf `internal/formats/hex/registry` encodes and decodes the five messages with `protowire`, keeps the fields it does not know when
   it decodes (a remote's upstream adds fields) and writes them again after the known ones, and signs and verifies (Q-HEX-44, Q-HEX-47).
   A file is read in bounds before its signature is checked: 16 MiB decompressed, at most 16 `signatures` entries, at most 2,000,000
@@ -233,7 +234,7 @@ Acceptance criteria:
 
 - Unit (`hex/registry`): hex.pm's `packages/jason` (2,275 bytes, a fixture) decodes to its 20 releases and verifies with hex.pm's RSA key
   and with its root keys (R-HEX-016); a payload encoded by the leaf decodes in hex_core 0.22.0's field order (golden bytes); an unknown
-  field kept; a signature over another payload refused.
+  field kept; a signature over another payload refused; the longest payload rendered read back from its file, by a lowered bound.
 - Integration (`hexlocal`): the `ETag` and `304` of `packages/<name>` and of a tarball.
 
 ### R-HEX-005 · The package tarball
@@ -1688,7 +1689,8 @@ the owner objects. Built: [registry.go](../../../internal/formats/hex/registry/r
 Context: a file is decompressed and its `Signed` decoded before any signature is checked. hex_core bounds the decompressed file at
 16 MiB and a key list at 64 KiB, and counts `signatures` entries before it decodes them (more than 16: not signed) [V-doc]. A message of
 tiny fields builds many values from few bytes. hex.pm's `versions`, its largest file, held 1,818,843 bytes and 250,196 fields of 23,944
-packages on 2026-12-21 [V-live].
+packages on 2026-12-21 [V-live]. The bound counts the payload, its signature and the fields around them, so a resource Quader renders
+stays 2 KiB below it: the longest key a repository takes signs 1,024 bytes.
 
 | Option | For | Against |
 |---|---|---|
