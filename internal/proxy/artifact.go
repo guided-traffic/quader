@@ -433,7 +433,8 @@ func (e *Engine) checkAnnounced(ctx context.Context, rq Request, it items.Item) 
 }
 
 // head answers a HEAD request for an uncached artifact from the upstream's HEAD
-// answer under steps 1 to 10, and stores nothing (R-REPO-025).
+// answer under steps 1 to 10, and stores nothing (R-REPO-025). Where the upstream
+// takes no HEAD, the head of its answer to a GET decides ([fetcher.ask]).
 func (e *Engine) head(ctx context.Context, rq Request, w http.ResponseWriter) error {
 	rem := rq.Remote
 	f := &fetcher{e: e, rq: rq, st: &reqState{role: roleLeader}, fl: &flight{done: make(chan struct{})}}
@@ -451,6 +452,10 @@ func (e *Engine) head(ctx context.Context, rq Request, w http.ResponseWriter) er
 		return withStatus(err, CacheStatus{})
 	}
 	f.admitted = fetch
+	// A second exchange, the GET after a refused HEAD, is charged to the caller as well (R-LIM-006).
+	f.charge = limits.FromContext(ctx)
+	f.charge.Hold()
+	defer f.charge.Release()
 	hold, err := e.clientSlot(ctx, rem, slotAsk{caller: rq.Caller.SpoolKey})
 	if err != nil {
 		fetch.NotSent(ctx) // nothing was sent: the upstream request is given back (R-LIM-022)
@@ -473,7 +478,7 @@ func (e *Engine) head(ctx context.Context, rq Request, w http.ResponseWriter) er
 		return err
 	}
 	req.Method = http.MethodHead
-	resp, rcancel, _, err := f.send(ctx, req)
+	resp, rcancel, _, err := f.ask(ctx, req)
 	if err != nil {
 		res := f.transportFailure(ctx, err, false)
 		return withStatus(res.err, failedStatus(res.err, 0))

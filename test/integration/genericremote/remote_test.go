@@ -180,6 +180,13 @@ func TestR_GENERIC_021_ARedirectWithinTheOriginIsANameThatMoves(t *testing.T) {
 		served(t, "a file another host delivers", e.get("gr-now", "stable/z"), a)
 		delivered(b)
 		served(t, "the file replaced at the other host", e.get("gr-now", "stable/z"), b)
+
+		// R-REPO-025: a client's HEAD of a file the remote does not hold is answered with the GET's head, and starts the probe's download.
+		e.stub.set(filesHost, "/releases/v3/h", answer{status: http.StatusOK, head: http.StatusMethodNotAllowed, ctype: "application/octet-stream", body: a})
+		if h := e.do(http.MethodHead, "gr", "v3/h", nil); h.Status != http.StatusOK || h.Header.Get("Content-Length") != strconv.Itoa(len(a)) || len(h.Body) != 0 {
+			t.Errorf("the HEAD of a file not stored: %d, Content-Length %q, want 200 and %d", h.Status, h.Header.Get("Content-Length"), len(a))
+		}
+		testenv.WaitFor(t, "the background download the HEAD starts", 30*time.Second, func() bool { return e.stored("gr", "v3/h") == 1 })
 	})
 
 	t.Run("R-UI-299 a download the remote refuses itself is listed among its failed downloads", func(t *testing.T) {

@@ -15778,3 +15778,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `helmremote` | one subtest: the provenance files of four charts under `require`, and the copies of two, one of whose provenance file is fetched before its archive | 0.2 s | charts of about 260 bytes | its own area |
 
 With 25 formats the same: the capability is one format's.
+
+## 1063. What a file's HEAD at an upstream that takes none adds (SRF-HEADREFUSEDFILE-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_REPO_025_AHeadOfAFileIsAnsweredWhereTheUpstreamTakesNoHead` | 0.1 s | loopback answers of a few bytes | none measurable |
+| Integration, `genericremote` | one `HEAD` and the download it starts, in the case of an upstream that takes no `HEAD` | under 0.4 s with the case it stands in | 1 file of 64 bytes | its own area |
+
+With 25 formats the same: every format's file takes the same path through the engine.

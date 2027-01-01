@@ -3924,7 +3924,9 @@ execute these steps in order:
   entry stands (step 8) its stored copy answers without an upstream request, and afterwards the
   upstream is asked again and its 404 or 410 answers with the stored copy too.
 - `HEAD` is answered from the cache when an entry exists, and from a remembered refusal (step 9) with its status; otherwise the
-  upstream is asked with `HEAD` under steps 1 to 10, and nothing is stored. A file that only its stored copy can decide, by the delivery rules
+  upstream is asked with `HEAD` under steps 1 to 10, and nothing is stored. Where the upstream takes no `HEAD` (`405`, `501`), the file is
+  asked for with a `GET` whose body is not read, and its head alone answers the client
+  ([Q-REPO-233810](#q-repo-233810--a-head-of-a-file-is-answered-where-the-upstream-takes-none)). A file that only its stored copy can decide, by the delivery rules
   or the vulnerability check, answers 404 with `Cache-Control: no-store` ([formats/rpm.md](formats/rpm.md) R-RPM-016,
   [formats/debian.md](formats/debian.md) R-DEB-036).
 - `Range` requests are served from a stored artifact ([storage.md](storage.md)). For an uncached
@@ -4078,6 +4080,9 @@ Acceptance criteria:
   request.
 - `curl -I …/files/web/npm-remote/express/-/express-4.21.2.tgz` for an uncached tarball returns the
   upstream's headers and leaves no cache entry.
+- Unit (`internal/proxy`, `TestR_REPO_025_AHeadOfAFileIsAnsweredWhereTheUpstreamTakesNoHead`): a `HEAD` the upstream answers `405` or `501`
+  is `200` with the length and the tag of one `GET`, the next within the metadata period one `GET` alone; a `404` to that `GET` leaves no
+  negative entry. Integration (`genericremote`): the same through a client, and the file is stored by the probe's download.
 - With the S3 store stopped, an uncached tarball is still installed through `npm-remote` and no cache entry
   is written.
 - A unit test of the upstream URL builder turns the canonical segment `%2e%2e` into `%252e%252e`
@@ -4551,6 +4556,7 @@ Outcome classification:
 | connection, DNS or TLS handshake failure (not certificate verification) | yes | stale if stored, else 502 `upstream_unreachable` | 502 `upstream_unreachable` |
 | connect or read timeout | yes | stale if stored, else 504 `upstream_timeout` | 504 `upstream_timeout` |
 | certificate verification, egress refusal, redirect violation, other 4xx, size limit, integrity failure | no | stale if stored, else 502 with the specific code | 502 with the specific code |
+| 405, 501 to a `HEAD` ([Q-REPO-233810](#q-repo-233810--a-head-of-a-file-is-answered-where-the-upstream-takes-none)) | no | the `GET` that follows decides | the `GET` that follows decides |
 | a TLS alert of the upstream ([Q-REPO-585](#q-repo-585--a-handshake-the-upstream-ends-is-upstream_tls_failed-and-does-not-count-toward-the-circuit)) | no | stale if stored, else 502 `upstream_tls_failed` | 502 `upstream_tls_failed` |
 | a TLS alert of the outbound proxy, or a certificate of its that Quader does not trust ([Q-REPO-131440](#q-repo-131440--a-failure-of-the-outbound-proxys-tls-has-a-code-of-its-own)) | no | stale if stored, else 502 `outbound_proxy_tls_failed` | 502 `outbound_proxy_tls_failed` |
 | a head above 256 KiB, where the transport names it ([Q-ARCH-1594](architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib)) | no | stale if stored, else 502 `upstream_item_too_large`, the bound `upstream_head_bytes`, never retried | 502, the same |
@@ -19559,6 +19565,30 @@ or the download queue, has to do something else in each case: wait the time the 
 
 Choice: (a). Rationale: the two cases differ in what helps, so the code says which one it is. A probe that fails after the pause opens the
 circuit again under its own failure, and the code follows. The circuit of the pass-through queries answers by the same rule.
+
+### Q-REPO-233810 · A `HEAD` of a file is answered where the upstream takes none
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-HEADREFUSEDFILE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `fetcher.ask` of [question.go](../../internal/proxy/question.go), called by `Engine.head` of
+[artifact.go](../../internal/proxy/artifact.go).
+
+Context: a client's `HEAD` of a file the remote does not hold is asked of the upstream as a `HEAD` (R-REPO-025). Some web servers and
+registries answer one `405` or `501` and deliver the same file to a `GET`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The same question goes once more as a `GET` whose body is closed unread, as the question of a name does ([Q-GENERIC-41830](formats/generic.md#q-generic-41830--an-upstream-that-takes-no-head-is-asked-with-a-get-whose-body-is-not-read)) (chosen) | One way for both questions; the client reads the length and the tag; nothing is stored | One request more, and an answer the upstream starts to send in vain |
+| (b) The `HEAD` starts or joins the file's download | No request in vain | A question fetches a whole file, against R-REPO-025 and the setting for probes (R-REPO-065) |
+| (c) An answer that says that the upstream takes no `HEAD` | Small | The client does not learn of a file a `GET` delivers |
+| (d) A `GET` of the first byte | Little is sent | It answers `206` with another length, and not every server takes a range |
+
+**Choice:** (a). The head of the `GET`'s answer alone decides: a 2xx answers the client, a 404 or 410 is the file's absence and leaves no
+negative entry, because a `HEAD` stores nothing, and any other status is classified as for every request. The refused `HEAD` counts toward
+no circuit and is no failed download. Both requests go under the one slot and the one circuit admission of the `HEAD`, within its deadline,
+each with its turn of the pace and as an upstream request of the caller (R-LIM-006); there is no third, and no body is read.
+Closing the answer unread ends the exchange; what the upstream had sent by then is dropped, neither counted nor stored. After one file's
+refused `HEAD` the replica asks that upstream, every host it names included, with the `GET` at once for `cache.metadataTtlSeconds`. Every
+other status to a `HEAD`, `403` and `404` among them, says something of the file and is its answer. **Applied in the spec:** R-REPO-025, R-REPO-029.
 
 ### Q-REPO-234540 · A creation has the place of its first key before its transaction opens
 

@@ -2360,7 +2360,8 @@ flowchart LR
 **Choice:** (a). The replica remembers it per repository and address of its upstream, in memory, so a change of the URL asks with a `HEAD`
 again; a path that answers neither method says nothing of the others. A `GET`'s redirect to another origin is then followed once with a
 `HEAD`, without a credential, as after a `HEAD` (Q-GENERIC-51). A stored file is compared with its upstream by the same question
-(Q-GENERIC-3800). **Applied in the spec:** R-GENERIC-021, [architecture.md](../architecture.md) R-ARCH-008 (`RedirectNamer`).
+(Q-GENERIC-3800), and a client's `HEAD` of a file that is not stored is repeated the same way, for every format
+([Q-REPO-233810](../repositories-and-proxy.md#q-repo-233810--a-head-of-a-file-is-answered-where-the-upstream-takes-none)). **Applied in the spec:** R-GENERIC-021, [architecture.md](../architecture.md) R-ARCH-008 (`RedirectNamer`).
 
 ### Q-GENERIC-41840 · The handler tells the host of a download it refuses itself
 
