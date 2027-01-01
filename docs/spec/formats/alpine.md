@@ -197,7 +197,8 @@ SHA-256), [members.go](../../../internal/formats/apk/apkfile/members.go) (the me
 A v2 `.apk` is read through the format's bounded reader (`untrusted`, R-ARCH-028) in one pass, without unpacking its data part:
 
 - **Members.** Gzip members in order: zero to eight signature members (each one tar entry `.SIGN.<type>.<key>` of at most 64 KiB, as apk
-  reads none larger [V-doc]), then the control member, then the data member. A member boundary is where a gzip member ends; a file
+  reads none larger [V-doc]; a key's file name has at most 255 bytes,
+  [Q-APK-93760](#q-apk-93760--a-signatures-key-name-is-no-longer-than-a-file-name)), then the control member, then the data member. A member boundary is where a gzip member ends; a file
   whose signature members follow its control member, or that has no control member, is refused (`apk_package_invalid`). So is a signature
   or control member with a PAX global header, a sparse entry, an entry with two extension headers of a kind or an extension header without
   its entry ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)), one with an entry of
@@ -346,7 +347,7 @@ route; the description is always `<project>/<repository> <path>`, never the repo
   size, `I:` installed size, `T:`
   description, `U:` URL, `L:` license, `o:` origin, `m:` maintainer, `t:` build time, `c:` commit, `k:` provider priority, `D:` dependencies,
   `p:` provides, `i:` install-if, each list space-separated; an empty line ends each entry. A list goes on at a further line of its letter
-  where a line would pass 32 KiB, as Alpine's own indexes write a long one (Q-APK-24); no other line is longer than the 127 KiB apk reads
+  where a line would pass 32 KiB, as Alpine's own indexes write a long one (Q-APK-24); no other line is longer than 127 KiB
   (Q-APK-4660).
 - **The signature member** ahead of it: a gzip member of one tar entry `.SIGN.RSA256.<keyfile>` (R-APK-011) holding the RSA PKCS#1 v1.5
   signature over SHA-256 of the index member's bytes, the tar cut after the entry's data as `abuild-sign` cuts it; during a key rotation
@@ -2641,7 +2642,7 @@ directory's index unreadable for every client.
 | (b) Every line above the bound is refused | One rule | Refuses packages whose lists apk reads on several lines |
 | (c) A long value is cut | No upload is refused | An index that says something else than its package |
 
-**Choice:** (a). The bound is the longest line both versions of apk were seen to read. A merge has no publisher to tell: it leaves the entry of
+**Choice:** (a). The bound is Quader's own, set at the longest line both versions of apk were seen to read, and the refusal says so. A merge has no publisher to tell: it leaves the entry of
 a remote member out and counts it in the log, as one of another `pkgname-spec`, so the other packages stay installable; a remote itself passes
 its upstream's index through unchanged. Run with the product's writer and reader over Alpine v3.25 `main` and `community` (28,645 entries): each entry
 is written byte for byte as Alpine writes it, and none is refused; the longest line that is no list has 178 bytes, the longest dependency
@@ -3180,6 +3181,23 @@ Context: a control member may hold further entries whose names start with a dot,
 | **(b) The seven names apk runs (chosen)** | What the page says is true, and both generations name the same | A name a later apk adds needs a line in Quader, as a slot of the v3 schema does |
 
 **Choice:** (b). **Applied in the spec:** R-APK-11560.
+
+### Q-APK-93760 · A signature's key name is no longer than a file name
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-APKV3CHARGE-1) — selected from the options below; it stands until
+the owner objects. **Built:** `ParseSignatureName` of [signature.go](../../../internal/formats/apk/apkfile/signature.go). Test (unit):
+`TestR_APK_003_AKeysNameIsAFileName`. R-APK-003, R-APK-007.
+
+Context: a v2 signature names its key in the name of its entry. Quader keeps that name with the package's row and names an index's keys in a
+refusal. A v3 signature names its key by an identifier of 16 bytes.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) At most 255 bytes; a longer name is no signature's, and the package or the index is refused (chosen)** | The name is that of a file in `/etc/apk/keys`, and no file name on a client's disk is longer: no usable signature is refused | None found |
+| (b) The name is cut where it is kept | No package is refused | A name that is no key's stands in the row |
+| (c) The bound of the tar reader alone | No rule of its own | What a row holds then follows from how an archive is read |
+
+**Choice:** (a). The package's and the index's reader share the function. Alpine's own indexes name a key of 51 bytes [V].
 
 ## What this does not cover
 

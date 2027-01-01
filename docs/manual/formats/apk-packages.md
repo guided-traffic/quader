@@ -59,7 +59,7 @@ apk add hello=1.0-r0
   `409 apk_package_exists`. The directory's indexes are built a moment later.
 - A directory holds about five times the packages of Alpine's `community`. A full one answers `409 apk_directory_full`: delete packages or
   use another.
-- A package with a field or dependency longer than the 127 KiB apk reads of an index line answers `413` with the field's name. Lists may
+- A package with a field or dependency too long for Quader's limit of 127 KiB per index line answers `413` with the field's name. Lists may
   be longer.
 - An upload to a virtual repository goes to its **Deployment target**.
 - A name's first upload, into whichever directory, is compared with every package list the remote members stored, and with those of its own

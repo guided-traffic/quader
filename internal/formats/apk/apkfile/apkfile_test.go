@@ -284,6 +284,26 @@ func TestR_APK_003_OnlyZerosFollowAMembersTar(t *testing.T) {
 	}
 }
 
+// TestR_APK_003_AKeysNameIsAFileName: the name a signature gives its key has at most the 255 bytes of a file name; a package signed under a
+// longer one is refused.
+func TestR_APK_003_AKeysNameIsAFileName(t *testing.T) {
+	longest := strings.Repeat("k", 255)
+	if typ, key, ok := ParseSignatureName(".SIGN.RSA256." + longest); !ok || typ != SigRSA256 || key != longest {
+		t.Errorf("a name of 255 bytes: %q %d %v", typ, len(key), ok)
+	}
+	if _, _, ok := ParseSignatureName(".SIGN.RSA256." + longest + "k"); ok {
+		t.Error("a name of 256 bytes is taken")
+	}
+	pkg, err := Read(bytes.NewReader(build(t, []entry{{".SIGN.RSA256." + longest, "s"}}, info(""), nil)), limits)
+	if err != nil || len(pkg.Signatures) != 1 || pkg.Signatures[0].KeyName != longest {
+		t.Errorf("a package signed under a name of 255 bytes: %v", err)
+	}
+	_, err = Read(bytes.NewReader(build(t, []entry{{".SIGN.RSA256." + longest + "k", "s"}}, info(""), nil)), limits)
+	if e, _ := errs.As(err); e == nil || e.Code != errs.CodeAPKPackageInvalid {
+		t.Errorf("a package signed under a name of 256 bytes: %v", err)
+	}
+}
+
 // TestR_APK_003_NoFactComesFromTheDataMember: a .PKGINFO and a script among the data member's files change nothing of what is read.
 func TestR_APK_003_NoFactComesFromTheDataMember(t *testing.T) {
 	data := member(t, []entry{{"etc/a.conf", "a"}, {".PKGINFO", "pkgname = b\npkgdesc = data\n"}, {".post-install", "#!/bin/sh\n"}}, true)

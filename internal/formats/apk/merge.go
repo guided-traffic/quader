@@ -22,7 +22,7 @@ import (
 //
 //	members' files ─▶ winners: per name and version the first member that lists it in any file of the family, among the entries it lets in
 //	               ─▶ per file: the winners' entries of that file; Packages.adb only those of the first holder's pkgname-spec,
-//	                  APKINDEX.tar.gz only those whose lines apk reads; a Packages.adb larger than its format holds is refused alone
+//	                  APKINDEX.tar.gz only those whose lines Quader writes; a Packages.adb larger than its format holds is refused alone
 //	               ─▶ one holder whose every entry reads and won: its file signed again byte for byte; else written anew, the virtual's description
 
 // indexFrame is an index file opened, a v2 APKINDEX.tar.gz or an ADB index: its signatures and what they cover are read, none of its
@@ -331,7 +331,7 @@ func (m *fileMerge) write(ctx context.Context, signers []dirindex.Signer, stays 
 	return buf.Bytes(), dropped, nil
 }
 
-// hasLongLine reports whether the v2 entry of e would have a line longer than apk reads.
+// hasLongLine reports whether the v2 entry of e would have a line longer than Quader writes.
 func hasLongLine(e *apkfile.Info) bool {
 	_, _, ok := apkindex.LongLine(*e)
 	return ok

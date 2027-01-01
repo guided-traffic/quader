@@ -202,6 +202,7 @@ func TestR_APK_007_RefusedIndexes(t *testing.T) {
 	}{
 		{"a signature after the index member", slices.Concat(member, sig), 422},
 		{"nine signatures", slices.Concat(bytes.Repeat(sig, 9), member), 422},
+		{"a signature that names its key by more than a file name can hold", slices.Concat(tarGz(".SIGN.RSA256."+strings.Repeat("k", 256), "s"), member), 422},
 		{"no index member", sig, 422},
 		{"no entry but one without C:", tarGz("APKINDEX", "P:a\nV:1.0-r0\nA:x86_64\n\n"), 422},
 		{"a third entry in the tar", tarGz("DESCRIPTION", "d", "APKINDEX", text, "EXTRA", "x"), 422},

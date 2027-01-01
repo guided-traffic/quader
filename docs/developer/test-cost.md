@@ -13485,3 +13485,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/apk/apkfile`, `apkindex` | `TestR_APK_003_OnlyZerosFollowAMembersTar`; two more rows of `TestR_APK_007_EveryMemberIsHeldToTheTarRules` | under 0.1 s | archives of a few KiB, in memory | none measurable |
 
 With 25 formats the same: the readers are Alpine's.
+
+## 858. What the bound of a signature's key name adds (SRF-APKV3CHARGE-1, SRF-APKLINEWORDS-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk/apkfile`, `dirindex` | `TestR_APK_003_AKeysNameIsAFileName`, `TestR_APK_013_ALongLineIsQuadersBound` | under 0.1 s | two packages under 2 KiB, a text of 127 KiB in memory | none measurable |
+
+With 25 formats the same: the readers are Alpine's.

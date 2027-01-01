@@ -130,8 +130,8 @@ func fieldName(letter byte) string {
 	return "field " + string(rune(letter)) + ":"
 }
 
-// LinesFit refuses a package of whose entry in APKINDEX.tar.gz a line would be longer than apk reads (413), naming the field. A v3 package
-// has no such entry.
+// LinesFit refuses a package of whose entry in APKINDEX.tar.gz a line would be longer than Quader writes (413), naming the field. A v3
+// package has no such entry.
 func LinesFit(format string, i apkfile.Info) error {
 	if format != rows.FormatV2 {
 		return nil
@@ -140,8 +140,8 @@ func LinesFit(format string, i apkfile.Info) error {
 	if !long {
 		return nil
 	}
-	return untrusted.TooLarge(fmt.Sprintf("the package's %s would be a line of %d bytes in the directory's index %s, more than the %d apk reads",
-		fieldName(k), size, FileV2, apkindex.MaxLineBytes))
+	return untrusted.TooLarge(fmt.Sprintf("the package's %s would be a line of %d bytes in the directory's index %s, more than the %d Quader writes, "+
+		"the longest line apk was seen to read", fieldName(k), size, FileV2, apkindex.MaxLineBytes))
 }
 
 // EntryFits refuses a package whose entry in an index is above max bytes, MaxEntryBytes for an upload, naming the index (413).

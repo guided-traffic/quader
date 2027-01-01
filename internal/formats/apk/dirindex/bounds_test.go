@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -88,5 +89,23 @@ func TestR_APK_013_AnEntryAboveTheBoundIsRefused(t *testing.T) {
 		if err := EntryFits(e, 10); !untrusted.IsTooLarge(err) || !bytes.Contains([]byte(err.Error()), []byte(file)) {
 			t.Errorf("%s above the bound: %v", file, err)
 		}
+	}
+}
+
+// TestR_APK_013_ALongLineIsQuadersBound: the refusal of a v2 package whose field needs a longer line than Quader writes names the field and
+// says whose bound it is; a v3 package has no such line (Q-APK-4660). Unit tier, a text of 127 KiB.
+func TestR_APK_013_ALongLineIsQuadersBound(t *testing.T) {
+	i := apkfile.Info{Name: "a", Version: "1", Arch: "x86_64", Hash: []byte{1}, License: strings.Repeat("x", apkindex.MaxLineBytes-len("L:\n"))}
+	if err := LinesFit(rows.FormatV2, i); err != nil {
+		t.Errorf("the longest line: %v", err)
+	}
+	i.License += "x"
+	if err := LinesFit(rows.FormatV3, i); err != nil {
+		t.Errorf("a v3 package: %v", err)
+	}
+	const want = "the package's license would be a line of 130049 bytes in the directory's index APKINDEX.tar.gz, more than the 130048 Quader writes, " +
+		"the longest line apk was seen to read"
+	if err := LinesFit(rows.FormatV2, i); !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), want) {
+		t.Errorf("a longer line: %v, want %q", err, want)
 	}
 }

@@ -24,6 +24,10 @@ const (
 
 const signaturePrefix = ".SIGN."
 
+// maxKeyNameBytes bounds the name a signature gives its key: that of a file in /etc/apk/keys, and a file name has at most 255 bytes
+// (formats/alpine.md Q-APK-93760).
+const maxKeyNameBytes = 255
+
 // Signature is one signature member of a v2 package or index: the entry .SIGN.<Type>.<KeyName> and its bytes.
 type Signature struct {
 	Type    string
@@ -34,14 +38,15 @@ type Signature struct {
 	Offset, Size int64
 }
 
-// ParseSignatureName splits an entry name .SIGN.<type>.<key file name>; ok is false for any other name or type.
+// ParseSignatureName splits an entry name .SIGN.<type>.<key file name>; ok is false for any other name or type, and for a key name no file
+// can have.
 func ParseSignatureName(name string) (typ, key string, ok bool) {
 	rest, found := strings.CutPrefix(name, signaturePrefix)
 	if !found {
 		return "", "", false
 	}
 	typ, key, found = strings.Cut(rest, ".")
-	if !found || key == "" || strings.ContainsAny(key, "/\x00") {
+	if !found || key == "" || len(key) > maxKeyNameBytes || strings.ContainsAny(key, "/\x00") {
 		return "", "", false
 	}
 	switch typ {
