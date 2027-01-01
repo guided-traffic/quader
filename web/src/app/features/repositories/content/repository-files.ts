@@ -35,6 +35,7 @@ import { UploadDialog, UploadDialogData } from './upload-dialog';
       [revision]="revision()"
       [shape]="shape()"
       [generic]="generic()"
+      [format]="format()"
       [disabled]="disabled()"
       [unlisted]="unlisted()"
       [searchFiles]="true"
@@ -120,7 +121,7 @@ import { UploadDialog, UploadDialogData } from './upload-dialog';
         (expandedChange)="detailsOpen.set($event)"
       >
         <div class="fact-groups">
-          <quader-item-properties [repository]="repository()" [path]="path()" [folder]="true" [shown]="detailsOpen()" />
+          <quader-item-properties [repository]="repository()" [path]="path()" [title]="title()" [folder]="true" [shown]="detailsOpen()" />
         </div>
       </quader-disclosure>
     }
@@ -169,6 +170,10 @@ export class RepositoryFiles {
   readonly shape = input<ContentShape>(contentShapeOf('generic'));
   /** The repository is disabled: it answers every download by path 404, so no file's row offers its address (Q-UI-965). */
   readonly disabled = input(false);
+  /** The repository's format: it says which folders are named by a hash (shared/folder-names.ts). */
+  readonly format = input('generic');
+  /** What a question names the folder by where its own name is a hash (R-UI-283); else its own name. */
+  readonly title = input<string>();
   /** A generic repository: a file's row and the folder's upload offer the clients' commands (R-GENERIC-017). */
   readonly generic = input(false);
   /** The repository is unlisted: a refused listing says what it is (R-GENERIC-018). */

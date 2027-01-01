@@ -31,6 +31,8 @@ export interface PropertiesDialogData {
   /** `<project>/<key>` of the repository that holds the item. */
   readonly repository: string;
   readonly path: string;
+  /** What the page names the folder by where its own name is a hash (R-UI-283). */
+  readonly title?: string;
   /** A folder: **Also apply to everything below** is offered. */
   readonly folder: boolean;
   /** The item's own keys as stored, the reserved ones left out. */
@@ -327,7 +329,7 @@ export class PropertiesDialog {
   private readonly ref = inject<DialogRef<boolean, PropertiesDialog>>(DialogRef);
   private readonly api = inject(PropertiesApi);
 
-  protected readonly name = this.data.folder ? nameOf(this.data.path) : fileWords(this.data.path);
+  protected readonly name = this.data.title ?? (this.data.folder ? nameOf(this.data.path) : fileWords(this.data.path));
   protected readonly keysListId = `prop-keys-${newId()}`;
 
   /** The repository's sets: their keys are offered, their definitions shape a row (R-STOR-021). */

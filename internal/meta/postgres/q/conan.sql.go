@@ -293,6 +293,88 @@ func (q *Queries) ConanFilesBelow(ctx context.Context, arg ConanFilesBelowParams
 	return items, nil
 }
 
+const conanFolderBinaries = `-- name: ConanFolderBinaries :many
+SELECT b.repo::text AS repo, b.name, b.version, b.rrev, b.package_id, b.conaninfo,
+       (CASE WHEN b.place = 1 THEN (SELECT c.recipe FROM conan_revisions c
+                                     WHERE c.repo_id = b.repo_id AND c.name = b.name AND c.version = b.version AND c.rrev = b.rrev
+                                       AND c.package_id = '' AND c.prev = '') END)::jsonb AS recipe
+FROM (SELECT d.repo, d.repo_id, d.name, d.version, d.rrev, d.package_id, d.conaninfo, d.first_at, row_number() OVER (PARTITION BY d.repo_id, d.name, d.version, d.rrev ORDER BY d.first_at, d.package_id) AS place,
+             row_number() OVER o AS n, sum(octet_length(d.conaninfo)) OVER o - octet_length(d.conaninfo) AS bytes_before
+        FROM (SELECT DISTINCT ON (r.repo_id, r.name, r.version, r.rrev, r.package_id)
+                     k.repo, r.repo_id, r.name, r.version, r.rrev, r.package_id, r.conaninfo, r.revised_at AS first_at
+                FROM (SELECT DISTINCT unnest($1::text[]) AS repo, unnest($2::text[]) AS name,
+                             unnest($3::text[]) AS version, unnest($4::text[]) AS rrev) k
+                JOIN project rp ON rp.key = split_part(k.repo, '/', 1)
+                JOIN repositories pr ON pr.project_id = rp.id AND pr.key = split_part(k.repo, '/', 2)
+                JOIN conan_revisions r ON r.repo_id = pr.id AND r.name = k.name AND r.version = k.version AND r.rrev = k.rrev
+               WHERE pr.format = 'conan' AND r.package_id <> '' AND r.state = 'complete'
+                 AND EXISTS (SELECT 1 FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+                              WHERE f.revision_id = r.id)
+               ORDER BY r.repo_id, r.name, r.version, r.rrev, r.package_id, r.revised_at, r.prev) d
+      WINDOW o AS (ORDER BY d.repo_id, d.name, d.version, d.rrev, d.first_at, d.package_id)) b
+WHERE b.bytes_before <= $5::bigint AND b.n <= $6::bigint
+ORDER BY b.n
+`
+
+type ConanFolderBinariesParams struct {
+	Repos    []string
+	Names    []string
+	Versions []string
+	Rrevs    []string
+	MaxBytes int64
+	MaxRows  int64
+}
+
+type ConanFolderBinariesRow struct {
+	Repo      string
+	Name      string
+	Version   string
+	Rrev      string
+	PackageID string
+	Conaninfo []byte
+	Recipe    json.RawMessage
+}
+
+// The binaries of the given recipe revisions (the four arrays name one each by their place: the repository's qualified name, the package,
+// the version and the revision) that keep a live file, each with its conaninfo.txt: what a screen names a package's folder by (R-CONAN-027,
+// R-UI-283). By recipe revision and then in the order of their first package revision, which numbers two that read alike; the first row of
+// a recipe revision carries the facts of its recipe. The rows end at max_rows, or with the first whose text takes the sum of the texts past
+// max_bytes. Read by the unique key of the revisions, a prefix of it per recipe revision.
+func (q *Queries) ConanFolderBinaries(ctx context.Context, arg ConanFolderBinariesParams) ([]ConanFolderBinariesRow, error) {
+	rows, err := q.db.Query(ctx, conanFolderBinaries,
+		arg.Repos,
+		arg.Names,
+		arg.Versions,
+		arg.Rrevs,
+		arg.MaxBytes,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ConanFolderBinariesRow{}
+	for rows.Next() {
+		var i ConanFolderBinariesRow
+		if err := rows.Scan(
+			&i.Repo,
+			&i.Name,
+			&i.Version,
+			&i.Rrev,
+			&i.PackageID,
+			&i.Conaninfo,
+			&i.Recipe,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const conanHeldFiles = `-- name: ConanHeldFiles :many
 SELECT r.id, r.rrev, r.package_id, r.prev, r.revised_at, f.item_id, f.path, i.path AS stored, i.blob_sha256, i.size::bigint AS size,
        EXISTS (SELECT 1 FROM item_properties ip WHERE ip.item_id = i.id AND ip.key = $1::text)::boolean AS unchecked

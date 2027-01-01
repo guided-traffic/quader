@@ -414,6 +414,41 @@ export async function* conanRevisionsWalk(page: Page): AsyncGenerator<string> {
   yield 'oldest';
 }
 
+/** The folder of the version in the repository's files, whose folders are its recipe revisions (R-CONAN-005). */
+export const conanFilesFolder = `${conanRecipe.name}/${conanRecipe.version}/_/_`;
+
+/**
+ * The files of a Conan repository (R-UI-283, Q-UI-143390): the version's recipe revisions by their time, the newest revision's packages by
+ * their settings, one package's ID opened behind its button, the package's own page with its path, the question of its Delete and the title
+ * of its copy, both left unanswered.
+ */
+export async function* conanFilesWalk(page: Page): AsyncGenerator<string> {
+  const rows = page.locator('quader-folder-view tbody tr');
+  const dialog = page.locator('.cdk-overlay-container .quader-dialog');
+  await rows.first().waitFor();
+  yield '';
+  await page.goto(`${page.url()}/${net241.rrev}/package`);
+  await rows.nth(3).waitFor();
+  yield 'packages';
+  await rows.first().locator('quader-hash-details button').click();
+  await page.locator('.cdk-overlay-container .hash-facts code').first().waitFor();
+  yield 'package-id';
+  await page.keyboard.press('Escape');
+  await rows.locator('a.entry', { hasText: 'Windows' }).first().click();
+  await page.locator('.here-name', { hasText: 'Windows' }).waitFor();
+  await rows.first().waitFor();
+  yield 'package';
+  const menu = page.locator('.cdk-overlay-container .menu');
+  for (const [act, item] of [['delete', menu.locator('.menu-item').last()], ['copy', menu.locator('[data-testid="folder-copy"]')]] as const) {
+    await page.locator('[data-testid="folder-acts"]').click();
+    await item.click();
+    await dialog.locator('h2').waitFor();
+    yield act;
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+  }
+}
+
 /**
  * The tab Revisions as a reader who may delete (R-CONAN-015, R-CONAN-029, Q-CONAN-76, Q-CONAN-77): Delete at the end of each revision's and
  * each binary's row, the middle revision marked by its signing plugin's file once the signature check ran; then the question of that

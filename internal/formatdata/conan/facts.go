@@ -113,6 +113,36 @@ func (s *Store) ViewBinaries(ctx context.Context, k rows.Key, limit int, maxByte
 	return out, total, err
 }
 
+// FolderBinaries implements the port.
+func (s *Store) FolderBinaries(ctx context.Context, recipes []rows.RecipeRef, limit int, maxBytes int64) ([]rows.FolderBinary, error) {
+	if len(recipes) == 0 {
+		return nil, nil
+	}
+	p := q.ConanFolderBinariesParams{MaxBytes: maxBytes, MaxRows: int64(max(limit, 0))}
+	for _, r := range recipes {
+		p.Repos, p.Names = append(p.Repos, r.Repo), append(p.Names, r.Name)
+		p.Versions, p.Rrevs = append(p.Versions, r.Version), append(p.Rrevs, r.RRev)
+	}
+	var out []rows.FolderBinary
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.ConanFolderBinaries(ctx, p)
+		out = make([]rows.FolderBinary, 0, len(rs))
+		for i, r := range rs {
+			b := rows.FolderBinary{
+				RecipeRef: rows.RecipeRef{Repo: r.Repo, Name: r.Name, Version: r.Version, RRev: r.Rrev}, PackageID: r.PackageID,
+				Conaninfo: r.Conaninfo, Recipe: r.Recipe,
+			}
+			// The first row of a recipe revision carries the facts of its recipe.
+			if i > 0 && out[i-1].RecipeRef == b.RecipeRef {
+				b.Recipe = out[i-1].Recipe
+			}
+			out = append(out, b)
+		}
+		return err
+	})
+	return out, err
+}
+
 // ViewPending implements the port.
 func (s *Store) ViewPending(ctx context.Context, k rows.ViewKey, limit int) ([]rows.Pending, error) {
 	var out []rows.Pending

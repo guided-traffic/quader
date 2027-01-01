@@ -47365,6 +47365,13 @@ components:
         label:
           type: string
           description: As `PackageFile.label`; absent for a file that has a name of its own.
+        pathNames:
+          type: array
+          items:
+            $ref: "#/components/schemas/PathName"
+          description: |
+            The folders on the item's path whose own names are hashes, the item itself among them where it is such a folder, with what a
+            person knows each by (R-UI-283, Q-UI-143390); in the order of the path. Absent where every folder has a name of its own.
         kind:
           type: string
           enum: [file, folder]
@@ -47437,6 +47444,25 @@ components:
             Present while a cleanup rule has the file scheduled for deletion: a file of a format without versions (generic), which a rule
             marks by itself (storage.md R-STOR-039, R-STOR-041, Q-STOR-798). A file of a package version carries none: its version's reads
             carry the mark.
+    PathName:
+      type: object
+      description: |
+        A folder whose own name is a hash, with what tells it from the folders beside it (R-UI-283, formats/conan.md R-CONAN-027): a
+        revision's folder by its time, a package's by its configuration. The folder of a revision that is not complete has neither and is absent.
+      required: [path]
+      properties:
+        path:
+          type: string
+          description: The folder's path in the repository.
+        label:
+          type: string
+          description: |
+            The configuration of a Conan package, "Linux · x86_64 · gcc 13 · Release", the same words in every language; two packages of one
+            recipe revision never carry the same words. Absent for a package of no settings and no options.
+        revisedAt:
+          type: string
+          format: date-time
+          description: The time of the revision the folder holds; of a package's folder the time of its newest revision.
     Child:
       type: object
       required: [path, kind]
@@ -47446,7 +47472,12 @@ components:
           description: Relative to the listed folder.
         label:
           type: string
-          description: As `PackageFile.label`; absent for a file that has a name of its own.
+          description: |
+            As `PackageFile.label`, and for a folder whose name is a hash as `PathName.label`; absent for an entry that has a name of its own.
+        revisedAt:
+          type: string
+          format: date-time
+          description: As `PathName.revisedAt`; absent for every other entry.
         kind:
           type: string
           enum: [file, folder]

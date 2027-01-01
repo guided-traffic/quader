@@ -15960,6 +15960,10 @@ sinnvolle Art, aber im UI immer ein Detail des Artefakts."
   for: in the tab **Files** of its version "arm64-darwin, Ruby 4.0", elsewhere "acme-1.0.gem, arm64-darwin, Ruby 4.0". Its real name
   stands first among its details with a copy action, and its download keeps it
   ([Q-UI-2625](#q-ui-2625--a-file-its-upstream-names-by-a-content-address-is-named-by-what-it-is-built-for)).
+- **A folder a repository's layout names by a hash** (a Conan recipe revision's, a package's, a package revision's) is named by what tells
+  it from the folders beside it: a revision by its time, a package by its settings. Its hash opens from the button of its row and of the
+  path, and the address keeps it
+  ([Q-UI-143390](#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings)).
 - **What keeps its hash.** The protocols, the API, the snippets and the addresses: a page's URL holds a commit's hash, a pull command an
   image's digest, an API answer every checksum; a client is given the hash it asks for before the download.
 - **A value of a hash's shape that is no hash** (a request ID an error notice shows for support, R-UI-042) is marked as such and stays
@@ -15992,6 +15996,7 @@ The audit of 2026-12-11 (the renders of every screen with the check, English):
 | A model's commit in the tab **Downloads**, the panel **Downloads**, the tab **Upstream** and its requests | `remote-downloads-renamed`, `topbar-downloads-panel` | by its refs, its former ref, its date, or "Commit", the hash behind the row's button ([Q-UI-128010](#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it)) |
 | An image's commit tag in the copy dialog's title and its dry run's line (COPY-NAME, 2026-12-19) | `copy-oci-commit-tag` | the tag's name as its page gives it, the hash behind the line's button (R-UI-013) |
 | A folder of a Conan recipe or package in the copy dialog's title (SRF-CONANCOPYTITLE-1, 2027-01-01) | the dialog state `copy-dialog-conan-refused` | the recipe and its version, or "Package of acme/1.0.0", the hash in the path under **Lands at** ([Q-UI-142700](#q-ui-142700--a-conan-folder-is-copied-under-its-recipes-name)) |
+| A folder of a Conan revision or package in a repository's files: its row, the path, the questions and the properties (SRF-CONANHASHNAMES-1, 2027-01-01) | `files-conan` | "Recipe revision of" its time, a package by its settings, the hashes behind the button ([Q-UI-143390](#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings)) |
 
 Built (UI-HASH): the check `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts), run by [render.spec.ts](../../web/e2e/renders/render.spec.ts);
 [hash-details.ts](../../web/src/app/shared/ui/hash-details.ts) (`<quader-hash-details>`); [commit-name.ts](../../web/src/app/views/packages/commit-name.ts)
@@ -51130,3 +51135,30 @@ by the last part of its path.
 **Choice:** (a). A file below such a folder keeps its own name. The hash stands in the path under **Lands at**, as the copy's target.
 
 **Applied in the spec:** R-UI-283.
+
+### Q-UI-143390 · The files of a Conan repository name a revision by its time and a package by its settings
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-CONANHASHNAMES-1) — it stands until the owner objects. R-UI-283,
+R-CONAN-027. Built: [folder-names.ts](../../web/src/app/shared/folder-names.ts) for
+[folder-view.ts](../../web/src/app/views/files/folder-view.ts), [files-head.ts](../../web/src/app/views/files/files-head.ts) and the
+questions of [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts); `pathNames` of an item,
+`label` and `revisedAt` of a folder's entry from [file_labels.go](../../internal/api/v1/file_labels.go). Tests: `folder-names.spec.ts`,
+`files-views.spec.ts`, `repository-files.spec.ts`, `TestR_UI_283_AFolderNamedByAHashCarriesWhatNamesIt`, integration
+`TestR_CONAN_027_TheFolderOfARevisionAndOfAPackageCarryWhatNamesThem`; the render `files-conan`.
+
+Context: a Conan repository's layout names the folder of a recipe revision, of a package and of its revision by a hash, and a person who
+opens the files looks for a build: this recipe's newest revision, the package for Linux.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The API says each folder's time or settings, and the page names it by them (chosen)** | The words a version's page has; two folders side by side are told apart | Two members in the answers, and at most two statements for a page of such folders |
+| (b) "Recipe revision", "Package" from the path alone | Nothing to read | Folders side by side read alike |
+| (c) The page reads the package's version for the names | No new member | A second request per folder, and a repository of many recipes asks for each |
+
+**Choice:** (a). The row and the path say "Recipe revision of 01.01.2027 14:02:31 (Fri.)", the package's settings, "Package revision of" its time;
+a package of no settings is "Package of" its newest revision's time, and a folder whose revision is not complete says so. Below its
+recipe the folder needs no more; a question, a dialog and the page's heading stand alone and name the recipe too: "Package of
+acme/1.0.0, Linux · x86_64 · gcc 13 · Release". The hashes open from the button of a row and of the path, each with a copy action; the
+address, the copy's **Lands at** and the command of the client keep them. The list stays in the order of the paths, which its pages follow.
+
+**Applied in the spec:** R-UI-283; [storage.md](storage.md) R-STOR-016, R-STOR-017; [formats/conan.md](formats/conan.md) R-CONAN-027.

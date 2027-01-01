@@ -183,6 +183,8 @@ export class ItemPropertiesBlock {
   /** `<project>/<key>` of the repository that holds the item. */
   readonly repository = input.required<string>();
   readonly path = input.required<string>();
+  /** What the editor names the item by where its own name is a hash (R-UI-283); else its own name. */
+  readonly title = input<string>();
   /** A folder: the editor offers to change everything below it too. */
   readonly folder = input(false);
   /** Read only now: the block stands in a closed section until it is opened (details on demand). */
@@ -250,6 +252,7 @@ export class ItemPropertiesBlock {
     const data: PropertiesDialogData = {
       repository: this.repository(),
       path: this.path(),
+      title: this.title(),
       folder: this.folder(),
       own: this.split().own,
       reservedPrefixes: v.reservedPrefixes,

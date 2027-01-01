@@ -217,6 +217,23 @@ SELECT pv.id, pv.display_version, (p.name COLLATE "C")::text AS name, p.display_
   JOIN repositories r ON r.id = p.repo_id
  WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]);
 
+-- name: FolderRevisionTimes :many
+-- The time of the revisions that folders of Conan repositories hold (formats/conan.md R-CONAN-005), which the layout names by their hashes:
+-- what a screen tells them apart by (R-UI-283). The arrays name one folder each by their place, which ord answers: the repository's
+-- qualified name, the package, the version, the recipe revision, and below it the package's ID ('' for the recipe revision's own folder)
+-- and the package revision ('' for the package's folder, whose time is its newest revision's). No row for a folder of another format's
+-- repository, nor for a revision whose manifest the repository has not accepted. Read by the unique key of the revisions.
+SELECT k.ord::bigint AS ord, max(c.revised_at)::timestamptz AS revised_at
+  FROM (SELECT unnest(sqlc.arg(repos)::text[]) AS repo, unnest(sqlc.arg(names)::text[]) AS name, unnest(sqlc.arg(versions)::text[]) AS version,
+               unnest(sqlc.arg(rrevs)::text[]) AS rrev, unnest(sqlc.arg(package_ids)::text[]) AS package_id,
+               unnest(sqlc.arg(prevs)::text[]) AS prev, generate_series(1, cardinality(sqlc.arg(repos)::text[])) AS ord) k
+  JOIN project rp ON rp.key = split_part(k.repo, '/', 1)
+  JOIN repositories r ON r.project_id = rp.id AND r.key = split_part(k.repo, '/', 2)
+  JOIN conan_revisions c ON c.repo_id = r.id AND c.name = k.name AND c.version = k.version AND c.rrev = k.rrev
+                        AND c.package_id = k.package_id AND (k.prev = '' OR c.prev = k.prev)
+ WHERE r.format = 'conan' AND c.revised_at IS NOT NULL
+ GROUP BY k.ord;
+
 -- name: ItemNameFoldsPending :many
 -- The files whose folded name is not written yet (rows a step added the column to or cleared, or a fixture inserted by SQL), at most
 -- max_rows in id order through items_name_fold_pending: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go.

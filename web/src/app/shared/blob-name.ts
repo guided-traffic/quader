@@ -45,11 +45,12 @@ function conanFolder(path: string): string | null {
  * A file's name outside its version (R-UI-283, Q-UI-2625): the last part of its path; a file whose upstream names it by a content address,
  * which the API gives a `label`, without the address and with what it is built for: "acme-1.0.gem, arm64-darwin, Ruby 4.0". The real name
  * is a detail of the file ({@link realName}). With the repository's `format`, a folder of a Conan repository by its recipe and version,
- * "acme/1.0.0", or as "Package of acme/1.0.0" (Q-UI-142700): its last part is a revision's or a package's hash.
+ * "acme/1.0.0", or as "Package of acme/1.0.0" (Q-UI-142700): its last part is a revision's or a package's hash. What tells it from the
+ * folders beside it is its `label` then, "Package of acme/1.0.0, Linux · x86_64" (folder-names.ts, Q-UI-143390).
  */
 export function fileTitle(path: string, label?: string | null, format?: string): string {
-  const conan = format === 'conan' && !label ? conanFolder(path) : null;
-  if (conan) return conan;
+  const conan = format === 'conan' ? conanFolder(path) : null;
+  if (conan) return label ? `${conan}, ${label}` : conan;
   const last = path.split('/').filter((p) => p !== '').pop() ?? path;
   return label ? `${last.replace(GEM_ADDRESS, '$1')}, ${label}` : last;
 }

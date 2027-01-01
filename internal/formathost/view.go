@@ -72,8 +72,8 @@ func (v *ViewAdapters) For(format string) (view.Adapter, bool) {
 // Formats lists the formats that have an adapter, sorted.
 func (v *ViewAdapters) Formats() []string { return append([]string(nil), v.formats...) }
 
-// FileNames answers the words that name each given file whose upstream names it by a content address (formats.FileNamer, R-UI-283), for
-// the answers of the management API that list files; a file without such a name is absent. Each format with the hook reads the paths and
+// FileNames answers the words that name each given file or folder whose own name is a content address (formats.FileNamer, R-UI-283), for
+// the answers of the management API that list files; one without such a name is absent. Each format with the hook reads the paths and
 // asks for the rows of its own files alone.
 func (v *ViewAdapters) FileNames(ctx context.Context, files []formats.FileRef) (map[formats.FileRef]string, error) {
 	out := map[formats.FileRef]string{}

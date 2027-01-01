@@ -123,8 +123,12 @@
   margin-inline-start: -24px;
 }
 
-.quader-data-table.stacked .wrap-name > quader-hash-details {
-  vertical-align: bottom;
+// The name's box stands on the line's bottom too: its baseline is the icon's, which left the button below the middle of a name of one line.
+.quader-data-table.stacked .wrap-name {
+  > quader-hash-details,
+  &:has(> quader-hash-details) > a.entry {
+    vertical-align: bottom;
+  }
 }
 
 // The member an entry of a virtual repository's merged folder comes from (Q-UI-2011): a muted second line, set in from the icon so

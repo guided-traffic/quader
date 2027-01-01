@@ -281,6 +281,41 @@ describe('The files of a repository', () => {
     expect(text(root.ownerDocument.body)).toContain('A recipe revision goes whole: its other files and its binaries go with it.');
   });
 
+  it('R-UI-283 the folder of a Conan package is named by its settings on its page, in the question before its delete and in the title of its copy, and a person types its recipe', async () => {
+    const revision = `hello/1.0.0/_/_/${'ab'.repeat(16)}`;
+    const path = `${revision}/package/${'cd'.repeat(20)}`;
+    const label = 'Linux · x86_64 · gcc 13 · Release';
+    const { root, fixture, files } = await open('cpp', path, (f, catalog) => {
+      catalog.repositories.push({ key: 'cpp', project: 'web', class: 'local', format: 'conan' } as never);
+      f.tree.set('web/cpp', [
+        { path: revision, kind: 'folder', revisedAt: '2026-12-30T09:00:00Z' },
+        { path, kind: 'folder', label },
+        ...Array.from({ length: 101 }, (_, i): FakeNode => ({ path: `${path}/${'ef'.repeat(16)}/metadata/${i}.log`, kind: 'file', size: 1 })),
+      ]);
+    });
+    expect(text(root.querySelector('.here-name')!)).toBe(label);
+    expect(spokenText(root)).not.toMatch(/[0-9a-f]{32}/);
+    const body = root.ownerDocument.body;
+    const act = async (name: RegExp) => {
+      root.querySelector<HTMLButtonElement>('[data-testid="folder-acts"]')!.click();
+      await settle(fixture);
+      button(body, name).click();
+      await settle(fixture);
+    };
+    await act(/Copy to…/);
+    await waitUntil(fixture, () => !!body.querySelector('.quader-dialog h2'), 'the copy dialog');
+    expect(text(body.querySelector('.quader-dialog h2')!)).toBe(`Copy Package of hello/1.0.0, ${label}`);
+    button(body.querySelector('.quader-dialog')!, 'Cancel').click();
+    await settle(fixture);
+    await act(/Delete folder/);
+    expect(text(body.querySelector('.quader-dialog h2')!)).toBe(`Delete Package of hello/1.0.0, ${label}?`);
+    type(body.querySelector<HTMLInputElement>('#confirm-name')!, 'hello/1.0.0');
+    await settle(fixture);
+    confirmButton(body).click();
+    await settle(fixture);
+    expect(files.deleted).toEqual([`web/cpp/${path}`]);
+  });
+
   it('R-UI-011 R-REPO-050 deleting an image of a mirror says the next pass fetches it again and links to the mirror\'s settings; a pull-through remote\'s question does not', async () => {
     const remote = (key: string, mode: 'mirror' | 'pullThrough') =>
       ({ key, project: 'web', class: 'remote', format: 'oci', remote: { mode, url: 'https://registry-1.docker.io' } }) as never;

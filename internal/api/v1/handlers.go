@@ -311,6 +311,8 @@ type Options struct {
 	ContentTypes *items.ContentTypes
 	// FileNames names the files whose upstream names them by a content address (file_labels.go, R-UI-283); nil names none.
 	FileNames FileNamer
+	// FolderTimes tells the folders named by a revision's hash apart by its time (file_labels.go, R-UI-283); nil gives none a time.
+	FolderTimes FolderTimer
 	// FileLinks keeps the links to one stored file (file_links_api.go, storage.md R-STOR-112); nil disables their operations with 503.
 	FileLinks *filelinks.Service
 	// FileLinkCreators is the principal cache the list of links reads each creator from, whose access decides a link's state

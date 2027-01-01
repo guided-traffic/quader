@@ -19,7 +19,8 @@ import { iconOf } from '../../features/repositories/content/file-paths';
 import { CleanupBadge } from '../packages/cleanup-badge';
 import { ClientCommandMenu } from '../packages/client-command-menu';
 import { fileTitle } from '../../shared/blob-name';
-import { HashDetails, HashFact, fileNameFact, realNameOf, sha256Fact } from '../../shared/ui/hash-details';
+import { folderHashes, folderWords } from '../../shared/folder-names';
+import { HashDetails, HashFact, checksumsOf, fileNameFact, realNameOf, sha256Fact } from '../../shared/ui/hash-details';
 
 /** `ui.browser.page_size` (R-UI-010, default 200): how many entries of a folder load at a time. The UI cannot read the setting. */
 export const FILES_PAGE = 200;
@@ -91,9 +92,12 @@ export const FILES_PAGE = 200;
               <span class="material-icons entry-icon" aria-hidden="true">{{ icon(c) }}</span>
               <span class="entry-name" translate="no">{{ title(c) }}</span>
             </a>
-            <!-- A file its upstream names by a content address is named by what it is built for, its real name a detail (Q-UI-2625). -->
-            @if (c.label) {
+            <!-- A file its upstream names by a content address is named by what it is built for, its real name a detail (Q-UI-2625); a
+                 folder whose name is a hash by its revision's time or its package's settings, the hash a detail (Q-UI-143390). -->
+            @if (c.label && c.kind === 'file') {
               <quader-hash-details [hashes]="realName(c)" [label]="realNameOf(title(c))" />
+            } @else if (hashNamed(c)) {
+              <quader-hash-details [hashes]="ownHash(c)" [label]="checksumsOf(title(c))" />
             }
             <!-- A cleanup rule scheduled the file, or its version, for deletion (storage.md R-STOR-041, Q-STOR-798, Q-STOR-803), with Keep
                  for whoever may delete it in the repository the mark names (a merged entry's member). -->
@@ -192,6 +196,8 @@ export class FolderView {
   readonly revision = input(0);
   /** The words of the repository's files: a generic repository's, or a package format's raw files, by its class. */
   readonly shape = input<ContentShape>(contentShapeOf('generic'));
+  /** The repository's format: it says which folders are named by a hash (shared/folder-names.ts). */
+  readonly format = input('generic');
   /** A generic repository: a file's row offers the clients' commands (R-GENERIC-017). */
   readonly generic = input(false);
   /** The repository is disabled: it answers every download by path 404, so no file's row offers its address (Q-UI-965). */
@@ -299,10 +305,22 @@ export class FolderView {
     void this.list.refresh();
   };
 
-  /** An entry's name: its own, or what a file its upstream names by a content address is built for. */
+  /**
+   * An entry's name: its own, what a file its upstream names by a content address is built for, or what a person knows a folder by whose
+   * name is a hash.
+   */
   protected title(c: Child): string {
+    if (c.kind === 'folder') return folderWords(this.fullPath(c), c, this.format()) ?? c.path;
     return c.label ? fileTitle(c.path, c.label) : c.path;
   }
+  protected hashNamed(c: Child): boolean {
+    return c.kind === 'folder' && folderWords(this.fullPath(c), c, this.format()) !== null;
+  }
+  /** The hash such a folder's own name is, the last of its path's. */
+  protected ownHash(c: Child): HashFact[] {
+    return folderHashes(this.fullPath(c), this.format()).slice(-1);
+  }
+  protected readonly checksumsOf = checksumsOf;
   protected readonly realNameOf = realNameOf;
   /** The real name of a labelled file, and its SHA-256 where the listing carries it. */
   protected realName(c: Child): HashFact[] {

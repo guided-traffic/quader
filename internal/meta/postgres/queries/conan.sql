@@ -260,6 +260,33 @@ FROM (SELECT d.id, d.package_id, d.prev, d.revised_at, d.conaninfo, d.revisions,
 WHERE b.bytes_before <= sqlc.arg(max_bytes)::bigint AND b.n <= sqlc.arg(max_rows)::bigint
 ORDER BY b.package_id;
 
+-- name: ConanFolderBinaries :many
+-- The binaries of the given recipe revisions (the four arrays name one each by their place: the repository's qualified name, the package,
+-- the version and the revision) that keep a live file, each with its conaninfo.txt: what a screen names a package's folder by (R-CONAN-027,
+-- R-UI-283). By recipe revision and then in the order of their first package revision, which numbers two that read alike; the first row of
+-- a recipe revision carries the facts of its recipe. The rows end at max_rows, or with the first whose text takes the sum of the texts past
+-- max_bytes. Read by the unique key of the revisions, a prefix of it per recipe revision.
+SELECT b.repo::text AS repo, b.name, b.version, b.rrev, b.package_id, b.conaninfo,
+       (CASE WHEN b.place = 1 THEN (SELECT c.recipe FROM conan_revisions c
+                                     WHERE c.repo_id = b.repo_id AND c.name = b.name AND c.version = b.version AND c.rrev = b.rrev
+                                       AND c.package_id = '' AND c.prev = '') END)::jsonb AS recipe
+FROM (SELECT d.*, row_number() OVER (PARTITION BY d.repo_id, d.name, d.version, d.rrev ORDER BY d.first_at, d.package_id) AS place,
+             row_number() OVER o AS n, sum(octet_length(d.conaninfo)) OVER o - octet_length(d.conaninfo) AS bytes_before
+        FROM (SELECT DISTINCT ON (r.repo_id, r.name, r.version, r.rrev, r.package_id)
+                     k.repo, r.repo_id, r.name, r.version, r.rrev, r.package_id, r.conaninfo, r.revised_at AS first_at
+                FROM (SELECT DISTINCT unnest(sqlc.arg(repos)::text[]) AS repo, unnest(sqlc.arg(names)::text[]) AS name,
+                             unnest(sqlc.arg(versions)::text[]) AS version, unnest(sqlc.arg(rrevs)::text[]) AS rrev) k
+                JOIN project rp ON rp.key = split_part(k.repo, '/', 1)
+                JOIN repositories pr ON pr.project_id = rp.id AND pr.key = split_part(k.repo, '/', 2)
+                JOIN conan_revisions r ON r.repo_id = pr.id AND r.name = k.name AND r.version = k.version AND r.rrev = k.rrev
+               WHERE pr.format = 'conan' AND r.package_id <> '' AND r.state = 'complete'
+                 AND EXISTS (SELECT 1 FROM conan_files f JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+                              WHERE f.revision_id = r.id)
+               ORDER BY r.repo_id, r.name, r.version, r.rrev, r.package_id, r.revised_at, r.prev) d
+      WINDOW o AS (ORDER BY d.repo_id, d.name, d.version, d.rrev, d.first_at, d.package_id)) b
+WHERE b.bytes_before <= sqlc.arg(max_bytes)::bigint AND b.n <= sqlc.arg(max_rows)::bigint
+ORDER BY b.n;
+
 -- name: ConanViewPending :many
 -- The unfinished uploads of a version (R-CONAN-014, R-CONAN-026): its revisions that are pending and hold a live file, a binary's with its
 -- package ID, each with the time its last file arrived and how many files it holds, the latest first. At most max_rows.

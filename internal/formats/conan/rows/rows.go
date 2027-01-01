@@ -148,3 +148,16 @@ type ViewBinary struct {
 	// GoneAt is the newest package revision's [Dated.GoneAt].
 	GoneAt time.Time
 }
+
+// RecipeRef names a recipe revision by its repository's qualified name, as a screen that lists files asks for it.
+type RecipeRef struct {
+	Repo, Name, Version, RRev string
+}
+
+// FolderBinary is a binary of a recipe revision as the screens name its folder: its conaninfo.txt, and Recipe, the facts of the recipe
+// revision, nil where the reader took none.
+type FolderBinary struct {
+	RecipeRef
+	PackageID         string
+	Conaninfo, Recipe []byte
+}

@@ -15,7 +15,7 @@ import { fetchFailureText } from './copy-fetch-words';
 
 /** What a copy takes: a file or a folder of a repository's files, or a version of a package (R-STOR-119). */
 export type CopySource =
-  | { readonly kind: 'path'; readonly repository: string; readonly format: string; readonly path: string; /** What names a file its upstream names by a content address (Q-UI-2625). */ readonly label?: string }
+  | { readonly kind: 'path'; readonly repository: string; readonly format: string; readonly path: string; /** What names a file its upstream names by a content address (Q-UI-2625). */ readonly label?: string; /** What the title names a path by that holds a hash (Q-UI-143390). */ readonly title?: string }
   | {
       readonly kind: 'version';
       readonly repositories: readonly string[];

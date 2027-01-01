@@ -73,6 +73,15 @@ func (a *App) fileNames() v1.FileNamer {
 	return v
 }
 
+// folderTimes is what tells the folders named by a revision's hash apart (R-UI-283): the item store, nil in a role without it.
+func (a *App) folderTimes() v1.FolderTimer {
+	s := part[filesArea](a.parts).items
+	if s == nil {
+		return nil // no interface around a nil pointer
+	}
+	return s
+}
+
 // packageScripts reads the scripts the package files of the registered formats carry (R-UI-221), nil in a role without their ports.
 func (a *App) packageScripts() v1.PackageScriptReader {
 	p := part[formatPortsArea](a.parts).scripts

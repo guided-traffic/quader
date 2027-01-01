@@ -3005,7 +3005,7 @@ type Capabilities struct {
 	ViewWikiFinder ViewWikiFinder      // nil for a format whose package search reads no wiki (api-and-ui.md R-API-029, ADR-555)
 	ViewLatest    ViewLatestNamer      // nil for a format whose latest version is the last by its order (formats/huggingface.md R-HF-014, ADR-370)
 	ViewHolderMarks ViewHolderMarker   // nil for a format whose copies of a version carry no mark (formats/terraform.md Q-TF-109, api-and-ui.md Q-UI-2184)
-	FileNames     FileNamer            // nil for a format none of whose files its upstream names by a content address (formats/rubygems.md R-GEMS-024, R-UI-283)
+	FileNames     FileNamer            // nil for a format none of whose files or folders is named by a content address (formats/rubygems.md R-GEMS-024, formats/conan.md R-CONAN-027, R-UI-283)
 	Scripts       ScriptCarrier        // nil for a format whose package files carry no scripts the host keeps (api-and-ui.md R-UI-221, ADR-949)
 	ViewCurrent   ViewCurrenter        // nil for a format whose version list says no version is current (formats/cran.md R-CRAN-024, Q-CRAN-120)
 	SourceSpeller SourceSpeller        // nil for a format whose items have one spelling (Q-OCI-129)
@@ -3363,7 +3363,8 @@ type ViewHolderMarker interface {
 
 // FileNamer is the optional interface of a Format whose upstream names some files by a content address (formats/rubygems.md R-GEMS-024):
 // FileNames answers for such a file the words a person knows it by, "arm64-darwin, Ruby 4.0", never the address (api-and-ui.md
-// R-UI-283); a file absent from the answer keeps its own name, and no two files of a version get the same words. The paths alone decide
+// R-UI-283), and for a folder the format's layout names by one, a Conan package's, its settings (formats/conan.md R-CONAN-027); a file
+// absent from the answer keeps its own name, and no two files of a version get the same words. The paths alone decide
 // whether anything is read. It is an addition: ContractVersion stays 35.
 type FileNamer interface {
 	FileNames(ctx context.Context, ports DataPorts, files []FileRef) (map[FileRef]string, error)
@@ -4337,7 +4338,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ViewWikiFinder` | `ViewWikiFinder` | the versions the package search finds by their wiki text, kept by the core for a reader of the wiki | R-API-029, [ADR-555](../decisions.md#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |
 | `ViewLatestNamer` | `ViewLatest` | a package's latest version where the order of the versions does not name it (a model's default branch) | R-HF-014, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version) |
 | `ViewHolderMarker` | `ViewHolderMarks` | the marks of each repository's copy of a version on its entry of the details (a module fetched over HTTP without TLS) | Q-TF-109, [Q-UI-2184](api-and-ui.md#q-ui-2184--a-module-fetched-without-encryption-is-marked-under-its-facts-with-a-warning-pill-and-its-sentence) |
-| `FileNamer` | `FileNames` | the words that name a file its upstream names by a content address, the member `label` of the answers that list files (a gem built for one Ruby) | R-GEMS-024, [Q-UI-2625](api-and-ui.md#q-ui-2625--a-file-its-upstream-names-by-a-content-address-is-named-by-what-it-is-built-for) |
+| `FileNamer` | `FileNames` | the words that name a file its upstream names by a content address, the member `label` of the answers that list files (a gem built for one Ruby, the folder of a Conan package) | R-GEMS-024, [R-CONAN-027](formats/conan.md#r-conan-027--recipe-facts-dependencies-cleanup-quotas-malware-no-advisories-and-no-runtime), [Q-UI-2625](api-and-ui.md#q-ui-2625--a-file-its-upstream-names-by-a-content-address-is-named-by-what-it-is-built-for) |
 | `ScriptCarrier` | `Scripts` | the package files of a version whose scripts the host keeps, each with its label (a Debian package's maintainer scripts, an RPM package's scriptlets and triggers, an apk package's install scripts, a Conda package's link scripts) | R-UI-221, [ADR-949](../decisions.md#adr-949--the-format-contract-gains-the-scripts-of-a-package-file) |
 | `ViewCurrenter` | `ViewCurrent` | the version of a package each remote's stored index lists as current, for the mark on the version list (an R package) | R-CRAN-024, [Q-CRAN-120](formats/cran.md#q-cran-120--a-version-is-current-by-its-copies-a-remotes-by-the-index-the-remote-stores) |
 | `SignatureCoverage` | `SignatureCoverage` | the signed documents (an index) that name a stored file | R-SIG-030 |

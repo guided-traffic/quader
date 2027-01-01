@@ -2787,6 +2787,10 @@ The answer of a deploy names no upstream: an upload has none. Built: `tellsUpstr
 format without versions ([Q-STOR-798](#q-stor-798--a-marks-read-is-the-row-or-the-file-it-marks-each-repository-its-own)), else its
 version's with `version` ([Q-STOR-803](#q-stor-803--a-file-carries-the-mark-of-its-version-and-every-mark-names-its-repository)).
 
+`pathNames` names the folders on the item's path whose own names are hashes, the item itself among them, each with `path` and with the
+`label` or the `revisedAt` of its entry in a listing (R-STOR-017); absent where every folder has a name of its own
+([Q-UI-143390](api-and-ui.md#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings)).
+
 Folders return `kind: "folder"`, `explicit`, timestamps and the URL of their listing; they do not
 embed their children (R-STOR-017). Through a virtual repository the item of the serving member is returned, for every format: the local
 members in member order, then the remote members' stored items, as R-REPO-019's tiers (a) and (b) find a file, and no upstream is asked.
@@ -2827,7 +2831,9 @@ Priority: **P1** · Covers: ART-028, ART-042
   [children.go](../../internal/files/children.go)).
 - Entry: `{"path": "<relative>", "kind": "file", "size": 48213, "modifiedAt": "…", "sha256": "…", "sha1": "…"}`;
   folders carry no size or digests. A file a cleanup rule marked, or whose version it marked, carries `cleanup` as its read does
-  (R-STOR-016, Q-STOR-798, Q-STOR-803).
+  (R-STOR-016, Q-STOR-798, Q-STOR-803). An entry whose own name is a hash carries what a person knows it by: a file, and the folder of a
+  Conan package, a `label`; the folder of a Conan revision the revision's time as `revisedAt`
+  ([formats/conan.md](formats/conan.md) R-CONAN-027).
 - `GET /files/{projectKey}/{repoKey}/{folder}/` answers with a directory index: HTML for `Accept: text/html`
   (every name HTML-escaped, every link written as `./` followed by the percent-encoded name so that
   a name such as `javascript:x` stays a relative path, the same CSP as R-STOR-012 without

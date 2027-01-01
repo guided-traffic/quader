@@ -145,7 +145,7 @@ import { mavenArtifact, mavenMoney, mavenMoved, mavenRepos } from './maven';
 import { cargoCrate, cargoMacro, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRacc, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerPlugin, composerRepos, composerUploadArchive } from './composer';
-import { conanCachedPackage, conanChannel, conanDeleteWalk, conanDeprecated, conanGone, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
+import { conanCachedPackage, conanChannel, conanDeleteWalk, conanDeprecated, conanFilesFolder, conanFilesWalk, conanGone, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
 import { hexCached, hexPackage, hexRepos, hexUpload, hexUploadBytes } from './hex';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
 import { vsxDeprecated, vsxExtension, vsxFile, vsxOwn, vsxOwnFile, vsxRepos } from './vsx';
@@ -8109,6 +8109,11 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-conan-channel', path: ver(P, conanChannel, `${conanChannel.version}%2F${conanChannel.channel}`), kinds: ['plain'], de: true },
   { id: 'package-version-conan-deprecated', path: ver(P, conanDeprecated, conanDeprecated.version), kinds: ['plain'], walk: asOpened, de: true },
   { id: 'package-version-conan-unchecked', path: ver(P, conanRecipe, conanRecipe.version), kinds: ['plain'], walk: conanUnchecked, de: true },
+  // The version's folders in the repository's files (R-UI-283, Q-UI-143390): a recipe revision by its time, a package by its settings, in
+  // the rows, in the path, in the question of a Delete and in the title of a copy; each hash a detail.
+  { id: 'files-conan', path: `${P}/repositories/${conanNativeRepos.local}/files/${conanFilesFolder}`, kinds: ['power'], walk: conanFilesWalk, de: true, expected: [
+    { match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/children\?.* answered 404$/, why: 'the target the dialog opens on does not hold the folder yet, which it offers to create' },
+  ] },
   { id: 'trash-conan', path: `${P}/repositories/${conanNativeRepos.local}/trash`, kinds: ['power'], walk: conanTrash, de: true, tables: 'quader-trash-list' },
   // A gem's version (formats/rubygems.md R-GEMS-024, R-GEMS-025, rubygems.ts): nokogiri of three platforms, one of them yanked alone, its details with its runtime
   // dependencies, one only the pure gem declares and one held here and linked, the Ruby and the RubyGems it requires, its platforms and its

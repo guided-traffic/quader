@@ -35,6 +35,8 @@ type twin struct {
 	unchecked string
 	// notes are what the last copy said of its version.
 	notes []string
+	// repos are the qualified names of the repositories by their id, which FolderBinaries asks by.
+	repos map[int64]string
 }
 
 type twinRevision struct {
@@ -361,6 +363,41 @@ func (t *twin) ViewBinaries(_ context.Context, k rows.Key, limit int, maxBytes i
 		n += int64(len(out[i].Conaninfo))
 	}
 	return out, total, nil
+}
+
+func (t *twin) FolderBinaries(_ context.Context, recipes []rows.RecipeRef, limit int, maxBytes int64) ([]rows.FolderBinary, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	first := map[rows.Key]*twinRevision{}
+	facts := map[rows.Key][]byte{}
+	for _, r := range t.revisions {
+		if r.key.IsRecipe() {
+			facts[r.key] = r.recipe
+			continue
+		}
+		b := r.key
+		b.PRev = ""
+		if r.row.Complete && len(t.live(r)) > 0 && (first[b] == nil || r.row.RevisedAt.Before(first[b].row.RevisedAt)) {
+			first[b] = r
+		}
+	}
+	keys := slices.SortedFunc(maps.Keys(first), func(a, b rows.Key) int {
+		return cmp.Or(cmp.Compare(a.RRev, b.RRev), first[a].row.RevisedAt.Compare(first[b].row.RevisedAt), cmp.Compare(a.PackageID, b.PackageID))
+	})
+	var out []rows.FolderBinary
+	n := int64(0)
+	for _, k := range keys {
+		ref := rows.RecipeRef{Repo: t.repos[k.RepoID], Name: k.Name, Version: k.Version, RRev: k.RRev}
+		if !slices.Contains(recipes, ref) {
+			continue
+		}
+		if len(out) == limit || n > maxBytes {
+			break
+		}
+		n += int64(len(first[k].conaninfo))
+		out = append(out, rows.FolderBinary{RecipeRef: ref, PackageID: k.PackageID, Conaninfo: first[k].conaninfo, Recipe: facts[k.Recipe()]})
+	}
+	return out, nil
 }
 
 // ViewFind, ViewDeprecated and PutDependencies work on the version rows, which the kit's host keeps to itself: test/integration/conanlocal

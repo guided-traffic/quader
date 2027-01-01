@@ -9,6 +9,7 @@ import { FakeCleanupApi } from '../../api/testing/fakes-cleanup';
 import { FakeFilesApi } from '../../api/testing/fakes-catalog';
 import { Notifier } from '../../core/notifier';
 import { CleanupMarkActs } from '../../features/packages/cleanup-mark-acts';
+import { formatTime } from '../../shared/time-format';
 import { answerOf, renderScreen, text } from '../../testing/screen';
 import { CLEANUP_MARK_ACTS } from '../acts';
 import { FileView } from './file-view';
@@ -90,6 +91,46 @@ describe('The views of a repository\'s files (R-UI-223)', () => {
     const { root: head } = await renderScreen(FilesHead, { inputs: { repository: 'web/gems', path, root: ['/x'], verb: 'Download', file: it } });
     expect(text(head.querySelector('.here-name')!)).toContain('acme-1.0.gem, arm64-darwin, Ruby 4.0');
     expect(head.querySelector('.files-trail')!.textContent).not.toContain('a6fa4896');
+  });
+
+  it("R-UI-283 a Conan repository's folders are named by a revision's time and a package's settings in the rows and in the path, each hash a detail, and the addresses keep them", async () => {
+    const [rrev, pkg, prev] = ['5b'.repeat(16), '8f'.repeat(20), 'c3'.repeat(16)];
+    const at = '2026-12-30T09:00:00Z';
+    const revision = `acme/1.0.0/_/_/${rrev}`;
+    const binary = `${revision}/package/${pkg}`;
+    const label = 'Linux · x86_64 · gcc 13 · Release';
+    const shown = (root: HTMLElement): string[] => [...root.querySelectorAll('tbody .entry-name')].map((e) => text(e));
+    const folder = (path: string) =>
+      renderScreen(FolderView, {
+        inputs: { repository: 'web/conan', path, format: 'conan' },
+        setup: (get) =>
+          (get(FilesApi) as FakeFilesApi).tree.set('web/conan', [
+            { path: revision, kind: 'folder', revisedAt: at },
+            { path: `acme/1.0.0/_/_/${'6c'.repeat(16)}`, kind: 'folder' },
+            { path: binary, kind: 'folder', label, revisedAt: at },
+            { path: `${binary}/${prev}`, kind: 'folder', revisedAt: at },
+          ]),
+      });
+    const { root } = await folder('acme/1.0.0/_/_');
+    expect(shown(root)).toEqual([`Recipe revision of ${formatTime(at)}`, 'Recipe revision, not complete']);
+    expect(root.querySelector('tbody')!.innerHTML.replace(/ (?:href|ng-reflect-[a-z-]+)="[^"]*"/g, '')).not.toContain(rrev);
+    expect(root.querySelector('tbody a.entry')!.getAttribute('href')).toBe(`/projects/web/repositories/conan/files/${revision}`);
+    const details = root.querySelector<HTMLButtonElement>('tbody quader-hash-details button')!;
+    expect(details.getAttribute('aria-label')).toBe(`Checksums of Recipe revision of ${formatTime(at)}`);
+    details.click();
+    await vi.waitFor(() => expect(document.querySelector('.hash-facts')?.textContent).toContain(rrev));
+    expect(shown((await folder(`${revision}/package`)).root)).toEqual([label]);
+    expect(shown((await folder(binary)).root)).toEqual([`Package revision of ${formatTime(at)}`]);
+
+    const inputs = { repository: 'web/conan', path: `${binary}/${prev}`, root: ['/x'], verb: 'Download', format: 'conan' };
+    const trail = (root: HTMLElement): string[] => [...root.querySelectorAll('.seg > a, .here-name')].map((e) => text(e));
+    const { root: head } = await renderScreen(FilesHead, {
+      inputs: { ...inputs, named: true, pathNames: [{ path: revision, revisedAt: at }, { path: binary, label }, { path: `${binary}/${prev}`, revisedAt: at }] },
+    });
+    expect(trail(head)).toEqual(['Files', 'acme', '1.0.0', '_', '_', `Recipe revision of ${formatTime(at)}`, 'package', label, `Package revision of ${formatTime(at)}`]);
+    expect(head.querySelectorAll('quader-hash-details')).toHaveLength(1);
+    const { root: loading } = await renderScreen(FilesHead, { inputs });
+    expect(trail(loading).slice(5)).toEqual(['Recipe revision', 'package', 'Package', 'Package revision']);
   });
 
   it('R-GENERIC-018 an unlisted repository whose listing is refused says what it is in a calm sentence, without an error or a filter; a refusal elsewhere stays an error', async () => {

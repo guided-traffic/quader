@@ -18204,7 +18204,7 @@ type Child struct {
 	Cleanup *ScheduledDeletion `json:"cleanup,omitempty"`
 	Kind    ChildKind          `json:"kind"`
 
-	// Label As `PackageFile.label`; absent for a file that has a name of its own.
+	// Label As `PackageFile.label`, and for a folder whose name is a hash as `PathName.label`; absent for an entry that has a name of its own.
 	Label *string `json:"label,omitempty"`
 
 	// Malware The member of a file (R-MAL-039, Q-API-466); absent for a folder, a generated file and while the scanning is off.
@@ -18218,9 +18218,12 @@ type Child struct {
 	// entry comes from, the one a read of the path through the virtual repository is served by, named as `Quader-Resolved-From`
 	// names it (a key of the project, a member of the project `upstream` as `upstream/<key>`). Absent in every other listing.
 	ResolvedFrom *string `json:"resolvedFrom,omitempty"`
-	Sha1         *string `json:"sha1,omitempty"`
-	Sha256       *string `json:"sha256,omitempty"`
-	Size         *int    `json:"size,omitempty"`
+
+	// RevisedAt As `PathName.revisedAt`; absent for every other entry.
+	RevisedAt *time.Time `json:"revisedAt,omitempty"`
+	Sha1      *string    `json:"sha1,omitempty"`
+	Sha256    *string    `json:"sha256,omitempty"`
+	Size      *int       `json:"size,omitempty"`
 }
 
 // ChildKind defines model for Child.Kind.
@@ -23119,9 +23122,13 @@ type Item struct {
 
 	// Package The package and version the file belongs to, as the file search names it (R-STOR-016, Q-API-573); null for a file of none (a
 	// generic file, an image's layer), for a folder, and in the answer of a deploy by `PUT /files/`.
-	Package    *FilePackage `json:"package"`
-	Path       string       `json:"path"`
-	Repository string       `json:"repository"`
+	Package *FilePackage `json:"package"`
+	Path    string       `json:"path"`
+
+	// PathNames The folders on the item's path whose own names are hashes, the item itself among them where it is such a folder, with what a
+	// person knows each by (R-UI-283, Q-UI-143390); in the order of the path. Absent where every folder has a name of its own.
+	PathNames  *[]PathName `json:"pathNames,omitempty"`
+	Repository string      `json:"repository"`
 
 	// ResolvedFrom Through a virtual repository: the member whose item this is, as `Quader-Resolved-From` names it (its key, or
 	// `upstream/<key>` for a member of the project upstream); `repository` and the URLs are the member's (R-STOR-016).
@@ -27205,6 +27212,20 @@ type PackageYankInput struct {
 	// Reason Plain text, at most 512 characters; absent or empty for none.
 	Reason  *string `json:"reason,omitempty"`
 	Version string  `json:"version"`
+}
+
+// PathName A folder whose own name is a hash, with what tells it from the folders beside it (R-UI-283, formats/conan.md R-CONAN-027): a
+// revision's folder by its time, a package's by its configuration. The folder of a revision that is not complete has neither and is absent.
+type PathName struct {
+	// Label The configuration of a Conan package, "Linux · x86_64 · gcc 13 · Release", the same words in every language; two packages of one
+	// recipe revision never carry the same words. Absent for a package of no settings and no options.
+	Label *string `json:"label,omitempty"`
+
+	// Path The folder's path in the repository.
+	Path string `json:"path"`
+
+	// RevisedAt The time of the revision the folder holds; of a package's folder the time of its newest revision.
+	RevisedAt *time.Time `json:"revisedAt,omitempty"`
 }
 
 // PathRule Extension of `invalid_path`: the rule of a path the refused one breaks (R-ARCH-005, Q-ARCH-219560). `too_long`: more than 2,048

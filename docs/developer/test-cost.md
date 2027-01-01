@@ -15359,3 +15359,16 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Unit, `web` | the folders, packages and files of a Conan path by name, and the dialog's title | 0.05 s | literals | none measurable |
 
 With 25 formats the same: only Conan names its folders by hashes.
+
+## 1028. What the names of the folders of a Conan repository add (SRF-CONANHASHNAMES-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conan`, `internal/items`, `internal/api/v1` | a package's folder by its configuration, the paths that are a revision's folder, the members of a listing and of an item | under 0.1 s | rows of a few bytes | none measurable |
+| Unit, `web` | the words and the titles of `folder-names.spec.ts`, the rows and the path, the question of a removal | 0.3 s | literals | none measurable |
+| Integration, `conanlocal` | `TestR_CONAN_027_TheFolderOfARevisionAndOfAPackageCarryWhatNamesThem` | 1 s beside the stack the area has | recipes and packages under 1 KB | the `integration` leg 1 s |
+| Renders | `files-conan`, six steps, English and German; the nightly's | about 1 min of its own | the seed of `package-conan` | no leg of a push |
+
+With 25 formats the same: a format whose layout names folders by hashes adds its rows to the two unit cases.

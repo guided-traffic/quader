@@ -118,6 +118,65 @@ func TestR_CONAN_027_To_R_CONAN_028_TheFactsOfARecipeAndAnEndpoint(t *testing.T)
 		}
 	})
 
+	t.Run("R_CONAN_027_TheFolderOfARevisionAndOfAPackageCarryWhatNamesThem", func(t *testing.T) {
+		c := e.at(t)
+		type entry struct {
+			Path      string     `json:"path"`
+			Label     string     `json:"label"`
+			RevisedAt *time.Time `json:"revisedAt"`
+		}
+		read := func(what, path, query string, out any) {
+			t.Helper()
+			a := c.st.Do(c.r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+repo+"/"+what+"?path="+path+query, c.alice, nil)
+			if a.Status != http.StatusOK {
+				t.Fatalf("%s of %s: %d %s", what, path, a.Status, a.Body)
+			}
+			if err := json.Unmarshal(a.Body, out); err != nil {
+				t.Fatal(err)
+			}
+		}
+		children := func(path string) map[string]entry {
+			t.Helper()
+			var l struct {
+				Items []entry `json:"items"`
+			}
+			read("children", path, "&folders=true", &l)
+			out := map[string]entry{}
+			for _, e := range l.Items {
+				out[e.Path] = e
+			}
+			return out
+		}
+		linux, windows := conantest.Binary(zip, "Linux", "zip"), conantest.Binary(zip, "Windows", "zip")
+		c.upload(linux)
+		c.upload(windows)
+		root := "acme-zip/1.0.0/_/_"
+		revs := children(root)
+		first, second := revs[zip.RRev].RevisedAt, revs[zip2.RRev].RevisedAt
+		if len(revs) != 2 || first == nil || second == nil || !first.Before(*second) || revs[zip.RRev].Label != "" {
+			t.Fatalf("the recipe revisions = %+v", revs)
+		}
+		pkgs := children(root + "/" + zip.RRev + "/package")
+		if l, w := pkgs[linux.PkgID], pkgs[windows.PkgID]; len(pkgs) != 2 || l.RevisedAt == nil || !strings.HasPrefix(l.Label, "Linux") || !strings.HasPrefix(w.Label, "Windows") {
+			t.Fatalf("the packages = %+v", pkgs)
+		}
+		// The binary without its manifest holds no finished revision: neither its folder nor its package revision's says more than its name.
+		if p := children(root + "/" + zip2.RRev + "/package")[unfinished.PkgID]; p.Path == "" || p.Label != "" || p.RevisedAt != nil {
+			t.Errorf("the unfinished package = %+v", p)
+		}
+		var it struct {
+			PathNames []entry `json:"pathNames"`
+		}
+		file := linux.Stored("conan_package.tgz")
+		read("items", file, "", &it)
+		dir := strings.TrimSuffix(file, "/conan_package.tgz")
+		want := []string{root + "/" + zip.RRev, strings.TrimSuffix(dir, "/"+linux.PRev), dir}
+		if len(it.PathNames) != 3 || it.PathNames[0].Path != want[0] || !it.PathNames[0].RevisedAt.Equal(*first) || it.PathNames[1].Path != want[1] ||
+			it.PathNames[1].Label != pkgs[linux.PkgID].Label || it.PathNames[2].Path != want[2] || it.PathNames[2].RevisedAt == nil {
+			t.Errorf("the names on the path of %s = %+v", file, it.PathNames)
+		}
+	})
+
 	t.Run("R_CONAN_028_AnEndpointListsOnlyTheVersionsItsRangeAdmits", func(t *testing.T) {
 		c := e.at(t)
 		acme := c.st.ServiceAccount("customer-acme")

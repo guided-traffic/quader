@@ -21964,6 +21964,11 @@ export interface components {
             path: string;
             /** @description As `PackageFile.label`; absent for a file that has a name of its own. */
             label?: string;
+            /**
+             * @description The folders on the item's path whose own names are hashes, the item itself among them where it is such a folder, with what a
+             *     person knows each by (R-UI-283, Q-UI-143390); in the order of the path. Absent where every folder has a name of its own.
+             */
+            pathNames?: components["schemas"]["PathName"][];
             /** @enum {string} */
             kind: "file" | "folder";
             /** @description Files only. */
@@ -22019,11 +22024,34 @@ export interface components {
              */
             cleanup?: components["schemas"]["ScheduledDeletion"];
         };
+        /**
+         * @description A folder whose own name is a hash, with what tells it from the folders beside it (R-UI-283, formats/conan.md R-CONAN-027): a
+         *     revision's folder by its time, a package's by its configuration. The folder of a revision that is not complete has neither and is absent.
+         */
+        PathName: {
+            /** @description The folder's path in the repository. */
+            path: string;
+            /**
+             * @description The configuration of a Conan package, "Linux · x86_64 · gcc 13 · Release", the same words in every language; two packages of one
+             *     recipe revision never carry the same words. Absent for a package of no settings and no options.
+             */
+            label?: string;
+            /**
+             * Format: date-time
+             * @description The time of the revision the folder holds; of a package's folder the time of its newest revision.
+             */
+            revisedAt?: string;
+        };
         Child: {
             /** @description Relative to the listed folder. */
             path: string;
-            /** @description As `PackageFile.label`; absent for a file that has a name of its own. */
+            /** @description As `PackageFile.label`, and for a folder whose name is a hash as `PathName.label`; absent for an entry that has a name of its own. */
             label?: string;
+            /**
+             * Format: date-time
+             * @description As `PathName.revisedAt`; absent for every other entry.
+             */
+            revisedAt?: string;
             /** @enum {string} */
             kind: "file" | "folder";
             size?: number;

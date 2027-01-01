@@ -78,6 +78,65 @@ func (q *Queries) FileSearchSettings(ctx context.Context, threshold string) erro
 	return err
 }
 
+const folderRevisionTimes = `-- name: FolderRevisionTimes :many
+SELECT k.ord::bigint AS ord, max(c.revised_at)::timestamptz AS revised_at
+  FROM (SELECT unnest($1::text[]) AS repo, unnest($2::text[]) AS name, unnest($3::text[]) AS version,
+               unnest($4::text[]) AS rrev, unnest($5::text[]) AS package_id,
+               unnest($6::text[]) AS prev, generate_series(1, cardinality($1::text[])) AS ord) k
+  JOIN project rp ON rp.key = split_part(k.repo, '/', 1)
+  JOIN repositories r ON r.project_id = rp.id AND r.key = split_part(k.repo, '/', 2)
+  JOIN conan_revisions c ON c.repo_id = r.id AND c.name = k.name AND c.version = k.version AND c.rrev = k.rrev
+                        AND c.package_id = k.package_id AND (k.prev = '' OR c.prev = k.prev)
+ WHERE r.format = 'conan' AND c.revised_at IS NOT NULL
+ GROUP BY k.ord
+`
+
+type FolderRevisionTimesParams struct {
+	Repos      []string
+	Names      []string
+	Versions   []string
+	Rrevs      []string
+	PackageIds []string
+	Prevs      []string
+}
+
+type FolderRevisionTimesRow struct {
+	Ord       int64
+	RevisedAt pgtype.Timestamptz
+}
+
+// The time of the revisions that folders of Conan repositories hold (formats/conan.md R-CONAN-005), which the layout names by their hashes:
+// what a screen tells them apart by (R-UI-283). The arrays name one folder each by their place, which ord answers: the repository's
+// qualified name, the package, the version, the recipe revision, and below it the package's ID (” for the recipe revision's own folder)
+// and the package revision (” for the package's folder, whose time is its newest revision's). No row for a folder of another format's
+// repository, nor for a revision whose manifest the repository has not accepted. Read by the unique key of the revisions.
+func (q *Queries) FolderRevisionTimes(ctx context.Context, arg FolderRevisionTimesParams) ([]FolderRevisionTimesRow, error) {
+	rows, err := q.db.Query(ctx, folderRevisionTimes,
+		arg.Repos,
+		arg.Names,
+		arg.Versions,
+		arg.Rrevs,
+		arg.PackageIds,
+		arg.Prevs,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FolderRevisionTimesRow{}
+	for rows.Next() {
+		var i FolderRevisionTimesRow
+		if err := rows.Scan(&i.Ord, &i.RevisedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const itemNameFoldsPending = `-- name: ItemNameFoldsPending :many
 SELECT id, (path COLLATE "C")::text AS path FROM items WHERE kind = 'file' AND name_fold IS NULL ORDER BY id LIMIT $1::int
 `

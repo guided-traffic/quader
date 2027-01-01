@@ -1065,6 +1065,15 @@ Status: **Built** (CONAN-2: the recipe reader, [recipe.go](../../../internal/for
   (`acme/stable`), since Conan resolves a requirement only among one user and channel (Q-CONAN-65). A version whose first item is no number
   has no line. A rule removes a version with every revision, or with `keepNewestRevisions` each version's recipe revisions but its newest
   N by their time, each with its binaries ([storage.md](../storage.md) R-STOR-038, Q-CONAN-10510). Quotas count every file.
+- **The names of the folders** ([api-and-ui.md](../api-and-ui.md) R-UI-283, Q-UI-143390): the layout names the folder of a recipe revision,
+  of a package and of its revision by a hash (R-CONAN-005), so the answers that list files carry what tells each from the folders beside it.
+  A package's folder has the package's settings and options as its `label`, "Linux · x86_64 · gcc 13 · Release", with a number behind
+  them where two packages of one recipe revision have the same; a package of neither has none. A revision's folder has the revision's time
+  as `revisedAt`, a package's folder the time of its newest revision. Built: `FileNames` of
+  [file_names.go](../../../internal/formats/conan/file_names.go), `FolderTimes` of
+  [folder_times.go](../../../internal/items/folder_times.go), unit `TestR_CONAN_027_APackagesFolderIsNamedByItsConfiguration` and
+  `TestR_UI_283_TheFoldersNamedByARevisionsHash`, integration
+  `TestR_CONAN_027_TheFolderOfARevisionAndOfAPackageCarryWhatNamesThem`.
 - **Malware**: every stored file is scanned and gated as every stored file (R-MAL-013); the scanner unpacks the gzip, xz and Zstandard streams
   of the archives ([malware-scanning.md](../malware-scanning.md) R-MAL-007 [V]). A held file answers `403` with R-CONAN-010's body (R-MAL-016's row).
 - **No advisories** (Q-CONAN-32): OSV holds no Conan data [V-live], so the format declares no ecosystem; a Conan repository is not covered

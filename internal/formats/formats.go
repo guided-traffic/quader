@@ -612,8 +612,8 @@ type Capabilities struct {
 	// ViewHolderMarks marks the copy of a version one repository holds (formats/terraform.md Q-TF-109); nil for a format whose copies
 	// carry no mark.
 	ViewHolderMarks ViewHolderMarker
-	// FileNames names a file its upstream names by a content address (formats/rubygems.md R-GEMS-024, R-UI-283); nil for a format none of
-	// whose files is.
+	// FileNames names a file its upstream names by a content address (formats/rubygems.md R-GEMS-024, R-UI-283), or a folder the format's
+	// layout names by one (formats/conan.md R-CONAN-027); nil for a format that has neither.
 	FileNames FileNamer
 	// Scripts names the package files of a version whose scripts the host keeps (R-UI-221); nil for a format whose package files carry
 	// none, or that does not read them.

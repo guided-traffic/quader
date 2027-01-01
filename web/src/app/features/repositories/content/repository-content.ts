@@ -3,7 +3,7 @@ import { cleanupMarkActs } from '../../packages/package-acts';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { VisibilityIcon, levelName } from '../../../shared/ui/visibility-level';
 import { DistributionMark } from '../../../shared/ui/distribution-mark';
-import { Component, DestroyRef, LOCALE_ID, WritableSignal, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, WritableSignal, computed, effect, inject, linkedSignal, input, resource, signal, untracked } from '@angular/core';
 import { AgentForms } from '../../../shared/agent-fill';
 import { Router, RouterLink } from '@angular/router';
 import { ClientCommand } from '../../../views/packages/client-command';
@@ -89,7 +89,7 @@ import { OllamaRemoteKeyBlock } from '../ollama-remote-key';
 import { TerraformSigningKeys } from '../terraform-signing-keys';
 import { withoutPackageNames } from '../upstream-model';
 import { uploadElsewhere } from './upload-elsewhere';
-import { fileTitle } from '../../../shared/blob-name';
+import { PathName, itemTitle, recipeOf } from '../../../shared/folder-names';
 import { Sentence } from '../../../shared/sentence';
 
 /**
@@ -510,6 +510,20 @@ export class RepositoryContent {
   protected readonly item = computed(() => valueOf(this.itemRead) ?? null);
   protected readonly itemFailure = failureOf(this.itemRead);
   /**
+   * What the folders on the path whose names are hashes are known by (R-UI-283, Q-UI-143390), as the last item read says it: a step into
+   * a folder below keeps the names of those above while it loads.
+   */
+  protected readonly pathNames = linkedSignal<Item | null, readonly PathName[]>({
+    source: () => this.item(),
+    computation: (item, previous) => (item ? (item.pathNames ?? []) : (previous?.value ?? [])),
+  });
+  /** The title of the page's folder or file in a question, where its path holds a hash; undefined where its own name does. */
+  protected readonly title = computed(() => {
+    const item = this.item();
+    const format = this.repository()?.format ?? 'generic';
+    return item && recipeOf(item.path, format) !== null ? itemTitle(item, format) : undefined;
+  });
+  /**
    * The sentence of a path in the page's address that no repository can hold (`400 invalid_path`, R-STOR-016) in place of the code's,
    * which speaks of a path being typed: the path came with the address. The notice offers no Retry for it (Q-UI-2409, Q-UI-2410).
    */
@@ -746,7 +760,7 @@ export class RepositoryContent {
     const r = this.repository();
     const path = this.path();
     if (!r || path === '') return;
-    const data: CopyDialogData = { source: { kind: 'path', repository: this.ref(), format: r.format, path, label: this.item()?.label }, move };
+    const data: CopyDialogData = { source: { kind: 'path', repository: this.ref(), format: r.format, path, label: this.item()?.label, title: this.title() }, move };
     const ref = this.dialog.open<CopyDialog, CopyDialogData, CopyDialogResult>(CopyDialog, { data, width: '40rem' });
     const done = await firstValueFrom(ref.closed);
     if (!done?.changed) return;
@@ -863,8 +877,9 @@ export class RepositoryContent {
     const path = this.path();
     const item = this.item();
     if (!item || path === '') return;
-    // A file its upstream names by a content address is named by what it is built for here too (Q-UI-2625).
-    const shown = item.label ? fileTitle(path, item.label) : path;
+    // Never by a hash: what a file is built for (Q-UI-2625), what a folder holds (Q-UI-143390).
+    const format = this.repository()?.format ?? 'generic';
+    const shown = itemTitle(item, format);
     this.actionFailure.set(null);
     const lines: string[] = [];
     let typeToConfirm: string | undefined;
@@ -888,7 +903,7 @@ export class RepositoryContent {
               : $localize`:@@files.delete.folder-count:The folder holds ${count}:count:\u00a0items.`,
         );
         lines.push(deleteFate(count === 1 && !capped ? 'item' : 'items', trash));
-        if (capped) typeToConfirm = nameOf(path);
+        if (capped) typeToConfirm = recipeOf(path, format) ?? nameOf(path);
       } catch (e) {
         this.actionFailure.set(asApiError(e));
         return;

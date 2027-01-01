@@ -7,6 +7,8 @@ import { CopyButton } from '../../shared/copy-button';
 import { DownloadLink } from '../../shared/download-link';
 import { ClientCommandMenu } from '../packages/client-command-menu';
 import { fileTitle } from '../../shared/blob-name';
+import { PathName, folderHashes, folderWords } from '../../shared/folder-names';
+import { HashDetails, checksumsOf } from '../../shared/ui/hash-details';
 
 /**
  * The path of a folder's or a file's page (R-UI-010, Q-UI-510, Q-UI-521, R-UI-223), the view both applications compose: **Files**, the
@@ -17,7 +19,7 @@ import { fileTitle } from '../../shared/blob-name';
  */
 @Component({
   selector: 'quader-files-head',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ClientCommandMenu, CopyButton, DownloadLink, RouterLink],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ClientCommandMenu, CopyButton, DownloadLink, HashDetails, RouterLink],
   template: `
     <div class="files-head">
       <nav class="files-trail" i18n-aria-label="@@repo.content.folder-path" aria-label="Folder path">
@@ -60,6 +62,10 @@ import { fileTitle } from '../../shared/blob-name';
                 <span>{{ c.name }}</span>
               </span>
               <quader-copy-button class="on-line" [value]="path()" [label]="copyPathLabel" [quiet]="true" />
+              <!-- The hashes of the folders the path names by what a person knows, a detail (R-UI-283, Q-UI-143390). -->
+              @if (hashes().length > 0) {
+                <quader-hash-details class="here-hashes" [hashes]="hashes()" [label]="checksumsOf(c.name)" />
+              }
             </li>
           }
         </ol>
@@ -115,6 +121,11 @@ export class FilesHead {
   readonly root = input.required<readonly string[]>();
   /** The file of the page, for its Download; null on a folder's page. */
   readonly file = input<Item | null>(null);
+  /** The repository's format, and what the item's answer says of the folders on the path whose names are hashes (R-UI-283). */
+  readonly format = input('generic');
+  readonly pathNames = input<readonly PathName[]>([]);
+  /** The item at the path was read: a folder {@link pathNames} does not name then holds a revision that is not complete. */
+  readonly named = input(false);
   /** A generic repository: the file's Download has the chevron of its clients' commands (R-GENERIC-017). */
   readonly generic = input(false);
   /** The verb of a file's commands (Download). */
@@ -125,7 +136,11 @@ export class FilesHead {
   /** The folders of the path as links, the last one the page itself (Q-UI-510). */
   protected readonly trail = computed(() => {
     const parts = this.path().split('/').filter((s) => s !== '');
-    return parts.map((name, i) => ({ name, commands: filesCommands(this.repository(), parts.slice(0, i + 1)) }));
+    return parts.map((own, i) => {
+      const path = parts.slice(0, i + 1).join('/');
+      const name = folderWords(path, this.pathNames().find((n) => n.path === path) ?? (this.named() ? undefined : null), this.format()) ?? own;
+      return { name, commands: filesCommands(this.repository(), parts.slice(0, i + 1)) };
+    });
   });
   /** The folders between Files and the page's own segment: they collapse into one menu where the path is narrow (Q-UI-521). */
   protected readonly between = computed(() => this.trail().slice(0, -1));
@@ -134,6 +149,8 @@ export class FilesHead {
     const last = this.trail().at(-1);
     return last ? { ...last, name: this.file()?.label ? fileTitle(last.name, this.file()?.label) : last.name } : null;
   });
+  protected readonly hashes = computed(() => folderHashes(this.path(), this.format()));
+  protected readonly checksumsOf = checksumsOf;
   protected readonly betweenLabel = $localize`:@@files.trail.between:Show the folders in between`;
   protected readonly copyPathLabel = $localize`:@@files.copy-path:Copy path`;
 }

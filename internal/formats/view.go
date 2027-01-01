@@ -362,10 +362,11 @@ type ViewCurrenter interface {
 	ViewCurrent(ctx context.Context, ports DataPorts, pkg string, remotes []RepoRef) (map[int64]string, error)
 }
 
-// FileNamer is the optional hook of a format whose upstream names some files by a content address (formats/rubygems.md R-GEMS-024): a hash
-// never names a thing on a screen (api-and-ui.md R-UI-283), so FileNames answers for such a file what a person knows it by, its platform
-// and the runtime it is built for, "arm64-darwin, Ruby 4.0". A file absent from the answer keeps its own name. Two files of one version
-// never get the same words. A file it is not sure of is absent; the paths alone decide whether anything is read, so a page of files
+// FileNamer is the optional hook of a format whose upstream names some files by a content address (formats/rubygems.md R-GEMS-024), or
+// whose layout names some folders by one (formats/conan.md R-CONAN-027): a hash never names a thing on a screen (api-and-ui.md R-UI-283),
+// so FileNames answers for such a file what a person knows it by, its platform and the runtime it is built for, "arm64-darwin, Ruby 4.0",
+// and for the folder of a Conan package its settings. A file absent from the answer keeps its own name. Two files of one version, and two
+// packages of one recipe revision, never get the same words. A file it is not sure of is absent; the paths alone decide whether anything is read, so a page of files
 // without such a name costs nothing. The words are the same in every language. [CapabilitiesOf] finds it.
 type FileNamer interface {
 	FileNames(ctx context.Context, ports DataPorts, files []FileRef) (map[FileRef]string, error)
