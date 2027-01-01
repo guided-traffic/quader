@@ -699,6 +699,9 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
   the new address answered the remote serves no index, also not a stale one. A fill or a renewal fetched from an address the repository
   has left stores nothing and answers `503 unavailable` with `Retry-After: 1`; a replica asks the new address once it has applied the
   change (R-ARCH-018), and answers so until then.
+- For the same formats an answer that was asked for before such a change of the credential, the client certificate or the headers MUST NOT
+  be stored after it, neither as a document nor as a `404`: the client gets the stored copy where `maxStaleSeconds` allows it, else the
+  same `503` ([Q-REPO-192540](#q-repo-192540--an-answer-to-the-settings-before-a-change-is-not-stored-for-the-shadowing-check)).
 - **Two counters** (Q-REPO-45790). Every stored change raises `config_version`, the `ETag`. Every one but a change of only
   `description` and `adminNotes` also raises `serving_version`: it can alter what the repository serves. The built index of a
   virtual repository, and of a remote with rules, is made from the `serving_version` of the repositories it reads, and an update
@@ -2162,7 +2165,8 @@ A format without a package document (Debian, RPM, Helm, Conda, apk, CRAN) is ask
 indexes R holds ([Q-REPO-270](#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository));
 `Register` refuses such a format with the classes `remote` and `virtual` that has none ([architecture.md](architecture.md) Q-ARCH-1342).
 The indexes are those of the address R has now: another `remote.url` drops them with their rows, and what was fetched from an address R has
-left is not stored ([Q-REPO-85600](#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
+left is not stored ([Q-REPO-85600](#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)), nor what was asked for
+with a credential or header it has changed since (Q-REPO-192540).
 A scope R has not read yet enqueues its fill through the background path, and the check asks again while the fill runs (after
 50 ms, each pause doubled up to 1 s) until it has settled the scope, at most 10 s: the first publish waits for one fill, as a format
 with a package document waits for its one probe. A scope still unread after that, and a failing answer, is undetermined with
@@ -4517,7 +4521,7 @@ Outcome classification:
   on its cache view and as a contribution to virtual merges, beyond `cache.maxStaleSeconds`: the
   bound waits for a newer copy, and the upstream has none. A later 2xx for the document clears the
   mark and replaces the copy. For a format with a `NameServer` the answer of an address the repository has left marks nothing and is the
-  `503` of R-REPO-011 (Q-REPO-85600).
+  `503` of R-REPO-011 (Q-REPO-85600); so does the answer to a credential or header it has changed since (Q-REPO-192540).
 - **Gone packages.** When the marked document is the package document of package n (the path the
   format registers, R-REPO-003), n is gone from R. What R holds of n stays served; a request for
   anything of n that R does not hold MUST answer 404 without an upstream request, and R asks its
@@ -18828,6 +18832,9 @@ Rows of a Debian index stay valid by the index's hash: an archive with the same 
 keep their documents, invalidated (R-REPO-011). An index read with other credentials or headers stays stored and is
 renewed before the check answers "not served" from it ([Q-REPO-192010](#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)).
 
+**Extended on 2027-01-01** by [Q-REPO-192540](#q-repo-192540--an-answer-to-the-settings-before-a-change-is-not-stored-for-the-shadowing-check):
+an answer to an earlier credential, client certificate or header is refused as well, and a `404` is compared also where no document is stored.
+
 **Applied in the spec:** R-REPO-011, R-REPO-026, R-REPO-028, R-REPO-029, R-REPO-048, H-10, H-5204; [architecture.md](architecture.md)
 R-ARCH-030, R-ARCH-033; [formats/debian.md](formats/debian.md) R-DEB-019, R-DEB-023, Q-DEB-41,
 Q-DEB-45090; [formats/rpm.md](formats/rpm.md) R-RPM-018, Q-RPM-70.
@@ -19144,6 +19151,34 @@ What a renewal stores is what a client's read would store, so the check changes 
 [formats/alpine.md](formats/alpine.md) R-APK-019, [formats/conda.md](formats/conda.md) R-CONDA-016, [formats/helm.md](formats/helm.md)
 R-HELM-015, [formats/cran.md](formats/cran.md) Q-CRAN-77, [formats/debian.md](formats/debian.md) R-DEB-023, Q-DEB-41, Q-DEB-300,
 [formats/rpm.md](formats/rpm.md) R-RPM-018, Q-RPM-58, Q-RPM-70, Q-RPM-200.
+
+### Q-REPO-192540 · An answer to the settings before a change is not stored for the shadowing check
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-FETCHACROSSCHANGE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `holdRepository` and `stillAsked` of [metadata.go](../../internal/proxy/metadata.go), the statement
+`ProxyRepositoryKeyShare` of [proxy.sql](../../internal/meta/postgres/queries/proxy.sql). Test:
+`TestR_REPO_011_AnAnswerToTheSettingsBeforeAChangeIsNotStored` (integration, `proxy`).
+
+Context: a change of a remote's credential, client certificate or headers invalidates what it stores (R-REPO-011), and an invalidation
+covers what was read before it. A document counts as read when it is stored. The answer to a request sent before the change and stored after
+it would therefore count as read with the changed settings, and the shadowing check would answer "not served" from it for a whole period.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fill, the renewal and a `404` of a format with a `NameServer` compare the configuration version their request was built from with the repository's, under the lock Q-REPO-85600 shares; an older one is refused while an invalidation of all the repository stores is on record (chosen) | No clock is compared; a replica the change has not reached yet is refused as well | A change that invalidates nothing, made while a fetch runs and an earlier such invalidation is still on record (a day at most), costs that request one more try |
+| (b) Compare the time the request was sent with the invalidation's | No version | The clock of a replica against the database's: the allowance would refuse every fetch for seconds after a cache is cleared, and a replica the change has not reached sends the former credential later than the invalidation |
+| (c) Date the document by the time its request was sent | Nobody is refused | The same two clocks; a document would be stored that is past its use |
+| (d) Compare the version alone | One comparison less | Every change of a description refuses the fetches that run |
+
+**Choice:** (a). The refusal is that of another address, `503 unavailable` with `Retry-After: 1`, with one difference: the stored copy is of
+the same upstream, so it answers as after any failed refresh, within `maxStaleSeconds`. A document is sent to a client only once it is
+stored, so no client loses bytes it had begun to receive. A package file is stored whichever settings fetched it. A `404` is refused before
+it is remembered. Debian and RPM record a suite or a root as missing afterwards, in a transaction of their own and with the time of that
+write: a change that commits between the two leaves a record that counts for its period (`notFoundTtlSeconds`, 24 h at most). Not covered:
+an account that the configuration file declares and that is replaced there, and a secret the remote names by reference whose value is
+replaced where it lies: neither changes a configuration version.
+
+**Applied in the spec:** R-REPO-011, R-REPO-029, R-REPO-048.
 
 ## What this does not cover
 

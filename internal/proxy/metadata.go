@@ -847,14 +847,24 @@ func (f *fetcher) bodyFailure(ctx context.Context, err error, idle *atomic.Bool)
 // [upstream.ErrVersionNotStored]: a background run reads its repository again (Q-REPO-8400).
 var errAddressLeft = fmt.Errorf("proxy: the upstream address of the repository changed while the document was fetched: %w", upstream.ErrVersionNotStored)
 
+// errSettingsLeft is the cause of a fetch that was sent with settings of the repository from before a change that invalidated what it
+// stores, such as another credential (Q-REPO-192540). An [upstream.ErrVersionNotStored] as errAddressLeft is.
+var errSettingsLeft = fmt.Errorf("proxy: the settings the repository asks its upstream with changed while the document was fetched: %w", upstream.ErrVersionNotStored)
+
+// addressBound says that the shadowing check reads names from the adapter's documents ([AddressBound]).
+func (f *fetcher) addressBound() bool {
+	ab, ok := f.rq.Adapter.(AddressBound)
+	return ok && ab.BoundToAddress()
+}
+
 // holdRepository shares the lock of the repository's settings and takes its row FOR KEY SHARE, before the entry, for an adapter that is
 // [SettingsChecked] or [AddressBound]: an update of the settings takes that lock exclusively and then drops the entries. For an adapter
-// bound to the address it refuses a document that was fetched from another one than the row has now.
+// bound to the address it refuses a document that was fetched from another one than the row has now, or with an earlier version of the
+// configuration than the row's while an invalidation of all the repository stores is on record: the store would date it after that.
 func (f *fetcher) holdRepository(ctx context.Context, tx meta.Tx, qs *q.Queries) error {
 	sc, ok := f.rq.Adapter.(SettingsChecked)
 	checked := ok && sc.ChecksWithSettings()
-	ab, ok := f.rq.Adapter.(AddressBound)
-	bound := ok && ab.BoundToAddress()
+	bound := f.addressBound()
 	if !checked && !bound {
 		return nil
 	}
@@ -866,12 +876,36 @@ func (f *fetcher) holdRepository(ctx context.Context, tx meta.Tx, qs *q.Queries)
 	if err != nil {
 		return err
 	}
-	if bound && len(rows) > 0 && rows[0].Url != f.cl.Settings().URL {
-		return errs.E(errs.Unavailable, errs.CodeUnavailable,
-			"The configuration of the repository "+rem.Repo.Name.String()+" changed while the request ran; send the request again.",
-			errs.WithRetryAfter(time.Second), errs.WithCause(errAddressLeft))
+	if !bound || len(rows) == 0 {
+		return nil
 	}
-	return nil
+	var left error
+	switch now := rows[0]; {
+	case now.Url != f.cl.Settings().URL:
+		left = errAddressLeft
+	case now.Invalidated && now.ConfigVersion > rem.Repo.Version:
+		left = errSettingsLeft
+	default:
+		return nil
+	}
+	return errs.E(errs.Unavailable, errs.CodeUnavailable,
+		"The configuration of the repository "+rem.Repo.Name.String()+" changed while the request ran; send the request again.",
+		errs.WithRetryAfter(time.Second), errs.WithCause(left))
+}
+
+// stillAsked is holdRepository for a 404, before it is remembered and before the format records what the upstream lacks: for an adapter
+// bound to the address it is the error of an answer to settings the repository has left.
+func (f *fetcher) stillAsked(ctx context.Context) error {
+	if f.rq.Kind != Metadata || !f.addressBound() {
+		return nil
+	}
+	return f.e.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		return f.holdRepository(ctx, tx, qs)
+	})
 }
 
 // fillLink is the link function of the blob commit: it runs in the cache-fill

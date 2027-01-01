@@ -922,20 +922,25 @@ func (q *Queries) ProxyMetadataUsed(ctx context.Context, arg ProxyMetadataUsedPa
 }
 
 const proxyRepositoryKeyShare = `-- name: ProxyRepositoryKeyShare :many
-SELECT id, COALESCE(config -> 'remote' ->> 'url', '')::text AS url
-  FROM repositories WHERE id = $1::bigint FOR KEY SHARE
+SELECT r.id, COALESCE(r.config -> 'remote' ->> 'url', '')::text AS url, r.config_version,
+       EXISTS (SELECT 1 FROM remote_cache_invalidations i WHERE i.repo_id = r.id AND i.scope = 'all' AND i.prefix = '') AS invalidated
+  FROM repositories r WHERE r.id = $1::bigint FOR KEY SHARE OF r
 `
 
 type ProxyRepositoryKeyShareRow struct {
-	ID  int64
-	Url string
+	ID            int64
+	Url           string
+	ConfigVersion int64
+	Invalidated   bool
 }
 
 // The repository's row FOR KEY SHARE, taken by the fill of an adapter whose documents are checked with settings an update may change
 // (proxy.SettingsChecked, repositories-and-proxy.md R-REPO-011, Q-REPO-720) after the shared lock of the settings and before it locks the
 // entry: the update takes the settings exclusively and then drops the entries, so the two wait for each other in one order. The key share
 // orders the fill with the row's removal and its move. url is the upstream address the repository has now, as the update the lock waited for
-// left it: what was fetched from another one is not stored for an adapter bound to it (proxy.AddressBound, Q-REPO-85600).
+// left it: what was fetched from another one is not stored for an adapter bound to it (proxy.AddressBound, Q-REPO-85600). invalidated says
+// that everything the repository stores was invalidated by a row that is still there, as a change of what it asks its upstream with writes
+// one: such an adapter then stores nothing that was fetched with an earlier config_version (Q-REPO-192540).
 func (q *Queries) ProxyRepositoryKeyShare(ctx context.Context, repoID int64) ([]ProxyRepositoryKeyShareRow, error) {
 	rows, err := q.db.Query(ctx, proxyRepositoryKeyShare, repoID)
 	if err != nil {
@@ -945,7 +950,12 @@ func (q *Queries) ProxyRepositoryKeyShare(ctx context.Context, repoID int64) ([]
 	items := []ProxyRepositoryKeyShareRow{}
 	for rows.Next() {
 		var i ProxyRepositoryKeyShareRow
-		if err := rows.Scan(&i.ID, &i.Url); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Url,
+			&i.ConfigVersion,
+			&i.Invalidated,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

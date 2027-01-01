@@ -13215,3 +13215,13 @@ other runs (both `darwin/arm64`) [V].
 
 No end-to-end case: no client does anything different. With 25 formats: kit check 42, milliseconds, for each format with a `NameServer`,
 and nothing in another format's leg.
+
+## 835. What the refusal of an answer to earlier settings adds (SRF-FETCHACROSSCHANGE-1, 2027-01-01)
+
+Measured on the second development machine with the stack in Docker there, beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, area `proxy` | `TestR_REPO_011_AnAnswerToTheSettingsBeforeAChangeIsNotStored`: ten requests whose answer comes after a change of the remote, and an invalidation of the settings in force | 1 s | documents of 5 bytes | the `integration` leg 1 s |
+
+The behaviour is the engine's, so it is tested with the engine's test adapter. With 25 formats: nothing more.

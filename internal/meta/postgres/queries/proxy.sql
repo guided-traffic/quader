@@ -48,9 +48,12 @@ SELECT e.kind,
 -- (proxy.SettingsChecked, repositories-and-proxy.md R-REPO-011, Q-REPO-720) after the shared lock of the settings and before it locks the
 -- entry: the update takes the settings exclusively and then drops the entries, so the two wait for each other in one order. The key share
 -- orders the fill with the row's removal and its move. url is the upstream address the repository has now, as the update the lock waited for
--- left it: what was fetched from another one is not stored for an adapter bound to it (proxy.AddressBound, Q-REPO-85600).
-SELECT id, COALESCE(config -> 'remote' ->> 'url', '')::text AS url
-  FROM repositories WHERE id = sqlc.arg(repo_id)::bigint FOR KEY SHARE;
+-- left it: what was fetched from another one is not stored for an adapter bound to it (proxy.AddressBound, Q-REPO-85600). invalidated says
+-- that everything the repository stores was invalidated by a row that is still there, as a change of what it asks its upstream with writes
+-- one: such an adapter then stores nothing that was fetched with an earlier config_version (Q-REPO-192540).
+SELECT r.id, COALESCE(r.config -> 'remote' ->> 'url', '')::text AS url, r.config_version,
+       EXISTS (SELECT 1 FROM remote_cache_invalidations i WHERE i.repo_id = r.id AND i.scope = 'all' AND i.prefix = '') AS invalidated
+  FROM repositories r WHERE r.id = sqlc.arg(repo_id)::bigint FOR KEY SHARE OF r;
 
 -- name: ProxyEntryLock :many
 -- The entry of a fill under its row lock: the fill transaction decides on what is

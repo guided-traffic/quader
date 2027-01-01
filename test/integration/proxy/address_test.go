@@ -97,12 +97,15 @@ func TestR_REPO_028_A404CountsForTheAddressThatAnsweredIt(t *testing.T) {
 	t.Run("a remembered 404", func(t *testing.T) {
 		e := e.at(t)
 		before := remote(e, "remembered")
-		for path, r := range map[string]*replica{"here/index": a, "there/index": b} {
+		asked := map[string]*replica{"here/index": a, "there/index": b}
+		for path := range asked {
 			up.Set("/new/"+path, names)
 			if s := a.metadata(before, path, bound); s.status != http.StatusNotFound {
 				t.Fatalf("%s at the first address: %d", path, s.status)
 			}
-			move(e, "remembered")
+		}
+		move(e, "remembered")
+		for path, r := range asked {
 			if s := r.metadata(e.lookup("remembered"), path, bound); s.status != http.StatusOK || string(s.body) != "names" {
 				t.Errorf("%s at the second address: %d %s, want its document", path, s.status, s.header.Get("Cache-Status"))
 			}

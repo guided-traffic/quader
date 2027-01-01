@@ -803,7 +803,8 @@ func (f *fetcher) stoodMissing(resp *http.Response) bool {
 // notFound records the upstream's 404 or 410: a negative entry before the flight is
 // released, and for a stored document the gone mark (R-REPO-028, R-REPO-029). Neither
 // counts toward the circuit. The entry counts for the address that answered; the mark is
-// refused where the repository has left that address (holdRepository, Q-REPO-85600).
+// refused where the repository has left that address (holdRepository, Q-REPO-85600). For an adapter bound to the address, an answer
+// to settings the repository has left is neither (stillAsked).
 func (f *fetcher) notFound(ctx context.Context, resp *http.Response) flightResult {
 	e, rq := f.e, f.rq
 	rem := rq.Remote
@@ -811,6 +812,9 @@ func (f *fetcher) notFound(ctx context.Context, resp *http.Response) flightResul
 	f.exchanged() // no body is read: the upstream's share ends (Q-REPO-235)
 	if f.cutOff() {
 		return flightResult{err: f.cutAnswer()} // the switch took hold since: neither the negative entry nor the gone mark (Q-REPO-606)
+	}
+	if err := f.stillAsked(ctx); err != nil {
+		return flightResult{err: err}
 	}
 	if err := e.neg.record(ctx, rem, rq.Path, rq.Variant, resp.StatusCode, f.sentAt); err != nil {
 		e.log.Warn("recording a negative entry failed", "repo", rem.Repo.Name, "error", err)
@@ -828,8 +832,8 @@ func (f *fetcher) notFound(ctx context.Context, resp *http.Response) flightResul
 
 // versionsDeleted hands the upstream's 404 or 410 for a document to the adapter's [DeletionHook], which marks the versions the document
 // took with it as no longer offered (R-REPO-079); f.haveStored says that the cache held the document (Q-REPO-661). The mark is a fact for
-// the screens: a failure to record it is logged and changes neither the answer nor the negative entry, and the answer of an address the
-// repository has left marks nothing (holdRepository).
+// the screens: a failure to record it is logged and changes neither the answer nor the negative entry, and the answer of an address or of
+// settings the repository has left marks nothing (holdRepository).
 func (f *fetcher) versionsDeleted(ctx context.Context) {
 	e, rq, stored := f.e, f.rq, f.haveStored
 	h, ok := rq.Adapter.(DeletionHook)
@@ -846,7 +850,7 @@ func (f *fetcher) versionsDeleted(ctx context.Context) {
 		}
 		return h.DocumentDeleted(ctx, tx, rq.Path, rq.Variant, stored)
 	})
-	if err != nil && !errors.Is(err, errAddressLeft) {
+	if err != nil && !errors.Is(err, upstream.ErrVersionNotStored) {
 		e.log.Warn("recording the versions a deleted document took with it failed", "repo", rq.Remote.Repo.Name, "path", rq.Path, "error", err)
 	}
 }

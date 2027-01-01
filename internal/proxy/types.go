@@ -462,6 +462,8 @@ type SettingsChecked interface {
 // the shadowing check reads names from them (repositories-and-proxy.md R-REPO-048, Q-REPO-85600), and an update of the address drops them.
 // Where BoundToAddress is true, a fill and a renewal share the lock of the settings and take the repository's row as the fills of
 // [SettingsChecked] do, and one that was fetched from an address the repository has left since stores nothing and answers 503 for a new try.
+// So does one, and a 404 of such an address, that was fetched before a change that invalidated what the repository stores, such as another
+// credential (Q-REPO-192540); there a stored copy may answer as stale.
 type AddressBound interface {
 	BoundToAddress() bool
 }
