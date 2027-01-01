@@ -125,6 +125,37 @@ func (q *Queries) DebForgetCachedRow(ctx context.Context, arg DebForgetCachedRow
 	return result.RowsAffected(), nil
 }
 
+const debHoldCachedFile = `-- name: DebHoldCachedFile :many
+SELECT id FROM items WHERE id = $1::bigint AND repo_id = $2::bigint AND trashed_at IS NULL FOR SHARE
+`
+
+type DebHoldCachedFileParams struct {
+	ItemID int64
+	RepoID int64
+}
+
+// Holds a live package file of a remote repository while its row is written (R-DEB-037), before the package's row: a removal of the file
+// holds the item first too. No row for a file that is gone.
+func (q *Queries) DebHoldCachedFile(ctx context.Context, arg DebHoldCachedFileParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, debHoldCachedFile, arg.ItemID, arg.RepoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debPutCachedRow = `-- name: DebPutCachedRow :execrows
 INSERT INTO deb_binaries (item_id, repo_id, package, version, architecture, source, control)
 SELECT i.id, i.repo_id, $1::text, $2::text, $3::text, $4::text,

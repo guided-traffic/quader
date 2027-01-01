@@ -228,6 +228,7 @@ SELECT pv.id AS version_id, pv.version,
 -- install script, shrinkwrap, the README's text and file name, R-NPM-051) come from one read of it when scanned is true. A row that
 -- exists keeps those facts unless scanned, and takes the entry's manifest, deprecation and time: the upstream changes a deprecation,
 -- never a published tarball. Without a time of the entry a row keeps the one it has. A version trashed or gone meanwhile gets no row.
+-- A row that says all of it already is not written again: the count tells whether the package's revision is raised.
 INSERT INTO npm_versions (version_id, manifest, integrity, shasum, deprecated, file_count, unpacked_size,
                           has_install_script, has_shrinkwrap, readme, readme_filename, publish_tag, published_at)
 SELECT pv.id, sqlc.arg(manifest)::text::jsonb, 'sha512-' || translate(encode(b.sha512, 'base64'), E'\n', ''),
@@ -249,7 +250,15 @@ ON CONFLICT (version_id) DO UPDATE
        has_install_script = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.has_install_script ELSE npm_versions.has_install_script END,
        has_shrinkwrap = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.has_shrinkwrap ELSE npm_versions.has_shrinkwrap END,
        readme = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.readme ELSE npm_versions.readme END,
-       readme_filename = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.readme_filename ELSE npm_versions.readme_filename END;
+       readme_filename = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.readme_filename ELSE npm_versions.readme_filename END
+ WHERE (npm_versions.manifest, npm_versions.deprecated, npm_versions.integrity, npm_versions.shasum)
+           IS DISTINCT FROM (EXCLUDED.manifest, EXCLUDED.deprecated, EXCLUDED.integrity, EXCLUDED.shasum)
+    OR npm_versions.published_at IS DISTINCT FROM COALESCE(NULLIF(sqlc.arg(published_at)::text, '')::timestamptz, npm_versions.published_at)
+    OR sqlc.arg(scanned)::boolean
+   AND (npm_versions.file_count, npm_versions.unpacked_size, npm_versions.has_install_script, npm_versions.has_shrinkwrap,
+        npm_versions.readme, npm_versions.readme_filename)
+           IS DISTINCT FROM (EXCLUDED.file_count, EXCLUDED.unpacked_size, EXCLUDED.has_install_script, EXCLUDED.has_shrinkwrap,
+                             EXCLUDED.readme, EXCLUDED.readme_filename);
 
 -- name: NPMHoldsPackage :one
 -- Whether a remote repository holds a live version of a package: the refresh of a stored document describes the cached versions again

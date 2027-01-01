@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
 	"github.com/guided-traffic/quader/internal/packages/reread"
 	"github.com/guided-traffic/quader/internal/packages/runtimes"
@@ -179,7 +180,7 @@ func (s *Store) DescribeCached(ctx context.Context, read TarballReader, repoID i
 		}
 	}
 	for _, v := range vs {
-		if err := s.describeVersion(ctx, read, name, v, entries[v.Version], times[v.Version]); err != nil {
+		if err := s.describeVersion(ctx, read, repoID, name, v, entries[v.Version], times[v.Version]); err != nil {
 			return err
 		}
 	}
@@ -188,7 +189,7 @@ func (s *Store) DescribeCached(ctx context.Context, read TarballReader, repoID i
 
 // describeVersion reads the tarball of one cached version where its row or its mark asks for it, and writes what it found. What the read
 // charges to the replica's memory ends with the version (Q-ARCH-179560).
-func (s *Store) describeVersion(ctx context.Context, read TarballReader, name string, v q.NPMDescribeVersionsRow, entry json.RawMessage, published string) error {
+func (s *Store) describeVersion(ctx context.Context, read TarballReader, repoID int64, name string, v q.NPMDescribeVersionsRow, entry json.RawMessage, published string) error {
 	again := v.UnreadCode != "" && s.o.Unread.Due(v.UnreadBy)
 	if v.Described && entry == nil && !again {
 		return nil
@@ -213,23 +214,33 @@ func (s *Store) describeVersion(ctx context.Context, read TarballReader, name st
 		if err != nil {
 			return err
 		}
-		if again || unread != "" {
-			held, err := s.settleMark(ctx, tx, qs, v, unread, taken)
+		marks := again || unread != ""
+		if marks {
+			_, held, err := (reread.Files{}).Lock(ctx, tx, v.ItemID, v.Sha256)
 			if err != nil || again && !held {
 				return err
 			}
-			if v.Described && entry == nil && !taken {
-				return nil // the row keeps what it says: nothing was learned
+			marks = held // a tarball that is no longer the one that was read takes no mark
+		}
+		return packages.Describe(ctx, tx, s.o.Raised, repoID, name, func() (changed bool, err error) {
+			if marks {
+				if changed, err = s.settleMark(ctx, qs, v, unread, taken); err != nil {
+					return false, err
+				}
 			}
-		}
-		if _, err = qs.NPMPutCachedVersion(ctx, row); err != nil {
-			return err
-		}
-		// Who depends on what, from the manifest the row holds now (R-API-086), and the runtime it declares (R-VULN-038).
-		if err := dependents.Put(ctx, qs, row.VersionID, Dependencies([]byte(row.Manifest))); err != nil {
-			return err
-		}
-		return runtimes.Put(ctx, qs, row.VersionID, Runtimes([]byte(row.Manifest)))
+			if again && v.Described && entry == nil && !taken {
+				return changed, nil // the row keeps what it says: nothing was learned
+			}
+			n, err := qs.NPMPutCachedVersion(ctx, row)
+			if err != nil {
+				return false, err
+			}
+			// Who depends on what, from the manifest the row holds now (R-API-086), and the runtime it declares (R-VULN-038).
+			if err := dependents.Put(ctx, qs, row.VersionID, Dependencies([]byte(row.Manifest))); err != nil {
+				return false, err
+			}
+			return changed || n > 0, runtimes.Put(ctx, qs, row.VersionID, Runtimes([]byte(row.Manifest)))
+		})
 	})
 	if err == nil && again && s.o.Log != nil {
 		s.o.Log.InfoContext(ctx, "read a stored tarball again that another release or other limits had left unread",
@@ -238,14 +249,12 @@ func (s *Store) describeVersion(ctx context.Context, read TarballReader, name st
 	return err
 }
 
-// settleMark ends the read of a tarball a publish would refuse, or of a marked one: the mark and its stamp go when a publish would take it,
-// else both name the refusal and this reader. held is false when the version's tarball is no longer the one that was read: nothing is written then.
-func (s *Store) settleMark(ctx context.Context, tx meta.Tx, qs *q.Queries, v q.NPMDescribeVersionsRow, unread string, taken bool) (held bool, err error) {
-	if _, held, err = (reread.Files{}).Lock(ctx, tx, v.ItemID, v.Sha256); err != nil || !held {
-		return false, err
-	}
+// settleMark ends the read of a tarball a publish would refuse, or of a marked one, whose item the transaction holds: the mark and its
+// stamp go when a publish would take it, else both name the refusal and this reader. changed says whether the mark went, came or has
+// another code.
+func (s *Store) settleMark(ctx context.Context, qs *q.Queries, v q.NPMDescribeVersionsRow, unread string, taken bool) (changed bool, err error) {
 	if !taken {
-		return true, reread.Stamp(ctx, qs, v.ItemID, propPrefix, unread, s.o.Unread)
+		return reread.Stamp(ctx, qs, v.ItemID, propPrefix, unread, s.o.Unread)
 	}
 	mark, stamp := reread.Keys(propPrefix)
 	return true, qs.RemoveItemPropertyKeys(ctx, q.RemoveItemPropertyKeysParams{ItemIds: []int64{v.ItemID}, Keys: []string{mark, stamp}})

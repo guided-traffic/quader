@@ -517,6 +517,11 @@ SELECT i.id AS item_id, i.path::text AS path, COALESCE(i.blob_sha256, ''::bytea)
    AND NOT EXISTS (SELECT 1 FROM deb_binaries b WHERE b.item_id = i.id)
  ORDER BY i.id;
 
+-- name: DebHoldCachedFile :many
+-- Holds a live package file of a remote repository while its row is written (R-DEB-037), before the package's row: a removal of the file
+-- holds the item first too. No row for a file that is gone.
+SELECT id FROM items WHERE id = sqlc.arg(item_id)::bigint AND repo_id = sqlc.arg(repo_id)::bigint AND trashed_at IS NULL FOR SHARE;
+
 -- name: DebForgetCachedRow :execrows
 -- Drops the row of another file of the same package, version and architecture a remote repository holds no more (a file fetched again
 -- is a new item), so that the row of the file that is cached now takes its place (R-DEB-037).

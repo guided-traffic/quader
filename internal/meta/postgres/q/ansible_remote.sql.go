@@ -221,7 +221,7 @@ func (q *Queries) AnsibleRepositoryRef(ctx context.Context, repoID int64) ([]str
 	return items, nil
 }
 
-const ansibleSetUpstreamDeprecated = `-- name: AnsibleSetUpstreamDeprecated :exec
+const ansibleSetUpstreamDeprecated = `-- name: AnsibleSetUpstreamDeprecated :execrows
 INSERT INTO ansible_collection_deprecations (repo_id, name)
 VALUES ($1::bigint, $2::text)
 ON CONFLICT (repo_id, name) DO NOTHING
@@ -234,9 +234,12 @@ type AnsibleSetUpstreamDeprecatedParams struct {
 
 // Records that a remote's upstream marks a collection deprecated (R-ANS-060): the flag of its collection document, without a principal
 // and a message. A row that exists stays.
-func (q *Queries) AnsibleSetUpstreamDeprecated(ctx context.Context, arg AnsibleSetUpstreamDeprecatedParams) error {
-	_, err := q.db.Exec(ctx, ansibleSetUpstreamDeprecated, arg.RepoID, arg.Name)
-	return err
+func (q *Queries) AnsibleSetUpstreamDeprecated(ctx context.Context, arg AnsibleSetUpstreamDeprecatedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, ansibleSetUpstreamDeprecated, arg.RepoID, arg.Name)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const ansibleUpstreamByName = `-- name: AnsibleUpstreamByName :many

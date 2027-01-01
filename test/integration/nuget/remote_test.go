@@ -5,6 +5,7 @@ package nuget
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha512"
 	"encoding/json"
 	"fmt"
@@ -15,6 +16,12 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/audit"
+	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
+	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/nugetstub"
 )
 
@@ -22,6 +29,39 @@ const (
 	newtonsoft = "newtonsoft.json"
 	abstract   = "contoso.core.abstractions"
 )
+
+// deprecationRaises writes a deprecation the upstream states of a cached version, the write of the job nuget-remote-describe: it raises
+// the package's revision when it changes something, so that the Bastions' catalogue renders the package again, and only then
+// (bastion.md R-BAS-105). The deprecation is gone again at the end.
+func (e *renv) deprecationRaises(repo, id, version string) {
+	e.t.Helper()
+	db, err := postgres.Open(context.Background(), e.st.DatabaseConfig(), "nuget-deprecations", "worker", testenv.Quiet())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer db.Close()
+	st, err := nugetdata.New(nugetdata.Options{DB: db, Recorder: audit.Nop{}, Blobs: blobBytes{}, Jobs: jobs.NewQueue(jobs.QueueOptions{})})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	repoID := e.st.Number(`SELECT id FROM repositories WHERE key = $1`, repo)
+	revision := func() int64 {
+		return e.st.Number(`SELECT rev_seq FROM packages WHERE repo_id = $1 AND name = $2`, repoID, id)
+	}
+	want, legacy := revision(), &rows.Deprecation{Reasons: []string{"Legacy"}}
+	for i, write := range []struct {
+		dep    *rows.Deprecation
+		raises int64
+	}{{nil, 0}, {legacy, 1}, {legacy, 0}, {nil, 1}} {
+		if err := st.SetRemoteDeprecations(context.Background(), nil, repoID, id, map[string]*rows.Deprecation{version: write.dep}); err != nil {
+			e.t.Fatal(err)
+		}
+		want += write.raises
+		if got := revision(); got != want {
+			e.t.Errorf("the revision is %d after write %d of the deprecation, want %d", got, i+1, want)
+		}
+	}
+}
 
 func TestR_NUGET_015_RegistrationsAreRenderedOnTheServingRepository(t *testing.T) {
 	e := newRemoteEnv(t, remoteOptions{})
@@ -197,6 +237,7 @@ func TestR_NUGET_015_APackageIsCachedWithItsRowsAndServedWhenTheUpstreamIsDown(t
 	if got := e.st.Text(`SELECT p.display_name FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE r.key = $1 AND p.name = $2`, rRemote, newtonsoft); got != "Newtonsoft.Json" {
 		t.Errorf("display name = %q", got)
 	}
+	e.deprecationRaises(rRemote, newtonsoft, "13.0.3")
 	// The version list is cached too.
 	if l := e.get(rep, rRemote, "v3/flatcontainer/newtonsoft.json/index.json"); l.Status != 200 {
 		t.Fatalf("%d", l.Status)

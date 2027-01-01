@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/packages"
 )
 
 // Options configure [New].
@@ -42,6 +43,9 @@ type Options struct {
 	// Registry reads the host of a chart's dependency against the installation's endpoints (dependencies.go, R-API-086); nil records no
 	// dependency (a restore, whose versions the task describe reads).
 	Registry Registry
+	// Raised is called in the transaction that raised a package's revision because a stored manifest was described ([packages.Describe]): the
+	// composition root attaches the signal of the change. nil sends none.
+	Raised packages.Raised
 	// DeclaredUntaggedRetention is oci.untagged_manifest_retention: a positive value is declared by the configuration and wins over the
 	// administrator's setting, which is then read-only (store_settings.go); 0 declares nothing.
 	DeclaredUntaggedRetention time.Duration

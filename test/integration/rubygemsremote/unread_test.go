@@ -184,6 +184,14 @@ func unreadCases(t *testing.T, e *tenv) {
 			t.Fatal("the file does not stand as an older release left it")
 		}
 		asked := e.requests(rubygemsstub.KindGem, "kept-1.0.0.gem")
+		// An older release refused lone with another code, which the second read replaces: a mark that changed raises the gem's revision, one
+		// that stays raises nothing (bastion.md R-BAS-105).
+		e.st.Exec(`UPDATE item_properties SET value = 'rubygems_older' WHERE key = 'gem.unread' AND item_id IN
+			(SELECT id FROM items WHERE repo_id = $1 AND path = $2)`, id, gemPath("lone", "1.0.0"))
+		revisions := func() string {
+			return e.st.Text(`SELECT string_agg(name || ' ' || rev_seq, ', ' ORDER BY name) FROM packages WHERE repo_id = $1 AND name IN ('lone', 'odd')`, id)
+		}
+		raised := e.st.Text(`SELECT string_agg(name || ' ' || rev_seq + (name = 'lone')::int, ', ' ORDER BY name) FROM packages WHERE repo_id = $1 AND name IN ('lone', 'odd')`, id)
 
 		// Two files Quader does not read, odd 1.0.0 and lone 1.0.0, and the one it reads by now.
 		if n := e.describe(); n != 3 {
@@ -191,6 +199,9 @@ func unreadCases(t *testing.T, e *tenv) {
 		}
 		if got := strings.ReplaceAll(facts(), " gem.unreadBy="+e.st.Text(`SELECT max(value) FROM item_properties WHERE key = 'gem.unreadBy'`), ""); got != fresh {
 			t.Errorf("after the second read: %s\nwant what a fetch leaves: %s", got, fresh)
+		}
+		if got := revisions(); got != raised {
+			t.Errorf("the revisions after the second read are %s, want %s", got, raised)
 		}
 		if n := e.st.Number(`SELECT count(*) FROM item_properties WHERE key = 'gem.unreadBy'`); n != 2 {
 			t.Errorf("%d stamps, want one at each file that stays unread", n)

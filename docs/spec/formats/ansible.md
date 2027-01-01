@@ -2382,7 +2382,8 @@ source). The general rule is [api-and-ui.md](../api-and-ui.md) R-API-085.
   collection, key `ansible-describe:<repository id>:<namespace>.<name>`, 5 attempts, 5 minutes): it reads the collection document through
   the remote as a background request, the stored copy while it is fresh, and records its flag
   ([Q-ANS-152](#q-ans-152--a-fill-of-a-collection-archive-queues-a-job-that-reads-the-collection-document-through-the-remote)).
-  The flag goes with the last of the collection document and the collection's cached archives (R-ANS-018).
+  The flag goes with the last of the collection document and the collection's cached archives (R-ANS-018). A flag that changed raises the
+  revision of the collection the remote holds ([bastion.md](../bastion.md) R-BAS-105).
   Galaxy's role documents carry no such member, so a role read through a remote is never marked deprecated.
 
 | Event at a remote | What reads the collection document | What is recorded |

@@ -7808,6 +7808,14 @@ Priority: **P1** · Covers: quader-only
   own document are read again; a generic repository's folders and the description of each file whose row's check moved against the kept
   folder's ([Q-MAL-133](malware-scanning.md#q-mal-133--the-bastions-catalogue-keeps-none-of-what-a-new-set-or-a-download-changes)).
   Only the documents whose bytes changed are written.
+- **What Quader reads of a cached file after its fetch.** A job describes a cached version seconds after its file is stored, and a remote's
+  document can change what it says of a stored version later. A write that changes something raises the package's revision in the same
+  transaction, so the package is rendered again; one that finds everything as it was raises nothing. So do npm's entry, README and install
+  script (R-NPM-050), a Debian control paragraph (R-DEB-037), an image's configuration, a chart's files and a build cache (R-OCI-040), the layers a manifest
+  waited for ([signatures.md](signatures.md) R-SIG-063),
+  NuGet's and Ansible's deprecation (R-NUGET-036, R-ANS-060), and the mark of a file Quader could not read
+  ([Q-STOR-8750](storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)). An RPM remote's
+  descriptions are in the fingerprint itself. Integration: `TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument`.
 - **A newer check for vulnerabilities.** The fingerprint's third part is when a package's versions were last checked: the scans of an
   image's manifests, or the last sync of the format's advisory data, by the hour. A change of it alone writes the times (and an image
   scan's database) into the versions' states and nothing else

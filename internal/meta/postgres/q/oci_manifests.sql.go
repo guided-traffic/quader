@@ -726,7 +726,7 @@ func (q *Queries) OCINamedLatest(ctx context.Context, arg OCINamedLatestParams) 
 	return items, nil
 }
 
-const oCIPutCacheConfigRead = `-- name: OCIPutCacheConfigRead :exec
+const oCIPutCacheConfigRead = `-- name: OCIPutCacheConfigRead :execrows
 UPDATE oci_manifests
    SET image = NOT $1::boolean, cache_config_unread = NULL
  WHERE repo_id = $2::bigint AND name = $3::text AND cache_config_unread = $4::bytea
@@ -741,17 +741,20 @@ type OCIPutCacheConfigReadParams struct {
 
 // Records that a build cache's config was read, in every manifest of the name that waits for it (Q-OCI-5740): one that is a cache's makes
 // them no image to scan, any other leaves them images.
-func (q *Queries) OCIPutCacheConfigRead(ctx context.Context, arg OCIPutCacheConfigReadParams) error {
-	_, err := q.db.Exec(ctx, oCIPutCacheConfigRead,
+func (q *Queries) OCIPutCacheConfigRead(ctx context.Context, arg OCIPutCacheConfigReadParams) (int64, error) {
+	result, err := q.db.Exec(ctx, oCIPutCacheConfigRead,
 		arg.IsCache,
 		arg.RepoID,
 		arg.Name,
 		arg.CacheConfig,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
-const oCIPutChartFiles = `-- name: OCIPutChartFiles :exec
+const oCIPutChartFiles = `-- name: OCIPutChartFiles :execrows
 UPDATE oci_manifests
    SET chart_files = $1::jsonb
  WHERE repo_id = $2::bigint AND name = $3::text AND chart_layer = $4::bytea
@@ -767,17 +770,20 @@ type OCIPutChartFilesParams struct {
 
 // Records what the reader read of a Helm chart's content layer in every chart of the name that names it and has none yet (R-OCI-042,
 // Q-OCI-348).
-func (q *Queries) OCIPutChartFiles(ctx context.Context, arg OCIPutChartFilesParams) error {
-	_, err := q.db.Exec(ctx, oCIPutChartFiles,
+func (q *Queries) OCIPutChartFiles(ctx context.Context, arg OCIPutChartFilesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, oCIPutChartFiles,
 		arg.ChartFiles,
 		arg.RepoID,
 		arg.Name,
 		arg.ChartLayer,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
-const oCIPutConfigFacts = `-- name: OCIPutConfigFacts :exec
+const oCIPutConfigFacts = `-- name: OCIPutConfigFacts :execrows
 UPDATE oci_manifests
    SET config_facts = $1::jsonb
  WHERE repo_id = $2::bigint AND name = $3::text AND config_digest = $4::bytea
@@ -792,14 +798,17 @@ type OCIPutConfigFactsParams struct {
 }
 
 // Records what the reader read of a configuration in every manifest of the name that names it and has none yet (R-OCI-040).
-func (q *Queries) OCIPutConfigFacts(ctx context.Context, arg OCIPutConfigFactsParams) error {
-	_, err := q.db.Exec(ctx, oCIPutConfigFacts,
+func (q *Queries) OCIPutConfigFacts(ctx context.Context, arg OCIPutConfigFactsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, oCIPutConfigFacts,
 		arg.ConfigFacts,
 		arg.RepoID,
 		arg.Name,
 		arg.ConfigDigest,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const oCIPutManifest = `-- name: OCIPutManifest :exec
@@ -957,7 +966,7 @@ func (q *Queries) OCISetIndexContentSize(ctx context.Context, arg OCISetIndexCon
 	return err
 }
 
-const oCISettleLayers = `-- name: OCISettleLayers :exec
+const oCISettleLayers = `-- name: OCISettleLayers :execrows
 UPDATE oci_manifests
    SET attachment = $1::boolean, image = NOT $1::boolean, layers_unread = false
  WHERE repo_id = $2::bigint AND name = $3::text AND digest = $4::bytea AND layers_unread
@@ -972,14 +981,17 @@ type OCISettleLayersParams struct {
 
 // Records what the layers of a waiting manifest say (signatures.md R-SIG-063): an attachment, or an artifact and an image. A row that does
 // not wait keeps what it is.
-func (q *Queries) OCISettleLayers(ctx context.Context, arg OCISettleLayersParams) error {
-	_, err := q.db.Exec(ctx, oCISettleLayers,
+func (q *Queries) OCISettleLayers(ctx context.Context, arg OCISettleLayersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, oCISettleLayers,
 		arg.Attachment,
 		arg.RepoID,
 		arg.Name,
 		arg.Digest,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const oCIStoredTags = `-- name: OCIStoredTags :many

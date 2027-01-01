@@ -1797,7 +1797,8 @@ description, the keywords, the licences, the dependencies, the runtimes, the aut
   `npm-describe:<repository id>:<name>`, 5 attempts, 10 minutes) writes the rows of one package: it reads the stored document by
   streaming it, keeps the entries and times of the versions the repository holds, and reads the tarball of each version that has no row
   yet. It holds no transaction while it reads a blob, and it writes no event, no dist-tag, no claim and no tombstone. A row that exists
-  keeps the tarball's facts and takes the entry's manifest, deprecation and time again.
+  keeps the tarball's facts and takes the entry's manifest, deprecation and time again. A row or a mark that changed raises the package's
+  revision ([bastion.md](../bastion.md) R-BAS-105); one that stays as it is is not written and raises nothing.
 - **When it runs.** The commit of a cached tarball queues it in the fill's transaction; the row exists seconds later, longer while the
   queue `index` is busy with index builds, and a package page that is open reads it again by itself (R-UI-213). The fill that replaces a
   package's stored document (R-NPM-024) queues it while the repository holds a live version of the package, so a deprecation the upstream

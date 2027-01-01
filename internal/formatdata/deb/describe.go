@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages"
 )
 
 // The description of the package files a remote repository cached (R-DEB-037): the job deb-remote-describe reads the control paragraph
@@ -169,19 +170,8 @@ func (s *Store) DescribeCached(ctx context.Context, repoID int64, pkg string) er
 		if err != nil {
 			return err
 		}
-		if err := s.remoteStore.read(ctx, nil, func(qs *q.Queries) error {
-			if _, err := qs.DebForgetCachedRow(ctx, q.DebForgetCachedRowParams{
-				RepoID: repoID, Package: row.Package, Version: row.Version, Architecture: row.Architecture, ItemID: f.ItemID,
-			}); err != nil {
-				return err
-			}
-			row.ItemID, row.RepoID = f.ItemID, repoID
-			if _, err := qs.DebPutCachedRow(ctx, row); err != nil {
-				return err
-			}
-			// Who depends on what (R-API-086): the version's relations with this file's.
-			return putDependencies(ctx, qs, f.ItemID)
-		}); err != nil {
+		row.ItemID, row.RepoID = f.ItemID, repoID
+		if err := s.putCached(ctx, pkg, row); err != nil {
 			return err
 		}
 	}
@@ -192,6 +182,30 @@ func (s *Store) DescribeCached(ctx context.Context, repoID int64, pkg string) er
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		_, err := s.remoteStore.queueContents(ctx, tx, repoID, pkg, 0)
 		return err
+	})
+}
+
+// putCached writes the row of a cached file of the package in place of the row of another file of the same version and architecture, and
+// raises the package when it wrote one: the item, then the package, then the rows. A file gone meanwhile changes nothing.
+func (s *Store) putCached(ctx context.Context, pkg string, row q.DebPutCachedRowParams) error {
+	return s.remoteStore.readTx(ctx, nil, func(tx meta.Tx, qs *q.Queries) error {
+		held, err := qs.DebHoldCachedFile(ctx, q.DebHoldCachedFileParams{ItemID: row.ItemID, RepoID: row.RepoID})
+		if err != nil || len(held) == 0 {
+			return err
+		}
+		return packages.Describe(ctx, tx, s.o.Raised, row.RepoID, pkg, func() (bool, error) {
+			if _, err := qs.DebForgetCachedRow(ctx, q.DebForgetCachedRowParams{
+				RepoID: row.RepoID, Package: row.Package, Version: row.Version, Architecture: row.Architecture, ItemID: row.ItemID,
+			}); err != nil {
+				return false, err
+			}
+			n, err := qs.DebPutCachedRow(ctx, row)
+			if err != nil {
+				return false, err
+			}
+			// Who depends on what (R-API-086): the version's relations with this file's.
+			return n > 0, putDependencies(ctx, qs, row.ItemID)
+		})
 	})
 }
 

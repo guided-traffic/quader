@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages"
 )
 
 // deprecationStore is the group of the port that keeps the deprecation of a collection (R-ANS-060): the table
@@ -65,14 +66,20 @@ func (s deprecationStore) SetCollectionDeprecation(ctx context.Context, tx meta.
 }
 
 // SetUpstreamDeprecated records the flag of a remote's collection document, in tx or, for a nil tx, in a transaction of its own (the job
-// ansible-remote-describe).
+// ansible-remote-describe). A flag that came or went raises the collection, which the remote may hold a version of.
 func (s deprecationStore) SetUpstreamDeprecated(ctx context.Context, tx meta.Tx, repoID int64, name string, deprecated bool) error {
+	if tx == nil {
+		return s.o.DB.InTx(ctx, func(tx meta.Tx) error { return s.SetUpstreamDeprecated(ctx, tx, repoID, name, deprecated) })
+	}
 	return s.read(ctx, tx, func(qs *q.Queries) error {
-		if !deprecated {
-			_, err := qs.AnsibleClearCollectionDeprecation(ctx, q.AnsibleClearCollectionDeprecationParams{RepoID: repoID, Name: name})
-			return err
-		}
-		return qs.AnsibleSetUpstreamDeprecated(ctx, q.AnsibleSetUpstreamDeprecatedParams{RepoID: repoID, Name: name})
+		return packages.Describe(ctx, tx, s.o.Raised, repoID, name, func() (bool, error) {
+			if !deprecated {
+				n, err := qs.AnsibleClearCollectionDeprecation(ctx, q.AnsibleClearCollectionDeprecationParams{RepoID: repoID, Name: name})
+				return n > 0, err
+			}
+			n, err := qs.AnsibleSetUpstreamDeprecated(ctx, q.AnsibleSetUpstreamDeprecatedParams{RepoID: repoID, Name: name})
+			return n > 0, err
+		})
 	})
 }
 

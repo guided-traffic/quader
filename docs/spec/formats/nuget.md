@@ -645,7 +645,7 @@ R-STOR-003 in [storage.md](../storage.md). NuGet fills them as follows and adds 
 |---|---|
 | `packages.name` | `lower_id` |
 | `packages.display_name` | ID casing of the first stored version |
-| `packages.rev_seq` | incremented in every transaction that changes the package's core or NuGet side rows: ingestion, unlist, relist, deprecation (R-NUGET-036), hard delete, trash restore, copy, move, remote cache fill, reindex (R-ARCH-009, R-ARCH-012) |
+| `packages.rev_seq` | incremented in every transaction that changes the package's core or NuGet side rows: ingestion, unlist, relist, deprecation (R-NUGET-036; a remote's only when it changed), hard delete, trash restore, copy, move, remote cache fill, reindex (R-ARCH-009, R-ARCH-012) |
 | `package_versions.version` | URL form |
 | `package_versions.display_version` | full normalized version |
 | `package_versions.lead_item_id` | the `.nupkg` item |

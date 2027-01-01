@@ -3,6 +3,7 @@
 package npm
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	npmdata "github.com/guided-traffic/quader/internal/formatdata/npm"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/npmstub/corpus"
 )
@@ -149,6 +152,7 @@ func TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument(t *tes
 	}})
 	// A version whose job failed after its attempts has no row: the task describe, which an operator runs (and a worker queues when it
 	// starts), describes it without a request to the upstream; a second run finds nothing left and queues nothing.
+	undescribed := r.st.CatalogueContent(t, "npm", p.Name)
 	r.st.Exec(`DELETE FROM npm_versions WHERE version_id IN (SELECT pv.id FROM package_versions pv JOIN packages pk ON pk.id = pv.package_id
 		WHERE pk.repo_id = $1)`, repoID)
 	// Until then the page describes the remote's copy, the oldest, by the local copy of the identical tarball: its README, its licence
@@ -190,6 +194,21 @@ func TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument(t *tes
 		return r.st.Number(`SELECT count(*) FROM npm_versions nv JOIN package_versions pv ON pv.id = nv.version_id
 			JOIN packages pk ON pk.id = pv.package_id WHERE pk.repo_id = $1`, repoID) == 1
 	})
+	// The row raised the package's revision, so the Bastions' catalogue renders the package again (bastion.md R-BAS-105); the job of a
+	// document refreshed without a change writes the same row again and raises nothing.
+	described := r.st.CatalogueContent(t, "npm", p.Name)
+	if undescribed == "" || described == undescribed {
+		t.Errorf("the catalogue's fingerprint of the package is %q before and %q after its version is described", undescribed, described)
+	}
+	if _, err := rep.App.Queue().EnqueueNow(context.Background(), jobs.EnqueueSpec{
+		Kind: npmdata.DescribeJobKind, Args: npmdata.DescribeArgs{RepoID: repoID, Name: p.Name}, DedupKey: npmdata.DescribeKey(repoID, p.Name),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r.st.WaitJobsOfKind(t, npmdata.DescribeJobKind)
+	if same := r.st.CatalogueContent(t, "npm", p.Name); same != described {
+		t.Errorf("the catalogue's fingerprint of the package is %q after a job that changed nothing, want %q", same, described)
+	}
 	if res := runTask(t, r.st, rep, r.opsPAT, "describe"); !strings.Contains(res, `"queued": 0`) {
 		t.Errorf("the second run's result %s, want nothing queued", res)
 	}

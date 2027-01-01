@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/packages"
 )
 
 // Options configure [New].
@@ -45,6 +46,9 @@ type Options struct {
 	Blobs BlobRanges
 	// IndexDelay is deb.index_delay: the time a change waits before its build starts. Zero means DefaultIndexDelay.
 	IndexDelay time.Duration
+	// Raised is called in the transaction that raised a package's revision because a cached file was described ([packages.Describe]): the
+	// composition root attaches the signal of the change. nil sends none.
+	Raised packages.Raised
 	// Replay says that the store works in a restore's replay: a file that leaves a suite then withholds the suite's index files until the
 	// next build (indexjob.Raiser.Left, Q-ARCH-1534).
 	Replay bool

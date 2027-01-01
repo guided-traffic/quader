@@ -15086,3 +15086,15 @@ Measured on the second development machine beside other runs (`linux/arm64` in t
 | The job `unit tests` | `memory-peak.sh` reads `memory.stat` once a second | not measurable | none | none |
 
 With 25 formats the report costs the same; the typed tree of `internal/archtest` grows with the module's code.
+
+## 1004. What a package described after its fetch adds (SRF-DESCRIBEDREV-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V]. Every row extends a case that was there.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `npm` | four readings of the catalogue's fingerprint, one job more | about 0.3 s | what the cases have | its own area |
+| Integration, `debremote`, `oci`, `rubygemsremote` | two readings of a package's revision | milliseconds | what the cases have | their own areas |
+| Integration, `nuget`, `ansibleremote` | four and ten writes of one deprecation, a reading after each | milliseconds | one row | their own areas |
+
+With 25 formats: a format whose facts are written after the fetch adds two readings to its own case.

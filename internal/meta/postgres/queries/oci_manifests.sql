@@ -92,7 +92,7 @@ SELECT (l.layer ->> 'digest')::text AS digest,
  WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = sqlc.arg(name)::text AND m.digest = sqlc.arg(digest)::bytea AND m.layers_unread
  ORDER BY l.n;
 
--- name: OCISettleLayers :exec
+-- name: OCISettleLayers :execrows
 -- Records what the layers of a waiting manifest say (signatures.md R-SIG-063): an attachment, or an artifact and an image. A row that does
 -- not wait keeps what it is.
 UPDATE oci_manifests
@@ -154,7 +154,7 @@ SELECT i.id, m.repo_id, m.name::text AS name, m.digest
  ORDER BY i.id
  LIMIT sqlc.arg(row_limit)::int;
 
--- name: OCIPutConfigFacts :exec
+-- name: OCIPutConfigFacts :execrows
 -- Records what the reader read of a configuration in every manifest of the name that names it and has none yet (R-OCI-040).
 UPDATE oci_manifests
    SET config_facts = sqlc.arg(config_facts)::jsonb
@@ -189,14 +189,14 @@ SELECT pv.id AS version_id, (m.config_facts->'chart'->'dependencies')::jsonb AS 
    AND m.config_facts->'chart'->'dependencies' IS NOT NULL
  ORDER BY pv.id;
 
--- name: OCIPutCacheConfigRead :exec
+-- name: OCIPutCacheConfigRead :execrows
 -- Records that a build cache's config was read, in every manifest of the name that waits for it (Q-OCI-5740): one that is a cache's makes
 -- them no image to scan, any other leaves them images.
 UPDATE oci_manifests
    SET image = NOT sqlc.arg(is_cache)::boolean, cache_config_unread = NULL
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND cache_config_unread = sqlc.arg(cache_config)::bytea;
 
--- name: OCIPutChartFiles :exec
+-- name: OCIPutChartFiles :execrows
 -- Records what the reader read of a Helm chart's content layer in every chart of the name that names it and has none yet (R-OCI-042,
 -- Q-OCI-348).
 UPDATE oci_manifests

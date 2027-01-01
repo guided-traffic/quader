@@ -62,6 +62,9 @@ type Options struct {
 	// Jobs enqueues the indexing job of a symbol package in the transaction of its push
 	// (Q-NUGET-11).
 	Jobs Jobs
+	// Raised is called in the transaction that raised a package's revision because a remote's registration changed a cached version ([packages.Describe]): the
+	// composition root attaches the signal of the change. nil sends none.
+	Raised packages.Raised
 }
 
 // Store implements the data port of the NuGet format.
@@ -376,7 +379,7 @@ func (s *Store) SetDeprecation(ctx context.Context, tx meta.Tx, in rows.Deprecat
 }
 
 // SetRemoteDeprecations writes the deprecations a remote's registration document states of its cached versions (R-NUGET-036), in tx
-// or, for a nil tx, in a transaction of its own (the job nuget-remote-describe).
+// or, for a nil tx, in a transaction of its own (the job nuget-remote-describe). A deprecation that came, went or changed raises the package.
 func (s *Store) SetRemoteDeprecations(ctx context.Context, tx meta.Tx, repoID int64, lowerID string, deps map[string]*rows.Deprecation) error {
 	if len(deps) == 0 {
 		return nil
@@ -401,10 +404,12 @@ func (s *Store) SetRemoteDeprecations(ctx context.Context, tx meta.Tx, repoID in
 		}
 		versions, raws = append(versions, v), append(raws, raw)
 	}
-	_, err = qs.NuGetSetRemoteDeprecations(ctx, q.NuGetSetRemoteDeprecationsParams{
-		Versions: versions, Deprecations: raws, RepositoryID: repoID, LowerID: lowerID,
+	return packages.Describe(ctx, tx, s.o.Raised, repoID, lowerID, func() (bool, error) {
+		n, err := qs.NuGetSetRemoteDeprecations(ctx, q.NuGetSetRemoteDeprecationsParams{
+			Versions: versions, Deprecations: raws, RepositoryID: repoID, LowerID: lowerID,
+		})
+		return n > 0, err
 	})
-	return err
 }
 
 // RecordUpstreamVersions records the versions an upstream offers of an ID in a transaction of its own (R-REPO-079, R-NUGET-045): the

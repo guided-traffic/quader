@@ -12,6 +12,7 @@ import (
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -85,6 +86,17 @@ func nugetRaised(sig *cluster.Signals) nugetdata.Raised {
 	}
 	return func(tx meta.Tx, repoID int64, name string) {
 		sig.Notify(tx, catalog.MetadataChangedArea, catalog.PackageChanged(repoID, name))
+	}
+}
+
+// packageRaised attaches the same signal to a package the package writer's function of a data port or a job raised ([packages.Describe]).
+func packageRaised(sig *cluster.Signals) packages.Raised {
+	if sig == nil {
+		return nil
+	}
+	return func(_ context.Context, tx meta.Tx, pkg packages.Ref) error {
+		sig.Notify(tx, catalog.MetadataChangedArea, catalog.PackageChanged(pkg.RepoID, pkg.Name))
+		return nil
 	}
 }
 

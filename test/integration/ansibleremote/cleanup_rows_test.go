@@ -65,6 +65,20 @@ func TestR_STOR_045_TheCleanupsStatementsTakeTheRowsOfWhatTheRemoteDoesNotHold(t
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The flag of a collection the remote holds raises the collection's revision when it comes or goes, and never when it stays as it is
+	// (R-ANS-060, bastion.md R-BAS-105); the flag of a collection it holds no version of raises nothing.
+	revision := e.st.Number(`SELECT rev_seq FROM packages WHERE repo_id = $1 AND name = 'acme.base'`, id)
+	for i, deprecated := range []bool{true, false, false, true, true} {
+		for _, name := range []string{"acme.base", "acme.gone"} {
+			if err := st.SetUpstreamDeprecated(context.Background(), nil, id, name, deprecated); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want := revision + []int64{0, 1, 1, 2, 2}[i]
+		if got := e.st.Number(`SELECT rev_seq FROM packages WHERE repo_id = $1 AND name = 'acme.base'`, id); got != want {
+			t.Errorf("the collection's revision is %d after the flag's write %d (%v), want %d", got, i+1, deprecated, want)
+		}
+	}
 	drop := func(d rows.RemovedDocuments) {
 		t.Helper()
 		if err := db.InTx(context.Background(), func(tx meta.Tx) error { return st.DropDocuments(context.Background(), tx, id, d) }); err != nil {

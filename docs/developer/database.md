@@ -2657,9 +2657,16 @@ transaction that links or deletes the file holds the item by its own write too. 
 before its first write ([`scripts.Beside`](../../internal/packages/scripts/scripts.go)): it waits for a fill or a delete of the file at the
 item and nowhere else, and it writes nothing of bytes the file no longer holds. `ItemScriptsMark` takes the same share lock again, for a
 writer that did not come this way. `CheckScriptWrites` of [internal/archtest](../../internal/archtest/scriptwrites.go) refuses a direct call
-of `scripts.Put` outside `internal/packages`. Debian's job `deb-remote-describe` writes no scripts and takes no item first: it deletes the
-`deb_binaries` rows of other files of the same package, version and architecture, each with its row of `deb_contents` by the cascade, then
-writes the file's own `deb_binaries` row and the version's relations.
+of `scripts.Put` outside `internal/packages`.
+
+**Lock order: the item, the package, the version's rows.** A write that describes a stored version goes through
+[`packages.Describe`](../../internal/packages/describe.go): it locks the package's row, writes the format's rows, and raises `rev_seq` only
+when they changed ([R-BAS-105](../spec/bastion.md#r-bas-105--when-the-builder-runs-triggers-the-hourly-reconciliation-by-fingerprints)).
+npm's and Debian's jobs, which depend on the file they read, hold its row of `items` `FOR SHARE` before that. The Debian job then deletes the
+`deb_binaries` rows of other files of the same package, version and architecture, each with its row of `deb_contents` by the cascade, and
+writes the file's own row and the version's relations. OCI, NuGet and Ansible touch no item and start at the package's row. The second
+read of a marked file ([`reread.Files`](../../internal/packages/reread/reread.go)) holds the item and raises last
+([`packages.Raise`](../../internal/packages/describe.go)).
 
 **Lock order: a remote's document, then the package.** A fill of Cargo, Composer, Conan, Pub, PyPI or RubyGems that records a file holds
 the entry of the document it took the file's facts from (`CargoHoldRemoteIndex`, `ComposerHoldRemoteDocument`, `ConanHoldRemoteDocument`,

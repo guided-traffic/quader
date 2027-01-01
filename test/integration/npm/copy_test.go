@@ -262,6 +262,7 @@ func TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied(t *testing.T) {
 		return n
 	}
 	asked := fetches()
+	marked := r.st.CatalogueContent(t, "npm", "acme-unread")
 	r.st.Start(t, testenv.ReplicaOptions{Name: "worker-2", Role: "worker"})
 	testenv.WaitFor(t, "the second read of the stored tarball", 30*time.Second, func() bool {
 		return r.st.Number(`SELECT count(*) FROM item_properties WHERE key LIKE 'npm.unread%'`) == 0
@@ -274,6 +275,9 @@ func TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied(t *testing.T) {
 		t.Errorf("the second read asked the upstream for the tarball %d times", n-asked)
 	}
 	said("the tarball read again", nil)
+	if content := r.st.CatalogueContent(t, "npm", "acme-unread"); content == marked || marked == "" {
+		t.Errorf("the catalogue's fingerprint of the package is %q with the mark and %q without it", marked, content)
+	}
 	if a, res := r.copyVersion(rep, r.tokA, rRemote, "acme-unread", "1.0.0", rLocal3, false); a.Status != http.StatusOK || res.Files != 1 || r.versions(rLocal3, "acme-unread") != 1 {
 		t.Errorf("the copy after the second read: %d %s", a.Status, a.Body)
 	}

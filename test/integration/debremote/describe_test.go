@@ -126,6 +126,10 @@ func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing
 	// keys, not the run's total.
 	describeKey, contentsKey := debdata.DescribeKey(e.repoID(repo), "quader-hello"), debdata.ContentsKey(e.repoID(repo), "quader-hello")
 	jobsOf := func(key string) int64 { return e.st.Number(`SELECT count(*) FROM job WHERE dedup_key = $1`, key) }
+	revision := func() int64 {
+		return e.st.Number(`SELECT rev_seq FROM packages WHERE repo_id = $1 AND name = 'quader-hello'`, e.repoID(repo))
+	}
+	undescribed := revision()
 	// Deleting the row deletes what the data archive's reader kept of the file with it (deb_contents references deb_binaries).
 	e.st.Exec(`DELETE FROM deb_binaries WHERE repo_id = $1`, e.repoID(repo))
 	upstream := e.stub.Counts().Total()
@@ -143,6 +147,10 @@ func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing
 		return e.st.Number(`SELECT count(*) FROM deb_contents c JOIN deb_binaries b ON b.item_id = c.item_id WHERE b.repo_id = $1`, e.repoID(repo)) == 1 &&
 			e.st.Number(`SELECT count(*) FROM job WHERE dedup_key IN ($1, $2) AND state IN ('queued', 'running')`, describeKey, contentsKey) == 0
 	})
+	// The row raised the package's revision, so that the Bastions' catalogue renders it with its description (bastion.md R-BAS-105).
+	if rev := revision(); rev != undescribed+1 {
+		t.Errorf("the package's revision is %d after its file is described, want %d", rev, undescribed+1)
+	}
 	before := jobsOf(describeKey) + jobsOf(contentsKey)
 	if res := runTask(t, e, "describe"); !strings.Contains(res, `"state": "done"`) {
 		t.Errorf("the second run's result %s, want done", res)

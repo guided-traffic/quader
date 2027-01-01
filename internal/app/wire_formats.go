@@ -115,6 +115,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	}
 	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, formatConfigs{
 		Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk, RPM: a.cfg.RPM, NPM: a.cfg.NPM.Publish, NuGet: a.cfg.NuGet, Registry: ocis, Offline: a.offlineForMaintenance(in),
+		Raised: packageRaised(in.signals),
 	}, a.signaturePorts(), a.log, in.caches)
 	if err != nil {
 		return formatPortsArea{}, err
@@ -514,6 +515,8 @@ type formatConfigs struct {
 	Offline func() bool
 	// Replay says that the ports serve a restore: what a storage hook takes out then is missing from indexes built before the backup.
 	Replay bool
+	// Raised attaches the signal of a package whose revision a data port raised (packageRaised); nil in a command, which signals nothing.
+	Raised packages.Raised
 }
 
 // caches is the replica's registry, nil for a restore. It binds nothing of the process: a
@@ -533,7 +536,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	fetches := signatureFetchQueue(db, queue, sig.RefreshAfter, log)
 	npmOpts := npm.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: npmBlobs(blobs),
-		Unread: npmReader(cfg.NPM), Log: log.With("component", "formats"),
+		Unread: npmReader(cfg.NPM), Log: log.With("component", "formats"), Raised: cfg.Raised,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
 	// The description of the versions a remote cached (R-NPM-050), queued by a fill; a restore fills nothing.
@@ -558,8 +561,8 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	nuget, err := nugetdata.New(nugetdata.Options{
 		DB: db, Recorder: rec, Blobs: nugetBlobs(blobs), Limits: nugetformat.ArchiveLimits(cfg.NuGet), Jobs: queue,
-		Source: caller.SourceFrom,
-		Actor:  func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Source: caller.SourceFrom, Raised: cfg.Raised,
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: nuget data port: %w", err)
@@ -567,7 +570,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	ociOpts := ocidata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom,
 		Actor:                     func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
-		DeclaredUntaggedRetention: ociCfg.UntaggedManifestRetention, Registry: cfg.Registry,
+		DeclaredUntaggedRetention: ociCfg.UntaggedManifestRetention, Registry: cfg.Registry, Raised: cfg.Raised,
 	}
 	if fetches != nil {
 		ociOpts.Signatures = fetches
@@ -587,7 +590,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	debOpts := debdata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Keys: custody, IndexDelay: debCfg.IndexDelay, Log: log.With("component", "deb-mirror"),
-		Blobs: debBlobs(blobs), Replay: cfg.Replay, Offline: cfg.Offline,
+		Blobs: debBlobs(blobs), Replay: cfg.Replay, Offline: cfg.Offline, Raised: cfg.Raised,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
 	// The index build's queue: a replica's, the replay's (jobs.DeclaredQueue, Q-ARCH-1512), or the removal of cached files', which refuses.
@@ -599,7 +602,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, nil, fmt.Errorf("formats: deb data port: %w", err)
 	}
 	ansibleOpts := ansibledata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: ansibleBlobs(blobs),
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: ansibleBlobs(blobs), Raised: cfg.Raised,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 		// A signature a client posts for a version is recorded in the signature store (signatures.md R-SIG-031) with the bounds of the
 		// configuration, and wakes the job signature-verify in the post's transaction (R-SIG-011).
@@ -910,7 +913,7 @@ func (a *App) wireFormats(_ context.Context, in infra, fp formatPortsArea, vr vi
 		out.discoverer = &formathost.Discoverer{Deps: d, Items: sg.store, DB: in.db, Blobs: in.blobs}
 	}
 	if a.sub.JobLoops && in.blobs != nil {
-		x := &formathost.Rereader{Deps: d, DB: in.db, Files: reread.Files{DB: in.db}, Blobs: in.blobs, Repos: repo.reader, Release: buildVersion()}
+		x := &formathost.Rereader{Deps: d, DB: in.db, Files: reread.Files{DB: in.db, Raised: packageRaised(in.signals)}, Blobs: in.blobs, Repos: repo.reader, Release: buildVersion()}
 		a.remoteReread.set(x.Handle)
 	}
 	return out, nil

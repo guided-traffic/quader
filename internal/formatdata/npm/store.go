@@ -27,6 +27,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
 	"github.com/guided-traffic/quader/internal/packages/reread"
 	"github.com/guided-traffic/quader/internal/packages/runtimes"
@@ -66,6 +67,9 @@ type Options struct {
 	Jobs Jobs
 	// Unread is the reader of the replica: a cached tarball it has not read and another reader refused is read again (storage.md Q-STOR-8750).
 	Unread reread.Reader
+	// Raised is called in the transaction that raised a package's revision because a cached version was described ([packages.Describe]): the
+	// composition root attaches the signal of the change. nil sends none.
+	Raised packages.Raised
 	// Log receives what the second read of a tarball found; nil discards it.
 	Log *slog.Logger
 }

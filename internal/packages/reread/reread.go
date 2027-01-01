@@ -26,6 +26,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/releasecheck"
 )
 
@@ -180,7 +181,11 @@ type File struct {
 }
 
 // Files are the statements of the job.
-type Files struct{ DB meta.Runner }
+type Files struct {
+	DB meta.Runner
+	// Raised gets the signal of a package a changed mark raised; nil sends none.
+	Raised packages.Raised
+}
 
 // File reads a live file of a remote repository; ok is false for one that is gone.
 func (s Files) File(ctx context.Context, item int64) (f File, ok bool, err error) {
@@ -239,27 +244,33 @@ func (s Files) Property(ctx context.Context, tx meta.Tx, item int64, key string)
 }
 
 // Stamp writes in tx, which holds the item's lock, that r refused the file, and the mark's code where the refusal has another; an empty
-// code keeps the mark.
-func Stamp(ctx context.Context, qs *q.Queries, item int64, prefix, code string, r Reader) error {
+// code keeps the mark. changed says whether the mark is another than before: the stamp is shown to nobody.
+func Stamp(ctx context.Context, qs *q.Queries, item int64, prefix, code string, r Reader) (changed bool, err error) {
 	mark, stamp := Keys(prefix)
 	keys, props := []string{stamp}, []map[string]string{{"key": stamp, "value": r.Stamp()}}
 	if code != "" {
+		held, err := qs.RereadProperty(ctx, q.RereadPropertyParams{ItemID: item, Key: mark})
+		if err != nil {
+			return false, err
+		}
+		changed = len(held) == 0 || held[0] != code
 		keys, props = append(keys, mark), append(props, map[string]string{"key": mark, "value": code})
 	}
 	if err := qs.RemoveItemPropertyKeys(ctx, q.RemoveItemPropertyKeysParams{ItemIds: []int64{item}, Keys: keys}); err != nil {
-		return err
+		return false, err
 	}
 	b, err := json.Marshal(props)
 	if err != nil {
-		return err
+		return false, err
 	}
-	return qs.AddItemPropertyValues(ctx, q.AddItemPropertyValuesParams{ItemIds: []int64{item}, Props: string(b)})
+	return changed, qs.AddItemPropertyValues(ctx, q.AddItemPropertyValuesParams{ItemIds: []int64{item}, Props: string(b)})
 }
 
-// Refused stamps the file in a transaction of its own when it is still marked and holds the bytes that were read ([Stamp]).
+// Refused stamps the file in a transaction of its own when it is still marked and holds the bytes that were read ([Stamp]); a mark that
+// changed raises the revision of the file's package, as one that goes does with the facts of the fill.
 func (s Files) Refused(ctx context.Context, f File, prefix, code string, r Reader) error {
 	return s.DB.InTx(ctx, func(tx meta.Tx) error {
-		_, ok, err := s.Lock(ctx, tx, f.Item, f.SHA256)
+		version, ok, err := s.Lock(ctx, tx, f.Item, f.SHA256)
 		if err != nil || !ok {
 			return err
 		}
@@ -271,7 +282,11 @@ func (s Files) Refused(ctx context.Context, f File, prefix, code string, r Reade
 		if err != nil {
 			return err
 		}
-		return Stamp(ctx, qs, f.Item, prefix, code, r)
+		changed, err := Stamp(ctx, qs, f.Item, prefix, code, r)
+		if err != nil || !changed {
+			return err
+		}
+		return packages.Raise(ctx, tx, s.Raised, version)
 	})
 }
 

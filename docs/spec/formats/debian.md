@@ -1927,7 +1927,8 @@ regularly carries is shown wherever it is present
   lost keeps the description of its index row, and its contents read `no_content`
   ([Q-DEB-73930](#q-deb-73930--a-cached-file-is-described-under-the-uploads-bounds-and-once-where-its-stored-object-is-lost)). Only a blob
   store that fails makes the job try again. The row of another file of the
-  same package, version and architecture that the repository no longer holds (one fetched again is a new item) is replaced.
+  same package, version and architecture that the repository no longer holds (one fetched again is a new item) is replaced. The row raises
+  the package's revision ([bastion.md](../bastion.md) R-BAS-105).
 - **When it runs.** The commit of a cached package file queues it in the fill's transaction (R-DEB-022); the row exists seconds later,
   longer while the queue `index` is busy. Until then the version is listed without its control fields, and a package page that is
   open reads it again by itself (R-UI-213). A file whose job failed after its attempts is described by the task `describe`, which a starting worker queues while such a file exists, the scheduler runs daily and

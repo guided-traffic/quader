@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/packages"
 )
 
 // Options configure [New].
@@ -47,6 +48,9 @@ type Options struct {
 	// Archives reads the stored archives for the reindex a restore or a copy runs in its request (Q-ANS-166); nil leaves it all to
 	// the queued job.
 	Archives rows.ArchiveReader
+	// Raised is called in the transaction that raised a package's revision because its upstream's deprecation came or went ([packages.Describe]): the
+	// composition root attaches the signal of the change. nil sends none.
+	Raised packages.Raised
 }
 
 // BlobReader opens a stored blob whole; the composition root implements it over the blob store. The read is verified against the

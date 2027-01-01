@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
 
@@ -316,14 +317,18 @@ func (s *Store) WaitingLayers(ctx context.Context, repoID int64, name string, di
 	return out, err
 }
 
-// SettleLayers records what the layers of a waiting manifest say: an attachment, or an artifact and an image (R-SIG-063).
+// SettleLayers records what the layers of a waiting manifest say: an attachment, or an artifact and an image (R-SIG-063). The end of the
+// wait raises the package.
 func (s *Store) SettleLayers(ctx context.Context, repoID int64, name string, digest [32]byte, attachment bool) error {
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := txQueries(tx)
 		if err != nil {
 			return err
 		}
-		return qs.OCISettleLayers(ctx, q.OCISettleLayersParams{RepoID: repoID, Name: name, Digest: digest[:], Attachment: attachment})
+		return packages.Describe(ctx, tx, s.o.Raised, repoID, name, func() (bool, error) {
+			n, err := qs.OCISettleLayers(ctx, q.OCISettleLayersParams{RepoID: repoID, Name: name, Digest: digest[:], Attachment: attachment})
+			return n > 0, err
+		})
 	})
 }
 

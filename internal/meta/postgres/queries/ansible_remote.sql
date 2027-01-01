@@ -47,7 +47,7 @@ SELECT (p.key || '/' || r.key)::text AS ref
   JOIN project p ON p.id = r.project_id
  WHERE r.id = sqlc.arg(repo_id)::bigint;
 
--- name: AnsibleSetUpstreamDeprecated :exec
+-- name: AnsibleSetUpstreamDeprecated :execrows
 -- Records that a remote's upstream marks a collection deprecated (R-ANS-060): the flag of its collection document, without a principal
 -- and a message. A row that exists stays.
 INSERT INTO ansible_collection_deprecations (repo_id, name)

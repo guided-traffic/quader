@@ -2028,7 +2028,7 @@ Priority: **P1** · Covers: PKG-DOCKER-041
   upstream, and completes every row of the name that names it. A manifest whose config another row of the name read already takes that
   reading. Each commit of a blob asks one indexed question whether a manifest waits for it; a client's fetch reads nothing. A config the
   store cannot open now stays unread, and the job tries again; one that cannot be read is recorded with the reason (`too-large`,
-  `invalid`) and not read again.
+  `invalid`) and not read again. What the job records raises the package's revision ([bastion.md](../bastion.md) R-BAS-105).
 - **Who sees it** ([Q-OCI-273](#q-oci-273--an-images-configuration-and-labels-go-to-a-caller-who-may-read-its-config-blob)): the
   configurations are the member `metadata.configs` (the digest of each held image manifest to `{kind, unreadable, image}`; `unreadable`
   `not-read` while the repository holds the config and the job has not read it, `not-stored` while the repository does not hold it: a

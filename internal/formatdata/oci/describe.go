@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages"
 )
 
 // The description of a stored manifest (formats/oci.md R-OCI-040, R-OCI-042, Q-OCI-271, Q-OCI-348): the job oci-describe reads a
@@ -216,8 +217,11 @@ func (s *Store) describeCacheConfig(ctx context.Context, repoID int64, name stri
 		if err != nil {
 			return err
 		}
-		return qs.OCIPutCacheConfigRead(ctx, q.OCIPutCacheConfigReadParams{
-			IsCache: cache == manifest.CacheConfigCache, RepoID: repoID, Name: name, CacheConfig: config[:],
+		return packages.Describe(ctx, tx, s.o.Raised, repoID, name, func() (bool, error) {
+			n, err := qs.OCIPutCacheConfigRead(ctx, q.OCIPutCacheConfigReadParams{
+				IsCache: cache == manifest.CacheConfigCache, RepoID: repoID, Name: name, CacheConfig: config[:],
+			})
+			return n > 0, err
 		})
 	})
 }
@@ -246,7 +250,10 @@ func (s *Store) describeChart(ctx context.Context, repoID int64, name string, t 
 		if err != nil {
 			return err
 		}
-		return qs.OCIPutChartFiles(ctx, q.OCIPutChartFilesParams{RepoID: repoID, Name: name, ChartLayer: layer[:], ChartFiles: docs.JSON()})
+		return packages.Describe(ctx, tx, s.o.Raised, repoID, name, func() (bool, error) {
+			n, err := qs.OCIPutChartFiles(ctx, q.OCIPutChartFilesParams{RepoID: repoID, Name: name, ChartLayer: layer[:], ChartFiles: docs.JSON()})
+			return n > 0, err
+		})
 	})
 }
 
@@ -269,21 +276,15 @@ func (s *Store) describeConfig(ctx context.Context, repoID int64, name string, t
 		if err != nil {
 			return err
 		}
-		depends := s.o.Registry != nil && facts.Chart != nil
-		if depends {
-			// The package row first, as every push of the name takes it: a tag given to the chart meanwhile either reads these facts or is
-			// read below (R-API-086).
-			if _, err := qs.LockPackage(ctx, q.LockPackageParams{RepoID: repoID, Name: name}); err != nil {
-				return err
+		// The package row first, as every push of the name takes it: a tag given to a chart meanwhile either reads these facts or is read
+		// below (R-API-086).
+		return packages.Describe(ctx, tx, s.o.Raised, repoID, name, func() (bool, error) {
+			n, err := qs.OCIPutConfigFacts(ctx, q.OCIPutConfigFactsParams{RepoID: repoID, Name: name, ConfigDigest: config[:], ConfigFacts: raw})
+			if err != nil || s.o.Registry == nil || facts.Chart == nil {
+				return n > 0, err
 			}
-		}
-		if err := qs.OCIPutConfigFacts(ctx, q.OCIPutConfigFactsParams{RepoID: repoID, Name: name, ConfigDigest: config[:], ConfigFacts: raw}); err != nil {
-			return err
-		}
-		if !depends {
-			return nil
-		}
-		return s.putDependencies(ctx, qs, q.OCIVersionsToDependParams{RepoID: repoID, Name: name, ConfigDigest: config[:]})
+			return n > 0, s.putDependencies(ctx, qs, q.OCIVersionsToDependParams{RepoID: repoID, Name: name, ConfigDigest: config[:]})
+		})
 	})
 }
 

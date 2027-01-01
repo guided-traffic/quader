@@ -186,6 +186,9 @@ func TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds
 		t.Fatalf("a configuration not read: %v", configs)
 	}
 
+	revision := func() int64 { return p.st.Number(`SELECT rev_seq FROM packages WHERE name = 'facts/old'`) }
+	undescribed := revision()
+
 	// The worker's start queues the run of describe (one row: the kind coalesces), which queues oci-describe for the row.
 	p.st.Start(t, testenv.ReplicaOptions{Name: "worker", Role: "worker"})
 	if queued := describeRun(t, p.st, p.st.Text(`SELECT id::text FROM job WHERE kind = 'describe' ORDER BY created_at LIMIT 1`)); queued != 2 {
@@ -200,6 +203,10 @@ func TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds
 	image, _ := c["image"].(map[string]any)
 	if env, _ := image["env"].([]any); len(env) != 1 || env[0].(map[string]any)["value"] != "old" {
 		t.Fatalf("the configuration read from the stored blob: %v", c)
+	}
+	// What was read raised the package's revision, so that the Bastions' catalogue renders it again (bastion.md R-BAS-105).
+	if rev := revision(); rev != undescribed+1 {
+		t.Errorf("the image's revision is %d after its configuration is read, want %d", rev, undescribed+1)
 	}
 
 	// A run over the described store finds nothing left.
