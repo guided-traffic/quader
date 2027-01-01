@@ -26,6 +26,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/nuget/nupkg"
+	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	nugetversion "github.com/guided-traffic/quader/internal/formats/nuget/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -48,13 +49,15 @@ type Format struct {
 	replicas replicas
 	ports    replicas
 	exposure *exposure
+	// v2Feed are the bounds of an ID's feed at a v2 upstream, which every reader of one takes from here (R-NUGET-045).
+	v2Feed remote.V2Bounds
 }
 
 var _ formats.Format = (*Format)(nil)
 
 // New creates the format.
 func New() *Format {
-	f := &Format{exposure: newExposure()}
+	f := &Format{exposure: newExposure(), v2Feed: remote.DefaultV2Bounds()}
 	f.routes = f.buildRoutes()
 	return f
 }

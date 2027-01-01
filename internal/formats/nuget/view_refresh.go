@@ -2,7 +2,6 @@ package nuget
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
@@ -32,7 +31,7 @@ func (remoteAdapter) ViewPages(id, _ string) []formats.PageRef {
 // it does not inline those whose bounds hold a version the remote holds and that the remote stores, each a fill that writes the
 // deprecations it states; a v2 upstream's feed as refreshV2Feed reads it. A page cleanup removed is skipped, not fetched (Q-NUGET-215): a
 // screen's read fills nothing new.
-func (remoteAdapter) RefreshPage(ctx context.Context, r formats.PageRefresh) error {
+func (a remoteAdapter) RefreshPage(ctx context.Context, r formats.PageRefresh) error {
 	lower, ok := lowerID(r.Package)
 	if !ok {
 		return formats.RefreshDocument(ctx, r)
@@ -45,27 +44,27 @@ func (remoteAdapter) RefreshPage(ctx context.Context, r formats.PageRefresh) err
 		}
 		return DescribeCached(ctx, r.StoredUpstream(), st, r.RepoID, lower)
 	case V2PagePath(lower, 0):
-		return refreshV2Feed(ctx, r, lower)
+		return refreshV2Feed(ctx, r, lower, a.v2Bounds())
 	}
 	return formats.RefreshDocument(ctx, r)
 }
 
 // refreshV2Feed renews the feed of an ID at a v2 upstream (R-NUGET-045, Q-NUGET-257): the first page and every next page it names that the
-// remote stores, one after the other within one budget of the feed's bounds (Q-NUGET-237), each a fill. A feed of one page records the
+// remote stores, one after the other within the bounds of one ID's feed (Q-NUGET-81120), each a fill. A feed of one page records the
 // versions it offers in its fill; a feed of more pages read whole is recorded here, as a client's read of every page records it
 // (recordV2Listing), so the gone mark of R-REPO-079 follows the upstream. A page the remote does not store ends the read and records
 // nothing: the feed was not read whole, and a screen's read fills nothing new.
-func refreshV2Feed(ctx context.Context, r formats.PageRefresh, lower string) error {
+func refreshV2Feed(ctx context.Context, r formats.PageRefresh, lower string, bounds remote.V2Bounds) error {
 	up := r.StoredUpstream()
-	budget := remote.NewBudget(ctx, remote.MaxV2FeedBytes)
+	budget := remote.NewBudget(ctx, bounds.KeptBytes)
 	defer budget.Release()
-	c := remote.NewCollector(lower, budget.Meter())
+	feed, c := budget.V2Feed(bounds, lower, up.Base()), remote.NewCollector(lower, budget.Meter())
 	for n := 0; ; n++ {
 		doc, found, err := up.Document(ctx, V2PagePath(lower, n), documentVariant)
 		if err != nil || !found {
 			return err
 		}
-		page, err := budget.V2Page(doc, lower, up.Base())
+		page, err := feed.Read(ctx, doc)
 		if err != nil {
 			return err
 		}
@@ -77,9 +76,6 @@ func refreshV2Feed(ctx context.Context, r formats.PageRefresh, lower string) err
 			return nil // the fill of the one page recorded it (ListedVersions)
 		case page.Next == nil:
 			return recordV2Versions(ctx, r, lower, c.Versions())
-		case n+1 >= remote.MaxV2Pages:
-			return invalidDocument("The upstream's NuGet v2 feed of " + lower + " has more than " + strconv.Itoa(remote.MaxV2Pages) +
-				" pages; Quader reads at most that many of one ID.")
 		}
 	}
 }

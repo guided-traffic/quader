@@ -251,7 +251,7 @@ func (f *Format) remoteFlatIndex(ctx context.Context, rq *formats.Request, w htt
 			}
 			if v2 {
 				// Every version of the feed, the unlisted ones included, as a v3 upstream's version list names them (R-NUGET-045).
-				return remoteV2Source(ctx, rq, lowerID, heldFp, func(_ context.Context, vs []remote.Version) ([]byte, bool, error) {
+				return f.remoteV2Source(ctx, rq, lowerID, heldFp, func(_ context.Context, vs []remote.Version) ([]byte, bool, error) {
 					list := make([]string, len(vs))
 					for i, v := range vs {
 						list[i] = v.Row.LowerVersion
@@ -391,7 +391,7 @@ func (f *Format) remoteRegistration(ctx context.Context, rq *formats.Request, w 
 				if err != nil {
 					return remoteSource{}, err
 				}
-				return remoteV2Source(ctx, rq, lowerID, heldFp, func(ctx context.Context, vs []remote.Version) ([]byte, bool, error) {
+				return f.remoteV2Source(ctx, rq, lowerID, heldFp, func(ctx context.Context, vs []remote.Version) ([]byte, bool, error) {
 					return renderRegistration(ctx, registrationRender{
 						feed: feed, hive: hive, lowerID: lowerID, paging: pg, versions: withHeldRegistration(vs, held), keep: keep, vulns: vulns,
 						kind: kind, lower: lower, upper: upper, version: ver, pages: versionPages(rq),

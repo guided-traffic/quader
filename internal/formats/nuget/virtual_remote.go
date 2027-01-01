@@ -3,8 +3,6 @@ package nuget
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
-	"strconv"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -40,51 +38,36 @@ func (f *Format) remoteMemberPart(ctx context.Context, rq *formats.Request, d fo
 // remoteV2MemberEntries reads the feed of lowerID that a remote member of a v2 upstream holds: the first page d carries and each page
 // the one before names, read through the member as the request derived for it, so the member's populate right decides whether a page
 // it has not stored may be fetched (R-AUTHZ-008); a member the caller may not fill contributes the pages it has stored. The pages are
-// read within the merge's budget and the bounds of one ID's feed (Q-NUGET-237), and converted with the remote's conversion, so a
+// read within the merge's budget and the bounds of one ID's feed (Q-NUGET-81120), and converted with the remote's conversion, so a
 // version shows the same entry through the remote and through the virtual repository; an entry keeps the SHA-512 its upstream
 // announced. The version list of the merge needs the versions alone. A feed read whole is the upstream's listing of the ID
-// (recordV2Listing).
+// (recordV2Listing). The first page comes as bytes, whose digest is the stored page's.
 func (f *Format) remoteV2MemberEntries(ctx context.Context, rq *formats.Request, d formats.MemberDocument, kind merge.Kind, lowerID string, b *remote.Budget) ([]merge.Entry, error) {
 	member, err := memberRequest(rq, d.Member.Name)
 	if err != nil {
 		return nil, err
 	}
-	origin, err := upstreamOf(member)
+	r, err := f.v2Reader(member, lowerID)
 	if err != nil {
 		return nil, err
 	}
-	c := remote.NewCollector(lowerID, b.Meter())
-	hashes := map[string][]byte{}
-	h := sha256.New()
-	raw, whole, pages, size := d.Doc, true, 0, int64(0)
+	c, feed := newV2Collector(lowerID, b), r.feedOf(b)
+	whole := true
+	pages := &v2Feed{r: r, pages: []storedV2Page{{
+		digest: sha256.Sum256(d.Doc), size: int64(len(d.Doc)), read: func(context.Context) ([]byte, error) { return d.Doc, nil },
+	}}}
 	for {
-		if size += int64(len(raw)); size > remote.MaxV2FeedBytes {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-				"The pages of the upstream's NuGet v2 feed of "+lowerID+" are together larger than the bound of one ID's feed.",
-				errs.WithBound(errs.BoundUpstreamDocumentBytes, remote.MaxV2FeedBytes, size))
-		}
-		page, err := b.V2Page(raw, lowerID, origin)
+		page, err := r.page(ctx, feed, pages.pages[len(pages.pages)-1])
 		if err != nil {
 			return nil, err
 		}
-		h.Write(raw)
-		pages++
-		if err := c.Add(page.Leaves); err != nil {
+		if err := c.add(page); err != nil {
 			return nil, err
-		}
-		for v, sum := range page.Hashes {
-			if _, seen := hashes[v]; !seen {
-				hashes[v] = sum
-			}
 		}
 		if page.Next == nil {
 			break
 		}
-		if pages >= remote.MaxV2Pages {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeNuGetInvalidUpstreamDocument,
-				"The upstream's NuGet v2 feed of "+lowerID+" has more than "+strconv.Itoa(remote.MaxV2Pages)+" pages; Quader reads at most that many of one ID.")
-		}
-		doc, err := storedDocument(ctx, member, V2PagePath(lowerID, pages))
+		doc, err := storedDocument(ctx, member, V2PagePath(lowerID, len(pages.pages)))
 		if e, ok := errs.As(err); ok && d.Restricted && e.Kind == errs.Forbidden && e.Code == errs.CodePopulateNotPermitted {
 			whole = false // the pages the member has stored are what it contributes; the merge lists its cached versions only
 			break
@@ -96,21 +79,19 @@ func (f *Format) remoteV2MemberEntries(ctx context.Context, rq *formats.Request,
 		if err != nil {
 			return nil, err
 		}
-		if raw, err = doc.Bytes(ctx); err != nil {
-			return nil, err
-		}
+		pages.pages = append(pages.pages, storedPageOf(doc))
 	}
-	vs := c.Versions()
+	l := c.listing()
 	if whole {
-		recordV2Listing(ctx, member, lowerID, "merge/"+hex.EncodeToString(h.Sum(nil)), pages, vs)
+		recordV2Listing(ctx, member, lowerID, "merge/"+pages.fingerprint(), len(pages.pages), l.versions)
 	}
-	entries := merge.FromRemote(vs)
+	entries := merge.FromRemote(l.versions)
 	for i := range entries {
 		if kind == merge.Flat {
 			entries[i] = merge.Entry{Version: entries[i].Version}
 			continue
 		}
-		entries[i].SHA512 = hashes[entries[i].Version]
+		entries[i].SHA512 = l.hashes[entries[i].Version]
 	}
 	return entries, nil
 }

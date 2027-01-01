@@ -181,6 +181,16 @@ func (f *Filter) ID() (lowerID string, ok bool) {
 	return requiredID(f.root)
 }
 
+// OneVersion is the version every matching row has, when the filter requires one (NormalizedVersion or Version eq '<version>' in its
+// conjunction of the outermost level) and asks for no latest flag: whether a version is the latest is decided over the others. ok is false
+// for any other filter. A handler reads only that version then, and the filter still decides whether it matches.
+func (f *Filter) OneVersion() (v version.Version, ok bool) {
+	if f == nil || asksLatest(f.root) {
+		return version.Version{}, false
+	}
+	return requiredVersion(f.root)
+}
+
 // Texts are the texts the filter compares a property with, in the order written: the string of every comparison and of every
 // substringof, startswith and endswith. A remote asks the withheld-query rule about each before it sends the filter to its upstream
 // (R-NUGET-045, R-NUGET-016).
@@ -223,6 +233,35 @@ func requiredID(n node) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func requiredVersion(n node) (version.Version, bool) {
+	switch x := n.(type) {
+	case *logical:
+		if x.or {
+			return version.Version{}, false
+		}
+		if v, ok := requiredVersion(x.left); ok {
+			return v, true
+		}
+		return requiredVersion(x.right)
+	case *comparison:
+		if x.prop.versioned() && x.op == OpEq && x.lit.kind == litString {
+			return x.lit.ver, true
+		}
+	}
+	return version.Version{}, false
+}
+
+// asksLatest reports whether the filter names a latest flag anywhere.
+func asksLatest(n node) bool {
+	switch x := n.(type) {
+	case *logical:
+		return asksLatest(x.left) || asksLatest(x.right)
+	case *comparison:
+		return x.prop == PropIsLatestVersion || x.prop == PropIsAbsoluteLatestVersion
+	}
+	return false
 }
 
 // The precedence of the logical operators when a filter is written: and binds tighter than or.

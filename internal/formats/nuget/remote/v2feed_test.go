@@ -53,7 +53,7 @@ func TestR_NUGET_045_AnEntryOfAV2FeedIsReadAsARegistrationLeaf(t *testing.T) {
 		v2Entry("Other.Thing", "", "1.2.0", "package/Other.Thing/1.2.0", "2026-01-02T03:04:05", "", ""),
 		v2Entry("Acme.Widgets", "", "not-a-version", "package/Acme.Widgets/x", "2026-01-02T03:04:05", "", ""),
 	)
-	p, err := ReadV2Page(choco, MaxV2FeedBytes, MaxLeaves, "acme.widgets", origin, free())
+	p, err := ReadV2Page(choco, DefaultV2Bounds(), "acme.widgets", origin, free())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,16 +84,16 @@ func TestR_NUGET_045_AnEntryOfAV2FeedIsReadAsARegistrationLeaf(t *testing.T) {
 
 	gallery := v2FeedOf("https://up.test/api/v2", "",
 		v2Entry("Acme.Widgets", "Acme.Widgets", "2.0.0", "https://up.test/api/v2/package/Acme.Widgets/2.0.0", "2026-01-02T03:04:05.753", "acme.core:[1.0.0, ):net8.0", ""))
-	if p, err := ReadV2Page(gallery, MaxV2FeedBytes, MaxLeaves, "acme.widgets", origin, free()); err != nil || len(p.Leaves) != 1 || p.Next != nil {
+	if p, err := ReadV2Page(gallery, DefaultV2Bounds(), "acme.widgets", origin, free()); err != nil || len(p.Leaves) != 1 || p.Next != nil {
 		t.Errorf("a gallery page: %+v %v", p, err)
 	}
 
 	// An empty page ends the feed, whatever it names.
-	if p, err := ReadV2Page(v2FeedOf("https://up.test/api/v2/", "FindPackagesById?$skip=100"), MaxV2FeedBytes, MaxLeaves, "acme.widgets", origin, free()); err != nil || p.Next != nil {
+	if p, err := ReadV2Page(v2FeedOf("https://up.test/api/v2/", "FindPackagesById?$skip=100"), DefaultV2Bounds(), "acme.widgets", origin, free()); err != nil || p.Next != nil {
 		t.Errorf("an empty page names a next page: %+v %v", p, err)
 	}
 	// Something that is no feed is the upstream's invalid document.
-	if _, err := ReadV2Page([]byte(`<html/>`), MaxV2FeedBytes, MaxLeaves, "acme.widgets", origin, free()); !isCode(err, errs.CodeNuGetInvalidUpstreamDocument) {
+	if _, err := ReadV2Page([]byte(`<html/>`), DefaultV2Bounds(), "acme.widgets", origin, free()); !isCode(err, errs.CodeNuGetInvalidUpstreamDocument) {
 		t.Errorf("no feed: %v", err)
 	}
 }
@@ -105,12 +105,13 @@ func TestR_NUGET_045_TheUpstreamsFeedIsReadWithinOneBudget(t *testing.T) {
 	page := v2FeedOf("https://up.test/api/v2/", "",
 		v2Entry("A", "", "1.0.0", "package/A/1.0.0", "2026-01-02T03:04:05", "", ""),
 		v2Entry("A", "", "1.1.0", "package/A/1.1.0", "2026-01-02T03:04:05", "", ""))
-	b := NewBudget(context.Background(), MaxV2FeedBytes)
-	b.leaves = 3
-	if _, err := b.V2Page(page, "a", origin); err != nil {
+	bounds := DefaultV2Bounds()
+	bounds.Entries = 3
+	f := NewBudget(context.Background(), bounds.KeptBytes).V2Feed(bounds, "a", origin)
+	if _, err := f.Read(context.Background(), page); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.V2Page(page, "a", origin); errs.KindOf(err) != errs.UpstreamFailed {
+	if _, err := f.Read(context.Background(), page); errs.KindOf(err) != errs.UpstreamFailed {
 		t.Errorf("the second page past the budget: %v", err)
 	}
 }

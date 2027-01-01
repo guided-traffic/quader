@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
+	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -159,5 +162,25 @@ func TestR_NUGET_035_ASearchOfAV2UpstreamAsksItsSearchForTheNewestVersionOfEachP
 	if _, err := (remoteAdapter{}).Search(context.Background(), u, discover.SearchQuery{Text: "git tools", Limit: 2}); codeOfErr(err) !=
 		string(errs.CodeUpstreamError) {
 		t.Errorf("a failed search: %v", err)
+	}
+}
+
+// TestR_NUGET_045_ASearchHitReadsOnlyKeptProperties: what the catalogue's search tells of a hit comes from the properties the reader of a
+// search keeps.
+func TestR_NUGET_045_ASearchHitReadsOnlyKeptProperties(t *testing.T) {
+	answer := []byte(strings.Replace(string(v2SearchFeed(1, "Acme.A")), "</m:properties>",
+		"<d:Summary>In short</d:Summary><d:MailingListUrl>https://acme.example/list</d:MailingListUrl><d:Copyright>Acme</d:Copyright></m:properties>", 1))
+	kept, err := remote.NewBudget(context.Background(), 1<<20).V2Search(answer, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole, err := odata.ReadFeed(answer, 1<<20, 1, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, okA := v2Hit(kept.Entries[0])
+	b, okB := v2Hit(whole.Entries[0])
+	if !okA || !okB || a.Description == "" || len(a.Keywords) != 2 || !reflect.DeepEqual(a, b) {
+		t.Errorf("the hit read with the list: %+v\nread whole: %+v", a, b)
 	}
 }

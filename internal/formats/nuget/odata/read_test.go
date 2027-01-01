@@ -238,7 +238,7 @@ const chocolateyPage = `<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 // writes none, from the Atom title, the address of the package, the hash, a null property, the dependencies as written, and the
 // next link by $skip and by $skiptoken.
 func TestR_NUGET_045_TheUpstreamsFeedPages(t *testing.T) {
-	g, err := ReadFeed([]byte(galleryPage), 1<<20, 100)
+	g, err := ReadFeed([]byte(galleryPage), 1<<20, 100, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +265,7 @@ func TestR_NUGET_045_TheUpstreamsFeedPages(t *testing.T) {
 		t.Errorf("published %q", e.Value("Published"))
 	}
 
-	c, err := ReadFeed([]byte(chocolateyPage), 1<<20, 100)
+	c, err := ReadFeed([]byte(chocolateyPage), 1<<20, 100, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,13 +314,13 @@ func TestR_NUGET_045_TheServiceDocumentOfAV2Feed(t *testing.T) {
 // entry is refused whole, as are a document type declaration, a processing instruction, an entity the decoder does not know, a
 // document that is no feed and one that ends inside an element.
 func TestR_NUGET_045_AnUpstreamsFeedIsReadWithinItsBounds(t *testing.T) {
-	if _, err := ReadFeed([]byte(galleryPage), int64(len(galleryPage))-1, 100); err == nil {
+	if _, err := ReadFeed([]byte(galleryPage), int64(len(galleryPage))-1, 100, nil); err == nil {
 		t.Error("a feed over its byte bound was read")
 	}
-	if _, err := ReadFeed([]byte(galleryPage), 1<<20, 2); err == nil {
+	if _, err := ReadFeed([]byte(galleryPage), 1<<20, 2, nil); err == nil {
 		t.Error("a feed over its entry bound was read")
 	}
-	if f, err := ReadFeed([]byte(galleryPage), int64(len(galleryPage)), 3); err != nil || len(f.Entries) != 3 {
+	if f, err := ReadFeed([]byte(galleryPage), int64(len(galleryPage)), 3, nil); err != nil || len(f.Entries) != 3 {
 		t.Errorf("a feed at its bounds: %v", err)
 	}
 	head := `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:d="http://schemas.microsoft.com/ado/2007/08/dataservices" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata">`
@@ -339,12 +339,12 @@ func TestR_NUGET_045_AnUpstreamsFeedIsReadWithinItsBounds(t *testing.T) {
 		"no XML":        `{"versions":["1.0.0"]}`,
 		"other charset": `<?xml version="1.0" encoding="utf-16"?>` + head + "</feed>",
 	} {
-		if _, err := ReadFeed([]byte(doc), 1<<20, 100); err == nil {
+		if _, err := ReadFeed([]byte(doc), 1<<20, 100, nil); err == nil {
 			t.Errorf("%s: read", name)
 		}
 	}
 	// XML's own entities are text.
-	f, err := ReadFeed([]byte(head+`<entry><title>a&amp;b</title><content src="https://x.test/p?a=1&amp;b=2"/></entry><link rel="next" href="n?a=1&amp;b=2"/></feed>`), 1<<20, 1)
+	f, err := ReadFeed([]byte(head+`<entry><title>a&amp;b</title><content src="https://x.test/p?a=1&amp;b=2"/></entry><link rel="next" href="n?a=1&amp;b=2"/></feed>`), 1<<20, 1, nil)
 	if err != nil || f.Entries[0].Title != "a&b" || f.Entries[0].ContentSrc != "https://x.test/p?a=1&b=2" || f.Next != "n?a=1&b=2" {
 		t.Errorf("%+v %v", f, err)
 	}
@@ -357,7 +357,7 @@ func FuzzReadFeed(f *testing.F) {
 		f.Add([]byte(s))
 	}
 	f.Fuzz(func(t *testing.T, doc []byte) {
-		if feed, err := ReadFeed(doc, 1<<20, 8); err == nil {
+		if feed, err := ReadFeed(doc, 1<<20, 8, nil); err == nil {
 			if len(feed.Entries) > 8 {
 				t.Fatalf("%d entries", len(feed.Entries))
 			}
@@ -378,7 +378,7 @@ func TestR_NUGET_045_ASearchAnswerCarriesItsCount(t *testing.T) {
 	for body, want := range map[string]int64{
 		head + `<m:count>4711</m:count></feed>`: 4711, head + `</feed>`: -1, head + `<m:count>many</m:count></feed>`: -1,
 	} {
-		f, err := ReadFeed([]byte(body), 1<<10, 10)
+		f, err := ReadFeed([]byte(body), 1<<10, 10, nil)
 		if err != nil || f.HasCount != (want >= 0) || (want >= 0 && f.Count != want) {
 			t.Errorf("%s: %d %v %v", body, f.Count, f.HasCount, err)
 		}

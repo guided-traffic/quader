@@ -3069,7 +3069,7 @@ flowchart LR
 |---|---|
 | Search | `upstream`: the service index's `SearchQueryService` (the resource R-NUGET-016 forwards to), with `q` as typed (the field syntax `id:`, `packageid:`, `owner:`, `tags:` passes), `prerelease=true`, `semVerLevel=2.0.0`, `take=50`; nuget.org caps `skip` at 3,000, so the window is 3,050 hits (`Truncated` beyond); unlisted packages never appear (the protocol's rule). An upstream without the resource has `search: none`. A v2 upstream is searched through its `Search()`, one hit per package with its newest version, no window ([Q-NUGET-253](#q-nuget-253--a-v2-upstream-is-searched-through-its-search-for-the-newest-version-of-each-package)). The hint under the search field ([Q-CUR-166](../remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language)) is `nugetSearch`, `nugetNoSearch` without the resource, `nugetV2Search` for a v2 upstream |
 | Levels | none: IDs are flat ("NuGet IDs have no levels; search for a prefix with `id:`."). Dotted prefixes and nuget.org's reserved prefixes are a naming rule, not a listing |
-| Lookup and versions | the registration index and its pages (`listed`, `published`, `deprecation`, `vulnerabilities`) with the flat container's version list, which names unlisted versions too (`unlisted` flag); the stored documents when the remote holds them. A v2 upstream: every page of the ID's `FindPackagesById()` feed within Q-NUGET-237's bounds, unlisted versions flagged ([Q-NUGET-252](#q-nuget-252--a-lookup-on-a-v2-upstream-reads-every-page-of-the-ids-feed)); the pages the remote holds from its store, so a lookup the search guard withholds answers every version it holds ([Q-NUGET-255](#q-nuget-255--a-lookup-on-a-v2-upstream-reads-the-later-pages-the-remote-holds-from-its-store)) |
+| Lookup and versions | the registration index and its pages (`listed`, `published`, `deprecation`, `vulnerabilities`) with the flat container's version list, which names unlisted versions too (`unlisted` flag); the stored documents when the remote holds them. A v2 upstream: every page of the ID's `FindPackagesById()` feed within the bounds of R-NUGET-045, unlisted versions flagged ([Q-NUGET-252](#q-nuget-252--a-lookup-on-a-v2-upstream-reads-every-page-of-the-ids-feed)); the pages the remote holds from its store, so a lookup the search guard withholds answers every version it holds ([Q-NUGET-255](#q-nuget-255--a-lookup-on-a-v2-upstream-reads-the-later-pages-the-remote-holds-from-its-store)) |
 | What a lookup reads | the ID in any case, and what nuget.org, the PowerShell Gallery and Chocolatey offer to copy: the commands of `dotnet`, `nuget`, `paket`, PowerShell and `choco`, a project file's line, a script's directive and each gallery's package page; a version only where the text names one exactly ([Q-NUGET-251](#q-nuget-251--a-nuget-lookup-reads-what-the-three-galleries-offer-to-copy-on-every-remote)) |
 | Sizes | `unknown`: nuget.org's registrations carry no `packageSize`; only a catalog leaf does, one request per version, which the catalogue does not send. A v2 upstream: `known`, each entry's `d:PackageSize` |
 | Documentation ([R-CUR-028](../remote-curation.md#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) | the facts of the newest registration leaf the lookup reads (`licenseExpression`; `licenseUrl` as the licence's link, never NuGet's deprecation notice, [Q-NUGET-197](#q-nuget-197--the-tab-upstream-links-a-packages-licence-by-the-version-pages-rule); `projectUrl`; `tags`; the `dependencyGroups` per target framework; `deprecation` with its reasons, message and alternate package), and the README at the address `ReadmeUriTemplate/6.13.0` of the service index names (`{lower_id}`, `{lower_version}`; nuget.org's flat container `…/{id}/{version}/readme`): one request, at most 1 MiB, `404` a version without one; a feed that announces no template has none. The address is asked only on a host the repository reaches (the upstream's, an `extraHosts` entry; `formats.UnreachedHost`). A v2 upstream announces no template: a Chocolatey package's description is its README, read from the version's entry on the pages the remote holds, else by one request `Packages(Id='…',Version='…')` of at most 2 MiB; the description of any other v2 package is plain text and no README; a Chocolatey package's line in the list and the search is its summary, else its description's first paragraph ([Q-NUGET-254](#q-nuget-254--a-chocolatey-packages-description-is-markdown-and-shows-as-its-readme)) |
@@ -3616,9 +3616,16 @@ is not stored is answered as the upstream's failure.
 - An ID: `FindPackagesById()?id='<id>'&semVerLevel=2.0.0`, then every `next` link the answer names, which may page by `$skip` (the
   PowerShell Gallery, 100 entries a page [V-live]) or by `$skiptoken` without the parentheses (Chocolatey, 40 a page:
   `FindPackagesById?id='7zip.install'&$skiptoken='1758276297637','16.2.0','7zip.install'` [V-live]). A next link is followed only on the
-  upstream's origin or an extra host (R-REPO-024), within the bounds of a v3 registration (Q-NUGET-83): 32,768 entries and 32 MiB for an
-  ID, and at most 1,024 pages; a page without an entry ends the feed whatever it names
-  ([Q-NUGET-237](#q-nuget-237--a-v2-upstreams-feed-is-read-within-32768-entries-32-mib-and-1024-pages)). The pages are stored as the
+  upstream's origin or an extra host (R-REPO-024); a page without an entry ends the feed whatever it names. The pages of an ID's feed are
+  read one at a time. Of a page Quader keeps what it serves and decides by. A feed is read within 1,024 pages, 32 MiB a page and 256 MiB
+  over its pages as the upstream sends them, and within 32,768 entries and 32 MiB of what is kept
+  ([Q-NUGET-237](#q-nuget-237--a-v2-upstreams-feed-is-read-within-32768-entries-32-mib-and-1024-pages),
+  [Q-NUGET-81120](#q-nuget-81120--a-page-of-a-v2-feed-is-reduced-when-it-is-read-and-the-bound-counts-what-is-kept)).
+  An entry whose `Tags` are longer than 8 KiB is kept without the words the PowerShell Gallery writes for each command of a module
+  (`PSCommand_…`, `PSCmdlet_…`, `PSFunction_…`, `PSDscResource_…`); its other tags stay. An answer of one version through a
+  remote carries that version's tags whole, from the upstream's entry of it; where that entry cannot be had, and through a virtual
+  repository, it carries the kept ones. A `$filter` on `Tags` of such an ID reads
+  the kept tags; a search by command is the upstream's. The pages are stored as the
   upstream sent them, as the ID's upstream feed (`{lower_id}/.v2/<n>.xml`), with the format's metadata and not-found periods, the
   address of each next page as a URL-map row (R-REPO-043); the version list `{lower_id}/index.json` and the registration are rendered
   from them by the renderer of a v3 upstream's documents, so every v3 route of the remote works over a v2 upstream unchanged. A feed
@@ -3631,7 +3638,8 @@ is not stored is answered as the upstream's failure.
   version does not parse, is dropped and counted; listed is a `Published` after 1901; the dependencies from `d:Dependencies`
   (`id:range:framework|…`, and Chocolatey's `id:range:` [V-live]); `PackageHash` when `PackageHashAlgorithm` is `SHA512`; the
   descriptive properties of R-NUGET-041 until the `.nupkg` is cached, from then on the `.nuspec`'s.
-- One version: a question about one version (`Packages(Id,Version)`, and the digest of a package to fetch) is answered from a page the
+- One version: a question about one version (`Packages(Id,Version)`, the digest of a package to fetch, and a `$filter` of
+  `FindPackagesById()` that names the ID and one version with `eq`) is answered from a page the
   remote holds within its period, else from the upstream's own entry of that version, `Packages(Id='<id>',Version='<version>')`, one
   request of at most 2 MiB. It is stored as `{lower_id}/.v2/<version>.entry.xml` with the periods of a page, and lists no versions for the
   gone rule. An upstream that has no such entry is read by its feed; one that limits requests, refuses the credential or fails is not. The
@@ -3705,7 +3713,7 @@ them whatever the upstream speaks, from what the remote stores.
 **Mirror discovery** of a v2 upstream offers the method `names` alone
 ([Q-NUGET-227](#q-nuget-227--a-mirror-of-a-v2-upstream-discovers-by-names-only)): it has no catalog, and a listing of the PowerShell
 Gallery or Chocolatey would page through every package against their limits. The plan of an ID reads the pages of its feed as the
-remote does (page n+1 only when page n names it, within Q-NUGET-237's bounds) and plans every version, the unlisted ones included,
+remote does (page n+1 only when page n names it, within the same bounds) and plans every version, the unlisted ones included,
 with the size its entry announces (`d:PackageSize`, the mirror bound of R-REPO-052); an ID without an entry is an empty plan.
 
 Acceptance criteria:
@@ -3717,7 +3725,15 @@ Acceptance criteria:
 - Unit (`nuget`, `nuget/remote`, milliseconds, in-memory upstream): the discovery of both document kinds, the hint and the requests of
   a v2 upstream (`TestR_NUGET_045_TheUpstreamsProtocol`); an entry read as a registration leaf, the ID from the title, dropped entries,
   the dependencies and the budget of one ID (`TestR_NUGET_045_AnEntryOfAV2FeedIsReadAsARegistrationLeaf`,
-  `TestR_NUGET_045_TheDependenciesOfAV2Entry`, `TestR_NUGET_045_TheUpstreamsFeedIsReadWithinOneBudget`); the URL-map rows and the listing
+  `TestR_NUGET_045_TheDependenciesOfAV2Entry`, `TestR_NUGET_045_TheUpstreamsFeedIsReadWithinOneBudget`); the kept tags, the kept
+  properties and the memory of one page at a time (`TestR_NUGET_045_LongTagsLoseTheWordsOfTheCommandsAlone`,
+  `TestR_NUGET_045_ThePropertiesQuaderReadsAreTheOnesItKeeps`, `TestR_NUGET_045_ThePagesOfAFeedAreChargedOneAtATime`,
+  `TestR_NUGET_045_TheKeptFormOfAPageIsChargedBeforeItIsWritten`); a feed longer than
+  what is kept of it by every way it is read, each bound's refusal and a page read once
+  (`TestR_NUGET_045_AFeedLongerThanWhatIsKeptOfItIsServed`, `TestR_NUGET_045_AVirtualRepositoryMergesALongFeed`,
+  `TestR_NUGET_045_AFeedPastABoundIsRefusedWithItsFigure`, `TestR_NUGET_045_AnUnchangedPageIsReadOnce`); a filter that fixes one version and
+  the whole tags of one version (`TestR_NUGET_045_AFilterThatFixesOneVersionAsksForItsEntry`,
+  `TestR_NUGET_045_AnAnswerOfOneVersionCarriesItsTagsWhole`); the URL-map rows and the listing
   of a page (`TestR_NUGET_045_AFetchedPageOfAV2FeedRecordsItsNextPageAndItsPackages`); the version list and the registration over two
   pages (`TestR_NUGET_045_ARemoteOfAV2UpstreamRendersItsDocumentsFromTheFeed`); the SHA-512 announced
   (`TestR_NUGET_045_TheSHA512OfAV2EntryBindsTheFillOfItsPackage`); the shadowing probe's three answers
@@ -8305,8 +8321,8 @@ Every client parses `Version` to a NuGet version [V-doc].
 
 ### Q-NUGET-237 · A v2 upstream's feed is read within 32,768 entries, 32 MiB and 1,024 pages
 
-Status: **Decided by the development agent** on 2026-12-18 (NV2-4); it stands until the owner objects. **Built:** `MaxV2FeedBytes`,
-`MaxV2Pages` of [v2feed.go](../../../internal/formats/nuget/remote/v2feed.go), `readV2Feed` of
+Status: **Decided by the development agent** on 2026-12-18 (NV2-4); it stands until the owner objects. **Built:** `V2Bounds`
+and `V2Feed` of [v2bounds.go](../../../internal/formats/nuget/remote/v2bounds.go), `v2Reader.feed` of
 [remote_v2.go](../../../internal/formats/nuget/remote_v2.go). Tests: `TestR_NUGET_045_TheUpstreamsFeedIsReadWithinOneBudget`,
 `TestR_NUGET_045_AnEntryOfAV2FeedIsReadAsARegistrationLeaf` (unit, microseconds).
 
@@ -8320,6 +8336,10 @@ within 32,768 leaves and its index lists at most 512 pages (Q-NUGET-83).
 
 **Choice:** (a). The page bound follows from the entry bound and the smallest page the galleries write. **Applied in the spec:**
 R-NUGET-045.
+
+*Amended on 2027-01-02 (Q-NUGET-81120):* the 32 MiB count what Quader keeps of the pages; the bytes an upstream sends are bounded at
+32 MiB a page and 256 MiB an ID. Through a virtual repository an ID past a bound is served from what the member holds, partial
+(Q-REPO-500).
 
 ### Q-NUGET-238 · A v2 entry's package address is judged by the hosts of the remote, as every URL-map row
 
@@ -9190,12 +9210,14 @@ read them.
 ### Q-NUGET-66240 · One version of a v2 upstream is read from its own entry, the feed only where there is none
 
 Status: **Decided by the development agent on 2026-12-31** (package SRF-V2FEEDPAGES-1) — selected from the options below; it stands until
-the owner objects. Built: `v2EntryFor` of [remote_v2_entry.go](../../../internal/formats/nuget/remote_v2_entry.go), called by
-`BeforeArtifact` and `v2RemoteVersion`. Tests: `TestR_NUGET_045_AFetchOfOnePackageAsksForItsEntryAlone` (unit),
+the owner objects. Built: `entryFor` of [remote_v2_entry.go](../../../internal/formats/nuget/remote_v2_entry.go), called by
+`BeforeArtifact` and `v2RemoteVersion`. Tests: `TestR_NUGET_045_AFetchOfOnePackageAsksForItsEntryAlone`,
+`TestR_NUGET_045_AFilterThatFixesOneVersionAsksForItsEntry` (unit),
 `TestR_NUGET_045_ARemoteOfAV2Upstream` (integration).
 
 Context: the galleries page the feed of an ID by 40 or 100 entries and limit the requests of one address (H-4199). A pinned install asks
-about one version: its digest before the package is fetched, and `Packages(Id,Version)`, which the v2 protocol has for it.
+about one version: its digest before the package is fetched, `Packages(Id,Version)`, which the v2 protocol has for it, and a `$filter` of
+`FindPackagesById()` that names the ID and one version with `eq`.
 
 | Option | For | Against |
 |---|---|---|
@@ -9244,6 +9266,36 @@ other formats that ask their upstream with a JSON request read it by the same fu
 VS Code extensions) or by their own walk (Hugging Face); one whose upstream takes no number of hits reads as many as its window. **Applied
 in the spec:** R-NUGET-035,
 [R-CUR-008](../remote-curation.md#r-cur-008--the-catalogues-calls-no-cache-fill-a-budget-of-their-own-short-caching-bounds).
+
+### Q-NUGET-81120 · A page of a v2 feed is reduced when it is read, and the bound counts what is kept
+
+Status: **Decided by the development agent on 2027-01-02** (package SRF-V2FEEDBIG-1) — selected from the options below; it stands until
+the owner objects. **Built:** `V2Bounds`, `V2Feed` and `keptTags` of [v2bounds.go](../../../internal/formats/nuget/remote/v2bounds.go),
+`v2Reader` of [remote_v2.go](../../../internal/formats/nuget/remote_v2.go), `Filter.OneVersion` of
+[filter.go](../../../internal/formats/nuget/odata/filter.go). Tests: R-NUGET-045's acceptance criteria.
+
+Context: the PowerShell Gallery tags a module with a word for each of its commands, in the entry of every version. Every reader of an ID's
+feed (the v2 answers, the v3 documents, a virtual repository's merge, a mirror's plan, the catalogue) needs all versions and few of an
+entry's properties.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The feed whole, within a higher bound | Every tag in every answer | What a question holds in memory grows with what the upstream writes |
+| **(b) A page is reduced to what Quader serves and decides by when it is read, one page in memory at a time; the bound counts what is kept (chosen)** | Right for every reader; unchanged pages are read once | A list of versions shows a module without the words of its commands |
+| (c) The client's question passed to the upstream | Little to read | The upstream knows neither the delivery rules nor the exposure nor what is held here alone, so its newest version may be the wrong one |
+| (d) The newest pages only | A bounded number of requests | A list that is cut reads as versions the upstream withdrew (R-REPO-079) |
+
+**Choice:** (b).
+
+| | Rule |
+|---|---|
+| Bounds of an ID | 1,024 pages; 32 MiB a page and 256 MiB over them as sent; 32,768 entries and 32 MiB of what is kept. Past the bytes of a page, of the pages or of what is kept: `502 upstream_item_too_large` with that bound |
+| Kept tags | up to 8 KiB as written; of longer ones every word but those beginning with `PSCommand_`, `PSCmdlet_`, `PSFunction_` or `PSDscResource_`. Quader decides nothing by these four; a package's kind is read from `PSModule` and `PSScript` (R-NUGET-048) |
+| The kept page | in the replica's rendition cache, per repository and ID by the page's digest and the upstream's address, the same for every caller: read, exposure and rules are decided over it. A mirror's plan, the catalogue and a screen's renewal reduce page by page and keep none |
+| One version | where the answer is one entry and its page lost tags, the upstream's entry of that version answers (Q-NUGET-66240), else the kept one. A list, a virtual repository's merge and the fetch of a package ask for none |
+| One version by `$filter` | `NormalizedVersion eq` or `Version eq` in the outermost conjunction is asked as `Packages(Id,Version)`, unless the filter names a latest flag, which is decided over all versions |
+
+**Applied in the spec:** R-NUGET-045, Q-NUGET-237, Q-NUGET-66240.
 
 ## What this does not cover
 

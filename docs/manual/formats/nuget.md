@@ -42,7 +42,7 @@ Set up client has a tab for each; both name the v2 feed and take the token from 
 | PowerShellGet, only for a public repository | `Register-PSRepository -Name quader -SourceLocation <v2 feed> …` | `Install-Module`, `Install-Script` | `Publish-Module` |
 | Chocolatey CLI | `choco source add --name quader --source <v2 feed>`, and for a repository that is not public `--user quader --password "$env:QUADER_TOKEN"` | `choco install <id> --source quader -y` | `choco push <file>.nupkg --source <v2 feed> --api-key "$env:QUADER_TOKEN"` |
 
-PowerShellGet finds nothing in a repository that asks for a credential, with or without `-Credential`; use PSResourceGet there. `choco source add` keeps the password, and `choco push` takes the token as an argument, which the process list shows while the command runs. The page of a PowerShell module or script offers PowerShell alone, that of a Chocolatey package Chocolatey alone; a library's page offers neither.
+PowerShellGet finds nothing in a repository that asks for a credential, with or without `-Credential`; use PSResourceGet there. `choco source add` keeps the password, and `choco push` takes the token as an argument, visible in the process list while it runs. The page of a PowerShell module or script offers PowerShell alone, that of a Chocolatey package Chocolatey alone; a library's page offers neither.
 
 A Chocolatey package's page links its package source, software source, documentation, issue tracker and mailing list, and names the scripts Chocolatey runs when it installs, upgrades or uninstalls it. Its Markdown description shows as the README, here and in the tab **Upstream**. A script may download the software straight from its vendor's site, which the machine needs to reach.
 
@@ -57,7 +57,7 @@ dotnet nuget delete <id> <version> --source <service index> --api-key az --non-i
 nuget push <file>.nupkg -Source <service index> -ApiKey %QUADER_TOKEN%     # nuget.exe; delete alike
 ```
 
-With the token as the source's password in `nuget.config`, `dotnet` pushes and deletes with the placeholder key `az`: Quader answers `401` and the client repeats the request with the source's credentials, so the token never stands on a command line. Without credentials in `nuget.config` the token itself is the API key (`--api-key "${QUADER_TOKEN}"`), and a key on the command line shows in the process list while the command runs; nuget.exe is tested that way only. Visual Studio installs through **Manage NuGet Packages** and does not push. Without a client, **Upload package** on a local or virtual repository's page takes a `.nupkg` and optionally its `.snupkg`, and runs every check of a push.
+With the token as the source's password in `nuget.config`, `dotnet` pushes and deletes with the placeholder key `az`: Quader answers `401` and the client repeats the request with the source's credentials, so the token never stands on a command line. Without credentials in `nuget.config` the token itself is the API key (`--api-key "${QUADER_TOKEN}"`), visible in the process list while it runs; nuget.exe is tested that way only. Visual Studio installs through **Manage NuGet Packages** and does not push. Without a client, **Upload package** on a local or virtual repository's page takes a `.nupkg` and optionally its `.snupkg`, and runs every check of a push.
 
 Restoring needs read, pushing and relisting deploy, unlisting and deleting delete; through a virtual repository you also need read on the members you restore from.
 
@@ -69,11 +69,11 @@ Restoring needs read, pushing and relisting deploy, unlisting and deleting delet
 
 A dependency group whose target framework holds `|`, `:` or a control character is refused at the push (`400`).
 
-**Unlisting**, what `dotnet nuget delete` does by default, hides a version from search; a project that names it still restores it, and its page shows **Unlisted.** NuGet has no command to list a version again; the guide shows the request. The first push of an ID claims it for the local repository, as for npm ([Protection against dependency confusion](../administer/repositories.md#protection-against-dependency-confusion)).
+**Unlisting**, what `dotnet nuget delete` does by default, hides a version from search; a project that names it still restores it, and its page shows **Unlisted.** NuGet has no relist command; the guide shows the request. The first push of an ID claims it for the local repository, as for npm ([Protection against dependency confusion](../administer/repositories.md#protection-against-dependency-confusion)).
 
 `packages.lock.json` (switched on with `RestorePackagesWithLockFile`) records each package's content hash and no source, so it moves to another repository that serves the same bytes. A failed push prints the status only; `curl` shows the code in the body, and the guide's troubleshooting table explains each.
 
-Visual Studio and the package page show the icon, licence and, to readers of the [wiki](../administer/repositories.md#visibility), README a package embeds; a remote has them for cached versions. Autocomplete completes IDs in Visual Studio's package manager and lists an ID's versions; it finds a word anywhere in an ID, exact and leading matches first. Search and autocomplete forgive a typo in a one-word text of four letters or more (`newtonsfot` finds `Newtonsoft.Json`) and list it last. A virtual repository's result count is an estimate, possibly too high.
+Visual Studio and the package page show the icon, licence and, to readers of the [wiki](../administer/repositories.md#visibility), README a package embeds; a remote has them for cached versions. Visual Studio's package manager autocompletes IDs and lists their versions; it finds a word anywhere in an ID, exact and leading matches first. Search and autocomplete forgive a typo in a one-word text of four letters or more (`newtonsfot` finds `Newtonsoft.Json`) and list it last. A virtual repository's result count is an estimate, possibly too high.
 
 ## Search the upstream
 
@@ -84,6 +84,8 @@ A remote's tab **Upstream** searches nuget.org with its field syntax (`id:`, `ta
 | nuget.org | `dotnet add package Newtonsoft.Json --version 13.0.3` |
 | PowerShell Gallery | `Install-Module -Name Az -RequiredVersion 13.0.0` |
 | Chocolatey | `choco install git --version=2.47.1`, the package page's address |
+
+A module with hundreds of commands is listed without its per-command tags; one version shows all.
 
 ## Debug with symbols
 

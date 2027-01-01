@@ -442,7 +442,7 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 	case kindVulnPage:
 		_, err = remote.VulnPage(doc, MaxDocumentBytes, m)
 	case kindV2Page:
-		maps, data.versions, data.complete, err = v2PageMappings(rc, t, doc, m)
+		maps, data.versions, data.complete, err = a.v2PageMappings(rc, t, doc, m)
 	case kindV2Entry:
 		maps, err = v2EntryMappings(rc, t, doc, m)
 	default:

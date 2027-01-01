@@ -40,7 +40,7 @@ func (f *Format) v2Virtual(ctx context.Context, rq *formats.Request, q odata.Que
 	if err != nil {
 		return v2Answer{}, err
 	}
-	return answerCandidates(rq, q, key, lowerID, cands)
+	return answerCandidates(ctx, rq, q, key, lowerID, cands)
 }
 
 // v2VirtualVersions are the merged versions of lowerID the request may see through the virtual repository. The read is decided on the

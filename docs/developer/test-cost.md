@@ -15861,3 +15861,14 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Renders | The state `external` of the settings an auditor reads holds the signing identity too; no picture more | two reloads | none | none measurable |
 
 With 25 formats the same: an anchor has no format.
+
+## 1070. What the long feed of a NuGet v2 package adds (SRF-V2FEEDBIG-1, 2027-01-02)
+
+Measured on the first development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget` | 7 tests of `remote_v2_bounds_test.go`, one of `catalogue_v2_test.go` | 0.07 s | a feed of three pages, under 3 KB each, read within bounds of 2 to 64 KiB of the test's own | none measurable |
+| Unit, `internal/formats/nuget/remote` | 4 tests of `v2bounds_test.go` | 0.03 s | pages of up to 17 KB | none measurable |
+
+With 25 formats the same: the feed is NuGet's.

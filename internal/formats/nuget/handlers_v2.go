@@ -146,6 +146,9 @@ type v2Candidate struct {
 	// latest are the latest flags of an answer about one version of a v2 upstream, the upstream's own (Q-NUGET-66240); nil where they are
 	// decided over the candidates.
 	latest *remote.V2Latest
+	// whole reads the version's metadata from the upstream's own entry of it, nil where that cannot be had. It is set where the metadata of
+	// reg lost tags (Q-NUGET-81120), and asked only for an answer that holds this version alone.
+	whole func(ctx context.Context) []byte
 }
 
 // withStored completes a version of an upstream's registration with what Quader stores of it once its package is cached: the
@@ -155,7 +158,7 @@ func (c v2Candidate) withStored(st *rows.V2Entry) v2Candidate {
 	if st == nil {
 		return c
 	}
-	c.reg.Metadata, c.reg.PackageTypes, c.reg.Downloads = st.Metadata, st.PackageTypes, st.Downloads
+	c.reg.Metadata, c.reg.PackageTypes, c.reg.Downloads, c.whole = st.Metadata, st.PackageTypes, st.Downloads, nil
 	if len(st.SHA512) > 0 {
 		c.sha512, c.size = st.SHA512, st.Size
 	}
@@ -189,8 +192,8 @@ func storedV2(ctx context.Context, h formats.Host, repoID int64, lowerID string)
 
 // answerCandidates answers a query over the versions of one ID the request may see (R-NUGET-042): the latest flags over them, then
 // the function, the $filter, the order and the page, as a local repository's answer decides them; key is the URL form of the version
-// Packages(Id,Version) names.
-func answerCandidates(rq *formats.Request, q odata.Query, key, lowerID string, cands []v2Candidate) (v2Answer, error) {
+// Packages(Id,Version) names. An answer of one entry has the version's metadata whole (v2Candidate.whole).
+func answerCandidates(ctx context.Context, rq *formats.Request, q odata.Query, key, lowerID string, cands []v2Candidate) (v2Answer, error) {
 	if len(cands) == 0 {
 		return v2Answer{}, nil
 	}
@@ -223,6 +226,11 @@ func answerCandidates(rq *formats.Request, q odata.Query, key, lowerID string, c
 	entries := make([]odata.Entry, 0, len(window))
 	for _, m := range window {
 		c := cands[m.versionID-1]
+		if len(window) == 1 && c.whole != nil {
+			if md := c.whole(ctx); md != nil {
+				c.reg.Metadata = md
+			}
+		}
 		e, err := w.entry(m, c.reg, c.sha512, c.size)
 		if err != nil {
 			return v2Answer{}, internalError(err)

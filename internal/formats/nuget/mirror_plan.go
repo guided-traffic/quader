@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"sort"
-	"strconv"
 
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
@@ -18,7 +17,7 @@ import (
 // registration announced where it announced one. Unlisted versions are in the list like listed ones: a lock file that
 // pins one stays restorable. An ID the upstream does not have, or that is gone, is an empty plan. Of a v2 upstream the plan
 // is read from the pages of the ID's feed (v2MirrorPlan).
-func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name string) (discover.Plan, error) {
+func (a remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name string) (discover.Plan, error) {
 	lower, ok := lowerID(name)
 	if !ok {
 		return discover.Plan{Name: name}, nil // no ID: nothing is requested for it
@@ -30,7 +29,7 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 		return discover.Plan{}, err
 	}
 	if d != nil && d.V2 {
-		return v2MirrorPlan(ctx, u, lower)
+		return v2MirrorPlan(ctx, u, lower, a.v2Bounds())
 	}
 	plan := discover.Plan{Name: lower}
 	doc, found, err := u.Document(ctx, PackageDocumentPath(lower), documentVariant)
@@ -82,13 +81,14 @@ func planItems(lower string, list []string, sizes map[string]int64) []discover.I
 
 // v2MirrorPlan reads the plan of an ID of a v2 upstream from the pages of its feed (R-NUGET-045, Q-NUGET-227), which a v2 upstream
 // holds in place of the version list and the registration: page n+1 only when page n names a next page, through the engine, which
-// asks a later page at the address the page before named (the URL map), within the bounds of one ID's feed (Q-NUGET-237). Every
+// asks a later page at the address the page before named (the URL map), within the bounds of one ID's feed (Q-NUGET-81120). Every
 // version the feed names is planned, the unlisted ones included, with the size its entry announces. A first page the upstream does
 // not have, or a feed without an entry, is an ID the upstream does not have: an empty plan.
-func v2MirrorPlan(ctx context.Context, u discover.Upstream, lower string) (discover.Plan, error) {
+func v2MirrorPlan(ctx context.Context, u discover.Upstream, lower string, bounds remote.V2Bounds) (discover.Plan, error) {
 	plan := discover.Plan{Name: lower}
-	budget := remote.NewBudget(ctx, remote.MaxV2FeedBytes) // one budget for every page, as the remote's own read has
+	budget := remote.NewBudget(ctx, bounds.KeptBytes)
 	defer budget.Release()
+	feed := budget.V2Feed(bounds, lower, u.Base())
 	var list []string
 	sizes := map[string]int64{}
 	for n := 0; ; n++ {
@@ -102,7 +102,7 @@ func v2MirrorPlan(ctx context.Context, u discover.Upstream, lower string) (disco
 			}
 			return discover.Plan{}, invalidDocument("A page of the upstream's NuGet v2 feed of " + lower + " names a next page the upstream does not have.")
 		}
-		page, err := budget.V2Page(doc, lower, u.Base())
+		page, err := feed.Read(ctx, doc)
 		if err != nil {
 			return discover.Plan{}, err
 		}
@@ -112,10 +112,6 @@ func v2MirrorPlan(ctx context.Context, u discover.Upstream, lower string) (disco
 		}
 		if page.Next == nil {
 			break
-		}
-		if n+1 >= remote.MaxV2Pages {
-			return discover.Plan{}, invalidDocument("The upstream's NuGet v2 feed of " + lower + " has more than " +
-				strconv.Itoa(remote.MaxV2Pages) + " pages; Quader reads at most that many of one ID.")
 		}
 	}
 	plan.Items = planItems(lower, list, sizes)

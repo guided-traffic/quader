@@ -22,7 +22,7 @@ import (
 
 // The upstream catalogue of a remote whose upstream speaks NuGet v2 (formats/nuget.md R-NUGET-035, R-NUGET-045, Q-NUGET-252 to
 // Q-NUGET-255, Q-NUGET-42900): the PowerShell Gallery's and Chocolatey's feeds. A lookup reads the ID's feed as the remote does, FindPackagesById and
-// every page its next links name, the pages the remote holds from its store, within the bounds of one ID's feed (Q-NUGET-237); a search
+// every page its next links name, the pages the remote holds from its store, within the bounds of one ID's feed (Q-NUGET-81120); a search
 // asks the upstream's Search() for the newest version of each package; a Chocolatey package's README is its description. Nothing is
 // stored (R-CUR-008).
 //
@@ -137,10 +137,10 @@ func v2Hit(e odata.UpstreamEntry) (discover.Hit, bool) {
 
 // v2Package answers the versions of an ID from its feed, newest first by NuGet's precedence, each with what its entry tells (listed,
 // published, size); the newest entry's description and facts. An ID whose feed holds no entry is not found.
-func v2Package(ctx context.Context, u discover.Upstream, lower string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
-	budget := remote.NewBudget(ctx, remote.MaxV2FeedBytes)
+func v2Package(ctx context.Context, u discover.Upstream, lower string, rq discover.VersionsRequest, bounds remote.V2Bounds) (discover.PackageInfo, error) {
+	budget := remote.NewBudget(ctx, bounds.KeptBytes)
 	defer budget.Release()
-	pages, part, err := v2CataloguePages(ctx, u, lower, budget)
+	pages, part, err := v2CataloguePages(ctx, u, lower, bounds, budget)
 	if err != nil || len(pages) == 0 {
 		return discover.PackageInfo{}, err
 	}
@@ -221,12 +221,11 @@ func v2Facts(v version.Version, entry json.RawMessage, size int64) discover.Vers
 // v2CataloguePages reads the pages of the feed of lower for a lookup (Q-NUGET-252, Q-NUGET-255): the first the repository's stored copy
 // (Held), else through its documents (read without storing it); each next one the stored copy while the page before was stored, since its
 // fill recorded where the next one lies and a client's read stored it, else at the address the page before names (Get, the upstream's
-// origin or an extra host). The budget is remote.MaxV2FeedBytes bytes and remote.MaxLeaves entries, at most remote.MaxV2Pages pages
-// (Q-NUGET-237). A feed the upstream does not have answers no page; a next page it does not have is an upstream that contradicts itself.
+// origin or an extra host). The pages are read within bounds, and what is kept of them is charged to budget (Q-NUGET-81120). A feed the upstream does not have answers no page; a next page it does not have is an upstream that contradicts itself.
 // A lookup the search guard withholds reads the stored pages alone, so it answers every version the remote holds. Where the remote does
 // not hold the next page, part is true and the pages are those before it (Q-NUGET-42900); a page stored behind the gap is not read,
 // since no page held names it.
-func v2CataloguePages(ctx context.Context, u discover.Upstream, lower string, budget *remote.Budget) (pages []*remote.V2Page, part bool, err error) {
+func v2CataloguePages(ctx context.Context, u discover.Upstream, lower string, bounds remote.V2Bounds, budget *remote.Budget) (pages []*remote.V2Page, part bool, err error) {
 	doc, held, err := discover.Held(ctx, u, V2PagePath(lower, 0), documentVariant)
 	if err != nil {
 		return nil, false, err
@@ -237,18 +236,15 @@ func v2CataloguePages(ctx context.Context, u discover.Upstream, lower string, bu
 			return nil, false, err
 		}
 	}
+	feed := budget.V2Feed(bounds, lower, u.Base())
 	for n := 0; ; n++ {
-		page, err := budget.V2Page(doc, lower, u.Base())
+		page, err := feed.Read(ctx, doc)
 		if err != nil {
 			return nil, false, err
 		}
 		pages = append(pages, page)
 		if page.Next == nil {
 			return pages, false, nil
-		}
-		if n+1 >= remote.MaxV2Pages {
-			return nil, false, invalidDocument("The upstream's NuGet v2 feed of " + lower + " has more than " + strconv.Itoa(remote.MaxV2Pages) +
-				" pages; Quader reads at most that many of one ID.")
 		}
 		if held {
 			if doc, held, err = discover.Held(ctx, u, V2PagePath(lower, n+1), documentVariant); err != nil {
@@ -257,7 +253,7 @@ func v2CataloguePages(ctx context.Context, u discover.Upstream, lower string, bu
 				continue
 			}
 		}
-		if doc, err = v2NextPage(ctx, u, lower, page.Next); errors.Is(err, discover.ErrWithheld) {
+		if doc, err = v2NextPage(ctx, u, lower, page.Next, bounds.PageBytes); errors.Is(err, discover.ErrWithheld) {
 			return pages, true, nil
 		} else if err != nil {
 			return nil, false, err
@@ -265,9 +261,9 @@ func v2CataloguePages(ctx context.Context, u discover.Upstream, lower string, bu
 	}
 }
 
-// v2NextPage asks the upstream for the page at the next link of the page before.
-func v2NextPage(ctx context.Context, u discover.Upstream, lower string, next *url.URL) ([]byte, error) {
-	resp, err := u.Get(ctx, next, v2Accept, remote.MaxV2FeedBytes)
+// v2NextPage asks the upstream for the page at the next link of the page before, of at most most bytes.
+func v2NextPage(ctx context.Context, u discover.Upstream, lower string, next *url.URL, most int64) ([]byte, error) {
+	resp, err := u.Get(ctx, next, v2Accept, most)
 	if err != nil {
 		return nil, err
 	}
@@ -288,9 +284,9 @@ const maxV2EntryBytes = 2 << 20
 // v2Readme is the README of a version at a v2 upstream (Q-NUGET-254): a Chocolatey package's description, which is Markdown; the
 // description of any other package is plain text and no README. The version's entry is read from the feed's pages the repository holds,
 // else by one request of Packages(Id='…',Version='…'), which both galleries answer [V-live 2026-12-19].
-func v2Readme(ctx context.Context, u discover.Upstream, lower string, v version.Version) (discover.Readme, error) {
+func v2Readme(ctx context.Context, u discover.Upstream, lower string, v version.Version, bounds remote.V2Bounds) (discover.Readme, error) {
 	r := discover.Readme{Version: v.URLForm()}
-	e, found, err := v2HeldEntry(ctx, u, lower, v)
+	e, found, err := v2HeldEntry(ctx, u, lower, v, bounds)
 	if err == nil && !found {
 		e, found, err = v2EntryOf(ctx, u, lower, v)
 	}
@@ -310,15 +306,16 @@ func v2Readme(ctx context.Context, u discover.Upstream, lower string, v version.
 
 // v2HeldEntry is the entry of the version on the pages of the feed the repository holds, read in their order while each is held; found
 // is false where they do not name it. It sends no request.
-func v2HeldEntry(ctx context.Context, u discover.Upstream, lower string, v version.Version) (json.RawMessage, bool, error) {
-	budget := remote.NewBudget(ctx, remote.MaxV2FeedBytes)
+func v2HeldEntry(ctx context.Context, u discover.Upstream, lower string, v version.Version, bounds remote.V2Bounds) (json.RawMessage, bool, error) {
+	budget := remote.NewBudget(ctx, bounds.KeptBytes)
 	defer budget.Release()
-	for n := range remote.MaxV2Pages {
+	feed := budget.V2Feed(bounds, lower, u.Base())
+	for n := 0; ; n++ {
 		doc, held, err := discover.Held(ctx, u, V2PagePath(lower, n), documentVariant)
 		if err != nil || !held {
 			return nil, false, err
 		}
-		page, err := budget.V2Page(doc, lower, u.Base())
+		page, err := feed.Read(ctx, doc)
 		if err != nil {
 			return nil, false, err
 		}
@@ -326,10 +323,9 @@ func v2HeldEntry(ctx context.Context, u discover.Upstream, lower string, v versi
 			return page.Leaves[i].Entry, true, nil
 		}
 		if page.Next == nil {
-			break
+			return nil, false, nil
 		}
 	}
-	return nil, false, nil
 }
 
 // v2EntryOf asks the upstream for the entry of one version: Packages(Id='…',Version='…') below its root. A version it does not have is

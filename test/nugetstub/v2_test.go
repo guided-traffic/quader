@@ -28,7 +28,7 @@ func TestR_NUGET_045_TheStubServesAV2Feed(t *testing.T) {
 	next, pages := f.api+"/api/v2/FindPackagesById()?id='"+ManyVersionsID+"'&semVerLevel=2.0.0", 0
 	for next != "" {
 		r := f.get(next)
-		feed, err := odata.ReadFeed(r.body, 1<<20, 1000)
+		feed, err := odata.ReadFeed(r.body, 1<<20, 1000, nil)
 		if r.status != http.StatusOK || err != nil {
 			t.Fatalf("page %d: %d %v", pages, r.status, err)
 		}
@@ -65,13 +65,13 @@ func TestR_NUGET_045_TheStubServesAV2Feed(t *testing.T) {
 	if err := f.stub.SetMode(Mode{BadDigest: []string{ManyVersionsID}}); err != nil {
 		t.Fatal(err)
 	}
-	bad, _ := odata.ReadFeed(f.get(f.api+"/api/v2/FindPackagesById()?id='"+ManyVersionsID+"'").body, 1<<20, 1000)
+	bad, _ := odata.ReadFeed(f.get(f.api+"/api/v2/FindPackagesById()?id='"+ManyVersionsID+"'").body, 1<<20, 1000, nil)
 	if len(bad.Entries) == 0 || bad.Entries[0].Value("PackageHash") == first.Value("PackageHash") {
 		t.Error("BadDigest announces the package's own hash")
 	}
 
 	one := f.get(f.api + "/api/v2/Packages(Id='" + strings.ToLower(ManyVersionsID) + "',Version='" + first.Value("Version") + "')")
-	if e, _, err := odata.ReadEntry(one.body, 1<<16); one.status != http.StatusOK || err != nil || e.Title != ManyVersionsID ||
+	if e, _, err := odata.ReadEntry(one.body, 1<<16, nil); one.status != http.StatusOK || err != nil || e.Title != ManyVersionsID ||
 		e.Value("Version") != first.Value("Version") || e.ContentSrc != first.ContentSrc || f.counts().V2Entries(ManyVersionsID) != 1 {
 		t.Errorf("the entry of one version: %d %v %s", one.status, err, one.body)
 	}
@@ -80,7 +80,7 @@ func TestR_NUGET_045_TheStubServesAV2Feed(t *testing.T) {
 	}
 
 	empty := f.get(f.api + "/api/v2/FindPackagesById()?id='no.such.package'")
-	if feed, err := odata.ReadFeed(empty.body, 1<<20, 10); empty.status != http.StatusOK || err != nil || len(feed.Entries) != 0 ||
+	if feed, err := odata.ReadFeed(empty.body, 1<<20, 10, nil); empty.status != http.StatusOK || err != nil || len(feed.Entries) != 0 ||
 		!strings.Contains(empty.header.Get("Content-Type"), "atom") {
 		t.Errorf("an unknown ID: %d %v %s", empty.status, err, empty.body)
 	}
@@ -92,7 +92,7 @@ func TestR_NUGET_045_TheStubServesAV2Feed(t *testing.T) {
 func TestR_NUGET_045_TheStubsV2SearchCapsItsPages(t *testing.T) {
 	f := newFixture(t, Config{})
 	r := f.get(f.api + "/api/v2/Search()?searchTerm='contoso.core'&$skip=10&$top=100&$inlinecount=allpages")
-	feed, err := odata.ReadFeed(r.body, 1<<20, 1000)
+	feed, err := odata.ReadFeed(r.body, 1<<20, 1000, nil)
 	if r.status != http.StatusOK || err != nil || !feed.HasCount || feed.Count != 18 || len(feed.Entries) != 8 || feed.Next != "" {
 		t.Fatalf("a search of 18 packages from 10: %d %v count %d, %d entries, next %q", r.status, err, feed.Count, len(feed.Entries), feed.Next)
 	}
@@ -100,7 +100,7 @@ func TestR_NUGET_045_TheStubsV2SearchCapsItsPages(t *testing.T) {
 		t.Errorf("entry %q %v", e.Title, e.Value("PackageHash"))
 	}
 	r = f.get(f.api + "/api/v2/Search()?searchTerm='contoso'&$top=100")
-	if feed, err = odata.ReadFeed(r.body, 1<<20, 1000); err != nil || len(feed.Entries) != V2PageSize || feed.Next == "" || feed.HasCount {
+	if feed, err = odata.ReadFeed(r.body, 1<<20, 1000, nil); err != nil || len(feed.Entries) != V2PageSize || feed.Next == "" || feed.HasCount {
 		t.Errorf("a capped page: %v, %d entries, next %q, count %v", err, len(feed.Entries), feed.Next, feed.HasCount)
 	}
 	if c := f.counts().V2Searches(); c != 2 {
@@ -121,7 +121,7 @@ func TestR_NUGET_052_TheStubServesAPowerShellModule(t *testing.T) {
 	if s := post(`{"name":"Northwind.Tools","version":"1.2.0","module":true}`); s != http.StatusNoContent {
 		t.Fatalf("publish of a module: %d", s)
 	}
-	feed, err := odata.ReadFeed(f.get(f.api+"/api/v2/FindPackagesById()?id='Northwind.Tools'").body, 1<<20, 10)
+	feed, err := odata.ReadFeed(f.get(f.api+"/api/v2/FindPackagesById()?id='Northwind.Tools'").body, 1<<20, 10, nil)
 	if err != nil || len(feed.Entries) != 1 {
 		t.Fatalf("the module's feed: %v %+v", err, feed.Entries)
 	}
@@ -161,7 +161,7 @@ func TestR_NUGET_052_TheStubServesAPowerShellModule(t *testing.T) {
 		"IsLatestVersion and substringof('PSModule', Tags) eq true":                                        1,
 		"IsLatestVersion and substringof('PSModule', Tags) eq true and substringof('other', Tags) eq true": 0,
 	} {
-		found, err := odata.ReadFeed(f.get(f.api+"/api/v2/Search()?$filter="+url.QueryEscape(filter)+"&searchTerm=''&$top=6000").body, 1<<20, 100)
+		found, err := odata.ReadFeed(f.get(f.api+"/api/v2/Search()?$filter="+url.QueryEscape(filter)+"&searchTerm=''&$top=6000").body, 1<<20, 100, nil)
 		if err != nil || len(found.Entries) != want || (want == 1 && found.Entries[0].Title != "Northwind.Tools") {
 			t.Errorf("a search with %s: %v %d entries, want %d", filter, err, len(found.Entries), want)
 		}

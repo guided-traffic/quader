@@ -21,14 +21,6 @@ import (
 // version list and the registration of a v2 upstream are rendered by the renderer of every other remote, and into what the fill of
 // a package needs: the address of its .nupkg and the SHA-512 the entry announces.
 
-// The bounds of one ID's feed (R-NUGET-045, Q-NUGET-237): the entries and the bytes of every page together, as a v3 registration is
-// read within MaxLeaves (Q-NUGET-83), and the pages, so that an upstream that names a next page without end costs at most this many
-// requests. Chocolatey answers 40 entries a page and the PowerShell Gallery 100, so 32,768 versions are at most 820 pages.
-const (
-	MaxV2FeedBytes = 32 << 20
-	MaxV2Pages     = 1024
-)
-
 // V2Page is what one page of an upstream's v2 feed of an ID says.
 type V2Page struct {
 	// Leaves are the entries of the ID, each as the catalog entry Convert reads, and Versions their versions' URL forms, in order.
@@ -44,11 +36,15 @@ type V2Page struct {
 	Sizes map[string]int64
 	// Latest are the latest flags of the entries that state one, by the version's URL form.
 	Latest map[string]V2Latest
+	// Shortened are the versions whose tags lost a word (keptTags), by the version's URL form. The upstream's entry of the version has them.
+	Shortened map[string]bool
 	// Next is the address of the next page, nil for none.
 	Next *url.URL
 	// Entries is the number of entries the page holds, Dropped the number of them that are left out: another ID, a version that
 	// does not parse, or a package address that cannot be used.
 	Entries, Dropped int
+	// Sent is the length of the page's text as the upstream sent it.
+	Sent int64
 }
 
 // V2Latest are the two latest flags an upstream states of a version: d:IsLatestVersion and d:IsAbsoluteLatestVersion.
@@ -62,57 +58,42 @@ func v2LatestOf(e odata.UpstreamEntry) V2Latest {
 	return V2Latest{Latest: flag("IsLatestVersion"), Absolute: flag("IsAbsoluteLatestVersion")}
 }
 
-// ReadV2Page reads a stored page of the feed of lowerID within max bytes and maxEntries entries. A relative address is resolved
-// against the feed's xml:base, else against origin, the upstream's address; whether a host may be asked is the engine's to judge
-// (the origin and the remote's extra hosts). A page that is no Atom feed, or exceeds a bound, is the 502
-// nuget_invalid_upstream_document.
-func ReadV2Page(doc []byte, max int64, maxEntries int, lowerID string, origin *url.URL, m *workmem.Meter) (*V2Page, error) {
-	plain, err := decode(doc, max, m)
+// ReadV2Page reads a page of the feed of lowerID as the upstream sent it, within the bounds of one page and of an ID's entries, and keeps
+// of it what Quader serves and decides by. A relative address is resolved against the feed's xml:base, else against origin, the upstream's
+// address; whether a host may be asked is the engine's to judge (the origin and the remote's extra hosts). A page that is no Atom feed, or
+// holds more entries, is the 502 nuget_invalid_upstream_document.
+func ReadV2Page(doc []byte, bounds V2Bounds, lowerID string, origin *url.URL, m *workmem.Meter) (*V2Page, error) {
+	plain, err := decode(doc, bounds.PageBytes, m)
+	if e, ok := errs.As(err); ok && e.Code == errs.CodeUpstreamItemTooLarge {
+		return nil, pageTooLarge(bounds, lowerID, err)
+	}
 	if err != nil {
 		return nil, err
 	}
-	return readV2Page(plain, maxEntries, lowerID, origin, m)
-}
-
-func readV2Page(plain []byte, maxEntries int, lowerID string, origin *url.URL, m *workmem.Meter) (*V2Page, error) {
-	if err := chargeFeed(plain, m); err != nil {
-		return nil, err
-	}
-	feed, err := odata.ReadFeed(plain, int64(len(plain)), maxEntries)
-	if err != nil {
-		return nil, invalid("The upstream's NuGet v2 feed of " + lowerID + " cannot be read: " + shorten(err.Error()))
-	}
-	base := feedBase(feed.Base, origin)
-	p := newV2Page()
-	for _, e := range feed.Entries {
-		p.add(e, lowerID, base)
-	}
-	if feed.Next != "" && len(feed.Entries) > 0 {
-		// A page without an entry ends the feed, whatever it names: the next page could not hold more.
-		if u, err := resolve(base, feed.Next); err == nil {
-			p.Next = u
-		}
-	}
-	return p, nil
+	return readV2Page(plain, bounds, lowerID, origin, m)
 }
 
 func newV2Page() *V2Page {
-	return &V2Page{Packages: map[string]*url.URL{}, Hashes: map[string][]byte{}, Sizes: map[string]int64{}, Latest: map[string]V2Latest{}}
+	return &V2Page{
+		Packages: map[string]*url.URL{}, Hashes: map[string][]byte{}, Sizes: map[string]int64{}, Latest: map[string]V2Latest{},
+		Shortened: map[string]bool{},
+	}
 }
 
-// add reads an entry into the page; one that is no version of lowerID, or whose package address cannot be used, is counted and left out.
-func (p *V2Page) add(e odata.UpstreamEntry, lowerID string, base *url.URL) {
+// add reads an entry into the page and returns its version; one that is no version of lowerID, or whose package address cannot be used,
+// is counted and left out.
+func (p *V2Page) add(e odata.UpstreamEntry, lowerID string, base *url.URL) (ver string, ok bool) {
 	p.Entries++
 	leaf, ver, ok := v2Leaf(e, lowerID)
 	if !ok {
 		p.Dropped++
-		return
+		return "", false
 	}
 	if e.ContentSrc != "" {
 		u, err := resolve(base, e.ContentSrc)
 		if err != nil {
 			p.Dropped++ // an address that cannot be used names no package
-			return
+			return "", false
 		}
 		p.Packages[ver] = u // its host is the engine's to judge when the package is fetched (R-REPO-043)
 	}
@@ -128,6 +109,7 @@ func (p *V2Page) add(e odata.UpstreamEntry, lowerID string, base *url.URL) {
 		p.Latest[ver] = l
 	}
 	p.Leaves, p.Versions = append(p.Leaves, leaf), append(p.Versions, ver)
+	return ver, true
 }
 
 // ReadV2EntryPage reads an upstream's answer of one version, Packages(Id='…',Version='…') (Q-NUGET-66240), within max bytes as a page
@@ -141,7 +123,7 @@ func ReadV2EntryPage(doc []byte, max int64, lowerID, ver string, origin *url.URL
 	if err := chargeFeed(plain, m); err != nil {
 		return nil, err
 	}
-	e, base, err := odata.ReadEntry(plain, max)
+	e, base, err := odata.ReadEntry(plain, max, v2Properties())
 	if err != nil {
 		return nil, invalid("The upstream's NuGet v2 entry of " + lowerID + " cannot be read: " + shorten(err.Error()))
 	}
@@ -171,7 +153,7 @@ func (b *Budget) V2Search(doc []byte, maxEntries int) (*odata.UpstreamFeed, erro
 	if err := chargeFeed(plain, b.m); err != nil {
 		return nil, err
 	}
-	feed, err := odata.ReadFeed(plain, int64(len(plain)), maxEntries)
+	feed, err := odata.ReadFeed(plain, int64(len(plain)), maxEntries, v2Properties())
 	if err != nil {
 		return nil, invalid("The upstream's NuGet v2 search answer cannot be read: " + shorten(err.Error()))
 	}
@@ -235,12 +217,22 @@ func ReadV2EntryDocument(doc []byte, max int64, lowerID string) (Leaf, string, b
 	if err != nil {
 		return Leaf{}, "", false, err
 	}
-	e, _, err := odata.ReadEntry(plain, max)
+	e, _, err := odata.ReadEntry(plain, max, v2Properties())
 	if err != nil {
 		return Leaf{}, "", false, invalid("The upstream's NuGet v2 entry of " + lowerID + " cannot be read: " + shorten(err.Error()))
 	}
 	leaf, ver, ok := v2Leaf(*e, lowerID)
 	return leaf, ver, ok, nil
+}
+
+// v2Texts are the texts of an entry v2Leaf carries, by the registration's name of each.
+func v2Texts() map[string]string {
+	return map[string]string{
+		"title": "Title", "summary": "Summary", "description": "Description", "language": "Language", "authors": "Authors",
+		"tags": "Tags", "projectUrl": "ProjectUrl", "iconUrl": "IconUrl", "licenseUrl": "LicenseUrl", "minClientVersion": "MinClientVersion",
+		"packageSourceUrl": "PackageSourceUrl", "projectSourceUrl": "ProjectSourceUrl", "docsUrl": "DocsUrl", "bugTrackerUrl": "BugTrackerUrl",
+		"mailingListUrl": "MailingListUrl",
+	}
 }
 
 // v2Leaf turns an entry into the catalog entry Convert reads (R-NUGET-041's properties in the registration's names): the ID from
@@ -272,12 +264,7 @@ func v2Leaf(e odata.UpstreamEntry, lowerID string) (Leaf, string, bool) {
 	}
 	put("id", declared)
 	put("version", strings.TrimSpace(raw))
-	for key, prop := range map[string]string{
-		"title": "Title", "summary": "Summary", "description": "Description", "language": "Language", "authors": "Authors",
-		"tags": "Tags", "projectUrl": "ProjectUrl", "iconUrl": "IconUrl", "licenseUrl": "LicenseUrl", "minClientVersion": "MinClientVersion",
-		"packageSourceUrl": "PackageSourceUrl", "projectSourceUrl": "ProjectSourceUrl", "docsUrl": "DocsUrl", "bugTrackerUrl": "BugTrackerUrl",
-		"mailingListUrl": "MailingListUrl",
-	} {
+	for key, prop := range v2Texts() {
 		if s := strings.TrimSpace(e.Value(prop)); s != "" {
 			put(key, s)
 		}
@@ -374,23 +361,4 @@ func resolve(base *url.URL, raw string) (*url.URL, error) {
 		ref = base.ResolveReference(ref)
 	}
 	return ContentURL(ref.String())
-}
-
-// V2Page reads a stored page of a v2 feed within the budget: its bytes and its entries count against what is left of the ID's
-// (MaxV2FeedBytes, MaxLeaves), so the pages of one ID together are read within them.
-func (b *Budget) V2Page(doc []byte, lowerID string, origin *url.URL) (*V2Page, error) {
-	plain, err := decode(doc, b.bytes, b.m)
-	if e, ok := errs.As(err); ok && e.Code == errs.CodeUpstreamItemTooLarge {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-			"The pages of the upstream's NuGet v2 feed of "+lowerID+" are together larger than the bound of one ID's feed.", b.crossed(err))
-	}
-	if err != nil {
-		return nil, err
-	}
-	p, err := readV2Page(plain, b.leaves, lowerID, origin, b.m)
-	if err != nil {
-		return nil, err
-	}
-	b.bytes, b.leaves = b.bytes-int64(len(plain)), b.leaves-p.Entries
-	return p, nil
 }

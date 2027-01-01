@@ -150,7 +150,7 @@ type registrationFacts struct {
 // Package implements [discover.Catalogue]: the version list of the ID, which names unlisted versions too, with what its registration
 // tells of each (listed, published, deprecation, vulnerabilities), newest first by NuGet's SemVer 2.0.0 precedence; of a v2 upstream,
 // the ID's feed.
-func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
+func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	lower, ok := lowerID(name)
 	if !ok {
 		return discover.PackageInfo{}, nil
@@ -160,7 +160,7 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 		return discover.PackageInfo{}, err
 	}
 	if d != nil && d.V2 {
-		return v2Package(ctx, u, lower, rq)
+		return v2Package(ctx, u, lower, rq, a.v2Bounds())
 	}
 	doc, found, err := u.Document(ctx, PackageDocumentPath(lower), documentVariant)
 	if err != nil || !found {

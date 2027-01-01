@@ -73,14 +73,17 @@ func (e UpstreamEntry) Value(name string) string {
 // ErrNotAFeed is the error of a document that is no Atom feed.
 var ErrNotAFeed = errors.New("the document is no Atom feed")
 
-// ReadFeed reads an upstream's Atom feed of at most maxBytes bytes and maxEntries entries. Its elements nest at most MaxReadDepth
-// deep and an entry holds at most MaxEntryProperties properties; a document beyond a bound is refused, never cut. The decoder
-// expands no entity but XML's five (encoding/xml), so the size of the input bounds what it holds.
-func ReadFeed(doc []byte, maxBytes int64, maxEntries int) (*UpstreamFeed, error) {
+// Properties names the properties of an entry its reader keeps, by the local name of the d: element; nil keeps every one.
+type Properties map[string]bool
+
+// ReadFeed reads an upstream's Atom feed of at most maxBytes bytes and maxEntries entries, and of an entry's properties those keep names.
+// Its elements nest at most MaxReadDepth deep and an entry holds at most MaxEntryProperties properties; a document beyond a bound is
+// refused, never cut. The decoder expands no entity but XML's five (encoding/xml), so the size of the input bounds what it holds.
+func ReadFeed(doc []byte, maxBytes int64, maxEntries int, keep Properties) (*UpstreamFeed, error) {
 	if int64(len(doc)) > maxBytes {
 		return nil, fmt.Errorf("the feed is larger than %d bytes", maxBytes)
 	}
-	r := feedReader{feed: &UpstreamFeed{}, maxEntries: maxEntries}
+	r := feedReader{feed: &UpstreamFeed{}, maxEntries: maxEntries, keep: keep}
 	if err := walk(doc, r.element, r.chars); err != nil {
 		return nil, err
 	}
@@ -95,11 +98,11 @@ var ErrNotAnEntry = errors.New("the document is no Atom entry")
 
 // ReadEntry reads an upstream's answer of one entry (Packages(Id='…',Version='…'), formats/nuget.md Q-NUGET-254) of at most maxBytes
 // bytes, within the bounds of ReadFeed; base is its xml:base as written.
-func ReadEntry(doc []byte, maxBytes int64) (e *UpstreamEntry, base string, err error) {
+func ReadEntry(doc []byte, maxBytes int64, keep Properties) (e *UpstreamEntry, base string, err error) {
 	if int64(len(doc)) > maxBytes {
 		return nil, "", fmt.Errorf("the entry is larger than %d bytes", maxBytes)
 	}
-	r := feedReader{feed: &UpstreamFeed{}, maxEntries: 1, single: true}
+	r := feedReader{feed: &UpstreamFeed{}, maxEntries: 1, keep: keep, single: true}
 	if err := walk(doc, r.element, r.chars); err != nil {
 		return nil, "", err
 	}
@@ -114,10 +117,13 @@ func ReadEntry(doc []byte, maxBytes int64) (e *UpstreamEntry, base string, err e
 type feedReader struct {
 	feed       *UpstreamFeed
 	maxEntries int
+	keep       Properties
 	root       bool
 	single     bool
 	shift      int
 	entry      *UpstreamEntry
+	// props is the number of properties the entry being read has so far, those its reader does not keep included.
+	props int
 	// prop is the local name of the property being read, "" outside one; title is set inside the entry's Atom title, count
 	// inside the feed's m:count.
 	prop         string
@@ -158,20 +164,29 @@ func (r *feedReader) element(name xml.Name, attrs []xml.Attr, depth int, end boo
 			return fmt.Errorf("the feed holds more than %d entries", r.maxEntries)
 		}
 		r.feed.Entries = append(r.feed.Entries, UpstreamEntry{Properties: map[string]UpstreamProperty{}})
-		r.entry = &r.feed.Entries[len(r.feed.Entries)-1]
+		r.entry, r.props = &r.feed.Entries[len(r.feed.Entries)-1], 0
 	case depth == 3 && r.entry != nil && name.Space == readNSAtom && name.Local == "title":
 		r.title = true
 		r.buf.Reset()
 	case depth == 3 && r.entry != nil && name.Space == readNSAtom && name.Local == "content":
 		r.entry.ContentType, r.entry.ContentSrc = attr(attrs, "", "type"), attr(attrs, "", "src")
 	case depth == 4 && r.entry != nil && name.Space == readNSData:
-		if len(r.entry.Properties) >= MaxEntryProperties {
-			return fmt.Errorf("an entry holds more than %d properties", MaxEntryProperties)
-		}
-		r.prop = name.Local
-		r.buf.Reset()
-		r.entry.Properties[name.Local] = UpstreamProperty{Null: attr(attrs, readNSMeta, "null") == "true"}
+		return r.property(name.Local, attrs)
 	}
+	return nil
+}
+
+// property begins the property name of the entry; one the reader does not keep is counted and passed over.
+func (r *feedReader) property(name string, attrs []xml.Attr) error {
+	if r.props++; r.props > MaxEntryProperties {
+		return fmt.Errorf("an entry holds more than %d properties", MaxEntryProperties)
+	}
+	if r.keep != nil && !r.keep[name] {
+		return nil
+	}
+	r.prop = name
+	r.buf.Reset()
+	r.entry.Properties[name] = UpstreamProperty{Null: attr(attrs, readNSMeta, "null") == "true"}
 	return nil
 }
 

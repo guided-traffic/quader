@@ -92,7 +92,7 @@ func (l newestLeaf) keywords() []string {
 // a Chocolatey package's description (v2Readme, Q-NUGET-254). An upstream that announces no template, or a version that has no README
 // there (404), answers Found false; an address on a host the repository does not reach answers Unreachable with the host, and nothing
 // is sent.
-func (remoteAdapter) Readme(ctx context.Context, u discover.Upstream, name, ver string) (discover.Readme, error) {
+func (a remoteAdapter) Readme(ctx context.Context, u discover.Upstream, name, ver string) (discover.Readme, error) {
 	lower, ok := lowerID(name)
 	v, err := version.Parse(ver)
 	if !ok || err != nil {
@@ -104,7 +104,7 @@ func (remoteAdapter) Readme(ctx context.Context, u discover.Upstream, name, ver 
 		return r, err
 	}
 	if d.V2 {
-		return v2Readme(ctx, u, lower, v)
+		return v2Readme(ctx, u, lower, v, a.v2Bounds())
 	}
 	target, ok := d.ReadmeURL(lower, v.URLForm())
 	if !ok {

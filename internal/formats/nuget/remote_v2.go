@@ -123,19 +123,28 @@ func v2SearchRequest(ctx context.Context, rc formats.RemoteContext, d *remote.Di
 	return req, nil
 }
 
+// v2Bounds are the bounds of the feeds the adapter reads: its format's.
+func (a remoteAdapter) v2Bounds() remote.V2Bounds {
+	if a.f == nil {
+		return remote.DefaultV2Bounds()
+	}
+	return a.f.v2Feed
+}
+
 // v2PageMappings checks a fetched page of a v2 upstream's feed before it is stored and returns the URL-map rows it names: the next
 // page, and the package of each entry (R-REPO-043). A page that is no feed of the ID, or exceeds a bound, is the 502
 // nuget_invalid_upstream_document with the previous entry kept. The host of the next page is the engine's to judge when it is
 // asked; the host of a package likewise, when it is fetched. It returns the versions of the page too, and whether they are every
 // version of the ID: a first page that names no next page, the empty feed of an ID the upstream does not have included
 // (R-REPO-079).
-func v2PageMappings(rc formats.RemoteContext, t target, doc []byte, m *workmem.Meter) ([]formats.URLMapping, []string, bool, error) {
-	page, err := remote.ReadV2Page(doc, remote.MaxV2FeedBytes, remote.MaxLeaves, t.id, rc.Upstream, m)
+func (a remoteAdapter) v2PageMappings(rc formats.RemoteContext, t target, doc []byte, m *workmem.Meter) ([]formats.URLMapping, []string, bool, error) {
+	bounds := a.v2Bounds()
+	page, err := remote.ReadV2Page(doc, bounds, t.id, rc.Upstream, m)
 	if err != nil {
 		return nil, nil, false, err
 	}
 	var maps []formats.URLMapping
-	if page.Next != nil && t.feedPage+1 < remote.MaxV2Pages {
+	if page.Next != nil && t.feedPage+1 < bounds.Pages {
 		maps = append(maps, formats.URLMapping{Path: formats.Path{Path: V2PagePath(t.id, t.feedPage+1)}, Upstream: page.Next.String()})
 	}
 	for ver, u := range page.Packages {
@@ -196,9 +205,91 @@ func knownProtocol(h formats.Host, rq *formats.Request) (v2, known bool) {
 	return ok && string(b) == "v2", ok
 }
 
+// v2Reader reads what the v2 upstream of a remote says of one ID, through the engine, for one request: the remote's own, or the one a
+// virtual repository derived for its member. Its methods are in this file and in remote_v2_entry.go.
+type v2Reader struct {
+	h      formats.Host
+	rq     *formats.Request
+	id     string // the lower-case ID
+	origin *url.URL
+	bounds remote.V2Bounds
+}
+
+func (a remoteAdapter) v2Reader(h formats.Host, rq *formats.Request, lowerID string) (*v2Reader, error) {
+	origin, err := upstreamOf(rq)
+	if err != nil {
+		return nil, err
+	}
+	return &v2Reader{h: h, rq: rq, id: lowerID, origin: origin, bounds: a.v2Bounds()}, nil
+}
+
+// v2Reader is the adapter's for a request the format's handlers answer.
+func (f *Format) v2Reader(rq *formats.Request, lowerID string) (*v2Reader, error) {
+	return remoteAdapter{f: f}.v2Reader(rq.Host, rq, lowerID)
+}
+
+// budget is what the kept pages of the ID are read within and charged to.
+func (r *v2Reader) budget(ctx context.Context) *remote.Budget {
+	return remote.NewBudget(ctx, r.bounds.KeptBytes)
+}
+
+// feedOf reads the ID's pages within the feed's bounds and b.
+func (r *v2Reader) feedOf(b *remote.Budget) *remote.V2Feed { return b.V2Feed(r.bounds, r.id, r.origin) }
+
+// storedV2Page is a page of the feed as the remote stores it. read reads its bytes.
+type storedV2Page struct {
+	digest [32]byte
+	size   int64
+	read   func(ctx context.Context) ([]byte, error)
+}
+
+func storedPageOf(doc *formats.RemoteDocument) storedV2Page {
+	return storedV2Page{digest: doc.Digest, size: doc.Size, read: doc.Bytes}
+}
+
+// text is the reduced form of a stored page (remote.V2Page.Text), kept in the rendition cache by the page's digest, so that a replica reads
+// the bytes of a page once (Q-NUGET-81120). It holds what the upstream says and nothing of the request: the caller's read, the exposure and
+// the rules are decided over it by who asked. A page too large for the cache is reduced again at each question. The bytes and the memory of
+// the reading are given back before text returns.
+func (r *v2Reader) text(ctx context.Context, p storedV2Page) ([]byte, error) {
+	key := formats.RenditionKey{
+		Repo: r.rq.RepoRef(), Package: r.id, Variant: "remote/v2page", Encoding: encodingOf(false),
+		// The addresses of a page are resolved against the upstream's: a page of the same bytes at another address is another one.
+		Settings: digestHex(p.digest) + "/" + r.origin.Redacted(), RenderVersion: RenderVersion,
+	}
+	return r.h.Renditions().Load(ctx, key, func(ctx context.Context) ([]byte, error) {
+		if p.size > r.bounds.PageBytes {
+			return nil, remote.V2PageTooLarge(r.bounds, r.id, p.size)
+		}
+		ctx, end := workmem.Gather(ctx)
+		defer end()
+		raw, err := p.read(ctx)
+		if err != nil {
+			return nil, err
+		}
+		m := remote.NewMeter(ctx)
+		defer m.Release()
+		page, err := remote.ReadV2Page(raw, r.bounds, r.id, r.origin, m)
+		if err != nil {
+			return nil, err
+		}
+		return page.Text(m)
+	})
+}
+
+// page reads a stored page into feed.
+func (r *v2Reader) page(ctx context.Context, feed *remote.V2Feed, p storedV2Page) (*remote.V2Page, error) {
+	text, err := r.text(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return feed.Kept(ctx, text)
+}
+
 // v2Feed is the stored pages of the feed of an ID at a v2 upstream, in order.
 type v2Feed struct {
-	pages []*formats.RemoteDocument
+	r     *v2Reader
+	pages []storedV2Page
 	// status is the Cache-Status of the first page.
 	status string
 }
@@ -207,111 +298,109 @@ type v2Feed struct {
 func (f *v2Feed) fingerprint() string {
 	h := sha256.New()
 	for _, p := range f.pages {
-		h.Write(p.Digest[:])
+		h.Write(p.digest[:])
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// readV2Feed reads the pages of the feed of lowerID through the engine, fresh, refreshed or stale, one after the other: page n+1 only
-// when page n names a next page, within remote.MaxV2Pages pages and remote.MaxV2FeedBytes bytes together (Q-NUGET-237). Whether a
-// stored page names a next one is kept in the rendition cache by its digest, so a request reads the pages' entries and parses none
-// when they are unchanged. The first page's 404 is the ID's; a later page the one before names and the upstream does not have is an
+// feed reads the pages of the feed through the engine, fresh, refreshed or stale, one after the other: page n+1 only when page n names a
+// next page, within the bounds of one ID's feed. Of each page it reads the facts its kept form begins with, so a request reads no page's
+// bytes when they are unchanged. The first page's 404 is the ID's; a later page the one before names and the upstream does not have is an
 // upstream that contradicts itself.
-func readV2Feed(ctx context.Context, h formats.Host, rq *formats.Request, lowerID string) (*v2Feed, error) {
-	origin, err := upstreamOf(rq)
-	if err != nil {
-		return nil, err
-	}
-	f := &v2Feed{}
-	var total int64
+func (r *v2Reader) feed(ctx context.Context) (*v2Feed, error) {
+	f := &v2Feed{r: r}
+	count := r.feedOf(r.budget(ctx))
 	for n := 0; ; n++ {
-		doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: V2PagePath(lowerID, n)}, documentVariant)
+		doc, err := r.h.Remote().Metadata(ctx, r.rq, formats.Path{Path: V2PagePath(r.id, n)}, documentVariant)
 		if err == nil && doc.Status.Negative {
 			err = errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.", errs.WithHeader("Cache-Status", doc.Status.Header))
 		}
 		if err != nil {
 			if n > 0 && errs.KindOf(err) == errs.NotFound {
 				return nil, errs.E(errs.UpstreamFailed, errs.CodeNuGetInvalidUpstreamDocument,
-					"A page of the upstream's NuGet v2 feed of "+lowerID+" names a next page the upstream does not have.")
+					"A page of the upstream's NuGet v2 feed of "+r.id+" names a next page the upstream does not have.")
 			}
 			return nil, err
-		}
-		if total += doc.Size; total > remote.MaxV2FeedBytes {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-				"The pages of the upstream's NuGet v2 feed of "+lowerID+" are together larger than the bound of one ID's feed.",
-				errs.WithBound(errs.BoundUpstreamDocumentBytes, remote.MaxV2FeedBytes, total))
 		}
 		if n == 0 {
 			f.status = doc.Status.Header
 		}
-		f.pages = append(f.pages, doc)
-		next, err := v2NamesNext(ctx, h, rq, lowerID, origin, doc)
-		if err != nil || !next {
+		page := storedPageOf(doc)
+		f.pages = append(f.pages, page)
+		text, err := r.text(ctx, page)
+		if err != nil {
+			return nil, err
+		}
+		facts, err := remote.ReadV2PageFacts(text)
+		if err != nil {
+			return nil, err
+		}
+		if err := count.Count(facts); err != nil || !facts.More {
 			return f, err
 		}
-		if n+1 >= remote.MaxV2Pages {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeNuGetInvalidUpstreamDocument,
-				"The upstream's NuGet v2 feed of "+lowerID+" has more than "+strconv.Itoa(remote.MaxV2Pages)+" pages; Quader reads at most that many of one ID.")
+	}
+}
+
+// v2Listing is what the pages of a feed say of the ID: its versions, ascending, and by a version's URL form the SHA-512 its entry
+// announces, the latest flags it states, and whether its tags were shortened. A version two pages name is the one of the first.
+type v2Listing struct {
+	versions  []remote.Version
+	hashes    map[string][]byte
+	latest    map[string]remote.V2Latest
+	shortened map[string]bool
+}
+
+// v2Collector collects the pages of a feed into the listing of the ID.
+type v2Collector struct {
+	c *remote.Collector
+	l v2Listing
+}
+
+func newV2Collector(lowerID string, b *remote.Budget) *v2Collector {
+	return &v2Collector{c: remote.NewCollector(lowerID, b.Meter()), l: v2Listing{
+		hashes: map[string][]byte{}, latest: map[string]remote.V2Latest{}, shortened: map[string]bool{},
+	}}
+}
+
+func (c *v2Collector) add(page *remote.V2Page) error {
+	if err := c.c.Add(page.Leaves); err != nil {
+		return err
+	}
+	addNew(c.l.hashes, page.Hashes)
+	addNew(c.l.latest, page.Latest)
+	addNew(c.l.shortened, page.Shortened)
+	return nil
+}
+
+// addNew adds to all what it has no value for yet.
+func addNew[V any](all, more map[string]V) {
+	for k, v := range more {
+		if _, has := all[k]; !has {
+			all[k] = v
 		}
 	}
 }
 
-// v2NamesNext reports whether a stored page names a next page, from the rendition cache by its digest or from the page.
-func v2NamesNext(ctx context.Context, h formats.Host, rq *formats.Request, lowerID string, origin *url.URL, doc *formats.RemoteDocument) (bool, error) {
-	key := formats.RenditionKey{
-		Repo: rq.RepoRef(), Package: lowerID, Variant: "remote/v2next", Encoding: encodingOf(false),
-		Settings: digestHex(doc.Digest), RenderVersion: RenderVersion,
-	}
-	if b, ok := h.Renditions().Get(key); ok {
-		return string(b) == "1", nil
-	}
-	raw, err := doc.Bytes(ctx)
-	if err != nil {
-		return false, err
-	}
-	m := remote.NewMeter(ctx)
-	defer m.Release()
-	page, err := remote.ReadV2Page(raw, remote.MaxV2FeedBytes, remote.MaxLeaves, lowerID, origin, m)
-	if err != nil {
-		return false, err
-	}
-	mark := "0"
-	if page.Next != nil {
-		mark = "1"
-	}
-	h.Renditions().Put(key, []byte(mark))
-	return page.Next != nil, nil
+func (c *v2Collector) listing() v2Listing {
+	c.l.versions = c.c.Versions()
+	return c.l
 }
 
-// versions reads the entries of the pages into the versions of the ID, ascending, within one budget of remote.MaxV2FeedBytes bytes
-// and remote.MaxLeaves entries, the caller's b; hashes collects the SHA-512 each entry announces and
-// latest the latest flags each states, by the version's URL form, where they are not nil.
-func (f *v2Feed) versions(ctx context.Context, lowerID string, origin *url.URL, b *remote.Budget, hashes map[string][]byte, latest map[string]remote.V2Latest) ([]remote.Version, error) {
-	c := remote.NewCollector(lowerID, b.Meter())
-	for _, d := range f.pages {
-		raw, err := d.Bytes(ctx)
+// listing reads the kept entries of the pages into the listing of the ID, one page after the other, within b.
+func (f *v2Feed) listing(ctx context.Context, b *remote.Budget) (v2Listing, error) {
+	c, feed := newV2Collector(f.r.id, b), f.r.feedOf(b)
+	for _, p := range f.pages {
+		page, err := f.r.page(ctx, feed, p)
 		if err != nil {
-			return nil, err
+			return v2Listing{}, err
 		}
-		page, err := b.V2Page(raw, lowerID, origin)
-		if err != nil {
-			return nil, err
-		}
-		if err := c.Add(page.Leaves); err != nil {
-			return nil, err
-		}
-		for v, sum := range page.Hashes {
-			if _, seen := hashes[v]; hashes != nil && !seen {
-				hashes[v] = sum
-			}
-		}
-		for v, l := range page.Latest {
-			if _, seen := latest[v]; latest != nil && !seen {
-				latest[v] = l
-			}
+		if err := c.add(page); err != nil {
+			return v2Listing{}, err
 		}
 	}
-	return c.Versions(), nil
+	l := c.listing()
+	recordV2Listing(ctx, f.r.rq, f.r.id, "v2/"+f.fingerprint(), len(f.pages), l.versions)
+	return l, nil
 }
 
 // upstreamOf is the URL of the remote rq addresses.
@@ -329,26 +418,25 @@ func upstreamOf(rq *formats.Request) (*url.URL, error) {
 
 // remoteV2Source resolves a document of the ID lowerID of a remote whose upstream speaks v2: the stored pages of its feed, whose
 // versions render hands to the renderer of the document. An ID whose feed holds no entry has no document.
-func remoteV2Source(ctx context.Context, rq *formats.Request, lowerID, heldFp string, render func(ctx context.Context, vs []remote.Version) ([]byte, bool, error)) (remoteSource, error) {
-	feed, err := readV2Feed(ctx, rq.Host, rq, lowerID)
+func (f *Format) remoteV2Source(ctx context.Context, rq *formats.Request, lowerID, heldFp string, render func(ctx context.Context, vs []remote.Version) ([]byte, bool, error)) (remoteSource, error) {
+	r, err := f.v2Reader(rq, lowerID)
 	if err != nil {
 		return remoteSource{}, err
 	}
-	origin, err := upstreamOf(rq)
+	feed, err := r.feed(ctx)
 	if err != nil {
 		return remoteSource{}, err
 	}
 	return remoteSource{
 		fingerprint: "v2/" + feed.fingerprint() + heldFp, status: feed.status,
 		render: func(ctx context.Context) ([]byte, bool, error) {
-			b := remote.NewBudget(ctx, remote.MaxV2FeedBytes)
+			b := r.budget(ctx)
 			defer b.Release()
-			vs, err := feed.versions(ctx, lowerID, origin, b, nil, nil)
+			l, err := feed.listing(ctx, b)
 			if err != nil {
 				return nil, false, err
 			}
-			recordV2Listing(ctx, rq, lowerID, "v2/"+feed.fingerprint(), len(feed.pages), vs)
-			return render(ctx, vs)
+			return render(ctx, l.versions)
 		},
 	}, nil
 }
@@ -387,7 +475,7 @@ func recordV2Listing(ctx context.Context, rq *formats.Request, lowerID, fingerpr
 // binds the fill under integrity.checksumPolicy verify-if-available, so a package whose bytes differ is refused with 502 and nothing
 // is stored. A v3 upstream announces no digest (R-NUGET-015), a cached package is served as it is cached (R-REPO-029), and the
 // cache view never asks: none of them reads an entry.
-func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
+func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
 	t, err := parseTarget(p)
 	if err != nil {
 		return formats.Digests{}, nil //nolint:nilerr // a path that is no resource of the remote is no package: the fetch answers it
@@ -409,7 +497,11 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 	case err != nil || !v2:
 		return formats.Digests{}, err // a service index that cannot be read fails the fetch as it would fail the fetch's own read
 	}
-	e, err := v2EntryFor(ctx, h, rq, t.id, t.version)
+	r, err := a.v2Reader(h, rq, t.id)
+	if err != nil {
+		return formats.Digests{}, err
+	}
+	e, err := r.entryFor(ctx, t.version, false)
 	if err != nil || e == nil {
 		return formats.Digests{}, err // a version the upstream's feed does not name: the fetch answers it
 	}
@@ -441,12 +533,14 @@ func (remoteAdapter) ShadowProbe(rc formats.RemoteContext, doc formats.Path) (fo
 // ReadShadowProbe implements [formats.ShadowProber]: the ID is served when the page holds an entry of it and not served when the page
 // is a feed without an entry. Every doubt is undetermined: another status than 2xx, a body past the bound, a page that is no feed,
 // and a page whose entries are all of another ID or of no version.
-func (remoteAdapter) ReadShadowProbe(rc formats.RemoteContext, probe formats.Path, status int, body []byte, cut bool) formats.ShadowVerdict {
+func (a remoteAdapter) ReadShadowProbe(rc formats.RemoteContext, probe formats.Path, status int, body []byte, cut bool) formats.ShadowVerdict {
 	t, err := parseTarget(probe)
 	if err != nil || t.kind != kindV2Page || cut || status < 200 || status > 299 {
 		return formats.ShadowUndetermined
 	}
-	page, err := remote.ReadV2Page(body, MaxShadowProbeBytes, remote.MaxLeaves, t.id, rc.Upstream, remote.NewMeter(context.Background()))
+	bounds := a.v2Bounds()
+	bounds.PageBytes = MaxShadowProbeBytes
+	page, err := remote.ReadV2Page(body, bounds, t.id, rc.Upstream, remote.NewMeter(context.Background()))
 	switch {
 	case err != nil:
 		return formats.ShadowUndetermined
