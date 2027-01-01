@@ -19189,10 +19189,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-180 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+181 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 180 questions</summary>
+<summary>Q-AUTH: 181 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19376,6 +19376,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-36550](spec/identity-and-authentication.md#q-auth-36550--a-credential-refused-without-a-lookup-is-no-failed-credential) | A credential refused without a lookup is no failed credential | Decided by the development agent on 2026-12-29 (package SRF-THROTTLEREPEAT-1) | (a) Not counted, as at a Bastion ([bastion.md](spec/bastion.md#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication) Q-BAS-603) | — |
 | [Q-AUTH-36551](spec/identity-and-authentication.md#q-auth-36551--a-rejected-token-is-remembered-for-a-minute-read-once-and-counted-once) | A rejected token is remembered for a minute, read once and counted once | Decided by the development agent on 2026-12-29 (package SRF-THROTTLEREPEAT-1) | (a) Each replica remembers a rejection for the throttle's window | — |
 | [Q-AUTH-45840](spec/identity-and-authentication.md#q-auth-45840--the-cleanup-locks-a-technical-token-and-looks-at-its-secrets-again) | The cleanup locks a technical token and looks at its secrets again | Decided by the development agent on 2026-12-30 (package SRF-TOKENCLEANUPRACE-1) | (a), in batches of at most 1,000. | — |
+| [Q-AUTH-58710](spec/identity-and-authentication.md#q-auth-58710--a-connect-starts-only-at-the-address-its-session-was-given) | A connect starts only at the address its session was given | Decided by the development agent on 2027-01-01 | (a) The start's address carries a key of the session and the connection, compared in constant time beside the origin rule | — |
 
 </details>
 

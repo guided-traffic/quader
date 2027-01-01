@@ -57,6 +57,11 @@ func (s *Server) ListOwnCiProviders(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, err)
 		return
 	}
+	// The start's address is of the session that reads it; any other credential connects nothing and gets none.
+	var cookie string
+	if c, err := accountCaller(r); err == nil {
+		cookie = c.Cookie
+	}
 	out := gen.CiProviderChoices{Offered: offered, Items: []gen.CiProviderChoice{}}
 	for _, p := range svc.Providers() {
 		c := gen.CiProviderChoice{
@@ -65,7 +70,7 @@ func (s *Server) ListOwnCiProviders(w http.ResponseWriter, r *http.Request) {
 		}
 		if p.HasApp() {
 			c.Connect = gen.CiProviderChoiceConnect(account.HowApp)
-			c.StartUrl = optString("/auth/connect/" + p.Name + "/start")
+			c.StartUrl = optString(account.StartPath(p.Name, cookie))
 		}
 		out.Items = append(out.Items, c)
 	}

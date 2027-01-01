@@ -113,7 +113,7 @@ Read-Only:
 Read-Only:
 
 - `mirror` (Attributes) Remote (R-APK-017, Q-APK-41). The directories of the apk tree a mirror keeps, present and read in both modes. (see [below for nested schema](#nestedatt--repository--apk--mirror))
-- `upstream_keys` (String) Remote, required (Q-APK-8). The public keys the upstream signs its indexes with, as PEM (`PUBLIC KEY` or `RSA PUBLIC KEY`): 1 to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. The remote stores an index only when one of them verifies it, and a change of them verifies the stored indexes again (R-APK-016). A block that does not parse or holds anything but such a public key answers 422 `invalid_value` with the reason, `weak_key` for a shorter RSA key. A create from a preset's URL takes the preset's keys.
+- `upstream_keys` (String) Remote, required (Q-APK-8). The public keys the upstream signs its indexes with, as PEM (`PUBLIC KEY` or `RSA PUBLIC KEY`): 1 to 32 RSA keys of 2048 to 8192 bits or ECDSA P-256 keys. The remote stores an index only when one of them verifies it, and a change of them verifies the stored indexes again (R-APK-016). A block that does not parse or holds anything but such a public key answers 422 `invalid_value` with the reason, `weak_key` for a shorter RSA key. A create from a preset's URL takes the preset's keys.
 
 <a id="nestedatt--repository--apk--mirror"></a>
 ### Nested Schema for `repository.apk.mirror`
@@ -184,7 +184,7 @@ Read-Only:
 
 Read-Only:
 
-- `upstream_public_key` (String) The class remote (R-HEX-016): the public key of an upstream that signs with one key, as another Quader does, as PEM: an RSA key of 2048 bits or more, the file the upstream serves at `public_key`. The upstream's packages are read only when it signed them.
+- `upstream_public_key` (String) The class remote (R-HEX-016): the public key of an upstream that signs with one key, as another Quader does, as PEM: an RSA key of 2048 to 8192 bits, the file the upstream serves at `public_key`. The upstream's packages are read only when it signed them.
 - `upstream_repository_name` (String) The class remote (R-HEX-016): the name the upstream's signed files give its repository. A file that names another repository is refused.
 - `upstream_root_keys` (String) The class remote (R-HEX-016, Q-HEX-72): the root keys of an upstream that signs with key lists, as hex.pm does, as PEM: up to 16 ECDSA P-256 or P-384 public keys. The upstream's packages are read only when two of them, or the one there is, signed its key lists. A create from the preset's URL has hex.pm's. With both keys set, these are used.
 

@@ -4443,7 +4443,7 @@ sequenceDiagram
     participant B as Browser (session cookie s)
     participant Q as api replica
     participant P as Provider
-    B->>Q: GET /auth/connect/{p}/start (the session's cookie)
+    B->>Q: GET /auth/connect/{p}/start (the session's cookie and its key)
     Q-->>B: 302 to authorize, flow cookie sealed with the ring (state, PKCE verifier, session, user)
     B->>P: authorize (client ID, state, S256 challenge)
     P-->>B: 302 /auth/connect/{p}/callback?code
@@ -4473,10 +4473,12 @@ sequenceDiagram
   the providers' token prefixes (R-OPS-013). Audit events (category `identity`): `ci_account.connected`, `ci_account.disconnected`
   (`by` user, admin or configuration), `ci_account.used` and `ci_account.provider_revocation` (`outcome` revoked, failed or
   unsupported).
-- Browser routes: `GET /auth/connect/{provider}/start?return_to=/ui/…` and `GET /auth/connect/{provider}/callback`
+- Browser routes: `GET /auth/connect/{provider}/start?key=…&return_to=/ui/…` and `GET /auth/connect/{provider}/callback`
   ([endpoints.md](endpoints.md)); both answer with a redirect, back into the UI with `connect=connected|denied|expired|failed`. A connect
   starts only from a page of Quader: the start applies the origin rule of R-AUTH-012 (check 2) and otherwise returns with
-  `connect=failed` and no flow cookie ([Q-AUTH-702](#q-auth-702--a-connect-starts-only-from-a-page-of-quaders-own-origin)). A start of the
+  `connect=failed` and no flow cookie ([Q-AUTH-702](#q-auth-702--a-connect-starts-only-from-a-page-of-quaders-own-origin)). The start's
+  address carries a key made of the session and the connection. It is in the answers that offer a connect and nowhere else; a start
+  without it returns with `connect=failed` ([Q-AUTH-58710](#q-auth-58710--a-connect-starts-only-at-the-address-its-session-was-given)). A start of the
   break-glass session is refused
   ([Q-AUTH-614](#q-auth-614--connecting-needs-no-recent-sign-in-the-break-glass-session-connects-nothing-and-a-re-authentication-drops-the-access)).
 - API: `GET /api/v1/users/me/ci-providers` (the connections and whether the section is offered), `GET|POST /api/v1/users/me/ci-accounts`,
@@ -9145,6 +9147,31 @@ answered `404`, as after the cleanup; the SCIM secrets and the command line crea
 `lockedTechnical` of [technical.go](../../internal/auth/token/technical.go). Tests: `TestR_AUTH_045_ANewSecretSurvivesTheCleanup`,
 `TestR_AUTH_039_TheDeclaredSecretSurvivesTheCleanup`, `TestR_AUTH_045_WhoMeetsTheCleanupWaitsForIt`,
 `TestR_AUTH_043_TheEndedTechnicalTokensGoInBatches`.
+
+### Q-AUTH-58710 · A connect starts only at the address its session was given
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-READMEAUTH-1) — selected from the options below; it stands until
+the owner objects. Built: `StartPath` and `StartKeyFits` of [start.go](../../internal/ci/account/start.go), `HandleConnectStart` of
+[connect.go](../../internal/api/login/connect.go), `CiConnect` of [ci-connect.ts](../../web/src/app/shared/ci-connect.ts). Tests (unit):
+`TestR_AUTH_047_AConnectStartsOnlyFromQuadersOwnPages`, `TestR_AUTH_047_AStartsKeyIsOfOneSessionAndOneConnection`,
+`TestR_AUTH_047_ProviderTokensAreScrubbed`, `TestR_AGENT_006_AReadOfTheAssistantCarriesNoCookie` and those of `ci-connect.spec.ts`.
+
+Context: the origin rule of [Q-AUTH-702](#q-auth-702--a-connect-starts-only-from-a-page-of-quaders-own-origin) says which site a request
+comes from, not which part of a page. Pages of Quader show texts that other people wrote, and a connect is started by the buttons that
+offer one, not by a text.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The start's address carries a key of the session and the connection, compared in constant time beside the origin rule (chosen) | The act is decided where it happens, whatever a page shows; no state, no migration, nothing a user notices | The address is good for one session; the pages read it again when **Connect** is pressed. One in the log of a proxy in front of Quader stays good while that session lives |
+| (b) A rule for links to Quader's own addresses in every place that shows a text | No change of the start | Each such place, the next one too, needs the rule |
+| (c) A `POST` with the CSRF token | The textbook form | As in Q-AUTH-702, option (b) |
+
+**Choice:** (a). The key is the first 16 bytes of HMAC-SHA256 over `connect-start`, a zero byte and the connection's name, keyed with the
+session cookie's value, in base64url. Two answers hold the address, each for the session that asks: `GET /api/v1/users/me/ci-providers`
+(`startUrl`, `null` for any other credential) and `409 connect_required` of the picker's calls. The property is marked
+`x-quader-secret`, and the request log holds the start's query redacted. **Applied in the spec:** R-AUTH-047,
+[operations-and-observability.md](operations-and-observability.md) R-OPS-013,
+[security/connected-accounts.md](../security/connected-accounts.md#who-can-start-a-connect).
 
 ## What this does not cover
 

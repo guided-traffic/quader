@@ -13234,7 +13234,7 @@
     </unit>
     <unit id="ci.delegation.ids.gitlab-repo">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:104</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:105</note>
       </notes>
       <segment>
         <source>Project IDs</source>
@@ -13242,7 +13242,7 @@
     </unit>
     <unit id="ci.delegation.ids.gitlab-tenant">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:104</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:105</note>
       </notes>
       <segment>
         <source>Group IDs</source>
@@ -13250,7 +13250,7 @@
     </unit>
     <unit id="ci.delegation.ids.github-repo">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:106</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:107</note>
       </notes>
       <segment>
         <source>Repository IDs</source>
@@ -13258,7 +13258,7 @@
     </unit>
     <unit id="ci.delegation.ids.github-tenant">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:106</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:107</note>
       </notes>
       <segment>
         <source>Owner IDs</source>
@@ -13266,7 +13266,7 @@
     </unit>
     <unit id="ci.delegation.ids.bitbucket-repo">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:109</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:110</note>
       </notes>
       <segment>
         <source>Repository UUIDs</source>
@@ -13274,7 +13274,7 @@
     </unit>
     <unit id="ci.delegation.ids.bitbucket-tenant">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:110</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:111</note>
       </notes>
       <segment>
         <source>Workspace UUIDs</source>
@@ -13282,7 +13282,7 @@
     </unit>
     <unit id="ci.delegation.ids.repo">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:113</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:114</note>
       </notes>
       <segment>
         <source>Repository IDs</source>
@@ -13290,7 +13290,7 @@
     </unit>
     <unit id="ci.delegation.ids.tenant">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:113</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:114</note>
       </notes>
       <segment>
         <source>Group IDs</source>
@@ -13298,7 +13298,7 @@
     </unit>
     <unit id="ci.delegation.outside-title">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:142,143</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:143,144</note>
       </notes>
       <segment>
         <source>Mappings outside the change</source>
@@ -13306,7 +13306,7 @@
     </unit>
     <unit id="ci.delegation.outside-text">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:143,145</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:144,146</note>
       </notes>
       <segment>
         <source>These mappings of the delegation would fall outside it. Change or delete them first, then save the delegation again.</source>
@@ -13314,7 +13314,7 @@
     </unit>
     <unit id="ci.delegation.legend">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:158,160</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:159,161</note>
       </notes>
       <segment>
         <source>Delegation</source>
@@ -13322,8 +13322,8 @@
     </unit>
     <unit id="ci.delegation.general">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:161,162</note>
-        <note category="location">src/app/features/ci/delegation-form.ts:509</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:162,163</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:511</note>
       </notes>
       <segment>
         <source>Delegate</source>
@@ -13331,9 +13331,9 @@
     </unit>
     <unit id="ci.delegation.delegate">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:165,167</note>
-        <note category="location">src/app/features/ci/delegation-form.ts:502</note>
-        <note category="location">src/app/features/ci/delegation-form.ts:521</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:166,168</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:504</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:523</note>
       </notes>
       <segment>
         <source>User or group</source>
@@ -13341,7 +13341,7 @@
     </unit>
     <unit id="ci.delegation.delegate-help">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:173,175</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:174,176</note>
       </notes>
       <segment>
         <source>It writes the mappings of the delegation, from the main area&apos;s CI mappings. A group&apos;s members do so each.</source>
@@ -13349,9 +13349,9 @@
     </unit>
     <unit id="ci.delegation.description">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:179,181</note>
-        <note category="location">src/app/features/ci/delegation-form.ts:503</note>
-        <note category="location">src/app/features/ci/delegation-form.ts:522</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:180,182</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:505</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:524</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -13359,7 +13359,7 @@
     </unit>
     <unit id="ci.delegation.ids">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:190,191</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:191,192</note>
       </notes>
       <segment>
         <source>CI repositories</source>
@@ -13367,7 +13367,7 @@
     </unit>
     <unit id="ci.delegation.ids-hint">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:191,192</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:192,193</note>
       </notes>
       <segment>
         <source>A mapping of the delegation pins one of these IDs, which a rename at the CI system does not change.</source>
@@ -13375,7 +13375,7 @@
     </unit>
     <unit id="ci.delegation.grants">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:234,235</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:235,236</note>
       </notes>
       <segment>
         <source>What its mappings may grant</source>
@@ -13383,9 +13383,9 @@
     </unit>
     <unit id="ci.delegation.repositories">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:239,241</note>
-        <note category="location">src/app/features/ci/delegation-form.ts:506</note>
-        <note category="location">src/app/features/ci/delegation-form.ts:525</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:240,242</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:508</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:527</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -13393,7 +13393,7 @@
     </unit>
     <unit id="ci.delegation.repositories-hint">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:246,247</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:247,248</note>
       </notes>
       <segment>
         <source>One project/key or pattern per line, such as web/npm-team-*. No template.</source>
@@ -13401,10 +13401,10 @@
     </unit>
     <unit id="ci.delegation.actions">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:252</note>
-        <note category="location">src/app/features/ci/delegation-form.ts:338</note>
-        <note category="location">src/app/features/ci/delegation-form.ts:507</note>
-        <note category="location">src/app/features/ci/delegation-form.ts:526</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:253</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:340</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:509</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:528</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -13412,9 +13412,9 @@
     </unit>
     <unit id="ci.delegation.max-ttl">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:265,266</note>
-        <note category="location">src/app/features/ci/delegation-form.ts:508</note>
-        <note category="location">src/app/features/ci/delegation-form.ts:527</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:266,267</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:510</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:529</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
@@ -13422,7 +13422,7 @@
     </unit>
     <unit id="ci.delegation.create">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:282,283</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:283,284</note>
       </notes>
       <segment>
         <source>Create delegation</source>
@@ -13430,7 +13430,7 @@
     </unit>
     <unit id="ci.delegation.save">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:284,286</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:285,287</note>
       </notes>
       <segment>
         <source>Save delegation</source>
@@ -13438,7 +13438,7 @@
     </unit>
     <unit id="ci.delegation.cancel">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:288,291</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:289,292</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -13446,7 +13446,7 @@
     </unit>
     <unit id="ci.delegation.loading">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:292,295</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:293,296</note>
       </notes>
       <segment>
         <source>Loading the delegation.</source>
@@ -13454,7 +13454,7 @@
     </unit>
     <unit id="ci.delegation.actions-help">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:339</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:341</note>
       </notes>
       <segment>
         <source>The most a mapping of the delegation may grant. Manage is never delegated.</source>
@@ -13462,7 +13462,7 @@
     </unit>
     <unit id="ci.delegation.heading-new">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:367</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:369</note>
       </notes>
       <segment>
         <source>New delegation</source>
@@ -13470,7 +13470,7 @@
     </unit>
     <unit id="ci.delegation.heading">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:369</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:371</note>
       </notes>
       <segment>
         <source>Delegation to <ph id="0" equiv="name" disp="name"/></source>
@@ -13478,7 +13478,7 @@
     </unit>
     <unit id="ci.delegation.heading-none">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:369</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:371</note>
       </notes>
       <segment>
         <source>Delegation without a delegate</source>
@@ -13486,7 +13486,7 @@
     </unit>
     <unit id="ci.delegation.max-ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:375</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:377</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="lifetime" disp="formatDuration(ttl, this.locale)"/>. A mapping of the delegation that names no lifetime takes this one.</source>
@@ -13494,7 +13494,7 @@
     </unit>
     <unit id="ci.delegation.max-ttl-empty">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:376</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:378</note>
       </notes>
       <segment>
         <source>Empty: the limit of the issuer and of the installation.</source>
@@ -13502,8 +13502,8 @@
     </unit>
     <unit id="ci.editor.pick">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:390</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:172</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:392</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:174</note>
       </notes>
       <segment>
         <source>Pick from <ph id="0" equiv="provider" disp="providerName(b.provider.kind)"/>…</source>
@@ -13511,7 +13511,7 @@
     </unit>
     <unit id="ci.delegation.ids-claim">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:483</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:485</note>
       </notes>
       <segment>
         <source>One <ph id="0" equiv="claim" disp="claim"/> per line.</source>
@@ -13519,7 +13519,7 @@
     </unit>
     <unit id="ci.delegation.ids-line">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:484</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:486</note>
       </notes>
       <segment>
         <source>One per line.</source>
@@ -13527,7 +13527,7 @@
     </unit>
     <unit id="ci.delegation.tenant-claim">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:489</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:491</note>
       </notes>
       <segment>
         <source>One <ph id="0" equiv="claim" disp="claim"/> per line: every repository below it.</source>
@@ -13535,7 +13535,7 @@
     </unit>
     <unit id="ci.delegation.tenant-line">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:490</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:492</note>
       </notes>
       <segment>
         <source>One per line: every repository below it.</source>
@@ -13543,7 +13543,7 @@
     </unit>
     <unit id="ci.delegation.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:560</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:562</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the delegation again.</source>
@@ -13551,7 +13551,7 @@
     </unit>
     <unit id="ci.delegation.created">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:659</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:661</note>
       </notes>
       <segment>
         <source>Delegation created.</source>
@@ -13559,7 +13559,7 @@
     </unit>
     <unit id="ci.delegation.saved">
       <notes>
-        <note category="location">src/app/features/ci/delegation-form.ts:684</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:686</note>
       </notes>
       <segment>
         <source>Delegation saved.</source>
@@ -15905,7 +15905,7 @@
     <unit id="ci.editor.general">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:48,49</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:584</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:586</note>
       </notes>
       <segment>
         <source>General</source>
@@ -15922,8 +15922,8 @@
     <unit id="ci.editor.name">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:67,68</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:343</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:576</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:345</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:578</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -15932,8 +15932,8 @@
     <unit id="ci.editor.description">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:79,81</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:344</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:577</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:346</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:579</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -15942,8 +15942,8 @@
     <unit id="ci.editor.priority">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:89,91</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:345</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:578</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:347</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:580</note>
       </notes>
       <segment>
         <source>Priority</source>
@@ -15960,7 +15960,7 @@
     <unit id="ci.editor.enabled">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:100,101</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:346</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:348</note>
       </notes>
       <segment>
         <source>Enabled</source>
@@ -15969,8 +15969,8 @@
     <unit id="ci.editor.condition">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:106,107</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:347</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:580</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:349</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:582</note>
       </notes>
       <segment>
         <source>Condition</source>
@@ -16091,8 +16091,8 @@
     <unit id="ci.editor.grants">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:207,208</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:348</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:582</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:350</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:584</note>
       </notes>
       <segment>
         <source>Grants</source>
@@ -16261,7 +16261,7 @@
     <unit id="ci.editor.derived">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:348,349</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:581</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:583</note>
       </notes>
       <segment>
         <source>Grants that follow the job&apos;s subject</source>
@@ -16382,7 +16382,7 @@
     <unit id="ci.editor.options">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:471,472</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:583</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:585</note>
       </notes>
       <segment>
         <source>Options and lifetime</source>
@@ -16391,8 +16391,8 @@
     <unit id="ci.editor.max-ttl">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:476,477</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:349</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:579</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:351</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:581</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
@@ -16401,7 +16401,7 @@
     <unit id="ci.editor.allow-unprotected">
       <notes>
         <note category="location">src/app/features/ci/mapping-editor.html:486,488</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:350</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:352</note>
       </notes>
       <segment>
         <source> Allow unprotected refs to use write grants </source>
@@ -16521,7 +16521,7 @@
     </unit>
     <unit id="ci.editor.policies-loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:238</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:240</note>
       </notes>
       <segment>
         <source>Loading policies…</source>
@@ -16529,7 +16529,7 @@
     </unit>
     <unit id="ci.editor.issuers-loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:245</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:247</note>
       </notes>
       <segment>
         <source>Loading issuers…</source>
@@ -16537,7 +16537,7 @@
     </unit>
     <unit id="ci.editor.max-ttl-hint-delegation">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:252</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:254</note>
       </notes>
       <segment>
         <source>At most the delegation&apos;s <ph id="0" equiv="lifetime" disp="formatDuration(ttl, this.locale)"/>; empty takes it.</source>
@@ -16545,7 +16545,7 @@
     </unit>
     <unit id="ci.editor.max-ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:253</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:255</note>
       </notes>
       <segment>
         <source>Empty: the limit of the issuer and of the installation.</source>
@@ -16553,7 +16553,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint-delegation">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:257</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:259</note>
       </notes>
       <segment>
         <source>One of the delegation&apos;s repositories, or a repository one of them covers, per line. No template.</source>
@@ -16561,7 +16561,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint-own">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:259</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:261</note>
       </notes>
       <segment>
         <source>One key per line of a repository you hold the actions on. A pattern, @any or a template only with actions you hold on every repository of the project.</source>
@@ -16569,7 +16569,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:261</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:263</note>
       </notes>
       <segment>
         <source>One key or pattern per line. A template needs fixed text beside the claim.</source>
@@ -16577,7 +16577,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:262</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:264</note>
       </notes>
       <segment>
         <source>One project/key or pattern per line, or a class such as @any-local. A template needs fixed text beside the claim, in the same part of project/key.</source>
@@ -16585,7 +16585,7 @@
     </unit>
     <unit id="ci.editor.providers-loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:281</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:283</note>
       </notes>
       <segment>
         <source>Loading login providers…</source>
@@ -16593,7 +16593,7 @@
     </unit>
     <unit id="ci.editor.if-unknown.deny">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:289</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:291</note>
       </notes>
       <segment>
         <source>Refuse the token</source>
@@ -16601,7 +16601,7 @@
     </unit>
     <unit id="ci.editor.if-unknown.mapping-only">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:290</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:292</note>
       </notes>
       <segment>
         <source>Use the mapping&apos;s grants</source>
@@ -16609,7 +16609,7 @@
     </unit>
     <unit id="ci.editor.derived-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:293</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:295</note>
       </notes>
       <segment>
         <source>Limit the job to what the person who started it may do, or add what service accounts and the groups a claim names may do.</source>
@@ -16617,7 +16617,7 @@
     </unit>
     <unit id="ci.editor.derived-hint-bound">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:294</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:296</note>
       </notes>
       <segment>
         <source>Limit the job to what the person who started it may do.</source>
@@ -16625,7 +16625,7 @@
     </unit>
     <unit id="ci.editor.claim-groups-template-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:295</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:297</note>
       </notes>
       <segment>
         <source>Made of each name of the claim: <ph id="0" equiv="value" disp="&apos;{{ value }}&apos;"/> is the name, <ph id="1" equiv="slug" disp="&apos;{{ value | slug }}&apos;"/> its letters and digits in lower case, joined by -.</source>
@@ -16633,7 +16633,7 @@
     </unit>
     <unit id="ci.editor.kind.packages">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:331</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:333</note>
       </notes>
       <segment>
         <source>Package names</source>
@@ -16641,7 +16641,7 @@
     </unit>
     <unit id="ci.editor.kind.paths">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:332</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:334</note>
       </notes>
       <segment>
         <source>Paths</source>
@@ -16649,7 +16649,7 @@
     </unit>
     <unit id="ci.editor.ownership.default">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:335</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:337</note>
       </notes>
       <segment>
         <source>Default (bind the project when the actions write)</source>
@@ -16657,7 +16657,7 @@
     </unit>
     <unit id="ci.editor.ownership.bind">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:336</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:338</note>
       </notes>
       <segment>
         <source>Bind the package name to the project</source>
@@ -16665,7 +16665,7 @@
     </unit>
     <unit id="ci.editor.ownership.none">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:337</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:339</note>
       </notes>
       <segment>
         <source>None (the mapping owns the names)</source>
@@ -16673,7 +16673,7 @@
     </unit>
     <unit id="ci.editor.include-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:523</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:525</note>
       </notes>
       <segment>
         <source>One pattern per line, for example <ph id="0" equiv="example" disp="&apos;@{{ namespace_path | slug }}/*&apos;"/></source>
@@ -16681,7 +16681,7 @@
     </unit>
     <unit id="ci.editor.grant-label">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:532</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:534</note>
       </notes>
       <segment>
         <source>Inline grant <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -16689,7 +16689,7 @@
     </unit>
     <unit id="ci.editor.name-hint-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:537</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:539</note>
       </notes>
       <segment>
         <source>Unique within the project <ph id="0" equiv="project" disp="key"/> and cannot be changed later. Lower-case letters, digits, dot, underscore and hyphen.</source>
@@ -16697,7 +16697,7 @@
     </unit>
     <unit id="ci.editor.name-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:538</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:540</note>
       </notes>
       <segment>
         <source>It cannot be changed later. Lower-case letters, digits, dot, underscore and hyphen.</source>
@@ -16705,7 +16705,7 @@
     </unit>
     <unit id="ci.editor.name-taken">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:630</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:632</note>
       </notes>
       <segment>
         <source>A mapping of this issuer has this name.</source>
@@ -16713,7 +16713,7 @@
     </unit>
     <unit id="ci.editor.delegation-pins">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:707</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:709</note>
       </notes>
       <segment>
         <source>The delegation&apos;s <ph id="0" equiv="claim" disp="claim"/>:</source>
@@ -16721,7 +16721,7 @@
     </unit>
     <unit id="ci.editor.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:731</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:733</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the mapping again.</source>
@@ -16729,7 +16729,7 @@
     </unit>
     <unit id="ci.editor.issuer-choose">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:773</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:775</note>
       </notes>
       <segment>
         <source>Choose an issuer</source>
@@ -16737,7 +16737,7 @@
     </unit>
     <unit id="ci.editor.connect-denied">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:883</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:885</note>
       </notes>
       <segment>
         <source>The provider was not allowed to connect your account, so nothing can be picked. You can write the condition by hand.</source>
@@ -16745,7 +16745,7 @@
     </unit>
     <unit id="ci.editor.connect-failed">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:884</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:886</note>
       </notes>
       <segment>
         <source>Your account could not be connected, so nothing can be picked. Try again, or write the condition by hand.</source>
@@ -16753,7 +16753,7 @@
     </unit>
     <unit id="ci.editor.picked">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:942</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:944</note>
       </notes>
       <segment>
         <source>The condition now pins what you picked.</source>
@@ -16761,7 +16761,7 @@
     </unit>
     <unit id="ci.editor.json-invalid">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:975</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:977</note>
       </notes>
       <segment>
         <source>This is not a JSON object. The condition keeps the last valid version until it is.</source>
@@ -16769,7 +16769,7 @@
     </unit>
     <unit id="ci.editor.managed-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1065</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1067</note>
       </notes>
       <segment>
         <source>Save the changes to <ph id="0" equiv="name" disp="stored.name"/>?</source>
@@ -16777,7 +16777,7 @@
     </unit>
     <unit id="ci.editor.managed-confirm">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1067</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1069</note>
       </notes>
       <segment>
         <source>Save mapping</source>
@@ -16785,7 +16785,7 @@
     </unit>
     <unit id="ci.editor.created">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1092</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1094</note>
       </notes>
       <segment>
         <source>Mapping created.</source>
@@ -16793,7 +16793,7 @@
     </unit>
     <unit id="ci.editor.saved">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1126</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1128</note>
       </notes>
       <segment>
         <source>Mapping saved.</source>
@@ -17999,7 +17999,7 @@
     <unit id="ci.provisioning.branch">
       <notes>
         <note category="location">src/app/features/ci/project-provisioning-list.ts:105</note>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:134</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:135</note>
         <note category="location">src/app/features/ci/provisioning-list.ts:115</note>
       </notes>
       <segment>
@@ -18009,7 +18009,7 @@
     <unit id="ci.provisioning.environment">
       <notes>
         <note category="location">src/app/features/ci/project-provisioning-list.ts:108</note>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:139</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:140</note>
         <note category="location">src/app/features/ci/provisioning-list.ts:118</note>
       </notes>
       <segment>
@@ -18285,7 +18285,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.title">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:68,70</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:69,71</note>
       </notes>
       <segment>
         <source>Choose a provisioning pipeline</source>
@@ -18293,7 +18293,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.done">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:75,78</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:76,79</note>
       </notes>
       <segment>
         <source>Done</source>
@@ -18301,7 +18301,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.no-project-issuer">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:90,92</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:91,93</note>
       </notes>
       <segment>
         <source>A pipeline is chosen among the jobs of a CI issuer, and no CI system is available to projects yet. Ask an administrator of Quader.</source>
@@ -18309,7 +18309,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.no-issuer">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:93,94</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:94,95</note>
       </notes>
       <segment>
         <source>A pipeline is chosen among the jobs of a CI issuer, and there is none yet.</source>
@@ -18317,7 +18317,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.new-issuer">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:94,97</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:95,98</note>
       </notes>
       <segment>
         <source>New issuer</source>
@@ -18325,7 +18325,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.issuer">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:100,102</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:101,103</note>
       </notes>
       <segment>
         <source>CI issuer</source>
@@ -18333,7 +18333,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.pipeline">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:109,110</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:110,111</note>
       </notes>
       <segment>
         <source>Pipeline</source>
@@ -18341,7 +18341,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.no-project-picker">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:116,118</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:117,119</note>
       </notes>
       <segment>
         <source>This issuer has no pipeline picker, and a provisioning pipeline is picked, never typed. An administrator of Quader names its provider connection.</source>
@@ -18349,7 +18349,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.no-picker">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:120,121</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:121,122</note>
       </notes>
       <segment>
         <source>This issuer has no pipeline picker, and a provisioning pipeline is picked, never typed. Name its provider connection in the issuer&apos;s settings.</source>
@@ -18357,7 +18357,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.issuer-settings">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:122,125</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:123,126</note>
       </notes>
       <segment>
         <source>Settings of the issuer</source>
@@ -18365,7 +18365,7 @@
     </unit>
     <unit id="ci.provisioning.no-environment">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:147,149</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:148,150</note>
         <note category="location">src/app/features/ci/provisioning-list.ts:125,128</note>
       </notes>
       <segment>
@@ -18374,7 +18374,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.project-line">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:176,177</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:177,178</note>
       </notes>
       <segment>
         <source>It administers <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong translate=&quot;no&quot;&gt;" dispEnd="&lt;/strong&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ key }}"/></pc> with your role Owner: members, policies, repositories and CI mappings of this project, nothing of another project and no setting of the installation. It stops when you are no longer an Owner of it.</source>
@@ -18382,7 +18382,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.administers">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:182,183</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:183,184</note>
       </notes>
       <segment>
         <source>Administers</source>
@@ -18390,7 +18390,7 @@
     </unit>
     <unit id="ci.provisioning.all">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:185,186</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:186,187</note>
         <note category="location">src/app/features/ci/provisioning-list.ts:138,140</note>
       </notes>
       <segment>
@@ -18399,7 +18399,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.all-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:186,188</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:187,189</note>
       </notes>
       <segment>
         <source>Projects, repositories, members, policies, CI mappings and the settings of the installation.</source>
@@ -18407,7 +18407,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.only">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:190,191</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:191,192</note>
       </notes>
       <segment>
         <source>Only these projects</source>
@@ -18415,7 +18415,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.only-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:191,193</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:192,194</note>
       </notes>
       <segment>
         <source>It creates only a project whose key matches, and changes no setting of the installation.</source>
@@ -18423,7 +18423,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.projects">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:201,203</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:202,204</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -18431,7 +18431,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.projects-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:204,206</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:205,207</note>
       </notes>
       <segment>
         <source>One project key or pattern per line, for example web or team-*.</source>
@@ -18439,7 +18439,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.more">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:213,214</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:214,215</note>
       </notes>
       <segment>
         <source>More settings</source>
@@ -18447,7 +18447,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.name">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:219,220</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:220,221</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -18455,7 +18455,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.reads-loading">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:228,230</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:229,231</note>
       </notes>
       <segment>
         <source>Loading the Terraform repositories.</source>
@@ -18463,7 +18463,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.reads">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:235,237</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:236,238</note>
       </notes>
       <segment>
         <source>Also reads (optional)</source>
@@ -18471,7 +18471,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.reads-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:238,240</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:239,241</note>
       </notes>
       <segment>
         <source>One repository or pattern per line, such as the Terraform repository the job takes the provider from.</source>
@@ -18479,7 +18479,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.ttl">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:249,251</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:250,252</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
@@ -18487,7 +18487,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.description">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:261,263</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:262,264</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -18495,7 +18495,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.cancel">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:270,271</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:271,272</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -18503,7 +18503,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.save">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:271,274</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:272,275</note>
       </notes>
       <segment>
         <source>Choose</source>
@@ -18511,7 +18511,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.choose-issuer">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:369</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:371</note>
       </notes>
       <segment>
         <source>Choose an issuer…</source>
@@ -18519,7 +18519,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.issuer-disabled">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:372</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:374</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="issuer" disp="i.name"/> (disabled)</source>
@@ -18527,7 +18527,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.pick">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:382</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:384</note>
       </notes>
       <segment>
         <source>Pick from <ph id="0" equiv="provider" disp="providerName(kind)"/>…</source>
@@ -18535,7 +18535,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.project-name-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:474</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:476</note>
       </notes>
       <segment>
         <source>The audit log names the pipeline ci:<ph id="0" equiv="issuer" disp="issuer"/>/<ph id="1" equiv="project" disp="this.project"/>/<ph id="2" equiv="name" disp="name"/>.</source>
@@ -18543,7 +18543,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.name-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:475</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:477</note>
       </notes>
       <segment>
         <source>The audit log names the pipeline ci:<ph id="0" equiv="issuer" disp="issuer"/>/provisioning:<ph id="1" equiv="name" disp="name"/>.</source>
@@ -18551,7 +18551,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.ttl-hint">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:480</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:482</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="lifetime" disp="formatDuration(ttl, this.locale)"/>, within the limits of the issuer and of the installation.</source>
@@ -18559,7 +18559,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.ttl-empty">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:481</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:483</note>
       </notes>
       <segment>
         <source>Empty: the limits of the issuer and of the installation.</source>
@@ -18567,7 +18567,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.name-taken">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:489</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:491</note>
       </notes>
       <segment>
         <source>The issuer has a provisioning pipeline of this name. Choose another name.</source>
@@ -18575,7 +18575,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.name-mapping">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:490</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:492</note>
       </notes>
       <segment>
         <source>The project has a mapping of this name. Choose another name.</source>
@@ -18583,7 +18583,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.connect-denied">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:505</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:507</note>
       </notes>
       <segment>
         <source>The provider was not allowed to connect your account, so nothing can be picked.</source>
@@ -18591,7 +18591,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.connect-failed">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:507</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:509</note>
       </notes>
       <segment>
         <source>Your account could not be connected, so nothing can be picked. Try again.</source>
@@ -18599,7 +18599,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.project-saved">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:671</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:675</note>
       </notes>
       <segment>
         <source>The project <ph id="0" equiv="project" disp="this.project"/> is now administered by <ph id="1" equiv="pipeline" disp="w.pipeline"/>.</source>
@@ -18607,7 +18607,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.saved">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:672</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:676</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="pipeline" disp="w.pipeline"/> provisions this installation now.</source>
@@ -18615,7 +18615,7 @@
     </unit>
     <unit id="ci.provisioning.dialog.pick-first">
       <notes>
-        <note category="location">src/app/features/ci/provisioning-dialog.ts:684</note>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:688</note>
       </notes>
       <segment>
         <source>Pick the pipeline first.</source>
@@ -34181,7 +34181,7 @@
     </unit>
     <unit id="ci-accounts.intro">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:35,39</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:37,41</note>
       </notes>
       <segment>
         <source> An account at a CI provider lets you pick a pipeline in the mapping editor instead of typing its IDs. Quader holds your access there only while you are signed in. </source>
@@ -34189,7 +34189,7 @@
     </unit>
     <unit id="ci-accounts.loading">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:54,55</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:56,57</note>
       </notes>
       <segment>
         <source>Loading your connected accounts.</source>
@@ -34197,7 +34197,7 @@
     </unit>
     <unit id="ci-accounts.empty">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:57,58</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:59,60</note>
       </notes>
       <segment>
         <source>No connected accounts.</source>
@@ -34205,7 +34205,7 @@
     </unit>
     <unit id="ci-accounts.active">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:75,76</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:77,78</note>
       </notes>
       <segment>
         <source>Active</source>
@@ -34213,7 +34213,7 @@
     </unit>
     <unit id="ci-accounts.until">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:76</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:78</note>
       </notes>
       <segment>
         <source>until</source>
@@ -34221,7 +34221,7 @@
     </unit>
     <unit id="ci-accounts.idle">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:78,80</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:80,82</note>
       </notes>
       <segment>
         <source>Connects when you browse</source>
@@ -34229,7 +34229,7 @@
     </unit>
     <unit id="ci-accounts.used">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:84</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:86</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -34237,7 +34237,7 @@
     </unit>
     <unit id="ci-accounts.never">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:86,88</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:88,90</note>
       </notes>
       <segment>
         <source>Never used</source>
@@ -34245,7 +34245,7 @@
     </unit>
     <unit id="ci-accounts.disconnect">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:91,92</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:93,94</note>
       </notes>
       <segment>
         <source>Disconnect</source>
@@ -34253,7 +34253,7 @@
     </unit>
     <unit id="ci-accounts.connect-heading">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:103,105</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:105,107</note>
       </notes>
       <segment>
         <source>Connect an account</source>
@@ -34261,7 +34261,7 @@
     </unit>
     <unit id="ci-accounts.no-providers">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:108,109</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:110,111</note>
       </notes>
       <segment>
         <source>No CI provider is registered. An administrator registers them in the Helm configuration.</source>
@@ -34269,8 +34269,8 @@
     </unit>
     <unit id="ci-accounts.connect">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:126,127</note>
-        <note category="location">src/app/features/profile/connected-accounts.ts:131,132</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:128,129</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:133,134</note>
       </notes>
       <segment>
         <source>Connect</source>
@@ -34278,7 +34278,7 @@
     </unit>
     <unit id="ci-accounts.heading">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:167</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:169</note>
       </notes>
       <segment>
         <source>Connected accounts</source>
@@ -34286,7 +34286,7 @@
     </unit>
     <unit id="ci-accounts.caption">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:168</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:170</note>
       </notes>
       <segment>
         <source>Your accounts at CI providers</source>
@@ -34294,7 +34294,7 @@
     </unit>
     <unit id="ci-accounts.col.account">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:170</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:172</note>
       </notes>
       <segment>
         <source>Account</source>
@@ -34302,7 +34302,7 @@
     </unit>
     <unit id="ci-accounts.col.how">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:171</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:173</note>
       </notes>
       <segment>
         <source>Connected through</source>
@@ -34310,7 +34310,7 @@
     </unit>
     <unit id="ci-accounts.col.state">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:172</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:174</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -34318,7 +34318,7 @@
     </unit>
     <unit id="ci-accounts.col.connected">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:173</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:175</note>
       </notes>
       <segment>
         <source>Connected</source>
@@ -34326,7 +34326,7 @@
     </unit>
     <unit id="ci-accounts.col.actions">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:174</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:176</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -34334,7 +34334,7 @@
     </unit>
     <unit id="ci-accounts.connect-caption">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:176</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:178</note>
       </notes>
       <segment>
         <source>CI providers you can connect an account at</source>
@@ -34342,7 +34342,7 @@
     </unit>
     <unit id="ci-accounts.col.provider">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:178</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:180</note>
       </notes>
       <segment>
         <source>Provider</source>
@@ -34350,7 +34350,7 @@
     </unit>
     <unit id="ci-accounts.col.with">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:179</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:181</note>
       </notes>
       <segment>
         <source>Connects through</source>
@@ -34358,7 +34358,7 @@
     </unit>
     <unit id="ci-accounts.col.connect-actions">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:180</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:182</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -34366,7 +34366,7 @@
     </unit>
     <unit id="ci-accounts.with-app">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:197</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:200</note>
       </notes>
       <segment>
         <source>Its app</source>
@@ -34374,7 +34374,7 @@
     </unit>
     <unit id="ci-accounts.with-token">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:197</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:200</note>
       </notes>
       <segment>
         <source>A token you paste</source>
@@ -34382,7 +34382,7 @@
     </unit>
     <unit id="ci-accounts.outcome.connected">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:210</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:213</note>
       </notes>
       <segment>
         <source>Your account at <ph id="0" equiv="provider" disp="provider"/> is connected for this sign-in.</source>
@@ -34390,7 +34390,7 @@
     </unit>
     <unit id="ci-accounts.outcome.denied">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:212</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:215</note>
       </notes>
       <segment>
         <source>The provider <ph id="0" equiv="provider" disp="provider"/> did not grant the access. Nothing was connected.</source>
@@ -34398,7 +34398,7 @@
     </unit>
     <unit id="ci-accounts.outcome.expired">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:216</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:219</note>
       </notes>
       <segment>
         <source>The connection to <ph id="0" equiv="provider" disp="provider"/> took longer than ten minutes or ran in another sign-in. Connect again.</source>
@@ -34406,7 +34406,7 @@
     </unit>
     <unit id="ci-accounts.outcome.failed">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:221</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:224</note>
       </notes>
       <segment>
         <source>The connection to <ph id="0" equiv="provider" disp="provider"/> failed. Try again; if it fails again, ask an administrator to check the provider connection.</source>
@@ -34414,7 +34414,7 @@
     </unit>
     <unit id="ci-accounts.pasted">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:259</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:262</note>
       </notes>
       <segment>
         <source>Your account <ph id="0" equiv="login" disp="connected.login"/> is connected for this sign-in.</source>
@@ -34422,7 +34422,7 @@
     </unit>
     <unit id="ci-accounts.disconnected">
       <notes>
-        <note category="location">src/app/features/profile/connected-accounts.ts:269</note>
+        <note category="location">src/app/features/profile/connected-accounts.ts:272</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="login" disp="a.login"/> is disconnected.</source>

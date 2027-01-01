@@ -7,9 +7,11 @@ import { CiAccountsOffer } from '../../core/ci-accounts-offer';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { howConnected, providerLabel, providerMay } from '../../shared/ci-account-words';
+import { CiConnect } from '../../shared/ci-connect';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { TimePipe } from '../../shared/time-pipe';
+import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -28,7 +30,7 @@ const RETURN_TO = '/ui/user-settings/connected-accounts';
  */
 @Component({
   selector: 'quader-connected-accounts',
-  imports: [DataTable, ErrorNotice, PageHeader, TimePipe],
+  imports: [Busy, DataTable, ErrorNotice, PageHeader, TimePipe],
   template: `
     <quader-page-header [heading]="heading" />
     <p class="intro" i18n="@@ci-accounts.intro">
@@ -122,10 +124,10 @@ const RETURN_TO = '/ui/user-settings/connected-accounts';
             </td>
             <td class="actions">
               @if (p.startUrl) {
-                <a class="btn btn-tertiary" [href]="startHref(p)" data-testid="connect-app">
+                <button class="btn btn-tertiary" type="button" quaderBusy (click)="connect(p)" data-testid="connect-app">
                   <ng-container i18n="@@ci-accounts.connect">Connect</ng-container>
                   <span class="visually-hidden"> {{ label(p).name }}</span>
-                </a>
+                </button>
               } @else {
                 <button class="btn btn-tertiary" type="button" (click)="paste(p)" data-testid="connect-token">
                   <ng-container i18n="@@ci-accounts.connect">Connect</ng-container>
@@ -181,6 +183,7 @@ export class ConnectedAccounts {
   ];
 
   private readonly api = inject(CiAccountsApi);
+  private readonly connecting = inject(CiConnect);
   private readonly dialog = inject(QuaderDialog);
   private readonly notifier = inject(Notifier);
   private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
@@ -237,8 +240,8 @@ export class ConnectedAccounts {
     void this.load();
   }
 
-  protected startHref(p: CiProviderChoice): string {
-    return `${p.startUrl}?return_to=${encodeURIComponent(RETURN_TO)}`;
+  protected connect(p: CiProviderChoice): Promise<void> {
+    return this.connecting.start(p, RETURN_TO);
   }
 
   protected async load(refresh = false): Promise<void> {

@@ -26,9 +26,10 @@ const connectedAccountsPage = "/ui/user-settings/connected-accounts"
 // revocationBudget bounds the revocations at the providers after a logout; they run after the answer.
 const revocationBudget = 15 * time.Second
 
-// HandleConnectStart is GET /auth/connect/{provider}/start?return_to=/ui/…: it redirects to the provider's authorization with the
-// flow cookie. Only a request of Quader's own origin starts a connect (session.SameOrigin, Q-AUTH-702): a link in a mail, another
-// site's page and a client that sends neither Origin nor Sec-Fetch-Site return to the UI with connect=failed.
+// HandleConnectStart is GET /auth/connect/{provider}/start?key=…&return_to=/ui/…: it redirects to the provider's authorization with the
+// flow cookie. Only a request of Quader's own origin starts a connect (session.SameOrigin, Q-AUTH-702), at the address an answer of its
+// session gave out (account.StartPath, Q-AUTH-58710): a link in a mail or in a text, another site's page and a client that sends neither
+// Origin nor Sec-Fetch-Site return to the UI with connect=failed.
 func (h *Handler) HandleConnectStart(w http.ResponseWriter, r *http.Request) {
 	provider := r.PathValue("provider")
 	w.Header().Set("Cache-Control", "no-store")
@@ -36,11 +37,12 @@ func (h *Handler) HandleConnectStart(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, outcome(connectedAccountsPage, account.OutcomeFailed, provider), http.StatusFound)
 		return
 	}
-	if !session.SameOrigin(r, h.o.Origin(r)) {
+	query, cookie := r.URL.Query(), session.CookieValue(r, session.CookieSession)
+	if !session.SameOrigin(r, h.o.Origin(r)) || !account.StartKeyFits(provider, cookie, query.Get(account.StartKeyParam)) {
 		http.Redirect(w, r, outcome(connectedAccountsPage, account.OutcomeFailed, provider), http.StatusFound)
 		return
 	}
-	out, err := h.o.Accounts.Start(r.Context(), provider, session.CookieValue(r, session.CookieSession), r.URL.Query().Get("return_to"))
+	out, err := h.o.Accounts.Start(r.Context(), provider, cookie, query.Get("return_to"))
 	if err != nil {
 		result := account.OutcomeFailed
 		if e, ok := errs.As(err); ok && e.Code == errs.CodeSessionRequired {

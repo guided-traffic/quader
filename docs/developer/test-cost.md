@@ -13844,3 +13844,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/openpgp`, `internal/signatures/scheme/openpgp`, `internal/repokeys` | `TestR_DEB_020_AnRSAKeyAbove8192BitsVerifiesNothing`, `TestR_SIG_013_AnRSAKeyAbove8192BitsIsNotTried`, `TestR_DEB_018_ThePublicBlockHoldsARepositorysOwnKeyOfAnySize` | 0.3 s, 0.5 s, 0.25 s | one certificate of 6 KiB, from a fixed key, and one signature | 1 s in the job `unit` |
 
 With 25 formats the same: Debian and RPM share the reader, and another format's keys are a row of its own table.
+
+## 891. What the key of a connect's start adds (SRF-READMEAUTH-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/login`, `internal/ci/account`, `internal/observability` | three rows of `TestR_AUTH_047_AConnectStartsOnlyFromQuadersOwnPages`, `TestR_AUTH_047_AStartsKeyIsOfOneSessionAndOneConnection`, two addresses of `TestR_AUTH_047_ProviderTokensAreScrubbed` | under 0.01 s each | none | none measurable |
+| Unit, `internal/api/v1` | `TestR_AGENT_006_AReadOfTheAssistantCarriesNoCookie` | under 0.01 s | none | none measurable |
+| Unit, `web` | the address of a connect, two tests of `ci-connect.spec.ts` and one of Connected accounts | under 0.1 s | none | none measurable |
+| Integration, area `login` | every connect of the existing tests reads its address from the list first; no test more | one request a connect | none | under 0.1 s |
+
+With 25 formats the same: no format is concerned.

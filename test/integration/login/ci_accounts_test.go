@@ -71,16 +71,36 @@ func ciEnv(t *testing.T, mut ...func(*config.Auth)) (*env, *cistub.Stub) {
 	return e, stub
 }
 
+// startURL is the address of a connect at provider as the list of the connections gives it to this session.
+func (b *browser) startURL(provider string) string {
+	b.t.Helper()
+	resp, body := b.send(http.MethodGet, "/api/v1/users/me/ci-providers", "", nil)
+	if resp.StatusCode != http.StatusOK {
+		b.t.Fatalf("the connections: %d %s", resp.StatusCode, body)
+	}
+	for _, it := range jsonOf(b.t, body)["items"].([]any) {
+		if c := it.(map[string]any); c["name"] == provider {
+			at, _ := c["startUrl"].(string)
+			return at
+		}
+	}
+	return ""
+}
+
 // connect runs a connect through the browser, from Quader's own page as a browser marks it, and returns where it ended.
 func (b *browser) connect(provider string) *url.URL {
 	b.t.Helper()
-	req, _ := http.NewRequest(http.MethodGet, b.e.baseURL+"/auth/connect/"+provider+"/start?return_to=/ui/user-settings/connected-accounts", nil)
+	at := b.startURL(provider)
+	if at == "" { // no connection of that name
+		at = "/auth/connect/" + provider + "/start?key="
+	}
+	req, _ := http.NewRequest(http.MethodGet, b.e.baseURL+at+"&return_to=/ui/user-settings/connected-accounts", nil)
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	resp, body := b.do(req)
 	if resp.StatusCode != http.StatusFound {
 		b.t.Fatalf("start: %d %s", resp.StatusCode, body)
 	}
-	at := resp.Header.Get("Location")
+	at = resp.Header.Get("Location")
 	if strings.HasPrefix(at, "/ui/") {
 		u, _ := url.Parse(at)
 		return u

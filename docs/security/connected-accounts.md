@@ -41,16 +41,22 @@ a row under a key the ring lost is an access that no longer opens, not a replica
 
 `GET /auth/connect/{provider}/start` changes state for the session cookie, which a link from anywhere carries (`SameSite=Lax`). So it
 applies the origin rule of the CSRF check ([login-and-sessions.md](login-and-sessions.md#csrf)) before it reads the session
-([Q-AUTH-702](../spec/identity-and-authentication.md#q-auth-702--a-connect-starts-only-from-a-page-of-quaders-own-origin)):
+([Q-AUTH-702](../spec/identity-and-authentication.md#q-auth-702--a-connect-starts-only-from-a-page-of-quaders-own-origin)), and compares
+the key in its address, which only an answer to this session holds
+([Q-AUTH-58710](../spec/identity-and-authentication.md#q-auth-58710--a-connect-starts-only-at-the-address-its-session-was-given)):
 
 | The request comes from | `Sec-Fetch-Site` | Result |
 |---|---|---|
-| a page of Quader | `same-origin` | the flow cookie and the redirect to the provider |
+| a button of Quader's pages that offers a connect | `same-origin` | the flow cookie and the redirect to the provider |
+| a link in a README or another text on a page of Quader | `same-origin` | `connect=failed`: the address carries no key of this session |
 | a mail, a document, the address bar | `none` | `connect=failed`, no flow cookie |
 | another site, or another host of the same site | `cross-site`, `same-site` | the same |
 | a client that sends neither `Origin` nor `Sec-Fetch-Site` | — | the same |
 
-`TestR_AUTH_047_AConnectStartsOnlyFromQuadersOwnPages` (unit) holds each row. What is left is H-4983.
+`TestR_AUTH_047_AConnectStartsOnlyFromQuadersOwnPages` (unit) holds each row. The key is made of
+the session cookie's value, so it ends with the session; the pages read the address when **Connect** is pressed, and the request log holds
+it redacted. The assistant's reads carry no cookie, so they get no address (`TestR_AGENT_006_AReadOfTheAssistantCarriesNoCookie`), and its
+tools leave out the property, which is marked `x-quader-secret`.
 
 ## Who can use or read the access
 
@@ -88,13 +94,3 @@ real: control of a running `api` replica during a user's session. What bounds it
 read-only scopes fixed per provider, an access token's life of hours (bounded by the session's absolute end), and the audit events of
 each connect and use. Calls from the browser straight to the provider would avoid it, at the cost of a CSP opening per provider and
 CORS that not every provider offers.
-
-### H-4983 · A link in a text a publisher wrote starts a connect from Quader's own page
-
-Component: the connect start of R-AUTH-047 and the README renderer ([untrusted-markup.md](untrusted-markup.md)). Subject: a signed-in
-user who clicks a link in a README, a changelog or another rendered text whose target is the start's full address on this Quader.
-Live on an installation with a provider connection that has an app. The renderer keeps absolute `https` links, those to Quader's own
-origin included, and the browser marks the click `same-origin`, `rel="noreferrer"` or not. What makes it real: such a text, the click,
-and a provider that grants an app it granted before without asking. The effect is the user's own provider account connected to their
-own session, visible on Connected accounts and in the audit trail; whoever wrote the text gets nothing. A renderer that drops links to
-Quader's own `/auth/` would close it.

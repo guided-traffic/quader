@@ -57,3 +57,27 @@ func TestR_AUTH_047_OnlyAUISessionReachesAConnectedAccount(t *testing.T) {
 		t.Error("an error names the cookie")
 	}
 }
+
+// TestR_AGENT_006_AReadOfTheAssistantCarriesNoCookie: the request of a read tool has the turn's session and not its cookie, so it is no
+// caller of a connected account and is given no address that starts a connect (R-AUTH-047). Unit, one request in memory, microseconds.
+func TestR_AGENT_006_AReadOfTheAssistantCarriesNoCookie(t *testing.T) {
+	turn := httptest.NewRequest(http.MethodPost, "/api/v1/agent/chat", nil)
+	turn.AddCookie(&http.Cookie{Name: session.CookieSession, Value: session.NewSecret()})
+	turn = turn.WithContext(httpcaller.WithPrincipal(turn.Context(), httpcaller.Principal{
+		Kind: httpcaller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice",
+		Credential: httpcaller.Credential{Method: httpcaller.MethodSession, SessionID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20"},
+	}))
+	if _, err := accountCaller(turn); err != nil {
+		t.Fatalf("the turn itself: %v", err)
+	}
+	read := 0
+	h := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		read++
+		if _, err := accountCaller(r); err == nil || len(r.Cookies()) != 0 || httpcaller.PrincipalFrom(r.Context()).Name != "alice" {
+			t.Errorf("the read is a caller of a connected account (%v), cookies %d", err, len(r.Cookies()))
+		}
+	})
+	if status, _ := (agentReader{h: h, turn: turn}).Read(turn.Context(), "/api/v1/users/me/ci-providers"); status != http.StatusOK || read != 1 {
+		t.Errorf("status %d after %d reads", status, read)
+	}
+}

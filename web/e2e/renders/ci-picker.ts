@@ -91,7 +91,7 @@ export async function answerPicker(page: Page, o: Options): Promise<void> {
   await page.route('**/api/v1/users/me/ci-providers', (route) =>
     answer<'CiProviderChoices'>(route, {
       offered: true,
-      items: [{ name: p.name, kind: p.kind, webUrl: p.webUrl, connect: 'app', startUrl: `/auth/connect/${p.name}/start`, revocable: p.kind !== 'bitbucket', revokePage: `${p.webUrl}/settings` }],
+      items: [{ name: p.name, kind: p.kind, webUrl: p.webUrl, connect: 'app', startUrl: `/auth/connect/${p.name}/start?key=of-this-session`, revocable: p.kind !== 'bitbucket', revokePage: `${p.webUrl}/settings` }],
     }),
   );
   await page.route('**/api/v1/users/me/ci-accounts', (route) =>
@@ -225,7 +225,7 @@ export async function* pickerBounce(page: Page): AsyncGenerator<string> {
     refuse: {
       type: 'about:blank', title: 'Connect the account', status: 409, code: 'connect_required', requestId: '01JEB8Z0K7N4R2T6V9X1C3E5G8',
       detail: "The provider github no longer accepts this sign-in's access (401): connect the account again.",
-      provider: 'github', connect: 'app', startUrl: '/auth/connect/github/start',
+      provider: 'github', connect: 'app', startUrl: '/auth/connect/github/start?key=of-this-session',
     },
   });
   await page.reload();

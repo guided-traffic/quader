@@ -125,8 +125,8 @@ func (e *env) bindAdmin(principalID string) {
 }
 
 // adminToken creates a user "root", binds the role admin and returns a PAT that
-// exercises it (scope admin: true). The decision points of all replicas follow the
-// change within a poll.
+// exercises it (scope admin: true). Without Valkey the decision point of each replica
+// follows the binding with its own poll, so it returns once all of them have.
 func (e *env) adminToken() string {
 	e.t.Helper()
 	ctx := context.Background()
@@ -143,6 +143,18 @@ func (e *env) adminToken() string {
 	})
 	if err != nil {
 		e.t.Fatal(err)
+	}
+	// The edge takes the replicas in turn: as many answers in a row as there are replicas are one of each.
+	known := 0
+	if !eventually(e.t, 15*time.Second, func() bool {
+		if code, _ := e.bearer(c.Secret, http.MethodGet, "/api/v1/users", ""); code != http.StatusOK {
+			known = 0
+			return false
+		}
+		known++
+		return known >= len(e.replicas)
+	}) {
+		e.t.Fatal("the administrator never became one on every replica")
 	}
 	return c.Secret
 }

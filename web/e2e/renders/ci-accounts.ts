@@ -34,9 +34,9 @@ function accounts(): Schema<'ConnectedAccount'>[] {
 const offer: Schema<'CiProviderChoices'> = {
   offered: true,
   items: [
-    { name: 'github', kind: 'github', webUrl: 'https://github.com', connect: 'app', startUrl: '/auth/connect/github/start', revocable: true, revokePage: 'https://github.com/settings/apps/authorizations' },
-    { name: 'gitlab-corp', kind: 'gitlab', webUrl: 'https://gitlab.example.com', connect: 'app', startUrl: '/auth/connect/gitlab-corp/start', revocable: true, revokePage: 'https://gitlab.example.com/-/user_settings/applications' },
-    { name: 'bitbucket', kind: 'bitbucket', webUrl: 'https://bitbucket.org', connect: 'app', startUrl: '/auth/connect/bitbucket/start', revocable: false, revokePage: 'https://bitbucket.org/account/settings/app-authorizations/' },
+    { name: 'github', kind: 'github', webUrl: 'https://github.com', connect: 'app', startUrl: '/auth/connect/github/start?key=of-this-session', revocable: true, revokePage: 'https://github.com/settings/apps/authorizations' },
+    { name: 'gitlab-corp', kind: 'gitlab', webUrl: 'https://gitlab.example.com', connect: 'app', startUrl: '/auth/connect/gitlab-corp/start?key=of-this-session', revocable: true, revokePage: 'https://gitlab.example.com/-/user_settings/applications' },
+    { name: 'bitbucket', kind: 'bitbucket', webUrl: 'https://bitbucket.org', connect: 'app', startUrl: '/auth/connect/bitbucket/start?key=of-this-session', revocable: false, revokePage: 'https://bitbucket.org/account/settings/app-authorizations/' },
     { name: 'codeberg', kind: 'forgejo', webUrl: 'https://codeberg.org', connect: 'token', startUrl: null, revocable: false, revokePage: 'https://codeberg.org/user/settings/applications' },
   ],
 };

@@ -92,7 +92,7 @@ func (s *Service) connectRequired(ctx context.Context, c account.Caller, account
 			if p.Name == a.Provider && p.HasApp() {
 				opts = []errs.Option{
 					errs.WithExtension("provider", a.Provider), errs.WithExtension("connect", account.HowApp),
-					errs.WithExtension("startUrl", "/auth/connect/"+p.Name+"/start"),
+					errs.WithExtension("startUrl", account.StartPath(p.Name, c.Cookie)),
 				}
 			}
 		}

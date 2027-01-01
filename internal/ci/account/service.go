@@ -247,7 +247,7 @@ type StartOutput struct {
 	Flow             *http.Cookie
 }
 
-// Start begins a connect (GET /auth/connect/{provider}/start): the session of the cookie connects, at a connection with an app.
+// Start begins a connect (GET /auth/connect/{provider}/start, whose key the handler has compared): the session of the cookie connects, at a connection with an app.
 func (s *Service) Start(ctx context.Context, provider, cookie, returnTo string) (StartOutput, error) {
 	p, err := s.known(provider)
 	if err != nil {

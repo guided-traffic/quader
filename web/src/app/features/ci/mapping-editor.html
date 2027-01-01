@@ -121,7 +121,7 @@
         }
         @if (browse() && writable()) {
           <div class="pick-row">
-            <button type="button" class="btn btn-default" data-testid="ci-pick" (click)="openPicker()">
+            <button type="button" class="btn btn-default" data-testid="ci-pick" quaderBusy (click)="openPicker()">
               <span class="material-icons" aria-hidden="true">travel_explore</span>
               {{ pickLabel() }}
             </button>

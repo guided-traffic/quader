@@ -33,6 +33,12 @@ export function sampleAccount(over: Partial<ConnectedAccount> = {}): ConnectedAc
   };
 }
 
+/** A new sign-in in another tab: the server's offer carries the key of the new session from now on. */
+export function renewOffer(api: FakeCiAccountsApi): void {
+  const items = api.offerResult.items.map((p) => ({ ...p, startUrl: p.startUrl?.replace('of-this-session', 'of-the-new-session') ?? null }));
+  api.offerResult = { ...api.offerResult, items };
+}
+
 /** The connected accounts of the specs: one GitHub account; a GitHub app and a Forgejo connection to connect at. */
 @Injectable()
 export class FakeCiAccountsApi extends CiAccountsApi {
@@ -41,7 +47,7 @@ export class FakeCiAccountsApi extends CiAccountsApi {
   offerResult: CiProviderChoices = {
     offered: true,
     items: [
-      { name: 'github', kind: 'github', webUrl: 'https://github.com', connect: 'app', startUrl: '/auth/connect/github/start', revocable: true, revokePage: 'https://github.com/settings/apps/authorizations' },
+      { name: 'github', kind: 'github', webUrl: 'https://github.com', connect: 'app', startUrl: '/auth/connect/github/start?key=of-this-session', revocable: true, revokePage: 'https://github.com/settings/apps/authorizations' },
       { name: 'forge', kind: 'forgejo', webUrl: 'https://code.example.com', connect: 'token', startUrl: null, revocable: false, revokePage: 'https://code.example.com/user/settings/applications' },
     ],
   };

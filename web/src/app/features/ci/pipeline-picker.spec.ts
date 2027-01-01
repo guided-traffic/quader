@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CiAccountsApi } from '../../api/ci-accounts-api';
 import { CiApi } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
-import { FakeCiAccountsApi, sampleAccount } from '../../api/testing/fakes-ci-accounts';
+import { FakeCiAccountsApi, renewOffer, sampleAccount } from '../../api/testing/fakes-ci-accounts';
 import { FakeCiApi, sampleIssuer, sampleMapping } from '../../api/testing/fakes-ci';
 import { BrowserNavigation } from '../../core/browser-navigation';
 import { DraftStore } from '../../shared/drafts';
@@ -125,7 +125,7 @@ describe('The pipeline picker (R-UI-281, R-CI-038)', () => {
         ci(g).mappings.push(sampleMapping({ name: 'bb-publish', issuer: 'bb', match: { all: [{ claim: 'repositoryUuid', equals: '{1}' }] } }));
         accounts(g).offerResult = {
           offered: true,
-          items: [{ name: 'bitbucket', kind: 'bitbucket', webUrl: 'https://bitbucket.org', connect: 'app', startUrl: '/auth/connect/bitbucket/start', revocable: false, revokePage: '' }],
+          items: [{ name: 'bitbucket', kind: 'bitbucket', webUrl: 'https://bitbucket.org', connect: 'app', startUrl: '/auth/connect/bitbucket/start?key=of-this-session', revocable: false, revokePage: '' }],
         };
         accounts(g).accounts = [sampleAccount({ provider: 'bitbucket', kind: 'bitbucket', login: 'sam-bb' })];
         accounts(g).tenantList.push({ id: '{ws}', name: 'other', kind: 'workspace', key: 'other' });
@@ -158,9 +158,10 @@ describe('The pipeline picker (R-UI-281, R-CI-038)', () => {
     });
     typeInto(root, 'Name', 'from-a-bounce');
     await settle(fixture);
+    renewOffer(accounts(get)); // the editor is open since before a new sign-in: the press reads the address again (R-AUTH-047)
     buttonByText(root, 'Pick from GitHub…').click();
     await settle(fixture);
-    expect(assign).toHaveBeenCalledWith(`/auth/connect/github/start?return_to=${encodeURIComponent('/ui/en/admin/ci/gh/mappings/new?pick=1')}`);
+    expect(assign).toHaveBeenCalledWith(`/auth/connect/github/start?key=of-the-new-session&return_to=${encodeURIComponent('/ui/en/admin/ci/gh/mappings/new?pick=1')}`);
     expect(get(DraftStore).take<{ name: string }>()?.name).toBe('from-a-bounce');
   });
 
@@ -170,7 +171,7 @@ describe('The pipeline picker (R-UI-281, R-CI-038)', () => {
       capabilities: ['ci:read', 'ci:write'],
       setup: (g) => ci(g).issuers.push(github),
     });
-    accounts(get).failure = new ApiError(409, { code: 'connect_required', detail: 'The provider github no longer accepts this sign-in\'s access (401).', startUrl: '/auth/connect/github/start' } as never, 'req-9');
+    accounts(get).failure = new ApiError(409, { code: 'connect_required', detail: 'The provider github no longer accepts this sign-in\'s access (401).', startUrl: '/auth/connect/github/start?key=of-this-session' } as never, 'req-9');
     // The picker focuses its first field when it opens, as a browser does, and that field reads the provider's list at once.
     buttonByText(root, 'Pick from GitHub…').click();
     await waitUntil(fixture, () => text(overlay()).includes('Connect the account again to go on.'), 'the refusal');

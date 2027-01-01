@@ -193,7 +193,8 @@ func TestR_CI_038_BrowsingNeedsThisSignInsAccess(t *testing.T) {
 	other := e.browser()
 	other.mustLogin("corp")
 	resp, body := other.send(http.MethodGet, "/api/v1/users/me/ci-accounts/"+id+"/browse/tenants", "", nil)
-	if resp.StatusCode != http.StatusConflict || !strings.Contains(body, `"code":"connect_required"`) || !strings.Contains(body, `"startUrl":"/auth/connect/gh/start"`) {
+	if resp.StatusCode != http.StatusConflict || !strings.Contains(body, `"code":"connect_required"`) || jsonOf(t, body)["startUrl"] != other.startURL("gh") ||
+		other.startURL("gh") == alice.startURL("gh") {
 		t.Fatalf("another session: %d %s", resp.StatusCode, body)
 	}
 	stub.FailNext(cistub.GitHub, http.StatusUnauthorized)
@@ -215,5 +216,9 @@ func TestR_CI_038_BrowsingNeedsThisSignInsAccess(t *testing.T) {
 	}
 	if code, body := e.bearer(pat.Secret, http.MethodGet, "/api/v1/users/me/ci-accounts/"+id+"/browse/tenants", ""); code != http.StatusForbidden || !strings.Contains(body, "session_required") {
 		t.Fatalf("a personal access token: %d %s", code, body)
+	}
+	// Nor does it read the start of a connect, which is of a session.
+	if code, body := e.bearer(pat.Secret, http.MethodGet, "/api/v1/users/me/ci-providers", ""); code != http.StatusOK || strings.Contains(body, "/start?") {
+		t.Fatalf("a personal access token's connections: %d %s", code, body)
 	}
 }

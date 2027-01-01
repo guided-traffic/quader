@@ -2340,7 +2340,8 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
      `[REDACTED]`;
    - the query of an OIDC callback, `/auth/oidc/<provider>/callback?…` (the authorization code,
      `state`, `session_state`), becomes `[REDACTED]`, and so does the value of `id_token_hint`
-     wherever it appears (Q-OPS-91).
+     wherever it appears (Q-OPS-91), and the query of a connect's start and callback, `/auth/connect/<provider>/…`
+     ([Q-AUTH-58710](identity-and-authentication.md#q-auth-58710--a-connect-starts-only-at-the-address-its-session-was-given)).
 4. **Bodies and headers.** Request and response bodies are never logged. Of the headers, only
    `User-Agent`, `Content-Type`, `Content-Length` and `Accept` may be logged.
 5. **Spans.** Span attributes follow rules 1 to 3. Database spans carry statement text with

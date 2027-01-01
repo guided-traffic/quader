@@ -1,5 +1,7 @@
+import { vi } from 'vitest';
 import { CiAccountsApi } from '../../api/ci-accounts-api';
-import { FakeCiAccountsApi, sampleAccount } from '../../api/testing/fakes-ci-accounts';
+import { FakeCiAccountsApi, renewOffer, sampleAccount } from '../../api/testing/fakes-ci-accounts';
+import { BrowserNavigation } from '../../core/browser-navigation';
 import { buttonByText, renderScreen, settle, text, typeInto } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { ConnectedAccounts } from './connected-accounts';
@@ -20,10 +22,20 @@ describe('Connected accounts (R-UI-280)', () => {
     expect(t).not.toContain('github.com');
     expect(t).toContain('code.example.com');
     // An app connects through the provider and returns here; a provider without one takes a pasted token.
-    const app = root.querySelector<HTMLAnchorElement>('[data-testid="connect-app"]');
-    expect(app?.getAttribute('href')).toBe('/auth/connect/github/start?return_to=%2Fui%2Fuser-settings%2Fconnected-accounts');
+    expect(root.querySelector('[data-testid="connect-app"]')?.textContent?.replace(/\s+/g, ' ')).toContain('Connect GitHub');
     expect(root.querySelector('[data-testid="connect-token"]')?.textContent?.replace(/\s+/g, ' ')).toContain('Connect Forgejo');
     expect(await seriousViolations(root)).toEqual([]);
+  });
+
+  it('R-AUTH-047 Connect reads the address when it is pressed, so a page open since before a new sign-in starts with the key of this session', async () => {
+    const assign = vi.fn();
+    const { root, get, fixture } = await renderScreen(ConnectedAccounts, {
+      providers: [{ provide: BrowserNavigation, useValue: { assign, current: () => '/ui/en/user-settings/connected-accounts' } }],
+    });
+    renewOffer(fake(get));
+    (root.querySelector('[data-testid="connect-app"]') as HTMLElement).click();
+    await settle(fixture);
+    expect(assign.mock.calls).toEqual([['/auth/connect/github/start?key=of-the-new-session&return_to=%2Fui%2Fuser-settings%2Fconnected-accounts']]);
   });
 
   it('R-UI-280 the empty state says so and still offers the providers', async () => {

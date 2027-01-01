@@ -319,7 +319,7 @@ Secrets are kept out of every log record, span attribute, error text and ring-bu
 - free text: `qdr_<prefix>_<value>` tokens keep the prefix and lose the value, and so do the CI providers' tokens (`ghu_`, `gho_`,
   `ghs_`, `ghr_`, `ghp_`, `github_pat_`, `glpat-`, `ATATT`), `Bearer` and `Basic` values are replaced, URL user
   information is replaced up to the last `@` before the authority ends, the poll secret of a `/auth/cli/` path and the query of a login's
-  or a connect's callback are replaced, and
+  callback and of a connect's start and callback are replaced, and
   the values of the configured query parameters (`log.request.redact_query_params`) are replaced; by default these name the
   parameter that carries the secret of each well-known signed address (S3's and Google Cloud Storage's signature and credential,
   `sig` of an Azure SAS, `Signature` of a CloudFront link, Galaxy's `validate_token`, Docker Hub's `verify`, GitHub's `jwt`,

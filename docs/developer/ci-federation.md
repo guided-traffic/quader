@@ -821,10 +821,12 @@ user of `Service.Open` and `Service.Used`.
 | [account/service.go](../../internal/ci/account/service.go) | `Service`: `Providers`, `List`, `Start` and `Callback` of the connect, `Paste`, `Open` (the session's access, for P5), `Used`, `Disconnect`, `PrepareLogout` |
 | [account/kinds.go](../../internal/ci/account/kinds.go) | per kind: authorization URL, token exchange, user endpoint, revocation, the provider's own page |
 | [account/flow.go](../../internal/ci/account/flow.go) | the connect's flow cookie (`__Secure-qdr_ci_flow_…`, path the callback, sealed with "quader ci-account flow v1") |
+| [account/start.go](../../internal/ci/account/start.go) | `StartPath`, the address of a start with the key of the session and the connection, and `StartKeyFits`, which the handler asks (Q-AUTH-58710) |
 | [account/declared.go](../../internal/ci/account/declared.go), [account/clients.go](../../internal/ci/account/clients.go) | `ApplyDeclared` of `quader migrate`; the HTTP client per connection (purpose `ci_provider`) |
 | [secrets/session_seal.go](../../internal/secrets/session_seal.go) | `RegisterSessionBound`, `SessionSealer` (Q-AUTH-613) |
-| [api/login/connect.go](../../internal/api/login/connect.go) | `/auth/connect/{provider}/start|callback` (the start only from Quader's own origin, Q-AUTH-702), the revocation after a logout |
+| [api/login/connect.go](../../internal/api/login/connect.go) | `/auth/connect/{provider}/start|callback` (the start only from Quader's own origin, Q-AUTH-702, and with the key of its address, Q-AUTH-58710), the revocation after a logout |
 | [api/v1/ci_accounts_api.go](../../internal/api/v1/ci_accounts_api.go) | the seven operations; `accountCaller` refuses every credential but a UI session (`session_required`) |
+| [shared/ci-connect.ts](../../web/src/app/shared/ci-connect.ts) | `CiConnect.start`, which every button of the UI that connects through an app uses: it reads the start's address at the press and leaves for it |
 | [test/cistub](../../test/cistub/cistub.go) | the provider REST double: OAuth (PKCE and client authentication checked), revocation, `/user`, a call log |
 
 To add a provider kind: a `config.CIProvider*` constant and its defaults (`EffectiveWebURL`, `EffectiveAPIURL`), the kind in
@@ -841,7 +843,8 @@ To add a provider kind: a `config.CIProvider*` constant and its defaults (`Effec
 | `TestR_CI_037_ProviderConnectionsFromTheConfiguration` ([ci_test.go](../../internal/config/ci_test.go)) | unit | milliseconds, none |
 | `TestR_AUTH_047_TheAccessIsSealedToTheSession`, `…TheAccessEndsWithTheSession`, `…DisconnectPasteAndRemoval` ([ci_accounts_test.go](../../test/integration/login/ci_accounts_test.go)) | integration, area `login`, two replicas | about 4 s, 9 s (a session of 4 s runs out) and 8 s; bytes |
 | `TestR_CI_037_ProviderConnectionSecrets` ([ci_test.go](../../test/chart/ci_test.go)) | chart | seconds |
-| [connected-accounts.spec.ts](../../web/src/app/features/profile/connected-accounts.spec.ts) | web | under a second |
+| `TestR_AGENT_006_AReadOfTheAssistantCarriesNoCookie` ([ci_accounts_api_test.go](../../internal/api/v1/ci_accounts_api_test.go)) | unit | milliseconds, none |
+| [connected-accounts.spec.ts](../../web/src/app/features/profile/connected-accounts.spec.ts), [ci-connect.spec.ts](../../web/src/app/shared/ci-connect.spec.ts) | web | under a second |
 
 ## P5: the pipeline picker
 

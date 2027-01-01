@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { CiAccountsApi, CiProviderChoice, ConnectedAccount } from '../../api/ci-accounts-api';
 import { BrowserNavigation } from '../../core/browser-navigation';
 import { providerName } from '../../shared/ci-account-words';
+import { CiConnect } from '../../shared/ci-connect';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { ConnectTokenDialog } from '../profile/connected-accounts-dialogs';
 import { PickerData, PipelinePicker, bitbucketWorkspace } from './pipeline-picker';
@@ -159,6 +160,7 @@ export class MappingEditor implements HasUnsavedChanges {
   private readonly dialog = inject(QuaderDialog);
   private readonly confirmer = inject(Confirm);
   private readonly navigation = inject(BrowserNavigation);
+  private readonly connecting = inject(CiConnect);
   protected readonly session = inject(SessionStore);
   private readonly locale = inject(LOCALE_ID);
 
@@ -926,7 +928,7 @@ export class MappingEditor implements HasUnsavedChanges {
       const here = new URL(this.navigation.current(), 'https://quader.invalid');
       here.searchParams.set('pick', '1');
       if (this.project() && this.isNew() && this.issuerName()) here.searchParams.set('issuer', this.issuerName());
-      this.navigation.assign(`${provider.startUrl}?return_to=${encodeURIComponent(here.pathname + here.search)}`);
+      await this.connecting.start(provider, here.pathname + here.search);
       return null;
     }
     const ref = this.dialog.open<ConnectTokenDialog, CiProviderChoice, ConnectedAccount>(ConnectTokenDialog, { data: provider });

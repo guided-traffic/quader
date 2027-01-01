@@ -12,6 +12,7 @@ import { formatDuration } from '../../shared/access/duration';
 import { TextField } from '../../shared/access/fields';
 import { Needs } from '../../shared/access/needs';
 import { providerName } from '../../shared/ci-account-words';
+import { CiConnect } from '../../shared/ci-connect';
 import { ConflictFields, ConflictResolver } from '../../shared/conflict-dialog';
 import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -191,7 +192,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
             <p class="muted" i18n="@@ci.delegation.ids-hint">A mapping of the delegation pins one of these IDs, which a rename at the CI system does not change.</p>
             @if (browse() && writable()) {
               <div class="pick-row">
-                <button type="button" class="btn btn-default" data-testid="ci-delegation-pick" (click)="openPicker()">
+                <button type="button" class="btn btn-default" data-testid="ci-delegation-pick" quaderBusy (click)="openPicker()">
                   <span class="material-icons" aria-hidden="true">travel_explore</span>
                   {{ pickLabel() }}
                 </button>
@@ -330,6 +331,7 @@ export class DelegationForm implements HasUnsavedChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(QuaderDialog);
   private readonly navigation = inject(BrowserNavigation);
+  private readonly connecting = inject(CiConnect);
   private readonly session = inject(SessionStore);
   private readonly locale = inject(LOCALE_ID);
 
@@ -619,7 +621,7 @@ export class DelegationForm implements HasUnsavedChanges {
       this.drafts.keep(delegationInput(this.form()));
       const here = new URL(this.navigation.current(), 'https://quader.invalid');
       here.searchParams.set('pick', '1');
-      this.navigation.assign(`${provider.startUrl}?return_to=${encodeURIComponent(here.pathname + here.search)}`);
+      await this.connecting.start(provider, here.pathname + here.search);
       return null;
     }
     const ref = this.dialog.open<ConnectTokenDialog, CiProviderChoice, ConnectedAccount>(ConnectTokenDialog, { data: provider });

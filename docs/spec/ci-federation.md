@@ -3379,7 +3379,7 @@ In the mapping editor, a user picks tenant, repository, branch and environment a
   `labels` the mapping keeps ([Q-CI-84](#q-ci-84--the-picker-stores-display-labels-beside-the-ids)).
 - The browse calls `GET /api/v1/users/me/ci-accounts/{id}/browse/{tenants|repositories|branches|environments}` accept the session
   only (403 `session_required` otherwise) and answer 409 `connect_required` with the connection, how it connects and, for an app,
-  `startUrl`, when this sign-in holds no access or the provider answers 401. One page per request, never a full enumeration,
+  `startUrl`, the start's address for this session (R-AUTH-047), when this sign-in holds no access or the provider answers 401. One page per request, never a full enumeration,
   through the outbound client with the connection's CA and proxy; the next page is a cursor the server handed out, never a URL of
   the provider ([Q-CI-85](#q-ci-85--a-browse-key-travels-as-a-query-parameter-and-a-cursor-is-a-page-value)). GitHub's single
   sign-on refusal answers 403 `ci_provider_sso_required` with `authorizeUrl`, a rate limit 429 `ci_provider_rate_limited` with

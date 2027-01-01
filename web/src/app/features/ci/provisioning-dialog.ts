@@ -13,6 +13,7 @@ import { formatDuration } from '../../shared/access/duration';
 import { AgentMark } from '../../shared/agent-fill';
 import { agentFill, text } from '../../shared/agent-fill-map';
 import { providerName } from '../../shared/ci-account-words';
+import { CiConnect } from '../../shared/ci-connect';
 import { ErrorNotice } from '../../shared/error-notice';
 import { problemsAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
@@ -349,6 +350,7 @@ export class ProvisioningDialog {
   private readonly repositories = inject(RepositoriesApi);
   private readonly dialog = inject(QuaderDialog);
   private readonly navigation = inject(BrowserNavigation);
+  private readonly connecting = inject(CiConnect);
   private readonly notifier = inject(Notifier);
   private readonly locale = inject(LOCALE_ID);
 
@@ -657,7 +659,9 @@ export class ProvisioningDialog {
       const here = new URL(this.navigation.current(), 'https://quader.invalid');
       here.search = '';
       here.searchParams.set('choose', issuer);
-      this.navigation.assign(`${provider.startUrl}?return_to=${encodeURIComponent(here.pathname + here.search)}`);
+      this.browsing.set(true);
+      await this.connecting.start(provider, here.pathname + here.search);
+      this.browsing.set(false);
       return null;
     }
     const ref = this.dialog.open<ConnectTokenDialog, CiProviderChoice, ConnectedAccount>(ConnectTokenDialog, { data: provider });

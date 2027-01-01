@@ -91,16 +91,6 @@ func TestR_AUTH_042_LoginJourneyOverTheAPI(t *testing.T) {
 	e := apiEnv(t, nil)
 	e.start(3, e.defaultAuth())
 	root := e.adminToken()
-	deadline := time.Now().Add(15 * time.Second)
-	for { // the decision points follow the role binding within a poll
-		if code, _ := e.bearer(root, http.MethodGet, "/api/v1/users", ""); code == 200 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the administrator never became one")
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
 
 	t.Run("R-AUTH-009 the login options are public and name the providers", func(t *testing.T) {
 		e := e.at(t)
@@ -425,16 +415,6 @@ func TestR_AUTH_014_UnlockOverTheAPI(t *testing.T) {
 	auth.BreakGlass.Enabled, auth.BreakGlass.PasswordFile = true, pwFile
 	e.start(3, auth)
 	root := e.adminToken()
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		if code, _ := e.bearer(root, http.MethodGet, "/api/v1/users", ""); code == 200 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the administrator never became one")
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
 	for i := range 5 {
 		if resp, body := e.browser().localLogin("admin", fmt.Sprintf("wrong-%d", i)); resp.StatusCode != 401 {
 			t.Fatalf("attempt %d: %d %s", i, resp.StatusCode, body)

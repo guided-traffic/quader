@@ -1834,7 +1834,7 @@ type ApkSettings struct {
 	UpstreamKeyList *[]UpstreamApkKey `json:"upstreamKeyList,omitempty"`
 
 	// UpstreamKeys Remote, required (Q-APK-8). The public keys the upstream signs its indexes with, as PEM (`PUBLIC KEY` or `RSA PUBLIC KEY`):
-	// 1 to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. The remote stores an index only when one of them verifies it,
+	// 1 to 32 RSA keys of 2048 to 8192 bits or ECDSA P-256 keys. The remote stores an index only when one of them verifies it,
 	// and a change of them verifies the stored indexes again (R-APK-016). A block that does not parse or holds anything but such a
 	// public key answers 422 `invalid_value` with the reason, `weak_key` for a shorter RSA key. A create from a preset's URL takes the preset's keys.
 	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
@@ -2704,7 +2704,7 @@ type GoSettings struct {
 // between the two.
 type HexSettings struct {
 	// UpstreamPublicKey The class remote (R-HEX-016): the public key of an upstream that signs with one key, as another Quader does, as PEM: an RSA key
-	// of 2048 bits or more, the file the upstream serves at `public_key`. The upstream's packages are read only when it signed them.
+	// of 2048 to 8192 bits, the file the upstream serves at `public_key`. The upstream's packages are read only when it signed them.
 	UpstreamPublicKey *string `json:"upstreamPublicKey,omitempty"`
 
 	// UpstreamRepositoryName The class remote (R-HEX-016): the name the upstream's signed files give its repository. A file that names another repository is

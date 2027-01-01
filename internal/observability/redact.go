@@ -162,7 +162,8 @@ func NewScrubber(queryParams []string) *Scrubber {
 		// flow's state (and session_state, iss): one-time secrets of the login
 		// that the configurable list cannot name without hiding the state filter
 		// of the token listing too (Q-OPS-91).
-		callback: regexp.MustCompile(`(/auth/(?:oidc|connect)/[^/?#\s"']+/callback\?)[^#\s"']*`),
+		// The start of a connect carries its key, and its query goes whole too (Q-AUTH-58710).
+		callback: regexp.MustCompile(`(/auth/(?:(?:oidc|connect)/[^/?#\s"']+/callback|connect/[^/?#\s"']+/start)\?)[^#\s"']*`),
 		// An ID token presented as a logout hint is a signed identity statement.
 		idHint: regexp.MustCompile(`(?i)([?&;]id_token_hint)=[^&#\s"']*`),
 		// The value of Quader-Bastion-Handover on an answer: after the header's
@@ -221,7 +222,7 @@ func (s *Scrubber) String(in string) string {
 	if strings.Contains(out, "/auth/cli/") {
 		out = s.cliPoll.ReplaceAllString(out, "${1}"+RedactedValue)
 	}
-	if strings.Contains(out, "/callback?") {
+	if strings.Contains(out, "/callback?") || strings.Contains(out, "/start?") {
 		out = s.callback.ReplaceAllString(out, "${1}"+RedactedValue)
 	}
 	if strings.Contains(out, "id_token_hint") {
