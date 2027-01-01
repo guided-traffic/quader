@@ -472,8 +472,8 @@ it has rules that refuse a version (the mode `onlyAllowed`, a block, a range); t
 Component: the delivery rules for RPM (R-RPM-016, R-CUR-003). Subject: a client that uses an RPM remote directly instead of a virtual
 repository over it. Live. The upstream's metadata and its signature, where it has one, pass unchanged, so `dnf` and `zypper` list every
 package and are refused the file; the refused content is not served. What makes it real: a client set up against a remote with rules that
-refuse a version. A virtual repository over the remote lists only what the rules deliver. The virtual repository's index follows a changed
-rule at its next merge: when the member's metadata or a setting changes, or after a reindex.
+refuse a version. A virtual repository over the remote lists only what the rules deliver, from its next build on. A folder whose build
+fails keeps its last list until it builds again; a refused package is not delivered, whatever a list names.
 
 ### H-5282 · A remote that compares no checksum and stores no packages decides by the upstream's list
 

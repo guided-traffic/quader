@@ -782,18 +782,13 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 // mergeForm is the form a merged index has: a change of it raises the number, so that every suite is built once in the new form.
 const mergeForm = 2
 
-// fingerprintOf is the digest of what decides the merge of a suite: the form of a merged index, the configuration, the settings of its
-// indexes, each remote member's delivery rules (R-DEB-036), for each member the generation or the release it merges (R-DEB-026) and the
-// files it holds that its upstream's index dropped (R-DEB-025), and the state of each remote member's cache, which the cached-only index
-// lists from (Q-DEB-148). A member without rules adds nothing, so a virtual repository none of whose members has rules keeps the fingerprint it had.
+// fingerprintOf is the digest of what decides the merge of a suite: the form of a merged index, the configuration with each remote member's
+// delivery rules (VirtualRepo.Fingerprint, R-DEB-036), the settings of its indexes, for each member the generation or the release it merges
+// (R-DEB-026) and the files it holds that its upstream's index dropped (R-DEB-025), and the state of each remote member's cache, which the
+// cached-only index lists from (Q-DEB-148).
 func fingerprintOf(vr VirtualRepo, suite string, members map[string]memberRecord, until *time.Time, signers []string) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "form %d\n%s\n%s\n%s\n%s\n%v\n", mergeForm, vr.Fingerprint, suite, strings.Join(vr.Components, ","), strings.Join(vr.Architectures, ","), vr.Settings)
-	for _, m := range vr.Members {
-		if fp := m.Delivery.Fingerprint(); fp != "" {
-			fmt.Fprintf(h, "rules %s %s\n", m.Name, fp)
-		}
-	}
 	keys := make([]string, 0, len(members))
 	for k := range members {
 		keys = append(keys, k)

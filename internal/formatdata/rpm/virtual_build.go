@@ -32,8 +32,8 @@ import (
 
 // The build of a virtual repository's metadata (R-RPM-019 to R-RPM-021): each root's members' metadata are merged in the members' order
 // into one primary, filelists and other and one advisory, group and module file, signed with the virtual repository's own key and
-// published as a local repository's are. A root's inputs (the configuration, the claims, the keys and each member's repomd.xml) are
-// recorded with its generation; a build whose inputs did not change publishes nothing.
+// published as a local repository's are. A root's inputs (the configuration, the members' delivery rules, the claims, the keys and each
+// member's repomd.xml) are recorded with its generation; a build whose inputs did not change publishes nothing.
 //
 //	local member  ─▶ its published <root>/repodata/repomd.xml and the files it names, through the item store
 //	remote member ─▶ the root's snapshot (rpm.paths only), read as a request reads it; the files it names through the remote's engine,
@@ -86,7 +86,7 @@ type VirtualMember struct {
 }
 
 // VirtualRepo is a virtual rpm repository as a build reads it from the repository model: its roots of rpm.paths, its members in order
-// and a fingerprint of the configuration that decides the merge (its version, its nested repositories' and its members').
+// and a fingerprint of the configuration that decides the merge (its version, its nested repositories' and its members', and the members' delivery rules).
 type VirtualRepo struct {
 	Ref         items.RepoRef
 	Paths       []string

@@ -156,6 +156,17 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 		}
 	})
 
+	// The remote member's rules are an input of the merge, and their change starts it: the periodic look comes once a minute, later than the
+	// wait allows. About 3 s, the stub's packages.
+	t.Run("R-RPM-019 a package the remote member's delivery rules refuse leaves the list, and returns with the rule's end", func(t *testing.T) {
+		e := e.at(t)
+		id := e.st.MustPutDeliveryRule(e.r, e.admin, rRemote, testenv.Rule{Kind: "package", Name: tool.Name, Effect: "block"})
+		e.waitListed(rVirtual, shared, 20*time.Second, e.viaLocal(libfoo), e.viaRemote(libbar))
+		a := e.st.Do(e.r, http.MethodDelete, testenv.ManagementURL(project, rRemote)+"/delivery-rules/"+id, e.admin, nil)
+		status(t, a, http.StatusNoContent, "")
+		e.waitListed(rVirtual, shared, 20*time.Second, e.viaLocal(libfoo), e.viaRemote(libbar), e.viaRemote(tool))
+	})
+
 	t.Run("R-RPM-021 the virtual repository signs with its own key", func(t *testing.T) {
 		e := e.at(t)
 		md, sig := e.get(rVirtual, shared+"/repodata/repomd.xml", e.admin), e.get(rVirtual, shared+"/repodata/repomd.xml.asc", e.admin)

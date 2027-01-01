@@ -7,3 +7,7 @@ A remote repository is a pull-through cache of a distribution's tree{{if .Reposi
 ### When a client sees what changed
 
 `repomd.xml` is asked again after 600 seconds; metadata files and packages are kept.
+
+### Delivery rules: use a virtual repository
+
+The metadata of a remote are the upstream's, so dnf and zypper list every version, also those this repository's delivery rules refuse; the download then answers `403`. A virtual repository over this remote lists only what the rules deliver, from its next build on: point the client at it when the remote has delivery rules.

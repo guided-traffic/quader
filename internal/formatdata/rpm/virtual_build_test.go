@@ -26,6 +26,8 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -424,6 +426,43 @@ func TestR_RPM_019_APackageOfARemoteMemberThatDoesNotReadCostsOnlyItself(t *test
 		}
 		if !strings.Contains(log.String(), c.log) || (c.log == "") != (log.Len() == 0) {
 			t.Errorf("%s: the log says %q, want %q", label, &log, c.log)
+		}
+	}
+}
+
+// TestR_RPM_019_TheMergeLeavesOutWhatAMembersRulesRefuse: a block of one <EVR> of a remote member leaves that row out of the merge, an epoch
+// told apart, keeps the member's other one, and the next member's copy takes its place in all three lists. Unit, microseconds, under 2 KB.
+func TestR_RPM_019_TheMergeLeavesOutWhatAMembersRulesRefuse(t *testing.T) {
+	ids := map[string]string{"a 1-1": strings.Repeat("1", 64), "a 1:1-1": strings.Repeat("2", 64), "b 1:1-1": strings.Repeat("3", 64)}
+	files := memberFiles{}
+	for key, epochs := range map[string][]string{"a": {"0", "1"}, "b": {"1"}} {
+		var primary, entries string
+		for _, epoch := range epochs {
+			id := ids[key+map[string]string{"0": " 1-1", "1": " 1:1-1"}[epoch]]
+			primary += `<package type="rpm"><name>tool</name><arch>noarch</arch><version epoch="` + epoch + `" ver="1" rel="1"/><checksum type="sha256" pkgid="YES">` +
+				id + `</checksum><size package="1"/><location href="` + epoch + `.rpm"/></package>`
+			entries += `<package pkgid="` + id + `"/>`
+		}
+		files[key+"/primary.xml"] = `<metadata xmlns="http://linux.duke.edu/metadata/common">` + primary + `</metadata>`
+		files[key+"/filelists.xml"] = `<filelists xmlns="http://linux.duke.edu/metadata/filelists">` + entries + `</filelists>`
+		files[key+"/other.xml"] = `<otherdata xmlns="http://linux.duke.edu/metadata/other">` + entries + `</otherdata>`
+	}
+	set, err := rules.Compile(rc.AllExceptBlocked, 1, []rules.Rule{{Kind: rc.KindVersion, Name: "tool", Version: "1:1-1", Effect: rc.Block}}, nil, rules.Canon{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vb, in := virtualOf(repodata.DefaultLimits(), files)
+	remote(vb, in, files)
+	in[0].m.Delivery = set
+	merged, err := mergeOf(t, vb, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k, list := range merged {
+		for name, want := range map[string]bool{"a 1-1": true, "a 1:1-1": false, "b 1:1-1": true} {
+			if strings.Contains(list, ids[name]) != want {
+				t.Errorf("the merged %s lists %s: %v, want %v", repodata.Kind(k).Type(), name, !want, want)
+			}
 		}
 	}
 }

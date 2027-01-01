@@ -1751,7 +1751,7 @@ Priority: **P2** · Covers: PKG-DEB-023
   check has rows in the virtual repository's scope (R-DEB-023).
 - A build whose inputs did not change (each member's published generation or stored release digest and `Date`, the files a remote
   member holds that the previous generation kept listing (R-DEB-025), the `serving_version` of the repository, of each nested one and
-  of each member (R-REPO-011), a digest of the claim revisions of the Debian
+  of each member (R-REPO-011), each remote member's delivery rules (R-DEB-036), a digest of the claim revisions of the Debian
   repositories, the fingerprints of the signing keys, recorded in `deb_suites.inputs`) commits only its check time (Q-DEB-65), unless the
   suite's last build failed or its keys changed since the generation: it then publishes. The
   record, and a failure's `<member>`, name each member as `virtual.members` writes it (`debian`, `upstream/debian`), so no two

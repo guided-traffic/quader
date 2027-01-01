@@ -1209,7 +1209,9 @@ flowchart LR
   virtual. A root of `rpm.paths` that no member has publishes an empty generation, and a remote member's upstream that lacks it is recorded
   as lacking it (Q-RPM-70).
 - **The merge.** For each root, the members' packages in the members' order; a `<NEVRA>` comes from the first member that has it, so a
-  local package shadows a remote's of the same `<NEVRA>`; `filelists` and `other` follow `primary`'s choice by `pkgid` (Q-RPM-25). The
+  local package shadows a remote's of the same `<NEVRA>`; `filelists` and `other` follow `primary`'s choice by `pkgid` (Q-RPM-25). A package a
+  remote member's delivery rules refuse is left out, by its name and `<EVR>` ([remote-curation.md](../remote-curation.md) R-CUR-001);
+  advisories, groups and modules that name it stay. The
   members of a root, local ones included, share the 256 MiB of rows of R-RPM-016, some eight repositories of the size of Fedora's
   `Everything`; past them the root fails with `member_invalid` and keeps its generation (Q-RPM-209). A remote member's package is listed when
   its entries in all three lists read; else it is left out of the three, and a `<NEVRA>` comes from the next member that has it (Q-RPM-9710).
@@ -1296,12 +1298,15 @@ repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/f
   next change; the log names the member, or the virtual where no member is at fault alone). `member_withheld` is a local member
   whose metadata are withheld after a restore (Q-ARCH-1534): the member's build queues this one again.
 - **Inputs.** A root records the fingerprint of what its merge read: the `serving_version` of the virtual, of each nested one and of each
-  member (R-REPO-011), the claims, the
-  signing keys and each member's `repomd.xml`. A build whose inputs did not change publishes nothing and records the check (Q-RPM-68), so
+  member (R-REPO-011), each remote member's delivery rules (their mode and revision), the claims, the signing keys and each member's
+  `repomd.xml`. A build whose inputs did not change publishes nothing and records the check (Q-RPM-68), so
   the refresh does not make clients download new metadata every interval; one after a failed build publishes. The keys are opened after the
   members are merged, as a local build does (R-RPM-012): a key withdrawn meanwhile signs nothing, and the record names the keys that signed
   ([Q-DEB-63060](debian.md#q-deb-63060--a-merge-opens-its-signing-keys-after-the-last-member)). Besides the triggers above, a change of the virtual or of a
-  member, a claim and a key change enqueue the build at once; a change of only a description or notes enqueues none.
+  member, of a remote member's delivery rules, a claim and a key change enqueue the build at once; a change of only a description or notes
+  enqueues none ([Q-RPM-114730](#q-rpm-114730--a-remote-members-delivery-rules-are-an-input-of-a-virtual-repositorys-build)).
+  A folder whose build fails keeps its last list, which may name a package a rule refuses since, until a build publishes; the download is
+  decided by the member's rules at each request (R-RPM-016).
 - A build uses the members, settings and claims stored when it runs, on whichever replica, and decides no name by claims older than the
   digest it records ([Q-RPM-98720](#q-rpm-98720--a-build-reads-its-repository-and-the-claims-as-they-are-stored-when-it-runs)).
 - **The reindex** (R-REPO-016) of a virtual repository is this build, full: every root is merged, signed and published again whether or
@@ -1309,6 +1314,7 @@ repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/f
 
 Acceptance criteria:
 
+- Integration `rpmvirtual`: a block of a remote member's package takes it off the virtual's list at once, and the rule's removal brings it back.
 - Integration `rpmvirtual`: the virtual's `repomd.xml.asc` verifies with the virtual's key and not with a member's; a new package of the
   local member is listed by the virtual within `rpm.index_delay` + 5 s; the stub's changed tree is listed after the period and the
   interval; a reindex of the virtual answers `202`, its job succeeds and gives the root of `rpm.paths` no member holds a new generation,
@@ -5337,6 +5343,29 @@ any replica may run the build a change asked for, the members and the routing co
 | (b) The digest stays beside the merge, with a catch-up of its own | No digest where no root is due | A second order to keep right |
 
 **Choice:** (a). **Applied in the spec:** R-RPM-021.
+
+### Q-RPM-114730 · A remote member's delivery rules are an input of a virtual repository's build
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-RPMVIRTRULES-1) — selected from the options below; it stands until
+the owner objects. **Built:** `virtualState` of [virtual_state.go](../../../internal/app/virtual_state.go), `buildsOnRules` of
+[wire_delivery_rules.go](../../../internal/app/wire_delivery_rules.go). Tests: unit `TestR_DEB_036_R_RPM_021_AVirtualsStateFollowsItsMembersRules`,
+`TestR_RPM_019_TheMergeLeavesOutWhatAMembersRulesRefuse`, a subtest R-RPM-019 of `rpmvirtual`.
+
+Context: the merge asks each remote member's rules for every package. A rule's write raises the revision of the rules and not the
+`serving_version`, so the build names the rules by themselves.
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| Where the rules join the inputs | **(a) The state Debian's and RPM's builds share names each member's rules, and a rule's write enqueues the build (chosen)** | One place for both formats, and a further format that uses it has the rules | Each virtual repository over a remote with rules is built once more |
+| | (b) RPM's fingerprint alone names them | Debian stays as it is | The rule stands twice |
+| | (c) A rule's write raises `serving_version` | Every build follows | The counter says what the document serves, and it would move the builds that name the rules already |
+| | (d) The write only enqueues the build | One line | The build finds the inputs it knows and publishes nothing |
+| The setup guide of a remote | **(a) A section names the virtual repository for a remote with rules (chosen)** | dnf and zypper list the upstream's packages, refused ones too; Debian's guide says the same (Q-CUR-227) | One section more |
+| | (b) The manual and the security page say it | A shorter guide | Who sets a client up reads the guide |
+
+**Choice:** (a) in each. The write makes the build prompt; the fingerprint makes a build on any replica, and the periodic one, see the change.
+
+**Applied in the spec:** R-RPM-019, R-RPM-021, R-DEB-026, [remote-curation.md](../remote-curation.md) R-CUR-003.
 
 ## What this does not cover
 

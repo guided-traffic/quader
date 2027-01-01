@@ -123,11 +123,17 @@ var rpmClaimsHook sync.Once
 func bindRPMClaimsHook() {
 	rpmClaimsHook.Do(func() {
 		repository.RegisterClaimsChangedHook(string(rpmformat.ID), func(ctx context.Context, tx meta.Tx, repo repository.CreatedRepo, global bool) error {
-			st := rpmHook.store.Load()
-			if st == nil {
-				return fmt.Errorf("formats: the RPM data port is not composed")
-			}
-			return st.EnqueueVirtualBuilds(ctx, tx, repo.ID, global)
+			return enqueueRPMVirtuals(ctx, tx, repo.ID, global)
 		})
 	})
+}
+
+// enqueueRPMVirtuals enqueues in tx the builds of the virtual RPM repositories over a repository, or of every one, through the data port of
+// the replica composed last.
+func enqueueRPMVirtuals(ctx context.Context, tx meta.Tx, repoID int64, all bool) error {
+	st := rpmHook.store.Load()
+	if st == nil {
+		return fmt.Errorf("formats: the RPM data port is not composed")
+	}
+	return st.EnqueueVirtualBuilds(ctx, tx, repoID, all)
 }

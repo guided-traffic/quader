@@ -28,8 +28,9 @@ func (s *Store) EnqueueBuild(ctx context.Context, tx meta.Tx, repoID int64) erro
 	return indexjob.Enqueue(ctx, tx, s.o.Jobs, IndexJobKind, repoID, 0)
 }
 
-// EnqueueVirtualBuilds enqueues in tx the build of every virtual repository that lists a repository whose claims changed, of every
-// virtual rpm repository for a global claim (R-REPO-023): a claim decides which member a name comes from (R-RPM-019).
+// EnqueueVirtualBuilds enqueues in tx the build of every virtual repository that lists a repository whose claims or delivery rules changed,
+// of every virtual rpm repository for a global claim (R-REPO-023): a claim decides which member a name comes from, a rule which packages a
+// remote member gives (R-RPM-019).
 func (s *Store) EnqueueVirtualBuilds(ctx context.Context, tx meta.Tx, repoID int64, global bool) error {
 	return s.runTx(ctx, tx, func(tx meta.Tx, qs *q.Queries) error {
 		if !global {

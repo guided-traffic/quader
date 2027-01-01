@@ -1371,7 +1371,10 @@ and writes its row there.
    answered from a member's own handler); `ProbedOnSeen` says which, in `TestR_REPO_065_WhatAProbeOf<Format>IsThroughAVirtualRepository`,
    and `TestR_REPO_065_AProbeIsAProbeThroughAVirtualRepositoryToo` holds that every probe route serves the class `virtual` (Q-REPO-367).
    Where a job builds the virtual's index, the build's fingerprint takes `Repository.Serving` of the repository, its nested ones and its
-   members, never `Version`, and the hook that enqueues it asks `repository.ServingChanged` first ([Q-REPO-45790](../spec/repositories-and-proxy.md#q-repo-45790--a-second-counter-says-which-changes-of-a-repository-a-built-index-must-follow)).
+   members, never `Version`, and each member's `Delivery().Fingerprint()`, since a rule's write raises no serving version and enqueues the
+   build by itself (`buildsOnRules` of [wire_delivery_rules.go](../../internal/app/wire_delivery_rules.go),
+   [Q-RPM-114730](../spec/formats/rpm.md#q-rpm-114730--a-remote-members-delivery-rules-are-an-input-of-a-virtual-repositorys-build)). The
+   hook of a repository's change that enqueues it asks `repository.ServingChanged` first ([Q-REPO-45790](../spec/repositories-and-proxy.md#q-repo-45790--a-second-counter-says-which-changes-of-a-repository-a-built-index-must-follow)).
    **Not held:** a build on `Version` gives the same index, only more often; its `BuildsOfChanges` case of [served.go](../../test/integration/testenv/served.go) shows it.
    A format with the class `remote` keeps every version its remote holds in the version lists it serves, also after the upstream dropped it
    (the stored document plus its own rows of the cached version, one statement per request, part of the validator; npm's and NuGet's

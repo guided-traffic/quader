@@ -252,9 +252,10 @@ asked at three places, always with the decision of R-CUR-001 on the repository's
    the merge of a virtual one, with the endpoint's exposure view (R-EP-018; no grant hides a version, [authorization.md](authorization.md) Q-AUTHZ-255): npm's package
    and single-version documents and dist-tags (with `latest` moved as R-NPM-048 moves it), NuGet's version list, registrations and search,
    an OCI tags list and the catalog's names, Ansible Galaxy's collection document, version list and search; each format's page says how
-   (R-NPM-049, R-NUGET-035, R-OCI-038, R-ANS-047). A Debian remote passes its upstream's signed indexes through unchanged and refuses the
-   files; the filtered view of a Debian remote is a virtual repository over it, whose merge drops the rows its member's rules refuse
-   ([formats/debian.md](formats/debian.md) R-DEB-036, Q-CUR-9).
+   (R-NPM-049, R-NUGET-035, R-OCI-038, R-ANS-047). A Debian and an RPM remote pass their upstream's metadata through unchanged and refuse the
+   files; the filtered view of either is a virtual repository over it, whose merge drops the rows its member's rules refuse, and a change of
+   the rules starts that merge ([formats/debian.md](formats/debian.md) R-DEB-036, Q-CUR-9; [formats/rpm.md](formats/rpm.md) R-RPM-019, R-RPM-021).
+   A merge that fails leaves the last list in place until one succeeds; the files are refused all the same (point 2).
 
 - A remote whose mode is `allExceptBlocked` and that has no rule pays nothing: the snapshot holds no rule set, and no document is
   filtered or keyed differently (R-ARCH-027).

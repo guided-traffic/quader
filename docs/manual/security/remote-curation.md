@@ -49,7 +49,7 @@ flowchart TD
 | Generic | `nightly/**`, a folder |
 
 The rules apply before a fetch, when a stored file is served, and in the version lists, so a range resolves to the
-newest delivered version. A rule binds administrators too. Through a virtual repository a
+newest delivered version. Rules bind administrators too. Through a virtual repository a
 refused package counts as not found in that member.
 
 > [!NOTE]
@@ -57,12 +57,12 @@ refused package counts as not found in that member.
 > until an auditor releases it; the tab says which one.
 
 > [!WARNING]
-> A Debian or an RPM remote passes its upstream's metadata unchanged: APT, dnf and zypper list every package and are refused only the
-> download. A virtual repository over it lists only what the rules deliver. Its index follows a changed rule at its next merge:
-> when the member's metadata or a setting changes, or after a reindex.
+> Debian and RPM remotes pass their upstream's metadata unchanged: APT, dnf and zypper list every package; only the download is
+> refused. A virtual repository over one lists only what the rules deliver, from its next build on. A folder whose build fails
+> keeps its last list until it builds again; a refused package is not delivered, whatever a list names.
 
 With the checksum policy `ignore` or `pass-through`, a remote that stores no packages decides an RPM or a Debian package by the
-upstream's list alone: Quader does not check that the file is the listed one.
+upstream's list alone: Quader does not check the file against it.
 
 Before **Only what is allowed** is saved, Quader offers, ticked, to allow every stored package no rule allows.
 Back to **Everything except what is blocked**, the allow rules stay.

@@ -15951,3 +15951,14 @@ With 25 formats the same: one statement reads the rules of every format.
 | Unit, `internal/bastionmain/catalogue` | `TestR_BAS_105_ARepositoryNoLongerPublicLeavesTheCatalogueFirst`, three cases of three runs | 0.1 s | one package and one file, answers of a few hundred bytes | none measurable |
 
 With 25 formats the same: the public set knows no format.
+
+## 1078. What the delivery rules of a virtual RPM repository's members add (SRF-RPMVIRTRULES-1, 2027-01-01)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/app`, `internal/formatdata/rpm` | the state of a virtual repository by its members' rules (Debian's case of the same moved into it); a merge over a member with a block | under 0.01 s | under 2 KB | none measurable |
+| Integration, `rpmvirtual` | one subtest: a rule written and removed, two merges | about 2 s | the stub's packages | the area's shard as much |
+
+With 25 formats the same: a format whose virtual index a job builds has its state from the same function.

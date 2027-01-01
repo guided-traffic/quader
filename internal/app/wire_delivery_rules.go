@@ -6,6 +6,7 @@ import (
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
 	rubygemsformat "github.com/guided-traffic/quader/internal/formats/rubygems"
 	"github.com/guided-traffic/quader/internal/meta"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
@@ -67,12 +68,14 @@ func allowsSection(rs *store.Store) repository.SectionAllower {
 	}
 }
 
-// buildsOnRules enqueues the index builds a change of a remote's rules calls for: of the virtual Debian repositories that list it
-// (R-DEB-036), of a RubyGems remote, whose own index leaves out what the rules refuse, and of the virtual ones that contain it (R-GEMS-020).
+// buildsOnRules enqueues the index builds a change of a remote's rules calls for: of the virtual Debian and RPM repositories that list it
+// (R-DEB-036, R-RPM-021), of a RubyGems remote, whose own index leaves out what the rules refuse, and of the virtual ones that contain it (R-GEMS-020).
 func buildsOnRules(ctx context.Context, tx meta.Tx, t store.Target) error {
 	switch t.Format {
 	case "deb":
 		return debdata.EnqueueVirtualBuilds(ctx, tx, t.ID)
+	case string(rpmformat.ID):
+		return enqueueRPMVirtuals(ctx, tx, t.ID, false)
 	case string(rubygemsformat.ID):
 		return rubygemsChanged(ctx, tx, t.ID, true)
 	}
