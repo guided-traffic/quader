@@ -14085,3 +14085,13 @@ With 25 formats the same.
 | Unit, `internal/tools/ciworkflows` | `TestAGatingJobsBoundCoversItsSteps` reads the steps of twelve more jobs | 0.02 s [V] | the workflow | nothing measurable |
 
 With 25 formats the same: no step of a gating job is a format's own.
+
+## 914. What the plan costs of the dashboard's searches add (SRF-SCALETIMEOUT-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `vulnapi` | `TestR_VULN_028_TheSearchesOfTheDashboardAtScale` compares the cost of the list's generic plan with the one for a search's values | 0.2 s | the test's own 100,000 findings, one more request and two plans that do not run | the same in the area's shard |
+
+With 25 formats the same.

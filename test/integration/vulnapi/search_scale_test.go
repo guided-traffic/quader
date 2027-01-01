@@ -48,7 +48,11 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 	e.st.Exec(`ANALYZE vuln_finding`)
 	e.st.Exec(`ANALYZE vuln_advisory`)
 	rt := testenv.NewRequestTransactions()
-	web := e.st.Start(t, testenv.ReplicaOptions{Name: "web2", Env: []string{"QUADER_API_RATE_LIMITS_ENABLED=false"}, Database: []postgres.Option{rt.Option()}})
+	// The test bounds what a search reads, not how long it takes: the replica answers within the product's 25 s, not the harness's 5 s, and
+	// neither its drain nor the bound of a statement is shorter.
+	web := e.st.Start(t, testenv.ReplicaOptions{Name: "web2", Env: []string{
+		"QUADER_API_RATE_LIMITS_ENABLED=false", "QUADER_API_HANDLER_TIMEOUT=25s", "QUADER_SERVER_SHUTDOWN_TIMEOUT=25s", "QUADER_DATABASE_REQUEST_STATEMENT_TIMEOUT=25s",
+	}, Database: []postgres.Option{rt.Option()}})
 	rt.Count(true)
 	defer rt.Count(false)
 	n := 1
@@ -152,6 +156,12 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 		}
 		testenv.CheckTail(t, fmt.Sprintf("%s: the median of %d (V-7)", c.name, n), median, 300*time.Millisecond)
 	}
+	// PostgreSQL takes a statement's generic plan once it is the cheaper one, and that plan is made for no search in particular. The search by
+	// alias has the dearest plan for its values.
+	a := e.get(web, list+q("advisory", "CVE-2099-17", "limit", "50"), e.tokOlga)
+	if generic, custom := e.listCosts(rt, a.Header.Get("X-Request-Id")); generic <= custom {
+		t.Errorf("the list's generic plan costs %.0f, the plan for the values of a search by alias %.0f: PostgreSQL would take the generic one", generic, custom)
+	}
 	// The export counts what it would stream before it streams (VulnFindingsCount), with the list's filter: a search by advisory and a
 	// rare search text.
 	for _, c := range []struct{ name, query string }{
@@ -170,6 +180,36 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 				c.name, read, records, loops, findingsReadByAnIndex, advisoriesReadByAnIndex)
 		}
 	}
+}
+
+// listCosts are the costs PostgreSQL estimates for the findings list of the request with the ID, planned without its values and with them;
+// neither plan runs.
+func (e *env) listCosts(rt *testenv.RequestTransactions, id string) (generic, custom float64) {
+	e.t.Helper()
+	st, ok := rt.Ran(id, "VulnFindingsList")
+	if !ok {
+		e.t.Fatalf("request %s ran no findings list: %s", id, describeCost(rt.Of(id)))
+	}
+	cost := func(sql string, args ...any) float64 {
+		var doc []struct {
+			Plan struct {
+				Cost float64 `json:"Total Cost"`
+			} `json:"Plan"`
+		}
+		if err := json.Unmarshal([]byte(e.st.Text(sql, args...)), &doc); err != nil || len(doc) != 1 || doc[0].Plan.Cost <= 0 {
+			e.t.Fatalf("no cost in the plan of %s: %v", sql, err)
+		}
+		return doc[0].Plan.Cost
+	}
+	custom = cost("EXPLAIN (FORMAT JSON) "+st.SQL, st.Args...)
+	// A generic plan knows no value, so EXECUTE names NULL for each.
+	e.st.Exec(`SET plan_cache_mode = force_generic_plan`)
+	e.st.Exec(`PREPARE findings_list AS ` + st.SQL)
+	defer func() {
+		e.st.Exec(`DEALLOCATE findings_list`)
+		e.st.Exec(`RESET plan_cache_mode`)
+	}()
+	return cost("EXPLAIN (FORMAT JSON) EXECUTE findings_list(" + strings.TrimSuffix(strings.Repeat("NULL, ", len(st.Args)), ", ") + ")"), custom
 }
 
 // textReads is the most rows of vuln_finding of the search test a search text whose matches are neither few nor most of the scope
