@@ -170,8 +170,8 @@ func TestR_SIG_012_ASignatureThatWentLeavesTheBatch(t *testing.T) {
 	for _, r := range g.trustRows {
 		got = append(got, r.SignatureID)
 	}
-	if !slices.Equal(got, []int64{7, 9}) || g.batches != 1 {
-		t.Errorf("rows of %v after %d reads of the batch, want those of 7 and 9 after one", got, g.batches)
+	if !slices.Equal(got, []int64{7, 9}) || len(g.batches) != 2 {
+		t.Errorf("rows of %v after %d batches, want those of 7 and 9 after one of the missing and one of the older rows", got, len(g.batches))
 	}
 }
 

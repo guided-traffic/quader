@@ -24607,10 +24607,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-348 questions on [spec/signatures.md](spec/signatures.md).
+349 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 348 questions</summary>
+<summary>Q-SIG: 349 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24962,6 +24962,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-139350](spec/signatures.md#q-sig-139350--a-timestamping-authority-counts-the-signatures-whose-time-it-proved) | A timestamping authority counts the signatures whose time it proved | Decided by the development agent on 2027-01-01 | (a) Both read the rows by either list of anchors; where a counted artifact waits for a new judgement the impact is an upper bound | — |
 | [Q-SIG-139600](spec/signatures.md#q-sig-139600--the-words-and-names-in-the-signature-settings-are-told-to-an-internal-caller-only) | The words and names in the signature settings are told to an internal caller only | Decided by the development agent on 2027-01-02 (package SRF-ANCHORNOTE-1) | (a), for `note` and `createdBy` of an installation's anchor, `updatedBy` of the signature settings and `createdBy` of a signing identity. | — |
 | [Q-SIG-154460](spec/signatures.md#q-sig-154460--a-projects-timestamping-authority-counts-for-the-projects-chosen-anchors) | A project's timestamping authority counts for the project's chosen anchors | Decided by the development agent on 2027-01-01 | (b) A project's row whose time only the project proves counts for the project's chosen anchors; the installation's row decides for the others; an authority is no reference | — |
+| [Q-SIG-154470](spec/signatures.md#q-sig-154470--the-trust-row-that-waits-longest-is-judged-first) | The trust row that waits longest is judged first | Decided by the development agent on 2027-01-01 | (a) Missing rows first, then the row of the oldest epoch, in small batches; the run goes on after a change | — |
 
 </details>
 

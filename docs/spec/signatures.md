@@ -799,10 +799,16 @@ Priority: **P1** · Covers: quader-only
 The owner's decision ([Q-SIG-5](#q-sig-5--where-and-when-verification-runs)): when anchors change, only the trust step is recomputed; no
 artifact is read again.
 
-- **The epoch.** Every write of an anchor, of a block and of the switch raises `signature_settings.anchor_epoch` in its transaction,
-  notifies the change area `signature_anchors` and wakes the job `signature-trust` (queue `signatures`, `coalesce`, 3 attempts).
-- **The run** works the signatures whose trust rows were computed under an older epoch, in batches of 10,000 in ID order, one transaction
-  each: it builds the scopes once per run, judges each signature from its stored fields (the chain, `key_ids`, `signed_digest`, the
+- **The epoch.** Every write that changes what an anchor in force is (an anchor that is on created, switched, removed or given other
+  material), every write of a block and of the switch raises `signature_settings.anchor_epoch` in its transaction, notifies the change
+  area `signature_anchors` and wakes the job `signature-trust` (queue `signatures`, `coalesce`, 3 attempts). A new title or note, and an
+  anchor created switched off, raise nothing, through the API and in `quader migrate` alike.
+- **The run** first judges the signatures that have no row of the installation, then those whose row was computed under the oldest
+  epoch, in batches of at most 1,000, each one transaction and at most a second of judging
+  ([Q-SIG-154470](#q-sig-154470--the-trust-row-that-waits-longest-is-judged-first)). It looks for missing rows again every 30 s. A row
+  judged once stands behind every older one, so a change of anchors while the run works sends no signature back: a waiting row is reached
+  within one pass over the rows older than the change. The run builds the scopes at its start and again after such a change, judges each
+  signature from its stored fields (the chain, `key_ids`, `signed_digest`, the
   evidence, the times) and writes its rows, each with the anchors that know the signer and those that proved its time; a `no_key` signature becomes `valid` here by a key of any scope that verifies it, `invalid`
   where a key it names that the installation holds does not and no key of any scope does (Q-SIG-95520), and stays `no_key` where the keys
   cannot be asked (Q-SIG-14380); and the identifiers of an
@@ -816,11 +822,16 @@ artifact is read again.
   before its own work, so that a worker with a free slot computes them beside it ([Q-SIG-139341](#q-sig-139341--a-trust-row-says-what-its-time-rests-on-or-is-not-written)).
 - **No verdict of older anchors is kept.** A transaction of `signature-verify` that writes a check's verdict, and each batch of
   `signature-trust`, ends by holding the epoch (`SignatureHoldEpoch`, `FOR SHARE`, the last statement, so that it waits on nothing a write
-  of anchors waits for) and is rolled back when the epoch moved since the run built its scopes; the row stays due and the run continues in
-  a new one that reads the anchors again. Otherwise a check in flight while an anchor went wrote its verdict after the removal's recheck
+  of anchors waits for) and is rolled back when the epoch moved since the run built its scopes; the rows stay due. A run of
+  `signature-verify` and one for a project continue in a new run that reads the anchors again. The run of every row goes on itself with a
+  quarter of the batch (at least 50), which doubles with each batch that commits. That next batch holds the anchors first and reads them in
+  its own transaction: a change waits for it, and it commits. The one after it holds them last again. Otherwise a
+  check in flight while an anchor went wrote its verdict after the removal's recheck
   (R-SIG-016) had passed the row, still due, and a verdict of the removed material stood.
 - **The lock order.** A write of an anchor, a block, the switch or the public root touches a row a job's transaction may hold only before
-  it takes the settings row; the job's transaction takes the settings row only with its hold, its last statement. So no cycle of waits
+  it takes the settings row; the job's transaction takes the settings row with its hold, its last statement. The batch after one that was
+  rolled back takes it before any other row but the blocks, which it holds `FOR KEY SHARE` ahead of it, because a block's removal deletes
+  the block before it raises the epoch. So no cycle of waits
   closes ([signatures.md of the developer pages](../developer/signatures.md#the-flow)). A trust row's block is read `FOR KEY SHARE`: a
   removal of the block that has deleted it and not committed yet is waited for, the row then names no block, and the hold rolls the
   transaction back because the removal raised the epoch. A batch holds its signatures before it writes, and reads the project of a row
@@ -841,7 +852,8 @@ artifact is read again.
 - **A project that starts to reach a repository** ([Q-SIG-124350](#q-sig-124350--a-project-that-starts-to-reach-signatures-has-its-rows-computed-none-forgotten)):
   a virtual repository of it lists a further repository of `upstream`, or a repository is moved into it. The change queues, in its
   transaction, a run of `signature-trust` for the project (key `signature-trust/<project ID>`, one waits per project). The run works the
-  `valid` and `no_key` signatures the project reaches and has no row of the current epoch for, in the batches above, and a `no_key` one
+  `valid` and `no_key` signatures the project reaches and has no row of the current epoch for, in batches of the size above in ID order, and a
+  `no_key` one
   becomes `valid` by the project's key as there. No row is forgotten for it: until the run has reached a signature, every reader has the
   installation's row. The run first waits for the checks that write a verdict there, which may have read the reach of before; one that goes
   on for it after the slice does not wait again. A project without an anchor of its own that is on, or with project anchors switched off, has
@@ -857,6 +869,21 @@ Acceptance criteria:
   milliseconds, bytes): the tables of Q-SIG-14380, with a hint in each form and without one.
 - Unit (`internal/signatures/job`, `TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten`, milliseconds): a check whose epoch moved
   while it ran is rolled back and stays due, the next run writes it; a trust batch decided under an older epoch is rolled back and continued.
+- Unit (`internal/signatures/job`, `TestR_SIG_012_AChangeOfAnchorsDoesNotStartTheRunOver`,
+  `TestR_SIG_012_AMissingRowIsJudgedBeforeTheOlderOnes`, `TestR_SIG_012_ABatchJudgesForASecond`,
+  `TestR_SIG_012_ARunJudgesWhileTheAnchorsChange`, milliseconds, a clock of the test): while the
+  anchors change after every second batch, one run judges every row of an older epoch before any a second time, leaves each under the last
+  epoch and queues no run to go on, and the batch after a rollback is a quarter; a row that goes missing during the run is judged before the
+  next batch of older ones once 30 s have passed; a batch writes what it judged within a second; while the anchors change before every hold
+  of the epoch, one run judges every row that waited at its start.
+- Integration in process (area `signatures`, `TestR_SIG_012_TheRowThatWaitsLongestIsJudgedFirst`, under 1 s, three rows of bytes): a
+  signature without a row is read first, then the one of the oldest epoch; a new title, a new note and an anchor created switched off leave
+  the epoch and wake no run, through the API and for the shipped and the declared anchors; the switch and other material raise it.
+- Integration in process (area `signatures`, `TestR_SIG_012_ABatchThatHoldsTheAnchorsFirstCommitsBeforeAChange`, under 1 s, one row of
+  bytes): after an anchor created inside a batch, a block's removal inside the next batch waits for it; the batch commits its row, no
+  statement fails, and the next run judges without the block.
+- Integration in process (area `signatures`, `TestR_SIG_008_TrustRowsGoWithAStateWithoutATrustStep`, under 1 s, five rows of bytes): the
+  trust rows of signatures in the states without a trust step go, of every scope and bounded by a call; those of `valid` and `no_key` stay.
 - Integration in process (area `signatures`, `TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject`, about 1 s, seven rows of
   bytes): a signature attached by a detector's batch or a copy while a trust batch or a check judges it, or made due and checked while the copy
   is open, has the row of the project that now reaches it.
@@ -7166,8 +7193,8 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The verify job and the fetch signal the subject's digest after their commit; a batch of the trust step signals `*`, which wakes every waiter (chosen) | | A batch of 10,000 rows sends one signal; a waiter reads again once anyway | Every waiter of a replica reads once more per batch |
-| (b) The trust step signals each subject | | Exact | Up to 10,000 signals per batch |
+| (a) The verify job and the fetch signal the subject's digest after their commit; a batch of the trust step signals `*`, which wakes every waiter (chosen) | | A batch of up to 1,000 rows sends one signal; a waiter reads again once anyway | Every waiter of a replica reads once more per batch |
+| (b) The trust step signals each subject | | Exact | Up to 1,000 signals per batch |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-067.
 
@@ -11166,6 +11193,28 @@ project's anchors. **Applied in the spec:** R-SIG-061, R-SIG-062, R-SIG-066, R-S
 `SignatureGateAnchorRefs` of [signature_gate.sql](../../internal/meta/postgres/queries/signature_gate.sql), `judgeRow` of
 [decide.go](../../internal/signatures/gate/decide.go), `checkSignatureAnchors` of
 [validate.go](../../internal/repository/validate.go).
+
+### Q-SIG-154470 · The trust row that waits longest is judged first
+
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the owner objects.
+
+Context: the installation has one anchor epoch. A change of anchors, a block or the switch makes every trust row due, and a gated download
+waits for the row of its signature (R-SIG-066, R-SIG-067). The order of the run decides how long.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Missing rows first, then the row of the oldest epoch, in small batches; the run goes on after a change (chosen) | The epoch of a row is the queue, no new state; no change sends a waiting row back | After a change a row waits for up to one pass over the older rows; the anchors of every project are asked in that pass |
+| (b) The signature a waiting download asks for first | Short waits also with a million signatures | A column and a write per waiting download; the pass behind it needs (a) all the same |
+| (c) An epoch for each scope | A project's change costs its own signatures alone | The hold of the epoch, the marks of a stale row and the identifiers that one scope's key adds for every scope all rest on the one counter |
+| (d) The request judges its signature itself | No wait | Cryptography and a write in a download (against R-SIG-066) |
+| (e) In the order of the signatures' IDs, each run from the first | One read | Every change starts the order over |
+
+**Choice:** (a). What a change of a project's anchors still costs the others is
+[H-5299](../security/artifact-signatures.md#h-5299--a-project-owners-trust-anchors-and-their-changes-lengthen-the-recomputation-for-every-project).
+**Applied in the spec:** R-SIG-012. Code: `SignatureTrustMissing` and `SignatureTrustStale` of
+[signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql), `recomputation` of
+[trust.go](../../internal/signatures/job/trust.go), the index of
+[00445](../../internal/meta/postgres/migrations/00445_signature_trust_order.sql).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

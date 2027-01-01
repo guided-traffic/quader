@@ -127,8 +127,9 @@ func anchorScopeRank(scope string) int {
 
 // CreateAnchor validates and stores an anchor of scope installation or project (R-SIG-015, R-SIG-019): a refused member is Invalid
 // (validation_failed) with the member's pointer and a field code of R-API-009 or secret_material; a taken key Conflict (anchor_exists); a
-// project's anchor beyond maxProjectAnchors Conflict (anchor_limit_reached); a project anchor while the switch is off Forbidden (project_anchors_disabled). It records signature.anchor.created, raises the anchor
-// epoch and wakes the trust job.
+// project's anchor beyond maxProjectAnchors Conflict (anchor_limit_reached); a project anchor while the switch is off Forbidden
+// (project_anchors_disabled). It records signature.anchor.created and, for an anchor that is on, raises the anchor epoch and wakes the
+// trust job: one that is off counts nowhere.
 func (s *Store) CreateAnchor(ctx context.Context, actor audit.Actor, in signatures.AnchorInput) (signatures.AnchorRecord, error) {
 	var fe fieldErrors
 	project := in.ProjectID
@@ -188,7 +189,7 @@ func (s *Store) CreateAnchor(ctx context.Context, actor audit.Actor, in signatur
 		if out, err = s.anchorRecord(ctx, qs, ids[0]); err != nil {
 			return err
 		}
-		if err := s.o.Audit.RecordTx(ctx, tx, createdEvent(actor, out)); err != nil {
+		if err := s.o.Audit.RecordTx(ctx, tx, createdEvent(actor, out)); err != nil || !enabled {
 			return err
 		}
 		if _, err = s.changed(ctx, qs, tx); err != nil || !addsPublicKey(in.Kind, false, enabled, nil, material) {
@@ -246,8 +247,9 @@ func projectAnchorsFit(ctx context.Context, qs *q.Queries, project string) error
 
 // UpdateAnchor changes an anchor under its version (0: no check) (R-SIG-016, R-SIG-034): a shipped anchor takes only Enabled, an anchor
 // of the Helm values nothing (Conflict anchor_managed); a project anchor while the switch is off is Forbidden. It records
-// signature.anchor.updated, journaled unless the change only adds ([onlyAdds], R-SIG-039), raises the anchor epoch and wakes the trust
-// job. Where it may bring a key that made a signature a named key refuted, that signature is checked again (recheckRefuted).
+// signature.anchor.updated, journaled unless the change only adds ([onlyAdds], R-SIG-039), and raises the anchor epoch and wakes the trust
+// job when the switch or the material changed: no judgement reads a title or a note. Where it may bring a key that made a signature a named
+// key refuted, that signature is checked again (recheckRefuted).
 func (s *Store) UpdateAnchor(ctx context.Context, actor audit.Actor, id int64, p signatures.AnchorPatch, version int64) (signatures.AnchorRecord, error) {
 	var out signatures.AnchorRecord
 	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
@@ -285,6 +287,9 @@ func (s *Store) UpdateAnchor(ctx context.Context, actor audit.Actor, id int64, p
 		next.SuspendedAt = out.SuspendedAt
 		if err := s.o.Audit.RecordTx(ctx, tx, updatedEvent(actor, cur, next, out.ProjectKey)); err != nil {
 			return err
+		}
+		if next.Enabled == cur.Enabled && string(next.Material) == string(cur.Material) {
+			return nil
 		}
 		epoch, err := s.changed(ctx, qs, tx)
 		if err != nil {

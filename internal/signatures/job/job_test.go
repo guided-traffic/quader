@@ -2,6 +2,7 @@ package job
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -84,9 +85,12 @@ type fakeStore struct {
 	rootsErr     error
 	// epoch is the anchor epoch a write holds (HoldEpoch); a test raises it to stand for a change of anchors during a run.
 	epoch int64
-	// material is what TrustMaterial answers; batches counts the reads of TrustBatch.
+	// material is what TrustMaterial answers, at the epoch of now when live; batches are the sizes TrustMissing and TrustStale were asked
+	// for, rows the epoch of each signature's trust rows.
 	material store.TrustMaterial
-	batches  int
+	live     bool
+	batches  []int
+	rows     map[int64]int64
 	// held is what Held answers, heldEpoch what HeldEpoch answers and SetHeldEpoch records.
 	held      []int64
 	heldEpoch int64
@@ -106,6 +110,7 @@ func newFake() *fakeStore {
 	return &fakeStore{
 		results: map[int64]signatures.Result{}, parts: map[int64]int{}, integrity: map[int64]signatures.State{}, keyIDs: map[int64][]string{},
 		sigs: map[int64]trust.Signature{}, reach: map[int64][]string{}, schemes: map[int64]string{},
+		rows: map[int64]int64{},
 	}
 }
 
@@ -215,9 +220,12 @@ func (f *fakeStore) ReachingProjects(_ context.Context, _ meta.Tx, ids []int64, 
 	return out, nil
 }
 
-func (f *fakeStore) WriteTrust(_ context.Context, _ meta.Tx, _ int64, _ []int64, rows []store.TrustRow) error {
+func (f *fakeStore) WriteTrust(_ context.Context, _ meta.Tx, epoch int64, ids []int64, rows []store.TrustRow) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	for _, id := range ids {
+		f.rows[id] = epoch
+	}
 	f.trustRows = append(f.trustRows, rows...)
 	return nil
 }
@@ -226,6 +234,9 @@ func (f *fakeStore) DeleteTrust(_ context.Context, _ meta.Tx, ids []int64) error
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.deleted = append(f.deleted, ids...)
+	for _, id := range ids {
+		delete(f.rows, id)
+	}
 	return nil
 }
 
@@ -265,7 +276,16 @@ func (f *fakeStore) HoldEpoch(context.Context, meta.Tx) (int64, error) {
 }
 
 func (f *fakeStore) TrustMaterial(context.Context) (store.TrustMaterial, error) {
-	return f.material, nil
+	m := f.material
+	if f.live {
+		m.Epoch = f.epoch
+	}
+	return m, nil
+}
+
+func (f *fakeStore) HoldTrustMaterial(ctx context.Context, _ meta.Tx) (store.TrustMaterial, bool, error) {
+	m, err := f.TrustMaterial(ctx)
+	return m, true, err
 }
 
 func (f *fakeStore) DropOtherTrust(context.Context, int) (int64, error) { return 0, nil }
@@ -283,17 +303,38 @@ func (f *fakeStore) SetHeldEpoch(_ context.Context, _ meta.Tx, epoch int64) (boo
 	return true, nil
 }
 
-// TrustBatch answers the signatures of sigs after afterID, in id order.
-func (f *fakeStore) TrustBatch(_ context.Context, _ meta.Tx, afterID, _ int64, _ int) ([]trust.Signature, error) {
-	f.batches++
+// TrustMissing answers the signatures of sigs after afterID without a row, in id order.
+func (f *fakeStore) TrustMissing(_ context.Context, _ meta.Tx, afterID int64, limit int) ([]trust.Signature, error) {
+	f.batches = append(f.batches, limit)
 	var out []trust.Signature
-	for _, s := range f.sigs {
-		if s.ID > afterID {
+	for id, s := range f.sigs {
+		if _, ok := f.rows[id]; !ok && id > afterID {
 			out = append(out, s)
 		}
 	}
-	slices.SortFunc(out, func(a, b trust.Signature) int { return int(a.ID - b.ID) })
-	return out, nil
+	slices.SortFunc(out, func(a, b trust.Signature) int { return cmp.Compare(a.ID, b.ID) })
+	return out[:min(limit, len(out))], nil
+}
+
+// TrustStale answers the signatures of sigs after a place whose row is older than epoch, the oldest first.
+func (f *fakeStore) TrustStale(_ context.Context, _ meta.Tx, after store.StaleRow, epoch int64, limit int) ([]trust.Signature, []store.StaleRow, error) {
+	f.batches = append(f.batches, limit)
+	order := func(a, b store.StaleRow) int {
+		return cmp.Or(cmp.Compare(a.Epoch, b.Epoch), cmp.Compare(a.SignatureID, b.SignatureID))
+	}
+	var places []store.StaleRow
+	for id, at := range f.rows {
+		if p := (store.StaleRow{Epoch: at, SignatureID: id}); at < epoch && order(p, after) > 0 {
+			places = append(places, p)
+		}
+	}
+	slices.SortFunc(places, order)
+	places = places[:min(limit, len(places))]
+	out := make([]trust.Signature, len(places))
+	for i, p := range places {
+		out[i] = f.sigs[p.SignatureID]
+	}
+	return out, places, nil
 }
 
 // rollback runs a transaction function as the database does: what it wrote to the fake store is undone when it fails. One transaction
@@ -305,12 +346,12 @@ func (r rollback) InTx(_ context.Context, fn func(tx meta.Tx) error) error {
 	f.mu.Lock()
 	results, queue, invalids, rows, deleted := maps.Clone(f.results), slices.Clone(f.queue), slices.Clone(f.invalids),
 		slices.Clone(f.trustRows), slices.Clone(f.deleted)
-	integrity := maps.Clone(f.integrity)
+	integrity, epochs := maps.Clone(f.integrity), maps.Clone(f.rows)
 	f.mu.Unlock()
 	err := fn(nil)
 	if err != nil {
 		f.mu.Lock()
-		f.results, f.queue, f.invalids, f.trustRows, f.deleted, f.integrity = results, queue, invalids, rows, deleted, integrity
+		f.results, f.queue, f.invalids, f.trustRows, f.deleted, f.integrity, f.rows = results, queue, invalids, rows, deleted, integrity, epochs
 		f.mu.Unlock()
 	}
 	return err

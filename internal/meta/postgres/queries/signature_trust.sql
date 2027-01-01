@@ -41,7 +41,7 @@ SELECT anchor_epoch, project_anchors, trusted_root_held_for, npm_keys_held_for F
 -- name: SignatureHoldEpoch :one
 -- The anchor epoch, held until the transaction ends (R-SIG-012): a write that raises it waits for the transaction, and the transaction
 -- reads the epoch a write committed before it. The job's last statement of a transaction that wrote verdicts: one decided under the
--- anchors of an older epoch is rolled back.
+-- anchors of an older epoch is rolled back. The batch after it takes it first, behind the blocks (SignatureBlocksHold).
 SELECT anchor_epoch FROM signature_settings WHERE id FOR SHARE;
 
 -- name: SignatureAnchors :many
@@ -443,18 +443,30 @@ SELECT (SELECT count(*) FROM signatures WHERE due AND priority = 0)::bigint AS d
        (SELECT tr.fetched_at FROM signature_trust_roots tr WHERE tr.name = 'trusted_root.json') AS root_fetched_at,
        (SELECT st.trust_root_checked_at FROM signature_settings st WHERE st.id) AS root_checked_at;
 
--- name: SignatureTrustBatch :many
--- The next signatures in id order after after_id whose state the trust step judges (valid, no_key) and whose installation row is
--- missing or was computed under an older epoch than epoch, with the stored fields the judgement reads. A signature Quader made itself
--- (identity_id set) gets no trust row (R-SIG-054).
+-- name: SignatureTrustMissing :many
+-- The next signatures in id order after after_id whose state the trust step judges (valid, no_key) and that have no row of the
+-- installation, with the stored fields the judgement reads. A signature Quader made itself (identity_id set) gets no trust row (R-SIG-054).
 SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg, s.evidence, s.signer,
        s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof, s.checked_at
   FROM signatures s
   JOIN signature_objects o ON o.sha256 = s.object_sha256
  WHERE s.id > sqlc.arg(after_id)::bigint AND s.state IN ('valid', 'no_key') AND s.identity_id IS NULL
-   AND NOT EXISTS (SELECT 1 FROM signature_trust t
-                    WHERE t.signature_id = s.id AND t.project_id IS NULL AND t.anchor_epoch >= sqlc.arg(epoch)::bigint)
+   AND NOT EXISTS (SELECT 1 FROM signature_trust t WHERE t.signature_id = s.id AND t.project_id IS NULL)
  ORDER BY s.id
+ LIMIT sqlc.arg(row_limit)::int;
+
+-- name: SignatureTrustStale :many
+-- The next signatures whose row of the installation was computed under an older epoch than epoch, the oldest epoch first and by id within
+-- one (signature_trust_anchor_epoch), after the pair after_epoch and after_id; with that epoch and the fields of SignatureTrustMissing.
+SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg, s.evidence, s.signer,
+       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof, s.checked_at, t.anchor_epoch
+  FROM signature_trust t
+  JOIN signatures s ON s.id = t.signature_id
+  JOIN signature_objects o ON o.sha256 = s.object_sha256
+ WHERE t.project_id IS NULL AND t.anchor_epoch < sqlc.arg(epoch)::bigint
+   AND (t.anchor_epoch, t.signature_id) > (sqlc.arg(after_epoch)::bigint, sqlc.arg(after_id)::bigint)
+   AND s.state IN ('valid', 'no_key') AND s.identity_id IS NULL
+ ORDER BY t.anchor_epoch, t.signature_id
  LIMIT sqlc.arg(row_limit)::int;
 
 -- name: SignatureTrustOf :many
@@ -465,6 +477,12 @@ SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_al
   JOIN signature_objects o ON o.sha256 = s.object_sha256
  WHERE s.id = ANY(sqlc.arg(ids)::bigint[])
  ORDER BY s.id;
+
+-- name: SignatureBlocksHold :many
+-- Every block, held until the transaction ends, before a batch of the trust job holds the anchor epoch as its first lock (R-SIG-012): the
+-- removal of one deletes the block and the references of the trust rows before it raises the epoch, so it ends before the batch takes the
+-- epoch, or waits for the batch with nothing in its hands.
+SELECT id FROM signature_blocks ORDER BY id FOR KEY SHARE;
 
 -- name: SignatureTrustHold :many
 -- Holds the signatures of a batch the trust step still judges (valid, no_key), in id order, before it writes their rows (R-SIG-012), and
@@ -567,7 +585,7 @@ DELETE FROM signature_trust t
 
 -- name: SignatureTrustForgetAttached :execrows
 -- Before a batch attaches signatures in a repository: the installation rows of the checked ones (valid, no_key) the repository holds no
--- attachment of yet (R-SIG-008). SignatureTrustBatch takes them again, and the trust step computes them with the projects that reach them
+-- attachment of yet (R-SIG-008). SignatureTrustMissing takes them again, and the trust step computes them with the projects that reach them
 -- now, so a project that starts to reach a checked signature reads its own trust, not the installation's. A batch that records an
 -- attachment again changes nothing.
 DELETE FROM signature_trust t

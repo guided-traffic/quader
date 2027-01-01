@@ -1403,7 +1403,8 @@ No table references `repositories`. The statements are in [signature_trust.sql](
 
 [00100_signature_trust_names](../../internal/meta/postgres/migrations/00100_signature_trust_names.sql) renames two of its columns that
 carried a name of the revision-column rule without being revision columns (R-ARCH-009): the trust row's copy of the anchor epoch is
-`signature_trust.anchor_epoch` (the name of the counter it copies, with its index `signature_trust_anchor_epoch`), and the TUF snapshot's
+`signature_trust.anchor_epoch` (the name of the counter it copies, with its index `signature_trust_anchor_epoch`, which
+holds the signature too since 00445), and the TUF snapshot's
 number is `signature_trust_roots.tuf_version_number`, a number of the update repository that a restore must not raise. Only the ETags
 `signature_settings.version` and `signature_anchors.version` are registered ([signatures.md](signatures.md#the-flow)).
 
@@ -1502,7 +1503,7 @@ through the signature store's `RecordIssued`, as npm's registry signature is; no
 
 The statements are in [signing_attest.sql](../../internal/meta/postgres/queries/signing_attest.sql); `SigningPostponeWork` and
 `SigningNextDue` in [signing.sql](../../internal/meta/postgres/queries/signing.sql); `SignatureDetachIssuedExcept` in
-[signatures.sql](../../internal/meta/postgres/queries/signatures.sql). The trust job (`SignatureTrustBatch`, `SignatureTrustBacklog`) skips a
+[signatures.sql](../../internal/meta/postgres/queries/signatures.sql). The trust job (`SignatureTrustMissing`, `SignatureTrustStale`, `SignatureTrustBacklog`) skips a
 signature with `identity_id`, and stage 1's discovery (`SignatureDiscoverItems`) leaves the job's referrer manifests out. The number 00105
 follows 00104_signature_releases.
 
@@ -2905,3 +2906,11 @@ remote repository and 0 in a local one, and puts it behind the unique key of rep
 repository stores one file of an architecture, a remote keeps a row for each file it holds
 ([R-DEB-037](../spec/formats/debian.md#r-deb-037--a-package-file-a-remote-cached-is-described-by-its-control-paragraph)). The rows of remotes
 are filled in the step.
+
+## The order of the trust job (00445)
+
+[00445_signature_trust_order](../../internal/meta/postgres/migrations/00445_signature_trust_order.sql) replaces the index
+`signature_trust_anchor_epoch` by one of the same name on `(anchor_epoch, signature_id)`: `SignatureTrustStale` reads the trust rows of the
+oldest epoch first, a batch behind a pair of the two
+([Q-SIG-154470](../spec/signatures.md#q-sig-154470--the-trust-row-that-waits-longest-is-judged-first)). The counts of stale rows read the same
+index by its first column.

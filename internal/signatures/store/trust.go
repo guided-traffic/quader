@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/meta"
@@ -86,72 +87,99 @@ func (s *Store) SetHeldEpoch(ctx context.Context, tx meta.Tx, epoch int64) (bool
 // restore holds out of use is left out, the release's own too (Q-SIG-8430).
 func (s *Store) TrustMaterial(ctx context.Context) (TrustMaterial, error) {
 	var out TrustMaterial
-	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
-		st, err := qs.SignatureEpoch(ctx)
-		if err != nil {
-			return err
-		}
-		out.Epoch, out.ProjectAnchors = st.AnchorEpoch, st.ProjectAnchors
-		roots, err := trustRoots(ctx, qs)
-		if err != nil {
-			return err
-		}
-		inUse, stored := documentsInUse(roots)
-		if out.PublicRootHeld = st.TrustedRootHeldFor > 0; !out.PublicRootHeld {
-			out.PublicRoot = inUse.TrustedRoot
-		}
-		var npm *anchors.PublicKeyMaterial
-		if stored {
-			if m, err := shipped.NPMKeys(inUse.NPMKeys); err == nil {
-				npm = m
-			}
-		}
-		rows, err := qs.SignatureAnchorsEnabled(ctx)
-		if err != nil {
-			return err
-		}
-		for _, r := range rows {
-			if r.Scope == anchors.ScopeProject && !st.ProjectAnchors {
-				continue
-			}
-			npmjs := r.Scope == anchors.ScopeShipped && r.Key == shipped.KeyNPMJS
-			if npmjs && st.NpmKeysHeldFor > 0 {
-				continue
-			}
-			m := storedMaterial(r.Material)
-			if npmjs && npm != nil {
-				m = anchors.Material{PublicKey: npm}
-			}
-			a := ScopedAnchor{
-				Anchor:  anchors.Anchor{ID: r.ID, Scope: r.Scope, ProjectID: r.ProjectID, Key: r.Key, Title: r.Title, Kind: r.Kind, Enabled: true, Material: m},
-				Project: r.ProjectID,
-			}
-			a.Anchor.Parsed, a.Err = anchors.Parse(r.Kind, m)
-			if a.Err != nil {
-				a.Anchor.Parsed = nil
-			}
-			out.Anchors = append(out.Anchors, a)
-		}
-		blocks, err := qs.SignatureBlocks(ctx, []int64{})
-		if err != nil {
-			return err
-		}
-		for _, b := range blocks {
-			out.Blocks = append(out.Blocks, trust.Block{ID: b.ID, Kind: b.Kind, Value: b.Value, Issuer: b.Issuer})
-		}
-		return nil
+	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) (err error) {
+		out, err = trustMaterial(ctx, qs)
+		return err
 	})
 	return out, err
 }
 
-// TrustBatch reads, in tx, the next signatures in id order after afterID whose state the trust step judges (valid, no_key) and whose
-// installation row is missing or computed under an older epoch than epoch, at most limit (R-SIG-012).
-func (s *Store) TrustBatch(ctx context.Context, tx meta.Tx, afterID, epoch int64, limit int) ([]trust.Signature, error) {
+// HoldTrustMaterial is TrustMaterial in tx, which first holds the blocks and then the anchor epoch until it ends (R-SIG-012): a write of
+// anchors, blocks or the switch waits for tx, and tx reads what one committed before it. fits is false when a block came between the two
+// holds, which tx does not hold: tx then ends without a write.
+func (s *Store) HoldTrustMaterial(ctx context.Context, tx meta.Tx) (m TrustMaterial, fits bool, err error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return TrustMaterial{}, false, err
+	}
+	held, err := qs.SignatureBlocksHold(ctx)
+	if err != nil {
+		return TrustMaterial{}, false, fmt.Errorf("hold the blocks: %w", err)
+	}
+	if _, err := qs.SignatureHoldEpoch(ctx); err != nil {
+		return TrustMaterial{}, false, fmt.Errorf("hold the anchor epoch: %w", err)
+	}
+	if m, err = trustMaterial(ctx, qs); err != nil {
+		return TrustMaterial{}, false, err
+	}
+	return m, !slices.ContainsFunc(m.Blocks, func(b trust.Block) bool { return !slices.Contains(held, b.ID) }), nil
+}
+
+func trustMaterial(ctx context.Context, qs *q.Queries) (TrustMaterial, error) {
+	var out TrustMaterial
+	st, err := qs.SignatureEpoch(ctx)
+	if err != nil {
+		return TrustMaterial{}, err
+	}
+	out.Epoch, out.ProjectAnchors = st.AnchorEpoch, st.ProjectAnchors
+	roots, err := trustRoots(ctx, qs)
+	if err != nil {
+		return TrustMaterial{}, err
+	}
+	inUse, stored := documentsInUse(roots)
+	if out.PublicRootHeld = st.TrustedRootHeldFor > 0; !out.PublicRootHeld {
+		out.PublicRoot = inUse.TrustedRoot
+	}
+	var npm *anchors.PublicKeyMaterial
+	if stored {
+		if m, err := shipped.NPMKeys(inUse.NPMKeys); err == nil {
+			npm = m
+		}
+	}
+	rows, err := qs.SignatureAnchorsEnabled(ctx)
+	if err != nil {
+		return TrustMaterial{}, err
+	}
+	for _, r := range rows {
+		if r.Scope == anchors.ScopeProject && !st.ProjectAnchors {
+			continue
+		}
+		npmjs := r.Scope == anchors.ScopeShipped && r.Key == shipped.KeyNPMJS
+		if npmjs && st.NpmKeysHeldFor > 0 {
+			continue
+		}
+		m := storedMaterial(r.Material)
+		if npmjs && npm != nil {
+			m = anchors.Material{PublicKey: npm}
+		}
+		a := ScopedAnchor{
+			Anchor:  anchors.Anchor{ID: r.ID, Scope: r.Scope, ProjectID: r.ProjectID, Key: r.Key, Title: r.Title, Kind: r.Kind, Enabled: true, Material: m},
+			Project: r.ProjectID,
+		}
+		a.Anchor.Parsed, a.Err = anchors.Parse(r.Kind, m)
+		if a.Err != nil {
+			a.Anchor.Parsed = nil
+		}
+		out.Anchors = append(out.Anchors, a)
+	}
+	blocks, err := qs.SignatureBlocks(ctx, []int64{})
+	if err != nil {
+		return TrustMaterial{}, err
+	}
+	for _, b := range blocks {
+		out.Blocks = append(out.Blocks, trust.Block{ID: b.ID, Kind: b.Kind, Value: b.Value, Issuer: b.Issuer})
+	}
+	return out, nil
+}
+
+// TrustMissing reads, in tx, the next signatures in id order after afterID whose state the trust step judges (valid, no_key) and that
+// have no row of the installation, at most limit (R-SIG-012).
+func (s *Store) TrustMissing(ctx context.Context, tx meta.Tx, afterID int64, limit int) ([]trust.Signature, error) {
 	qs, err := queries(tx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := qs.SignatureTrustBatch(ctx, q.SignatureTrustBatchParams{AfterID: afterID, Epoch: epoch, RowLimit: int32(min(max(limit, 1), 10000))}) //nolint:gosec // bounded
+	rows, err := qs.SignatureTrustMissing(ctx, q.SignatureTrustMissingParams{AfterID: afterID, RowLimit: int32(min(max(limit, 1), 10000))}) //nolint:gosec // bounded
 	if err != nil {
 		return nil, err
 	}
@@ -160,6 +188,36 @@ func (s *Store) TrustBatch(ctx context.Context, tx meta.Tx, afterID, epoch int64
 		out = append(out, trustSignature(q.SignatureTrustOfRow(r)))
 	}
 	return out, nil
+}
+
+// StaleRow is a place in the order of the installation's trust rows by the epoch each was computed under, then by signature (R-SIG-012).
+type StaleRow struct {
+	Epoch       int64
+	SignatureID int64
+}
+
+// TrustStale reads, in tx, the next signatures after a place whose row of the installation was computed under an older epoch than epoch,
+// the oldest first, at most limit; with the place of each (R-SIG-012).
+func (s *Store) TrustStale(ctx context.Context, tx meta.Tx, after StaleRow, epoch int64, limit int) ([]trust.Signature, []StaleRow, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err := qs.SignatureTrustStale(ctx, q.SignatureTrustStaleParams{
+		Epoch: epoch, AfterEpoch: after.Epoch, AfterID: after.SignatureID, RowLimit: int32(min(max(limit, 1), 10000)), //nolint:gosec // bounded
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	out, places := make([]trust.Signature, 0, len(rows)), make([]StaleRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, trustSignature(q.SignatureTrustOfRow{
+			ID: r.ID, Scheme: r.Scheme, State: r.State, KeyIds: r.KeyIds, SignedDigest: r.SignedDigest, DigestAlg: r.DigestAlg,
+			Evidence: r.Evidence, Signer: r.Signer, ReceivedAt: r.ReceivedAt, ProvenAt: r.ProvenAt, TimeProof: r.TimeProof, CheckedAt: r.CheckedAt,
+		}))
+		places = append(places, StaleRow{Epoch: r.AnchorEpoch, SignatureID: r.ID})
+	}
+	return out, places, nil
 }
 
 // ReachedRepositories answers, in id order, the repositories whose signatures a project reaches (R-SIG-008): [Store.ReachingProjects] the

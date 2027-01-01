@@ -14,8 +14,8 @@ import (
 // answers errors of internal/errs: NotFound for an anchor or a block that is not there; Conflict with CodeAnchorManaged, CodeAnchorExists
 // or CodeBlockExists; Forbidden with CodeProjectAnchorsDisabled; Invalid (validation_failed) with field errors at the member of the
 // material (code invalid_value or secret_material, R-SIG-015) or of the block; errs.Stale when the version a write names is not the
-// row's any more. Every write records its audit event, raises the anchor epoch and wakes the trust job in its transaction (R-SIG-012,
-// R-SIG-039).
+// row's any more. Every write records its audit event in its transaction and, where it changes what a judgement reads, raises the anchor
+// epoch and wakes the trust job there (R-SIG-012, R-SIG-039).
 
 // SignatureStore is what the operations of signatures need.
 type SignatureStore interface {

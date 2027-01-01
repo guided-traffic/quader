@@ -16,6 +16,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -51,7 +52,7 @@ type epochEnv struct {
 	s   *sigstore.Store
 	j   *job.Job
 	bad *failedStatements
-	// conts counts the trust job's continuations (a batch rolled back because the epoch moved, R-SIG-012).
+	// conts counts the runs the trust job queued to go on (R-SIG-012).
 	conts int
 	mu    sync.Mutex
 	// held is told when a job's transaction wrote its verdicts and is about to hold the epoch.
@@ -760,11 +761,222 @@ func TestR_SIG_017_AnUpgradeRecordsWhatItChangesInTheShippedAnchors(t *testing.T
 	}
 }
 
+// TestR_SIG_012_TheRowThatWaitsLongestIsJudgedFirst: the trust job reads a signature without a row of the installation first, then the one
+// whose row is of the oldest epoch; a place behind a row leaves out what stands before it. What no judgement reads raises no epoch and wakes
+// no run: a new title, a new note, and an anchor created switched off, through the API and in quader migrate alike; the switch, other
+// material and an anchor that came or went do (R-SIG-016, R-SIG-017, R-SIG-018). Integration in process, milliseconds after the stack, three
+// rows of bytes and the release's anchors.
+func TestR_SIG_012_TheRowThatWaitsLongestIsJudgedFirst(t *testing.T) {
+	e := newEpochEnv(t, 0)
+	e.st.Repository("web/files", "local", "generic", `{}`)
+	ctx := context.Background()
+	ids := make([]int64, 3)
+	for i := range ids {
+		ids[i] = e.npmSignature(i+1, "SHA256:a", "no_key", "", false)
+	}
+	e.st.Exec(`UPDATE signature_settings SET anchor_epoch = 6`)
+	for i, epoch := range []int64{5, 3} {
+		e.st.Exec(`INSERT INTO signature_trust (signature_id, state, time_anchor_ids, anchor_epoch) VALUES ($1, 'untrusted', '{}', $2)`, ids[i], epoch)
+	}
+	var order []int64
+	if err := e.db.InTx(ctx, func(tx meta.Tx) error {
+		order = nil
+		missing, err := e.s.TrustMissing(ctx, tx, 0, 1)
+		if err != nil {
+			return err
+		}
+		for _, s := range missing {
+			order = append(order, s.ID)
+		}
+		var after sigstore.StaleRow
+		for range 3 {
+			stale, places, err := e.s.TrustStale(ctx, tx, after, 6, 1)
+			if err != nil {
+				return err
+			}
+			for i, s := range stale {
+				order, after = append(order, s.ID), places[i]
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{ids[2], ids[1], ids[0]}; !slices.Equal(order, want) {
+		t.Errorf("read in the order %v, want %v: without a row, of epoch 3, of epoch 5", order, want)
+	}
+
+	rec, err := audit.New(audit.Options{DB: e.db, Replica: "sigepoch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	woken := int64(0)
+	s := sigstore.New(sigstore.Options{Runner: e.db, Audit: rec, WakeTrust: func(context.Context, meta.Tx) error { woken++; return nil }})
+	title, note, on, off := "Renamed", "Asked for by the web team", true, false
+	create := func(key string, enabled *bool) int64 {
+		t.Helper()
+		a, err := s.CreateAnchor(ctx, admin, signatures.AnchorInput{
+			Scope: anchors.ScopeInstallation, Key: key, Title: key, Kind: anchors.KindPublicKey, Material: publicKeyMaterial(t), Enabled: enabled,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.ID
+	}
+	update := func(id int64, p signatures.AnchorPatch) {
+		t.Helper()
+		if _, err := s.UpdateAnchor(ctx, admin, id, p, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// migrate applies the release's anchors and those of the Helm values.
+	list, declared := slices.Clone(shipped.Anchors()), []sigstore.Declaration(nil)
+	migrate := func() {
+		t.Helper()
+		if err := e.db.InTx(ctx, func(tx meta.Tx) error {
+			return errors.Join(s.ApplyShipped(ctx, tx, list), s.ApplyConfiguration(ctx, tx, admin, declared))
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	values := func(title, note string) {
+		t.Helper()
+		var m anchors.Material
+		if err := json.Unmarshal(publicKeyMaterial(t), &m); err != nil {
+			t.Fatal(err)
+		}
+		if len(declared) > 0 && title != declared[0].Title {
+			m = declared[0].Material
+		}
+		declared = []sigstore.Declaration{{Key: "values", Title: title, Kind: anchors.KindPublicKey, Material: m, Note: note}}
+		migrate()
+	}
+	migrate()
+	var id int64
+	for _, c := range []struct {
+		name  string
+		act   func()
+		moves int64
+	}{
+		{"an anchor created switched off", func() { id = create("off", &off) }, 0},
+		{"that anchor switched on", func() { update(id, signatures.AnchorPatch{Enabled: &on}) }, 1},
+		{"a new title", func() { update(id, signatures.AnchorPatch{Title: &title}) }, 0},
+		{"a new note", func() { update(id, signatures.AnchorPatch{Note: &note}) }, 0},
+		{"other material", func() { update(id, signatures.AnchorPatch{Material: publicKeyMaterial(t)}) }, 1},
+		{"an anchor created switched on", func() { create("on", nil) }, 1},
+		{"a new title of a shipped anchor", func() { list[0].Title += " (renamed)"; migrate() }, 0},
+		{"an anchor of the Helm values", func() { values("Release", "") }, 1},
+		{"its new title and note", func() { values(title, note) }, 0},
+		{"its other material", func() { values(title, note) }, 1},
+		{"the Helm values without it", func() { declared = nil; migrate() }, 1},
+	} {
+		epoch, runs := e.st.Number(`SELECT anchor_epoch FROM signature_settings`), woken
+		c.act()
+		if moved := e.st.Number(`SELECT anchor_epoch FROM signature_settings`) - epoch; moved != c.moves || woken-runs != c.moves {
+			t.Errorf("%s raised the epoch by %d and woke %d runs, want %d of each", c.name, moved, woken-runs, c.moves)
+		}
+	}
+	if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action IN ('signature.anchor.created', 'signature.anchor.updated')`); n != 10 {
+		t.Errorf("%d events of the ten changes and creations", n)
+	}
+}
+
+// TestR_SIG_008_TrustRowsGoWithAStateWithoutATrustStep: the trust job removes every trust row, a project's too, of a signature whose state
+// has no trust step, keeps those of valid and no_key ones, and a call bounded below what is there leaves the rest to the next. Integration
+// in process, milliseconds after the stack, five rows of bytes.
+func TestR_SIG_008_TrustRowsGoWithAStateWithoutATrustStep(t *testing.T) {
+	e := newEpochEnv(t, 0)
+	e.st.Repository("web/files", "local", "generic", `{}`)
+	ctx, project := context.Background(), e.st.Text(`SELECT id::text FROM project WHERE key = 'web'`)
+	var kept []int64
+	for i, state := range []string{"valid", "no_key", "pending", "invalid", "failed"} {
+		id := e.npmSignature(i+1, "SHA256:a", state, "", false)
+		e.st.Exec(`INSERT INTO signature_trust (signature_id, state, time_anchor_ids, anchor_epoch) VALUES ($1, 'untrusted', '{}', 1)`, id)
+		e.st.Exec(`INSERT INTO signature_trust (signature_id, project_id, state, time_anchor_ids, anchor_epoch)
+			VALUES ($1, $2::uuid, 'untrusted', '{}', 1)`, id, project)
+		if i < 2 {
+			kept = append(kept, id)
+		}
+	}
+	if n, err := e.s.DropOtherTrust(ctx, 1); err != nil || n != 2 {
+		t.Fatalf("a call bounded to one row removed %d, %v; want both rows of one signature", n, err)
+	}
+	if n, err := e.s.DropOtherTrust(ctx, 100); err != nil || n != 4 {
+		t.Fatalf("the next call removed %d, %v; want the four rows left", n, err)
+	}
+	if all, mine := e.st.Number(`SELECT count(*) FROM signature_trust`),
+		e.st.Number(`SELECT count(*) FROM signature_trust WHERE signature_id = ANY($1)`, kept); all != 4 || mine != 4 {
+		t.Errorf("%d rows left, %d of the valid and the no_key signature; want 4 and 4", all, mine)
+	}
+}
+
+// TestR_SIG_012_ABatchThatHoldsTheAnchorsFirstCommitsBeforeAChange: an anchor created while a batch judges rolls it back; the next batch
+// holds the blocks and the epoch before it judges, so a block's removal that starts inside it waits, the batch commits what it judged, and
+// the removal follows. No statement fails, and the run the removal wakes judges the signature without the block. Integration in process,
+// milliseconds after the stack, one row of bytes.
+func TestR_SIG_012_ABatchThatHoldsTheAnchorsFirstCommitsBeforeAChange(t *testing.T) {
+	e := newEpochEnv(t, 0)
+	e.st.Repository("web/files", "local", "generic", `{}`)
+	ctx := context.Background()
+	sig := e.npmSignature(1, "SHA256:blocked", "no_key", "", false)
+	b, err := e.s.CreateBlock(ctx, admin, signatures.BlockInput{Kind: signatures.BlockKeyID, Value: "SHA256:blocked", Reason: "stolen"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	removed := make(chan error, 1)
+	waited := false
+	st := &afterReach{Store: e.s, n: 1}
+	remove := func() {
+		ended := make(chan struct{})
+		go func() { removed <- e.s.DeleteBlock(ctx, admin, b.ID); close(ended) }()
+		e.endedOrLocked(ended)
+		select {
+		case <-ended:
+		default:
+			waited = true
+		}
+	}
+	st.act = func() {
+		if _, err := e.s.CreateAnchor(ctx, admin, signatures.AnchorInput{
+			Scope: anchors.ScopeInstallation, Key: "release", Title: "Release", Kind: anchors.KindPublicKey, Material: publicKeyMaterial(t),
+		}); err != nil {
+			t.Error(err)
+		}
+		st.n, st.act = 2, remove // the first batch reads the projects once more, and then the second
+	}
+	j, err := job.New(job.Options{DB: e.db, Concurrency: 1, Store: st})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := j.RunTrust(ctx, &result{}); err != nil {
+		t.Fatalf("the run: %v", err)
+	}
+	if err := <-removed; err != nil {
+		t.Fatalf("the removal: %v", err)
+	}
+	row := func() string {
+		return e.st.Text(`SELECT t.state || ' ' || (s.anchor_epoch - t.anchor_epoch) FROM signature_trust t, signature_settings s
+			WHERE t.signature_id = $1 AND t.project_id IS NULL`, sig)
+	}
+	if got := row(); !waited || got != "blocked 1" {
+		t.Errorf("the removal waited: %t; the row = %q, want it blocked at the epoch before the removal", waited, got)
+	}
+	if err := e.j.RunTrust(ctx, &result{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := row(); got != "untrusted 0" {
+		t.Errorf("after the next run the row = %q, want untrusted at the current epoch", got)
+	}
+	if bad := e.bad.list(); len(bad) > 0 {
+		t.Errorf("statements failed: %v", bad)
+	}
+}
+
 // TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun: a batch of the trust step that judged a signature blocked writes its row
 // while the block's removal has deleted the block and not committed (a lock on the settings row holds the removal before it raises the
-// epoch). The batch waits for the removal, writes no reference to the block that went, is rolled back because the epoch moved and
-// continues in a new run, which reads the signature untrusted; neither the removal nor the run fails, and no statement fails on the
-// foreign key (R-SIG-012, R-SIG-020). Integration in process, under a second, one row of bytes.
+// epoch). The batch waits for the removal, writes no reference to the block that went and is rolled back because the epoch moved; the same
+// run reads the anchors and the blocks again and judges the signature untrusted. Neither the removal nor the run fails, and no statement
+// fails on the foreign key (R-SIG-012, R-SIG-020). Integration in process, under a second, one row of bytes.
 func TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun(t *testing.T) {
 	e := newEpochEnv(t, 0)
 	e.st.Repository("web/files", "local", "generic", `{}`)
@@ -802,11 +1014,8 @@ func TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun(t *testing.T)
 	if err := <-ran; err != nil {
 		t.Fatalf("the trust job's run under the removal: %v", err)
 	}
-	if e.conts != 1 {
-		t.Fatalf("%d continuations, want 1 (the batch decided under the block is rolled back and continued)", e.conts)
-	}
-	if err := e.j.RunTrust(ctx, &result{}); err != nil {
-		t.Fatalf("the continuation: %v", err)
+	if e.conts != 0 {
+		t.Fatalf("%d runs queued to go on, want none (the run judges the batch again)", e.conts)
 	}
 	if got := e.st.Text(`SELECT t.state || ' ' || COALESCE(t.block_id::text, '-') || ' ' || (t.anchor_epoch = s.anchor_epoch)::text
 		FROM signature_trust t, signature_settings s WHERE t.signature_id = $1 AND t.project_id IS NULL`, sig); got != "untrusted - true" {

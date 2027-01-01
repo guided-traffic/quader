@@ -62,9 +62,9 @@ func declaredRows(ctx context.Context, qs *q.Queries, scope string) (map[string]
 
 // ApplyShipped applies the release's shipped anchors in quader migrate's transaction (R-SIG-017, R-SIG-016): each by its key with the
 // release's title, kind and material, an administrator's enabled kept; a shipped row the release no longer ships is removed. The anchor
-// epoch rises, the change area is announced and the trust job woken when anything changed. Each change is recorded
-// (signature.anchor.created, .updated, .removed) and none is journaled: the release is the source of these anchors and is applied after
-// every restore, so there is nothing for a replay to take away again. What an administrator did to one, the switch, is journaled where they
+// epoch rises, the change area is announced and the trust job woken when an anchor came or went or its kind or material changed; a new title
+// alone is stored and recorded. Each change is recorded (signature.anchor.created, .updated, .removed) and none is journaled: the release
+// is the source of these anchors and is applied after every restore, so there is nothing for a replay to take away again. What an administrator did to one, the switch, is journaled where they
 // do it (UpdateAnchor). The first installation, which finds no shipped anchor, records nothing (Q-SIG-109500).
 func (s *Store) ApplyShipped(ctx context.Context, tx meta.Tx, list []shipped.Anchor) error {
 	qs, err := queries(tx)
@@ -98,7 +98,7 @@ func (s *Store) ApplyShipped(ctx context.Context, tx meta.Tx, list []shipped.Anc
 		if err != nil {
 			return fmt.Errorf("shipped anchor %s: %w", a.Key, err)
 		}
-		changed = changed || did
+		changed = changed || (did && (!ok || cur.Kind != a.Kind || !sameMaterial(cur.Material, material)))
 	}
 	for _, gone := range have {
 		if _, err := qs.SignatureAnchorDelete(ctx, gone.ID); err != nil {
@@ -171,7 +171,8 @@ func sameMaterial(stored, want json.RawMessage) bool {
 // ApplyConfiguration applies the anchors of the Helm values in quader migrate's transaction (R-SIG-018): each declaration is checked
 // as on save (anchors.Validate, agreesWithPublicRoot), and an invalid one is an error naming its key and the reason, which stops the migration; then each is
 // stored by its key in the scope configuration and one no longer declared is removed, each recorded (signature.anchor.created,
-// .updated, .removed) with actor (system:configuration). The anchor epoch rises when anything changed.
+// .updated, .removed) with actor (system:configuration). The anchor epoch rises when an anchor came, went or was switched on, or its kind or
+// material changed; a new title or note alone is stored and recorded.
 func (s *Store) ApplyConfiguration(ctx context.Context, tx meta.Tx, actor audit.Actor, list []Declaration) error {
 	materials, err := s.checkDeclarations(list)
 	if err != nil {
@@ -200,7 +201,7 @@ func (s *Store) ApplyConfiguration(ctx context.Context, tx meta.Tx, actor audit.
 		if err != nil {
 			return fmt.Errorf("signatures.anchors: anchor %q: %w", d.Key, err)
 		}
-		changed = changed || did
+		changed = changed || (did && (!ok || !cur.Enabled || cur.Kind != d.Kind || !sameMaterial(cur.Material, materials[i])))
 	}
 	for _, gone := range have {
 		if _, err := qs.SignatureAnchorDelete(ctx, gone.ID); err != nil {

@@ -12,7 +12,7 @@
 //
 // Every write of an anchor, a block, the switch and a stored public root records its audit event (with its journal entry where it
 // narrows trust, Q-SIG-42) in its transaction, raises the anchor epoch, notifies the change area signature_anchors and wakes the trust
-// job (R-SIG-012, R-SIG-039). The replay of the journal's entries is journal_replay.go.
+// job (R-SIG-012, R-SIG-039); a new title or note and an anchor created switched off are recorded alone. The replay of the journal's entries is journal_replay.go.
 package store
 
 import (

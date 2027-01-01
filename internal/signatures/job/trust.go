@@ -184,22 +184,26 @@ func applyTrust(ctx context.Context, tx meta.Tx, st Store, sc *scopes, was signa
 	if err != nil || len(sigs) == 0 {
 		return nil, err
 	}
-	ds, _, err := decideAll(ctx, tx, st, sc, sigs)
+	ds, _, err := decideAll(ctx, tx, st, sc, sigs, nil)
 	if err != nil {
 		return nil, err
 	}
 	return writeTrust(ctx, tx, st, sc, was, sigs, ds)
 }
 
-// decideAll decides the signatures with the projects that reach them as tx reads them now, which it answers too.
-func decideAll(ctx context.Context, tx meta.Tx, st Store, sc *scopes, sigs []trust.Signature) ([]decision, map[int64][]string, error) {
+// decideAll decides the signatures with the projects that reach them as tx reads them now, which it answers too. enough, when set, ends it
+// after any signature: it then answers the decisions of the first ones.
+func decideAll(ctx context.Context, tx meta.Tx, st Store, sc *scopes, sigs []trust.Signature, enough func() bool) ([]decision, map[int64][]string, error) {
 	reach, err := st.ReachingProjects(ctx, tx, idsOf(sigs), sc.projectIDs)
 	if err != nil {
 		return nil, nil, err
 	}
-	out := make([]decision, len(sigs))
-	for i, s := range sigs {
-		out[i] = decide(s, sc, reach[s.ID])
+	out := make([]decision, 0, len(sigs))
+	for _, s := range sigs {
+		out = append(out, decide(s, sc, reach[s.ID]))
+		if enough != nil && enough() {
+			break
+		}
 	}
 	return out, reach, nil
 }
@@ -212,14 +216,11 @@ func idsOf(sigs []trust.Signature) []int64 {
 	return out
 }
 
-// applyBatch computes and writes, in tx, the trust rows of a batch nobody holds. It decides first and holds the signatures after that, so
-// that an upload that attaches one waits for the writes and not for the judgement. What was checked or reached by another project in between
-// is decided again (R-SIG-008); a signature that went, or lost the state the step judges, is left out.
-func applyBatch(ctx context.Context, tx meta.Tx, st Store, sc *scopes, sigs []trust.Signature) error {
-	ds, before, err := decideAll(ctx, tx, st, sc, sigs)
-	if err != nil {
-		return err
-	}
+// applyBatch writes, in tx, the trust rows of a batch nobody holds, decided as ds with the projects before that reached each. It is decided
+// first and holds the signatures after that, so that an upload that attaches one waits for the writes and not for the judgement. What was
+// checked or reached by another project in between is decided again (R-SIG-008); a signature that went, or lost the state the step judges,
+// is left out.
+func applyBatch(ctx context.Context, tx meta.Tx, st Store, sc *scopes, sigs []trust.Signature, ds []decision, before map[int64][]string) error {
 	ids := idsOf(sigs)
 	held, err := st.HoldTrust(ctx, tx, ids)
 	if err != nil {
@@ -341,7 +342,7 @@ func (j *Job) RunTrustReach(ctx context.Context, run Run, a TrustReach) error {
 		for i := 0; i < len(repos) && !more; i++ {
 			var n int64
 			n, more, err = j.trustBatches(ctx, sc, deadline, func(tx meta.Tx, after int64) ([]trust.Signature, error) {
-				return j.o.Store.TrustReachBatch(ctx, tx, a.Project, repos[i], after, sc.epoch, batch)
+				return j.o.Store.TrustReachBatch(ctx, tx, a.Project, repos[i], after, sc.epoch, trustBatch)
 			})
 			if err != nil {
 				return err
@@ -363,10 +364,9 @@ func (j *Job) RunTrustReach(ctx context.Context, run Run, a TrustReach) error {
 	return run.SetResult(result)
 }
 
-// RunTrust recomputes every row that is due for it (R-SIG-012): it builds the scopes once, drops the trust rows of signatures in a state
-// without a trust step, then works the valid and no_key signatures whose installation row was computed under an older epoch or is
-// missing (trustBatches), and then follows the held provenances once per epoch (followHeld).
-// It reads no blob, no item and no upstream. After the slice, or when the anchor epoch moved since it built its scopes, it enqueues the rest.
+// RunTrust recomputes every row that is due for it (R-SIG-012): it drops the trust rows of signatures in a state without a trust step, then
+// judges the valid and no_key signatures without a row of the installation and those whose row is of an older epoch, and then follows the
+// held provenances once per epoch (recomputation). It reads no blob, no item and no upstream. After the slice it enqueues the rest.
 func (j *Job) RunTrust(ctx context.Context, run Run) error {
 	deadline := j.deadline()
 	sc, err := j.scopes(ctx)
@@ -384,22 +384,13 @@ func (j *Job) RunTrust(ctx context.Context, run Run) error {
 			break
 		}
 	}
-	judged, more, err := j.trustBatches(ctx, sc, deadline, func(tx meta.Tx, after int64) ([]trust.Signature, error) {
-		return j.o.Store.TrustBatch(ctx, tx, after, sc.epoch, batch)
-	})
+	r := &recomputation{j: j, sc: sc, size: trustBatch, missing: true}
+	more, err := r.run(ctx, deadline)
 	if err != nil {
 		return err
 	}
-	if !more {
-		switch err := j.followHeld(ctx, sc.epoch); {
-		case errors.Is(err, errEpochMoved):
-			more = true
-		case err != nil:
-			return fmt.Errorf("the held provenances: %w", err)
-		}
-	}
 	j.gauges(ctx)
-	result := map[string]any{"judged": judged, "dropped": dropped, "epoch": sc.epoch}
+	result := map[string]any{"judged": r.judged, "dropped": dropped, "epoch": r.sc.epoch}
 	if more && j.o.EnqueueTrust != nil {
 		if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error { return j.o.EnqueueTrust(ctx, tx) }); err != nil {
 			return err
@@ -409,45 +400,179 @@ func (j *Job) RunTrust(ctx context.Context, run Run) error {
 	return run.SetResult(result)
 }
 
-// trustBatches computes the trust rows of what next answers after an ID, in batches of at most 10,000 in id order, one transaction each
-// (applyBatch). It answers how many signatures it judged, and whether it left some to a run of their own: the slice ended, or the anchor
-// epoch moved since the scopes were built (the batch is then rolled back, holdEpoch).
-func (j *Job) trustBatches(ctx context.Context, sc *scopes, deadline time.Time, next func(tx meta.Tx, after int64) ([]trust.Signature, error)) (judged int64, more bool, err error) {
+// recomputation is the work of one run of RunTrust: the signatures without a row of the installation first, then those with one by the
+// epoch it was computed under, the oldest first. A row judged once stands behind every older one, so a change of anchors during the run
+// sends no signature back: the run reads the anchors again and goes on where it is.
+type recomputation struct {
+	j  *Job
+	sc *scopes
+	// size is how many signatures the next batch takes; hold says that it holds the anchors before it judges (scopesHeld).
+	size int
+	hold bool
+	// missing says that the run is at the signatures without a row, after the signature after; looked is when it last found none left.
+	missing bool
+	after   int64
+	looked  time.Time
+	// stale is the last row of an older epoch the run judged.
+	stale  store.StaleRow
+	judged int64
+}
+
+// run works the batches, and then the held provenances (followHeld), until nothing is due; more says that the slice ended before. A batch
+// under which the anchor epoch moved is rolled back (holdEpoch). The next is a quarter of its size and holds the anchors first (scopesHeld),
+// so a change of them waits for it and it commits; the one after it holds them last again and lets the change in. more is true as well when
+// the anchors read again are those of the epoch that moved.
+func (r *recomputation) run(ctx context.Context, deadline time.Time) (more bool, err error) {
+	for {
+		if ctx.Err() != nil {
+			return false, context.Cause(ctx)
+		}
+		if r.j.past(deadline) {
+			return true, nil
+		}
+		done, err := r.step(ctx)
+		if done {
+			if err = r.j.followHeld(ctx, r.sc.epoch); err != nil && !errors.Is(err, errEpochMoved) {
+				return false, fmt.Errorf("the held provenances: %w", err)
+			}
+		}
+		switch {
+		case errors.Is(err, errSameEpoch):
+			return true, nil
+		case errors.Is(err, errEpochMoved):
+			r.hold, r.size = true, max(minTrustBatch, r.size/4)
+		case err != nil:
+			return false, err
+		case done:
+			return false, nil
+		}
+	}
+}
+
+// errSameEpoch ends a run whose batch was rolled back by a move of the epoch and that reads the epoch of that batch again.
+var errSameEpoch = errors.New("the anchors read again are those of the epoch that moved")
+
+// scopesHeld are the scopes of the anchors as tx reads them, which holds the blocks and the anchor epoch from here to its end
+// (HoldTrustMaterial): the first statement of the batch after one that was rolled back.
+func (r *recomputation) scopesHeld(ctx context.Context, tx meta.Tx) (*scopes, error) {
+	m, fits, err := r.j.o.Store.HoldTrustMaterial(ctx, tx)
+	switch {
+	case err != nil:
+		return nil, fmt.Errorf("the anchors of the scopes: %w", err)
+	case !fits:
+		return nil, errEpochMoved
+	case m.Epoch == r.sc.epoch:
+		return nil, errSameEpoch
+	}
+	return buildScopes(m, r.j.o.Limits, r.j.o.Log), nil
+}
+
+// step works one batch and reports whether none of an older epoch is left behind it.
+func (r *recomputation) step(ctx context.Context) (done bool, err error) {
+	if !r.missing && r.j.o.Now().Sub(r.looked) >= missingEvery {
+		r.missing, r.after = true, 0
+	}
+	var places []store.StaleRow
+	sc := r.sc
+	sigs, judged, err := r.j.judgeBatch(ctx, func(tx meta.Tx) (_ *scopes, sigs []trust.Signature, err error) {
+		if r.hold {
+			if sc, err = r.scopesHeld(ctx, tx); err != nil {
+				return nil, nil, err
+			}
+		}
+		if r.missing {
+			sigs, err = r.j.o.Store.TrustMissing(ctx, tx, r.after, r.size)
+			return sc, sigs, err
+		}
+		sigs, places, err = r.j.o.Store.TrustStale(ctx, tx, r.stale, sc.epoch, r.size)
+		return sc, sigs, err
+	})
+	if err != nil {
+		return false, err
+	}
+	r.sc, r.hold = sc, false
+	last := judged == len(sigs) && judged < r.size
+	if judged > 0 {
+		r.judged, r.size = r.judged+int64(judged), min(trustBatch, 2*r.size)
+	}
+	if !r.missing {
+		if judged > 0 {
+			r.stale = places[judged-1]
+		}
+		return last, nil
+	}
+	if judged > 0 {
+		r.after = sigs[judged-1].ID
+	}
+	if last {
+		r.missing, r.looked = false, r.j.o.Now()
+	}
+	return false, nil
+}
+
+// trustBatches computes the trust rows of what next answers after an ID, in batches in id order (judgeBatch). It answers how many
+// signatures it judged, and whether it left some to a run of their own: the slice ended, or the anchor epoch moved since the scopes were
+// built.
+func (j *Job) trustBatches(ctx context.Context, sc *scopes, deadline time.Time, next func(tx meta.Tx, after int64) ([]trust.Signature, error)) (total int64, more bool, err error) {
 	after := int64(0)
 	for {
 		if ctx.Err() != nil {
-			return judged, false, context.Cause(ctx)
+			return total, false, context.Cause(ctx)
 		}
 		if j.past(deadline) {
-			return judged, true, nil
+			return total, true, nil
 		}
-		var n int
-		var last int64
-		err := j.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		sigs, judged, err := j.judgeBatch(ctx, func(tx meta.Tx) (*scopes, []trust.Signature, error) {
 			sigs, err := next(tx, after)
-			if n = len(sigs); err != nil || n == 0 {
-				return err
-			}
-			last = sigs[n-1].ID
-			if err := j.followed(ctx, tx, idsOf(sigs), func() error { return applyBatch(ctx, tx, j.o.Store, sc, sigs) }); err != nil {
-				return err
-			}
-			return holdEpoch(ctx, tx, j.o.Store, sc.epoch)
+			return sc, sigs, err
 		})
 		switch {
 		case errors.Is(err, errEpochMoved):
-			return judged, true, nil // the rest goes to a run that builds its scopes from the anchors of now
+			return total, true, nil // the rest goes to a run that builds its scopes from the anchors of now
 		case err != nil:
-			return judged, false, fmt.Errorf("the trust step: %w", err)
+			return total, false, err
 		}
-		if n > 0 && j.o.SignalAll != nil {
-			j.o.SignalAll() // a batch of trust rows committed: every waiting download of a gate reads again (R-SIG-067)
+		total += int64(judged)
+		if judged == len(sigs) && judged < trustBatch {
+			return total, false, nil
 		}
-		judged, after = judged+int64(n), last
-		if n < batch {
-			return judged, false, nil
-		}
+		after = sigs[judged-1].ID
 	}
+}
+
+// judgeBatch computes, in the scopes next answers, the trust rows of the signatures it reads, in one transaction (applyBatch), and answers
+// them and how many, from the first, it judged: it stops judging after a second, and judges one at least. The transaction ends by holding
+// the epoch of the scopes: when it moved, the batch is rolled back with errEpochMoved (holdEpoch).
+func (j *Job) judgeBatch(ctx context.Context, next func(tx meta.Tx) (*scopes, []trust.Signature, error)) (sigs []trust.Signature, judged int, err error) {
+	err = j.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		var sc *scopes
+		var err error
+		if sc, sigs, err = next(tx); err != nil || len(sigs) == 0 {
+			judged = 0
+			return err
+		}
+		end := j.o.Now().Add(judgeFor)
+		ds, before, err := decideAll(ctx, tx, j.o.Store, sc, sigs, func() bool { return !j.o.Now().Before(end) })
+		if err != nil {
+			return err
+		}
+		judged = len(ds)
+		batch := slices.Clone(sigs[:judged]) // applyBatch moves what it keeps to the front
+		if err := j.followed(ctx, tx, idsOf(batch), func() error { return applyBatch(ctx, tx, j.o.Store, sc, batch, ds, before) }); err != nil {
+			return err
+		}
+		return holdEpoch(ctx, tx, j.o.Store, sc.epoch)
+	})
+	switch {
+	case errors.Is(err, errEpochMoved), errors.Is(err, errSameEpoch):
+		return nil, 0, err
+	case err != nil:
+		return nil, 0, fmt.Errorf("the trust step: %w", err)
+	}
+	if judged > 0 && j.o.SignalAll != nil {
+		j.o.SignalAll() // a batch of trust rows committed: every waiting download of a gate reads again (R-SIG-067)
+	}
+	return sigs, judged, nil
 }
 
 // followHeld raises, once per anchor epoch, what is rendered by the held provenances (R-SIG-028, R-SIG-084): such a provenance is invalid

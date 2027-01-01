@@ -12,7 +12,8 @@ import (
 type Settings struct {
 	// ProjectAnchors is the switch: project Owners may add trust anchors for their project (default off).
 	ProjectAnchors bool
-	// AnchorEpoch rises with every write of an anchor, a block, the switch and a stored public root (R-SIG-012).
+	// AnchorEpoch rises with every write that changes what an anchor in force is, every write of a block and of the switch, and a stored
+	// public root (R-SIG-012).
 	AnchorEpoch int64
 	Version     int64
 	UpdatedAt   time.Time

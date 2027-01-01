@@ -22,7 +22,8 @@ import (
 // The management operations of signatures on artifacts (signatures.md R-SIG-034, with the permissions of R-SIG-021 and Q-SIG-39):
 // the switch for project trust anchors, the anchors of the installation and of the projects, and the blocked signers. The reads of
 // what an artifact carries are signatures_views.go, the security dashboard's list signatures_findings.go. The store records every
-// write's audit event, raises the anchor epoch and wakes the trust job in the write's transaction (R-SIG-012, R-SIG-039); this file
+// write's audit event and, where it changes what a judgement reads, raises the anchor epoch and wakes the trust job in the write's
+// transaction (R-SIG-012, R-SIG-039); this file
 // decides the request, maps the answers and the store's errors (internal/errs) to the contract.
 
 // The members of a request and an answer that carry an anchor's material, by kind (R-SIG-015): the JSON of anchors.Material.

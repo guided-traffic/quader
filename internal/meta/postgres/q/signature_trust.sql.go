@@ -630,6 +630,33 @@ func (q *Queries) SignatureBlocks(ctx context.Context, ids []int64) ([]Signature
 	return items, nil
 }
 
+const signatureBlocksHold = `-- name: SignatureBlocksHold :many
+SELECT id FROM signature_blocks ORDER BY id FOR KEY SHARE
+`
+
+// Every block, held until the transaction ends, before a batch of the trust job holds the anchor epoch as its first lock (R-SIG-012): the
+// removal of one deletes the block and the references of the trust rows before it raises the epoch, so it ends before the batch takes the
+// epoch, or waits for the batch with nothing in its hands.
+func (q *Queries) SignatureBlocksHold(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, signatureBlocksHold)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const signatureCopyPartAttachments = `-- name: SignatureCopyPartAttachments :execrows
 WITH copied AS (
      INSERT INTO signature_attachments (repo_id, signature_id, location, item_id, source, name)
@@ -1080,7 +1107,7 @@ SELECT anchor_epoch FROM signature_settings WHERE id FOR SHARE
 
 // The anchor epoch, held until the transaction ends (R-SIG-012): a write that raises it waits for the transaction, and the transaction
 // reads the epoch a write committed before it. The job's last statement of a transaction that wrote verdicts: one decided under the
-// anchors of an older epoch is rolled back.
+// anchors of an older epoch is rolled back. The batch after it takes it first, behind the blocks (SignatureBlocksHold).
 func (q *Queries) SignatureHoldEpoch(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, signatureHoldEpoch)
 	var anchor_epoch int64
@@ -2035,75 +2062,6 @@ func (q *Queries) SignatureTrustBacklog(ctx context.Context) (bool, error) {
 	return pending, err
 }
 
-const signatureTrustBatch = `-- name: SignatureTrustBatch :many
-SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg, s.evidence, s.signer,
-       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof, s.checked_at
-  FROM signatures s
-  JOIN signature_objects o ON o.sha256 = s.object_sha256
- WHERE s.id > $1::bigint AND s.state IN ('valid', 'no_key') AND s.identity_id IS NULL
-   AND NOT EXISTS (SELECT 1 FROM signature_trust t
-                    WHERE t.signature_id = s.id AND t.project_id IS NULL AND t.anchor_epoch >= $2::bigint)
- ORDER BY s.id
- LIMIT $3::int
-`
-
-type SignatureTrustBatchParams struct {
-	AfterID  int64
-	Epoch    int64
-	RowLimit int32
-}
-
-type SignatureTrustBatchRow struct {
-	ID           int64
-	Scheme       string
-	State        string
-	KeyIds       []string
-	SignedDigest []byte
-	DigestAlg    string
-	Evidence     []byte
-	Signer       json.RawMessage
-	ReceivedAt   pgtype.Timestamptz
-	ProvenAt     pgtype.Timestamptz
-	TimeProof    string
-	CheckedAt    pgtype.Timestamptz
-}
-
-// The next signatures in id order after after_id whose state the trust step judges (valid, no_key) and whose installation row is
-// missing or was computed under an older epoch than epoch, with the stored fields the judgement reads. A signature Quader made itself
-// (identity_id set) gets no trust row (R-SIG-054).
-func (q *Queries) SignatureTrustBatch(ctx context.Context, arg SignatureTrustBatchParams) ([]SignatureTrustBatchRow, error) {
-	rows, err := q.db.Query(ctx, signatureTrustBatch, arg.AfterID, arg.Epoch, arg.RowLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SignatureTrustBatchRow{}
-	for rows.Next() {
-		var i SignatureTrustBatchRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Scheme,
-			&i.State,
-			&i.KeyIds,
-			&i.SignedDigest,
-			&i.DigestAlg,
-			&i.Evidence,
-			&i.Signer,
-			&i.ReceivedAt,
-			&i.ProvenAt,
-			&i.TimeProof,
-			&i.CheckedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const signatureTrustDelete = `-- name: SignatureTrustDelete :execrows
 DELETE FROM signature_trust WHERE signature_id = ANY($1::bigint[])
 `
@@ -2146,7 +2104,7 @@ type SignatureTrustForgetAttachedParams struct {
 }
 
 // Before a batch attaches signatures in a repository: the installation rows of the checked ones (valid, no_key) the repository holds no
-// attachment of yet (R-SIG-008). SignatureTrustBatch takes them again, and the trust step computes them with the projects that reach them
+// attachment of yet (R-SIG-008). SignatureTrustMissing takes them again, and the trust step computes them with the projects that reach them
 // now, so a project that starts to reach a checked signature reads its own trust, not the installation's. A batch that records an
 // attachment again changes nothing.
 func (q *Queries) SignatureTrustForgetAttached(ctx context.Context, arg SignatureTrustForgetAttachedParams) (int64, error) {
@@ -2198,6 +2156,72 @@ func (q *Queries) SignatureTrustHold(ctx context.Context, ids []int64) ([]Signat
 	for rows.Next() {
 		var i SignatureTrustHoldRow
 		if err := rows.Scan(&i.ID, &i.CheckedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const signatureTrustMissing = `-- name: SignatureTrustMissing :many
+SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg, s.evidence, s.signer,
+       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof, s.checked_at
+  FROM signatures s
+  JOIN signature_objects o ON o.sha256 = s.object_sha256
+ WHERE s.id > $1::bigint AND s.state IN ('valid', 'no_key') AND s.identity_id IS NULL
+   AND NOT EXISTS (SELECT 1 FROM signature_trust t WHERE t.signature_id = s.id AND t.project_id IS NULL)
+ ORDER BY s.id
+ LIMIT $2::int
+`
+
+type SignatureTrustMissingParams struct {
+	AfterID  int64
+	RowLimit int32
+}
+
+type SignatureTrustMissingRow struct {
+	ID           int64
+	Scheme       string
+	State        string
+	KeyIds       []string
+	SignedDigest []byte
+	DigestAlg    string
+	Evidence     []byte
+	Signer       json.RawMessage
+	ReceivedAt   pgtype.Timestamptz
+	ProvenAt     pgtype.Timestamptz
+	TimeProof    string
+	CheckedAt    pgtype.Timestamptz
+}
+
+// The next signatures in id order after after_id whose state the trust step judges (valid, no_key) and that have no row of the
+// installation, with the stored fields the judgement reads. A signature Quader made itself (identity_id set) gets no trust row (R-SIG-054).
+func (q *Queries) SignatureTrustMissing(ctx context.Context, arg SignatureTrustMissingParams) ([]SignatureTrustMissingRow, error) {
+	rows, err := q.db.Query(ctx, signatureTrustMissing, arg.AfterID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SignatureTrustMissingRow{}
+	for rows.Next() {
+		var i SignatureTrustMissingRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Scheme,
+			&i.State,
+			&i.KeyIds,
+			&i.SignedDigest,
+			&i.DigestAlg,
+			&i.Evidence,
+			&i.Signer,
+			&i.ReceivedAt,
+			&i.ProvenAt,
+			&i.TimeProof,
+			&i.CheckedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2420,6 +2444,83 @@ func (q *Queries) SignatureTrustRoots(ctx context.Context) ([]SignatureTrustRoot
 			&i.Document,
 			&i.TufVersionNumber,
 			&i.FetchedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const signatureTrustStale = `-- name: SignatureTrustStale :many
+SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg, s.evidence, s.signer,
+       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof, s.checked_at, t.anchor_epoch
+  FROM signature_trust t
+  JOIN signatures s ON s.id = t.signature_id
+  JOIN signature_objects o ON o.sha256 = s.object_sha256
+ WHERE t.project_id IS NULL AND t.anchor_epoch < $1::bigint
+   AND (t.anchor_epoch, t.signature_id) > ($2::bigint, $3::bigint)
+   AND s.state IN ('valid', 'no_key') AND s.identity_id IS NULL
+ ORDER BY t.anchor_epoch, t.signature_id
+ LIMIT $4::int
+`
+
+type SignatureTrustStaleParams struct {
+	Epoch      int64
+	AfterEpoch int64
+	AfterID    int64
+	RowLimit   int32
+}
+
+type SignatureTrustStaleRow struct {
+	ID           int64
+	Scheme       string
+	State        string
+	KeyIds       []string
+	SignedDigest []byte
+	DigestAlg    string
+	Evidence     []byte
+	Signer       json.RawMessage
+	ReceivedAt   pgtype.Timestamptz
+	ProvenAt     pgtype.Timestamptz
+	TimeProof    string
+	CheckedAt    pgtype.Timestamptz
+	AnchorEpoch  int64
+}
+
+// The next signatures whose row of the installation was computed under an older epoch than epoch, the oldest epoch first and by id within
+// one (signature_trust_anchor_epoch), after the pair after_epoch and after_id; with that epoch and the fields of SignatureTrustMissing.
+func (q *Queries) SignatureTrustStale(ctx context.Context, arg SignatureTrustStaleParams) ([]SignatureTrustStaleRow, error) {
+	rows, err := q.db.Query(ctx, signatureTrustStale,
+		arg.Epoch,
+		arg.AfterEpoch,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SignatureTrustStaleRow{}
+	for rows.Next() {
+		var i SignatureTrustStaleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Scheme,
+			&i.State,
+			&i.KeyIds,
+			&i.SignedDigest,
+			&i.DigestAlg,
+			&i.Evidence,
+			&i.Signer,
+			&i.ReceivedAt,
+			&i.ProvenAt,
+			&i.TimeProof,
+			&i.CheckedAt,
+			&i.AnchorEpoch,
 		); err != nil {
 			return nil, err
 		}

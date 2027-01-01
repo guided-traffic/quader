@@ -35,8 +35,15 @@ import (
 
 // The working bounds of the jobs.
 const (
-	// batch is the size of a batch of discovery, of the orphan removal and of the trust step (R-SIG-011, R-SIG-012).
+	// batch is the size of a batch of discovery, of the orphan removal and of the removal of trust rows without a trust step (R-SIG-011).
 	batch = 10000
+	// trustBatch is the most signatures a batch of the trust step takes, minTrustBatch the size it does not fall below while the anchor
+	// epoch moves, and judgeFor how long a batch judges before it writes (R-SIG-012).
+	trustBatch    = 1000
+	minTrustBatch = 50
+	judgeFor      = time.Second
+	// missingEvery is how often the recomputation looks again for signatures without a trust row (R-SIG-012).
+	missingEvery = 30 * time.Second
 	// firstBackoff is the wait before the second attempt of a check that could not run; it doubles per attempt up to maxBackoff
 	// (R-SIG-011).
 	firstBackoff = time.Minute
@@ -59,7 +66,8 @@ var errKeysMoved = errors.New("the upstream keys changed during the check")
 // transaction ends and answers errEpochMoved, which rolls the writes back, when a write of anchors, blocks or the switch committed since
 // the run built its scopes. Without it, a check in flight when an anchor went wrote its verdict after the removal's recheck had passed
 // the row (still due), and a verdict of the removed material stood for good (R-SIG-016). It is the last statement of the transaction, so
-// that it waits on nothing the run holds while such a write waits on it.
+// that it waits on nothing the run holds while such a write waits on it. One transaction holds the epoch before its writes, and takes it
+// first for the same reason (recomputation.scopesHeld).
 func holdEpoch(ctx context.Context, tx meta.Tx, st Store, epoch int64) error {
 	now, err := st.HoldEpoch(ctx, tx)
 	if err != nil {
@@ -101,8 +109,10 @@ type Store interface {
 	Stats(ctx context.Context) (store.Stats, error)
 
 	TrustMaterial(ctx context.Context) (store.TrustMaterial, error)
+	HoldTrustMaterial(ctx context.Context, tx meta.Tx) (m store.TrustMaterial, fits bool, err error)
 	HoldEpoch(ctx context.Context, tx meta.Tx) (int64, error)
-	TrustBatch(ctx context.Context, tx meta.Tx, afterID, epoch int64, limit int) ([]trust.Signature, error)
+	TrustMissing(ctx context.Context, tx meta.Tx, afterID int64, limit int) ([]trust.Signature, error)
+	TrustStale(ctx context.Context, tx meta.Tx, after store.StaleRow, epoch int64, limit int) ([]trust.Signature, []store.StaleRow, error)
 	TrustReachBatch(ctx context.Context, tx meta.Tx, project string, repoID, afterID, epoch int64, limit int) ([]trust.Signature, error)
 	ReachedRepositories(ctx context.Context, project string) ([]int64, error)
 	AwaitChecks(ctx context.Context, repoID int64, limit int) error

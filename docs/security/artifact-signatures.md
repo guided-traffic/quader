@@ -490,7 +490,8 @@ takes "Signed" for "signed by someone, unchanged since".
 
 Component: the trust job (R-SIG-012). Subject: readers after an anchor was removed, switched off or a signer blocked. Live from stage 1. Until
 the job reaches a row, the screens show the trust computed under the previous anchors, marked `stale` in the API; with a million signatures
-that can be minutes. The badge's reason comes from the same rows. Stage 1 refuses nothing, so the lag misleads a reader and lets nothing through; a gate of stage 3 has to decide on stale
+that can be minutes. The job takes the oldest judgement first, so a further change while it runs does not lengthen the wait of a row that
+waits already (R-SIG-012). The badge's reason comes from the same rows. Stage 1 refuses nothing, so the lag misleads a reader and lets nothing through; a gate of stage 3 has to decide on stale
 rows itself (R-SIG-043). What makes it real: a block of a stolen key, read by someone in the minutes after.
 
 ### H-5290 · A timestamping authority that comes into force ends a trust row only with the recomputation
@@ -505,6 +506,20 @@ A change of an authority that proved a row's time holds that row (R-SIG-066); th
 it: it concerns a signature whose timestamp under the new authority lies outside its certificate's validity, and that signature
 passed before the authority came. What makes it real: a gate expected to refuse such a signature from the moment the authority is trusted. What
 ends it: the recomputation; a block of the signer refuses at once (R-SIG-020).
+
+### H-5299 · A project Owner's trust anchors and their changes lengthen the recomputation for every project
+
+Component: the trust job (R-SIG-012) and project anchors (R-SIG-019). Subject: in every project, a download that waits for a trust row
+(R-SIG-067) and a reader of a stale one. Dormant until the administrator allows project anchors. The installation has one anchor epoch and
+one recomputation. A project's anchors, at most 32, are asked for every signature the project reaches, in that one pass. Each write that
+changes the switch or the material of a project's anchor rolls back the batch in flight, at most a second of work, and a check of a new
+signature that is about to write its verdict; both are judged again with the anchors read anew. What bounds it: the batch after one that was
+rolled back holds the anchors, so it commits and the next write waits for it; a row judged once stands behind every older one, so no write
+sends a waiting signature back; the API's limit on writes, which counts for each token and each signed-in user
+([R-API-016](../spec/api-and-ui.md#r-api-016--rate-limits)); `signature.anchor.*` names the writer. A check holds the anchors last each time,
+so each write within its own time has it judged once more.
+What makes it real: an Owner who writes anchors in a loop while a large installation recomputes after a narrowing. What ends it: the switch
+for project anchors.
 
 ### H-5214 · A trust anchor the replay suspended still stores what it held at the restore point
 

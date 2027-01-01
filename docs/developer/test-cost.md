@@ -16197,3 +16197,15 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Web unit, `repository-signature-gate.spec.ts` | one case: an authority is no choice | 0.1 s | literals | none measurable |
 
 With 25 formats the same: no test names a format.
+
+## 1099. What the order of the trust job adds (2027-01-02)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/job` | `TestR_SIG_012_AChangeOfAnchorsDoesNotStartTheRunOver`, `TestR_SIG_012_AMissingRowIsJudgedBeforeTheOlderOnes`, `TestR_SIG_012_ABatchJudgesForASecond`, `TestR_SIG_012_ARunJudgesWhileTheAnchorsChange` | 0.01 s together | 4,000 rows without evidence in memory | none measurable |
+| Integration, `signatures` | `TestR_SIG_012_TheRowThatWaitsLongestIsJudgedFirst` | 0.2 s, no replica | three signature rows of bytes, five public keys, the release's anchors | the `integration` leg under 1 s |
+| Integration, `signatures` | `TestR_SIG_012_ABatchThatHoldsTheAnchorsFirstCommitsBeforeAChange`, `TestR_SIG_008_TrustRowsGoWithAStateWithoutATrustStep` | 0.6 s and 0.3 s, no replica | one and five signature rows of bytes | the `integration` leg under 1 s |
+
+With 25 formats the same: no test names a format.
