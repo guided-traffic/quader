@@ -2,10 +2,11 @@ package audit
 
 // The event types of signatures on artifacts (signatures.md R-SIG-039; the journal flags are Q-SIG-42's). What narrows trust after a
 // restore point is journaled, so that a restore re-applies it (R-SIG-041): an anchor removed, a change of an anchor that does more than
-// add, a block, the switch for project Owners turned off, and a refresh of the public trust roots that took something away. An anchor
-// added after the restore point is lost, which narrows.
+// add, a block, the switch for project Owners turned off, and a refresh or an upgrade that took something from the public trust roots. An
+// anchor added after the restore point is lost, which narrows. What an upgrade does to a shipped anchor is not journaled: the release is
+// applied after every restore (Q-SIG-109500).
 //
-// The actor of the job's and the task's events is system:signatures; of the anchors of the Helm values system:configuration.
+// The actor of the job's, the task's and the upgrade's events is system:signatures; of the anchors of the Helm values system:configuration.
 const (
 	// EventSignatureInvalid: a check made a signature invalid (R-SIG-006), once per signature.
 	EventSignatureInvalid = "signature.invalid"
@@ -15,7 +16,8 @@ const (
 	// loosened, a title or a note): the replay cuts the anchor to what it and the state after the change both hold. narrows is true when the
 	// anchor was on and the change did not only add: the Bastion's feed reads it.
 	EventSignatureAnchorUpdated = "signature.anchor.updated"
-	// EventSignatureAnchorRemoved: an anchor was removed. Journaled: the replay removes it again.
+	// EventSignatureAnchorRemoved: an anchor was removed. Journaled, save for a shipped anchor a release dropped: the replay removes it
+	// again.
 	EventSignatureAnchorRemoved = "signature.anchor.removed"
 	// EventSignatureSettingsChanged: the switch for project Owners changed (R-SIG-019). Journaled when it was switched off: the replay
 	// switches it off again; switching it on widens.
@@ -24,8 +26,8 @@ const (
 	EventSignatureSignerBlocked = "signature.signer.blocked"
 	// EventSignatureSignerUnblocked: a block was lifted; it widens and is not journaled.
 	EventSignatureSignerUnblocked = "signature.signer.unblocked"
-	// EventSignatureTrustRootUpdated: the task signature-trust-root stored a newer public Sigstore root (R-SIG-017). letGo names the
-	// versions that no longer held the refresh back.
+	// EventSignatureTrustRootUpdated: the task signature-trust-root or an upgrade stored a newer public Sigstore root (R-SIG-017); source
+	// says which. letGo names the versions that no longer held it back.
 	EventSignatureTrustRootUpdated = "signature.trust_root.updated"
 	// EventSignatureTrustRootFailed: a run of the task failed, at most once a day.
 	EventSignatureTrustRootFailed = "signature.trust_root.failed"
@@ -76,7 +78,7 @@ func init() {
 			`"narrows":{"type":"boolean"}},"required":["id","before","after","narrows"],"additionalProperties":false}`,
 	})
 	Register(EventType{
-		Name: EventSignatureAnchorRemoved, Category: CategoryConfig, Mode: Transactional, Journal: JournalRevocation,
+		Name: EventSignatureAnchorRemoved, Category: CategoryConfig, Mode: Transactional, Journal: JournalRevocation, Entry: EntryOptional,
 		Schema: `{"type":"object","properties":{"id":{"type":"integer"},` + scope + `,"project":{"type":"string"},` + fingerprints + `},` +
 			`"required":["id","scope","fingerprints"],"additionalProperties":false}`,
 	})
@@ -102,12 +104,12 @@ func init() {
 	})
 	Register(EventType{
 		Name: EventSignatureTrustRootUpdated, Category: CategorySystem, Mode: Transactional, Journal: JournalRevocation, Entry: EntryOptional,
-		Schema: `{"type":"object","properties":{"tufVersion":{"type":"integer"},` +
+		Schema: `{"type":"object","properties":{"source":{"type":"string","enum":["refreshed","release"]},"tufVersion":{"type":"integer"},` +
 			`"targets":{"type":"array","maxItems":8,"items":{"type":"string"}},` +
 			`"letGo":{"type":"array","maxItems":6,"items":{"type":"object","properties":{"role":{"type":"string"},"version":{"type":"integer"}},` +
 			`"required":["role","version"],"additionalProperties":false}},` +
 			`"narrowed":{"type":"array","maxItems":2,"items":{"type":"string"}}},` +
-			`"required":["tufVersion","targets"],"additionalProperties":false}`,
+			`"required":["source","tufVersion","targets"],"additionalProperties":false}`,
 	})
 	Register(EventType{
 		Name: EventSignatureDownloadRefused, Category: CategoryContent, Mode: Async,

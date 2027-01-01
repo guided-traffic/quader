@@ -611,6 +611,12 @@ func TestR_SIG_041_TheLineNamesTheAnchor(t *testing.T) {
 		}
 		seen[got] = true
 	}
+	// The registry takes a removal without an entry, which is a shipped anchor's alone: every other scope's carries one (Q-SIG-109500).
+	for _, scope := range []string{anchors.ScopeInstallation, anchors.ScopeConfiguration, anchors.ScopeProject} {
+		if ev := removedEvent(audit.Actor{}, anchorRow{ID: 7, Scope: scope, Key: "release", Kind: anchors.KindPublicKey}, ""); len(ev.Journal) == 0 {
+			t.Errorf("the removal of an anchor of the scope %s carries no journal entry", scope)
+		}
+	}
 	var e AnchorRemovedEntry
 	ev := removedEvent(audit.Actor{}, anchorRow{ID: 7, Scope: anchors.ScopeProject, ProjectID: "p-1", Key: "release", Kind: anchors.KindPublicKey}, "acme")
 	if err := json.Unmarshal(ev.Journal, &e); err != nil || e.ProjectKey != "acme" || e.ProjectID != "p-1" {

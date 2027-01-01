@@ -1110,7 +1110,7 @@ together with their preset; no general list of public code-signing CAs; every sh
   A row is written whenever its role's version rose, also when the snapshot is not newer. A row that no longer verifies, because the project
   replaced its key, is let go: the refresh writes what it verified over it and stores the two targets, whatever number stood there, and
   `signature.trust_root.updated` names in `letGo` each role and version above what the refresh verified.
-- **After a restore** the public root, npm's keys or both are out of use where a refresh after the backup took something from them, until a
+- **After a restore** the public root, npm's keys or both are out of use where a refresh or an upgrade after the backup took something from them, until a
   refresh reaches the version the document is held for, or a release ships that state or was built after that refresh (R-SIG-041, [Q-SIG-8430](#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)).
   While the root is held a signature that needs it reads **Signed · signer not trusted**, an upload whose attestation needs it is refused,
   and npm is offered no provenance the root verified; while npm's keys are held the anchor `npmjs` holds none. Anchors with a root or keys of
@@ -1121,7 +1121,11 @@ together with their preset; no general list of public code-signing CAs; every sh
   (R-SIG-066, [Q-SIG-433](#q-sig-433--an-upgrade-records-the-releases-snapshot-and-narrows-what-it-takes-away)): an upgrade whose snapshot dropped a log or an npm key holds back what only it passed until the trust
   job computed the rows again. From the commit on, replicas of the previous release read the recorded documents too, since they are newer
   than their own snapshot. The settings answer `trustRoot.source: release` while the release's targets are in use by
-  the same comparison.
+  the same comparison. Where the documents in use change, `signature.trust_root.updated` is recorded with `source: release`, and journaled where
+  one of them lost something or a kept version was let go. A shipped anchor the release adds, changes or no longer ships is recorded as
+  `signature.anchor.created`, `.updated` or `.removed` by the actor `system:signatures`, without a journal entry: the release is applied after every
+  restore ([Q-SIG-109500](#q-sig-109500--an-upgrades-change-of-the-shipped-trust-is-recorded-and-journaled-only-for-the-public-root-and-npms-keys)).
+  The first installation records none of them.
 - **Without internet** (`signatures.trust_root.refresh: false`): the release's snapshot holds, and it ages with the release
   ([H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)); an operator
   may set `signatures.trust_root.url` to a TUF mirror of your own.
@@ -1148,6 +1152,8 @@ Acceptance criteria:
 - Integration in process (area `signatures`, `TestR_SIG_017_AKeptVersionHoldsWhileItsDocumentVerifies`, under a second, a few KB): an older
   snapshot is refused under the same key and stored once a newer root replaced it, with the event's `letGo`; an upgrade applies the
   release's documents over a kept snapshot that does not verify.
+- Integration in process (area `signatures`, `TestR_SIG_017_AnUpgradeRecordsWhatItChangesInTheShippedAnchors`, under a second, rows): the events
+  of an upgrade's anchors, none at the first installation and none for the same release again.
 
 ### R-SIG-018 · Anchors declared in the Helm values
 Priority: **P1** · Covers: quader-only
@@ -2212,11 +2218,11 @@ Priority: **P1** · Covers: quader-only
 | `signature.invalid` | T | — | a check made a signature `invalid` | `object`, `subject`, `scheme`, `role`, `reason`, `signer`, `repositories` (up to 100) and their count |
 | `signature.anchor.created` | T | — | an anchor of any scope was created | `id`, `scope`, `project`, `kind`, `title`, `fingerprints` |
 | `signature.anchor.updated` | T | unless it only adds (below) | an anchor changed | `id`, `narrows`, `before`, `after` (each with `suspendedAt` while a restore's mark stands, [Q-SIG-66850](#q-sig-66850--an-anchor-a-restore-suspended-is-marked-until-somebody-decides-about-it)) |
-| `signature.anchor.removed` | T | yes | an anchor was removed | `id`, `scope`, `project`, `fingerprints` |
+| `signature.anchor.removed` | T | yes; not for a shipped anchor a release dropped | an anchor was removed | `id`, `scope`, `project`, `fingerprints` |
 | `signature.settings.changed` | T | when switched off | the switch changed | `before`, `after` |
 | `signature.signer.blocked` | T | yes | a block was added | `id`, `kind`, `value`, `reason` |
 | `signature.signer.unblocked` | T | — | a block was lifted | `id`, `kind`, `value` |
-| `signature.trust_root.updated` | T | when it takes something away or lets a kept version go (below) | the task stored a newer public root | `tufVersion`, `targets`, `letGo` (the versions that no longer held the refresh back), `narrowed` (the targets the refresh took something from) |
+| `signature.trust_root.updated` | T | when it takes something away or lets a kept version go (below) | the task or an upgrade stored a newer public root | `source` (`refreshed` or `release`), `tufVersion`, `targets`, `letGo` (the versions that no longer held it back), `narrowed` (the targets it took something from) |
 | `signature.trust_root.failed` | A | — | the task failed, at most once a day | `code`, `detail` |
 | `signature.attestation_refused` | A | — | an upload was refused for an attestation (R-SIG-081, R-SIG-083, built) | `repository`, `path`, `attestation`, `reason`, `publisher`, `identity` |
 | `ansible.signature.added` | T | — | a signature was posted for a local Ansible version (R-SIG-031, built) | `name`, `version`, `fingerprint`, `replaced` |
@@ -2227,7 +2233,8 @@ on or off: it is switched on, a certificate or key is added, a restriction loose
 the note changes. Every other change carries an entry with the state after it: a switch-off, a certificate or key removed, replaced or with
 other content, a restriction set, tightened or changed, an earlier expiry, another Sigstore member, and material that does not read on
 either side. The entry holds the anchor's `id`, `scope`, `key` and `kind`, and of a project's anchor the project's ID and key. So does a
-removal's, with the fingerprints in place of the kind and the state.
+removal's, with the fingerprints in place of the kind and the state. What an upgrade does to a shipped anchor carries no entry
+([Q-SIG-109500](#q-sig-109500--an-upgrades-change-of-the-shipped-trust-is-recorded-and-journaled-only-for-the-public-root-and-npms-keys)).
 
 **`narrows`** is true when the anchor was on and the change did not only add ([Q-SIG-95510](#q-sig-95510--the-event-of-an-anchors-change-says-whether-it-narrows)). The
 states show the fingerprints and what the material restricts: a CA anchor's `use`, `subject` and `subjectAltNames`, an OpenPGP anchor's
@@ -2237,9 +2244,9 @@ two states can read equal and `narrows` tells.
 **A refresh of the public root is journaled** when the stored root or npm's keys lost or changed an entry (R-SIG-066), or when it let a kept
 version go (R-SIG-017). The entry holds the TUF version, the version of the newest TUF root the refresh verified or knew kept, `letGo` (the kept
 snapshot verified no more under that root, whatever its number), and for each of the two documents its SHA-256 and whether it was narrowed;
-no document and no key.
+no document and no key. An upgrade is journaled by the same rule, with `builtAt`, when its release's snapshot was taken.
 
-The actor of the job's and the task's events is `system:signatures`; of the Helm anchors `system:configuration`; of the two Ansible events
+The actor of the job's, the task's and an upgrade's events is `system:signatures`; of the Helm anchors `system:configuration`; of the two Ansible events
 the caller of the operation; of `signature.attestation_refused` the uploader (PY-P5). The two Ansible events are the format's (`internal/audit/events_ansible.go`) and built with stage 1's package 3
 ([Q-SIG-107](#q-sig-107--posting-and-removing-an-ansible-signature-are-audit-events-of-the-format)); the others are package 2's.
 
@@ -2375,7 +2382,7 @@ Priority: **P1** · Covers: quader-only
   whether the replay or `quader migrate` runs first. For a key the release does not ship it stores nothing and the line reads
   `already in effect`. One that was switched off and on again after the backup comes back off, since switching on is not journaled (Q-SIG-42)
   ([Q-SIG-80750](#q-sig-80750--the-replay-keeps-the-switch-of-a-shipped-anchor-found-by-its-key)).
-- **The replay of a refresh holds the document it narrowed** ([Q-SIG-8430](#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)):
+- **The replay of a refresh or an upgrade holds the document it narrowed** ([Q-SIG-8430](#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)):
   the public root, npm's keys or both, until a newer state is there. It never writes a document. `signature_settings` keeps the version each
   is held for (`trusted_root_held_for`, `npm_keys_held_for`) and when the refresh ran that they are held for (`roots_held_at`), the latest
   that set the hold or raised it.
@@ -2403,15 +2410,15 @@ Priority: **P1** · Covers: quader-only
   repository still serves metadata of before the change of its keys. What a number does not say is
   [H-5219](../security/artifact-signatures.md#h-5219--after-two-changes-of-the-snapshots-keys-a-refreshs-number-does-not-say-that-it-reached-a-restores-hold).
 
-  A release's migration records no entry: what a release took away is held by no replay
-  ([H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)).
+  An upgrade's entry carries when its snapshot was taken, and is replayed as a refresh's that ran just before: a release with a later snapshot, and
+  that release itself, have reached it ([Q-SIG-109500](#q-sig-109500--an-upgrades-change-of-the-shipped-trust-is-recorded-and-journaled-only-for-the-public-root-and-npms-keys)).
 
   ```mermaid
   stateDiagram-v2
     direction LR
     use: In use
     held: Out of use
-    use --> held: the replay finds a later refresh that narrowed it
+    use --> held: the replay finds a later refresh or upgrade that narrowed it
     held --> use: a refresh reaches the held version
     held --> use: quader migrate of a release that ships that state or was built after that refresh
   ```
@@ -2433,7 +2440,8 @@ marks. Integration (area `signatures`, `TestR_SIG_041_ADecisionEndsTheMarkOfASus
 `TestR_SIG_041_WhichRefreshEndsAHold`, `TestR_SIG_039_WhatARefreshJournals`, `TestR_SIG_017_WhatAReleaseEndsOfAHold`,
 `TestR_SIG_041_AReleaseBuiltAfterTheHeldRefreshEndsTheHoldWhateverItsNumber`,
 `TestR_SIG_041_ARefusalSaysThatThePublicRootIsOutOfUse`, milliseconds); integration (area `signatures`, `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed`, about 1 s): what a refresh journals, the
-hold over the backup's documents, and its end by a refresh and by a release; `TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys`: its end
+hold over the backup's documents, and its end by a refresh and by a release; `TestR_SIG_041_ARestoreHoldsAPublicRootThatAnUpgradeNarrowed`: the
+same of an upgrade; `TestR_SIG_041_AHoldAfterAChangeOfTheSnapshotsKeys`: its end
 where the numbers do not order; `TestR_SIG_041_AReplayAfterRefreshesThatPassedAChangeOfKeys`: a replay over a database that has passed the
 entry's change of keys.
 
@@ -8284,6 +8292,7 @@ place where the new snapshot reaches the old replicas, so the narrowing and the 
 release older than the stored version (a downgrade, a replica of the previous release that migrates again) records and narrows nothing.
 A newer snapshot with the same documents is recorded without raising the epoch; one that only adds raises it for the trust job and narrows
 nothing. The shipped anchor `npmjs` also narrows at an upgrade through `ApplyShipped`, whose material is the release's keys (Q-SIG-135).
+The upgrade records what it changed ([Q-SIG-109500](#q-sig-109500--an-upgrades-change-of-the-shipped-trust-is-recorded-and-journaled-only-for-the-public-root-and-npms-keys)).
 **Applied in the spec:** R-SIG-017, R-SIG-066. Code: [roots.go](../../internal/signatures/store/roots.go) `ApplyRelease`,
 `releaseStepOf`, [settings.go](../../internal/signatures/store/settings.go) `settingsOf`,
 [migrate_signatures.go](../../internal/app/migrate_signatures.go). Closes H-2919 (2026-12-10).
@@ -10171,7 +10180,7 @@ Which refresh and which release end it is [Q-SIG-45710](#q-sig-45710--a-refresh-
 use, and here the renewal is a request Quader can make alone. The development agent would revisit this if installations restored often
 without reaching an update repository.
 
-The feed of the Bastions reads the event too: a refresh that took something away is a narrowing of the gates (Q-SIG-94).
+The feed of the Bastions reads the event too: a refresh or an upgrade that took something away is a narrowing of the gates (Q-SIG-94).
 
 **Applied in the spec:** R-SIG-017, R-SIG-034, R-SIG-036, R-SIG-039, R-SIG-041, R-SIG-075, R-SIG-081, R-SIG-084; R-BAS-015 ([bastion.md](bastion.md)); R-HA-054 ([ha-and-helm.md](ha-and-helm.md)),
 R-BAK-024 ([backup-and-restore.md](backup-and-restore.md)). Code: [roots_hold.go](../../internal/signatures/store/roots_hold.go),
@@ -10793,6 +10802,39 @@ by digest carries neither a tag nor a subject.
 [layerhead.go](../../internal/formats/oci/manifest/layerhead.go), [attachment_layers.go](../../internal/formats/oci/attachment_layers.go),
 `describeLayers` of [describe.go](../../internal/formatdata/oci/describe.go), migration
 [00429](../../internal/meta/postgres/migrations/00429_oci_layers_unread.sql).
+
+### Q-SIG-109500 · An upgrade's change of the shipped trust is recorded, and journaled only for the public root and npm's keys
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-TRUSTRELEASEEVENT-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: an upgrade changes what an installation trusts in two places: the two documents of the public root and npm's keys (Q-SIG-433), and the
+shipped anchors. An auditor reads such a change in the audit log, a Bastion hears it from the feed, and a restore re-applies what the
+journal holds.
+
+| What an upgrade changes | Audit event | Journal entry | Why |
+|---|---|---|---|
+| The public Sigstore root or npm's keys lose something, or a kept version is let go | `signature.trust_root.updated` | yes | A restore with an older release would bring the lost entry back; the replay holds the document, as after a refresh |
+| The two documents change and lose nothing | `signature.trust_root.updated` | no | The audit log says it; nothing to hold |
+| A shipped anchor is added, changed or gone | `signature.anchor.created`, `.updated`, `.removed` | no | The release is the source and `quader migrate` applies it after every restore: an entry would cut what it writes back |
+| Nothing changed, or the first installation | none | no | — |
+
+| Option for the shipped anchors | For | Against |
+|---|---|---|
+| (a) An event per anchor that changed, no journal entry (chosen) | The audit log and the feed say it at once; the feed reads the event, not the entry | The registry no longer asks for an entry of every removal; the store's tests do |
+| (b) No event | Nothing to build | An auditor does not see it, and a Bastion learns it by its revalidation |
+| (c) Events with entries | One rule for every scope | The replay would cut what `quader migrate` writes back minutes later |
+
+**Choice:** the first table, with (a). `source` says whether a refresh or a release changed the two documents; one function writes the event and the
+entry of both. An upgrade's entry carries `builtAt`, when its release's snapshot was taken: the state is as old as that and not as the upgrade, so a
+release with a later snapshot has reached it, also one built before that upgrade. The replay keeps the moment before `builtAt`, by which the release
+itself has reached its own state, and the entry's time where that is earlier: no state is newer than its record. An entry follows a let-go when
+it was recorded after the let-go's state. One recorded between a release's snapshot and its upgrade therefore follows that upgrade's let-go on a
+pass of the replay that already knows it, a resumed one: the hold then takes the higher of the two versions. That holds more, never less, and a
+release built after that entry ends it. **Applied in the spec:** R-SIG-017, R-SIG-039, R-SIG-041,
+Q-SIG-433; R-BAS-015 ([bastion.md](bastion.md)); R-HA-054 ([ha-and-helm.md](ha-and-helm.md)). Code: `rootsEvent` and `ApplyRelease` of
+[roots.go](../../internal/signatures/store/roots.go), `stateAt` and `decideRoots` of
+[roots_hold.go](../../internal/signatures/store/roots_hold.go), `ApplyShipped` of [declared.go](../../internal/signatures/store/declared.go).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

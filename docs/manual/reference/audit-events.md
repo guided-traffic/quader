@@ -304,7 +304,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `malware.database.failed` | after the request | `code`, `detail` |
 | `malware.database.imported` | with the change | `builtAt`, `files`, `version` |
 | `signature.trust_root.failed` | after the request | `code`, `detail` |
-| `signature.trust_root.updated` | with the change | `letGo`, `narrowed`, `targets`, `tufVersion` |
+| `signature.trust_root.updated` | with the change | `letGo`, `narrowed`, `source`, `targets`, `tufVersion` |
 | `signing.failed` | after the request | `code`, `count`, `kind` |
 | `storage.blob.rechecked` | with the change | `contentStatus`, `copies`, `sha256` |
 | `storage.capacity.cleared` | with the change | `capacityBytes`, `levelBytes`, `limitPercent`, `usedBytes`, `warnPercent` |

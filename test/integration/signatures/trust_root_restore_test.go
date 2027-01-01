@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
@@ -27,13 +26,7 @@ type rootsEnv struct {
 
 func newRootsEnv(t *testing.T) rootsEnv {
 	t.Helper()
-	e := rootsEnv{newEpochEnv(t, 0)}
-	rec, err := audit.New(audit.Options{DB: e.db, Replica: "sigepoch"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.s = sigstore.New(sigstore.Options{Runner: e.db, Audit: rec})
-	return e
+	return rootsEnv{newEpochEnv(t, 0)}
 }
 
 // migrate is what quader migrate does with a release's anchors and snapshot.
@@ -266,6 +259,48 @@ func TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed(t *testing.T) {
 	// Built after the refresh, below its version; without stored targets, the release's are the ones in use.
 	next.TUFVersion, next.BuiltAt = rel.TUFVersion+1, journaled[0].At.Add(time.Second)
 	e.st.Exec(`DELETE FROM signature_trust_roots WHERE name IN ('trusted_root.json', 'registry.npmjs.org/keys.json')`)
+	e.migrate(next)
+	e.inUse(noLog, true)
+	e.heldAt(nil)
+	if codes := e.bad.list(); len(codes) > 0 {
+		t.Errorf("statements failed: %v", codes)
+	}
+}
+
+// TestR_SIG_041_ARestoreHoldsAPublicRootThatAnUpgradeNarrowed: the entry of an upgrade whose release lost a log holds the restored root, with
+// the time of that release's snapshot and not of the upgrade, until that release is installed again; replayed where the release itself is in
+// use it is in effect (Q-SIG-109500). Integration in process, under a second, the release's two documents.
+func TestR_SIG_041_ARestoreHoldsAPublicRootThatAnUpgradeNarrowed(t *testing.T) {
+	e, rel := newRootsEnv(t), shipped.Release()
+	noLog := dropFirst(t, rel.TrustedRoot, "tlogs")
+	before, next := rel, rel
+	before.TrustedRoot, before.TUFVersion, before.BuiltAt = tuftest.TrustedRoot(t, "gone with this release"), rel.TUFVersion-1, rel.BuiltAt.AddDate(0, 0, -1)
+	next.TrustedRoot, next.TUFVersion, next.BuiltAt = noLog, rel.TUFVersion+1, rel.BuiltAt.AddDate(0, 0, 1)
+
+	e.migrate(before)
+	e.migrate(rel)
+	e.backup()
+	e.migrate(next)
+	journaled := e.entries()
+	if len(journaled) != 2 {
+		t.Fatalf("%d upgrades journaled, want the two that took something away", len(journaled))
+	}
+	now := e.state()
+	for _, o := range journaled {
+		if got, want := e.replay(o), "public Sigstore root: already in effect\n"; got != want || e.state() != now {
+			t.Errorf("over the documents in use: %q, %s; want %q, %s", got, e.state(), want, now)
+		}
+	}
+
+	e.restore()
+	// The first entry is that of the release this process runs, which is the one in use.
+	if got, want := e.replay(journaled[0])+e.replay(journaled[1]), "public Sigstore root: already in effect\npublic Sigstore root: suspended\n"; got != want {
+		t.Fatalf("over the backup's documents: %q, want %q", got, want)
+	}
+	e.inUse(nil, true)
+	e.heldAt(&journal.Object{At: next.BuiltAt.Add(-time.Microsecond)})
+	e.migrate(rel)
+	e.inUse(nil, true)
 	e.migrate(next)
 	e.inUse(noLog, true)
 	e.heldAt(nil)

@@ -152,18 +152,21 @@ func (s Snapshot) Compare(kept Roles, stored int64) int {
 	switch {
 	case keeps == ships:
 		return byNumber
-	case ships && CheckRollback(s.Floors(kept), Versions{}, s.Metadata.Versions()) == nil:
-		return 1
+	case ships:
+		if floor, _ := s.Floors(kept); CheckRollback(floor, Versions{}, s.Metadata.Versions()) == nil {
+			return 1
+		}
 	}
 	return -1
 }
 
-// Floors are the versions of the kept documents that still verify when the release's documents take their place.
-func (s Snapshot) Floors(kept Roles) Versions {
+// Floors are the versions of the kept documents that still verify when the release's documents take their place, and those let go whose
+// version is above the release's.
+func (s Snapshot) Floors(kept Roles) (Versions, []LetGo) {
 	newest := s.Metadata
 	newest.Root = Metadata{Document: NewestRoot(kept.Root.Document)}
-	floor, _, _ := Floors(kept, Roles{}, newest)
-	return floor
+	floor, _, letGo := Floors(kept, Roles{}, newest)
+	return floor, letGo
 }
 
 // delegator is TUF metadata that names the keys of other roles: a root, or targets metadata with delegations.

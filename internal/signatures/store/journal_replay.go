@@ -29,7 +29,7 @@ import (
 //   - signature.settings.changed that turned the switch off turns it off again;
 //   - signature.release.withdrawn withdraws the release of the repository's gate again (stage 3, R-SIG-076);
 //   - signature.trust_root.updated puts the public Sigstore root or npm's keys out of use where the restored ones are older than what the
-//     refresh stored, and queues a refresh ([decideRoots], Q-SIG-8430).
+//     refresh or the upgrade stored, and queues a refresh ([decideRoots], Q-SIG-8430).
 //
 // An anchor added after t is lost, which narrows, and so is a release granted after t. The trust rows are transient: the trust job recomputes every one after the restore
 // (R-SIG-041). A platform restore keeps them, so an anchor the replay wrote and a block it added carry the epoch of that write, by which
@@ -279,7 +279,7 @@ func replayReleaseWithdrawn(ctx context.Context, tx meta.Tx, _ journal.Env, o jo
 	return o.Result(journal.Applied, subject), nil
 }
 
-// The subjects of a replayed refresh, one line each (Q-SIG-8430).
+// The subjects of a replayed change of the two documents, one line each (Q-SIG-8430).
 const (
 	subjectPublicRoot = "public Sigstore root"
 	subjectNPMKeys    = "npm registry signing keys"
@@ -288,10 +288,13 @@ const (
 // noteRootsHeld says what ends a hold.
 const noteRootsHeld = "It is out of use until a refresh reaches this state, which is queued, or a release of Quader that ships it is installed."
 
-// noteRootsLetGo is the note of an entry that narrowed neither document.
-const noteRootsLetGo = "The refresh let a kept version go and took nothing from the root or the keys."
+// The notes of an entry that narrowed neither document: of a refresh, and of an upgrade.
+const (
+	noteRootsLetGo   = "The refresh let a kept version go and took nothing from the root or the keys."
+	noteReleaseLetGo = "The upgrade let a kept version go and took nothing from the root or the keys."
+)
 
-// replayTrustRoot holds the documents a refresh narrowed where the restored ones are older ([decideRoots]), and queues the refresh that
+// replayTrustRoot holds the documents a refresh or an upgrade narrowed where the restored ones are older ([decideRoots]), and queues the refresh that
 // ends the hold in the same transaction.
 func replayTrustRoot(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
 	var e TrustRootEntry
@@ -359,6 +362,9 @@ func rootsResult(o journal.Object, e TrustRootEntry, d rootsReplay) journal.Resu
 	if len(out) == 0 {
 		r := o.Result(journal.AlreadyInEffect, subjectPublicRoot)
 		r.Note = noteRootsLetGo
+		if !e.BuiltAt.IsZero() {
+			r.Note = noteReleaseLetGo
+		}
 		return r
 	}
 	out[0].Also = out[1:]

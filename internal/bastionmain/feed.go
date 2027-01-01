@@ -589,9 +589,9 @@ func mapAnchorUpdated(ev FeedEvent, d *detailsDoc, endpoint string) []rawEntry {
 	return mapGated(ev, d, endpoint)
 }
 
-// mapTrustRootUpdated: a refresh that took something from the public Sigstore root or npm's keys narrows the gates as an anchor's change
-// does (R-SIG-066); one that only added names no document in narrowed and yields none. Details that do not read, or whose narrowed is no
-// list of names, are read as a narrowing.
+// mapTrustRootUpdated: a refresh or an upgrade that took something from the public Sigstore root or npm's keys narrows the gates as an
+// anchor's change does (R-SIG-066); one that only added names no document in narrowed and yields none. Details that do not read, or whose
+// narrowed is no list of names, are read as a narrowing.
 func mapTrustRootUpdated(ev FeedEvent, d *detailsDoc, endpoint string) []rawEntry {
 	var doc *struct {
 		Narrowed json.RawMessage `json:"narrowed"`

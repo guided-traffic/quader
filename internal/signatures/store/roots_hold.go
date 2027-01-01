@@ -11,8 +11,8 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 )
 
-// The hold of the public Sigstore root and npm's keys after a restore (R-SIG-017, R-SIG-041, Q-SIG-8430). A refresh that takes something
-// away journals which document it narrowed; where the restored database uses an older one, the replay puts it out of use until a refresh
+// The hold of the public Sigstore root and npm's keys after a restore (R-SIG-017, R-SIG-041, Q-SIG-8430). A refresh or an upgrade that takes
+// something away journals which document it narrowed; where the restored database uses an older one, the replay puts it out of use until a refresh
 // reaches that state (Q-SIG-45710) or a release ships it, by its number or because it was built after that refresh (Q-SIG-55600).
 
 // The task that refreshes the public Sigstore root and npm's keys from the TUF repository (R-SIG-017). Its kind is declared here, because
@@ -28,18 +28,36 @@ const (
 // nothing), three attempts.
 var TrustRootKind = jobs.DeclareKind(KindTrustRoot, jobs.KindSpec{Queue: QueueSignatures, DedupMode: jobs.Exclusive, MaxAttempts: 3})
 
-// TrustRootEntry is the journal entry of signature.trust_root.updated: the TUF version a refresh stored, the digests of the two documents
-// and which of them know less than the ones before, and whether the refresh let the kept snapshot go, whatever its number: the numbers of
+// TrustRootEntry is the journal entry of signature.trust_root.updated: the TUF version a refresh or an upgrade stored, the digests of the two
+// documents and which of them know less than the ones before, and whether it let the kept snapshot go, whatever its number: the numbers of
 // before and after a change of the snapshot's keys do not order (Q-SIG-4040, Q-SIG-45710). RootVersion is the version of the newest TUF root
-// the refresh verified or knew kept: the root names the snapshot's keys, so a snapshot that verifies under one as new is of after the
-// change (Q-SIG-45720).
+// it verified or knew kept: the root names the snapshot's keys, so a snapshot that verifies under one as new is of after the change
+// (Q-SIG-45720). BuiltAt is when the snapshot of an upgrade's release was taken, absent for a refresh, whose state is of the entry's time
+// (Q-SIG-109500).
 type TrustRootEntry struct {
 	TUFVersion  int64         `json:"tufVersion"`
 	RootVersion int64         `json:"rootVersion"`
 	TrustedRoot TrustRootFile `json:"trustedRoot"`
 	NPMKeys     TrustRootFile `json:"npmKeys"`
 	LetGo       bool          `json:"letGo"`
+	BuiltAt     time.Time     `json:"builtAt,omitzero"`
 }
+
+// stateAt is the time of the entry's state, by which it orders with the releases and with the time a hold keeps: of a refresh its own, which
+// is the entry's. A release's is just before its snapshot was taken, so that the same release counts as having reached it, and never after
+// the entry: no state is newer than its record.
+func (e TrustRootEntry) stateAt(at time.Time) time.Time {
+	if e.BuiltAt.IsZero() {
+		return at
+	}
+	if built := dbTime(e.BuiltAt).Add(-time.Microsecond); built.Before(at) {
+		return built
+	}
+	return at
+}
+
+// dbTime is a time as the database keeps it, so that a second pass finds its own hold.
+func dbTime(t time.Time) time.Time { return t.UTC().Truncate(time.Microsecond) }
 
 // TrustRootFile is one document of a [TrustRootEntry].
 type TrustRootFile struct {
@@ -47,15 +65,15 @@ type TrustRootFile struct {
 	SHA256   string `json:"sha256"`
 }
 
-// entryOf is the journal entry of a stored refresh that narrowed the root or npm's keys, let the kept snapshot go or, as its event lists,
-// a version of any role; nil for one that took nothing away. keptRoot is the version of the TUF root kept before it.
-func entryOf(r shipped.Refreshed, keptRoot int64, root, npm, snapshotLetGo bool, letGo []shipped.LetGo) *TrustRootEntry {
-	if !root && !npm && !snapshotLetGo && len(letGo) == 0 {
+// entryOf is the journal entry of a stored change that narrowed the root or npm's keys, let the kept snapshot go or, as its event lists, a
+// version of any role; nil for one that took nothing away.
+func entryOf(c rootsChange) *TrustRootEntry {
+	if !c.takes() {
 		return nil
 	}
 	return &TrustRootEntry{
-		TUFVersion: r.TUFVersion, RootVersion: max(r.Root.Version, keptRoot), LetGo: snapshotLetGo,
-		TrustedRoot: trustRootFile(r.TrustedRoot, root), NPMKeys: trustRootFile(r.NPMKeys, npm),
+		TUFVersion: c.tufVersion, RootVersion: c.rootVersion, LetGo: c.snapshotLetGo, BuiltAt: c.builtAt,
+		TrustedRoot: trustRootFile(c.trustedRoot, c.root), NPMKeys: trustRootFile(c.npmKeys, c.npm),
 	}
 }
 
@@ -66,7 +84,8 @@ func trustRootFile(doc []byte, narrowed bool) TrustRootFile {
 
 // rootsHold is the hold of the two documents: the TUF version each is out of use for, 0 for none; when the latest refresh ran that set the
 // hold or raised it, zero without a held document; and when the last replayed refresh that let the kept snapshot go ran, zero for none: the
-// numbers of the refreshes after it do not order with those before it.
+// numbers of the refreshes after it do not order with those before it. Of an upgrade both are the time of its release's state
+// ([TrustRootEntry.stateAt]).
 type rootsHold struct {
 	root, npm int64
 	at, letGo time.Time
@@ -140,20 +159,22 @@ type rootsReplay struct {
 	root, npm journal.Outcome
 }
 
-// decideRoots replays the entry of a refresh, which ran at the time at, over the documents in use and the hold before it. A document the
-// refresh narrowed is held unless the state in use is the entry's or a later one: the same bytes, a release built after the refresh, or a
-// version that reaches the entry's, which a number says only while no refresh between the two let the kept snapshot go, or where the
+// decideRoots replays the entry of a refresh or an upgrade, recorded at the time at, over the documents in use and the hold before it. A
+// document it narrowed is held unless the state in use is the entry's or a later one: the same bytes, a release built after the refresh or as
+// new as the upgrade's, or a version that reaches the entry's, which a number says only while no refresh between the two let the kept snapshot go, or where the
 // documents in use have passed that change of keys (Q-SIG-45720). A hold that is there is raised to a later entry's version, takes the
 // version of one whose numbers start again, and is never ended; its time is that of the latest entry it is for, and never moves back. A
-// refresh that let the snapshot go is remembered, also when it narrowed nothing, unless the documents in use have passed it.
+// refresh that let the snapshot go is remembered, also when it narrowed nothing, unless the documents in use have passed it. An entry
+// follows a let-go when it was recorded after the let-go's state, so one recorded between a release's snapshot and its upgrade follows that
+// upgrade's let-go on a pass that knows it, and raises the hold then (more, never less); how old a state is, the time of the state.
 func decideRoots(e TrustRootEntry, at time.Time, use rootsInUse, held rootsHold) rootsReplay {
-	at = at.UTC().Truncate(time.Microsecond) // as the database keeps it, so that a second pass finds its own hold
-	hold := held
+	at = dbTime(at)
+	state, hold := e.stateAt(at), held
 	later := at.After(held.letGo) // of an entry the hold does not know yet
-	newer, passed := use.built.After(at), use.passed(e)
-	if e.LetGo && later && !newer {
+	newer, passed := use.built.After(state), use.passed(e)
+	if e.LetGo && state.After(held.letGo) && !newer {
 		if !passed {
-			hold.letGo = at
+			hold.letGo = state
 		}
 		if hold.root > 0 {
 			hold.root = e.TUFVersion
@@ -162,7 +183,7 @@ func decideRoots(e TrustRootEntry, at time.Time, use rootsInUse, held rootsHold)
 			hold.npm = e.TUFVersion
 		}
 		if hold.active() {
-			hold.heldAt(at)
+			hold.heldAt(state)
 		}
 	}
 	ordered := e.LetGo && passed || !e.LetGo && (held.letGo.IsZero() || !later)
@@ -174,14 +195,14 @@ func decideRoots(e TrustRootEntry, at time.Time, use rootsInUse, held rootsHold)
 		case *version > 0:
 			if later {
 				*version = max(*version, e.TUFVersion)
-				hold.heldAt(at)
+				hold.heldAt(state)
 			}
 			return journal.AlreadyInEffect
 		case reached || f.SHA256 == inUse:
 			return journal.AlreadyInEffect
 		}
 		*version = e.TUFVersion
-		hold.heldAt(at)
+		hold.heldAt(state)
 		return journal.Suspended
 	}
 	out := rootsReplay{root: one(e.TrustedRoot, use.root, &hold.root), npm: one(e.NPMKeys, use.npm, &hold.npm)}

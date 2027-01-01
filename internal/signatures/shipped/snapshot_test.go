@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 )
@@ -64,11 +65,15 @@ func TestR_SIG_017_EveryShippedDocumentParses(t *testing.T) {
 // sigstore-go embeds (R-SIG-017): the root chain, the timestamp, the snapshot, the targets and npm's delegated role verify by their
 // signatures, and both targets by their lengths and hashes, and they are the release's documents at the release's TUF version. The refresh
 // answers the root, the snapshot, the targets metadata and npm's role as they are embedded, whose versions are the release's floor. The
-// expiry is judged at the snapshot's build time, so the test does not depend on the date.
+// expiry is judged at the snapshot's build time, so the test does not depend on the date. That time is not after now: a restore orders the
+// release by it (Q-SIG-109500).
 func TestR_SIG_017_TheSnapshotVerifiesAgainstTheEmbeddedTUFRoot(t *testing.T) {
 	snap := Release()
 	if len(snap.TrustedRoot) == 0 || len(snap.NPMKeys) == 0 || snap.TUFVersion == 0 || snap.BuiltAt.IsZero() {
 		t.Fatalf("the release's snapshot is incomplete (version %d, built %s)%s", snap.TUFVersion, snap.BuiltAt, regenerate)
+	}
+	if now := time.Now(); snap.BuiltAt.After(now) {
+		t.Fatalf("the release's snapshot was built %s, after now (%s)%s", snap.BuiltAt, now, regenerate)
 	}
 	got, err := Refresh(context.Background(), RefreshOptions{
 		URL: "https://tuf.replay.test", Client: &http.Client{Transport: replay{}}, Now: snap.BuiltAt,

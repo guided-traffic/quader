@@ -15244,3 +15244,14 @@ leg gains time. With 25 formats the same: the rule is apk's own.
 
 Unit, `internal/formats/apk`: `TestR_REPO_019_APackageTheRulesHoldBackAnswersTheirRefusal`, twelve questions to hosts in memory, under 1 s,
 two packages of about 600 bytes. No CI leg gains time. With 25 formats the same: the other formats' walks have their own.
+
+## 1018. What the record of an upgrade's change of trust adds (SRF-TRUSTRELEASEEVENT-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/store`, `internal/bastionmain` | rows of `TestR_SIG_041_WhatTheReplayHoldsOfAJournaledRefresh`, `TestR_SIG_017_WhatAReleaseEndsOfAHold`, `TestR_SIG_039_WhatARefreshJournals` and the feed's table; `TestR_SIG_039_TheEntryOfAReleaseNamesTheNewestRoot` | 0.01 s | literals, the release's metadata | none measurable |
+| Integration, `signatures` | `TestR_SIG_017_AnUpgradeRecordsWhatItChangesInTheShippedAnchors`, `TestR_SIG_041_ARestoreHoldsAPublicRootThatAnUpgradeNarrowed`; assertions in `TestR_SIG_066_AnUpgradeWhoseSnapshotDropsALogNarrowsItsAnchors` | 1 to 2 s after their stacks | the release's anchors as rows, two documents of 10 KB | the `integration` leg 1 s |
+
+With 25 formats the same: no test names a format.

@@ -67,7 +67,11 @@ func newEpochEnv(t *testing.T, holdAfter time.Duration) *epochEnv {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	e := &epochEnv{t: t, st: st, db: db, bad: bad, s: sigstore.New(sigstore.Options{Runner: db}), held: make(chan struct{}, 1)}
+	rec, err := audit.New(audit.Options{DB: db, Replica: "sigepoch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &epochEnv{t: t, st: st, db: db, bad: bad, s: sigstore.New(sigstore.Options{Runner: db, Audit: rec}), held: make(chan struct{}, 1)}
 	e.j, err = job.New(job.Options{DB: db, Store: lateHold{Store: e.s, after: holdAfter, reached: e.held}, Concurrency: 2, EnqueueTrust: func(context.Context, meta.Tx) error {
 		e.mu.Lock()
 		e.conts++
@@ -417,8 +421,9 @@ func dropFirst(t *testing.T, doc []byte, list string) []byte {
 // TestR_SIG_066_AnUpgradeWhoseSnapshotDropsALogNarrowsItsAnchors: quader migrate records the release's snapshot of the public root and
 // npm's keys (R-SIG-017, Q-SIG-433). The first record narrows nothing; the migrate of a release whose snapshot lost a log narrows
 // sigstore-public at the raised epoch and leaves npmjs, and a replica of the previous release (this process, whose own snapshot is
-// older) reads the recorded root from then on; the migrate of an older release changes nothing. Integration in process, about a
-// second, the release's two documents.
+// older) reads the recorded root from then on; the migrate of an older release changes nothing. The upgrade is recorded with the source
+// release and journaled, a release that only adds is recorded without an entry, and a migrate that changes no document records nothing
+// (R-SIG-039). Integration in process, about a second, the release's two documents.
 func TestR_SIG_066_AnUpgradeWhoseSnapshotDropsALogNarrowsItsAnchors(t *testing.T) {
 	e := newEpochEnv(t, 0)
 	ctx := context.Background()
@@ -440,10 +445,18 @@ func TestR_SIG_066_AnUpgradeWhoseSnapshotDropsALogNarrowsItsAnchors(t *testing.T
 			|| ' v' || (SELECT string_agg(r.tuf_version_number::text, ',' ORDER BY r.name) FROM signature_trust_roots r WHERE r.name NOT LIKE 'tuf/%')
 			FROM signature_settings s`)
 	}
+	// recorded are the events of the two documents in their order, with the journaled ones' number.
+	recorded := func() string {
+		return e.st.Text(`SELECT COALESCE(string_agg(concat_ws(' ', actor_name, details->>'source', details->>'tufVersion', details->>'narrowed'), '; ' ORDER BY occurred_at, id), 'none')
+			|| ', journaled ' || (SELECT count(*) FROM revocation_outbox) FROM audit_event WHERE action = 'signature.trust_root.updated'`)
+	}
 	v := strconv.FormatInt(rel.TUFVersion, 10)
 	v1 := strconv.FormatInt(rel.TUFVersion+1, 10)
 
 	migrate(rel)
+	if got := recorded(); got != "none, journaled 0" {
+		t.Errorf("the first record left %s", got)
+	}
 	if got, want := state(), "npmjs=false,sigstore-public=false v"+v+","+v; got != want {
 		t.Fatalf("the first record: %q, want %q", got, want)
 	}
@@ -468,6 +481,91 @@ func TestR_SIG_066_AnUpgradeWhoseSnapshotDropsALogNarrowsItsAnchors(t *testing.T
 	migrate(rel)
 	if got, want := state(), "npmjs=false,sigstore-public=true v"+v1+","+v1; got != want {
 		t.Errorf("the migrate of an older release: %q, want it unchanged, %q", got, want)
+	}
+	migrate(newer)
+	took := `signatures release ` + v1 + ` ["trusted_root.json"]`
+	if got, want := recorded(), took+", journaled 1"; got != want {
+		t.Errorf("the upgrade, an older release and the same one again left %s, want %s", got, want)
+	}
+	adds := rel
+	adds.TUFVersion = rel.TUFVersion + 2
+	migrate(adds)
+	if got, want := recorded(), took+"; signatures release "+strconv.FormatInt(adds.TUFVersion, 10)+", journaled 1"; got != want {
+		t.Errorf("a release that only adds left %s, want %s", got, want)
+	}
+}
+
+// TestR_SIG_017_AnUpgradeRecordsWhatItChangesInTheShippedAnchors: the first installation records nothing; a release that lacks an anchor and
+// whose other lacks a key records the removal and the change by the actor system, with the fingerprints before and after, and journals
+// neither, since the release is applied after every restore (Q-SIG-109500); the same list again records nothing, an administrator's
+// switch-off survives the change, and an anchor that comes back is recorded as created. Integration in process, under a second, rows of
+// the release's anchors.
+func TestR_SIG_017_AnUpgradeRecordsWhatItChangesInTheShippedAnchors(t *testing.T) {
+	e := newEpochEnv(t, 0)
+	ctx := context.Background()
+	list := shipped.Anchors()
+	apply := func(list []shipped.Anchor) {
+		t.Helper()
+		if err := e.db.InTx(ctx, func(tx meta.Tx) error { return e.s.ApplyShipped(ctx, tx, list) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recorded := func() string {
+		return e.st.Text(`SELECT COALESCE(string_agg(concat_ws(' ', action, actor_type || ':' || actor_name, resource_name, details->>'narrows',
+				jsonb_array_length(details#>'{before,fingerprints}') || '>' || jsonb_array_length(details#>'{after,fingerprints}'),
+				details#>>'{after,enabled}'), '; ' ORDER BY action, resource_name), 'none') || ', journaled ' || (SELECT count(*) FROM revocation_outbox)
+			FROM audit_event WHERE action LIKE 'signature.anchor.%' AND actor_name = 'signatures'`)
+	}
+	apply(list)
+	if got := recorded(); got != "none, journaled 0" {
+		t.Fatalf("the first installation left %s", got)
+	}
+	id := e.st.Number(`SELECT id FROM signature_anchors WHERE scope = 'shipped' AND key = $1`, shipped.KeyAlpine)
+	off := false
+	if _, err := e.s.UpdateAnchor(ctx, admin, id, signatures.AnchorPatch{Enabled: &off}, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	var next []shipped.Anchor
+	keys := 0
+	for _, a := range list {
+		switch a.Key {
+		case shipped.KeySUSE:
+			continue
+		case shipped.KeyAlpine, shipped.KeyNPMJS:
+			pub := *a.Material.PublicKey
+			if a.Key == shipped.KeyAlpine {
+				keys = len(pub.Keys)
+			}
+			pub.Keys = pub.Keys[1:]
+			a.Material.PublicKey = &pub
+		}
+		next = append(next, a)
+	}
+	apply(next)
+	npm := 0
+	for _, a := range list {
+		if a.Key == shipped.KeyNPMJS {
+			npm = len(a.Material.PublicKey.Keys)
+		}
+	}
+	want := fmt.Sprintf("signature.anchor.removed system:signatures suse-keys; signature.anchor.updated system:signatures alpine-keys false %d>%d false; "+
+		"signature.anchor.updated system:signatures npmjs true %d>%d true, journaled 1", keys, keys-1, npm, npm-1)
+	if got := recorded(); got != want {
+		t.Fatalf("the upgrade left\n%s, want\n%s (the one entry is the administrator's switch)", got, want)
+	}
+	apply(next)
+	if got := recorded(); got != want {
+		t.Errorf("the same release again left\n%s, want\n%s", got, want)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM signature_anchors WHERE id = $1 AND NOT enabled`, id); n != 1 {
+		t.Error("the upgrade switched on an anchor an administrator had switched off")
+	}
+	// Every anchor but one is new to this release: what the release ships fits its event.
+	apply(list[:1])
+	apply(list)
+	if got, want := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'signature.anchor.created' AND actor_name = 'signatures'`), int64(len(list)-1); got != want {
+		t.Errorf("%d anchors recorded as created, want %d", got, want)
 	}
 }
 

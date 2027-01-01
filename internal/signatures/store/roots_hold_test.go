@@ -1,10 +1,15 @@
 package store
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/audit/audittest"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 )
 
@@ -12,7 +17,9 @@ import (
 // not where the state in use is the entry's or a later one: the same bytes, its version reached, or a release built after the refresh. After
 // a refresh that let the kept snapshot go the numbers start again, so a lower one is the later state, for the entries after it too. They
 // order where the snapshot in use verifies under a root at least as new as the entry's (Q-SIG-45720). A second pass over the same entries
-// changes nothing (Q-SIG-8430). The hold's time is that of the latest entry that set or raised it. Unit, microseconds, literals.
+// changes nothing (Q-SIG-8430), save where an entry was recorded between a release's snapshot and its upgrade that let a version go (the last
+// block). The hold's time is that of the latest entry that set or raised it. An upgrade's entry is as old as its
+// release's snapshot and never newer than its record, and an entry follows a let-go when it was recorded after the let-go's state (Q-SIG-109500). Unit, microseconds, literals.
 func TestR_SIG_041_WhatTheReplayHoldsOfAJournaledRefresh(t *testing.T) {
 	t0 := time.Date(2026, 12, 1, 4, 17, 0, 123456789, time.UTC)
 	day := func(n int) time.Time { return t0.AddDate(0, 0, n).Truncate(time.Microsecond) }
@@ -33,6 +40,12 @@ func TestR_SIG_041_WhatTheReplayHoldsOfAJournaledRefresh(t *testing.T) {
 		return TrustRootEntry{TUFVersion: version, TrustedRoot: file(root), NPMKeys: file(npm), LetGo: letGo}
 	}
 	under := func(root int64, e TrustRootEntry) TrustRootEntry { e.RootVersion = root; return e }
+	// built is the entry of an upgrade to a release whose snapshot was taken on the day n; the hold keeps the moment before.
+	built := func(n int, e TrustRootEntry) TrustRootEntry { e.BuiltAt = day(n); return e }
+	just := func(n int) time.Time { return day(n).Add(-time.Microsecond) }
+	release := func(n int, version int64) rootsInUse {
+		return rootsInUse{root: "r9", npm: "k9", version: version, built: day(n)}
+	}
 	old := rootsInUse{root: "r1", npm: "k1", version: 10}
 	// after is a database whose refreshes verified the given root, its snapshot verifying under it.
 	after := func(root, version int64) rootsInUse {
@@ -83,6 +96,22 @@ func TestR_SIG_041_WhatTheReplayHoldsOfAJournaledRefresh(t *testing.T) {
 		{"a release built before it", rootsInUse{root: "r9", npm: "k9", version: 10, built: day(0)}, []step{
 			{1, entry(11, "r2!", "k2", false), held, ""},
 		}, rootsHold{root: 11, at: day(1)}},
+		{"an upgrade, a release with a later snapshot built before that upgrade", release(3, 6), []step{
+			{5, built(2, entry(11, "r2!", "k2!", false)), inEffect, inEffect}, {6, built(2, entry(11, "r2!", "k2!", true)), inEffect, inEffect},
+		}, rootsHold{}},
+		{"an upgrade, a release with an older snapshot", release(1, 10), []step{
+			{5, built(2, entry(11, "r2!", "k2", false)), held, ""},
+		}, rootsHold{root: 11, at: just(2)}},
+		{"an upgrade that let a version go, its own release", release(2, 5), []step{{5, built(2, entry(5, "r2!", "k1", true)), inEffect, ""}}, rootsHold{}},
+		{"an upgrade that let a version go, an older state", old, []step{
+			{5, built(2, entry(5, "r2!", "k1", true)), held, ""}, {6, entry(7, "r3!", "k1", false), inEffect, ""},
+		}, rootsHold{root: 7, at: day(6), letGo: just(2)}},
+		{"an upgrade after a refresh that let a version go, its snapshot taken before that refresh", old, []step{
+			{3, entry(5, "r2", "k1", true), "", ""}, {5, built(2, entry(7, "r3!", "k1", false)), held, ""},
+		}, rootsHold{root: 7, at: just(2), letGo: day(3)}},
+		{"an upgrade that let a version go, its snapshot dated after it: the entry's time", old, []step{
+			{5, built(9, entry(11, "r2!", "k1", true)), held, ""}, {6, entry(12, "r3!", "k1", false), inEffect, ""},
+		}, rootsHold{root: 12, at: day(6), letGo: day(5)}},
 	} {
 		var hold rootsHold
 		for i, s := range c.steps {
@@ -101,6 +130,22 @@ func TestR_SIG_041_WhatTheReplayHoldsOfAJournaledRefresh(t *testing.T) {
 				t.Errorf("%s: entry %d again: root %q, npm %q, the hold %+v", c.name, i+1, d.root, d.npm, d.hold)
 			}
 		}
+	}
+
+	// A refresh recorded between the release's snapshot and its upgrade that let a version go: the pass that knows the let-go raises the hold
+	// to the refresh's version, a further pass keeps it, and a release built after the refresh ends it.
+	hold := rootsHold{}
+	for pass, want := range []rootsHold{
+		{root: 5, at: day(4), letGo: just(2)}, {root: 110, at: day(4), letGo: just(2)}, {root: 110, at: day(4), letGo: just(2)},
+	} {
+		hold = decideRoots(entry(110, "r2!", "k1", false), t0.AddDate(0, 0, 4), old, hold).hold
+		hold = decideRoots(built(2, entry(5, "r3!", "k1", true)), t0.AddDate(0, 0, 5), old, hold).hold
+		if hold != want {
+			t.Errorf("a refresh between a release's snapshot and its upgrade, pass %d: the hold is %+v, want %+v", pass+1, hold, want)
+		}
+	}
+	if got := hold.after(release(5, 1)); got != (rootsHold{}) {
+		t.Errorf("a release built after that refresh leaves the hold %+v", got)
 	}
 }
 
@@ -157,9 +202,11 @@ func TestR_SIG_041_WhichRefreshEndsAHold(t *testing.T) {
 
 // TestR_SIG_039_WhatARefreshJournals: a refresh is journaled where a document narrowed, where it let the kept snapshot go, whatever the
 // snapshot's number, and where its event lists a version of any role let go. The entry's letGo is the snapshot's alone, its rootVersion the
-// newest TUF root's the refresh verified or knew kept. Unit, microseconds, literals.
+// newest TUF root's the refresh verified or knew kept. An upgrade is journaled by the same rule, with the time of its release's snapshot, and
+// the event names its source (Q-SIG-109500). Unit, microseconds, literals.
 func TestR_SIG_039_WhatARefreshJournals(t *testing.T) {
-	r := shipped.Refreshed{TrustedRoot: []byte("root"), NPMKeys: []byte("keys"), TUFVersion: 7, Root: shipped.Metadata{Version: 15}}
+	et, _ := audit.Lookup(audit.EventSignatureTrustRootUpdated)
+	builtAt := time.Date(2026, 12, 1, 4, 17, 0, 0, time.UTC)
 	listed := func(role string) []shipped.LetGo { return []shipped.LetGo{{Role: role, Version: 9}} }
 	for _, c := range []struct {
 		name             string
@@ -175,20 +222,41 @@ func TestR_SIG_039_WhatARefreshJournals(t *testing.T) {
 		{"npm's role let go alone", false, false, false, listed("registry.npmjs.org"), true},
 		{"the targets let go alone", false, false, false, listed("targets"), true},
 	} {
-		got := entryOf(r, 14, c.root, c.npm, c.letGo, c.listed)
-		if (got != nil) != c.want {
-			t.Errorf("%s: journaled %v, want %v", c.name, got != nil, c.want)
-			continue
-		}
-		if got != nil && (got.LetGo != c.letGo || got.TUFVersion != 7 || got.TrustedRoot.Narrowed != c.root || got.NPMKeys.Narrowed != c.npm) {
-			t.Errorf("%s: the entry is %+v", c.name, *got)
-		}
-		if got != nil && got.RootVersion != 15 {
-			t.Errorf("%s: the entry's root is %d, want the one the refresh verified", c.name, got.RootVersion)
+		for source, at := range map[string]time.Time{signatures.TrustRootRefreshed: {}, signatures.TrustRootRelease: builtAt} {
+			ev := rootsEvent(rootsChange{
+				source: source, tufVersion: 7, rootVersion: 15, builtAt: at, trustedRoot: []byte("root"), npmKeys: []byte("keys"),
+				root: c.root, npm: c.npm, snapshotLetGo: c.letGo, letGo: c.listed,
+			})
+			if err := new(audittest.Checker).Check(et.Schema, ev.Details); err != nil || !strings.Contains(string(ev.Details), `"source":"`+source+`"`) {
+				t.Errorf("%s, %s: the details %s: %v", c.name, source, ev.Details, err)
+			}
+			if (ev.Journal != nil) != c.want {
+				t.Errorf("%s, %s: journaled %v, want %v", c.name, source, ev.Journal != nil, c.want)
+				continue
+			}
+			var got TrustRootEntry
+			if ev.Journal != nil && (json.Unmarshal(ev.Journal, &got) != nil || got.LetGo != c.letGo || got.TUFVersion != 7 || got.RootVersion != 15 ||
+				got.TrustedRoot.Narrowed != c.root || got.NPMKeys.Narrowed != c.npm || !got.BuiltAt.Equal(at)) {
+				t.Errorf("%s, %s: the entry is %s", c.name, source, ev.Journal)
+			}
 		}
 	}
-	if got := entryOf(r, 16, true, false, false, nil); got.RootVersion != 16 {
-		t.Errorf("the entry's root is %d, want the newer one another refresh kept", got.RootVersion)
+}
+
+// TestR_SIG_039_TheEntryOfAReleaseNamesTheNewestRoot: a release's entry names the newest TUF root known when it was recorded, its own or the one
+// a refresh kept, and the kept versions it let go. Unit, milliseconds, the release's metadata.
+func TestR_SIG_039_TheEntryOfAReleaseNamesTheNewestRoot(t *testing.T) {
+	rel := shipped.Release()
+	own, _ := shipped.SnapshotRoot(nil, nil)
+	letGo := []shipped.LetGo{{Role: shipped.RoleSnapshot, Version: 9}}
+	kept := shipped.Roles{Root: shipped.Metadata{Version: 1}, Snapshot: shipped.Metadata{Version: 9}}
+	c := releaseChange(kept, shipped.Versions{}, letGo, rel, releaseStep{record: true, changed: true, npm: true})
+	if c.rootVersion != own || c.source != signatures.TrustRootRelease || !c.snapshotLetGo || len(c.letGo) != 1 || c.root || !c.npm || !c.builtAt.Equal(rel.BuiltAt) {
+		t.Errorf("the change of the release is %+v, want the root %d", c, own)
+	}
+	kept.Root.Version = own + 1
+	if c = releaseChange(kept, shipped.Versions{Snapshot: 9}, nil, rel, releaseStep{record: true}); c.rootVersion != own+1 || c.takes() {
+		t.Errorf("the change of a release that takes nothing under a newer kept root is %+v", c)
 	}
 }
 
@@ -215,6 +283,7 @@ func TestR_SIG_017_WhatAReleaseEndsOfAHold(t *testing.T) {
 		{"let go: a higher number of a release built before", rootsHold{root: 5, at: at, letGo: at}, rootsInUse{version: 10, built: before}, false, rootsHold{root: 5, at: at, letGo: at}},
 		{"let go: a higher number of a stored refresh", rootsHold{root: 5, at: at, letGo: at}, rootsInUse{version: 10}, false, rootsHold{root: 5, at: at, letGo: at}},
 		{"let go: a release built after", rootsHold{root: 5, at: at, letGo: at}, rootsInUse{version: 6, built: after}, true, rootsHold{}},
+		{"let go by an upgrade: its own release again", rootsHold{root: 5, at: at.Add(-time.Microsecond), letGo: at.Add(-time.Microsecond)}, rootsInUse{version: 5, built: at}, true, rootsHold{}},
 		{"let go: a release built after, below the version", rootsHold{root: 5, at: at, letGo: at}, rootsInUse{version: 4, built: after}, false, rootsHold{}},
 		{"let go: a release built between it and the refresh held for", rootsHold{root: 7, at: at, letGo: before}, rootsInUse{version: 6, built: between}, false, rootsHold{root: 7, at: at, letGo: before}},
 		{"let go: a release built before that let the snapshot go", rootsHold{root: 5, npm: 5, at: at, letGo: at}, rootsInUse{version: 10, built: before}, true, rootsHold{root: 5, npm: 5, at: at}},

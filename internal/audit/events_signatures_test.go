@@ -32,7 +32,7 @@ func TestR_SIG_039_TheEventsAreRegisteredWithTheirSchemasAndJournalFlags(t *test
 		{EventSignatureInvalid, Transactional, NoJournal, ""},
 		{EventSignatureAnchorCreated, Transactional, NoJournal, ""},
 		{EventSignatureAnchorUpdated, Transactional, JournalRevocation, EntryOptional},
-		{EventSignatureAnchorRemoved, Transactional, JournalRevocation, EntryRequired},
+		{EventSignatureAnchorRemoved, Transactional, JournalRevocation, EntryOptional},
 		{EventSignatureSettingsChanged, Transactional, JournalRevocation, EntryOptional},
 		{EventSignatureSignerBlocked, Transactional, JournalRevocation, EntryRequired},
 		{EventSignatureSignerUnblocked, Transactional, NoJournal, ""},

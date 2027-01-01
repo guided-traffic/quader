@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 )
@@ -82,17 +84,10 @@ func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, 
 		}
 		root := shipped.TrustedRootNarrows(inUse.TrustedRoot, r.TrustedRoot)
 		npm := shipped.NPMKeysNarrow(inUse.NPMKeys, r.NPMKeys)
-		ev := audit.Event{
-			Type: audit.EventSignatureTrustRootUpdated, Actor: SystemActor(), Outcome: audit.Success,
-			Details: details(rootUpdated{
-				TUFVersion: r.TUFVersion, Targets: []string{shipped.TargetTrustedRoot, shipped.TargetNPMKeys}, LetGo: letGo,
-				Narrowed: narrowedTargets(root, npm),
-			}),
-		}
-		if entry := entryOf(r, kept.Root.Version, root, npm, snapshotLetGo, letGo); entry != nil {
-			ev.Journal = details(entry)
-		}
-		if err := s.o.Audit.RecordTx(ctx, tx, ev); err != nil {
+		if err := s.o.Audit.RecordTx(ctx, tx, rootsEvent(rootsChange{
+			source: signatures.TrustRootRefreshed, tufVersion: r.TUFVersion, rootVersion: max(r.Root.Version, kept.Root.Version),
+			trustedRoot: r.TrustedRoot, npmKeys: r.NPMKeys, root: root, npm: npm, snapshotLetGo: snapshotLetGo, letGo: letGo,
+		})); err != nil {
 			return err
 		}
 		stored = true
@@ -128,11 +123,46 @@ func (s *Store) rootsChanged(ctx context.Context, qs *q.Queries, tx meta.Tx, roo
 
 // rootUpdated is the details of signature.trust_root.updated.
 type rootUpdated struct {
+	// Source is what changed the two documents: the task (signatures.TrustRootRefreshed) or an upgrade (signatures.TrustRootRelease).
+	Source     string          `json:"source"`
 	TUFVersion int64           `json:"tufVersion"`
 	Targets    []string        `json:"targets"`
 	LetGo      []shipped.LetGo `json:"letGo,omitempty"`
-	// Narrowed are the targets the refresh took something from; the Bastion's feed reads it (R-SIG-075).
+	// Narrowed are the targets the change took something from; the Bastion's feed reads it (R-SIG-075).
 	Narrowed []string `json:"narrowed,omitempty"`
+}
+
+// rootsChange is a change of the two documents by a refresh or by a release.
+type rootsChange struct {
+	source string
+	// tufVersion is the version of the snapshot the documents were read at, rootVersion the one of the newest TUF root known then.
+	tufVersion, rootVersion int64
+	// builtAt is when a release's snapshot was taken, zero for a refresh.
+	builtAt              time.Time
+	trustedRoot, npmKeys []byte
+	// root and npm report which document lost something, snapshotLetGo that the kept snapshot was let go, whatever its number; letGo are the
+	// kept versions let go that are above the change's.
+	root, npm, snapshotLetGo bool
+	letGo                    []shipped.LetGo
+}
+
+// takes reports whether the change narrowed a document or let a kept version go: what its event is journaled for.
+func (c rootsChange) takes() bool { return c.root || c.npm || c.snapshotLetGo || len(c.letGo) > 0 }
+
+// rootsEvent is signature.trust_root.updated for a change of a refresh and of a release alike, with the journal entry where it takes
+// something ([entryOf]).
+func rootsEvent(c rootsChange) audit.Event {
+	ev := audit.Event{
+		Type: audit.EventSignatureTrustRootUpdated, Actor: SystemActor(), Outcome: audit.Success,
+		Details: details(rootUpdated{
+			Source: c.source, TUFVersion: c.tufVersion, Targets: []string{shipped.TargetTrustedRoot, shipped.TargetNPMKeys}, LetGo: c.letGo,
+			Narrowed: narrowedTargets(c.root, c.npm),
+		}),
+	}
+	if entry := entryOf(c); entry != nil {
+		ev.Journal = details(entry)
+	}
+	return ev
 }
 
 func narrowedTargets(root, npm bool) []string {
@@ -213,7 +243,8 @@ func documentsInUse(have map[string]StoredRoot) (docs shipped.Snapshot, stored b
 // narrows as a refresh does what the documents in use before lose by it (R-SIG-017, R-SIG-066, Q-SIG-433): an upgrade whose
 // snapshot dropped a log or an npm key holds back the rows of the previous documents until the trust job computed them again. Replicas
 // of the previous release read the recorded documents from the commit on, since they are newer than their own snapshot, so during a
-// rollout every trust job computes with the same root. A release older than what is stored changes no document. The hold of a restore ends
+// rollout every trust job computes with the same root. A release older than what is stored changes no document. A change of a document in
+// use and a kept version let go are recorded and journaled as a refresh's are ([rootsEvent], Q-SIG-109500). The hold of a restore ends
 // for a document whose version in use reached the one it is held for, and for both with a release in use that was built after the refresh
 // they are held for ([rootsHold.afterRelease], Q-SIG-8430, Q-SIG-55600).
 func (s *Store) ApplyRelease(ctx context.Context, tx meta.Tx, rel shipped.Snapshot) error {
@@ -229,15 +260,21 @@ func (s *Store) ApplyRelease(ctx context.Context, tx meta.Tx, rel shipped.Snapsh
 	if err != nil {
 		return err
 	}
-	step, letGo := releaseStepOf(have, rel), false
+	step, change := releaseStepOf(have, rel), rootsChange{}
 	if step.record {
 		kept := rolesKept(have)
-		letGo = kept.Snapshot.Version > 0 && rel.Floors(kept).Snapshot == 0
-		if err := recordRelease(ctx, qs, kept, rel); err != nil {
+		floor, letGo := rel.Floors(kept)
+		if err := recordRelease(ctx, qs, kept, floor, rel); err != nil {
 			return err
 		}
+		change = releaseChange(kept, floor, letGo, rel, step)
+		if step.changed || change.takes() {
+			if err := s.o.Audit.RecordTx(ctx, tx, rootsEvent(change)); err != nil {
+				return err
+			}
+		}
 	}
-	left := held.afterRelease(usedRoots(have, rel), letGo)
+	left := held.afterRelease(usedRoots(have, rel), change.snapshotLetGo)
 	if left != held {
 		if err := storeHold(ctx, qs, left); err != nil {
 			return err
@@ -249,8 +286,19 @@ func (s *Store) ApplyRelease(ctx context.Context, tx meta.Tx, rel shipped.Snapsh
 	return s.rootsChanged(ctx, qs, tx, step.root, step.npm)
 }
 
-// recordRelease stores the release's two targets and the metadata they were verified through, where it is newer than the kept.
-func recordRelease(ctx context.Context, qs *q.Queries, kept shipped.Roles, rel shipped.Snapshot) error {
+// releaseChange is what a recorded release changes: step of the two documents, floor and letGo of the kept metadata.
+func releaseChange(kept shipped.Roles, floor shipped.Versions, letGo []shipped.LetGo, rel shipped.Snapshot, step releaseStep) rootsChange {
+	newest, _ := shipped.SnapshotRoot(kept.Root.Document, rel.Metadata.Snapshot.Document)
+	return rootsChange{
+		source: signatures.TrustRootRelease, tufVersion: rel.TUFVersion, rootVersion: max(newest, kept.Root.Version), builtAt: rel.BuiltAt,
+		trustedRoot: rel.TrustedRoot, npmKeys: rel.NPMKeys, root: step.root, npm: step.npm,
+		snapshotLetGo: kept.Snapshot.Version > 0 && floor.Snapshot == 0, letGo: letGo,
+	}
+}
+
+// recordRelease stores the release's two targets and the metadata they were verified through, where it is newer than what counts of the kept
+// (floor).
+func recordRelease(ctx context.Context, qs *q.Queries, kept shipped.Roles, floor shipped.Versions, rel shipped.Snapshot) error {
 	for name, doc := range map[string][]byte{shipped.TargetTrustedRoot: rel.TrustedRoot, shipped.TargetNPMKeys: rel.NPMKeys} {
 		if err := qs.SignatureStoreReleaseRoot(ctx, q.SignatureStoreReleaseRootParams{
 			Name: name, Document: doc, TufVersionNumber: rel.TUFVersion, BuiltAt: rfc3339(rel.BuiltAt),
@@ -258,7 +306,7 @@ func recordRelease(ctx context.Context, qs *q.Queries, kept shipped.Roles, rel s
 			return fmt.Errorf("record the release's %s: %w", name, err)
 		}
 	}
-	return keepMetadata(ctx, qs, kept, rel.Floors(kept), rel.Metadata)
+	return keepMetadata(ctx, qs, kept, floor, rel.Metadata)
 }
 
 // releaseStep is what quader migrate does with the release's snapshot: record it, raise the anchor epoch because a document in use

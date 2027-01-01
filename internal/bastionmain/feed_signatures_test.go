@@ -41,9 +41,10 @@ func TestR_SIG_075_TheGatesNarrowingsAreContentEntries(t *testing.T) {
 		{"an anchor's change without details", audit.EventSignatureAnchorUpdated, ``, gated},
 		{"project anchors off", audit.EventSignatureSettingsChanged, `{"before":{"projectAnchors":true},"after":{"projectAnchors":false}}`, gated},
 		{"project anchors on", audit.EventSignatureSettingsChanged, `{"before":{"projectAnchors":false},"after":{"projectAnchors":true}}`, nil},
-		{"a refresh that took a log from the public root", audit.EventSignatureTrustRootUpdated, `{"tufVersion":13,"targets":["trusted_root.json"],"narrowed":["trusted_root.json"]}`, gated},
-		{"a refresh that only added", audit.EventSignatureTrustRootUpdated, `{"tufVersion":13,"targets":["trusted_root.json"]}`, nil},
+		{"a refresh that took a log from the public root", audit.EventSignatureTrustRootUpdated, `{"source":"refreshed","tufVersion":13,"targets":["trusted_root.json"],"narrowed":["trusted_root.json"]}`, gated},
+		{"a refresh that only added", audit.EventSignatureTrustRootUpdated, `{"source":"refreshed","tufVersion":13,"targets":["trusted_root.json"]}`, nil},
 		{"a refresh whose narrowed is no list", audit.EventSignatureTrustRootUpdated, `{"narrowed":"trusted_root.json"}`, gated},
+		{"an upgrade that took a key from npm's", audit.EventSignatureTrustRootUpdated, `{"source":"release","tufVersion":13,"targets":["trusted_root.json"],"narrowed":["registry.npmjs.org/keys.json"]}`, gated},
 		{"a refresh without details", audit.EventSignatureTrustRootUpdated, ``, gated},
 	} {
 		if got := mapEvent(FeedEvent{Action: c.action, Details: []byte(c.details)}, "default"); !reflect.DeepEqual(got, c.want) {

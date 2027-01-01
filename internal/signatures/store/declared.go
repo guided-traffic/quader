@@ -37,6 +37,14 @@ type declaredRow struct {
 	SuspendedAt time.Time
 }
 
+// row is r as the events read it.
+func (r declaredRow) row(scope string) anchorRow {
+	return anchorRow{
+		ID: r.ID, Scope: scope, Key: r.Key, Title: r.Title, Kind: r.Kind, Material: r.Material, Enabled: r.Enabled, Note: r.Note,
+		SuspendedAt: r.SuspendedAt,
+	}
+}
+
 func declaredRows(ctx context.Context, qs *q.Queries, scope string) (map[string]declaredRow, error) {
 	rows, err := qs.SignatureAnchorsOfScope(ctx, scope)
 	if err != nil {
@@ -54,7 +62,10 @@ func declaredRows(ctx context.Context, qs *q.Queries, scope string) (map[string]
 
 // ApplyShipped applies the release's shipped anchors in quader migrate's transaction (R-SIG-017, R-SIG-016): each by its key with the
 // release's title, kind and material, an administrator's enabled kept; a shipped row the release no longer ships is removed. The anchor
-// epoch rises, the change area is announced and the trust job woken when anything changed. The release writes no audit event.
+// epoch rises, the change area is announced and the trust job woken when anything changed. Each change is recorded
+// (signature.anchor.created, .updated, .removed) and none is journaled: the release is the source of these anchors and is applied after
+// every restore, so there is nothing for a replay to take away again. What an administrator did to one, the switch, is journaled where they
+// do it (UpdateAnchor). The first installation, which finds no shipped anchor, records nothing (Q-SIG-109500).
 func (s *Store) ApplyShipped(ctx context.Context, tx meta.Tx, list []shipped.Anchor) error {
 	qs, err := queries(tx)
 	if err != nil {
@@ -64,7 +75,14 @@ func (s *Store) ApplyShipped(ctx context.Context, tx meta.Tx, list []shipped.Anc
 	if err != nil {
 		return err
 	}
-	changed := false
+	first, changed := len(have) == 0, false
+	record := func(ev audit.Event) error {
+		if first {
+			return nil
+		}
+		ev.Journal = nil
+		return s.o.Audit.RecordTx(ctx, tx, ev)
+	}
 	var narrowed []int64
 	for _, a := range list {
 		material, err := encodeMaterial(a.Material)
@@ -73,30 +91,21 @@ func (s *Store) ApplyShipped(ctx context.Context, tx meta.Tx, list []shipped.Anc
 		}
 		cur, ok := have[a.Key]
 		delete(have, a.Key)
-		switch {
-		case !ok:
-			ids, err := qs.SignatureAnchorInsert(ctx, q.SignatureAnchorInsertParams{
-				Scope: anchors.ScopeShipped, Key: a.Key, Title: a.Title, Kind: a.Kind, Material: material, Enabled: true,
-			})
-			if err != nil {
-				return fmt.Errorf("store the shipped anchor %s: %w", a.Key, err)
-			}
-			changed = changed || len(ids) > 0
-		case cur.Title != a.Title || cur.Kind != a.Kind || !sameMaterial(cur.Material, material):
-			if _, err := qs.SignatureAnchorUpdate(ctx, q.SignatureAnchorUpdateParams{
-				ID: cur.ID, Title: a.Title, Kind: a.Kind, Material: material, Enabled: cur.Enabled, Note: cur.Note,
-			}); err != nil {
-				return fmt.Errorf("update the shipped anchor %s: %w", a.Key, err)
-			}
-			changed = true
-			if !sameMaterial(cur.Material, material) {
-				narrowed = append(narrowed, cur.ID)
-			}
+		if ok && !sameMaterial(cur.Material, material) {
+			narrowed = append(narrowed, cur.ID)
 		}
+		did, err := s.applyShipped(ctx, qs, a, material, cur, ok, record)
+		if err != nil {
+			return fmt.Errorf("shipped anchor %s: %w", a.Key, err)
+		}
+		changed = changed || did
 	}
 	for _, gone := range have {
 		if _, err := qs.SignatureAnchorDelete(ctx, gone.ID); err != nil {
 			return fmt.Errorf("remove the shipped anchor %s: %w", gone.Key, err)
+		}
+		if err := record(removedEvent(SystemActor(), gone.row(anchors.ScopeShipped), "")); err != nil {
+			return err
 		}
 		changed = true
 	}
@@ -104,6 +113,37 @@ func (s *Store) ApplyShipped(ctx context.Context, tx meta.Tx, list []shipped.Anc
 		return nil
 	}
 	return s.changedNarrowing(ctx, qs, tx, narrowed)
+}
+
+// applyShipped stores one shipped anchor and records what changed; it reports whether anything did.
+func (s *Store) applyShipped(
+	ctx context.Context, qs *q.Queries, a shipped.Anchor, material json.RawMessage, cur declaredRow, exists bool, record func(audit.Event) error,
+) (bool, error) {
+	if !exists {
+		ids, err := qs.SignatureAnchorInsert(ctx, q.SignatureAnchorInsertParams{
+			Scope: anchors.ScopeShipped, Key: a.Key, Title: a.Title, Kind: a.Kind, Material: material, Enabled: true,
+		})
+		if err != nil || len(ids) == 0 {
+			return false, err
+		}
+		rec, err := s.anchorRecord(ctx, qs, ids[0])
+		if err != nil {
+			return false, err
+		}
+		return true, record(createdEvent(SystemActor(), rec))
+	}
+	if cur.Title == a.Title && cur.Kind == a.Kind && sameMaterial(cur.Material, material) {
+		return false, nil
+	}
+	if _, err := qs.SignatureAnchorUpdate(ctx, q.SignatureAnchorUpdateParams{
+		ID: cur.ID, Title: a.Title, Kind: a.Kind, Material: material, Enabled: cur.Enabled, Note: cur.Note,
+	}); err != nil {
+		return false, err
+	}
+	before := cur.row(anchors.ScopeShipped)
+	after := before
+	after.Title, after.Kind, after.Material = a.Title, a.Kind, material
+	return true, record(updatedEvent(SystemActor(), before, after, ""))
 }
 
 // changedNarrowing raises the anchor epoch as changed does and records it on the anchors whose material a declaration replaced, which
@@ -163,11 +203,10 @@ func (s *Store) ApplyConfiguration(ctx context.Context, tx meta.Tx, actor audit.
 		changed = changed || did
 	}
 	for _, gone := range have {
-		row := anchorRow{ID: gone.ID, Scope: anchors.ScopeConfiguration, Key: gone.Key, Kind: gone.Kind, Material: gone.Material}
 		if _, err := qs.SignatureAnchorDelete(ctx, gone.ID); err != nil {
 			return fmt.Errorf("signatures.anchors: remove anchor %q: %w", gone.Key, err)
 		}
-		if err := s.o.Audit.RecordTx(ctx, tx, removedEvent(actor, row, "")); err != nil {
+		if err := s.o.Audit.RecordTx(ctx, tx, removedEvent(actor, gone.row(anchors.ScopeConfiguration), "")); err != nil {
 			return err
 		}
 		changed = true
@@ -232,10 +271,7 @@ func (s *Store) applyDeclaration(ctx context.Context, qs *q.Queries, tx meta.Tx,
 	}); err != nil {
 		return false, err
 	}
-	before := anchorRow{
-		ID: cur.ID, Scope: anchors.ScopeConfiguration, Key: cur.Key, Title: cur.Title, Kind: cur.Kind,
-		Material: cur.Material, Enabled: cur.Enabled, Note: cur.Note, SuspendedAt: cur.SuspendedAt,
-	}
+	before := cur.row(anchors.ScopeConfiguration)
 	after := before
 	after.Title, after.Kind, after.Material, after.Enabled, after.Note = d.Title, d.Kind, material, true, d.Note
 	after.SuspendedAt = time.Time{}

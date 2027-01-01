@@ -2273,7 +2273,7 @@ by the unit tests of [units_test.go](../../internal/fills/units_test.go) and the
 | Column | Value |
 |---|---|
 | `trusted_root_held_for`, `npm_keys_held_for` | The TUF version the document is out of use for, 0 while it is in use. Numbers of the update repository, so no revision columns |
-| `roots_held_at` | When the refresh ran that the documents are held for, NULL without a hold. A release built later ends the hold ([Q-SIG-55600](../spec/signatures.md#q-sig-55600--a-release-built-after-the-refresh-a-restore-holds-for-ends-the-hold-whatever-its-number)) |
+| `roots_held_at` | When the refresh ran that the documents are held for, of an upgrade the moment before its snapshot was taken; NULL without a hold. A release built later ends the hold ([Q-SIG-55600](../spec/signatures.md#q-sig-55600--a-release-built-after-the-refresh-a-restore-holds-for-ends-the-hold-whatever-its-number)) |
 | `roots_let_go_at` | When the last replayed refresh that let the kept snapshot go ran, NULL for none: numbers before and after it do not order. A release that lets the restored snapshot go clears it and leaves the versions |
 
 `SignatureSettings` and `SignatureEpoch` read the first two, `SignatureRootsHeldLock` all four; `SignaturePublicProvenance` answers nothing while the

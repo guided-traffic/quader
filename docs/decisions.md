@@ -24462,10 +24462,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-337 questions on [spec/signatures.md](spec/signatures.md).
+338 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 337 questions</summary>
+<summary>Q-SIG: 338 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24806,6 +24806,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-95510](spec/signatures.md#q-sig-95510--the-event-of-an-anchors-change-says-whether-it-narrows) | The event of an anchor's change says whether it narrows | Decided by the development agent on 2027-01-01 (package SRF-ANCHORFEED-1) | (a) The event says `narrows` and shows the restrictions; the feed reads the word | — |
 | [Q-SIG-95520](spec/signatures.md#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone) | A hint orders the keys and never decides alone | Decided by the development agent on 2027-01-01 (package SRF-SIGHINTSAME-1) | (a) of each: | — |
 | [Q-SIG-96210](spec/signatures.md#q-sig-96210--under-an-images-config-the-bytes-of-the-layers-tell-an-attachment) | Under an image's config the bytes of the layers tell an attachment | Decided by the development agent on 2027-01-01 (package SRF-ATTACHEDIMAGE-1) | (b) The layers' first bytes decide; until Quader has read them the manifest is an artifact and an image | — |
+| [Q-SIG-109500](spec/signatures.md#q-sig-109500--an-upgrades-change-of-the-shipped-trust-is-recorded-and-journaled-only-for-the-public-root-and-npms-keys) | An upgrade's change of the shipped trust is recorded, and journaled only for the public root and npm's keys | Decided by the development agent on 2027-01-01 (package SRF-TRUSTRELEASEEVENT-1) | the first table, with (a). | — |
 
 </details>
 
