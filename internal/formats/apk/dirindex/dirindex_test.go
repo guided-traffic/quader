@@ -92,14 +92,14 @@ func TestR_APK_012_AnIndexCoSignedByTwoKeysVerifiesWithEither(t *testing.T) {
 		t.Errorf("v3 signature blocks %d, want 2", len(v3.Signatures))
 	}
 	for name, k := range map[string]*rsa.PrivateKey{"A": a, "B": b} {
-		if _, err := v2.Verify([]*rsa.PublicKey{&k.PublicKey}); err != nil {
+		if _, _, err := v2.Verify([]*rsa.PublicKey{&k.PublicKey}); err != nil {
 			t.Errorf("the v2 index does not verify with %s alone: %v", name, err)
 		}
 		if _, err := v3.Verify([]crypto.PublicKey{&k.PublicKey}); err != nil {
 			t.Errorf("the v3 index does not verify with %s alone: %v", name, err)
 		}
 	}
-	if _, err := v2.Verify([]*rsa.PublicKey{&key(t).PublicKey}); err == nil {
+	if _, _, err := v2.Verify([]*rsa.PublicKey{&key(t).PublicKey}); err == nil {
 		t.Error("the v2 index verifies with a third key")
 	}
 }
@@ -117,7 +117,7 @@ func TestR_APK_006_ADirectoryOfV3PackagesKeepsASignedEmptyV2Index(t *testing.T) 
 	if len(v2.Packages) != 0 {
 		t.Errorf("v2 packages %+v, want none", v2.Packages)
 	}
-	if _, err := v2.Verify([]*rsa.PublicKey{&k.PublicKey}); err != nil {
+	if _, _, err := v2.Verify([]*rsa.PublicKey{&k.PublicKey}); err != nil {
 		t.Errorf("the empty v2 index does not verify: %v", err)
 	}
 }

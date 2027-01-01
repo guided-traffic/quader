@@ -158,7 +158,7 @@ describe('A connection test in stages (R-UI-288)', () => {
     const binary = finishedRun({ ...result, stages });
     const r = await renderScreen(ConnectionTest, { inputs: { run: binary, at: AT } });
     const said = 'The answer is binary (compressed or no text), so it is not shown.';
-    expect(text(r.root.querySelector('[data-testid="connection-test-exchange"] dd:last-of-type')!)).toBe(said);
+    expect(text(r.root.querySelector('[data-testid="connection-test-exchange"] dd.note')!)).toBe(said);
     const report = connectionTestReport(binary, AT, 'en-US');
     expect(report).toContain(said);
     expect(report).not.toContain('beyond its first KiB');
@@ -221,6 +221,21 @@ describe('A connection test in stages (R-UI-288)', () => {
     );
     const passed = testStage('signature', { facts: [{ name: 'leftOut', value: '1' }, { name: 'firstLeftOut', value: 'entry 2: no version' }] });
     expect(stageFacts(passed, 'en-US').map((f) => [f.label, f.text])).toEqual([['Entries left out', '1'], ['First one left out because', 'entry 2: no version']]);
+  });
+
+  it("R-UI-283 R-UI-288 a key's ID opens from the row that names the key, and the report writes it out", async () => {
+    const facts = [{ name: 'signedBy', value: 'vendor.rsa.pub (RSA 4096)' }, { name: 'keyId', value: '6165ee59a1c07d4b9a2f3e58d05c41b7' }, { name: 'packages', value: '5412' }];
+    const run = finishedRun({ passed: true, durationMs: 31, stages: [testStage('signature', { facts })] });
+    const r = await renderScreen(ConnectionTest, { inputs: { run } });
+    const row = r.root.querySelector<HTMLElement>('[data-stage="signature"]')!;
+    expect([...row.querySelectorAll('dt')].map((e) => text(e))).toEqual(['Signed by a key of the upstream keys', 'Packages listed']);
+    expect(text(row)).not.toContain('6165ee59');
+    row.querySelector<HTMLElement>('button[aria-label="Details of the signing key"]')!.click();
+    await settle(r.fixture);
+    expect(text(r.root.ownerDocument.body.querySelector('.hash-facts')!)).toContain('Key ID6165ee59a1c07d4b9a2f3e58d05c41b7');
+    expect(connectionTestReport(run, new Date(0), 'en-US')).toContain('   Key ID: 6165ee59a1c07d4b9a2f3e58d05c41b7');
+    await expectAccessible(r.root);
+    expect(factValue('signedBy', 'unnamed_key')).toEqual({ text: 'A key without a user ID', word: true });
   });
 
   it('R-UI-288 R-RPM-018 the stage Package list says that a list names another server, and why one was not checked', () => {

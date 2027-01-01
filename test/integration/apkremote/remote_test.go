@@ -407,7 +407,7 @@ func TestR_APK_017_TheConnectionTestVerifiesTheIndexWithTheKeys(t *testing.T) {
 		return e.api(http.MethodPost, "/api/v1/projects/"+project+"/upstream-tests",
 			map[string]any{"format": "apk", "remote": map[string]any{"url": e.srv.URL + "/"}, "settings": map[string]any{"upstreamKeys": e.pem(keys...)}})
 	}
-	if s := signatureOf(t, unsaved("b", "a")); s.State != "passed" || len(s.Facts) == 0 || s.Facts[0].Name != "signedBy" || s.Facts[0].Value != "RSA 2048" {
+	if s := signatureOf(t, unsaved("b", "a")); s.State != "passed" || len(s.Facts) == 0 || s.Facts[0].Name != "signedBy" || s.Facts[0].Value != "apkstub-a.rsa.pub (RSA 2048)" {
 		t.Errorf("the right key: %+v", s)
 	}
 	if s := signatureOf(t, unsaved("b")); s.State != "failed" || s.Reason != "apk_upstream_signature_invalid" {

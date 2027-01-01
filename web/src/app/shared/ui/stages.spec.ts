@@ -58,7 +58,9 @@ describe('A list of stages (R-UI-299)', () => {
     expect(text(exchange)).toContain('Shown without its query.');
     expect(exchange.querySelector('pre.raw')?.textContent).toBe('<html>busy</html>');
     expect(exchange.querySelector('dd.note')?.textContent).toBe('Shown to the Maintainers.');
-    expect(folded.querySelector('[data-testid="technical-details"]')?.textContent).toBe('The upstream answered 503.');
+    // The server's sentence has a name of its own, apart from the answer's, and is marked as English.
+    const said = folded.querySelector<HTMLElement>('[data-testid="technical-details"]')!;
+    expect([text(said.previousElementSibling as HTMLElement), text(said), said.lang]).toEqual(["Server's message", 'The upstream answered 503.', 'en']);
     // A passed stage folds nothing.
     expect(r.root.querySelector('[data-stage="plan"] quader-technical-details')).toBeNull();
   });

@@ -3,6 +3,7 @@ import { ConnectionTestRun, ConnectionTestStage } from '../../api/connection-tes
 import { FAILURE_WORDS, timeText } from '../failure-report';
 import { expiredKeysWords } from '../field-words';
 import { formatCount } from '../format-count';
+import { HashFact, fingerprintFact, keyIdFact } from './hash-details';
 
 /*
  * The words of a connection test in stages (api-and-ui.md R-UI-288) and the report **Copy report** copies. The server names a stage,
@@ -313,6 +314,7 @@ const VALUES: Readonly<Record<string, string>> = {
   date_passed: $localize`:@@conntest.value.date-passed:passed`,
   accepted_by_setting: $localize`:@@conntest.value.accepted-by-setting:taken by the repository's setting`,
   not_stated: $localize`:@@conntest.value.not-stated:Not stated by the upstream`,
+  unnamed_key: $localize`:@@conntest.value.unnamed-key:A key without a user ID`,
 };
 
 export const CONNECTION_TEST_WORDS = {
@@ -325,6 +327,7 @@ export const CONNECTION_TEST_WORDS = {
   serverMessage: FAILURE_WORDS.serverMessage,
   time: FAILURE_WORDS.time,
   reason: $localize`:@@conntest.reason:Reason`,
+  keyDetails: $localize`:@@conntest.key-details:Details of the signing key`,
   bodyCut: $localize`:@@conntest.exchange.body-cut:The answer goes on beyond its first KiB.`,
   bodyBinary: $localize`:@@conntest.exchange.body-binary:The answer is binary (compressed or no text), so it is not shown.`,
 } as const;
@@ -366,27 +369,41 @@ const COUNT_CUTS: Readonly<Record<string, string>> = {
   broken_off: $localize`:@@conntest.count-cut.broken-off:The list broke off.`,
 };
 
-/** A fact as its row and the report say it; `note` is the line under the value. */
+/** A fact as its row and the report say it; `note` is the line under the value, `hashes` what opens from the row as a detail (R-UI-283). */
 export interface FactWords {
   readonly label: string;
   readonly text: string;
   readonly word: boolean;
   readonly note: string | null;
+  readonly hashes: readonly HashFact[];
 }
+
+/** The facts that are a hash: each belongs to the fact before it, the one that names the key or says that there is one. */
+const HASHES: Readonly<Record<string, (value: string) => HashFact>> = { keyId: (v) => keyIdFact(v), fingerprint: (v) => fingerprintFact(v) };
 
 /** What a stage learned beside what its reason names. */
 export function stageFacts(s: ConnectionTestStage, locale: string): readonly FactWords[] {
   const cut = s.facts.find((f) => f.name === COUNT_CUT)?.value;
-  return s.facts
-    .filter((f) => f.name !== EXPIRED_KEY && f.name !== COUNT_CUT)
-    .map((f) => ({
+  const rows: FactWords[] = [];
+  for (const f of s.facts) {
+    if (f.name === EXPIRED_KEY || f.name === COUNT_CUT) continue;
+    const hash = HASHES[f.name]?.(f.value);
+    const named = rows.at(-1);
+    if (hash && named) {
+      rows[rows.length - 1] = { ...named, hashes: [...named.hashes, hash] };
+      continue;
+    }
+    rows.push({
       label: factLabel(f.name),
       ...(f.name === COUNT || RECORDS.has(f.name) ? countWords(f.value, cut, locale) : { ...factValue(f.name, f.value), note: null }),
-    }));
+      hashes: [],
+    });
+  }
+  return rows;
 }
 
 /** A count in the reader's number form, and "at least" of a list that was cut. */
-function countWords(value: string, cut: string | undefined, locale: string): Omit<FactWords, 'label'> {
+function countWords(value: string, cut: string | undefined, locale: string): Omit<FactWords, 'label' | 'hashes'> {
   const count = formatCount(Number(value), locale);
   return {
     text: cut === undefined ? count : $localize`:@@conntest.count.at-least:at least ${count}:count:`,
@@ -466,6 +483,7 @@ export function connectionTestReport(run: ConnectionTestRun, at: Date, locale: s
     for (const f of stageFacts(s, locale)) {
       lines.push(`   ${f.label}: ${f.text}`);
       if (f.note !== null) lines.push(`     ${f.note}`);
+      for (const h of f.hashes) lines.push(`   ${h.label}: ${h.value}`);
     }
     if (s.state === 'failed' && s.detail) lines.push(`   ${w.serverMessage}: ${s.detail}`);
     const ex = s.exchange;

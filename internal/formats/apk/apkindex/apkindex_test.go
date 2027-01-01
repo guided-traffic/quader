@@ -127,11 +127,11 @@ func TestR_APK_007_ASignedIndexVerifies(t *testing.T) {
 		t.Fatalf("%+v", ix)
 	}
 	for i, k := range []*rsa.PublicKey{&a.PublicKey, &b.PublicKey} {
-		if n, err := ix.Verify([]*rsa.PublicKey{&c.PublicKey, k}); err != nil || n != 1 {
+		if n, _, err := ix.Verify([]*rsa.PublicKey{&c.PublicKey, k}); err != nil || n != 1 {
 			t.Errorf("key %d: %d %v", i, n, err)
 		}
 	}
-	if _, err := ix.Verify([]*rsa.PublicKey{&c.PublicKey}); !errors.Is(err, ErrNoTrustedSignature) {
+	if _, _, err := ix.Verify([]*rsa.PublicKey{&c.PublicKey}); !errors.Is(err, ErrNoTrustedSignature) {
 		t.Errorf("another key: %v", err)
 	}
 }
@@ -161,10 +161,10 @@ func TestR_APK_018_AnIndexIsSignedAgainByteForByte(t *testing.T) {
 		re.Signatures[0].KeyName != "virtual-1.rsa.pub" || re.Description != "upstream" || len(re.Packages) != 2 {
 		t.Fatalf("%+v", re)
 	}
-	if _, err := re.Verify([]*rsa.PublicKey{&a.PublicKey}); !errors.Is(err, ErrNoTrustedSignature) {
+	if _, _, err := re.Verify([]*rsa.PublicKey{&a.PublicKey}); !errors.Is(err, ErrNoTrustedSignature) {
 		t.Errorf("the member's key still verifies: %v", err)
 	}
-	if n, err := re.Verify([]*rsa.PublicKey{&c.PublicKey}); err != nil || n != 0 {
+	if n, _, err := re.Verify([]*rsa.PublicKey{&c.PublicKey}); err != nil || n != 0 {
 		t.Errorf("the second signer: %d %v", n, err)
 	}
 }
@@ -531,7 +531,7 @@ func FuzzR_APK_007_Read(f *testing.F) {
 				t.Fatalf("accepted %+v", p)
 			}
 		}
-		_, _ = ix.Verify([]*rsa.PublicKey{&a.PublicKey})
+		_, _, _ = ix.Verify([]*rsa.PublicKey{&a.PublicKey})
 	})
 }
 

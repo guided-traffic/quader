@@ -764,8 +764,9 @@ leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and 
   key to `apk.upstreamKeys`. Where each key came from and where it was checked is in [apk.md](../../developer/apk.md#the-preset-keys).
 - **The connection test** (R-UI-288) names its stages: the connection, TLS, the answer of the probe path, then **the index's signature**
   (the stage `signature`, [Q-ARCH-1335](../architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own)):
-  a key of the form's `apk.upstreamKeys` verifies the probe index and its entries read ("Signed by a key of the upstream keys", with the key's
-  algorithm and size, its key id and the number of packages Quader reads in the index), or the stage fails with `apk_upstream_signature_invalid` naming the key
+  a key of the form's `apk.upstreamKeys` verifies the probe index and its entries read ("Signed by a key of the upstream keys", with the
+  file name a v2 index gives the key, the key's algorithm and size and the number of packages Quader reads in the index; its key id opens
+  from that row as a detail, R-UI-283), or the stage fails with `apk_upstream_signature_invalid` naming the key
   the index names, or with `apk_index_unreadable` for an answer that is no index and for a verified one of which no entry reads, or with `apk_index_refused` for
   one whose `pkgname-spec` Quader refuses, which its message names (Q-APK-84). A passed stage of an index with entries Quader left out
   (Q-APK-8170) says how many (`leftOut`) and why the first (`firstLeftOut`)

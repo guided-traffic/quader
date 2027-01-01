@@ -16405,6 +16405,11 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
 - **The stages fit the connection**: a remote repository's upstream ends with its credential and the format's probe, a CI issuer with
   its discovery document and its keys, a language model with its models list and a real request to the model that offers one harmless
   tool and passes only when the model answers with a call of it.
+- **The sentence the server wrote** stands in the technical details of the stage under its own name, "Server's message", and in the copied
+  report under the same; it is never read as part of the answer above it.
+- **A key a stage names is named as a person recognises it** (R-UI-283): by its user ID or the file name the upstream gives it, otherwise
+  by its kind or by saying that it has no name. Its key ID and its fingerprint open from that row, each with its copy action, and the
+  copied report writes them.
 - **A bound of Quader's own is named as Quader's**: in every connection test, an answer whose status line and headers are larger than Quader
   reads fails the stage that asked with the reason `response_head_too_large`
   ([Q-ARCH-1594](architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib)); the language model's test and a remote's upstream

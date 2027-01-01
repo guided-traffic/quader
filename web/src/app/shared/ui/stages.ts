@@ -1,7 +1,10 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { FAILURE_WORDS } from '../failure-report';
 import { TechnicalDetails } from '../technical-details';
 import { ValueText, ValueTextView } from '../value-list';
 import { Figure, FigureText } from './figure';
+import { HashDetails, HashFact } from './hash-details';
 import { Loading } from './loading';
 
 /** A stage's state: ✓ passed, ✗ failed, ○ not reached, – skipped (R-UI-288). */
@@ -10,13 +13,16 @@ export type StageState = 'passed' | 'failed' | 'skipped' | 'not_reached';
 /**
  * A fact of a stage or of its exchange, in the words of the place that shows it: `word` is a word of the reader's language, `code` a
  * value that is data (an address, a name), `raw` a block of data as it came (headers, a body), `muted` a sentence that stands where a
- * value is withheld. `note` is a muted line under the value ("The answer goes on beyond its first KiB.").
+ * value is withheld. `note` is a muted line under the value ("The answer goes on beyond its first KiB."). `hashes` of a stage's fact
+ * (a key's ID) open from the button `hashesLabel` names at the value's end (R-UI-283).
  */
 export interface StageFact {
   readonly label: string;
   readonly text: string;
   readonly kind: 'word' | 'code' | 'raw' | 'muted';
   readonly note?: string | null;
+  readonly hashes?: readonly HashFact[];
+  readonly hashesLabel?: string;
 }
 
 /**
@@ -57,7 +63,7 @@ const ICONS: Readonly<Record<StageState, string>> = {
 @Component({
   selector: 'quader-stages',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FigureText, Loading, TechnicalDetails, ValueTextView],
+  imports: [FigureText, HashDetails, Loading, NgTemplateOutlet, TechnicalDetails, ValueTextView],
   template: `
     <ol class="stages">
       @for (s of stages(); track $index) {
@@ -83,50 +89,53 @@ const ICONS: Readonly<Record<StageState, string>> = {
                 @for (f of s.facts; track $index) {
                   <dt>{{ f.label }}</dt>
                   @if (f.kind === 'word') {
-                    <dd>{{ f.text }}@if (f.note) {
+                    <dd>{{ f.text }}<ng-container [ngTemplateOutlet]="hashes" [ngTemplateOutletContext]="{ $implicit: f }" />@if (f.note) {
                       <p class="note">{{ f.note }}</p>
                     }</dd>
                   } @else {
                     <dd>
-                      <code translate="no">{{ f.text }}</code>
+                      <code translate="no">{{ f.text }}</code><ng-container [ngTemplateOutlet]="hashes" [ngTemplateOutletContext]="{ $implicit: f }" />
                     </dd>
                   }
                 }
               </dl>
             }
             @if (s.state === 'failed' && (s.detail || s.exchange)) {
-              <quader-technical-details [text]="s.detail">
-                @if (s.exchange; as ex) {
-                  <dl class="facts exchange" [attr.data-testid]="testid() + '-exchange'">
-                    @for (f of ex; track $index) {
-                      <dt>{{ f.label }}</dt>
-                      @switch (f.kind) {
-                        @case ('word') {
-                          <dd>{{ f.text }}</dd>
-                        }
-                        @case ('code') {
-                          <dd>
-                            <code translate="no">{{ f.text }}</code>
-                            @if (f.note) {
-                              <p class="note">{{ f.note }}</p>
-                            }
-                          </dd>
-                        }
-                        @case ('raw') {
-                          <dd>
-                            <pre class="raw" translate="no">{{ f.text }}</pre>
-                            @if (f.note) {
-                              <p class="note">{{ f.note }}</p>
-                            }
-                          </dd>
-                        }
-                        @default {
-                          <dd class="note">{{ f.text }}</dd>
-                        }
+              <quader-technical-details>
+                <dl class="facts exchange" [attr.data-testid]="s.exchange ? testid() + '-exchange' : null">
+                  @for (f of s.exchange ?? []; track $index) {
+                    <dt>{{ f.label }}</dt>
+                    @switch (f.kind) {
+                      @case ('word') {
+                        <dd>{{ f.text }}</dd>
+                      }
+                      @case ('code') {
+                        <dd>
+                          <code translate="no">{{ f.text }}</code>
+                          @if (f.note) {
+                            <p class="note">{{ f.note }}</p>
+                          }
+                        </dd>
+                      }
+                      @case ('raw') {
+                        <dd>
+                          <pre class="raw" translate="no">{{ f.text }}</pre>
+                          @if (f.note) {
+                            <p class="note">{{ f.note }}</p>
+                          }
+                        </dd>
+                      }
+                      @default {
+                        <dd class="note">{{ f.text }}</dd>
                       }
                     }
-                  </dl>
-                }
+                  }
+                  @if (s.detail) {
+                    <!-- The server's English sentence under a name of its own, never as if it were the answer above it (R-UI-214). -->
+                    <dt>{{ serverMessage }}</dt>
+                    <dd lang="en" translate="no" data-testid="technical-details">{{ s.detail }}</dd>
+                  }
+                </dl>
               </quader-technical-details>
             }
           </div>
@@ -138,6 +147,11 @@ const ICONS: Readonly<Record<StageState, string>> = {
         </li>
       }
     </ol>
+    <ng-template #hashes let-f>
+      @if (f.hashes?.length) {
+        <quader-hash-details class="of-fact" [hashes]="f.hashes" [label]="f.hashesLabel" />
+      }
+    </ng-template>
   `,
   styles: `
     /* The stages' own width decides the stacked form, so a dialog's narrow list stacks too (R-UI-173). */
@@ -245,6 +259,9 @@ const ICONS: Readonly<Record<StageState, string>> = {
       overflow-wrap: anywhere;
       font-size: 0.8125rem;
     }
+    .of-fact {
+      margin-inline-start: var(--quader-space-1);
+    }
     .note {
       margin: 0;
       color: var(--quader-text-muted);
@@ -252,6 +269,7 @@ const ICONS: Readonly<Record<StageState, string>> = {
   `,
 })
 export class Stages {
+  protected readonly serverMessage = FAILURE_WORDS.serverMessage;
   /** The stages in order, in the place's words. */
   readonly stages = input.required<readonly StageRow[]>();
   /** What runs now, under the spinner below the stages decided so far; null while nothing runs. */

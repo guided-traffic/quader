@@ -153,7 +153,7 @@ func (e *env) indexes(dir string, pubs []*rsa.PublicKey) (v2 *apkindex.Index, v3
 		e.t.Fatalf("Packages.adb: %v", err)
 	}
 	for i, k := range pubs {
-		if _, err := v2.Verify([]*rsa.PublicKey{k}); err != nil {
+		if _, _, err := v2.Verify([]*rsa.PublicKey{k}); err != nil {
 			e.t.Errorf("APKINDEX.tar.gz does not verify with key %d alone: %v", i, err)
 		}
 		if _, err := v3.Verify([]crypto.PublicKey{k}); err != nil {
@@ -340,7 +340,7 @@ func TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKe
 			t.Errorf("the indexes on customers list %v and %v, want libfoo-1.0-r0 alone", got2, got3)
 		}
 		for i, k := range pubs {
-			if _, err := v2.Verify([]*rsa.PublicKey{k}); err != nil {
+			if _, _, err := v2.Verify([]*rsa.PublicKey{k}); err != nil {
 				t.Errorf("the cut APKINDEX.tar.gz does not verify with key %d alone: %v", i, err)
 			}
 			if _, err := v3.Verify([]crypto.PublicKey{k}); err != nil {

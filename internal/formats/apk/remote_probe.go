@@ -57,7 +57,7 @@ func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage
 		return verdictOf(a, err)
 	}
 	facts := []formats.ProbeFact{
-		{Name: factSignedBy, Value: key.Algorithm + " " + strconv.Itoa(key.Bits)},
+		{Name: factSignedBy, Value: signedBy(key)},
 		{Name: factKeyID, Value: hex.EncodeToString(key.ID[:])},
 		{Name: factPackages, Value: strconv.Itoa(len(f.entries()))},
 	}
@@ -86,4 +86,14 @@ func verdictOf(a formats.ProbeAnswer, err error) formats.ProbeVerdict {
 		return formats.ProbeVerdict{Code: probeIndexRefused, Message: "GET " + a.Address + " answered an index Quader does not take. " + e.Detail}
 	}
 	return formats.ProbeVerdict{Code: probeIndexUnreadable, Message: "GET " + a.Address + " answered no index apk reads: " + e.Detail}
+}
+
+// signedBy names the key of an index as a person recognises it: by the file name the index gives it, else by its kind alone. Its id
+// is a detail (R-UI-283) and a fact of its own.
+func signedBy(key indexSigner) string {
+	kind := key.Algorithm + " " + strconv.Itoa(key.Bits)
+	if key.name == "" {
+		return kind
+	}
+	return strings.ToValidUTF8(key.name, "\uFFFD") + " (" + kind + ")"
 }

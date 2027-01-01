@@ -1084,7 +1084,7 @@ a mirror near the asker (`mirror.stadtwerke-soest.de` from Germany), a host no p
 - **The connection test** (R-UI-288) of an RPM remote checks the signature in the stage Signature (Q-RPM-63): it reads the probe's `repomd.xml` whole
   and `repomd.xml.asc` beside it, and says how many metadata files `repomd.xml` lists (`dataFiles`), the request for the signature and
   its status, how many keys `rpm.upstreamKeys` holds (`upstreamKeys`, `none` without) and the key that verified the pair by its user
-  ID (`signedBy`; its fingerprint is a detail, [api-and-ui.md](../api-and-ui.md) R-UI-283). With keys, a signature they do not verify,
+  ID (`signedBy`, which says so of a key without one; its fingerprint is a detail, [api-and-ui.md](../api-and-ui.md) R-UI-283). With keys, a signature they do not verify,
   or none, fails it with `rpm_upstream_signature_invalid` and the sentence a remote's refusal has, which names the key the signature
   names (by its key ID where the packet names no fingerprint, Q-RPM-90); the stage then shows the signature's request and answer. Keys
   that have all expired, saved or typed, fail it with `upstream_keys_expired` and their user IDs (`expiredKey`,

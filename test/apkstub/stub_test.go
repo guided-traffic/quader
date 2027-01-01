@@ -42,10 +42,10 @@ func TestTheStubSignsItsIndexesAndCountsItsRequests(t *testing.T) {
 	if err != nil || len(ix.Packages) != 2 {
 		t.Fatalf("the main index: %v", err)
 	}
-	if _, err := ix.Verify([]*rsa.PublicKey{rsaOf(t, s.KeyPEM("b"))}); err == nil {
+	if _, _, err := ix.Verify([]*rsa.PublicKey{rsaOf(t, s.KeyPEM("b"))}); err == nil {
 		t.Fatal("the index verifies with the key b")
 	}
-	if _, err := ix.Verify([]*rsa.PublicKey{rsaOf(t, s.KeyPEM("a"))}); err != nil {
+	if _, _, err := ix.Verify([]*rsa.PublicKey{rsaOf(t, s.KeyPEM("a"))}); err != nil {
 		t.Fatalf("the index does not verify with the key a: %v", err)
 	}
 	if n := s.Counts().OfKind(KindIndex, http.MethodGet); n != 1 || resp.StatusCode != http.StatusOK {

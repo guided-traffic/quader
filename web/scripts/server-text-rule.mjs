@@ -35,6 +35,11 @@ export const allowed = [
     why: "a field problem's English sentence among the facts of a failed answer, folded under Technical details and marked lang=en translate=no (R-UI-216)",
   },
   {
+    file: 'src/app/shared/ui/stages.ts',
+    expression: 's.detail',
+    why: "a failed stage's English sentence among the facts of its exchange, under its own label, folded under Technical details and marked lang=en translate=no (R-UI-288)",
+  },
+  {
     file: 'src/app/features/repositories/ansible-import-tasks.ts',
     expression: 'm.message',
     why: "the import's log as the Galaxy import API answers it to ansible-galaxy, shown as a log with its level",

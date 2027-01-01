@@ -231,28 +231,36 @@ func readFill(path, dir string, v3 bool, keys upstreamKeys, body io.ReaderAt, si
 // verifiedIndex reads an upstream index held to lim: it verifies the signature with the keys and only then decodes the entries (R-APK-016,
 // Q-APK-81), so that nothing an entry holds is reached by an upstream whose keys the remote does not know. It returns the index and the
 // key that verified it.
-func verifiedIndex(doc []byte, v3 bool, keys upstreamKeys, lim untrusted.Limits, charge func(int64) error) (*indexFile, adb.PublicKey, error) {
+func verifiedIndex(doc []byte, v3 bool, keys upstreamKeys, lim untrusted.Limits, charge func(int64) error) (*indexFile, indexSigner, error) {
 	frame, err := openIndex(doc, v3, lim, charge)
 	if err != nil {
-		return nil, adb.PublicKey{}, err
+		return nil, indexSigner{}, err
 	}
 	k, err := frame.verify(keys)
 	if err != nil {
-		return nil, adb.PublicKey{}, err
+		return nil, indexSigner{}, err
 	}
 	f, err := frame.decode(charge)
 	return f, k, err
 }
 
+// indexSigner is the key of apk.upstreamKeys that verifies an index, and the file name the index gives it ("" in a v3 index, which names
+// a key by its id alone): what a person recognises it by, and no proof.
+type indexSigner struct {
+	adb.PublicKey
+
+	name string
+}
+
 // verify verifies an opened upstream index with the keys: a v2 index's signature members by every RSA key of the set, a v3 index's
 // signature block by its key id. It returns the key that verified it.
-func (f *indexFrame) verify(keys upstreamKeys) (adb.PublicKey, error) {
+func (f *indexFrame) verify(keys upstreamKeys) (indexSigner, error) {
 	if f.v3 != nil {
 		i, err := f.v3.Verify(keys.all())
 		if err != nil {
-			return adb.PublicKey{}, signatureInvalid("no key of apk.upstreamKeys verifies a signature block of it" + namedKeys(blockKeys(f.v3.Signatures)))
+			return indexSigner{}, signatureInvalid("no key of apk.upstreamKeys verifies a signature block of it" + namedKeys(blockKeys(f.v3.Signatures)))
 		}
-		return keys.keys[i], nil
+		return indexSigner{PublicKey: keys.keys[i]}, nil
 	}
 	var rsaKeys []*rsa.PublicKey
 	var of []int // the index in keys.keys of each of rsaKeys
@@ -261,15 +269,15 @@ func (f *indexFrame) verify(keys upstreamKeys) (adb.PublicKey, error) {
 			rsaKeys, of = append(rsaKeys, r), append(of, i)
 		}
 	}
-	i, err := f.v2.Verify(rsaKeys)
+	i, name, err := f.v2.Verify(rsaKeys)
 	if err != nil {
 		names := make([]string, 0, len(f.v2.Signatures))
 		for _, s := range f.v2.Signatures {
 			names = append(names, s.KeyName)
 		}
-		return adb.PublicKey{}, signatureInvalid("no key of apk.upstreamKeys verifies a signature member of it" + namedKeys(names))
+		return indexSigner{}, signatureInvalid("no key of apk.upstreamKeys verifies a signature member of it" + namedKeys(names))
 	}
-	return keys.keys[of[i]], nil
+	return indexSigner{PublicKey: keys.keys[of[i]], name: name}, nil
 }
 
 // blockKeys are the key ids a v3 index's signature blocks name, in hexadecimal.

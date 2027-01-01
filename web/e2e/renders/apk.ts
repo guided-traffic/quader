@@ -188,11 +188,16 @@ export async function* apkRemoteForm(page: Page): AsyncGenerator<string> {
 /** A mirror's address that ends at a release, whose indexes stand in main and community; made up, answered in the browser. */
 const RELEASE = 'https://mirror.example.org/alpine/v3.25/';
 
-/** The connection test of an Alpine remote at `RELEASE` in one of its three outcomes (formats/alpine.md R-APK-017, Q-APK-108080). */
-function apkTest(state: 'offer' | 'named' | 'absent'): TestResult {
+/** The connection test of an Alpine remote at `RELEASE` in one of its outcomes (formats/alpine.md R-APK-017, Q-APK-108080). */
+function apkTest(state: 'offer' | 'named' | 'absent' | 'signed'): TestResult {
   const index = 'main/x86_64/APKINDEX.tar.gz';
   const passed = passedTest({ asked: `${RELEASE}${index}`, format: { probePath: index, contentType: 'application/octet-stream' } });
   const found = ['main/x86_64', 'community/x86_64'];
+  if (state === 'signed') {
+    // The key's ID is a detail of the row that names the key (R-UI-283): the render check hash-primary reads this picture.
+    const signed = { signedBy: 'alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub (RSA 4096)', keyId: '6165ee59a1c07d4b9a2f3e58d05c41b7', packages: '5412' };
+    return { ...passed, stages: [...passed.stages, stage('signature', 31, { ...signed, leftOut: '3', firstLeftOut: 'entry 7: no version' })] };
+  }
   const facts = (name: string, dirs: readonly string[]) => dirs.map((value) => ({ name, value }));
   if (state === 'named') return { ...passed, stages: [...passed.stages, stage('directories', 48, {}, { facts: facts('directoryFound', found) })] };
   const missing = stage(
@@ -216,7 +221,7 @@ function apkTest(state: 'offer' | 'named' | 'absent'): TestResult {
  * The connection test of a new Alpine remote that names no directory (formats/alpine.md R-APK-017, Q-APK-108080), answered in the browser so
  * no upstream is asked: a mirror's test that finds the indexes in other directories than the default ones shows both and offers what it
  * found; a holder of `repositories:write-config` puts them in the field with one press, anyone else reads the list with its reason
- * (Q-APK-108070); a test that finds no index names the setting. Nothing is created.
+ * (Q-APK-108070); a test that finds no index names the setting; a verified index names its key and keeps the key's ID as a detail. Nothing is created.
  */
 export async function* apkRemoteTest(page: Page): AsyncGenerator<string> {
   await page.locator('main input[name="class"][value="remote"]').check();
@@ -255,6 +260,11 @@ export async function* apkRemoteTest(page: Page): AsyncGenerator<string> {
   await expect(upstream.locator('[data-testid="connection-test-reason"]')).toBeVisible();
   await settleAct(page);
   yield 'missing';
+  await test('signed');
+  await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
+  await expect(upstream.locator('[data-stage="signature"].state-passed')).toBeVisible();
+  await settleAct(page);
+  yield 'signed';
   await page.unroute('**/upstream-tests');
 }
 

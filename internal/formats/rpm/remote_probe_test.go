@@ -321,3 +321,14 @@ func TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered(t *testing
 		t.Errorf("a version 5 signature's facts: %+v", f)
 	}
 }
+
+// TestR_RPM_018_ASignerWithoutAUserIDIsSaidSo: the stage Signature names the key by its user ID; of a key without one it says that, and the
+// fingerprint is a fact of its own, which a screen keeps as a detail (R-UI-283).
+func TestR_RPM_018_ASignerWithoutAUserIDIsSaidSo(t *testing.T) {
+	if got := signerFacts("Vendor <keys@example.com>", "0A1B"); !slices.Equal(got, []formats.ProbeFact{{Name: "signedBy", Value: "Vendor <keys@example.com>"}}) {
+		t.Errorf("a named key: %+v", got)
+	}
+	if got := signerFacts("0A1B", "0A1B"); !slices.Equal(got, []formats.ProbeFact{{Name: "signedBy", Value: "unnamed_key"}, {Name: "fingerprint", Value: "0A1B"}}) {
+		t.Errorf("a key without a user ID: %+v", got)
+	}
+}

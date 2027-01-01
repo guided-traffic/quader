@@ -691,7 +691,10 @@ export async function* rpmRemoteTest(page: Page): AsyncGenerator<string> {
   await page.unroute('**/upstream-tests');
   await page.route('**/upstream-tests', (route) => testStream(route, rpmTest(url, 'elsewhere')));
   await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
-  await expect(upstream.locator('[data-stage="packageList"].state-failed')).toBeVisible();
+  const failed = upstream.locator('[data-stage="packageList"].state-failed');
+  await failed.locator('quader-technical-details button').first().click();
+  await expect(failed.locator('[data-testid="technical-details"]')).toBeVisible();
+  await settleAct(page);
   yield 'list-elsewhere';
   await page.unroute('**/upstream-tests');
 }

@@ -47,6 +47,7 @@ const (
 	factUpstreamKeys = "upstreamKeys"
 	factExpiredKey   = "expiredKey"
 	factSignedBy     = "signedBy"
+	valueUnnamedKey  = "unnamed_key" // signedBy of a key without a user ID
 	// factSignerExpired is the day the key of signedBy expired, of a form that accepts expired keys.
 	factSignerExpired = "signerExpired"
 	// factValidUntil is the day of the release's Valid-Until, probeDatePassed behind one that has passed and probeDateAccepted behind that
@@ -114,7 +115,7 @@ func probeVerdict(a formats.ProbeAnswer, settings json.RawMessage, shipped []shi
 		refused.Facts = facts
 		return *refused
 	}
-	facts = append(facts, formats.ProbeFact{Name: factSignedBy, Value: nameOf(certs, signer)})
+	facts = append(facts, signerFacts(nameOf(certs, signer), signer)...)
 	for _, c := range certs {
 		if end := c.ExpiredSince(now); c.Fingerprint == signer && !end.IsZero() {
 			facts = append(facts, formats.ProbeFact{Name: factSignerExpired, Value: end.Format(time.DateOnly)})
@@ -208,6 +209,15 @@ func refusedRelease(facts []formats.ProbeFact, err error) formats.ProbeVerdict {
 		v.Code, v.Message = e.Code, e.Detail
 	}
 	return v
+}
+
+// signerFacts name the key that signed by its user ID; one without says so, and its fingerprint is a fact of its own, a detail on a
+// screen (R-UI-283).
+func signerFacts(name, fp string) []formats.ProbeFact {
+	if name != fp {
+		return []formats.ProbeFact{{Name: factSignedBy, Value: name}}
+	}
+	return []formats.ProbeFact{{Name: factSignedBy, Value: valueUnnamedKey}, {Name: factFingerprint, Value: fp}}
 }
 
 // nameOf names the certificate with the fingerprint fp by its user ID, by the fingerprint where it has none (R-UI-283).

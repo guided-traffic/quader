@@ -66,16 +66,16 @@ var ErrNoTrustedSignature = errors.New("no signature member verifies with a key 
 
 // Verify checks the index's signature members in their order with every key of the set: the name a member gives its key is a hint,
 // and a pasted key has none (R-APK-016). It returns the index in keys of the first key that verifies the first member any key
-// verifies. DSA members are skipped (H-4027).
-func (x *Frame) Verify(keys []*rsa.PublicKey) (int, error) {
+// verifies, and the name that member gives it. DSA members are skipped (H-4027).
+func (x *Frame) Verify(keys []*rsa.PublicKey) (int, string, error) {
 	for _, s := range x.Signatures {
 		for i, k := range keys {
 			if s.Verify(k, x.Signed) == nil {
-				return i, nil
+				return i, s.KeyName, nil
 			}
 		}
 	}
-	return -1, ErrNoTrustedSignature
+	return -1, "", ErrNoTrustedSignature
 }
 
 // Open reads the frame of the v2 index doc within lim: its signature members and the digests of its index member, which decompresses to

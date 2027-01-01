@@ -123,7 +123,7 @@ export class ConnectionTest {
       stateText: stateText(s.state),
       time: s.state === 'not_reached' ? null : durationText(s.durationMs, this.locale),
       reason: reason === null ? null : valueText(() => reason),
-      facts: stageFacts(s, this.locale).map((f): StageFact => ({ label: f.label, text: f.text, kind: f.word ? 'word' : 'code', note: f.note })),
+      facts: stageFacts(s, this.locale).map((f): StageFact => ({ label: f.label, text: f.text, kind: f.word ? 'word' : 'code', note: f.note, hashes: f.hashes, hashesLabel: this.words.keyDetails })),
       detail: s.detail ?? null,
       exchange: s.exchange ? exchangeFacts(s.exchange) : null,
     };

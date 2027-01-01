@@ -54,6 +54,7 @@ const (
 	factUpstreamKeys     = "upstreamKeys"
 	factExpiredKey       = "expiredKey"
 	factSignedBy         = "signedBy"
+	valueUnnamedKey      = "unnamed_key"   // signedBy of a key without a user ID
 	factSignerExpired    = "signerExpired" // the day the key of signedBy expired, of a form that accepts expired keys
 	factSignatureVersion = "signatureVersion"
 	factOfferedKey       = "offeredKey"
@@ -129,7 +130,7 @@ func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage
 	if err != nil {
 		return signatureVerdict(facts, detailOf(err))
 	}
-	facts = append(facts, formats.ProbeFact{Name: factSignedBy, Value: keys.nameOf(signer)})
+	facts = append(facts, signerFacts(keys.nameOf(signer), signer)...)
 	for _, c := range keys.certs {
 		if end := c.ExpiredSince(now); c.Fingerprint == signer && !end.IsZero() {
 			facts = append(facts, formats.ProbeFact{Name: factSignerExpired, Value: end.Format(time.DateOnly)})
@@ -232,6 +233,15 @@ func keyOffer(a formats.ProbeAnswer) (*formats.ProbeOffer, string) {
 		}
 	}
 	return nil, "No key of " + k.Address + " verifies the signature: no key is offered."
+}
+
+// signerFacts name the key that signed by its user ID; one without says so, and its fingerprint is a fact of its own, a detail on a
+// screen (R-UI-283).
+func signerFacts(name, fp string) []formats.ProbeFact {
+	if name != fp {
+		return []formats.ProbeFact{{Name: factSignedBy, Value: name}}
+	}
+	return []formats.ProbeFact{{Name: factSignedBy, Value: valueUnnamedKey}, {Name: factFingerprint, Value: fp}}
 }
 
 // nameOf names the key of rpm.upstreamKeys with the fingerprint fp by its user ID, what a person recognises ("Rocky Enterprise Software

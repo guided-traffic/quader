@@ -340,7 +340,7 @@ func keyVerdict(set settings, id string, key *sigzip.Key, address string, of ext
 	if key == nil {
 		return formats.ProbeVerdict{Facts: []formats.ProbeFact{{Name: factKeyServed, Value: factNo}, {Name: factUpstreamKeys, Value: held}}}
 	}
-	// The key's fingerprint is a detail of the offer, no fact of the stage (R-UI-283): the ID names the key.
+	// The key's fingerprint is a detail of the offer, no fact of the stage (R-UI-283). Its ID opens from the row of the signature.
 	v := formats.ProbeVerdict{Facts: []formats.ProbeFact{{Name: factUpstreamKeys, Value: held}}}
 	switch {
 	case len(trusted) == 0:

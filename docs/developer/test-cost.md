@@ -15408,8 +15408,12 @@ fact added later needs no row.
 
 ## 1032. What the words of an Alpine index refused or read in part add (SRF-APKSTAGE-1, 2027-01-01)
 
-No test is added in Go: three tests of `internal/formats/apk` assert more. Web unit: one case of `connection-test.spec.ts`, milliseconds. No
-CI leg gains time. With 25 formats the same: the code and the facts are apk's own.
+No test is added in Go: three tests of `internal/formats/apk` assert more. Web unit: one case of `connection-test.spec.ts`, milliseconds.
+With 25 formats the same: the code and the facts are apk's own.
+
+What a key named as a person recognises it adds: one unit test each in `internal/formats/deb` and `internal/formats/rpm`, one case of
+`connection-test.spec.ts`, all milliseconds, and one state of the render walk `new-apk-remote-test`, about 2 s in the renders' leg of a
+change under `web/`. With 25 formats the same: the view folds a key's ID for every format.
 
 ## 1033. What reading the package list in the test of an RPM remote adds (SRF-RPMSTAGE-1, 2027-01-01)
 

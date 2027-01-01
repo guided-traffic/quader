@@ -43,7 +43,7 @@ func (e *env) indexes(repo, dir string) (*apkindex.Index, *adb.Index) {
 }
 
 func verifies(v2 *apkindex.Index, v3 *adb.Index, k *rsa.PublicKey) bool {
-	_, err2 := v2.Verify([]*rsa.PublicKey{k})
+	_, _, err2 := v2.Verify([]*rsa.PublicKey{k})
 	_, err3 := v3.Verify([]crypto.PublicKey{k})
 	return err2 == nil && err3 == nil
 }
