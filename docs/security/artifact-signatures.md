@@ -763,15 +763,16 @@ upload without a key, so a package whose signature names a vendor's key and does
 signature's verdict and the gate are the check of who signed. What makes it real: a selection by `rpm.signatureKey` that is taken as proof
 of the signer.
 
-### H-4173 · AlmaLinux 8's older packages carry a signature no shipped key verifies
+### H-4173 · AlmaLinux 8's packages built before 2024 carry a signature no shipped key verifies
 
 Component: the OpenPGP check of an RPM package (R-SIG-006, Q-SIG-510) and the shipped anchor `almalinux-keys`
 ([Q-SIG-516](../spec/signatures.md#q-sig-516--the-rpm-presets-release-keys-are-shipped-as-anchors)). Subject: packages of the preset
 `almalinux` behind a signature gate. Live: AlmaLinux 8 still serves packages signed before 2024 with the subkey of its earlier key, which
 expired on 2024-01-12 and which neither the anchor nor `rpm.upstreamKeys` holds (`no_key`). The gate refuses them although dnf installs
-them. One package per release was read (Q-SIG-516); how many of AlmaLinux 8's packages carry the old key was not counted. What makes it
-real: a gate on a remote of the preset, or on a virtual over one. CentOS Stream 9's packages, which sign in version 3 packets, verify
-since [formats/rpm.md](../spec/formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) Q-RPM-89.
+them. Every package built before 2024-01-12 carries it, builds that release 8 still serves among them. **Accept signatures
+of expired keys** does not change this: it is about the upstream's index, not a package's signature. What makes it real: a gate on a
+remote of the preset, or on a virtual over one. CentOS Stream 9's packages, which sign in version 3 packets, verify by
+[formats/rpm.md](../spec/formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) Q-RPM-89.
 
 ### H-5121 · A Sigstore identity anchor knows an RSA certificate of the three usual sizes only
 

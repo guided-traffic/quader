@@ -63,7 +63,7 @@ The stage **Signature** of **Test connection**, for any other remote:
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
-At the top of a mirror's tree the test fails: enter a folder like `10/BaseOS/x86_64/os`, then **Try a folder**.
+The top of a mirror's tree fails: enter a folder like `10/BaseOS/x86_64/os`, then **Try a folder**.
 
 A remote's **Indexes** list its folders with **Revision** and **Last change**. RPM metadata never expire: an old revision may mean a stale
 mirror. **Update refused** says why; clients keep the stored state. Compare a vendor's new key by fingerprint, then add it to the
@@ -81,7 +81,8 @@ A saved remote without **Upstream keys** whose upstream signs says so under **Up
 file: one valid key suffices; RSA outside 2048-8192 bits, DSA below 2048 are refused.
 
 If all have expired, find a newer file; only for an unchanging archive, switch on
-**Accept signatures of expired keys**. Leap 15.6's Backports need it from 2027-05-09.
+**Accept signatures of expired keys**. Leap 15.6's Backports need it from 2027-05-09. It is about the index: AlmaLinux 8's packages
+built before 2024, their key expired, pass no signature gate.
 
 The tab **Upstream** lists the folders a lookup reads (a preset's, else the address), **Read the index** beside unread ones. A
 typed lookup reads them in turn until one lists the package, charged to you; **Try again** reads a failed folder.
@@ -97,10 +98,9 @@ index](../operate/runbook.md#without-an-alert).
 |---|---|
 | **Files** | each `.rpm` with its folder; source packages too |
 | **Details** | the description; **Dependencies**, the requirements and provides of one architecture (over 200: some of each kind, counted); the five newest changes; **Package details**; each scriptlet rpm runs as root, when, and its text up to 128 KiB |
-| **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10, CentOS Stream, openSUSE Tumbleweed and Leap; a remote's own **Upstream keys** match a signature and trust no signer |
+| **Signatures** | the header signature and its key: **Verified · public** for Rocky Linux, AlmaLinux 9 and 10, CentOS Stream and openSUSE; a remote's own **Upstream keys** match a signature and trust no signer |
 
-A remote's version shows the same seconds after its first download. A package Quader cannot read shows only its file name and the
-property `rpm.unread`.
+A remote's version shows the same seconds after its first download. One Quader cannot read shows only its file name and `rpm.unread`.
 
 ## On a customer endpoint
 
@@ -128,8 +128,8 @@ Such metadata are cut at the request; a replica keeps a cut file up to an eighth
 
 The default of 256 MiB keeps both; every format and endpoint shares it. More needs a larger
 `packages.resources.limits.memory`. A cut of EPEL's size holds about 150 MiB of heap;
-a replica makes three at a time. Against `503 server_busy`, add `packages` replicas or memory
-([Scale the roles](../operate/maintenance.md#scale-the-roles)).
+a replica makes three at a time. Against `503 server_busy`, [add `packages` replicas or
+memory](../operate/maintenance.md#scale-the-roles).
 
 ## Vulnerabilities and cleanup
 

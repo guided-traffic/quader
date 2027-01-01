@@ -1852,8 +1852,8 @@ Backports keys in `opensuse-keys`, signatures.md R-SIG-017, Q-SIG-519 and Q-SIG-
   metadata and packages with the distribution's keys, and the remote itself refuses metadata its keys do not verify (R-RPM-017). With
   `rpm.acceptExpiredKeys` the expiry of a key no longer bounds a lost one ([H-5110](../../security/deb-remote.md#h-5110--a-remote-that-accepts-expired-keys-has-no-expiry-to-bound-a-lost-key)).
   Fedora and EPEL sign packages but not metadata: their remotes trust TLS for the metadata (H-4001). Behind a signature gate the presets'
-  packages pass by the shipped anchors of their keys, except AlmaLinux 8's older ones
-  ([H-4173](../../security/artifact-signatures.md#h-4173--almalinux-8s-older-packages-carry-a-signature-no-shipped-key-verifies)); Leap's
+  packages pass by the shipped anchors of their keys, except AlmaLinux 8's packages built before 2024
+  ([H-4173](../../security/artifact-signatures.md#h-4173--almalinux-8s-packages-built-before-2024-carry-a-signature-no-shipped-key-verifies)); Leap's
   packages of SUSE Linux Enterprise pass by `suse-keys`, an anchor of its own (Q-RPM-97); another remote's packages wait for an anchor,
   since `rpm.upstreamKeys` checks their signatures but trusts no signer.
 - **The offered upstream key is trust on first use** (Q-RPM-95): the key of `repomd.xml.key` comes over the same TLS as the metadata, so

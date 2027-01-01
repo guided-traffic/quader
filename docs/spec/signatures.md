@@ -9038,12 +9038,12 @@ CentOS's key page says the same of every stable package [V-doc: [centos.org/keys
 
 | Option | For | Against |
 |---|---|---|
-| (a) One `openpgp` anchor per preset, `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, the preset's keys from the same leaf (chosen) | A preset's packages read **Verified · public** and pass a gate, as Alpine's do; one switch per distribution; the remote and the anchor never hold two sets | AlmaLinux 8's older packages still do not pass (H-4173), nor did CentOS Stream 9's until Q-RPM-89 |
+| (a) One `openpgp` anchor per preset, `rocky-keys`, `almalinux-keys`, `centos-stream-keys`, the preset's keys from the same leaf (chosen) | A preset's packages read **Verified · public** and pass a gate, as Alpine's do; one switch per distribution; the remote and the anchor never hold two sets | AlmaLinux 8's packages built before 2024 do not pass (H-4173), nor did CentOS Stream 9's until Q-RPM-89 |
 | (b) No anchor for `centos-stream` | Ships only what verifies every release | CentOS Stream 10's packages, which the key signs in packets Quader reads, would not pass |
 | (c) Ship AlmaLinux 8's expired key too | AlmaLinux 8's older packages match | A signature received after its key expired is not valid at its time (R-SIG-007), so it would not pass either |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-017, R-SIG-063; [formats/rpm.md](formats/rpm.md) R-RPM-017, R-RPM-030;
-[H-4173](../security/artifact-signatures.md#h-4173--almalinux-8s-older-packages-carry-a-signature-no-shipped-key-verifies).
+[H-4173](../security/artifact-signatures.md#h-4173--almalinux-8s-packages-built-before-2024-carry-a-signature-no-shipped-key-verifies).
 
 ### Q-SIG-517 · openSUSE's key is shipped as an anchor
 
