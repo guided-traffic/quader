@@ -45,6 +45,26 @@ func TestR_API_054_TheSiteLoads(t *testing.T) {
 	}
 }
 
+// TestR_API_054_AnEndedSessionsPagePromisesNoReturn: the link of an ended session's page leads into the application, which does not return to
+// a page under /docs, so the page promises no return and says that the documentation is opened again. Unit tier, milliseconds.
+func TestR_API_054_AnEndedSessionsPagePromisesNoReturn(t *testing.T) {
+	m, err := Load(small(), "/docs/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewSite(m, Assets{Stylesheet: "docs-ABCDEFGH.css", Script: "main-ABCDEFGH.js"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(s.SessionEnded().Body)
+	if !strings.Contains(body, `<a class="sign-in" href="/ui/">Sign in to Quader</a>, then open the documentation again.`) {
+		t.Fatalf("the page's link leads elsewhere: %s", body)
+	}
+	if !strings.Contains(body, "Your session has ended") || strings.Contains(body, "where you left off") {
+		t.Errorf("the page promises a return its link does not make: %s", body)
+	}
+}
+
 func page(title, body string) *fstest.MapFile {
 	return &fstest.MapFile{Data: []byte("# " + title + "\n\nWhat the page is for.\n\n" + body)}
 }

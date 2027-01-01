@@ -2607,8 +2607,9 @@ with the tree in `nav.yaml`, embedded into the binary, so an installation serves
 - **A refused credential gets a page.** The site is the error shape of `/docs/` (R-ARCH-023): a credential the authentication stage
   refuses gets the sign-in page with the stage's challenge, never a problem body in a browser tab, and the cookie of an ended
   session the page "Your session has ended", also while `publicContent` is true: the person is told, as the application tells them
-  (R-UI-004), and its link leads into the application, whose sign-in screen offers the same choice. The site's files are served to such a request too, the
-  search index answers `401` without a body.
+  (R-UI-004), its link leads into the application, whose sign-in screen offers the same choice, and the page says that the
+  documentation is opened again from there: the sign-in does not return to a page under `/docs`. The site's files are served to such a
+  request too, the search index answers `401` without a body.
 - **Another error is a page for a browser** ([Q-UI-1878](#q-ui-1878--another-error-under-docs-is-a-page-for-a-browser-and-a-problem-body-for-every-other-client)).
   Any other error of a `GET` or `HEAD` of a document whose `Accept` prefers `text/html` (a rate limit, an overloaded replica) gets the
   site's error page: the problem's title and sentence (only the generic one for an internal error), the request ID and a link to the

@@ -315,7 +315,7 @@ func newSite(m *Manual, a Assets, public bool, legal []LegalPage) (*Site, error)
 	if s.signIn, err = render(si, http.StatusUnauthorized); err != nil {
 		return nil, err
 	}
-	si.Title, si.Summary = "Your session has ended", "Sign in again to continue where you left off."
+	si.Title, si.Summary = "Your session has ended", "Sign in again to read the documentation."
 	if s.ended, err = render(si, http.StatusUnauthorized); err != nil {
 		return nil, err
 	}

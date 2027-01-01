@@ -15151,3 +15151,11 @@ The bound of a page is lowered by the tests; the rows have no content. Measured 
 | Unit, `internal/formats/huggingface` | `TestR_HF_005_ATreeLongerThanAPageIsAnsweredInPagesARemoteReads` | under 0.01 s | 40 rows, 9 KB of text | none measurable |
 | Unit, `internal/formats/huggingface` | `TestR_HF_005_TheChildrenOfAFolderArePagedByTheAnswersEntries` | about 0.03 s | 42 rows, 9 KB of text | none measurable |
 | Unit, `internal/formats/huggingface` | `TestR_HF_005_ACursorQuaderDidNotWriteIsRefused` | under 0.01 s | 12 rows | none measurable |
+
+## 1009. What the sentence of an ended session's page adds (SRF-SESSIONSENTENCE-1, 2027-01-01)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/manual` | `TestR_API_054_AnEndedSessionsPagePromisesNoReturn` | under 0.01 s | a manual of three pages | none measurable |
