@@ -1,8 +1,8 @@
 import { formatNumber } from '@angular/common';
 import { Bastion, BastionTokenSummary } from '../../api/bastions-api';
 import { formatDuration } from '../../shared/access/duration';
-import { inNetworks } from './egress';
-import { standing } from './presence';
+import { formatCount } from '../../shared/format-count';
+import { replicasOf, standing } from './presence';
 
 /** How long a replica's report counts as its state now (R-UI-240): an older one is no report. */
 export const REPORT_FRESH_MS = 5 * 60_000;
@@ -34,10 +34,11 @@ export function freshReports(bastion: Pick<Bastion, 'status'>, now: number): Rep
 
 /**
  * Every active block the replicas reported within the last hour, the one ending last first; an address per replica (R-UI-241). A block
- * of an earlier replica that counted alone is left out: it ended with that replica's memory.
+ * of an earlier replica that counted alone is left out: it ended with that replica's memory. One that a contact from outside the listed
+ * networks reported is none of the Bastion's.
  */
 export function reportedBlocks(bastion: Pick<Bastion, 'status'>, now: number): ReportedBlock[] {
-  return bastion.status
+  return replicasOf(bastion.status)
     .filter((s) => s.presence !== 'earlier' || s.sharedState.state === 'shared')
     .flatMap((s) => s.blocks.map((b) => ({ ...b, replica: s.replica })))
     .filter((b) => Date.parse(b.until) > now)
@@ -141,7 +142,7 @@ export function catalogueNote(bastion: Pick<Bastion, 'switches' | 'catalogue' | 
   const line = catalogueLine(bastion);
   if (!line || line.kind !== 'stopped') return line;
   if (line.reason === 'anonymous_requests_refused') return { kind: 'refused' };
-  const newest = newestContact(standing(bastion.contacts)) ?? newestContact(bastion.contacts);
+  const newest = newestContact(standing(bastion.contacts)) ?? newestContact(replicasOf(bastion.contacts));
   if (!newest) return { kind: 'waits' };
   return newest.baseUrl ? { kind: 'unlisted', url: newest.baseUrl } : { kind: 'no-url' };
 }
@@ -257,11 +258,12 @@ export function outOfStep(bastion: Pick<Bastion, 'contacts' | 'status'>): (c: Ba
 
 /**
  * The hosts the card's head names (R-UI-240, Q-UI-1641): each deployment that reported a base URL and made contact within the last 24
- * hours, by host, one whose replicas all said goodbye included; none before the first contact. Neither a registration nor its declaration holds the Bastion's public address: the base
+ * hours, by host, one whose replicas all said goodbye included; none before the first contact, and none of a contact from outside the
+ * listed networks. Neither a registration nor its declaration holds the Bastion's public address: the base
  * URL its replicas report is the one the main installation knows.
  */
 export function headHosts(bastion: Pick<Bastion, 'contacts'>, now: number): string[] {
-  return deploymentsOf(bastion.contacts)
+  return deploymentsOf(replicasOf(bastion.contacts))
     .filter((d) => d.host !== '' && now - Date.parse(d.last) <= DEPLOYMENT_HEARD_MS)
     .map((d) => d.host);
 }
@@ -285,20 +287,22 @@ export function heardAt(bastion: Pick<Bastion, 'contacts' | 'status'>): (c: Bast
 }
 
 /**
- * What the section **Replicas** says (R-UI-240, Q-UI-1622, Q-UI-1643): `none` before a contact; `silent` when no replica runs, since the
+ * What the section **Replicas** says (R-UI-240, Q-UI-1622, Q-UI-1643): `none` before a contact; `outside` while every contact came from
+ * outside the listed networks, a warning unless the registration is disabled; `silent` when no replica runs, since the
  * newest was heard (a contact or a status report, `heardAt`), a warning only while the registration is not disabled and that is more than
  * five minutes ago (`REPORT_FRESH_MS`), which is exactly when the badge says **Contact lost**; otherwise `current` with the replicas that
  * run, when the newest of them was heard and its version, the versions those replicas run (newest first, each
  * once), the number of deployments they report, the deployments that divide the registration's figures (`sharing`, those whose contact
- * lies within `DEPLOYMENT_WINDOW_MS` and came from a network the registration lists once it lists any, as the main installation counts
- * them, Q-UI-1668, Q-BAS-15531), and the deployments heard within 24 hours but not
+ * lies within `DEPLOYMENT_WINDOW_MS`, as the main installation counts them, Q-UI-1668), and the deployments heard within 24 hours but not
  * in the last five minutes beside a current one (`silentDeployments`, each a warning). Of the replicas that run or are silent
  * (`total`) it counts the silent ones of every other deployment with the time the latest of them was heard (`silentReplicas`), and
- * those that apply an older configuration, as the main installation judges it (`behind`). An earlier replica counts for nothing of it.
+ * those that apply an older configuration, as the main installation judges it (`behind`). An earlier replica counts for nothing of it,
+ * nor does a contact from outside the listed networks.
  * Different base URLs are no warning: they are a pair of deployments.
  */
 export type ContactHealth =
   | { readonly kind: 'none' }
+  | { readonly kind: 'outside'; readonly warn: boolean }
   | { readonly kind: 'silent'; readonly since: string; readonly warn: boolean }
   | {
       readonly kind: 'current';
@@ -314,15 +318,16 @@ export type ContactHealth =
       readonly behind: number;
     };
 
-export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | 'egress' | 'status'>, now: number): ContactHealth {
-  if (bastion.contacts.length === 0) return { kind: 'none' };
+export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | 'status'>, now: number): ContactHealth {
+  const contacts = replicasOf(bastion.contacts);
+  if (contacts.length === 0) return bastion.contacts.length === 0 ? { kind: 'none' } : { kind: 'outside', warn: !bastion.disabled };
   const heard = heardAt(bastion);
   const latest = (cs: readonly BastionContact[]): string =>
     cs.map(heard).reduce((a, b) => (b.ms > a.ms ? b : a)).at;
-  const current = bastion.contacts.filter((c) => c.presence === 'running').sort((a, b) => heard(b).ms - heard(a).ms);
+  const current = contacts.filter((c) => c.presence === 'running').sort((a, b) => heard(b).ms - heard(a).ms);
   const newest = newestContact(current);
   if (!newest) {
-    const since = latest(bastion.contacts);
+    const since = latest(contacts);
     return { kind: 'silent', since, warn: !bastion.disabled && now - Date.parse(since) > REPORT_FRESH_MS };
   }
   const releases = [...new Set(current.map((c) => c.release))];
@@ -335,11 +340,10 @@ export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | '
     });
   // One fact, one warning: the replicas of a deployment named above are not counted again.
   const named = new Set(silentDeployments.map((d) => d.baseUrl));
-  const silent = bastion.contacts.filter((c) => c.presence === 'silent' && !named.has(c.baseUrl));
+  const silent = contacts.filter((c) => c.presence === 'silent' && !named.has(c.baseUrl));
   const live = new Set(current.map((c) => c.baseUrl).filter((u) => u !== '')).size;
-  const counted = (c: BastionContact): boolean => bastion.egress.length === 0 || inNetworks(c.clientAddress ?? '', bastion.egress);
   const sharing = new Set(
-    current.filter((c) => c.baseUrl !== '' && now - Date.parse(c.contactAt) <= DEPLOYMENT_WINDOW_MS && counted(c)).map((c) => c.baseUrl),
+    current.filter((c) => c.baseUrl !== '' && now - Date.parse(c.contactAt) <= DEPLOYMENT_WINDOW_MS).map((c) => c.baseUrl),
   ).size;
   return {
     kind: 'current',
@@ -350,7 +354,7 @@ export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | '
     deployments: live,
     sharing,
     silentDeployments: silentDeployments.map(({ host, since }) => ({ host, since })),
-    total: standing(bastion.contacts).length,
+    total: standing(contacts).length,
     silentReplicas: silent.length > 0 ? { count: silent.length, since: latest(silent) } : null,
     behind: bastion.status.filter((s) => s.behind).length,
   };
@@ -400,10 +404,20 @@ export function tokenHealth(bastion: Pick<Bastion, 'tokens'>, now: number): Toke
   return { kind: 'ok', next: first?.expiresAt ?? null };
 }
 
-/** The replicas of one token (R-BAS-007): those whose last contact came with it in the last five minutes, and those without a contact since. */
+/**
+ * The replicas of one token (R-BAS-007): those whose last contact came with it in the last five minutes, and those without a contact since.
+ * `unlisted` are the contacts from outside the listed networks that use it: no replicas, and who holds the token loses it all the same.
+ */
 export interface TokenReplicas {
   readonly using: readonly BastionContact[];
   readonly silent: readonly BastionContact[];
+  readonly unlisted: readonly BastionContact[];
+}
+
+/** "1 unlisted contact", "2 unlisted contacts" (Q-BAS-152060); empty for none. */
+export function unlistedText(n: number, locale: string): string {
+  if (n === 0) return '';
+  return n === 1 ? $localize`:@@bastion.unlisted.heading-one:1\u00a0unlisted contact` : $localize`:@@bastion.unlisted.heading:${formatCount(n, locale)}:count:\u00a0unlisted contacts`;
 }
 
 /**
@@ -413,22 +427,26 @@ export interface TokenReplicas {
  * (R-UI-240).
  */
 export function tokenReplicas(bastion: Pick<Bastion, 'contacts'>, token: string, now: number): TokenReplicas {
-  const known = standing(bastion.contacts)
-    .filter((c) => c.tokenId === token)
-    .sort((a, b) => Date.parse(b.contactAt) - Date.parse(a.contactAt));
   const uses = (c: BastionContact): boolean => now - Date.parse(c.contactAt) <= REPORT_FRESH_MS;
-  return { using: known.filter(uses), silent: known.filter((c) => !uses(c)) };
+  const held = bastion.contacts.filter((c) => c.tokenId === token).sort((a, b) => Date.parse(b.contactAt) - Date.parse(a.contactAt));
+  const known = standing(held);
+  return { using: known.filter(uses), silent: known.filter((c) => !uses(c)), unlisted: held.filter((c) => c.presence === 'unlisted' && uses(c)) };
 }
 
 /**
  * What a token's row says of its replicas while the registration has more than one valid token (R-BAS-007): empty while it has one, for
  * an expired token, for a token that was never used and that no replica holds, whose row says "Not used yet", and where a replica's
- * contact names no token, so that nobody can say that none uses this one.
+ * contact names no token, so that nobody can say that none uses this one. The unlisted contacts that use it follow, in a number of their
+ * own: "No replica uses it · 1 unlisted contact".
  */
 export function tokenUseText(bastion: Pick<Bastion, 'contacts' | 'tokens'>, token: BastionTokenSummary, now: number, locale: string): string {
   const valid = bastion.tokens.filter((t) => tokenExpiry(t, now) !== 'expired');
   if (valid.length < 2 || !valid.includes(token)) return '';
-  const { using, silent } = tokenReplicas(bastion, token.id, now);
+  const users = tokenReplicas(bastion, token.id, now);
+  return [replicaUseText(bastion, token, users, now, locale), unlistedText(users.unlisted.length, locale)].filter((t) => t !== '').join(' · ');
+}
+
+function replicaUseText(bastion: Pick<Bastion, 'contacts'>, token: BastionTokenSummary, { using, silent }: TokenReplicas, now: number, locale: string): string {
   const [n, m] = [using.length, silent.length];
   if (m === 0) {
     const unknown = standing(bastion.contacts).some((c) => c.tokenId === null);
@@ -454,7 +472,8 @@ const TOKEN_NAMES = 3;
  * it, and those without a contact since, with what happens to one that starts again. Each names at most three, the newest contact first.
  */
 export function tokenUseLines(bastion: Pick<Bastion, 'contacts'>, token: string, now: number, locale: string): string[] {
-  const { using, silent } = tokenReplicas(bastion, token, now);
+  const { using: replicas, silent, unlisted } = tokenReplicas(bastion, token, now);
+  const using = [...replicas, ...unlisted];
   const list = (names: readonly string[]): string => {
     const more = names.length - TOKEN_NAMES;
     const shown = more > 0 ? [...names.slice(0, TOKEN_NAMES), $localize`:@@bastion.invalidate-more:${more}:count:\u00a0more`] : names;

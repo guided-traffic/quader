@@ -810,9 +810,10 @@ func (e BastionPresetName) Valid() bool {
 
 // Defines values for BastionReplicaPresence.
 const (
-	BastionReplicaPresenceEarlier BastionReplicaPresence = "earlier"
-	BastionReplicaPresenceRunning BastionReplicaPresence = "running"
-	BastionReplicaPresenceSilent  BastionReplicaPresence = "silent"
+	BastionReplicaPresenceEarlier  BastionReplicaPresence = "earlier"
+	BastionReplicaPresenceRunning  BastionReplicaPresence = "running"
+	BastionReplicaPresenceSilent   BastionReplicaPresence = "silent"
+	BastionReplicaPresenceUnlisted BastionReplicaPresence = "unlisted"
 )
 
 // Valid indicates whether the value is a known member of the BastionReplicaPresence enum.
@@ -823,6 +824,8 @@ func (e BastionReplicaPresence) Valid() bool {
 	case BastionReplicaPresenceRunning:
 		return true
 	case BastionReplicaPresenceSilent:
+		return true
+	case BastionReplicaPresenceUnlisted:
 		return true
 	default:
 		return false
@@ -16939,8 +16942,8 @@ type Bastion struct {
 	// no catalogue for it: the web interface is off, or no run followed the switch yet.
 	Catalogue *BastionCatalogueOutcome `json:"catalogue,omitempty"`
 
-	// Contacts The last contact of every `running` and `silent` replica and of the 20 `earlier` ones heard last, the most recent first
-	// (R-BAS-010). `earlierReplicas` counts them all.
+	// Contacts The last contact of every `running` and `silent` replica, of every `unlisted` one and of the 20 `earlier` ones heard last, the
+	// most recent first (R-BAS-010). `earlierReplicas` counts them all.
 	Contacts  *[]BastionContact `json:"contacts,omitempty"`
 	CreatedAt *time.Time        `json:"createdAt,omitempty"`
 
@@ -16989,7 +16992,7 @@ type Bastion struct {
 	Signs *[]BastionSign `json:"signs,omitempty"`
 
 	// State The Bastion's state as the main installation knows it (R-BAS-133). While it works: `connected` when a replica was heard
-	// within 5 minutes, `noContact` before any replica was heard, `contactLost` otherwise. While disabled, by every replica that is
+	// within 5 minutes, `noContact` before any contact, `contactLost` otherwise. While disabled, by every replica that is
 	// not an `earlier` one: `disabling` while one has not confirmed the disable yet (at most 15 seconds) or the confirming ones
 	// still run requests, `disabled` when each confirmed it and none runs a request, `disableUnconfirmed` when 15 seconds after the
 	// disable one has not confirmed it, or at once when no replica was heard in the 5 minutes before.
@@ -17008,7 +17011,7 @@ type Bastion struct {
 }
 
 // BastionState The Bastion's state as the main installation knows it (R-BAS-133). While it works: `connected` when a replica was heard
-// within 5 minutes, `noContact` before any replica was heard, `contactLost` otherwise. While disabled, by every replica that is
+// within 5 minutes, `noContact` before any contact, `contactLost` otherwise. While disabled, by every replica that is
 // not an `earlier` one: `disabling` while one has not confirmed the disable yet (at most 15 seconds) or the confirming ones
 // still run requests, `disabled` when each confirmed it and none runs a request, `disableUnconfirmed` when 15 seconds after the
 // disable one has not confirmed it, or at once when no replica was heard in the 5 minutes before.
@@ -17248,6 +17251,8 @@ type BastionContact struct {
 	// `earlier`: it said goodbye, its deployment runs its full number without it, or another replica took its place; while the registration
 	// is disabled the last holds only for a replica that confirmed the disable.
 	// `silent`: neither, whatever its age.
+	// `unlisted`: its last contact came from an address outside the networks the registration lists, whatever else holds of it. It counts
+	// as no replica: `state`, `running`, `belowMinimum` and `overNumber` leave it out. While `egress` is empty there is none.
 	Presence BastionReplicaPresence `json:"presence"`
 	Release  string                 `json:"release"`
 	Replica  string                 `json:"replica"`
@@ -17771,6 +17776,8 @@ type BastionProjectList struct {
 // `earlier`: it said goodbye, its deployment runs its full number without it, or another replica took its place; while the registration
 // is disabled the last holds only for a replica that confirmed the disable.
 // `silent`: neither, whatever its age.
+// `unlisted`: its last contact came from an address outside the networks the registration lists, whatever else holds of it. It counts
+// as no replica: `state`, `running`, `belowMinimum` and `overNumber` leave it out. While `egress` is empty there is none.
 type BastionReplicaPresence string
 
 // BastionReplicaStatus The state a replica reported with its last batch (R-LIM-045), the Bastion's word (H-2282).
@@ -17820,6 +17827,8 @@ type BastionReplicaStatus struct {
 	// `earlier`: it said goodbye, its deployment runs its full number without it, or another replica took its place; while the registration
 	// is disabled the last holds only for a replica that confirmed the disable.
 	// `silent`: neither, whatever its age.
+	// `unlisted`: its last contact came from an address outside the networks the registration lists, whatever else holds of it. It counts
+	// as no replica: `state`, `running`, `belowMinimum` and `overNumber` leave it out. While `egress` is empty there is none.
 	Presence   BastionReplicaPresence `json:"presence"`
 	Replica    string                 `json:"replica"`
 	ReportedAt time.Time              `json:"reportedAt"`

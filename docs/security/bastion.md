@@ -1763,9 +1763,11 @@ Stage: the count of live deployments (`BastionLiveDeployments` of [bastion_conta
 R-BAS-138). Subject: the anonymous ceiling, the slots and the throughput of a registration's real deployments. Live for a registration that
 lists no network, as a new one does. A deployment is a distinct base URL of the main installation among the contacts of the last 3 minutes.
 Once the registration lists the networks its Bastion connects from, a contact from any other address is shown on the card, with its
-address, and counts as none (Q-BAS-15531); while it lists none, a holder of the token who handshakes by another base URL than the real deployment's adds a deployment, and the real one's
-figures are divided by one more. Bounded by the number of base URLs the holder reaches. What closes it is the list, which the card asks for
-while it is empty. What makes it real: a stolen Bastion token
+address, and counts neither as a deployment (Q-BAS-15531) nor as a replica
+([Q-BAS-152060](../spec/bastion.md#q-bas-152060--a-contact-from-outside-the-listed-networks-is-shown-as-unlisted-and-counts-as-no-replica));
+while it lists none, a holder of the token who handshakes by another base URL than the real deployment's adds a deployment, and the real
+one's figures are divided by one more. Bounded by the number of base URLs the holder reaches. What closes it is the list, which the card
+asks for while it is empty. What makes it real: a stolen Bastion token
 ([H-386](../spec/bastion.md#h-386--whoever-holds-the-bastion-token-can-test-credentials-name-client-addresses-and-add-download-events)),
 and a main installation with more than one base URL.
 

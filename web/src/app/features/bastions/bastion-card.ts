@@ -31,6 +31,7 @@ import { BastionSigns } from './bastion-signs';
 import { BastionSwitches } from './bastion-switches';
 import { belowMinimumLines } from './bastion-shared-state';
 import { ContactHealth, TokenHealth, behindText, contactHealth, headHosts, judgedAt, newestContact, silentText, sinceText, tokenExpiry, tokenHealth, tokenUseLines, tokenUseText } from './bastion-state';
+import { replicasOf } from './presence';
 import { ADDRESS_MARKS, PartsText } from '../../shared/break-parts';
 import { Busy } from '../../shared/ui/busy';
 import { AgentMarks, FillOutcome, lacks } from '../../shared/agent-fill';
@@ -657,8 +658,8 @@ export class BastionCard {
     const b = this.bastion();
     switch (b.state) {
       case 'contactLost': {
-        const newest = newestContact(b.contacts);
-        return newest ? $localize`:@@bastion.state.lost-tip:No replica has made contact for ${this.duration(newest.contactAt)}:duration:.` : '';
+        const newest = newestContact(replicasOf(b.contacts));
+        return newest ? $localize`:@@bastion.state.lost-tip:No replica has made contact for ${this.duration(newest.contactAt)}:duration:.` : this.outsideText;
       }
       case 'disabling':
       case 'disabled': {
@@ -684,6 +685,8 @@ export class BastionCard {
       : $localize`:@@bastion.state.running:${b.running}:count:\u00a0downloads still running`;
   });
 
+  /** Every contact came from outside the listed networks: the warning beside them names the address and offers it (R-UI-243). */
+  private readonly outsideText = $localize`:@@bastion.replicas.outside:No replica has made contact from a listed address.`;
   /** The replicas that run now, the number beside **Replicas**. */
   protected readonly running = computed(() => this.bastion().contacts.filter((c) => c.presence === 'running').length);
   protected readonly contacts = computed<ContactHealth>(() => contactHealth(this.bastion(), this.now()));
@@ -707,7 +710,7 @@ export class BastionCard {
   });
   protected readonly contactsWarn = computed(() => {
     const h = this.contacts();
-    return (h.kind === 'silent' && h.warn) || this.replicaWarnings().length > 0;
+    return ((h.kind === 'silent' || h.kind === 'outside') && h.warn) || this.replicaWarnings().length > 0;
   });
   /** Where the number of the line for fewer replicas comes from, behind the sign of **Replicas**; no sign without that line. */
   protected readonly belowMinimumHelp = computed(() =>
@@ -756,6 +759,8 @@ export class BastionCard {
     switch (h.kind) {
       case 'none':
         return '';
+      case 'outside':
+        return this.outsideText;
       case 'silent':
         return h.warn
           ? $localize`:@@bastion.replicas.silent:No replica has made contact for ${this.duration(h.since)}:duration:.`

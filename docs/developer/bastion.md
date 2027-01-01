@@ -448,6 +448,7 @@ costs the sharing, not correctness. A Valkey that carries the main installation'
 
 | The replica reports | The main installation computes ([state.go](../../internal/bastionmain/state.go)) |
 |---|---|
+| the address of its contact, as the main installation saw it | `unlisted` outside the networks the registration lists: no replica in any row below (`factsOf`, [Q-BAS-152060](../spec/bastion.md#q-bas-152060--a-contact-from-outside-the-listed-networks-is-shown-as-unlisted-and-counts-as-no-replica)) |
 | `leaving` with the last flush of `Reporter.Drain` | `left_at` of its contact: an earlier replica at once (`Presences`) |
 | `operation.disabled` | `disable_confirmed_at`, kept by `BastionStatusUpsert` with the status |
 | `configuration.revision` | `Behind`: lower than the registration's, 180 s after it was raised |

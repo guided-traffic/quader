@@ -1,5 +1,5 @@
 import { Bastion } from '../../api/bastions-api';
-import { standing } from './presence';
+import { REPORT_FRESH_MS, heardAt, judgedAt } from './bastion-state';
 
 /*
  * The addresses a Bastion connects from (bastion.md R-BAS-017, api-and-ui.md R-UI-243): the card compares the address of each replica's
@@ -91,12 +91,15 @@ export function inNetworks(address: string, networks: readonly string[]): boolea
 }
 
 /**
- * The addresses the replicas' last contacts came from that the registration does not list, each once, the most recent contact first
- * (the contacts' order): the card warns with each and offers it (Q-UI-1482). Nothing connects from an earlier replica's any more.
+ * The addresses the last contacts came from that the registration does not list, each once, the most recent contact first (the contacts'
+ * order): the card warns with each and offers it (Q-UI-1482). Nothing connects from an earlier replica's any more, nor from one outside
+ * the listed networks that was not heard for five minutes.
  */
-export function unlistedContacts(bastion: Pick<Bastion, 'contacts' | 'egress'>): string[] {
+export function unlistedContacts(bastion: Pick<Bastion, 'contacts' | 'egress' | 'status' | 'asOf'>): string[] {
   const out: string[] = [];
-  for (const c of standing(bastion.contacts)) {
+  const heard = heardAt(bastion);
+  for (const c of bastion.contacts) {
+    if (c.presence === 'earlier' || (c.presence === 'unlisted' && judgedAt(bastion) - heard(c).ms > REPORT_FRESH_MS)) continue;
     const addr = c.clientAddress;
     if (addr && !out.includes(addr) && parseAddress(addr) && !inNetworks(addr, bastion.egress)) out.push(addr);
   }

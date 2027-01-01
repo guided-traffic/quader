@@ -23,7 +23,7 @@ import { seriousViolations } from '../../testing/axe';
 import { DraftStore } from '../../shared/drafts';
 import { answerOf, browserStorage, button, buttonByText, renderScreen, settle, storedText, text, type, typeAndLeave, typeInto, unavailableReason } from '../../testing/screen';
 import { ADDRESS_MARKS, breakParts } from '../../shared/break-parts';
-import { BASTION_TOKEN_WARN_DAYS, contactHealth, deployments, headHosts, hostOf, tokenExpiry, tokenHealth, tokenReplicas, tokenUseLines, tokenUseText } from './bastion-state';
+import { BASTION_TOKEN_WARN_DAYS, contactHealth, deployments, headHosts, hostOf, reportedBlocks, tokenExpiry, tokenHealth, tokenReplicas, tokenUseLines, tokenUseText } from './bastion-state';
 import { BastionState, bastionState, stateLines } from './bastion-shared-state';
 import { handoverRows } from './bastion-handover';
 import { formatTime } from '../../shared/time-format';
@@ -1068,10 +1068,16 @@ describe('The addresses a Bastion connects from (R-UI-243)', () => {
     expect(inNetworks('198.51.100.20', ['::/0'])).toBe(false);
     expect(inNetworks('not an address', ['0.0.0.0/1'])).toBe(false);
     expect(
-      unlistedContacts({
-        egress: ['10.0.0.0/8'],
-        contacts: [sampleBastionContact({ clientAddress: '10.1.2.3' }), sampleBastionContact({ clientAddress: null }), sampleBastionContact({ clientAddress: '192.0.2.1' })],
-      }),
+      unlistedContacts(
+        sampleBastion({
+          egress: ['10.0.0.0/8'],
+          contacts: [
+            sampleBastionContact({ clientAddress: '10.1.2.3' }),
+            sampleBastionContact({ presence: 'unlisted', clientAddress: null }),
+            sampleBastionContact({ presence: 'unlisted', clientAddress: '192.0.2.1' }),
+          ],
+        }),
+      ),
     ).toEqual(['192.0.2.1']);
   });
 });
@@ -1973,12 +1979,41 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     expect(
       contactHealth({ ...enabled, contacts: [contact('a', 1), contact('us', 4, { baseUrl: 'https://pkgs-us.example.com' })] }, now),
     ).toMatchObject({ deployments: 2, sharing: 1 });
-    // Once the registration lists networks, a contact from another address, or from none, divides nothing (R-BAS-138).
-    const listed = { ...enabled, egress: ['198.51.100.16/28'], contacts: [contact('a', 1, { clientAddress: '198.51.100.20' })] };
-    const us = (clientAddress: string | null) => contact('us', 1, { baseUrl: 'https://pkgs-us.example.com', clientAddress });
-    expect(contactHealth({ ...listed, contacts: [...listed.contacts, us('198.51.100.21')] }, now)).toMatchObject({ sharing: 2 });
-    expect(contactHealth({ ...listed, contacts: [...listed.contacts, us('203.0.113.9')] }, now)).toMatchObject({ deployments: 2, sharing: 1 });
-    expect(contactHealth({ ...listed, contacts: [...listed.contacts, us(null)] }, now)).toMatchObject({ deployments: 2, sharing: 1 });
+  });
+
+  it('R-UI-240 a contact from outside the listed networks is in no number, state or warning of the replicas; it stands behind a line of its own', async () => {
+    const recent = (m: number): string => inDays(-m / 1440);
+    const outside = (replica: string, m: number) =>
+      sampleBastionContact({ replica, presence: 'unlisted', contactAt: recent(m), clientAddress: '203.0.113.9', release: '0.14.0', baseUrl: 'https://elsewhere.example.com' });
+    const reported = { ...sharedReport('outside-0', 'shared', 9), presence: 'unlisted' as const, blocks: [{ address: '192.0.2.1', until: inDays(1), reason: 'refusals' }] };
+    const two = sampleBastion().contacts;
+    const b = sampleBastion({ egress: ['198.51.100.16/28'], contacts: [...two, outside('outside-0', 1), outside('outside-1', 30)], status: [reported] });
+    const at = Date.now();
+    expect(contactHealth(b, at)).toMatchObject({ kind: 'current', count: 2, total: 2, releases: ['0.15.0'], deployments: 1, sharing: 1, silentDeployments: [], silentReplicas: null });
+    expect(headHosts(b, at)).toEqual(['packages.example.com']);
+    expect(deployments(b).map((d) => d.host)).toEqual(['packages.example.com']);
+    expect(reportedBlocks(b, at)).toEqual([]);
+    // Its address is warned of and offered while it is heard; the token it uses names it.
+    expect(unlistedContacts(b)).toEqual(['203.0.113.9']);
+    expect(unlistedContacts({ ...b, contacts: [outside('outside-1', 30)], status: [] })).toEqual([]);
+    expect(tokenReplicas(b, two[0]!.tokenId!, at)).toMatchObject({ using: two.filter((c) => c.tokenId === two[0]!.tokenId), unlisted: [{ replica: 'outside-0' }] });
+    // No other contact: the contact is lost, and the line says why.
+    expect(contactHealth({ ...b, contacts: [outside('outside-0', 1)] }, at)).toEqual({ kind: 'outside', warn: true });
+
+    const { root, fixture } = await renderScreen(BastionList, {
+      setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = [b, sampleBastion({ name: 'moved', state: 'contactLost', egress: b.egress, contacts: [outside('outside-0', 1)] })]),
+    });
+    const replicas = section(root, 'partners', 'replicas');
+    expect(text(replicas.querySelector('quader-count .figure')!)).toBe('2');
+    expect([...replicas.querySelectorAll('[data-testid="bastion-replica"]')]).toHaveLength(2);
+    const line = replicas.querySelector<HTMLElement>('[data-testid="bastion-unlisted"]')!;
+    expect(text(line.querySelector('button[aria-expanded]')!)).toBe('chevron_right2 unlisted contacts');
+    expect(text(line)).toContain('Not counted');
+    line.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle(fixture);
+    expect([...line.querySelectorAll('tbody tr')].map((r) => text(r.querySelector('th')!))).toEqual(['outside-0203.0.113.9Version 0.14.0', 'outside-1203.0.113.9Version 0.14.0']);
+    expect(await seriousViolations(root)).toEqual([]);
+    expect(text(section(root, 'moved', 'replicas').querySelector('.note')!)).toBe('warningNo replica has made contact from a listed address.');
   });
 
   it('R-UI-240 the badge counts the replicas that run now, not the pods earlier rollouts replaced', async () => {
@@ -2073,6 +2108,12 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     // A replica that said goodbye or was replaced counts for nothing; one whose token is not known is claimed for none.
     expect(said([held('a', 1, OLD, { presence: 'earlier' }), held('b', 1, NEW)])[0]).toBe('No replica uses it');
     expect(said([held('a', 1, null), held('b', 1, NEW)])).toEqual(['', 'Used by 1\u00a0replica']);
+    // A contact from outside the listed networks is no replica, and is said beside them while it uses the token.
+    const outside = (m: number) => held('c', m, OLD, { presence: 'unlisted' });
+    expect(said([held('a', 1, OLD), outside(1), held('b', 1, NEW)])).toEqual(['Used by 1\u00a0replica · 1\u00a0unlisted contact', 'Used by 1\u00a0replica']);
+    expect(said([outside(1), held('b', 1, NEW)])[0]).toBe('No replica uses it · 1\u00a0unlisted contact');
+    expect(said([outside(12), held('b', 1, NEW)])[0]).toBe('No replica uses it');
+    expect(tokenUseLines({ contacts: [outside(1), held('a', 2, OLD)] }, OLD, now, 'en-US')).toEqual(['Still used by a and c.']);
     // A token nobody used yet says so in its row already.
     expect(said([held('a', 1, OLD)], [oldToken, { ...newToken, lastUsedAt: null }])).toEqual(['Used by 1\u00a0replica', '']);
     // The newest contact first, whatever the order of the answer.

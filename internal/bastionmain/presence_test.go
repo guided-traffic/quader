@@ -3,6 +3,7 @@ package bastionmain
 import (
 	"fmt"
 	"maps"
+	"net/netip"
 	"slices"
 	"testing"
 	"time"
@@ -25,6 +26,9 @@ type aReplica struct {
 	url    string
 	// alone says that it counts its limits alone.
 	alone bool
+	// addr is the address of its contact, revision that of the configuration it applies.
+	addr     string
+	revision int64
 }
 
 // registrationOf builds the registration of the replicas at now.
@@ -38,7 +42,7 @@ func registrationOf(now time.Time, replicas ...aReplica) Registration {
 		return &v
 	}
 	for _, x := range replicas {
-		c := Contact{Replica: x.name, ContactAt: now.Add(-x.heard), BaseURL: x.url, FirstContactAt: at(x.first), LeftAt: at(x.left), DisableConfirmedAt: at(x.confirmed)}
+		c := Contact{Replica: x.name, ContactAt: now.Add(-x.heard), BaseURL: x.url, FirstContactAt: at(x.first), LeftAt: at(x.left), DisableConfirmedAt: at(x.confirmed), ClientAddress: x.addr}
 		r.Contacts = append(r.Contacts, c)
 		if x.n > 0 {
 			var least *int
@@ -51,7 +55,7 @@ func registrationOf(now time.Time, replicas ...aReplica) Registration {
 			}
 			r.Status = append(r.Status, ReplicaState{
 				Replica: x.name, ReportedAt: now.Add(-x.heard),
-				Status: iface.ReplicaStatus{Replica: x.name, SharedState: iface.SharedState{State: state, Replicas: x.n, MinReplicas: least}},
+				Status: iface.ReplicaStatus{Replica: x.name, SharedState: iface.SharedState{State: state, Replicas: x.n, MinReplicas: least}, Configuration: iface.ConfigurationInForce{Revision: x.revision}},
 			})
 		}
 	}
@@ -377,5 +381,67 @@ func TestR_BAS_133_AReplicaWithAnOlderConfigurationIsNamed(t *testing.T) {
 				t.Errorf("behind: %v, want %v", got, c.want)
 			}
 		})
+	}
+}
+
+// TestR_BAS_133_AContactFromOutsideTheNetworksIsNoReplica: while the registration lists networks, a contact from another address has a
+// word of its own and counts as no replica in the state, a disable, the minimum, the limits' number and the older configurations, whatever
+// it reports; it is listed in the document. Without a list, and for an address in a listed network, nothing changes.
+func TestR_BAS_133_AContactFromOutsideTheNetworksIsNoReplica(t *testing.T) {
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	const day, url = 24 * time.Hour, "https://packages.example.com"
+	networks := []netip.Prefix{netip.MustParsePrefix("198.51.100.16/28")}
+	at := func(r Registration, egress []netip.Prefix) Registration {
+		r.Egress, r.Revision = egress, 7
+		return r
+	}
+	two := aReplica{name: "web-0", first: day, n: 2, min: 2, url: url, alone: true, addr: "198.51.100.20", revision: 7}
+	other := two
+	other.name, other.addr, other.revision = "other-0", "203.0.113.9", 3
+	third := other
+	third.name = "other-1"
+	alone := registrationOf(now, other)
+	if got, _ := StateOf(at(alone, networks), now); got != StateContactLost {
+		t.Errorf("one contact, from outside: %s", got)
+	}
+	if got, _ := StateOf(at(alone, nil), now); got != StateConnected {
+		t.Errorf("the same without a list: %s", got)
+	}
+
+	silent := two
+	silent.heard = 20 * time.Minute
+	r := at(registrationOf(now, silent, other, third), networks)
+	if got, _ := StateOf(r, now); got != StateContactLost {
+		t.Errorf("the replica inside silent, two outside heard: %s", got)
+	}
+	if got := Presences(r, now); !maps.Equal(got, map[string]Presence{"web-0": PresenceSilent, "other-0": PresenceUnlisted, "other-1": PresenceUnlisted}) {
+		t.Errorf("Presences = %v", got)
+	}
+
+	r = at(registrationOf(now, two, other, third), networks)
+	presences := Presences(r, now)
+	if got := BelowMinimum(r, now); !slices.Equal(got, []Shortfall{{BaseURL: url, Running: 1, Minimum: 2, Fixed: true}}) {
+		t.Errorf("one of two runs inside: BelowMinimum = %+v", got)
+	}
+	if got := OverNumber(r, now); got != nil {
+		t.Errorf("OverNumber = %+v", got)
+	}
+	if got := Behind(r, presences); len(got) != 0 {
+		t.Errorf("Behind = %v", got)
+	}
+	if got := ShownContacts(r, presences); len(got) != 3 {
+		t.Errorf("the document lists %d contacts", len(got))
+	}
+	if unlisted := at(r, nil); len(BelowMinimum(unlisted, now)) != 0 || OverNumber(unlisted, now) == nil || len(Behind(unlisted, Presences(unlisted, now))) != 2 {
+		t.Error("without a list every contact counts")
+	}
+
+	// Under a disable the one inside that confirmed decides.
+	confirmed := two
+	confirmed.confirmed, confirmed.n = time.Hour, 0
+	r = at(registrationOf(now, confirmed, other), networks)
+	r.Disabled = &Disable{Mode: iface.DisableHard, At: now.Add(-2 * time.Hour)}
+	if got, _ := StateOf(r, now); got != StateDisabled {
+		t.Errorf("disabled and confirmed inside: %s", got)
 	}
 }

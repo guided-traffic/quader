@@ -24936,7 +24936,7 @@ export interface components {
             disabled?: components["schemas"]["BastionDisable"] | null;
             /**
              * @description The Bastion's state as the main installation knows it (R-BAS-133). While it works: `connected` when a replica was heard
-             *     within 5 minutes, `noContact` before any replica was heard, `contactLost` otherwise. While disabled, by every replica that is
+             *     within 5 minutes, `noContact` before any contact, `contactLost` otherwise. While disabled, by every replica that is
              *     not an `earlier` one: `disabling` while one has not confirmed the disable yet (at most 15 seconds) or the confirming ones
              *     still run requests, `disabled` when each confirmed it and none runs a request, `disableUnconfirmed` when 15 seconds after the
              *     disable one has not confirmed it, or at once when no replica was heard in the 5 minutes before.
@@ -24965,8 +24965,8 @@ export interface components {
             /** @description The unrevoked tokens, newest first. Neither the value nor its hash is part of it. */
             tokens?: components["schemas"]["BastionTokenSummary"][];
             /**
-             * @description The last contact of every `running` and `silent` replica and of the 20 `earlier` ones heard last, the most recent first
-             *     (R-BAS-010). `earlierReplicas` counts them all.
+             * @description The last contact of every `running` and `silent` replica, of every `unlisted` one and of the 20 `earlier` ones heard last, the
+             *     most recent first (R-BAS-010). `earlierReplicas` counts them all.
              */
             contacts?: components["schemas"]["BastionContact"][];
             /**
@@ -25113,9 +25113,11 @@ export interface components {
          *     `earlier`: it said goodbye, its deployment runs its full number without it, or another replica took its place; while the registration
          *     is disabled the last holds only for a replica that confirmed the disable.
          *     `silent`: neither, whatever its age.
+         *     `unlisted`: its last contact came from an address outside the networks the registration lists, whatever else holds of it. It counts
+         *     as no replica: `state`, `running`, `belowMinimum` and `overNumber` leave it out. While `egress` is empty there is none.
          * @enum {string}
          */
-        BastionReplicaPresence: "running" | "silent" | "earlier";
+        BastionReplicaPresence: "running" | "silent" | "earlier" | "unlisted";
         /** @description The earlier replicas of a registration, those of the last 7 days (R-BAS-010). */
         BastionEarlierReplicas: {
             count: number;

@@ -2,6 +2,7 @@ import { formatNumber } from '@angular/common';
 import { Bastion, BastionView } from '../../api/bastions-api';
 import { formatCount } from '../limits/figures';
 import { hostOf, ReplicaStatus, freshReports, gigabytes, megabytesPerSecond } from './bastion-state';
+import { standing } from './presence';
 
 /*
  * Whose each figure of a Bastion's state is (R-UI-240, R-BAS-137, Q-UI-85430): a figure the replicas share is read from the shared state
@@ -368,7 +369,7 @@ export function belowMinimumText(e: BastionView['belowMinimum'][number], several
 
 /** Whether the registration has several deployments, whose lines begin with the host. */
 function severalDeployments(bastion: Reported): boolean {
-  return new Set((bastion.contacts ?? []).filter((c) => c.presence !== 'earlier').map((c) => c.baseUrl)).size > 1;
+  return new Set(standing(bastion.contacts ?? []).map((c) => c.baseUrl)).size > 1;
 }
 
 /**

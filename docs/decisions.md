@@ -19724,10 +19724,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-560 questions on [spec/bastion.md](spec/bastion.md).
+561 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 560 questions</summary>
+<summary>Q-BAS: 561 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20291,6 +20291,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-137430](spec/bastion.md#q-bas-137430--a-bastion-finds-a-misspelled-name-by-the-words-of-the-names-it-holds) | A Bastion finds a misspelled name by the words of the names it holds | Decided by the development agent on 2026-12-31 | (a) Each index keeps the distinct words of its names; a search follows the 8 words most like the text by the rule there is in Go | — |
 | [Q-BAS-137440](spec/bastion.md#q-bas-137440--an-address-of-the-main-installation-is-part-of-what-every-document-is-rendered-from) | An address of the main installation is part of what every document is rendered from | Decided by the development agent on 2026-12-31 | (a) The addresses are part of the salt, sorted, each once | — |
 | [Q-BAS-151980](spec/bastion.md#q-bas-151980--a-formats-constant-routes-travel-in-the-handshakes-format-table-and-a-bastion-answers-them-itself) | A format's constant routes travel in the handshake's format table, and a Bastion answers them itself | Decided by the development agent on 2027-01-01 | (a), interface version 42. | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
+| [Q-BAS-152060](spec/bastion.md#q-bas-152060--a-contact-from-outside-the-listed-networks-is-shown-as-unlisted-and-counts-as-no-replica) | A contact from outside the listed networks is shown as unlisted and counts as no replica | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 

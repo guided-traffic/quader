@@ -123,8 +123,8 @@ function token(id: string, description: string, hint: string, createdDays: numbe
  * `partners`, off, with short values (a pod name of 31 characters, a base URL of 28, an IPv4 address), and `dmz-frankfurt-edge`, the
  * longest name of the rule but two, on, with long ones: a pod name of 63 characters (the most Kubernetes allows), a base URL of 51, an
  * IPv6 address of 39, a token that expires in 20 days beside one of a year. The tables keep one form at a width whatever they hold
- * (Q-UI-959). The addresses each Bastion connects from (R-UI-243): `partners` lists none, `dmz-frankfurt-edge` the /64 of one replica
- * and not the IPv4 address of the other. `dmz-hamburg` is registered and never contacted: no token, no replica, its web interface off.
+ * (Q-UI-959). The addresses each Bastion connects from (R-UI-243): `partners` lists none, `dmz-frankfurt-edge` the /64 of its two
+ * replicas and not the IPv4 address of a third contact. `dmz-hamburg` is registered and never contacted: no token, no replica, its web interface off.
  * The sections Replicas and Tokens (Q-UI-1622, Q-UI-1623): `dmz-frankfurt-edge` runs two versions and has a token expiring in 20 days,
  * `partners` one in 21, so their sections warn and open by themselves; `dmz-munich` is healthy, every section closed and one line.
  */
@@ -163,7 +163,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
             { address: '2001:db8:4::/64', until: at(0.02), reason: 'failed_auth' },
           ]),
         ],
-        // The /64 its IPv6 replica leaves from; the other replica came from an IPv4 address it does not list (R-UI-243).
+        // The /64 its two replicas leave from; a third contact came from an IPv4 address it does not list (R-UI-243).
         egress: ['2001:db8:85a3::/64'],
         createdAt: at(-120),
         tokens: [
@@ -177,11 +177,18 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
             tokenId: '0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e43',
           }),
           // A replica still on the release before (Q-UI-1622): the section Replicas warns and opens by itself.
-          contact('quader-bastion-dmz-frankfurt-edge-partners-eu1-6f8b9c7d4f-m8v2j', '198.51.100.21', 'https://packages.dmz-frankfurt.partners.example.com', 2, {
+          contact('quader-bastion-dmz-frankfurt-edge-partners-eu1-6f8b9c7d4f-m8v2j', '2001:0db8:85a3:0000:0000:8a2e:0370:7335', 'https://packages.dmz-frankfurt.partners.example.com', 2, {
             edgeLimit: 'rps=60; connections=256',
             catalogueKept: false,
             release: '0.41.3',
             tokenId: '0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e42',
+          }),
+          // From an address the list does not hold: no replica of the numbers, its line under the list, its address offered (Q-BAS-152060).
+          contact('quader-bastion-5c9d7f6b8-q7w3n', '198.51.100.21', 'https://packages.dmz-frankfurt.partners.example.com', 2, {
+            edgeLimit: 'rps=60; connections=256',
+            catalogueKept: false,
+            presence: 'unlisted',
+            tokenId: '0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e43',
           }),
         ],
       },
@@ -551,7 +558,7 @@ export async function* bastionLimits(page: Page): AsyncGenerator<string> {
   }
   // The replicas on two versions opened their section by itself (Q-UI-1622): its table in the card, the warning as its line.
   const replicas = frankfurt.locator('[data-testid="bastion-replicas"]');
-  await expect(replicas.locator('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'true');
+  await expect(replicas.locator('button[aria-expanded]').first()).toHaveAttribute('aria-expanded', 'true');
   await replicas.scrollIntoViewIfNeeded();
   yield 'replicas-open';
   // A help sign tapped (R-UI-267): the direct reads' sentence pinned in its bubble, inside the window at every width.
@@ -783,7 +790,7 @@ export async function* bastionStates(page: Page): AsyncGenerator<string> {
  * deployments through a Valkey each, whose line says that each holds half (R-BAS-138, Q-UI-1668); `dmz-essen` with one replica;
  * `dmz-bremen` whose Valkey answers no count; `dmz-dortmund` with a replica silent for 12 minutes, one on the version before and one on an
  * older configuration; `dmz-kiel`, one of two replicas left, and 14 earlier ones; `dmz-ulm`, autoscaled, below its minimum; `dmz-mainz`,
- * four replicas without Valkey that divide the limits by three.
+ * four replicas without Valkey that divide the limits by three; `dmz-trier`, two replicas and a contact from an address it does not list.
  */
 function sharingRegistrations(): Schema<'BastionList'> {
   const id = (n: number): string => `0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a${n}`;
@@ -802,6 +809,7 @@ function sharingRegistrations(): Schema<'BastionList'> {
     bytesPerSecondByClass: { anonymous, signedIn, catalogue: 0 },
   });
   const dortmund = ['b4n7q', 'd5r9t', 'k2m4x', 'p8r3t'].map((s) => pod(77, s));
+  const trier = [pod(81, 'k2m4x'), pod(81, 'p8r3t')];
   const mainz = ['c3v8z', 'f6w2h', 'k2m4x', 'p8r3t'].map((s) => pod(80, s));
   const earlier = Array.from({ length: 14 }, (_, i) =>
     contact(`quader-bastion-${(0x5f4b9c + i * 4099).toString(16)}-${['h6k2v', 'm8v2j', 'q7w3n', 'x2k4q'][i % 4]}`, '192.0.2.77', url('dmz-kiel'), 300 + i * 620, {
@@ -845,6 +853,9 @@ function sharingRegistrations(): Schema<'BastionList'> {
         status: mainz.map((r, i) => report(r, [], { sharedState: alone(3), limited: i, cache: volume(2.1 + i), throughput: reads(4_000_000, 9_000_000, 66_666_666) })),
         overNumber: { baseUrl: url('dmz-mainz'), running: 4, dividedBy: 3 },
       }),
+      healthy('dmz-trier', id(81), [...trier.map((r, i) => contact(r, '192.0.2.71', url('dmz-trier'), i + 1)), contact('build-agent-7', '100.64.7.12', url('dmz-trier'), 2, { presence: 'unlisted' })], {
+        status: trier.map((r) => ({ ...bucketReport(r, 8_000_000), sharedState: shared(2) })),
+      }),
     ],
   };
 }
@@ -867,9 +878,10 @@ function deployments(name: string, id: string): Bastion {
 /**
  * **Admin area › Bastions**, whose the state of each Bastion is (R-BAS-137, R-UI-240, Q-UI-85430): every card folded, the heads naming the
  * warnings inside; then `dmz-bonn` opened with its list, whose replicas hold their own figures, and the sign of its **Now** tapped
- * (`help`); then the first five cards opened and `dmz-kiel`'s, its earlier replicas behind their closed line (`open`); then the last six
- * alone, the sections **Replicas** that warn open by themselves, the earlier ones opened (`replicas`). The cards are pictured in two
- * halves, so no picture is a page of eleven open cards. Locators are the markup's: the walk renders in German too. Nothing is saved.
+ * (`help`); then the first five cards opened and `dmz-kiel`'s, its earlier replicas behind their closed line (`open`); then the last seven
+ * alone, the sections **Replicas** that warn open by themselves, the earlier ones and `dmz-trier`'s unlisted contact opened (`replicas`).
+ * The cards are pictured in two halves, so no picture is a page of twelve open cards. Locators are the markup's: the walk renders in
+ * German too. Nothing is saved.
  */
 export async function* bastionSharing(page: Page): AsyncGenerator<string> {
   await clearFolds(page);
@@ -914,6 +926,14 @@ export async function* bastionSharing(page: Page): AsyncGenerator<string> {
   await expect(replicas('dmz-dortmund')).toHaveAttribute('aria-expanded', 'true');
   await earlier.click();
   await expect(earlier).toHaveAttribute('aria-expanded', 'true');
+  await settleAct(page);
+  // No warning of the replicas opens the section of `dmz-trier`, whose unlisted contact stands under them.
+  await expect(replicas('dmz-trier')).toHaveAttribute('aria-expanded', 'false');
+  await replicas('dmz-trier').click();
+  await settleAct(page);
+  const unlisted = cardOf(page, 'dmz-trier').locator('[data-testid="bastion-unlisted"] button[aria-expanded]');
+  await unlisted.click();
+  await expect(unlisted).toHaveAttribute('aria-expanded', 'true');
   await settleAct(page);
   await page.evaluate(() => window.scrollTo(0, 0));
   yield 'replicas';

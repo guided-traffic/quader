@@ -3,6 +3,7 @@ package bastionmain
 import (
 	"context"
 	"maps"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -52,7 +53,7 @@ type State string
 const (
 	// StateConnected: not disabled, and a replica was heard within [FreshContact].
 	StateConnected State = "connected"
-	// StateNoContact: not disabled, and no replica was ever heard.
+	// StateNoContact: not disabled, and nothing was ever heard with its token.
 	StateNoContact State = "noContact"
 	// StateContactLost: not disabled, and no replica was heard within [FreshContact].
 	StateContactLost State = "contactLost"
@@ -86,6 +87,9 @@ const (
 	PresenceSilent Presence = "silent"
 	// PresenceEarlier: it said goodbye, or another replica took its place.
 	PresenceEarlier Presence = "earlier"
+	// PresenceUnlisted: its last contact came from an address outside the networks the registration lists, so it counts as no replica
+	// (Q-BAS-152060).
+	PresenceUnlisted Presence = "unlisted"
 )
 
 // replicaFacts are what the main installation holds of one replica: its contact's times and its last status, nil without one.
@@ -97,8 +101,26 @@ type replicaFacts struct {
 	status                   *ReplicaState
 }
 
-// factsOf are the replicas of a registration, known by their contact or their status, by name.
+// unlisted are the names whose last contact came from an address outside the networks the registration lists, none while it lists none
+// (Q-BAS-152060): each is shown with [PresenceUnlisted], and none of them, its status included, is a replica of the registration
+// ([factsOf]).
+func unlisted(r Registration) map[string]bool {
+	out := map[string]bool{}
+	if len(r.Egress) == 0 {
+		return out
+	}
+	for _, c := range r.Contacts {
+		if a, err := netip.ParseAddr(c.ClientAddress); err != nil || !InEgress(a, r.Egress) {
+			out[c.Replica] = true
+		}
+	}
+	return out
+}
+
+// factsOf are the replicas of a registration, known by their contact or their status, by name: every judgement of it reads them here,
+// so none counts a contact from outside the networks it lists ([unlisted]).
 func factsOf(r Registration) []replicaFacts {
+	outside := unlisted(r)
 	by := map[string]*replicaFacts{}
 	of := func(replica string) *replicaFacts {
 		f := by[replica]
@@ -109,11 +131,17 @@ func factsOf(r Registration) []replicaFacts {
 		return f
 	}
 	for _, c := range r.Contacts {
+		if outside[c.Replica] {
+			continue
+		}
 		f := of(c.Replica)
 		f.baseURL, f.heard, f.first, f.left, f.confirmedAt = c.BaseURL, c.ContactAt, c.FirstContactAt, c.LeftAt, c.DisableConfirmedAt
 	}
 	for i := range r.Status {
 		st := &r.Status[i]
+		if outside[st.Replica] {
+			continue
+		}
 		f := of(st.Replica)
 		if f.status = st; st.ReportedAt.After(f.heard) {
 			f.heard = st.ReportedAt
@@ -127,14 +155,19 @@ func factsOf(r Registration) []replicaFacts {
 	return out
 }
 
-// Presences says of every stored replica of a registration what it is at now, by its name (Q-BAS-78240). A deployment is the replicas
+// Presences says of every stored replica of a registration what it is at now, by its name (Q-BAS-78240). One whose contact came from
+// outside the networks the registration lists is unlisted, whatever else holds of it (Q-BAS-152060). A deployment is the replicas
 // of one base URL. The first rule that fits decides: a replica that said goodbye is an earlier one; one heard within [FreshContact]
 // runs; one of a deployment that runs its full number is an earlier one; so is one that has a successor by the balance ([successors]);
 // any other is silent, whatever its age. While the registration is disabled the balance releases no replica that owes the confirmation of
 // the disable in force (Q-BAS-78241): an arrival alone does not show that it stopped. The word is never stored, so it corrects itself when
 // the counts change.
 func Presences(r Registration, now time.Time) map[string]Presence {
-	return presencesOf(factsOf(r), r.Disabled, now)
+	out := presencesOf(factsOf(r), r.Disabled, now)
+	for replica := range unlisted(r) {
+		out[replica] = PresenceUnlisted
+	}
+	return out
 }
 
 func presencesOf(replicas []replicaFacts, disable *Disable, now time.Time) map[string]Presence {
@@ -351,8 +384,8 @@ func EarlierOf(r Registration, presences map[string]Presence) *Earlier {
 // ShownEarlier is how many earlier replicas a registration's document lists: the newest, beside every running and silent one.
 const ShownEarlier = 20
 
-// ShownContacts are the contacts a registration's document lists, in their order: every running and silent replica's and those of the
-// [ShownEarlier] earlier replicas heard last.
+// ShownContacts are the contacts a registration's document lists, in their order: every running and silent replica's, those from
+// outside the networks it lists, and those of the [ShownEarlier] earlier replicas heard last.
 func ShownContacts(r Registration, presences map[string]Presence) []Contact {
 	var earlier []replicaFacts
 	for _, f := range factsOf(r) {
@@ -382,7 +415,8 @@ func (f replicaFacts) confirms(d Disable) bool {
 // StateOf is the state of a registration at now and the requests the replicas that confirm its disable still run (R-BAS-133). While it
 // is disabled every replica that is not an earlier one ([Presences]) must confirm the disable, whether it was last heard before or after
 // it: only a confirmation, a goodbye or the deployment's full number ends "not confirmed", never age and never a replica that arrives
-// (Q-BAS-78241).
+// (Q-BAS-78241). A contact from outside the networks the registration lists is no replica: with such contacts alone the contact is lost
+// (Q-BAS-152060).
 func StateOf(r Registration, now time.Time) (State, int64) {
 	replicas := factsOf(r)
 	latest := time.Time{}
@@ -393,7 +427,7 @@ func StateOf(r Registration, now time.Time) (State, int64) {
 	}
 	if r.Disabled == nil {
 		switch {
-		case len(replicas) == 0:
+		case len(r.Contacts) == 0 && len(r.Status) == 0:
 			return StateNoContact, 0
 		case now.Sub(latest) <= FreshContact:
 			return StateConnected, 0

@@ -7,19 +7,20 @@ Read a Bastion's health, act on its alerts, renew its token without an outage, a
 **Who:** `endpoints:read` reads the card; `endpoints:write` disables, enables, rotates and deletes
 **Where:** main installation, **Admin area › Bastions**
 
-Each card starts folded to one line: name, host, state and actions. A folded card that warns about something names it after the state,
-in the warning colour, with "+1" where there are more; open the card for the line and what to do.
+Each card starts folded to one line: name, host, state and actions. A warning stands after the state, with "+1" where there are more;
+open the card for what to do.
 
 | Head or warning | Means | Do |
 |---|---|---|
 | **Connected** | A replica made contact within five minutes | Nothing |
 | **No contact yet** | No replica has completed a handshake | Read the replica's log and the metrics below |
 | **Contact lost** | No replica heard for five minutes, while not disabled | As for `QuaderBastionMainUnreachable` |
+| "No replica has made contact from a listed address." | It connects from another one | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
 | "Different versions" | The replicas run different releases | Wait for the rollout to end |
 | "Deployment without contact" | One deployment silent beside another | Look at that deployment |
 | "Address not listed", "No address listed" | Its callers count as one address | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
 | "Ingress below the flood figures" | The edge refuses before the Bastion's figures | Raise `edgeLimit.requestsPerSecond` |
-| "1 of 3 replicas not heard for 12 minutes" | A replica reached the main installation before and does not now. It may still serve | Look at that pod and its network. The warning ends when it is heard or replaced, at the latest after 7 days. While the Bastion is disabled, the warning of a replica that has not confirmed it ends only when it confirms or says goodbye, or when the deployment runs its full number |
+| "1 of 3 replicas not heard for 12 minutes" | It may still serve | Look at that pod and its network. The warning ends when it is heard or replaced, at the latest after 7 days; that of a replica that owes a disable's confirmation only when it confirms, says goodbye, or the deployment runs its full number |
 | "1 of 3 replicas has an older configuration" | A change of the card has not reached it within three minutes | Read that replica's log; restart it |
 | "1 of 2 replicas runs", "1 replica runs, at least 2 should" | Fewer than the chart asks for, for ten minutes | Find why the pods do not start: `kubectl get pods` in the Bastion's namespace |
 | "4 replicas run, the limits are divided by 3: together they admit more than set" | Without a Valkey, more replicas run for ten minutes than the chart names | Set `replicaCount` in the chart, or give it [a Valkey](set-up-a-bastion.md#a-valkey-of-the-bastions-own) |
@@ -29,8 +30,11 @@ in the warning colour, with "+1" where there are more; open the card for the lin
 | "Token expires soon", "Token expired" | Under 30 days left, or none | [Renew the token](#renew-the-token) |
 
 Open, **Replicas** lists the replicas that run or are silent, those to look at first. Under a name stand its address and version, how it
-differs from the others, and the limits, blocks and cache it holds alone. Replicas that a rollout replaced stand behind one closed line,
-such as "14 earlier replicas", for 7 days; holders of `audit:read` get a link to every contact in the audit log.
+differs from the others, and the limits, blocks and cache it holds alone. Replaced replicas stand behind one closed line, "14 earlier
+replicas", for 7 days; `audit:read` adds a link to every contact in the audit log.
+
+"1 unlisted contact" used this Bastion's token from an address its list does not hold, and counts nowhere. If the address is not the
+Bastion's, [renew the token](#renew-the-token).
 
 ### Whose the figures are
 
@@ -123,9 +127,9 @@ thresholds come from the Bastion's gauges, not from chart values.
 ## When a Bastion does what no Bastion does
 
 The main installation keeps a **sign** when something works with a Bastion's token in a way no healthy Bastion does. The audit log shows it
-as **Sign on a Bastion opened**, and `QuaderBastionForbiddenBehaviour` fires. The Bastion's card under **Admin area › Bastions** shows it:
-"Does what no Bastion does" on the folded card, and inside what happened, how often and what helps. **Details** holds what was seen, what was
-expected, and the name and the address of the first call.
+as **Sign on a Bastion opened**, and `QuaderBastionForbiddenBehaviour` fires. The Bastion's card shows it: "Does what
+no Bastion does" on the folded card, and inside what happened, how often and what helps. **Details** holds what was seen and expected, and
+the name and address of the first call.
 
 ![Two signs on the card of a Bastion, each with Acknowledge, and under them Disable and Rotate token](../shots/bastion-signs.light.webp)
 
@@ -140,7 +144,7 @@ Nothing is switched off by itself. If nobody was testing: disable the Bastion, g
 pods, and replace the credentials that were used through it. Choose **Acknowledge** once you know the cause (`endpoints:write`): the alert
 ends. If it happens again, the sign opens again.
 
-An administrator who tries the Bastion's token by hand causes `token_elsewhere` too.
+Trying the Bastion's token by hand causes `token_elsewhere` too.
 
 The same over the API: `GET /api/v1/bastions/{name}` lists the open signs in `signs`, and
 `POST /api/v1/bastions/{name}/signs/{rule}/acknowledge` with the sign's `firstAt` as you read it, `{"firstAt": "…"}`, acknowledges one.

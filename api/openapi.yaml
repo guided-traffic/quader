@@ -51721,7 +51721,7 @@ components:
           enum: [connected, noContact, contactLost, disabling, disabled, disableUnconfirmed]
           description: |
             The Bastion's state as the main installation knows it (R-BAS-133). While it works: `connected` when a replica was heard
-            within 5 minutes, `noContact` before any replica was heard, `contactLost` otherwise. While disabled, by every replica that is
+            within 5 minutes, `noContact` before any contact, `contactLost` otherwise. While disabled, by every replica that is
             not an `earlier` one: `disabling` while one has not confirmed the disable yet (at most 15 seconds) or the confirming ones
             still run requests, `disabled` when each confirmed it and none runs a request, `disableUnconfirmed` when 15 seconds after the
             disable one has not confirmed it, or at once when no replica was heard in the 5 minutes before.
@@ -51761,8 +51761,8 @@ components:
         contacts:
           type: array
           description: |
-            The last contact of every `running` and `silent` replica and of the 20 `earlier` ones heard last, the most recent first
-            (R-BAS-010). `earlierReplicas` counts them all.
+            The last contact of every `running` and `silent` replica, of every `unlisted` one and of the 20 `earlier` ones heard last, the
+            most recent first (R-BAS-010). `earlierReplicas` counts them all.
           items:
             $ref: "#/components/schemas/BastionContact"
         earlierReplicas:
@@ -51964,13 +51964,15 @@ components:
           description: Of `switched_off`, how long a Bastion may go on using it.
     BastionReplicaPresence:
       type: string
-      enum: [running, silent, earlier]
+      enum: [running, silent, earlier, unlisted]
       description: |
         What a stored replica is now, as the main installation decides it from what it heard (Q-BAS-78240). `running`: heard within 5
         minutes.
         `earlier`: it said goodbye, its deployment runs its full number without it, or another replica took its place; while the registration
         is disabled the last holds only for a replica that confirmed the disable.
         `silent`: neither, whatever its age.
+        `unlisted`: its last contact came from an address outside the networks the registration lists, whatever else holds of it. It counts
+        as no replica: `state`, `running`, `belowMinimum` and `overNumber` leave it out. While `egress` is empty there is none.
     BastionEarlierReplicas:
       type: object
       additionalProperties: false

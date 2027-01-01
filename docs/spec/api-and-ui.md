@@ -13496,6 +13496,11 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   - **The earlier replicas**, those that said goodbye or were replaced, stand under the list behind one closed line, "14 earlier replicas",
     and under it "Last heard 24.12.2026 to 30.12.2026" in the viewer's date format. Open, it lists the 20 heard last with version and last contact, and for a
     holder of `audit:read` the link "All contacts in the audit log". Without one there is no line, and no warning opens it.
+  - **The unlisted contacts** ([bastion.md](bastion.md#q-bas-152060--a-contact-from-outside-the-listed-networks-is-shown-as-unlisted-and-counts-as-no-replica) Q-BAS-152060), those
+    from an address outside the listed ones, stand under the list behind a closed line of their own, "1 unlisted contact" with "Not counted"
+    under it and a sign that says what it is. Open, it lists the 20 heard last with address, version and last contact, and the same link to
+    the audit log. They are in no number, figure or warning of the replicas; the card offers their address (R-UI-243)
+    and names them at the token they use. Where every contact is one, the section says "No replica has made contact from a listed address.", a warning, beside **Contact lost**.
 - **Tokens** ([Q-UI-1623](#q-ui-1623--a-bastions-tokens-are-one-line-the-mark-says-expires-soon-without-a-number),
   [Q-UI-1642](#q-ui-1642--the-tokens-acts-say-what-they-do-and-stand-among-the-tokens)), a closed section with the count and one line:
   "The next expires in 12 months", "None expires", or a warning, which opens the section by itself: "“partners 2026” expires in 3 weeks."
@@ -13503,8 +13508,8 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   on a declared registration, its reason "Its token is set in bastions.declared of the Helm configuration: put a new value into its
   Secret."), then the table **Token**, **Expires** (its relative time and, within 30 days, the mark **Expires soon**, past it
   **Expired**), **Last used** with, while two or more tokens are valid, which replicas use it under the time ("Used by 2 replicas, 1
-  without contact for 12 minutes", "No replica uses it"; [bastion.md](bastion.md) R-BAS-007), and **Invalidate** on every token, whose question
-  names the replicas that still use it and those without a contact since; the declared one's is unavailable with the reason of **Rotate token**
+  without contact for 12 minutes", "No replica uses it", "No replica uses it · 1 unlisted contact";
+  [bastion.md](bastion.md) R-BAS-007), and **Invalidate** on every token, whose question names the replicas that still use it and those without a contact since; the declared one's is unavailable with the reason of **Rotate token**
   ([bastion.md](bastion.md) Q-BAS-517, R-UI-270). The declared token is named "Token of the Helm configuration" with "Secret
   quader-bastion-token" beside its hint. Without a token, "No token yet." and **Issue token** in the section's place.
 - A section that turns into a warning opens by itself on that change; a live read never closes what the viewer opened, and the screen
@@ -13652,14 +13657,16 @@ Acceptance criteria:
   cases: the sentence under **Now** per case of the table, eleven plain unit cases; every open card says it once, its meaning behind the
   sign, a warning only for a Valkey a replica cannot use, axe; the figures of separate, mixed, zero and paired states; a count nobody made
   ("at least", "not known", never 0); the open list's order, words and figures, axe; 34 replicas, 20 shown, **Show all 34**; the earlier
-  replicas' closed line, its rows and its link with and without `audit:read`, axe; fewer replicas than there should be, and more than the limits are divided by. And "R-UI-240
+  replicas' closed line, its rows and its link with and without `audit:read`, axe; an unlisted contact, in no number and behind its own line,
+  axe; fewer replicas than there should be, and more than the limits are divided by. And "R-UI-240
   without Valkey the meter is the busiest replica's: one of two at its share reads 100 %, not half". The counted warnings stand in the case
   of `headWarnings`.
 - Rendered (rule 11): `admin-bastions`, `admin-bastions-read`, `admin-bastions-limits` in both schemes, at 1,440, 1,024 and 390 px,
   `admin-bastions-limits` in English and German, with the states `replicas-open` (a section its warning opened) and `help` (a help
   sign tapped) and four registrations: one with warnings in every row, one declared, one never contacted, one healthy;
-  `admin-bastions-sharing` in English and German: ten Bastions, one per case of whose the state is, a count nobody made, replicas out of
-  step, fewer than there should be (a fixed and an autoscaled number), and 14 earlier replicas, their line closed and open;
+  `admin-bastions-sharing` in English and German: twelve Bastions, one per case of whose the state is, a count nobody made, replicas out of
+  step, fewer than there should be (a fixed and an autoscaled number), 14 earlier replicas, their line closed and open, and an unlisted
+  contact beside two replicas;
   `admin-bastions-states` in English and German, light and dark, at the three widths: five Bastions folded but the unconfirmed one, the
   healthy pair `artifacts` opened, the dialog **Disable…**, and a declared registration's **Delete** with its reason pinned.
 - Vitest, W-41's C2 ([bastion-projects.spec.ts](../../web/src/app/features/bastions/bastion-projects.spec.ts), "A Bastion's projects on
@@ -13759,7 +13766,8 @@ the help "The main installation believes the caller's address a Bastion forwards
 - **The last contact from elsewhere**
   ([Q-UI-1482](#q-ui-1482--the-egress-addresses-warn-with-the-address-of-the-last-contact-and-offer-to-add-it)): where a replica's last
   contact came from an address the list does not hold, "The last contact came from 198.51.100.21, which is not listed." with **Add
-  198.51.100.21**. A replica that was replaced offers nothing: nothing connects from its address any more.
+  198.51.100.21**. Once the list holds a network, only a contact heard within the last 5 minutes offers its address. A replica that was
+  replaced offers nothing: nothing connects from its address any more.
 
 *Built (package E13, 2026-11-26)*, as the card's own section `<quader-bastion-egress>`
 ([bastion-egress.ts](../../web/src/app/features/bastions/bastion-egress.ts)) after the switch of the direct reads, since E12's **Details**

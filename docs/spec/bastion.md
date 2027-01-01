@@ -535,8 +535,11 @@ Priority: **MVP** · Covers: quader-only
   while a registration has more than one valid token, each token's row says how many replicas use it, from contacts of the last 5 minutes. A
   replica whose last contact came with the token and that has been silent since is not counted as gone: the row and the question before
   **Invalidate** say how long it had no contact. **No replica uses it** stands only where neither is the case; an earlier replica
-  (R-BAS-010) counts for nothing. The question names the replicas, at most three of each kind and the number of the rest; it refuses
-  nothing. The declared token (R-BAS-127) follows the same rule.
+  (R-BAS-010) counts for nothing. A contact from outside the listed networks that uses the token stands beside them in a number of its own,
+  "Used by 1 replica · 1 unlisted contact"
+  ([Q-BAS-152060](#q-bas-152060--a-contact-from-outside-the-listed-networks-is-shown-as-unlisted-and-counts-as-no-replica)). The question
+  names them all, at most three of each kind and the number of the rest; it refuses nothing. The declared token
+  (R-BAS-127) follows the same rule.
 - **Client setup.** `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/client-setup` ([api-and-ui.md](api-and-ui.md) R-API-030) accepts
   `bastion=<name>`: the snippets are rendered on the base URL the Bastion reported at its last handshake, provided it is an
   entry of `server.additional_base_urls` (else `409 bastion_base_url_unknown`, also while it has reported none; a name that is no
@@ -834,8 +837,10 @@ E9a (the chart's `bastion.edge_limit`), and the catalogue's since W-35's P7 (202
   disabled, the row of a replica that owes the confirmation ([Q-BAS-78241](#q-bas-78241--an-unconfirmed-disable-does-not-end-by-age)).
 - **A stored replica is not a running one.** Every rollout brings new pod names, so the rows hold the names of old pods too. Each
   replica carries one word, `presence`: `running`, `silent` or `earlier`
-  ([Q-BAS-78240](#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)).
-  The registration's document lists every running and silent replica in `contacts` and the 20 newest earlier ones; `earlierReplicas`
+  ([Q-BAS-78240](#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)). A contact from outside the
+  networks the registration lists is no replica, and its word is `unlisted`
+  ([Q-BAS-152060](#q-bas-152060--a-contact-from-outside-the-listed-networks-is-shown-as-unlisted-and-counts-as-no-replica)).
+  The registration's document lists every running, silent and unlisted one in `contacts` and the 20 newest earlier ones; `earlierReplicas`
   says how many earlier ones there are and over which time they were heard, or is `null`. `presence` stands on each replica of `status`
   too, since a holder of `limits:read` alone reads no contacts.
 - **A goodbye.** The last status a stopping replica sends says `leaving: true`. The contact's row then keeps the time (`left_at`), and the
@@ -9242,12 +9247,15 @@ Priority: **MVP** · Covers: DIST-025
 | `state` | When |
 |---|---|
 | `connected` | not disabled; a replica was heard (a contact or a status) within 5 minutes |
-| `noContact` | not disabled; no replica was ever heard |
-| `contactLost` | not disabled; no replica was heard within 5 minutes |
+| `noContact` | not disabled; nothing was ever heard with its token |
+| `contactLost` | not disabled; no replica was heard within 5 minutes, also where every contact came from outside the networks it lists |
 | `disabling` | disabled; a replica has not confirmed it yet, within 15 s of the disable, or the confirming replicas still run requests (`running` is their sum) |
 | `disabled` | disabled; every replica that is not an earlier one confirmed it, and none runs a request |
 | `disableUnconfirmed` | disabled; 15 s after the disable a replica has not confirmed it; at once when no replica was heard in the 5 minutes before the disable, or none ever. No age ends it ([Q-BAS-78241](#q-bas-78241--an-unconfirmed-disable-does-not-end-by-age)) |
 
+- **Only contacts from the listed networks** ([Q-BAS-152060](#q-bas-152060--a-contact-from-outside-the-listed-networks-is-shown-as-unlisted-and-counts-as-no-replica)).
+  While the registration lists networks, a contact from outside them counts in none of this: not in `state` and `running`, not as a replica
+  that owes or gives the confirmation of a disable, not in `belowMinimum`, `overNumber` or `behind`.
 - **An older configuration** ([Q-BAS-78260](#q-bas-78260--a-replica-is-behind-when-it-reports-a-lower-revision-three-minutes-after-the-change)). Every
   status names the revision of the configuration the replica applies, 0 for the built-in one. The document says `behind` of a running replica
   whose status names a lower revision than the registration's and came 180 seconds or more after the revision was raised. So that no edit
@@ -21045,8 +21053,9 @@ figures and warnings from pods that were long gone.
 | (b) A replica is gone once it was not heard for a time | One comparison | A replica that is cut off and still serves disappears from the page by waiting |
 | (c) Ask the cluster | Exact | The main installation often runs in another cluster than its Bastion, and has no right to read there |
 
-**Choice:** (a). *Heard* is the later of a replica's contact and its status; a *deployment* is the replicas of one base URL. The first
-rule that fits decides:
+**Choice:** (a). *Heard* is the later of a replica's contact and its status; a *deployment* is the replicas of one base URL. A contact from
+outside the networks the registration lists is no replica ([Q-BAS-152060](#q-bas-152060--a-contact-from-outside-the-listed-networks-is-shown-as-unlisted-and-counts-as-no-replica))
+and takes no part. The first rule that fits decides:
 
 | # | The replica | Word |
 |---|---|---|
@@ -21695,6 +21704,35 @@ a browser. The main installation answers it before any decision; the Bastion hol
 [constant.go](../../internal/bastion/engine/constant.go), `ConstantRoute` of [wire.go](../../internal/bastion/iface/wire.go), `constantRoutes`
 of [bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go), `handshakeFormats` of
 [wire_bastion.go](../../internal/app/wire_bastion.go).
+
+### Q-BAS-152060 · A contact from outside the listed networks is shown as unlisted and counts as no replica
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-BASTIONOUTSIDECARD-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-010, R-BAS-133, R-UI-240. A registration can list the networks its Bastion connects from, and only contacts from them count
+as deployments (Q-BAS-15531). Its state, its warnings and its number of replicas go by the same contacts.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The contact has a word of its own, `unlisted`, and is no replica in any judgement; the card shows it behind a closed line of its own (chosen)** | The number, the state and the limits count the same replicas; the address stays visible, and **Add** is one click | A Bastion whose own address is missing from the list reads **Contact lost** until it is added |
+| (b) It counts as a replica, with a warning beside it | No fourth word | The card counts more than the limits do |
+| (c) It is not kept | Nothing to explain | Nobody sees a contact from elsewhere, and a wrong list is hard to find |
+
+**Choice:** (a).
+
+- *By the address of its last contact*, and a status stands with the contact of its name. Without a listed network nothing is unlisted. The
+  word is computed at every read, so it follows an edit of the list at once.
+- *The state:* with such contacts alone it is `contactLost`, not `noContact`: something was heard.
+- *A disable:* an unlisted contact neither owes the confirmation nor gives it.
+- *What still names it:* the audit log's `bastion.contact`, the offer to list its address while it was heard within 5 minutes
+  ([api-and-ui.md](api-and-ui.md#r-ui-243--the-addresses-a-bastion-connects-from) R-UI-243), and the row of the token it uses,
+  in a number of its own (R-BAS-007).
+
+**Applied in the spec:** R-BAS-007, R-BAS-010, R-BAS-133, Q-BAS-78240; [api-and-ui.md](api-and-ui.md) R-UI-240, R-UI-243. Code: `unlisted`,
+`factsOf`, `Presences` and `StateOf` of [state.go](../../internal/bastionmain/state.go), `replicasOf` of
+[presence.ts](../../web/src/app/features/bastions/presence.ts). Test: `TestR_BAS_133_AContactFromOutsideTheNetworksIsNoReplica`
+(`internal/bastionmain`).
 
 ## What this does not cover
 

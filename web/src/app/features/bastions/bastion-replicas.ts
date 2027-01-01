@@ -11,7 +11,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { Figure, FigureText } from '../../shared/ui/figure';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { deploymentStates, ownFigures, rateText } from './bastion-shared-state';
-import { Deployment, deployments, heardAt, judgedAt, listOrder, outOfStep, sinceText } from './bastion-state';
+import { Deployment, deployments, heardAt, judgedAt, listOrder, outOfStep, sinceText, unlistedText } from './bastion-state';
 import { standing } from './presence';
 
 /** The rows the open list shows before **Show all**; the page grows, nothing scrolls inside (R-UI-215). */
@@ -40,8 +40,8 @@ interface ReplicaGroup {
 /**
  * The open section **Replicas** of a Bastion's card (R-UI-240, Q-UI-85440): the replicas that run or are silent, the silent ones first,
  * then those out of step, then by name, grouped by the base URL they report where there are several (Q-UI-1643). Under a replica's name
- * stand its address and version, how it is out of step, and what it holds alone. The replicas that said goodbye or were replaced stand
- * behind one closed line under the list, with version and last contact alone.
+ * stand its address and version, how it is out of step, and what it holds alone. Under the list stand two closed lines: the contacts from
+ * outside the listed networks, which count as no replica (Q-BAS-152060), and the replicas that said goodbye or were replaced.
  */
 @Component({
   selector: 'quader-bastion-replicas',
@@ -91,8 +91,34 @@ interface ReplicaGroup {
       </p>
     }
 
+    @if (unlistedText(); as heading) {
+      <quader-disclosure class="beside" data-testid="bastion-unlisted" [inline]="true" [heading]="heading" [hint]="notCounted" [help]="unlistedHelp">
+        <quader-data-table [caption]="unlistedCaption()" [columns]="unlistedColumns" [empty]="false" group="bastion-replicas">
+          @for (c of unlisted(); track c.replica) {
+            <tr>
+              <!-- As a replica's row: the address and the version under the name. -->
+              <th scope="row" class="wrap-name replica">
+                <span translate="no">{{ c.replica }}</span>
+                <span class="secondary"
+                  ><span class="dot-separated"
+                    >@if (c.clientAddress; as v) {<span translate="no"><quader-parts-text [value]="v" [marks]="addressMarks" /></span>}<span>{{ versionOf(c) }}</span></span
+                  ></span
+                >
+              </th>
+              <td><quader-time-ago [at]="heard()(c).at" absolute="title" [now]="now()" /></td>
+            </tr>
+          }
+        </quader-data-table>
+        @if (readsAudit()) {
+          <p class="audit">
+            <a routerLink="/admin/audit" [queryParams]="auditQuery()" i18n="@@bastion.earlier.audit">All contacts in the audit log</a>
+          </p>
+        }
+      </quader-disclosure>
+    }
+
     @if (earlierText(); as heading) {
-      <quader-disclosure class="earlier" data-testid="bastion-earlier" [inline]="true" [heading]="heading" [hint]="earlierNote()" [help]="earlierHelp">
+      <quader-disclosure class="beside" data-testid="bastion-earlier" [inline]="true" [heading]="heading" [hint]="earlierNote()" [help]="earlierHelp">
         <quader-data-table [caption]="earlierCaption()" [columns]="earlierColumns" [empty]="false" group="bastion-replicas">
           @for (c of earlier(); track c.replica) {
             <tr>
@@ -131,7 +157,7 @@ interface ReplicaGroup {
     .audit {
       margin-block: var(--quader-space-3) 0;
     }
-    .earlier {
+    .beside {
       margin-block-start: var(--quader-space-3);
     }
   `,
@@ -145,6 +171,8 @@ export class BastionReplicas {
   /** The table's one line where every replica said goodbye or was replaced. */
   protected readonly noneRuns = $localize`:@@bastion.replicas.none-runs:No replica runs now.`;
   protected readonly earlierHelp = $localize`:@@bastion.help.earlier:Replicas that said goodbye or were replaced. Each is kept for 7\u00a0days after it was last heard, and while the Bastion is disabled for as long as it has not confirmed that.`;
+  protected readonly notCounted = $localize`:@@bastion.unlisted.note:Not counted`;
+  protected readonly unlistedHelp = $localize`:@@bastion.help.unlisted:A contact with a token of this Bastion from an address outside the listed ones. It is in none of the numbers and does not change the Bastion's state. If the address is the Bastion's own, list it. Each is kept for 7\u00a0days after it was last heard.`;
   protected readonly addressMarks = ADDRESS_MARKS;
 
   /*
@@ -166,6 +194,10 @@ export class BastionReplicas {
     { id: 'version', label: $localize`:@@bastion.col.version:Version`, width: '6rem' },
     { id: 'time', label: $localize`:@@bastion.col.time:Last contact`, width: '7.5rem' },
   ];
+  protected readonly unlistedColumns: readonly TableColumn[] = [
+    { id: 'replica', label: $localize`:@@bastion.col.replica:Replica`, width: '16rem', prefer: true },
+    { id: 'time', label: $localize`:@@bastion.col.time:Last contact`, width: '7.5rem' },
+  ];
 
   /** The server's time of the read that answered the registration, never the browser's (Q-UI-1701). */
   protected readonly now = computed(() => judgedAt(this.bastion()));
@@ -173,6 +205,8 @@ export class BastionReplicas {
   protected readonly heard = computed(() => heardAt(this.bastion()));
   protected readonly caption = computed(() => $localize`:@@bastion.contacts-caption:Replicas of ${this.bastion().name}:name:`);
   protected readonly earlierCaption = computed(() => $localize`:@@bastion.earlier.caption:Earlier replicas of ${this.bastion().name}:name:`);
+
+  protected readonly unlistedCaption = computed(() => $localize`:@@bastion.unlisted.caption:Unlisted contacts of ${this.bastion().name}:name:`);
 
   protected readonly all = signal(false);
   private readonly deployments = computed(() => deployments(this.bastion()));
@@ -210,7 +244,7 @@ export class BastionReplicas {
         at,
         version: s.others
           ? $localize`:@@bastion.replica.version-differs:Version ${contact.release}:release:, the others ${s.others}:others:`
-          : $localize`:@@bastion.replica.version:Version ${contact.release}:release:`,
+          : this.versionOf(contact),
         versionWarns: s.others !== '',
         warnings,
         figures: state ? [...(state.alone ? [$localize`:@@bastion.replica.alone:counts alone`] : []), state.limited, state.blocked] : [],
@@ -233,14 +267,26 @@ export class BastionReplicas {
       : $localize`:@@bastion.replicas.group:${host}:host: · ${d.contacts.length}:count:\u00a0replicas`;
   }
 
-  /** The earlier replicas the registration names, the 20 heard last (R-BAS-010), the newest first. */
-  protected readonly earlier = computed(() => {
+  protected versionOf(contact: BastionContact): string {
+    return $localize`:@@bastion.replica.version:Version ${contact.release}:release:`;
+  }
+
+  /** The contacts from outside the listed networks, the 20 heard last, the newest first. */
+  protected readonly unlisted = computed(() => this.lastHeard('unlisted'));
+  /** "1 unlisted contact", with those the list leaves out; empty for none, and then there is no line. */
+  protected readonly unlistedText = computed(() => unlistedText(this.bastion().contacts.filter((c) => c.presence === 'unlisted').length, this.locale));
+
+  /** The contacts of one presence, the 20 heard last, the newest first. */
+  private lastHeard(presence: BastionContact['presence']): BastionContact[] {
     const heard = this.heard();
     return this.bastion()
-      .contacts.filter((c) => c.presence === 'earlier')
+      .contacts.filter((c) => c.presence === presence)
       .sort((a, b) => heard(b).ms - heard(a).ms)
       .slice(0, REPLICAS_SHOWN);
-  });
+  }
+
+  /** The earlier replicas the registration names, the 20 heard last (R-BAS-010), the newest first. */
+  protected readonly earlier = computed(() => this.lastHeard('earlier'));
   /** "14 earlier replicas", with those the list leaves out; empty for none, and then there is no line. */
   protected readonly earlierText = computed(() => {
     const n = this.bastion().earlierReplicas?.count ?? 0;

@@ -14264,3 +14264,15 @@ Measured on the development machines (`darwin/arm64`) [V].
 | Integration, area `bastion` | `ConstantRoutes`, a case of `TestR_BAS_021_R_BAS_094_AnAnonymousPullAndAnAnonymousDocumentSpareTheMainInstallation` | 0.07 s | one empty repository, no artifact | `integration` 0.07 s |
 
 With 25 formats the same: the engine reads the table, and a format without a constant adds nothing.
+
+## 931. What an unlisted contact of a Bastion adds (SRF-BASTIONOUTSIDECARD-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain` | `TestR_BAS_133_AContactFromOutsideTheNetworksIsNoReplica` | under 0.01 s | none | none measurable |
+| Vitest, `bastions.spec.ts` | "R-UI-240 a contact from outside the listed networks is in no number, state or warning of the replicas…" | 0.1 s | five contacts | `web` 0.1 s |
+| Renders | `admin-bastions-sharing`: twelve Bastions instead of eleven | 29 s for the twelve at three widths in two schemes | answered in the browser | the leg of `ui-layout` that holds the screen about 2 s [derived] |
+
+With 25 formats the same: a contact knows no format.
