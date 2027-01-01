@@ -74,7 +74,7 @@ func (a *App) signaturePorts() signaturePorts {
 func (p signaturePorts) storeOptions(db meta.Runner) sigstore.Options {
 	o := sigstore.Options{Runner: db, MaxObjectSize: p.MaxObjectSize, MaxPerSubject: p.MaxPerSubject, Log: p.Log}
 	if p.Enabled {
-		o.Wake = job.WakeVerify
+		o.Wake, o.WakeTrustReach = job.WakeVerify, job.WakeTrustReach
 	}
 	return o
 }
@@ -93,7 +93,7 @@ func (a *App) wireSignatures(ctx context.Context, in infra) (signaturesArea, err
 	}
 	so := sigstore.Options{
 		Runner: in.db, MaxObjectSize: int64(cfg.MaxObjectSize), MaxPerSubject: cfg.MaxPerSubject, Wake: job.WakeVerify,
-		WakeTrust: job.WakeTrust, Audit: in.rec, Blobs: blobs,
+		WakeTrust: job.WakeTrust, WakeTrustReach: job.WakeTrustReach, Audit: in.rec, Blobs: blobs,
 		Log: a.log.With("component", "formathost"),
 	}
 	if in.changes != nil {
@@ -118,8 +118,8 @@ func (a *App) wireSignatures(ctx context.Context, in infra) (signaturesArea, err
 	out.metrics = m
 	o := job.Options{
 		DB: in.db, Store: out.store, Discoverer: lateDiscoverer{a: a}, Blobs: blobs, Enqueue: job.WakeVerify, EnqueueTrust: job.WakeTrust,
-		EnqueueTrustRoot: sigstore.WakeTrustRoot,
-		Concurrency:      cfg.Concurrency, RunSlice: cfg.RunSlice, MaxAttempts: cfg.MaxAttempts, CheckTimeout: cfg.CheckTimeout,
+		EnqueueTrustRoot: sigstore.WakeTrustRoot, EnqueueTrustReach: job.WakeTrustReach,
+		Concurrency: cfg.Concurrency, RunSlice: cfg.RunSlice, MaxAttempts: cfg.MaxAttempts, CheckTimeout: cfg.CheckTimeout,
 		Limits: scheme.Limits{
 			MaxObjectSize: int64(cfg.MaxObjectSize), MaxChain: cfg.MaxChain, MaxContentSize: int64(cfg.MaxContentSize),
 		},
@@ -188,7 +188,7 @@ func (a *App) registerSignatureJobs(r *jobs.Registry) {
 		run  func(j *job.Job, ctx context.Context, r *jobs.Run) error
 	}{
 		{job.VerifyKind, func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunVerify(ctx, r) }},
-		{job.TrustKind, func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunTrust(ctx, r) }},
+		{job.TrustKind, func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunTrustStep(ctx, r, r.Args) }},
 		{sigstore.TrustRootKind, func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunTrustRoot(ctx, r) }},
 	} {
 		r.Register(k.kind, handler(k.run))
@@ -202,6 +202,17 @@ func (a *App) registerSignatureJobs(r *jobs.Registry) {
 			task.Schedule, task.Disabled = c.Schedule, !c.Enabled || !on
 		}
 		r.RegisterTask(t.kind, task)
+	}
+}
+
+// repositoryMoved is OnRepositoryMoved of the project service (signatures.md R-SIG-012, R-SIG-016): the move's transaction queues the run that
+// computes the target project's trust of what the repository attaches; nil while the signatures are off.
+func (a *App) repositoryMoved() func(context.Context, meta.Tx, string) error {
+	if !a.cfg.Signatures.Enabled {
+		return nil
+	}
+	return func(ctx context.Context, tx meta.Tx, toProjectID string) error {
+		return job.WakeTrustReach(ctx, tx, toProjectID, true)
 	}
 }
 

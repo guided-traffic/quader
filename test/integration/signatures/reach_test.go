@@ -4,17 +4,24 @@ package signatures
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/project"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/job"
@@ -82,6 +89,12 @@ func (e *epochEnv) during(nth int, f func(j *job.Job) error, act func() error) {
 // keyedProject turns project anchors on, unless they are, and gives the project a public-key anchor whose key made no signature.
 func (e *epochEnv) keyedProject(key string) {
 	e.t.Helper()
+	e.anchoredProject(key, publicKeyMaterial(e.t))
+}
+
+// anchoredProject is keyedProject with the anchor's material.
+func (e *epochEnv) anchoredProject(key string, material json.RawMessage) {
+	e.t.Helper()
 	ctx := context.Background()
 	s, err := e.s.Settings(ctx)
 	if err == nil && !s.ProjectAnchors {
@@ -90,7 +103,7 @@ func (e *epochEnv) keyedProject(key string) {
 	if err == nil {
 		_, err = e.s.CreateAnchor(ctx, admin, signatures.AnchorInput{
 			Scope: anchors.ScopeProject, ProjectID: e.st.Text(`SELECT id::text FROM project WHERE key = $1`, key), Key: "release", Title: "Release",
-			Kind: anchors.KindPublicKey, Material: publicKeyMaterial(e.t),
+			Kind: anchors.KindPublicKey, Material: material,
 		})
 	}
 	if err != nil {
@@ -169,6 +182,272 @@ func TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject(t *testing.T)
 		if got := e.projectRows(id); got != "ops:untrusted" {
 			t.Errorf("%s: the rows of projects are %q, want ops:untrusted", c.name, got)
 		}
+	}
+	if bad := e.bad.list(); len(bad) > 0 {
+		t.Errorf("statements failed: %v", bad)
+	}
+}
+
+// unheard drops what the service of projects announces: no replica listens here.
+type unheard struct{ authz.Changes }
+
+func (unheard) Notify(meta.Tx, string, int, any) error { return nil }
+
+// reachRuns takes the waiting runs of signature-trust for one project from the queue and runs them with their arguments, until none waits.
+// It answers how many it ran.
+func (e *epochEnv) reachRuns() (int, error) {
+	const take = `WITH j AS (DELETE FROM job WHERE id = (SELECT id FROM job WHERE kind = 'signature-trust' AND dedup_key LIKE 'signature-trust/%' LIMIT 1)
+		RETURNING args) SELECT COALESCE((SELECT args::text FROM j), '')`
+	for n := 0; ; n++ {
+		args, err := e.st.TryText(take)
+		if err != nil || args == "" {
+			return n, err
+		}
+		if err := e.j.RunTrustStep(context.Background(), &result{}, json.RawMessage(args)); err != nil {
+			return n, err
+		}
+	}
+}
+
+// TestR_SIG_012_AProjectThatStartsToReachByAMemberOrAMoveReadsItsOwnTrust: a checked signature attached in a repository that a project's
+// virtual repository starts to list, or that is moved into the project, gets the project's row by the run the change queues, whatever else
+// judges it at that moment, and keeps the others; a refuted one of the scheme sigstore-bundle is checked again. A project without an anchor
+// of its own, and project anchors that are off, give no row, and a run asked for again writes nothing. Integration in process, under a
+// second beside the stack's start, a dozen rows of bytes.
+func TestR_SIG_012_AProjectThatStartsToReachByAMemberOrAMoveReadsItsOwnTrust(t *testing.T) {
+	ctx := context.Background()
+	e := newEpochEnv(t, 0)
+	webs, opss, nobodys := newSigningKey(t), newSigningKey(t), newSigningKey(t)
+	keyID := func(k signingKey) string { return "SHA256:" + base64.StdEncoding.EncodeToString(k.sum[:]) }
+	named := func(k signingKey) json.RawMessage {
+		m, err := json.Marshal(anchors.Material{PublicKey: &anchors.PublicKeyMaterial{Keys: []anchors.PublicKeyEntry{{PEM: k.pem, KeyID: keyID(k)}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	e.st.Repository("web/all", "virtual", "generic", `{}`)
+	for _, p := range []string{"ops", "docs"} {
+		e.st.RepositoryIn(p, p+"-all", "virtual", "generic", `{}`)
+	}
+	e.anchoredProject("web", named(webs))
+	e.anchoredProject("ops", named(opss))
+	id := func(table, key string) string { return e.st.Text(`SELECT id::text FROM `+table+` WHERE key = $1`, key) }
+
+	// list lists the repository in the project's virtual one as a save does, move moves it out of ops.
+	list := func(inProject, virtual string) func(repo string) error {
+		return func(repo string) error {
+			v, m := e.st.Number(`SELECT id FROM repositories WHERE key = $1`, virtual), e.st.Number(`SELECT id FROM repositories WHERE key = $1`, repo)
+			return e.db.InTx(ctx, func(tx meta.Tx) error {
+				if err := exec(tx, `INSERT INTO virtual_members (virtual_id, position, member_id)
+					SELECT $1, (SELECT count(*) FROM virtual_members WHERE virtual_id = $1), $2`, v, m); err != nil {
+					return err
+				}
+				_, err := e.s.RecheckAddedMembers(ctx, tx, id("project", inProject), v, []int64{m})
+				return err
+			})
+		}
+	}
+	moves := project.New(project.Options{DB: e.db, Changes: unheard{}, OnRepositoryMoved: func(ctx context.Context, tx meta.Tx, toProjectID string) error {
+		return job.WakeTrustReach(ctx, tx, toProjectID, true)
+	}})
+	move := func(target string) func(repo string) error {
+		return func(repo string) error {
+			_, _, err := moves.MoveRepository(ctx, authz.Subject{}, qname.Repo{Project: "ops", Key: repo}, target, false)
+			return err
+		}
+	}
+	webLists := list("web", "all")
+	trustStep := func(j *job.Job) error { return j.RunTrust(ctx, &result{}) }
+	check := func(j *job.Job) error { return j.RunVerify(ctx, &result{}) }
+	n := 0
+	// attached stores the signature of a key over the next version, due, in a new repository: upstream's, or one of ops.
+	attached := func(k signingKey, upstream bool) (string, int64) {
+		t.Helper()
+		n++
+		repo := "repo-" + strconv.Itoa(n)
+		if upstream {
+			e.st.Exec(`WITH r AS (INSERT INTO repositories (key, class, format, config, project_id)
+					SELECT $1, 'remote', 'generic', '{}', id FROM project WHERE key = 'upstream' RETURNING id)
+				INSERT INTO upstream_repository (repository_id, kind) SELECT id, 'preset' FROM r`, repo)
+		} else {
+			e.st.RepositoryIn("ops", repo, "local", "generic", `{}`)
+		}
+		sum := sha256.Sum256([]byte("tool-" + strconv.Itoa(n)))
+		sig, err := ecdsa.SignASN1(rand.Reader, k.key, sum[:])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return repo, e.npmSigned(n, repo, sig, keyID(k), "pending", "", true)
+	}
+	runs := func(want int) {
+		t.Helper()
+		if got, err := e.reachRuns(); err != nil || got != want {
+			t.Errorf("%d runs for a project, want %d: %v", got, want, err)
+		}
+	}
+	state := func(id int64) string {
+		return e.st.Text(`SELECT state FROM signatures WHERE id = $1`, id) + " " + e.projectRows(id)
+	}
+
+	for _, c := range []struct {
+		name     string
+		key      signingKey
+		upstream bool
+		before   string
+		change   func(repo string) error
+		after    string
+	}{
+		{"a member listed, signed by a key only the project holds", webs, true, "no_key ", webLists, "valid web:internal"},
+		{"a member listed, signed by a key nobody holds", nobodys, true, "no_key ", webLists, "no_key web:untrusted"},
+		{"a repository moved in, signed by a key only its project holds", webs, false, "no_key ops:untrusted", move("web"), "valid web:internal"},
+		{"a repository moved in, signed by a key of the project it leaves", opss, false, "valid ops:internal", move("web"), "valid web:untrusted"},
+		{"a member listed by a project without an anchor", webs, true, "no_key ", list("docs", "docs-all"), "no_key "},
+		{"a repository moved into a project without an anchor", opss, false, "valid ops:internal", move("docs"), "valid ops:internal"},
+	} {
+		repo, sig := attached(c.key, c.upstream)
+		if err := e.j.RunVerify(ctx, &result{}); err != nil {
+			t.Fatal(err)
+		}
+		if got := state(sig); got != c.before {
+			t.Errorf("%s: %q before, want %q", c.name, got, c.before)
+		}
+		if err := c.change(repo); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		runs(1)
+		if got := state(sig); got != c.after {
+			t.Errorf("%s: %q, want %q", c.name, got, c.after)
+		}
+	}
+
+	// A move into the same project changes nothing.
+	repo, _ := attached(opss, false)
+	if err := move("ops")(repo); err != nil {
+		t.Fatal(err)
+	}
+	runs(0)
+
+	// A signature two projects reach keeps the row of the one that reached it before.
+	repo, sig := attached(opss, true)
+	for _, by := range []func(string) error{list("ops", "ops-all"), webLists} {
+		if err := e.j.RunVerify(ctx, &result{}); err != nil {
+			t.Fatal(err)
+		}
+		if err := by(repo); err != nil {
+			t.Fatal(err)
+		}
+		runs(1)
+	}
+	if got := state(sig); got != "valid ops:internal web:untrusted" {
+		t.Errorf("a signature two projects reach: %q, want %q", got, "valid ops:internal web:untrusted")
+	}
+	// A run asked for again finds nothing to do.
+	written := func() string {
+		return e.st.Text(`SELECT string_agg(ctid::text || xmin::text, ' ' ORDER BY signature_id, project_id) FROM signature_trust`)
+	}
+	was := written()
+	if err := e.db.InTx(ctx, func(tx meta.Tx) error { return job.WakeTrustReach(ctx, tx, id("project", "web"), true) }); err != nil {
+		t.Fatal(err)
+	}
+	if runs(1); written() != was {
+		t.Errorf("a run asked for again wrote rows")
+	}
+
+	// A job that judges the signature read the projects that reach it before the member was written.
+	for _, c := range []struct {
+		name string
+		run  func(j *job.Job) error
+		nth  int
+	}{
+		{"the trust step that judges", trustStep, 1},
+		{"the trust step that holds the signature", trustStep, 2},
+		{"a check", check, 1},
+	} {
+		repo, sig := attached(nobodys, true)
+		if c.name != "a check" {
+			if err := e.j.RunVerify(ctx, &result{}); err != nil {
+				t.Fatal(err)
+			}
+			e.st.Exec(`DELETE FROM signature_trust WHERE signature_id = $1`, sig)
+		}
+		e.during(c.nth, c.run, func() error {
+			if err := webLists(repo); err != nil {
+				return err
+			}
+			_, err := e.reachRuns()
+			return err
+		})
+		if got := state(sig); got != "no_key web:untrusted" {
+			t.Errorf("a member listed beside %s: %q, want %q", c.name, got, "no_key web:untrusted")
+		}
+	}
+
+	// A bundle that a named key refuted, and one refuted while the run for the moved repository starts, are checked again.
+	refuted := func(name string, state string, due bool) (string, int64) {
+		t.Helper()
+		n++
+		repo := "repo-" + strconv.Itoa(n)
+		e.st.RepositoryIn("ops", repo, "local", "generic", `{}`)
+		sig := e.st.Number(`WITH o AS (INSERT INTO signature_objects (sha256, scheme, raw, size) VALUES (sha256($1::bytea), 'sigstore-bundle', $1::bytea, length($1::bytea)) RETURNING sha256)
+			INSERT INTO signatures (object_sha256, subject_sha256, role, state, reason, due) SELECT sha256, sha256, 'publisher', $2, CASE $2 WHEN 'invalid' THEN 'signature_mismatch' END, $3
+			FROM o RETURNING id`, []byte(name), state, due)
+		e.st.Exec(`INSERT INTO signature_attachments (repo_id, signature_id, location, source) SELECT id, $1, $2, 'sibling' FROM repositories WHERE key = $2`, sig, repo)
+		return repo, sig
+	}
+	due := func(id int64) bool {
+		return e.st.Number(`SELECT count(*) FROM signatures WHERE id = $1 AND due`, id) == 1
+	}
+	repo, sig = refuted("refuted", "invalid", false)
+	if err := move("web")(repo); err != nil {
+		t.Fatal(err)
+	}
+	if runs(1); !due(sig) {
+		t.Errorf("the refuted bundle of a repository moved in is not checked again")
+	}
+	repo, sig = refuted("refuted beside the move", "pending", true)
+	done := make(chan error, 1)
+	if err := e.db.InTx(ctx, func(tx meta.Tx) error {
+		if err := exec(tx, `SELECT 1 FROM signatures WHERE id = $1 FOR UPDATE`, sig); err != nil {
+			return err
+		}
+		if err := move("web")(repo); err != nil {
+			return err
+		}
+		go func() { _, err := e.reachRuns(); done <- err }()
+		e.waitLocked(1)
+		return exec(tx, `UPDATE signatures SET state = 'invalid', reason = 'signature_mismatch', due = false WHERE id = $1`, sig)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil || !due(sig) {
+		t.Errorf("a bundle refuted beside the move is not checked again: %v", err)
+	}
+
+	// While project anchors are off, a save queues nothing and the run of a move ends without a row.
+	e.st.Exec(`UPDATE signatures SET due = false`)
+	s, err := e.s.Settings(ctx)
+	if err == nil {
+		_, err = e.s.UpdateSettings(ctx, admin, false, s.Version)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, one := attached(webs, true)
+	moved, two := attached(webs, false)
+	if err := e.j.RunVerify(ctx, &result{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := webLists(listed); err != nil {
+		t.Fatal(err)
+	}
+	runs(0)
+	if err := move("web")(moved); err != nil {
+		t.Fatal(err)
+	}
+	runs(1)
+	if a, b := state(one), state(two); a != "no_key " || b != "no_key " {
+		t.Errorf("with project anchors off: %q and %q, want no row of a project", a, b)
 	}
 	if bad := e.bad.list(); len(bad) > 0 {
 		t.Errorf("statements failed: %v", bad)

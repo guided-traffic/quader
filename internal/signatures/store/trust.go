@@ -162,6 +162,55 @@ func (s *Store) TrustBatch(ctx context.Context, tx meta.Tx, afterID, epoch int64
 	return out, nil
 }
 
+// ReachedRepositories answers, in id order, the repositories whose signatures a project reaches (R-SIG-008): [Store.ReachingProjects] the
+// other way.
+func (s *Store) ReachedRepositories(ctx context.Context, project string) ([]int64, error) {
+	var out []int64
+	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) (err error) {
+		out, err = qs.SignatureReachedRepositories(ctx, q.SignatureReachedRepositoriesParams{ProjectID: project, UpstreamKey: wellknown.ProjectKey})
+		return err
+	})
+	return out, err
+}
+
+// AwaitChecks waits for the checks that write a verdict of a repository's signatures now, limit signatures a transaction (R-SIG-012): a
+// check that read which projects reach its signature before a change of that reach committed has written its verdict when this returns.
+func (s *Store) AwaitChecks(ctx context.Context, repoID int64, limit int) error {
+	for after := int64(0); ; {
+		var row q.SignatureAwaitChecksRow
+		if err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) (err error) {
+			row, err = qs.SignatureAwaitChecks(ctx, q.SignatureAwaitChecksParams{RepoID: repoID, AfterID: after, RowLimit: int32(min(max(limit, 1), 10000))}) //nolint:gosec // bounded
+			return err
+		}); err != nil {
+			return fmt.Errorf("wait for the checks of a repository's signatures: %w", err)
+		}
+		if int(row.LookedAt) < limit {
+			return nil
+		}
+		after = row.LastID
+	}
+}
+
+// TrustReachBatch reads, in tx, the next signatures in id order after afterID that are attached in a repository the project reaches, whose
+// state the trust step judges and whose row of the project is missing or computed under an older epoch than epoch, at most limit (R-SIG-012).
+func (s *Store) TrustReachBatch(ctx context.Context, tx meta.Tx, project string, repoID, afterID, epoch int64, limit int) ([]trust.Signature, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := qs.SignatureTrustReachBatch(ctx, q.SignatureTrustReachBatchParams{
+		RepoID: repoID, AfterID: afterID, ProjectID: project, Epoch: epoch, RowLimit: int32(min(max(limit, 1), 10000)), //nolint:gosec // bounded
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]trust.Signature, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, trustSignature(q.SignatureTrustOfRow(r)))
+	}
+	return out, nil
+}
+
 // TrustOf reads, in tx, the stored fields the judgement reads of the signatures named, in id order.
 func (s *Store) TrustOf(ctx context.Context, tx meta.Tx, ids []int64) ([]trust.Signature, error) {
 	qs, err := queries(tx)

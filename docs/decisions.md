@@ -24462,10 +24462,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-339 questions on [spec/signatures.md](spec/signatures.md).
+340 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 339 questions</summary>
+<summary>Q-SIG: 340 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24808,6 +24808,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-96210](spec/signatures.md#q-sig-96210--under-an-images-config-the-bytes-of-the-layers-tell-an-attachment) | Under an image's config the bytes of the layers tell an attachment | Decided by the development agent on 2027-01-01 (package SRF-ATTACHEDIMAGE-1) | (b) The layers' first bytes decide; until Quader has read them the manifest is an artifact and an image | — |
 | [Q-SIG-109500](spec/signatures.md#q-sig-109500--an-upgrades-change-of-the-shipped-trust-is-recorded-and-journaled-only-for-the-public-root-and-npms-keys) | An upgrade's change of the shipped trust is recorded, and journaled only for the public root and npm's keys | Decided by the development agent on 2027-01-01 (package SRF-TRUSTRELEASEEVENT-1) | the first table, with (a). | — |
 | [Q-SIG-109510](spec/signatures.md#q-sig-109510--a-held-roots-refresh-is-asked-for-every-hour) | A held root's refresh is asked for every hour | Decided by the development agent on 2027-01-01 (package SRF-TRUSTREFRESHRETRY-1) | (a) The task `signature-verify`, every five minutes, queues a refresh while a document is held, the refresh is on, and the last run of the refresh, failed or not, is none or older than an hour | — |
+| [Q-SIG-124350](spec/signatures.md#q-sig-124350--a-project-that-starts-to-reach-signatures-has-its-rows-computed-none-forgotten) | A project that starts to reach signatures has its rows computed, none forgotten | Decided by the development agent on 2027-01-01 (package SRF-MEMBERTRUST-1) | (c) A run of `signature-trust` for the project computes the rows of what it reaches and has no current row for | — |
 
 </details>
 

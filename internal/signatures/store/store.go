@@ -51,6 +51,10 @@ type Options struct {
 	Wake func(ctx context.Context, tx meta.Tx) error
 	// WakeTrust, when set, wakes the job signature-trust in the transaction of a write that raised the anchor epoch (R-SIG-012).
 	WakeTrust func(ctx context.Context, tx meta.Tx) error
+	// WakeTrustReach, when set, queues, in the transaction of a write that lets a project reach further signatures, the run of
+	// signature-trust that computes their rows of that project; refuted has it ask again about the signatures a named key refuted too
+	// (R-SIG-012).
+	WakeTrustReach func(ctx context.Context, tx meta.Tx, project string, refuted bool) error
 	// Audit records the events of R-SIG-039; nil records nothing.
 	Audit audit.Recorder
 	// Changes announces the change area signature_anchors in the transaction of a write (R-SIG-041); nil announces nothing.

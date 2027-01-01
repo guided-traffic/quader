@@ -110,10 +110,10 @@ func TestR_SIG_012_AProjectsKeyThatMadeASignatureWinsOverTheKeyItNames(t *testin
 	}
 }
 
-// TestR_SIG_016_AVirtualThatListsAnUpstreamAsksItsProjectsKeys: a signature a named key refuted, attached in a repository of the project
-// upstream, is checked again and valid once a virtual repository of a project that holds the key that made it is created with that
-// repository as a member, through the API and the jobs of the server. Integration, about 1 s beside the stack's start, a file and a bundle
-// of a few hundred bytes.
+// TestR_SIG_016_AVirtualThatListsAnUpstreamAsksItsProjectsKeys: of two signatures attached in a repository of the project upstream, one a
+// named key refuted and one whose key nobody held, both are valid and internal in the project that holds the key that made them once a
+// virtual repository of it is created with that repository as a member, and so is one of a repository moved into that project, through the API
+// and the jobs of the server. Integration, about 2 s beside the stack's start, three files and bundles of a few hundred bytes.
 func TestR_SIG_016_AVirtualThatListsAnUpstreamAsksItsProjectsKeys(t *testing.T) {
 	e := newTrustEnv(t)
 	signer, named := newSigningKey(t), newSigningKey(t)
@@ -124,17 +124,27 @@ func TestR_SIG_016_AVirtualThatListsAnUpstreamAsksItsProjectsKeys(t *testing.T) 
 	e.call("POST", "/api/v1/projects/web/signatures/anchors", e.tokOwen, signer.anchor("signing-key"), http.StatusCreated)
 	e.put(e.tokRita, "ops/files/tool.bin", file)
 	e.put(e.tokRita, "ops/files/tool.bin.sigstore.json", signer.bundle(t, file, named))
-	const states = `SELECT COALESCE(string_agg(state || ' ' || due, ','), '') FROM signatures`
-	e.waitFor("the verdict under the named key", states, "invalid false")
+	e.put(e.tokRita, "ops/files/other.bin", []byte("other"))
+	e.put(e.tokRita, "ops/files/other.bin.sigstore.json", signer.bundle(t, []byte("other"), signer))
+	const states = `SELECT COALESCE(string_agg(state || ' ' || due, ',' ORDER BY state), '') FROM signatures`
+	e.waitFor("the verdicts without the project's key", states, "invalid false,no_key false")
 	// What a fill of the remote attaches, without an upstream to fetch from.
 	e.st.Exec(`WITH r AS (INSERT INTO repositories (key, class, format, config, project_id)
 			SELECT 'mirror', 'remote', 'generic', '{}', id FROM project WHERE key = 'upstream' RETURNING id),
 		u AS (INSERT INTO upstream_repository (repository_id, kind) SELECT id, 'preset' FROM r)
-		INSERT INTO signature_attachments (signature_id, repo_id, source, location) SELECT s.id, r.id, 'sibling', 'tool.bin.sigstore.json' FROM signatures s, r`)
+		INSERT INTO signature_attachments (signature_id, repo_id, source, location) SELECT s.id, r.id, 'sibling', s.state || '.sigstore.json' FROM signatures s, r`)
 	e.call("POST", "/api/v1/projects/web/repositories", e.tokOwen, map[string]any{
 		"key": "all", "class": "virtual", "format": "generic", "virtual": map[string]any{"members": []string{"upstream/mirror"}},
 	}, http.StatusCreated)
-	e.waitFor("the verdict by the key of the virtual repository's project", states, "valid false")
+	e.waitFor("the verdicts by the key of the virtual repository's project", states, "valid false,valid false")
+	const inWeb = `SELECT COALESCE(string_agg(t.state, ','), '') FROM signature_trust t JOIN project p ON p.id = t.project_id WHERE p.key = 'web'`
+	e.waitFor("the trust in web", inWeb, "internal,internal")
+	e.call("POST", "/api/v1/projects/ops/repositories", e.tokRita, map[string]any{"key": "moving", "class": "local", "format": "generic"}, http.StatusCreated)
+	e.put(e.tokRita, "ops/moving/third.bin", []byte("third"))
+	e.put(e.tokRita, "ops/moving/third.bin.sigstore.json", signer.bundle(t, []byte("third"), signer))
+	e.waitFor("the verdict before the move", states, "no_key false,valid false,valid false")
+	e.call("POST", "/api/v1/projects/ops/repositories/moving/move", e.tokRita, map[string]string{"project": "web"}, http.StatusOK)
+	e.waitFor("the trust in web after the move", inWeb, "internal,internal,internal")
 }
 
 // TestR_SIG_016_WhichRefutedSignaturesAPublicKeyAnchorAsksAgain: of the signatures a named key refuted, a project's public-key anchor that

@@ -368,8 +368,10 @@ func (s *Store) recheckRefuted(ctx context.Context, qs refutedRechecker, tx meta
 
 // RecheckAddedMembers makes due again, in tx, the signatures a named key refuted that project starts to reach because its virtual
 // repository now lists members, repositories of the project upstream it did not list before, and that a public key of the project's anchors
-// may have made (R-SIG-016, Q-SIG-95520), and wakes the job signature-verify in it when it made any due. The caller has written the members
-// and takes no further lock: a check's write holds its package rows before the signature's. It answers how many it made due.
+// may have made (R-SIG-016, Q-SIG-95520), and wakes the job signature-verify in it when it made any due. The run that computes the
+// project's rows of what it reaches now is queued in tx too (R-SIG-012); while project anchors are off, neither happens. The caller has
+// written the members and takes no further lock: a check's write holds its package rows before the signature's. It answers how many it made
+// due.
 func (s *Store) RecheckAddedMembers(ctx context.Context, tx meta.Tx, project string, virtualID int64, members []int64) (int64, error) {
 	qs, err := queries(tx)
 	if err != nil {
@@ -388,7 +390,23 @@ func (s *Store) RecheckAddedMembers(ctx context.Context, tx meta.Tx, project str
 	if err != nil {
 		return 0, fmt.Errorf("make the signatures of a virtual repository's new members due: %w", err)
 	}
-	return n, s.wakeFor(ctx, tx, n)
+	if err := s.wakeFor(ctx, tx, n); err != nil || s.o.WakeTrustReach == nil {
+		return n, err
+	}
+	return n, s.o.WakeTrustReach(ctx, tx, project, false)
+}
+
+// RecheckReached makes due again, in a transaction of its own, the signatures a named key refuted that project reaches and that a public key
+// of its anchors may have made, and wakes the job signature-verify in it when it made any due (R-SIG-016): what a repository moved into the
+// project brings. The settings row is held first, as a save of members holds it, so a new anchor is ordered with it.
+func (s *Store) RecheckReached(ctx context.Context, project string) error {
+	return s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
+		on, err := qs.SignatureHoldProjectAnchors(ctx)
+		if err != nil || !on {
+			return err
+		}
+		return s.recheckRefuted(ctx, qs, tx, anchors.ScopeProject, project)
+	})
 }
 
 // anchorRow is an anchor as a change reads it.

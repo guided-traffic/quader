@@ -15282,3 +15282,15 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `signatures` | `TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject` | 0.5 s with its stack, no replica | six signature rows of bytes | the `integration` leg under 1 s |
 
 With 25 formats the same: no test names a format.
+
+## 1021. What a project that starts to reach signatures by a member or a move adds (SRF-MEMBERTRUST-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/job` | `TestR_SIG_012_ARunForAProject`, `TestR_SIG_012_OneRunWaitsPerProject` | 0.01 s | literals | none measurable |
+| Integration, `signatures` | `TestR_SIG_012_AProjectThatStartsToReachByAMemberOrAMoveReadsItsOwnTrust` | 0.6 s beside its stack, no replica | fifteen signature rows of bytes | the `integration` leg 1 s |
+| Integration, `signatures` | a second file and bundle and a move in `TestR_SIG_016_AVirtualThatListsAnUpstreamAsksItsProjectsKeys` | the whole test 2.6 s beside its stack, 1 s more than before | three files and bundles of a few hundred bytes | the `integration` leg 1 s |
+
+With 25 formats the same: no test names a format.

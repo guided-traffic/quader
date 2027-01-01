@@ -468,6 +468,50 @@ SELECT a.signature_id, v.project_id::text
  WHERE a.signature_id = ANY(sqlc.arg(signature_ids)::bigint[]) AND v.project_id::text = ANY(sqlc.arg(project_ids)::text[])
  ORDER BY 1, 2;
 
+-- name: SignatureReachedRepositories :many
+-- The repositories whose attachments a project reaches, in id order: the two ways of SignatureReachingProjects read the other way, its own
+-- and those of the project upstream_key its virtual ones list.
+SELECT r.id FROM repositories r WHERE r.project_id = sqlc.arg(project_id)::text::uuid
+UNION
+SELECT m.id
+  FROM repositories v
+  JOIN virtual_members vm ON vm.virtual_id = v.id
+  JOIN repositories m ON m.id = vm.member_id
+  JOIN project up ON up.id = m.project_id AND up.key = sqlc.arg(upstream_key)::text
+ WHERE v.project_id = sqlc.arg(project_id)::text::uuid
+ ORDER BY 1;
+
+-- name: SignatureTrustReachBatch :many
+-- The next signatures in id order after after_id attached in a repository a project reaches whose state the trust step judges (valid, no_key)
+-- and whose row of that project is missing or was computed under an older epoch than epoch, with the stored fields the judgement reads
+-- (R-SIG-012). It walks the repository's attachments by their key; after_id bounds both sides of the join, so no batch reads what an
+-- earlier one passed.
+SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg, s.evidence, s.signer,
+       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof, s.checked_at
+  FROM (SELECT DISTINCT a.signature_id FROM signature_attachments a
+         WHERE a.repo_id = sqlc.arg(repo_id)::bigint AND a.signature_id > sqlc.arg(after_id)::bigint) AS r
+  JOIN signatures s ON s.id = r.signature_id
+  JOIN signature_objects o ON o.sha256 = s.object_sha256
+ WHERE s.id > sqlc.arg(after_id)::bigint AND s.state IN ('valid', 'no_key') AND s.identity_id IS NULL
+   AND NOT EXISTS (SELECT 1 FROM signature_trust t
+                    WHERE t.signature_id = s.id AND t.project_id = sqlc.arg(project_id)::text::uuid
+                      AND t.anchor_epoch >= sqlc.arg(epoch)::bigint)
+ ORDER BY s.id
+ LIMIT sqlc.arg(row_limit)::int;
+
+-- name: SignatureAwaitChecks :one
+-- Waits for the checks that write a verdict of a repository's signatures now: a check holds its row FOR UPDATE (SignatureLockState) before it
+-- reads which projects reach it, and only a due one is checked. A check that writes later reads the reach of now. It answers how many due
+-- signatures after after_id it looked at, at most row_limit, and the last.
+WITH waited AS (
+     SELECT s.id FROM signatures s
+      WHERE s.due AND s.id > sqlc.arg(after_id)::bigint
+        AND s.id IN (SELECT a.signature_id FROM signature_attachments a WHERE a.repo_id = sqlc.arg(repo_id)::bigint)
+      ORDER BY s.id
+      LIMIT sqlc.arg(row_limit)::int
+        FOR KEY SHARE OF s)
+SELECT count(*)::int AS looked_at, COALESCE(max(id), 0)::bigint AS last_id FROM waited;
+
 -- name: SignatureTrustUpsert :exec
 -- The trust rows of a batch under one epoch. A row of a signature, a project or a block that went meanwhile is not written (the
 -- block's reference is then empty). The block is read under FOR KEY SHARE (R-SIG-012): a removal of the block that has deleted it and

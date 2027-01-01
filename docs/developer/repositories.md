@@ -251,7 +251,8 @@ The `remote` section of a remote repository (R-REPO-024) is validated in the sam
   `OnUpstreamKeysChanged` runs beside it when `upstreamKeys` of the format's member changed, and has the signatures the remote attaches
   checked again ([signatures.md](signatures.md), Q-SIG-80720). `OnUpstreamMembersAdded` is the last step of a save that lists further
   repositories of the project `upstream` in a virtual one (`upstreamMembersAdded`), and has the signatures of them checked again that a key
-  of the virtual repository's project may have made ([signatures.md](signatures.md), Q-SIG-95520).
+  of the virtual repository's project may have made ([signatures.md](signatures.md), Q-SIG-95520) and the project's trust of the others computed
+  (Q-SIG-124350).
   `quader migrate` binds the same hook over format hooks of its own session (`migrationDocuments`); composing them
   binds none of the process's hooks (Q-ARCH-1497).
 - **Upstream test.** `UpstreamTest(ctx, name)` reads the saved repository from PostgreSQL and hands it to the prober;

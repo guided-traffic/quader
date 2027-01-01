@@ -71,13 +71,16 @@ func newEpochEnv(t *testing.T, holdAfter time.Duration) *epochEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &epochEnv{t: t, st: st, db: db, bad: bad, s: sigstore.New(sigstore.Options{Runner: db, Audit: rec}), held: make(chan struct{}, 1)}
+	e := &epochEnv{
+		t: t, st: st, db: db, bad: bad, held: make(chan struct{}, 1),
+		s: sigstore.New(sigstore.Options{Runner: db, Audit: rec, WakeTrustReach: job.WakeTrustReach}),
+	}
 	e.j, err = job.New(job.Options{DB: db, Store: lateHold{Store: e.s, after: holdAfter, reached: e.held}, Concurrency: 2, EnqueueTrust: func(context.Context, meta.Tx) error {
 		e.mu.Lock()
 		e.conts++
 		e.mu.Unlock()
 		return nil
-	}})
+	}, EnqueueTrustReach: job.WakeTrustReach})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,13 +140,19 @@ var admin = audit.Actor{Kind: "system", Name: "test"}
 // needs no subject, and no anchor knows the keyid, so it reads no_key (R-SIG-006, Q-SIG-50). A few hundred bytes.
 func (e *epochEnv) npmSignature(n int, keyid, state, reason string, due bool) int64 {
 	e.t.Helper()
-	raw := fmt.Sprintf(`{"keyid":%q,"sig":%q}`, keyid, base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{byte(n)}, 70)))
+	return e.npmSigned(n, "files", bytes.Repeat([]byte{byte(n)}, 70), keyid, state, reason, due)
+}
+
+// npmSigned is npmSignature with the signature's bytes, over "tool-<n>", and the key of the repository that attaches it.
+func (e *epochEnv) npmSigned(n int, repo string, sig []byte, keyid, state, reason string, due bool) int64 {
+	e.t.Helper()
+	raw := fmt.Sprintf(`{"keyid":%q,"sig":%q}`, keyid, base64.StdEncoding.EncodeToString(sig))
 	e.st.Exec(`INSERT INTO signature_objects (sha256, scheme, raw, size) VALUES (sha256($1::bytea), 'npm-registry', $1::bytea, length($1::bytea))`, []byte(raw))
 	id := e.st.Number(`INSERT INTO signatures (object_sha256, subject_sha256, subject_name, role, state, reason, key_ids, signed_digest, digest_alg, due)
 		VALUES (sha256($1::bytea), sha256($2::bytea), $3, 'registry', $4, NULLIF($5, ''), ARRAY[$6], sha256($2::bytea), 'sha256', $7) RETURNING id`,
 		[]byte(raw), []byte("tool-"+strconv.Itoa(n)), "tool@1.0."+strconv.Itoa(n), state, reason, keyid, due)
 	e.st.Exec(`INSERT INTO signature_attachments (repo_id, signature_id, location, source)
-		SELECT r.id, $1, 'tool/-/tool-1.0.'||$2||'.tgz#/dist/signatures/0', 'document' FROM repositories r WHERE r.key = 'files'`, id, strconv.Itoa(n))
+		SELECT r.id, $1, 'tool/-/tool-1.0.'||$2||'.tgz#/dist/signatures/0', 'document' FROM repositories r WHERE r.key = $3`, id, strconv.Itoa(n), repo)
 	return id
 }
 

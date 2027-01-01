@@ -903,6 +903,8 @@ operation of its own ([Q-REPO-217](#q-repo-217--a-repository-moves-to-another-pr
   repository's ID ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-046,
   [authorization.md](authorization.md) R-AUTHZ-039, [usage-and-limits.md](usage-and-limits.md) R-LIM-016: a capped rule is clamped
   by the target project's maximum from then on).
+- **Its signatures are judged for the target project.** A job the move queues has the target project's own trust anchors judge what the
+  repository attaches ([signatures.md](signatures.md) R-SIG-012, R-SIG-016).
 - **A global grant does not ride along with an Owner's move.** A caller without `repositories:write-config`, an Owner of both
   projects, is refused with 409 `repository_in_use` as well while a key selector of a global policy names the repository: the
   reference has the kind `global_policy` and the name of the global policy. That grant is held by the repository's ID and would

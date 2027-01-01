@@ -2,6 +2,7 @@ package job
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -279,7 +280,74 @@ func writeTrust(ctx context.Context, tx meta.Tx, st Store, sc *scopes, was signa
 	return invalid, st.WriteTrust(ctx, tx, sc.epoch, written, rows)
 }
 
-// RunTrust is the handler of signature-trust (R-SIG-012): it builds the scopes once, drops the trust rows of signatures in a state
+// RunTrustStep is the handler of signature-trust (R-SIG-012): with the arguments of a project (TrustReach) the run for that project, without
+// any the recomputation of every row.
+func (j *Job) RunTrustStep(ctx context.Context, run Run, args json.RawMessage) error {
+	var a TrustReach
+	if len(args) > 0 {
+		if err := json.Unmarshal(args, &a); err != nil {
+			return fmt.Errorf("the arguments of %s: %w", KindTrust, err)
+		}
+	}
+	if a.Project == "" {
+		return j.RunTrust(ctx, run)
+	}
+	return j.RunTrustReach(ctx, run, a)
+}
+
+// RunTrustReach computes the rows of a project for the signatures it reaches and has no row of the current epoch of (R-SIG-012): those of a
+// repository a virtual one of it started to list, or of one moved into it. It forgets no row, reads no blob and asks the state, so a run
+// repeated or asked for twice finds nothing to do. A project whose own anchors do not apply has no row of its own, and the run ends. It
+// first waits for the checks that may have read the reach before it changed (AwaitChecks), and with Refuted asks again about the signatures
+// a named key refuted. After the slice, or when the anchor epoch moved, it enqueues the rest.
+func (j *Job) RunTrustReach(ctx context.Context, run Run, a TrustReach) error {
+	deadline := j.deadline()
+	sc, err := j.scopes(ctx)
+	if err != nil {
+		return err
+	}
+	var judged int64
+	more := false
+	if _, ok := sc.projects[a.Project]; ok {
+		repos, err := j.o.Store.ReachedRepositories(ctx, a.Project)
+		if err != nil {
+			return fmt.Errorf("the repositories the project reaches: %w", err)
+		}
+		for _, repo := range repos {
+			if err := j.o.Store.AwaitChecks(ctx, repo, batch); err != nil {
+				return err
+			}
+		}
+		if a.Refuted {
+			if err := j.o.Store.RecheckReached(ctx, a.Project); err != nil {
+				return fmt.Errorf("the refuted signatures the project reaches: %w", err)
+			}
+		}
+		for i := 0; i < len(repos) && !more; i++ {
+			var n int64
+			n, more, err = j.trustBatches(ctx, sc, deadline, func(tx meta.Tx, after int64) ([]trust.Signature, error) {
+				return j.o.Store.TrustReachBatch(ctx, tx, a.Project, repos[i], after, sc.epoch, batch)
+			})
+			if err != nil {
+				return err
+			}
+			judged += n
+		}
+	}
+	if judged > 0 {
+		j.gauges(ctx)
+	}
+	result := map[string]any{"project": a.Project, "judged": judged, "epoch": sc.epoch}
+	if more && j.o.EnqueueTrustReach != nil {
+		if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error { return j.o.EnqueueTrustReach(ctx, tx, a.Project, false) }); err != nil {
+			return err
+		}
+		result["continued"] = true
+	}
+	return run.SetResult(result)
+}
+
+// RunTrust recomputes every row that is due for it (R-SIG-012): it builds the scopes once, drops the trust rows of signatures in a state
 // without a trust step, then works the valid and no_key signatures whose installation row was computed under an older epoch or is
 // missing (trustBatches), and then follows the held provenances once per epoch (followHeld).
 // It reads no blob, no item and no upstream. After the slice, or when the anchor epoch moved since it built its scopes, it enqueues the rest.

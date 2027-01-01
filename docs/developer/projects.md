@@ -68,6 +68,9 @@ remote repositories are applied by the repository service to a `Restricted` call
   handler passes `restricted`) a key selector of a global policy as well (`global_policy`, Q-REPO-232). A virtual repository's members
   of the built-in project `upstream` are no reference: they are valid in every project and move with it (`ProjectRepositoryReferences`
   lists only the members of the source project, Q-REPO-389).
+- **What a move tells others.** `OnRepositoryMoved` (Options) runs in the move's transaction with the target project's ID, not for a move
+  into the same project. The process binds it to the run that judges the repository's signatures for that project (`repositoryMoved` of
+  [wire_signatures.go](../../internal/app/wire_signatures.go), [signatures.md](signatures.md)). It takes no lock: the move holds both projects.
 
 ## The contracts
 

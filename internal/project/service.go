@@ -130,6 +130,10 @@ type Options struct {
 	// PublicAvailable reports whether the default endpoint admits requests without a credential (R-EP-010): while it does not, a
 	// write that sets a level to public answers 409 public_not_allowed (R-AUTHZ-033 rule 5). Nil means it does not.
 	PublicAvailable func() bool
+	// OnRepositoryMoved runs in the transaction of a move that gave a repository to another project, with that project's ID, for what is
+	// computed per project from what its repositories hold (the trust of signatures, signatures.md R-SIG-012). It takes no lock: the move
+	// holds the rows of both projects. Nil does nothing.
+	OnRepositoryMoved func(ctx context.Context, tx meta.Tx, toProjectID string) error
 }
 
 // New creates the service.

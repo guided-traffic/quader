@@ -74,7 +74,7 @@ func (a *App) wireAuthz(ctx context.Context, in infra, repo repositoryArea, id i
 	})
 	projects := project.New(project.Options{
 		DB: in.db, Changes: in.changes, Principals: id.principals, Repositories: repo.reader, Policies: svc, Recorder: in.rec,
-		PublicAvailable: a.publicAvailable,
+		PublicAvailable: a.publicAvailable, OnRepositoryMoved: a.repositoryMoved(),
 	})
 	levels := visibility.New(visibility.Options{DB: in.db, Recorder: in.rec, PublicAvailable: a.publicAvailable})
 	return authzArea{engine: eng, service: svc, projects: projects, visibility: levels}, nil

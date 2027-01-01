@@ -103,6 +103,10 @@ type Store interface {
 	TrustMaterial(ctx context.Context) (store.TrustMaterial, error)
 	HoldEpoch(ctx context.Context, tx meta.Tx) (int64, error)
 	TrustBatch(ctx context.Context, tx meta.Tx, afterID, epoch int64, limit int) ([]trust.Signature, error)
+	TrustReachBatch(ctx context.Context, tx meta.Tx, project string, repoID, afterID, epoch int64, limit int) ([]trust.Signature, error)
+	ReachedRepositories(ctx context.Context, project string) ([]int64, error)
+	AwaitChecks(ctx context.Context, repoID int64, limit int) error
+	RecheckReached(ctx context.Context, project string) error
 	TrustOf(ctx context.Context, tx meta.Tx, ids []int64) ([]trust.Signature, error)
 	HoldTrust(ctx context.Context, tx meta.Tx, ids []int64) (map[int64]time.Time, error)
 	ReachingProjects(ctx context.Context, tx meta.Tx, signatureIDs []int64, projects []string) (map[int64][]string, error)
@@ -140,11 +144,12 @@ type Options struct {
 	Discoverer Discoverer
 	// Blobs reads the stored blobs a check reads (an OCI layer, the subject, the content).
 	Blobs scheme.Blobs
-	// Enqueue wakes the verify job in a transaction (the continuation after the slice); EnqueueTrust wakes the trust job; EnqueueTrustRoot
-	// asks for a refresh of the public root while a restore holds it (askForRoot).
-	Enqueue          func(ctx context.Context, tx meta.Tx) error
-	EnqueueTrust     func(ctx context.Context, tx meta.Tx) error
-	EnqueueTrustRoot func(ctx context.Context, tx meta.Tx) error
+	// Enqueue wakes the verify job in a transaction (the continuation after the slice); EnqueueTrust wakes the trust job, EnqueueTrustReach
+	// its run for one project (WakeTrustReach); EnqueueTrustRoot asks for a refresh of the public root while a restore holds it (askForRoot).
+	Enqueue           func(ctx context.Context, tx meta.Tx) error
+	EnqueueTrust      func(ctx context.Context, tx meta.Tx) error
+	EnqueueTrustRoot  func(ctx context.Context, tx meta.Tx) error
+	EnqueueTrustReach func(ctx context.Context, tx meta.Tx, project string, refuted bool) error
 	// Concurrency is signatures.concurrency, RunSlice signatures.run_slice, MaxAttempts signatures.max_attempts, CheckTimeout
 	// signatures.check_timeout, Limits the bounds of R-SIG-013 (zero values are their defaults).
 	Concurrency  int

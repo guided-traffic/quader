@@ -7,9 +7,9 @@ A signature says who signed, not that the artifact is safe: see [malware scan](m
 
 ## The badge
 
-A signed version carries a badge beside its number and page head, a file in its facts.
+A signed version carries a badge beside its number and page head, files in their facts.
 
-![A version's tab Signatures: origin and signatures](../shots/signatures-version.light.webp)
+![A version's tab Signatures](../shots/signatures-version.light.webp)
 
 | Badge | Means |
 |---|---|
@@ -43,7 +43,7 @@ The tab **Signatures** names the origin, to your company the uploader, and each 
 | [VS Code extensions](../formats/vsx.md#signature-advisories-and-malware) | Open VSX's signature |
 | Alpine, CRAN, RPM | The package's signature |
 | Generic | A signature beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`) |
-| Conan | Its signing plugin checks on the client (**Scheme not supported**) |
+| Conan | Its plugin checks on the client (**Scheme not supported**) |
 | Every other format ([by format](../reference/formats.md#security-and-access)) | None |
 
 ## Repositories that serve only verified artifacts
@@ -52,7 +52,7 @@ The tab **Signatures** names the origin, to your company the uploader, and each 
 **Formats:** all but Debian
 
 **Settings › Signatures** of a repository holds **Only artifacts with a verified signature can be downloaded from this repository** and the
-**Accepted trust anchors**: any of the repository's, the public Sigstore included, or those you tick. A change that would refuse
+**Accepted trust anchors**: any of the repository's, public Sigstore included, or those you tick. A change that refuses
 something asks first, with numbers. Its managers and settings readers see the accepted anchors, every reader the decision.
 
 A refused download gets `signature_not_verified`; the version's page shows why, its tab **Files** says **Refused here**.
@@ -115,14 +115,15 @@ anchor is **expired** and verifies nothing newer.
 |---|---|
 | **CA certificate** | Your code-signing CA (Notation, NuGet, cosign with your PKI), or a pinned signer; optionally by subject |
 | **OpenPGP key** | A release key for files, Debian indexes or Ansible collections |
-| **Public key** | An ECDSA, RSA or Ed25519 key: `cosign sign-blob --key`'s, a registry's npm key |
+| **Public key** | ECDSA, RSA or Ed25519: `cosign sign-blob --key`'s, a registry's npm key |
 | **Sigstore identity** | A CI job's keyless signature, by OIDC issuer and identity or pattern, with the public or your trust root, whose logs, if any, must prove it |
 
 cosign 3 with your CA's certificate writes a format neither `cosign verify` nor Quader reads: use
 `--new-bundle-format=false` or Notation.
 
 **Project owners may add trust anchors for their project** (off by default): under
-**Settings › Trust anchors**, at most 32. **Block signer** (fingerprint, key ID or issuer and serial as under **Key identifiers**, or identity; with reason) makes its signatures
+**Settings › Trust anchors**, at most 32. They cover repositories in a virtual one or moved in.
+**Block signer** (fingerprint, key ID or issuer and serial as under **Key identifiers**, or identity; with reason) makes its signatures
 **Signed · signer blocked**. **Withdraw these releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off first counts the refusals.
 
 ## Signing identity

@@ -177,6 +177,11 @@ func (s *service) MoveRepository(ctx context.Context, actor authz.Subject, from 
 		if err := s.notifyChoicesRemoved(tx, chosen); err != nil {
 			return err
 		}
+		if s.o.OnRepositoryMoved != nil {
+			if err := s.o.OnRepositoryMoved(ctx, tx, toID); err != nil {
+				return err
+			}
+		}
 		afterEpoch(tx, &epoch, func(ctx context.Context, tx meta.Tx, epoch int64) error {
 			out, in := movedEvents(actor, from, to, id, fromID, toID, versions[0], epoch)
 			if err := s.o.Recorder.RecordTx(ctx, tx, out); err != nil {

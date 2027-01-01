@@ -470,6 +470,38 @@ func (q *Queries) SignatureAnchorsOfScope(ctx context.Context, scope string) ([]
 	return items, nil
 }
 
+const signatureAwaitChecks = `-- name: SignatureAwaitChecks :one
+WITH waited AS (
+     SELECT s.id FROM signatures s
+      WHERE s.due AND s.id > $1::bigint
+        AND s.id IN (SELECT a.signature_id FROM signature_attachments a WHERE a.repo_id = $2::bigint)
+      ORDER BY s.id
+      LIMIT $3::int
+        FOR KEY SHARE OF s)
+SELECT count(*)::int AS looked_at, COALESCE(max(id), 0)::bigint AS last_id FROM waited
+`
+
+type SignatureAwaitChecksParams struct {
+	AfterID  int64
+	RepoID   int64
+	RowLimit int32
+}
+
+type SignatureAwaitChecksRow struct {
+	LookedAt int32
+	LastID   int64
+}
+
+// Waits for the checks that write a verdict of a repository's signatures now: a check holds its row FOR UPDATE (SignatureLockState) before it
+// reads which projects reach it, and only a due one is checked. A check that writes later reads the reach of now. It answers how many due
+// signatures after after_id it looked at, at most row_limit, and the last.
+func (q *Queries) SignatureAwaitChecks(ctx context.Context, arg SignatureAwaitChecksParams) (SignatureAwaitChecksRow, error) {
+	row := q.db.QueryRow(ctx, signatureAwaitChecks, arg.AfterID, arg.RepoID, arg.RowLimit)
+	var i SignatureAwaitChecksRow
+	err := row.Scan(&i.LookedAt, &i.LastID)
+	return i, err
+}
+
 const signatureBlockDelete = `-- name: SignatureBlockDelete :many
 DELETE FROM signature_blocks WHERE id = $1::bigint
 RETURNING kind, value, COALESCE(issuer, '')::text AS issuer
@@ -1377,6 +1409,45 @@ func (q *Queries) SignatureRaiseEpoch(ctx context.Context) (int64, error) {
 	return anchor_epoch, err
 }
 
+const signatureReachedRepositories = `-- name: SignatureReachedRepositories :many
+SELECT r.id FROM repositories r WHERE r.project_id = $1::text::uuid
+UNION
+SELECT m.id
+  FROM repositories v
+  JOIN virtual_members vm ON vm.virtual_id = v.id
+  JOIN repositories m ON m.id = vm.member_id
+  JOIN project up ON up.id = m.project_id AND up.key = $2::text
+ WHERE v.project_id = $1::text::uuid
+ ORDER BY 1
+`
+
+type SignatureReachedRepositoriesParams struct {
+	ProjectID   string
+	UpstreamKey string
+}
+
+// The repositories whose attachments a project reaches, in id order: the two ways of SignatureReachingProjects read the other way, its own
+// and those of the project upstream_key its virtual ones list.
+func (q *Queries) SignatureReachedRepositories(ctx context.Context, arg SignatureReachedRepositoriesParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, signatureReachedRepositories, arg.ProjectID, arg.UpstreamKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const signatureReachingProjects = `-- name: SignatureReachingProjects :many
 SELECT a.signature_id, r.project_id::text AS project_id
   FROM signature_attachments a
@@ -2158,6 +2229,87 @@ func (q *Queries) SignatureTrustPrune(ctx context.Context, arg SignatureTrustPru
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const signatureTrustReachBatch = `-- name: SignatureTrustReachBatch :many
+SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg, s.evidence, s.signer,
+       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof, s.checked_at
+  FROM (SELECT DISTINCT a.signature_id FROM signature_attachments a
+         WHERE a.repo_id = $1::bigint AND a.signature_id > $2::bigint) AS r
+  JOIN signatures s ON s.id = r.signature_id
+  JOIN signature_objects o ON o.sha256 = s.object_sha256
+ WHERE s.id > $2::bigint AND s.state IN ('valid', 'no_key') AND s.identity_id IS NULL
+   AND NOT EXISTS (SELECT 1 FROM signature_trust t
+                    WHERE t.signature_id = s.id AND t.project_id = $3::text::uuid
+                      AND t.anchor_epoch >= $4::bigint)
+ ORDER BY s.id
+ LIMIT $5::int
+`
+
+type SignatureTrustReachBatchParams struct {
+	RepoID    int64
+	AfterID   int64
+	ProjectID string
+	Epoch     int64
+	RowLimit  int32
+}
+
+type SignatureTrustReachBatchRow struct {
+	ID           int64
+	Scheme       string
+	State        string
+	KeyIds       []string
+	SignedDigest []byte
+	DigestAlg    string
+	Evidence     []byte
+	Signer       json.RawMessage
+	ReceivedAt   pgtype.Timestamptz
+	ProvenAt     pgtype.Timestamptz
+	TimeProof    string
+	CheckedAt    pgtype.Timestamptz
+}
+
+// The next signatures in id order after after_id attached in a repository a project reaches whose state the trust step judges (valid, no_key)
+// and whose row of that project is missing or was computed under an older epoch than epoch, with the stored fields the judgement reads
+// (R-SIG-012). It walks the repository's attachments by their key; after_id bounds both sides of the join, so no batch reads what an
+// earlier one passed.
+func (q *Queries) SignatureTrustReachBatch(ctx context.Context, arg SignatureTrustReachBatchParams) ([]SignatureTrustReachBatchRow, error) {
+	rows, err := q.db.Query(ctx, signatureTrustReachBatch,
+		arg.RepoID,
+		arg.AfterID,
+		arg.ProjectID,
+		arg.Epoch,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SignatureTrustReachBatchRow{}
+	for rows.Next() {
+		var i SignatureTrustReachBatchRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Scheme,
+			&i.State,
+			&i.KeyIds,
+			&i.SignedDigest,
+			&i.DigestAlg,
+			&i.Evidence,
+			&i.Signer,
+			&i.ReceivedAt,
+			&i.ProvenAt,
+			&i.TimeProof,
+			&i.CheckedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const signatureTrustRootFailed = `-- name: SignatureTrustRootFailed :one

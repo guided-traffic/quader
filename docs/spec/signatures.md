@@ -529,7 +529,9 @@ CREATE TABLE signature_trust (
 - **Scopes.** The installation's scope holds the shipped anchors that are switched on, the anchors of the Helm values and the
   administrator's (R-SIG-016). A project's scope holds those and the project's own anchors, while the switch of R-SIG-019 is on. A
   project's row exists only for a project that has anchors of its own and reaches the signature: an attachment in one of its repositories
-  or in a repository of `upstream` that one of its virtual repositories lists; every other reader is served the installation's row.
+  or in a repository of `upstream` that one of its virtual repositories lists; every other reader is served the installation's row. A
+  project that starts to reach a signature, by an attachment, a member of a virtual repository or a repository moved into it, gets its row
+  by the trust job (R-SIG-012).
 - **Which scope a request uses:** the project of the addressed repository; through a virtual repository its project's scope judges what
   every member serves (Q-SIG-26). A repository of `upstream` addressed directly is judged in the installation's scope.
 - **An anchor knows a signer** by its kind (R-SIG-015): a CA anchor when the signature's chain builds to one of its certificates at the
@@ -825,6 +827,16 @@ artifact is read again.
   job hold it one after the other (`SignatureTrustHold`), so whichever is later reads what the earlier wrote. An attachment that lets a project reach a signature of the scheme `sigstore-bundle`
   that is `invalid` with `signature_mismatch` makes it due for its check (`SignatureRecheckMismatchAttached`, a copy's
   `CopyRecheckMismatch`), which asks the keys of the projects that reach it now. Recording an attachment again changes nothing.
+- **A project that starts to reach a repository** ([Q-SIG-124350](#q-sig-124350--a-project-that-starts-to-reach-signatures-has-its-rows-computed-none-forgotten)):
+  a virtual repository of it lists a further repository of `upstream`, or a repository is moved into it. The change queues, in its
+  transaction, a run of `signature-trust` for the project (key `signature-trust/<project ID>`, one waits per project). The run works the
+  `valid` and `no_key` signatures the project reaches and has no row of the current epoch for, in the batches above, and a `no_key` one
+  becomes `valid` by the project's key as there. No row is forgotten for it: until the run has reached a signature, every reader has the
+  installation's row. The run first waits for the checks that write a verdict there, which may have read the reach of before. A project
+  without an anchor of its own that is on, or with project anchors switched off, has no row, and the run ends. The run after a move also asks
+  again for the refuted signatures (R-SIG-016).
+- **A project that reaches a signature no longer** (a member removed, a repository moved away) keeps its row until the next recomputation
+  removes it: every reader asks with an attachment the project reaches, so nobody reads it.
 
 Acceptance criteria:
 
@@ -834,6 +846,12 @@ Acceptance criteria:
   while it ran is rolled back and stays due, the next run writes it; a trust batch decided under an older epoch is rolled back and continued.
 - Integration in process (area `signatures`, `TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject`, about 1 s, six rows of bytes):
   a signature attached by a detector's batch or a copy while a trust batch or a check judges it has the row of the project that now reaches it.
+- Integration in process (area `signatures`, `TestR_SIG_012_AProjectThatStartsToReachByAMemberOrAMoveReadsItsOwnTrust`, about 1 s, a dozen
+  rows of bytes): a signature of a further member or of a repository moved in has the project's row, `valid` by the project's key where it
+  was `no_key`, beside a trust batch and a check that judge it too, and a refuted one of a repository moved in is due; a project without an
+  anchor and project anchors switched off give no row, and a second run writes nothing.
+- Unit (`internal/signatures/job`, `TestR_SIG_012_ARunForAProject`, `TestR_SIG_012_OneRunWaitsPerProject`, milliseconds): the steps of
+  such a run, what goes on in another one, and that one run waits per project.
 - Integration in process (area `signatures`, `TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock`, about 2 s, five rows of bytes):
   in six rounds a block's removal, an installation anchor created, switched off and removed, the switch turned on and off and a refresh of
   the public root start inside a transaction of the verify job or the trust job that wrote rows naming the round's block; no statement
@@ -1042,7 +1060,8 @@ Priority: **P1** · Covers: quader-only
   project for those of the scheme `sigstore-bundle` its project reaches (`SignatureRecheckMismatch`), and switching project anchors on for
   those of every project that holds one. So does a virtual repository of a project that holds one, when it is created with repositories of the
   project `upstream` as members or gets further ones, for those signatures of the new members the project did not reach before
-  (`SignatureRecheckMismatchMembers`). The check runs as above ([Q-SIG-95520](#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone)).
+  (`SignatureRecheckMismatchMembers`), and a repository moved into such a project, for what the project reaches (`RecheckReached`, in the
+  run of R-SIG-012). The check runs as above ([Q-SIG-95520](#q-sig-95520--a-hint-orders-the-keys-and-never-decides-alone)).
 
 Acceptance criteria: those of R-SIG-012 and R-SIG-019; this one adds the unit test of the precedence table (`internal/signatures/trust`,
 milliseconds), and:
@@ -1058,7 +1077,8 @@ milliseconds), and:
   signatures each write of a public-key anchor, the switch, a further member of a virtual repository, a first attachment and a copy make due,
   and that a copy and a further member are ordered with a verdict being written, and a further member with a new anchor.
 - Integration (area `signatures`, `TestR_SIG_016_AVirtualThatListsAnUpstreamAsksItsProjectsKeys`, about 2 s): a virtual repository created
-  through the API with a repository of `upstream` has the signature its project's key made `valid`. Unit (`internal/repository`,
+  through the API with a repository of `upstream` has the two signatures its project's key made, one refuted by the key it names and one of a
+  key nobody held, `valid` and `internal`, and so has one of a repository moved into the project. Unit (`internal/repository`,
   `TestR_SIG_016_ASaveSaysWhichUpstreamMembersItAdds`, milliseconds): which members of a save count.
 - Integration (area `signatures`, `TestR_SIG_012_AProjectsKeyThatMadeASignatureWinsOverTheKeyItNames`, about 2 s): an Owner's anchor of the
   key that made a signature makes it `valid`, trusted in the Owner's project alone, with one `signature.invalid` in all.
@@ -10883,6 +10903,31 @@ off, and `signatures.trust_root.refresh` says whether Quader refreshes. Both cal
 nothing is asked, and the admin page says so (`trustRoot.refresh`). The daily schedule and the event `signature.trust_root.failed`, at most once
 a day, stay. **Applied in the spec:** R-SIG-011, R-SIG-017, R-SIG-034, R-SIG-036, R-SIG-041. Code: `WakeTrustRoot` and `RootsHeld` of
 [roots_hold.go](../../internal/signatures/store/roots_hold.go), `asksForRoot` of [job/trust.go](../../internal/signatures/job/trust.go).
+
+### Q-SIG-124350 · A project that starts to reach signatures has its rows computed, none forgotten
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-MEMBERTRUST-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a project's own anchors judge what the project reaches (R-SIG-008). A virtual repository that lists a further repository of
+`upstream`, and a repository moved into the project, bring signatures that are checked already and have the installation's row alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One statement in the save deletes the installation's rows, as an attachment does for its signature | The pattern of an attachment | Unbounded in one transaction; while a row is missing, the gates of other projects wait for it |
+| (b) A job deletes them in batches | Bounded transactions | The same wait, batch by batch |
+| (c) A run of `signature-trust` for the project computes the rows of what it reaches and has no current row for (chosen) | No row is deleted, so no gate loses one; no artifact is read; the work grows with what the project reaches; it asks the state, so a run repeated is harmless; a move uses the same run | A statement and arguments of the job |
+| (d) The judgement at the read | Independent of the cause | A write on the download path, and every reader has to ask |
+| (e) The anchor epoch is raised | No new statement | Every row of the installation is computed again for the save of one project |
+
+**Choice:** (c). A move queues the same run, which also asks again for the refuted signatures, so the move takes no lock of the signatures;
+the removal of a member, and the project a repository leaves, need nothing, since nobody reads the row that stays. The run adds to the
+recheck of a save (Q-SIG-95520) and does not change it. It waits for the checks that hold a due signature of the repositories it works
+(`SignatureAwaitChecks`), and a batch of the whole recomputation reads the reach again while it holds its signatures, so neither leaves out
+or removes a row of the project. **Applied in the spec:** R-SIG-008, R-SIG-012, R-SIG-016; R-REPO-060
+([repositories-and-proxy.md](repositories-and-proxy.md)). Code: `RunTrustReach` of [job/trust.go](../../internal/signatures/job/trust.go),
+`WakeTrustReach` of [kinds.go](../../internal/signatures/job/kinds.go), `RecheckReached` and `RecheckAddedMembers` of
+[anchors.go](../../internal/signatures/store/anchors.go), `OnRepositoryMoved` of [service.go](../../internal/project/service.go).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 
