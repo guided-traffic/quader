@@ -1,6 +1,8 @@
 package outbound
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -462,6 +464,36 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 		for _, h := range ex.Header {
 			if h.Name == "Set-Cookie" && h.Value != Redacted || h.Name == "X-Upstream" && h.Value != "edge-1" {
 				t.Fatalf("header %s: %s", h.Name, h.Value)
+			}
+		}
+	})
+
+	t.Run("an answer that is no text is named as binary and not handed on, one in text is", func(t *testing.T) {
+		var packed bytes.Buffer
+		zw := gzip.NewWriter(&packed)
+		_, _ = io.WriteString(zw, "Package: a\nVersion: 1.0\n")
+		_ = zw.Close()
+		for name, tc := range map[string]struct {
+			contentType, body, want string
+			binary                  bool
+		}{
+			"gzip":                                {"application/gzip", packed.String(), "", true},
+			"a control character":                 {"text/plain", "a\x00b", "", true},
+			"bytes in no charset the head names":  {"text/plain", "caf\xe9 au lait", "", true},
+			"text with tabs and line ends":        {"text/plain", "a\tb\r\nc\n", "a\tb\r\nc\n", false},
+			"text cut inside a character":         {"text/plain", strings.Repeat("x", ExchangeBodyLimit-1) + "é and more", strings.Repeat("x", ExchangeBodyLimit-1), false},
+			"a page in the older charset it says": {"text/html; charset=ISO-8859-1", "<h1>Zugriff verweigert f\xfcr Sie</h1>", "<h1>Zugriff verweigert für Sie</h1>", false},
+			"no body":                             {"text/plain", "", "", false},
+		} {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", tc.contentType)
+				w.WriteHeader(http.StatusBadGateway)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			ex := stageOf(t, runGet(t, New(allowLoopback()).Client(PurposeRemote), srv.URL, 5*time.Second), "http").Exchange
+			srv.Close()
+			if ex == nil || ex.Body != tc.want || ex.BodyBinary != tc.binary || factOf(Stage{Facts: ex.Header}, "Content-Type") != tc.contentType {
+				t.Errorf("%s: %+v", name, ex)
 			}
 		}
 	})

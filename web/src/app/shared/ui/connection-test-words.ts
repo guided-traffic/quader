@@ -322,6 +322,7 @@ export const CONNECTION_TEST_WORDS = {
   time: FAILURE_WORDS.time,
   reason: $localize`:@@conntest.reason:Reason`,
   bodyCut: $localize`:@@conntest.exchange.body-cut:The answer goes on beyond its first KiB.`,
+  bodyBinary: $localize`:@@conntest.exchange.body-binary:The answer is binary (compressed or no text), so it is not shown.`,
 } as const;
 
 /** The title of a stage. */
@@ -462,6 +463,7 @@ export function connectionTestReport(run: ConnectionTestRun, at: Date, locale: s
         lines.push(`   ${w.headers}:`);
         for (const h of ex.header) lines.push(`     ${h.name}: ${h.value}`);
       }
+      if (ex.bodyBinary) lines.push(`   ${w.body}: ${w.bodyBinary}`);
       if (ex.body) {
         lines.push(`   ${w.body}:`, ...ex.body.split('\n').map((l) => `     ${l}`));
         if (ex.bodyCut) lines.push(`     ${w.bodyCut}`);

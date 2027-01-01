@@ -344,7 +344,8 @@ the certificate's names, issuer and end and the trust store that verified it (`s
 CI issuer's own `caBundleRef`, named as it is set).
 
 A failed stage carries its last exchange: the method, the URL without user information and scrubbed as the request log scrubs it, the
-status, the answer's head and the first KiB of its body. The value of `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and of
+status, the answer's head and the first KiB of its body, of an answer that is no text the head alone
+([Q-UI-142850](../spec/api-and-ui.md#q-ui-142850--an-answer-that-is-no-text-is-named-as-binary)). The value of `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and of
 every header whose name holds `token`, `secret`, `key`, `password`, `session` or `auth` (but `WWW-Authenticate` and
 `Proxy-Authenticate`) is `[redacted]`, and every value the test was handed with `WithSecrets` (the assistant's key; a remote's credential, its header value, its token or Base64
 part and a Basic password, each also query-escaped, path-escaped and in Base64-URL, `encodedForms` of

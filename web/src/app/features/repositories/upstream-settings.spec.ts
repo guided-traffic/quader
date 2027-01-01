@@ -416,7 +416,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
 
       fake.upstreamTestResult = upstreamTestFailed(passed, 'credential', 'credential_refused', {
         facts: [{ name: 'credential', value: 'basic' }],
-        exchange: { method: 'GET', url: 'https://registry.npmjs.org/-/ping', status: 401, header: [], body: '', bodyCut: false },
+        exchange: { method: 'GET', url: 'https://registry.npmjs.org/-/ping', status: 401, header: [], body: '', bodyCut: false, bodyBinary: false },
       });
       button(r.root, 'Test connection').click();
       await settle(r.fixture);

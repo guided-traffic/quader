@@ -35,6 +35,7 @@ function failedAtHttp(): ConnectionTestRun {
                 ],
                 body: '<html><body><h1>502 Bad Gateway</h1></body></html>',
                 bodyCut: false,
+                bodyBinary: false,
               },
             })
           : testStage(s.name, { state: 'not_reached', durationMs: 0 }),
@@ -148,6 +149,19 @@ describe('A connection test in stages (R-UI-288)', () => {
     expect(report).toContain('   Request: GET https://models.example.com/v1/models');
     expect(report).toContain('     Set-Cookie: [redacted]');
     expect(report).toContain('8. Tool call: Not reached');
+  });
+
+  it('R-UI-288 an answer that is no text is named as binary, in the details and in the report', async () => {
+    const run = failedAtHttp();
+    const result = run.result!;
+    const stages = result.stages.map((s) => (s.exchange ? { ...s, exchange: { ...s.exchange, body: '', bodyCut: true, bodyBinary: true } } : s));
+    const binary = finishedRun({ ...result, stages });
+    const r = await renderScreen(ConnectionTest, { inputs: { run: binary, at: AT } });
+    const said = 'The answer is binary (compressed or no text), so it is not shown.';
+    expect(text(r.root.querySelector('[data-testid="connection-test-exchange"] dd:last-of-type')!)).toBe(said);
+    const report = connectionTestReport(binary, AT, 'en-US');
+    expect(report).toContain(said);
+    expect(report).not.toContain('beyond its first KiB');
   });
 
   it('R-UI-288 upstream keys that have expired are named in the reason of the stage and of the report, once', () => {

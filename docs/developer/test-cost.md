@@ -15388,3 +15388,15 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Renders | `repository-settings-names-automatic`, `repository-names-claimed`, English and German; the nightly's | 20 s | the walk answers 24 names | no leg of a push |
 
 With 25 formats the same: claims are every format's, listed and removed in one place.
+
+## 1030. What naming a binary answer of a connection test adds (SRF-STAGEBINARY-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/outbound` | seven answers in `TestR_UI_288_TheStagesOfAConnection` | 10 ms | 2 KB | none measurable |
+| Web unit | one case of `connection-test.spec.ts` | under 0.1 s | the fakes' test | none measurable |
+| Layout fixture | a stage's reason with a user ID of 60 characters, in three engines | 0.8 s together | one element | under 1 s in the job `web` |
+
+With 25 formats the same: every connection test has the one exchange and the one list of stages.

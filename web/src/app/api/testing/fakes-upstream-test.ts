@@ -128,8 +128,8 @@ export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'un
             ],
             exchange:
               offer === 'shipped'
-                ? { method: 'GET', url: `${repomd}.asc`, status: 200, header: [], body: '', bodyCut: false }
-                : { method: 'GET', url: `${repomd}.key`, status: offer ? 200 : 404, header: [], body: '', bodyCut: false },
+                ? { method: 'GET', url: `${repomd}.asc`, status: 200, header: [], body: '', bodyCut: false, bodyBinary: false }
+                : { method: 'GET', url: `${repomd}.key`, status: offer ? 200 : 404, header: [], body: '', bodyCut: false, bodyBinary: false },
             offer: offer
               ? {
                   setting: '/rpm/upstreamKeys',

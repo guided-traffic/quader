@@ -69,7 +69,7 @@ export function failedTest(passed: TestResult, name: string, reason: string, det
 
 /** The last request and answer of a failed stage, its body as the server cut it. */
 export function exchange(url: string, status: number, header: Record<string, string>, body = ''): Schema<'ConnectionTestExchange'> {
-  return { method: 'GET', url, status, header: Object.entries(header).map(([name, value]) => ({ name, value })), body, bodyCut: false };
+  return { method: 'GET', url, status, header: Object.entries(header).map(([name, value]) => ({ name, value })), body, bodyCut: false, bodyBinary: false };
 }
 
 /** The test's stream: its start, each decided stage, then the whole result. */

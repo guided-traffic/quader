@@ -1,11 +1,13 @@
 package outbound
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"mime"
 	"net"
 	"net/http"
 	"net/netip"
@@ -15,6 +17,10 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"golang.org/x/text/encoding/charmap"
 
 	"github.com/guided-traffic/quader/internal/observability"
 )
@@ -62,16 +68,17 @@ type Fact struct {
 
 // Exchange is a failed stage's last request and its answer: the method, the URL without the values of its query, the status (0 when
 // no answer came), the answer's head with the value of every credential or session header replaced by Redacted, and the first
-// ExchangeBodyLimit bytes of its body as the test read them, none of a redirect. An address the server handed back keeps no value of
+// ExchangeBodyLimit bytes of its body as the test read them, none of a redirect and none of one that is no text (BodyBinary). An address the server handed back keeps no value of
 // its query, in Location and Content-Location and wherever it stands in text, and the text passes the installation's scrubber
 // (R-OPS-013); a challenge (WWW-Authenticate, Proxy-Authenticate) stays as it was sent.
 type Exchange struct {
-	Method  string
-	URL     string
-	Status  int
-	Header  []Fact
-	Body    string
-	BodyCut bool
+	Method     string
+	URL        string
+	Status     int
+	Header     []Fact
+	Body       string
+	BodyCut    bool
+	BodyBinary bool // the body is no text, a compressed one for example
 }
 
 // Stage is one stage of a test. Reason (a code the UI words) and Detail (the server's English sentence) say why it failed or was
@@ -305,7 +312,7 @@ func (t *ConnectionTest) run(ctx context.Context, name string, bound, whole time
 	}
 	ex := t.exchangeOf(p)
 	if ex != nil && step.conceal {
-		ex.Body, ex.BodyCut = "", false
+		ex.Body, ex.BodyCut, ex.BodyBinary = "", false, false
 	}
 	t.last = ex
 	st := Stage{Name: name, State: StagePassed, Facts: step.facts, Duration: dur, Offer: t.offerOf(step.offer)}
@@ -382,12 +389,42 @@ func (t *ConnectionTest) exchangeOf(p *probe) *Exchange {
 	ex := *p.exchange
 	ex.URL = t.redact(ex.URL)
 	ex.Header = headFacts(p.exchangeHead, t.headerValue)
-	ex.Body, ex.BodyCut = t.redact(string(p.exchangeBody)), p.exchangeBodyCut
+	body, text := textOf(p.exchangeBody, p.exchangeHead.Get("Content-Type"))
+	ex.Body, ex.BodyCut, ex.BodyBinary = t.redact(body), p.exchangeBodyCut, !text
 	if ex.BodyCut {
 		ex.Body = t.cutSecretStart(ex.Body)
 	}
 	ex.Body = t.scrubbed(ex.Body)
 	return &ex
+}
+
+// textOf is the start of an answer's body as text, and false for one that is no text: a control character other than a tab and a line's
+// end stands in it, or it is neither UTF-8 nor in the single-byte charset its head names (api-and-ui.md Q-UI-142850). A character the
+// reading cut at the end is left out.
+func textOf(body []byte, contentType string) (string, bool) {
+	whole := body
+	for i := 1; i < utf8.UTFMax && i <= len(body); i++ {
+		if tail := body[len(body)-i:]; utf8.RuneStart(tail[0]) {
+			if !utf8.FullRune(tail) {
+				whole = body[:len(body)-i]
+			}
+			break
+		}
+	}
+	if !utf8.Valid(whole) {
+		_, params, _ := mime.ParseMediaType(contentType)
+		switch strings.ToLower(params["charset"]) {
+		case "iso-8859-1", "windows-1252":
+			// Browsers read both names as windows-1252. Its decoder knows every byte, so it returns no error.
+			whole, _ = charmap.Windows1252.NewDecoder().Bytes(body)
+		default:
+			return "", false
+		}
+	}
+	if bytes.ContainsFunc(whole, func(r rune) bool { return unicode.IsControl(r) && r != '\t' && r != '\n' && r != '\r' }) {
+		return "", false
+	}
+	return string(whole), true
 }
 
 // headerValue is one value of an answer's header as an exchange shows it: the target of Location and Content-Location as a handed-back

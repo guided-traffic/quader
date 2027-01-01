@@ -3371,7 +3371,8 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   status, the head with every credential header `[redacted]`, and the first KiB of the body, in which every value of the repository's
   credential (the `Authorization` value, its token or Base64 part, a Basic password; each also query-escaped, path-escaped, in Base64
   and in Base64-URL) is `[redacted]` and a tail that begins one is cut. The token service's answer of `200`, which holds the token,
-  shows its head only. No fact holds the query or the user information of an address, which may carry a credential.
+  shows its head only, and so does an answer that is no text, which `bodyBinary` names
+  ([Q-UI-142850](api-and-ui.md#q-ui-142850--an-answer-that-is-no-text-is-named-as-binary)). No fact holds the query or the user information of an address, which may carry a credential.
 - `hint` is what the format reads in the answer about the address ([ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address)):
   `null`, or `{"code", "message"}` where an address answered, but not with what the format's clients read there. The format's
   optional hook reads the address asked, the status, the media type and the body the test read (at most 64 KiB, and whether there was

@@ -53,7 +53,9 @@ func connectionStageRep(s outbound.Stage) gen.ConnectionTestStage {
 		out.Detail = &s.Detail
 	}
 	if ex := s.Exchange; ex != nil {
-		e := gen.ConnectionTestExchange{Method: ex.Method, Url: ex.URL, Header: factsRep(ex.Header), Body: ex.Body, BodyCut: ex.BodyCut}
+		e := gen.ConnectionTestExchange{
+			Method: ex.Method, Url: ex.URL, Header: factsRep(ex.Header), Body: ex.Body, BodyCut: ex.BodyCut, BodyBinary: ex.BodyBinary,
+		}
 		if ex.Status != 0 {
 			e.Status = &ex.Status
 		}

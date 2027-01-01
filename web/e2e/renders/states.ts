@@ -831,6 +831,7 @@ function githubTest(entered: string | null): Schema<'ConnectionTestResult'> {
               ],
               body: document.slice(0, 1024),
               bodyCut: document.length > 1024,
+              bodyBinary: false,
             },
           },
         ),

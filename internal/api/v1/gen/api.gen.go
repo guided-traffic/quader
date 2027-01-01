@@ -20363,14 +20363,15 @@ type ConnectedAccountPaste struct {
 
 // ConnectionTestExchange A failed stage's last request and its answer: the method, the URL without the values of its query, the status (`null` when no
 // answer came), the answer's head with the value of a credential or session header replaced by `[redacted]`, and the first KiB of
-// its body as text (`bodyCut` when there was more).
+// its body as text (`bodyCut` when there was more; `bodyBinary` when it is no text, a compressed one for example, and `body` then empty).
 type ConnectionTestExchange struct {
-	Body    string               `json:"body"`
-	BodyCut bool                 `json:"bodyCut"`
-	Header  []ConnectionTestFact `json:"header"`
-	Method  string               `json:"method"`
-	Status  *int                 `json:"status"`
-	Url     string               `json:"url"`
+	Body       string               `json:"body"`
+	BodyBinary bool                 `json:"bodyBinary"`
+	BodyCut    bool                 `json:"bodyCut"`
+	Header     []ConnectionTestFact `json:"header"`
+	Method     string               `json:"method"`
+	Status     *int                 `json:"status"`
+	Url        string               `json:"url"`
 }
 
 // ConnectionTestFact defines model for ConnectionTestFact.

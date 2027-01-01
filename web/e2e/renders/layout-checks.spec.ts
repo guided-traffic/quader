@@ -1172,6 +1172,21 @@ test.describe("a page header's actions stand on the middle of the heading's firs
   });
 });
 
+test("R-UI-173 a stage's reason that names a key by a long address without a break ends inside its box", async ({ page }) => {
+  // The reason of the stage Signature for an upstream key that has expired (stages.ts), its user ID 60 characters without a break.
+  const css = /styles: `([\s\S]*?)`,/.exec(readFileSync(join(web, 'src', 'app', 'shared', 'ui', 'stages.ts'), 'utf8'))![1]!;
+  const user = `${'releng'.repeat(6)}@packages.example.com`.padStart(60, 'x');
+  const stage = `<div style="inline-size: 320px"><quader-stages><ol class="stages"><li class="stage state-failed"><span class="material-icons icon">cancel</span><div class="body">
+      <p class="line"><span class="title">Signature</span></p><p class="reason">This key has expired: <span>${user}</span>.</p></div></li></ol></quader-stages></div>`;
+  await check(page, stage, css.replace(':host', 'quader-stages'), true);
+  const past = await page.evaluate(() => {
+    const words = document.createRange();
+    words.selectNodeContents(document.querySelector('.reason')!);
+    return Math.max(...Array.from(words.getClientRects()).map((r) => r.right)) - document.querySelector('quader-stages')!.getBoundingClientRect().right;
+  });
+  expect(past).toBeLessThanOrEqual(0.5);
+});
+
 test.describe("a Bastion card's acts stay inside the card (R-UI-240)", () => {
   // The head as bastion-card.ts renders it while a soft disable drains, its widest: three acts, in German. The component's own styles.
   const cardCss = (): string =>

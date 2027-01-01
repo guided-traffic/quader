@@ -874,7 +874,7 @@ describe('The creation form of a repository', () => {
     const r = await openForm('generic', {
       setup: (fake) =>
         (fake.upstreamTestResult = upstreamTestFailed(upstreamTestPassed('https://github.com/', 'none'), 'format', 'probe_not_found', {
-          exchange: { method: 'GET', url: 'https://github.com/', status: 404, header: [], body: 'Not Found', bodyCut: false },
+          exchange: { method: 'GET', url: 'https://github.com/', status: 404, header: [], body: 'Not Found', bodyCut: false, bodyBinary: false },
         })),
     });
     await chooseClass(r, 'remote');
@@ -906,7 +906,7 @@ describe('The creation form of a repository', () => {
       formats: [GENERIC_FORMAT, RPM_FORMAT],
       setup: (fake) =>
         (fake.upstreamTestResult = upstreamTestFailed(upstreamTestPassed(url, 'none'), 'format', 'rpm_root_absent', {
-          exchange: { method: 'GET', url: `${url}repodata/repomd.xml`, status: 404, header: [], body: 'Not Found', bodyCut: false },
+          exchange: { method: 'GET', url: `${url}repodata/repomd.xml`, status: 404, header: [], body: 'Not Found', bodyCut: false, bodyBinary: false },
         })),
     });
     await chooseClass(r, 'remote');

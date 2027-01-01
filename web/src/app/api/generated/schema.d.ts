@@ -24551,7 +24551,7 @@ export interface components {
         /**
          * @description A failed stage's last request and its answer: the method, the URL without the values of its query, the status (`null` when no
          *     answer came), the answer's head with the value of a credential or session header replaced by `[redacted]`, and the first KiB of
-         *     its body as text (`bodyCut` when there was more).
+         *     its body as text (`bodyCut` when there was more; `bodyBinary` when it is no text, a compressed one for example, and `body` then empty).
          */
         ConnectionTestExchange: {
             method: string;
@@ -24560,6 +24560,7 @@ export interface components {
             header: components["schemas"]["ConnectionTestFact"][];
             body: string;
             bodyCut: boolean;
+            bodyBinary: boolean;
         };
         AgentStatus: {
             /** @description An endpoint and a model are set (R-AGENT-001). */

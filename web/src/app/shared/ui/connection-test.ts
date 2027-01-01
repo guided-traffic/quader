@@ -141,7 +141,7 @@ export class ConnectionTest {
   }
 }
 
-/** A failed stage's last request and answer, folded: the request, the status, the headers and the body as they came. */
+/** A failed stage's last request and answer, folded: the request, the status, the headers and the body as they came, a binary one named. */
 function exchangeFacts(ex: ConnectionTestExchange): readonly StageFact[] {
   const w = CONNECTION_TEST_WORDS;
   const out: StageFact[] = [
@@ -151,6 +151,7 @@ function exchangeFacts(ex: ConnectionTestExchange): readonly StageFact[] {
   if (ex.header.length > 0) {
     out.push({ label: w.headers, text: ex.header.map((h) => `${h.name}: ${h.value}`).join('\n'), kind: 'raw' });
   }
+  if (ex.bodyBinary) out.push({ label: w.body, text: w.bodyBinary, kind: 'muted' });
   if (ex.body) out.push({ label: w.body, text: ex.body, kind: 'raw', note: ex.bodyCut ? w.bodyCut : null });
   return out;
 }

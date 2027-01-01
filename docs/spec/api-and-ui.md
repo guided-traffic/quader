@@ -16399,7 +16399,8 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
   heading counts a skipped stage as skipped, never as passed.
 - **A failed stage** names its reason in words with the facts beside it, carries its last request and answer folded (method, URL,
   status, the answer's head and the first KiB of its body; never a key, a password, a token or a value of the query of an address the
-  server redirected to), and marks every stage after it as not reached. **Copy report** copies every stage as text.
+  server redirected to), and marks every stage after it as not reached. An answer that is no text is named as binary and not shown
+  ([Q-UI-142850](#q-ui-142850--an-answer-that-is-no-text-is-named-as-binary)). **Copy report** copies every stage as text.
 - **The stages fit the connection**: a remote repository's upstream ends with its credential and the format's probe, a CI issuer with
   its discovery document and its keys, a language model with its models list and a real request to the model that offers one harmless
   tool and passes only when the model answers with a call of it.
@@ -51203,3 +51204,26 @@ virtual one. Who manages the repository removes it, and has to know first which 
 - A name someone else removed meanwhile counts as removed.
 
 **Choice:** (a) in each. **Applied in the spec:** R-UI-087; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023.
+
+### Q-UI-142850 · An answer that is no text is named as binary
+
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the owner objects.
+R-UI-288.
+
+Context: a failed stage carries the first KiB of its answer's body as text, and many indexes are compressed.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The server judges the bytes and sends `bodyBinary` in the body's place; the head stays (chosen)** | The details and **Copy report** say it in one sentence; the head still names the media type and the encoding | One member more |
+| (b) The screen judges the text it got | No member | The bytes are lost by then: unreadable characters come from a text of another charset too |
+| (c) The body as a hex dump | Nothing is left out | Nobody reads a compressed index so |
+
+**Choice:** (a). No text is a body with a control character other than a tab and a line's end, or one that is not UTF-8; a character the
+first KiB cuts is left out. A page in `iso-8859-1` or `windows-1252`, as its head says, is text and shown as such: an error page is what the
+reader came for.
+
+**Applied in the spec:** R-UI-288. Code: `textOf` of [conntest.go](../../internal/outbound/conntest.go), `exchangeFacts` of
+[connection-test.ts](../../web/src/app/shared/ui/connection-test.ts), `connectionTestReport` of
+[connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts). Tests: a subtest of
+`TestR_UI_288_TheStagesOfAConnection`, a case R-UI-288 of `connection-test.spec.ts`; a case R-UI-173 of `layout-checks.spec.ts` holds a
+stage's reason with a long user ID inside its box.

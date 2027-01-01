@@ -233,9 +233,10 @@ const ICONS: Readonly<Record<StageState, string>> = {
     .facts {
       margin: var(--quader-space-1) 0 0;
     }
-    /* An address, a certificate's names and a server's sentence break inside themselves: they never push the page sideways (R-UI-173). */
+    /* An address, a certificate's names, a key's user ID in a reason and a server's sentence break inside themselves: they never push the page sideways (R-UI-173). */
     code,
-    dd {
+    dd,
+    .reason {
       overflow-wrap: anywhere;
     }
     .raw {
