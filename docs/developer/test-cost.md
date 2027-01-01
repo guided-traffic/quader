@@ -13628,3 +13628,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/tools/ciworkflows` | `TestAStepThatOnlyRestoresOrSavesACacheCannotEndItsJob`, in place of the test of the restores alone | 0.1 s | the workflow files | none measurable |
 
 With 25 formats the same: the caches are the jobs', not a format's.
+
+## 872. What the checks of the image scans' command line add (SRF-ACTIONPIN-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestNoWorkflowUsesAnActionOfTheAnalysersPublisher` | 0.02 s | the workflow files | none measurable |
+| Unit, `internal/tools/ciworkflows` | `TestAScanStepFailsItsJobAndTakesItsSettingsFromItsCommandLine` | under 0.01 s | six steps in the test | none measurable |
+| Unit, `internal/tools/ciworkflows` | `TestTheImageScanRunsThePinnedTrivyWithTheGatesFlags`, three runs of `make -n` | 1 s | the Makefile | none measurable |
+
+The two scan jobs download Trivy's database once per run. With 25 formats the same: a scan is of an image, not of a format.

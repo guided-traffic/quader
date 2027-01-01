@@ -63,25 +63,160 @@ func TestAcceptedFindingsAreScopedAndEnd(t *testing.T) {
 	}
 }
 
-// TestBothScanStepsReadTheAcceptedFindings: every step of release.yml that runs the scan action reads the ignore file of its job,
-// and only the two scan jobs run it. In the container scan the table scan fails the job and the SARIF scan writes the report; a
-// report that lists what the gate accepted would send its reader after a finding that is decided.
+// imageScan is what a step gives `make scan-image`, by the variable's name; ok is false for a step that runs no scan.
+func imageScan(s step) (given map[string]string, ok bool) {
+	args, ok := strings.CutPrefix(strings.TrimSpace(s.Run), "make scan-image ")
+	if !ok {
+		return nil, false
+	}
+	given = map[string]string{}
+	for _, a := range strings.Fields(args) {
+		k, v, _ := strings.Cut(a, "=")
+		given[k] = strings.Trim(v, `"`)
+	}
+	return given, true
+}
+
+// isGateScan: the scan runs with the defaults of `make scan-image`, which fail the job on a finding.
+func isGateScan(scan map[string]string) bool {
+	return len(scan) == 2 && scan["IMAGE"] != "" && scan["IGNORE"] != ""
+}
+
+// isReportScan: the scan writes the SARIF report and fails on no finding.
+func isReportScan(scan map[string]string) bool {
+	return len(scan) == 5 && scan["IMAGE"] != "" && scan["IGNORE"] != "" && scan["FORMAT"] == "sarif" && scan["OUTPUT"] != "" && scan["EXIT_CODE"] == "0"
+}
+
+// The scans run the pinned Trivy by `make scan-image`: no workflow and no action of the repository uses an action of Trivy's publisher,
+// whose code would run beside the jobs' Docker Hub login for a command line (ADR-130). Milliseconds.
+func TestNoWorkflowUsesAnActionOfTheAnalysersPublisher(t *testing.T) {
+	t.Parallel()
+	for file, w := range loadWorkflows(t) {
+		for name, j := range w.Jobs {
+			for _, s := range j.Steps {
+				if strings.HasPrefix(s.Uses, "aquasecurity/") {
+					t.Errorf("%s job %s step %q uses %s; scan with make scan-image", file, name, s.Name, s.Uses)
+				}
+			}
+		}
+	}
+	actions, err := filepath.Glob(filepath.Join(repoRoot, ".github", "actions", "*", "action.yml"))
+	if err != nil || len(actions) == 0 {
+		t.Fatalf("no action of the repository found: %v", err)
+	}
+	for _, a := range actions {
+		raw, err := os.ReadFile(a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), "uses: aquasecurity/") {
+			t.Errorf("%s uses an action of aquasecurity; scan with make scan-image", a)
+		}
+	}
+}
+
+// The command line of `make scan-image`: by default the gate's, which ends in an error on a vulnerability of CRITICAL or HIGH with a fix
+// and on a secret or a misconfiguration of CRITICAL or HIGH; the values a step gives take the place of the defaults; the SARIF report holds every finding the ignore
+// file does not accept. One flag less would be a gate that passes. `make -n`, about a second each.
+func TestTheImageScanRunsThePinnedTrivyWithTheGatesFlags(t *testing.T) {
+	t.Parallel()
+	const gate = " image --pkg-types os,library --ignore-unfixed --severity CRITICAL,HIGH --scanners vuln,secret,misconfig --format table --exit-code 1 --ignorefile .trivyignore.yaml quader:scan"
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"IGNORE=.trivyignore.yaml"}, gate},
+		{
+			[]string{"IGNORE=.trivyignore-upstream.yaml", "FORMAT=json", "OUTPUT=o.json", "SCANNERS=vuln", "EXIT_CODE=0"},
+			" image --pkg-types os,library --ignore-unfixed --severity CRITICAL,HIGH --scanners vuln --format json --exit-code 0 --output o.json --ignorefile .trivyignore-upstream.yaml quader:scan",
+		},
+		{
+			[]string{"IGNORE=.trivyignore.yaml", "FORMAT=sarif", "OUTPUT=o.sarif", "EXIT_CODE=0"},
+			" image --pkg-types os,library --scanners vuln,secret,misconfig --format sarif --exit-code 0 --output o.sarif --ignorefile .trivyignore.yaml quader:scan",
+		},
+	} {
+		out := makeDryRun(t, append([]string{"scan-image", "IMAGE=quader:scan"}, c.args...)...)
+		i := strings.LastIndex(strings.TrimSpace(out), "\n")
+		last := strings.TrimSpace(out)[i+1:]
+		bin, flags, _ := strings.Cut(last, " ")
+		if !regexp.MustCompile(`^\.bin/trivy-[0-9.]+-[0-9a-f]{12}/trivy$`).MatchString(bin) || " "+strings.Join(strings.Fields(flags), " ") != c.want {
+			t.Errorf("make scan-image %s runs\n%s\nwant the binary of make trivy with\n%s", strings.Join(c.args, " "), last, c.want)
+		}
+	}
+}
+
+// scanStepFaults is what keeps a scan from being the one its command line says: a failure of the step that does not fail the job, and the
+// settings Trivy reads from TRIVY_ variables where no flag gives them (files to skip, a policy of what to ignore).
+func scanStepFaults(j job, s step) []string {
+	var faults []string
+	if s.ContinueOnError != "" {
+		faults = append(faults, "continue-on-error lets a failed scan pass")
+	}
+	if j.ContinueOnError != "" {
+		faults = append(faults, "continue-on-error of the job lets a failed scan pass")
+	}
+	if len(s.Env) > 0 {
+		faults = append(faults, "the step has an env; what a scan does stands on its command line")
+	}
+	for name := range j.Env {
+		if strings.HasPrefix(name, "TRIVY_") {
+			faults = append(faults, "the job sets "+name+", which Trivy reads beside its command line")
+		}
+	}
+	return faults
+}
+
+func TestAScanStepFailsItsJobAndTakesItsSettingsFromItsCommandLine(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		job  job
+		step step
+		want int
+	}{
+		{"the command line alone", job{Env: map[string]string{"GOFLAGS": "-mod=readonly"}}, step{}, 0},
+		{"a failure that passes", job{}, step{ContinueOnError: "true"}, 1},
+		{"a failure that passes by an expression", job{}, step{ContinueOnError: "${{ github.event_name == 'push' }}"}, 1},
+		{"a job whose failure passes", job{ContinueOnError: "true"}, step{}, 1},
+		{"files skipped by the step", job{}, step{Env: map[string]string{"TRIVY_SKIP_FILES": "/quader"}}, 1},
+		{"a policy of the job", job{Env: map[string]string{"TRIVY_IGNORE_POLICY": "policy.rego"}}, step{}, 1},
+	} {
+		if got := scanStepFaults(c.job, c.step); len(got) != c.want {
+			t.Errorf("%s: %d faults %q, want %d", c.name, len(got), got, c.want)
+		}
+	}
+}
+
+// TestBothScanStepsReadTheAcceptedFindings: every step of release.yml that scans an image reads the ignore file of its job, and only the
+// two scan jobs scan. In the container scan a scan runs with the gate's defaults, which fail the job, or writes the SARIF
+// report; a report that lists what the gate accepted would send its reader after a finding that is decided. Nothing beside the command
+// line changes a scan (scanStepFaults).
 func TestBothScanStepsReadTheAcceptedFindings(t *testing.T) {
 	w := loadWorkflows(t)["release.yml"]
 	for name, j := range w.Jobs {
 		want, scanJob := scanIgnoreFiles[name]
 		steps := 0
 		for _, s := range j.Steps {
-			if !strings.HasPrefix(s.Uses, "aquasecurity/trivy-action@") {
+			scan, ok := imageScan(s)
+			if !ok {
+				if strings.Contains(s.Run, "scan-image") || strings.Contains(s.Run, "trivy image") {
+					t.Errorf("job %s step %q scans beside other commands: %s", name, s.Name, s.Run)
+				}
 				continue
 			}
 			steps++
 			if !scanJob {
-				t.Errorf("job %s step %q runs the scan action; only %v do", name, s.Name, slices.Sorted(maps.Keys(scanIgnoreFiles)))
+				t.Errorf("job %s step %q scans an image; only %v do", name, s.Name, slices.Sorted(maps.Keys(scanIgnoreFiles)))
 				continue
 			}
-			if got := s.Env["TRIVY_IGNOREFILE"]; got != want {
-				t.Errorf("job %s step %q reads TRIVY_IGNOREFILE %q, want %q", name, s.Name, got, want)
+			for _, fault := range scanStepFaults(j, s) {
+				t.Errorf("job %s step %q: %s", name, s.Name, fault)
+			}
+			if got := scan["IGNORE"]; got != want {
+				t.Errorf("job %s step %q reads the ignore file %q, want %q", name, s.Name, got, want)
+			}
+			if name == "container-scan" && !isGateScan(scan) && !isReportScan(scan) {
+				t.Errorf("job %s step %q is neither the gate's scan (IMAGE and IGNORE alone) nor a SARIF report: %s", name, s.Name, s.Run)
 			}
 		}
 		if scanJob && steps == 0 {
@@ -120,23 +255,21 @@ func TestTheImagesTheChartRunsAreScannedAndHoldNoRelease(t *testing.T) {
 		t.Error("job upstream-image-scan has no timeout-minutes")
 	}
 	scanned := map[string]bool{}
-	envRef := regexp.MustCompile(`^\$\{\{ env\.([A-Z0-9_]+) \}\}$`)
+	envRef := regexp.MustCompile(`^\$([A-Z0-9_]+)$`)
 	for _, s := range j.Steps {
-		if !strings.HasPrefix(s.Uses, "aquasecurity/trivy-action@") {
+		scan, ok := imageScan(s)
+		if !ok {
 			continue
 		}
-		if s.With["exit-code"] != "0" {
-			t.Errorf("step %q fails on a finding (exit-code %q); the scan reports and gates nothing", s.Name, s.With["exit-code"])
-		}
-		if s.With["skip-setup-trivy"] != "true" {
-			t.Errorf("step %q installs its own Trivy; the scans run the pinned analyser of make trivy", s.Name)
+		if scan["EXIT_CODE"] != "0" {
+			t.Errorf("step %q fails on a finding (EXIT_CODE %q); the scan reports and gates nothing", s.Name, scan["EXIT_CODE"])
 		}
 		if _, ok := minutes(s.TimeoutMinutes); !ok {
 			t.Errorf("step %q has no timeout-minutes", s.Name)
 		}
-		m := envRef.FindStringSubmatch(s.With["image-ref"])
+		m := envRef.FindStringSubmatch(scan["IMAGE"])
 		if m == nil {
-			t.Errorf("step %q scans %q; scan a pin of tools/versions.env as ${{ env.<PIN> }}", s.Name, s.With["image-ref"])
+			t.Errorf("step %q scans %q; scan a pin of tools/versions.env as \"$<PIN>\"", s.Name, scan["IMAGE"])
 			continue
 		}
 		scanned[m[1]] = true

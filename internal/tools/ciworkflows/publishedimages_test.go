@@ -17,7 +17,7 @@ var publishedImageScans = map[string]struct{ ref, build string }{
 	"quader-docs-search": {
 		"quader-docs-search:scan", "make image-docs-search-program IMAGE_DOCS_SEARCH=quader-docs-search:scan",
 	},
-	"quader-docs-search-postgres": {"${{ env.DOCS_SEARCH_POSTGRES_IMAGE }}", ""},
+	"quader-docs-search-postgres": {"$DOCS_SEARCH_POSTGRES_IMAGE", ""},
 }
 
 // TestEveryPublishedImageIsScannedBeforeTheRelease (R-HA-047): each image build.yml pushes has a scan in container-scan that fails the
@@ -55,26 +55,29 @@ func TestEveryPublishedImageIsScannedBeforeTheRelease(t *testing.T) {
 			t.Errorf("build.yml pushes no guidedtraffic/%s any more: take it out of this table", image)
 		}
 		if scan.build == "" {
-			if !slices.ContainsFunc(release.Jobs["upstream-image-scan"].Steps, func(s step) bool { return s.With["image-ref"] == scan.ref }) {
+			if !slices.ContainsFunc(release.Jobs["upstream-image-scan"].Steps, func(s step) bool { given, ok := imageScan(s); return ok && given["IMAGE"] == scan.ref }) {
 				t.Errorf("upstream-image-scan does not scan %s, the base of guidedtraffic/%s", scan.ref, image)
 			}
 			continue
 		}
 		built := slices.IndexFunc(gate, func(s step) bool { return strings.TrimSpace(s.Run) == scan.build })
-		at := map[string]int{"table": -1, "sarif": -1}
+		table, sarif := -1, -1
 		for i, s := range gate {
-			if s.With["image-ref"] != scan.ref {
+			given, ok := imageScan(s)
+			if !ok || given["IMAGE"] != scan.ref {
 				continue
 			}
-			at[s.With["format"]] = i
-			if s.With["format"] == "table" && (s.With["exit-code"] != "1" || s.With["severity"] != "CRITICAL,HIGH") {
-				t.Errorf("container-scan step %q does not fail on a finding: exit-code %q, severity %q", s.Name, s.With["exit-code"], s.With["severity"])
+			switch {
+			case isGateScan(given):
+				table = i
+			case isReportScan(given):
+				sarif = i
 			}
-			if first := image == "quader" && s.With["format"] == "table"; !first && s.If != "always() && steps.trivy_install.outcome == 'success'" {
+			if first := image == "quader" && table == i; !first && s.If != "always() && steps.trivy_install.outcome == 'success'" {
 				t.Errorf("container-scan step %q runs if %q: a failed scan before it hides its findings", s.Name, s.If)
 			}
 		}
-		if built < 0 || at["table"] < built || at["sarif"] < built {
+		if built < 0 || table < built || sarif < built {
 			t.Errorf("container-scan does not run %q and then scan %s as the gate and for the report", scan.build, scan.ref)
 		}
 	}

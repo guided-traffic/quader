@@ -1321,126 +1321,47 @@ jobs:
         run: make image-docs-search-program IMAGE_DOCS_SEARCH=quader-docs-search:scan
 
       # The scanner's own analyser: make trivy takes the binary out of TRIVY_IMAGE of tools/versions.env by its index digest (the
-      # image the chart's init container copies into every scanner pod, R-HA-070) and checks that it names the pin's tag; trivy-action
-      # then installs nothing (skip-setup-trivy), so the scan does not depend on setup-trivy's cache or its silent download.
+      # image the chart's init container copies into every scanner pod, R-HA-070) and checks that it names the pin's tag. make scan-image
+      # runs it, with the gate's flags unless a step gives others.
       - name: Install the pinned Trivy
         timeout-minutes: 16
         id: trivy_install
-        run: |
-          set -euo pipefail
-          make trivy
-          echo "$PWD/$(make -s trivy-dir)" >> "$GITHUB_PATH"
+        run: make trivy
 
       # .trivyignore.yaml: the findings accepted for a time, each with its path in the image and the day it ends.
       - name: Run Trivy vulnerability scan
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_IGNOREFILE: .trivyignore.yaml
-        with:
-          image-ref: quader:scan
-          format: table
-          exit-code: '1'
-          ignore-unfixed: true
-          vuln-type: os,library
-          severity: CRITICAL,HIGH
-          scanners: vuln,secret,misconfig
-          skip-setup-trivy: true
+        run: make scan-image IMAGE=quader:scan IGNORE=.trivyignore.yaml
 
       # The same gate on the other images; each runs after a failed scan too, so that one run names the findings of all.
       - name: Run Trivy vulnerability scan of the Bastion image
         if: always() && steps.trivy_install.outcome == 'success'
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_IGNOREFILE: .trivyignore.yaml
-        with:
-          image-ref: quader-bastion:scan
-          format: table
-          exit-code: '1'
-          ignore-unfixed: true
-          vuln-type: os,library
-          severity: CRITICAL,HIGH
-          scanners: vuln,secret,misconfig
-          skip-setup-trivy: true
+        run: make scan-image IMAGE=quader-bastion:scan IGNORE=.trivyignore.yaml
 
       - name: Run Trivy vulnerability scan of the documentation image
         if: always() && steps.trivy_install.outcome == 'success'
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_IGNOREFILE: .trivyignore.yaml
-        with:
-          image-ref: quader-docs:scan
-          format: table
-          exit-code: '1'
-          ignore-unfixed: true
-          vuln-type: os,library
-          severity: CRITICAL,HIGH
-          scanners: vuln,secret,misconfig
-          skip-setup-trivy: true
+        run: make scan-image IMAGE=quader-docs:scan IGNORE=.trivyignore.yaml
 
       - name: Run Trivy vulnerability scan of the docs search image
         if: always() && steps.trivy_install.outcome == 'success'
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_IGNOREFILE: .trivyignore.yaml
-        with:
-          image-ref: quader-docs-search:scan
-          format: table
-          exit-code: '1'
-          ignore-unfixed: true
-          vuln-type: os,library
-          severity: CRITICAL,HIGH
-          scanners: vuln,secret,misconfig
-          skip-setup-trivy: true
+        run: make scan-image IMAGE=quader-docs-search:scan IGNORE=.trivyignore.yaml
 
-      # Runs after a failed scan too (the report is wanted), but not when the Trivy install failed: then no trivy is on PATH,
-      # and this step would add an exit 127 beside the install's own failure, which is the cause.
+      # Runs after a failed scan too (the report is wanted), but not when the Trivy install failed: that failure is the cause, and this
+      # step would only repeat it.
       - name: Run Trivy scan (SARIF output)
         if: always() && steps.trivy_install.outcome == 'success'
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_IGNOREFILE: .trivyignore.yaml
-        with:
-          image-ref: quader:scan
-          format: sarif
-          output: trivy-results.sarif
-          scanners: vuln,secret,misconfig
-          skip-setup-trivy: true
+        run: make scan-image IMAGE=quader:scan IGNORE=.trivyignore.yaml FORMAT=sarif OUTPUT=trivy-results.sarif EXIT_CODE=0
 
       - name: Run Trivy scan of the Bastion image (SARIF output)
         if: always() && steps.trivy_install.outcome == 'success'
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_IGNOREFILE: .trivyignore.yaml
-        with:
-          image-ref: quader-bastion:scan
-          format: sarif
-          output: trivy-results-bastion.sarif
-          scanners: vuln,secret,misconfig
-          skip-setup-trivy: true
+        run: make scan-image IMAGE=quader-bastion:scan IGNORE=.trivyignore.yaml FORMAT=sarif OUTPUT=trivy-results-bastion.sarif EXIT_CODE=0
 
       - name: Run Trivy scan of the documentation image (SARIF output)
         if: always() && steps.trivy_install.outcome == 'success'
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_IGNOREFILE: .trivyignore.yaml
-        with:
-          image-ref: quader-docs:scan
-          format: sarif
-          output: trivy-results-docs.sarif
-          scanners: vuln,secret,misconfig
-          skip-setup-trivy: true
+        run: make scan-image IMAGE=quader-docs:scan IGNORE=.trivyignore.yaml FORMAT=sarif OUTPUT=trivy-results-docs.sarif EXIT_CODE=0
 
       - name: Run Trivy scan of the docs search image (SARIF output)
         if: always() && steps.trivy_install.outcome == 'success'
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_IGNOREFILE: .trivyignore.yaml
-        with:
-          image-ref: quader-docs-search:scan
-          format: sarif
-          output: trivy-results-docs-search.sarif
-          scanners: vuln,secret,misconfig
-          skip-setup-trivy: true
+        run: make scan-image IMAGE=quader-docs-search:scan IGNORE=.trivyignore.yaml FORMAT=sarif OUTPUT=trivy-results-docs-search.sarif EXIT_CODE=0
 
       # Both analysers the image scanning can run, each on the fixture image against its fixture database (R-VULN-041, R-VULN-057): the
       # one test of each real binary below the end-to-end tier, which runs only the default tool. The pinned Trivy is already here; the
@@ -1529,53 +1450,17 @@ jobs:
 
       - name: Scan the analyser's image
         timeout-minutes: 10
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_IGNOREFILE: .trivyignore-upstream.yaml
-        with:
-          image-ref: ${{ env.TRIVY_IMAGE }}
-          format: json
-          output: trivy-upstream-analyser.json
-          exit-code: '0'
-          ignore-unfixed: true
-          vuln-type: os,library
-          severity: CRITICAL,HIGH
-          scanners: vuln
-          skip-setup-trivy: true
+        run: make scan-image IMAGE="$TRIVY_IMAGE" IGNORE=.trivyignore-upstream.yaml FORMAT=json OUTPUT=trivy-upstream-analyser.json SCANNERS=vuln EXIT_CODE=0
 
       - name: Scan the ClamAV image
         if: always() && steps.trivy_install.outcome == 'success'
         timeout-minutes: 10
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_IGNOREFILE: .trivyignore-upstream.yaml
-        with:
-          image-ref: ${{ env.CLAMAV_IMAGE }}
-          format: json
-          output: trivy-upstream-clamav.json
-          exit-code: '0'
-          ignore-unfixed: true
-          vuln-type: os,library
-          severity: CRITICAL,HIGH
-          scanners: vuln
-          skip-setup-trivy: true
+        run: make scan-image IMAGE="$CLAMAV_IMAGE" IGNORE=.trivyignore-upstream.yaml FORMAT=json OUTPUT=trivy-upstream-clamav.json SCANNERS=vuln EXIT_CODE=0
 
       - name: Scan the base of the docs search's database image
         if: always() && steps.trivy_install.outcome == 'success'
         timeout-minutes: 10
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_IGNOREFILE: .trivyignore-upstream.yaml
-        with:
-          image-ref: ${{ env.DOCS_SEARCH_POSTGRES_IMAGE }}
-          format: json
-          output: trivy-upstream-docs-search-postgres.json
-          exit-code: '0'
-          ignore-unfixed: true
-          vuln-type: os,library
-          severity: CRITICAL,HIGH
-          scanners: vuln
-          skip-setup-trivy: true
+        run: make scan-image IMAGE="$DOCS_SEARCH_POSTGRES_IMAGE" IGNORE=.trivyignore-upstream.yaml FORMAT=json OUTPUT=trivy-upstream-docs-search-postgres.json SCANNERS=vuln EXIT_CODE=0
 
       # The three pins are in the job's environment through load-pins.
       - name: The findings in the job summary

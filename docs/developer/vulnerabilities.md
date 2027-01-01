@@ -1273,7 +1273,7 @@ tools/versions.env  TRIVY_IMAGE=docker.io/aquasec/trivy:<tag>@sha256:<index dige
 | The pin and its updates | [tools/versions.env](../../tools/versions.env), [renovate.json](../../renovate.json) | `TRIVY_IMAGE`; the group `trivy`, a digest merges by itself, a version is a pull request labelled `trivy-version` |
 | The release image | [Containerfile](../../Containerfile), `make image`, [build.yml](../../.github/workflows/build.yml) | no stage and no build argument of the analyser |
 | The binary on a developer's or a runner's machine | [Makefile](../../Makefile) `trivy`, `trivy-dir`, `versions-check` | out of `TRIVY_IMAGE` on Linux; on macOS `make trivy` refuses and names the image, which runs as `docker run --rm <TRIVY_IMAGE> …` (Q-HA-388) |
-| The container scan | [release.yml](../../.github/workflows/release.yml) job `container-scan` | `make trivy`, then the directory of `make trivy-dir` on `PATH` for `aquasecurity/trivy-action` with `skip-setup-trivy` |
+| The container scan | [release.yml](../../.github/workflows/release.yml) job `container-scan` | `make trivy`, then `make scan-image` for each image |
 | The test profiles | [values-dev.yaml](../../deploy/dev/values-dev.yaml), [values-vuln.yaml](../../deploy/dev/values-vuln.yaml), [values-restore.yaml](../../deploy/dev/values-restore.yaml), [up.sh](../../deploy/dev/up.sh), [k8s-matrix.sh](../../deploy/dev/k8s-matrix.sh) | the image scanning off but in `vuln`, which loads the image into the nodes; the platform matrix reads the init container back and loads nothing (Q-HA-382, Q-HA-386, Q-HA-387) |
 
 Tests, one tier each: the chart test `TestR_HA_070_TheLoaderWritesTheDatabaseThatTheScannerReadsReadOnly` (the init container, its command,

@@ -11229,6 +11229,7 @@ or the GitHub App's token. Two actions are pinned by a release tag rather than a
 | (c) SHA pins everywhere | Every action by full commit SHA, Renovate updating the digests | No tag can change what runs | Departs from the standard in every workflow; every action update is a digest change to review, the first-party `actions/*` included |
 
 **Choice:** (a). The two release-tag pins stay as they are; they are tag pins and carry the same risk.
+The scans of the images run the pinned Trivy itself (`make scan-image`), without an action.
 
 **Waiting time of automerged updates (2026-12-23).** Status: **Decided by the owner on 2026-12-23** — option (a), in his words:
 "7 Tage für Go-Module und GitHub Actions". Asked the same day whether the Go version and the pins of `tools/versions.env` wait too:

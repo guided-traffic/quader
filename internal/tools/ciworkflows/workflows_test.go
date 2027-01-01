@@ -45,6 +45,8 @@ type job struct {
 	TimeoutMinutes yaml.Node         `yaml:"timeout-minutes"`
 	Concurrency    yaml.Node         `yaml:"concurrency"`
 	Steps          []step            `yaml:"steps"`
+	// ContinueOnError is the raw value of continue-on-error (true or an expression).
+	ContinueOnError string `yaml:"continue-on-error"`
 }
 
 type workflow struct {

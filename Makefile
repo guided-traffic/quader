@@ -72,7 +72,7 @@ SHELLCHECK_PLATFORM := $(PROMTOOL_OS).$(shell uname -m | sed -e 's/arm64/aarch64
 OXIPNG_TARGET  := $(shell uname -m | sed -e 's/arm64/aarch64/')-$(if $(filter Darwin,$(shell uname -s)),apple-darwin,unknown-linux-gnu)
 # Trivy is the binary of the analyser's image TRIVY_IMAGE (tools/versions.env, R-HA-070): `make trivy` takes it out of that image, so
 # the container scan runs the scanner's own analyser. Its directory carries the image's tag and the start of its index digest, so a new
-# digest of the same version is taken out again; the container scan job puts the directory on PATH (make trivy-dir).
+# digest of the same version is taken out again. `make scan-image` runs it.
 TRIVY_TAG      := $(lastword $(subst :, ,$(firstword $(subst @, ,$(TRIVY_IMAGE)))))
 TRIVY_DIGEST   := $(patsubst sha256:%,%,$(word 2,$(subst @, ,$(TRIVY_IMAGE))))
 TRIVY_DIR      := .bin/trivy-$(TRIVY_TAG)-$(shell printf '%.12s' '$(TRIVY_DIGEST)')
@@ -1009,11 +1009,22 @@ $(TRIVY_BIN):
 	  mv "$@.part" $@
 
 .PHONY: trivy
-trivy: $(TRIVY_BIN) ## Take the analyser's binary out of TRIVY_IMAGE into .bin/trivy-<tag>-<digest> (Linux only; CI: container-scan and upstream-image-scan put the directory on PATH)
+trivy: $(TRIVY_BIN) ## Take the analyser's binary out of TRIVY_IMAGE into .bin/trivy-<tag>-<digest> (Linux only; CI: container-scan, upstream-image-scan)
 
 .PHONY: trivy-dir
-trivy-dir: ## Print the directory of make trivy's binary, relative to the repository (CI: container-scan and upstream-image-scan append it to GITHUB_PATH)
+trivy-dir: ## Print the directory of make trivy's binary, relative to the repository (CI: upstream-image-scan appends it to GITHUB_PATH for the report's conversion)
 	@echo $(TRIVY_DIR)
+
+# One scan of one image by the pinned Trivy. The defaults are the gate's: a vulnerability of CRITICAL or HIGH that has a fix, and a secret
+# or a misconfiguration of CRITICAL or HIGH, ends it with an error, less what the ignore file accepts. FORMAT=sarif reports every finding
+# the ignore file does not accept, of any severity and without a fix too. Trivy fetches its vulnerability database at the first scan on a machine.
+.PHONY: scan-image
+scan-image: FORMAT = table
+scan-image: OUTPUT =
+scan-image: SCANNERS = vuln,secret,misconfig
+scan-image: EXIT_CODE = 1
+scan-image: $(TRIVY_BIN) ## Scan an image with the pinned Trivy: IMAGE=<reference> IGNORE=<ignore file> [FORMAT=table|json|sarif] [OUTPUT=<file>] [SCANNERS=<list>] [EXIT_CODE=0|1] (Linux; CI: container-scan, upstream-image-scan)
+	$(if $(IGNORE),,$(error scan-image: IGNORE=<ignore file> is required, .trivyignore.yaml for an image Quader builds))$(TRIVY_BIN) image --pkg-types os,library $(if $(filter sarif,$(FORMAT)),,--ignore-unfixed --severity CRITICAL,HIGH) --scanners $(SCANNERS) --format $(FORMAT) --exit-code $(EXIT_CODE) $(if $(OUTPUT),--output $(OUTPUT)) --ignorefile $(IGNORE) $(IMAGE)
 
 # The command lines of both pinned analysers on the Alpine fixture image (R-VULN-041, R-VULN-057; internal/vuln/imagescan/real_test.go):
 # quader-grype built from its module against the fixture archive of Grype's database, and make trivy's binary against Trivy's fixture
