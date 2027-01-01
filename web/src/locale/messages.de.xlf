@@ -123709,16 +123709,16 @@
     </unit>
     <unit id="pkg.install.blocked">
       <notes>
-        <note category="location">src/app/views/packages/version-command.ts:152</note>
+        <note category="location">src/app/views/packages/version-command.ts:153</note>
       </notes>
       <segment>
-        <source>Every repository that holds this version blocks its download for a vulnerability: the banner below names them.</source>
-        <target>Jedes Repository, das diese Version enthält, sperrt ihren Download wegen einer Schwachstelle: Der Hinweis darunter nennt sie.</target>
+        <source>Every repository that holds this version blocks its download: the tab Vulnerabilities says why.</source>
+        <target>Jedes Repository, das diese Version enthält, sperrt ihren Download: Der Reiter Schwachstellen sagt, warum.</target>
       </segment>
     </unit>
     <unit id="clamav.install.note">
       <notes>
-        <note category="location">src/app/views/packages/version-command.ts:216</note>
+        <note category="location">src/app/views/packages/version-command.ts:217</note>
       </notes>
       <segment>
         <source>A ClamAV installation always takes the version in use: point freshclam at Quader once, and it updates by itself.</source>

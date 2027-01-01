@@ -136,7 +136,8 @@ export function versionCommand(format: string, version: PackageVersion, clamavCl
  * The head's command once the version's vulnerability report is read (Q-UI-1882): a repository the report names as blocking the version's
  * download (R-VULN-015, the banner "Blocked in") is left out of the menu, and a virtual repository once every repository that holds the
  * version blocks it, since its members resolve to those. The menu starts again at a virtual repository, else a local one. Where none is
- * left the head has no button and one sentence says why; the banner names the repositories. Every other command passes unchanged.
+ * left the head has no button and one sentence points to the tab Vulnerabilities, which states each repository's reason (the banner names the
+ * repositories alone). Every other command passes unchanged.
  */
 export function withoutBlocked(command: VersionCommand, version: PackageVersion, blocked: readonly string[]): VersionCommand {
   if (command.kind !== 'menu' || blocked.length === 0) return command;
@@ -149,7 +150,7 @@ export function withoutBlocked(command: VersionCommand, version: PackageVersion,
   return {
     kind: 'note',
     cause: 'blocked',
-    note: valueText(() => $localize`:@@pkg.install.blocked:Every repository that holds this version blocks its download for a vulnerability: the banner below names them.`),
+    note: valueText(() => $localize`:@@pkg.install.blocked:Every repository that holds this version blocks its download: the tab Vulnerabilities says why.`),
   };
 }
 

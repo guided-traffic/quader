@@ -5588,8 +5588,8 @@ repository's list and in the head of the version's page; no box of a command sta
   with its joined copy button; a command of several lines is a code block with its copy button (Q-UI-320); either way a
   live region announces "Copied". The tabs list the clients of the format that the UI has instructions for (Q-UI-70).
 - A repository the version's vulnerability report names as blocking it (the facts' **Blocked in**, R-VULN-015) is not offered in the head
-  of the version's page; a version every holder blocks gets the sentence "Every repository that holds this version blocks its download for
-  a vulnerability: the banner below names them."
+  of the version's page; a version every holder blocks gets the sentence "Every repository that holds this version blocks its download:
+  the tab Vulnerabilities says why." The tab states a reason for every block: a finding, a triage, a scan not finished or missing data.
   ([Q-UI-1882](#q-ui-1882--a-repository-the-vulnerability-gate-blocks-the-version-in-offers-no-install-command-for-it)).
 - A client with several forms of installing the package (NuGet's, [formats/nuget.md](formats/nuget.md) R-NUGET-037) has a select
   **Form** above its command, the server's first form by default
@@ -41862,11 +41862,12 @@ repository refuses (Q-UI-898, Q-UI-965, Q-UI-1260).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The head's menu leaves out each repository the version report names as blocking (`repositories[].blocked`), and a virtual one once every available repository that holds the version blocks it; where none is left the head has no button and one muted sentence under the facts says why: "Every repository that holds this version blocks its download for a vulnerability: the banner below names them." (chosen) | The form of Q-UI-965 and Q-UI-1260 | Nothing is offered that fails; the banner already names the repositories | The report is read after the version, so the button can go a moment after the page shows |
+| (a) The head's menu leaves out each repository the version report names as blocking (`repositories[].blocked`), and a virtual one once every available repository that holds the version blocks it; where none is left the head has no button and one muted sentence under the facts points to the reason: "Every repository that holds this version blocks its download: the tab Vulnerabilities says why." (chosen) | The form of Q-UI-965 and Q-UI-1260 | Nothing is offered that fails; the banner already names the repositories | The report is read after the version, so the button can go a moment after the page shows |
 | (b) The button stays, disabled, with the reason | A control in its place | Shows that a command exists | A disabled button the app has nowhere else; the banner says the reason a second time |
 | (c) The command stays (Q-UI-882) | No change | — | The page offers a command it knows fails |
 
-**Choice:** (a). A version blocked in one repository and served by another keeps the menu with the other, a virtual repository first. The
+**Choice:** (a). The sentence names the tab and not the banner, which names the repositories alone: the tab states each block's reason, for an
+anonymous visitor too. A version blocked in one repository and served by another keeps the menu with the other, a virtual repository first. The
 report names only repositories the reader can read. The menu of a row in a list (R-UI-269) reads the version's details, not its report,
 and keeps its command: a client's install through it gets the refusal with its reason (R-VULN-016). **Applied in the spec:** R-UI-009,
 [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-023. Code: `withoutBlocked` of

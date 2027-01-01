@@ -117,7 +117,7 @@ describe('What the head of a version page offers a client', () => {
     expect(said(withoutBlocked(menu, held, ['web/npm-local', 'web/npm-remote']))).toEqual({
       kind: 'note',
       cause: 'blocked',
-      note: 'Every repository that holds this version blocks its download for a vulnerability: the banner below names them.',
+      note: 'Every repository that holds this version blocks its download: the tab Vulnerabilities says why.',
     });
     // Another note is not the gate's to change.
     const disabled = await version([{ key: 'web/npm-local', class: 'local', publishedAt: at, arrivedBy: 'upload', available: false, badge: false }]);
