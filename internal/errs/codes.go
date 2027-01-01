@@ -1262,8 +1262,8 @@ const (
 	// CodeCargoInvalidRequirement: cargo_invalid_requirement (Invalid), a dependency's version requirement outside Cargo's grammar
 	// (R-CARGO-005).
 	CodeCargoInvalidRequirement = "cargo_invalid_requirement"
-	// CodeCargoInvalidPublish: cargo_invalid_publish (Invalid), a publish body whose frame or JSON the publish does not read
-	// (R-CARGO-010).
+	// CodeCargoInvalidPublish: cargo_invalid_publish (Invalid), a publish body whose frame or JSON the publish does not read,
+	// or whose index line would not read back (R-CARGO-010).
 	CodeCargoInvalidPublish = "cargo_invalid_publish"
 	// CodeCargoInvalidCrate: cargo_invalid_crate (Invalid), a .crate the reader refuses or that crosses a bound (R-CARGO-007).
 	CodeCargoInvalidCrate = "cargo_invalid_crate"
@@ -2093,7 +2093,7 @@ var registry = []CodeInfo{
 	{CodeCargoInvalidName, Invalid, "Invalid crate name", "A crate name has ASCII letters, digits, - and _ only, starts with a letter, has at most 64 characters and is no reserved name of Windows (con, prn, aux, nul, com1 to com9, lpt1 to lpt9). The detail names the rule. Nothing was stored."},
 	{CodeCargoInvalidVersion, Invalid, "Invalid crate version", "A crate version is a Semantic Versioning 2.0 version of at most 128 bytes: MAJOR.MINOR.PATCH without a leading v or a leading zero, then an optional pre-release and build metadata. Nothing was stored."},
 	{CodeCargoInvalidRequirement, Invalid, "Invalid version requirement", "A dependency's version requirement is not one Cargo reads: comparators joined by commas, each an operator (^, ~, =, >, >=, <, <=) or none before a partial version, or a wildcard (*, 1.*, 1.2.*). The detail names the dependency. Nothing was stored."},
-	{CodeCargoInvalidPublish, Invalid, "Invalid crate publish", "The body of a publish is not one Quader reads: its two 32-bit little-endian lengths do not add up to the body, the JSON is larger than 2 MiB, or the JSON is not Cargo's publish metadata. The detail names the first. Nothing was stored."},
+	{CodeCargoInvalidPublish, Invalid, "Invalid crate publish", "The body of a publish is not one Quader reads: its two 32-bit little-endian lengths do not add up to the body, the JSON is larger than 2 MiB, the JSON is not Cargo's publish metadata, or the version's line in the index would be longer than 2 MiB. The detail names the first. Nothing was stored."},
 	{CodeCargoInvalidCrate, Invalid, "Invalid .crate", "The .crate is not one Quader reads: not a gzip-compressed tar, an entry outside the folder <name>-<version>/, a link, more than 10,000 entries, an entry or the whole beyond its bound, or no Cargo.toml of at most 1 MiB that TOML reads and Cargo takes. The detail names the entry and the rule. Nothing was stored."},
 	{CodeCargoManifestMismatch, Invalid, "Cargo.toml differs from the publish", "The Cargo.toml of the .crate names another package name or version than the publish, another links or rust-version where either is set, or other dependencies or features. The detail names the first difference. Publish the .crate that cargo package wrote for this version. Nothing was stored."},
 	{CodeCargoUnsupportedDependency, Invalid, "Unsupported dependency", "A dependency of the publish or of its Cargo.toml is one of Cargo's unstable artifact dependencies (artifact, bindep_target or lib), which a registry's index cannot list. The detail names the dependency. Nothing was stored."},

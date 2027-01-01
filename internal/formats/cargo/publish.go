@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -21,6 +22,10 @@ import (
 
 // maxReadme bounds the README a version keeps for the screens (R-CARGO-007): a longer one is cut and marked.
 const maxReadme = 64 << 10
+
+// maxLineBytes bounds the index line a publish and a yank store: what is read back of one, for a yank, a page and a remote of another
+// Quader (R-CARGO-010, R-CARGO-012). A test lowers it.
+var maxLineBytes = index.MaxLineBytes
 
 // incoming is a publish read and checked, ready to be decided and committed.
 type incoming struct {
@@ -182,6 +187,10 @@ func (f *Format) read(ctx context.Context, in *incoming, sp formats.Spooled, reg
 	line := pub.Line(hex.EncodeToString(c.SHA256[:]), time.Now(), reg.isOwn)
 	if in.line, err = line.Encode(); err != nil {
 		return err
+	}
+	if len(in.line) > maxLineBytes {
+		return errs.E(errs.Invalid, errs.CodeCargoInvalidPublish, fmt.Sprintf("The publish is refused: its index line is %d bytes, "+
+			"more than %d. Publish with fewer dependencies or features.", len(in.line), maxLineBytes))
 	}
 	in.readme = readmeOf(pub.Readme)
 	in.facts, err = json.Marshal(rows.Facts{

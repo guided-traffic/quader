@@ -140,12 +140,21 @@ func ParseLine(data []byte) (Line, error) {
 	return l, nil
 }
 
-// Yanked is a stored line with its yanked set: the only field of a line that ever changes (R-CARGO-006).
-func Yanked(stored []byte, yanked bool) ([]byte, error) {
+// Yanked is a stored line with its yanked set: the only field of a line that ever changes (R-CARGO-006). The line is written again with
+// every member Quader writes, so one that another registry wrote can grow; past most bytes it is refused (R-CARGO-012).
+func Yanked(stored []byte, yanked bool, most int) ([]byte, error) {
 	l, err := ParseLine(stored)
 	if err != nil {
 		return nil, err
 	}
 	l.Yanked = yanked
-	return l.Encode()
+	line, err := l.Encode()
+	if err != nil {
+		return nil, err
+	}
+	if len(line) > most {
+		return nil, errs.E(errs.Conflict, errs.CodeConflict, fmt.Sprintf("The change is refused: the index line of %s %s with its new yank "+
+			"would be %d bytes, more than %d. The version stays as it is.", l.Name, l.Vers, len(line), most))
+	}
+	return line, nil
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/cargo/cargotest"
 	"github.com/guided-traffic/quader/internal/formats/cargo/index"
+	"github.com/guided-traffic/quader/internal/formats/cargo/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
@@ -159,5 +160,100 @@ func TestR_CARGO_010_ThePublishNamesTheManifestsDependencies(t *testing.T) {
 				t.Errorf("a refused publish left a line: %v %d", err, r.Code)
 			}
 		})
+	}
+}
+
+// R-CARGO-010: a publish whose index line would be longer than what is read back of one is refused and stores nothing; a line within the
+// bound is stored and takes a yank. The line writes every default of a dependency, so it can be longer than the JSON that names it.
+func TestR_CARGO_010_APublishWhoseLineWouldNotReadBackIsRefused(t *testing.T) {
+	defer func(n int) { maxLineBytes = n }(maxLineBytes)
+	maxLineBytes = 600
+	publish := func(deps int) (*formattest.Host, *formattest.Response) {
+		t.Helper()
+		var toml, named []string
+		for i := range deps {
+			name := fmt.Sprintf("dependency-%d", i)
+			toml = append(toml, "[dependencies."+name+"]\nversion = \"1\"\ndefault-features = false\nregistry-index = \"sparse+https://crates.example.test/index/\"\n")
+			named = append(named, `{"name":"`+name+`","version_req":"1","kind":"normal"}`)
+		}
+		doc := `{"name":"wide","vers":"1.0.0","deps":[` + strings.Join(named, ",") + `]}`
+		if len(doc) > maxLineBytes {
+			t.Fatalf("the JSON of %d dependencies has %d bytes, more than the line may have", deps, len(doc))
+		}
+		crate := cargotest.Crate(cargotest.Spec{
+			Name: "wide", Version: "1.0.0", Manifest: "[package]\nname = \"wide\"\nversion = \"1.0.0\"\nedition = \"2021\"\n\n" + strings.Join(toml, "\n"),
+		})
+		h := formattest.NewHost(New(), hostOptions())
+		r, err := send(h, http.MethodPut, pathPublish, cargotest.Frame([]byte(doc), crate))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h, r
+	}
+	h, r := publish(4)
+	if r.Code != http.StatusBadRequest || !strings.Contains(r.Body.String(), errs.CodeCargoInvalidPublish) || !strings.Contains(r.Body.String(), "more than 600") {
+		t.Errorf("a line past the bound: %d %s", r.Code, r.Body)
+	}
+	if r, err := send(h, http.MethodGet, "wi/de/wide", nil); err != nil || r.Code != http.StatusNotFound {
+		t.Errorf("a refused publish left a line: %v %d", err, r.Code)
+	}
+	h, r = publish(1)
+	if r.Code != http.StatusOK {
+		t.Fatalf("a line within the bound: %d %s", r.Code, r.Body)
+	}
+	r, err := send(h, http.MethodGet, "wi/de/wide", nil)
+	if err != nil || r.Code != http.StatusOK {
+		t.Fatalf("the index file: %v %+v", err, r)
+	}
+	if _, err := index.Yanked(r.Body.Bytes(), true, maxLineBytes); err != nil {
+		t.Errorf("the stored line does not take a yank: %v", err)
+	}
+}
+
+// TestR_CARGO_012_AYankWhoseLineWouldNotReadBackIsRefused: a line another registry wrote, which a copy out of a remote stores as it came,
+// names a dependency's name and requirement alone and grows by the members Quader writes. A yank and an unyank whose line would pass the
+// bound are refused with the reason and change nothing; a shorter line takes both. The bound is lowered to 600 bytes. Unit, milliseconds,
+// lines under 1 KB.
+func TestR_CARGO_012_AYankWhoseLineWouldNotReadBackIsRefused(t *testing.T) {
+	defer func(n int) { maxLineBytes = n }(maxLineBytes)
+	maxLineBytes = 600
+	for _, c := range []struct {
+		deps   int
+		yanked bool
+		want   int
+	}{{12, false, http.StatusConflict}, {12, true, http.StatusConflict}, {2, false, http.StatusOK}, {2, true, http.StatusOK}} {
+		var deps []string
+		for i := range c.deps {
+			deps = append(deps, fmt.Sprintf(`{"name":"dependency-%d","req":"^1"}`, i))
+		}
+		line := fmt.Sprintf(`{"name":"wide","vers":"1.0.0","deps":[%s],"cksum":"%064d","features":{},"yanked":%t}`+"\n", strings.Join(deps, ","), 0, c.yanked)
+		if len(line) > maxLineBytes {
+			t.Fatalf("the stored line has %d bytes", len(line))
+		}
+		h := formattest.NewHost(New(), hostOptions())
+		tw := twinOf(t, h)
+		if err := tw.PutVersion(t.Context(), nil, rows.Version{
+			RepoID: h.Ref().ID, Canonical: "wide", Name: "wide", VersionCanon: "1.0.0", Version: "1.0.0", Line: []byte(line), Yanked: c.yanked,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		method, path := http.MethodDelete, "api/v1/crates/wide/1.0.0/yank"
+		if c.yanked {
+			method, path = http.MethodPut, "api/v1/crates/wide/1.0.0/unyank"
+		}
+		r, err := send(h, method, path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		held, _, _ := tw.Version(t.Context(), nil, h.Ref().ID, "wide", "1.0.0")
+		if r.Code != c.want || (r.Code == http.StatusOK) != (held.Yanked != c.yanked) {
+			t.Errorf("%s with %d dependencies: %d %s, want %d; yanked is %t", path, c.deps, r.Code, r.Body, c.want, held.Yanked)
+		}
+		if c.want != http.StatusOK && (!strings.Contains(r.Body.String(), "more than 600") || string(held.Line) != line) {
+			t.Errorf("%s: %s, want the line's size and the bound named and the line as it was", path, r.Body)
+		}
+		if _, err := index.ParseLine(held.Line); err != nil || len(held.Line) > maxLineBytes {
+			t.Errorf("%s leaves a line of %d bytes: %v", path, len(held.Line), err)
+		}
 	}
 }

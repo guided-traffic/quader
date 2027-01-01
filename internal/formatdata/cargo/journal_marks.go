@@ -43,9 +43,9 @@ func repeatYank(ctx context.Context, t marks.Target, yanked bool, reason string)
 	case rs[0].Yanked == yanked && rs[0].YankReason == reason:
 		return journal.AlreadyInEffect, nil
 	}
-	line, err := index.Yanked(rs[0].Line, yanked)
+	line, err := index.Yanked(rs[0].Line, yanked, index.MaxLineBytes)
 	if err != nil {
-		return journal.SubjectUnknown, nil //nolint:nilerr // a stored line that does not read is no crate the entry is about; an error would end the replay
+		return journal.SubjectUnknown, nil //nolint:nilerr // a stored line that does not read, or takes no yank, is no crate the entry is about; an error would end the replay
 	}
 	n, err := t.Q.CargoSetYank(ctx, q.CargoSetYankParams{
 		Yanked: yanked, YankReason: reason, Line: line, RepoID: t.Entry.Repository, NameCanon: t.Entry.Package, VersionCanon: canon,

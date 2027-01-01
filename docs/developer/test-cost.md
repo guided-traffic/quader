@@ -15098,3 +15098,15 @@ Measured on the second development machine (`darwin/arm64`) [V]. Every row exten
 | Integration, `nuget`, `ansibleremote` | four and ten writes of one deprecation, a reading after each | milliseconds | one row | their own areas |
 
 With 25 formats: a format whose facts are written after the fetch adds two readings to its own case.
+
+## 1005. What the bounds of a line, a resource and a page add (SRF-LINEBOUNDS-1, 2027-01-01)
+
+Each bound is a value its test lowers, so no case needs more than kilobytes. Measured on the second development machine beside other
+runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cargo` | `TestR_CARGO_010_APublishWhoseLineWouldNotReadBackIsRefused` | under 0.1 s | two publishes under 1 KB | none measurable |
+| Unit, `internal/formats/cargo` | `TestR_CARGO_012_AYankWhoseLineWouldNotReadBackIsRefused` | under 0.01 s | two lines under 1 KB | none measurable |
+
+With 25 formats the same: each bound is one format's own.

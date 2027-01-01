@@ -420,14 +420,16 @@ Status: **Built** for the class `local` (CARGO-2: the frame, the JSON's checks a
 [line.go](../../../internal/formats/cargo/index/line.go), unit `TestR_CARGO_010_*`; CARGO-3: the route, the checks of `deploy`, claims,
 shadowing and a version once, the store and the answer, [publish.go](../../../internal/formats/cargo/publish.go),
 [hooks.go](../../../internal/formats/cargo/hooks.go), integration `cargolocal`; GAP-23: the dependencies and features held to
-`Cargo.toml`, [manifest.go](../../../internal/formats/cargo/manifest.go), unit `TestR_CARGO_010_*` over a publish Cargo 1.100.1 wrote).
+`Cargo.toml`, [manifest.go](../../../internal/formats/cargo/manifest.go), unit `TestR_CARGO_010_*` over a publish Cargo 1.100.1 wrote;
+SRF-LINEBOUNDS-1: the line held to what is read back of one, [publish.go](../../../internal/formats/cargo/publish.go)).
 
 `cargo publish --registry <name>` sends the publish of the Web API (Q-CARGO-8):
 
 - **`PUT <repo>/api/v1/crates/new`**, the body as the Book frames it: a 32-bit little-endian length, the JSON, a 32-bit little-endian
   length, the `.crate`. The lengths must add up to the body exactly; the JSON is at most 2 MiB. A frame that does not answers
   `400 cargo_invalid_publish`. The JSON is read into memory; the `.crate` streams on to the spool, and a body that ends before its length
-  or holds a byte after it fails that read.
+  or holds a byte after it fails that read. A publish whose index line would be longer than 2 MiB is refused with
+  `400 cargo_invalid_publish`: the line writes every default of a dependency, so it can be longer than the JSON that names it.
 - **Checks**, before anything is stored: the caller's `deploy` on the crate's path (R-AUTHZ-005, the claims of R-REPO-023, the shadowing
   check of R-REPO-048 for a crate's first version); the name (R-CARGO-004); the version (R-CARGO-005); every dependency's `version_req`
   (R-CARGO-005, else `400 cargo_invalid_requirement`), name and renamed key (R-CARGO-004) and `kind` (`normal`, `dev` or `build`); the
@@ -457,7 +459,7 @@ Acceptance criteria:
   code; the line of a publish byte for byte, a renamed dependency, crates.io's `registry` kept and the repository's own dropped; a fuzz
   target of the frame and the JSON.
 - Unit (`cargo`): a publish of Cargo with 24 dependencies and 6 features is taken; a JSON that differs from `Cargo.toml` in each compared
-  part `400`, with nothing stored.
+  part `400`, with nothing stored; a line past its bound, lowered, `400`, with nothing stored, and one within it takes a yank.
 - Integration (`cargolocal`, `.crate` files of a few hundred bytes and publish bodies built in the test): a publish stores the crate and its
   line; a body one byte short `400`; a manifest naming another version `400`; a caller without `deploy` `403`; a dependency with
   `artifact` `400`; a renamed dependency's line has `name` and `package`; a dependency naming the repository's own URL, on
@@ -496,7 +498,9 @@ CARGO-10: `cargo yank` and a locked build of the yanked version in the e2e set `
   holder of `deploy` on the crate; the audit event is `package.metadata_changed` with the change `yank` or `unyank`.
 - **`DELETE <repo>/api/v1/crates/<name>/<version>/yank`** sets the line's `yanked` to `true`, **`PUT …/unyank`** to `false`; both
   answer `200 {"ok":true}`, also when the version already was in that state, which changes nothing; Cargo's yank of a version the
-  platform yanked keeps the reason (Q-CARGO-39). An unknown crate or version answers `404`.
+  platform yanked keeps the reason (Q-CARGO-39). An unknown crate or version answers `404`. A yank or an unyank whose line, written again,
+  would be longer than 2 MiB is refused with `409 conflict`, and the version stays as it is: a line another registry wrote can grow when
+  Quader writes it.
 - **A reason**: the platform's operation takes one of at most 512 characters (`MaxYankReason` [V]) for the screens; Cargo's protocol has
   none, and the line carries none.
 - **What clients do** ([V-doc] `sources/registry/mod.rs`): a new resolution skips a yanked version; a version locked in `Cargo.lock`
@@ -508,6 +512,8 @@ CARGO-10: `cargo yank` and a locked build of the yanked version in the e2e set `
 
 Acceptance criteria:
 
+- Unit (`cargo`), the bound of a line lowered: a yank and an unyank whose line would pass it are refused and the line stays
+  (`TestR_CARGO_012_AYankWhoseLineWouldNotReadBackIsRefused`).
 - Integration (`cargolocal`): the yank by a holder of `deploy` sets `yanked` in the line and the version's details, `403` for a reader,
   the unyank clears it; a yanked version's `.crate` `200`.
 - e2e (`cargo`): R-CARGO-027's first case yanks and builds from the lock.
