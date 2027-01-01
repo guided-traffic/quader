@@ -281,6 +281,48 @@ func TestLimiterCluster(t *testing.T) {
 
 // Q-LIM-110: a take a limiter admitted on its own is given back when a check after it refuses the request, in Valkey and on the
 // replica's bucket; a refusal gives nothing back, and neither does a verdict decided in a take with other windows.
+// TestR_ARCH_034_AWindowAdmitsALoopOfCommandsItsBurstLeavesRoomFor: a limiter whose window Valkey holds admits a loop of commands, each
+// of hundreds of requests at once, as long as the window has room for the next one, and refuses part of a command of a faster loop. The
+// numbers are those of the two profiles of a Bastion: 50 a second with a burst of 2,500 against an npm ci of 475 packages, and 200 with
+// 5,400 against four of them at once.
+func TestR_ARCH_034_AWindowAdmitsALoopOfCommandsItsBurstLeavesRoomFor(t *testing.T) {
+	for _, c := range []struct {
+		name        string
+		rate, burst int
+		command     int // requests of one round
+		every       time.Duration
+		rounds      int
+		cut         int // the round of which a part is refused; 0: none
+	}{
+		{"one address, every 12 s", 50, 2500, 475, 12 * time.Second, 25, 0},
+		{"one address, every 10 s", 50, 2500, 475, 10 * time.Second, 30, 6},
+		{"one signed-in caller, four at once every 15 s", 200, 5400, 4 * 475, 15 * time.Second, 9, 0},
+		{"one signed-in caller, four at once every 10 s", 200, 5400, 4 * 475, 10 * time.Second, 9, 3},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			st, clk := newMemWindows(), newLimClock()
+			window := time.Duration(c.burst/c.rate) * time.Second
+			clk.advance(window - time.Duration(clk.t.UnixNano()%int64(window))) // the edge of a window
+			l := replica(t, st, clk, 1, nil).NewLimiter("loop", ScopeCluster, float64(c.rate), c.burst)
+			for round := 1; round <= c.rounds; round++ {
+				for i := range c.command {
+					if l.Allow(t.Context(), "caller") {
+						continue
+					}
+					if round != c.cut {
+						t.Fatalf("round %d: request %d of %d is refused, want round %d cut (0: none)", round, i+1, c.command, c.cut)
+					}
+					return
+				}
+				clk.advance(c.every)
+			}
+			if c.cut != 0 {
+				t.Fatalf("no round of %d was cut, want round %d", c.rounds, c.cut)
+			}
+		})
+	}
+}
+
 func TestLimiterGiveBack(t *testing.T) {
 	for _, down := range []bool{false, true} {
 		st, clk := newMemWindows(), newLimClock()

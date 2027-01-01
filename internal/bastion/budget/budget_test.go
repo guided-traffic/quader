@@ -161,6 +161,48 @@ func TestR_BAS_096_EachBudgetRefusesInEnforce(t *testing.T) {
 	}
 }
 
+// TestR_LIM_046_ALoopOfBuildsWithinTheRatePassesAtTheBuiltInFigures: with the limiter in memory, as a Bastion without a Valkey counts: at
+// the figures of the built-in configuration one address without a credential passes an npm ci of 475 packages every ten seconds for an
+// hour, and one signed-in subject four such loops for ten minutes, 114,000 requests: none is refused. One address passes an anonymous
+// dotnet restore of 1,000 packages, 2,001 requests at once. Unit tier, no data, 5 s with the race detector on a loaded machine.
+func TestR_LIM_046_ALoopOfBuildsWithinTheRatePassesAtTheBuiltInFigures(t *testing.T) {
+	ctx := context.Background()
+	builtin, err := settings.FromConfiguration(settings.Builtin(), settings.SourceBuiltin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signedIn := func(f *fixture) *Charge {
+		a := netip.MustParseAddr("203.0.113.7")
+		sub := iface.Subject{Kind: iface.SubjectToken, PrincipalID: "sa-build"}
+		return f.b.Charge(f.a, SubjectOf(f.a.Place, sub, false, a, guard.AddressKey(a)), "web/npm-all")
+	}
+	anonymous := func(f *fixture) *Charge { return f.anonymous("203.0.113.7") }
+	for _, c := range []struct {
+		name     string
+		charge   func(*fixture) *Charge
+		requests int // of one command, or of the commands that start together
+		rounds   int // ten seconds apart
+	}{
+		{"an anonymous npm ci every ten seconds for an hour", anonymous, 475, 360},
+		{"four signed-in loops for ten minutes", signedIn, 4 * 475, 60},
+		{"an anonymous dotnet restore of 1,000 packages", anonymous, 2001, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t, iface.Figures{}, true)
+			f.a = builtin
+			for round := range c.rounds {
+				ch := c.charge(f)
+				for i := range c.requests {
+					if r := ch.Request(ctx); r != nil {
+						t.Fatalf("round %d: request %d of %d is refused by %s (%d)", round+1, i+1, c.requests, r.Figure, r.Limit)
+					}
+				}
+				_ = f.clk.sleep(ctx, 10*time.Second)
+			}
+		})
+	}
+}
+
 // TestR_BAS_096_TheSixtyFifthTransferWaitsAndIsRefusedAfterTenSeconds: at a figure of 64 parallel transfers the 65th waits for a
 // lease and is refused after 10 s; once a transfer ends, the next takes its lease.
 func TestR_BAS_096_TheSixtyFifthTransferWaitsAndIsRefusedAfterTenSeconds(t *testing.T) {

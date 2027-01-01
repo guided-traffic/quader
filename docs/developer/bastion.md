@@ -1263,6 +1263,9 @@ The two profiles, in the form of R-LIM-042: each figure holds the uses named wit
 | GB/day | 220 | twenty cached pulls of 1 GB an hour for eight hours (160) | 1,300 | the compose file's 120 GB an hour for eight hours (960) |
 | Refused/h | 300 | fifteen `npm ci` on an expired token, at most 15 refusals each (225, R-LIM-042) | 1,000 | as the main installation's Standard |
 
+- **The profiles' requests an hour and the anonymous burst** are not the table's: 180,000 and 720,000 an hour and a burst of 2,500
+  ([Q-LIM-60490](../spec/usage-and-limits.md#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections)). The other figures of the profiles
+  are in [R-LIM-046](../spec/usage-and-limits.md#r-lim-046--the-bastions-profiles-and-presets).
 - **The anonymous ceiling per Bastion** (R-BAS-094): 100 requests a second to the main installation with a burst of 2,000, and 36,000 an
   hour, for all anonymous callers together. The burst holds three cold anonymous `npm ci` of 475 at once (1,425, with a third 1,900); the
   hour holds 75 such cold installs, about the anonymous traffic of a busy public mirror whose content changes; and a flood of distinct
@@ -1441,18 +1444,25 @@ holds 4,000 and fills at 200 a second
 The busiest second lies above the edge's default of 2,500 a second. Two replicas of the edge share the requests and count them apart. A
 single replica on a quiet machine may refuse some of them: its two runs here had a loaded host. That case was not measured.
 
-### An open question
+### A loop of builds at an hourly request figure (measured 2027-01-01)
 
-- **A loop of builds uses up the hourly figures, and then hardly a build passes**
-  ([R-BAS-096](../spec/bastion.md#r-bas-096--limits-at-a-bastion)).
-  - *One address, anonymous, 20,000 requests an hour:* each of five clients that had not run before passed 37 `npm ci` of 475 packages in
-    its first 6 min. In the remaining 59 min it passed none of 49. One `npm ci` every 86 s would fit the hour (derived).
-  - *One service account, 100,000 requests an hour,* shared by ten `npm ci` loops and every second `docker pull`: 56 `npm ci` passed in the
-    first 5 min and 28 in the following hour, 482 failed. The `docker pull` loop passed 416 times in 18 min and then never again.
-  - *What the client sees:* npm prints `E429` and `The request limit of 20000 requests per hour is used up. Try again in 1 second.` The
-    second is right for one request. A command of 475 requests does not fit into what the sliding hour gives back: about 5.6 requests a
-    second, and npm gives up after 71 s. What the failed command did get is counted, so the next one finds the hour just as full
-    (derived).
+Run 3 had the two profiles at 20,000 and 100,000 requests an hour. Such a figure lies below what the rate admits, and once it is used up
+hardly a build passes ([R-BAS-096](../spec/bastion.md#r-bas-096--limits-at-a-bastion)):
+
+- *One address, anonymous, 20,000 requests an hour:* each of five clients that had not run before passed 37 `npm ci` of 475 packages in
+  its first 6 min. In the remaining 59 min it passed none of 49. One `npm ci` every 86 s would fit the hour (derived).
+- *One service account, 100,000 requests an hour,* shared by ten `npm ci` loops and every second `docker pull`: 56 `npm ci` passed in the
+  first 5 min and 28 in the following hour, 482 failed. The `docker pull` loop passed 416 times in 18 min and then never again.
+- *What the client sees:* npm prints `E429` and `The request limit of 20000 requests per hour is used up. Try again in 1 second.` The
+  second is right for one request. A command of 475 requests does not fit into what the sliding hour gives back: about 5.6 requests a
+  second, and npm gives up after 71 s. What the failed command did get is counted, so the next one finds the hour just as full
+  (derived).
+
+The two profiles hold 180,000 and 720,000, what their rates of 50 and 200 a second admit in an hour, so the rate is the bound
+([Q-LIM-60490](../spec/usage-and-limits.md#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections)).
+An hourly figure an administrator lowers below that acts as measured here. A loop of builds at these figures is shown with the budget's
+settable clock and the limiter in memory (`TestR_LIM_046_ALoopOfBuildsWithinTheRatePassesAtTheBuiltInFigures`), and for the window a Valkey
+counts in by `TestR_ARCH_034_AWindowAdmitsALoopOfCommandsItsBurstLeavesRoomFor`; neither is measured with clients.
 
 **What was not measured:** checks for each kind of caller; an edge that writes a whole answer to disk before it sends it; real content in
 size; a Bastion of more than three replicas; a rollout of both installations at once; a run longer than 67 minutes; a broken-off download

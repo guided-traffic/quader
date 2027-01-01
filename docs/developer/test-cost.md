@@ -16031,3 +16031,15 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Unit, `internal/bastion/guard` | `TestR_BAS_035_TheChallengesOfAnAddressHaveABucketOfTheirOwn`; one subtest of `TestR_BAS_092_TheDefaultsHoldOneNormalCommandOfEveryClient` | 0.01 s | none | none measurable |
 
 With 25 formats the same: the class is the engine's, whatever the format.
+
+## 1085. What the request figures of a Bastion's profiles add (SRF-HOURLYBUILDS-1, 2027-01-01)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/budget` | `TestR_LIM_046_ALoopOfBuildsWithinTheRatePassesAtTheBuiltInFigures`: 287,001 requests counted in memory, on a settable clock | 0.2 s; 5 s with the race detector at a load of 55 | none | at most 5 s of the unit leg, with the race detector |
+| Unit, `internal/cluster/kv` | `TestR_ARCH_034_AWindowAdmitsALoopOfCommandsItsBurstLeavesRoomFor`: 37,000 takes of a window in memory, on a settable clock | 0.04 s | none | none measurable |
+| Unit, `internal/limits` and `internal/app` | `TestR_LIM_046_TheHourOfABastionProfileHoldsWhatItsRateAdmits`, `TestR_LIM_046_TheAnonymousBurstOfABastionIsTheFloodProtections` | under 0.01 s each | none | none measurable |
+
+With 25 formats the same: the figures are a Bastion's, whatever the format.

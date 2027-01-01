@@ -240,7 +240,7 @@ func budgetDetail(r *budget.Refusal, wait time.Duration) string {
 	return "The request limit of " + amountWords(r) + " is used up. " + again
 }
 
-// amountWords names a limit: "30 GB per hour", "20000 requests per hour", "1250 requests per 25 seconds".
+// amountWords names a limit: "30 GB per hour", "20000 requests per hour", "2500 requests per 50 seconds".
 func amountWords(r *budget.Refusal) string {
 	per := "per hour"
 	switch {

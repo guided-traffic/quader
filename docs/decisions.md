@@ -22540,10 +22540,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-LIM
 
-102 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
+103 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
 
 <details>
-<summary>Q-LIM: 102 questions</summary>
+<summary>Q-LIM: 103 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22649,6 +22649,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-LIM-24840](spec/usage-and-limits.md#q-lim-24840--the-loops-of-the-download-limits-run-until-they-are-stopped) | The loops of the download limits run until they are stopped | Decided by the development agent on 2026-12-28 | (a) The component hands its loop a context without the cancellation; the loop ends at the component's stop | — |
 | [Q-LIM-34980](spec/usage-and-limits.md#q-lim-34980--the-route-says-that-it-is-a-step-of-an-upload-not-the-path) | The route says that it is a step of an upload, not the path | Decided by the development agent on 2026-12-31 | (a) The route table says it: a route's mark, read through the dispatcher's own match | — |
 | [Q-LIM-45400](spec/usage-and-limits.md#q-lim-45400--every-ratelimit-member-keeps-the-longest-wait-of-the-paths-format-with-either-status-of-a-refusal) | Every RateLimit member keeps the longest wait of the path's format, with either status of a refusal | Decided by the development agent on 2026-12-31 | (a) One function writes the `t` of all three and caps it where nothing is left; the figure's member stands on a 429 and on a 503 | — |
+| [Q-LIM-60490](spec/usage-and-limits.md#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections) | The hour of a Bastion profile is what its rate admits in an hour, and the anonymous burst is the flood protection's | Decided by the development agent on 2027-01-01 (package SRF-HOURLYBUILDS-1) | (a) The hour is what the rate admits in an hour | — |
 
 </details>
 

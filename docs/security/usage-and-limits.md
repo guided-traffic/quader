@@ -190,8 +190,8 @@ included, is counted against the caller's budget at that place, in the Bastion's
 
 ## What this does not cover
 
-The gaps of a Bastion's budgets (W-34) are recorded on this page, each with the package whose mechanism has it: H-2286, H-2287
-and H-2369; those of a Bastion's other mechanisms are on [bastion.md](bastion.md#what-this-does-not-cover).
+The gaps of a Bastion's budgets (W-34) are recorded on this page, each with the package whose mechanism has it: H-2286, H-2287,
+H-2369 and H-5302; those of a Bastion's other mechanisms are on [bastion.md](bastion.md#what-this-does-not-cover).
 
 The gaps of the spec page whose mechanisms this page describes:
 
@@ -300,3 +300,20 @@ and the main installation's own budget for every forward hold it (two budgets, Q
 
 *Kept on 2026-12-02 by the development agent (decision #61):* it rests on the owner's two budgets (Q-LIM-306, decided by him on 2026-11-26):
 the main installation's budget holds every forward, the first request of a token the Bastion does not know yet included.
+
+### H-5302 · A document from a Bastion's cache is bounded by the request figures alone
+
+Stage: R-BAS-096 with R-LIM-007 (`serveSource` in [serve.go](../../internal/bastion/engine/serve.go) checks only a transfer before it
+starts, and only an admitted transfer is paced). Subject: the bytes one address or one subject takes from a Bastion's cache as documents.
+Live on every Bastion in Enforce. A document (an index, a package document, a database of ClamAV) counts in `cachedBytesPerHour` and
+`bytesPerDay` and is neither refused nor slowed by them
+([Q-LIM-6](../spec/usage-and-limits.md#q-lim-6--documents-count-their-bytes-only-content-downloads-are-checked-before-they-start-slowed-and-counted-as-parallel)):
+the request figures bound it. In the profiles "Bastion: anonymous" and "Bastion: signed-in" the hour is what the rate admits
+([Q-LIM-60490](../spec/usage-and-limits.md#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections)),
+so the bound is 50 documents a second for an address and 200 for a subject, whatever their size. Read at that rate, documents of more than
+167 kB and 222 kB each pass the profiles' 30 GB and 160 GB of cached bytes an hour [derived]. Each read costs the replica one read of its
+cache. What else holds: the flood protection's figure of the address (R-BAS-035), the replica's `server.max_in_flight`,
+`bastion.cache.max_object_bytes` for one document, and the network in front
+([H-382](../spec/bastion.md#h-382--a-volumetric-attack-on-bandwidth-is-not-absorbed-by-the-bastion)). What makes it real: large documents in
+the cache that are read at the rate. A lower `requestsPerSecond` of the profile bounds it; a byte check for documents would close it, and
+Q-LIM-6 declined that because it breaks a resolution in the middle of an install.

@@ -276,14 +276,14 @@ func Configuration(handover bool) iface.Configuration {
 			Place: iface.PlaceTable{
 				Rules: map[string]iface.Figures{
 					anonymous: {
-						RequestsPerSecond: figure(50), RequestsBurst: figure(1250), RequestsPerHour: figure(20000),
+						RequestsPerSecond: figure(50), RequestsBurst: figure(2500), RequestsPerHour: figure(180000),
 						CachedBytesPerSecond: figure(100_000_000), CachedBytesPerHour: figure(30_000_000_000),
 						UncachedBytesPerSecond: figure(50_000_000), UncachedBytesPerHour: figure(9_000_000_000),
 						UpstreamRequestsPerHour: figure(5200), ParallelTransfers: figure(270), BytesPerDay: figure(220_000_000_000),
 						RefusedPerHour: figure(300),
 					},
 					signedIn: {
-						RequestsPerSecond: figure(200), RequestsBurst: figure(5400), RequestsPerHour: figure(100000),
+						RequestsPerSecond: figure(200), RequestsBurst: figure(5400), RequestsPerHour: figure(720000),
 						CachedBytesPerSecond: figure(250_000_000), CachedBytesPerHour: figure(160_000_000_000),
 						UncachedBytesPerSecond: figure(125_000_000), UncachedBytesPerHour: figure(20_000_000_000),
 						UpstreamRequestsPerHour: figure(12000), ParallelTransfers: figure(340), BytesPerDay: figure(1_300_000_000_000),

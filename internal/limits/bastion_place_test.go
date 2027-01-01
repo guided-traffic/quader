@@ -269,3 +269,17 @@ func TestR_LIM_043_AChangedGroupRuleNamesEveryGroupRuleOfThePlace(t *testing.T) 
 		}
 	}
 }
+
+// TestR_LIM_046_TheHourOfABastionProfileHoldsWhatItsRateAdmits: no request figure of a Bastion's profiles acts before the rate does: the
+// hour holds the rate for its 3,600 seconds, and the anonymous burst holds one anonymous dotnet restore of 1,000 packages, 2,001 requests
+// at once. That it is at least the flood protection's is held where both are known (internal/app). Unit tier, no data.
+func TestR_LIM_046_TheHourOfABastionProfileHoldsWhatItsRateAdmits(t *testing.T) {
+	for _, profile := range []string{ProfileBastionAnonymous, ProfileBastionSignedIn} {
+		if f := BuiltinProfiles()[profile]; f[RequestsPerHour] < 3600*f[RequestsPerSecond] {
+			t.Errorf("%s: %d requests an hour, the rate of %d a second admits %d", profile, f[RequestsPerHour], f[RequestsPerSecond], 3600*f[RequestsPerSecond])
+		}
+	}
+	if f := BuiltinProfiles()[ProfileBastionAnonymous]; f[RequestsBurst] < 2001 {
+		t.Errorf("the anonymous burst is %d, want 2,001 at least", f[RequestsBurst])
+	}
+}

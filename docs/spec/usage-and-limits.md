@@ -1930,14 +1930,17 @@ The owner's choices (a) of [Q-LIM-300](#q-lim-300--a-preset-per-bastion-rules-on
   or more of room as Q-LIM-296 sizes the main installation's profiles. The request figures of "Bastion: anonymous" also hold a polite crawl
   of W-35's web interface; that package measures how many requests a page view and a catalogue page take. No figure is unlimited
   ([Q-LIM-310](#q-lim-310--the-bastion-profiles-take-the-measurements-proposal-with-room-for-one-anonymous-restore-of-200-packages-at-once)).
-  The figures, per hour from one address (anonymous) or for one subject (signed in), each with what it holds with a third of room;
+  The rate is the bound of the requests: the hour is what the rate admits in an hour, and the anonymous burst is the flood protection's
+  ([Q-LIM-60490](#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections)).
+  The figures, per hour from one address (anonymous) or for one subject (signed in), each with what it holds, the bytes, transfers and
+  upstream requests with a third of room;
   *measured* is a count of the measurement of 2026-11-26 ([developer/bastion.md](../developer/bastion.md#what-a-clients-command-costs-through-a-bastion-measured-2026-11-26)),
   *derived* a use priced from those counts and R-LIM-042's sizes:
 
 | Figure | Bastion: anonymous | Holds | Bastion: signed-in | Holds |
 |---|---|---|---|---|
-| Requests a second, burst | 50, 1,250 | one cold `npm ci` of 475 and one cold anonymous `dotnet restore` of 200 at once, 475 + 441 = 916 (measured) | 200, 5,400 | an install of 4,000 packages at once (derived); a restore of 200 with a credential sends 802 (measured) |
-| Requests an hour | 20,000 | thirty `npm ci` of 475, 14,250 (derived) | 100,000 | twenty installs of 3,000 packages, or fifty restores of 300 with their challenges, 60,100 (derived) |
+| Requests a second, burst | 50, 2,500 | one anonymous `dotnet restore` of 1,000 packages, 2,001 at once (measured on 2026-12-04, [R-BAS-092](bastion.md#r-bas-092--the-built-in-figures-hold-one-normal-command-of-every-client)) | 200, 5,400 | an install of 4,000 packages at once (derived); a restore of 200 with a credential sends 802 (measured) |
+| Requests an hour | 180,000 | what the rate admits in an hour; a loop of `npm ci` of 475 is never refused at one every 10 s without a Valkey, every 12 s with one (derived) | 720,000 | what the rate admits in an hour; four such loops at once at one round every 10 s without a Valkey, every 15 s with one (derived) |
 | Upstream requests an hour | 5,200 | four cold `npm ci`, two cold restores of 200, five first pulls of 1 GB, five `apt-get` of 106 packages, ten Galaxy installs of twelve collections, 3,857 (derived) | 12,000 | two cold installs of 4,000, a cold restore of 300, the first pulls of twelve 1 GB images, 8,781 (derived) |
 | Uncached bytes a second, an hour | 50 MB, 9 GB | a first pull of 1 GB in 20 s; the same uses' 6.6 GB (derived) | 125 MB, 20 GB | a first pull of 1 GB in 8 s; 13.9 GB of npm, NuGet and images (derived) |
 | Cached bytes a second, an hour | 100 MB, 30 GB | twenty pulls of 1 GB from the Bastion's cache, one in 10 s (derived) | 250 MB, 160 GB | a compose file of twelve 1 GB images pulled ten times from the cache, one in 4 s (derived) |
@@ -1964,8 +1967,14 @@ The owner's choices (a) of [Q-LIM-300](#q-lim-300--a-preset-per-bastion-rules-on
 
 *Built on 2026-11-26 by E8:* the two profiles and, for every registration, the Internet kind rules in migration 00147, a new registration's
 kind rules from the service (`bastionmain.Presets`, [configuration.go](../../internal/bastionmain/configuration.go)), the presets in the
-registration's patch. The tests: `TestR_LIM_046_TheBastionProfilesHoldOneCommandOfEveryClient`
-([bastion_place_test.go](../../internal/limits/bastion_place_test.go), milliseconds, no data), `TestR_LIM_046_EachPresetWritesTheTablesKindRulesAndFloodFigures`
+registration's patch. Migration 00439 writes the requests an hour and the anonymous burst of the table; a figure an administrator changed
+keeps its value, and every registration that uses the profile takes the figures with its next handshake. The tests:
+`TestR_LIM_046_TheBastionProfilesHoldOneCommandOfEveryClient` and `TestR_LIM_046_TheHourOfABastionProfileHoldsWhatItsRateAdmits`
+([bastion_place_test.go](../../internal/limits/bastion_place_test.go), milliseconds, no data),
+`TestR_LIM_046_ALoopOfBuildsWithinTheRatePassesAtTheBuiltInFigures` ([budget_test.go](../../internal/bastion/budget/budget_test.go)),
+`TestR_ARCH_034_AWindowAdmitsALoopOfCommandsItsBurstLeavesRoomFor` ([limiter_test.go](../../internal/cluster/kv/limiter_test.go)),
+`TestR_LIM_046_TheAnonymousBurstOfABastionIsTheFloodProtections` ([builtin_test.go](../../internal/app/builtin_test.go)),
+`TestR_LIM_046_EachPresetWritesTheTablesKindRulesAndFloodFigures`
 ([configuration_test.go](../../internal/bastionmain/configuration_test.go)), the comparison of every built-in profile with the store (area
 `limits`, `TestR_LIM_042…` of [limits_test.go](../../test/integration/limits/limits_test.go)) and the five kind rules of a new registration
 (area `bastionreg`).
@@ -1973,7 +1982,13 @@ registration's patch. The tests: `TestR_LIM_046_TheBastionProfilesHoldOneCommand
 Acceptance criteria:
 
 - Unit (`internal/limits`, milliseconds, no data): at the figures of "Bastion: anonymous" and "Bastion: signed-in", every command of E4's
-  table passes a cold Bastion from one address, with the room named; each preset writes the table's kind rules and flood figures.
+  table passes a cold Bastion from one address, with the room named; each preset writes the table's kind rules and flood figures. Both
+  profiles' requests an hour are at least the rate for 3,600 seconds, and the anonymous burst is the flood protection's (`internal/app`).
+- Unit (`internal/bastion/budget`, its settable clock, the limiter in memory as without a Valkey, no data): at the built-in figures an
+  `npm ci` of 475 packages every ten seconds from one address for an hour, four such loops of one signed-in subject for ten minutes, and
+  2,001 anonymous requests at once are all admitted.
+- Unit (`internal/cluster/kv`, the window a Valkey counts in, no data): the same loops are admitted at one every 12 s and 15 s, and cut at
+  one every 10 s.
 - Integration (area `limits`, part of E8's 4 s): migration 00147 writes the two profiles and, for each registration, the Internet kind rules.
 
 ## API
@@ -4254,6 +4269,8 @@ make wait (H-2261), and NuGet retries without reading `Retry-After`. The owner's
 | (c) Unlimited parallel transfers | | | No figure is unlimited by default |
 
 **Choice:** (a). **Applied in the spec:** R-LIM-046; code: [model.go](../../internal/limits/model.go) (`BuiltinProfiles`), migration 00147.
+The requests an hour and the anonymous burst are those of
+[Q-LIM-60490](#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections).
 
 ### Q-LIM-311 · A preset is applied by the registration's patch in one request, before the patch's other members
 
@@ -4659,11 +4676,44 @@ no longest wait and name the true one.
 
 **Applied in the spec:** R-LIM-020; [bastion.md](bastion.md) Q-BAS-310.
 
+### Q-LIM-60490 · The hour of a Bastion profile is what its rate admits in an hour, and the anonymous burst is the flood protection's
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-HOURLYBUILDS-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-LIM-046, R-BAS-092, Q-LIM-59 (normal use never meets a built-in figure). A used-up hour gives back its 3,600th part a second, and
+a build needs hundreds of requests in a few seconds. An hour below the rate therefore ends a loop of builds: measured on 2027-01-01 at
+20,000 and 100,000 requests an hour
+([developer/bastion.md](../developer/bastion.md#a-loop-of-builds-at-an-hourly-request-figure-measured-2027-01-01)). The rate does not.
+Without a Valkey it is a bucket that gives back an `npm ci` of 475 in 9.5 s. With a Valkey it is a window of burst ÷ rate, 50 s and 27 s: one
+`npm ci` of 475 every 12 s from one address is never refused, nor four at once every 15 s from one signed-in caller; a faster loop loses part
+of a build and has room again within the window (derived).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The hour is what the rate admits in an hour (chosen) | 50 × 3,600 = 180,000 and 200 × 3,600 = 720,000 | The rate is the bound, and it slows a loop of builds instead of ending it; one bound to think of; the hour stays a number an administrator can lower | The hour protects nothing by itself at the built-in figures |
+| (b) A middle figure | For example 60,000 and 300,000 | The hour still bounds a patient caller | The same end for a larger number of builds |
+| (c) The profile Technical for service accounts | 1,000 a second, 1,000,000 an hour | The main installation's figures | Opens the bytes as well, 3,000 GB an hour from the cache, at the internet |
+
+**Choice:** (a). What the hour counted besides has figures of its own: the bytes of downloads, the requests to the main installation, the
+anonymous ceiling, the slots and the throughput. A document from the cache is counted in the bytes and not refused by them (R-LIM-007); the
+rate bounds it ([H-5302](../security/usage-and-limits.md#h-5302--a-document-from-a-bastions-cache-is-bounded-by-the-request-figures-alone)). Only a caller that takes its whole burst and then the full rate without a pause meets the hour, in the hour's last minute, and
+gets back as many requests a second as the rate admits.
+
+The anonymous burst is 2,500, the flood protection's: both count the anonymous requests of one address, and R-BAS-092 promises one restore of
+1,000 packages, 2,001 requests at once. A smaller burst of the budget would refuse what the flood protection admits.
+
+`Retry-After` stays the time until the caller's next request fits (R-LIM-020), and a refused request counts nothing
+([Q-LIM-61](#q-lim-61--every-request-window-of-the-installation-follows-one-rule-a-refused-request-counts-nothing)).
+
+**Applied in the spec:** R-LIM-046; [bastion.md](bastion.md) R-BAS-092, R-BAS-096. Code: `BuiltinProfiles` of
+[model.go](../../internal/limits/model.go), `Builtin` of [builtin.go](../../internal/bastion/settings/builtin.go), migration 00439.
+
 ## What this does not cover
 
 - The protocol gaps for the owner: [Gaps of the protocols](#gaps-of-the-protocols).
-- The perspective and its own gaps (H-1010 to H-1012, H-1014, H-1015, H-5099; for a Bastion's budgets H-2286, H-2287 and
-  H-2369): [security/usage-and-limits.md](../security/usage-and-limits.md).
+- The perspective and its own gaps (H-1010 to H-1012, H-1014, H-1015, H-5099; for a Bastion's budgets H-2286, H-2287, H-2369
+  and H-5302): [security/usage-and-limits.md](../security/usage-and-limits.md).
 
 ### H-1005 · Counters lost in a Valkey outage or failover give a subject up to one more window of every budget
 

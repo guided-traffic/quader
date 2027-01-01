@@ -39,3 +39,13 @@ func TestR_BAS_093_ANewRegistrationIsTheBuiltInConfiguration(t *testing.T) {
 		t.Fatalf("a new registration's configuration differs from the Bastion's built-in one:\n main    %s\n bastion %s", g, w)
 	}
 }
+
+// TestR_LIM_046_TheAnonymousBurstOfABastionIsTheFloodProtections: the burst of the profile "Bastion: anonymous" is the built-in flood
+// figure's for anonymous requests, so what the flood protection admits at once from one address the address's budget admits too
+// (R-BAS-092). Milliseconds, no data.
+func TestR_LIM_046_TheAnonymousBurstOfABastionIsTheFloodProtections(t *testing.T) {
+	flood := settings.Builtin().Limits.Flood.Anonymous.Burst
+	if got := limits.BuiltinProfiles()[limits.ProfileBastionAnonymous][limits.RequestsBurst]; got != int64(flood) {
+		t.Errorf("the profile's anonymous burst is %d, the flood protection's %d", got, flood)
+	}
+}

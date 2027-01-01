@@ -2859,3 +2859,11 @@ change). The column has no default, and the step removes every trust row: the tr
 again from the stored fields, and until then a gate waits
 ([Q-SIG-139341](../spec/signatures.md#q-sig-139341--a-trust-row-says-what-its-time-rests-on-or-is-not-written)). A test that writes a trust row
 names the column. The table stays transient for backups.
+
+## The request figures of a Bastion's profiles (00439)
+
+[00439_limits_bastion_request_figures](../../internal/meta/postgres/migrations/00439_limits_bastion_request_figures.sql) sets
+`requests_per_hour` of the built-in profiles `bastion-anonymous` and `bastion-signed-in` to 180,000 and 720,000 and `requests_burst` of the
+first to 2,500 ([Q-LIM-60490](../spec/usage-and-limits.md#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections)).
+Only a value 00147 wrote is replaced, as in 00143. `limit_profile_bastion_revision` raises the revision of each registration whose place names
+a changed profile, so its replicas take the figures with the next handshake. Expand phase only.

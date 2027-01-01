@@ -173,21 +173,21 @@ export function sampleInstanceRules(): LimitRule[] {
   ];
 }
 
-/** The two profiles of a Bastion (R-LIM-046) with the figures of the measurement of 2026-11-26. */
+/** The two profiles of a Bastion (R-LIM-046) with their built-in figures. */
 export function sampleBastionProfiles(): LimitProfile[] {
   return [
     profile(
       'bastion-anonymous',
       'Bastion: anonymous',
       true,
-      figures({ requestsPerSecond: 50, requestsBurst: 1250, requestsPerHour: 20000, uncachedBytesPerSecond: 50 * MB, uncachedBytesPerHour: 9 * GB, cachedBytesPerSecond: 100 * MB, cachedBytesPerHour: 30 * GB, upstreamRequestsPerHour: 5200, parallelTransfers: 270, bytesPerDay: 220 * GB, refusedPerHour: 300 }),
+      figures({ requestsPerSecond: 50, requestsBurst: 2500, requestsPerHour: 180000, uncachedBytesPerSecond: 50 * MB, uncachedBytesPerHour: 9 * GB, cachedBytesPerSecond: 100 * MB, cachedBytesPerHour: 30 * GB, upstreamRequestsPerHour: 5200, parallelTransfers: 270, bytesPerDay: 220 * GB, refusedPerHour: 300 }),
       1,
     ),
     profile(
       'bastion-signed-in',
       'Bastion: signed-in',
       true,
-      figures({ requestsPerSecond: 200, requestsBurst: 5400, requestsPerHour: 100000, uncachedBytesPerSecond: 125 * MB, uncachedBytesPerHour: 20 * GB, cachedBytesPerSecond: 250 * MB, cachedBytesPerHour: 160 * GB, upstreamRequestsPerHour: 12000, parallelTransfers: 340, bytesPerDay: 1300 * GB, refusedPerHour: 1000 }),
+      figures({ requestsPerSecond: 200, requestsBurst: 5400, requestsPerHour: 720000, uncachedBytesPerSecond: 125 * MB, uncachedBytesPerHour: 20 * GB, cachedBytesPerSecond: 250 * MB, cachedBytesPerHour: 160 * GB, upstreamRequestsPerHour: 12000, parallelTransfers: 340, bytesPerDay: 1300 * GB, refusedPerHour: 1000 }),
       4,
     ),
   ];

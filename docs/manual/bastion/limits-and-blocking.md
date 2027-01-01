@@ -25,7 +25,7 @@ that starts without reaching the main installation uses the figures it stored la
 
 Every request counts, a scanner's `/.env` too. The figures
 count per address, not per person: list a NAT of many build jobs under **Networks without flood protection** and in
-`edgeLimit.exemptCIDRs`. Keep the edge's figure above the figure with a credential; the card warns otherwise. Another ingress
+`edgeLimit.exemptCIDRs`. Keep the edge's figure above the figure with a credential. Another ingress
 controller ignores the edge's annotations; behind a load balancer that hides client addresses, switch on its proxy protocol.
 
 Without a Valkey of its own each replica holds its share: every figure divided by the replicas, or by `autoscaling.maxReplicas`. With
@@ -34,9 +34,8 @@ one, each still holds its part of the slots. Change the number of replicas in th
 ## The anonymous ceiling
 
 All anonymous clients together may send the main installation 100 requests a second, a burst of 2,000 and 36,000 an hour by default.
-What the Bastion serves from its cache does not count. Above it an anonymous client gets `503` with a time to retry; signed-in
-clients are served. Where a repository needs a credential, the
-first request without one from each address to that repository counts as two, once in five minutes.
+Cache hits do not count. Above it an anonymous client gets `503` with a time to retry; signed-in clients are served. Where a repository needs a
+credential, the first request without one from each address to that repository counts as two, once in five minutes.
 
 ## Anonymous clients and remote repositories
 
@@ -60,20 +59,22 @@ At the cap running downloads share it. A new one that would wait longer than 5 s
 | **Now** | The last five minutes: cache, hits, callers limited, addresses blocked, which leads to the blocks; [whose they are](run-a-bastion.md#whose-the-figures-are) |
 | **Details** | **Hide repositories**, the flood figures per class, the timeout after failed sign-ins, the networks without flood protection, the slots, the anonymous ceiling, the throughput's classes, the addresses, and **Rules of this Bastion** |
 
-Two budgets count a download through a Bastion: the rules of the Bastion's place count what the Bastion serves, and the installation's
-[download limits](../administer/download-limits.md) count what the installation serves, including the Bastion's fetches. Audits,
-advisory queries and token requests count as requests here, as downloads do. A client in
-several groups with rules here gets the most generous of their figures, figure by figure.
+Two budgets count a download: this Bastion's rules what the Bastion serves, the installation's
+[download limits](../administer/download-limits.md) what the installation serves, the Bastion's fetches included. Audits,
+advisory queries and token requests count as requests. A client in several groups with rules here gets the most generous of each figure.
 
-A changed rule of this Bastion applies to a client's next request, also a new or deleted rule for a group and a member added to a
-group: the Bastion asks the main installation again for the clients it concerns. A client with a credential that the installation
-blocked, or reached a request figure there, gets nothing from a Bastion's cache once its answers end, within five minutes by
-default (`bastion.answers.period`).
+With the preset **Internet** a caller's budget here is the profile **Bastion: anonymous** or **Bastion: signed-in**
+([their figures](../administer/download-limits.md#the-built-in-profiles)), changed for every Bastion at once under **Admin area › Identity ›
+Download limits › Profiles**. An hourly request figure below what the rate admits ends a loop of builds once it is used up: a build needs
+hundreds of requests and the hour gives back a few a second. Lower the rate instead.
+
+A changed rule of this Bastion applies to a client's next request, group rules and members included. A client with a credential
+that the installation blocked, or that reached a request figure there, gets nothing from a Bastion's cache once its answers end, within five
+minutes by default (`bastion.answers.period`).
 
 ## Several deployments
 
-Deployments of one registration heard within three minutes divide some figures equally, rounded down; the card's **Replicas** line
-says "2 addresses · each holds half of the ceiling, slots and throughput".
+Deployments of one registration heard within three minutes divide some figures equally, rounded down.
 
 | Figure | With two deployments |
 |---|---|
@@ -93,8 +94,8 @@ A token the installation rejected is refused by the Bastion itself for five minu
 `docker login` too, also after you enable its owner again. Meanwhile it counts as one failed
 sign-in, however many requests a build sends, so colleagues behind the same address keep signing in. A missing or mistyped token, or
 an account password, does not count.
-With `auth.clients.basic.enabled` off, a Bastion refuses a token sent as a password itself, `401`, from its next handshake on: within a
-minute of the switch while it reaches the main installation. That is no failed sign-in, and sent as `Bearer` the token works.
+With `auth.clients.basic.enabled` off, a Bastion refuses a token sent as a password itself, `401`, within a
+minute while it reaches the main installation. That is no failed sign-in, and sent as `Bearer` the token works.
 
 Nothing a client receives names your main installation: no address, no other repository, no request ID, no rule. A write answers
 "This address is read-only: it serves downloads and accepts no uploads." An upstream's failure

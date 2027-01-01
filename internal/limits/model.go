@@ -171,8 +171,9 @@ const (
 // (Q-LIM-59, migration 00085), the parallel transfers from a measurement of how many transfers each client holds at once
 // (Q-LIM-294, migration 00141), the byte, upstream and refused figures from what the uses R-LIM-010 promises each profile cost
 // (R-LIM-042, Q-LIM-296, migration 00143), and the two profiles of a Bastion from the measurement of one command of every client
-// through a Bastion (R-LIM-046, migration 00147). The migrations write the same numbers; a test compares them, and others that
-// each profile holds its promised uses.
+// through a Bastion (R-LIM-046, migration 00147), their requests an hour from what their rate admits in an hour and the anonymous
+// burst from the flood protection's (Q-LIM-60490, migration 00439). The migrations write the same numbers; a test compares them,
+// and others that each profile holds its promised uses.
 func BuiltinProfiles() map[string]Figures {
 	return map[string]Figures{
 		ProfileUnlimited:        {},
@@ -180,8 +181,8 @@ func BuiltinProfiles() map[string]Figures {
 		ProfileTechnical:        {1000, 20000, 1000000, 1250 * mb, 3000 * gb, 250 * mb, 500 * gb, 100000, 1000, 30000 * gb, 5000},
 		ProfileRestricted:       {100, 1000, 25000, 100 * mb, 50 * gb, 50 * mb, 20 * gb, 3000, 64, 200 * gb, 300},
 		ProfileAnonymous:        {50, 1000, 20000, 100 * mb, 30 * gb, 50 * mb, 20 * gb, 3000, 64, 200 * gb, 300},
-		ProfileBastionAnonymous: {50, 1250, 20000, 100 * mb, 30 * gb, 50 * mb, 9 * gb, 5200, 270, 220 * gb, 300},
-		ProfileBastionSignedIn:  {200, 5400, 100000, 250 * mb, 160 * gb, 125 * mb, 20 * gb, 12000, 340, 1300 * gb, 1000},
+		ProfileBastionAnonymous: {50, 2500, 180000, 100 * mb, 30 * gb, 50 * mb, 9 * gb, 5200, 270, 220 * gb, 300},
+		ProfileBastionSignedIn:  {200, 5400, 720000, 250 * mb, 160 * gb, 125 * mb, 20 * gb, 12000, 340, 1300 * gb, 1000},
 	}
 }
 

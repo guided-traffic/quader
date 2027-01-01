@@ -10,8 +10,8 @@ See what every caller downloads, set how much each may take at the instance, a p
 **Where:** **Admin area › Identity › Download limits** and **Usage**; the project's **Usage** and **Settings**
 
 Every request to a repository's address is charged to a caller: a user (sessions and personal tokens together), a technical token, a CI
-project, a ClamAV installation's client certificate, or an anonymous address (an IPv4 address, or an IPv6 `/64`). What a copy out of a
-remote repository still has to fetch from its upstream is charged to who started the copy, a large one that runs as a job included.
+project, a ClamAV installation's client certificate, or an anonymous address (IPv4, or an IPv6 `/64`). What a copy
+out of a remote repository still fetches from its upstream is charged to who started the copy.
 
 | Figure | At the limit |
 |---|---|
@@ -33,23 +33,25 @@ administrator is decided at the instance alone. A remote repository also has
 Without other rules a signed-in user gets **Standard**, a technical token and a CI job **Technical**, an anonymous caller
 **Anonymous**, an administrator **Unlimited**.
 
-| Figure | Anonymous | Restricted | Standard | Technical |
-|---|---|---|---|---|
-| Requests per second, burst | 50, 1,000 | 100, 1,000 | 200, 4,000 | 1,000, 20,000 |
-| Requests per hour | 20,000 | 25,000 | 100,000 | 1,000,000 |
-| From the cache | 100 MB/s, 30 GB/h | 100 MB/s, 50 GB/h | 250 MB/s, 300 GB/h | 1,250 MB/s, 3,000 GB/h |
-| From the upstream | 50 MB/s, 20 GB/h | 50 MB/s, 20 GB/h | 125 MB/s, 100 GB/h | 250 MB/s, 500 GB/h |
-| Upstream requests per hour | 3,000 | 3,000 | 20,000 | 100,000 |
-| Parallel transfers | 64 | 64 | 250 | 1,000 |
-| GB per day | 200 | 200 | 1,000 | 30,000 |
-| Refused requests per hour | 300 | 300 | 1,000 | 5,000 |
+| Figure | Anonymous | Restricted | Standard | Technical | Bastion: anonymous | Bastion: signed-in |
+|---|---|---|---|---|---|---|
+| Requests per second, burst | 50, 1,000 | 100, 1,000 | 200, 4,000 | 1,000, 20,000 | 50, 2,500 | 200, 5,400 |
+| Requests per hour | 20,000 | 25,000 | 100,000 | 1,000,000 | 180,000 | 720,000 |
+| From the cache | 100 MB/s, 30 GB/h | 100 MB/s, 50 GB/h | 250 MB/s, 300 GB/h | 1,250 MB/s, 3,000 GB/h | 100 MB/s, 30 GB/h | 250 MB/s, 160 GB/h |
+| From the upstream | 50 MB/s, 20 GB/h | 50 MB/s, 20 GB/h | 125 MB/s, 100 GB/h | 250 MB/s, 500 GB/h | 50 MB/s, 9 GB/h | 125 MB/s, 20 GB/h |
+| Upstream requests per hour | 3,000 | 3,000 | 20,000 | 100,000 | 5,200 | 12,000 |
+| Parallel transfers | 64 | 64 | 250 | 1,000 | 270 | 340 |
+| GB per day | 200 | 200 | 1,000 | 30,000 | 220 | 1,300 |
+| Refused requests per hour | 300 | 300 | 1,000 | 5,000 | 300 | 1,000 |
 
-They are sized so that a large company's normal use never meets them. **Standard** takes a cold install of 4,000 npm packages twice in
-an hour; **Technical** takes twenty parallel CI jobs installing 475 packages each on a cold cache.
+The last two apply at a [Bastion](../bastion/limits-and-blocking.md) alone; its upstream is the main installation.
+
+A large company's normal use never meets them. **Standard** takes a cold install of 4,000 npm packages twice in
+an hour; **Technical** takes twenty parallel cold CI jobs of 475 packages each.
 
 > [!WARNING]
 > Docker Hub allows an address without an account 100 pulls in six hours; each first pull through a remote is one. A Docker Hub remote
-> without an account starts with a ceiling of 380 upstream requests an hour for callers who are not signed in: change or empty it in its
+> without an account starts with a ceiling of 380 upstream requests an hour for anonymous callers: change or empty it in its
 > **Settings › Download limits**. It goes with an account. For a busy remote add a paid one.
 > An installation that serves the internet lowers **Anonymous**.
 
@@ -61,13 +63,13 @@ an hour; **Technical** takes twenty parallel CI jobs installing 475 packages eac
   the management API, the sign-in and the token endpoints hold in both modes.
 
 **Switch to Audit…** and **Switch to Enforce…** are the administrator's and ask for a recent sign-in. **Switch to Enforce…** first shows
-what the last 24 hours would have been in Enforce: callers limited, requests refused, downloads slowed, callers blocked.
+what the last 24 hours would have been in Enforce.
 
 ## The usage overview
 
 **Usage** lists every caller of the period with its requests, bytes from the cache and the upstream, upstream requests, refusals and
-**Now**, the tightest limit's highest share over the last hour or day. **Close to the limit** starts at 70 %. Filter by kind, state,
-project and place, sort every column, and **Export CSV**. A caller's page shows its limits per place with the rule that applies, **Explain for a repository**, the last 24 hours,
+**Now**, the tightest limit's highest share over the last hour or day. **Close to the limit** starts at 70 %. Filter, sort, and **Export CSV**.
+A caller's page shows its limits per place with the rule that applies, **Explain for a repository**, the last 24 hours,
 its usage per repository and credential, and **Lift block**.
 
 A project's Owner sees the same for the project's repositories and opens the callers who used them in the last 30 days; **Usage of this repository** in a repository's settings narrows it.
@@ -94,7 +96,7 @@ service account's page ([Managing tokens](tokens.md)).
 
 Some registries allow one address only so many requests a minute. **Requests to the upstream per minute, at most** in a remote's
 **Upstream details**, or on a registry's page under **Address**, spreads what Quader sends, its background downloads included. Empty is no
-limit, the default of every remote but one of Chocolatey's community repository, which starts with 15: many first installs at once take longer.
+limit, the default of every remote but one of Chocolatey's community repository, which starts with 15.
 
 | A request beyond the number | What happens |
 |---|---|

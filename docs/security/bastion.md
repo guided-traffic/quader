@@ -314,6 +314,14 @@ Without Valkey every counter and block holds per replica at the configured value
   concurrency budget, which lets at most 16 anonymous requests of a Bastion of two replicas reach it at once and answers the rest
   `503 busy` after 2 s; each forward is charged to its caller at the main installation (R-BAS-017). Raising the per-address figures
   therefore widened what one address can do, not what the main installation receives from many.
+- **The budget of one address or one subject** counts after the flood protection. In the profiles of a new registration the requests an hour
+  are what the rate admits in an hour, 180,000 for an address without a credential and 720,000 for a signed-in subject, and the anonymous
+  burst is the flood protection's, so the rate is the bound of the requests
+  ([Q-LIM-60490](../spec/usage-and-limits.md#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections)).
+  The bytes and transfers of downloads, the requests to the main installation and the refused requests have figures of their own, and the
+  anonymous ceiling, the slots and the throughput bound what reaches the main installation. A document from the cache is counted in the bytes
+  and neither refused nor paced by them (R-LIM-007): the request figures, the flood protection and the replicas' `server.max_in_flight`
+  bound it ([H-5302](usage-and-limits.md#h-5302--a-document-from-a-bastions-cache-is-bounded-by-the-request-figures-alone)).
 - The address the guard counts is only the client's when the chart's `config.server.trusted_proxies` names the ingress controller's pods; the
   chart refuses a render without it while its Ingress is on (Q-BAS-130). Before, every caller shared the controller's address by default: one
   client's bad tokens put every unverified credential into the timeout and a flood blocked the Bastion for everyone.
@@ -823,7 +831,7 @@ P11), H-2338; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-244
 and H-2452; and of the Bastion's own Valkey (R-BAS-034, Bastion Valkey P3), H-2453; and of the deployments' share of a registration's
 figures (R-BAS-138, Bastion Valkey P5 and P6), H-2454 to H-2456; and of the security pass before the beta, H-2479 and H-2480;
 and of the Xet read (Q-BAS-570, FC-45), H-3648 and H-3649;
-those of a Bastion's budgets are on [usage-and-limits.md](usage-and-limits.md#what-this-does-not-cover) (H-2286, H-2287, H-2369). Numbers
+those of a Bastion's budgets are on [usage-and-limits.md](usage-and-limits.md#what-this-does-not-cover) (H-2286, H-2287, H-2369, H-5302). Numbers
 marked [derived] are calculated from the defaults, not measured.
 
 - [H-382](../spec/bastion.md#h-382--a-volumetric-attack-on-bandwidth-is-not-absorbed-by-the-bastion): volumetric attacks on

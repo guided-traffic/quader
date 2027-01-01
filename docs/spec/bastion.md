@@ -3079,6 +3079,8 @@ On a cold Bastion every one of these requests is a miss as well.
   is 1,250 per replica, which still holds a restore of 1,000 packages spread over both replicas.
 - A signed-in `dotnet restore` of 1,000 packages sends 2,001 requests without its credential and 2,001 with it. Each half has a bucket of
   4,000 that fills at 200 a second, so two restores 14 s apart pass.
+- The budget of an address (R-BAS-096) has the same anonymous burst as the flood protection, 2,500, in the profile "Bastion: anonymous", so
+  the restore of 1,000 packages passes both ([Q-LIM-60490](usage-and-limits.md#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections)).
 - What the figures leave refused: many clients with credentials behind one address beyond the burst of 4,000, twenty CI jobs of one
   address at once for example (H-2277); an exempt network of the configuration (`limits.flood.exemptNetworks`) exempts such an address.
 - *Revised on 2026-11-26 by E9a (R-BAS-093):* the figures of the second table are no chart values any more but the configuration's
@@ -6226,7 +6228,7 @@ Each requirement names the package of the build plan
 [developer/bastion-limits.md](../developer/bastion-limits.md) that builds it; the requirements it revises say in a marked sentence what
 the code does until then. The gaps are on [security/bastion.md](../security/bastion.md#what-this-does-not-cover) (H-2280 to H-2283,
 H-2285, H-2289 to H-2297) and [security/usage-and-limits.md](../security/usage-and-limits.md#what-this-does-not-cover) (H-2286,
-H-2287 and E9b's H-2369; H-2288 and H-2368 closed by Q-BAS-551 and Q-BAS-550, H-2284 by Q-BAS-553).
+H-2287, H-5302 and E9b's H-2369; H-2288 and H-2368 closed by Q-BAS-551 and Q-BAS-550, H-2284 by Q-BAS-553).
 
 The owner's words this section rests on. His task of about 10:40: "Die Download-Limits müssen sich durch den Administrator detailiert
 konfigurieren lassen. Ich denke es ist auch Sinnvoll, eine angepasste Konfiguration pro Bastion zuzulassen. Intern könnten die Limits
@@ -6706,7 +6708,7 @@ The owner's choices (c) of [Q-LIM-305](usage-and-limits.md#q-lim-305--a-bastion-
 
 | Figure | At a Bastion |
 |---|---|
-| `requestsPerSecond`, `requestsBurst`, `requestsPerHour` | every request of the subject at the Bastion, after step 4 of R-BAS-018 (the credential decided) |
+| `requestsPerSecond`, `requestsBurst`, `requestsPerHour` | every request of the subject at the Bastion, after step 4 of R-BAS-018 (the credential decided). In the two profiles of a Bastion the hour is what the rate admits in an hour ([Q-LIM-60490](usage-and-limits.md#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections)) |
 | `cachedBytesPerSecond`, `cachedBytesPerHour` | bytes the Bastion serves from its own cache; the per-second figure paces a hit |
 | `uncachedBytesPerSecond`, `uncachedBytesPerHour` | bytes the Bastion reads from the main installation (or by a handover from the object store) for a fill the caller leads; the per-second figure paces that fill |
 | `upstreamRequestsPerHour` | the caller's misses: requests the Bastion sends to the main installation for it |
