@@ -23,7 +23,7 @@ describe('Download limits: figures and callers (R-UI-178, R-UI-179)', () => {
 
   it('R-UI-178 says a profile in one compact line and leaves an unlimited figure out', () => {
     expect(compactFigures(PROFILE_FIGURES['standard']!, 'en-US').replaceAll(' ', ' ')).toBe(
-      '200/s · 4,000 burst · 100,000/h · cache 250 MB/s, 300 GB/h · upstream 125 MB/s, 100 GB/h, 20,000 req/h · 250 parallel transfers · 1,000 GB/day · 1,000 refused/h',
+      '200/s · 4,000 burst · 720,000/h · cache 250 MB/s, 300 GB/h · upstream 125 MB/s, 100 GB/h, 20,000 req/h · 250 parallel transfers · 1,000 GB/day · 1,000 refused/h',
     );
     expect(compactFigures(PROFILE_FIGURES['unlimited']!, 'en-US')).toBe('Unlimited');
     // The day is a word of the language: German says "GB/Tag", never the English "day" (the glossary's "pro Tag").

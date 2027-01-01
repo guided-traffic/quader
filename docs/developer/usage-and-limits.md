@@ -96,7 +96,11 @@ parallel transfers from the measurement of Q-LIM-294, set only where an administ
 byte, upstream and refused figures from what the uses of R-LIM-010 cost, R-LIM-042 and Q-LIM-296, set only where an administrator left
 the first migration's value, Q-LIM-297; its test `TestR_HA_020_TheBuiltInFiguresStepKeepsAnAdministratorsValue` in the integration
 area `postgres`, and `TestR_LIM_042_TheBuiltInProfilesHoldTheUsesThePagePromises` in `internal/limits`, which fails when a figure drops
-a promised use); queries in
+a promised use) and
+[00440_limits_builtin_request_figures.sql](../../internal/meta/postgres/migrations/00440_limits_builtin_request_figures.sql) (the request
+figures of Anonymous, Restricted, Standard and Technical: the hour the rate admits, twice the promise for Technical, and the burst of one
+restore of 1,000 packages, [Q-LIM-15190](../spec/usage-and-limits.md#q-lim-15190--the-hour-of-anonymous-restricted-and-standard-is-what-the-rate-admits-in-an-hour-technicals-is-twice-its-promise), set only
+where the built-in value before stands; `TestR_LIM_010_…` of `builtin_requests_test.go`); queries in
 [limits.sql](../../internal/meta/postgres/queries/limits.sql) and [limits_usage.sql](../../internal/meta/postgres/queries/limits_usage.sql).
 
 ## The usage of a well-known member through a team's virtual repository

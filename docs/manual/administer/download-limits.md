@@ -11,7 +11,7 @@ See what every caller downloads, set how much each may take at the instance, a p
 
 Every request to a repository's address is charged to a caller: a user (sessions and personal tokens together), a technical token, a CI
 project, a ClamAV installation's client certificate, or an anonymous address (IPv4, or an IPv6 `/64`). What a copy
-out of a remote repository still fetches from its upstream is charged to who started the copy.
+out of a remote still fetches upstream is charged to who started it.
 
 | Figure | At the limit |
 |---|---|
@@ -35,8 +35,8 @@ Without other rules a signed-in user gets **Standard**, a technical token and a 
 
 | Figure | Anonymous | Restricted | Standard | Technical | Bastion: anonymous | Bastion: signed-in |
 |---|---|---|---|---|---|---|
-| Requests per second, burst | 50, 1,000 | 100, 1,000 | 200, 4,000 | 1,000, 20,000 | 50, 2,500 | 200, 5,400 |
-| Requests per hour | 20,000 | 25,000 | 100,000 | 1,000,000 | 180,000 | 720,000 |
+| Requests per second, burst | 50, 2,500 | 50, 2,500 | 200, 4,000 | 1,000, 20,000 | 50, 2,500 | 200, 5,400 |
+| Requests per hour | 180,000 | 180,000 | 720,000 | 2,000,000 | 180,000 | 720,000 |
 | From the cache | 100 MB/s, 30 GB/h | 100 MB/s, 50 GB/h | 250 MB/s, 300 GB/h | 1,250 MB/s, 3,000 GB/h | 100 MB/s, 30 GB/h | 250 MB/s, 160 GB/h |
 | From the upstream | 50 MB/s, 20 GB/h | 50 MB/s, 20 GB/h | 125 MB/s, 100 GB/h | 250 MB/s, 500 GB/h | 50 MB/s, 9 GB/h | 125 MB/s, 20 GB/h |
 | Upstream requests per hour | 3,000 | 3,000 | 20,000 | 100,000 | 5,200 | 12,000 |
@@ -46,33 +46,35 @@ Without other rules a signed-in user gets **Standard**, a technical token and a 
 
 The last two apply at a [Bastion](../bastion/limits-and-blocking.md) alone; its upstream is the main installation.
 
-A large company's normal use never meets them. **Standard** takes a cold install of 4,000 npm packages twice in
-an hour; **Technical** takes twenty parallel cold CI jobs of 475 packages each.
+Anonymous, Restricted and Standard may use their rate all hour. On the internet, lower the rate of Anonymous, not
+its hour: an hour below the rate ends every build behind an address once used up.
+
+A large company's normal use never meets them: **Standard** takes two cold installs of 4,000 npm packages an hour, **Technical**
+twenty parallel cold CI jobs of 475 packages each.
 
 > [!WARNING]
 > Docker Hub allows an address without an account 100 pulls in six hours; each first pull through a remote is one. A Docker Hub remote
 > without an account starts with a ceiling of 380 upstream requests an hour for anonymous callers: change or empty it in its
 > **Settings › Download limits**. It goes with an account. For a busy remote add a paid one.
-> An installation that serves the internet lowers **Anonymous**.
 
 ## Audit and Enforce
 
 - **Enforce**, the default: the limits refuse and slow.
-- **Audit**: everything is counted and nothing is refused or slowed on the package addresses; the overview shows who **Would have
-  been limited**. Meanwhile any caller, even an anonymous one of a public remote, sends as many requests as it likes. The rate limits of
-  the management API, the sign-in and the token endpoints hold in both modes.
+- **Audit**: everything is counted, nothing refused or slowed on the package addresses; the overview shows who **Would have
+  been limited**. Even an anonymous caller of a public remote sends as many requests as it likes. The rate limits of
+  the management API, sign-in and token endpoints hold in both modes.
 
-**Switch to Audit…** and **Switch to Enforce…** are the administrator's and ask for a recent sign-in. **Switch to Enforce…** first shows
+**Switch to Audit…** and **Switch to Enforce…** are the administrator's and ask for a recent sign-in. The second first shows
 what the last 24 hours would have been in Enforce.
 
 ## The usage overview
 
 **Usage** lists every caller of the period with its requests, bytes from the cache and the upstream, upstream requests, refusals and
 **Now**, the tightest limit's highest share over the last hour or day. **Close to the limit** starts at 70 %. Filter, sort, and **Export CSV**.
-A caller's page shows its limits per place with the rule that applies, **Explain for a repository**, the last 24 hours,
+A caller's page shows its limits per place and their rule, **Explain for a repository**, the last 24 hours,
 its usage per repository and credential, and **Lift block**.
 
-A project's Owner sees the same for the project's repositories and opens the callers who used them in the last 30 days; **Usage of this repository** in a repository's settings narrows it.
+A project's Owner sees the same for the project's repositories and opens their callers of the last 30 days; **Usage of this repository** in a repository's settings narrows it.
 Single callers' usage is kept 30 days, then daily sums per repository and kind of caller.
 
 ## Set limits
@@ -86,17 +88,17 @@ Single callers' usage is kept 30 days, then daily sums per repository and kind o
 
 An Owner sets limits in the project's **Settings › Download limits** and in a repository's (with a remote's ceilings). A rule above the
 allowed value is refused with the most it may be; a lowered maximum lowers the rules above it. An Owner's rule names a token of the
-project's service accounts, or a token or CI project that used the project in the last 30 days; for another one, an administrator adds
-the rule. A project and its repositories hold up to 1,000 rules. A technical token's limit is set on its
+project's service accounts, or a token or CI project that used the project in the last 30 days; for another, an administrator adds it.
+A project and its repositories hold up to 1,000 rules. A technical token's limit is set on its
 service account's page ([Managing tokens](tokens.md)).
 
 ## An upstream's limit per minute
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-Some registries allow one address only so many requests a minute. **Requests to the upstream per minute, at most** in a remote's
+Some registries limit one address's requests a minute. **Requests to the upstream per minute, at most** in a remote's
 **Upstream details**, or on a registry's page under **Address**, spreads what Quader sends, its background downloads included. Empty is no
-limit, the default of every remote but one of Chocolatey's community repository, which starts with 15.
+limit, the default of every remote but Chocolatey's community repository, which starts with 15.
 
 | A request beyond the number | What happens |
 |---|---|

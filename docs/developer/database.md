@@ -2867,3 +2867,11 @@ names the column. The table stays transient for backups.
 first to 2,500 ([Q-LIM-60490](../spec/usage-and-limits.md#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections)).
 Only a value 00147 wrote is replaced, as in 00143. `limit_profile_bastion_revision` raises the revision of each registration whose place names
 a changed profile, so its replicas take the figures with the next handshake. Expand phase only.
+
+## The request figures of the installation's profiles (00440)
+
+[00440_limits_builtin_request_figures](../../internal/meta/postgres/migrations/00440_limits_builtin_request_figures.sql) sets the request
+figures of four built-in profiles: `anonymous` and `restricted` 50 a second, a burst of 2,500 and 180,000 an hour, `standard` 720,000 and
+`technical` 2,000,000 an hour ([Q-LIM-15190](../spec/usage-and-limits.md#q-lim-15190--the-hour-of-anonymous-restricted-and-standard-is-what-the-rate-admits-in-an-hour-technicals-is-twice-its-promise)).
+Only the built-in value that stood before is replaced, figure by figure, as in 00143 and 00439; a Bastion whose place names a profile takes
+the figures with its next handshake. Expand phase only.

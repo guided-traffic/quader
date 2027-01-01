@@ -162,7 +162,7 @@ describe('Download limits in the admin area (R-UI-177 to R-UI-182)', () => {
     await choosePrincipal(fixture, dialog, 'Group', 'web');
     typeInto(dialog, 'Profile', 'restricted');
     await settle(fixture);
-    expect(text(dialog)).toContain('100/s · 1,000 burst');
+    expect(text(dialog)).toContain('50/s · 2,500 burst');
     buttonByText(dialog, 'Change single figures').click();
     await settle(fixture);
     type(dialog.querySelectorAll<HTMLInputElement>('input[name="uncachedBytesPerHour"]')[0]!, '40');

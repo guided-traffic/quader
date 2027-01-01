@@ -63,7 +63,7 @@ export const PROFILE_FIGURES: Readonly<Record<string, Figures>> = {
   standard: figures({
     requestsPerSecond: 200,
     requestsBurst: 4000,
-    requestsPerHour: 100000,
+    requestsPerHour: 720000,
     cachedBytesPerSecond: 250 * MB,
     cachedBytesPerHour: 300 * GB,
     uncachedBytesPerSecond: 125 * MB,
@@ -76,7 +76,7 @@ export const PROFILE_FIGURES: Readonly<Record<string, Figures>> = {
   technical: figures({
     requestsPerSecond: 1000,
     requestsBurst: 20000,
-    requestsPerHour: 1000000,
+    requestsPerHour: 2000000,
     cachedBytesPerSecond: 1250 * MB,
     cachedBytesPerHour: 3000 * GB,
     uncachedBytesPerSecond: 250 * MB,
@@ -87,9 +87,9 @@ export const PROFILE_FIGURES: Readonly<Record<string, Figures>> = {
     refusedPerHour: 5000,
   }),
   restricted: figures({
-    requestsPerSecond: 100,
-    requestsBurst: 1000,
-    requestsPerHour: 25000,
+    requestsPerSecond: 50,
+    requestsBurst: 2500,
+    requestsPerHour: 180000,
     cachedBytesPerSecond: 100 * MB,
     cachedBytesPerHour: 50 * GB,
     uncachedBytesPerSecond: 50 * MB,
@@ -101,8 +101,8 @@ export const PROFILE_FIGURES: Readonly<Record<string, Figures>> = {
   }),
   anonymous: figures({
     requestsPerSecond: 50,
-    requestsBurst: 1000,
-    requestsPerHour: 20000,
+    requestsBurst: 2500,
+    requestsPerHour: 180000,
     cachedBytesPerSecond: 100 * MB,
     cachedBytesPerHour: 30 * GB,
     uncachedBytesPerSecond: 50 * MB,

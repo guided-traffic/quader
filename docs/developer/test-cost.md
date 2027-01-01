@@ -16053,3 +16053,15 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Unit, `internal/bastion/engine` | eleven tests `TestR_BAS_096_…` of `fillpayer_test.go`: who pays what a fill reads, when none starts, and who fetches after a refusal | 0.1 s together | files of 1 KiB and 256 KiB, in memory and in the test's temporary directory | about 1 s of the unit leg, with the race detector |
 
 With 25 formats the same: the payer is the engine's, whatever the format.
+
+## 1087. What the request figures of the installation's profiles add (SRF-MAINHOURS-1, 2027-01-02)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/limits` | `TestR_LIM_010_ALoopOfBuildsWithinTheRatePassesForAnHour`: 142,500 requests counted in memory, on a settable clock | 0.4 s; 2.3 s with the race detector | none | about 2 s of the unit leg, with the race detector |
+| Unit, `internal/limits` | `TestR_LIM_010_AnonymousAndRestrictedHoldARestoreOfAThousandPackages`: 4,002 requests in memory; `TestR_LIM_010_TheHourHoldsWhatTheRateAdmits`; the requests of the promised uses and the order of the other four figures in the two tests of R-LIM-042 | 0.06 s with the race detector, the others under 0.01 s | none | none measurable |
+
+No integration test is added: the areas `limits`, `postgres` and `conventions` read the figures and the migration as they are. With 25
+formats the same: the figures are the caller's, whatever the format.

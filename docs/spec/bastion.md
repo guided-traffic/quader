@@ -3067,7 +3067,7 @@ On a cold Bastion every one of these requests is a miss as well.
 
 | Figure | Before | Now | Why | One address, a minute, now (before) | A thousand addresses, a minute |
 |---|---|---|---|---|---|
-| `limits.anonymous` | 10/s, burst 40 | 50/s, burst 2,500 | a cold anonymous `dotnet restore` of 1,000 packages, 2,001 requests within a second (measured on 2026-12-04; 1,000 from 2026-11-26, the main installation's profile Anonymous, refused one of 500, H-2276) | 5,500 in the first minute, 3,000 in each further (640, 600) | 3,000,000 (600,000) at the Bastion's own stage; hits are served from the cache, everything else is bounded by the replicas' `server.max_in_flight` (1,024 each) and the network (H-382) |
+| `limits.anonymous` | 10/s, burst 40 | 50/s, burst 2,500 | a cold anonymous `dotnet restore` of 1,000 packages, 2,001 requests within a second (measured on 2026-12-04; 1,000 from 2026-11-26, the main installation's profile Anonymous of that day, refused one of 500, H-2276) | 5,500 in the first minute, 3,000 in each further (640, 600) | 3,000,000 (600,000) at the Bastion's own stage; hits are served from the cache, everything else is bounded by the replicas' `server.max_in_flight` (1,024 each) and the network (H-382) |
 | `limits.authenticated` | 50/s, burst 200 | 200/s, burst 4,000 | the main installation's profile Standard: an install of up to 4,000 packages at once | 16,000 in the first minute, 12,000 in each further (3,200, 3,000), and as many challenges | as above; a credential the Bastion holds no answer for costs a check, an invalid one the failed-authentication timeout (R-BAS-036, unchanged) |
 | `limits.misses.anonymous_per_minute` | 30 | 2,500 | on a cold Bastion every request is a miss: a minute holds what the anonymous burst holds at once | 2,500 requests to the main installation (30) | 2,500,000 by count (30,000), but the main installation is reached through the 16 anonymous slots of a Bastion of two replicas (R-BAS-025, unchanged): the 17th waits 2 s and is answered `503 busy`, and each forward is charged to its caller's own budget at the main installation (R-BAS-017) |
 | `limits.misses.authenticated_per_minute` | 300 | 4,000 | as above, the burst with a credential | 4,000 (300) | bounded by the 64 slots of the budget (`bastion.main.max_concurrent`), as above |
@@ -7208,7 +7208,7 @@ it:
       "preset": "internet",
       "place": {
         "rules": {
-          "0193a0c4-…": {"requestsPerSecond": 50, "requestsBurst": 1000, "requestsPerHour": 20000, "cachedBytesPerSecond": 100000000,
+          "0193a0c4-…": {"requestsPerSecond": 50, "requestsBurst": 2500, "requestsPerHour": 180000, "cachedBytesPerSecond": 100000000,
                           "cachedBytesPerHour": 30000000000, "uncachedBytesPerSecond": 50000000, "uncachedBytesPerHour": 20000000000,
                           "upstreamRequestsPerHour": 3000, "parallelTransfers": 64, "bytesPerDay": 200000000000, "refusedPerHour": 300}
         },

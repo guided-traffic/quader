@@ -22542,10 +22542,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-LIM
 
-103 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
+104 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
 
 <details>
-<summary>Q-LIM: 103 questions</summary>
+<summary>Q-LIM: 104 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22646,6 +22646,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-LIM-4170](spec/usage-and-limits.md#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload) | The class of writes counts what publishes, not the steps of a blob's upload | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-LIM-4171](spec/usage-and-limits.md#q-lim-4171--a-token-request-is-taken-for-the-caller-the-token-service-authenticated-and-can-be-refused-there) | A token request is taken for the caller the token service authenticated, and can be refused there | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-LIM-10040](spec/usage-and-limits.md#q-lim-10040--a-block-valkey-did-not-take-stays-due-and-is-recorded-once-valkey-holds-it) | A block Valkey did not take stays due, and is recorded once Valkey holds it | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-LIM-15190](spec/usage-and-limits.md#q-lim-15190--the-hour-of-anonymous-restricted-and-standard-is-what-the-rate-admits-in-an-hour-technicals-is-twice-its-promise) | The hour of Anonymous, Restricted and Standard is what the rate admits in an hour, Technical's is twice its promise | Decided by the development agent on 2027-01-02 (package SRF-MAINHOURS-1) | (a), with 2,000,000 for Technical. | — |
 | [Q-LIM-17250](spec/usage-and-limits.md#q-lim-17250--one-subjects-transfers-hold-at-most-half-of-an-endpoints-request-slots-on-a-replica) | One subject's transfers hold at most half of an endpoint's request slots on a replica | Decided by the development agent on 2026-12-27 | (a), the constant `limits.SubjectShare` (2). | — |
 | [Q-LIM-17251](spec/usage-and-limits.md#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling) | A Docker Hub remote without an account starts with an anonymous ceiling | Decided by the owner (2026-12-27): (a) | (a), `dockerHubAnonymousPerHour` of [format.go](../internal/formats/oci/format.go). | [ADR-934](#adr-934--a-formats-preset-may-carry-the-ceiling-a-remote-without-an-account-starts-with) |
 | [Q-LIM-24840](spec/usage-and-limits.md#q-lim-24840--the-loops-of-the-download-limits-run-until-they-are-stopped) | The loops of the download limits run until they are stopped | Decided by the development agent on 2026-12-28 | (a) The component hands its loop a context without the cancellation; the loop ends at the component's stop | — |

@@ -130,11 +130,11 @@ func codeOf(err error) string {
 }
 
 func TestR_LIM_017_RequestWindowsAndCost(t *testing.T) {
-	t.Run("R-LIM-005 R-LIM-020 in enforce a burst of 1,000 and 50 per second admits at most 1,100 of 2,200 in 2 s", func(t *testing.T) {
+	t.Run("R-LIM-005 R-LIM-020 in enforce a burst of 2,500 and 50 per second admits at most 2,600 of 5,200 in 2 s", func(t *testing.T) {
 		r := newRig(t, ModeEnforce, BuiltinProfiles()[ProfileAnonymous])
 		admitted := 0
-		for i := range 2200 {
-			if i == 1100 {
+		for i := range 5200 {
+			if i == 2600 {
 				r.clk.add(2 * time.Second)
 			}
 			c := r.e.Begin(anonCaller("198.51.100.7"), qname.Repo{})
@@ -145,8 +145,8 @@ func TestR_LIM_017_RequestWindowsAndCost(t *testing.T) {
 				t.Fatalf("refusal %v", st.Err)
 			}
 		}
-		if admitted > 1100 || admitted < 1000 {
-			t.Fatalf("admitted %d, want at most 1,100", admitted)
+		if admitted > 2600 || admitted < 2500 {
+			t.Fatalf("admitted %d, want at most 2,600", admitted)
 		}
 	})
 	t.Run("R-LIM-017 a request costs one round trip at stage 7", func(t *testing.T) {
@@ -170,7 +170,7 @@ func TestR_LIM_017_RequestWindowsAndCost(t *testing.T) {
 	})
 	t.Run("R-LIM-026 in audit nothing is refused, everything is recorded as would_limit", func(t *testing.T) {
 		r := newRig(t, ModeAudit, BuiltinProfiles()[ProfileAnonymous])
-		for range 1200 { // beyond the burst of 1,000
+		for range 2700 { // beyond the burst of 2,500
 			c := r.e.Begin(anonCaller("198.51.100.7"), qname.Repo{})
 			st := r.e.Check(context.Background(), c, time.Time{}, nil)
 			if st.Err != nil || len(st.Policies) != 0 {
@@ -180,7 +180,7 @@ func TestR_LIM_017_RequestWindowsAndCost(t *testing.T) {
 		}
 		r.e.Flush(context.Background())
 		req, _, _, _, _, ev := r.usage.sum()
-		if req != 1200 || ev["audit:requestsPerSecond"] == 0 {
+		if req != 2700 || ev["audit:requestsPerSecond"] == 0 {
 			t.Fatalf("requests %d events %v", req, ev)
 		}
 	})

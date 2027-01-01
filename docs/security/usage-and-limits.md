@@ -85,7 +85,7 @@ Per case:
 | Mode | Stage | Subject | What bounds it | Live or dormant |
 |---|---|---|---|---|
 | `audit` (switched to by an administrator) | 7 | the address prefix | nothing: no request limit, nothing on bytes, upstream requests or parallel transfers; everything is recorded as would-have-been-limited ([R-LIM-026](../spec/usage-and-limits.md#r-lim-026--audit-and-enforce), [Q-LIM-4](../spec/usage-and-limits.md#q-lim-4--in-audit-nothing-on-a-protocol-path-is-refused-or-slowed-the-package-classes-of-r-api-016-included)) | dormant in the default state; live from an administrator's switch to `audit` (H-1015) |
-| `enforce` (the default) | 7 | the address prefix | the profile Anonymous: 50 per second with a burst of 1,000, 20,000 per hour; a request refused there counts in no window and is no refused request of the address | live |
+| `enforce` (the default) | 7 | the address prefix | the profile Anonymous: 50 per second with a burst of 2,500, 180,000 per hour, what the rate admits; a request refused there counts in no window and is no refused request of the address | live |
 | `enforce` | step 9a of R-REPO-025 | the address prefix and the remote's anonymous ceiling | 3,000 upstream requests and 20 GB from the upstream per hour per address, paced at 50 MB/s; the ceiling for all anonymous callers together: 380 upstream requests an hour on a remote of Docker Hub without an account ([Q-LIM-17251](../spec/usage-and-limits.md#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)), unset on every other remote ([Q-LIM-16](../spec/usage-and-limits.md#q-lim-16--a-ceiling-is-a-remote-repositorys-for-the-two-upstream-figures-and-none-is-set-by-default)) | live; on another remote the installation's upstream quota is bounded only once a ceiling is set (H-1007), on Docker Hub's as far as requests stand for pulls (H-2263) |
 | `enforce` | `edge.ServeItem` | the address prefix | 30 GB from the cache per hour, 200 GB a day from the cache and the upstream together, 64 parallel transfers, paced at 100 MB/s per address | live; many addresses together are bounded by the replicas' capacity only (H-1007) |
 | both | the usage store | the address prefix | the per-replica buffer is bounded (100,000 keys, then an overflow row), the Valkey keys expire within 48 hours | Valkey eviction is H-1008 |
@@ -199,6 +199,7 @@ The gaps of the spec page whose mechanisms this page describes:
 - [H-1006](../spec/usage-and-limits.md#h-1006--a-download-admitted-before-its-budget-was-used-up-runs-to-its-end): a download admitted before its budget was used up runs to its end.
 - [H-1007](../spec/usage-and-limits.md#h-1007--many-addresses-are-many-anonymous-budgets): many addresses are many anonymous budgets.
 - [H-1008](../spec/usage-and-limits.md#h-1008--the-limits-keys-in-valkey-grow-with-the-addresses-that-call-and-can-evict-other-keys): the limits' keys in Valkey grow with the addresses that call and can evict other keys.
+- [H-5303](../spec/usage-and-limits.md#h-5303--a-document-is-bounded-by-the-request-figures-alone): a document is bounded by the request figures alone.
 
 ### H-1010 · Anonymous callers behind one address are blocked by refused requests another caller sends from it
 

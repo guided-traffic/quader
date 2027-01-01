@@ -329,8 +329,8 @@ Priority: **MVP** · Covers: BEYOND-030
 
 Acceptance criteria:
 
-- In `enforce` with the profile Anonymous, 2,200 `GET /v2/_catalog` from one address within 2 s are admitted at most 1,100 times
-  (burst 1,000 plus 50 per second); in `audit` all 2,200 are admitted, as on `/api/npm/…`, and the address is recorded as
+- In `enforce` with the profile Anonymous, 5,200 `GET /v2/_catalog` from one address within 2 s are admitted at most 2,600 times
+  (burst 2,500 plus 50 per second); in `audit` all 5,200 are admitted, as on `/api/npm/…`, and the address is recorded as
   would-have-been-limited for `requestsPerSecond`.
 - 300 `GET <feed>/v3/flatcontainer/<id>/index.json` without a credential on a NuGet repository whose artifacts are `internal` are
   all answered 401 and none is counted as a request or a refused request of the address.
@@ -574,8 +574,9 @@ A profile is a named set of every figure of R-LIM-004. An empty figure is unlimi
 
 - Five built-in profiles exist with these values. The three request figures (Req/s, Burst, Req/h) are set from a measurement of
   real clients so that normal use never reaches them (the owner's decision 18;
-  [Q-LIM-59](#q-lim-59--the-built-in-profiles-request-figures-are-set-from-a-measurement-of-real-clients), migration 00085); the
-  parallel transfers from a measurement of how many transfers each client holds at once, generous for large companies (decision
+  [Q-LIM-59](#q-lim-59--the-built-in-profiles-request-figures-are-set-from-a-measurement-of-real-clients), migration 00085), the hour from the rate or the promised uses and the burst of
+  Anonymous and Restricted from a restore of 1,000 packages ([Q-LIM-15190](#q-lim-15190--the-hour-of-anonymous-restricted-and-standard-is-what-the-rate-admits-in-an-hour-technicals-is-twice-its-promise),
+  migration 00440); the parallel transfers from a measurement of how many transfers each client holds at once, generous for large companies (decision
   23; [Q-LIM-294](#q-lim-294--the-built-in-parallel-transfers-are-set-from-a-measurement-of-the-clients), migration 00141); the
   byte, upstream and refused figures from what the uses below cost, per format (R-LIM-042), generous for large companies in the same
   way ([Q-LIM-296](#q-lim-296--the-built-in-byte-upstream-and-refused-figures-hold-the-uses-each-profile-promises), migration 00143). Built-ins cannot be deleted or renamed; their
@@ -585,15 +586,18 @@ A profile is a named set of every figure of R-LIM-004. An empty figure is unlimi
 | Profile (key) | Req/s | Burst | Req/h | Cached MB/s | Cached GB/h | Uncached MB/s | Uncached GB/h | Upstream req/h | Parallel | GB/day | Refused/h |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Unlimited (`unlimited`) | – | – | – | – | – | – | – | – | – | – | – |
-| Standard (`standard`) | 200 | 4000 | 100000 | 250 | 300 | 125 | 100 | 20000 | 250 | 1000 | 1000 |
-| Technical (`technical`) | 1000 | 20000 | 1000000 | 1250 | 3000 | 250 | 500 | 100000 | 1000 | 30000 | 5000 |
-| Restricted (`restricted`) | 100 | 1000 | 25000 | 100 | 50 | 50 | 20 | 3000 | 64 | 200 | 300 |
-| Anonymous (`anonymous`) | 50 | 1000 | 20000 | 100 | 30 | 50 | 20 | 3000 | 64 | 200 | 300 |
+| Standard (`standard`) | 200 | 4000 | 720000 | 250 | 300 | 125 | 100 | 20000 | 250 | 1000 | 1000 |
+| Technical (`technical`) | 1000 | 20000 | 2000000 | 1250 | 3000 | 250 | 500 | 100000 | 1000 | 30000 | 5000 |
+| Restricted (`restricted`) | 50 | 2500 | 180000 | 100 | 50 | 50 | 20 | 3000 | 64 | 200 | 300 |
+| Anonymous (`anonymous`) | 50 | 2500 | 180000 | 100 | 30 | 50 | 20 | 3000 | 64 | 200 | 300 |
 
-- The window of the burst is `burst ÷ rate`: 20 s for Anonymous, Standard and Technical, 10 s for Restricted. What the figures hold,
-  measured (Q-LIM-59): one `docker pull` of an image of 40 layers is 48 requests within 0.3 s, an `npm ci` of 475 packages 475
+- The window of the burst is `burst ÷ rate`: 50 s for Anonymous and Restricted, 20 s for Standard and Technical. The hour of Anonymous,
+  Restricted and Standard is what the rate admits in an hour, so the rate is their bound. Technical's hour is twice the requests of its
+  2,000 jobs (1,046,000) and acts after 33 minutes at the full rate ([Q-LIM-15190](#q-lim-15190--the-hour-of-anonymous-restricted-and-standard-is-what-the-rate-admits-in-an-hour-technicals-is-twice-its-promise)).
+  Measured (Q-LIM-59): one `docker pull` of an image of 40 layers is 48 requests within 0.3 s, an `npm ci` of 475 packages 475
   requests within 2.5 s; Anonymous holds ten such pulls or two such installs at once from one address, Standard an install of 4,000
-  packages, Technical twenty parallel CI jobs of one token installing 475 packages each.
+  packages, Technical twenty parallel CI jobs of one token installing 475 packages each. Anonymous and Restricted hold one `dotnet
+  restore` of 1,000 packages, 2,001 requests at once, and one `npm ci` of 475 packages every 12 s without a refusal (derived).
 - The parallel transfers, measured (Q-LIM-294): a `docker pull` runs 3 transfers at once on its daemon, a `podman pull` 6, an npm
   install 15, a pnpm install up to 64, a `dotnet restore` one per package. Anonymous (64) holds four npm installs or ten podman pulls
   at once from one address; Standard (250) a developer's `dotnet restore` of 200 packages beside a `docker pull` and five `podman pull`s,
@@ -1431,9 +1435,9 @@ What one act met in the built-in profiles before Q-LIM-296, and how many of it e
 
 Acceptance criteria:
 
-- Unit (`internal/limits`): each built-in profile holds, below every byte, upstream and refused figure, the uses R-LIM-010 names for it
-  at the prices of this table (`TestR_LIM_042_TheBuiltInProfilesHoldTheUsesThePagePromises`), and the profiles keep their order per
-  figure, Anonymous at most Restricted at most Standard at most Technical (`TestR_LIM_042_TheBuiltInProfilesKeepTheirOrder`).
+- Unit (`internal/limits`): each built-in profile holds, below every byte, upstream and refused figure and the requests an hour, the uses
+  R-LIM-010 names for it at the prices of this table and at the requests of Q-LIM-59
+  (`TestR_LIM_042_TheBuiltInProfilesHoldTheUsesThePagePromises`), and the profiles keep their order in each of the eleven figures, Anonymous at most Restricted at most Standard at most Technical (`TestR_LIM_042_TheBuiltInProfilesKeepTheirOrder`).
 - Integration (area `postgres`): the step of migration 00143 sets the new values where the first migration's stand and keeps an
   administrator's (`TestR_HA_020_TheBuiltInFiguresStepKeepsAnAdministratorsValue`); the built-in profiles of a new installation hold the
   figures of `limits.BuiltinProfiles` (`TestR_LIM_010_TheBuiltInProfilesHoldTheFiguresOfTheMigrations`, area `limits`).
@@ -3384,6 +3388,10 @@ refused figures keep the estimates of the first migration (the parallel transfer
 2026-11-26, [Q-LIM-294](#q-lim-294--the-built-in-parallel-transfers-are-set-from-a-measurement-of-the-clients), and the byte, upstream
 and refused figures from the uses they hold on the same day, [Q-LIM-296](#q-lim-296--the-built-in-byte-upstream-and-refused-figures-hold-the-uses-each-profile-promises)).
 
+*Changed on 2027-01-02* ([Q-LIM-15190](#q-lim-15190--the-hour-of-anonymous-restricted-and-standard-is-what-the-rate-admits-in-an-hour-technicals-is-twice-its-promise)):
+the hour is no longer below the rate for Anonymous, Restricted and Standard, and the burst of Anonymous and Restricted is 2,500. "A caller
+that stays at its rate meets the hour figure, not the burst" holds for Technical alone.
+
 **`package_write`** (Q-LIM-56, a burst of 400 at 10 a second, 1,600 since Q-LIM-292): a pull spends one unit (the `POST` of the
 token); it holds every single-platform push and the measured multi-platform push (95 unsafe requests). The burst of 400 did not hold a
 push of two platforms with more than 65 distinct layers each through `docker push` (three unsafe requests per blob), measured on
@@ -3928,8 +3936,8 @@ Kubernetes node) is taken from the client.
 **Choice:** (a): Anonymous 64, Standard 250, Technical 1,000, Restricted 64. Technical holds the twenty CI jobs of R-LIM-010 for every
 measured client with a bound (npm 300, pnpm 10 and 11 1,000, Yarn 4 640, podman 120; pnpm 12 on runners of 20 cores 1,280, of which 280
 wait a moment), 66 jobs running npm, or 333 hosts pulling with docker. A client without a bound (`dotnet restore`, `ctr`) opens one
-transfer per package or layer; what is beyond the figure waits up to 10 s for a place, which a cached package frees in milliseconds
-(H-2261).
+transfer per package or layer; what is beyond the figure waits up to 10 s for a place. A finished transfer gives its place back with the
+replica's next flush (`limits.flush_interval`, 1 s), so a figure of 64 passes at most 64 transfers a second of one caller (H-2261).
 
 **What a replica keeps** (the limit protects a replica's connections and bandwidth): a transfer holds one of the endpoint's request
 slots (`server.max_in_flight`, 4,096 by default) for as long as it runs, and the transfers that wait hold at most a quarter of them
@@ -4709,6 +4717,61 @@ The anonymous burst is 2,500, the flood protection's: both count the anonymous r
 **Applied in the spec:** R-LIM-046; [bastion.md](bastion.md) R-BAS-092, R-BAS-096. Code: `BuiltinProfiles` of
 [model.go](../../internal/limits/model.go), `Builtin` of [builtin.go](../../internal/bastion/settings/builtin.go), migration 00439.
 
+### Q-LIM-15190 · The hour of Anonymous, Restricted and Standard is what the rate admits in an hour, Technical's is twice its promise
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-MAINHOURS-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-LIM-010, R-LIM-042, [Q-LIM-59](#q-lim-59--the-built-in-profiles-request-figures-are-set-from-a-measurement-of-real-clients) (normal
+use never meets a built-in figure). An hour below the rate ends a loop of builds once it is used up
+([Q-LIM-60490](#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections)).
+At the main installation the rate is a window of burst ÷ rate: a caller above it is refused until the window has room, at most 50 s, and a
+loop that loses part of a build has room again within the window, not within the hour. One `dotnet restore` of 1,000 packages is 2,001
+requests at once (R-BAS-092), and Technical's 2,000 jobs, each a pull of an image of 40 layers and an `npm ci` of 475, are 1,046,000
+requests an hour.
+
+Each option as rate, burst and hour:
+
+| Option | Anonymous | Restricted | Standard | Technical | For | Against |
+|---|---|---|---|---|---|---|
+| (a) The hour is what the rate admits in an hour, Technical's twice its promise (chosen) | 50, 2,500, 180,000 | 50, 2,500, 180,000 | 200, 4,000, 720,000 | 1,000, 20,000, 2,000,000 | The rate slows a loop of builds and nothing ends it; one rule for the two places, the installation and a Bastion; signing in never gives less | The hour of three profiles protects nothing by itself |
+| (b) Only Anonymous gets it | 50, 2,500, 180,000 | 100, 1,000, 25,000 | 200, 4,000, 100,000 | 1,000, 20,000, 1,000,000 | The smallest change | A caller without a credential gets more an hour than a signed-in one |
+| (c) A middle hour | 50, 2,500, 60,000 | 50, 2,500, 60,000 | 200, 4,000, 200,000 | 1,000, 20,000, 2,000,000 | The hour still bounds a patient caller | The same end of a loop of builds, later |
+
+What the clients meet in the request figures (derived; "an hour" is whole commands of one caller, one after the other):
+
+| | (a) | (b) | (c) |
+|---|---|---|---|
+| Anonymous `dotnet restore` of 1,000 packages | admitted, 72 an hour | admitted, 72 an hour | admitted, 29 an hour |
+| The same as Restricted | as Anonymous | refused by the burst | as Anonymous |
+| The same signed in, Standard | 180 an hour | 49 | 99 |
+| One `npm ci` of 475 every 12 s behind one address | never refused | never refused | refused from the 127th, after 25 minutes |
+| `npm ci` of 475 an hour, Standard | 1,440 | 210 | 421 |
+| Technical's 2,000 jobs an hour | fit | do not fit | fit |
+| How a loop above the figures ends | it is slowed | as (a) for Anonymous, else as (c) | nothing passes until the hour has room |
+
+**Choice:** (a), with 2,000,000 for Technical. There the hour is the one figure on small answers that go on, and twice the promise is the
+figure normal use never reaches; the promised job meets the cached bytes first. Restricted takes Anonymous's three request figures: the
+profile exists to narrow, and Anonymous is the floor the order allows. The burst of 2,500 makes their window 50 s, the longest wait after a
+full burst. The parallel transfers stay: a place is given back with the replica's next flush
+([H-2261](#h-2261--a-client-without-a-bound-of-its-own-opens-one-transfer-per-package-or-layer)), and what one caller's transfers cost a
+replica is not weighed against its memory yet.
+
+What else bounds a caller keeps its figures: the bytes of downloads, the upstream requests, the refused requests and the parallel
+transfers. A document is counted in the bytes and not refused by them (R-LIM-007); the rate bounds it
+([H-5303](#h-5303--a-document-is-bounded-by-the-request-figures-alone)). Many
+addresses together are [H-1007](#h-1007--many-addresses-are-many-anonymous-budgets). An installation that faces the internet lowers the rate
+of Anonymous, not its hour. `Retry-After` stays the time until the caller's next request fits (R-LIM-020), and a refused request counts
+nothing ([Q-LIM-61](#q-lim-61--every-request-window-of-the-installation-follows-one-rule-a-refused-request-counts-nothing)).
+
+**Applied in the spec:** R-LIM-005, R-LIM-010, R-LIM-042, Q-LIM-59, Q-LIM-294, H-1007, H-2261, H-5303; [api-and-ui.md](api-and-ui.md) R-API-016. Code:
+`BuiltinProfiles` of [model.go](../../internal/limits/model.go); migration
+[00440_limits_builtin_request_figures.sql](../../internal/meta/postgres/migrations/00440_limits_builtin_request_figures.sql), which replaces
+only the built-in value that stood before. Tests (unit, no data):
+`TestR_LIM_010_AnonymousAndRestrictedHoldARestoreOfAThousandPackages`, `TestR_LIM_010_ALoopOfBuildsWithinTheRatePassesForAnHour`,
+`TestR_LIM_010_TheHourHoldsWhatTheRateAdmits` ([builtin_requests_test.go](../../internal/limits/builtin_requests_test.go)) and the two of
+R-LIM-042. Not measured with clients.
+
 ## What this does not cover
 
 - The protocol gaps for the owner: [Gaps of the protocols](#gaps-of-the-protocols).
@@ -4733,7 +4796,21 @@ in full (owner, decision 4: never in the middle); the overshoot is bounded by R-
 Component: the anonymous subject (R-LIM-002). Subject: every repository with `public` artifacts. Live in `enforce`. What makes it real:
 a caller with many IPv4 addresses or many IPv6 `/64` prefixes (a `/48` holds 65,536) gets a budget per prefix; the ceilings of a
 remote bound what they make Quader fetch from the upstream together, nothing bounds their cached bytes together but the replicas'
-`max_in_flight`.
+`max_in_flight`. The same holds for requests: each address has its own rate and hour. Nothing bounds them together but what each replica
+admits (`server.max_in_flight` and the memory gates, which answer `503`) and what stands in front of the installation.
+
+### H-5303 · A document is bounded by the request figures alone
+
+Component: the check before a download (R-LIM-007, R-LIM-021). Subject: the bytes one caller takes as documents. Live in `enforce`. A
+document (an index, a package document) counts in `cachedBytesPerHour` and `bytesPerDay` and is neither refused nor slowed by them
+([Q-LIM-6](#q-lim-6--documents-count-their-bytes-only-content-downloads-are-checked-before-they-start-slowed-and-counted-as-parallel)):
+the request figures bound it. The hour of Anonymous, Restricted and Standard is what the rate admits
+([Q-LIM-15190](#q-lim-15190--the-hour-of-anonymous-restricted-and-standard-is-what-the-rate-admits-in-an-hour-technicals-is-twice-its-promise)),
+so their bound is 50, 50 and 200 documents a second, whatever their size; Technical's is 2,000,000 an hour. Read at that rate, documents
+of more than 167 kB, 278 kB, 417 kB and 1.5 MB each pass the profiles' 30, 50, 300 and 3,000 GB of cached bytes an hour [derived]. A
+document that needs the upstream meets the upstream figures (R-LIM-022). What else holds: `server.max_in_flight` and the memory gates.
+What makes it real: large documents that are read at the rate. A lower `requestsPerSecond` of the profile bounds it; a byte check for
+documents would close it, and Q-LIM-6 declined that because it breaks a resolution in the middle of an install.
 
 ### H-1008 · The limits' keys in Valkey grow with the addresses that call, and can evict other keys
 
@@ -4746,9 +4823,10 @@ upstream fetches (INV-11), not correctness.
 
 Component: the parallel transfers (R-LIM-024) and the clients of R-LIM-041 without a bound: `dotnet restore` (one transfer per package
 of the restore) and `ctr images pull` (one per layer). Subject: a caller whose restore or pull has more packages or layers than its
-figure. Live in `enforce`. What makes it real: the transfers beyond the figure wait up to `limits.parallel.wait` (10 s); with cached
-packages the places free within milliseconds and the restore completes, but over a slow link, with large packages or with a low figure a
-transfer waits 10 s and gets 429, and NuGet retries about once a second without reading `Retry-After`. The numbers of R-LIM-041 were
+figure. Live in `enforce`. What makes it real: the transfers beyond the figure wait up to `limits.parallel.wait` (10 s); a finished
+transfer gives its place back with the replica's next flush (`limits.flush_interval`, 1 s), so a figure of 64 passes at most 64 transfers a
+second of one caller, and a `dotnet restore` of more than a few hundred packages at once waits 10 s for some and gets `429` (derived, not
+run). Over a slow link, with large packages or with a low figure fewer pass. NuGet retries about once a second without reading `Retry-After`. The numbers of R-LIM-041 were
 measured once against a stub, not against Quader; ansible-galaxy, helm and a Kubernetes node were not measured. What a remote has not
 cached waits a second time, for its caller's part of the fetch slots ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040),
 up to `proxy.queue_timeout_seconds`.
