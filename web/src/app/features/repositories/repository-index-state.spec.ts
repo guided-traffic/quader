@@ -71,7 +71,7 @@ describe('Repository index state panel', () => {
     expect(failureReasonText('member_unavailable')).toContain('A remote member could not be asked');
     expect(failureReasonText('member_unavailable: m')).toContain('The member m could not be asked');
     expect(failureReasonText('member_invalid')).toContain("A member's index could not be read");
-    expect(failureReasonText('member_invalid: upstream/debian')).toContain('An index of the member upstream/debian could not be read. Rebuild the indexes of that member');
+    expect(failureReasonText('member_invalid: upstream/debian')).toContain('An index of the member upstream/debian could not be read. If it is a local member, rebuild its indexes');
     expect(failureReasonText('key_too_young')).toContain("this server's clock");
     expect(failureReasonText('member_withheld: m')).toContain('the index of the member m is built again first');
     expect(failureReasonText('member_withheld')).toContain("a member's index is built again first");

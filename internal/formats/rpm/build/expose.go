@@ -23,10 +23,6 @@ type Keep func(p repodata.PackageRow) bool
 // location says.
 type Source func(k repodata.Kind) (body io.ReadCloser, location string, err error)
 
-// maxPublishedLocation is the longest location of a primary a build of Quader published: a virtual repository's names a member's package
-// at members/<member tag>/<location>.
-const maxPublishedLocation = repodata.MaxLocationBytes + repodata.MemberPathBytes
-
 // Expose writes the metadata files of a root that an endpoint with exposure rules serves (R-RPM-029, formats/rpm.md Q-RPM-93): the
 // package elements of the published primary that keep admits, and the filelists and other elements of the same pkgids, each byte for
 // byte as the published file holds it, in its order, compressed in chunks as a virtual repository's merge; no attached document, since
@@ -40,9 +36,9 @@ func Expose(ctx context.Context, open Source, keep Keep) ([]File, error) {
 func expose(ctx context.Context, open Source, keep Keep, lim repodata.Limits) ([]File, error) {
 	var merged [3]repodata.Chunker
 	// Of a package that is kept, Expose holds the checksum alone: the sum of the rows is bounded by nothing but their number (Q-RPM-209).
-	lim.LocationBytes, lim.KeptBytes = maxPublishedLocation, math.MaxInt64
+	lim.KeptBytes = math.MaxInt64
 	// A virtual repository wrote the location of a member's element anew, which makes the element and that token longer by at most this.
-	const relocated = len("&quot;") * maxPublishedLocation
+	const relocated = len("&quot;") * repodata.MaxLocationBytes
 	lim.ElementBytes, lim.TokenBytes = lim.ElementBytes+relocated, lim.TokenBytes+relocated
 	kept := map[string]bool{}
 	listed := 0

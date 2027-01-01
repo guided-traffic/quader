@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
@@ -258,7 +259,7 @@ func TestR_RPM_019_AMemberThatNamesTheZchunkFormsAloneIsMerged(t *testing.T) {
 	for i := range in[0].md.Data {
 		in[0].md.Data[i].Type += "_zck" // the location's extension says how the file is compressed
 	}
-	merged, err := mergeOf(t, vb, in)
+	merged, err := mergeOf(t, vb, in[:1])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,6 +432,70 @@ func TestR_RPM_019_APackageOfARemoteMemberThatDoesNotReadCostsOnlyItself(t *test
 		if !strings.Contains(log.String(), c.log) || (c.log == "") != (log.Len() == 0) {
 			t.Errorf("%s: the log says %q, want %q", label, &log, c.log)
 		}
+	}
+}
+
+// TestR_RPM_019_APackageWhosePathIsTooLongUnderItsMemberIsLeftOut: a package whose path with its member's prefix no request can name is in
+// none of the merged lists, the next member's copy takes its place and the log counts it once a member, whether the location is too long or
+// too deep and whatever the member's class; one at the bound stays. Unit, milliseconds, two members of up to three packages.
+func TestR_RPM_019_APackageWhosePathIsTooLongUnderItsMemberIsLeftOut(t *testing.T) {
+	ids := map[string]func(string) string{ // b's copy of a's package y is another build of it
+		"a": func(n string) string { return fmt.Sprintf("%064x", n[0]) },
+		"b": func(n string) string { return fmt.Sprintf("%064x", 256+int(n[0])) },
+	}
+	longest := rows.MaxPathBytes - repodata.MemberPathBytes
+	for label, c := range map[string]struct {
+		location string
+		local    bool // the members are local ones
+		fits     bool
+	}{
+		"the longest a remote may have": {location: strings.Repeat("l", repodata.MaxLocationBytes)},
+		"a local member's":              {location: strings.Repeat("l", repodata.MaxLocationBytes), local: true},
+		"one byte too long":             {location: strings.Repeat("l", longest+1)},
+		"at the bound":                  {location: strings.Repeat("l", longest), fits: true},
+		"one folder too deep":           {location: strings.Repeat("d/", rows.MaxDirs-1) + "y.rpm"},
+		"as deep as a path may be":      {location: strings.Repeat("d/", rows.MaxDirs-2) + "y.rpm", fits: true},
+	} {
+		files := memberFiles{}
+		listsOf(files, "a", ids["a"], "xyz")
+		listsOf(files, "b", ids["b"], "y")
+		files["a/primary.xml"] = strings.Replace(files["a/primary.xml"], `"y.rpm"`, `"`+c.location+`"`, 1)
+		vb, in := virtualOf(repodata.DefaultLimits(), files)
+		if !c.local {
+			remote(vb, in, files)
+		}
+		var log bytes.Buffer
+		vb.x.Log = slog.New(slog.NewTextHandler(&log, nil))
+		merged, err := mergeOf(t, vb, in)
+		if err != nil {
+			t.Errorf("%s: %v", label, err)
+			continue
+		}
+		for k, list := range merged {
+			if fromA, fromB := strings.Contains(list, ids["a"]("y")), strings.Contains(list, ids["b"]("y")); fromA != c.fits || fromB == c.fits || strings.Count(list, "<package ") != 3 {
+				t.Errorf("%s: the merged %s holds y of the first member: %t, of the next: %t, in %d packages", label, repodata.Kind(k).Type(), fromA, fromB, strings.Count(list, "<package "))
+			}
+		}
+		if said := strings.Contains(log.String(), "member=os/a packages=1 first=y"); said == c.fits || strings.Count(log.String(), "\n") > 1 {
+			t.Errorf("%s: the log says %q", label, &log)
+		}
+	}
+}
+
+// TestR_RPM_019_AMemberWithoutAPackageListFailsUnderItsName: a member whose repomd.xml names no primary Quader reads stops
+// the root with its name in the state; without that member the root is merged. Unit, microseconds, two members of one package.
+func TestR_RPM_019_AMemberWithoutAPackageListFailsUnderItsName(t *testing.T) {
+	files := memberFiles{}
+	onePackage(files, "a")
+	onePackage(files, "b")
+	vb, in := virtualOf(repodata.DefaultLimits(), files)
+	in[1].md.Data = slices.DeleteFunc(in[1].md.Data, func(d repodata.UpstreamData) bool { return d.Type == "primary" })
+	_, err := mergeOf(t, vb, in)
+	if got := reasonOf(err); got != "member_invalid: os/b" {
+		t.Errorf("the root says %q (%v)", got, err)
+	}
+	if merged, err := mergeOf(t, vb, in[:1]); err != nil || strings.Count(merged[repodata.Primary], "<package ") != 1 {
+		t.Errorf("without the member: %v", err)
 	}
 }
 

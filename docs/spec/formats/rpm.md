@@ -1213,6 +1213,8 @@ flowchart LR
   remote member's delivery rules refuse is left out, by its name and `<EVR>` ([remote-curation.md](../remote-curation.md) R-CUR-001);
   advisories, groups and modules that name it stay. A remote member's package is listed when
   its entries in all three lists read; else it is left out of the three, and a `<NEVRA>` comes from the next member that has it (Q-RPM-9710).
+  A package whose path below `members/` is longer than a path may be (1,024 bytes, 16 folders) is left out and counted in the log. A member
+  whose `repomd.xml` names no `primary` that reads stops the root with `member_invalid` and its name (Q-RPM-114540).
 - **A folder has the size of one folder** ([Q-RPM-114530](#q-rpm-114530--a-folder-of-a-virtual-repository-has-the-size-of-one-folder)). The
   members of a root, local ones included, share the 256 MiB of rows of R-RPM-016, some seven repositories of the size of Fedora's
   `Everything`, and the 4 GiB of a list. What the merge takes counts: a package two members hold counts once, one a rule or a claim leaves out
@@ -1241,6 +1243,9 @@ Acceptance criteria:
   `rpm.paths`) serves both roots; a `<NEVRA>` both hold comes from the local; a claimed name hides the remote's; a package read at its
   member path equals the member's bytes; with `cacheFillAction` `deploy`, a reader who may not fill reads metadata that list the local
   package and the remote's cached one, not its uncached one, verify with the virtual's key and name the merged `updateinfo`.
+- Unit (`formatdata/rpm`): a package whose path no request can name below its member is in none of the lists, one at the bound is
+  (`TestR_RPM_019_APackageWhosePathIsTooLongUnderItsMemberIsLeftOut`); a member without a `primary` fails the root under its name
+  (`TestR_RPM_019_AMemberWithoutAPackageListFailsUnderItsName`).
 - Unit (`formatdata/rpm`): two members past the shared bound fail the root with `members_too_large` and what each adds, a member past it
   alone as `member_invalid` under its own name; two members that hold the same packages, or other builds of them, merge where one fits
   (`TestR_RPM_019_APackageTwoMembersHoldCountsOnce`); an index a remote member refuses fails it as `member_invalid` under the member's name. A remote member's package of which one
@@ -1298,7 +1303,7 @@ repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/f
 - **A member that fails** with a stored copy contributes it; one without fails the build, which keeps the previous generation (Q-DEB-21's
   rule): the root reads `failed` with the reason `member_unavailable` (an upstream that could not be asked, retried) or `member_invalid`
   (metadata that do not read beyond single entries (Q-RPM-9710), do not hold to their checksums or pass a bound by themselves, rebuilt by the
-  member's next change; the log names the member). `member_withheld` is a local member
+  member's next change), each with the member's name behind the code. `member_withheld` is a local member
   whose metadata are withheld after a restore (Q-ARCH-1534): the member's build queues this one again.
 - **Members too large together** (R-RPM-019) read `members_too_large: <what> <bound>, <member> <bytes>, …, +<n>`: `rows` or the list's type
   with its bound in bytes, then the members read with what each adds, the largest first, and the number of those the reason has no room for.
@@ -1728,8 +1733,7 @@ flowchart LR
   operations: its file name carries no epoch, so the format answers for its stored paths by the row's `<EVR>`. The platform has decided
   the path by the version its name gives before that, so the file is there only where the rules expose both: a rule of `>=1:0` alone
   exposes `1:1.5-1` to the package manager and not under `/files/`. A package file without a row is not there. The cut reads what Quader
-  published: a location of up to 1,049 bytes, a member's 1,024 below `members/<member tag>/`, an element larger than a member's by that
-  location written anew (Q-RPM-2900), and up to 2,000,000 packages, of which it keeps the checksums alone (Q-RPM-209).
+  published: an element larger than a member's by its location written anew (Q-RPM-2900), and up to 2,000,000 packages, of which it keeps the checksums alone (Q-RPM-209).
 - **A member the caller may not fill**, every remote member on an endpoint that does not fill (`cache_fill: false`, the default of a
   further endpoint, R-EP-019). A virtual's cut lists such a member's package only where the member caches the file at its member path,
   with the SHA-256 the package element names, so every package it lists can be downloaded there (R-EP-018, Q-RPM-96, Q-RPM-98); a local
@@ -3713,9 +3717,8 @@ a megabyte reaches [I].
   Past it the refusal names the members with what each adds. The read of the member that passed it goes on without keeping anything, and one
   that passes the bound by itself is named alone. A local member's root holds at most half of it (Q-RPM-4250).
 - **What Quader writes reads back.** An upload is held to the same lengths, and its entries to the readers' bounds of a token and of an
-  element (Q-RPM-2900); before, an architecture of up to 245 bytes passed. The cut for an endpoint (R-RPM-029) reads published files, whose
-  location a virtual lengthens by `members/<member tag>/`, and keeps one checksum a package: it has a bound of 1,049 bytes for a location and
-  none on the sum. The 2,000,000 elements of a file bound it, and the files whose elements are no packages.
+  element (Q-RPM-2900); before, an architecture of up to 245 bytes passed. The cut for an endpoint (R-RPM-029) reads published files and keeps one
+  checksum a package: it has the bound of a location, which a virtual's holds with its member path (Q-RPM-114540), and none on the sum. The 2,000,000 elements of a file bound it, and the files whose elements are no packages.
 
 **Applied in the spec:** R-RPM-004, R-RPM-009, R-RPM-016, R-RPM-019, R-RPM-029.
 
@@ -5406,6 +5409,30 @@ rows and 4 GiB a list (R-RPM-016), whatever the merge itself holds in memory.
 **Choice:** (a) in each. A reindex and a restore's build merge whatever the row says; a publication ends the refusal.
 
 **Applied in the spec:** R-RPM-009, R-RPM-019, R-RPM-021, Q-RPM-209, Q-RPM-4250, H-5068, [api-and-ui.md](../api-and-ui.md) R-API-090.
+
+### Q-RPM-114540 · A virtual repository lists no path a client cannot ask for, and names a member without a package list
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-RPMVIRTREMOTE-1) — selected from the options below; it stands until
+the owner objects. **Built:** `primary` and `memberFault` of [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go) over
+`PathFits` of [rows/remote.go](../../../internal/formats/rpm/rows/remote.go), `expose` of
+[expose.go](../../../internal/formats/rpm/build/expose.go). Tests: the criteria of R-RPM-019, `TestR_RPM_029_MetadataAVirtualPublishedReadBack`.
+
+Context: the merge writes `members/<member tag>/`, 25 bytes and two folders, before a member's location. A path has at most 1,024 bytes and
+16 folders (Q-RPM-41).
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| A package past the bound with its member path | **(a) Left out before the choice, counted in the log (chosen)** | Every package listed can be fetched; the next member's copy takes its place | One package missing, which the log names |
+| | (b) A longer bound for member paths | It is listed | A second bound in the routes, the rows and the cut |
+| | (c) The root fails | Nobody misses it | One package stops every other |
+| A member whose `repomd.xml` names no `primary` Quader reads | **(a) The root fails under the member's name (chosen)** | A list without a member's packages would take them from every client (Q-DEB-21) | The folder waits for the member |
+| | (b) The member adds nothing | The others go on | Nobody is told |
+| The name of a member that fails a root | **(a) Behind the code in the state, for who reads the configuration (chosen)** | As Debian's (R-API-090) | None |
+| | (b) In the log | The state stays short | Who can act reads no log |
+
+**Choice:** (a) in each.
+
+**Applied in the spec:** R-RPM-019, R-RPM-021, R-RPM-029, Q-RPM-209.
 
 ## What this does not cover
 

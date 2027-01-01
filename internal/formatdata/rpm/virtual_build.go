@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -50,8 +51,9 @@ const maxRepoMDBytes = 16 << 20
 
 // mergeForm is the number of the form the merge writes, an input of every root: a change of it builds each root once more, so that no
 // stored primary names a path the handler does not take; a change of the bounds the members share needs one too, or a root refused under
-// the old ones stays so. Form 2 names a member by its tag.
-const mergeForm = "form:2"
+// the old ones stays so. Form 2 names a member by its tag, form 3
+// no path longer than a request's.
+const mergeForm = "form:3"
 
 // DefaultVirtualInterval is rpm.virtual_index_interval's default, used when Indexer.VirtualInterval is zero.
 const DefaultVirtualInterval = time.Minute
@@ -73,6 +75,11 @@ type memberError struct {
 	// "" for a fault that can pass while the inputs stay.
 	refused string
 	err     error
+}
+
+// memberFault is a root's build that the one member named failed, which the root's state names behind the reason.
+func memberFault(reason, member string, err error) error {
+	return &memberError{reason: reason, member: member, detail: member, err: err}
 }
 
 func (e *memberError) Error() string { return e.reason + ": " + e.member + ": " + e.err.Error() }
@@ -285,28 +292,37 @@ type entryOf struct {
 type unreadEntries struct {
 	// files counts them per member's file, "<member> <file>", for the log.
 	files map[string]*repodata.Unread
+	// paths counts, per member, the packages whose path below members/ no request can name.
+	paths map[string]*repodata.Unread
 	// dropped are the packages whose entry of filelists or other does not read: no list of the merge names them.
 	dropped map[entryOf]bool
 }
 
 // add counts an entry of a member's file left out for why.
 func (u *unreadEntries) add(member, file string, why error) {
-	k := member + " " + file
-	if u.files == nil {
-		u.files = map[string]*repodata.Unread{}
-	}
-	if u.files[k] == nil {
-		u.files[k] = &repodata.Unread{}
-	}
-	u.files[k].Add(nil, why)
+	count(&u.files, member+" "+file, why)
 }
 
-// log names the files that lost entries, which no screen does.
+func count(of *map[string]*repodata.Unread, key string, why error) {
+	if *of == nil {
+		*of = map[string]*repodata.Unread{}
+	}
+	if (*of)[key] == nil {
+		(*of)[key] = &repodata.Unread{}
+	}
+	(*of)[key].Add(nil, why)
+}
+
+// log names the files that lost entries and the members that lost packages, which no screen does.
 func (u *unreadEntries) log(l *slog.Logger, repository, root string) {
 	for _, k := range slices.Sorted(maps.Keys(u.files)) {
 		member, file, _ := strings.Cut(k, " ")
 		l.Warn("a member's metadata have entries Quader does not read: a virtual repository leaves them out and lists the others",
 			"repository", repository, "root", root, "member", member, "file", file, "entries", u.files[k].Count, "first", u.files[k].First.Error())
+	}
+	for _, member := range slices.Sorted(maps.Keys(u.paths)) {
+		l.Warn("a member's packages lie too deep or too long for a path below the virtual repository's: it leaves them out and lists the others",
+			"repository", repository, "root", root, "member", member, "packages", u.paths[member].Count, "first", u.paths[member].First.Error())
 	}
 }
 
@@ -408,7 +424,7 @@ func (vb *virtualBuild) inputs(ctx context.Context, root string) ([]memberInput,
 		}
 		parsed, err := repodata.ReadRepoMD(md, untrusted.Limits{})
 		if err != nil {
-			return nil, "", &memberError{reason: ReasonMemberInvalid, member: m.Name, err: err}
+			return nil, "", memberFault(ReasonMemberInvalid, m.Name, err)
 		}
 		sum := sha256.Sum256(md)
 		fmt.Fprintf(h, "|%s:%x", m.Name, sum)
@@ -431,7 +447,7 @@ func (vb *virtualBuild) repoMD(ctx context.Context, m VirtualMember, root string
 		// which queues this build again (Q-ARCH-1534).
 		if held, _, err := x.Store.IndexHold(ctx, m.ID, root); err != nil || held {
 			if held {
-				err = &memberError{reason: indexjob.ReasonMemberWithheld, member: m.Name, err: errors.New("its metadata are built again after a restore")}
+				err = memberFault(indexjob.ReasonMemberWithheld, m.Name, errors.New("its metadata are built again after a restore"))
 			}
 			return nil, nil, false, err
 		}
@@ -443,7 +459,7 @@ func (vb *virtualBuild) repoMD(ctx context.Context, m VirtualMember, root string
 		}
 		up, err := vb.upstream(ctx, m)
 		if err != nil {
-			return nil, nil, false, &memberError{reason: ReasonMemberUnavailable, member: m.Name, err: err}
+			return nil, nil, false, memberFault(ReasonMemberUnavailable, m.Name, err)
 		}
 		md, err := x.Snapshot(ctx, up, m.ID, root)
 		switch {
@@ -454,9 +470,9 @@ func (vb *virtualBuild) repoMD(ctx context.Context, m VirtualMember, root string
 		case errs.KindOf(err) == errs.NotFound:
 			return nil, nil, false, nil // an offline remote that stores no snapshot of the root contributes nothing (Q-RPM-202)
 		case errors.Is(err, repodata.ErrInvalid):
-			return nil, nil, false, &memberError{reason: ReasonMemberInvalid, member: m.Name, err: err}
+			return nil, nil, false, memberFault(ReasonMemberInvalid, m.Name, err)
 		}
-		return nil, nil, false, &memberError{reason: ReasonMemberUnavailable, member: m.Name, err: err}
+		return nil, nil, false, memberFault(ReasonMemberUnavailable, m.Name, err)
 	}
 	return nil, nil, false, nil
 }
@@ -496,7 +512,7 @@ func (vb *virtualBuild) readLocal(ctx context.Context, m VirtualMember, path str
 // data reads a file a member's repomd.xml names, decompressed: a local member's from its published generation, a remote member's through
 // its engine, held to the checksum repomd.xml names (R-RPM-021).
 func (vb *virtualBuild) data(ctx context.Context, root string, in memberInput, d repodata.UpstreamData) (io.Reader, error) {
-	bad := func(err error) error { return &memberError{reason: ReasonMemberInvalid, member: in.m.Name, err: err} }
+	bad := func(err error) error { return memberFault(ReasonMemberInvalid, in.m.Name, err) }
 	path := build.Under(root, d.Location)
 	var body []byte
 	if in.local() {
@@ -517,7 +533,7 @@ func (vb *virtualBuild) data(ctx context.Context, root string, in memberInput, d
 		case errors.Is(err, repodata.ErrInvalid):
 			return nil, bad(err) // the remote refused the file (Q-RPM-212): asking again ends the same
 		case err != nil:
-			return nil, &memberError{reason: ReasonMemberUnavailable, member: in.m.Name, err: err}
+			return nil, memberFault(ReasonMemberUnavailable, in.m.Name, err)
 		case !found:
 			return nil, bad(fmt.Errorf("the upstream has no %s, which its repomd.xml names", path))
 		case b == nil:
@@ -543,7 +559,7 @@ func readFault(ctx context.Context, m VirtualMember, err error) error {
 	if untrusted.NoRoom(err) {
 		return err
 	}
-	return &memberError{reason: ReasonMemberInvalid, member: m.Name, err: err}
+	return memberFault(ReasonMemberInvalid, m.Name, err)
 }
 
 // keeps decides a member's package: a remote member's delivery rules first, then the virtual repository's patterns, pin rules and
@@ -658,16 +674,18 @@ func stagedPrimary(ctx context.Context, spools *indexjob.Spools, staged *indexjo
 	return f, frames.Close()
 }
 
-// primary chooses the packages of the merge and writes their entries of primary to out. What counts against the bounds the members share is
-// what the merge takes, as the merged list names it; the members after the one that passes a bound are not read (Q-RPM-114530).
+// primary chooses the packages of the merge and writes their entries of primary to out. A package whose path below members/ passes the
+// bounds of a path is left out, and a member without a primary Quader reads fails the root (R-RPM-019). What counts against the bounds the
+// members share is what the merge takes, as the merged list names it; the members after the one that passes a bound are not read
+// (Q-RPM-114530).
 func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []memberInput, unread *unreadEntries, out *repodata.Chunker) (*repodata.Merge, error) {
 	choice := repodata.NewMerge(nil)
-	rows := &folderSize{what: repodata.ExcessRows, limit: vb.lim.KeptBytes}
+	size := &folderSize{what: repodata.ExcessRows, limit: vb.lim.KeptBytes}
 	list := &folderSize{what: repodata.Primary.Type(), limit: vb.lim.MergedBytes()}
 	for _, in := range inputs {
 		lists := in.md.Lists(repodata.Primary)
 		if len(lists) == 0 {
-			continue
+			return nil, memberFault(ReasonMemberInvalid, in.m.Name, fmt.Errorf("its repomd.xml of %s names no primary Quader reads", rootName(root)))
 		}
 		r, err := vb.data(ctx, root, in, lists[0])
 		if err != nil {
@@ -677,7 +695,7 @@ func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []membe
 		if !in.local() {
 			left = func(_ []string, why error) { unread.add(in.m.Name, repodata.Primary.Type(), why) }
 		}
-		rows.member(in.m.Name)
+		size.member(in.m.Name)
 		list.member(in.m.Name)
 		before := out.Bytes
 		var own error // a fault of the build's, not of the member's file
@@ -695,7 +713,11 @@ func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []membe
 				return nil
 			}
 			p.Location = "members/" + membertag.Of(in.m.ID) + "/" + p.Location
-			if rows.add(p.KeptBytes()); rows.past() {
+			if !rows.PathFits(build.Under(root, p.Location)) {
+				count(&unread.paths, in.m.Name, errors.New(p.Name))
+				return nil
+			}
+			if size.add(p.KeptBytes()); size.past() {
 				return nil // nothing more is kept; the read goes on, so that the refusal says what this member adds
 			}
 			choice.Take(in.index, c)
@@ -709,8 +731,8 @@ func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []membe
 		if err != nil {
 			return nil, readFault(ctx, in.m, err)
 		}
-		if rows.past() {
-			return nil, vb.tooLarge(root, rows)
+		if size.past() {
+			return nil, vb.tooLarge(root, size)
 		}
 		if list.add(out.Bytes - before); list.past() {
 			return nil, vb.tooLarge(root, list)
@@ -850,7 +872,7 @@ func (vb *virtualBuild) attached(ctx context.Context, root string, inputs []memb
 		case errors.As(err, &re) && re.Together:
 			return nil, vb.together(err)
 		default:
-			return nil, &memberError{reason: ReasonMemberInvalid, member: reading, err: err}
+			return nil, memberFault(ReasonMemberInvalid, reading, err)
 		}
 	}
 	return out, nil

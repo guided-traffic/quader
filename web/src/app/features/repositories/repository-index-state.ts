@@ -98,7 +98,7 @@ export function failureReasonText(reason: string): string {
         return $localize`:@@index-state.reason.rollback-unnamed:The upstream of a member serves a release older than one Quader already took from it. The build goes on once the upstream serves a newer release.`;
       }
       return $localize`:@@index-state.reason.rollback:The upstream of the member ${detail}:member: serves a release older than one Quader already took from it. The build goes on once the upstream serves a newer release. To accept the older one, take the member out and add it back; if the build fails again, use a new remote repository instead.`;
-    // A member that failed the build (R-DEB-026, formats/rpm.md R-RPM-021): Debian's code names the member, RPM's does not.
+    // A member that failed the build (R-DEB-026, formats/rpm.md R-RPM-021), named to a caller who reads the configuration (R-API-090).
     case 'member_unavailable':
       if (detail) {
         return $localize`:@@index-state.reason.unavailable-member:The member ${detail}:member: could not be asked, and Quader holds no copy of its index. The next build tries again.`;
@@ -106,12 +106,12 @@ export function failureReasonText(reason: string): string {
       return $localize`:@@index-state.reason.unavailable:A remote member could not be asked, and Quader holds no copy of its index for this folder. The next build tries again.`;
     case 'member_invalid':
       if (detail) {
-        return $localize`:@@index-state.reason.invalid-member:An index of the member ${detail}:member: could not be read. Rebuild the indexes of that member, then those of this repository.`;
+        return $localize`:@@index-state.reason.invalid-member:An index of the member ${detail}:member: could not be read. If it is a local member, rebuild its indexes, then those of this repository. If it is a remote one, the build goes on once its upstream changes.`;
       }
       return $localize`:@@index-state.reason.invalid:A member's index could not be read or does not match its checksums. The member's next change builds the folder again.`;
     case 'members_too_large':
       return membersTooLargeText(detail);
-    // After a restore a local member's index waits for its build, and the merge with it (Q-ARCH-1534): Debian's code names the member, RPM's does not.
+    // After a restore a local member's index waits for its build, and the merge with it (Q-ARCH-1534).
     case 'member_withheld':
       return detail
         ? $localize`:@@index-state.reason.withheld-member:After a restore the index of the member ${detail}:member: is built again first, then this one follows by itself. If it stays this way, that member's settings say why under Indexes.`

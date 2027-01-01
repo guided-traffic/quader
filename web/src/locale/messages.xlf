@@ -52989,7 +52989,7 @@
         <note category="location">src/app/features/repositories/repository-index-state.ts:109</note>
       </notes>
       <segment>
-        <source>An index of the member <ph id="0" equiv="member" disp="detail"/> could not be read. Rebuild the indexes of that member, then those of this repository.</source>
+        <source>An index of the member <ph id="0" equiv="member" disp="detail"/> could not be read. If it is a local member, rebuild its indexes, then those of this repository. If it is a remote one, the build goes on once its upstream changes.</source>
       </segment>
     </unit>
     <unit id="index-state.reason.invalid">

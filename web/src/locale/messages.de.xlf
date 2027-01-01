@@ -59496,8 +59496,8 @@
         <note category="location">src/app/features/repositories/repository-index-state.ts:109</note>
       </notes>
       <segment>
-        <source>An index of the member <ph id="0" equiv="member" disp="detail"/> could not be read. Rebuild the indexes of that member, then those of this repository.</source>
-        <target>Ein Index des Mitglieds <ph id="0" equiv="member" disp="detail"/> konnte nicht gelesen werden. Bauen Sie die Indizes dieses Mitglieds neu, danach die dieses Repositorys.</target>
+        <source>An index of the member <ph id="0" equiv="member" disp="detail"/> could not be read. If it is a local member, rebuild its indexes, then those of this repository. If it is a remote one, the build goes on once its upstream changes.</source>
+        <target>Ein Index des Mitglieds <ph id="0" equiv="member" disp="detail"/> ist nicht lesbar. Ist es ein lokales Mitglied, bauen Sie dessen Indizes neu, dann die dieses Repositorys. Ist es ein Remote-Mitglied, läuft der Build weiter, sobald sich dessen Upstream ändert.</target>
       </segment>
     </unit>
     <unit id="index-state.reason.invalid">

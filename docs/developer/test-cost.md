@@ -15975,3 +15975,14 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Render, `repository-settings-rpm-virtual-index` | a folder whose members are too large together | 3 s | literals | none: renders run at a landing |
 
 With 25 formats the same: the merge and its bounds are RPM's.
+
+## 1080. What the paths and the package list of a virtual RPM repository's members add (SRF-RPMVIRTREMOTE-1, 2027-01-01)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/rpm` | a path at and past its bounds, in six merges; a member without a `primary` | 0.02 s | two members of up to three packages, 2 KB | none measurable |
+| Render, `repository-settings-rpm-virtual-index` | one folder more in the state | none measurable | literals | none |
+
+With 25 formats the same: the member path is RPM's.

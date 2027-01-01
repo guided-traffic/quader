@@ -842,8 +842,8 @@ export async function* rpmRemoteIndex(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * The Indexes of a virtual RPM repository of which a folder's members are too large together (Q-RPM-114530), answered in the browser: the
- * state keeps the last generation and names the bound and what the largest members add.
+ * The Indexes of a virtual RPM repository, answered in the browser: a folder a member's index stopped, with the member's name, and one whose
+ * members are too large together (Q-RPM-114530), with the bound and what the largest add; each keeps its last generation.
  */
 export async function* rpmVirtualIndex(page: Page): AsyncGenerator<string> {
   const unit = (folder: string, more: Partial<Schema<'IndexUnit'>>): Schema<'IndexUnit'> => ({
@@ -860,7 +860,8 @@ export async function* rpmVirtualIndex(page: Page): AsyncGenerator<string> {
   await page.route(`**/api/v1/projects/*/repositories/${rpmRepos.virtual}/index`, (route) =>
     answer<'IndexState'>(route, {
       units: [
-        unit('10/BaseOS/x86_64/os', {}),
+        unit('10/AppStream/x86_64/os', {}),
+        unit('10/BaseOS/x86_64/os', { state: 'failed', changeSeq: 43, reason: `member_invalid: ${rpmRepos.remote}` }),
         unit('el10/x86_64', {
           changeSeq: 43,
           state: 'failed',
@@ -872,7 +873,9 @@ export async function* rpmVirtualIndex(page: Page): AsyncGenerator<string> {
   await page.reload();
   const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: ui('repo.settings.index-state', locale) });
   await toggle.click();
-  await expect(page.locator('[data-testid="index-state-reason"]')).toContainText('rpm-nightly-builds 122');
+  const reasons = page.locator('[data-testid="index-state-reason"]');
+  await expect(reasons).toHaveCount(2);
+  await expect(reasons.last()).toContainText('rpm-nightly-builds 122');
   await settled(page);
   yield 'index';
   await page.unrouteAll({ behavior: 'ignoreErrors' });

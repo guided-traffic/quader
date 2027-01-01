@@ -95,9 +95,9 @@ func TestR_RPM_029_AnEndpointsGenerationListsWhatItExposes(t *testing.T) {
 	}
 }
 
-// TestR_RPM_029_MetadataAVirtualPublishedReadBack: a package with the longest values an upload takes, an architecture of 64 bytes at a
-// location of 1,024 (Q-RPM-209), reads through the bounds a member's primary is held to; moved to its member path below the longest
-// repository key, as a virtual repository publishes it, Expose still reads and lists it. One package of 2 KB, microseconds.
+// TestR_RPM_029_MetadataAVirtualPublishedReadBack: a package with the longest values a virtual repository lists, an architecture of 64
+// bytes at a location that has 1,024 with its member path (Q-RPM-209), reads through the bounds a member's primary is held to; moved to its
+// member path, as a virtual repository publishes it, Expose still reads and lists it. One package of 2 KB, microseconds.
 func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 	data := rpmtest.Build(rpmtest.Spec{Name: "a", Version: "1", Release: "1", Arch: strings.Repeat("a", repodata.MaxArchBytes), Summary: "s"})
 	p, err := rpmfile.Read(t.Context(), bytes.NewReader(data))
@@ -106,7 +106,7 @@ func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 	}
 	sum := sha256.Sum256(data)
 	e, err := repodata.Render(p, repodata.Facts{
-		PkgID: hex.EncodeToString(sum[:]), Size: int64(len(data)), FileTime: 1, Href: strings.Repeat("b", repodata.MaxLocationBytes-len(".rpm")) + ".rpm",
+		PkgID: hex.EncodeToString(sum[:]), Size: int64(len(data)), FileTime: 1, Href: strings.Repeat("b", repodata.MaxLocationBytes-repodata.MemberPathBytes-len(".rpm")) + ".rpm",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +135,7 @@ func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	files, err := build.Expose(t.Context(), sourceOf(t, virtual), func(p repodata.PackageRow) bool {
-		return len(p.Location) == repodata.MaxLocationBytes+repodata.MemberPathBytes
+		return len(p.Location) == repodata.MaxLocationBytes
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -153,7 +153,7 @@ func TestR_RPM_029_AMembersLargestElementIsStillCut(t *testing.T) {
 	lim.ElementBytes = 4 << 10
 	id := strings.Repeat("0", 64)
 	element := `<package type="rpm"><name>a</name><arch>noarch</arch><version epoch="0" ver="1" rel="1"/><checksum type="sha256" pkgid="YES">` +
-		id + `</checksum><location href='` + strings.Repeat(`"`, repodata.MaxLocationBytes) + `'/><description></description></package>`
+		id + `</checksum><location href='` + strings.Repeat(`"`, repodata.MaxLocationBytes-repodata.MemberPathBytes) + `'/><description></description></package>`
 	element = strings.Replace(element, "<description>", "<description>"+strings.Repeat("a", lim.ElementBytes-len(element)), 1)
 	var primary []byte
 	n, err := repodata.ReadPrimary(strings.NewReader(string(repodata.Primary.Head(1))+element+string(repodata.Primary.Tail())), lim, nil, func(p repodata.PackageRow) error {
