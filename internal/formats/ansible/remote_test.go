@@ -245,11 +245,42 @@ func roleEntryJSON(name, download string) string {
 	return `{"id":1,"name":"` + name + `","download_url":"` + download + `","source":"https://github.com/acme/r/archive/` + name + `.tar.gz","commit_sha":"abc"}`
 }
 
+// TestR_ANS_020_ARolesArchiveIsOnTheUpstreamsOriginOrAnExtraHost: the origin by the rule of a collection's archive, over https alone
+// whatever the upstream's own scheme, and never an address with a user part (Q-ANS-56140).
+func TestR_ANS_020_ARolesArchiveIsOnTheUpstreamsOriginOrAnExtraHost(t *testing.T) {
+	hosts := []string{"cdn.example"}
+	for _, c := range []struct {
+		upstream, download string
+		ok                 bool
+	}{
+		{"https://quader.example/api/ansible/p/r/", "https://quader.example/api/ansible/p/r/v1/roles/archives/16/1.0.0.tar.gz", true},
+		{"https://quader.example/api/", "https://quader.example:443/x.tar.gz", true}, // the default port written out
+		{"https://quader.example/api/", "https://QUADER.example/x.tar.gz", true},
+		{"https://quader.example:8443/api/", "https://quader.example:8443/x.tar.gz", true},
+		{"http://quader.example/api/", "https://quader.example/x.tar.gz", true}, // https under http, each at its default port
+		{"https://quader.example/api/", "https://quader.example:8443/x.tar.gz", false},
+		{"https://quader.example:8443/api/", "https://quader.example/x.tar.gz", false},
+		{"https://quader.example/api/", "http://quader.example/x.tar.gz", false},
+		{"http://quader.example/api/", "http://quader.example/x.tar.gz", false}, // a role's archive comes over https alone
+		{"https://quader.example/api/", "https://u:p@quader.example/x.tar.gz", false},
+		{"https://quader.example/api/", "https://other.example/x.tar.gz", false},
+		{"https://quader.example/api/", "https://a.quader.example/x.tar.gz", false},
+		{"https://quader.example/api/", "/x.tar.gz", false},
+		{"https://quader.example/api/", "https://cdn.example:8443/x.tar.gz", true}, // an extra host at any port
+		{"https://quader.example/api/", "http://cdn.example/x.tar.gz", false},
+	} {
+		if got := roleHostAllowed(hosts, upstreamRoot(t, c.upstream), c.download); got != c.ok {
+			t.Errorf("under %s, %s: %t, want %t", c.upstream, c.download, got, c.ok)
+		}
+	}
+}
+
 // TestR_ANS_020_AVersionOnAnUnlistedHostIsDroppedAndTheRestPointsToTheRepository: a kept entry's download_url is the repository's role
 // archive route, and its source, an address of GitHub, is gone.
 func TestR_ANS_020_AVersionOnAnUnlistedHostIsDroppedAndTheRestPointsToTheRepository(t *testing.T) {
 	hosts := []string{"github.com", "*.github.com"}
-	allowed := func(u string) bool { return roleHostAllowed(hosts, u) }
+	up := upstreamRoot(t, "https://galaxy.example/api/")
+	allowed := func(u string) bool { return roleHostAllowed(hosts, up, u) }
 	doc := rolesPage(
 		roleEntryJSON("1.0.0", "https://github.com/acme/r/archive/1.0.0.tar.gz"),
 		roleEntryJSON("1.1.0", "https://codeload.github.com/acme/r/tar.gz/1.1.0"),
@@ -293,7 +324,7 @@ func TestR_ANS_020_AVersionOnAnUnlistedHostIsDroppedAndTheRestPointsToTheReposit
 	}
 
 	// PrepareFill records an archive per kept version, built from the document's own role id, and counts the dropped ones.
-	maps, dropped, err := remoteAdapter{}.roleMappings(hosts, doc, target{kind: kindRoleVersions, roleID: "16"})
+	maps, dropped, err := remoteAdapter{}.roleMappings(hosts, up, doc, target{kind: kindRoleVersions, roleID: "16"})
 	if err != nil || dropped != 5 || len(maps) != 2 || maps[0].Path.Path != "roles/16/1.0.0.tar.gz" || maps[1].Upstream != "https://codeload.github.com/acme/r/tar.gz/1.1.0" {
 		t.Errorf("%+v dropped %d %v", maps, dropped, err)
 	}

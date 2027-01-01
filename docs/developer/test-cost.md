@@ -15207,3 +15207,14 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `debremote` | `TestR_DEB_019_ARemoteOfAnArchiveServesReleasesPastTheirValidUntil`: a second suite, the setting off, and the setting off while the remote is disabled | 4.3 s, about 1.8 s of it new | four releases of 300 bytes, one package of a few bytes | the area's shard 1.8 s |
 
 With 25 formats the same: a release with a date is Debian's.
+
+## 1014. What a role's archive on the upstream's own origin adds (SRF-ANSROLEORIGIN-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ansible` | `TestR_ANS_020_ARolesArchiveIsOnTheUpstreamsOriginOrAnExtraHost`: 15 addresses; one version more in the catalogue's test | under 0.01 s | addresses | none measurable |
+| Integration, `ansibleremote`, `ansiblevirtual` | the two tests of another Quader as the upstream, without its further host | as before | as before | none |
+
+With 25 formats the same: roles are Ansible's.

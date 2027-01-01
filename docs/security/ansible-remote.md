@@ -29,7 +29,8 @@ The address of an archive is the `download_url` of its version document, kept as
 document's own collection and version, and only on an address step 4 would let the fetch reach: the upstream's host at its effective port, or
 an `extraHosts` host at any port, and never `http` under an `https` upstream. A version document that names any other address is refused
 whole (502), and a documentation `href` outside the rule is not used
-([Q-ANS-164](../spec/formats/ansible.md#q-ans-164--an-archive-address-is-checked-by-the-rule-the-fetch-applies)).
+([Q-ANS-164](../spec/formats/ansible.md#q-ans-164--an-archive-address-is-checked-by-the-rule-the-fetch-applies)). A role's archive follows
+the same rule over `https` alone ([below](#roles-from-github)).
 
 ## What is read of an upstream document
 
@@ -66,13 +67,13 @@ Signatures pass through unchanged and are verified and shown; they refuse nothin
 A role is not an archive the Galaxy stores: each version names a `download_url`, usually a GitHub archive. Quader serves roles by translation
 (R-ANS-020, [Q-ANS-6](../spec/formats/ansible.md#q-ans-6--roles-are-served-by-translation-from-a-remote-only-collections-are-the-stored-artifact), [Q-ANS-7](../spec/formats/ansible.md#q-ans-7--role-archives-are-pulled-from-the-hosts-of-the-roles-versions-and-cached-without-a-digest)):
 
-- **The host rule.** A version is offered only when its `download_url` is an `https` URL without user information on a host of
-  `remote.extraHosts` (the defaults are `github.com` and `codeload.github.com`). Any other version is left out of the list the client sees,
+- **The host rule.** A version is offered only when its `download_url` is an `https` URL without user information on the
+  upstream's origin (its host at its effective port, [Q-ANS-56140](../spec/formats/ansible.md#q-ans-56140--a-roles-archive-may-lie-on-the-upstreams-own-origin)) or on a host of
+  `remote.extraHosts` at any port (the defaults are `github.com` and `codeload.github.com`). Any other version is left out of the list the client sees,
   counted in `quader_ansible_role_versions_dropped_total{repo}`, and no URL-map row is recorded for it, so neither the list nor a direct request
   can make Quader fetch from another host ([Q-ANS-40](../spec/formats/ansible.md#q-ans-40--the-role-host-rule-is-applied-twice-when-a-version-list-is-stored-and-when-it-is-served)). The engine's host check applies at the fetch as well.
-- **Another Quader as the upstream.** It serves a role's archive itself, so its roles are offered only when its host is an entry of
-  `remote.extraHosts`. The entry is a host name: every `https` address on that host, at any port, then passes the rule for a role's
-  archive. The credential goes there by row 5 of the table above and no other way. A role's id is then that repository's text
+- **Another Quader as the upstream.** It serves a role's archive itself, on the origin the remote names. The remote's credential goes
+  there by row 5 of the table above, where scheme, host and port are the upstream's, as for a collection's archive. A role's id is then that repository's text
   ([Q-ANS-41580](../spec/formats/ansible.md#q-ans-41580--a-roles-id-is-the-upstreams-number-or-the-text-of-another-quaders-virtual-repository)),
   and a pattern, a rule or a grant names the role by the whole of it.
 - **No address to fall back to.** For a version without a `download_url` in its list, `ansible-galaxy` downloads the entry's `source`, else

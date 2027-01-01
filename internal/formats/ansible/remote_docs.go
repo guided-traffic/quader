@@ -98,21 +98,25 @@ func hostListed(patterns []string, host string) bool {
 	return false
 }
 
-// roleHostAllowed reports whether a role version may be fetched from the host of rawURL: an https URL on a host of the repository's
-// extraHosts (R-ANS-020, Q-ANS-7). The upstream's own host is not among them unless it is listed.
-func roleHostAllowed(patterns []string, rawURL string) bool {
+// onOrigin reports whether u is on the upstream's origin: its host name at its effective port, where the default port of each scheme
+// stands for none.
+func onOrigin(upstream, u *url.URL) bool {
+	return strings.EqualFold(u.Hostname(), upstream.Hostname()) && effectivePort(u) == effectivePort(upstream)
+}
+
+// roleHostAllowed reports whether a role version may be fetched from rawURL: an https URL without a user part on the upstream's origin
+// or on a host of the repository's extraHosts at any port (R-ANS-020, Q-ANS-7, Q-ANS-56140).
+func roleHostAllowed(patterns []string, upstream *url.URL, rawURL string) bool {
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
 		return false
 	}
-	host := strings.ToLower(u.Hostname())
-	return hostListed(patterns, host)
+	return onOrigin(upstream, u) || hostListed(patterns, strings.ToLower(u.Hostname()))
 }
 
 // collectionHostAllowed reports whether the archive or the documentation of a collection version may be fetched from u, by the rule the
-// engine's client applies at the fetch (R-ANS-017, Q-ANS-164): http or https, never http under an https upstream; the upstream's origin,
-// its host name at its effective port, where the default port of each scheme stands for none; or a host of the repository's extraHosts
-// at any port.
+// engine's client applies at the fetch (R-ANS-017, Q-ANS-164): http or https, never http under an https upstream; the upstream's origin
+// or a host of the repository's extraHosts at any port.
 func collectionHostAllowed(patterns []string, upstream, u *url.URL) bool {
 	if u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
 		return false
@@ -120,11 +124,7 @@ func collectionHostAllowed(patterns []string, upstream, u *url.URL) bool {
 	if upstream.Scheme == "https" && u.Scheme != "https" {
 		return false
 	}
-	host := strings.ToLower(u.Hostname())
-	if host == strings.ToLower(upstream.Hostname()) && effectivePort(u) == effectivePort(upstream) {
-		return true
-	}
-	return hostListed(patterns, host)
+	return onOrigin(upstream, u) || hostListed(patterns, strings.ToLower(u.Hostname()))
 }
 
 // effectivePort is the port of u, with "" for the default port of its scheme (443 of https, 80 of http), so that an http upstream's

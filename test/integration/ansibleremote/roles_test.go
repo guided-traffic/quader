@@ -204,7 +204,7 @@ func TestR_ANS_020_ARemoteThatDeliversAllowedRolesAsksForThoseAlone(t *testing.T
 }
 
 // TestR_ANS_020_ARemoteOfAnotherQuadersVirtualRepositoryServesItsRoles: the upstream answers as a virtual repository does, a role's id a
-// text with its member's tag and the archives on its own host. The lookup keeps the id, the versions and the archive are asked under it, and
+// text with its member's tag and the archives on its own origin, which the remote takes without a further host. The lookup keeps the id, the versions and the archive are asked under it, and
 // the role is the package role/<id>, which a grant for the number alone does not name. Integration, under 1 s beside the stack: one archive
 // of a few hundred bytes.
 func TestR_ANS_020_ARemoteOfAnotherQuadersVirtualRepositoryServesItsRoles(t *testing.T) {
@@ -213,7 +213,7 @@ func TestR_ANS_020_ARemoteOfAnotherQuadersVirtualRepositoryServesItsRoles(t *tes
 	if err := e.stub.SetMode(ansiblestub.Mode{MemberTag: tag}); err != nil {
 		t.Fatal(err)
 	}
-	e.repo(repo, "verify-if-available", ansiblestub.GalaxyLoopbackHost)
+	e.repo(repo, "verify-if-available")
 	readers := map[string]string{}
 	for name, pkg := range map[string]string{"by-number": "role/16", "by-id": "role/" + id} {
 		who := e.st.User(name)

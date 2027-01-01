@@ -49,7 +49,7 @@ func catalogueRoleVersions(ctx context.Context, u discover.Upstream, id string) 
 		for _, e := range p.Results {
 			// A version whose archive is on a host the repository does not allow is never offered to a client (R-ANS-017), so it is
 			// not listed or probed either.
-			if roleRefOK(e.Name) && e.DownloadURL != "" && roleHostAllowed(hosts, e.DownloadURL) {
+			if roleRefOK(e.Name) && e.DownloadURL != "" && roleHostAllowed(hosts, u.Base(), e.DownloadURL) {
 				list = append(list, e)
 			}
 		}

@@ -68,7 +68,7 @@ A remote lists each role a client installed through it, `geerlingguy.pip`, with 
 
 With **Only what is allowed**, allow a role by its number, `role/16`. A client's lookup then reaches the Galaxy only for an allowed role; for any other name the client reports that it found no role. The first lookup after new rules reads the names of the allowed roles, up to 64 at a time: with more, repeat an install that did not find its role. A pattern such as `role/*` allows every role, so every lookup is sent.
 
-The upstream can be another Quader's repository. It serves the archives of roles itself, over `https` only, so name its host under **Further hosts** too. With **Only what is allowed**, allow its roles by `role/*`: a role allowed by its id alone is not found there.
+The upstream can be another Quader's repository. It serves the archives of roles itself; give its `https` address, since roles are fetched over `https` only. With **Only what is allowed**, allow its roles by `role/*`: a role allowed by its id alone is not found there.
 
 ## Sign a collection
 

@@ -901,13 +901,12 @@ serves the three role operations of the client, in the `v1` shape:
 
 - A role's id is the upstream's number, or, where the upstream is another Quader's virtual repository, that repository's text, `<member tag>-<number>`
   ([Q-ANS-41580](#q-ans-41580--a-roles-id-is-the-upstreams-number-or-the-text-of-another-quaders-virtual-repository)): a number of at most 12 digits, the first not 0, after at most three tags of 16
-  lower-case hex digits, so that a role has one name to the patterns and rules. It is served in the form it came. Another Quader serves the
-  archives itself, so its host is an entry of `remote.extraHosts`. In mode `onlyAllowed` a role of another Quader is allowed by a pattern
+  lower-case hex digits, so that a role has one name to the patterns and rules. It is served in the form it came. In mode `onlyAllowed` a role of another Quader is allowed by a pattern
   that covers every role (`role/*`); it serves no `v1/roles/<id>/` to read a name from. `<ref>` is the version name (`[A-Za-z0-9._+-]{1,128}`); the owner and role
   parameters follow the grammar `[A-Za-z0-9._-]{1,64}`; anything else is 400 in the `v1` shape.
 - **Translation.** `download_url` of each served version entry is rewritten to the role archive route of this repository and
-  `next_link`/`previous_link` to this repository's address. A version entry whose `download_url` is not an `https` URL on a host of
-  `remote.extraHosts` (the defaults are the GitHub hosts) is **dropped from the served list** and counted in
+  `next_link`/`previous_link` to this repository's address. A version entry whose `download_url` is not an `https` URL on the
+  upstream's origin or on a host of `remote.extraHosts` (the defaults are the GitHub hosts) is **dropped from the served list** and counted in
   `quader_ansible_role_versions_dropped_total`. A served entry carries no `source`, and a role of a lookup no `github_user` or
   `github_repo`, the two addresses the client falls back to for a version the list lacks
   ([Q-ANS-165](#q-ans-165--a-role-answer-names-no-github-repository)): a client downloads a role from this repository or not at all. A role
@@ -3009,7 +3008,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The archive URL a versions document names is recorded in the URL map of that document's own role; hosts must be in `remote.extraHosts` (default the GitHub hosts); first fetch is stored (chosen) | The rule of R-REPO-043 reused | No client-chosen host, no template; a client cannot fetch an arbitrary repository through the remote | The versions document must be fetched before the archive (a client always does) |
+| (a) The archive URL a versions document names is recorded in the URL map of that document's own role; hosts must be in `remote.extraHosts` (default the GitHub hosts) or be the upstream's own ([Q-ANS-56140](#q-ans-56140--a-roles-archive-may-lie-on-the-upstreams-own-origin)); first fetch is stored (chosen) | The rule of R-REPO-043 reused | No client-chosen host, no template; a client cannot fetch an arbitrary repository through the remote | The versions document must be fetched before the archive (a client always does) |
 | (b) Build `https://github.com/<user>/<repo>/archive/<ref>.tar.gz` from the request path | A fixed template | No dependency on a prior document | Turns the remote into an open GitHub archive proxy |
 | (c) Redirect the client to the upstream URL | Quader stores nothing | No bytes through Quader | The client would download from GitHub directly, bypassing egress control and the cache |
 
@@ -3536,7 +3535,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `PrepareFill` records an archive address only for a version whose `download_url` is an https URL on a host of `extraHosts` and counts the others, the served list leaves the others out (chosen) | The URL map holds addresses the operator allowed; a client is never offered another | The stored document still holds the dropped entries as received | The same rule in two places |
+| (a) `PrepareFill` records an archive address only for a version whose `download_url` is an https URL on the upstream's origin or on a host of `extraHosts` and counts the others, the served list leaves the others out (chosen) | The URL map holds addresses the operator allowed; a client is never offered another | The stored document still holds the dropped entries as received | The same rule in two places |
 | (b) Only the engine's host check at fetch time | A version is listed and its download fails | Less code | A client is sent to an address that then answers an error |
 
 **Choice:** (a). **Rationale:** [R-ANS-020](#r-ans-020--remote-repository-roles-by-translation) promises that no client is sent to download from elsewhere than the operator allowed. The
@@ -4462,7 +4461,7 @@ answered "not found" for a role.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The catalogue's lookup of `role/<id>` lists every version of the role's list whose archive is on a host of the repository's `extraHosts`, newest first by its date, and a download from the tab names the version's archive (chosen) | The rules' switch, ranges and downloads work for a role | The link of the refusal leads somewhere; one name for a role everywhere a rule is made | The tab showed `role/<id>`, not the owner and name, until Q-ANS-169 ([H-856](../../security/ansible-remote.md#h-856--the-patterns-of-a-remote-see-a-role-by-its-id-and-not-by-owner-and-name)) |
+| (a) The catalogue's lookup of `role/<id>` lists every version of the role's list whose archive is on the upstream's origin or on a host of the repository's `extraHosts`, newest first by its date, and a download from the tab names the version's archive (chosen) | The rules' switch, ranges and downloads work for a role | The link of the refusal leads somewhere; one name for a role everywhere a rule is made | The tab showed `role/<id>`, not the owner and name, until Q-ANS-169 ([H-856](../../security/ansible-remote.md#h-856--the-patterns-of-a-remote-see-a-role-by-its-id-and-not-by-owner-and-name)) |
 | (b) Roles stay out of the tab | Nothing | — | A role can be blocked by an API call only |
 
 **Choice:** (a). **Applied in the spec:** R-ANS-047, R-ANS-056.
@@ -5770,7 +5769,7 @@ Context: a virtual repository serves a role under `<member tag>-<number>` (Q-ANS
 | The form | `([0-9a-f]{16}-){0,3}[1-9][0-9]{0,11}`, at most 64 characters: one spelling per role; any other id names no role |
 | Whose tag is which | the first tag is the member's of the repository that serves the id, and it is checked against that repository's members; what follows is the upstream's and never names a member here |
 | What names the role | its package `role/<id>` with the whole id, to the patterns, the rules and the grants; the package belongs to one repository, so an upstream's id names no role of another |
-| The archive | its `download_url` is on the other Quader's host, which the remote takes when it is an entry of `remote.extraHosts` (Q-ANS-7, Q-ANS-40) |
+| The archive | its `download_url` is on the other Quader's origin, which the remote takes ([Q-ANS-56140](#q-ans-56140--a-roles-archive-may-lie-on-the-upstreams-own-origin)) |
 
 **Applied:** `roleIDOK` and `roleIDIn` of [paths.go](../../../internal/formats/ansible/paths.go), `decodeRoleID` of
 [virtual_roles.go](../../../internal/formats/ansible/virtual_roles.go), the migration
@@ -5818,6 +5817,32 @@ a local one's included, whose document is then empty, and in `ansible_role_archi
 **Applied:** `refusedSpecs` of [argspecs.go](../../../internal/formats/ansible/docgen/argspecs.go), the migration
 [00430_ansible_role_specs_refused](../../../internal/meta/postgres/migrations/00430_ansible_role_specs_refused.sql), `quader-unread-note` of
 [unread-note.ts](../../../web/src/app/views/packages/unread-note.ts).
+
+### Q-ANS-56140 · A role's archive may lie on the upstream's own origin
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-ANSROLEORIGIN-1) — selected from the options below; it stands until
+the owner objects. **Built.** R-ANS-020, R-ANS-022.
+
+Context: the public Galaxy names role archives on GitHub, another Quader on its own address. A collection's archive is taken from the
+upstream's origin ([Q-ANS-164](#q-ans-164--an-archive-address-is-checked-by-the-rule-the-fetch-applies)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The upstream's origin passes as it does for a collection, over `https` alone (chosen)** | The address the administrator entered is enough; one rule of the origin for roles and collections | The upstream's documents decide the address on its own host, as they do for a collection |
+| (b) The upstream's host is entered under `remote.extraHosts` | No change of the rule | The same host twice; an entry lets every port of the host pass |
+
+| A role's archive under the upstream `https://quader.example/api/ansible/web/roles/` | Taken |
+|---|---|
+| `https://quader.example/…`, `https://quader.example:443/…` | yes: the origin, the default port written out or not |
+| `https://quader.example:8443/…` | no: another port |
+| `https://quader.example/…` under the upstream `http://quader.example/…` | yes: the same host, each scheme at its default port; without the credential |
+| `http://quader.example/…`, also under an `http` upstream | no: a role's archive announces no digest and comes over `https` alone |
+| `https://user:password@quader.example/…` | no: an address with a user part |
+
+**Choice:** (a). The fetch carries the remote's credential where scheme, host and port are the upstream's, as the fetch of a collection's
+archive does; the `https` address of an `http` upstream's host is taken without it. **Applied:** `onOrigin` and `roleHostAllowed` of [remote_docs.go](../../../internal/formats/ansible/remote_docs.go). Tests:
+`TestR_ANS_020_ARolesArchiveIsOnTheUpstreamsOriginOrAnExtraHost` (unit), the two integration tests of Q-ANS-41580, whose remotes name no
+further host.
 
 ## What this does not cover
 

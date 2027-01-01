@@ -41,7 +41,7 @@ func init() {
 }
 
 // remoteRenderVersion is part of every validator of a rendered document: a release that changes the rendering raises it.
-const remoteRenderVersion = 2
+const remoteRenderVersion = 3
 
 // cacheSuffix is the suffix of the key of the cache view of a remote repository (R-REPO-032).
 const cacheSuffix = "~cache"
@@ -580,12 +580,16 @@ func (f *Format) remoteRoleVersions(ctx context.Context, rq *formats.Request, w 
 	for i, h := range settings.ExtraHosts {
 		hosts[i] = h.Pattern
 	}
+	upstream, err := url.Parse(settings.URL)
+	if err != nil {
+		return errs.E(errs.Internal, errs.CodeInternal, "The repository's remote.url cannot be read.", errs.WithCause(err))
+	}
 	return remoteReply(rq, w, etag(rq, "role-versions", hexSum(doc.Digest), id, strconv.Itoa(page)), doc.Status.Header, func() ([]byte, error) {
 		raw, err := doc.Bytes(ctx)
 		if err != nil {
 			return nil, err
 		}
-		return renderRoleVersions(raw, id, rq.Host.Links(rq).Registry(servingName(rq)), func(u string) bool { return roleHostAllowed(hosts, u) }, "")
+		return renderRoleVersions(raw, id, rq.Host.Links(rq).Registry(servingName(rq)), func(u string) bool { return roleHostAllowed(hosts, upstream, u) }, "")
 	})
 }
 

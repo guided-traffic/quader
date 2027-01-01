@@ -223,7 +223,7 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 			err = errs.E(errs.Internal, errs.CodeInternal, "The versions of a role are stored in pages with the variant page=<n>.")
 			break
 		}
-		out.Mappings, data.dropped, err = a.roleMappings(hosts, doc, t)
+		out.Mappings, data.dropped, err = a.roleMappings(hosts, rc.Upstream, doc, t)
 	default:
 		err = errs.E(errs.Internal, errs.CodeInternal, "The Ansible remote fills metadata documents only.")
 	}
@@ -313,8 +313,8 @@ func checkRoleLookup(doc []byte) error {
 
 // roleMappings records the archive address of every version of a role's version list that passes the host rule (R-ANS-020): the path
 // is built from the role id of the document's own path and the version name, so a document cannot map another role's path.
-func (remoteAdapter) roleMappings(hosts []string, doc []byte, t target) ([]formats.URLMapping, int, error) {
-	page, err := parseRoleVersions(doc, func(u string) bool { return roleHostAllowed(hosts, u) })
+func (remoteAdapter) roleMappings(hosts []string, upstream *url.URL, doc []byte, t target) ([]formats.URLMapping, int, error) {
+	page, err := parseRoleVersions(doc, func(u string) bool { return roleHostAllowed(hosts, upstream, u) })
 	if err != nil {
 		return nil, 0, err
 	}
@@ -466,7 +466,7 @@ func (a remoteAdapter) Rewrite(_ context.Context, rc formats.RemoteContext, p fo
 		// No caller here: the request path decides each role for its caller (remoteRoleFind).
 		return renderRoleLookup(doc, repo, "", "", keepEveryRole, false)
 	case kindRoleVersions:
-		return renderRoleVersions(doc, t.roleID, repo, func(u string) bool { return roleHostAllowed(hosts, u) }, repo)
+		return renderRoleVersions(doc, t.roleID, repo, func(u string) bool { return roleHostAllowed(hosts, rc.Upstream, u) }, repo)
 	}
 	return nil, missing()
 }

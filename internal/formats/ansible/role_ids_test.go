@@ -75,7 +75,7 @@ func TestR_ANS_020_ARoleKeepsTheIdItsUpstreamGivesIt(t *testing.T) {
 			t.Errorf("the versions of %s are asked at %v, %v", pkg, req, err)
 		}
 		doc := []byte(`{"count":1,"results":[{"name":"1.0.0","download_url":"https://galaxy.example/api/v1/roles/archives/` + id + `/1.0.0.tar.gz"}]}`)
-		maps, dropped, err := a.roleMappings([]string{"galaxy.example"}, doc, target{kind: kindRoleVersions, roleID: id})
+		maps, dropped, err := a.roleMappings(nil, rc.Upstream, doc, target{kind: kindRoleVersions, roleID: id})
 		if err != nil || dropped != 0 || len(maps) != 1 || maps[0].Path.Path != RoleArchivePath(id, "1.0.0") ||
 			!strings.HasSuffix(maps[0].Upstream, "/v1/roles/archives/"+id+"/1.0.0.tar.gz") || !a.InspectsFill(maps[0].Path) {
 			t.Errorf("the archive of %s: %+v, %d dropped, %v", pkg, maps, dropped, err)

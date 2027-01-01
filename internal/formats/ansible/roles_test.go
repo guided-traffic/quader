@@ -293,8 +293,8 @@ func (u *roleUpstream) Document(_ context.Context, path, variant string) ([]byte
 
 // TestR_ANS_056_TheTabUpstreamListsARolesVersionsByTheNameTheRulesSee: the catalogue looks up "role/<id>" as the refusal of a rule
 // names it, with the versions of every page of the role's list, newest first by their date; a download from the tab names the archive of
-// the version. A version whose archive is on a host the repository's extraHosts do not allow is neither listed nor probed (ADR-319).
-// Two pages of two versions.
+// the version. A version whose archive is neither on the upstream's origin nor on a host of the repository's extraHosts is neither listed
+// nor probed (ADR-319, Q-ANS-56140). Two pages of two and three versions.
 func TestR_ANS_056_TheTabUpstreamListsARolesVersionsByTheNameTheRulesSee(t *testing.T) {
 	u := &roleUpstream{hosts: []string{"github.com"}, docs: map[string]string{
 		"roles/16/versions.json page=1": `{"count":4,"next_link":"/api/v1/roles/16/versions/?page=2","results":[
@@ -302,10 +302,11 @@ func TestR_ANS_056_TheTabUpstreamListsARolesVersionsByTheNameTheRulesSee(t *test
 			{"name":"bad ref","download_url":"https://github.com/a/b/archive/x.tar.gz","commit_date":"2026-01-02T00:00:00Z"}]}`,
 		"roles/16/versions.json page=2": `{"count":4,"next_link":null,"results":[
 			{"name":"2.0.0","download_url":"https://github.com/a/b/archive/2.0.0.tar.gz","release_date":"2026-03-01T00:00:00Z"},
+			{"name":"1.5.0","download_url":"https://galaxy.ansible.com/api/v1/roles/archives/16/1.5.0.tar.gz","release_date":"2026-02-01T00:00:00Z"},
 			{"name":"3.0.0","download_url":"https://git.example.org/a/b/3.0.0.tar.gz","release_date":"2026-04-01T00:00:00Z"}]}`,
 	}}
 	info, err := (remoteAdapter{f: New()}).Package(context.Background(), u, "role/16", discover.VersionsRequest{Limit: 10})
-	if err != nil || !info.Found || info.Name != "role/16" || len(info.Versions) != 2 || info.Versions[0].Version != "2.0.0" {
+	if err != nil || !info.Found || info.Name != "role/16" || len(info.Versions) != 3 || info.Versions[0].Version != "2.0.0" || info.Versions[1].Version != "1.5.0" {
 		t.Fatalf("package = %+v %v", info, err)
 	}
 	p, ok, err := (remoteAdapter{}).VersionProbe(context.Background(), u, "role/16", "1.0.0")
