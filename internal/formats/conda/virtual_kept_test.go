@@ -78,13 +78,17 @@ type viewFixture struct {
 	rendering, renders atomic.Int64
 }
 
+// fixtureNow is one time for every change of a fixture whose bytes a test compares with another one's: an index states the time of the
+// newest change, and the one of a virtual repository the newest of its members', so it is later than the created_at of a condatest channel.
+func fixtureNow() time.Time { return time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC) }
+
 func newViewFixture(t *testing.T, held int) *viewFixture {
 	t.Helper()
 	spec := func(name, version string) condatest.Spec {
 		return condatest.Spec{Name: name, Version: version, Build: "py_0", Noarch: "python"}
 	}
 	platform := condatest.Spec{Name: "acme-platform", Version: "1.0", Build: "h0_0", Subdir: "linux-64"}
-	b := newBuildFixture(t, []condatest.Spec{spec("acme-hello", "1.0"), spec("acme-tool", "1.0"), platform}, nil)
+	b := newBuildFixtureAt(t, fixtureNow, []condatest.Spec{spec("acme-hello", "1.0"), spec("acme-tool", "1.0"), platform}, nil)
 	c := condatest.NewChannel([]condatest.Spec{spec("acme-hello", "2.0"), spec("acme-other", "1.0"), spec("acme-lib", "1.0")}, condatest.ChannelOptions{})
 	x := &viewFixture{t: t, f: New(), tw: b.t, up: &sourceRemote{MemRemote: &formattest.MemRemote{Docs: maps.Clone(c.Docs), Artifacts: maps.Clone(c.Shards)}}}
 	ix, err := repodata.ReadShardIndex(t.Context(), c.Docs[noarch+"/"+FileShardIndex], shardLimits())
@@ -103,7 +107,7 @@ func newViewFixture(t *testing.T, held int) *viewFixture {
 	for p, doc := range x.up.Docs {
 		x.tw.storeDocument(20, p, doc)
 	}
-	x.f.bounds.HeldIndex = held
+	x.f.bounds.HeldIndex, x.f.now = held, x.tw.clock
 	o := hostOptions()
 	o.Class, o.RepoID, o.RepoKey, o.Data, o.Remote, o.Resolver = formats.Virtual, 30, "all", x.tw, viewRemoteOf{x.up, x}, viewResolver{x: x}
 	o.Allow = func(tg formats.Target) error {

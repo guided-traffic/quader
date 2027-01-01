@@ -288,7 +288,8 @@ func TestR_CONDA_010_WhatAShardIndexHoldsIsCharged(t *testing.T) {
 			return served(h)
 		}},
 		{"a local index", writes, func(t *testing.T, _ *int) road {
-			h := formattest.NewHost(New(), hostOptions())
+			h, tw := newHost(t)
+			tw.now = fixtureNow
 			if err := uploaded(condatest.Spec{Name: "acme-a", Version: "1.0", Build: "py_0", Noarch: "python"})(h); err != nil {
 				t.Fatal(err)
 			}

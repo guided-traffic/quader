@@ -42,15 +42,22 @@ func (s *fakeSource) BuildRepository(_ context.Context, id int64, _ string) (Bui
 
 func newBuildFixture(t *testing.T, local []condatest.Spec, remote []condatest.Spec) *buildFixture {
 	t.Helper()
+	return newBuildFixtureAt(t, nil, local, remote)
+}
+
+// newBuildFixtureAt is newBuildFixture whose twin has the clock now; nil is time.Now.
+func newBuildFixtureAt(t *testing.T, now func() time.Time, local []condatest.Spec, remote []condatest.Spec) *buildFixture {
+	t.Helper()
 	o := hostOptions()
 	o.RepoID = 10
 	h := formattest.NewHost(New(), o)
+	tw := twinOf(h)
+	tw.now = now
 	for _, s := range local {
 		if err := uploaded(s)(h); err != nil {
 			t.Fatal(err)
 		}
 	}
-	tw := twinOf(h)
 	for p, b := range condatest.NewChannel(remote, condatest.ChannelOptions{}).Docs {
 		tw.storeDocument(20, p, b)
 	}
