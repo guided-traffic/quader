@@ -25,6 +25,7 @@ import (
 	"context"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -48,13 +49,15 @@ const mediaArchive = "application/octet-stream"
 type Format struct {
 	formats.Base
 	routes []formats.Route
+	// now is the clock the time of a package's advisories is taken from (advisoriesOf).
+	now func() time.Time
 }
 
 var _ formats.Format = (*Format)(nil)
 
 // New creates the format.
 func New() *Format {
-	f := &Format{}
+	f := &Format{now: time.Now}
 	f.routes = f.buildRoutes()
 	return f
 }

@@ -628,88 +628,6 @@ func (q *Queries) VulnKEVInsert(ctx context.Context, entries json.RawMessage) er
 	return err
 }
 
-const vulnNamesBehind = `-- name: VulnNamesBehind :exec
-INSERT INTO vuln_name_left (ecosystem, name, left_at)
-SELECT DISTINCT $1::text, p.name, now()
-  FROM (SELECT unnest($2::text[]) AS advisory_id, unnest($3::text[]) AS name) AS p
- CROSS JOIN LATERAL (SELECT x.modified FROM vuln_advisory x
-                      WHERE x.ecosystem = $1::text AND x.id = p.advisory_id OFFSET 0) AS a
-  LEFT JOIN LATERAL (SELECT x.left_at FROM vuln_name_left x
-                      WHERE x.ecosystem = $1::text AND x.name = p.name OFFSET 0) AS l ON true
-  LEFT JOIN vuln_source_state s ON s.source = 'osv' AND s.ecosystem = $1::text
- WHERE a.modified <= GREATEST(l.left_at, s.read_anew_at)
- ORDER BY p.name
-ON CONFLICT (ecosystem, name) DO UPDATE SET left_at = GREATEST(vuln_name_left.left_at, EXCLUDED.left_at)
-`
-
-type VulnNamesBehindParams struct {
-	Ecosystem string
-	NamedBy   []string
-	Names     []string
-}
-
-// Dates the names of a batch's records, given as pairs, with the time of the transaction where the record's modified, the source's time, is
-// not later than a time of Quader's own the name has: its row, or when the ecosystem was read anew (Q-PUB-29520). It runs after
-// VulnAdvisoryUpsert; the records and the rows are looked up by their primary keys (Q-VULN-95).
-func (q *Queries) VulnNamesBehind(ctx context.Context, arg VulnNamesBehindParams) error {
-	_, err := q.db.Exec(ctx, vulnNamesBehind, arg.Ecosystem, arg.NamedBy, arg.Names)
-	return err
-}
-
-const vulnNamesLeft = `-- name: VulnNamesLeft :exec
-INSERT INTO vuln_name_left (ecosystem, name, left_at)
-SELECT DISTINCT $1::text, g.name, now()
-  FROM (SELECT af.advisory_id, af.name
-          FROM unnest($2::text[]) AS i(id)
-         CROSS JOIN LATERAL (SELECT x.advisory_id, x.name FROM vuln_affected x
-                              WHERE x.ecosystem = $1::text AND x.advisory_id = i.id OFFSET 0) AS af
-        EXCEPT
-        SELECT unnest($3::text[]) AS advisory_id, unnest($4::text[]) AS name) AS g
- ORDER BY g.name
-ON CONFLICT (ecosystem, name) DO UPDATE SET left_at = GREATEST(vuln_name_left.left_at, EXCLUDED.left_at)
-`
-
-type VulnNamesLeftParams struct {
-	Ecosystem string
-	Ids       []string
-	NamedBy   []string
-	Names     []string
-}
-
-// Dates the names that the stored entries of a batch's records name and their new ones, given as pairs, do not, with the time of the
-// transaction, never back (Q-PUB-29520). It runs before VulnAffectedDelete; a record that was not stored has no entries. EXCEPT hashes or
-// sorts both sides whatever is estimated, and the entries are looked up by their primary key (Q-VULN-95).
-func (q *Queries) VulnNamesLeft(ctx context.Context, arg VulnNamesLeftParams) error {
-	_, err := q.db.Exec(ctx, vulnNamesLeft,
-		arg.Ecosystem,
-		arg.Ids,
-		arg.NamedBy,
-		arg.Names,
-	)
-	return err
-}
-
-const vulnNamesLeftDeleted = `-- name: VulnNamesLeftDeleted :exec
-INSERT INTO vuln_name_left (ecosystem, name, left_at)
-SELECT DISTINCT $1::text, af.name, now()
-  FROM unnest($2::text[]) AS i(id)
- CROSS JOIN LATERAL (SELECT x.name FROM vuln_affected x
-                      WHERE x.ecosystem = $1::text AND x.advisory_id = i.id OFFSET 0) AS af
- ORDER BY af.name
-ON CONFLICT (ecosystem, name) DO UPDATE SET left_at = GREATEST(vuln_name_left.left_at, EXCLUDED.left_at)
-`
-
-type VulnNamesLeftDeletedParams struct {
-	Ecosystem string
-	Ids       []string
-}
-
-// Dates every name of records that are about to be deleted with the time of the transaction, never back (Q-PUB-29520).
-func (q *Queries) VulnNamesLeftDeleted(ctx context.Context, arg VulnNamesLeftDeletedParams) error {
-	_, err := q.db.Exec(ctx, vulnNamesLeftDeleted, arg.Ecosystem, arg.Ids)
-	return err
-}
-
 const vulnPendingAdd = `-- name: VulnPendingAdd :exec
 INSERT INTO vuln_pending_evaluation (ecosystem, advisory_id, enqueued_at)
 SELECT $1::text, unnest($2::text[]), clock_timestamp()
@@ -1011,8 +929,7 @@ func (q *Queries) VulnStateLock(ctx context.Context, arg VulnStateLockParams) (V
 
 const vulnStateSave = `-- name: VulnStateSave :exec
 UPDATE vuln_source_state
-   SET read_anew_at = CASE WHEN state = 'empty' AND $1::text = 'complete' THEN now() ELSE read_anew_at END,
-       state = $1::text, data_epoch = $2::bigint, etag = NULLIF($3::text, ''),
+   SET state = $1::text, data_epoch = $2::bigint, etag = NULLIF($3::text, ''),
        archive_sha256 = NULLIF($4::bytea, ''::bytea),
        watermark = CASE WHEN $5::bigint = 0 THEN NULL ELSE to_timestamp($5::bigint / 1000000.0) END,
        full_synced_at = CASE WHEN $6::bigint = 0 THEN NULL ELSE to_timestamp($6::bigint / 1000000.0) END,
@@ -1047,7 +964,6 @@ type VulnStateSaveParams struct {
 }
 
 // Writes every column a run changes; the caller read the row with VulnStateLock and passes back what stays. 0 for a time is NULL.
-// read_anew_at is the time of the transaction that takes the state from empty to complete (Q-PUB-29520).
 func (q *Queries) VulnStateSave(ctx context.Context, arg VulnStateSaveParams) error {
 	_, err := q.db.Exec(ctx, vulnStateSave,
 		arg.State,

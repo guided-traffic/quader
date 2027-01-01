@@ -17322,7 +17322,9 @@ every further host (it does not know which document proves one).
 **Status:** Decided by the development agent on 2026-12-27, building package GAP-19
 ([Q-PUB-9490](spec/formats/pub.md#q-pub-9490--a-withdrawal-moves-the-time-of-the-advisories-that-are-left),
 [Q-NUGET-27260](spec/formats/nuget.md#q-nuget-27260--an-upstreams-vulnerability-page-leaves-out-the-internal-names-through-a-virtual-repository));
-it stands until the owner objects. An addition: `ContractVersion` stays 36.
+it stands until the owner objects. An addition: `ContractVersion` stays 36. Superseded in part by
+[ADR-958](#adr-958--the-format-contract-no-longer-reads-when-an-advisory-of-a-package-was-withdrawn): `LastWithdrawn` is gone with
+`ContractVersion` 47; what it says of `InternalNames` holds.
 
 **Context.** `VulnerabilityData.ForNames` leaves a withdrawn record out, so an answer that carries the time of its advisories could not
 date a withdrawal. `InternalNames` answered only while Quader matches advisories itself, and an upstream's advisories pass through exactly
@@ -18009,6 +18011,31 @@ the policy works for the archives.
 
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-041; [architecture.md](spec/architecture.md) R-ARCH-008,
 R-ARCH-010; [formats/helm.md](spec/formats/helm.md) R-HELM-013.
+
+### ADR-958 · The format contract no longer reads when an advisory of a package was withdrawn
+
+**Status:** Decided by the development agent on 2027-01-01, building package SRF-PUBADVISORYRANGE-1
+([Q-PUB-43620](spec/formats/pub.md#q-pub-43620--the-time-of-the-advisories-is-the-start-of-the-current-hour)); it stands until the owner
+objects. A removed method: `ContractVersion` is 47. It supersedes what
+[ADR-929](#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off) says of
+`LastWithdrawn`.
+
+**Context.** `VulnerabilityData.LastWithdrawn` gave a format the last time the advisories of a name changed otherwise than by a record's
+`modified`. Pub alone called it, for the `advisoriesUpdated` of a listing. That time is now the start of the current hour, so nothing
+reads when a record was withdrawn.
+
+**Decision.** `VulnerabilityData.LastWithdrawn` leaves the contract, and with it the host's and the store's implementations, their
+statements, the table `vuln_name_left` and the column `vuln_source_state.read_anew_at` (migration 00436). `ForNames`, `InternalNames` and
+`UpstreamVersions` stay.
+
+**Consequences.** Every format's descriptor takes the new literal. An import of advisories runs two statements fewer for each batch and one
+fewer for each deletion. A format that dates an answer has each record's `modified` and no time of a withdrawal.
+`internal/formats/testdata/contract.txt` records the removal.
+
+**Alternatives considered.** Keeping the method without a caller: every import would write a table nobody reads.
+
+**Spec:** [formats/pub.md](spec/formats/pub.md) R-PUB-020; [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-004,
+R-VULN-006; [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-025.
 
 ## Decisions by the development agent
 
@@ -23736,10 +23763,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-72 questions on [spec/formats/pub.md](spec/formats/pub.md).
+73 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 72 questions</summary>
+<summary>Q-PUB: 73 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23815,6 +23842,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-29510](spec/formats/pub.md#q-pub-29510--an-unread-archive-no-listing-names-is-the-version-of-its-path) | An unread archive no listing names is the version of its path | Decided by the development agent on 2026-12-31 (package SRF-PUBUNREAD-1) | (a) The version of the path with the mark, and no row | — |
 | [Q-PUB-29520](spec/formats/pub.md#q-pub-29520--the-time-of-the-advisories-moves-when-a-record-stops-naming-the-package) | The time of the advisories moves when a record stops naming the package | Decided by the development agent on 2026-12-31 (package SRF-PUBNAMEGONE-1) | (a) The time a name was left, one row per name, by Quader's clock | — |
 | [Q-PUB-29530](spec/formats/pub.md#q-pub-29530--a-key-of-a-flow-collection-whose-colon-two-readings-place-apart-is-refused) | A key of a flow collection whose colon two readings place apart is refused | Decided by the development agent on 2026-12-31 (package SRF-PUBYAMLFLOW-1) | (a) Refused with its line, by what stands in the source beside the key | — |
+| [Q-PUB-43620](spec/formats/pub.md#q-pub-43620--the-time-of-the-advisories-is-the-start-of-the-current-hour) | The time of the advisories is the start of the current hour | Decided by the development agent on 2027-01-01 (package SRF-PUBADVISORYRANGE-1) | (a) The start of the current hour, UTC, whenever the answer holds an advisory | [ADR-958](#adr-958--the-format-contract-no-longer-reads-when-an-advisory-of-a-package-was-withdrawn) |
 
 </details>
 

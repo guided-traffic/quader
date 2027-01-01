@@ -25,9 +25,9 @@ import (
 // advisoriesOf answers nothing while the installation does not answer from its own data (LocalByDefault: vulnerabilities.enabled and the
 // OSV source not off) or the ecosystem's data is not complete. The advisories are the name's records that are not withdrawn, one per
 // canonical identifier; of a name internal for the repository (R-VULN-010: a claim of a local the repository reaches) those alone that
-// affect a version copied from an upstream, each naming these versions only (ofCopies). advisoriesUpdated is the newest modified of them
-// or, when it is later, the time a record of the name was withdrawn or stopped naming it last, or Quader read the data anew (Q-PUB-9490,
-// Q-PUB-29520), the same in the listing and in the answer, so that an answer a client keeps by its time follows that too.
+// affect a version copied from an upstream, each naming these versions only (ofCopies). advisoriesUpdated is the start of the current hour,
+// UTC (Q-PUB-43620), the same in the listing and in the answer: whatever changes the answer (a record, a version, a copy, a claim, a
+// right), a client that keeps it by its time asks again in the next hour.
 
 // The modes and outcomes of quader_vuln_audit_requests_total (R-VULN-024) for an answer of the route.
 const (
@@ -36,8 +36,8 @@ const (
 )
 
 // renderServed renders a listing the caller reads with the time of the advisories of its name (R-PUB-007, R-PUB-020).
-func renderServed(ctx context.Context, rq *formats.Request, l Listing) ([]byte, error) {
-	_, updated, err := advisoriesOf(ctx, rq, l.Name)
+func renderServed(ctx context.Context, rq *formats.Request, l Listing, now time.Time) ([]byte, error) {
+	_, updated, err := advisoriesOf(ctx, rq, l.Name, now)
 	if err != nil {
 		return nil, err
 	}
@@ -45,9 +45,9 @@ func renderServed(ctx context.Context, rq *formats.Request, l Listing) ([]byte, 
 	return renderListing(l)
 }
 
-// advisoriesOf reads the advisories of a name the repository answers (the comment at the top of this file) and the newest time any of
-// them was modified, or another record of the name was withdrawn or stopped naming it; nil and nil for none.
-func advisoriesOf(ctx context.Context, rq *formats.Request, name string) ([]advisory.Advisory, *time.Time, error) {
+// advisoriesOf reads the advisories of a name the repository answers (the comment at the top of this file) and their time, the start of
+// the hour of now; nil and nil for none.
+func advisoriesOf(ctx context.Context, rq *formats.Request, name string, now time.Time) ([]advisory.Advisory, *time.Time, error) {
 	d := rq.Host.Vulnerabilities()
 	if !d.LocalByDefault() || !d.State(advisoryEcosystem).Complete {
 		return nil, nil, nil
@@ -75,16 +75,7 @@ func advisoriesOf(ctx context.Context, rq *formats.Request, name string) ([]advi
 	if len(list) == 0 {
 		return nil, nil, nil
 	}
-	gone, err := d.LastWithdrawn(ctx, advisoryEcosystem, []string{name})
-	if err != nil {
-		return nil, nil, err
-	}
-	updated := gone[name]
-	for _, a := range list {
-		if a.Modified.After(updated) {
-			updated = a.Modified
-		}
-	}
+	updated := now.UTC().Truncate(time.Hour)
 	return list, &updated, nil
 }
 
@@ -133,7 +124,7 @@ func (f *Format) handleAdvisories(ctx context.Context, rq *formats.Request, w ht
 	if err != nil {
 		return err
 	}
-	list, updated, err := advisoriesOf(ctx, rq, name)
+	list, updated, err := advisoriesOf(ctx, rq, name, f.now())
 	if err != nil {
 		return err
 	}

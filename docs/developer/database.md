@@ -2767,15 +2767,12 @@ verdict too, read by `MalwareNamedPickle` and by whatever reads a verdict for on
 | `signature_fetches.target` | At most 2,120 bytes: a path of a repository, `@sha256:` and 64 hex digits (`fetch.MaxTargetBytes`, [Q-GENERIC-42390](../spec/formats/generic.md#q-generic-42390--a-gate-asks-for-the-signatures-of-a-file-at-any-path)). The primary key and the keys of `job` hold a target of that length (`TestR_SIG_026_ATargetOfTheLongestPathIsQueued`) |
 | `signature_anchors.suspended_at` | When the journal's replay suspended the anchor, NULL for every other and once somebody decided about it ([Q-SIG-66850](../spec/signatures.md#q-sig-66850--an-anchor-a-restore-suspended-is-marked-until-somebody-decides-about-it)). `data`: a later backup keeps it |
 
-## When the advisories of a package changed (00420)
+## The times of a package's advisories, gone (00420, 00436)
 
-[00420_vuln_name_left](../../internal/meta/postgres/migrations/00420_vuln_name_left.sql) creates `vuln_name_left`: one row per ecosystem and
-name with the newest time, by Quader's clock, its advisories changed otherwise than by a later `modified` ([Q-PUB-29520](../spec/formats/pub.md#q-pub-29520--the-time-of-the-advisories-moves-when-a-record-stops-naming-the-package)).
-`VulnNamesLeft` writes it for the names a batch's records name no longer, `VulnNamesLeftDeleted` for those of the records about to be
-deleted, `VulnNamesBehind` for the names whose record has a `modified` not later than the time they have. A row's time never goes back; a
-restore empties the table. The column `vuln_source_state.read_anew_at` dates every name of the ecosystem at once: `VulnStateSave` sets it
-where the state goes from `empty` to `complete`. `AuditLastWithdrawnForNames` reads both by their primary keys. No foreign key: the record
-may be gone. Not exported (`transient`), as the advisory data beside it. Expand phase only, nothing is filled.
+[00436_vuln_name_left_gone](../../internal/meta/postgres/migrations/00436_vuln_name_left_gone.sql) drops what
+[00420_vuln_name_left](../../internal/meta/postgres/migrations/00420_vuln_name_left.sql) created, the table `vuln_name_left` and the column
+`vuln_source_state.read_anew_at`: the time of a pub package's advisories is the current hour, and nothing is stored for it
+([Q-PUB-43620](../spec/formats/pub.md#q-pub-43620--the-time-of-the-advisories-is-the-start-of-the-current-hour)).
 
 ## The argument specs of the roles of a remote's collection (00422)
 

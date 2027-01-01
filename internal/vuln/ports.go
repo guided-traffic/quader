@@ -2,7 +2,6 @@ package vuln
 
 import (
 	"context"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -76,10 +75,6 @@ type Advisories interface {
 	ForNames(ctx context.Context, ecosystem string, names []string) (map[string][]advisory.Advisory, error)
 	// All returns every non-withdrawn advisory of an ecosystem (the NuGet page).
 	All(ctx context.Context, ecosystem string) ([]advisory.Advisory, error)
-	// LastWithdrawn returns, keyed by name, in one query, the last of these times of each of the names: a record that names it was withdrawn
-	// (the later of its withdrawal and its modification), stopped naming it or arrived with a modified not later than such a time, and the
-	// ecosystem was read anew. A name without any has no key.
-	LastWithdrawn(ctx context.Context, ecosystem string, names []string) (map[string]time.Time, error)
 }
 
 // InternalNames is the rule of the internal names of a client audit (R-VULN-010); evaluate.AuditRule implements it. The names and the

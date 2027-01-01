@@ -15789,3 +15789,15 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `genericremote` | one `HEAD` and the download it starts, in the case of an upstream that takes no `HEAD` | under 0.4 s with the case it stands in | 1 file of 64 bytes | its own area |
 
 With 25 formats the same: every format's file takes the same path through the engine.
+
+## 1064. What the hour of a pub package's advisories adds (SRF-PUBADVISORYRANGE-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub` | `TestR_PUB_020_TheTimeIsTheHourWheneverThereIsAnAdvisory`, four changes of an answer under a clock the test sets | under 0.01 s | archives of about 400 bytes | none measurable |
+| Integration, `publocal`, `pubremote`, `pubvirtual` | nothing added: the cases that read a time compare it with the hour | 0 s | none | 0 s |
+| Integration, `vulnsync`, `vulnrestore` | nothing added: the cases that read the times of names are gone | 0 s | none | 0 s |
+
+With 25 formats the same: no other format dates its advisories.

@@ -232,7 +232,7 @@ func TestR_PUB_018_TheListingIsServedOnTheVirtualsAddress(t *testing.T) {
 		o := hostOptions()
 		o.Class, o.Resolver, o.Vulnerabilities = formats.Virtual, r, data
 		o.Members = []repository.Repository{vrepo(vLocal), vrepo(vRemote)}
-		resp, err := send(formattest.NewHost(New(), o), http.MethodGet, p, nil, opts...)
+		resp, err := send(formattest.NewHost(formatAt(testHour), o), http.MethodGet, p, nil, opts...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -254,7 +254,7 @@ func TestR_PUB_018_TheListingIsServedOnTheVirtualsAddress(t *testing.T) {
 	if got := docVersions(resp.Body.Bytes()); !slices.Equal(got, []string{"1.0.0", "1.5.0", "2.0.0"}) || l.Latest.Version != "1.5.0" {
 		t.Errorf("the listing holds %v, latest %s, want the union and 1.5.0, 2.0.0 being retracted", got, l.Latest.Version)
 	}
-	if !l.IsDiscontinued || l.ReplacedBy != "kit_next" || l.Updated != "2026-11-12T08:00:00Z" {
+	if !l.IsDiscontinued || l.ReplacedBy != "kit_next" || l.Updated != timeText(testHour) {
 		t.Errorf("discontinued %v for %q, advisories updated %q", l.IsDiscontinued, l.ReplacedBy, l.Updated)
 	}
 	for _, u := range archiveURLs(resp.Body.Bytes()) {

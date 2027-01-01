@@ -74,7 +74,7 @@ request and answered as this page specifies; [I] inferred, proven by the test th
 | Publishing: `GET <host>api/packages/versions/new` → `{url, fields}`; a `multipart/form-data` `POST` of `fields` and `file` (`package.tar.gz`) to `url`, redirects not followed, retried as any request; the answer must carry `Location`; then `GET <Location>` with the API headers, whose `{"success": {"message"}}` is printed as "Message from server: …" | [V-doc] `lish.dart`; [V-run] | R-PUB-009 |
 | An error of the upload's `POST` prints only the `<Code>`, `<Message>` and `<Details>` of a body that contains `<?xml`, then "Failed to upload the package."; an error of `versions/new` or of the finalize, the hosted URL's origin, prints `{"error": {"message"}}` as "Message from server: …" | [V-doc] `http.dart` `handleGCSError`, `handleJsonError`; [V-run] a JSON error at the upload printed nothing but "Failed to upload the package." | R-PUB-005, R-PUB-009 |
 | Before a publish the client asks the publish host for the package's listing (`404` is fine); its validators hint at an archive above 100 MiB and refuse a name outside `^[a-zA-Z_][a-zA-Z0-9_]*$` or a Dart reserved word (in lower case; `async`, `base`, `dynamic`, `extension`, `factory`, `get` allowed), and warn on upper case | [V-doc] `lish.dart`, `validator/{name,size}.dart`, `utils.dart` `reservedWords`; [V-run] | R-PUB-003, R-PUB-009 |
-| Advisories are asked (`GET <hosted>api/packages/<name>/advisories`) only when the listing carries `advisoriesUpdated`; the answer needs `advisories` and `advisoriesUpdated`, each advisory `id`, `summary`, `aliases` and `affected[]` with `package.name`, `package.ecosystem` (`pub`, any case) and `versions`; `database_specific.pub_display_url` is the link printed. A cached answer is used until the listing's `advisoriesUpdated` is later than the cached one's. The advisories are reported by `get`, `upgrade` and `outdated` and block nothing; a failed request on a host other than pub.dev is a warning | [V-doc] `hosted.dart`; [V-run] "+ foo 1.0.0 (affected by advisory: [^0])" | R-PUB-020 |
+| Advisories are asked (`GET <hosted>api/packages/<name>/advisories`) only when the listing carries `advisoriesUpdated`; the answer needs `advisories` and `advisoriesUpdated`, each advisory `id`, `summary`, `aliases` and `affected[]` with `package.name`, `package.ecosystem` (`pub`, any case) and `versions`; `database_specific.pub_display_url` is the link printed. A cached answer is used until the listing's `advisoriesUpdated` is later than the cached one's; an answer whose time is earlier than the listing's is taken, and asked for again with the next listing. The advisories are reported by `get`, `upgrade` and `outdated` and block nothing; a failed request on a host other than pub.dev is a warning | [V-doc] `hosted.dart`; [V-run] "+ foo 1.0.0 (affected by advisory: [^0])"; [V-run, 2027-01-01] the two times, `pub upgrade` of Dart 3.14.4 | R-PUB-020 |
 | A version marked `retracted` is not picked by a new resolution; a discontinued package is warned about with its replacement | [V-doc] `hosted.dart` `PackageStatus`; [V-run, 2026-12-20] "one_a 1.0.0 (discontinued replaced by one_c)" of `add`, `get` and `upgrade` | R-PUB-012 |
 | `flutter pub <command>` runs the Flutter SDK's `dart pub --suppress-analytics <command>` with `FLUTTER_ROOT`, `PUB_ENVIRONMENT` and `PUB_CACHE` set; pub adds no header for them, so both clients send the same requests | [V-doc] `flutter_tools` 3.50.3 `dart/pub.dart` | R-PUB-024 |
 | pub_semver: `<major>.<minor>.<patch>[-<pre>][+<build>]`; a pre-release sorts below its release, a version with build metadata above the same version without it; `^1.2.3` is `>=1.2.3 <2.0.0`, `^0.2.3` `>=0.2.3 <0.3.0`; an exclusive upper bound that is a release excludes its pre-releases; `Version.primary` is the highest release, else the highest version | [V-doc] pub_semver 2.2.1 | R-PUB-003 |
@@ -394,7 +394,7 @@ PUB-4: the `ETag` is the SHA-256 of the bytes served (Q-PUB-40).*
   "name": "acme_core",
   "isDiscontinued": true,
   "replacedBy": "acme_base",
-  "advisoriesUpdated": "2026-11-03T09:14:00Z",
+  "advisoriesUpdated": "2026-11-03T09:00:00Z",
   "latest": {"version": "1.2.0", "retracted": false, "archive_url": "<repo>packages/acme_core/versions/1.2.0.tar.gz",
              "archive_sha256": "<hex>", "pubspec": {"name": "acme_core", "version": "1.2.0", "environment": {"sdk": "^3.5.0"}},
              "published": "2026-12-19T10:00:00Z"},
@@ -853,15 +853,14 @@ advisories are answered ([formats/composer.md](composer.md) Q-COMPOSER-25):
 - **When.** While the installation answers from its own data (`LocalByDefault` of the scanning, R-VULN-017's rule:
   `vulnerabilities.enabled` and the OSV source not `off`) and the ecosystem `Pub` is complete
   ([vulnerability.go](../../../internal/formats/vulnerability.go) `VulnerabilityData` [V]), a listing whose name has at least one
-  advisory carries `advisoriesUpdated`: the newest `modified` of those advisories, or, where that is later, the last time a record that
-  names the package was withdrawn, a record stopped naming it, or Quader read the data anew: at the first import and after a restore
-  ([Q-PUB-9490](#q-pub-9490--a-withdrawal-moves-the-time-of-the-advisories-that-are-left),
-  [Q-PUB-29520](#q-pub-29520--the-time-of-the-advisories-moves-when-a-record-stops-naming-the-package)). A name internal for the repository (R-VULN-010: a
+  advisory carries `advisoriesUpdated`: the start of the current hour, UTC ([Q-PUB-43620](#q-pub-43620--the-time-of-the-advisories-is-the-start-of-the-current-hour)). It means "as of this hour", so a
+  client asks again at most once an hour, whatever changed the answer: a record, a version, a copy, a claim or a right. A cache in front
+  adds its own period: 60 seconds for a listing anybody may read, a Bastion's `bastion.cache.metadata_revalidate_after`. The listing of such
+  a name has a new `ETag` with each hour; each advisory of the answer keeps its own `modified`. A name internal for the repository (R-VULN-010: a
   claim of a local the repository reaches) has none, its public advisories are withheld, unless the caller reads a version of it copied
   from an upstream that an advisory affects: then the listing carries the time and the answer holds those advisories, with these versions
   alone and no range ([Q-VULN-41130](../vulnerability-scanning.md#q-vuln-41130--an-audit-names-the-upstreams-copies-under-a-claimed-name)).
-  The time is that of the advisories the answer holds: a copy made or removed later changes the answer, and `advisoriesUpdated` only where
-  the newest of those advisories is then another ([H-5241](#h-5241--advisoriesupdated-does-not-move-when-a-copy-under-a-claimed-name-is-made-or-removed)). A local claims every name published to it
+  A local claims every name published to it
   (R-REPO-023), so its own packages get advisories only where it sets `matchPublicAdvisories: always` and so declares them public packages,
   vendored copies for example (R-VULN-010); through a remote every name has its public advisories. Otherwise the listing carries no
   `advisoriesUpdated` and the client asks nothing [V-doc].
@@ -878,11 +877,12 @@ advisories are answered ([formats/composer.md](composer.md) Q-COMPOSER-25):
 
 Acceptance criteria:
 
-- Unit (`pub`): the rendering of a record with ranges only, with versions only, a withdrawn record left out, the display URL; the time of a
-  withdrawal beside another advisory, and none where the withdrawn record was the only one; of a claimed name with an upstream's copy, one
+- Unit (`pub`): the rendering of a record with ranges only, with versions only, a withdrawn record left out, the display URL; the time
+  the same within an hour and later in the next, over a version that comes under a range, a name no longer internal, a copy that went and a
+  withdrawal, and none where the withdrawn record was the only one; of a claimed name with an upstream's copy, one
   time in the listing and the answer and that version alone, and `404` without a copy.
 - Integration (`publocal`, the scanning's test source with two `Pub` records): `advisoriesUpdated` on the listing of an affected name in a
-  local with `matchPublicAdvisories: always`, the answer's versions joined; a second record of the name, withdrawn, that dates the answer; a name the private local claims by its publish without; the
+  local with `matchPublicAdvisories: always`, the answer's versions joined and the time the hour of the answer; a second record of the name, withdrawn, left out; a name the private local claims by its publish without; the
   data off (a replica whose OSV source is off): no `advisoriesUpdated` and `404`.
 - Integration (`pubremote`): a remote's listing names Quader's `advisoriesUpdated`, not the upstream's; the answer joins the versions of
   the upstream's listing.
@@ -2324,9 +2324,8 @@ the reference (Q-PUB-2420) beyond the tags of Q-PUB-35 [V-run].
 
 ### Q-PUB-9490 · A withdrawal moves the time of the advisories that are left
 
-Status: **Decided by the development agent** on 2026-12-27 — selected from the options below; it stands until the owner objects.
-Built: GAP-19 (`advisoriesOf` of [advisories.go](../../../internal/formats/pub/advisories.go), `AuditLastWithdrawnForNames` of
-[vuln_audits.sql](../../../internal/meta/postgres/queries/vuln_audits.sql)).
+Status: **Decided by the development agent** on 2026-12-27 — selected from the options below. **Superseded by
+[Q-PUB-43620](#q-pub-43620--the-time-of-the-advisories-is-the-start-of-the-current-hour)**.
 
 Context: `advisoriesUpdated` was the newest `modified` of the advisories served, and a withdrawn record is not served. A withdrawal beside
 a newer advisory left the time as it was, though the answer had changed.
@@ -2337,10 +2336,8 @@ a newer advisory left the time as it was, though the answer had changed.
 | (b) The time of the last import | No query per name | Every import moves the time of every package |
 | (c) A stored time per package | One read | A table to keep for one field |
 
-**Choice:** (a). A package whose only advisory was withdrawn names no time: it has no advisory, and the client asks nothing. The time also
-moves when a record that stays stops naming the package, or is deleted
-([Q-PUB-29520](#q-pub-29520--the-time-of-the-advisories-moves-when-a-record-stops-naming-the-package)).
-**Applied in the spec:** R-PUB-020; [ADR-929](../../decisions.md#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off).
+**Choice:** (a). A package whose only advisory was withdrawn names no time: it has no advisory, and the client asks nothing.
+**Applied in the spec:** R-PUB-020, until Q-PUB-43620; [ADR-929](../../decisions.md#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off).
 
 ### Q-PUB-18940 · A package archive holds at most 65,536 entries
 
@@ -2382,12 +2379,8 @@ commit finds the other spelling held only since its inspection stays without a v
 
 ### Q-PUB-29520 · The time of the advisories moves when a record stops naming the package
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-PUBNAMEGONE-1) — selected from the options below; it stands until
-the owner objects. Built: `VulnNamesLeft`, `VulnNamesLeftDeleted`, `VulnNamesBehind` and `VulnStateSave` of
-[vuln_sync.sql](../../../internal/meta/postgres/queries/vuln_sync.sql), the table `vuln_name_left` and the column
-`vuln_source_state.read_anew_at` ([00420](../../../internal/meta/postgres/migrations/00420_vuln_name_left.sql)),
-`AuditLastWithdrawnForNames`; tests `TestR_VULN_004_FullSyncDeletesWhatTheSourceNoLongerHas`,
-`TestR_VULN_026_AfterTheSyncAndTheFullEvaluation`.
+Status: **Decided by the development agent** on 2026-12-31 (package SRF-PUBNAMEGONE-1) — selected from the options below. **Superseded by
+[Q-PUB-43620](#q-pub-43620--the-time-of-the-advisories-is-the-start-of-the-current-hour)**, which drops its table.
 
 Context: the sync replaces a record's affected entries and deletes a record its source no longer has. Nothing stored then names the
 package, whose answer changed; a client that keeps the answer by its time has to learn of it.
@@ -2400,9 +2393,8 @@ package, whose answer changed; a client that keeps the answer by its time has to
 
 **Choice:** (a). A record whose `modified` is not later than a time of Quader's own the name has dates the name too, so that the second
 clock hides no record. A backup leaves the rows out, and no import brings them back: the import that takes the ecosystem from empty to
-complete, the first one or the one after a restore, sets one time for every name, `read_anew_at`, and each client asks once. What stays
-open is [H-5280](#h-5280--advisoriesupdated-does-not-move-for-a-record-with-an-earlier-modified-than-another-advisory-of-the-package).
-**Applied in the spec:** R-PUB-020, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-004, R-VULN-006.
+complete, the first one or the one after a restore, sets one time for every name, `read_anew_at`, and each client asks once.
+**Applied in the spec:** R-PUB-020, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-004, R-VULN-006, until Q-PUB-43620.
 
 ### Q-PUB-29530 · A key of a flow collection whose colon two readings place apart is refused
 
@@ -2423,6 +2415,30 @@ alias or after a key that a `?` opens, and a `?` right before an alias or a `#`.
 
 **Choice:** (a). Both read the 437 sampled pubspecs of pub.dev alike ([V-run], 2026-12-26), so none of them holds a form the two read
 apart. How the documents were read: [the test data's README](../../../internal/formats/pub/pubspec/testdata/README.md). **Applied in the spec:** R-PUB-004.
+
+### Q-PUB-43620 · The time of the advisories is the start of the current hour
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-PUBADVISORYRANGE-1) — selected from the options below; it stands
+until the owner objects. Built: `advisoriesOf` of [advisories.go](../../../internal/formats/pub/advisories.go),
+[00436](../../../internal/meta/postgres/migrations/00436_vuln_name_left_gone.sql); test
+`TestR_PUB_020_TheTimeIsTheHourWheneverThereIsAnAdvisory`. It supersedes Q-PUB-9490 and Q-PUB-29520.
+
+Context: a client keeps the answer of a package until the listing's `advisoriesUpdated` is later than the one it holds [V-run]. The answer
+depends on the records, on the versions served, which their ranges reach, and on what of them the caller reads: the claims, the copies of an
+upstream's versions, the members of a virtual, the rights and the rules.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The start of the current hour, UTC, whenever the answer holds an advisory (chosen) | It follows every change of the answer within an hour and never goes back; nothing is stored and no statement is added | The listing of an affected package has a new `ETag` each hour; the time does not say when something changed |
+| (b) The newest time of everything the answer is made of | The time of the change itself | A stored time for each kind of change, and one that is missed is not seen; a right or a claim has none |
+| (c) The time of the request | Always right | The `ETag` changes at every read, and no listing is answered `304` |
+| (d) A stored digest of the answer with its time | The time of the change itself | The answer differs by caller and repository, and a read would write |
+
+**Choice:** (a). Few packages have an advisory, so few listings carry a time at all. A package without an advisory names none and its
+`ETag` stays. A version's document (R-PUB-008) carries no time and does not change with the hour. A remote of Quader's in front of another
+Quader drops the upstream's time and states its own, so that delays do not add up; it stores such a listing anew once an hour. Two replicas
+whose clocks differ state two hours around the turn of one, which costs a client one question. **Applied in the spec:** R-PUB-020,
+[vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-004, R-VULN-006, R-VULN-026.
 
 ## What this does not cover
 
@@ -2473,16 +2489,3 @@ of a name, with no local holding or claiming it. Live since PUB-9. The member th
 names the earlier member's until it expires (two minutes for pub.dev): the client refuses that download with "wrong content-hash", and a
 lockfile written before names the other archive. What makes it real: a mirror that rebuilds packages beside pub.dev. A claim or a pin of
 the name to one member closes it.
-
-### H-5241 · `advisoriesUpdated` does not move when a copy under a claimed name is made or removed
-
-Component: R-PUB-020 with Q-VULN-41130. Subject: versions copied out of a remote into a local repository whose claims cover the name.
-Live. The answer names the copies as they are at the request; the time in the listing is the newest `modified` of the advisories the
-answer holds, or a later time of Q-PUB-9490 or Q-PUB-29520, so a new copy that one of these advisories affects leaves it as it was. What makes it real: a
-client that asks for the advisories again only when that time moves.
-
-### H-5280 · `advisoriesUpdated` does not move for a record with an earlier `modified` than another advisory of the package
-
-Component: R-PUB-020. Subject: a record that reaches Quader after another of the same package and that its source modified earlier. Live.
-The listing's time is then the other's `modified`: the answer changes and the time does not. What makes it real: a client that asks for the
-advisories again only when that time moves.

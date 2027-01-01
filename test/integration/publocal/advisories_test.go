@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/osvstub"
+	"github.com/guided-traffic/quader/test/pubstub"
 )
 
 // The second replica of the advisories' test: it answers from Quader's advisory data (its OSV source is not off) and serves the endpoint
@@ -114,10 +115,11 @@ func (e *env) onCustomers(r *testenv.Replica, token, p string, hdr ...string) te
 }
 
 // TestR_PUB_020_To_R_PUB_022_AdvisoriesAndAnEndpointOfALocal: the scanning's test source's two records of the ecosystem Pub (test/osvstub:
-// one of ranges alone, one of versions alone), a withdrawn record beside the first and a record of a claimed name, seeded into PostgreSQL with the ecosystem complete. A
-// local repository claims every name published to it, so the public one, which holds the affected names, sets matchPublicAdvisories
-// always and declares them public packages (R-VULN-010). A replica that answers from Quader's data names advisoriesUpdated in the
-// listing of an affected name, the time of the withdrawal where that is the later one, and the advisories' answer joins the served versions with each record (formats/pub.md R-PUB-020); the
+// one of ranges alone, one of versions alone), a withdrawn record beside the first and a record of a claimed name, seeded into PostgreSQL
+// with the ecosystem complete. A local repository claims every name published to it, so the public one, which holds the affected names,
+// sets matchPublicAdvisories always and declares them public packages (R-VULN-010). A replica that answers from Quader's data names
+// advisoriesUpdated in the listing of an affected name, the hour of the answer, and the advisories' answer joins the served versions with
+// each record (formats/pub.md R-PUB-020); the
 // name the private repository claims has none; a replica whose OSV source is off names none and answers 404. A version's page reads its
 // row's pubspec with the four kinds of dependency and its README, the search finds it by its description and its topic, and the package
 // it depends on lists it as a dependent (R-PUB-021). The endpoint customers lists acme_core under a rule of the range ^1.0.0 with only
@@ -146,7 +148,7 @@ func TestR_PUB_020_To_R_PUB_022_AdvisoriesAndAnEndpointOfALocal(t *testing.T) {
 	e.st.Exec(`UPDATE repositories SET config = '{"vulnerabilities":{"matchPublicAdvisories":"always"}}'::jsonb WHERE key = $1`, public)
 	ecosystemRange := `[{"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"1.0.1"}]}]`
 	seedAdvisory(e.st, osvstub.IDPub, osvstub.PubVuln, "2026-12-01 10:00:00+00", osvstub.PubVuln+" before 1.0.1", ecosystemRange, "")
-	// A second record of the name, withdrawn after the first one last changed: it is not answered, and its going dates the answer.
+	// A second record of the name, withdrawn: it is not answered.
 	seedAdvisory(e.st, "GHSA-aaaa-aaaa-0804", osvstub.PubVuln, "2026-11-30 10:00:00+00", "a withdrawn advisory", ecosystemRange, "")
 	e.st.Exec(`UPDATE vuln_advisory SET withdrawn = '2026-12-04 09:00:00+00' WHERE ecosystem = 'Pub' AND id = 'GHSA-aaaa-aaaa-0804'`)
 	seedAdvisory(e.st, osvstub.IDPubListed, osvstub.PubListed, "2026-12-02 10:00:00+00", osvstub.PubListed+" 1.0.0", "[]", "1.0.0")
@@ -166,16 +168,16 @@ func TestR_PUB_020_To_R_PUB_022_AdvisoriesAndAnEndpointOfALocal(t *testing.T) {
 	t.Run("R_PUB_020_AnAffectedNamesListingNamesTheTimeAndTheAnswerJoinsTheServedVersions", func(t *testing.T) {
 		c := e.at(t)
 		c.r = answering
-		for _, x := range []struct{ name, id, updated string }{
-			{osvstub.PubVuln, osvstub.IDPub, "2026-12-04T09:00:00Z"}, {osvstub.PubListed, osvstub.IDPubListed, "2026-12-02T10:00:00Z"},
-		} {
+		for _, x := range []struct{ name, id string }{{osvstub.PubVuln, osvstub.IDPub}, {osvstub.PubListed, osvstub.IDPubListed}} {
+			asked := time.Now()
 			l := readListing(t, publicGet(c, "api/packages/"+x.name), x.name)
-			if l.AdvisoriesUpdated == nil || *l.AdvisoriesUpdated != x.updated {
-				t.Errorf("the listing of %s names advisoriesUpdated %v, want %s", x.name, l.AdvisoriesUpdated, x.updated)
+			if l.AdvisoriesUpdated == nil || !pubstub.QuadersAdvisoriesTime(*l.AdvisoriesUpdated, asked) {
+				t.Errorf("the listing of %s names advisoriesUpdated %v, want the hour of the answer", x.name, l.AdvisoriesUpdated)
 			}
 			a := publicGet(c, "api/packages/"+x.name+"/advisories")
 			var got advisoriesAnswer
-			if a.Status != http.StatusOK || jsonUnmarshal(a.Body, &got) != nil || len(got.Advisories) != 1 || got.AdvisoriesUpdated != x.updated {
+			if a.Status != http.StatusOK || jsonUnmarshal(a.Body, &got) != nil || len(got.Advisories) != 1 ||
+				!pubstub.QuadersAdvisoriesTime(got.AdvisoriesUpdated, asked) {
 				t.Fatalf("the advisories of %s: %d %.600s", x.name, a.Status, a.Body)
 			}
 			adv := got.Advisories[0]

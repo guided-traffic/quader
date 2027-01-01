@@ -61,6 +61,13 @@ const MediaAPI = "application/vnd.pub.v2+json"
 // AdvisoriesUpdated is the time every listing of the stub names as its advisories' time; a remote serves its own in its place.
 const AdvisoriesUpdated = "2026-12-01T10:00:00.000Z"
 
+// QuadersAdvisoriesTime reports whether updated, the advisoriesUpdated of an answer of Quader's asked for after since, is the start of the
+// hour of that answer, UTC (formats/pub.md R-PUB-020); the hour may have turned between the two.
+func QuadersAdvisoriesTime(updated string, since time.Time) bool {
+	at, err := time.Parse(time.RFC3339, updated)
+	return err == nil && at.Equal(at.UTC().Truncate(time.Hour)) && !at.Before(since.UTC().Truncate(time.Hour)) && !at.After(time.Now())
+}
+
 // Version is one version of a package with its archive.
 type Version struct {
 	Version string

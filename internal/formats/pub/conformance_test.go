@@ -205,7 +205,7 @@ func inspectArchive(path string) []formattest.InspectCase {
 // the error shape, the crafted archives of check 6, the package rows of a publish, the documents for every caller, the Bastion's checks.
 // Archives of about 400 bytes; the crafted ones are gzips of a few kilobytes that expand.
 func TestR_PUB_001_Conformance(t *testing.T) {
-	formattest.Run(t, New(), conformance())
+	formattest.Run(t, formatAt(testHour), conformance())
 }
 
 // FuzzR_ARCH_028_Match: Match never resolves a path that is not clean and never panics.

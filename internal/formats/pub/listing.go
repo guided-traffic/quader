@@ -40,7 +40,7 @@ type Listing struct {
 	// Discontinued and ReplacedBy are the package's discontinuation (R-PUB-012); ReplacedBy "" names none.
 	Discontinued bool
 	ReplacedBy   string
-	// AdvisoriesUpdated is when the advisories of the package last changed (R-PUB-020), nil for none: the client then asks no
+	// AdvisoriesUpdated is the hour the advisories of the package are answered as of (R-PUB-020), nil for none: the client then asks no
 	// advisories.
 	AdvisoriesUpdated *time.Time
 	// Versions are the versions the caller may read, in pub's order, the oldest first; at least one.

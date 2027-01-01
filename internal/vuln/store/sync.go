@@ -281,8 +281,7 @@ func nonNil(s []string) []string {
 	return s
 }
 
-// Upsert writes the records of a batch and replaces their affected entries. It dates a name a record no longer names, and one whose record
-// has a modified not later than the time Quader gave the name before (vuln_name_left). A rewritten record keeps its canonical identifier
+// Upsert writes the records of a batch and replaces their affected entries. A rewritten record keeps its canonical identifier
 // and known-exploited flag until [Sync.SetCanonical] and [Sync.ApplyKEV] decide them.
 func (Sync) Upsert(ctx context.Context, db q.DBTX, ecosystem string, adapterVersion int, batch []Written) error {
 	if len(batch) == 0 {
@@ -290,7 +289,6 @@ func (Sync) Upsert(ctx context.Context, db q.DBTX, ecosystem string, adapterVers
 	}
 	docs := make([]advisoryDoc, 0, len(batch))
 	var entries []affectedDoc
-	var namedBy, names []string
 	ids := make([]string, 0, len(batch))
 	for _, w := range batch {
 		a := w.Advisory
@@ -320,7 +318,6 @@ func (Sync) Upsert(ctx context.Context, db q.DBTX, ecosystem string, adapterVers
 				AdvisoryID: a.ID, Ord: i, Name: e.Name, Ranges: e.Ranges, Versions: nonNil(e.Versions),
 				EveryVersion: e.EveryVersion, Fixed: nonNil(e.Fixed),
 			})
-			namedBy, names = append(namedBy, a.ID), append(names, e.Name)
 		}
 	}
 	body, err := json.Marshal(docs)
@@ -331,12 +328,6 @@ func (Sync) Upsert(ctx context.Context, db q.DBTX, ecosystem string, adapterVers
 	if err := qs.VulnAdvisoryUpsert(ctx, q.VulnAdvisoryUpsertParams{
 		Ecosystem: ecosystem, Docs: body, AdapterVersion: int32(adapterVersion), //nolint:gosec // a small constant
 	}); err != nil {
-		return err
-	}
-	if err := qs.VulnNamesLeft(ctx, q.VulnNamesLeftParams{Ecosystem: ecosystem, Ids: ids, NamedBy: namedBy, Names: names}); err != nil {
-		return err
-	}
-	if err := qs.VulnNamesBehind(ctx, q.VulnNamesBehindParams{Ecosystem: ecosystem, NamedBy: namedBy, Names: names}); err != nil {
 		return err
 	}
 	if err := qs.VulnAffectedDelete(ctx, q.VulnAffectedDeleteParams{Ecosystem: ecosystem, Ids: ids}); err != nil {
@@ -365,17 +356,12 @@ func (Sync) AddPending(ctx context.Context, db q.DBTX, ecosystem string, ids []s
 	return q.New(db).VulnPendingAdd(ctx, q.VulnPendingAddParams{Ecosystem: ecosystem, Ids: ids})
 }
 
-// Delete deletes advisories and their affected entries, dates the names they named (vuln_name_left) and returns how many. db is the
-// transaction's.
+// Delete deletes advisories and their affected entries and returns how many.
 func (Sync) Delete(ctx context.Context, db q.DBTX, ecosystem string, ids []string) (int, error) {
 	if len(ids) == 0 {
 		return 0, nil
 	}
-	qs := q.New(db)
-	if err := qs.VulnNamesLeftDeleted(ctx, q.VulnNamesLeftDeletedParams{Ecosystem: ecosystem, Ids: ids}); err != nil {
-		return 0, err
-	}
-	n, err := qs.VulnAdvisoryDelete(ctx, q.VulnAdvisoryDeleteParams{Ecosystem: ecosystem, Ids: ids})
+	n, err := q.New(db).VulnAdvisoryDelete(ctx, q.VulnAdvisoryDeleteParams{Ecosystem: ecosystem, Ids: ids})
 	return int(n), err
 }
 

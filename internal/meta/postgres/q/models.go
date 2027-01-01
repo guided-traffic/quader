@@ -3997,12 +3997,6 @@ type VulnKev struct {
 	Ransomware pgtype.Text
 }
 
-type VulnNameLeft struct {
-	Ecosystem string
-	Name      string
-	LeftAt    pgtype.Timestamptz
-}
-
 type VulnPendingEvaluation struct {
 	Ecosystem  string
 	AdvisoryID string
@@ -4031,7 +4025,6 @@ type VulnSourceState struct {
 	FullRejected              int32
 	RecordLimit               int64
 	EndedDigest               []byte
-	ReadAnewAt                pgtype.Timestamptz
 }
 
 type VulnSyncTouched struct {

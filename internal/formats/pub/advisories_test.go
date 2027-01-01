@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -67,18 +68,6 @@ func (d *fakeData) ForNames(_ context.Context, eco string, names []string) (map[
 	return out, nil
 }
 
-func (d *fakeData) LastWithdrawn(_ context.Context, eco string, names []string) (map[string]time.Time, error) {
-	out := map[string]time.Time{}
-	for _, n := range names {
-		for _, a := range d.records[n] {
-			if eco == advisoryEcosystem && a.IsWithdrawn() && a.Withdrawn.After(out[n]) {
-				out[n] = a.Withdrawn
-			}
-		}
-	}
-	return out, nil
-}
-
 // at is a time of the records.
 func at(day int) time.Time { return time.Date(2026, 11, day, 8, 0, 0, 0, time.UTC) }
 
@@ -98,6 +87,16 @@ func before(fixed string) []advisory.Range {
 	}}}
 }
 
+// testHour is the hour of the clock of formatAt's format in the tests that read an advisories' time.
+var testHour = time.Date(2026, 12, 31, 10, 0, 0, 0, time.UTC)
+
+// formatAt is the format with a clock that stands at a time: the time of the advisories, and with it a listing's ETag, goes by the hour.
+func formatAt(now time.Time) *Format {
+	f := New()
+	f.now = func() time.Time { return now }
+	return f
+}
+
 // kitAdvisories is the scanning's data of the kit's host: one record of acme_core and one of the remote's package, each before 2.0.0, so that
 // the listing of every content case names advisoriesUpdated and the advisories' route answers 200.
 func kitAdvisories() *fakeData {
@@ -112,7 +111,7 @@ func advisoriesHost(t *testing.T, d *fakeData, versions ...string) *formattest.H
 	t.Helper()
 	o := hostOptions()
 	o.Vulnerabilities = d
-	h := formattest.NewHost(New(), o)
+	h := formattest.NewHost(formatAt(testHour.Add(20*time.Minute)), o)
 	for _, v := range versions {
 		if err := published(pubtest.Spec{Name: "acme_core", Version: v})(h); err != nil {
 			t.Fatal(err)
@@ -178,8 +177,7 @@ func advisoriesOfCore(t *testing.T, h *formattest.Host) (answer, int) {
 
 // TestR_PUB_020_TheAdvisoriesAreRenderedFromQuadersRecords is R-PUB-020's unit criterion: a record of ranges alone reaches the client
 // through the served versions its range affects, a record of versions alone keeps its list, both joined in pub's order; a withdrawn
-// record is left out of the answer and its withdrawal, the latest change of the name, is the time (Q-PUB-9490); an alias group is one advisory; the display URL is GitHub's for a GitHub record and
-// OSV's otherwise; the listing's advisoriesUpdated is the answer's. Five archives of about 400 bytes, milliseconds.
+// record is left out; an alias group is one advisory; the display URL is GitHub's for a GitHub record and OSV's otherwise. Five archives of about 400 bytes, milliseconds.
 func TestR_PUB_020_TheAdvisoriesAreRenderedFromQuadersRecords(t *testing.T) {
 	ranges := record("GHSA-pub0-pub0-0001", "acme_core", at(10), advisory.Affected{Ranges: before("1.0.1")})
 	listed := record("OSV-2026-77", "acme_core", at(12), advisory.Affected{Versions: []string{"0.9.0", "1.0.0"}})
@@ -195,10 +193,6 @@ func TestR_PUB_020_TheAdvisoriesAreRenderedFromQuadersRecords(t *testing.T) {
 	a, code := advisoriesOfCore(t, h)
 	if code != http.StatusOK {
 		t.Fatalf("advisories: %d", code)
-	}
-	want := timeText(at(21))
-	if a.AdvisoriesUpdated != want || listingUpdated(t, h) != want {
-		t.Errorf("advisoriesUpdated %q, the listing's %q; want %s, the withdrawal after the newest modified of the records served", a.AdvisoriesUpdated, listingUpdated(t, h), want)
 	}
 	byID := map[string]int{}
 	for i, x := range a.Advisories {
@@ -230,24 +224,75 @@ func TestR_PUB_020_TheAdvisoriesAreRenderedFromQuadersRecords(t *testing.T) {
 	}
 }
 
-// TestR_PUB_020_AWithdrawalDatesTheAdvisoriesOnlyBesideOthers: a withdrawal before the newest modified of the records served leaves the
-// time alone, and a name whose every record is withdrawn has no advisories (Q-PUB-9490). One archive of about 400 bytes per case,
-// milliseconds.
-func TestR_PUB_020_AWithdrawalDatesTheAdvisoriesOnlyBesideOthers(t *testing.T) {
-	served := record("GHSA-pub0-pub0-0001", "acme_core", at(12), advisory.Affected{Ranges: before("2.0.0")})
-	withdrawn := record("GHSA-pub0-pub0-0002", "acme_core", at(8), advisory.Affected{Ranges: before("2.0.0")})
-	withdrawn.Withdrawn = at(10)
+// TestR_PUB_020_TheTimeIsTheHourWheneverThereIsAnAdvisory: advisoriesUpdated is the start of the hour of the request, the same in the
+// listing and in the answer, so that within an hour nothing moves it and in a later hour a client asks again, whatever changed the answer:
+// a version that comes under a range, a name that stops being internal, a copy that went, a withdrawal, another offset of the clock. A name
+// of which no record is served has no time (Q-PUB-43620). Two archives of about 400 bytes per case, milliseconds.
+func TestR_PUB_020_TheTimeIsTheHourWheneverThereIsAnAdvisory(t *testing.T) {
+	ranged := record("GHSA-pub0-pub0-0001", "acme_core", at(10), advisory.Affected{Ranges: before("2.0.0")})
+	listed := record("GHSA-pub0-pub0-0002", "acme_core", at(12), advisory.Affected{Versions: []string{"1.0.0"}})
+	gone := listed
+	gone.Withdrawn = at(13)
+	publish := func(h *formattest.Host, _ *fakeData) error {
+		return published(pubtest.Spec{Name: "acme_core", Version: "1.0.1"})(h)
+	}
 	for name, c := range map[string]struct {
-		records []advisory.Advisory
-		want    string
+		records  []advisory.Advisory
+		internal bool
+		copies   []string
+		change   func(h *formattest.Host, d *fakeData) error
+		versions string // of the first advisory, after the change
 	}{
-		"an earlier withdrawal": {[]advisory.Advisory{served, withdrawn}, timeText(at(12))},
-		"every record":          {[]advisory.Advisory{withdrawn}, ""},
+		"a version under a range": {records: []advisory.Advisory{ranged}, change: publish, versions: "1.0.0 1.0.1"},
+		"a name no longer internal": {
+			records: []advisory.Advisory{ranged}, internal: true, copies: []string{"1.0.0"},
+			change: func(_ *formattest.Host, d *fakeData) error { d.internal = nil; return nil }, versions: "1.0.0",
+		},
+		"a copy that went": {
+			records: []advisory.Advisory{ranged}, internal: true, copies: []string{"0.9.0", "1.0.0"},
+			change: func(_ *formattest.Host, d *fakeData) error { d.copies["acme_core"] = []string{"1.0.0"}; return nil }, versions: "1.0.0",
+		},
+		"a withdrawal": {
+			records: []advisory.Advisory{ranged, listed},
+			change: func(_ *formattest.Host, d *fakeData) error {
+				d.records["acme_core"] = []advisory.Advisory{ranged, gone}
+				return nil
+			}, versions: "1.0.0",
+		},
 	} {
-		h := advisoriesHost(t, &fakeData{byDefault: true, complete: true, records: map[string][]advisory.Advisory{"acme_core": c.records}}, "1.0.0")
-		if got := listingUpdated(t, h); got != c.want {
-			t.Errorf("%s: the listing's advisoriesUpdated %q, want %q", name, got, c.want)
-		}
+		t.Run(name, func(t *testing.T) {
+			d := &fakeData{
+				byDefault: true, complete: true, records: map[string][]advisory.Advisory{"acme_core": c.records},
+				internal: map[string]bool{"acme_core": c.internal}, copies: map[string][]string{"acme_core": c.copies},
+			}
+			h := advisoriesHost(t, d, "1.0.0")
+			read := func(now time.Time) (string, answer) {
+				t.Helper()
+				h.Format().(*Format).now = func() time.Time { return now }
+				a, code := advisoriesOfCore(t, h)
+				if l := listingUpdated(t, h); code != http.StatusOK || l == "" || l != a.AdvisoriesUpdated {
+					t.Fatalf("the answer %d of %q, the listing of %q", code, a.AdvisoriesUpdated, l)
+				}
+				return a.AdvisoriesUpdated, a
+			}
+			first, _ := read(testHour.Add(20 * time.Minute))
+			if err := c.change(h, d); err != nil {
+				t.Fatal(err)
+			}
+			within, _ := read(testHour.Add(40 * time.Minute).In(time.FixedZone("", 90*60)))
+			later, a := read(testHour.Add(65 * time.Minute))
+			if first != timeText(testHour) || within != first || later != timeText(testHour.Add(time.Hour)) {
+				t.Errorf("at 10:20 %s, after the change at 10:40 %s and at 11:05 %s; want the start of each hour", first, within, later)
+			}
+			if got := strings.Join(a.Advisories[len(a.Advisories)-1].Affected[0].Versions, " "); got != c.versions {
+				t.Errorf("the answer names %s, want %s", got, c.versions)
+			}
+		})
+	}
+
+	h := advisoriesHost(t, &fakeData{byDefault: true, complete: true, records: map[string][]advisory.Advisory{"acme_core": {gone}}}, "1.0.0")
+	if got := listingUpdated(t, h); got != "" {
+		t.Errorf("a name whose every record is withdrawn names %q", got)
 	}
 }
 
@@ -325,7 +370,7 @@ func TestR_PUB_020_AClaimedNameAnswersForTheUpstreamsCopies(t *testing.T) {
 		copies  []string
 		want    string // the time of the listing and of the answer, "" for none
 	}{
-		"an advisory of both versions":     {[]advisory.Advisory{both, own}, []string{"1.0.0"}, timeText(at(10))},
+		"an advisory of both versions":     {[]advisory.Advisory{both, own}, []string{"1.0.0"}, timeText(testHour)},
 		"an advisory of the own one alone": {[]advisory.Advisory{own}, []string{"1.0.0"}, ""},
 		"no version is an upstream's":      {[]advisory.Advisory{both, own}, nil, ""},
 	} {

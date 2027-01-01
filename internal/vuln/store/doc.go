@@ -1,6 +1,6 @@
 // Package store holds the sqlc wrappers of the tables of the vulnerability scanning (migration 00035_vulnerabilities.sql):
-// vuln_source_state, vuln_advisory, vuln_affected, vuln_name_left (00420), vuln_pending_evaluation, vuln_kev, vuln_claimed_match,
-// vuln_finding and vuln_finding_event. It is a domain package that uses meta/postgres/q, as internal/ci does.
+// vuln_source_state, vuln_advisory, vuln_affected, vuln_pending_evaluation, vuln_kev, vuln_claimed_match, vuln_finding and
+// vuln_finding_event. It is a domain package that uses meta/postgres/q, as internal/ci does.
 //
 // # One file per owner
 //

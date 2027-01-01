@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/osvstub"
@@ -38,9 +39,10 @@ func TestR_PUB_020_ARemotesListingNamesQuadersAdvisoriesTime(t *testing.T) {
 		Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=online"},
 	})
 
+	asked := time.Now()
 	l := read(t, e.get(mirror, "api/packages/"+osvstub.PubVuln), osvstub.PubVuln)
-	if l.AdvisoriesUpdated == nil || *l.AdvisoriesUpdated != "2026-12-01T10:00:00Z" {
-		t.Errorf("the remote's listing names advisoriesUpdated %v, want Quader's 2026-12-01T10:00:00Z and not the upstream's %s",
+	if l.AdvisoriesUpdated == nil || !pubstub.QuadersAdvisoriesTime(*l.AdvisoriesUpdated, asked) {
+		t.Errorf("the remote's listing names advisoriesUpdated %v, want the hour of the answer and not the upstream's %s",
 			l.AdvisoriesUpdated, pubstub.AdvisoriesUpdated)
 	}
 	a := e.get(mirror, "api/packages/"+osvstub.PubVuln+"/advisories")

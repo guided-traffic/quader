@@ -136,7 +136,8 @@ version. pub packages carry no signature.
 
 Quader checks every stored version against the advisories of osv.dev ([Vulnerabilities](../security/vulnerabilities.md)). `dart pub get`,
 `upgrade` and `outdated` print a package's advisories from Quader's data, never the upstream's, and block nothing. A package published
-to a local repository counts as internal and gets none, unless the repository's settings match **Every package**.
+to a local repository counts as internal and gets none, unless the repository's settings match **Every package**. The client
+keeps what it was told and asks again after the next full hour.
 
 ## On a customer endpoint
 

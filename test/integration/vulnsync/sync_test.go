@@ -9,9 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/vuln/match"
-	"github.com/guided-traffic/quader/internal/vuln/store"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/osvstub"
 )
@@ -312,49 +310,10 @@ func TestR_VULN_004_TheIncrementalRunTurnsFull(t *testing.T) {
 }
 
 // R-VULN-004: a full sync of an archive that did not change ends as unchanged on the 304, and the weekly full sync removes
-// the records the source no longer has. R-PUB-020: the first import dates every name of the ecosystem; after it the names of a deleted
-// record, a name a record of two names stops naming, and the name of a record whose modified is not later than the time the name has are
-// dated, and no other.
+// the records the source no longer has.
 func TestR_VULN_004_FullSyncDeletesWhatTheSourceNoLongerHas(t *testing.T) {
-	const record, left, stays = "GHSA-aaaa-llll-0001", "quader-test-left", "quader-test-stays"
 	e := newEnv(t, options{})
-	names := func(id string, modified time.Time, names ...string) {
-		t.Helper()
-		a := osvstub.Advisory{ID: id, Summary: "names " + strings.Join(names, " and ")}
-		for _, n := range names {
-			a.Affected = append(a.Affected, osvstub.Affected{Package: osvstub.Package{Ecosystem: "npm", Name: n}, Versions: []string{"1.0.0"}})
-		}
-		if _, err := e.stub.UpsertAt("npm", a.JSON(), modified); err != nil {
-			t.Fatal(err)
-		}
-	}
-	clock := func() time.Time {
-		return time.UnixMicro(e.number("SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint"))
-	}
-	started := clock()
-	names(record, started.Add(-2*time.Minute), left, stays)
 	e.mustSucceed(taskOSV, nil)
-	db, err := postgres.Open(t.Context(), e.st.DatabaseConfig(), "nameleft", "worker", testenv.Quiet())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(db.Close)
-	audits, err := store.NewAudits(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gone := func() map[string]time.Time {
-		t.Helper()
-		at, err := audits.LastWithdrawn(t.Context(), "npm", []string{left, stays, osvstub.NPMList})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return at
-	}
-	first := gone()
-	if at := first[stays]; at.Before(started) || !first[left].Equal(at) || !first[osvstub.NPMList].Equal(at) {
-		t.Fatalf("the times %v after the first import, want one of every name after %s", first, started)
-	}
 	e.stub.ResetCounts()
 	j := e.mustSucceed(taskOSVFull, nil)
 	if !strings.Contains(j.Result, `"outcome":"unchanged"`) || e.stub.Counts().Path("/npm/all.zip").NotModified != 1 {
@@ -363,18 +322,11 @@ func TestR_VULN_004_FullSyncDeletesWhatTheSourceNoLongerHas(t *testing.T) {
 	if err := e.stub.Remove("npm", osvstub.IDList); err != nil {
 		t.Fatal(err)
 	}
-	before := clock()
-	names(record, before, stays)
 	e.mustSucceed(taskOSV, nil) // an incremental run does not delete
-	second := gone()
-	if !second[left].After(before) || !second[stays].Equal(first[stays]) || !second[osvstub.NPMList].Equal(first[osvstub.NPMList]) {
-		t.Errorf("the times %v, want %s alone after %s", second, left, before)
-	}
 	if got := e.number("SELECT count(*) FROM vuln_advisory WHERE id = $1", osvstub.IDList); got != 1 {
 		t.Fatalf("the incremental run deleted a record")
 	}
 	epoch := e.stateOf("data_epoch", "osv", "npm")
-	before = clock()
 	j = e.mustSucceed(taskOSVFull, nil)
 	if got := e.number("SELECT count(*) FROM vuln_advisory WHERE id = $1", osvstub.IDList); got != 0 {
 		t.Fatalf("the full sync kept the record the source no longer has: %s", j.Result)
@@ -387,18 +339,6 @@ func TestR_VULN_004_FullSyncDeletesWhatTheSourceNoLongerHas(t *testing.T) {
 	}
 	if got := e.stateOf("data_epoch", "osv", "npm"); got == epoch {
 		t.Errorf("the epoch stayed %s", got)
-	}
-	third := gone()
-	if !third[osvstub.NPMList].After(before) || !third[left].Equal(second[left]) || !third[stays].Equal(second[stays]) {
-		t.Errorf("the times %v, want %s alone after %s", third, osvstub.NPMList, before)
-	}
-
-	// A record that arrives now and that the source modified before the first import ended and before the other record was deleted.
-	before = clock()
-	names("GHSA-aaaa-llll-0002", started.Add(-time.Minute), stays, osvstub.NPMList)
-	e.mustSucceed(taskOSV, nil)
-	if got := gone(); !got[stays].After(before) || !got[osvstub.NPMList].After(before) || !got[left].Equal(third[left]) {
-		t.Errorf("the times %v, want %s and %s after %s", got, stays, osvstub.NPMList, before)
 	}
 }
 

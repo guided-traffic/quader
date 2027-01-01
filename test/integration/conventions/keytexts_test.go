@@ -248,8 +248,6 @@ var keyTexts = map[string]keyText{
 	"vuln_finding.version":                {storedVersion, "a stored version"},
 	"vuln_image_scan.db_digest":           {len("sha256:") + 64, "imagescan.ValidDigest"},
 	"vuln_kev.cve_id":                     {len("CVE-2026-") + 19, "osv's pattern of a CVE ID"},
-	"vuln_name_left.ecosystem":            {ecosystem, "the formats' ecosystems"},
-	"vuln_name_left.name":                 {storedName, "the formats' AdvisoryName"},
 	"vuln_pending_evaluation.advisory_id": {advisoryID, "osv.ValidID"},
 	"vuln_pending_evaluation.ecosystem":   {ecosystem, "the formats' ecosystems"},
 	"vuln_source_state.ecosystem":         {ecosystem, "the formats' ecosystems"},

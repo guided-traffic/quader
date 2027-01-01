@@ -160,8 +160,8 @@ flowchart LR
 flowchart LR
   l["GET api/packages/&lt;n&gt;"] --> lo["servedListing, by the class<br/>readable: exposure, rules, read"]
   lo --> rs["advisories.go renderServed"]
-  rs --> ao["advisoriesOf<br/>LocalByDefault, Pub complete,<br/>InternalNames, UpstreamVersions,<br/>ForNames, LastWithdrawn"]
-  ao --> data[("vuln_advisory<br/>vuln_affected<br/>vuln_name_left")]
+  rs --> ao["advisoriesOf<br/>LocalByDefault, Pub complete,<br/>InternalNames, UpstreamVersions,<br/>ForNames"]
+  ao --> data[("vuln_advisory<br/>vuln_affected")]
   rs --> render["listing.go renderListing<br/>advisoriesUpdated"]
   a["GET api/packages/&lt;n&gt;/advisories"] --> ha["handleAdvisories"] --> lo
   ha --> ao
@@ -173,7 +173,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [advisories.go](../../internal/formats/pub/advisories.go) | `renderServed`: a listing the caller reads with `advisoriesUpdated`, the later of the newest `modified` of the name's advisories and the last time one was withdrawn or stopped naming it or the data was read anew (`LastWithdrawn`, Q-PUB-9490, Q-PUB-29520); `advisoriesOf`: none while the installation does not answer from its data or `Pub` is not complete, and for a name a claim the repository reaches covers only those that affect an upstream's copy, with these versions alone (`ofCopies`, R-VULN-010); `handleAdvisories`: the answer of every class, from the listing the caller reads, each affected entry's versions joined with the served versions its ranges affect, in their canonical form, counted in `quader_vuln_audit_requests_total` (R-PUB-020) |
+| [advisories.go](../../internal/formats/pub/advisories.go) | `renderServed`: a listing the caller reads with `advisoriesUpdated`, the start of the current hour where the name has an advisory (Q-PUB-43620; `Format.now` is the clock a test sets); `advisoriesOf`: none while the installation does not answer from its data or `Pub` is not complete, and for a name a claim the repository reaches covers only those that affect an upstream's copy, with these versions alone (`ofCopies`, R-VULN-010); `handleAdvisories`: the answer of every class, from the listing the caller reads, each affected entry's versions joined with the served versions its ranges affect, in their canonical form, counted in `quader_vuln_audit_requests_total` (R-PUB-020) |
 | [vulnerability.go](../../internal/formats/pub/vulnerability.go) | The scanning's adapter: the ecosystem `Pub`, the name as written, a version in its canonical form and the order of `pubver` (R-PUB-021); a change of what it makes of a record raises `pubAdapterVersion` of [adapter_version.go](../../internal/vuln/match/adapter_version.go) |
 | [dependencies.go](../../internal/formats/pub/dependencies.go) | `RangeHolds`: a dependent's constraint against a version in pub's grammar, an empty one any version |
 | [cleanup.go](../../internal/formats/pub/cleanup.go) | `VersionLine`: one line per name, the three numbers, a pre-release in its release's line |

@@ -48,10 +48,8 @@ SELECT s.ecosystem, s.state, s.data_epoch, COALESCE(extract(epoch FROM s.synced_
 
 -- name: VulnStateSave :exec
 -- Writes every column a run changes; the caller read the row with VulnStateLock and passes back what stays. 0 for a time is NULL.
--- read_anew_at is the time of the transaction that takes the state from empty to complete (Q-PUB-29520).
 UPDATE vuln_source_state
-   SET read_anew_at = CASE WHEN state = 'empty' AND sqlc.arg(state)::text = 'complete' THEN now() ELSE read_anew_at END,
-       state = sqlc.arg(state)::text, data_epoch = sqlc.arg(data_epoch)::bigint, etag = NULLIF(sqlc.arg(etag)::text, ''),
+   SET state = sqlc.arg(state)::text, data_epoch = sqlc.arg(data_epoch)::bigint, etag = NULLIF(sqlc.arg(etag)::text, ''),
        archive_sha256 = NULLIF(sqlc.arg(archive_sha256)::bytea, ''::bytea),
        watermark = CASE WHEN sqlc.arg(watermark_us)::bigint = 0 THEN NULL ELSE to_timestamp(sqlc.arg(watermark_us)::bigint / 1000000.0) END,
        full_synced_at = CASE WHEN sqlc.arg(full_synced_us)::bigint = 0 THEN NULL ELSE to_timestamp(sqlc.arg(full_synced_us)::bigint / 1000000.0) END,
@@ -145,47 +143,6 @@ ON CONFLICT (ecosystem, id) DO UPDATE
        own_cvss_version = EXCLUDED.own_cvss_version, own_cvss_vector = EXCLUDED.own_cvss_vector,
        own_cvss_score = EXCLUDED.own_cvss_score, "references" = EXCLUDED."references", cwe_ids = EXCLUDED.cwe_ids, license = EXCLUDED.license,
        record_sha256 = EXCLUDED.record_sha256, adapter_version = EXCLUDED.adapter_version;
-
--- name: VulnNamesLeft :exec
--- Dates the names that the stored entries of a batch's records name and their new ones, given as pairs, do not, with the time of the
--- transaction, never back (Q-PUB-29520). It runs before VulnAffectedDelete; a record that was not stored has no entries. EXCEPT hashes or
--- sorts both sides whatever is estimated, and the entries are looked up by their primary key (Q-VULN-95).
-INSERT INTO vuln_name_left (ecosystem, name, left_at)
-SELECT DISTINCT sqlc.arg(ecosystem)::text, g.name, now()
-  FROM (SELECT af.advisory_id, af.name
-          FROM unnest(sqlc.arg(ids)::text[]) AS i(id)
-         CROSS JOIN LATERAL (SELECT x.advisory_id, x.name FROM vuln_affected x
-                              WHERE x.ecosystem = sqlc.arg(ecosystem)::text AND x.advisory_id = i.id OFFSET 0) AS af
-        EXCEPT
-        SELECT unnest(sqlc.arg(named_by)::text[]) AS advisory_id, unnest(sqlc.arg(names)::text[]) AS name) AS g
- ORDER BY g.name
-ON CONFLICT (ecosystem, name) DO UPDATE SET left_at = GREATEST(vuln_name_left.left_at, EXCLUDED.left_at);
-
--- name: VulnNamesBehind :exec
--- Dates the names of a batch's records, given as pairs, with the time of the transaction where the record's modified, the source's time, is
--- not later than a time of Quader's own the name has: its row, or when the ecosystem was read anew (Q-PUB-29520). It runs after
--- VulnAdvisoryUpsert; the records and the rows are looked up by their primary keys (Q-VULN-95).
-INSERT INTO vuln_name_left (ecosystem, name, left_at)
-SELECT DISTINCT sqlc.arg(ecosystem)::text, p.name, now()
-  FROM (SELECT unnest(sqlc.arg(named_by)::text[]) AS advisory_id, unnest(sqlc.arg(names)::text[]) AS name) AS p
- CROSS JOIN LATERAL (SELECT x.modified FROM vuln_advisory x
-                      WHERE x.ecosystem = sqlc.arg(ecosystem)::text AND x.id = p.advisory_id OFFSET 0) AS a
-  LEFT JOIN LATERAL (SELECT x.left_at FROM vuln_name_left x
-                      WHERE x.ecosystem = sqlc.arg(ecosystem)::text AND x.name = p.name OFFSET 0) AS l ON true
-  LEFT JOIN vuln_source_state s ON s.source = 'osv' AND s.ecosystem = sqlc.arg(ecosystem)::text
- WHERE a.modified <= GREATEST(l.left_at, s.read_anew_at)
- ORDER BY p.name
-ON CONFLICT (ecosystem, name) DO UPDATE SET left_at = GREATEST(vuln_name_left.left_at, EXCLUDED.left_at);
-
--- name: VulnNamesLeftDeleted :exec
--- Dates every name of records that are about to be deleted with the time of the transaction, never back (Q-PUB-29520).
-INSERT INTO vuln_name_left (ecosystem, name, left_at)
-SELECT DISTINCT sqlc.arg(ecosystem)::text, af.name, now()
-  FROM unnest(sqlc.arg(ids)::text[]) AS i(id)
- CROSS JOIN LATERAL (SELECT x.name FROM vuln_affected x
-                      WHERE x.ecosystem = sqlc.arg(ecosystem)::text AND x.advisory_id = i.id OFFSET 0) AS af
- ORDER BY af.name
-ON CONFLICT (ecosystem, name) DO UPDATE SET left_at = GREATEST(vuln_name_left.left_at, EXCLUDED.left_at);
 
 -- name: VulnAffectedDelete :exec
 DELETE FROM vuln_affected WHERE ecosystem = sqlc.arg(ecosystem)::text AND advisory_id = ANY(sqlc.arg(ids)::text[]);

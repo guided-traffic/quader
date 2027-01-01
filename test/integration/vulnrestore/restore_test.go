@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/backup/tables"
-	"github.com/guided-traffic/quader/internal/meta/postgres"
-	"github.com/guided-traffic/quader/internal/vuln/store"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/osvstub"
 )
@@ -133,13 +131,13 @@ func requireHeld(t *testing.T, when string, before, after snapshot) {
 }
 
 // TestR_VULN_026_TheStateARestoreLeaves: the export classes and the emulated state (R-VULN-026). The export of a database
-// carries the findings and their events and none of the twelve transient tables.
+// carries the findings and their events and none of the eleven transient tables.
 func TestR_VULN_026_TheStateARestoreLeaves(t *testing.T) {
 	e := newEnv(t)
 	e.seedInstallation()
 
 	transient, data := transientTables()
-	if got := strings.Join(sorted(transient), ","); got != "vuln_advisory,vuln_affected,vuln_claimed_match,vuln_epss,vuln_epss_file,vuln_image_sbom,vuln_image_scan,vuln_kev,vuln_name_left,vuln_pending_evaluation,vuln_source_state,vuln_sync_touched" {
+	if got := strings.Join(sorted(transient), ","); got != "vuln_advisory,vuln_affected,vuln_claimed_match,vuln_epss,vuln_epss_file,vuln_image_sbom,vuln_image_scan,vuln_kev,vuln_pending_evaluation,vuln_source_state,vuln_sync_touched" {
 		t.Errorf("transient tables = %s", got)
 	}
 	if got := strings.Join(sorted(data), ","); got != "vuln_finding,vuln_finding_event" {
@@ -296,8 +294,7 @@ func TestR_VULN_026_FailSafeBeforeTheFirstSync(t *testing.T) {
 
 // TestR_VULN_026_AfterTheSyncAndTheFullEvaluation: the first sync after a restore imports the data, the full evaluation
 // follows, and the installation is as before the restore: the dismissal, the block and the open malicious finding hold, the
-// history of every finding is intact and the downloads answer as before (R-VULN-026). The time of a name's advisories is not earlier than
-// the import (R-PUB-020).
+// history of every finding is intact and the downloads answer as before (R-VULN-026).
 func TestR_VULN_026_AfterTheSyncAndTheFullEvaluation(t *testing.T) {
 	e := newEnv(t)
 	e.seedInstallation()
@@ -306,7 +303,6 @@ func TestR_VULN_026_AfterTheSyncAndTheFullEvaluation(t *testing.T) {
 	web := e.web("web-1")
 	e.worker("worker-1")
 
-	started := time.UnixMicro(e.st.Number(`SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint`))
 	a := e.st.Do(web, "POST", "/api/v1/system/tasks/vuln-sync-osv/run", e.tokAdmin, nil)
 	if a.Status != 202 {
 		t.Fatalf("run vuln-sync-osv: %d %s", a.Status, a.Body)
@@ -331,7 +327,6 @@ func TestR_VULN_026_AfterTheSyncAndTheFullEvaluation(t *testing.T) {
 	if n := e.st.Number(`SELECT count(*) FROM vuln_advisory WHERE ecosystem = 'npm' AND id IN ($1, $2)`, osvstub.IDVuln, osvstub.IDMal); n != 2 {
 		t.Errorf("the test advisories are not in vuln_advisory (%d of 2)", n)
 	}
-	e.requireDated(started, osvstub.NPMVuln)
 
 	if a := e.download(web, repoLocal, osvstub.NPMMal, "1.0.0"); a.Status != 403 {
 		t.Errorf("the malicious version answers %d, want 403", a.Status)
@@ -356,23 +351,6 @@ func TestR_VULN_026_AfterTheSyncAndTheFullEvaluation(t *testing.T) {
 			t.Errorf("records = %v, want at least the two test advisories", v)
 		}
 	})
-}
-
-// requireDated fails when the time of the npm name's advisories (vuln.Advisories.LastWithdrawn) is before at.
-func (e *env) requireDated(at time.Time, name string) {
-	e.t.Helper()
-	db, err := postgres.Open(e.t.Context(), e.st.DatabaseConfig(), "namedated", "worker", testenv.Quiet())
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	defer db.Close()
-	audits, err := store.NewAudits(db)
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	if got, err := audits.LastWithdrawn(e.t.Context(), "npm", []string{name}); err != nil || got[name].Before(at) {
-		e.t.Errorf("the time of the advisories of %s: %v %v, want none before %s", name, got, err, at)
-	}
 }
 
 func sorted(in []string) []string {

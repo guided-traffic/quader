@@ -125,26 +125,6 @@ func (a *Audits) All(ctx context.Context, ecosystem string) ([]advisory.Advisory
 	return out, nil
 }
 
-// LastWithdrawn implements [vuln.Advisories].
-func (a *Audits) LastWithdrawn(ctx context.Context, ecosystem string, names []string) (map[string]time.Time, error) {
-	out := map[string]time.Time{}
-	if len(names) == 0 {
-		return out, nil
-	}
-	var rows []q.AuditLastWithdrawnForNamesRow
-	err := a.read(ctx, func(qs *q.Queries) (err error) {
-		rows, err = qs.AuditLastWithdrawnForNames(ctx, q.AuditLastWithdrawnForNamesParams{Ecosystem: ecosystem, Names: names})
-		return err
-	})
-	if err != nil {
-		return nil, fmt.Errorf("vuln store: withdrawals of %d names: %w", len(names), err)
-	}
-	for _, r := range rows {
-		out[r.Name] = time.UnixMicro(r.WithdrawnUs).UTC()
-	}
-	return out, nil
-}
-
 // read runs a read-only statement of a client audit with the failover retry: a client audit never writes (S4).
 func (a *Audits) read(ctx context.Context, fn func(*q.Queries) error) error {
 	if r, ok := a.run.(reader); ok {

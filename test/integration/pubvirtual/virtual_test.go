@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubtest"
@@ -114,7 +115,8 @@ func TestR_PUB_018_R_PUB_019_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 
 	t.Run("R-PUB-020 the virtual repository answers the advisories over the union", func(t *testing.T) {
 		e := e.at(t)
-		if l := read(t, e.get(all, path, e.admin), demo); l.AdvisoriesUpdated == nil || *l.AdvisoriesUpdated != "2026-12-01T10:00:00Z" {
+		asked := time.Now()
+		if l := read(t, e.get(all, path, e.admin), demo); l.AdvisoriesUpdated == nil || !pubstub.QuadersAdvisoriesTime(*l.AdvisoriesUpdated, asked) {
 			t.Errorf("the listing's advisoriesUpdated %v, want Quader's", l.AdvisoriesUpdated)
 		}
 		var got struct {

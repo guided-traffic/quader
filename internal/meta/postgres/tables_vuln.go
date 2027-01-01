@@ -11,18 +11,15 @@ import (
 //   - vuln_finding, vuln_finding_event: data. Triage is work people did and cannot be fetched again (Q-VULN-13); a
 //     restore brings the findings back with their statuses, which keep blocking until the first full import has
 //     completed (R-VULN-011, R-VULN-026).
-//   - vuln_source_state, vuln_advisory, vuln_affected, vuln_kev, vuln_pending_evaluation, vuln_claimed_match, and vuln_name_left of
-//     00420: transient.
+//   - vuln_source_state, vuln_advisory, vuln_affected, vuln_kev, vuln_pending_evaluation, vuln_claimed_match: transient.
 //     Public data that the next sync fetches again, or state recomputed from it; it would add hundreds of megabytes to
-//     every database export. After a restore every ecosystem is empty and the next vuln-sync-osv slot runs a full sync. The rows of
-//     vuln_name_left do not come back: vuln_source_state.read_anew_at, which that sync sets, is later than all of them.
+//     every database export. After a restore every ecosystem is empty and the next vuln-sync-osv slot runs a full sync.
 func init() {
 	tables.Register("vuln_finding", tables.Data, tables.Options{})
 	tables.Register("vuln_finding_event", tables.Data, tables.Options{})
 	tables.Register("vuln_source_state", tables.Transient, tables.Options{})
 	tables.Register("vuln_advisory", tables.Transient, tables.Options{})
 	tables.Register("vuln_affected", tables.Transient, tables.Options{})
-	tables.Register("vuln_name_left", tables.Transient, tables.Options{})
 	tables.Register("vuln_kev", tables.Transient, tables.Options{})
 	tables.Register("vuln_pending_evaluation", tables.Transient, tables.Options{})
 	tables.Register("vuln_claimed_match", tables.Transient, tables.Options{})

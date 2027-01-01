@@ -23,7 +23,7 @@ func (f *Format) handleListing(ctx context.Context, rq *formats.Request, w http.
 	if err != nil {
 		return err
 	}
-	body, err := renderServed(ctx, rq, l)
+	body, err := renderServed(ctx, rq, l, f.now())
 	if err != nil {
 		return err
 	}
@@ -43,7 +43,7 @@ func (f *Format) handleVersion(ctx context.Context, rq *formats.Request, w http.
 	if err != nil {
 		return err
 	}
-	listing, err := renderServed(ctx, rq, l)
+	listing, err := renderServed(ctx, rq, l, f.now())
 	if err != nil {
 		return err
 	}
