@@ -130,7 +130,8 @@ Until that first release, an older signed release of the new address is taken, a
   never mark it verified. A fetch that began before the removal and is stored after it is checked again against the set its
   transaction reads under a share lock of the repository's row, and the job records a re-verification only while its signer is in the
   set: a removed key never vouches for a release recorded after its removal
-  ([Q-DEB-133](../spec/formats/debian.md#q-deb-133--a-release-is-recorded-under-the-keys-its-recording-transaction-reads)). Integration
+  ([Q-DEB-133](../spec/formats/debian.md#q-deb-133--a-release-is-recorded-under-the-keys-its-recording-transaction-reads)). The same
+  holds when `quader migrate` brings a preset in step. Integration
   tests: `TestR_DEB_020_AReleaseAnotherKeyAlsoVerifiesIsVerifiedAgainByTheJobWithoutARequest`,
   `TestR_DEB_020_AReleaseNoKeyOfTheNewSetVerifiesIsFetchedAgainWithoutValidators` (with the step "a fetch that spans the change").
 - **Without keys** the release documents are stored unverified and the client verifies them

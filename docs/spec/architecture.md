@@ -19655,7 +19655,7 @@ until the owner objects ([ADR-810](../decisions.md#adr-810--a-job-kind-written-o
 `Kind`, `DeclareKind`, `Register` and the check of `RegisterKind` in [jobs/kinds.go](../../internal/jobs/kinds.go), `EnqueueTx` of
 [jobs/queue.go](../../internal/jobs/queue.go); `CheckKindDeclarations` of [archtest/kinddecl.go](../../internal/archtest/kinddecl.go), which
 holds every declaration to a package-level `var`; `quader migrate` enqueues its two kinds with `EnqueueTx` (`migrateJobs` of
-[app/migrate_declared.go](../../internal/app/migrate_declared.go)) and builds no registry. Tests:
+[app/migrate_declared.go](../../internal/app/migrate_declared.go)) and `deb-index` and `vuln-rescan` through `DeclaredQueue`, and builds no registry. Tests:
 `TestR_ARCH_016_ARegistryTakesADeclaredKindOnlyWithItsDeclaration`, `TestR_ARCH_016_EnqueueTxWritesTheRowEnqueueWrites`,
 `TestR_ARCH_016_EveryDeclaredKindIsRegisteredWithItsDeclaration`, `TestR_ARCH_016_AKindIsDeclaredOnlyInAPackageLevelVariable`,
 `TestR_REPO_067_Reconcile` (the rows of the two kinds).

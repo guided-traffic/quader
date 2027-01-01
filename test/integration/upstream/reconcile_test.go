@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/hex"
 	"github.com/guided-traffic/quader/internal/formats/hex/registry"
+	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -168,6 +169,9 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		if f.e.Number("SELECT count(*) FROM remote_cache_invalidations WHERE repo_id = $1", f.id("npmjs")) == 0 {
 			t.Error("R-REPO-011 the move of the upstream invalidated nothing")
 		}
+		if n := f.e.Number("SELECT count(*) FROM job WHERE kind = 'vuln-rescan' AND target_key = 'upstream/npmjs'"); n != 1 {
+			t.Errorf("R-VULN-002 %d jobs scan what npmjs holds against its new address, want 1", n)
+		}
 	})
 	t.Run("step 2 an account goes when the product moves its host", func(t *testing.T) {
 		f := f.at(t)
@@ -279,6 +283,66 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-067 R-DEB-020 a key a Debian preset drops takes the mark of the releases it verified with it", func(t *testing.T) {
+		f := f.at(t)
+		id := f.id("debian")
+		key := func(n int) string { return f.config("debian", fmt.Sprintf("{deb,upstreamKeyList,%d,fingerprint}", n)) }
+		kept, dropped := key(0), key(1)
+		for dir, fingerprint := range map[string]string{"dists/stable": kept, "dists/testing": dropped} {
+			f.e.Exec(`INSERT INTO deb_remote_releases (repo_id, dir, document, sha256, release_date, by_hash, verified_by, upstream)
+			          VALUES ($1, $2, 'InRelease', decode(repeat('0a', 32), 'hex'), now(), false, $3, $4)`, id, dir, fingerprint, f.config("debian", "{remote,url}"))
+		}
+		marks := func() string {
+			return f.e.Text(`SELECT string_agg(dir || '=' || coalesce(verified_by, 'none'), ' ' ORDER BY dir) FROM deb_remote_releases WHERE repo_id = $1`, id)
+		}
+		f.listVirtual("web", "debian-all", "deb", "debian")
+		virtual := f.e.Number(`SELECT virtual_id FROM virtual_members WHERE member_id = $1`, id)
+		queuedFor := func(repo int64) int64 {
+			return f.e.Number(`SELECT count(*) FROM job WHERE kind = 'deb-index' AND dedup_key = 'index:' || $1::bigint`, repo)
+		}
+		queued := func() int64 { return queuedFor(id) }
+		if err := reconcile(t, f.e, nil); err != nil || queued() != 0 || marks() != "dists/stable="+kept+" dists/testing="+dropped {
+			t.Fatalf("a run that keeps the keys: err %v, %d jobs, releases %s", err, queued(), marks())
+		}
+		cat := catalogWith(t, func(_ catalog.ID, ps []catalog.UpstreamPreset) []catalog.UpstreamPreset {
+			for i := range ps {
+				if ps[i].ID == "debian" {
+					ps[i].Settings = firstKey(t, ps[i].Settings)
+				}
+			}
+			return ps
+		})
+		if err := reconcile(t, f.e, cat); err != nil {
+			t.Fatal(err)
+		}
+		if key(0) != kept || key(1) != "<none>" {
+			t.Fatalf("the preset's keys after the run: %s", f.config("debian", "{deb,upstreamKeyList}"))
+		}
+		if got := marks(); got != "dists/stable="+kept+" dists/testing=none" {
+			t.Errorf("the releases after the run: %s, want the one of the dropped key %s unmarked", got, dropped)
+		}
+		if n := queued(); n != 1 {
+			t.Errorf("%d jobs verify the releases again, want 1", n)
+		}
+		if n := queuedFor(virtual); n != 1 {
+			t.Errorf("R-DEB-026 %d jobs build the virtual repository that lists the preset, want 1", n)
+		}
+	})
+
+	t.Run("R-REPO-067 R-AUTHZ-031 a level the product narrows again is journaled", func(t *testing.T) {
+		f := f.at(t)
+		f.e.Exec(`UPDATE repositories SET visibility_artifacts = 'internal' WHERE id = $1`, f.id("scanner-trivy"))
+		if err := reconcile(t, f.e, nil); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.e.Text(`SELECT visibility_artifacts FROM repositories WHERE id = $1`, f.id("scanner-trivy")); got != "private" {
+			t.Fatalf("the level of scanner-trivy after the run: %s", got)
+		}
+		if n := f.events("authz.settings.changed", "scanner-trivy"); n != 1 {
+			t.Errorf("%d events authz.settings.changed of scanner-trivy, want 1", n)
+		}
+	})
+
 	f.listVirtual("web", "galaxy-all", "ansible", "galaxy")
 	t.Run("step 5 a preset the catalog no longer declares is retired and keeps its rows", func(t *testing.T) {
 		f := f.at(t)
@@ -378,4 +442,23 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 			t.Fatal("the row stayed")
 		}
 	})
+}
+
+// firstKey is a Debian preset's settings with the first of its keys alone.
+func firstKey(t *testing.T, settings json.RawMessage) json.RawMessage {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(settings, &m); err != nil {
+		t.Fatal(err)
+	}
+	certs, err := openpgp.ParseStoredCertificates([]byte(m["upstreamKeys"].(string)), openpgp.DefaultLimits())
+	if err != nil || len(certs) < 2 {
+		t.Fatalf("the preset carries %d keys (%v), want two at least", len(certs), err)
+	}
+	m["upstreamKeys"] = string(openpgp.ArmorCertificates(certs[0]))
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
 }

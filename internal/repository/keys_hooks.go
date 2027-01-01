@@ -34,7 +34,8 @@ func RegisterKeysRemovedHook(format string, fn KeysRemovedHook) {
 	keysRemovedHooks.by[format] = fn
 }
 
-// runKeysRemovedHooks runs the hook of the repository's format; it does nothing without removed keys.
+// runKeysRemovedHooks runs the hook of the repository's format; it does nothing without removed keys. Debian's releases carry the mark of
+// the key that verified them, so its keys leave only where the hook is bound: a process that composes no data port fails the update.
 func runKeysRemovedHooks(ctx context.Context, tx meta.Tx, repo CreatedRepo, keys []string) error {
 	if len(keys) == 0 {
 		return nil
@@ -42,6 +43,9 @@ func runKeysRemovedHooks(ctx context.Context, tx meta.Tx, repo CreatedRepo, keys
 	keysRemovedHooks.mu.RLock()
 	fn := keysRemovedHooks.by[repo.Format]
 	keysRemovedHooks.mu.RUnlock()
+	if fn == nil && repo.Format == debFormat {
+		return fmt.Errorf("repository: the keys removed from %s leave the releases they verified marked: the Debian data port is not composed", repo.Name)
+	}
 	if fn == nil {
 		return nil
 	}

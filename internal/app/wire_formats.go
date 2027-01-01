@@ -1104,6 +1104,26 @@ var debHook struct {
 // bindDebHooks binds the hooks of the Debian data port to the repository service.
 func bindDebHooks(s *debdata.Store) {
 	debHook.store.Store(s)
+	registerDebHooks()
+}
+
+// bindMigrationDebHooks is bindDebHooks for `quader migrate`, whose reconcile takes out the keys a Debian preset no longer carries
+// (R-REPO-067, R-DEB-020): a data port over the session that queues the re-verification as a declared kind (jobs.DeclaredQueue), which
+// the first worker finds by polling. A process that runs a replica keeps the replica's.
+func bindMigrationDebHooks(db meta.Runner, rec audit.Recorder) error {
+	if debHook.store.Load() == nil {
+		s, err := debdata.New(debdata.Options{DB: db, Recorder: rec, Jobs: jobs.DeclaredQueue{}})
+		if err != nil {
+			return fmt.Errorf("formats: the Debian hooks of the migration: %w", err)
+		}
+		debHook.store.CompareAndSwap(nil, s)
+	}
+	registerDebHooks()
+	return nil
+}
+
+// registerDebHooks registers the hooks, once per process.
+func registerDebHooks() {
 	debHook.once.Do(func() {
 		// A change of deb.upstreamKeys that takes fingerprints out clears verified_by of the releases they verified and enqueues the
 		// remote's job that verifies them again from the stored bytes (R-DEB-020, Q-DEB-42). The restore's replay runs it too.

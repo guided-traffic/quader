@@ -2607,7 +2607,11 @@ management API above). It decides from what is stored when it holds the rows it 
    levels, scanning and cache period; the other members the product holds are kept by the refusals of R-REPO-069,
    [Q-REPO-390](#q-repo-390--the-reconcile-compares-the-address-and-a-system-repositorys-fixed-members-the-refusals-keep-the-rest)):
    they are written to the declaration's in one update that raises `config_version`, invalidates the repository's metadata and negative
-   entries as a change of the `url` does (R-REPO-011), and records `repository.updated` with `reason: catalog`. When the hosts that
+   entries as a change of the `url` does (R-REPO-011), and records `repository.updated` with `reason: catalog`. A key the catalog drops
+   ends like one an administrator removes ([formats/debian.md](formats/debian.md) R-DEB-020), and the virtual Debian repositories that list
+   the preset are built again (R-DEB-026). A new `url` has what the preset's repository holds scanned again
+   ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002); a level that is narrowed is journaled as `authz.settings.changed`
+   ([authorization.md](authorization.md) R-AUTHZ-031). When the hosts that
    receive a credential change (the origin of the `url`, or the `extraHosts` entries with `sendCredentials: true`) and an account
    is stored, the account is removed in the same update (its secret rows deleted, `authMode: none`), `account_removed_at` is set and
    the event carries `accountRemoved: true`
@@ -11905,6 +11909,9 @@ format that registers one: Debian and Hex.
 **Choice:** (a).
 
 **Rationale:** It is Q-REPO-273 for an update.
+
+**Extended on 2027-01-01** (SRF-PRESETKEYHOOK-1): `quader migrate` binds Debian's hook over its session before the reconcile
+(`bindMigrationDebHooks`), and a Debian key leaves only where the hook is bound: an update in a process without it fails.
 
 **Applied in the spec:** R-REPO-061, R-DEB-020. Code: [keys_hooks.go](../../internal/repository/keys_hooks.go).
 

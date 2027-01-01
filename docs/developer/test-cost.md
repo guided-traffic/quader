@@ -15169,3 +15169,15 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Unit, `internal/formatdata/deb` | releases of another address and of none in `TestAdmitReleaseRefusesARollbackOfTheRecordedDate` | under 0.01 s | literals | none measurable |
 
 With 25 formats the same: the comparison is Debian's.
+
+## 1011. What the marks of a key a Debian preset drops add (SRF-PRESETKEYHOOK-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_DEB_020_AKeyIsTakenOutOnlyWhereItsMarksGoWithIt` | under 0.01 s | literals | none measurable |
+| Integration, `upstream` | the subtest "R-REPO-067 R-DEB-020 a key a Debian preset drops …" of `TestR_REPO_067_Reconcile`: two runs of the reconcile, with the build of a virtual repository that lists the preset | 0.3 s | five rows | the area's shard 0.3 s |
+| Integration, `upstream` | the subtest "R-REPO-067 R-AUTHZ-031 a level the product narrows again is journaled" of the same test: one run; one count more in the subtest of step 2 | 0.1 s | none | the area's shard 0.1 s |
+
+With 25 formats the same: the hook of the keys and the one of the builds are Debian's, the other two know no format.

@@ -199,9 +199,11 @@ func (qu *Queue) Running(ctx context.Context, tx meta.Tx, key string) (j Job, ok
 }
 
 // DeclaredQueue is the queue of a process that builds no job registry and leaves the work to a replica: the journal replay of
-// `quader backup restore` and `quader admin post-restore`, whose data ports queue a format's index build (Q-ARCH-1512). Enqueue writes a
-// declared kind's row in the caller's transaction, as [EnqueueTx] does, without the wake-up: the workers find it by polling
-// (jobs.poll_interval). A kind that is not declared is refused, so only work whose spec the replicas share leaves the process.
+// `quader backup restore` and `quader admin post-restore`, whose data ports queue a format's index build (Q-ARCH-1512), and the reconcile of
+// `quader migrate`, which has a Debian preset's releases verified and the virtual repositories over it built again, and a preset with a new
+// address scanned. Enqueue writes a declared kind's row in the caller's transaction, as [EnqueueTx] does, without the wake-up: the workers
+// find it by polling (jobs.poll_interval). A kind that is not declared is refused, so only work whose spec the replicas share leaves the
+// process.
 type DeclaredQueue struct{}
 
 // Enqueue writes the job of a declared kind in tx; a conflicting key returns the existing job with Created false.

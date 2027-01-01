@@ -59,8 +59,11 @@ its key, unless its repositories are removed instead: then a migration marks the
 
 `app.DeclaredState` ends with `ReconcileUpstream` ([migrate_declared.go](../../internal/app/migrate_declared.go)): after the role bindings
 and the CI issuers, in one transaction of the migration session, a repository service over the session (the actor `system:catalog`),
-the change log, the cache invalidation of a remote whose upstream moved, and the two declared kinds it enqueues with `jobs.EnqueueTx`
-(`migrateJobs`; no registry, no handler). `wellknown.Reconcile` reads and writes
+the change log, the cache invalidation of a remote whose upstream moved, Debian's hook of removed upstream keys
+(`bindMigrationDebHooks`, which queues the re-verification), three hooks of a replica's repository service (`authz.NewSettingsHook` journals a
+level the product narrows, `debRepositoryHook` queues the builds of the virtual repositories that list a changed Debian preset,
+`evaluate.NewRepositoryHook` queues `vuln-rescan` of a preset with a new address), and the two declared kinds it enqueues with `jobs.EnqueueTx`
+(`migrateJobs`; no registry, no handler). The RPM and RubyGems hooks need the data port of a replica and do not run here. `wellknown.Reconcile` reads and writes
 the project's rows through `Service.UpstreamStore(tx)` ([upstream_store.go](../../internal/repository/upstream_store.go)), in this order
 ([Q-REPO-93830](../spec/repositories-and-proxy.md#q-repo-93830--the-reconcile-plans-again-under-the-locks-of-the-rows-it-writes)):
 
