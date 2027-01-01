@@ -818,7 +818,7 @@ type ProbeVerdict struct {
 	Code    string
 	Message string
 	// Offer is a value the test offers for a setting of the format's member, nil for none (Q-REPO-678): the key the upstream publishes
-	// beside its signature, for a remote without keys, or the keys a remote has with the one its upstream signs with (Q-VSX-9663).
+	// beside its signature or the keys Quader ships, for a remote without keys or with expired ones, or the keys a remote has with the one its upstream signs with (Q-VSX-9663).
 	Offer *ProbeOffer
 	// Carry is what a format's own stage hands the next one (Entry.Stages): what it read, so that the next does not read it again.
 	Carry any
@@ -827,7 +827,7 @@ type ProbeVerdict struct {
 	Err error
 }
 
-// ProbeOffer is a value the upstream test offers for a setting the form holds empty: Setting is its JSON pointer in the repository
+// ProbeOffer is a value the upstream test offers for a setting the form holds empty, or one the test found wanting: Setting is its JSON pointer in the repository
 // document, inside the format's member (/rpm/upstreamKeys); Value the value to put there; Facts what a person compares before taking it
 // (a key's user ID, its fingerprint, its creation date). Only a person's act puts the value in the field (Q-RPM-95).
 type ProbeOffer struct {

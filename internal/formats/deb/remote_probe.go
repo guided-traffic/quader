@@ -22,6 +22,7 @@ import (
 //
 //	no keys                              ─▶ passed: upstreamKeys none; APT verifies with the archive's own keyring
 //	keys that have all expired           ─▶ upstream_keys_expired, their user IDs (Q-RPM-1873), without deb.acceptExpiredKeys
+//	                                        both offer the keyring Quader ships that verifies the Release (Q-DEB-76170)
 //	other keys, the address itself asked ─▶ passed, and the test skips the stage: nothing asked is signed, no suite is known to it
 //	keys, an answer that is no Release   ─▶ deb_release_invalid
 //	a Release.gpg past the test's 64 KiB ─▶ response_too_large
@@ -78,22 +79,32 @@ func (remoteAdapter) ProbeSignatureSuffix() string { return ".gpg" }
 // ProbeVerify judges the keys of the member and, where the test asked a release, verifies it: a Release with the Release.gpg beside it, an
 // InRelease with the signature it carries.
 func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage) formats.ProbeVerdict {
+	return probeVerdict(a, settings, shippedKeys())
+}
+
+// probeVerdict is the stage Signature's verdict, with the keyrings an offer may come from.
+func probeVerdict(a formats.ProbeAnswer, settings json.RawMessage, shipped []shippedKeyring) formats.ProbeVerdict {
+	now := time.Now()
 	set := SettingsOf(settings)
 	keys := set.Keys()
 	if !keys.Set() {
-		return formats.ProbeVerdict{Facts: []formats.ProbeFact{{Name: factUpstreamKeys, Value: "none"}}}
+		offer, _ := shippedOffer(a, shipped, now)
+		return formats.ProbeVerdict{Facts: []formats.ProbeFact{{Name: factUpstreamKeys, Value: "none"}}, Offer: offer}
 	}
 	certs, err := certsOf(keys)
 	if err != nil {
 		return refusedRelease(nil, err)
 	}
-	now := time.Now()
 	facts := []formats.ProbeFact{{Name: factUpstreamKeys, Value: strconv.Itoa(len(certs))}}
 	if expired := openpgp.ExpiredKeys([]byte(keys.Armored), now); expired != nil && !keys.AcceptExpired {
 		for _, n := range expired.Names {
 			facts = append(facts, formats.ProbeFact{Name: factExpiredKey, Value: n})
 		}
-		return formats.ProbeVerdict{Facts: facts, Code: probeKeysExpired, Message: expired.Advice("deb.acceptExpiredKeys")}
+		offer, note := shippedOffer(a, shipped, now)
+		return formats.ProbeVerdict{
+			Facts: facts, Code: probeKeysExpired, Offer: offer,
+			Message: strings.TrimSpace(expired.Advice("deb.acceptExpiredKeys") + " " + note),
+		}
 	}
 	if a.Signature == nil && !probedInline(a) {
 		return formats.ProbeVerdict{Facts: facts}

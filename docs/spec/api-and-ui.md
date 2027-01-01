@@ -16357,7 +16357,8 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
   ([Q-RPM-1873](formats/rpm.md#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)), whose reason names them: where the form holds that setting, the failed stage's reason is followed by a
   button that opens the advanced settings at the field; where the stage carries an `offer` (a value the upstream published, such as an
   RPM upstream's signing key), its facts stand beside it with one sentence of what to compare, and **Use this key** puts the value in the
-  field and tests again. Nothing is filled without the click ([Q-UI-2378](#q-ui-2378--a-stage-that-names-a-missing-setting-leads-to-its-field)).
+  field and tests again. Where the keys have expired and a key Quader ships verifies the release the test has read, the stage offers it
+  ([Q-DEB-76170](formats/debian.md#q-deb-76170--the-connection-test-offers-the-keys-quader-ships-that-verify-what-it-has-read)). Nothing is filled without the click ([Q-UI-2378](#q-ui-2378--a-stage-that-names-a-missing-setting-leads-to-its-field)).
 
 Built (package CT-1): the stages and their recorder in [conntest.go](../../internal/outbound/conntest.go) and
 [probe.go](../../internal/outbound/probe.go), measured on the outbound factory's client of the test's purpose; the API's
@@ -16388,6 +16389,7 @@ Built (package SRF-DEBVALIDUNTIL-1): a Debian remote's stage states the release'
 an archive ([Q-DEB-23062](formats/debian.md#q-deb-23062--the-connection-test-states-the-valid-until-and-fails-on-one-that-has-passed)).
 Built (package SRF-DEBTESTWRONGKEY-1): a Debian remote's test asks a release and checks it with the keys; where no suite is known the skipped
 stage is followed by **Try a suite** ([Q-DEB-76160](formats/debian.md#q-deb-76160--the-connection-test-asks-a-release-so-that-a-key-that-is-not-the-archives-fails-it)).
+Built (package SRF-TESTOFFERKEY-1): the keys Quader ships are offered beside expired keys and, for Debian, below a test without keys.
 
 Built (package CT-3): the CI issuer's test with the stages Discovery and Keys, a broken rule of a create failing Address, an issuer's
 own CA bundle named by its reference ([ci-federation.md](ci-federation.md) Q-CI-145 to Q-CI-147,

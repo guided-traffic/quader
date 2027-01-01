@@ -20304,8 +20304,10 @@ type ConnectionTestFact struct {
 }
 
 // ConnectionTestOffer A value a connection test's stage offers: `setting` is the JSON pointer of the setting in the repository document, inside the
-// format's member; `value` the value, public data the upstream published (an armored OpenPGP public key); `facts` what a person
-// compares before taking it, each a name and a value (`offeredKey`, the key's user ID; `fingerprint`; `created`, its creation date).
+// format's member; `value` the value, public data the upstream published or Quader ships (armored OpenPGP public keys); `facts` what
+// a person compares before taking it, each a name and a value (`offeredKey`, the user ID of the key that verifies what the test has
+// read; `fingerprint`; `created`, its creation date; `offeredKeys`, how many keys `value` holds, for a keyring; `shippedWith`, the
+// preset that ships them).
 type ConnectionTestOffer struct {
 	Facts   []ConnectionTestFact `json:"facts"`
 	Setting string               `json:"setting"`
@@ -20337,10 +20339,11 @@ type ConnectionTestStage struct {
 	// `index` and `file`, VS Code extensions' `registry`, `extension` and `signingKey`, Hex's `keys` and `names`, RubyGems' `index`.
 	Name string `json:"name"`
 
-	// Offer A value the stage offers for an empty setting of the form tested, absent for none (Q-REPO-678): an RPM remote's stage
-	// `signature` offers the key its upstream publishes in `repomd.xml.key` for `/rpm/upstreamKeys` when that key verifies the
-	// upstream's signature and the form holds no keys (formats/rpm.md Q-RPM-95). The form puts it in the field only on a person's
-	// act.
+	// Offer A value the stage offers for a setting of the form tested that is empty or that the test found wanting, absent for none
+	// (Q-REPO-678): where the form holds no keys or only expired ones, the stage `signature` of an RPM or a Debian remote offers the
+	// keys Quader ships that verify what the test has read (formats/debian.md Q-DEB-76170), and an RPM remote's without keys otherwise
+	// the key its upstream publishes in `repomd.xml.key` (formats/rpm.md Q-RPM-95). The form puts it in the field only on a
+	// person's act.
 	Offer *ConnectionTestOffer `json:"offer,omitempty"`
 
 	// Reason Of a failed or skipped stage. The connection's: `egress_denied`, `proxy_unknown`, `client_unavailable`, `ip_address`,

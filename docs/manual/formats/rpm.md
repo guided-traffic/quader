@@ -65,12 +65,12 @@ The stage **Signature** of **Test connection**, for any other remote:
 
 At the top of a mirror's tree the test fails: enter a folder like `10/BaseOS/x86_64/os`, then **Try a folder**.
 
-A shipped key is offered first.
+A shipped key is offered first, also where yours have expired.
 
 A remote's **Indexes** list its folders with **Revision** and **Last change**. RPM metadata never expire: an old revision may mean a stale
 mirror. **Update refused** says why; clients keep the stored state. Compare a vendor's new key by fingerprint, then add it to the
-**Upstream keys**. **Older than before** means the upstream went back to
-older metadata: a mirror is behind, or the vendor took a release back.
+**Upstream keys**. **Older than before**: a mirror is behind, or the vendor took a
+release back.
 
 A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`), a package list whose zchunk form
 differs from the plain one, and a `comps.xml`, `updateinfo.xml` or `modules.yaml` that is not one.

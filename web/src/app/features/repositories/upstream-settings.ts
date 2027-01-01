@@ -469,66 +469,85 @@ export function upstreamAuthLabel(mode: string): string {
           @if (tryFile() && testRun().result?.passed === false) {
             <ng-container [ngTemplateOutlet]="fileTry" />
           }
-          <!-- The setting the failed stage asks for (Q-UI-2378): the key the upstream publishes, offered with what to compare
-               (Q-RPM-95), and the way to the field in the advanced settings. Only where the place shows the format's fields. -->
-          @if (askedSetting(); as asked) {
-            <div class="asked-setting" data-testid="upstream-asked-setting">
-              @if (asked.offer; as offer) {
-                <!-- A key Quader ships with a preset is no trust on first use (Q-RPM-100): the form says where it comes from, not the
-                     sentence to compare the fingerprint, which stands for a key of the upstream's own file (Q-RPM-95). -->
-                @if (shippedWith(offer); as preset) {
-                  <p data-testid="upstream-key-shipped" i18n="@@upstream.test.key-shipped-hint">Quader ships this key for the well-known registry <span translate="no">{{ preset }}</span>.</p>
-                } @else {
-                  <p i18n="@@upstream.test.key-offer-hint">The upstream publishes the key that signs it. Compare the fingerprint with the one the upstream's vendor publishes before you use the key.</p>
-                }
-                <!-- The key's facts are its details: it is named by its user ID, the fingerprint stands here to compare, with a copy action (R-UI-283). -->
-                <dl class="offer-facts" data-testid="upstream-key-offer" data-detail>
-                  @for (f of offerFacts(offer); track f.name) {
-                    <dt>{{ f.label }}</dt>
-                    @if (f.name === 'fingerprint') {
-                      <dd class="fingerprint">
-                        <code translate="no">{{ f.value }}</code>
-                        <quader-copy-button class="on-line" [value]="f.value" i18n-label="@@upstream.test.copy-fingerprint" label="Copy the fingerprint" [quiet]="true" />
-                      </dd>
-                    } @else {
-                      <dd translate="no">{{ f.value }}</dd>
-                    }
-                  }
-                </dl>
-              } @else if (asked.reason === releaseExpired) {
-                <p data-testid="upstream-accept-expired-release">{{ acceptExpiredReleasesHint() }}</p>
-              } @else if (asked.reason === keysExpired) {
-                <!-- The reason of an expired key says what to paste already; here is the way for an archive (Q-RPM-14500). -->
-                <p data-testid="upstream-accept-expired">{{ acceptExpiredHint() }}</p>
-              } @else {
-                <p i18n="@@upstream.test.keys-field-hint">Paste the upstream's keys in the advanced settings, so that Quader checks what it signs.</p>
-              }
-              <div class="asked-actions">
-                @if (asked.offer; as offer) {
-                  <button class="btn btn-default" type="button" data-testid="upstream-use-offer" (click)="useOffer(offer)" i18n="@@upstream.test.use-key">Use this key</button>
-                }
-                <button
-                  class="btn"
-                  [class.btn-default]="asked.offer === null"
-                  [class.btn-tertiary]="asked.offer !== null"
-                  type="button"
-                  data-testid="upstream-open-setting"
-                  (click)="openSetting(asked.setting)"
-                >
-                  @if (asked.reason === releaseExpired) {
-                    <ng-container i18n="@@upstream.test.show-setting">Show the setting</ng-container>
-                  } @else {
-                    <ng-container i18n="@@upstream.test.enter-keys">Enter the keys yourself</ng-container>
-                  }
-                </button>
-              </div>
-            </div>
+          @if (askedSetting() && testRun().result?.passed === false) {
+            <ng-container [ngTemplateOutlet]="settingAsk" />
           }
         </quader-connection-test>
+        @if (askedSetting() && testRun().result?.passed === true) {
+          <ng-container [ngTemplateOutlet]="settingAsk" />
+        }
         @if (tryFile() && testRun().result?.passed === true) {
           <ng-container [ngTemplateOutlet]="fileTry" />
         }
       }
+      <!-- The setting the failed stage asks for (Q-UI-2378): the key the upstream publishes, offered with what to compare (Q-RPM-95), or
+           the keys Quader ships (Q-RPM-100, Q-DEB-76170), and the way to the field in the advanced settings. Under the failed stage, or
+           under a passed test that offers keys. Only where the place shows the format's fields. -->
+      <ng-template #settingAsk>
+        @if (askedSetting(); as asked) {
+          <div class="asked-setting" data-testid="upstream-asked-setting">
+            @if (asked.offer; as offer) {
+              <!-- A key Quader ships with a preset is no trust on first use (Q-RPM-100): the form says where it comes from, not the
+                   sentence to compare the fingerprint, which stands for a key of the upstream's own file (Q-RPM-95). -->
+              @if (shippedWith(offer); as preset) {
+                @if (severalKeys(offer)) {
+                  <p data-testid="upstream-key-shipped" i18n="@@upstream.test.keys-shipped-hint">Quader ships the keys of the well-known registry <span translate="no">{{ preset }}</span>. This one verifies what the test has read:</p>
+                } @else {
+                  <p data-testid="upstream-key-shipped" i18n="@@upstream.test.key-shipped-hint">Quader ships this key for the well-known registry <span translate="no">{{ preset }}</span>.</p>
+                }
+              } @else {
+                <p i18n="@@upstream.test.key-offer-hint">The upstream publishes the key that signs it. Compare the fingerprint with the one the upstream's vendor publishes before you use the key.</p>
+              }
+              <!-- The key's facts are its details: it is named by its user ID, the fingerprint stands here to compare, with a copy action (R-UI-283). -->
+              <dl class="offer-facts" data-testid="upstream-key-offer" data-detail>
+                @for (f of offerFacts(offer); track f.name) {
+                  <dt>{{ f.label }}</dt>
+                  @if (f.name === 'fingerprint') {
+                    <dd class="fingerprint">
+                      <code translate="no">{{ f.value }}</code>
+                      <quader-copy-button class="on-line" [value]="f.value" i18n-label="@@upstream.test.copy-fingerprint" label="Copy the fingerprint" [quiet]="true" />
+                    </dd>
+                  } @else {
+                    <dd translate="no">{{ f.value }}</dd>
+                  }
+                }
+              </dl>
+            } @else if (asked.reason === releaseExpired) {
+              <p data-testid="upstream-accept-expired-release">{{ acceptExpiredReleasesHint() }}</p>
+            } @else if (asked.reason === keysExpired) {
+              <!-- The reason of an expired key says what to paste already; here is the way for an archive (Q-RPM-14500). -->
+              <p data-testid="upstream-accept-expired">{{ acceptExpiredHint() }}</p>
+            } @else {
+              <p i18n="@@upstream.test.keys-field-hint">Paste the upstream's keys in the advanced settings, so that Quader checks what it signs.</p>
+            }
+            <div class="asked-actions">
+              @if (asked.offer; as offer) {
+                <button class="btn btn-default" type="button" data-testid="upstream-use-offer" (click)="useOffer(offer)">
+                  @if (severalKeys(offer)) {
+                    <ng-container i18n="@@upstream.test.use-keys">Use these keys</ng-container>
+                  } @else {
+                    <ng-container i18n="@@upstream.test.use-key">Use this key</ng-container>
+                  }
+                </button>
+              }
+              <button
+                class="btn"
+                [class.btn-default]="asked.offer === null"
+                [class.btn-tertiary]="asked.offer !== null"
+                type="button"
+                data-testid="upstream-open-setting"
+                (click)="openSetting(asked.setting)"
+              >
+                @if (asked.reason === releaseExpired) {
+                  <ng-container i18n="@@upstream.test.show-setting">Show the setting</ng-container>
+                } @else {
+                  <ng-container i18n="@@upstream.test.enter-keys">Enter the keys yourself</ng-container>
+                }
+              </button>
+            </div>
+          </div>
+        }
+      </ng-template>
       <!-- A file server that refuses its folder (Q-UI-2009): the test asks a file below the URL in its place (Q-REPO-546); the top of a
            tree of an RPM repository is tested at a folder of the tree (Q-RPM-27630), a Debian archive at a suite, also where the archive
            answered and nothing signed was asked (Q-DEB-76160). Enter runs the test, never the page's save. Under the failed stage, or
@@ -1317,9 +1336,11 @@ export class UpstreamSettings {
   /**
    * The setting the failed stage asks for and the value it offers for it, where the place shows the format's fields (Q-UI-2378): an
    * RPM upstream that signs while the form holds no keys, with the key of its repomd.xml.key (formats/rpm.md Q-RPM-94, Q-RPM-95), or keys
-   * that have expired (Q-RPM-1873).
+   * that have expired (Q-RPM-1873). A test that passed without keys may offer the ones Quader ships (Q-DEB-76170).
    */
   protected readonly askedSetting = computed(() => {
+    const given = this.testRun().result?.stages.find((stage) => stage.state === 'passed' && stage.offer)?.offer;
+    if (given && this.formatFields() && this.testRun().result?.passed) return { setting: given.setting, offer: given, reason: null };
     const s = this.failedStage();
     const setting = s?.reason ? settingAsked(s.reason, this.format().name) : undefined;
     if (!this.formatFields() || !s || setting === undefined) return null;
@@ -1348,9 +1369,14 @@ export class UpstreamSettings {
     return offer.facts.find((f) => f.name === 'shippedWith')?.value ?? null;
   }
 
-  /** An offer's facts with their words, the preset that ships the key left to the sentence above them; the creation date (a day, YYYY-MM-DD, which Angular reads as that local day) in the reader's form. */
+  /** The offer is a keyring of several keys, which Quader ships (Q-DEB-76170). */
+  protected severalKeys(offer: ConnectionTestOffer): boolean {
+    return Number(offer.facts.find((f) => f.name === 'offeredKeys')?.value ?? 1) > 1;
+  }
+
+  /** An offer's facts with their words, the preset that ships the key and the number of keys left to the sentence above them; the creation date (a day, YYYY-MM-DD, which Angular reads as that local day) in the reader's form. */
   protected offerFacts(offer: ConnectionTestOffer): readonly { name: string; label: string; value: string }[] {
-    return offer.facts.filter((f) => f.name !== 'shippedWith').map((f) => ({
+    return offer.facts.filter((f) => f.name !== 'shippedWith' && f.name !== 'offeredKeys').map((f) => ({
       name: f.name,
       label: factLabel(f.name),
       value: f.name === 'created' ? formatTime(f.value, { part: 'date', zone: 'UTC' }) : f.value,

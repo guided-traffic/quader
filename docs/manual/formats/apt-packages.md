@@ -79,7 +79,7 @@ Rules decide a file by its package, whatever its name; where only allowed packag
 
 A reader who may not fill a remote member (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what it has cached, signed with the same key. A virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Point clients at a remote to mirror an archive without a key exchange; at a virtual repository when builds must keep what upstream removed or the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Through a Bastion snippets name its address, and `./` sources work.
 
-A virtual repository's guide says how the system's own sources (`debian.sources`, `ubuntu.sources`) read through it. It needs a remote member per archive they name, such as **Debian** and **Debian security updates**; `URIs` becomes its address, `Signed-By` its key.
+A virtual repository's guide says how the system's sources (`debian.sources`, `ubuntu.sources`) read through it. It needs a remote member per archive they name; `URIs` becomes its address, `Signed-By` its key.
 
 ## Search the upstream
 
@@ -119,7 +119,7 @@ Quader cannot tell which clients replaced their key file: announce promotions. A
 
 A local or virtual repository is created with a key. **Signing keys** and **Indexes** (with **Rebuild all indexes**) show the keys and each suite's state: **current**, **pending** or **failed** with a reason, like `no_signing_key` after a restore; a failed suite keeps serving its last index. **End of life** says whether its release is supported.
 
-A remote's **Indexes** list the suites it fetched, each with **End of life**; a version's **Package details** name it too.
+A remote's **Indexes** list its suites with **End of life**, as a version's **Package details** do.
 
 In **Debian (APT) settings**:
 
@@ -140,7 +140,7 @@ A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu*
 gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.gpg --export --armor > archive.asc   # example: the archive's keyring
 ```
 
-**Test connection** checks the release of the first mirror suite, else the preset's, with the keys; for another archive name a suite under **Try a suite**.
+**Test connection** checks the release of the first mirror suite, else the preset's, with the keys; for another archive name a suite under **Try a suite**. Without valid keys it offers those Quader ships that verify the release: **Use these keys**, then save.
 
 A new file with one valid key replaces the stored ones; archives often republish expired keys.
 

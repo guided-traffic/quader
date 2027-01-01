@@ -1054,7 +1054,9 @@ a mirror near the asker (`mirror.stadtwerke-soest.de` from Germany), a host no p
   names (by its key ID where the packet names no fingerprint, Q-RPM-90); the stage then shows the signature's request and answer. Keys
   that have all expired, saved or typed, fail it with `upstream_keys_expired` and their user IDs (`expiredKey`,
   [Q-RPM-1873](#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)); with
-  `rpm.acceptExpiredKeys` they are tried, and `signerExpired` is the day the key of `signedBy` expired. A
+  `rpm.acceptExpiredKeys` they are tried, and `signerExpired` is the day the key of `signedBy` expired. Where a key Quader ships verifies
+  the pair, it is offered beside them as it is without keys
+  ([Q-DEB-76170](debian.md#q-deb-76170--the-connection-test-offers-the-keys-quader-ships-that-verify-what-it-has-read)). A
   `repomd.xml` Quader does not read fails it with `rpm_repomd_unreadable`.
 - **Without keys** the stage passes where the upstream signs nothing, or signs only with a signature packet of a version Quader does not
   read (`signatureVersion`). Where `repomd.xml.asc` holds a signature of a version Quader verifies, 3 as openSUSE's (Q-RPM-89), 4 or 6, it

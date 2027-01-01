@@ -1136,6 +1136,8 @@ Priority: **P2** · Covers: PKG-DEB-021
   `validUntil` states the verified release's date, and one that has passed fails the stage with `valid_until_passed` unless the form has
   `deb.acceptExpiredReleases` on ([Q-DEB-23062](#q-deb-23062--the-connection-test-states-the-valid-until-and-fails-on-one-that-has-passed)).
   For another address without a suite the stage is skipped with `nothing_signed_asked`, and the form offers **Try a suite**.
+  Where the form holds no keys, or only expired ones, and a keyring Quader ships verifies the release, the stage offers that keyring
+  ([Q-DEB-76170](#q-deb-76170--the-connection-test-offers-the-keys-quader-ships-that-verify-what-it-has-read)).
 - **No signature gate.** A repository's gate "only artifacts with a verified signature" (stage 3 of [signatures.md](../signatures.md),
   R-SIG-061) is not offered for Debian: apt checks the index's signature and no package's, so no `.deb` carries a
   publisher's signature that could pass; `deb.upstreamKeys` stays the remote's condition on its upstream's index
@@ -6574,6 +6576,29 @@ A suite below `dists/` and an RPM root in a folder (Q-RPM-27630) are one mechani
 with one place holder for what the person names. A fetch reads `InRelease` or the pair, so the test does too: where `Release` is missing it
 asks the file `catalog.Facts.ProbeSignedFile` names beside it. **Applied in the spec:** R-DEB-001, R-DEB-020;
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024; [architecture.md](../architecture.md) R-ARCH-008.
+
+### Q-DEB-76170 · The connection test offers the keys Quader ships that verify what it has read
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-TESTOFFERKEY-1) — selected from the options below; it stands until
+the owner objects. **Built:** `shippedOffer` of [Debian's remote_shipped.go](../../../internal/formats/deb/remote_shipped.go) and of
+[RPM's](../../../internal/formats/rpm/remote_shipped.go), `askedSetting` of
+[upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts). Tests:
+`TestR_DEB_020_TheConnectionTestOffersTheKeysQuaderShips`, `TestR_RPM_018_AKeyQuaderShipsIsOfferedBeforeTheUpstreamsKeyFile` (unit), the
+case "R-DEB-020 R-UI-288 the keys Quader ships are offered …" of `repository-create.spec.ts` (web unit).
+
+Context: a distribution replaces its keys, and a remote keeps the ones it was made with. Quader ships the keys of its presets with every version.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The shipped keys that verify the release the test has read (chosen) | The offer never names a key for an archive it does not verify | An archive that signs with other keys gets no offer |
+| (b) The shipped keys of the preset whose address the remote has | An offer without a release | A mirror gets none, and nothing shows that the keys fit |
+| (c) The shipped keys wherever a key has expired | One rule | Another vendor's archive is offered keys that verify nothing of it |
+
+**Choice:** (a), for RPM and Debian, where the form holds no keys ([Q-RPM-100](rpm.md#q-rpm-100--without-keys-the-test-offers-the-key-quader-ships-that-the-signature-names))
+and where every key it holds has expired. RPM's offer is the one key that verifies the pair; Debian's is the whole keyring of the archive, as
+the preset fills it in, with `offeredKeys`, the number of its keys. A Debian test without keys passes, and the offer stands below its
+stages. Only a person's click puts the keys in the field. **Applied in the spec:** R-DEB-020; [rpm.md](rpm.md) R-RPM-018;
+[api-and-ui.md](../api-and-ui.md) R-UI-288.
 
 ## What this does not cover
 

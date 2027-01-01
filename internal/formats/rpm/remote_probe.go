@@ -26,7 +26,8 @@ import (
 //	           no keys, no signature a key checks    ─▶ passed: upstreamKeys none (signatureVersion for a version Quader does not read)
 //	           no keys, a version 3, 4 or 6 one      ─▶ rpm_upstream_keys_missing; the key Quader ships offered where it verifies
 //	                                                    (Q-RPM-100), else the key of repomd.xml.key where it verifies
-//	           keys that have all expired            ─▶ upstream_keys_expired, their user IDs (Q-RPM-1873), without rpm.acceptExpiredKeys
+//	           keys that have all expired            ─▶ upstream_keys_expired, their user IDs (Q-RPM-1873), without rpm.acceptExpiredKeys;
+//	                                                    the key Quader ships offered where it verifies (Q-DEB-76170)
 //	           keys, no pair                         ─▶ rpm_upstream_signature_invalid, the sentence of the remote's refusal, the key the signature names
 //	           keys verify it                        ─▶ passed: signedBy the key's user ID, signerExpired where it has expired since
 
@@ -106,7 +107,11 @@ func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage
 		for _, n := range expired.Names {
 			facts = append(facts, formats.ProbeFact{Name: factExpiredKey, Value: n})
 		}
-		return formats.ProbeVerdict{Facts: facts, Code: probeKeysExpired, Message: expired.Advice("rpm.acceptExpiredKeys")}
+		offer, note := shippedOffer(a, now)
+		return formats.ProbeVerdict{
+			Facts: facts, Code: probeKeysExpired, Offer: offer,
+			Message: strings.TrimSpace(expired.Advice("rpm.acceptExpiredKeys") + " " + note),
+		}
 	}
 	var sig []byte
 	switch s := a.Signature; {

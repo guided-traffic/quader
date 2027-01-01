@@ -13710,3 +13710,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | the screen `new-deb-remote-suite` in two states | about 5 s | none | the same in one of the six parts of `ui-renders` |
 
 With 25 formats the same: a format that asks a file at a named place declares its template.
+
+## 879. What the offer of the keys Quader ships adds (SRF-TESTOFFERKEY-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/deb`, `internal/formats/rpm` | `TestR_DEB_020_TheConnectionTestOffersTheKeysQuaderShips`; two cases of `TestR_RPM_018_AKeyQuaderShipsIsOfferedBeforeTheUpstreamsKeyFile` | under 0.1 s | keys of 1 KB, a release of 100 bytes | none measurable |
+| Web unit | one case of `repository-create.spec.ts` | 0.2 s | none | none measurable |
+| Renders | the screen `new-deb-remote-suite` in two more states | about 5 s | none | the same in one of the six parts of `ui-renders` |
+
+With 25 formats the same: a format that ships its upstream's keys offers them in its own unit test.

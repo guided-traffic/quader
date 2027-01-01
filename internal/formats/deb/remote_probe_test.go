@@ -310,3 +310,81 @@ func TestR_DEB_020_R_UI_288_TheConnectionTestStatesTheValidUntil(t *testing.T) {
 		}
 	}
 }
+
+// TestR_DEB_020_TheConnectionTestOffersTheKeysQuaderShips: where the form holds no keys, or only keys that have expired, the stage
+// Signature offers the whole keyring Quader ships that verifies the release it has read, with the key that does and the preset; taken
+// into deb.upstreamKeys it verifies the release. A release no shipped keyring verifies, one without a signature and the archive's address
+// get no offer (Q-DEB-76170). Milliseconds; keys of 1 KB stand in for the shipped keyrings.
+func TestR_DEB_020_TheConnectionTestOffersTheKeysQuaderShips(t *testing.T) {
+	now := time.Now()
+	current := openpgptest.SignerOf(t, "Archive 2027", "keys@example.com", now.Add(-48*time.Hour), 0)
+	older := openpgptest.PublicOf(t, "Archive 2024", "keys@example.com", now.Add(-72*time.Hour), 0)
+	expired := openpgptest.PublicOf(t, "Archive 2022", "keys@example.com", now.Add(-1000*24*time.Hour), 365*24*time.Hour)
+	ring := func(preset string, keys ...string) shippedKeyring {
+		text := []byte(strings.Join(keys, "\n"))
+		certs, err := openpgp.ParseStoredArchiveKeys(text, openpgp.Limits{}, openpgp.KeyPolicy{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return shippedKeyring{preset: preset, armored: text, certs: certs}
+	}
+	foreign := ring("Ubuntu", openpgptest.PublicOf(t, "Another archive", "keys@example.com", now.Add(-48*time.Hour), 0))
+	shipped := []shippedKeyring{foreign, ring("Debian", older, current.Public)}
+	member := func(keys string) json.RawMessage {
+		raw, err := json.Marshal(map[string]string{"upstreamKeys": keys})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+
+	const at = "https://mirror.example.com/debian/dists/stable/Release"
+	release := []byte("Suite: stable\nDate: " + now.UTC().Format(time.RFC1123) + "\nSHA256:\n " + strings.Repeat("0", 64) + " 1 main/binary-amd64/Packages\n")
+	signed := formats.ProbeAnswer{
+		Address: at, Status: http.StatusOK, Body: release,
+		Signature: &formats.ProbeAnswer{Address: at + ".gpg", Status: http.StatusOK, Body: current.Detached(t, release, now)},
+	}
+	inline := formats.ProbeAnswer{
+		Address: "https://mirror.example.com/debian/dists/stable/InRelease", Status: http.StatusOK, Body: current.Clear(t, release, now),
+	}
+	unsigned := signed
+	unsigned.Signature = &formats.ProbeAnswer{Address: at + ".gpg", Status: http.StatusNotFound}
+	address := formats.ProbeAnswer{Address: "https://mirror.example.com/debian/", Status: http.StatusOK}
+
+	for name, c := range map[string]struct {
+		keys json.RawMessage
+		code string
+	}{"no keys": {nil, ""}, "expired keys": {member(expired), probeKeysExpired}} {
+		v := probeVerdict(signed, c.keys, shipped)
+		if v.Code != c.code || v.Offer == nil || v.Offer.Setting != "/deb/upstreamKeys" || v.Offer.Value != older+"\n"+current.Public {
+			t.Fatalf("%s: %+v", name, v)
+		}
+		of := map[string]string{}
+		for _, f := range v.Offer.Facts {
+			of[f.Name] = f.Value
+		}
+		if of["offeredKey"] != "Archive 2027 <keys@example.com>" || of["offeredKeys"] != "2" || of["shippedWith"] != "Debian" || of["fingerprint"] == "" || of["created"] == "" {
+			t.Errorf("%s: the offer's facts %v", name, of)
+		}
+		// The same of an InRelease, which the test reads where the archive has no Release.
+		if in := probeVerdict(inline, c.keys, shipped); in.Code != c.code || in.Offer == nil || in.Offer.Value != v.Offer.Value {
+			t.Errorf("%s, an InRelease: %+v", name, in)
+		}
+		if p := probeVerdict(signed, member(v.Offer.Value), shipped); p.Code != "" || p.Offer != nil {
+			t.Errorf("%s: the offered keys in deb.upstreamKeys: %+v", name, p)
+		}
+		for what, a := range map[string]formats.ProbeAnswer{"no signature": unsigned, "the address": address} {
+			if v := probeVerdict(a, c.keys, shipped); v.Code != c.code || v.Offer != nil {
+				t.Errorf("%s, %s: %+v", name, what, v)
+			}
+		}
+		if v := probeVerdict(signed, c.keys, []shippedKeyring{foreign}); v.Code != c.code || v.Offer != nil {
+			t.Errorf("%s, a release no shipped key verifies: %+v", name, v)
+		}
+	}
+
+	// The shipped keyrings themselves: the two archives', in this order.
+	if s := shippedKeys(); len(s) != 2 || s[0].preset != "Debian" || s[1].preset != "Ubuntu" {
+		t.Errorf("the shipped keyrings: %+v", s)
+	}
+}

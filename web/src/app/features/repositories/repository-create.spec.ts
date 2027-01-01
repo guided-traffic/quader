@@ -706,6 +706,44 @@ describe('The creation form of a repository', () => {
     expect($(r, '#f-remote-test-path').value).toBe('bookworm');
   });
 
+  it('R-DEB-020 R-UI-288 the keys Quader ships are offered beside expired keys and below a test without keys, and Use these keys replaces what the field holds', async () => {
+    const url = 'https://mirror.example.com/debian/';
+    const release = upstreamTestPassed(`${url}dists/bookworm/Release`, 'none');
+    const value = '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmDMEZ9Q2shipped\n-----END PGP PUBLIC KEY BLOCK-----\n';
+    const facts = { offeredKey: 'Debian Stable Release Key <release@example.com>', fingerprint: RPM_OFFERED_KEY.fingerprint, created: '2025-03-14', offeredKeys: '9', shippedWith: 'Debian' };
+    const offer = { setting: '/deb/upstreamKeys', value, facts: Object.entries(facts).map(([name, v]) => ({ name, value: v })) };
+    const signature = (over: Partial<ConnectionTestStage>) => ({ ...release, passed: over.state !== 'failed', stages: [...release.stages, testStage('signature', over)] });
+    const r = await openForm('deb', {
+      setup: (fake) => (fake.upstreamTestResult = signature({ state: 'failed', reason: 'upstream_keys_expired', detail: 'the key has expired', facts: [{ name: 'expiredKey', value: 'Archive 2022' }], offer })),
+    });
+    await chooseClass(r, 'remote');
+    type($(r, '#f-remote-url'), url);
+    await settle(r.fixture);
+    type($(r, '#f-deb-upstreamKeys'), 'an expired key');
+    await settle(r.fixture);
+    button(r.root, 'Test connection').click();
+    await settle(r.fixture);
+    const asked = $(r, '[data-stage="signature"] [data-testid="upstream-asked-setting"]');
+    expect(text($(r, '[data-testid="upstream-key-shipped"]'))).toBe('Quader ships the keys of the well-known registry Debian. This one verifies what the test has read:');
+    expect([...asked.querySelectorAll('dt')].map(text)).toEqual(['Key', 'Fingerprint', 'Created']);
+    await expectAccessible(r.root);
+
+    // A test that passed without keys offers them below its stages.
+    r.fake.upstreamTestResult = signature({ facts: [{ name: 'upstreamKeys', value: 'none' }], offer });
+    button(r.root, 'Use these keys').click();
+    await settle(r.fixture);
+    expect(r.fake.upstreamTests[1]!.settings).toEqual({ upstreamKeys: value });
+    expect($<HTMLTextAreaElement>(r, '#f-deb-upstreamKeys').value).toBe(value);
+    expect(text($(r, '[data-testid="connection-test-heading"] strong'))).toContain('The connection works');
+    expect(r.root.querySelector('[data-testid="connection-test"] [data-testid="upstream-asked-setting"]')).toBeNull();
+    expect(text($(r, '[data-testid="upstream-asked-setting"]'))).toContain('Use these keys');
+
+    r.fake.upstreamTestResult = signature({ facts: [{ name: 'upstreamKeys', value: '9' }] });
+    button(r.root, 'Test connection').click();
+    await settle(r.fixture);
+    expect(r.root.querySelector('[data-testid="upstream-asked-setting"]')).toBeNull();
+  });
+
   it('R-HELM-021 the line that points to OCI stands on Helm\'s form alone', async () => {
     const r = await openForm('pypi', { formats: [GENERIC_FORMAT, PYPI_FORMAT] });
     expect(r.root.querySelector('.oci-pointer')).toBeNull();

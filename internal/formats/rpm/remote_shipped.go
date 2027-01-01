@@ -9,7 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
-// The keys Quader ships for an upstream whose form holds none (formats/rpm.md Q-RPM-100): the presets' rpm.upstreamKeys, the keys of
+// The keys Quader ships for an upstream whose form holds none (formats/rpm.md Q-RPM-100) or only expired ones (Q-DEB-76170): the presets' rpm.upstreamKeys, the keys of
 // the leaf internal/formats/rpm/keys, which the signatures ship as anchors too. Where the stage Signature fails for want of keys
 // (Q-RPM-94) and the signature names one of them, the stage offers that key, with the preset that carries it, before the upstream's
 // repomd.xml.key (Q-RPM-95): a key Quader ships is no trust on first use. Only a key that verifies the pair at the test, and that the
@@ -62,7 +62,7 @@ func shippedOffer(a formats.ProbeAnswer, now time.Time) (*formats.ProbeOffer, st
 			}
 			offer := offerOf(c, armored)
 			offer.Facts = append(offer.Facts, formats.ProbeFact{Name: factShippedWith, Value: ring.preset})
-			return offer, "Quader ships the key that verifies it with its preset " + ring.preset + ", " + nameOfCert(c) +
+			return offer, "Quader ships the key that verifies the upstream's repomd.xml with its preset " + ring.preset + ", " + nameOfCert(c) +
 				" with the fingerprint " + c.Fingerprint + ", which is offered."
 		}
 	}

@@ -21169,10 +21169,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-182 questions on [spec/formats/debian.md](spec/formats/debian.md).
+183 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 182 questions</summary>
+<summary>Q-DEB: 183 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21357,6 +21357,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-73950](spec/formats/debian.md#q-deb-73950--the-search-in-the-control-data-of-debian-packages-reads-a-trigram-index) | The search in the control data of Debian packages reads a trigram index | Decided by the development agent on 2026-12-31 (SRF-DEBFINDCONTROL-1) | (a) A trigram index over the control text, the statement unchanged | — |
 | [Q-DEB-73960](spec/formats/debian.md#q-deb-73960--the-mirror-status-says-in-a-sentence-which-suite-a-pass-left-out-and-why) | The mirror status says in a sentence which suite a pass left out and why | Decided by the development agent on 2026-12-31 (SRF-DEBMIRRORNOTE-1) | (a) The page turns each part of the note it knows into a sentence, and keeps the note in the technical details | — |
 | [Q-DEB-76160](spec/formats/debian.md#q-deb-76160--the-connection-test-asks-a-release-so-that-a-key-that-is-not-the-archives-fails-it) | The connection test asks a release, so that a key that is not the archive's fails it | Decided by the development agent on 2027-01-01 (package SRF-DEBTESTWRONGKEY-1) | (a), the first of these that is there: | [ADR-935](#adr-935--the-format-contract-gains-a-remotes-units-in-the-setup-and-a-probe-asked-in-folders) |
+| [Q-DEB-76170](spec/formats/debian.md#q-deb-76170--the-connection-test-offers-the-keys-quader-ships-that-verify-what-it-has-read) | The connection test offers the keys Quader ships that verify what it has read | Decided by the development agent on 2027-01-01 (package SRF-TESTOFFERKEY-1) | (a), for RPM and Debian, where the form holds no keys ([Q-RPM-100](spec/formats/rpm.md#q-rpm-100--without-keys-the-test-offers-the-key-quader-ships-that-the-signature-names)) and where every key it holds has expired. | — |
 | [Q-DEB-76400](spec/formats/debian.md#q-deb-76400--a-remote-member-is-merged-into-the-suites-of-the-settings-alone) | A remote member is merged into the suites of the settings alone | Decided by the development agent on 2027-01-01 (package SRF-DEBLOCALSUITESCOPE-1) | (a) A remote member takes part in the suites `deb.suites` names; a suite of a local member alone holds the local members' packages | — |
 
 </details>
