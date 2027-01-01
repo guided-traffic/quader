@@ -266,7 +266,7 @@ func repositoryFields() []field {
 					name:        "suites",
 					json:        "suites",
 					kind:        kindStrings,
-					description: "Virtual. Suites served besides those of the local members.",
+					description: "Virtual. Suites the remote members are merged into, and suites served besides those of the local members.",
 					maxItems:    32,
 					unique:      true,
 					item: &field{

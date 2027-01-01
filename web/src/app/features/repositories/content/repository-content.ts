@@ -40,6 +40,7 @@ import { PageHeader } from '../../../shared/ui/page-header';
 import { AddressField } from '../../../shared/address-field';
 import { FrequentPlaces } from '../../../core/frequent-places';
 import { classIcon, classLabel, classHelp, classTip, shownClass } from '../repository-class';
+import { FORMAT_FRAGMENT, RemoteScope, scopeEmptyText, scopeNames, scopeSettingOf, scopeWayText } from '../remote-scope';
 import { Tooltip } from '../../../shared/ui/tooltip';
 import { contentShapeOf } from '../../../views/repositories/content-shape';
 import { FilePermissions, NO_FILE_PERMISSIONS, nameOf, parentOf } from './file-paths';
@@ -162,7 +163,7 @@ export const TYPE_TO_CONFIRM_ABOVE = 100;
   ],
   // Share by link at the end of a file's row of the folder view (R-UI-278, views/acts.ts): offered where a link can exist and the reader
   // may create one, which the constructor keeps in step with the page.
-  providers: [{ provide: FILE_LINK_ACT, useFactory: () => ({ component: FileLinkAct, offered: signal(false) }) }, cleanupMarkActs()],
+  providers: [RemoteScope, { provide: FILE_LINK_ACT, useFactory: () => ({ component: FileLinkAct, offered: signal(false) }) }, cleanupMarkActs()],
   templateUrl: './repository-content.html',
   styleUrl: './repository-content.scss',
 })
@@ -282,6 +283,22 @@ export class RepositoryContent {
   protected readonly members = computed<readonly string[]>(() => {
     const r = this.repository();
     return r && !isConsumerView(r) && r.class === 'virtual' ? (r.virtual?.members ?? []) : [];
+  });
+  private readonly remoteScope = inject(RemoteScope);
+  protected readonly formatFragment = FORMAT_FRAGMENT;
+  /** The virtual repository whose setting names nothing of its remote members, if it has any (Q-UI-128540); only the full document tells. */
+  private readonly scopeRead = resource({
+    params: () => {
+      const r = this.repository();
+      if (!r || isConsumerView(r) || r.class !== 'virtual' || scopeSettingOf(r.format) === null) return undefined;
+      return scopeNames(r.format, (r as Readonly<Record<string, unknown>>)[r.format]).length === 0 ? r : undefined;
+    },
+    // Who may not list the project's repositories is not told; the page's own reads show their failure.
+    loader: ({ params }) => this.remoteScope.hasRemote(params).catch(() => false),
+  });
+  protected readonly scopeEmpty = computed(() => {
+    const r = this.repository();
+    return r && valueOf(this.scopeRead) === true ? { text: scopeEmptyText(r.format), way: scopeWayText(r.format) } : null;
   });
   /** The address of a remote's upstream; only the full document has it. */
   protected readonly upstream = computed<string | null>(() => {

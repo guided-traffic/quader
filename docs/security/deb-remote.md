@@ -169,7 +169,8 @@ An upstream that serves a crafted index therefore holds neither a transaction no
 ## The shadowing check
 
 A first upload of a name to a local repository that is a member of a virtual repository with a remote member asks the remote whether it
-serves the name in the scope of the virtual repository: the suites, components and architectures it serves. The answer is read from
+serves the name in the scope of the virtual repository: the suites, components and architectures its settings name, which are those a build merges of the remote
+([Q-DEB-76400](../spec/formats/debian.md#q-deb-76400--a-remote-member-is-merged-into-the-suites-of-the-settings-alone)). The answer is read from
 the parsed rows; a suite with no stored usable release, or with an index of the scope that was never parsed, or not since the last
 invalidation, makes it undetermined, and the
 caller without `manage` gets 503 `shadow_check_unavailable` while the remote's job fetches and parses what is missing

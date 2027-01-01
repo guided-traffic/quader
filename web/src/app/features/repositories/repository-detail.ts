@@ -85,7 +85,7 @@ import {
 import { RepositoryVisibilityBlock, VisibilityChange } from './repository-visibility';
 import { DistributionMark, distributingBastions } from '../../shared/ui/distribution-mark';
 import { SETTINGS_SECTIONS, SettingsSection, rebaseForm, sectionMembers, sectionPatch, withSection } from './settings-sections';
-import { SettingSchema, errorTarget, settingLabel, settingNodes } from './settings-schema';
+import { SettingSchema, controlIdOf, errorTarget, settingLabel, settingNodes } from './settings-schema';
 
 /** The member of a remote Debian repository's settings that holds its upstream keys as one armored block. */
 const DEB_KEYS = 'upstreamKeys';
@@ -96,6 +96,8 @@ const DEB_NEED_KEYS = ['acceptExpiredKeys', 'acceptExpiredReleases'] as const;
 import { upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { MemberChange, VirtualMembers } from './virtual-members';
+import { MemberScopeOffer } from './member-scope';
+import { FORMAT_FRAGMENT, RemoteScope, scopeEmptyText, scopeNames, scopeSettingOf, scopeWayText } from './remote-scope';
 import { ShadowingConfirm } from './shadowing-dialog';
 import { TermsConfirm } from './terms-dialog';
 import { FileLinkReach } from '../file-links/file-link-reach';
@@ -185,6 +187,7 @@ const OTHER_SECTION: Readonly<Record<string, string>> = {
     ErrorSummary,
     FormatSettings,
     JobProgress,
+    MemberScopeOffer,
     MirrorSettings,
     MirrorStatusPanel,
     NgTemplateOutlet,
@@ -214,6 +217,7 @@ const OTHER_SECTION: Readonly<Record<string, string>> = {
     VirtualMembers,
     VisibilityIcon,
   ],
+  providers: [RemoteScope],
   templateUrl: './repository-detail.html',
   styleUrl: './repository-detail.scss',
 })
@@ -811,6 +815,51 @@ export class RepositoryDetail implements HasUnsavedChanges {
     });
   }
 
+  // ---- What a virtual repository serves of its remote members (Q-UI-128540) ----
+
+  private readonly remoteScope = inject(RemoteScope);
+  /** The setting that names it (Debian's suites, RPM's paths), first among the format's settings; empty for any other repository. */
+  protected readonly scopeSettings = computed<readonly string[]>(() => {
+    const repo = this.stored();
+    const setting = repo?.class === 'virtual' ? scopeSettingOf(repo.format) : null;
+    return setting === null ? [] : [setting];
+  });
+  /** What the stored members have, for the values offered under the field; read again after the members are saved. */
+  private readonly scopeRead = resource({
+    params: () => {
+      const repo = this.stored();
+      const members = repo?.virtual?.members ?? [];
+      return repo && this.scopeSettings().length > 0 && members.length > 0
+        ? { project: this.project(), format: repo.format, members, schema: this.format()?.settingsSchema as SettingSchema | null | undefined }
+        : undefined;
+    },
+    loader: ({ params: p }) => this.remoteScope.of(p.project, p.format, p.members, p.schema),
+  });
+  protected readonly scopeLoading = computed(() => this.scopeRead.isLoading());
+  protected readonly scope = computed(() => valueOf(this.scopeRead) ?? null);
+  /** The names the form holds. */
+  protected readonly scopeValue = computed(() => scopeNames(this.stored()?.format, this.form()?.formatMember));
+  /** The stored repository has a remote member and serves nothing of it: the sentence under Members, null otherwise. */
+  protected readonly scopeEmpty = computed(() => {
+    const repo = this.stored();
+    if (!repo || this.scope()?.remote !== true || scopeNames(repo.format, (repo as JsonObject)[repo.format]).length > 0) return null;
+    return { text: scopeEmptyText(repo.format), way: scopeWayText(repo.format) };
+  });
+
+  protected addScope(names: readonly string[]): void {
+    const setting = this.scopeSettings()[0];
+    if (setting === undefined) return;
+    this.form.update((f) => (f ? { ...f, formatMember: { ...f.formatMember, [setting]: [...names] } } : f));
+  }
+
+  /** Opens the format's settings at the field that names what is served of the remote members. */
+  protected openScope(): void {
+    this.formatFold()?.movedByViewer();
+    this.formatOpen.set(true);
+    const field = controlIdOf(`${this.memberPointer()}/${this.scopeSettings()[0] ?? ''}`);
+    afterNextRender(() => document.getElementById(field)?.focus(), { injector: this.injector });
+  }
+
   protected readonly settingNodes = computed(() => {
     const repo = this.stored();
     return repo ? settingNodes(this.format()?.settingsSchema as SettingSchema | null | undefined, repo.class, repo.format) : [];
@@ -1089,6 +1138,11 @@ export class RepositoryDetail implements HasUnsavedChanges {
         this.mirrorOpen.set(true);
         afterNextRender(() => document.getElementById('mirror')?.scrollIntoView?.({ block: 'start' }), { injector: this.injector });
       });
+    });
+    // `#format` (the sentence of the repository's page, Q-UI-128540) opens the format's settings at that field, once it is shown.
+    effect(() => {
+      if (this.fragment() !== FORMAT_FRAGMENT || this.scopeSettings().length === 0 || this.formatNodes().length === 0) return;
+      untracked(() => this.openScope());
     });
     // A repository its own page does not find is no place to go back to (R-UI-167).
     effect(() => {

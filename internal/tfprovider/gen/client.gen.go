@@ -2256,7 +2256,7 @@ type DebSettings struct {
 	// Origin Local and virtual. The `Origin` field of every `Release`; printable ASCII without `:`, 1 to 64 characters.
 	Origin *string `json:"origin,omitempty"`
 
-	// Suites Virtual. Suites served besides those of the local members.
+	// Suites Virtual. Suites the remote members are merged into, and suites served besides those of the local members.
 	Suites *[]string `json:"suites,omitempty"`
 
 	// UpstreamKeyList Remote, read-only. The certificates of `upstreamKeys` in their order, each with its user ID, its creation time and its v4

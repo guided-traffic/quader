@@ -21136,10 +21136,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-180 questions on [spec/formats/debian.md](spec/formats/debian.md).
+181 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 180 questions</summary>
+<summary>Q-DEB: 181 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21323,6 +21323,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-73940](spec/formats/debian.md#q-deb-73940--the-changelog-and-the-copyright-file-are-read-on-their-own-and-shown-by-the-rule-of-a-scripts-text) | The changelog and the copyright file are read on their own, and shown by the rule of a script's text | Decided by the development agent on 2026-12-31 (SRF-DEBCONTENTSPAGE-1, SRF-DEBTEXTCONTROLS-1) | (a) A parameter `texts`, `true` by default; the rule for a text applied by the answer | — |
 | [Q-DEB-73950](spec/formats/debian.md#q-deb-73950--the-search-in-the-control-data-of-debian-packages-reads-a-trigram-index) | The search in the control data of Debian packages reads a trigram index | Decided by the development agent on 2026-12-31 (SRF-DEBFINDCONTROL-1) | (a) A trigram index over the control text, the statement unchanged | — |
 | [Q-DEB-73960](spec/formats/debian.md#q-deb-73960--the-mirror-status-says-in-a-sentence-which-suite-a-pass-left-out-and-why) | The mirror status says in a sentence which suite a pass left out and why | Decided by the development agent on 2026-12-31 (SRF-DEBMIRRORNOTE-1) | (a) The page turns each part of the note it knows into a sentence, and keeps the note in the technical details | — |
+| [Q-DEB-76400](spec/formats/debian.md#q-deb-76400--a-remote-member-is-merged-into-the-suites-of-the-settings-alone) | A remote member is merged into the suites of the settings alone | Decided by the development agent on 2027-01-01 (package SRF-DEBLOCALSUITESCOPE-1) | (a) A remote member takes part in the suites `deb.suites` names; a suite of a local member alone holds the local members' packages | — |
 
 </details>
 
@@ -25310,10 +25311,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1328 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1329 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1328 questions</summary>
+<summary>Q-UI: 1329 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26645,6 +26646,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-125540](spec/api-and-ui.md#q-ui-125540--a-manager-who-is-not-told-a-reservations-owners-reads-why-the-names-cannot-be-changed) | A manager who is not told a reservation's owners reads why the names cannot be changed | Decided by the development agent on 2026-12-31 (packages SRF-NAMESWHY-1, SRF-APPLIESCUT-1) | (a). | — |
 | [Q-UI-125575](spec/api-and-ui.md#q-ui-125575--a-shared-style-rule-asks-a-named-part-of-the-page-what-it-holds) | A shared style rule asks a named part of the page what it holds | Decided by the development agent on 2026-12-31 (package SRF-BASTIONPAGEPACE-1) | (b). | — |
 | [Q-UI-128010](spec/api-and-ui.md#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it) | A download's row names a model's commit by the refs and the date the API answers with it | Decided by the development agent on 2026-12-31 | (b). | — |
+| [Q-UI-128540](spec/api-and-ui.md#q-ui-128540--what-a-virtual-repository-serves-of-its-remote-members-is-filled-from-the-members-and-an-empty-setting-is-said) | What a virtual repository serves of its remote members is filled from the members, and an empty setting is said | Decided by the development agent on 2027-01-01 | (a) The form fills the field with what Quader stores of the chosen members and follows them until the field is edited; an empty setting is one sentence with the way to it | — |
 
 </details>
 

@@ -30285,7 +30285,7 @@ export interface components {
             /** @description Local and virtual. The `Label` field of every `Release`; the repository key while it is not set. */
             label?: string;
             /**
-             * @description Virtual. Suites served besides those of the local members.
+             * @description Virtual. Suites the remote members are merged into, and suites served besides those of the local members.
              * @default []
              */
             suites: string[];

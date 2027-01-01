@@ -535,7 +535,7 @@ export const DEB_SETTINGS_SCHEMA = {
     },
     origin: { description: 'The origin apt reports for this repository, which pinning rules can match.', type: 'string', default: 'quader', 'x-quader-classes': ['local', 'virtual'] },
     label: { description: "The label apt reports for this repository, which pinning rules can match. Left empty, it is the repository's key.", type: 'string', 'x-quader-classes': ['local', 'virtual'] },
-    suites: { description: 'Further suites to serve from the remote members, such as bookworm-backports.', type: 'array', default: [], 'x-quader-classes': ['virtual'], items: { type: 'string' } },
+    suites: { description: 'The suites to serve from the remote members, such as bookworm-backports.', type: 'array', default: [], 'x-quader-classes': ['virtual'], items: { type: 'string' } },
     components: { description: 'The components to serve, such as main and contrib, merged from all members.', type: 'array', default: ['main'], 'x-quader-classes': ['virtual'], items: { type: 'string' } },
     upstreamKeys: {
       description: "The upstream's public signing keys, pasted as one armored OpenPGP block of up to 32 keys.",

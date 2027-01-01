@@ -188,6 +188,13 @@
             (valueChange)="setFormatMember($event)"
             [fieldErrors]="fieldErrors()"
           />
+          <quader-member-scope
+            [format]="fmt.name"
+            [names]="scopeValue()"
+            [offered]="scopeOffered()"
+            [loading]="scopeLoading()"
+            (add)="addScope($event)"
+          />
         }
         <div class="field target">
           <label class="field-label" for="f-deployTarget" i18n="@@repo.create.target">Deployment target</label>

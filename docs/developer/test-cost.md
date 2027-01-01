@@ -13358,3 +13358,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration (authz), in process | one case in `TestR_AUTHZ_024_EffectiveReadGate`: two reads where ownership is not checked | 0.03 s | five rows, no package bytes | the leg of the area, the same |
 
 With 25 formats the same: ownership knows no format.
+
+## 848. What the suites of a remote member add (SRF-DEBLOCALSUITESCOPE-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`), the integration test with its stack in Docker there, beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb` | `TestR_DEB_025_ARemoteMemberIsMergedIntoTheSuitesOfTheSettingsAlone`: five sets of suites | below 0.01 s | none | none measurable |
+| Unit, `web` | `remote-scope.spec.ts`: six cases of the forms, the settings and the page | 1.5 s | none | `web-test` 1.5 s |
+| Integration, area `debvirtual` | a subtest of `TestR_DEB_025_TheIndexMergesTheMembersAndIsSignedWithItsOwnKey`, on its stack: one more virtual repository, three builds of a suite | 0.5 s | the packages the test has already, a few hundred bytes each | the `integration` leg 0.5 s |
+| Renders | `new-deb-virtual-suites`, `new-deb-set`, `repository-deb-unnamed` and `repository-settings-deb-unnamed` at two widths and in both schemes | 12 s of one browser in each language | none of their own: the repositories of the seed, a remote member's suites answered in the browser | `ui-layout` 12 s of one browser on a push that changes Debian's code, no other |
+
+No end-to-end case: a client reads a merged index as before. With 25 formats the same: the forms read which setting names what a remote
+member serves, and a format that has such a setting adds one line there.

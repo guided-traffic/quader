@@ -403,6 +403,17 @@
       @if (repo.class === 'virtual') {
         <section class="open-section" aria-labelledby="repo-members">
           <h2 id="repo-members" i18n="@@repo.create.members">Members</h2>
+          @if (scopeEmpty(); as empty) {
+            <p class="banner-warning" role="status" data-testid="scope-unnamed">
+              <span class="material-icons inline warn" aria-hidden="true">warning</span>
+              <span>{{ empty.text }}</span>
+            </p>
+            @if (canSave('format')) {
+              <p>
+                <button class="btn btn-default" type="button" data-testid="scope-open" (click)="openScope()">{{ empty.way }}</button>
+              </p>
+            }
+          }
           <quader-virtual-members
             [repo]="repo"
             [canWrite]="canChange()"
@@ -525,9 +536,32 @@
                     (remove)="removeDebKeys()"
                   />
                 }
+                @if (scopeSettings().length > 0) {
+                  <!-- What is served of the remote members first: without it they contribute nothing (Q-UI-128540). -->
+                  <quader-format-settings
+                    [nodes]="formatFormNodes()"
+                    [only]="scopeSettings()"
+                    [pointer]="memberPointer()"
+                    [value]="current.formatMember"
+                    (valueChange)="setFormatMember($event)"
+                    [fieldErrors]="formatFormErrors()"
+                  />
+                  @if (scope()?.remote || scopeLoading()) {
+                    <quader-member-scope
+                      class="member-scope"
+                      [format]="repo.format"
+                      [names]="scopeValue()"
+                      [offered]="scope()?.names ?? []"
+                      [loading]="scopeLoading()"
+                      [canWrite]="canSave('format')"
+                      (add)="addScope($event)"
+                    />
+                  }
+                }
                 @if (formatFormFields()) {
                   <quader-format-settings
                     [nodes]="formatFormNodes()"
+                    [omit]="scopeSettings()"
                     [pointer]="memberPointer()"
                     [value]="current.formatMember"
                     (valueChange)="setFormatMember($event)"

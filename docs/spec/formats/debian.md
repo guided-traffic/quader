@@ -526,7 +526,7 @@ CREATE TABLE deb_generations (              -- the published and the retained ge
 | `compression` | local, virtual | Index variants besides gzip, which is always built | `[]` | subset of `["xz"]` |
 | `origin` | local, virtual | `Origin` of every `Release` | `"quader"` | 1–64 characters, printable ASCII without `:` |
 | `label` | local, virtual | `Label` of every `Release` | the repository key | as `origin` |
-| `suites` | virtual | Suites served besides those of the local members | `[]` | 0–32 names of R-DEB-002 |
+| `suites` | virtual | Suites the remote members are merged into, and suites served besides those of the local members | `[]` | 0–32 names of R-DEB-002 |
 | `components` | virtual | Components merged | `["main"]` | 1–32 names of R-DEB-002 |
 | `upstreamKeys` | remote | ASCII-armored OpenPGP public keys of the upstream (R-DEB-020) | `null` | at most 256 KiB, 1–32 certificates |
 | `acceptExpiredKeys` | remote | An archive that no longer changes: a key that has expired since verifies what it signed while it was valid (R-DEB-020) | `false` | needs `upstreamKeys` |
@@ -1451,7 +1451,7 @@ CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, su
   screens and the `deb.*` properties of cached files (R-DEB-030), which replaces a manual calculation of coordinates for a cache.
 - **The shadowing check in the scope of the virtual repository** (Q-DEB-37, Q-REPO-270). For each pair of a virtual repository V
   and its remote member R in the exposure set of R-REPO-048, the check asks R's `NameServer` whether R serves the name **in V's
-  scope**: the suites, components and architectures V serves (R-DEB-025). R serves the name when a parsed row of an index in that
+  scope**: the suites, components and architectures V's settings name, which is what a build merges of R (R-DEB-025). R serves the name when a parsed row of an index in that
   scope lists it. It does not serve it only when **every suite** of V's scope is settled for R and none lists it: a suite is
   settled when R has a stored release for it, of the address R has now (Q-REPO-85600), whose indexes of the scope are all
   parsed, or when R has recorded that its upstream at that address does not have the suite (a row with `document = 'absent'`
@@ -1463,8 +1463,8 @@ CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, su
   for them, at most 10 s (R-REPO-048); unsettled after that, the caller without `manage` gets 503 `shadow_check_unavailable`, and a
   retry decides. An index whose release was renewed and whose new file is not parsed yet is answered for by the names parsed before
   (R-REPO-048): an upload does not wait for the parse. A stored release past its period is renewed first at a configuration change; a
-  publish queues the renewal (R-REPO-048). A name that exists only in a component or architecture V does not serve is not served through V and does
-  not block the upload.
+  publish queues the renewal (R-REPO-048). A name that exists only in a suite V's settings do not name, or in a component or
+  architecture V does not serve, is not served through V and does not block the upload.
 - **The same check of an offline remote** (R-REPO-048 step 3). It serves what it stores and asks no upstream, so V's settings say what the
   scope is and the stored files say what is known of it
   ([Q-DEB-300](#q-deb-300--an-offline-remotes-scope-is-settled-by-the-indexes-it-stores),
@@ -1560,9 +1560,10 @@ Priority: **P2** · Covers: PKG-DEB-023
 
 - **What it serves.** The suites of `deb.suites` and those of its local members; for each, the components of `deb.components`
   and the architectures of `deb.architectures`, plus `binary-all`. The index of every architecture also lists the architecture `all`
-  packages of the members, as a local repository's does (Q-DEB-110). A remote member contributes to every served suite its
-  upstream has; a member whose upstream answers 404 for a suite (or a local member without the suite) contributes nothing to it
-  and is no failure (R-DEB-026).
+  packages of the members, as a local repository's does (Q-DEB-110). A remote member contributes to the suites of
+  `deb.suites` its upstream has; a suite that only a local member brings holds the local members' packages alone
+  ([Q-DEB-76400](#q-deb-76400--a-remote-member-is-merged-into-the-suites-of-the-settings-alone)). A member whose upstream answers 404 for a suite
+  (or a local member without the suite) contributes nothing to it and is no failure (R-DEB-026).
 - **Which member releases may be merged** (Q-DEB-32). A remote member's release document is merged only when all of these hold;
   otherwise the build fails with the reason and keeps the previous generation:
   - its `verified_by` is a fingerprint of the member's **current** `deb.upstreamKeys` (else `member_unverified: <member>`): a release
@@ -1854,7 +1855,9 @@ Priority: **P2** · Covers: PKG-DEB-010
   ([Q-DEB-30090](#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases)), and
   its format tab shows the keys of `upstreamKeys` by user ID and creation date, each fingerprint behind its button, with **Replace the
   keys** for a new block, never the block itself (Q-UI-2064). The settings of R-DEB-008 and
-  R-DEB-024 are the format tab: each list as one entry per line, `compression` as a checkbox.
+  R-DEB-024 are the format tab: each list as one entry per line, `compression` as a checkbox. A virtual repository's `suites` stand first
+  there and under **Members** of its form, filled from the members, and an empty list is said
+  ([Q-UI-128540](../api-and-ui.md#q-ui-128540--what-a-virtual-repository-serves-of-its-remote-members-is-filled-from-the-members-and-an-empty-setting-is-said)).
 - **The member list of a virtual repository** (H-727) shows under each remote member in the effective resolution order, per suite, the
   `Date` of the release the last build merged from it with its age ("Release date (stable): 2 weeks ago · 19.11.2026 08:00:00 (Thu.)",
   `quader-time-ago`), from `memberReleases` of R-DEB-014, read again by itself while the list is seen. A local member shows none. There is
@@ -3350,7 +3353,9 @@ cost noticeable upstream traffic.
 ### Q-DEB-37 · The shadowing check asks a remote in the scope of the virtual repository
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the review of 2026-11-08.
+after the review of 2026-11-08. **Revised** 2027-01-01 (package SRF-DEBLOCALSUITESCOPE-1): the scope is what V's settings name, which is
+what a remote member is merged into
+([Q-DEB-76400](#q-deb-76400--a-remote-member-is-merged-into-the-suites-of-the-settings-alone)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6494,6 +6499,34 @@ sentence and are read in the note.
 
 **Applied:** `mirrorLeftOut` of [mirror-status.ts](../../../web/src/app/features/repositories/mirror-status.ts); `mirror-status.spec.ts`; the
 manual's [Debian page](../../manual/formats/apt-packages.md).
+
+### Q-DEB-76400 · A remote member is merged into the suites of the settings alone
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-DEBLOCALSUITESCOPE-1) — it stands until the owner objects. Built:
+`memberInput` and `servedSuites` of [virtual_build.go](../../../internal/formatdata/deb/virtual_build.go). Tests:
+`TestR_DEB_025_ARemoteMemberIsMergedIntoTheSuitesOfTheSettingsAlone`, the subtest "a suite the settings do not name" of `debvirtual`.
+
+Context: a virtual repository serves the suites of `deb.suites` and those of its local members, and a deployer of a local member may
+upload to a suite of any name (R-DEB-003). The shadowing check asks a remote in the suites of the settings (Q-DEB-37). What a remote is
+asked about and what is merged from it must be one set.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A remote member takes part in the suites `deb.suites` names; a suite of a local member alone holds the local members' packages (chosen) | One set for the merge and the check, and the virtual repository's operator names it, as an RPM one's `rpm.paths` ([rpm.md](rpm.md) R-RPM-019) | The settings must name a suite before anything of a remote is served |
+| (b) The check asks in the local members' suites too | Nothing to enter | An upload to a new suite widens what every virtual repository above serves of its remotes, and each such upload waits for the remote's lists of that suite |
+| (c) A suite of a local member alone is not served | One list | The local members' packages need a setting before a client finds them |
+
+**Choice:** (a).
+
+| Suite | Local members | Remote members |
+|---|---|---|
+| In `deb.suites` | merged | merged, where the upstream has it |
+| Only at a local member | merged | not asked |
+
+**Rationale:** the setting is a value the forms fill from the members, and an empty one is said where the repository is read and changed
+([Q-UI-128540](../api-and-ui.md#q-ui-128540--what-a-virtual-repository-serves-of-its-remote-members-is-filled-from-the-members-and-an-empty-setting-is-said)).
+
+**Applied in the spec:** R-DEB-025, Q-DEB-37, the setting `suites`.
 
 ## What this does not cover
 

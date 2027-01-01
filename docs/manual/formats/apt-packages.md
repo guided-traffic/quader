@@ -31,7 +31,7 @@ printf 'machine %s\nlogin %s\npassword %s\n' quader.example.com/api/deb/web/deb-
 | `/etc/apt/sources.list.d/quader-<project>-<repository>.sources` | the source, `Signed-By` that key file only |
 | `/etc/apt/auth.conf.d/quader-<project>-<repository>.conf` | the token, readable by root only |
 
-The token never goes into the source line, which logs and world-readable files show; nothing turns verification off. A **Public** repository needs no credential file. A one-line `.list` form is a fold of the step. Compare the key's fingerprints with **Signing keys** in the repository's settings before you trust it. The index lists every package of a suite, so a token narrowed to some packages cannot use the repository as a source (`404` on `InRelease`).
+The token never goes into the source line, which logs and world-readable files show; nothing turns verification off. A **Public** repository needs no credential file. First compare the key's fingerprints with **Signing keys** in the repository's settings. The index lists every package of a suite, so a token narrowed to some packages cannot use the repository as a source (`404` on `InRelease`).
 
 ## Upload and install
 
@@ -41,10 +41,10 @@ printf 'Authorization: Bearer %s\n' "$QUADER_TOKEN" | curl -fsS -H @- --upload-f
 sudo apt-get update && sudo apt-get install hello=2.10-3
 ```
 
-- `distribution` is required, `component` defaults to `main`; each may name up to 16; the file is listed in every combination.
+- `distribution` is required, `component` defaults to `main`; each up to 16; the file is listed in every combination.
 - Name, version and architecture come from the control file; Quader names the pool path.
 - `201` stores a new file, `200` finds the same bytes and only adds suites. Other bytes for the same name, version and architecture answer `409 deb_version_exists`.
-- An index holds at most 500,000 packages and 1 GiB. A full one answers `409 deb_index_full`: remove packages for good (the trash counts), or publish into another suite or component.
+- An index holds at most 500,000 packages, 1 GiB. A full one answers `409 deb_index_full`: remove packages for good (the trash counts), or publish into another suite or component.
 - The index follows seconds later; a script waits with `GET …/index?waitFor=<suite>:<changeSeq>`, the upload's number ([API](../reference/api.md#repositories)).
 - Uploading needs deploy, deleting (`DELETE` of the pool path) delete, both the package's ownership, which its first upload gives.
 
@@ -73,13 +73,13 @@ APT checks every index's signature, so the class decides whom clients trust.
 | The client trusts | the archive's keys, on every Debian and Ubuntu host | the virtual repository's key, added from `signing-key.asc` |
 | Lists | what the upstream lists now | what its members list and their rules admit |
 | A version the upstream dropped | downloadable by its pool path while cached, not listed | listed while a remote member holds its file |
-| A version the delivery rules refuse | listed; its download fails with `403` and no reason | not listed |
+| A version the delivery rules refuse | listed; its download fails with `403`, no reason | not listed |
 
 Rules decide a file by its package, whatever its name; where only allowed packages pass, one of unknown package is refused.
 
 A reader who may not fill a remote member (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what it has cached, signed with the same key. A virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Point clients at a remote to mirror an archive without a key exchange; at a virtual repository when builds must keep what upstream removed or the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Through a Bastion snippets name its address, and `./` sources work.
 
-A virtual repository's guide says how the system's own sources (`debian.sources`, `ubuntu.sources`) read through it. It needs a remote member per archive they name, such as the presets **Debian** and **Debian security updates**; `URIs` becomes its address, `Signed-By` its key.
+A virtual repository's guide says how the system's own sources (`debian.sources`, `ubuntu.sources`) read through it. It needs a remote member per archive they name, such as **Debian** and **Debian security updates**; `URIs` becomes its address, `Signed-By` its key.
 
 ## Search the upstream
 
@@ -127,10 +127,12 @@ In **Debian (APT) settings**:
 |---|---|---|---|
 | Local, virtual | **Architectures** | `amd64`, `arm64` | Indexes built for each; stored files add theirs, at most 32 in a suite |
 | Local, virtual | **Compression**, **Origin**, **Label** | none, `quader`, the key | `xz` beside gzip; the `Origin` and `Label` of every `Release` |
-| Virtual | **Suites**, **Components** | none, `main` | Suites served besides those of the local members; the components merged |
+| Virtual | **Suites**, **Components** | none, `main` | The remote members' suites to serve; the components merged |
 | Remote | **Upstream keys** | the archive's, for a preset | Store only verified releases, never older per address (RSA, DSA: 2048+ bits) |
-| Remote | **Accept signatures of expired keys**, **Accept releases past their Valid-Until** | off | Only for an archive that no longer changes: an expired key verifies what it signed while valid; a release past its date is served instead of refused, its signature checked; one held back goes unnoticed. Shows a warning |
+| Remote | **Accept signatures of expired keys**, **Accept releases past their Valid-Until** | off | Only for an archive that no longer changes: an expired key verifies what it signed while valid; a release past its date is served instead of refused, its signature checked; one held back goes unnoticed |
 | Remote | **Suites**, **Components**, **Architectures**, **Translations**, **Source packages** | none, `main`, `amd64`, `en`, off | What a mirror copies; **Suites** is required |
+
+The form fills a virtual repository's **Suites** with its members'. None serves nothing remote; a suite only a local member has holds local packages.
 
 A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu**, **Ubuntu security updates** and **Ubuntu ports**; each brings its archive keys. A remote of another archive verifies nothing until **Replace the keys** gets its `PGP PUBLIC KEY BLOCK`, and cannot be a mirror or a virtual member without them:
 

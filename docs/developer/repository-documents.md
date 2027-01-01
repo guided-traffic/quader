@@ -157,7 +157,7 @@ virtual:
   members: [deb-local, debian]          # example; local and remote Debian repositories of the same project, in merge order; a remote member needs deb.upstreamKeys (422, reason needs_other)
   deployTarget: deb-local               # example; the local member that receives uploads and deletions; null: none (403)
 deb:
-  suites: []                            # default; suites served besides those of the local members, at most 32; example: [trixie]
+  suites: []                            # default; the suites the remote members are merged into, served besides those of the local members, at most 32; example: [trixie]
   components: [main]                    # default; the components merged, 1 to 32
   architectures: [amd64, arm64]         # default; as for a local repository, plus binary-all
   compression: []                       # default; [xz] adds Packages.xz

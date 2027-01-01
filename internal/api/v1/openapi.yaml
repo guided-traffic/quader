@@ -59396,7 +59396,7 @@ components:
           maxItems: 32
           uniqueItems: true
           default: []
-          description: Virtual. Suites served besides those of the local members.
+          description: Virtual. Suites the remote members are merged into, and suites served besides those of the local members.
           items:
             type: string
             pattern: "^[a-z0-9][a-z0-9._+-]{0,63}$"

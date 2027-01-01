@@ -44,7 +44,7 @@
     },
     "suites": {
       "title": "Suites",
-      "description": "Further suites to serve from the remote members, such as bookworm-backports. The suites of the local members are always served.",
+      "description": "The suites to serve from the remote members, such as bookworm-backports. A suite that only a local member has holds the packages of the local members alone.",
       "type": "array",
       "maxItems": 32,
       "uniqueItems": true,

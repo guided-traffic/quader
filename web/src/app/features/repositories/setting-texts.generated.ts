@@ -102,7 +102,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/deb/suites': {
       title: $localize`:@@format-setting.deb.suites.title:Suites`,
-      description: $localize`:@@format-setting.deb.suites.description:Further suites to serve from the remote members, such as bookworm-backports. The suites of the local members are always served.`,
+      description: $localize`:@@format-setting.deb.suites.description:The suites to serve from the remote members, such as bookworm-backports. A suite that only a local member has holds the packages of the local members alone.`,
     },
     '/deb/upstreamKeys': {
       title: $localize`:@@format-setting.deb.upstreamKeys.title:Upstream keys`,

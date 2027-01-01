@@ -200,6 +200,7 @@ import { downloadPreviewFailedExpected, downloadPreviewFailedWalk, mirrorFailure
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
 import { debExpiredReleaseTest, debExpiredReleasesAccepted } from './deb-expired-releases';
 import { debMemberDates } from './deb-member-dates';
+import { debSetForm, debUnnamedPage, debUnnamedSettings, debVirtualForm } from './deb-virtual-scope';
 import { documentationRefused, explainPath } from './explain-path';
 import { nestedMembers } from './nested-members';
 import { runningJob } from './job-units';
@@ -9086,6 +9087,12 @@ export const screens: readonly Screen[] = [
   // The member list of a virtual Debian repository with each remote member's merged release date (R-DEB-030, H-727): a fresh member, one
   // frozen two weeks back, a local member without a date.
   { id: 'repository-settings-deb-virtual', path: `${O}/repositories/apt/settings`, kinds: admins, walk: debMemberDates, de: true },
+  // What a virtual Debian repository serves of its remote members (R-DEB-025, Q-UI-128540): the form's field filled from the members, the
+  // set's field, and the sentence of a repository that names no suite, on its page and in its settings.
+  { id: 'new-deb-virtual-suites', path: `${O}/repositories/new/deb`, kinds: admins, walk: debVirtualForm, de: true, only: narrowAndWide },
+  { id: 'new-deb-set', path: `${O}/repositories/new/deb/set`, kinds: admins, walk: debSetForm, de: true, only: narrowAndWide },
+  { id: 'repository-deb-unnamed', path: `${O}/repositories/apt`, kinds: admins, walk: debUnnamedPage, de: true, only: narrowAndWide },
+  { id: 'repository-settings-deb-unnamed', path: `${O}/repositories/apt/settings`, kinds: admins, walk: debUnnamedSettings, de: true, only: narrowAndWide },
   // The consumer view of a holder of manage who may not read the configuration (R-UI-087): the keys and indexes of a local Debian repository
   // and the tombstones of a local Ansible one under its facts, closed and open; the permission check answered in the browser (manage-panels.ts).
   { id: 'repository-consumer-deb-manage', path: `${O}/repositories/${longDebKey}/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/${longDebKey}`), de: true },

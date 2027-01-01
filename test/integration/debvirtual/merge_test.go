@@ -8,15 +8,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/test/debstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // R-DEB-025, R-DEB-026: the virtual repository's index lists the paragraphs of its local member and of its remote member, in member order,
 // each with the member path as its Filename, and it is signed with the virtual repository's own key; a suite no member has contributes
-// nothing and is no failure.
+// nothing and is no failure. The remote member is merged into the suites the settings name alone.
 func TestR_DEB_025_TheIndexMergesTheMembersAndIsSignedWithItsOwnKey(t *testing.T) {
 	e := newEnv(t, options{})
-	if a := e.upload(rLocal, e.admin, "local-tool", "1.0-1", "stable"); a.Status != 201 {
+	if a := e.upload(rLocal, e.admin, "local-tool", "1.0-1", "stable", "testing"); a.Status != 201 {
 		t.Fatalf("upload = %d %s", a.Status, a.Body)
 	}
 	testenv.WaitFor(t, "the virtual index to list the local package", hung, func() bool {
@@ -77,6 +78,43 @@ func TestR_DEB_025_TheIndexMergesTheMembersAndIsSignedWithItsOwnKey(t *testing.T
 	}
 	if rels, has := e.memberReleases(rApt, "stable", e.carol); has {
 		t.Errorf("a reader of %s alone is told its members: %+v", rApt, rels)
+	}
+	t.Run("a suite the settings do not name", func(t *testing.T) {
+		e := e.at(t)
+		e.suitesOfTheLocalMember()
+	})
+}
+
+// suitesOfTheLocalMember creates a virtual repository of both members without a setting: the local member's suites hold its packages alone
+// and the upstream is asked for none of them, until a suite is named; the build of that change merges the remote member into it.
+func (e *venv) suitesOfTheLocalMember() {
+	e.t.Helper()
+	const plain = "apt-plain"
+	repo := "/api/v1/projects/" + project + "/repositories"
+	if a := e.st.Do(e.r, "POST", repo, e.admin, map[string]any{
+		"key": plain, "class": "virtual", "format": "deb", "virtual": map[string]any{"members": []string{rLocal, rRemote}},
+	}); a.Status != 201 {
+		e.t.Fatalf("create %s: %d %s", plain, a.Status, a.Body)
+	}
+	for _, suite := range []string{"stable", "testing"} {
+		e.published(plain, suite, hung, nil)
+		if list := e.packages(plain, suite, e.admin); len(list) != 1 || list[0].Value("Package") != "local-tool" {
+			e.t.Errorf("%s of %s lists %d packages, want local-tool alone", suite, plain, len(list))
+		}
+	}
+	// No repository of the installation names testing, so no build asked the upstream for it.
+	if n := e.stub.Counts().Prefixed(debstub.ArchiveBase+"/dists/testing/", ""); n != 0 {
+		e.t.Errorf("the upstream was asked %d times below dists/testing/, want never", n)
+	}
+	gen, _ := e.suite(plain, "stable")
+	if a := e.st.Do(e.r, "PATCH", repo+"/"+plain, e.admin, map[string]any{"deb": map[string]any{"suites": []string{"stable"}}},
+		"Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != 200 {
+		e.t.Fatalf("name stable in %s: %d %s", plain, a.Status, a.Body)
+	}
+	e.published(plain, "stable", hung, func(s suiteState) bool { return s.Generation > gen.Generation })
+	list := e.packages(plain, "stable", e.admin)
+	if _, ok := find(list, "quader-hello", ""); !ok {
+		e.t.Errorf("stable of %s, now named, lists no package of the remote member: %d packages", plain, len(list))
 	}
 }
 

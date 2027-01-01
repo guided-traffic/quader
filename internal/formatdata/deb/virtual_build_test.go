@@ -9,10 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/deb/index"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
@@ -342,5 +344,48 @@ func TestR_ARCH_028_AMembersIndexIsReadAsLongAsTheMergeLasts(t *testing.T) {
 	defer end()
 	if err := merge(ctx, endingIndexes{files, end}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("a merge that ended: %v", err)
+	}
+}
+
+// TestR_DEB_025_ARemoteMemberIsMergedIntoTheSuitesOfTheSettingsAlone: of the suites a virtual repository serves, those of its settings and
+// those of its local members, a build asks a remote member for the first alone, and they are the directories the shadowing check asks it
+// about (R-DEB-023), so no remote package is served in a suite the check does not cover. Unit tier, milliseconds: a replica that builds no
+// remote members answers for each suite it is asked for with an error.
+func TestR_DEB_025_ARemoteMemberIsMergedIntoTheSuitesOfTheSettingsAlone(t *testing.T) {
+	remote, local := VirtualMember{ID: 1, Name: "debian", Class: "remote"}, VirtualMember{ID: 2, Name: "deb-local", Class: "local"}
+	for _, c := range []struct {
+		name, settings string
+		local, want    []string
+	}{
+		{"no settings", ``, []string{"stable", "testing"}, nil},
+		{"no suite named", `{"suites":[]}`, []string{"stable"}, nil},
+		{"one of the local member's", `{"suites":["stable"]}`, []string{"stable", "testing"}, []string{"stable"}},
+		{"one no local member has", `{"suites":["bookworm"]}`, []string{"stable"}, []string{"bookworm"}},
+		{"two, no local package", `{"suites":["stable","testing"]}`, nil, []string{"stable", "testing"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			set := debformat.SettingsOf([]byte(c.settings))
+			vr, in := VirtualRepo{Key: "apt", Suites: set.Suites, Members: []VirtualMember{local, remote}}, rows.VirtualInputs{Locals: map[int64][]rows.LocalSuite{}}
+			for _, s := range c.local {
+				in.Locals[local.ID] = append(in.Locals[local.ID], rows.LocalSuite{Suite: s, Generation: 1})
+			}
+			var merged, asked []string
+			for _, suite := range servedSuites(vr, in) {
+				part, _, _, err := (&Indexer{}).memberInput(context.Background(), vr, in, remote, suite, virtualInputs{})
+				var me *memberError
+				switch {
+				case errors.As(err, &me) && me.reason == ReasonMemberUnavailable:
+					merged = append(merged, "dists/"+suite)
+				case err != nil || part != nil:
+					t.Fatalf("%s: %+v %v", suite, part, err)
+				}
+			}
+			for _, s := range c.want {
+				asked = append(asked, "dists/"+s)
+			}
+			if checked := scopeDirs(rows.NameScope{Suites: set.Suites}); !slices.Equal(merged, asked) || !slices.Equal(checked, asked) {
+				t.Errorf("merged into %v, checked in %v, want both %v", merged, checked, asked)
+			}
+		})
 	}
 }

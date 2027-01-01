@@ -600,7 +600,8 @@ whom the plan holds a remote member it may not fill reads the cached-only index 
 tiers of R-REPO-019. A write is redirected by the dispatcher to the deploy target and needs no code of the format (Q-DEB-67).
 
 **The build** ([virtual_build.go](../../internal/formatdata/deb/virtual_build.go)). The job is `deb-index` under the key `index:<repository id>`, the same as for a local repository;
-`Indexer.Build` dispatches on the class (`buildVirtual`). For each wanted suite (`deb.suites` and the suites of the local members) `virtualSuite`:
+`Indexer.Build` dispatches on the class (`buildVirtual`). For each wanted suite (`servedSuites`: `deb.suites` and the suites of the local members) `virtualSuite`; a remote member takes part in
+those of `deb.suites` alone (`memberInput`, Q-DEB-76400):
 
 | Step | Where |
 |---|---|

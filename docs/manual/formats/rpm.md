@@ -52,8 +52,8 @@ how many days it is announced.
 
 **New RPM repository** asks the class and the key. A local repository's **Folder depth** stands in **Advanced settings**. A remote offers
 **Rocky Linux**, **AlmaLinux**, **CentOS Stream**, **Fedora**, **EPEL** and **openSUSE**; **Test connection** reads a
-folder's `repomd.xml` and checks its signature. A virtual asks its **Members**, **Paths of remote members** once a remote member is
-chosen, and its **Deployment target**.
+folder's `repomd.xml` and checks its signature. A virtual asks its **Members**, **Deployment target** and, with a remote member,
+**Paths of remote members**, filled from it.
 
 The stage **Signature** of **Test connection**, for any other remote:
 

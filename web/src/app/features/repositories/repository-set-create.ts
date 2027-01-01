@@ -18,6 +18,7 @@ import { DocumentBlock } from '../../shared/document-block';
 import { ErrorNotice } from '../../shared/error-notice';
 import { ErrorSummary, SummaryItem, fieldMessage } from '../../shared/field-errors';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
+import { JsonObject } from '../../shared/merge-patch';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
 import { Busy } from '../../shared/ui/busy';
 import { Disclosure } from '../../shared/ui/disclosure';
@@ -32,6 +33,9 @@ import {
   installationReasons,
   restrictedNotes,
 } from '../../shared/ui/visibility-level';
+import { FormatSettings } from './format-settings';
+import { MemberScopeOffer } from './member-scope';
+import { scopeNames, scopeSettingOf } from './remote-scope';
 import { RepositoryFormatChooser } from './repository-format-chooser';
 import {
   EMPTY_FORM,
@@ -47,7 +51,7 @@ import {
   refusedKeyText,
 } from './repository-model';
 import { SET_PARTS, SetPart, errorsOfPart, formsSet, keyFieldId, keyLabel, newSetHeading, partOf } from './repository-set-model';
-import { withPresetDefaults } from './settings-schema';
+import { SettingSchema, errorTarget, settingLabel, settingNodes, withPresetDefaults } from './settings-schema';
 import { effectiveUrl, initialUpstream, presetSettingsOf, upstreamDefaultsOf } from './upstream-model';
 import { UPSTREAM_SECTION_ID, UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 
@@ -56,7 +60,8 @@ type Keys = Readonly<Record<SetPart, string>>;
 /**
  * The form of a repository set (R-UI-023, R-REPO-015, Q-UI-2095): one page titled after the format, "New npm repository set". The
  * plain path is the upstream of the remote repository (the format's well-known registries as one click, the default one chosen, and
- * **Test connection** where it is entered, the remote form's own section) and the visibility; the three keys stand in the closed
+ * **Test connection** where it is entered, the remote form's own section), for Debian and RPM what the virtual repository serves of it
+ * (Q-UI-128540), and the visibility; the three keys stand in the closed
  * **Advanced settings**, each with the key a create of its class is offered as its value (R-REPO-063). **Create repository set**
  * sends one quick setup with the `Idempotency-Key` generated when the form opened (R-UI-042) and opens the virtual repository's
  * client setup, the address the clients use (Q-UI-2096). A refused part is shown at its field; nothing was created.
@@ -70,7 +75,9 @@ type Keys = Readonly<Record<SetPart, string>>;
     DocumentBlock,
     ErrorNotice,
     ErrorSummary,
+    FormatSettings,
     Loading,
+    MemberScopeOffer,
     PageHeader,
     RepositoryFormatChooser,
     RouterLink,
@@ -204,6 +211,24 @@ export class RepositorySetCreate implements HasUnsavedChanges {
     return { name: f.name, schema: withPresetDefaults(f.settingsSchema as never, preset), remote: 'sparse', mirror: false, upstream };
   });
 
+  // ---- What the virtual repository serves of the remote one (Q-UI-128540) ----
+
+  /** The virtual repository's format member as the form holds it: Debian's suites, RPM's paths; empty for any other format. */
+  protected readonly virtualMember = signal<JsonObject>({});
+  protected readonly scopeSettings = computed<readonly string[]>(() => {
+    const setting = scopeSettingOf(this.setFormat()?.name);
+    return setting === null ? [] : [setting];
+  });
+  protected readonly virtualNodes = computed(() => {
+    const f = this.setFormat();
+    return f && this.scopeSettings().length > 0
+      ? settingNodes(f.settingsSchema as SettingSchema | null | undefined, 'virtual', f.name).filter((n) => this.scopeSettings().includes(n.path[0] ?? ''))
+      : [];
+  });
+  protected readonly virtualPointer = computed(() => `/${this.setFormat()?.name ?? ''}`);
+  protected readonly virtualErrors = computed(() => errorsOfPart(this.fieldErrors(), 'virtual'));
+  protected readonly scopeValue = computed(() => scopeNames(this.setFormat()?.name, this.virtualMember()));
+
   // ---- Errors (R-UI-086) ----
 
   protected readonly fieldErrors = computed<ReadonlyMap<string, FieldProblem>>(() => this.failure()?.fieldErrors ?? new Map());
@@ -274,7 +299,7 @@ export class RepositorySetCreate implements HasUnsavedChanges {
       format: f.name,
       local: { ...key('local'), ...visibility },
       remote: { ...key('remote'), ...remote },
-      virtual: { ...key('virtual'), ...visibility },
+      virtual: { ...key('virtual'), ...visibility, ...(this.scopeValue().length > 0 ? { [f.name]: this.virtualMember() } : {}) },
     };
   });
   protected readonly requestBody = computed(() => maskSecrets(this.body()));
@@ -329,7 +354,8 @@ export class RepositorySetCreate implements HasUnsavedChanges {
       write: (v) => {
         if (typeof v !== 'object' || v === null || Array.isArray(v)) return 'an object';
         const given = v as Record<string, unknown>;
-        const takes = part === 'remote' ? ['key', 'visibility', 'url', 'username'] : ['key', 'visibility'];
+        const scope = part === 'virtual' && this.scopeSettings().length > 0 ? (this.setFormat()?.name ?? '') : null;
+        const takes = part === 'remote' ? ['key', 'visibility', 'url', 'username'] : scope !== null ? ['key', 'visibility', scope] : ['key', 'visibility'];
         const other = Object.keys(given).filter((m) => !takes.includes(m));
         if (other.length > 0) {
           return `Of the ${part} repository the set form takes ${takes.join(', ')}; the user sets ${other.join(', ')} on the repository once it exists.`;
@@ -343,6 +369,11 @@ export class RepositorySetCreate implements HasUnsavedChanges {
         for (const m of ['url', 'username']) {
           if (given[m] !== undefined && typeof given[m] !== 'string') return `The upstream's ${m} is a text.`;
         }
+        const member = scope === null ? undefined : given[scope];
+        const names = scopeNames(scope, member);
+        if (scope !== null && member !== undefined && (names.length === 0 || Object.keys(member as object).some((m) => !this.scopeSettings().includes(m)))) {
+          return `Of ${scope} the set form takes ${this.scopeSettings().join(', ')}, a list of texts.`;
+        }
         // Each field the part sets is marked where it stands, beside the part's own mark (R-AGENT-014).
         if (typeof key === 'string') {
           this.setKey(part, key);
@@ -352,6 +383,10 @@ export class RepositorySetCreate implements HasUnsavedChanges {
         if (level !== undefined) {
           this.setArtifacts(level as VisibilityLevel);
           this.marks.mark('visibility', () => this.artifacts());
+        }
+        if (scope !== null && names.length > 0) {
+          this.virtualMember.set({ [this.scopeSettings()[0] ?? '']: [...names] });
+          this.marks.mark('virtual.scope', () => this.scopeValue());
         }
         const url = given['url'];
         const username = given['username'];
@@ -373,6 +408,7 @@ export class RepositorySetCreate implements HasUnsavedChanges {
     return (
       Object.keys(this.typedKeys()).length > 0 ||
       this.artifactsChoice() !== null ||
+      this.scopeValue().length > 0 ||
       JSON.stringify(this.form()) !== JSON.stringify(this.pristine())
     );
   }
@@ -428,6 +464,7 @@ export class RepositorySetCreate implements HasUnsavedChanges {
     if (!at) return pointer === '/format' ? $localize`:@@repo.set.format:Format` : pointer;
     if (at.inner === '/key' || at.inner === '') return keyLabel(at.part);
     if (at.inner.startsWith('/visibility')) return $localize`:@@repo.create.visibility:Visibility`;
+    if (at.part === 'virtual') return settingLabel(this.virtualNodes(), at.inner) ?? pointer;
     return (at.part === 'remote' ? upstreamPointerLabel(at.inner) : null) ?? pointer;
   }
 
@@ -435,6 +472,7 @@ export class RepositorySetCreate implements HasUnsavedChanges {
     const at = partOf(pointer);
     if (!at || at.inner === '/key' || at.inner === '') return at ? keyFieldId(at.part) : UPSTREAM_SECTION_ID;
     if (at.inner.startsWith('/visibility')) return 'f-set-visibility';
+    if (at.part === 'virtual' && this.virtualNodes().length > 0) return errorTarget(at.inner, this.virtualNodes(), this.virtualPointer());
     return (at.part === 'remote' ? upstreamTarget(at.inner) : null) ?? UPSTREAM_SECTION_ID;
   }
 }

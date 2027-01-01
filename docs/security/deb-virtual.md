@@ -102,8 +102,8 @@ age, and no setting for one.
 
 The suites a virtual repository serves are those of `deb.suites` and those of its local members (R-DEB-025). A principal with `deploy` on a
 member who uploads to a new suite makes the next build create that suite in each virtual repository that lists the member, signed with the
-virtual repository's key and readable by everyone who may read the virtual repository and its members. The suite lists that member's packages
-and what the other members' archives have for the same suite name. Live whenever a member's deployers are not the virtual repository's
+virtual repository's key and readable by everyone who may read the virtual repository and its members. The suite lists the packages
+of the local members that have it; a remote member contributes only where `deb.suites` names the suite (Q-DEB-76400). Live whenever a member's deployers are not the virtual repository's
 operators. No setting closes the list; the deploy grants on the member are the control.
 
 ### H-2560 · A recorded file's paragraph is signed with fields read without checking the file's digest

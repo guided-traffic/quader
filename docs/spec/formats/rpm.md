@@ -1409,7 +1409,8 @@ By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-use
   settings with `0` in the field. A remote's is its key, **Upstream URL** with the six presets as one-click choices (Rocky Linux in the
   field), **Authentication** at None and **Test connection** (R-RPM-018); the upstream keys come with the preset and stand in the
   details. A virtual's is its key, **Members**, **Deployment target**, and **Paths of remote members** once a remote member is chosen
-  (R-RPM-019).
+  (R-RPM-019), filled with the roots the members store; an empty setting is said in the form, the settings and on the repository's page
+  ([Q-UI-128540](../api-and-ui.md#q-ui-128540--what-a-virtual-repository-serves-of-its-remote-members-is-filled-from-the-members-and-an-empty-setting-is-said)).
 - **The repository** lists its packages by name; its roots stand in **Indexes** (R-UI-291), each with its state, a remote's with their
   revision, last change, a refusal and an upstream that went back (Q-RPM-60590), beside **Signing keys** (R-UI-290) in its settings, and a version's files name their roots (Q-RPM-76).
 - **A package** is named by its name; **a version** by its `<EVR>`, described by its first binary package (Q-RPM-74): the summary,

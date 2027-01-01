@@ -47,6 +47,22 @@
       <quader-agent-mark [on]="marks.any('remote.url', 'remote.username')" />
     </div>
 
+    @if (virtualNodes().length > 0) {
+      <section class="group" aria-labelledby="g-set-scope">
+        <h2 id="g-set-scope" i18n="@@repo.set.scope">Virtual repository</h2>
+        <quader-format-settings
+          [headingLevel]="4"
+          [nodes]="virtualNodes()"
+          [pointer]="virtualPointer()"
+          [value]="virtualMember()"
+          (valueChange)="virtualMember.set($event)"
+          [fieldErrors]="virtualErrors()"
+        />
+        <quader-member-scope [format]="fmt.name" [names]="scopeValue()" />
+        <quader-agent-mark [on]="marks.has('virtual.scope')" />
+      </section>
+    }
+
     @if (artifacts(); as level) {
       <div id="f-set-visibility" tabindex="-1">
         <quader-visibility-level

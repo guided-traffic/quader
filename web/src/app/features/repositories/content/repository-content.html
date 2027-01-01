@@ -74,6 +74,19 @@
     </p>
   }
 
+  @if (scopeEmpty(); as empty) {
+    <!-- A virtual repository that serves nothing of its remote members (Q-UI-128540): one sentence and the way to the setting. -->
+    <p class="banner-warning" role="status" data-testid="scope-unnamed">
+      <span class="material-icons inline warn" aria-hidden="true">warning</span>
+      <span
+        >{{ empty.text }}
+        @if (canConfigure()) {
+          <a [routerLink]="settingsLink()" [fragment]="formatFragment">{{ empty.way }}</a>
+        }
+      </span>
+    </p>
+  }
+
   @if (r.class === 'local' && !systemRepo()) {
     <!-- A local repository at or near its storage quota or its project's (R-STOR-029): one line, the way to Cleanup for its holder. -->
     <quader-repository-quota-notice [project]="project()" [repository]="key()" />

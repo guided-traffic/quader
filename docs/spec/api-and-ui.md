@@ -6728,6 +6728,7 @@ The set is the plain path: the chooser asks **What to create** first, **Reposito
 | Title | **New <display name> repository set** ("New npm repository set", "New OCI (Docker) repository set"), the project in the line under it, **Change format** back to the chooser with **Repository set** chosen |
 | Sentence | What the three repositories are, and the link **Create one <format> repository** to the single form |
 | Upstream | The remote's upstream as on the single form (R-UI-083): the format's well-known registries as one-click choices, the first one filled in, **Test connection** beside the address |
+| Virtual repository | Debian and RPM only: what is served of the remote repository, its suites or paths ([Q-UI-128540](#q-ui-128540--what-a-virtual-repository-serves-of-its-remote-members-is-filled-from-the-members-and-an-empty-setting-is-said)) |
 | Visibility | One level for the three repositories, preset from the defaults of the class (R-REPO-063) |
 | **Advanced settings** (closed) | The keys of the local, the remote and the virtual repository, each filled in with its suggested key (`npm-local`, `npm-remote`, `npm-virtual`, R-REPO-063) and editable |
 | **Show as API request** (closed) | The body of `POST /api/v1/projects/{projectKey}/repositories/quick-setup` and the same request with curl |
@@ -8915,7 +8916,9 @@ Priority: **MVP** · Covers: UI-031, UI-032
 - **Remote:** the group **Upstream** of R-UI-082.
 - **Virtual:** the group **Members**: the picker of R-UI-022 over the local and remote repositories of the project and the format,
   the ordered members with Add, Remove, Move up, Move down and Move to top, and **Deployment target**, a select of **None** and the
-  local members, set to the first local member when the first one is added (Q-UI-347).
+  local members, set to the first local member when the first one is added (Q-UI-347). Once a remote member is chosen, also what is served
+  of the remote members, for a format whose setting names it (Debian's suites, RPM's paths), filled from the members
+  ([Q-UI-128540](#q-ui-128540--what-a-virtual-repository-serves-of-its-remote-members-is-filled-from-the-members-and-an-empty-setting-is-said)).
 - Nothing else is in the main form: no administrator notes, no patterns, no switches, no format settings ([Q-UI-343](#q-ui-343--the-standard-flow-holds-what-a-repository-needs-to-work-and-no-format-setting)).
 - When `getRepositoryDefaults` cannot be read (a refusal, or a server that does not answer it), the key starts empty and the
   **Visibility** group is left out: the create sends no `visibility`, and the server applies its default (R-REPO-004).
@@ -47152,6 +47155,42 @@ character's boundary. The search is not cut, so a list may show a package for a 
 
 **Applied:** `listed` of [service.go](../../internal/packages/view/service.go). Tests: `TestR_API_029_AListCarriesAShortDescription` (unit) and
 `TestR_API_029_ListFiltersAndSorts` (integration area `packages`).
+
+### Q-UI-128540 · What a virtual repository serves of its remote members is filled from the members, and an empty setting is said
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-DEBLOCALSUITESCOPE-1) — it stands until the owner objects. Built:
+[remote-scope.ts](../../web/src/app/features/repositories/remote-scope.ts),
+[member-scope.ts](../../web/src/app/features/repositories/member-scope.ts), used by the creation form, the set's form, the settings page and
+the repository's page. Tests: [remote-scope.spec.ts](../../web/src/app/features/repositories/remote-scope.spec.ts); rendered
+`new-deb-virtual`, `new-deb-set`, `new-rpm-virtual`, `repository-settings-deb-unnamed`, `repository-deb-unnamed`.
+
+Context: a remote member of a virtual Debian repository contributes to the suites `deb.suites` names
+([formats/debian.md](formats/debian.md) R-DEB-025), one of a virtual RPM repository to the roots `rpm.paths` names
+([formats/rpm.md](formats/rpm.md) R-RPM-019). Both settings start empty.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The form fills the field with what Quader stores of the chosen members and follows them until the field is edited; an empty setting is one sentence with the way to it (chosen) | The plain path needs no knowledge of the setting; the value stays editable; no request to an upstream | A remote nobody read yet offers nothing, and the sentence asks for the first name |
+| (b) The sentence alone | Less to build | Every virtual repository needs names typed that Quader knows |
+| (c) An empty setting means everything the members have | Nothing to enter | What is served then changes with every upload to a member (Q-DEB-76400) |
+
+**Choice:** (a).
+
+| Place | An empty setting | The members' names |
+|---|---|---|
+| Creation form, under **Members** once a remote member is chosen | a sentence under the field | the field's value; after an edit the button **Add the suites of the members** |
+| Set's form | a sentence under the field | none: the members do not exist yet |
+| Settings, the format's section | a sentence under the field | the button, which changes the field only; **Save changes** stores it |
+| Settings, **Members**, and the repository's page | a sentence and the way to the field | |
+
+| A member | Its names, read with the caller's rights |
+|---|---|
+| Local Debian repository | the suites of its index (`GET …/index`) |
+| Remote Debian repository | the suites it mirrors (`deb.mirror.suites`), then those it stores |
+| Remote RPM repository | the roots it stores; a local one's roots are served without the setting |
+| Virtual repository | those of its effective members |
+
+**Applied in the spec:** R-UI-081, R-UI-023, [formats/debian.md](formats/debian.md) R-DEB-030, [formats/rpm.md](formats/rpm.md) R-RPM-026.
 
 ## What this does not cover
 

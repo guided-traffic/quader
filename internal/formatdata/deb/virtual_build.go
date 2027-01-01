@@ -180,20 +180,25 @@ func (x *Indexer) snapshotVirtual(ctx context.Context, vr VirtualRepo) (rows.Vir
 	return in, err
 }
 
-// buildVirtual builds the suites of a virtual repository: the suites of deb.suites and those of its local members (R-DEB-025).
+// servedSuites are the suites of a virtual repository, sorted: those of deb.suites and those of its local members (R-DEB-025).
+func servedSuites(vr VirtualRepo, in rows.VirtualInputs) []string {
+	out := slices.Clone(vr.Suites)
+	for _, m := range vr.Members {
+		for _, ls := range in.Locals[m.ID] {
+			out = append(out, ls.Suite)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// buildVirtual builds the suites a virtual repository serves (servedSuites).
 func (x *Indexer) buildVirtual(ctx context.Context, vr VirtualRepo, args indexjob.Args) error {
 	in, err := x.snapshotVirtual(ctx, vr)
 	if err != nil {
 		return err
 	}
-	wanted := slices.Clone(vr.Suites)
-	for _, m := range vr.Members {
-		for _, ls := range in.Locals[m.ID] {
-			wanted = append(wanted, ls.Suite)
-		}
-	}
-	slices.Sort(wanted)
-	wanted = slices.Compact(wanted)
+	wanted := servedSuites(vr, in)
 	have := map[string]bool{}
 	for _, s := range in.Suites {
 		have[s.Suite.Suite] = true
@@ -521,8 +526,8 @@ func (x *Indexer) enqueueParses(ctx context.Context, parts []memberInput, paths 
 	}
 }
 
-// memberInput finds what one member contributes to a suite: nothing (nil) when a local member has no such suite or a remote's upstream
-// does not, or the member's published generation or verified release with the record of it. A release that may not be merged is a
+// memberInput finds what one member contributes to a suite: nothing (nil) when a local member has no such suite, when deb.suites does not
+// name the suite for a remote or its upstream does not have it, or the member's published generation or verified release with the record of it. A release that may not be merged is a
 // memberError (R-DEB-025).
 func (x *Indexer) memberInput(ctx context.Context, vr VirtualRepo, in rows.VirtualInputs, m VirtualMember, suite string, prev virtualInputs) (*memberInput, memberRecord, *time.Time, error) {
 	switch m.Class {
@@ -540,6 +545,11 @@ func (x *Indexer) memberInput(ctx context.Context, vr VirtualRepo, in rows.Virtu
 		}
 		return nil, memberRecord{}, nil, nil
 	case "remote":
+		// The settings are the whole scope of the remote members: the shadowing check asks a remote in the suites of deb.suites
+		// (nameScope of the format), so a suite only a local member brings holds the local members' packages alone (R-DEB-023).
+		if !slices.Contains(vr.Suites, suite) {
+			return nil, memberRecord{}, nil, nil
+		}
 		return x.remoteMember(ctx, vr, m, suite, prev, in.Now)
 	}
 	return nil, memberRecord{}, nil, nil

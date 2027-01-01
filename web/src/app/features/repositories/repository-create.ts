@@ -17,7 +17,7 @@ import {
 import { Notifier } from '../../core/notifier';
 import { ServerAddress } from '../../core/server-address';
 import { SessionStore } from '../../core/session-store';
-import { UPSTREAM_PROJECT } from '../../core/upstream-project';
+import { UPSTREAM_PROJECT, upstreamKeyOf } from '../../core/upstream-project';
 import { WellKnownMembers } from './well-known-members';
 import { isFilesAddress } from '../../api/refs';
 import { SelectOption } from '../../shared/access/fields';
@@ -43,6 +43,8 @@ import { VisibilityApi, VisibilityChoices } from '../../api/visibility-api';
 import { CreateDeliverySettings, deliveryPointerLabel, deliveryTarget } from './create-delivery';
 import { FormatSettings, formatPartNodes } from './format-settings';
 import { MemberPicker, memberCandidates } from './member-picker';
+import { MemberScopeOffer } from './member-scope';
+import { MemberScope, RemoteScope, scopeNames, scopeSettingOf } from './remote-scope';
 import { ShadowingConfirm } from './shadowing-dialog';
 import { TermsConfirm } from './terms-dialog';
 import { MirrorSettings, mirrorPointerLabel, mirrorTarget } from './mirror-settings';
@@ -110,6 +112,7 @@ interface CreateDraft {
   readonly members: readonly string[];
   readonly deployTarget: string | null;
   readonly targetChosen: boolean;
+  readonly scopeEdited: boolean;
 }
 
 /**
@@ -133,6 +136,7 @@ interface CreateDraft {
     ErrorSummary,
     FormatSettings,
     MemberPicker,
+    MemberScopeOffer,
     MirrorSettings,
     PageHeader,
     RepositoryFields,
@@ -140,6 +144,7 @@ interface CreateDraft {
     UpstreamSettings,
     VisibilityLevelControl,
   ],
+  providers: [RemoteScope],
   templateUrl: './repository-create.html',
   styleUrl: './repository-create.scss',
 })
@@ -403,15 +408,41 @@ export class RepositoryCreate implements HasUnsavedChanges {
     return m ? settingNodes(m.schema, this.cls(), m.name) : [];
   });
   /**
-   * The members of the format's settings that stand under Members of a virtual repository (Q-UI-2360): RPM's paths of remote members,
-   * shown once a remote member is chosen, since a virtual RPM repository serves a remote member's folders only by them (formats/rpm.md
-   * R-RPM-019, R-RPM-026). They are never in Advanced settings.
+   * The setting that stands under Members of a virtual repository (Q-UI-2360, Q-UI-128540): what is served of the remote members,
+   * Debian's suites (formats/debian.md R-DEB-025) and RPM's paths (formats/rpm.md R-RPM-019), shown once a remote member is chosen, since
+   * a remote member contributes nothing without it. It is never in Advanced settings.
    */
-  protected readonly memberSettings = computed<readonly string[]>(() =>
-    this.cls() === 'virtual' && this.descriptor()?.name === 'rpm' ? ['paths'] : [],
-  );
-  protected readonly remoteMemberChosen = computed(() =>
-    this.members().some((k) => this.poolClasses().get(k) === 'remote'),
+  private readonly scopeSetting = computed(() => (this.cls() === 'virtual' ? scopeSettingOf(this.descriptor()?.name) : null));
+  protected readonly memberSettings = computed<readonly string[]>(() => {
+    const setting = this.scopeSetting();
+    return setting === null ? [] : [setting];
+  });
+  private readonly remoteScope = inject(RemoteScope);
+  /** What the chosen members have, for the field's value; read again when the members change. */
+  private readonly scopeRead = resource({
+    params: () => {
+      const f = this.descriptor();
+      const members = this.members();
+      return f && this.scopeSetting() !== null && members.length > 0 ? { project: this.chosenProject(), format: f, members } : undefined;
+    },
+    loader: ({ params: p }) => this.remoteScope.of(p.project, p.format.name, p.members, p.format.settingsSchema as SettingSchema | null | undefined),
+  });
+  protected readonly scopeLoading = computed(() => this.scopeRead.isLoading());
+  /** The last answer while members stand, so that the field keeps its place while a changed choice is read. */
+  private readonly scopeKnown = linkedSignal<{ readonly read: MemberScope | undefined; readonly any: boolean }, MemberScope | null>({
+    source: () => ({ read: valueOf(this.scopeRead), any: this.members().length > 0 }),
+    computation: (now, before) => (now.any ? (now.read ?? before?.value ?? null) : null),
+  });
+  protected readonly scopeOffered = computed(() => this.scopeKnown()?.names ?? []);
+  /** The names the form holds in the setting. */
+  protected readonly scopeValue = computed(() => scopeNames(this.descriptor()?.name, this.form().formatMember));
+  /** The person or the assistant set the field: it no longer follows the members. */
+  private readonly scopeEdited = signal(false);
+  /** A remote member is chosen: a remote repository, a well-known one, or a virtual one that has one. */
+  protected readonly remoteMemberChosen = computed(
+    () =>
+      this.members().some((k) => upstreamKeyOf(k) !== null || this.poolClasses().get(k) === 'remote') ||
+      this.scopeKnown()?.remote === true,
   );
   protected readonly formatNodes = computed(() =>
     formatPartNodes(this.nodes(), 'settings').filter(
@@ -534,6 +565,16 @@ export class RepositoryCreate implements HasUnsavedChanges {
         this.pristine.update((current) => ({ ...current, upstream }));
       });
     });
+    // The field of what is served of the remote members holds what the chosen members have until it is edited (Q-UI-128540).
+    effect(() => {
+      const read = valueOf(this.scopeRead);
+      const chosen = this.remoteMemberChosen();
+      const setting = this.scopeSetting();
+      if (setting === null || this.scopeLoading() || (chosen && read === undefined)) return;
+      untracked(() => {
+        if (!this.scopeEdited()) this.writeScope(setting, chosen ? (read?.names ?? []) : []);
+      });
+    });
     // The key's availability, asked 400 ms after the last keystroke within the chosen project (R-UI-086). Only a key the person
     // typed is asked: an untouched key is the server's free suggestion. Compared with the suggestion, the previous class's key was
     // asked while the next class's suggestion loaded, and answered 404 in the browser (oci, Local to Virtual, 2026-11-19).
@@ -591,6 +632,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
     this.members.set([]);
     this.deployTarget.set(null);
     this.targetChosen.set(false);
+    this.scopeEdited.set(false);
     this.failure.set(null);
   }
 
@@ -604,7 +646,24 @@ export class RepositoryCreate implements HasUnsavedChanges {
   }
 
   protected setFormatMember(formatMember: Record<string, unknown>): void {
+    const before = this.scopeValue();
     this.form.update((f) => ({ ...f, formatMember }));
+    if (JSON.stringify(this.scopeValue()) !== JSON.stringify(before)) this.scopeEdited.set(true);
+  }
+
+  /** The field takes the names the members have, by the button under it. */
+  protected addScope(names: readonly string[]): void {
+    const setting = this.scopeSetting();
+    if (setting !== null) this.writeScope(setting, names);
+  }
+
+  private writeScope(setting: string, names: readonly string[]): void {
+    this.form.update((f) => {
+      const formatMember = { ...f.formatMember };
+      if (names.length > 0) formatMember[setting] = [...names];
+      else delete formatMember[setting];
+      return { ...f, formatMember };
+    });
   }
 
   protected setArtifacts(level: VisibilityLevel): void {
@@ -673,6 +732,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
   }
 
   private pointerInAdvanced(pointer: string): boolean {
+    if (this.memberSettings().some((m) => pointer.startsWith(`${this.memberPointer()}/${m}`))) return false;
     const own = [...ADVANCED_POINTERS, this.memberPointer()];
     return own.some((p) => pointer === p || pointer.startsWith(`${p}/`));
   }
@@ -883,6 +943,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
       members: this.members(),
       deployTarget: this.deployTarget(),
       targetChosen: this.targetChosen(),
+      scopeEdited: this.scopeEdited(),
     };
     this.drafts.keep(draft);
   }
@@ -895,6 +956,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
     this.members.set(draft.members);
     this.deployTarget.set(draft.deployTarget);
     this.targetChosen.set(draft.targetChosen);
+    this.scopeEdited.set(draft.scopeEdited);
   }
 }
 

@@ -16,6 +16,7 @@ export interface SettingSchema {
   readonly format?: string;
   readonly maxLength?: number;
   readonly pattern?: string;
+  readonly maxItems?: number;
   readonly items?: SettingSchema;
   readonly properties?: Readonly<Record<string, SettingSchema>>;
   readonly required?: readonly string[];
