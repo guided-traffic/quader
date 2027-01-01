@@ -173,9 +173,9 @@ type reducer struct {
 	dec       *jsontext.Decoder
 	out       bytes.Buffer
 	ecosystem string
-	// binaries is true when the format's adapter reads ecosystem_specific.
-	binaries bool
-	limit    int64
+	// binaries is true when the format's adapter reads ecosystem_specific, notices when it is asked about notices, which reads related.
+	binaries, notices bool
+	limit             int64
 	// versions are the bytes of the listed versions in out, listed their number and leftOut the number of those beyond the bound.
 	versions        int64
 	listed, leftOut int
@@ -183,9 +183,10 @@ type reducer struct {
 
 func newReducer(r io.Reader, ecosystem string, ad match.Adapter, limit int64) *reducer {
 	_, binaries := ad.(match.BinariesAdapter)
+	_, notices := ad.(match.NoticeAdapter)
 	return &reducer{
 		dec:       jsontext.NewDecoder(r, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true)),
-		ecosystem: ecosystem, binaries: binaries, limit: limit,
+		ecosystem: ecosystem, binaries: binaries, notices: notices, limit: limit,
 	}
 }
 
@@ -198,7 +199,7 @@ func (r *reducer) record() error {
 	entries := func(max int, of members) func() error {
 		return func() error { return r.list(max, r.within(maxEntry, func() error { return r.object(of) })) }
 	}
-	err := r.object(members{
+	keep := members{
 		"id": r.value, "schema_version": r.value, "modified": r.value, "published": r.value, "withdrawn": r.value,
 		"summary": r.value, "details": r.value,
 		// One more than Decode accepts, so that it still refuses the record.
@@ -209,8 +210,11 @@ func (r *reducer) record() error {
 		"database_specific": func() error {
 			return r.object(members{"severity": r.value, "cwe_ids": ids(MaxCWEs), "license": r.text})
 		},
-	})
-	if err != nil {
+	}
+	if r.notices {
+		keep["related"] = ids(MaxUpstream)
+	}
+	if err := r.object(keep); err != nil {
 		return err
 	}
 	switch _, err := r.dec.ReadToken(); {

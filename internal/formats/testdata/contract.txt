@@ -1840,6 +1840,7 @@ match.EcosystemAdapter: method AdapterOf(string) Adapter
 match.Entry: method Affects(string) Result
 match.ExactFix: method FixIsABuild() bool
 match.FixedShower: method FixedFor(string, string) string
+match.NoticeAdapter: method IsNotice(string, string, bool) bool
 match.QualifiedAdapter: embedded Adapter
 match.QualifiedAdapter: method AdvisoryQualifiedName(string, string) (string, bool)
 match.Result: field Affected bool

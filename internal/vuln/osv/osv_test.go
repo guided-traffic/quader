@@ -501,7 +501,7 @@ func TestR_VULN_006_TheLicenseOfARustSecRecordIsKept(t *testing.T) {
 
 // R-VULN-008, R-VULN-030 (Q-VULN-391): the distributions' advisories name their CVEs in upstream[], not in aliases[]. The decoder keeps
 // the CVE identifiers of upstream[] as the names the known-exploited flag and the EPSS score are read for; a CVE that is also an alias
-// is kept once, as an alias; related[] is never read, so a record that names a CVE only there carries none. The records are trimmed
+// is kept once, as an alias; related[] is no source of them, so a record that names a CVE only there carries none. The records are trimmed
 // real ones of 2026-12-18 (RLSA-2019:1152, RLSA-2024:10218, ALBA-2019:3621, DLA-0001-1).
 func TestR_VULN_008_TheUpstreamCVEsOfARecordAreKeptAndItsRelatedOnesAreNot(t *testing.T) {
 	decodeIn := func(t *testing.T, body string) *osv.Record {

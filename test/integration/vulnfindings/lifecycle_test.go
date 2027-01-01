@@ -181,22 +181,31 @@ func TestR_VULN_011_ANewAdvisoryEvaluatesTheCachedVersionsOfItsName(t *testing.T
 }
 
 // R-VULN-012: a version blocked in triage that the advisory no longer names, and the evaluation of the restored data after a
-// narrowing change, resolve with no_longer_affected once the data is complete.
+// narrowing change, resolve with no_longer_affected once the data is complete; so does one of a record written again with no entry left.
 func TestR_VULN_012_AChangedRangeThatNoLongerCoversTheVersionResolvesTheFinding(t *testing.T) {
 	e := newEnv(t)
 	e.setComplete("npm", true)
 	e.addAdvisory("npm", "GHSA-aaaa-aaaa-0001", "", "vulnerability", "high")
 	e.addAffected("npm", "GHSA-aaaa-aaaa-0001", 0, "quader-test-vuln", fixedRange("SEMVER", "1.0.1"), nil, false, nil)
 	e.addVersion("npm-remote", "quader-test-vuln", "1.0.0")
+	e.addAdvisory("npm", "GHSA-aaaa-aaaa-0002", "", "vulnerability", "high")
+	e.addAffected("npm", "GHSA-aaaa-aaaa-0002", 0, "quader-test-notice", fixedRange("SEMVER", "1.0.1"), nil, false, nil)
+	e.addVersion("npm-remote", "quader-test-notice", "1.0.0")
 	e.queue("npm", "GHSA-aaaa-aaaa-0001")
+	e.queue("npm", "GHSA-aaaa-aaaa-0002")
 	e.evaluate()
-	if got := e.status("npm-remote", "quader-test-vuln", "1.0.0"); got != "needs_triage" {
-		t.Fatalf("status %q", got)
+	for _, name := range []string{"quader-test-vuln", "quader-test-notice"} {
+		if got := e.status("npm-remote", name, "1.0.0"); got != "needs_triage" {
+			t.Fatalf("%s: status %q", name, got)
+		}
 	}
 	e.st.Exec(`UPDATE vuln_affected SET ranges = $1::text::jsonb WHERE advisory_id = 'GHSA-aaaa-aaaa-0001'`, fixedRange("SEMVER", "1.0.0"))
+	e.st.Exec(`DELETE FROM vuln_affected WHERE advisory_id = 'GHSA-aaaa-aaaa-0002'`)
 	e.queue("npm", "GHSA-aaaa-aaaa-0001")
+	e.queue("npm", "GHSA-aaaa-aaaa-0002")
 	e.evaluate()
-	if got := e.st.Text(`SELECT status || ' ' || resolved_reason FROM vuln_finding`); got != "resolved no_longer_affected" {
-		t.Errorf("after the narrowing: %q", got)
+	if got := e.st.Text(`SELECT string_agg(package_name || ' ' || status || ' ' || resolved_reason, ', ' ORDER BY package_name) FROM vuln_finding`); got !=
+		"quader-test-notice resolved no_longer_affected, quader-test-vuln resolved no_longer_affected" {
+		t.Errorf("after the narrowing and the lost entry: %q", got)
 	}
 }

@@ -4396,6 +4396,7 @@ The optional interfaces of a vulnerability adapter lie in `internal/vuln/match`,
 |---|---|---|
 | `QualifiedAdapter` | the advisory decoder | the package an advisory names in a release ([ADR-338](../decisions.md#adr-338--the-format-contract-gains-the-optional-qualifiedadapter-of-an-ecosystem-whose-advisories-name-a-release)) |
 | `BinariesAdapter` | the advisory decoder | the binary packages an entry lists ([ADR-922](../decisions.md#adr-922--the-format-contract-gains-the-binaries-an-advisorys-entry-lists)) |
+| `NoticeAdapter` | the advisory decoder | that a record states no vulnerability ([Q-RPM-100120](formats/rpm.md#q-rpm-100120--an-almalinux-bug-fix-or-enhancement-record-counts-only-when-it-names-a-cve)) |
 | `EcosystemAdapter` | the composition root, for the evaluation | the adapter of one of a format's ecosystems ([Q-RPM-100050](formats/rpm.md#q-rpm-100050--a-rocky-linux-records-one-digit-epoch-is-read-as-the-packages-two-digit-one)) |
 | `FixedShower` | the evaluation | an advisory's fixed version as a finding shows it (Q-RPM-100050) |
 | `ExactFix` | the evaluation | that a fixed version is one build, which its record fixes whatever its other entries say ([Q-RPM-100060](formats/rpm.md#q-rpm-100060--a-module-build-is-compared-with-every-record-of-its-name-and-a-build-a-record-names-as-fixed-is-fixed-by-it)) |

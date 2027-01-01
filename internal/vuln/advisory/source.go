@@ -57,7 +57,8 @@ const (
 	sourceDebianLicense = "CC-BY 4.0"
 	// Rocky Linux's records (RLSA-, RXSA-) are the Rocky Enterprise Software Foundation's, derived from Red Hat's advisories; each states
 	// CC-BY 4.0 in database_specific.license (the records read 2026-12-18; osv.dev's data sources name the project's BSD licence) and is
-	// linked at errata.rockylinux.org. AlmaLinux's (ALSA-, ALBA-, ALEA-) are the AlmaLinux OSV database's, MIT (formats/rpm.md R-RPM-027).
+	// linked at errata.rockylinux.org. AlmaLinux's (ALSA-, and ALBA- and ALEA- as far as they name a
+	// CVE) are the AlmaLinux OSV database's, MIT (formats/rpm.md R-RPM-027).
 	ecosystemRocky     = "Rocky Linux"
 	sourceRockyName    = "Rocky Linux errata via osv.dev"
 	sourceRockyLicense = "CC-BY 4.0"

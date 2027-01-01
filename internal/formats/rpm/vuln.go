@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/rpm/advisorykey"
@@ -23,6 +24,7 @@ var (
 	_ formats.VulnerabilityAdapter = (*Format)(nil)
 	_ formats.RepositoryEcosystems = (*Format)(nil)
 	_ vmatch.BinariesAdapter       = (*Format)(nil)
+	_ vmatch.NoticeAdapter         = (*Format)(nil)
 	_ vmatch.EcosystemAdapter      = (*Format)(nil)
 	_ vmatch.FixedShower           = rockyAdapter{}
 	_ vmatch.ExactFix              = buildAdapter{}
@@ -80,6 +82,14 @@ func (*Format) AdvisoryBinaries(ecosystem string, specific []byte) ([]vmatch.Bin
 		}
 	}
 	return out, true
+}
+
+// IsNotice implements [vmatch.NoticeAdapter]: AlmaLinux's database holds its bug-fix (ALBA) and enhancement (ALEA) errata beside the security
+// ones, and one that names no CVE states no vulnerability (Q-RPM-100120). One that names a CVE counts: it may be the only record of that CVE
+// for the package. openSUSE's recommended and feature updates are no notices, since SUSE publishes in those classes what fixes a
+// vulnerability.
+func (*Format) IsNotice(ecosystem, id string, namesCVE bool) bool {
+	return ecosystem == advisorykey.AlmaLinux && !namesCVE && (strings.HasPrefix(id, "ALBA-") || strings.HasPrefix(id, "ALEA-"))
 }
 
 // AdvisoryVersion implements [formats.VulnerabilityAdapter]: an <EVR> in the canonical form of a stored version, the epoch written only

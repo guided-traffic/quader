@@ -1541,7 +1541,8 @@ Acceptance criteria (unit unless another tier is named):
 Priority: **P2** · Covers: quader-only
 
 Built (2026-12-18, package RPM-9; openSUSE 2026-12-26, package GAP-21b; the setting 2027-01-01, package SRF-RPMDISTRONAME-1; Rocky Linux's
-epochs 2027-01-01, package SRF-ROCKYEPOCH-1; the module builds 2027-01-01, package SRF-ALMAMODULES-1): the format names its three ecosystems and a repository's by its setting or its
+epochs 2027-01-01, package SRF-ROCKYEPOCH-1; the module builds 2027-01-01, package SRF-ALMAMODULES-1; AlmaLinux's
+bug-fix records 2027-01-01, package SRF-BUGFIXRECORDS-1): the format names its three ecosystems and a repository's by its setting or its
 upstream through the contract's `RepositoryEcosystems`
 ([ADR-714](../../decisions.md#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository),
 [vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-386). The adapter is [vuln.go](../../../internal/formats/rpm/vuln.go), the
@@ -1582,6 +1583,8 @@ and the archives of `TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServ
   release from the path. A file with neither is checked as it is stored, before its first byte is sent
   ([Q-RPM-85330](#q-rpm-85330--the-rules-and-the-check-of-a-remotes-package-go-by-its-row-else-by-its-header)). A block on the file name's version refuses nothing yet: the
   package is fetched and stored under its true version, and that one is served or refused ([Q-RPM-20100](#q-rpm-20100--before-a-fetch-a-block-on-the-file-names-version-waits-for-the-stored-file)).
+- **Bug-fix records.** AlmaLinux's records of the classes `ALBA` and `ALEA` are stored; one that names no CVE affects nothing
+  (Q-RPM-100120).
 - **Severity.** The records of AlmaLinux and openSUSE state none, so their findings have the severity `unknown` (R-VULN-007).
 - **CVEs.** The three name a record's CVEs in `upstream`, which the known-exploited flag and the EPSS score read
   ([vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-391); a record of Rocky Linux that names them in `related` only carries
@@ -1598,6 +1601,9 @@ Acceptance criteria:
   `1:1.24.0-3.module_el8.10.0+4384+…`, and the fixed build is not.
 - Unit: of two builds of one package that one record of Rocky Linux names as fixed, neither is affected by it; an older build is, and another
   record with a later fix affects both.
+- Unit: a record `ALBA-…` or `ALEA-…` of `AlmaLinux:8` without a CVE is kept with no affected entry; one with a CVE in `upstream`,
+  `aliases` or `related`, and an `ALSA-…` without one, keep theirs.
+- Integration (the `vuln` area): the finding of a record written again with no entry left resolves as `no_longer_affected`.
 - Unit: an entry of openSUSE is kept as one entry per listed binary in its release; a path below `repositories/` or `non-oss/` names no
   release.
 - Integration (the `vuln` area): a remote of the stub declared as `dl.rockylinux.org` reports the finding of a test advisory.
@@ -5224,6 +5230,29 @@ several contexts as fixed, whose releases differ in a hash, so rpm's order may p
 **Choice:** (b), for Rocky Linux and AlmaLinux. The rule goes by record: another record that names a later fix still affects the build.
 
 **Applied in the spec:** R-RPM-027, H-5284, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-009, R-VULN-011.
+
+### Q-RPM-100120 · An AlmaLinux bug-fix or enhancement record counts only when it names a CVE
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-BUGFIXRECORDS-1) — selected from the options below; it stands until
+the owner objects. **Built:** `IsNotice` of [vuln.go](../../../internal/formats/rpm/vuln.go) through `match.NoticeAdapter`, `Decode` of
+[record.go](../../../internal/vuln/osv/record.go).
+
+Context: AlmaLinux's OSV database holds its bug-fix (ALBA) and enhancement (ALEA) errata beside the security ones. A few of them name
+a CVE, some as the only record of that CVE for the package; the others name none. Rocky Linux's archive holds no such class; openSUSE's
+recommended and feature updates (RU, FU) name a CVE but for one, which is a security update by its title [V-live, 2026-12-31].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every record counts | No rule | Records that state no vulnerability make findings |
+| (b) The two classes are left out | One line | Misses a CVE that only such a record names |
+| **(c) A record of the two classes that names no CVE is stored and affects nothing (chosen)** | Every record that names a vulnerability stays; a CVE added later makes it count | A fix that no record names is not found |
+| (d) Such a record is not stored | The same findings | Deletes the records of two classes in one sync, against the bound of `max_shrink` |
+
+**Choice:** (c), for AlmaLinux alone. A CVE in `related` counts as one the record names, as some of Rocky Linux's records write theirs
+(H-4177). The adapter version of AlmaLinux rises with it, so the next sync imports its archive in full once
+(Q-VULN-63).
+
+**Applied in the spec:** R-RPM-027, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-006.
 
 ## What this does not cover
 

@@ -13,6 +13,8 @@ const (
 	pubAdapterVersion = 4
 	// 4 keeps the license a RustSec record states for itself (formats/cargo.md Q-CARGO-13021).
 	cratesAdapterVersion = 4
+	// 4 keeps no entry of a bug-fix or enhancement record that names no CVE (formats/rpm.md Q-RPM-100120).
+	almaLinuxAdapterVersion = 4
 )
 
 // AdapterVersion returns the adapter version of an ecosystem; an ecosystem without a constant is at defaultAdapterVersion. A run
@@ -28,6 +30,8 @@ func AdapterVersion(ecosystem string) int {
 		return pubAdapterVersion
 	case "crates.io":
 		return cratesAdapterVersion
+	case "AlmaLinux":
+		return almaLinuxAdapterVersion
 	}
 	return defaultAdapterVersion
 }

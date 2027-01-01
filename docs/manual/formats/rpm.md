@@ -38,9 +38,9 @@ metadata_expire=300
 |---|---|
 | `repo_gpgcheck=1`, `gpgcheck=0` (local and virtual) | Quader signs each folder's metadata, which name every package's SHA-256; your own packages are often unsigned |
 | `repo_gpgcheck=1`, `gpgcheck=1` (remote of Rocky Linux, AlmaLinux, CentOS Stream, openSUSE) | the upstream's keys, which Quader serves as the repository's key file |
-| `repo_gpgcheck=0`, `gpgcheck=1` (remote of Fedora, EPEL, or of another upstream without keys) | their metadata are unsigned, or signed by a key Quader does not hold, which a comment in the snippet says; each package is checked with the key the distribution's release package installs |
+| `repo_gpgcheck=0`, `gpgcheck=1` (remote of Fedora, EPEL, or of another upstream without keys) | their metadata are unsigned, or signed by a key Quader does not hold (the snippet says so); the key of the distribution's release package checks each package |
 | zypper: `repo_gpgcheck=1`, `pkg_gpgcheck=1` (remote of openSUSE whose upstream keys were removed) | openSUSE signs its metadata with the key every openSUSE system trusts |
-| `skip_if_unavailable=0` | dnf5 would otherwise skip a failing repository and report "No match for argument" |
+| `skip_if_unavailable=0` | dnf5 else skips a failing repository and reports "No match for argument" |
 | `metadata_expire=300` | a new package is seen within five minutes |
 
 A next key needs a recent sign-in. Clients refetch the key file before the promotion: **Signing keys** shows the command, **Promote** for
@@ -108,7 +108,7 @@ An endpoint with exposure rules ([Endpoints](../operate/endpoints.md#exposure-ru
 signed with the repository's key: `.repo` and key file stay. Under `/files/` a version without its epoch must pass too.
 
 - Versions compare as in rpm: `<2.0` hides every release of 2.0, `>=1:0` keeps epoch 1 and above.
-- A hidden package answers `404`. Groups, advisories and modules are not served there: `dnf group list` and `dnf updateinfo` find none.
+- A hidden package answers `404`. Groups, advisories and modules are not served there (`dnf group list`, `dnf updateinfo`).
 - A remote is exposed whole; to offer part of a distribution, narrow a virtual repository over it.
 - Without cache fill (a further endpoint's default) a virtual repository lists only cached remote packages.
   One fetched elsewhere appears within `virtual.mergedMetadataTtlSeconds`, at most an hour, at dnf's next refresh.
@@ -145,13 +145,14 @@ its packages were built for: another's advisories miss findings.
 
 A package of no release with advisories reads **No release**, as below openSUSE's `repositories/` and `non-oss/`; other repositories
 read **Not scanned**. AlmaLinux's and openSUSE's [advisories](../security/vulnerabilities.md) state no severity: **Unknown**.
-Rocky Linux's fixed versions carry your package's epoch.
+Rocky Linux's fixed versions carry your package's epoch. AlmaLinux's bug-fix and enhancement updates are no findings without
+a CVE; a block set on one ends with it.
 
 A module's package (`.module_el8`) is compared with every advisory of its name: dismiss a finding whose fix is another stream's.
 
 Until Quader has read a folder's metadata, a package is stored first, then its own name and version decide: every package of a remote with
 [delivery rules](../security/remote-curation.md), else one a vulnerability blocks or whose file name says no version.
-A remote that stores no packages answers such a package `404` until then.
+A remote that stores no packages answers `404` until then.
 
 To a cleanup rule by release line the epoch is the line: `1:2.4.1-3.el9` is 2.4.1 in line 1.
 

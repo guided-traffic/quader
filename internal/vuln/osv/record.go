@@ -97,9 +97,11 @@ type wireRecord struct {
 	Withdrawn     string   `json:"withdrawn"`
 	Aliases       []string `json:"aliases"`
 	Upstream      []string `json:"upstream"`
-	Summary       string   `json:"summary"`
-	Details       string   `json:"details"`
-	Severity      []struct {
+	// Related is read for a notice alone ([isNotice]); a value of another kind names nothing and refuses no record.
+	Related  json.RawMessage `json:"related"`
+	Summary  string          `json:"summary"`
+	Details  string          `json:"details"`
+	Severity []struct {
 		Type  string `json:"type"`
 		Score string `json:"score"`
 	} `json:"severity"`
@@ -180,6 +182,9 @@ func Decode(data []byte, ecosystem string, ad match.Adapter) (*Record, error) {
 	}
 	if len(w.Affected) > MaxAffected {
 		return nil, reject("%d affected entries", len(w.Affected))
+	}
+	if isNotice(ad, ecosystem, w, a.Aliases) {
+		w.Affected = nil // the record is kept, and affects nothing
 	}
 	qa, qualified := ad.(match.QualifiedAdapter)
 	ba, _ := ad.(match.BinariesAdapter)
@@ -280,7 +285,7 @@ func aliasesOf(self string, in []string) []string {
 }
 
 // upstreamOf keeps the CVE identifiers of upstream[] that are neither the record's own identifier nor one of its aliases, once
-// each, sorted (R-VULN-006, Q-VULN-391). related[] is not read: the OSV schema says it names other vulnerabilities, and the
+// each, sorted (R-VULN-006, Q-VULN-391). related[] is no source of them: the OSV schema says it names other vulnerabilities, and the
 // records of the language ecosystems use it so.
 func upstreamOf(self string, aliases, in []string) []string {
 	out := make([]string, 0, len(in))
@@ -291,6 +296,19 @@ func upstreamOf(self string, aliases, in []string) []string {
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// isNotice reports whether the adapter calls the record a notice that states no vulnerability; the adapter is told whether the record names
+// a CVE, as its identifier, an alias, an upstream or a related one: some records name there the CVEs they fix.
+func isNotice(ad match.Adapter, ecosystem string, w wireRecord, aliases []string) bool {
+	n, ok := ad.(match.NoticeAdapter)
+	if !ok {
+		return false
+	}
+	var related []string
+	_ = json.Unmarshal(w.Related, &related) // an element of another kind is left empty
+	named := slices.Concat([]string{w.ID}, aliases, w.Upstream, related[:min(len(related), MaxUpstream)])
+	return n.IsNotice(ecosystem, w.ID, slices.ContainsFunc(named, cvePattern.MatchString))
 }
 
 // referencesOf keeps at most MaxReferences references with an http or https URL (R-VULN-006).

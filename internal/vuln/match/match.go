@@ -56,6 +56,14 @@ type BinariesAdapter interface {
 	AdvisoryBinaries(ecosystem string, specific []byte) (binaries []Binary, listed bool)
 }
 
+// NoticeAdapter is the optional part of an [Adapter] one of whose sources publishes its other updates beside its security advisories, in
+// the same records. The OSV decoder keeps such a record without its entries, so it affects nothing.
+type NoticeAdapter interface {
+	// IsNotice reports whether the ecosystem's record states no vulnerability, by its identifier and by whether it names a CVE as its
+	// identifier, an alias, an upstream or a related one.
+	IsNotice(ecosystem, id string, namesCVE bool) bool
+}
+
 // EcosystemAdapter is the optional part of the [Adapter] of a format with several ecosystems whose records are not all read alike. The
 // evaluation takes the adapter of each ecosystem from it; the import keeps the format's own, so what is stored of a record does not depend
 // on it.

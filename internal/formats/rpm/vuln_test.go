@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -145,6 +146,52 @@ func TestR_RPM_027_AnAlmaLinuxModuleBuildIsMatched(t *testing.T) {
 		if x, ok := (&Format{}).AdapterOf(ecosystem).(match.ExactFix); ok != want || ok && !x.FixIsABuild() {
 			t.Errorf("%s: a fixed version names one build: %v, want %v", ecosystem, ok, want)
 		}
+	}
+}
+
+// TestR_RPM_027_AnAlmaLinuxBugFixRecordWithoutACVEAffectsNothing (Q-RPM-100120): AlmaLinux's database holds its bug-fix (ALBA) and
+// enhancement (ALEA) errata too. One that names no CVE states no vulnerability and keeps no entry; one that names a CVE, and every ALSA, is
+// an advisory. Read whole and as a stream. Unit, microseconds, records of 300 bytes.
+func TestR_RPM_027_AnAlmaLinuxBugFixRecordWithoutACVEAffectsNothing(t *testing.T) {
+	for _, c := range []struct {
+		id, named string
+		entries   int
+	}{
+		{"ALBA-2021:4408", ``, 0},
+		{"ALEA-2021:4408", ``, 0},
+		{"ALBA-2021:4408", `"upstream":["CVE-2021-36084"],`, 1},
+		{"ALEA-2021:4408", `"upstream":["CVE-2021-36084"],`, 1},
+		{"ALBA-2021:4408", `"aliases":["CVE-2021-36084"],`, 1},
+		{"ALBA-2021:4408", `"related":["CVE-2021-36084"],`, 1},
+		{"ALEA-2021:4408", `"related":["CVE-2021-36084"],`, 1},
+		{"ALBA-2021:4408", `"related":["ALSA-2021:4409"],`, 0},
+		{"ALBA-2021:4408", `"related":[7],`, 0}, // a member of another kind refuses no record
+		{"ALBA-2021:4408", `"related":{"a":1},`, 0},
+		{"ALSA-2021:4408", ``, 1},
+	} {
+		record := `{"id":"` + c.id + `","modified":"2026-12-01T12:00:00Z","summary":"libsepol bug fix and enhancement update",` + c.named +
+			`"affected":[{"package":{"ecosystem":"AlmaLinux:8","name":"libsepol"},"ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"},
+			{"fixed":"2.9-3.el8"}]}]}]}`
+		whole, err := osv.Decode([]byte(record), advisorykey.AlmaLinux, &Format{})
+		if err != nil {
+			t.Fatalf("%s: %v", c.id, err)
+		}
+		stream, err := osv.DecodeStream(strings.NewReader(record), advisorykey.AlmaLinux, &Format{}, 1<<20)
+		if err != nil {
+			t.Fatalf("%s as a stream: %v", c.id, err)
+		}
+		for _, rec := range []*osv.Record{whole, stream} {
+			if got := len(rec.Advisory.Affected); got != c.entries || rec.Unevaluable != 0 {
+				t.Errorf("%s %s: %d entries, %d unevaluable; want %d, 0", c.id, c.named, got, rec.Unevaluable, c.entries)
+			}
+			if rec.Advisory.ID != c.id || rec.Advisory.Summary == "" {
+				t.Errorf("%s: the record itself is not kept: %+v", c.id, rec.Advisory)
+			}
+		}
+	}
+	// openSUSE's recommended updates stay advisories: SUSE publishes of that class what fixes a vulnerability.
+	if (&Format{}).IsNotice(advisorykey.OpenSUSE, "openSUSE-RU-2026:20010-1", false) || (&Format{}).IsNotice(advisorykey.RockyLinux, "ALBA-2021:4408", false) {
+		t.Error("a record outside AlmaLinux's two classes is a notice")
 	}
 }
 

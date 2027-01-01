@@ -24287,10 +24287,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-152 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+153 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 152 questions</summary>
+<summary>Q-RPM: 153 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24446,6 +24446,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-85340](spec/formats/rpm.md#q-rpm-85340--a-setting-names-the-distribution-of-an-rpm-repository) | A setting names the distribution of an RPM repository | Decided by the development agent on 2027-01-01 | (a) in each row. | [ADR-714](#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository) |
 | [Q-RPM-100050](spec/formats/rpm.md#q-rpm-100050--a-rocky-linux-records-one-digit-epoch-is-read-as-the-packages-two-digit-one) | A Rocky Linux record's one-digit epoch is read as the package's two-digit one | Decided by the development agent on 2027-01-01 | (c), for Rocky Linux alone. | — |
 | [Q-RPM-100060](spec/formats/rpm.md#q-rpm-100060--a-module-build-is-compared-with-every-record-of-its-name-and-a-build-a-record-names-as-fixed-is-fixed-by-it) | A module build is compared with every record of its name, and a build a record names as fixed is fixed by it | Decided by the development agent on 2027-01-01 | (b), for Rocky Linux and AlmaLinux. | — |
+| [Q-RPM-100120](spec/formats/rpm.md#q-rpm-100120--an-almalinux-bug-fix-or-enhancement-record-counts-only-when-it-names-a-cve) | An AlmaLinux bug-fix or enhancement record counts only when it names a CVE | Decided by the development agent on 2027-01-01 | (c), for AlmaLinux alone. | — |
 
 </details>
 

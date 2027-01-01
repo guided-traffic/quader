@@ -14943,3 +14943,14 @@ Measured on the two development machines beside other runs (`darwin/arm64`) [V].
 | Integration, `vulnfindings` | a remote of AlmaLinux with one package version in `TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths` | within the test's 1.4 s | rows | under a second on the area's shard |
 
 With 25 formats the same: an adapter that says nothing of its fixed versions is asked nothing more.
+
+## 993. What the bug-fix records of AlmaLinux add (SRF-BUGFIXRECORDS-1, 2027-01-01)
+
+Measured on the two development machines beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `formats/rpm` | `TestR_RPM_027_AnAlmaLinuxBugFixRecordWithoutACVEAffectsNothing` | under 0.01 s | records of 300 bytes | none measurable |
+| Integration, `vulnfindings` | a second advisory in `TestR_VULN_012_AChangedRangeThatNoLongerCoversTheVersionResolvesTheFinding`, written again with no entry | within the test's 0.7 s | rows | under a second on the area's shard |
+
+With 25 formats the same: an adapter without notices is asked nothing more.
