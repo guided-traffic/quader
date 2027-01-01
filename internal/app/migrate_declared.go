@@ -144,9 +144,15 @@ func ReconcileUpstream(ctx context.Context, s *postgres.MigrationSession, change
 		OnUpstreamKeysChanged: upstreamKeysChanged(sigstore.New(sigstore.Options{Runner: s})),
 	})
 	var res wellknown.Result
-	if err := s.InTx(ctx, func(tx meta.Tx) error {
+	decls := wellknown.Declared(cat)
+	held, give, err := repository.HoldDeclared(decls)(ctx)
+	if err != nil {
+		return err
+	}
+	defer give()
+	if err := s.InTx(held, func(tx meta.Tx) error {
 		var err error
-		res, err = wellknown.Reconcile(ctx, svc.UpstreamStore(tx), wellknown.Declared(cat))
+		res, err = wellknown.Reconcile(held, svc.UpstreamStore(tx), decls)
 		return err
 	}); err != nil {
 		return fmt.Errorf("the project upstream: %w", err)

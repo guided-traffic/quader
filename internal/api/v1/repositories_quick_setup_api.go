@@ -66,7 +66,7 @@ func (s *Server) QuickSetupRepositories(w http.ResponseWriter, r *http.Request, 
 		Virtual: setPart(in.Virtual, projectKey),
 	}
 	err = svc.WithShadowing(r.Context(), caller, func(caller repository.Caller) error {
-		return s.idem.Do(w, r, raw, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+		return s.idem.Do(w, r, raw, IdempotentOp{Hold: repository.HoldQuickSetup(in.Format), Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 			st, err := svc.QuickSetupTx(ctx, tx, caller, projectKey, set)
 			if err != nil {
 				return Outcome{}, err

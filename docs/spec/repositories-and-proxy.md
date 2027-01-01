@@ -546,6 +546,8 @@ Priority: **MVP** · Covers: REPO-053, RMT-002, API-052
   [Q-REPO-273](#q-repo-273--a-formats-data-port-adds-rows-in-the-transaction-that-creates-its-repository), and so does a Terraform
   local repository, [formats/terraform.md](formats/terraform.md) R-TF-008,
   [Q-REPO-520](#q-repo-520--a-local-terraform-repository-gets-its-signing-key-from-the-creation-hook-and-only-a-local-one)).
+  An Alpine or Hex repository, whose key costs processor time, waits for its turn to make it before that transaction opens, with no lock
+  and no database connection held ([Q-REPO-234540](#q-repo-234540--a-creation-has-the-place-of-its-first-key-before-its-transaction-opens)).
 - The repository belongs to the project of the path from the transaction that creates it; a `project` member in the
   body that names another project answers 422 `validation_failed` with the reason `fixed_value` at `/project`. A virtual repository's
   members are bare keys of the same project or `upstream/<key>` (R-REPO-017, R-REPO-071), its deploy target a bare key of the
@@ -19371,24 +19373,21 @@ have such keys: the first is made when the repository is created, a next one on 
 | (b) The first key is made before the transaction that creates the repository | No transaction is open meanwhile | Another service's contract ([Q-REPO-273](#q-repo-273--a-formats-data-port-adds-rows-in-the-transaction-that-creates-its-repository)); [Q-REPO-61160](#q-repo-61160--a-next-key-is-made-before-the-transaction-that-stores-it) keeps the first key there |
 | (c) No gate, a sentence on the security page | Nothing to build | Right only if a key costs next to nothing |
 
-**Choice:** (a). The gate is the process's, shared by every project. It bounds processor time and not the number of requests, whose time
-`api.handler_timeout` ends ([api-and-ui.md](api-and-ui.md) R-API-017).
+**Choice:** (a). The gate is the process's, shared by every project. It bounds the keys made at once and not the number of requests, whose
+time `api.handler_timeout` ends ([api-and-ui.md](api-and-ui.md) R-API-017).
 
 ```mermaid
 flowchart LR
   A["create an Alpine or Hex<br/>repository, or a next key"] --> G{"a place free?"}
-  G -- yes --> K["make the key,<br/>give the place back"]
+  G -- yes --> K["make the key; a creation<br/>ends its transaction;<br/>give the place back"]
   G -- no --> W["wait"]
   W -- "a place" --> K
-  W -- "the request ends" --> E["no key; a creation<br/>is rolled back"]
+  W -- "the request ends" --> E["no key,<br/>nothing created"]
 ```
 
 - **Ed25519 keys** (Debian, RPM) cost next to nothing and pass no gate.
-- **The first key waits inside the transaction that creates its repository**, where it is made, and the wait holds what that
-  transaction holds: its database connection, the project's row shared and, for a virtual repository, the lock of virtual membership.
-  Another change of virtual membership, whatever its format, waits behind it until the request has its place or ends
-  (`api.handler_timeout`). Who holds a place asks for nothing a waiter holds, so no two wait for each other. A next key waits with
-  nothing held.
+- **Who waits holds nothing.** A next key waits with no transaction open, and a creation before its own opens
+  ([Q-REPO-234540](#q-repo-234540--a-creation-has-the-place-of-its-first-key-before-its-transaction-opens)).
 
 **Applied in the spec:** R-REPO-080. Code: `generateGate` of [rsa.go](../../internal/repokeys/rsa.go), `gated` and `generate` of
 [custody.go](../../internal/repokeys/custody.go). Test: `TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate` (unit).
@@ -19526,6 +19525,55 @@ or the download queue, has to do something else in each case: wait the time the 
 
 Choice: (a). Rationale: the two cases differ in what helps, so the code says which one it is. A probe that fails after the pause opens the
 circuit again under its own failure, and the code follows. The circuit of the pass-through queries answers by the same rule.
+
+### Q-REPO-234540 · A creation has the place of its first key before its transaction opens
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-KEYPLACE-1) — selected from the options below; it stands until the
+owner objects. **Built:** `ReservePlace` of [place.go](../../internal/repokeys/place.go), `RegisterCreatePlace` and the `Hold` functions of
+[create_places.go](../../internal/repository/create_places.go), `IdempotentOp.Hold` of
+[idempotency.go](../../internal/api/v1/idempotency.go). Tests: `TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate`,
+`TestR_REPO_080_ACreationHasItsPlaceBeforeItsTransaction`, `TestR_REPO_080_AWriteWaitsForEveryRepositoryItCreates`,
+`TestR_API_014_AnOperationWaitsBeforeItsTransaction` (unit), `TestR_REPO_080_ABatchAndASetMakeTheirKeysInOnePlace` (integration,
+`repokeys`).
+
+Context: the first key of an Alpine or Hex repository is made in the transaction that creates the repository
+([Q-REPO-273](#q-repo-273--a-formats-data-port-adds-rows-in-the-transaction-that-creates-its-repository)), behind the gate of
+[Q-REPO-206130](#q-repo-206130--rsa-keys-are-made-behind-one-gate-per-process). That transaction holds a database connection, the
+project's row and, for a virtual repository, the lock of virtual membership.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The creation waits for its place before its transaction opens and gives it back after the transaction ended (chosen)** | Who waits holds no lock and no connection, so a creation of any other format goes on; the key and the repository still commit together | The place is taken for the whole transaction and not for the search alone |
+| (b) The key is made before the transaction and handed in | The transaction is short | A creation that is refused has made a key for nothing; the hook of a format would take a key from outside |
+| (c) The creation waits inside its transaction | One place in the code | Every change of virtual membership would wait behind it |
+
+**Choice:** (a).
+
+```mermaid
+sequenceDiagram
+  participant R as create, batch-create,<br/>quick-setup, migrate
+  participant G as gate of the process
+  participant D as PostgreSQL
+  R->>G: wait for a place (nothing held)
+  G-->>R: the place
+  R->>D: begin, locks, the repository's row
+  R->>R: make the key
+  R->>D: store the key, commit
+  R->>G: give the place back
+  R-->>R: write the answer
+```
+
+- **One place per write.** A batch and a quick setup make their keys one after the other in the one place they hold. Every kind of key
+  that waits shares one gate, so nobody holds a place while waiting for another.
+- **No two wait for each other.** Who holds a place may wait for a lock; who holds a lock never waits for a place. A creation that comes to
+  its key without a place fails as an internal error and does not wait there.
+- **The place is given back on every way out**: a refusal, a database error, a request that ends, and before the answer is written, so a
+  client that reads slowly keeps none.
+- **A create that is refused, or repeated with its `Idempotency-Key`, waits for its turn as well** where it names such a repository: what
+  refuses or repeats it is read in the transaction. A document that does not decode waits for nothing.
+- **Between two runs of a create** whose shadowing check asks the remote members (R-REPO-048) no place is held.
+
+**Applied in the spec:** R-REPO-009.
 
 ## What this does not cover
 

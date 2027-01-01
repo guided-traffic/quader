@@ -1172,7 +1172,7 @@ func (s *Server) CreateProjectRepository(w http.ResponseWriter, r *http.Request,
 	// A create of a virtual repository whose shadowing check asks the remote members runs again once they answered (R-REPO-048):
 	// the run that asked rolled back, the Idempotency-Key included.
 	err = svc.WithShadowing(r.Context(), caller, func(caller repository.Caller) error {
-		return s.idem.Do(w, r, raw, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+		return s.idem.Do(w, r, raw, IdempotentOp{Hold: repository.HoldCreate(doc), Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 			st, err := svc.CreateTx(ctx, tx, caller, projectKey, doc)
 			if err != nil {
 				return Outcome{}, err

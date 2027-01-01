@@ -161,9 +161,20 @@ func (k *gatedKind) Generate(o Owner, created, now time.Time) (Material, error) 
 	return k.fakeKind.Generate(o, created, now)
 }
 
+// createIn creates a repository as the repository service does: the place first, then the transaction with the first key.
+func createIn(ctx context.Context, c *Custody, id int64, class string) error {
+	held, give, err := ReservePlace(ctx, "test-cosign", class)
+	if err != nil {
+		return err
+	}
+	defer give()
+	return c.o.DB.InTx(held, func(tx meta.Tx) error { return c.OnCreated(held, tx, id, "", class) })
+}
+
 // TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate: a kind whose keys cost processor time makes no more of them at once than its gate has
 // places, for the first key of a repository and for a next one alike, and everybody who waits gets a key. A caller who gives up while it
-// waits gets its own reason and no key. A place is given back however the generation ends, and a kind without a gate waits for none.
+// waits gets its own reason and no key. A creation has its place before its transaction opens (Q-REPO-234540). A place is given back however
+// the generation ends, and a kind without a gate waits for none.
 func TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate(t *testing.T) {
 	now := time.Date(2027, 1, 1, 8, 0, 0, 0, time.UTC)
 	t.Run("more callers than places", func(t *testing.T) {
@@ -211,9 +222,7 @@ func TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate(t *testing.T) {
 		}
 		reason := errors.New("the request is over")
 		for name, act := range map[string]func(context.Context) error{
-			"first": func(ctx context.Context) error {
-				return c.o.DB.InTx(ctx, func(tx meta.Tx) error { return c.OnCreated(ctx, tx, cosignVirtual, "", "virtual") })
-			},
+			"first": func(ctx context.Context) error { return createIn(ctx, c, cosignVirtual, "virtual") },
 			"next": func(ctx context.Context) error {
 				_, err := c.CreateNext(ctx, NewKey{RepoID: cosignLocal, Generate: true})
 				return err
@@ -241,6 +250,57 @@ func TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate(t *testing.T) {
 		generateNext(t, c, cosignLocal)
 		if len(k.places) != 0 {
 			t.Error("the place was not given back")
+		}
+	})
+	t.Run("a creation waits before its transaction", func(t *testing.T) {
+		c, d, _ := setupWatched(t)
+		k := &gatedKind{places: make(chan struct{}, 1), asked: make(chan struct{}, 8)}
+		k.places <- struct{}{}
+		f, _ := Declared("test-cosign")
+		f.Kind = k
+		if err := Bind("test-cosign", f); err != nil {
+			t.Fatal(err)
+		}
+		before, ended := d.opened, make(chan error, 1)
+		go func() { ended <- createIn(context.Background(), c, cosignVirtual, "virtual") }()
+		<-k.asked
+		select {
+		case err := <-ended:
+			t.Fatalf("answered with every place taken: %v", err)
+		case <-time.After(20 * time.Millisecond):
+		}
+		if d.opened != before { // no transaction runs: the creation has not reached one
+			t.Errorf("%d transactions opened while the creation waits for its place", d.opened-before)
+		}
+		<-k.places
+		if err := <-ended; err != nil || d.opened != before+1 || k.calls.Load() != 1 || len(k.places) != 0 {
+			t.Errorf("a creation that got its place = %v, %d transactions, %d keys made, %d places kept", err, d.opened-before, k.calls.Load(), len(k.places))
+		}
+	})
+	t.Run("one place serves a creation", func(t *testing.T) {
+		c, d, _ := setupWatched(t)
+		k := &gatedKind{places: make(chan struct{}, 1)}
+		f, _ := Declared("test-cosign")
+		f.Kind = k
+		if err := Bind("test-cosign", f); err != nil {
+			t.Fatal(err)
+		}
+		held, give, err := ReservePlace(context.Background(), "test-cosign", "local")
+		if err != nil || len(k.places) != 1 {
+			t.Fatalf("a free place = %v, %d taken", err, len(k.places))
+		}
+		// The second repository of the same write has its place already: with one place in all, a second wait would not end.
+		if err := createIn(held, c, cosignVirtual, "virtual"); err != nil || len(k.places) != 1 {
+			t.Errorf("a creation under a held place = %v, %d taken", err, len(k.places))
+		}
+		give()
+		if err := d.InTx(held, func(tx meta.Tx) error { return c.OnCreated(context.Background(), tx, cosignVirtual, "", "virtual") }); !errors.Is(err, errNoPlace) {
+			t.Errorf("a creation that reserved no place = %v, want errNoPlace, not a wait inside its transaction", err)
+		}
+		for _, who := range [][2]string{{"test-cosign", "remote"}, {"test-announce", "local"}, {"unknown", "local"}} {
+			if _, _, err := ReservePlace(context.Background(), who[0], who[1]); err != nil || len(k.places) != 0 {
+				t.Errorf("%v: %v, %d places taken, want none for a repository without a costly key", who, err, len(k.places))
+			}
 		}
 	})
 	t.Run("a failed generation gives its place back", func(t *testing.T) {

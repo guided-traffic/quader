@@ -130,7 +130,7 @@ func (s *Server) BatchCreateRepositories(w http.ResponseWriter, r *http.Request,
 	for i, doc := range in.Repositories {
 		entries[i].Body, entries[i].Err = batchDocument(doc, projectKey)
 	}
-	s.batchWrite(w, r, svc, caller, raw, http.StatusCreated, func(ctx context.Context, tx meta.Tx, c repository.Caller) ([]repository.Stored, error) {
+	s.batchWrite(w, r, svc, caller, raw, http.StatusCreated, repository.HoldBatchCreate(entries), func(ctx context.Context, tx meta.Tx, c repository.Caller) ([]repository.Stored, error) {
 		return svc.BatchCreateTx(ctx, tx, c, projectKey, entries, repository.BatchConfirm{Shadowing: in.ConfirmShadowing, Terms: in.TermsAccepted})
 	}, cfg)
 }
@@ -187,7 +187,7 @@ func (s *Server) BatchUpdateRepositories(w http.ResponseWriter, r *http.Request,
 		}
 		updates[i].Apply = MergePatcher(patch)
 	}
-	s.batchWrite(w, r, svc, caller, raw, http.StatusOK, func(ctx context.Context, tx meta.Tx, c repository.Caller) ([]repository.Stored, error) {
+	s.batchWrite(w, r, svc, caller, raw, http.StatusOK, nil, func(ctx context.Context, tx meta.Tx, c repository.Caller) ([]repository.Stored, error) {
 		return svc.BatchUpdateTx(ctx, tx, c, projectKey, updates, repository.BatchConfirm{Shadowing: in.ConfirmShadowing, Terms: in.TermsAccepted})
 	}, cfg)
 }
@@ -254,12 +254,13 @@ func underPatch(err error) error {
 }
 
 // batchWrite runs an all-or-nothing batch write in the transaction of the request's Idempotency-Key, again while the shadowing
-// check asks the remote members first (R-REPO-048), and answers status with the stored documents in request order.
+// check asks the remote members first (R-REPO-048), and answers status with the stored documents in request order. hold is the
+// wait for what the write creates, nil for one that creates nothing.
 func (s *Server) batchWrite(w http.ResponseWriter, r *http.Request, svc *repository.Service, caller repository.Caller, raw []byte, status int,
-	write func(context.Context, meta.Tx, repository.Caller) ([]repository.Stored, error), cfg bool,
+	hold repository.Hold, write func(context.Context, meta.Tx, repository.Caller) ([]repository.Stored, error), cfg bool,
 ) {
 	err := svc.WithShadowing(r.Context(), caller, func(caller repository.Caller) error {
-		return s.idem.Do(w, r, raw, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+		return s.idem.Do(w, r, raw, IdempotentOp{Hold: hold, Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 			stored, err := write(ctx, tx, caller)
 			if err != nil {
 				return Outcome{}, err

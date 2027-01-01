@@ -82,6 +82,31 @@ func userIDs(t *testing.T, armored string) string {
 	return strings.Join(ids, "|")
 }
 
+// TestR_REPO_080_ABatchAndASetMakeTheirKeysInOnePlace: batch-create and quick-setup reach the creation with the place an RSA key is made in
+// (Q-REPO-234540), with and without an Idempotency-Key; the set makes the keys of two repositories in the one place it holds. The remote
+// of the set has none. A single creation is the format areas' own.
+func TestR_REPO_080_ABatchAndASetMakeTheirKeysInOnePlace(t *testing.T) {
+	e := newEnv(t)
+	const base = "/api/v1/projects/" + project + "/repositories/"
+	if a := e.call("admin", "POST", base+"batch-create", map[string]any{"repositories": []any{
+		map[string]any{"key": "alpine", "class": "local", "format": "apk"},
+	}}); a.Status != 201 {
+		t.Fatalf("batch-create: %d %s", a.Status, a.Body)
+	}
+	if a := e.st.Do(e.r, "POST", base+"quick-setup", e.tok["admin"], map[string]any{
+		"format": "apk", "remote": map[string]any{
+			"remote": map[string]any{"url": "https://alpine.example.test/"}, "apk": map[string]any{"upstreamKeys": e.keys("alpine")[0]["publicKey"]},
+		},
+	}, "Idempotency-Key", "one-place"); a.Status != 201 {
+		t.Fatalf("quick-setup: %d %s", a.Status, a.Body)
+	}
+	for _, repo := range []string{"alpine", "apk-local", "apk-virtual"} {
+		if keys := e.keys(repo); len(keys) != 1 || keys[0]["state"] != "primary" {
+			t.Errorf("%s: %v, want its primary key", repo, keys)
+		}
+	}
+}
+
 func TestR_REPO_080_OnlyLocalAndVirtualRepositoriesHaveKeys(t *testing.T) {
 	e := newEnv(t)
 	e.st.Repository("apt-remote", "remote", "deb", "{}")

@@ -437,7 +437,9 @@ the epoch of the first answer (Q-API-44).
 ### Idempotency in detail
 
 `Idempotency.Do(w, r, body, IdempotentOp{Run: ...})` is the whole interface. Without the header it runs `Run` in a
-transaction of its own. With it:
+transaction of its own. An operation that waits for something beside the database sets `Hold`: `Do` runs it before the transaction opens,
+hands its context to `Run`, and gives back what it took after the transaction ended and before the answer is written (the creation of a
+repository, [Q-REPO-234540](../spec/repositories-and-proxy.md#q-repo-234540--a-creation-has-the-place-of-its-first-key-before-its-transaction-opens)). With the header:
 
 1. One transaction: `SET LOCAL lock_timeout` (1 s, for the claim only), `INSERT ... ON CONFLICT (principal_id, idem_key)`; a row past
    `expires_at` is recycled. The principal must be authenticated and have a UUID.

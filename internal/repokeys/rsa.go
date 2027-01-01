@@ -47,7 +47,7 @@ var pbkdf2Gate = make(chan struct{}, 1)
 
 // generateGate bounds the RSA keys the process makes at once: one for every two processors the runtime uses, at least one, so the others
 // serve (Q-REPO-206130). The search for the primes takes a processor until it has them, whether or not anybody still waits for the key. A
-// place is held for that search alone. A key took 0.4 s at the median and up to 1.4 s on the development machine (2027-01-01, go1.27.5,
+// next key holds its place for that search alone, a creation from before its transaction to its end (ReservePlace). A key took 0.4 s at the median and up to 1.4 s on the development machine (2027-01-01, go1.27.5,
 // nine keys).
 var generateGate = make(chan struct{}, max(1, runtime.GOMAXPROCS(0)/2))
 

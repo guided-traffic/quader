@@ -15313,3 +15313,13 @@ With 25 formats the same: the key is the store's.
 | Integration, `conventions`, without the stack | `TestR_STOR_003_TheBoundACheckStates` | microseconds | strings | none measurable |
 
 With 25 formats a format adds the lines of its own tables and at most one insert for each of its keys.
+
+## 1024. What the place of a repository's first key adds (SRF-KEYPLACE-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repokeys` | two cases in `TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate` over the fake kind | 0.02 s | no key is made | none measurable |
+| Unit, `internal/repository`, `internal/api/v1` | `TestR_REPO_080_ACreationHasItsPlaceBeforeItsTransaction`, `TestR_REPO_080_AWriteWaitsForEveryRepositoryItCreates`, `TestR_API_014_AnOperationWaitsBeforeItsTransaction` | under 0.01 s | documents of bytes | none measurable |
+| Integration, `repokeys` | `TestR_REPO_080_ABatchAndASetMakeTheirKeysInOnePlace`: three RSA keys through batch-create and quick-setup | 1.6 s with its stack and replica | rows | 1.6 s in the shard of `repokeys` |
+
+With 25 formats the same: the wait is the custody's, whatever format declares a costly key.

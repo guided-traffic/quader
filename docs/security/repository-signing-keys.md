@@ -65,15 +65,17 @@ of a restore (below).
   ([openpgp.Generate](../../internal/openpgp/secret.go)). Its creation time is the database's time when it is made, minus one hour, and its
   binding self-signature carries that time, so no signature Quader makes precedes its key. For the kind `rsa`, an RSA key of 4,096 bits
   from the same source ([rsa.go](../../internal/repokeys/rsa.go)); it has no creation time a client checks, and its fingerprint is the
-  SHA-256 of its public part. Making such a key takes processor time, about 0.4 s of one processor at the median and up to 1.4 s on the
-  development machine (2027-01-01, nine keys). At most half of a replica's processors, and at least one, make RSA keys at the same time,
-  whichever project asks. A request beyond that waits for its turn, and one that ends while it waits makes no key
+  SHA-256 of its public part. Making such a key takes processor time, about 0.4 s of one processor at the median and up to 1.4 s on
+  the development machine (2027-01-01, nine keys). At most half of a replica's processors, and at least one, make RSA keys at the
+  same time, whichever project asks. A request beyond that waits for its turn, and one that ends while it waits makes no key. A
+  creation keeps its turn from before its transaction to its end, for every key it makes; a next key for its own making alone
   ([Q-REPO-206130](../spec/repositories-and-proxy.md#q-repo-206130--rsa-keys-are-made-behind-one-gate-per-process)). A next key is
   generated with no transaction open, so neither a database connection nor the repository's row is held meanwhile, and its secret is
   cleared where it is not stored
-  ([Q-REPO-61160](../spec/repositories-and-proxy.md#q-repo-61160--a-next-key-is-made-before-the-transaction-that-stores-it)); a
-  repository's first key is generated inside the transaction that creates the repository and waits there for its turn, with what that
-  transaction holds.
+  ([Q-REPO-61160](../spec/repositories-and-proxy.md#q-repo-61160--a-next-key-is-made-before-the-transaction-that-stores-it)). A
+  repository's first key is generated inside the transaction that creates the repository, and the creation waits for its turn before that
+  transaction opens, so who waits holds no lock and no connection
+  ([Q-REPO-234540](../spec/repositories-and-proxy.md#q-repo-234540--a-creation-has-the-place-of-its-first-key-before-its-transaction-opens)).
 - **Sealing.** The secret key is stored in `repo_signing_keys.private_key`, sealed with the stored-secret key ring (AES-256-GCM) under the
   row's id as additional data ([data-and-secret-flow.md](data-and-secret-flow.md#the-stored-secret-key-ring)). The id is made before the
   insert, so a sealed value cannot be moved to another row or repository and still open (integration test

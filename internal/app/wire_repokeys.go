@@ -91,8 +91,8 @@ func BindReplayHooks(db meta.Runner, rec audit.Recorder, log *slog.Logger) error
 }
 
 // bindRepoKeys binds every format that declares signing keys to the custody (R-REPO-080): its declaration and hooks (bindKeyFormats),
-// and the creation hook that gives a new repository with keys its first key in the transaction that creates it, which then follows
-// custody (repokeys.Follow).
+// the creation hook that gives a new repository with keys its first key in the transaction that creates it, which then follows custody
+// (repokeys.Follow), and the wait for the place that key is made in, before the transaction (repokeys.ReservePlace).
 func bindRepoKeys(ports map[formats.ID]any, custody *repokeys.Custody) error {
 	ids, err := bindKeyFormats(ports)
 	if err != nil {
@@ -151,5 +151,8 @@ func registerRepoKeyHook(id formats.ID) {
 			return fmt.Errorf("formats: the signing-key custody is not composed")
 		}
 		return c.OnCreated(ctx, tx, repo.ID, repo.Name.String(), class)
+	})
+	repository.RegisterCreatePlace(string(id), func(ctx context.Context, class string) (context.Context, func(), error) {
+		return repokeys.ReservePlace(ctx, string(id), class)
 	})
 }

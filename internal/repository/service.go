@@ -362,6 +362,11 @@ func stale(current int64) error { return errs.Stale("The repository", current) }
 func (s *Service) Create(ctx context.Context, c Caller, project string, body []byte) (Stored, error) {
 	var out Stored
 	err := s.WithShadowing(ctx, c, func(c Caller) error {
+		ctx, give, err := HoldCreate(body)(ctx)
+		if err != nil {
+			return err
+		}
+		defer give()
 		return s.run.InTx(ctx, func(tx meta.Tx) error {
 			var err error
 			out, err = s.CreateTx(ctx, tx, c, project, body)
@@ -377,7 +382,9 @@ func (s *Service) Create(ctx context.Context, c Caller, project string, body []b
 // CreateTx is Create in a transaction the caller owns: the management API runs it
 // inside the transaction of an Idempotency-Key (R-API-014), so the stored outcome
 // and the repository commit together. A validation failure is returned before
-// anything is written.
+// anything is written. ctx carries what [HoldCreate] reserved before the
+// transaction opened; without it the creation of a repository whose key is made
+// in a place of its own fails.
 func (s *Service) CreateTx(ctx context.Context, tx meta.Tx, c Caller, project string, body []byte) (Stored, error) {
 	d, err := DecodeDocument(body)
 	if err != nil {

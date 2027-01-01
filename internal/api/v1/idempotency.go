@@ -82,6 +82,23 @@ type IdempotentOp struct {
 	// secret, for example 409 token_already_issued with the token ID. Nil means
 	// a plain 409 conflict that names the secret ID.
 	SecretReplay func(secretID string) error
+	// Hold, when set, waits for what Run needs beside the database, before the transaction opens: who waits holds neither a connection nor
+	// a lock. The transaction and Run get the context it returns, and give, never nil, runs once the transaction has ended, before the
+	// answer is written. A replay waits as well: whether the request is one is read in the transaction.
+	Hold func(ctx context.Context) (held context.Context, give func(), err error)
+}
+
+// inTx runs fn in a transaction of db, between the operation's Hold and its give.
+func (op IdempotentOp) inTx(ctx context.Context, db Store, fn func(ctx context.Context, tx meta.Tx) error) error {
+	if op.Hold != nil {
+		held, give, err := op.Hold(ctx)
+		if err != nil {
+			return err
+		}
+		defer give()
+		ctx = held
+	}
+	return db.InTx(ctx, func(tx meta.Tx) error { return fn(ctx, tx) })
 }
 
 // finish completes an outcome whose Finish is set, on the transaction, after
@@ -167,8 +184,8 @@ func (i *Idempotency) Do(w http.ResponseWriter, r *http.Request, body []byte, op
 	}
 	if !has {
 		var out Outcome
-		if err := i.db.InTx(r.Context(), func(tx meta.Tx) (err error) {
-			out, err = op.Run(r.Context(), tx)
+		if err := op.inTx(r.Context(), i.db, func(ctx context.Context, tx meta.Tx) (err error) {
+			out, err = op.Run(ctx, tx)
 			if err == nil && out.Finish != nil {
 				// A hook of the operation's own transaction, in the last stage: it runs after the ones Run registered, the
 				// change log's and those that read its epoch included.
@@ -214,7 +231,6 @@ type hookScope interface {
 }
 
 func (i *Idempotency) run(w http.ResponseWriter, r *http.Request, req idemRequest, op IdempotentOp) error {
-	ctx := r.Context()
 	var (
 		out      Outcome
 		bodyText string
@@ -223,7 +239,7 @@ func (i *Idempotency) run(w http.ResponseWriter, r *http.Request, req idemReques
 		// inFlight: the claim waited for the row of a first request that did not end in time.
 		inFlight bool
 	)
-	err := i.db.InTx(ctx, func(tx meta.Tx) error {
+	err := op.inTx(r.Context(), i.db, func(ctx context.Context, tx meta.Tx) error {
 		out, bodyText, replay, refusal, inFlight = Outcome{}, "", nil, nil, false
 		ptx, ok := postgres.Unwrap(tx)
 		if !ok {

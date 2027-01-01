@@ -23800,10 +23800,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-464 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+465 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 464 questions</summary>
+<summary>Q-REPO: 465 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24271,6 +24271,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-206360](spec/repositories-and-proxy.md#q-repo-206360--what-an-invalidation-covers-of-a-document-the-upstream-deleted-is-the-mark) | What an invalidation covers of a document the upstream deleted is the mark | Decided by the development agent on 2027-01-01 (package SRF-GONEVOIDED-1) | (a) For a marked document the time that counts is the mark's: an invalidation newer than it has the document asked for again, and the next `404` gives the mark its own time | — |
 | [Q-REPO-206370](spec/repositories-and-proxy.md#q-repo-206370--a-cached-document-carries-the-address-it-was-asked-at) | A cached document carries the address it was asked at | Decided by the development agent on 2027-01-01 (package SRF-ADDRREVALIDATE-1) | (a) The entry names its address; another one counts as expired | — |
 | [Q-REPO-219730](spec/repositories-and-proxy.md#q-repo-219730--a-circuit-a-429-opened-says-that-the-upstream-asked-for-a-pause) | A circuit a `429` opened says that the upstream asked for a pause | Decided by the development agent on 2027-01-01 | (a) A code of its own, `503 upstream_pause` with `Retry-After`, class `circuit_open`, read from `last_failure` | — |
+| [Q-REPO-234540](spec/repositories-and-proxy.md#q-repo-234540--a-creation-has-the-place-of-its-first-key-before-its-transaction-opens) | A creation has the place of its first key before its transaction opens | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 
