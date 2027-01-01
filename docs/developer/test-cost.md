@@ -13640,3 +13640,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/tools/ciworkflows` | `TestTheImageScanRunsThePinnedTrivyWithTheGatesFlags`, three runs of `make -n` | 1 s | the Makefile | none measurable |
 
 The two scan jobs download Trivy's database once per run. With 25 formats the same: a scan is of an image, not of a format.
+
+## 873. What the checks of a failed journey's files add (SRF-NIGHTTRACE-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) under the load of other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Lint rule's unit test, `web/scripts/lint-rules.test.mjs` | the case of `journey-artifacts-rule.mjs` | under 0.1 s | strings in the test | none measurable |
+| Fixtures (`make ui-layout-test`), Chromium only | `journey-artifacts.spec.ts`: seven fixture journeys in a run of their own, every file they leave searched | 10 to 18 s | 0.2 MB written | the job `ui-layout-fixtures` about 10 s; no other |
+| Unit, `internal/tools/ciworkflows` | `TestNoUploadTakesWhatPlaywrightIsStillWriting` | 0.05 s | the workflow files | none measurable |
+| Chart, `test/chart` | every render of the package is checked for an object of kind `Secret` | none measurable | none of its own | none measurable |
+
+The end-to-end legs gain nothing: a trace without the DOM's snapshots and the requests is smaller than one with them. With 25 formats the
+same: the journeys of every format take their configuration and their sign-in from one place.

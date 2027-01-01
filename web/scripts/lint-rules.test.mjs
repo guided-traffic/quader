@@ -32,6 +32,7 @@ import { spacedWrappers, spacedWrappersInTargets, unwrappedStops, unwrappedStops
 import { untypedAnswers } from './render-answers-rule.mjs';
 import { englishLocators, pageWords } from './walk-words-rule.mjs';
 import { openHas } from './open-has-rule.mjs';
+import { journeyArtifactFindings } from './journey-artifacts-rule.mjs';
 import { componentsOf, failureComponents, narrowFailureDialogs, remOf, sharedWidth } from './dialog-width-rule.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -1068,4 +1069,29 @@ test('R-UI-174 a shared rule that asks an element without a name, or the root of
   ];
   for (const css of good) assert.deepEqual(openHas(css), [], css);
   assert.deepEqual(openHas('p { margin: 0; }\n\n:has(.b) { margin: 0; }'), [{ line: 3, text: ':has(.b)' }]);
+});
+
+test('R-UI-047 a configuration that records a journey from its sign-in on or reports it unredacted fails the rule, and so does a journey that traces by itself, shows a token in a picture or prints an address with its query', () => {
+  const found = (file, code) => journeyArtifactFindings(file, code).map((f) => f.line);
+  const config = "export default defineConfig({\n  reporter: [['./redact.ts'], ['list']],\n  use: { trace: 'off' },\n});";
+  assert.deepEqual(found('e2e/playwright.config.ts', config), []);
+  assert.deepEqual(found('e2e/playwright.config.ts', config.replace("'off'", "'retain-on-failure'")), [3]);
+  assert.deepEqual(found('e2e/playwright.config.ts', config.replace("'off'", "{ mode: 'on' }")), [3]);
+  assert.deepEqual(found('e2e/playwright.config.ts', config.replace("['./redact.ts'], ", '')), [2]);
+  assert.deepEqual(found('e2e/playwright.config.ts', "export default defineConfig({\n  reporter: [\n    // first\n    ['./redact.ts'],\n    ['list'],\n  ],\n});"), []);
+  // A configuration that takes over the base's reporters and settings names neither.
+  assert.deepEqual(found('e2e/playwright.vuln.config.ts', "export default defineConfig({\n  ...base,\n  testDir: './vuln',\n});"), []);
+  // The fixtures' and the renders' configurations run no journey: their reports are their own, a trace is not.
+  assert.deepEqual(found('e2e/playwright.layout.config.ts', "export default defineConfig({\n  reporter: [['list']],\n  use: { trace: 'off' },\n});"), []);
+  assert.deepEqual(found('e2e/playwright.layout.config.ts', "export default defineConfig({\n  use: { trace: 'on' },\n});"), [2]);
+
+  assert.deepEqual(found('e2e/tests/30-a.spec.ts', 'await page.context().tracing.start({ screenshots: true });'), [1]);
+  assert.deepEqual(found('e2e/tests/30-a.spec.ts', "page.on('request', (r) => {\n  console.log(`PAGE-LOAD ${r.url()}`);\n});"), [2]);
+  assert.deepEqual(found('e2e/support.ts', 'console.log(page.url());'), [1]);
+  assert.deepEqual(found('e2e/tests/30-a.spec.ts', 'console.log(`PAGE-LOAD ${address(r)}`);'), []);
+  assert.deepEqual(found('e2e/trail.ts', 'await context.tracing.start({ screenshots: true });'), []);
+  const token = "test.use({ screenshot: 'off' });\nawait noPictures();\nawait page.locator('#secret-value').inputValue();";
+  assert.deepEqual(found('e2e/tests/30-a.spec.ts', token), []);
+  assert.deepEqual(found('e2e/tests/30-a.spec.ts', token.replace('await noPictures();', '')), [3]);
+  assert.deepEqual(found('e2e/tests/30-a.spec.ts', token.replace("test.use({ screenshot: 'off' });", '')), [3]);
 });

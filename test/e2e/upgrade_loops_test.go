@@ -249,8 +249,8 @@ type upBrowserLoop struct {
 	cmds []upCmd
 }
 
-// startBrowserLoop starts the loop of one test (name: rolling, bundles). A failed iteration keeps its trace, screenshot and
-// error context in .out/playwright/upgrade/<name>/<n>, which the job uploads; a passed one leaves nothing. Each test owns its
+// startBrowserLoop starts the loop of one test (name: rolling, bundles). A failed iteration keeps its trace, picture,
+// requests.txt and error context in .out/playwright/upgrade/<name>/<n>, which the job uploads; a passed one leaves nothing. Each test owns its
 // directory, so a later test of a local run does not remove the traces of an earlier one (F-64).
 func startBrowserLoop(t *testing.T, name string) *upBrowserLoop {
 	t.Helper()

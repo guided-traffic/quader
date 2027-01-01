@@ -29,7 +29,10 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   globalSetup: './global-setup.ts',
   // PLAYWRIGHT_JSON_OUTPUT_NAME names the JSON report that TestE1_11Journeys reads; by hand it is left out.
+  // redact.ts stands first: the steps, the errors and the page outlines the others print and write hold no password and no token. What a
+  // journey prints itself is printed as it is.
   reporter: [
+    ['./redact.ts'],
     ['list'],
     ['html', { outputFolder: '../../.out/playwright/report', open: 'never' }],
     ...(process.env['PLAYWRIGHT_JSON_OUTPUT_NAME'] ? [['json'] as ['json']] : []),
@@ -40,7 +43,8 @@ export default defineConfig({
     // NODE_EXTRA_CA_CERTS nor a CA that is in no system store).
     ignoreHTTPSErrors: true,
     locale: 'en-US',
-    trace: 'retain-on-failure',
+    // support.ts traces a journey itself, from after its sign-in and without its requests (trail.ts).
+    trace: 'off',
     screenshot: 'only-on-failure',
     actionTimeout: 15_000,
     navigationTimeout: 30_000,

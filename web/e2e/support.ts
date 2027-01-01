@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { APIRequestContext, Locator, expect, Page, Request, request, test as base } from '@playwright/test';
+import { Trail, endTrace, setTrail, traceFrom } from './trail';
 
 /** What a journey needs besides the page: the management API as the administrator, and the replicas seen. */
 interface Fixtures {
@@ -7,6 +8,8 @@ interface Fixtures {
   admin: APIRequestContext;
   /** The `X-Quader-Replica` values of every response the page received; filled while the test runs. */
   replicas: Set<string>;
+  /** What a failed journey leaves beside its pictures (trail.ts): its traces and `requests.txt`. */
+  trail: Trail;
 }
 
 export const alicePassword = required('QUADER_E2E_ALICE_PASSWORD');
@@ -53,6 +56,7 @@ export async function formatName(api: APIRequestContext, key: string): Promise<s
 }
 
 export { ui } from './texts';
+export { noPictures, traceFrom } from './trail';
 
 /** A name that no earlier run used, so a rerun needs no cleanup to start. */
 export function unique(prefix: string): string {
@@ -60,10 +64,21 @@ export function unique(prefix: string): string {
 }
 
 /**
- * `test` with two additions every journey wants. A CSP violation on any page fails the test (R-UI-047 security
+ * `test` with three additions every journey wants. A failed journey leaves its trail (trail.ts). A CSP violation on any page fails the test (R-UI-047 security
  * tier), and the replicas that answered are collected so that a journey can assert that it was really scattered.
  */
 export const test = base.extend<Fixtures>({
+  trail: [
+    async ({ baseURL, screenshot }, use, info) => {
+      const trail = new Trail(baseURL!, screenshot !== 'off');
+      setTrail(trail);
+      await use(trail);
+      setTrail(undefined);
+      await trail.finish(info);
+    },
+    { auto: true },
+  ],
+
   admin: async ({ baseURL }, use) => {
     const ctx = await request.newContext({
       baseURL,
@@ -83,7 +98,8 @@ export const test = base.extend<Fixtures>({
     await use(seen);
   },
 
-  page: async ({ page }, use) => {
+  page: async ({ page, trail }, use) => {
+    trail.watch(page.context());
     const violations = await watchCsp(page);
     await use(page);
     expect(await violations(), 'securitypolicyviolation events').toEqual([]);
@@ -165,11 +181,13 @@ export async function expectAccessible(page: Page, screen: string): Promise<void
  * checked in the journey of the local form, which suppresses the redirect.
  */
 export async function signInWithKeycloak(page: Page, user: 'alice' | 'bob', password: string, ui = '/ui/en'): Promise<void> {
+  await endTrace(page);
   await page.goto(`${ui}/login`);
   await page.locator('#username').fill(user);
   await page.locator('#password').fill(password);
   await page.locator('#kc-login').click();
   await expect(page.getByRole('button', { name: /User menu|Benutzermen/ })).toBeVisible();
+  await traceFrom(page);
 }
 
 /** The most one local sign-in waits for a replica that still holds a rotated break-glass password (R-AUTH-014): the 2 minutes a kubelet takes to deliver the Secret, and the replica that notices it. */
@@ -236,15 +254,18 @@ export async function submitLocalForm(page: Page, submit: () => Promise<void>): 
 
 /** Signs in as the break-glass administrator with the local form and waits for the session. */
 export async function signInLocal(page: Page, ui = '/ui/en'): Promise<void> {
+  await endTrace(page);
   await page.goto(`${ui}/login?auto_sign_in=false`);
   await page.getByLabel(/Username|Benutzername/).fill('admin');
   await page.getByLabel(/Password|Passwort/).fill(breakGlassPassword);
   await submitLocalForm(page, () => page.locator('form.local button[type=submit]').click());
   await expect(page.locator('.user-name')).toHaveText('admin');
+  await traceFrom(page);
 }
 
 /** Signs out through the user menu; the IdP ends its session and sends the browser back to the signed-out page. */
 export async function signOut(page: Page): Promise<void> {
+  await endTrace(page); // the address that ends the IdP's session names the session
   await page.getByRole('button', { name: /User menu|Benutzermenü/ }).click();
   await page.getByRole('menuitem', { name: /Sign out|Abmelden/ }).click();
 }

@@ -5,6 +5,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -52,6 +53,30 @@ func TestOnlyAnUploadThatALaterStepReadsCanFailItsJob(t *testing.T) {
 type artifactReaders struct {
 	globs   map[string]string
 	regexes map[*regexp.Regexp]string
+}
+
+// The journeys' results are uploaded also after a run that was killed. What Playwright is still writing then stands in a folder of its own
+// per worker, .playwright-artifacts-<n>, below the results of whichever configuration ran; a file there has passed none of the steps that
+// take a credential out of it (web/e2e/trail.ts, redact.ts), so no upload takes the folder. Milliseconds.
+func TestNoUploadTakesWhatPlaywrightIsStillWriting(t *testing.T) {
+	t.Parallel()
+	uploads := 0
+	for file, w := range loadWorkflows(t) {
+		for name, j := range w.Jobs {
+			for _, s := range j.Steps {
+				if !strings.HasPrefix(s.Uses, "actions/upload-artifact@") || !strings.Contains(s.With["path"], ".out/playwright") {
+					continue
+				}
+				uploads++
+				if got := strings.Fields(s.With["path"]); !slices.Equal(got, []string{".out/playwright/", "!.out/playwright/**/.playwright-artifacts-*/**"}) || s.With["include-hidden-files"] != "" {
+					t.Errorf("%s job %s step %q uploads %q; want .out/playwright/ without Playwright's working folders", file, name, s.Name, got)
+				}
+			}
+		}
+	}
+	if uploads < 8 {
+		t.Fatalf("%d uploads of .out/playwright/ found, want 8 or more: the test reads the workflows wrongly", uploads)
+	}
 }
 
 // matches reports whether a reader reads the artifact an upload names, and which.

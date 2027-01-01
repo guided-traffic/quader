@@ -186,13 +186,21 @@ func render(t *testing.T, files []string, sets ...string) (string, []doc) {
 	return renderRelease(t, "quader", files, sets...)
 }
 
+// renderRelease renders the chart. It fails on an object of kind Secret: the chart names the Secrets of an installation and writes none
+// (R-HA-028), whatever the values, so a job may upload a rendered manifest (the dry runs of deploy/dev/k8s-matrix.sh).
 func renderRelease(t *testing.T, release string, files []string, sets ...string) (string, []doc) {
 	t.Helper()
 	out, stderr, err := helm(t, templateArgs(release, files, sets)...)
 	if err != nil {
 		t.Fatalf("helm template failed: %v\n%s", err, stderr)
 	}
-	return out, parse(t, out)
+	docs := parse(t, out)
+	for _, d := range docs {
+		if str(d, "kind") == "Secret" {
+			t.Errorf("the chart renders the Secret %s, want none", str(d, "metadata", "name"))
+		}
+	}
+	return out, docs
 }
 
 // renderFails asserts that helm template fails and that its error names every wanted fragment.

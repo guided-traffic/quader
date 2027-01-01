@@ -281,7 +281,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: e2e-${{ inputs.format }}-playwright-${{ inputs.set }}
-          path: .out/playwright/
+          path: |
+            .out/playwright/
+            !.out/playwright/**/.playwright-artifacts-*/**
           if-no-files-found: ignore
           retention-days: 14
 

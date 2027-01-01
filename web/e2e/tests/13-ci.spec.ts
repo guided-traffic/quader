@@ -1,4 +1,4 @@
-import { bobPassword, expect, expectAccessible, applyFilters, openFilters, openSection, qualified, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, ui, unique, watchCsp } from '../support';
+import { bobPassword, expect, expectAccessible, applyFilters, noPictures, openFilters, openSection, qualified, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, ui, unique, watchCsp } from '../support';
 
 // R-UI-047 journey "ci" (R-UI-035, R-UI-036, R-CI-019, R-CI-020, Q-CI-26): against the real backend and the issuer double of
 // test/oidcstub, an administrator registers the double as a CI issuer (with the CA of its certificate), creates the reference
@@ -14,6 +14,8 @@ function env(name: string): string {
   if (!v) throw new Error(`${name} is not set; the journey runs through TestE1_11Journeys`);
   return v;
 }
+
+test.use({ screenshot: 'off' }); // ID tokens and an access token are typed and sent (noPictures)
 
 const issuerUrl = env('QUADER_E2E_OIDCSTUB_ISSUER');
 const pasteToken = env('QUADER_E2E_CI_TOKEN_PASTE');
@@ -188,6 +190,7 @@ test('R-UI-035 R-UI-036 R-CI-019 an administrator registers the issuer, creates 
   });
 
   await test.step('the claim tester decodes a pasted ID token in the browser and shows the grants', async () => {
+    await noPictures();
     await page.goto(`/ui/en/admin/ci/${issuerName}/test`);
     await expect(page.getByRole('heading', { name: 'Claim tester', level: 1 })).toBeVisible();
     // the token is not sent anywhere: the request carries its claims

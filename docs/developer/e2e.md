@@ -174,6 +174,9 @@ test/e2e/                   the Go tests, build tag `e2e`, package e2e
 web/e2e/                    the Playwright journeys of R-UI-047 (TypeScript, in the web workspace's lockfile)
   playwright.config.ts      Chromium, one worker, no retries, the edge URL and the IdP mapping from the environment
   global-setup.ts           verifies the TLS chains against the dev CA, removes alice and bob (JIT users of an earlier run)
+  trail.ts                  what a failed journey leaves: its traces and requests.txt
+  redact.ts                 the first reporter: no password and no token in what the others write
+  artifacts/                fixture journeys that fail, for renders/journey-artifacts.spec.ts
   support.ts                the `page`, `admin` and `replicas` fixtures, the CSP watch, `expectAccessible` (axe), `openSection` (a fold), the sign-ins
   tests/01-...07-*.spec.ts  the journeys, in the order they run (Browser journeys, below)
 perf/k6/npm.js              the npm load scripts of R-ARCH-027 (P-1, P-3, P-5, P-7, P-8); TestNPMPerf runs them
@@ -248,7 +251,7 @@ pod watch and the events of the drain, the logs of the drained pods, and the res
 `e14-drain.json`, `e06-*.json`; `evidence/` holds the pressure samples, the Secrets, the events and the logs of lost pods of every set
 ([Reading a stall](#reading-a-stall)).
 A load's tokens are no artifact: k6 reads them from `/secrets/token`, a folder of its own under `.dev/` that the test removes at its
-end (`k6TokenMount`), because the jobs upload `.out/e2e/` whole.
+end (`k6TokenMount`), because the jobs upload `.out/e2e/` whole. Of a pooler's configuration the two timing parameters are kept.
 
 | Variable | Default | Effect |
 |---|---|---|
@@ -1144,7 +1147,9 @@ and are named by the Playwright version, so they follow the lockfile: after a Pl
 
 **CI.** The `e2e` job of [release.yml](../../.github/workflows/release.yml) sets up Node from `web/.nvmrc`, runs `npm ci` in
 `web/` and [.github/scripts/playwright-install.sh](../../.github/scripts/playwright-install.sh) `chromium` before the dev profile comes up, and uploads
-`.out/playwright/` (HTML report, traces and screenshots of failed journeys) as `e2e-playwright-<set>`. The script fetches
+`.out/playwright/` as `e2e-playwright-<set>`. `.out/playwright/` holds the HTML report, and of a failed journey its trace, its
+pictures and `requests.txt` (time, method, path, status, duration and replica of every answer). The trace begins after the sign-in
+and records no request, so it holds no password, no session and no token ([What a failed journey leaves](#what-a-failed-journey-leaves)). The script fetches
 the browser alone when the runner has its system libraries, and installs them with it (`--with-deps`, through `sudo apt-get`)
 when it does not ([releasing.md](releasing.md#os-packages-in-the-jobs)); a self-hosted runner that is not a Debian
 derivative needs the libraries Playwright lists installed by hand. On a GitHub-hosted runner (`ubuntu-24.04`) the install
@@ -1157,6 +1162,36 @@ macOS (the browser download without `--with-deps`).
 By hand against a running profile (after `QUADER_PROFILE=scatter deploy/dev/up.sh`): export the variables above, forward
 the IdP and run `npx playwright test` in `web/e2e` (`--ui` or `--headed` to watch). The HTML report is
 `.out/playwright/report/index.html`; `npx playwright show-report .out/playwright/report` opens it.
+
+### What a failed journey leaves
+
+A passed journey leaves its steps in the HTML report and no file. A failed one leaves, in its folder below `.out/playwright/results/` and as
+attachments of the report:
+
+| File | What it holds |
+|---|---|
+| `trace-<n>.zip` | one browser context from the moment its session shows until the next sign-in, the sign-out or a token on the screen: the actions, the page's outline and its pictures. Its requests are not in it |
+| `test-failed-<n>.png` | the page at the failure, one per open page |
+| `requests.txt` | one line per request of every context, the sign-in's too: time, method, path without its query, status, duration, `X-Quader-Replica` |
+| `error-context.md` | the error, the page's outline and the journey's lines around the failure |
+
+[trail.ts](../../web/e2e/trail.ts) records the trace and the requests; `signInLocal`, `signInWithKeycloak` and `signOut` of
+[support.ts](../../web/e2e/support.ts) begin and end the trace. [redact.ts](../../web/e2e/redact.ts) is the first reporter of every configuration of
+journeys: it puts `***` in the place of a password, a token and a request's credential header in the steps, the errors and the
+outline, before the list, the HTML report and the JSON get them. What a journey prints itself is printed as it is, so it prints an address
+without its query. The upload leaves out the folders in which Playwright keeps what it is still writing (`.playwright-artifacts-<n>`). The password that journey 14 types for its test upstream is made up by
+the journey and opens nothing.
+
+A new journey needs nothing of its own, with two exceptions:
+
+- A page that never signs in, or signs in by hand, calls `traceFrom(page)`.
+- A journey that shows or types a token, or types a password after its sign-in, calls `noPictures()` before it, and its file sets `test.use({ screenshot: 'off' })`. It leaves no
+  picture and no trace of what follows; `requests.txt` and the error stay.
+
+The project rule [journey-artifacts-rule.mjs](../../web/scripts/journey-artifacts-rule.mjs) (`make web-lint`) holds both the configurations
+and the journeys to this, and [journey-artifacts.spec.ts](../../web/e2e/renders/journey-artifacts.spec.ts) (`make ui-layout-test`) runs the fixture
+journeys of `web/e2e/artifacts/` with the journeys' configuration, lets them fail and searches every file they leave, the archives
+included, for each credential.
 
 ### What the browser tier found
 
@@ -4379,7 +4414,7 @@ go test ./test/e2e/backgroundlist/         # the rule on the background migratio
 
 The sets build the client images and start two npm and two NuGet client pods and both counting test upstreams, as the other sets do. `upgrade-release` needs the cluster to reach `docker.io` and
 `guided-traffic.github.io`. Artifacts in `.out/e2e/`: `upgrade-<label>.log` (the helm output of every step), `upgrade-loops-<name>.json` (every iteration of every loop with the tail of a failed one),
-`npm-load-<name>.json`, `profile-default.log` (the return to the dev release); the traces of a failed browser iteration are in `.out/playwright/upgrade/<test>/<n>/` (`rolling` or `bundles`; a passed iteration's directory is removed, and each test removes only its own, F-64). A journey iteration prints `SERVER-ERROR <status> <method> <url> <replica>` for every answer of 500 or above, `ASSET-SKEW <url> <replica>` for a `404` of a hashed asset, `REQUEST-FAILED <network error> <method> <url>` for a request without a whole answer and `PAGE-LOAD <url>` for each document; the test copies the lines of failures in front of a failed iteration's log, so the cause stays in the job log when the trace is not at hand.
+`npm-load-<name>.json`, `profile-default.log` (the return to the dev release); what a failed browser iteration leaves is in `.out/playwright/upgrade/<test>/<n>/` (`rolling` or `bundles`; a passed iteration's directory is removed, and each test removes only its own, F-64). A journey iteration prints `SERVER-ERROR <status> <method> <url> <replica>` for every answer of 500 or above, `ASSET-SKEW <url> <replica>` for a `404` of a hashed asset, `REQUEST-FAILED <network error> <method> <url>` for a request without a whole answer and `PAGE-LOAD <url>` for each document, each `<url>` without its query; the test copies the lines of failures in front of a failed iteration's log, so the cause stays in the job log when the trace is not at hand.
 
 One failed journey iteration at most is set aside, with a line in the log: one whose last page met `net::ERR_NETWORK_CHANGED` and nothing else in the iteration went wrong ([journeylog](../../test/e2e/journeylog/journeylog.go)). Chromium drops its requests with that error when an interface of the runner changes, which says nothing about the upgrade. A second one, or any other failure, fails the test.
 

@@ -1424,7 +1424,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: e2e-playwright-${{ matrix.set }}
-          path: .out/playwright/
+          path: |
+            .out/playwright/
+            !.out/playwright/**/.playwright-artifacts-*/**
           if-no-files-found: ignore
           retention-days: 14
 
@@ -3043,7 +3045,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: e2e-bastion-playwright-${{ matrix.set }}
-          path: .out/playwright/
+          path: |
+            .out/playwright/
+            !.out/playwright/**/.playwright-artifacts-*/**
           if-no-files-found: ignore
           retention-days: 14
 
@@ -3296,7 +3300,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: e2e-vuln-playwright-${{ matrix.set }}
-          path: .out/playwright/
+          path: |
+            .out/playwright/
+            !.out/playwright/**/.playwright-artifacts-*/**
           if-no-files-found: ignore
           retention-days: 14
 
@@ -4136,7 +4142,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: e2e-upgrade-playwright-${{ matrix.set }}
-          path: .out/playwright/
+          path: |
+            .out/playwright/
+            !.out/playwright/**/.playwright-artifacts-*/**
           if-no-files-found: ignore
           retention-days: 14
 

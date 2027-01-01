@@ -1,4 +1,4 @@
-import { bobPassword, choosePrincipal, expect, expectAccessible, openSection, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, ui, unique, watchCsp } from '../support';
+import { bobPassword, choosePrincipal, expect, expectAccessible, noPictures, openSection, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, ui, unique, watchCsp } from '../support';
 
 // R-UI-047 journey "projects" (R-UI-041, R-AUTHZ-026, Q-AUTHZ-175, Q-AUTHZ-177, Q-AUTHZ-182, Q-AUTHZ-207, Q-AUTHZ-360): the
 // administrator creates a project with an Owner group in the dialog; bob, a member of that group and without any system
@@ -8,6 +8,8 @@ import { bobPassword, choosePrincipal, expect, expectAccessible, openSection, re
 //
 // The journey needs the deployed backend of phase 5a (the project API, `authz/me` `projects`, the delegated writes); it was
 // written against the generated types and the fakes of the component tier and has not been run against a cluster yet.
+
+test.use({ screenshot: 'off' }); // the token stands on the screen (noPictures)
 
 const key = unique('ui-pr').replace(/[^a-z0-9-]/g, '').slice(0, 24);
 const repoKey = unique('ui-pr-repo');
@@ -186,6 +188,7 @@ test('R-UI-041 an administrator creates a project; a member of its Owner group a
     await form.getByLabel('Description (optional)').fill('the browser journey');
     await form.getByLabel('Lifetime').selectOption({ label: '7 days' });
     await expectAccessible(bob, 'new project token form');
+    await noPictures();
     await form.locator('button[type=submit]').click();
 
     const secret = bob.getByRole('region', { name: 'Your new token' });

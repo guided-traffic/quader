@@ -25,6 +25,8 @@
 //    line's middle by the line rule of _controls.scss (line-rule.mjs).
 //  - Q-UI-1046: every text a journey names by its message ID (`ui('…')` of e2e/texts.ts) is a plain unit of the translation files,
 //    and the code's words for it are messages.xlf's (journey-texts-rule.mjs).
+//  - R-UI-047: a journey is traced by e2e/trail.ts alone, its reports pass e2e/redact.ts, and one that shows a token takes no picture
+//    (journey-artifacts-rule.mjs).
 //  - Q-UI-1074: a tab strip (class tab-nav) carries quaderTabStrip and its component imports TabStrip, which scrolls it
 //    (tab-strip-rule.mjs).
 //  - R-UI-171: a separator drawn by CSS (a middle dot, a slash, a chevron) only by the app's separator rules, which the render check
@@ -75,6 +77,7 @@ import { separatorsOutsideTheRules } from './separator-rule.mjs';
 import { ownMonospace } from './mono-rule.mjs';
 import { focusRingMisuse } from './focus-ring-rule.mjs';
 import { journeyTextFindings } from './journey-texts-rule.mjs';
+import { journeyArtifactFindings } from './journey-artifacts-rule.mjs';
 import { decisionNumbersInTestNames } from './test-names-rule.mjs';
 import { tabStripFindings } from './tab-strip-rule.mjs';
 import { serverTextFindings } from './server-text-rule.mjs';
@@ -366,6 +369,15 @@ for (const file of sources.filter((p) => p.endsWith('.ts'))) {
       failed = true;
       console.error(`Q-UI-1046: ${relative(root, file)}:${line}: ui('${id}'): ${problem}`);
     }
+  }
+}
+
+// What a job uploads of a failed journey holds no password, no token and no session (R-UI-047).
+for (const file of [...walk(join(root, 'e2e'))].filter((p) => p.endsWith('.ts'))) {
+  const rel = relative(root, file).split(sep).join('/');
+  for (const { line, problem } of journeyArtifactFindings(rel, readFileSync(file, 'utf8'))) {
+    failed = true;
+    console.error(`R-UI-047: ${rel}:${line}: ${problem}`);
   }
 }
 

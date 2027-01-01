@@ -5,7 +5,7 @@ package journeylog
 
 import "strings"
 
-// The words the journey's lines start with.
+// The words the journey's lines start with. An address, <url>, stands there without its query.
 const (
 	PageLoad      = "PAGE-LOAD "      // <url>: the page asked for a document
 	RequestFailed = "REQUEST-FAILED " // <network error> <method> <url>: a request ended without a whole answer

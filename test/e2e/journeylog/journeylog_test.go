@@ -9,12 +9,12 @@ import (
 // TestR_HA_020_OnlyAChangedNetworkIsNoFailureOfTheUpgrade: which failed journey iterations the browser loop may set aside.
 func TestR_HA_020_OnlyAChangedNetworkIsNoFailureOfTheUpgrade(t *testing.T) {
 	const (
-		login   = "PAGE-LOAD https://localhost/ui/en/login?auto_sign_in=false"
+		login   = "PAGE-LOAD https://localhost/ui/en/login"
 		repos   = "PAGE-LOAD https://localhost/ui/en/repositories"
 		changed = "REQUEST-FAILED net::ERR_NETWORK_CHANGED GET https://localhost/ui/en/main-DC6CJ3LE.js"
 		aborted = "REQUEST-FAILED net::ERR_ABORTED GET https://localhost/api/v1/system/replicas"
 		reset   = "REQUEST-FAILED net::ERR_CONNECTION_RESET GET https://localhost/ui/en/main-DC6CJ3LE.js"
-		gap     = "SERVER-ERROR 503 GET https://localhost/ui/en/login?auto_sign_in=false "
+		gap     = "SERVER-ERROR 503 GET https://localhost/ui/en/login "
 		skew    = "ASSET-SKEW https://localhost/ui/en/main-DC6CJ3LE.js quader-api-1"
 		report  = "  ✘  1 [chromium] › upgrade/16-upgrade.spec.ts:9:5 › R-HA-020 (15.9s)\n    TimeoutError: locator.fill: Timeout 15000ms exceeded."
 	)

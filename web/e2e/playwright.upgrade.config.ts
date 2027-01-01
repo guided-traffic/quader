@@ -13,5 +13,5 @@ export default defineConfig({
   testDir: './upgrade',
   globalSetup: './upgrade/global-setup.ts',
   outputDir: process.env['UPGRADE_OUTPUT_DIR'] ?? '../../.out/playwright/upgrade',
-  reporter: [['list']],
+  reporter: [['./redact.ts'], ['list']],
 });

@@ -1,4 +1,4 @@
-import { bobPassword, expect, expectAccessible, openSection, signInLocal, signInWithKeycloak, test, unique, watchCsp } from '../support';
+import { bobPassword, expect, expectAccessible, openSection, signInLocal, signInWithKeycloak, test, traceFrom, unique, watchCsp } from '../support';
 import { npmPublishBody } from '../npm-publish';
 
 // R-UI-047 journey "visibility" (R-UI-053 to R-UI-057, R-AUTHZ-030, R-AUTHZ-033, R-AUTHZ-034): an administrator sets the installation's
@@ -184,6 +184,7 @@ test('R-UI-055 the Owner of a public project sets the artifacts of a repository 
 test('R-UI-057 an anonymous visitor finds the public project and a package without a README, and no README is requested', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true, locale: 'en-US' });
   const visitor = await context.newPage();
+  await traceFrom(visitor);
   const readmeRequests: string[] = [];
   visitor.on('request', (r) => {
     if (/\/readme(\?|$)/.test(r.url())) readmeRequests.push(r.url());

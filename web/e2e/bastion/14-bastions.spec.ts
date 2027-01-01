@@ -1,10 +1,12 @@
-import { expect, expectAccessible, openSection, signInLocal, test, unique } from '../support';
+import { expect, expectAccessible, noPictures, openSection, signInLocal, test, unique } from '../support';
 
 // R-BAS-007 journey "Bastions" (R-BAS-049): an administrator opens Admin area > Bastions, opens the card of the e2e Bastion where the
 // page folded it (R-UI-240), sees its host in the head and the last contact of its replicas, registers a Bastion, whose card opens,
 // issues a token that expires in 20 days, copies it once, and sees the section Tokens open by itself with the warning and the mark on the
 // token afterwards. The token's value is never shown again. Then the new Bastion is disabled softly and enabled again from its head
 // (R-BAS-133: with no replica the badge says Disable not confirmed at once), and its token is invalidated.
+
+test.use({ screenshot: 'off' }); // the token stands on the screen (noPictures)
 
 const registration = process.env['QUADER_E2E_BASTION_REGISTRATION'];
 
@@ -54,6 +56,7 @@ test('R-BAS-007 the Bastions screen shows the last contact of the replicas, issu
     await card.getByRole('button', { name: `Issue token ${name}` }).click();
     await page.getByLabel('Description').fill('expires in 20 days');
     await page.getByLabel('Lifetime in days').fill('20');
+    await noPictures();
     await page.getByRole('button', { name: 'Issue token', exact: true }).click();
 
     // the value is shown once: copy it

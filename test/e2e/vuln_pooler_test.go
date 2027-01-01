@@ -86,9 +86,10 @@ func requirePoolerProfile(t *testing.T) {
 // poolerConfigFile is where the CloudNativePG pooler manager writes the PgBouncer configuration it renders from the Pooler.
 const poolerConfigFile = "/controller/configs/pgbouncer.ini"
 
-// poolerEffectiveConfig copies the rendered pgbouncer.ini of every given instance into the artifact directory and says what
+// poolerEffectiveConfig reads the rendered pgbouncer.ini of every given instance and says what
 // server_login_retry and server_connect_timeout PgBouncer runs with (Q-HA-302, Q-HA-371): what the Pooler asks for is not shown
-// to have arrived until it is read here.
+// to have arrived until it is read here. The run keeps
+// the two and nothing else of the file, which is the operator's.
 func poolerEffectiveConfig(t *testing.T, pods []pod) string {
 	t.Helper()
 	var says []string
@@ -98,7 +99,6 @@ func poolerEffectiveConfig(t *testing.T, pods []pod) string {
 			says = append(says, fmt.Sprintf("%s: %s not readable (%v)", p.Name, poolerConfigFile, err))
 			continue
 		}
-		_ = os.WriteFile(filepath.Join(cfg.out, "pooler-config-"+p.Name+".ini"), []byte(ini), 0o644)
 		var params []string
 		for _, name := range []string{"server_login_retry", "server_connect_timeout"} {
 			v, ok := poolerlog.Param(ini, name)

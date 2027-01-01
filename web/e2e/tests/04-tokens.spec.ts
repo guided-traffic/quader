@@ -1,9 +1,11 @@
 import { request } from '@playwright/test';
-import { alicePassword, expect, expectAccessible, signInWithKeycloak, signOut, test } from '../support';
+import { alicePassword, expect, expectAccessible, noPictures, signInWithKeycloak, signOut, test } from '../support';
 
 // R-UI-047 journey "token create and revoke" (R-UI-029, R-AUTH-029, R-AUTH-031, R-AUTH-042, E1.11): alice creates a
 // personal token in the user settings, sees its value once, uses it, revokes it, and the revocation holds on every
 // replica within the bound of R-AUTH-042.
+
+test.use({ screenshot: 'off' }); // the token stands on the screen (noPictures)
 
 test('R-UI-029 a personal token is shown once, works, and stops working when it is revoked', async ({ page, baseURL, replicas }) => {
   await signInWithKeycloak(page, 'alice', alicePassword);
@@ -15,6 +17,7 @@ test('R-UI-029 a personal token is shown once, works, and stops working when it 
   await expect(page.getByRole('heading', { name: 'New token', level: 2 })).toBeVisible();
   await page.getByLabel('Description').fill('browser journey');
   await expectAccessible(page, 'new token form');
+  await noPictures();
   await page.locator('quader-token-form button[type=submit]').click();
 
   // The value is shown in this answer only.

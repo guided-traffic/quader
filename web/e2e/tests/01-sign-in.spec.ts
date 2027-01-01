@@ -1,4 +1,4 @@
-import { alicePassword, breakGlassPassword, expect, expectAccessible, signInWithKeycloak, signOut, submitLocalForm, test } from '../support';
+import { alicePassword, breakGlassPassword, expect, expectAccessible, signInWithKeycloak, signOut, submitLocalForm, test, traceFrom } from '../support';
 
 // R-UI-047 journey "sign-in" (R-UI-004, R-AUTH-009, R-AUTH-013, E1.11): the authorization code flow against the
 // test IdP and the break-glass form, each with requests that land on different replicas.
@@ -48,6 +48,7 @@ test('R-UI-004 R-AUTH-022 the break-glass administrator signs in with the local 
   await page.getByLabel('Password').fill(breakGlassPassword);
   await submitLocalForm(page, () => page.getByRole('button', { name: 'Sign in', exact: true }).last().click());
   await expect(page.locator('.user-name')).toHaveText('admin');
+  await traceFrom(page);
   await page.goto('/ui/en/admin/system');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.reload();
