@@ -14911,3 +14911,12 @@ With 25 formats the same: the images are the release's. Each image's tagging ask
 | Unit, `web` | one case of `client-setup.spec.ts` | 0.1 s | the fake's answers | none measurable |
 
 With 25 formats: one word per template that names a file, which check 8 asks for. No client and no end-to-end case.
+
+## 990. What the texts of the API and the names in a command add (SRF-TEXTCODE-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_API_030_ACommandLeavesTheExampleForADisplayNameThatStartsWithADash` | under 0.01 s | five templates of one line | none measurable |
+| Unit, `internal/formats/hex/tarball` | three cases more in `TestR_HEX_005_BoundsAreMarked`, and the full stop of each bound's sentence | under 0.01 s | tarballs of a few hundred bytes | none measurable |
+
+With 25 formats the same: a new format's command goes through the same rule.

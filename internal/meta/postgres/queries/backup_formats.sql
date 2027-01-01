@@ -1,6 +1,6 @@
 -- The statements of the formats' parts of backups and restores (internal/formatdata/npm and internal/formatdata/nuget;
--- R-NPM-047, R-NUGET-033, R-BAK-008): the journal replay of unpublishes, publishes and deletes, `quader admin npm
--- reinstate` and the purge of remote caches. The packages are domain packages and import no driver types, so a time
+-- R-NPM-047, R-NUGET-033, R-BAK-008): the journal replay of unpublishes, publishes and deletes, and the purge of
+-- remote caches. The packages are domain packages and import no driver types, so a time
 -- travels as text and is cast to timestamptz here, a principal id as text cast to uuid.
 
 -- name: BackupNPMReplayRepository :many
@@ -40,13 +40,6 @@ SELECT integrity
 DELETE FROM npm_tombstones
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
    AND integrity = sqlc.arg(integrity)::text;
-
--- name: BackupRepositoryByRef :many
--- A repository by its project key and its key, for the commands that name one (`quader admin npm reinstate`).
-SELECT r.id, r.format, r.class
-  FROM repositories r
-  JOIN project p ON p.id = r.project_id
- WHERE p.key = sqlc.arg(project_key)::text AND r.key = sqlc.arg(repo_key)::text;
 
 -- name: BackupRemoteRepositories :many
 -- The remote repositories of a format with the names a storage hook dispatches on (R-BAK-008).

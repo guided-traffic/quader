@@ -2296,7 +2296,7 @@ on:
   |---|---|
   | A word of a command (`shell`, `powershell`, `cmd`) | As it is when it matches `^[A-Za-z0-9@/._+:=][A-Za-z0-9@/._+:=-]*$`. Else quoted as one word: single quotes in a POSIX shell (an embedded one escaped) and in PowerShell (doubled), double quotes in cmd (`"` and `%` doubled) |
   | An XML text or attribute | XML-escaped, except the placeholders `<project>` and `<repository>` of a class guide's address, which stand as written and are marked together as one part (Q-UI-2182) |
-  | A string or a file: every other language, and a shell template that writes quotes of its own (`InString`: CRAN's `Rscript -e '…'`, pub's `pub add "…"` of a local repository) | As it is, and only a plain value: letters, nonspacing marks, decimal digits, connector punctuation (`_`) and `@ / . + : = ~ ^ -`, in Unicode. Any other `package` or `version` is refused with `422` naming it (Q-API-634, Q-API-636). A display name the caller did not send that is not plain counts as none: the template's example stands |
+  | A string or a file: every other language, and a shell template that writes quotes of its own (`InString`: CRAN's `Rscript -e '…'`, pub's `pub add "…"` of a local repository) | As it is, and only a plain value: letters, nonspacing marks, decimal digits, connector punctuation (`_`) and `@ / . + : = ~ ^ -`, in Unicode. Any other `package` or `version` is refused with `422` naming it (Q-API-634, Q-API-636). A display name the caller did not send that is not plain counts as none: the template's example stands. In a command, a name that starts with `-` leaves the example too ([Q-API-109330](#q-api-109330--a-command-leaves-the-example-for-a-name-that-starts-with-a-dash)) |
 
   The placeholders of a template are replaced in one pass, so a value that spells one is not read again (Q-API-635). The image the
   verify command names is one quoted word as well (Q-API-639). Legacy npm
@@ -45923,6 +45923,25 @@ caller does not read, so the names of projects and repositories could be probed.
 opened with the name of a deleted repository in its address shows its empty list instead of an error. The time of the first request for a name
 is not promised (Q-AUTHZ-152). **Applied in the spec:** R-API-011; [malware-scanning.md](malware-scanning.md) R-MAL-022;
 [signatures.md](signatures.md) R-SIG-034, R-SIG-073.
+
+### Q-API-109330 · A command leaves the example for a name that starts with a dash
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-TEXTCODE-1) — selected from the options below; it stands until the
+owner objects. Built: `renderSnippets` of [setup_snippets.go](../../internal/api/v1/setup_snippets.go). Test:
+`TestR_API_030_ACommandLeavesTheExampleForADisplayNameThatStartsWithADash` (unit).
+
+Context: an Ansible role is installed by its display name `<owner>.<name>`, which the upstream gives and the request does not send. Both
+words may start with `-`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) In a command the template's example stands in the name's place, as for a name that is not plain (chosen) | The rule for a name the caller did not send; the `requirements.yml` beside the command names the role | The reader of such a role takes the file, or types the name |
+| (b) The name is refused when the remote stores it | Nothing in a snippet to think of | Costs an upstream's role |
+| (c) `--` before the name | The name stands | Rests on how each client reads its options |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-API-030; [formats/ansible.md](formats/ansible.md) R-ANS-056.
 
 ### Q-API-632 · The suggestions leave out by id what a request's examination withholds
 

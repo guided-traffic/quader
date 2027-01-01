@@ -20387,7 +20387,8 @@ type ConnectionTestStage struct {
 	// upstream's (R-REPO-024, R-REPO-064): `offline`, `upstream_secret_unavailable`,
 	// `upstream_server_error`, `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `login_required`,
 	// `credential_refused`, `credential_withheld`, `token_service_invalid`, `token_service_not_allowed`, `token_service_insecure`,
-	// `token_service_failed`, `probe_not_found`, `probe_error`. The upstream's stage `signature` (Q-REPO-659): `response_too_large`,
+	// `token_service_failed`, `probe_not_found`, `probe_error`, and `server_busy` where this Quader had no room in its memory for what
+	// the test reads, which says nothing of the upstream (ADR-939). The upstream's stage `signature` (Q-REPO-659): `response_too_large`,
 	// `probe_error`, the request's reasons for a signature asked beside the probe, and the format's `apk_upstream_signature_invalid`,
 	// `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing`, `rpm_repomd_unreadable`,
 	// `deb_upstream_signature_invalid`, `deb_release_invalid`, `valid_until_passed` for a Debian release past the `Valid-Until`

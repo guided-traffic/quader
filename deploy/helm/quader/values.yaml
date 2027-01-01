@@ -781,7 +781,7 @@ secrets:
   #    ca:                              # the connection's ca_file, its whole trust store; empty = the outbound trust store, or trustedCA with useForObjectStore
   #      existingSecret: ""             # example: internal-truststore
   #      key: ca.crt
-  #    backupSource:                    # the backup pods only, in place of existingSecret: a login that may only read this connection (s3:GetObject, s3:ListBucket, R-BAK-015), its element of backup.source.connections; required with credentials_source static while backup.enabled
+  #    backupSource:                    # the backup pods only, in place of existingSecret: a login that may only read this connection (s3:GetObject, and s3:ListBucket so that a missing copy is told from a refused one, R-BAK-015), its element of backup.source.connections; required with credentials_source static while backup.enabled
   #      existingSecret: ""             # example: quader-s3-read
   #      accessKeyIdKey: access-key-id
   #      secretAccessKeyKey: secret-access-key

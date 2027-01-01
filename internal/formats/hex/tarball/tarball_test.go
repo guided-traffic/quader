@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/hex/etf"
@@ -379,6 +380,8 @@ func TestR_HEX_005_ALongListOfFilesIsRead(t *testing.T) {
 	}
 }
 
+// TestR_HEX_005_BoundsAreMarked: a tarball past a bound of the reader is 413 with the bound, and its detail is one sentence with its full
+// stop, which the answer of a remote's fill goes on after (unreadTarball).
 func TestR_HEX_005_BoundsAreMarked(t *testing.T) {
 	contents := tinyContents(t)
 	small := func(edit func(*Limits)) Limits {
@@ -391,6 +394,10 @@ func TestR_HEX_005_BoundsAreMarked(t *testing.T) {
 	var zeros bytes.Buffer
 	zeros.Grow(1 << 20)
 	zeros.Write(make([]byte, 1<<20))
+	var declaresMore bytes.Buffer // a header that declares 2 MiB, and no data
+	if err := tar.NewWriter(&declaresMore).WriteHeader(&tar.Header{Name: MemberContents, Typeflag: tar.TypeReg, Size: 2 << 20}); err != nil {
+		t.Fatal(err)
+	}
 	cases := []struct {
 		name  string
 		data  []byte
@@ -431,16 +438,32 @@ func TestR_HEX_005_BoundsAreMarked(t *testing.T) {
 			"contents.tar.gz past 16 MiB of entry names", tarball(t, tinyMetadata, longNames(t, maxNames/4096+1)),
 			small(func(l *Limits) { l.Ratio = 1 << 20 }), errs.BoundHexContentsNameBytes,
 		},
+		{
+			"a metadata.config past what is kept of it", tarball(t, tinyMetadata, contents), small(func(l *Limits) { l.MetadataKept = 16 }),
+			errs.BoundHexTarballMemberBytes,
+		},
+		{
+			"members that declare more than the tarball may hold", declaresMore.Bytes(), small(func(l *Limits) { l.Bytes = 1 << 20 }),
+			errs.BoundHexTarballDeclaredBytes,
+		},
+		{
+			"a tarball past its time", tarball(t, tinyMetadata, contents), small(func(l *Limits) { l.Deadline = time.Nanosecond }),
+			errs.BoundReadSeconds,
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := read(t, c.data, c.lim)
 			b, ok := errs.BoundOf(err)
-			if !ok || b.Key != c.bound || b.Value <= b.Limit {
+			if !ok || b.Key != c.bound || b.Value <= b.Limit && c.bound != errs.BoundReadSeconds {
 				t.Fatalf("got %v (bound %+v), want the bound %s", err, b, c.bound)
 			}
-			if e, ok := errs.As(err); !ok || e.Kind != errs.TooLarge {
-				t.Errorf("got %v, want 413", err)
+			e, ok := errs.As(err)
+			if !ok || e.Kind != errs.TooLarge {
+				t.Fatalf("got %v, want 413", err)
+			}
+			if !strings.HasSuffix(e.Detail, ".") || strings.HasSuffix(e.Detail, "..") {
+				t.Errorf("the detail %q is no sentence with its full stop", e.Detail)
 			}
 		})
 	}

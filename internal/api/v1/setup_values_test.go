@@ -209,6 +209,29 @@ func TestR_API_030_ADisplayNameThatIsNotPlainLeavesTheExample(t *testing.T) {
 	}
 }
 
+// TestR_API_030_ACommandLeavesTheExampleForADisplayNameThatStartsWithADash: in a command the template's example stands in the place of a
+// name that starts with "-" and that the caller did not send; the file beside it names the package.
+func TestR_API_030_ACommandLeavesTheExampleForADisplayNameThatStartsWithADash(t *testing.T) {
+	for _, c := range []struct {
+		lang, name, want string
+	}{
+		{"shell", "-acme.web", "x get <owner>.<name>\n"},
+		{"powershell", "-acme.web", "x get <owner>.<name>\n"},
+		{"cmd", "-acme.web", "x get <owner>.<name>\n"},
+		{"shell", "acme-.web", "x get acme-.web\n"},
+		{"yaml", "-acme.web", "x get -acme.web\n"},
+	} {
+		tpl := formats.SetupTemplate{
+			ID: "x.role.install", Client: "x", Section: "install", Lang: c.lang, Packages: "role/", PackageExample: "<owner>.<name>",
+			Template: "x get " + formats.SetupPackageRef + "\n",
+		}
+		ss, err := renderSnippets(installOf(tpl, c.name, ""))
+		if err != nil || len(ss) != 1 || ss[0].Content != c.want {
+			t.Errorf("%s %q: %v %+v, want %q", c.lang, c.name, err, ss, c.want)
+		}
+	}
+}
+
 // TestR_API_030_ASnippetSaysWhetherItIsAPartOfItsFile: the answer hands on what the template says of its file, and a command is no part
 // of one.
 func TestR_API_030_ASnippetSaysWhetherItIsAPartOfItsFile(t *testing.T) {

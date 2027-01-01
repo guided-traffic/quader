@@ -6157,8 +6157,9 @@ export interface paths {
          * Move a file or folder to another path or repository
          * @description A copy (see `copyContent`) and the removal of the sources with the reason `move`, in one transaction per unit (R-STOR-019,
          *     Q-STOR-743): `delete` on every source item beside `read`, and a local source repository only. The source format's
-         *     removal hook runs (npm and NuGet keep the version's tombstone in the source). Until the trash can exists the sources are
-         *     removed as a delete removes them. Above `storage.delete.max_sync_items` items, or where a copy would have to
+         *     removal hook runs (npm and NuGet keep the version's tombstone in the source). The sources are removed for good,
+         *     not put into the trash (Q-STOR-744); what the move overwrites in the target goes to the target's trash while its trash can is on.
+         *     Above `storage.delete.max_sync_items` items, or where a copy would have to
          *     ask an upstream first, the move runs as the job `items-move` (`202`). The audit records `artifact.moved` per file and no `artifact.deleted`.
          */
         post: operations["moveContent"];
@@ -6337,7 +6338,7 @@ export interface paths {
         /**
          * Choose the property sets of a repository
          * @description Replaces the sets assigned to the repository by the names given (R-STOR-021); an empty list removes every set. A name no set
-         *     has answers `422` at its entry, a virtual repository `405`. Each set added or removed takes a new revision and writes
+         *     has answers `422` at its entry, a virtual repository `422 not_applicable`. Each set added or removed takes a new revision and writes
          *     `property_set.repositories_changed`. Needs `manage` on the repository (an instance administrator holds it everywhere). Answers
          *     the repository's sets as `GET` does.
          */
@@ -12287,8 +12288,10 @@ export interface paths {
          *     (R-UI-150); a service account is active and named by its stored name, a project's with its project. `kind` `token` needs
          *     `tokens:read` (`403` before any lookup otherwise): the personal and service-account tokens whose description, hint, owner or
          *     technical token holds every term, or whose hint begins the text (a value pasted whole), active ones first; the audit log's
-         *     search names a token so (R-UI-037). A caller without a credential gets `401` while no repository's artifacts are `public`. The request costs a fixed
-         *     number of statements (R-API-064) and is limited by the class `read`, or `anonymous` without a credential (R-API-016).
+         *     search names a token so (R-UI-037). A caller without a credential gets `401` while no repository's artifacts are `public`. The request costs
+         *     at most a fixed number of statements, whatever the number of matches (R-API-064); a caller who reads a remote without deciding
+         *     its requests costs two more, and one for each such remote with a name waiting for a decision (Q-API-632). It is limited by the
+         *     class `read`, or `anonymous` without a credential (R-API-016).
          */
         get: operations["getSearchSuggestions"];
         put?: never;
@@ -24381,7 +24384,8 @@ export interface components {
              *     upstream's (R-REPO-024, R-REPO-064): `offline`, `upstream_secret_unavailable`,
              *     `upstream_server_error`, `too_many_redirects`, `insecure_redirect`, `foreign_redirect`, `login_required`,
              *     `credential_refused`, `credential_withheld`, `token_service_invalid`, `token_service_not_allowed`, `token_service_insecure`,
-             *     `token_service_failed`, `probe_not_found`, `probe_error`. The upstream's stage `signature` (Q-REPO-659): `response_too_large`,
+             *     `token_service_failed`, `probe_not_found`, `probe_error`, and `server_busy` where this Quader had no room in its memory for what
+             *     the test reads, which says nothing of the upstream (ADR-939). The upstream's stage `signature` (Q-REPO-659): `response_too_large`,
              *     `probe_error`, the request's reasons for a signature asked beside the probe, and the format's `apk_upstream_signature_invalid`,
              *     `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing`, `rpm_repomd_unreadable`,
              *     `deb_upstream_signature_invalid`, `deb_release_invalid`, `valid_until_passed` for a Debian release past the `Valid-Until`

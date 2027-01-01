@@ -194,9 +194,10 @@ func renderSnippets(in setupInput) ([]snippet, error) {
 				name := in.Package
 				if t.Packages != "" {
 					// The name the client knows the package by; without one the template's example stands (a role whose owner and
-					// name the remote has not read yet, R-ANS-056). A name a string cannot carry counts as none: the caller did not send it.
+					// name the remote has not read yet, R-ANS-056). A name a string cannot carry counts as none, and in a command one that
+					// starts with "-" (Q-API-109330): the caller did not send it.
 					name = in.DisplayName
-					if writesInString(t) && !plainValue(name) {
+					if writesInString(t) && !plainValue(name) || isCommand(t) && strings.HasPrefix(name, "-") {
 						name = ""
 					}
 				}
@@ -616,6 +617,11 @@ func writesInString(t formats.SetupTemplate) bool {
 		return t.InString
 	}
 	return true
+}
+
+// isCommand reports whether a template is the line of a shell: shell, powershell or cmd.
+func isCommand(t formats.SetupTemplate) bool {
+	return t.Lang == "shell" || t.Lang == "powershell" || t.Lang == "cmd"
 }
 
 // powershellQuote quotes a value for a PowerShell command: a value of safe

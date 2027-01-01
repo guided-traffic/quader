@@ -347,6 +347,7 @@ func TestR_HEX_017_ATarballIsHeldToItsRelease(t *testing.T) {
 	}
 	_, err = inspect(hextest.Tarball(strings.Repeat("% a comment\n", 1<<18), nil))
 	refusedAs(t, "a tarball whose metadata.config is past its bound", err, errs.CodeUpstreamItemTooLarge, path, errs.BoundHexTarballMemberBytes)
+	refusedAs(t, "the sentences of its answer", err, errs.CodeUpstreamItemTooLarge, ". It was not stored.", errs.BoundHexTarballMemberBytes)
 }
 
 // TestR_REPO_065_WhatAProbeOfHexIs: a HEAD of a remote's tarball tells the host of a probe of its release; a GET of it, the package's

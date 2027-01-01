@@ -58,9 +58,9 @@ export function configuredAccount(
   };
 }
 
-/** Docker Hub alone allows a caller with an account more (Q-UI-1160); a repository that sends an account needs none. */
+/** Docker Hub and Hugging Face allow a caller with an account more (Q-UI-1160); a repository that sends an account needs none. */
 function raisesLimit(key: string, account: UpstreamRepository['account']): boolean {
-  return key === 'docker-hub' && account.authMode === 'none';
+  return (key === 'docker-hub' || key === 'huggingface') && account.authMode === 'none';
 }
 
 /**

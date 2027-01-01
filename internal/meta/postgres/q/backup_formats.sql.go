@@ -191,8 +191,8 @@ type BackupNPMReplayRepositoryRow struct {
 }
 
 // The statements of the formats' parts of backups and restores (internal/formatdata/npm and internal/formatdata/nuget;
-// R-NPM-047, R-NUGET-033, R-BAK-008): the journal replay of unpublishes, publishes and deletes, `quader admin npm
-// reinstate` and the purge of remote caches. The packages are domain packages and import no driver types, so a time
+// R-NPM-047, R-NUGET-033, R-BAK-008): the journal replay of unpublishes, publishes and deletes, and the purge of
+// remote caches. The packages are domain packages and import no driver types, so a time
 // travels as text and is cast to timestamptz here, a principal id as text cast to uuid.
 // The npm local repository a journal entry names. An entry about any other repository finds
 // nothing and is "subject unknown".
@@ -440,45 +440,6 @@ func (q *Queries) BackupRemoteRepositories(ctx context.Context, format string) (
 	for rows.Next() {
 		var i BackupRemoteRepositoriesRow
 		if err := rows.Scan(&i.ID, &i.ProjectKey, &i.Key); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const backupRepositoryByRef = `-- name: BackupRepositoryByRef :many
-SELECT r.id, r.format, r.class
-  FROM repositories r
-  JOIN project p ON p.id = r.project_id
- WHERE p.key = $1::text AND r.key = $2::text
-`
-
-type BackupRepositoryByRefParams struct {
-	ProjectKey string
-	RepoKey    string
-}
-
-type BackupRepositoryByRefRow struct {
-	ID     int64
-	Format string
-	Class  string
-}
-
-// A repository by its project key and its key, for the commands that name one (`quader admin npm reinstate`).
-func (q *Queries) BackupRepositoryByRef(ctx context.Context, arg BackupRepositoryByRefParams) ([]BackupRepositoryByRefRow, error) {
-	rows, err := q.db.Query(ctx, backupRepositoryByRef, arg.ProjectKey, arg.RepoKey)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []BackupRepositoryByRefRow{}
-	for rows.Next() {
-		var i BackupRepositoryByRefRow
-		if err := rows.Scan(&i.ID, &i.Format, &i.Class); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

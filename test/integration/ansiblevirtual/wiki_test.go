@@ -12,8 +12,8 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// TestR_ANS_041_AMemberWhoseWikiTheCallerMayNotReadIsSkippedForTheDocumentation: the wiki check applies to the virtual repository and to the
-// member it reads from (R-ANS-037, R-ANS-041, R-AUTHZ-034). A caller who reads the artifacts of every repository through their internal
+// TestR_ANS_041_AMemberWhoseWikiTheCallerMayNotReadIsSkippedForTheDocumentation: the wiki that decides is the one of the member the
+// documentation is read from (Q-AUTHZ-473, R-ANS-037, R-ANS-041, R-AUTHZ-034). A caller who reads the artifacts of every repository through their internal
 // level, and not the wiki of the local member, gets the documentation of the remote member through the virtual repository, the local
 // member's own route answers as a version without documentation, and its version document is served as before. A reader with a grant
 // gets the local member's documentation. The changelog of the page follows the same rule (R-ANS-053, Q-UI-51480): it is the documentation's

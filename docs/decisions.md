@@ -18202,10 +18202,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-297 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+298 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 297 questions</summary>
+<summary>Q-API: 298 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18506,6 +18506,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-60450](spec/api-and-ui.md#q-api-60450--the-scripts-of-a-package-file-have-an-operation-of-their-own) | The scripts of a package file have an operation of their own | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) | (a). | — |
 | [Q-API-69930](spec/api-and-ui.md#q-api-69930--a-package-name-has-one-bound-1024-bytes-wherever-it-is-kept-or-asked-for) | A package name has one bound, 1,024 bytes, wherever it is kept or asked for | Decided by the development agent on 2026-12-30 (package SRF-LONGNAME-1) | (a). | — |
 | [Q-API-94810](spec/api-and-ui.md#q-api-94810--a-list-of-packages-carries-at-most-500-characters-of-a-description) | A list of packages carries at most 500 characters of a description | Decided by the development agent on 2026-12-30 (SRF-APKVERSIONTEXT-1) | (a). 500 characters are more than the two lines of a row, and **Show more** still opens something. | — |
+| [Q-API-109330](spec/api-and-ui.md#q-api-109330--a-command-leaves-the-example-for-a-name-that-starts-with-a-dash) | A command leaves the example for a name that starts with a dash | Decided by the development agent on 2027-01-01 (package SRF-TEXTCODE-1) | (a) In a command the template's example stands in the name's place, as for a name that is not plain | — |
 
 </details>
 
