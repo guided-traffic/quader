@@ -2,19 +2,45 @@ package nuget
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/url"
 	"strconv"
 
+	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
 // listingCursor is the position of a listing pass (nuget.md "Cursor", Q-NUGET-100): the rows read so far and the hit count the
-// search reported with them, so that a refusal later says "<n> of <total>".
+// search reported with them, so that a refusal later says "<n> of <total>", and the mark of the row an answer from the first row begins
+// with (rowMark), by which another such answer is known.
 type listingCursor struct {
-	Skip  int `json:"skip"`
-	Total int `json:"total,omitempty"`
+	Skip  int    `json:"skip"`
+	Total int    `json:"total,omitempty"`
+	First string `json:"first,omitempty"`
+}
+
+// place finds the rows that follow the cursor in an answer: all of it where the search takes skip. A feed of static files answers every
+// package whatever skip says: an answer of more rows than can follow the cursor that begins as the one before did is the whole listing,
+// of which the rows from Skip on are left. One that begins otherwise is marked, since such a feed may change while it is read.
+func (c *listingCursor) place(ids []string, total int) (rest []string, whole bool) {
+	if len(ids) == 0 || c.Skip > 0 && c.Skip+len(ids) <= total {
+		return ids, false
+	}
+	first := rowMark(ids[0])
+	if c.Skip > 0 && first == c.First {
+		return ids[min(c.Skip, len(ids)):], true
+	}
+	c.First = first
+	return ids, false
+}
+
+// rowMark is a short text that stands for a row's ID, whatever the upstream wrote there, in a cursor of bounded size.
+func rowMark(id string) string {
+	sum := sha256.Sum256([]byte(id))
+	return hex.EncodeToString(sum[:8])
 }
 
 // mirrorListing pages the search resource with an empty query (Q-NUGET-98): take=1000 and a skip that grows by the rows
@@ -47,37 +73,36 @@ func mirrorListing(ctx context.Context, u discover.Upstream, rq discover.PageReq
 		// The upstream refuses a skip that it answered a smaller one of: its window ends here.
 		return discover.Page{Done: true, Truncated: true, Note: listingNote(cur.Skip, cur.Total)}, nil
 	}
-	body, err := fetchResponse(resp, "search")
+	body, err := answered(resp, "search")
 	if err != nil {
 		return discover.Page{}, err
 	}
-	var res struct {
-		TotalHits int `json:"totalHits"`
-		Data      []struct {
-			ID string `json:"id"`
-		} `json:"data"`
+	m := remote.NewMeter(ctx)
+	defer m.Release()
+	ids, total, err := remote.SearchIDs(body, maxDiscoveryBytes, remote.MaxCatalogItems, m)
+	if err != nil {
+		return discover.Page{}, err
 	}
-	if err := json.Unmarshal(body, &res); err != nil {
-		return discover.Page{}, invalidDocument("The upstream's search answer is not a search result: " + err.Error())
-	}
-	total := max(res.TotalHits, 0)
+	total = max(total, 0)
+	ids, whole := cur.place(ids, total)
 
 	limit := limitOf(rq)
 	page := discover.Page{}
 	seen := map[string]bool{}
 	consumed := 0
-	for _, row := range res.Data {
+	for _, id := range ids {
 		if len(page.Names) >= limit {
 			break
 		}
 		consumed++
-		if name, ok := admitted(rq.Scope, row.ID); ok && !seen[name] {
+		if name, ok := admitted(rq.Scope, id); ok && !seen[name] {
 			seen[name] = true
 			page.Names = append(page.Names, name)
 		}
 	}
 	next := cur.Skip + consumed
-	if consumed == len(res.Data) && (len(res.Data) < searchTake || next >= total) {
+	// The last row of a whole listing ends the pass, whatever count the upstream reports.
+	if consumed == len(ids) && (whole || len(ids) < searchTake || next >= total) {
 		page.Done = true
 		if next < total {
 			page.Truncated, page.Note = true, listingNote(next, total)
@@ -85,7 +110,7 @@ func mirrorListing(ctx context.Context, u discover.Upstream, rq discover.PageReq
 		return page, nil
 	}
 	// The rows are not all read, or a full page may be followed by another: read on from the next row.
-	page.Cursor, _ = json.Marshal(listingCursor{Skip: next, Total: total})
+	page.Cursor, _ = json.Marshal(listingCursor{Skip: next, Total: total, First: cur.First})
 	return page, nil
 }
 

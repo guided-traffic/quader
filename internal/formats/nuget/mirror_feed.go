@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The catalog as a feed (Q-NUGET-95, Q-NUGET-96, Q-NUGET-100): the catalog index lists pages with the commitTimeStamp of
@@ -78,8 +79,14 @@ func mirrorFeed(ctx context.Context, u discover.Upstream, rq discover.PageReques
 			return discover.Page{}, errBadCursor
 		}
 	}
+	w.kept = remote.NewMeter(ctx)
+	defer w.kept.Release()
 	return w.run()
 }
+
+// keptBytes is what an entry of the catalog costs beside its text while the walk keeps it: a page of the index, or an item's place in
+// its commit.
+const keptBytes = 256
 
 // feedWalk is one call of mirrorFeed.
 type feedWalk struct {
@@ -96,6 +103,7 @@ type feedWalk struct {
 
 	pending []catalogPage
 	loaded  bool
+	kept    *workmem.Meter // charges pending until the call is answered
 
 	byName map[string]int // name -> index in order, for the dedupe across commits
 	order  []catalogEntry
@@ -119,38 +127,49 @@ func (w *feedWalk) run() (discover.Page, error) {
 		if !ok {
 			return w.finish(true, ""), nil
 		}
-		commits, err := w.readPage(pageURL)
-		if err != nil {
-			return discover.Page{}, err
-		}
-		for _, c := range commits {
-			entries := c.entries
-			applied := 0
-			if w.skip > 0 {
-				applied = min(w.skip, len(entries))
-				entries = entries[applied:]
-				w.skip = 0
-			}
-			fresh := 0
-			for _, e := range entries {
-				if _, dup := w.byName[e.name]; !dup {
-					fresh++
-				}
-			}
-			switch {
-			case len(w.order)+fresh <= w.limit:
-				w.add(entries)
-				w.commit, w.after = c.raw, c.stamp
-			case len(w.order) == 0:
-				// One commit with more names than a page: queue a part of it and come back for the rest.
-				part := entries[:w.limit]
-				w.add(part)
-				return w.finishPartial(pageURL, applied+len(part)), nil
-			default:
-				return w.finish(false, pageURL), nil
-			}
+		if p, full, err := w.queue(pageURL); err != nil || full {
+			return p, err
 		}
 	}
+}
+
+// queue reads a page of the catalog and queues its commits. full is true with the answer of the call when it takes no more names. What
+// the page holds is charged until its commits are queued.
+func (w *feedWalk) queue(pageURL string) (answer discover.Page, full bool, err error) {
+	m := remote.NewMeter(w.ctx)
+	defer m.Release()
+	commits, err := w.readPage(pageURL, m)
+	if err != nil {
+		return discover.Page{}, false, err
+	}
+	for _, c := range commits {
+		entries := c.entries
+		applied := 0
+		if w.skip > 0 {
+			applied = min(w.skip, len(entries))
+			entries = entries[applied:]
+			w.skip = 0
+		}
+		fresh := 0
+		for _, e := range entries {
+			if _, dup := w.byName[e.name]; !dup {
+				fresh++
+			}
+		}
+		switch {
+		case len(w.order)+fresh <= w.limit:
+			w.add(entries)
+			w.commit, w.after = c.raw, c.stamp
+		case len(w.order) == 0:
+			// One commit with more names than a page: queue a part of it and come back for the rest.
+			part := entries[:w.limit]
+			w.add(part)
+			return w.finishPartial(pageURL, applied+len(part)), true, nil
+		default:
+			return w.finish(false, pageURL), true, nil
+		}
+	}
+	return discover.Page{}, false, nil
 }
 
 // nextPage returns the address of the next page to read: the page in progress of the cursor first, then, from the catalog
@@ -180,33 +199,32 @@ func (w *feedWalk) nextPage() (string, bool, error) {
 }
 
 // readIndex reads the catalog index and returns the pages that may hold a commit after the cursor, in the order of their
-// last commit. It is read when the pass needs a page it has no address for: at the start, and after a page in progress.
+// last commit. It is read when the pass needs a page it has no address for: at the start, and after a page in progress. Of the document
+// only these pages are kept.
 func (w *feedWalk) readIndex() ([]catalogPage, error) {
 	body, err := fetchJSON(w.ctx, w.u, w.index, "catalog index")
 	if err != nil {
 		return nil, err
 	}
-	var doc struct {
-		Items []struct {
-			ID    string `json:"@id"`
-			Stamp string `json:"commitTimeStamp"`
-		} `json:"items"`
-	}
-	if err := json.Unmarshal(body, &doc); err != nil {
-		return nil, invalidDocument("The upstream's catalog index is not a catalog index: " + shortened(err.Error()))
-	}
+	m := remote.NewMeter(w.ctx)
+	defer m.Release()
 	var pages []catalogPage
-	for _, it := range doc.Items {
+	err = remote.CatalogIndex(body, maxDiscoveryBytes, remote.MaxCatalogPages, m, func(it remote.CatalogPageRef) error {
 		t, err := parseStamp(it.Stamp)
 		if err != nil {
-			return nil, invalidDocument("A page of the upstream's catalog index has a commitTimeStamp that is no time.")
+			return invalidDocument("A page of the upstream's catalog index has a commitTimeStamp that is no time.")
 		}
 		if _, err := remote.ContentURL(it.ID); err != nil {
-			return nil, invalidDocument("A page of the upstream's catalog index names an address that cannot be used: " + err.Error())
+			return invalidDocument("A page of the upstream's catalog index names an address that cannot be used: " + err.Error())
 		}
-		if t.After(w.after) {
-			pages = append(pages, catalogPage{id: it.ID, stamp: t})
+		if !t.After(w.after) {
+			return nil
 		}
+		pages = append(pages, catalogPage{id: it.ID, stamp: t})
+		return w.kept.Add(keptBytes + int64(len(it.ID)))
+	})
+	if err != nil {
+		return nil, err
 	}
 	sort.SliceStable(pages, func(i, j int) bool {
 		if !pages[i].stamp.Equal(pages[j].stamp) {
@@ -217,8 +235,9 @@ func (w *feedWalk) readIndex() ([]catalogPage, error) {
 	return pages, nil
 }
 
-// readPage reads one catalog page and returns its commits after the cursor, earliest first, with the admitted IDs of each.
-func (w *feedWalk) readPage(address string) ([]catalogCommit, error) {
+// readPage reads one catalog page and returns its commits after the cursor, earliest first, with the admitted IDs of each; m
+// charges the document and what is kept of it.
+func (w *feedWalk) readPage(address string, m *workmem.Meter) ([]catalogCommit, error) {
 	target, err := remote.ContentURL(address)
 	if err != nil {
 		return nil, invalidDocument("A page of the upstream's catalog index names an address that cannot be used: " + err.Error())
@@ -227,27 +246,19 @@ func (w *feedWalk) readPage(address string) ([]catalogCommit, error) {
 	if err != nil {
 		return nil, err
 	}
-	var doc struct {
-		Items []struct {
-			Type    json.RawMessage `json:"@type"`
-			Stamp   string          `json:"commitTimeStamp"`
-			ID      string          `json:"nuget:id"`
-			Version string          `json:"nuget:version"`
-		} `json:"items"`
-	}
-	if err := json.Unmarshal(body, &doc); err != nil {
-		return nil, invalidDocument("The upstream's catalog page is not a catalog page: " + shortened(err.Error()))
-	}
 	byStamp := map[int64]*catalogCommit{}
 	removed := map[int64]map[string]bool{} // per commit and name: true while every item is a delete
 	var stamps []int64
-	for _, it := range doc.Items {
+	err = remote.CatalogPage(body, maxDiscoveryBytes, remote.MaxCatalogItems, m, func(it remote.CatalogItem) error {
 		t, err := parseStamp(it.Stamp)
 		if err != nil {
-			return nil, invalidDocument("An item of the upstream's catalog page has a commitTimeStamp that is no time.")
+			return invalidDocument("An item of the upstream's catalog page has a commitTimeStamp that is no time.")
 		}
 		if !t.After(w.after) {
-			continue
+			return nil
+		}
+		if err := m.Add(keptBytes + int64(len(it.ID)+len(it.Stamp))); err != nil {
+			return err
 		}
 		// A commit counts when it has any item, so that the cursor passes a commit of records this format does not read.
 		k := t.UnixNano()
@@ -260,17 +271,21 @@ func (w *feedWalk) readPage(address string) ([]catalogCommit, error) {
 		}
 		kind := catalogKind(it.Type)
 		if kind == itemOther {
-			continue
+			return nil
 		}
 		name, ok := admitted(w.rq.Scope, it.ID)
 		if !ok {
-			continue
+			return nil
 		}
 		if prev, seen := removed[k][name]; seen {
 			removed[k][name] = prev && kind == itemDelete
 		} else {
 			removed[k][name] = kind == itemDelete
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	sort.Slice(stamps, func(i, j int) bool { return stamps[i] < stamps[j] })
 	out := make([]catalogCommit, 0, len(stamps))
@@ -356,10 +371,3 @@ func (w *feedWalk) page(done bool, c feedCursor) discover.Page {
 
 // parseStamp reads a commitTimeStamp: RFC 3339, with any number of fraction digits.
 func parseStamp(s string) (time.Time, error) { return time.Parse(time.RFC3339Nano, s) }
-
-func shortened(s string) string {
-	if len(s) > 200 {
-		return s[:200] + "..."
-	}
-	return s
-}

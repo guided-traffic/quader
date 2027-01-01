@@ -109,22 +109,32 @@ func limitOf(rq discover.PageRequest) int {
 	return mirrorDefaultLimit
 }
 
-// fetchJSON reads one document of the upstream through Upstream.Get. A rate-limit answer is the error of Get, returned
-// as it is.
+// fetchJSON fetches one document of the upstream through Upstream.Get, in the coding it came in. A rate-limit answer is the error of
+// Get, returned as it is.
 func fetchJSON(ctx context.Context, u discover.Upstream, target *url.URL, what string) ([]byte, error) {
 	resp, err := u.Get(ctx, target, "application/json", maxDiscoveryBytes)
 	if err != nil {
 		return nil, err
 	}
-	return fetchResponse(resp, what)
+	return answered(resp, what)
 }
 
-// fetchResponse judges an answer of Get: any other status than 200 is an upstream failure naming what was asked.
-func fetchResponse(resp *discover.Response, what string) ([]byte, error) {
+// answered judges an answer of Get: any other status than 200 is an upstream failure naming what was asked. The body is returned in the
+// coding it came in, which the readers of the remote package undo within maxDiscoveryBytes, charged.
+func answered(resp *discover.Response, what string) ([]byte, error) {
 	if resp.Status != 200 {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, fmt.Sprintf("The upstream answered %d for its %s.", resp.Status, what))
 	}
-	return remote.Decode(resp.Body, maxDiscoveryBytes)
+	return resp.Body, nil
+}
+
+// fetchResponse is the text of an answer of Get.
+func fetchResponse(resp *discover.Response, what string) ([]byte, error) {
+	body, err := answered(resp, what)
+	if err != nil {
+		return nil, err
+	}
+	return remote.Decode(body, maxDiscoveryBytes)
 }
 
 // invalidDocument is the error of a discovery document that is not what the resource promises.

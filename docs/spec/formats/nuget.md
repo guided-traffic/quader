@@ -2932,7 +2932,8 @@ what the NuGet format contributes through the mirror interface of [architecture.
     upstream refuses a larger `skip`; the last case completes the pass with `discoveryComplete: false` and the note
     `listing truncated at <n> of <totalHits>` (Q-NUGET-98). The upstream refuses a larger `skip` when it answers a 4xx to a
     request whose `skip` is above 0, and a window ends early when it answers a page that is empty or short before `totalHits`
-    (Q-NUGET-101). Unlisted-only IDs are not in a search, so a listing never finds them.
+    (Q-NUGET-101). A feed of static files that answers every package whatever `take` and `skip` say is listed whole, each ID once
+    (Q-NUGET-66300). Unlisted-only IDs are not in a search, so a listing never finds them.
   - `names`: the patterns of `remote.mirror.include` without a wildcard, read as IDs, the IDs of the delivery rules that allow in mode `onlyAllowed`
     ([remote-curation.md](../remote-curation.md) R-CUR-017), and the NuGet IDs the repository holds.
 - **The plan of an ID** (Q-NUGET-97). The format fills the ID's version list (`{lower_id}/index.json`, the package document of
@@ -2945,14 +2946,17 @@ what the NuGet format contributes through the mirror interface of [architecture.
   rendering (Q-NUGET-107 to Q-NUGET-109): a version list of more than 32,768 versions, or a registration of more leaves than that
   over its index and pages together or of more than 32 MiB inflated, is an upstream document Quader does not read, and the plan fails.
 - **Bodies.** Every discovery body is requested within 32 MiB and inflated within the same bound, whatever coding it arrives in
-  (Q-NUGET-108).
+  (Q-NUGET-108). It is read entry by entry and charged to the memory guard: a catalog's index with at most 200,000 pages, a page with at
+  most 5,000 items, a search answer with at most 5,000 packages (Q-NUGET-66300). Past a bound the
+  pass fails and its message names the bound; without room the call is repeated.
 - **Hosts.** Catalog pages and search requests go to the hosts the service index names, under the host rules of R-NUGET-014
   (the upstream origin or an `extraHosts` entry; `*.nuget.org` is proposed for nuget.org) and the egress rules; the format adds
   no host of its own, so its mirror hosts are none, and a catalog page or search request on another host fails the pass with
   `foreign_host_denied` (Q-NUGET-99).
 - **Cursor.** `{"commit": "<commitTimeStamp>"}` of the last commit whose items were all queued, as the upstream wrote it; within a
   pass also `"page"`, the address of the page in progress, and `"skip"`, the number of IDs of the next commit that are queued
-  already (a commit with more IDs than one call takes); `{"skip": n, "total": t}` for a listing; at most 4 KiB, opaque to the core
+  already (a commit with more IDs than one call takes); `{"skip": n, "total": t, "first": m}` for a listing, `m` a mark of the
+  row an answer from the first row begins with; at most 4 KiB, opaque to the core
   (Q-NUGET-100).
 
 Acceptance criteria (integration, the NuGet stub of R-REPO-059):
@@ -6625,7 +6629,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) One page a call | Finest progress | Least repeated work | The catalog index, of megabytes on nuget.org, would be read per page, or the next page must be known without it, and page addresses are "not intended to be predictable" |
 | (c) The whole catalog in a call | The first version | Fewest calls | One failure repeats the whole pass; a day-long call with no progress stored |
 
-**Choice:** (a).
+**Choice:** (a). The catalog's index is read with at most 200,000 pages, a page with at most 5,000 items; past it the pass fails
+and its message names the bound (Q-NUGET-66300).
 
 **Rationale:** the bound rule forces a narrow scope on nuget.org, and then a call finds few names in many pages; the progress, not the names, is what a call
 must hand back. The development agent would revisit the 50 if the index of a real catalog is small enough to read per page, or the pages large enough that 50 of
@@ -9201,6 +9206,28 @@ caller's read, the exposure and the delivery rules are decided before the first 
 nobody. A virtual repository's merge reads its members' feeds (R-NUGET-047).
 
 **Applied in the spec:** R-NUGET-045.
+
+### Q-NUGET-66300 · A mirror reads a catalog within 200,000 pages and 5,000 items a page, entry by entry
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-NUGETMIRROR-1) — selected from the options below; it stands until
+the owner objects. **Built:** `CatalogIndex`, `CatalogPage` and `SearchIDs` of [discovered.go](../../../internal/formats/nuget/remote/discovered.go).
+
+Context: a mirror that finds its IDs in the catalog or the search reads the index, its pages and the search's answers, each within 32 MiB
+(Q-NUGET-108).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) 200,000 pages of an index, 5,000 items of a page, 5,000 packages of a search answer (chosen)** | With nuget.org's 550 items a page that is 110 million records; an entry past a bound is refused before it is decoded; of an index only the pages after the cursor are kept; a feed of static files that answers all its packages at once is listed | A feed past the bound cannot be mirrored by its catalog; its `listing` and `names` stay. One whose search answers more than 5,000 packages at once has `names` alone |
+| (b) The 32,768 of a registration for all | One number | An index has no paging: a feed of 18 million records would be past it for good |
+| (c) The 32 MiB alone | No number to keep | The number of entries stays the upstream's |
+
+**Choice:** (a). What is read is charged to the memory guard: a document while it is read, the pages kept of an index until the call is
+answered.
+
+A listing asks for 1,000 packages and takes what comes within the bound. An answer of more rows than can follow the cursor that begins with
+the same row as the first one is the whole listing of a feed that reads neither `take` nor `skip`: the rows from the cursor on are taken,
+and its last row ends the pass (`place` of [mirror_listing.go](../../../internal/formats/nuget/mirror_listing.go)). **Applied in the spec:**
+the section "Mirror discovery" (Methods, Bodies, Cursor), Q-NUGET-106.
 
 ## What this does not cover
 

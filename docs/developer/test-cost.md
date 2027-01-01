@@ -14520,3 +14520,16 @@ Measured [V].
 | Unit, `internal/formatdata/composer` | `TestR_COMPOSER_026_ANULInADependencysNameIsNotStored` | under 0.01 s | one entry | none measurable |
 
 With 25 formats the same: Composer's packages alone.
+
+## 953. What the bounds of a NuGet mirror's documents add (SRF-NUGETMIRROR-1, 2027-01-01)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget` | `TestR_REPO_051_ADiscoveryDocumentIsReadWithinItsBound` | 0.04 s, 0.7 s under the race detector | 5,001 items and 5,001 hits, 500 KB | 0.7 s |
+| Unit, the same | `TestR_REPO_051_AListingOfAFeedThatAnswersEverythingAtOnce` | 0.01 s, 0.14 s under the race detector | 1,001 packages of 20 bytes, an answer a call | 0.1 s |
+| Unit, the same | `TestR_REPO_051_WhatAMirrorReadsOfAFeedIsCharged`, `TestR_REPO_051_AnUnreadableEntryOfAFeedEndsThePass` | under 0.01 s | documents of a few hundred bytes | none measurable |
+| Unit, `internal/formats/nuget/remote` | one list more in the three tests over every foreign list | under 0.1 s, 1.8 s under the race detector | 1,001 empty entries, and 1 MB of them | 1.8 s |
+
+With 25 formats the same: NuGet's packages alone.

@@ -248,14 +248,3 @@ What makes it real: a client resolves its dependency graph from the registration
 that serves a graph in its registration that differs from its packages decides which packages a restore selects. That is the upstream's own authority over its
 feed, which a remote repository accepts by being configured; the gap is that Quader cannot tell the two apart for a version it has not cached, and shows the
 registration of a version that it has cached unchanged. The cached rows of origin `cache` come from the package and are what search shows.
-
-### H-4925 · A mirror's pass decodes a catalog or search document whole
-
-Stage: a mirror's pass over a NuGet remote that takes its names from the catalog or the search (`readIndex` and `readPage` of
-[mirror_feed.go](../../internal/formats/nuget/mirror_feed.go), [mirror_listing.go](../../internal/formats/nuget/mirror_listing.go)).
-
-Subject: the catalog index, a catalog page and a search answer. Each is read within 32 MiB inflated, but its entries are neither counted before
-they are decoded nor charged to the memory guard: 32 MiB of empty entries become some hundreds of MB (derived from the size of an entry).
-
-Live today, for a repository whose administrator set up such a mirror. What makes it real: the upstream serves such a document. No client's request
-reads one. Closing it needs a bound of its own: nuget.org's catalog index lists tens of thousands of pages.

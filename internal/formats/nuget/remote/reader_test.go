@@ -39,6 +39,10 @@ func foreignLists() map[string]foreignList {
 	page := func(doc []byte) error { _, err := ParsePage(doc, max, free()); return err }
 	discovery := func(doc []byte) error { _, err := ParseDiscovery(doc); return err }
 	vulns := func(doc []byte) error { _, err := ParseVulnIndex(doc, max, free()); return err }
+	const pages = 1000 // for MaxCatalogPages, whose entries are many; the bounds of a page and of a search are the mirror's tests
+	catalog := func(doc []byte) error {
+		return CatalogIndex(doc, max, pages, free(), func(CatalogPageRef) error { return nil })
+	}
 	half := string(listOf(`{"items":[{"@id":"p","items":[`, `{}`, MaxLeaves/2, `]},{"items":[`))
 	return map[string]foreignList{
 		"versions":                    {MaxLeaves, `{"versions":[`, `""`, `]}`, version},
@@ -48,10 +52,11 @@ func foreignLists() map[string]foreignList {
 		"resources":                   {MaxServiceResources, `{"resources":[`, `{}`, `]}`, discovery},
 		"types of a resource":         {MaxServiceResources, `{"resources":[{"@type":[`, `""`, `]}]}`, discovery},
 		"vulnerability pages":         {MaxVulnEntries, `[`, `{"@name":"v#","@id":"https://h.test/"}`, `]`, vulns},
+		"pages of a catalog":          {pages, `{"items":[`, `{}`, `]}`, catalog},
 	}
 }
 
-// TestR_NUGET_015_AnEntryPastAListsBoundIsNotDecoded (Q-NUGET-83, Q-NUGET-107, Q-NUGET-264): a list is read entry by entry, and the entry after
+// TestR_NUGET_015_AnEntryPastAListsBoundIsNotDecoded (Q-NUGET-83, Q-NUGET-107, Q-NUGET-264, Q-NUGET-66300): a list is read entry by entry, and the entry after
 // its bound is refused before it is decoded, which the broken JSON there shows; the refusal carries the bound as Quader's own, so a
 // failed download names Quader and is not tried again (R-CUR-034). Before, each list was decoded whole and counted afterwards.
 func TestR_NUGET_015_AnEntryPastAListsBoundIsNotDecoded(t *testing.T) {

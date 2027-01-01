@@ -22939,10 +22939,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-218 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+219 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 218 questions</summary>
+<summary>Q-NUGET: 219 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23164,6 +23164,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-66200](spec/formats/nuget.md#q-nuget-66200--a-packages-headers-are-held-to-each-other-by-the-shared-zip-readers-rule) | A package's headers are held to each other by the shared zip reader's rule | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-NUGET-66230](spec/formats/nuget.md#q-nuget-66230--the-version-page-says-what-became-of-a-symbol-package-the-push-does-not-refuse-it) | The version page says what became of a symbol package; the push does not refuse it | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-NUGET-66240](spec/formats/nuget.md#q-nuget-66240--one-version-of-a-v2-upstream-is-read-from-its-own-entry-the-feed-only-where-there-is-none) | One version of a v2 upstream is read from its own entry, the feed only where there is none | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-NUGET-66300](spec/formats/nuget.md#q-nuget-66300--a-mirror-reads-a-catalog-within-200000-pages-and-5000-items-a-page-entry-by-entry) | A mirror reads a catalog within 200,000 pages and 5,000 items a page, entry by entry | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 
