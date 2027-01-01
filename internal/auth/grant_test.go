@@ -182,6 +182,14 @@ func TestR_EP_021_EveryRefusalOfAGrantIsInvalidGrant(t *testing.T) {
 		rules   func() EndpointRules
 		counted int
 	}
+	// The last but one character of a signature holds six bits of the MAC that binds the token; the last one holds two.
+	altered := func(u string) string {
+		i, repl := len(u)-2, "A"
+		if u[i] == 'A' {
+			repl = "B"
+		}
+		return u[:i] + repl + u[i+1:]
+	}
 	archive := func(id string) func(c *grantCast) string {
 		return func(c *grantCast) string { return c.grantURL(grantHostName, grantArchive, grantArchive, id) }
 	}
@@ -203,8 +211,15 @@ func TestR_EP_021_EveryRefusalOfAGrantIsInvalidGrant(t *testing.T) {
 			return strings.Replace(archive("t-pat")(c), "qdr_tid=t-pat", "qdr_tid=t-bob", 1)
 		}, nil, 0},
 		{"R-EP-021 an altered signature", func(c *grantCast) string {
-			u := archive("t-pat")(c)
-			return u[:len(u)-2] + "AA"
+			return altered(archive("t-pat")(c))
+		}, nil, 1},
+		{"R-EP-021 an altered signature that ended in AA", func(c *grantCast) string {
+			for life := time.Minute; ; life += time.Second { // one in 256 ends so
+				u := "https://" + grantHostName + grantArchive + "?" + c.signer.Mint(grantHostName, grantArchive, "t-pat", token.Hash(c.pat), life, nil)
+				if strings.HasSuffix(u, "AA") {
+					return altered(u)
+				}
+			}
 		}, nil, 1},
 		{"R-EP-021 a key the ring does not hold", func(c *grantCast) string {
 			return "https://" + grantHostName + grantArchive + "?" + grantSigner(t, c.now, "k9").Mint(grantHostName, grantArchive, "t-pat", token.Hash(c.pat), 0, nil)
