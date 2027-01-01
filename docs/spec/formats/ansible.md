@@ -1648,9 +1648,9 @@ rules the one asked for ([endpoints.md](../endpoints.md) R-EP-018).
   repository (they describe the publisher's sources). The answer is at most 5,000 entries and about 1 MB.
 - **Search** (`q`): the text is split on white space into at most 8 terms of at most 64 characters; control characters are removed; a text
   of fewer than 2 characters is `422 invalid_query`. An entry matches when **every** term matches its name (a substring in any case: the
-  term folded, [ha-and-helm.md](../ha-and-helm.md) Q-HA-511) or its `search` vector (prefix match of a term over the words of short
-  description, description, option names and return names; the terms are reduced to their folded letters and digits for the vector, whose
-  search text was folded when stored, never put into a query text). Matching entries keep the order above; a `files` item matches by its
+  term folded, [ha-and-helm.md](../ha-and-helm.md) Q-HA-511) or its `search` vector: every word of the term (a run of its folded letters and
+  digits, never put into a query text) begins a word of the short description, the description, an option's or a return value's name, so
+  `listen_port` finds the option of that name ([Q-ANS-55510](#q-ans-55510--a-term-of-the-search-inside-a-version-is-matched-by-each-of-its-words)). Matching entries keep the order above; a `files` item matches by its
   title. `q` is evaluated in SQL over the rows of one version (at most 5,000), no index is needed beyond the primary key and the
   vector's own. The search is **inside the documentation of one version**; Quader has no search across collections here. *At a Bastion*
   (amended on 2026-11-26 by W-35's P11, [bastion.md](../bastion.md) R-BAS-124, R-BAS-125): the catalogue's tree carries each entry's
@@ -3954,7 +3954,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `strpos(lower(name), term) > 0` or `search @@ to_tsquery('simple', 'term:*')`, terms reduced to letters and digits, ANDed, over one version's rows (chosen) | R-ANS-036 | No injection (terms become bound parameters of a built tsquery from alphanumerics only); finds identifiers and words; no stemming surprises | No ranking, no typo tolerance |
+| (a) `strpos(lower(name), term) > 0` or `search @@ to_tsquery('simple', 'term:*')`, a term by each of its words (Q-ANS-55510), ANDed, over one version's rows (chosen) | R-ANS-036 | No injection (terms become bound parameters of a built tsquery from alphanumerics only); finds identifiers and words; no stemming surprises | No ranking, no typo tolerance |
 | (b) `ILIKE '%term%'` over name, description and options | Simple | Easy | Scans `doc` jsonb text; slower for 5,000 rows; escaping of `%` and `_` |
 | (c) Filter in the browser | No request | Instant | Names only; the tree must carry all text |
 | (d) A search engine | Ranking | Better | A new component for a table of at most 5,000 rows |
@@ -5769,6 +5769,26 @@ Context: a virtual repository serves a role under `<member tag>-<number>` (Q-ANS
 `TestR_ANS_020_ARoleKeepsTheIdItsUpstreamGivesIt`, `TestR_ANS_020_ARoleHasOneSpellingOfItsId`, `TestR_ANS_022_ARoleIdNamesItsMember` (unit),
 `TestR_ANS_020_ARemoteOfAnotherQuadersVirtualRepositoryServesItsRoles` (integration `ansibleremote`),
 `TestR_ANS_022_ARoleOfAnotherQuadersVirtualRepositoryIsServedThroughAMember` (integration `ansiblevirtual`).
+
+### Q-ANS-55510 · A term of the search inside a version is matched by each of its words
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-ANSDOCSEARCHWORDS-1) — selected from the options below; it stands
+until the owner objects. **Built:** `termQueries` of [docs_store.go](../../../internal/formatdata/ansible/docs_store.go), `docEntryMatches` of
+[docs-model.ts](../../../web/src/app/views/packages/docs-model.ts). Tests: `TestR_ANS_036_ATermIsSearchedByItsWords`, the fixture of
+`TestR_BAS_124_TheBrowsersSearchOfAVersionIsTheMainInstallations`.
+
+Context: an entry's search text is stored as its words, split at every character that is no letter, mark or digit, so the option `listen_port`
+stands there as `listen` and `port`.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each word of the term begins a word of the entry (chosen)** | The rule of the search across collections (R-ANS-058); no stored value changes | Finds an entry that has both words apart too, as a search of two terms does |
+| (b) The words of the term beside each other | More exact | The words a Bastion's catalogue carries have no positions, so the two installations would differ |
+| (c) The stored text keeps the joined name too | Exact | Every version read again, more words within the bound of the search text, and a third rule |
+
+**Choice:** (a), at the main installation, for a role of its own and in the browser of a Bastion alike.
+
+**Applied in the spec:** R-ANS-036, Q-ANS-67, [bastion.md](../bastion.md) Q-BAS-418.
 
 ## What this does not cover
 

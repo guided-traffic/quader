@@ -262,23 +262,23 @@ export function docTerms(q: string): string[] {
     .map((t) => [...t].slice(0, DOC_SEARCH_MAX_TERM_LENGTH).join(''));
 }
 
-/** A term reduced as the search vector's query reduces it (`textfold.Words` joined): its letters, marks and digits, folded. */
-function reduced(term: string): string {
-  return textFold(term).replace(/[^\p{L}\p{M}\p{Nd}]/gu, '');
+/** The words of a text as the server splits it (`textfold.Words`): the runs of its letters, marks and digits, folded. */
+function wordsOf(text: string): string[] {
+  return textFold(text).match(/[\p{L}\p{M}\p{Nd}]+/gu) ?? [];
 }
 
 /**
  * Whether an entry of the tree matches a search (R-ANS-036, the rule of the main installation's statement `AnsibleDocsTree`): every
- * term is a part of the entry's name, whatever the case, or its letters and digits begin a word of the entry's search vector.
+ * term is a part of the entry's name, whatever the case, or every one of its words begins a word of the entry's search vector.
  * `searchWords` are those words as a Bastion's catalogue carries them (bastion.md R-BAS-124), separated by spaces.
  */
 export function docEntryMatches(name: string, searchWords: string | undefined, terms: readonly string[]): boolean {
   const folded = textFold(name);
-  const words = (searchWords ?? '').split(' ').filter((w) => w !== '');
+  const held = (searchWords ?? '').split(' ').filter((w) => w !== '');
   return terms.every((t) => {
     if (folded.includes(textFold(t))) return true;
-    const r = reduced(t);
-    return r !== '' && words.some((w) => w.startsWith(r));
+    const words = wordsOf(t);
+    return words.length > 0 && words.every((w) => held.some((h) => h.startsWith(w)));
   });
 }
 

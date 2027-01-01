@@ -128,13 +128,33 @@ export const DOCS_SEARCH_FIXTURE: DocsSearchFixture = {
     },
     {
       "q": "copy-file",
-      "entries": [],
+      "entries": [
+        "module/copy_file"
+      ],
       "files": [],
       "changelog": false,
-      "matchCount": 0
+      "matchCount": 1
     },
     {
       "q": "Sort_Order",
+      "entries": [
+        "callback/timer"
+      ],
+      "files": [],
+      "changelog": false,
+      "matchCount": 1
+    },
+    {
+      "q": "sort_ord",
+      "entries": [
+        "callback/timer"
+      ],
+      "files": [],
+      "changelog": false,
+      "matchCount": 1
+    },
+    {
+      "q": "sort_colour",
       "entries": [],
       "files": [],
       "changelog": false,

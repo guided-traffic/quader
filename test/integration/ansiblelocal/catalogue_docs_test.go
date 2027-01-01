@@ -33,11 +33,11 @@ const (
 )
 
 // docsQueries are the texts asked: a name, a word of a description and an option, words in other cases, a term inside a name, a
-// version's digits, punctuation, a file's title, a word the database's parser cuts (00e3f8 is 00e3 and f8 in the vector, ADR-619), a
+// version's digits, punctuation between the words of an option, the last of them cut, one of them held by nothing, a file's title, a word the database's parser cuts (00e3f8 is 00e3 and f8 in the vector, ADR-619), a
 // prefix and a part of it, and a text nothing holds.
 var docsQueries = []string{
 	"host", "HOST answers", "fstype", "file", "1.2", "v1", "_check", "tim", "install", "acme", "ext4 xfs", "copy-file", "Sort_Order",
-	"00e3f8", "00e3f", "f8", "zz",
+	"sort_ord", "sort_colour", "00e3f8", "00e3f", "f8", "zz",
 }
 
 // docsSearchSpec is acme.tools 1.0.0 with three modules, a callback, a README and a file of docs/.

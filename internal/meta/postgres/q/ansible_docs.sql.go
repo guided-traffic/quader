@@ -1114,9 +1114,9 @@ type AnsibleDocsTreeRow struct {
 }
 
 // The entries of a version in type and name order. With has_terms every term must match the name (a substring in any case: patterns holds
-// textfold.Pattern of each term) or a word of the search vector (word_queries: the text of the term's folded letters and digits as one
-// prefix, ” for a term without one, read once per term by prefix_tsquery, 00287, Q-NPM-124). Terms, patterns and queries side by side
-// are parameters built by the caller; nothing of a term is ever put into query text (Q-ANS-67, Q-HA-511).
+// textfold.Pattern of each term) or with every one of its words the start of a word of the search vector (word_queries:
+// textfold.PrefixQuery of each term, ” for a term without a letter or digit, read once per term by prefix_tsquery, 00287, Q-NPM-124).
+// Terms, patterns and queries side by side are parameters built by the caller; nothing of a term is ever put into query text (Q-ANS-67, Q-HA-511).
 func (q *Queries) AnsibleDocsTree(ctx context.Context, arg AnsibleDocsTreeParams) ([]AnsibleDocsTreeRow, error) {
 	rows, err := q.db.Query(ctx, ansibleDocsTree,
 		arg.RepoID,

@@ -2419,7 +2419,7 @@ flowchart LR
 | [web/src/bastion/](../../web/src/bastion) | `docs` of `data/reads.ts` (narrows with `q`), `providerDocs`, `providerDocPage` and `moduleView` (the catalogue's documents as kept, without the version's state), `pages/documentation-hits.ts` (the section below a project's packages), the version page's `documentation` from the state |
 
 **The fixture.** [docs-search-fixture.ts](../../web/src/app/api/testing/docs-search-fixture.ts) holds a collection's tree with its
-search words and the main installation's answers to fourteen texts; `TestR_BAS_124_TheBrowsersSearchOfAVersionIsTheMainInstallations`
+search words and the main installation's answers to a list of texts; `TestR_BAS_124_TheBrowsersSearchOfAVersionIsTheMainInstallations`
 (`test/integration/ansiblelocal`) writes it with `QUADER_IT_WRITE_DOCS_FIXTURE=1` and compares it otherwise, and `docs-model.spec.ts`
 narrows the same tree in the browser. A change of the search's rule on either side fails one of the two.
 

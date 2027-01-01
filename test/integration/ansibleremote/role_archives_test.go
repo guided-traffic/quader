@@ -70,7 +70,7 @@ func TestR_ANS_056_ARolesPageShowsWhatItsArchiveNames(t *testing.T) {
 			t.Errorf("the entry point%s: %v", repository, main)
 		}
 	}
-	for q, want := range map[string]float64{"greeting": 1, "nothing": 0} {
+	for q, want := range map[string]float64{"greeting": 1, "role_greeting": 1, "nothing": 0} {
 		if n := do(page + "/docs?q=" + q).JSON(t)["matchCount"]; n != want {
 			t.Errorf("the search %q of the page finds %v entries, want %v", q, n, want)
 		}

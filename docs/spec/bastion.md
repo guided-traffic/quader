@@ -8722,7 +8722,7 @@ Acceptance criteria:
 - Integration (area `ansiblelocal`, [catalogue_docs_test.go](../../test/integration/ansiblelocal/catalogue_docs_test.go), one collection
   of five entries, about 2 s): `TestR_BAS_124_TheBrowsersSearchOfAVersionIsTheMainInstallations`: the tree built as the builder builds it
   (the management API's answer with the words of `BastionCatalogueDocSearchWords` on PostgreSQL) and the main installation's answers to
-  fourteen texts are those of the fixture [docs-search-fixture.ts](../../web/src/app/api/testing/docs-search-fixture.ts), which the web
+  a list of texts are those of the fixture [docs-search-fixture.ts](../../web/src/app/api/testing/docs-search-fixture.ts), which the web
   unit test of R-BAS-125 narrows with the browser's rule.
 
 ### R-BAS-125 · The documentation is searched at the Bastion: a version in the browser, across packages at the Bastion
@@ -8732,8 +8732,8 @@ Priority: **P1** · Covers: quader-only
   The Bastion has no search route per version: the application reads the version's whole tree once and narrows it in the browser by the
   rule of the main installation's statement `AnsibleDocsTree`, the function `narrowDocTree` of
   [docs-model.ts](../../web/src/app/views/packages/docs-model.ts): the text without control characters, split on white space into at
-  most 8 terms of at most 64 characters; an entry matches when every term is a part of its name, whatever the case, or its letters,
-  marks and digits, folded, begin a word of the entry's `searchWords`; a file matches when every term is a part of its title, the changelog
+  most 8 terms of at most 64 characters; an entry matches when every term is a part of its name, whatever the case, or every one
+  of its words (a run of its folded letters, marks and digits) begins a word of the entry's `searchWords`; a file matches when every term is a part of its title, the changelog
   when every term is a part of "changelog"; the groups, types and counts stay those before the search and `matchCount` is the entries
   left; a text of fewer than 2 characters is refused (`422`), as the main installation refuses it. Case is folded by `textFold` of
   [text-fold.ts](../../web/src/app/shared/text-fold.ts), the server's fold ([ha-and-helm.md](ha-and-helm.md) Q-HA-511), not by
@@ -16715,13 +16715,14 @@ owner objects.
 
 Context: R-BAS-124, R-BAS-125, W-35's B.5 ("The search within a version uses the main installation's rule in the browser") and the plan's
 P11 ("the per-entry `searchWords` that the main installation's search vector uses"). The main installation matches a term's prefix against
-the lexemes of `to_tsvector('simple', search_text)`, which are not the runs of letters and digits: `v1.2.3` is one lexeme, so `1.2` finds
-nothing and `v1` finds it (measured on PostgreSQL by R-BAS-124's fixture).
+the lexemes of `to_tsvector('simple', search_text)`, each word of the term by itself
+([Q-ANS-55510](formats/ansible.md#q-ans-55510--a-term-of-the-search-inside-a-version-is-matched-by-each-of-its-words)): `v1.2.3` is stored as
+`v1 2 3`, so `v1` finds it and `1.2` does not (R-BAS-124's fixture).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The lexemes of the stored vector (`tsvector_to_array`), lower case, sorted, without a word another begins (chosen) | One statement per version | The browser matches exactly what PostgreSQL matches; the reduction drops what a prefix match cannot tell apart | A statement of its own beside the management API's answer |
-| (b) The search text, split in the browser into runs of letters and digits | The text as stored | No new statement | A different rule: `1.2` would find `v1.2.3` here and not at the main installation |
+| (b) The search text, split in the browser into runs of letters and digits | The text as stored | No new statement | A different rule where the parser cuts a word (`00e3f8`) |
 | (c) A search route per version at the Bastion | — | No words in the tree | A route of the Bastion's own with the same rule written in Go; B.5 asks for the browser |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-124, R-BAS-125. *Amended on 2026-12-15 by the development agent* ([decisions.md](../decisions.md)

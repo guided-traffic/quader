@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The twin of the documentation group of the data port (R-ANS-033 to R-ANS-036). It keeps the sets as they were put and answers the
@@ -166,21 +166,17 @@ func docFiles(d rows.DocSet) []rows.DocFile {
 
 func matchEntry(e rows.DocEntry, terms []string) bool { return matchTerms(e.Name, e.SearchText, terms) }
 
-// matchTerms is the rule of R-ANS-036: every term matches the name as a case-insensitive substring, or the search text as the prefix of one
-// of its words.
+// matchTerms is the rule of R-ANS-036: every term is a part of the name in any case, or every one of its words begins a word of the
+// search text.
 func matchTerms(name, search string, terms []string) bool {
-	words := strings.FieldsFunc(strings.ToLower(search), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-	lower := strings.ToLower(name)
+	held := textfold.Words(search)
+	begins := func(w string) bool {
+		return slices.ContainsFunc(held, func(h string) bool { return strings.HasPrefix(h, w) })
+	}
+	folded := textfold.Fold(name)
 	for _, term := range terms {
-		term = strings.ToLower(term)
-		ok := strings.Contains(lower, term)
-		for _, w := range words {
-			if ok {
-				break
-			}
-			ok = strings.HasPrefix(w, term)
-		}
-		if !ok {
+		words := textfold.Words(term)
+		if !strings.Contains(folded, textfold.Fold(term)) && (len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return !begins(w) })) {
 			return false
 		}
 	}

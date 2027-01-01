@@ -15035,3 +15035,15 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Render | the screens `search-results-similar` and `search-results-similar-package`, and a hit more in `search-results-documentation` | the time of two screens | the seed's rows | none: renders run locally |
 
 With 25 formats the same: members of an answer.
+
+## 1000. What the search of a term by its words adds (SRF-ANSDOCSEARCHWORDS-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/ansible` | `TestR_ANS_036_ATermIsSearchedByItsWords` | below 0.01 s | none | none measurable |
+| Integration, `ansiblelocal` | two texts more of `TestR_BAS_124_TheBrowsersSearchOfAVersionIsTheMainInstallations`, which the web unit test reads from the fixture | two requests | the collection it has | its own area |
+| Integration, `ansibleremote` | one question more of a collection's search, one of a role's | three requests | what the cases have | its own area |
+
+With 25 formats the same: Ansible's documentation alone is searched so.

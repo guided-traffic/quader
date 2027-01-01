@@ -53,9 +53,9 @@ SELECT d.source, d.generator, d.entry_count, d.total_bytes, d.truncated, d.warni
 
 -- name: AnsibleDocsTree :many
 -- The entries of a version in type and name order. With has_terms every term must match the name (a substring in any case: patterns holds
--- textfold.Pattern of each term) or a word of the search vector (word_queries: the text of the term's folded letters and digits as one
--- prefix, '' for a term without one, read once per term by prefix_tsquery, 00287, Q-NPM-124). Terms, patterns and queries side by side
--- are parameters built by the caller; nothing of a term is ever put into query text (Q-ANS-67, Q-HA-511).
+-- textfold.Pattern of each term) or with every one of its words the start of a word of the search vector (word_queries:
+-- textfold.PrefixQuery of each term, '' for a term without a letter or digit, read once per term by prefix_tsquery, 00287, Q-NPM-124).
+-- Terms, patterns and queries side by side are parameters built by the caller; nothing of a term is ever put into query text (Q-ANS-67, Q-HA-511).
 WITH t AS MATERIALIZED (
   SELECT (sqlc.arg(patterns)::text[])[i] AS pattern, prefix_tsquery((sqlc.arg(word_queries)::text[])[i]) AS query
     FROM generate_series(1, cardinality(sqlc.arg(patterns)::text[])) AS i

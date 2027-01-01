@@ -263,14 +263,13 @@ func (s docsStore) DocTree(ctx context.Context, repoID int64, name, version stri
 }
 
 // termQueries are the terms of a search of one version's entries as the statements take them: each as a pattern of the name and the short
-// description, and as a prefix of a word of the search text, "" for a term without a letter or a digit.
+// description, and as its words, each the prefix of a word of the search text, which is split the same way; "" for a term without a letter
+// or a digit.
 func termQueries(terms []string) (patterns, words []string) {
 	patterns, words = make([]string, len(terms)), make([]string, len(terms))
 	for i, t := range terms {
 		patterns[i] = textfold.Pattern(t)
-		if w := strings.Join(textfold.Words(t), ""); w != "" {
-			words[i] = "'" + w + "':*"
-		}
+		words[i] = textfold.PrefixQuery(t)
 	}
 	return patterns, words
 }

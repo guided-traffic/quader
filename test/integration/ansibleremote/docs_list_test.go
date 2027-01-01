@@ -81,6 +81,7 @@ func TestR_ANS_026_ACollectionInstalledThroughARemoteIsListedAndItsDocumentation
 		t.Helper()
 		for path, wants := range map[string][]string{
 			p + "/docs?q=listen":                              {`"name":"webserver"`, `"hasDocs":true`, `"shortDescription":"Run a web server"`, `"matchCount":1`},
+			p + "/docs?q=listen_port":                         {`"name":"webserver"`, `"matchCount":1`},
 			p + "/docs/entries/role/webserver":                {`"entryPoints":[{`, `"name":"listen_port"`, `"default":8080`, `"readmeHtml":"`, `"source":"upstream"`},
 			"/api/v1/search/documentation?q=listen_port":      {`"name":"webserver"`, `"shortDescription":"Run a web server"`},
 			"/api/v1/search/documentation?q=webserver+listen": {`"name":"webserver"`},
