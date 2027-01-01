@@ -14873,3 +14873,7 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Chart, `test/chart` | `TestR_HA_029_ARefusedDurationNamesItsSetting` (four renders), `TestR_EP_010_AnEmptyListOfTokenTypesIsRefusedAtHelm` (four), `TestR_BAS_093_TheNotesPointAtTheRegistrationForLimitsAndBlocking` (one) | 1 s, in parallel with the others | values of a few lines | about 1 s in the chart job |
 
 With 25 formats the same: no format takes part.
+
+## 985. What the text of QuaderBackupCheckFailed adds (SRF-BACKUPCHECKTEXT-1, 2027-01-01)
+
+No test and no time: the rule test that holds the alert's text holds one word more. With 25 formats the same.

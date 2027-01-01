@@ -467,7 +467,7 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     severity: critical
   annotations:
     summary: A platform protection that the installation declares does not hold.
-    description: The task backup-check (R-HA-023) found that the point-in-time recovery of PostgreSQL or the versioning of the blob bucket that backup.recovery_window and backup.object_versioning declare is missing, or that the grace period of the garbage collection does not cover the window. The label check names it (archive_mode, object_versioning, noncurrent_expiry, grace_period); quader admin backup check prints the reason. A check the credential may not read, or that is not declared, has no series and does not fire.
+    description: The task backup-check (R-HA-023) found that the point-in-time recovery of PostgreSQL or the versioning of the blob bucket that backup.recovery_window and backup.object_versioning declare is missing, or that the grace period of the garbage collection does not cover the window. The label check names it (archive_mode, archive_outcome, object_versioning, noncurrent_expiry, grace_period); quader admin backup check prints the reason. A check the credential may not read, or that is not declared, has no series and does not fire.
 {{- if and (gt $windowSeconds 0) $baseBackup }}
 - alert: QuaderDatabaseBaseBackupStale
   expr: {{ printf "time() - (%s) > %d" $baseBackup $windowSeconds | quote }}
