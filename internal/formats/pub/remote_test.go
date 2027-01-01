@@ -1,7 +1,9 @@
 package pub
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -11,7 +13,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	pubarchive "github.com/guided-traffic/quader/internal/formats/pub/archive"
 	"github.com/guided-traffic/quader/internal/formats/pub/names"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubspec"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubtest"
@@ -444,9 +446,17 @@ func TestR_PUB_016_AnArchiveIsStoredOnlyWhenItWasReadToItsEnd(t *testing.T) {
 		}
 		return pubtest.Tar(files, links...)
 	}
-	long := pubtest.Pubspec(kitSpec(kitRefused)) // numbered lines: one line repeated would cross the ratio first
-	for i := 0; len(long) <= pubspec.MaxBytes; i++ {
-		long += "# line " + strconv.Itoa(i) + " of a long comment that says nothing of the package\n"
+	long := pubtest.Pubspec(kitSpec(kitRefused)) + "#" + strings.Repeat("x", pubspec.MaxBytes)
+	// declared is an archive whose second file states a byte past the unpacked bytes, and holds none of them.
+	declared := func(doc string) []byte {
+		var b bytes.Buffer
+		zw := gzip.NewWriter(&b)
+		tw := tar.NewWriter(zw)
+		_ = tw.WriteHeader(&tar.Header{Name: "pubspec.yaml", Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(doc))})
+		_, _ = tw.Write([]byte(doc))
+		_ = tw.WriteHeader(&tar.Header{Name: "z.bin", Typeflag: tar.TypeReg, Mode: 0o644, Size: pubarchive.MaxUnpackedBytes + 1})
+		_ = zw.Close()
+		return b.Bytes()
 	}
 	good := pack("", "", "")
 	const broken, badName, badVersion = "name: [\n", "name: Kit-Core\nversion: 1.1.0\n", "name: kit_core\nversion: v1.1.0\n"
@@ -479,12 +489,12 @@ func TestR_PUB_016_AnArchiveIsStoredOnlyWhenItWasReadToItsEnd(t *testing.T) {
 		{"bytes after the archive", append(bytes.Clone(good), 'x'), errs.CodeContentRefused, "holds data after its gzip stream"},
 		{"an archive that is cut off", good[:len(good)/2], errs.CodeContentRefused, "not a valid gzip-compressed tar archive"},
 		{
-			"an archive past the ratio", pack("", "z.bin", strings.Repeat("\x00", 2<<20)), errs.CodeUpstreamItemTooLarge,
-			`the archive compresses by more than 100:1 at entry "z.bin"`,
+			"an archive past its unpacked bytes", declared(pubtest.Pubspec(kitSpec(kitRefused))), errs.CodeUpstreamItemTooLarge,
+			"the archive unpacks to more than 268435456 bytes",
 		},
 		{
-			"an archive past the ratio at a pubspec past its bound", pack(strings.Repeat("#", 2<<20), "", ""), errs.CodeUpstreamItemTooLarge,
-			`the archive compresses by more than 100:1 at entry "pubspec.yaml"`,
+			"an archive past its unpacked bytes behind a pubspec past its bound", declared(long), errs.CodeUpstreamItemTooLarge,
+			"the archive unpacks to more than 268435456 bytes",
 		},
 	} {
 		p := formats.Path{Path: archivePath(kitPackage, kitRefused)}

@@ -13,7 +13,10 @@
 // (422). A format that has codes of its own maps both to them.
 package untrusted
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // Limits are the bounds one read of untrusted content runs under. A zero field
 // is "not set"; [DefaultLimits] gives the defaults of R-ARCH-028 and
@@ -23,8 +26,12 @@ type Limits struct {
 	Entries int
 	// UncompressedBytes is what a reader reads into memory in total.
 	UncompressedBytes int64
-	// Ratio is the largest compression ratio of one entry.
+	// Ratio is the largest compression ratio: of an entry read into memory and of every entry of a zip, each beyond 128 KiB, and of a
+	// tar as a whole, as far as it is read, beyond RatioAllowance.
 	Ratio int
+	// RatioAllowance is what a tar may inflate to beside Ratio times its compressed bytes, whatever the reader does with the bytes
+	// (Q-ARCH-219290).
+	RatioAllowance int64
 	// ManifestEntryBytes bounds one manifest entry.
 	ManifestEntryBytes int64
 	// Deadline bounds the whole inspection.
@@ -54,12 +61,32 @@ type Limits struct {
 	DeclaredEntryCap int64
 }
 
+// DefaultRatioAllowance is the default of [Limits.RatioAllowance], and what npm's own reader of a tarball allows: real tarballs of the
+// public registry need up to 30.5 MiB (Q-NPM-3460).
+const DefaultRatioAllowance = 64 << 20
+
+// allowanceKey is the key of what [LowerRatioAllowance] sets.
+type allowanceKey struct{}
+
+// LowerRatioAllowance returns ctx with a [Limits.RatioAllowance] of at most n bytes for every tar read under it. It is for a test that reads
+// a small archive through a format's remote, whose limits are its own; like [Limits.Tighten] it never raises one.
+func LowerRatioAllowance(ctx context.Context, n int64) context.Context {
+	return context.WithValue(ctx, allowanceKey{}, n)
+}
+
+// loweredBy is l with the allowance ctx lowers.
+func loweredBy(ctx context.Context, l Limits) Limits {
+	n, _ := ctx.Value(allowanceKey{}).(int64)
+	return l.Tighten(Limits{RatioAllowance: n})
+}
+
 // DefaultLimits returns the defaults of R-ARCH-028.
 func DefaultLimits() Limits {
 	return Limits{
 		Entries:            10_000,
 		UncompressedBytes:  64 << 20,
 		Ratio:              100,
+		RatioAllowance:     DefaultRatioAllowance,
 		ManifestEntryBytes: 1 << 20,
 		Deadline:           30 * time.Second,
 		JSONDepth:          64,
@@ -77,6 +104,7 @@ func (l Limits) Tighten(by Limits) Limits {
 	l.Entries = lowerInt(l.Entries, by.Entries)
 	l.UncompressedBytes = lowerInt64(l.UncompressedBytes, by.UncompressedBytes)
 	l.Ratio = lowerInt(l.Ratio, by.Ratio)
+	l.RatioAllowance = lowerInt64(l.RatioAllowance, by.RatioAllowance)
 	l.ManifestEntryBytes = lowerInt64(l.ManifestEntryBytes, by.ManifestEntryBytes)
 	l.JSONDepth = lowerInt(l.JSONDepth, by.JSONDepth)
 	l.JSONMembers = lowerInt(l.JSONMembers, by.JSONMembers)

@@ -69,8 +69,10 @@ type Limits struct {
 	ContentsBytes int64
 	// ContentsEntries is the most entries contents.tar.gz may hold: untrusted's default, 10,000 (hex_core has none, Q-HEX-54).
 	ContentsEntries int
-	// Ratio is the largest ratio of contents.tar.gz's unpacked bytes to its compressed bytes so far, over the whole stream.
-	Ratio int
+	// Ratio is the largest ratio of contents.tar.gz's unpacked bytes to its compressed bytes so far, over the whole stream, beyond
+	// RatioAllowance: untrusted's defaults.
+	Ratio          int
+	RatioAllowance int64
 	// Metadata bounds metadata.config: erlterm's 1 MiB and 32 levels (Q-HEX-600).
 	Metadata erlterm.Limits
 	// MetadataKept is the most metadata.config may take beside its list of files, 128 KiB: a release keeps those fields.
@@ -85,7 +87,8 @@ type Limits struct {
 func DefaultLimits() Limits {
 	return Limits{
 		Bytes: 16 << 20, ContentsBytes: 128 << 20, ContentsEntries: 10_000, Ratio: untrusted.DefaultLimits().Ratio,
-		Metadata: erlterm.DefaultLimits(), MetadataKept: 128 << 10, ReadmeBytes: 64 << 10,
+		RatioAllowance: untrusted.DefaultRatioAllowance,
+		Metadata:       erlterm.DefaultLimits(), MetadataKept: 128 << 10, ReadmeBytes: 64 << 10,
 		Deadline: untrusted.DefaultLimits().Deadline,
 	}
 }

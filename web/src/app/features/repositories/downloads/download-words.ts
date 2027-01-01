@@ -350,7 +350,7 @@ const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => 
   archive_entry_bytes: $localize`:@@downloads.bound.archive-entry-bytes:size of a file read from an archive`,
   archive_name_bytes: $localize`:@@downloads.bound.archive-name-bytes:length of the entry names of an archive`,
   archive_link_bytes: $localize`:@@downloads.bound.archive-link-bytes:length of the names an archive's links lead through`,
-  archive_ratio: $localize`:@@downloads.bound.archive-ratio:how many times its packed size an archive, or one file in it, unpacks to`,
+  archive_ratio: $localize`:@@downloads.bound.archive-ratio:how many times its packed size, and 64\u00a0MiB for the archive as a whole, an archive or one file in it unpacks to`,
   read_seconds: $localize`:@@downloads.bound.read-seconds:seconds reading a file may take`,
   path_name_bytes: $localize`:@@downloads.bound.path-name-bytes:the upstream's name of a path`,
   path_redirects: $localize`:@@downloads.bound.path-redirects:paths of the upstream one path is redirected through`,
@@ -386,12 +386,12 @@ const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => 
   hex_contents_bytes: $localize`:@@downloads.bound.hex-contents-bytes:the unpacked contents.tar.gz of a Hex package`,
   hex_contents_entries: $localize`:@@downloads.bound.hex-contents-entries:entries of a Hex package's contents.tar.gz`,
   hex_contents_name_bytes: $localize`:@@downloads.bound.hex-contents-name-bytes:the length of the entry names of a Hex package's contents.tar.gz`,
-  hex_contents_ratio: $localize`:@@downloads.bound.hex-contents-ratio:times its packed size that a Hex package's contents.tar.gz unpacks to`,
+  hex_contents_ratio: $localize`:@@downloads.bound.hex-contents-ratio:times its packed size, and 64\u00a0MiB, that a Hex package's contents.tar.gz unpacks to`,
   hex_docs_bytes: $localize`:@@downloads.bound.hex-docs-bytes:a Hex release's documentation`,
   hex_docs_unpacked_bytes: $localize`:@@downloads.bound.hex-docs-unpacked-bytes:the unpacked documentation of a Hex release`,
   hex_docs_entries: $localize`:@@downloads.bound.hex-docs-entries:entries of a Hex release's documentation`,
   hex_docs_name_bytes: $localize`:@@downloads.bound.hex-docs-name-bytes:the length of the entry names of a Hex release's documentation`,
-  hex_docs_ratio: $localize`:@@downloads.bound.hex-docs-ratio:times its packed size that a Hex release's documentation unpacks to`,
+  hex_docs_ratio: $localize`:@@downloads.bound.hex-docs-ratio:times its packed size, and 64\u00a0MiB, that a Hex release's documentation unpacks to`,
   hex_term_bytes: $localize`:@@downloads.bound.hex-term-bytes:the term in a request to Hex's API`,
   hex_registry_bytes: $localize`:@@downloads.bound.hex-registry-bytes:a decoded Hex registry resource Quader renders`,
   hex_upstream_bytes: $localize`:@@downloads.bound.hex-upstream-bytes:a decoded Hex registry resource of the upstream`,
@@ -436,7 +436,7 @@ function archiveSentence(key: RemoteDownloadBoundKey, limit: string): string | n
     case 'archive_ratio':
     case 'hex_contents_ratio':
     case 'hex_docs_ratio':
-      return $localize`:@@downloads.why.archive-ratio:Quader refused the archive the upstream sent: it, or one file in it, unpacks to more than ${limit}:limit:\u00a0times its packed size.`;
+      return $localize`:@@downloads.why.archive-ratio:Quader refused the archive the upstream sent: it unpacks to more than ${limit}:limit:\u00a0times its packed size and 64\u00a0MiB, or one file in it to more than that many times its own.`;
     case 'archive_entries':
       return $localize`:@@downloads.why.archive-entries:Quader refused the archive the upstream sent: it holds more than ${limit}:limit:\u00a0entries.`;
     case 'archive_unpacked_bytes':

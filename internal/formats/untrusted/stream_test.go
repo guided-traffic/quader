@@ -48,8 +48,8 @@ func TestR_ARCH_028_StreamKeepsNothingAndStaysBounded(t *testing.T) {
 		}
 	})
 	t.Run("the compression ratio binds it", func(t *testing.T) {
-		zeros := tarGz(t, func(tw *tar.Writer) { file(t, tw, "z", strings.Repeat("\x00", 8<<20)) })
-		r := untrusted.NewTarGz(ctx, bytes.NewReader(zeros), untrusted.DefaultLimits())
+		zeros := tarGz(t, func(tw *tar.Writer) { file(t, tw, "z", strings.Repeat("\x00", 1<<20)) })
+		r := untrusted.NewTarGz(ctx, bytes.NewReader(zeros), untrusted.Limits{RatioAllowance: 1 << 10})
 		if _, err := r.Next(); err != nil {
 			t.Fatal(err)
 		}

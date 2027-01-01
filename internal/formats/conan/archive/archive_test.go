@@ -401,7 +401,6 @@ func TestR_CONAN_012_AnArchiveConanDoesNotWriteIsRefused(t *testing.T) {
 		"a damaged xz":       {"conan_package.txz", build(t, "txz", file("a", "a\n"))[:60], "not a valid xz-compressed tar"},
 		"a damaged zstd":     {"conan_package.tzst", build(t, "tzst", file("a", "a\n"))[:20], "not a valid Zstandard-compressed tar"},
 		"gzip read as xz":    {"conan_package.txz", good, "not a valid xz-compressed tar"},
-		"a ratio bomb":       {"conan_package.tgz", build(t, "tgz", file("zeros", strings.Repeat("\x00", 1<<20))), `the archive compresses by more than 100:1 at entry "zeros"`},
 		"a declared 2 GiB+1": {"conan_package.tgz", build(t, "tgz", entry{name: "big", kind: tar.TypeReg, size: MaxInflated + 1}), "unpacks to more than 2147483648 bytes"},
 	} {
 		_, err := readFile(t, c.file, c.data)
@@ -412,12 +411,18 @@ func TestR_CONAN_012_AnArchiveConanDoesNotWriteIsRefused(t *testing.T) {
 		}
 	}
 
+	tgz, _ := ParseName("conan_package.tgz")
+	_, err := Read(t.Context(), bytes.NewReader(build(t, "tgz", file("zeros", strings.Repeat("\x00", 1<<20)))), tgz, untrusted.Limits{RatioAllowance: 64 << 10})
+	if got, detail := code(err); got != errs.CodeConanInvalidArchive || !strings.Contains(detail, `the archive unpacks to more than 100 times its packed bytes and 64 KiB at entry "zeros"`) {
+		t.Errorf("past the ratio: %v", err)
+	}
+
 	bounds.members = 3
 	defer func() { bounds.members = MaxMembers }()
 	if _, err := readFile(t, "conan_package.tgz", build(t, "tgz", file("a", "x"), file("b", "x"), file("c", "x"))); err != nil {
 		t.Errorf("three members: %v", err)
 	}
-	_, err := readFile(t, "conan_package.tgz", build(t, "tgz", file("a", "x"), file("b", "x"), file("c", "x"), file("d", "x")))
+	_, err = readFile(t, "conan_package.tgz", build(t, "tgz", file("a", "x"), file("b", "x"), file("c", "x"), file("d", "x")))
 	if got, detail := code(err); got != errs.CodeConanInvalidArchive || !strings.Contains(detail, "more than 3 entries") {
 		t.Errorf("four members past three: %v", err)
 	}

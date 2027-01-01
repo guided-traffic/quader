@@ -123,7 +123,7 @@ flowchart LR
 | What if `contents.tar.gz` comes before `metadata.config`? | Its compressed bytes are held, at most the tarball's 16 MiB, and hashed once the other two are there |
 | Which errors carry a bound? | Every `413`: the tarball's bytes, a member's, the unpacked bytes, the entries, the ratio, the levels of `metadata.config` (`errs.BoundOf`) |
 | Does `Read` check the name and the version? | No: `Metadata.Check` does, against the path; a new package's name is the publish's to hold to `hexver.CheckNewName` |
-| What does it refuse that the client takes? | A hard link and a device in `contents.tar.gz` (H-4601), more than 10,000 entries, a ratio past 100:1 |
+| What does it refuse that the client takes? | A hard link and a device in `contents.tar.gz` (H-4601), more than 10,000 entries, a ratio past 100:1 beyond 64 MiB |
 
 ## The class local
 

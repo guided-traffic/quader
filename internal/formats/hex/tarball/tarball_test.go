@@ -423,7 +423,7 @@ func TestR_HEX_005_BoundsAreMarked(t *testing.T) {
 		},
 		{
 			"contents.tar.gz past the ratio", tarball(t, tinyMetadata, gzipTar(t, file{name: "zeros", data: zeros.Bytes()})),
-			DefaultLimits(), errs.BoundHexContentsRatio,
+			small(func(l *Limits) { l.RatioAllowance = 64 << 10 }), errs.BoundHexContentsRatio,
 		},
 		{
 			// The names the reader keeps are bound at 16 MiB: 4,097 empty files of 4,096-byte names, which compress past any ratio
@@ -591,7 +591,7 @@ func TestR_HEX_013_TheDocumentationsBoundsAreMarked(t *testing.T) {
 		{"past its bytes", docs, small(func(l *Limits) { l.Bytes = 64 }), errs.BoundHexDocsBytes},
 		{"past 128 MiB declared", gzipTar(t, file{name: "big", size: 129 << 20}), DefaultLimits(), errs.BoundHexDocsUnpackedBytes},
 		{"past its entries", docs, small(func(l *Limits) { l.ContentsEntries = 1 }), errs.BoundHexDocsEntries},
-		{"past the ratio", gzipTar(t, file{name: "zeros", data: make([]byte, 1<<20)}), DefaultLimits(), errs.BoundHexDocsRatio},
+		{"past the ratio", gzipTar(t, file{name: "zeros", data: make([]byte, 1<<20)}), small(func(l *Limits) { l.RatioAllowance = 64 << 10 }), errs.BoundHexDocsRatio},
 	}
 	for _, c := range cases {
 		_, err := CheckDocs(context.Background(), bytes.NewReader(c.data), c.lim)

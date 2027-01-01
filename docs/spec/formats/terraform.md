@@ -300,7 +300,7 @@ archive (`PK\x03\x04`) or a gzip-compressed tar archive (`\x1f\x8b`); `Content-T
 - The archive is untrusted input (`untrusted.NewZip`, `untrusted.NewTarGz`, the read budget of R-ARCH-027): regular files and
   directories only (no symbolic or hard link, no device), no absolute name, no `..`, no name that leaves the archive; entries, expanded
   size, entry size and ratio within the format's `untrusted.Limits`, the ratio of 100:1 held for each file of a zip and for a tar.gz as a
-  whole ([Q-ARCH-4300](../architecture.md#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format)). A symbolic link is refused with what to do about it: `The archive is
+  whole, beyond 64 MiB ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)). A symbolic link is refused with what to do about it: `The archive is
   refused: "modules/net/variables.tf" is a symbolic link. Terraform and OpenTofu create no link when they unpack an archive. Pack the
   files the links name (tar -h; zip without -y).`
   ([Q-TF-122](#q-tf-122--an-archive-stored-as-served-may-hold-contained-links-an-upload-holds-none)). At least one

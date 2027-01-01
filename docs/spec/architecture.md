@@ -8430,8 +8430,13 @@ Priority: **MVP** · Covers: quader-only
   file-system paths, and nothing is unpacked to disk. Defaults, which a format can only tighten:
   - 10,000 entries;
   - 64 MiB of uncompressed bytes read;
-  - a compression ratio of 100:1, beyond 128 KiB: of an entry for what is read into memory and for every entry of a zip, of the archive as
-    read so far for what a tar reader streams and does not keep ([Q-ARCH-4300](#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format));
+  - a compression ratio of 100:1. A compressed tar as a whole may unpack to 100 times the compressed bytes read so far and 64 MiB,
+    whatever the reader does with the content ([Q-ARCH-219290](#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to));
+    an entry read into memory and every entry of a zip to 100 times its own compressed bytes and 128 KiB. Two walks are held otherwise:
+    conda's walks of `info/` leave the archive's ratio out and are held by their entries, their unpacked bytes and the read's deadline
+    ([Q-CONDA-86](formats/conda.md#q-conda-86--what-info-holds-is-bounded-as-a-pass-that-keeps-nothing-in-both-forms)); the walk of a
+    `.deb`'s data member for its file list is held by its unpacked bytes, its entries and two minutes. The malware scanner unpacks under
+    bounds of its own ([malware-scanning.md](malware-scanning.md));
   - 1 MiB per manifest entry; 4 MiB for the `package.json` of a VS Code extension ([formats/vsx.md](formats/vsx.md) Q-VSX-4430);
   - 16 MiB for the entry names of a tar together, what the reader keeps of its links' names included, and as much for the targets of
     its links ([formats/conan.md](formats/conan.md) Q-CONAN-80); for a zip 16 MiB for the names and as much for the extra fields and the
@@ -19442,8 +19447,9 @@ page's address on open-vsx.org, `extension/<namespace>/<name>`, with a slash whe
 
 Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-3 — selected from the options below; it stands
 until the owner objects. Built: `Stream` of [tar.go](../../internal/formats/untrusted/tar.go); test
-`TestR_ARCH_028_WhatIsStreamedHoldsTheRatioOfTheArchive`. Since 2026-12-25 the form is the reader's own and asks for no `PassBounds`
-([Q-ARCH-4300](#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format)).
+`TestR_ARCH_028_TheRatioOfAnArchiveHoldsWhateverIsDoneWithIt`. Since 2026-12-25 the form is the reader's own and asks for no `PassBounds`
+([Q-ARCH-4300](#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format)); since 2027-01-01 it holds for
+all an archive unpacks to, beyond 64 MiB ([Q-ARCH-219290](#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
 
 Context: the ratio of an entry is measured on the compressed bytes the decoder consumed while the entry was read. Gzip is consumed as it
 is read. xz and Zstandard decode a block of many entries at once, so most entries consume nothing of their own. ConanCenter's package of
@@ -23052,15 +23058,17 @@ what the source said. **Applied in the spec:** R-ARCH-001. Built: `safeWriter` i
 ### Q-ARCH-4300 · What a tar reader streams is held to the ratio of the archive, in every format
 
 Status: **Decided by the development agent** on 2026-12-25 (package SRF-RATIO-2) — selected from the options below; it stands until the
-owner objects. Built: `Stream` and `Read` of [tar.go](../../internal/formats/untrusted/tar.go); tests
-`TestR_ARCH_028_WhatIsStreamedHoldsTheRatioOfTheArchive`, `TestR_ARCH_028_AModulesRatioIsTheArchives`,
+owner objects. Since 2027-01-01 the archive's ratio stands at the inflater, with an allowance of 64 MiB
+([Q-ARCH-219290](#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
+Built: `Stream` and `Read` of [tar.go](../../internal/formats/untrusted/tar.go); tests
+`TestR_ARCH_028_TheRatioOfAnArchiveHoldsWhateverIsDoneWithIt`, `TestR_ARCH_028_AModulesRatioIsTheArchives`,
 `TestR_MAL_033_AContainerPastTheBoundsIsReadWithoutMembers`.
 
 Context: [Q-ARCH-1401](#q-arch-1401--a-pass-that-digests-every-entry-holds-the-ratio-over-the-whole-stream) made the archive's ratio an
 option. Ansible, pub, Terraform and the ClamAV databases were built without it; the first two refused real packages until someone measured
 them. An entry's ratio also gives every entry an allowance of its own, so alone it says little about an archive as a whole.
 
-| What the reader does with the bytes | Ratio of 100:1, beyond 128 KiB |
+| What the reader does with the bytes | Ratio of 100:1 |
 |---|---|
 | Streams them and keeps none (`Stream`) | the archive's: inflated so far against compressed bytes consumed so far |
 | Reads them into memory (`Read`, `ReadEntry`); the zeros after the archive's end | the entry's |
@@ -23078,6 +23086,63 @@ a link an upload refuses) and the three ClamAV databases, none refused for a rat
 **Applied in the spec:** R-ARCH-028; [formats/terraform.md](formats/terraform.md) R-TF-004;
 [malware-scanning.md](malware-scanning.md) R-MAL-033; [formats/ansible.md](formats/ansible.md) Q-ANS-176;
 [formats/pub.md](formats/pub.md) Q-PUB-64.
+
+### Q-ARCH-219290 · An archive is held to one ratio as a whole, whatever is done with what it unpacks to
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-RATIOSLACK-1) — selected from the options below; it stands until the
+owner objects. It gives [Q-ARCH-4300](#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format) its
+allowance and its place. Built: `Limits.RatioAllowance` of [limits.go](../../internal/formats/untrusted/limits.go) and `inflatedReader` of
+[tar.go](../../internal/formats/untrusted/tar.go). Tests: `TestR_ARCH_028_TheRatioOfAnArchiveHoldsWhateverIsDoneWithIt`,
+`TestR_ARCH_028_TheAllowanceOfAnArchivesRatio`, `TestR_ARCH_028_OnlyCondaLeavesOutTheRatioOfAnArchive`. The refusal names both numbers.
+
+**The rule:** an archive may unpack to at most 100 times its compressed bytes beyond the first 64 MiB, counted in the order it is read.
+
+| Ratio of 100:1 | Of what | Allowance | Where |
+|---|---|---|---|
+| The archive's | every byte a compressed tar unpacks to, read, streamed or passed over | 64 MiB, `Limits.RatioAllowance` | at the inflater |
+| The entry's | an entry read into memory (`Read`, `ReadEntry`), the zeros after the archive's end, an entry of a zip | 128 KiB | at the read |
+
+*The allowance*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The ratio against the archive's whole length | The order of the files does not count | Most uploads are read while they arrive, so the length is not known; two forms of one rule |
+| (b) 64 MiB, a bound of `Limits` (chosen) | Measured: the largest need among 26,197 npm tarballs is 30.5 MiB ([Q-NPM-3460](formats/npm.md#q-npm-3460--the-allowance-beside-the-ratio-of-a-tarball-is-64-mib)); one number for every format | The order still counts beyond it |
+| (c) 8 MiB | Smaller | npm had it and refused real packages |
+| (d) 128 KiB, as for an entry | Nothing to build | Sized for a decoder's read-ahead, not for an archive of several files |
+
+*What the ratio counts*
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every byte, at the inflater (chosen) | The cost of a byte does not depend on what is done with it; no reader can be built without the rule | A package with more than 64 MiB of filler beyond 100:1 is refused in every format |
+| (b) The same with 128 KiB | One number | Refuses real packages with benchmark data |
+| (c) Streamed bytes only | Nothing to build | Two formats answer one archive differently |
+| (d) The entry's ratio for an entry passed over | Small | In a compressed tar the stream is compressed, not the entry; files of 297:1 lie in harmless archives |
+
+**Choice:** (b) and (a). `Tighten` lowers the allowance and never raises it. npm's reader takes the same number. An uncompressed tar meets no
+ratio.
+
+Run once over real files on 2027-01-01 with this reader, each passed over as a whole:
+
+| Files | Number | Refused | Need an allowance beside 100:1 | Highest ratio of a whole file |
+|---|---|---|---|---|
+| Source distributions of PyPI | 31 | 0 | 0 | 8.5:1, `ansible` 15.1.0 |
+| `.conda` packages, both members | 40 | 0 | 0 | 19.1:1, a payload of `gettext` |
+| Conan archives | 35 | 0 | 0 | 10.0:1, `ncurses` |
+| npm tarballs | 25 | 0 | 0 | below these |
+| Terraform modules | 13 | 0 | 0 | 5.9:1, `eks` |
+| GNU tar 1.35 as `.tar.xz` | 1 | 0 | 0 | below these |
+
+No crate of crates.io was among them, only 15 small ones packed with `cargo`.
+
+- **conda's `info/`** keeps [Q-CONDA-86](formats/conda.md#q-conda-86--what-info-holds-is-bounded-as-a-pass-that-keeps-nothing-in-both-forms):
+  bytes and time, no ratio over the member (`WithoutArchiveRatio`), because such members were measured at up to 216:1.
+- **The control member of an Alpine or Debian package** is one small member with a bound in bytes, not an archive of files; its readers
+  keep their own check of 100:1.
+- What stays refused is [H-5085](#h-5085--a-package-that-compresses-by-more-than-1001-as-a-whole-is-refused).
+
+**Applied in the spec:** R-ARCH-028; the pages of the formats that read a tar.
 
 ### Q-ARCH-5540 · The image's web stage builds the bundle as the job that gates the release
 
@@ -24294,12 +24359,13 @@ of every upload.
 
 Component: the archive readers of R-ARCH-028 and npm's ([Q-NPM-3460](formats/npm.md#q-npm-3460--the-allowance-beside-the-ratio-of-a-tarball-is-64-mib)).
 Subject: a publisher whose package is mostly zeros or repeated text. The bound cannot be raised. The files count in the order of the
-archive: one large file of zeros is refused at the start of a small archive and read behind enough other content.
+archive: more than 64 MiB of zeros are refused at the start of an archive and read behind enough other content
+([Q-ARCH-219290](#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
 
 | Reader | State | What is refused |
 |---|---|---|
 | npm, beyond 64 MiB | live | `mongodb` 0.9.1 to 0.9.4, of 26,197 tarballs: 1.9 MB that unpack to 1.5 GB. A remote serves them |
-| A tar of the other formats, beyond 128 KiB | dormant | no real package known. The nearest are `flutter_pdfview` 1.0.0+11 of pub.dev at 67.6:1 and a Terraform module at 27.2:1 |
+| A compressed tar of the other formats, beyond 64 MiB | dormant | no real package known. The nearest are `flutter_pdfview` 1.0.0+11 of pub.dev at 67.6:1 and a Terraform module at 27.2:1 |
 | A Terraform module packed as zip | dormant | one file that alone compresses by more than 100:1; packed as tar.gz the module is read |
 
 ### H-2 · The upload spool is not encrypted by Quader

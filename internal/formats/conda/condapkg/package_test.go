@@ -165,6 +165,21 @@ func TestR_CONDA_004_ALargeInfoIsRead(t *testing.T) {
 	}
 }
 
+// R-CONDA-004 (Q-CONDA-86): the walk of info/ leaves out the ratio of the archive as a whole, in both forms: a file of zeros it passes over
+// refuses no package, whatever the allowance beside that ratio. Milliseconds; files of at most 2 KB, 4 MiB of zeros decompressed.
+func TestR_CONDA_004_TheWalkOfInfoLeavesOutTheRatioOfTheArchive(t *testing.T) {
+	lim := untrusted.DefaultLimits()
+	lim.RatioAllowance = 64 << 10
+	for file, src := range map[string]source{
+		helloConda:                      condaOf(t, "acme-hello-1.0.0-py_0", append([]entry{{name: "info/zeros", zeros: 1 << 20}}, infoOf(indexHello)...)),
+		"acme-hello-1.0.0-py_0.tar.bz2": fixture(t, "crafted-zeros-first.tar.bz2"),
+	} {
+		if p, err := condapkg.Read(t.Context(), src, fileName(t, file), "noarch", lim); err != nil || p.Index.Name != "acme-hello" {
+			t.Errorf("%s: %+v, %v", file, p.Index, err)
+		}
+	}
+}
+
 // R-CONDA-004 (Q-CONDA-86): what the walk of info/ passes is bounded alike in both forms: the caller's StreamBytes, compressed and
 // decompressed (the .tar.bz2 in TestR_CONDA_004_ATarBz2), and the walk's own count of entries. Milliseconds; files of at most 2 KB, 1 MiB
 // of zeros decompressed.

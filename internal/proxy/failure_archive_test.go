@@ -17,13 +17,20 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible"
 	"github.com/guided-traffic/quader/internal/formats/apk"
+	"github.com/guided-traffic/quader/internal/formats/cargo"
+	"github.com/guided-traffic/quader/internal/formats/cargo/crate"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/conda"
 	"github.com/guided-traffic/quader/internal/formats/cran"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	goformat "github.com/guided-traffic/quader/internal/formats/go"
+	"github.com/guided-traffic/quader/internal/formats/helm"
 	"github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/formats/pub"
+	"github.com/guided-traffic/quader/internal/formats/pypi"
+	"github.com/guided-traffic/quader/internal/formats/pypi/dist"
 	"github.com/guided-traffic/quader/internal/formats/terraform"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/formats/vsx"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 )
@@ -109,8 +116,9 @@ func condaOf(t *testing.T, files ...packed) []byte {
 
 // R-CUR-034, R-UI-299: an archive past the ratio Quader's readers take is Quader's refusal in every remote format that reads an archive
 // as it is fetched, whatever code the format's answer to its client has: the class is bound, the bound is named, and no setting raises it.
+// A file a remote stores as its upstream sent it, read or not (PyPI, Cargo, Helm), is stored, and its reader's refusal names the bound alike.
 // A new format adds one row. (Hex's own keys are its own test's, internal/formats/hex.) Unit tier, well under a second, an archive of a
-// few kilobytes each.
+// few kilobytes each; the allowance beside a tar's ratio is lowered to 64 KiB.
 func TestR_CUR_034_AnArchivePastTheRatioIsQuadersRefusalInEveryFormat(t *testing.T) {
 	zeros := make([]byte, 1<<20)
 	full := packed{name: "z.bin", body: zeros}
@@ -119,33 +127,76 @@ func TestR_CUR_034_AnArchivePastTheRatioIsQuadersRefusalInEveryFormat(t *testing
 		format     formats.Format
 		body       []byte
 		limit      int64
+		read       func(context.Context, formats.Spooled) error // the format's reader, where the remote stores the file without it
 	}{
-		{"pub", "packages/kit/versions/1.0.0.tar.gz", pub.New(), tarGz(t, full), 100},
-		{"a collection", "collections/acme/tools/acme-tools-1.0.0.tar.gz", ansible.New(), tarGz(t, full), 100},
-		{"a role", "roles/16/1.0.0.tar.gz", ansible.New(), tarGz(t, full), 100},
-		{"conda", "noarch/kit-1.0-0.conda", conda.New(), condaOf(t, packed{name: "info/index.json", body: zeros}), 100},
-		{"cran", "src/contrib/kit_1.0.tar.gz", cran.New(), tarGz(t, packed{name: "kit/z.bin", body: zeros}), 100},
-		{"an extension", "api/acme/kit/1.0.0/file/acme.kit-1.0.0.vsix", vsx.New(), zipOf(t, packed{name: "extension.vsixmanifest", body: zeros}, packed{name: "extension/package.json", body: zeros}), 100},
-		{"go", "example.com/kit/@v/v1.0.0.zip", goformat.New(), zipOf(t, packed{name: "example.com/kit@v1.0.0/z.bin", body: zeros[:1], declares: 100 << 20}), 1032},
+		{"pub", "packages/kit/versions/1.0.0.tar.gz", pub.New(), tarGz(t, full), 100, nil},
+		{"a collection", "collections/acme/tools/acme-tools-1.0.0.tar.gz", ansible.New(), tarGz(t, full), 100, nil},
+		{"a role", "roles/16/1.0.0.tar.gz", ansible.New(), tarGz(t, full), 100, nil},
+		{"conda", "noarch/kit-1.0-0.conda", conda.New(), condaOf(t, packed{name: "info/index.json", body: zeros}), 100, nil},
+		{"cran", "src/contrib/kit_1.0.tar.gz", cran.New(), tarGz(t, packed{name: "kit/z.bin", body: zeros}), 100, nil},
+		{"an extension", "api/acme/kit/1.0.0/file/acme.kit-1.0.0.vsix", vsx.New(), zipOf(t, packed{name: "extension.vsixmanifest", body: zeros}, packed{name: "extension/package.json", body: zeros}), 100, nil},
+		{"go", "example.com/kit/@v/v1.0.0.zip", goformat.New(), zipOf(t, packed{name: "example.com/kit@v1.0.0/z.bin", body: zeros[:1], declares: 100 << 20}), 1032, nil},
 		{
 			"a terraform provider", "mirror/registry.example.com/acme/kit/1.0.0/terraform-provider-kit_1.0.0_linux_amd64.zip",
 			terraform.Format{},
-			zipOf(t, packed{name: "terraform-provider-kit_v1.0.0", body: zeros}), 100,
+			zipOf(t, packed{name: "terraform-provider-kit_v1.0.0", body: zeros}), 100, nil,
 		},
-		{"nuget", "kit/1.0.0/kit.1.0.0.nupkg", nuget.New(), zipOf(t, packed{name: "kit.nuspec", body: zeros}), 100},
-		{"alpine", "v3.25/main/x86_64/kit-1.0-r0.apk", apk.New(), tarGz(t, packed{name: ".PKGINFO", body: zeros}), 100},
+		{"nuget", "kit/1.0.0/kit.1.0.0.nupkg", nuget.New(), zipOf(t, packed{name: "kit.nuspec", body: zeros}), 100, nil},
+		{"alpine", "v3.25/main/x86_64/kit-1.0-r0.apk", apk.New(), tarGz(t, packed{name: ".PKGINFO", body: zeros}), 100, nil},
+		{"a terraform module", terraform.ArchivePath("acme/kit/aws", "1.0.0", terraform.ArchiveTarGz), terraform.Format{}, tarGz(t, full), 100, nil},
+		{
+			"pypi", "packages/kit/kit-1.0.tar.gz", pypi.New(), tarGz(t, packed{name: "kit-1.0/z.bin", body: zeros}), 100,
+			func(ctx context.Context, sp formats.Spooled) error {
+				file, err := dist.Parse("kit-1.0.tar.gz")
+				if err != nil {
+					return err
+				}
+				_, err = dist.Read(ctx, sp, file, untrusted.DefaultLimits())
+				return err
+			},
+		},
+		{
+			"cargo", "crates/kit/kit-1.0.0.crate", cargo.New(), tarGz(t, packed{name: "kit-1.0.0/z.bin", body: zeros}), 100,
+			func(ctx context.Context, sp formats.Spooled) error {
+				r, err := sp.Open()
+				if err != nil {
+					return err
+				}
+				defer r.Close()
+				_, err = crate.Read(ctx, r, untrusted.DefaultLimits(), crate.Want{Name: "kit", Version: "1.0.0", PathOnly: true})
+				return err
+			},
+		},
+		{
+			"helm", "charts/kit/kit-1.0.0.tgz", helm.New(), tarGz(t, packed{name: "kit/z.bin", body: zeros}), 100,
+			func(ctx context.Context, sp formats.Spooled) error {
+				r, err := sp.Open()
+				if err != nil {
+					return err
+				}
+				defer r.Close()
+				return chartarchive.Read(ctx, r, chartarchive.ChartYAML|chartarchive.Requirements).Err
+			},
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if len(c.body) > 8<<10 {
 				t.Errorf("an archive of %d bytes, want a few kilobytes", len(c.body))
 			}
 			srv := serve(t, http.StatusOK, "application/octet-stream", string(c.body))
-			ctx := WithAttemptLog(context.Background())
+			ctx := untrusted.LowerRatioAllowance(WithAttemptLog(context.Background()), 64<<10)
 			if err := fetchRecorded(ctx, t, srv.URL+"/file"); err != nil {
 				t.Fatal(err)
 			}
 			adapter := c.format.Remote().(formats.FillInspector)
-			ins, err := adapter.InspectFill(ctx, formats.RemoteContext{}, formats.Path{Path: c.path}, formattest.Spool(c.body))
+			rc := formats.RemoteContext{Data: struct{ terraform.Store }{}} // Terraform's alone, which asks its port for nothing without a repository
+			ins, err := adapter.InspectFill(ctx, rc, formats.Path{Path: c.path}, formattest.Spool(c.body))
+			if c.read != nil {
+				if err != nil || ins == nil {
+					t.Fatalf("%+v, %v; want the file stored as the upstream sent it", ins, err)
+				}
+				err = c.read(ctx, formattest.Spool(c.body))
+			}
 			if err == nil {
 				t.Fatalf("the archive is taken: %+v", ins)
 			}

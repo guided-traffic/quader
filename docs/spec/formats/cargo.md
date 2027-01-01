@@ -323,7 +323,9 @@ Status: **Built** (CARGO-2: the reader, its bounds, `Cargo.toml` and its check,
 
 - **The `.crate`** is a gzipped tar, read through `internal/formats/untrusted`'s tar reader (`NewTarGz`,
   [tar.go](../../../internal/formats/untrusted/tar.go) [V]) within R-ARCH-028's bounds: every entry below `<name>-<version>/` of the
-  publish's name and version as sent, no link, at most 10,000 entries, `Cargo.toml` at that folder's root of at most 1 MiB (Q-CARGO-32),
+  publish's name and version as sent, no link, at most 10,000 entries, at most 100:1 as a whole beyond 64 MiB
+  ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)),
+  `Cargo.toml` at that folder's root of at most 1 MiB (Q-CARGO-32),
   spelled once: `cargo.toml` beside it is refused (Q-ARCH-1586), and
   so is an entry with two extension headers of a kind (Q-ARCH-1600). A violation answers `400 cargo_invalid_crate` naming the entry and the rule.
 - **A remote's `.crate`** is read within the same bounds, for the screens alone (R-CARGO-015).

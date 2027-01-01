@@ -251,7 +251,7 @@ flowchart LR
   compressed (Q-PUB-8; above, `413 payload_too_large` and nothing more is read), its files at most 256 MiB, pub.dev's bound of what a
   package inflates to (Q-PUB-50; a header past it is refused before its content is inflated), and within the other bounds of R-ARCH-028,
   but at most 65,536 entries, pub.dev's number ([Q-PUB-18940](#q-pub-18940--a-package-archive-holds-at-most-65536-entries)).
-  The ratio of 100:1 holds for the archive as it is read, beyond the first 128 KiB, so one file that compresses far better behind other
+  The ratio of 100:1 holds for the archive as it is read, beyond the first 64 MiB, so one file that compresses far better behind other
   content is read; `pubspec.yaml` and what is kept of the README, the CHANGELOG and the license each hold it by themselves
   ([Q-PUB-64](#q-pub-64--the-compression-ratio-of-a-package-archive-is-the-archives-not-a-files)).
   Zeros after the gzip stream, which older versions of the client wrote, are padding
@@ -2198,7 +2198,8 @@ pub.dev hold such a PDF or WAV file in their example or test folder, while their
 | (d) A higher ratio per file | Every bound keeps its form | One of these files compresses by 297:1, so the number would be near what deflate can reach; many small files of zeros still pass; a format may not raise a default |
 | (e) As it was, with the gap stated | Nothing to build | A remote answers `502` for seven years of releases of a much used package |
 
-**Choice:** (a). In a gzip-compressed tar the stream is compressed, not the file, so a file's own ratio says little of what the archive
+**Choice:** (a), since 2027-01-01 beyond 64 MiB ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
+In a gzip-compressed tar the stream is compressed, not the file, so a file's own ratio says little of what the archive
 costs. The bounds of entries, bytes and time stay as they are. What is kept in memory, `pubspec.yaml` and the first 512 KiB of the README,
 the CHANGELOG and the license, keeps the ratio of an entry. Measured once on 2026-12-24 over 1,397 archives of 654 packages of pub.dev:
 80 were refused before, all for this, and none is now. The nearest is `flutter_pdfview` 1.0.0+11, which reaches 67.6:1 while its PDF is
@@ -2446,7 +2447,7 @@ none of 1,397 archives of pub.dev is refused (Q-PUB-64).
 
 | Bound | What makes it real | The nearest real archive |
 |---|---|---|
-| 100:1 over the archive as it is read | a small package with a large file of zeros or of one repeated line among its first files | 67.6:1, `flutter_pdfview` 1.0.0+11; its PDF at about twice the size would be refused |
+| 100:1 over the archive as it is read, beyond 64 MiB | a package with more than 64 MiB of zeros or of one repeated line among its first files | 67.6:1, `flutter_pdfview` 1.0.0+11 |
 | 100:1 for each text kept in memory | a README, CHANGELOG or license of one repeated line, beyond 128 KiB | none near it |
 
 A private pub server that takes what pub.dev refuses makes a broken rule real.

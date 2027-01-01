@@ -29,10 +29,12 @@ type Member struct {
 }
 
 // Bounds are the bounds of a read of the members (R-MAL-033): the entries of the archive and the bytes it decompresses to. The shared
-// reader adds the compression ratio of the archive as a whole (Q-ARCH-4300).
+// reader adds the compression ratio of the archive as a whole (Q-ARCH-219290).
 type Bounds struct {
 	Entries int
 	Bytes   int64
+	// RatioAllowance is what the archive may decompress to beside that ratio; the shared reader's own where it is 0.
+	RatioAllowance int64
 	// Deadline bounds the whole read.
 	Deadline time.Duration
 }
@@ -94,7 +96,9 @@ func ReadMembers(ctx context.Context, archive io.Reader, b Bounds) (Archive, err
 	if b.Entries <= 0 || b.Bytes <= 0 {
 		b = DefaultBounds()
 	}
-	l := untrusted.Limits{Entries: b.Entries, StreamBytes: b.Bytes, UncompressedBytes: 1 << 20, ManifestEntryBytes: 1 << 20}
+	l := untrusted.Limits{
+		Entries: b.Entries, StreamBytes: b.Bytes, RatioAllowance: b.RatioAllowance, UncompressedBytes: 1 << 20, ManifestEntryBytes: 1 << 20,
+	}
 	ctx, cancel := b.context(ctx)
 	defer cancel()
 	br := bufio.NewReader(archive)

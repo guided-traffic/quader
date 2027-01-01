@@ -176,9 +176,10 @@ func TestR_TF_022_TheReadmesBound(t *testing.T) {
 	if got := Text(bytes.Repeat([]byte{0xff}, rows.MaxReadmeBytes), true); len(got) > rows.MaxReadmeBytes || !utf8.ValidString(got) {
 		t.Errorf("replacement characters past the bound: %d bytes", len(got))
 	}
-	// 4 MiB of one byte compress by far more than the format's ratio: the README is no way past the bound of the pass.
-	bomb := tarGz(file{"README.md", strings.Repeat("x", 4<<20)})
-	if _, err := FromTarGz(context.Background(), bytes.NewReader(bomb), Limits, ""); !untrusted.IsTooLarge(err) {
+	// 1 MiB of one byte compresses by far more than the format's ratio, whose allowance is lowered: the README is no way past the bound of
+	// the pass.
+	bomb := tarGz(file{"README.md", strings.Repeat("x", 1<<20)})
+	if _, err := FromTarGz(context.Background(), bytes.NewReader(bomb), Limits.Tighten(untrusted.Limits{RatioAllowance: 64 << 10}), ""); !untrusted.IsTooLarge(err) {
 		t.Errorf("a README past the ratio: %v, want 413", err)
 	}
 }

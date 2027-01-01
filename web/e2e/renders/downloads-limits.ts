@@ -39,7 +39,7 @@ function limitRows(): Row[] {
       code: 'upstream_package_mismatch',
       bound: { key: 'archive_ratio', limit: 100, value: 101, raisedBy: 'nobody', setting: null },
       detail:
-        'Quader does not take this: more than 100 times its packed size that an archive, or one file in it, unpacks to. No setting raises this limit. ' +
+        'Quader does not take this: more than 100 times its packed size, and 64 MiB for the archive as a whole, that an archive or one file in it unpacks to. No setting raises this limit. ' +
         'The reader stood at the entry "content/icons/sprites.svg". Another attempt ends the same.',
     }),
     refused(2, 'Contoso.Localization.AllLanguages', '12.0.1', 48_234_496, {

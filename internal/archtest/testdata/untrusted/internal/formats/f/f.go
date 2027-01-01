@@ -1,7 +1,10 @@
 // Package f is a format: it writes the template fields from its own text.
 package f
 
-import "example.test/fix/internal/formats"
+import (
+	"example.test/fix/internal/formats"
+	"example.test/fix/internal/formats/untrusted"
+)
 
 const login = "login {{.URL}}\n"
 
@@ -18,3 +21,6 @@ func Setup() []formats.SetupTemplate {
 	t.Template = login
 	return []formats.SetupTemplate{t}
 }
+
+// options are the options of the format's walk.
+var options = []func(){untrusted.WithoutArchiveRatio}

@@ -466,11 +466,15 @@ func TestR_ANS_031_BoundsAreRefusedAsBounds(t *testing.T) {
 		_, err = read(t, data)
 		wantReason(t, err, collection.ReasonBound)
 	})
-	// The ratio is the archive's, not a member's (Q-ANS-176): community.general holds an image of 133:1 in 2.7 MB.
+	// The ratio is the archive's, not a member's (Q-ANS-176): community.general holds an image of 133:1 in 2.7 MB. Its allowance is
+	// lowered to 64 KiB.
+	rated := func(data []byte) (*collection.Archive, error) {
+		return collection.ReadArchive(t.Context(), bytes.NewReader(data), collection.DefaultLimits().Tighten(untrusted.Limits{RatioAllowance: 64 << 10}))
+	}
 	t.Run("an archive that compresses beyond the ratio", func(t *testing.T) {
 		s := spec()
-		s.Files["big.bin"] = strings.Repeat("\x00", 16<<20)
-		_, err := read(t, collectiontest.Build(s))
+		s.Files["big.bin"] = strings.Repeat("\x00", 1<<20)
+		_, err := rated(collectiontest.Build(s))
 		wantReason(t, err, collection.ReasonBound)
 	})
 	t.Run("many small members that together compress beyond the ratio", func(t *testing.T) {
@@ -478,14 +482,14 @@ func TestR_ANS_031_BoundsAreRefusedAsBounds(t *testing.T) {
 		for i := range 8 {
 			s.Files[fmt.Sprintf("zeros/%d.bin", i)] = strings.Repeat("\x00", 128<<10)
 		}
-		_, err := read(t, collectiontest.Build(s))
+		_, err := rated(collectiontest.Build(s))
 		wantReason(t, err, collection.ReasonBound)
 	})
 	t.Run("a member beyond the ratio in an archive within it", func(t *testing.T) {
 		s := spec()
 		s.Files["plugins/noise.txt"] = noise(64 << 10)
 		s.Files["tests/large_file.iso"] = strings.Repeat("\x00", 1<<20)
-		if a, err := read(t, collectiontest.Build(s)); err != nil || a.Files != 5 {
+		if a, err := rated(collectiontest.Build(s)); err != nil || a.Files != 5 {
 			t.Errorf("%+v, %v", a, err)
 		}
 	})

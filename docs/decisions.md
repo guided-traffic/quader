@@ -18177,7 +18177,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-173](spec/formats/ansible.md#q-ans-173--a-fragment-is-merged-once-per-entry-and-a-merge-past-the-bounds-of-the-entry-or-the-version-is-not-made) | A fragment is merged once per entry, and a merge past the bounds of the entry or the version is not made | Decided by the development agent on 2026-12-23 | (a), with each merge measured before it is made. | — |
 | [Q-ANS-174](spec/formats/ansible.md#q-ans-174--a-documentation-text-far-denser-in-yaml-than-its-node-bound-is-refused-before-its-tree-is-built) | A documentation text far denser in YAML than its node bound is refused before its tree is built | Decided by the development agent on 2026-12-23 | (a). | — |
 | [Q-ANS-175](spec/formats/ansible.md#q-ans-175--the-generators-loops-ask-no-context) | The generator's loops ask no context | Decided by the development agent on 2026-12-23 | (a). | — |
-| [Q-ANS-176](spec/formats/ansible.md#q-ans-176--the-compression-ratio-of-a-collection-or-role-archive-is-the-archives-not-a-members) | The compression ratio of a collection or role archive is the archive's, not a member's | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-ANS-176](spec/formats/ansible.md#q-ans-176--the-compression-ratio-of-a-collection-or-role-archive-is-the-archives-not-a-members) | The compression ratio of a collection or role archive is the archive's, not a member's | Decided by the development agent on 2026-12-24 | (a), since 2027-01-01 beyond 64 MiB ([Q-ARCH-219290](spec/architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)). | — |
 | [Q-ANS-177](spec/formats/ansible.md#q-ans-177--a-large-metaruntimeyml-never-refuses-an-archive) | A large meta/runtime.yml never refuses an archive | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-ANS-178](spec/formats/ansible.md#q-ans-178--a-bound-an-upstreams-archive-crosses-is-named-as-quaders) | A bound an upstream's archive crosses is named as Quader's | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-ANS-179](spec/formats/ansible.md#q-ans-179--a-role-archive-may-start-with-the-global-header-of-git-archive) | A role archive may start with the global header of git archive | Decided by the development agent on 2026-12-24 | (a). | — |
@@ -18630,10 +18630,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-553 questions on [spec/architecture.md](spec/architecture.md).
+554 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 553 questions</summary>
+<summary>Q-ARCH: 554 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19189,6 +19189,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-205390](spec/architecture.md#q-arch-205390--a-number-the-database-does-not-take-is-stored-as-null) | A number the database does not take is stored as null | Decided by the development agent on 2027-01-01 | (a) `null` | — |
 | [Q-ARCH-205420](spec/architecture.md#q-arch-205420--a-remotes-version-leaves-the-lists-with-its-last-cached-file) | A remote's version leaves the lists with its last cached file | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-ARCH-207040](spec/architecture.md#q-arch-207040--a-removal-for-good-holds-the-files-then-their-packages-and-then-deletes) | A removal for good holds the files, then their packages, and then deletes | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-ARCH-219290](spec/architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to) | An archive is held to one ratio as a whole, whatever is done with what it unpacks to | Decided by the development agent on 2027-01-01 (package SRF-RATIOSLACK-1) | (b) 64 MiB, a bound of `Limits`; (a) The ratio against the archive's whole length | — |
 | [Q-ARCH-219790](spec/architecture.md#q-arch-219790--a-change-of-a-setting-that-waits-says-which-kind-of-thing-is-being-changed) | A change of a setting that waits says which kind of thing is being changed | Decided by the development agent on 2027-01-01 | (a) The words of Q-ARCH-48850 for each kind of thing | — |
 
 </details>
@@ -23703,7 +23704,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-61](spec/formats/pub.md#q-pub-61--a-local-records-a-version-in-its-canonical-form-digits-alone-are-a-number) | A local records a version in its canonical form; digits alone are a number | Decided by the development agent on 2026-12-24 (package SRF-PUBLOCALVERSION-1) | (a) in each. | — |
 | [Q-PUB-62](spec/formats/pub.md#q-pub-62--a-remote-stores-an-archive-only-when-quader-read-it-to-its-end) | A remote stores an archive only when Quader read it to its end | Decided by the development agent on 2026-12-24 (package SRF-PUBWALK-1) | (a) Read to the end, or not stored; the pubspec's content alone may be refused, and such an archive keeps `pub.unread` | — |
 | [Q-PUB-63](spec/formats/pub.md#q-pub-63--a-refusal-of-an-upstreams-archive-is-named-as-quaders) | A refusal of an upstream's archive is named as Quader's | Decided by the development agent on 2026-12-24 (package SRF-PUBWALK-1) | (a) `502 content_refused` for a rule, `502 upstream_item_too_large` for a bound, the sentence begins with Quader's refusal | — |
-| [Q-PUB-64](spec/formats/pub.md#q-pub-64--the-compression-ratio-of-a-package-archive-is-the-archives-not-a-files) | The compression ratio of a package archive is the archive's, not a file's | Decided by the development agent on 2026-12-24 (package SRF-PUBRATIO-1) | (a) 100:1 over the whole archive read so far, beyond 128 KiB | — |
+| [Q-PUB-64](spec/formats/pub.md#q-pub-64--the-compression-ratio-of-a-package-archive-is-the-archives-not-a-files) | The compression ratio of a package archive is the archive's, not a file's | Decided by the development agent on 2026-12-24 (package SRF-PUBRATIO-1) | (a), since 2027-01-01 beyond 64 MiB ([Q-ARCH-219290](spec/architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)). | — |
 | [Q-PUB-100](spec/formats/pub.md#q-pub-100--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken) | A deploy through `/files/` is decided on its path before its body is taken | Decided by the development agent on 2026-12-24 | (a) Decide on the name and the canonical version before the body where the path names them, on the coordinate the publish decides again | — |
 | [Q-PUB-310](spec/formats/pub.md#q-pub-310--a-listed-version-whose-pubspec-names-another-is-left-out) | A listed version whose pubspec names another is left out | Decided by the development agent on 2026-12-24 (package SRI-PUBLISTING-1) | (a) Leave the object out unless its pubspec states the listing's name as written and a version equal to the object's | — |
 | [Q-PUB-2380](spec/formats/pub.md#q-pub-2380--the-version-canon-of-pub-is-its-canonical-form) | The version canon of pub is its canonical form | Decided by the development agent on 2026-12-26 (package SRF-PUBCANON-1) | (a) in each: a rule, a request and a question are folded, and only the plan of a version searches a listing by equality. pub.dev lists each sampled version in its canonical form (H-5018), so nothing it lists is named otherwise than before. | — |

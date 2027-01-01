@@ -495,8 +495,8 @@ the pending files, before the revision is listed (Q-CONAN-11). The lines are cou
   ([Q-ARCH-10800](../architecture.md#q-arch-10800--a-hard-link-to-an-earlier-file-reads-as-that-file-for-a-format-that-asks)); any
   other is refused, as are a link out of the package (H-4354) and an entry with two extension headers of a kind (Q-ARCH-1600). A path
   holds no `\`, NUL, empty, `.` or
-  `..` segment. The pass's bounds are 100,000 members, 2 GiB inflated, 100:1 over the archive as it is read and the deadline of 30 s
-  (Q-CONAN-39, Q-ARCH-1401, H-4355); resolving its links ends at the same deadline and at 1 GiB of work per archive (Q-CONAN-80).
+  `..` segment. The pass's bounds are 100,000 members, 2 GiB inflated, 100:1 over the archive as it is read, beyond 64 MiB, and the deadline of 30 s
+  (Q-CONAN-39, Q-ARCH-1401, Q-ARCH-219290, H-4355); resolving its links ends at the same deadline and at 1 GiB of work per archive (Q-CONAN-80).
 - **The codes**, all `400`: `conan_invalid_manifest` ("The manifest is not one Conan writes: …"), `conan_invalid_conaninfo`
   ("conaninfo.txt is not one Conan reads: …": past 1 MiB, not UTF-8, a line before the first section, a section twice),
   `conan_invalid_archive` ("The archive conan_package.tgz is not one Quader reads: …": damaged, past a bound, a link or path refused) and
@@ -2652,7 +2652,7 @@ conan_package.tgz is not one Quader reads: …", while Conan writes and extracts
 ### H-4355 · A package past the bounds of the archive check is refused
 
 Component: the archive check (R-CONAN-012, Q-CONAN-39, Q-CONAN-80). Subject: an archive of more than 100,000 members or 2 GiB inflated, one
-that compresses past 100:1 as a whole, one not read within 30 s, or one whose links take more than 1 GiB of work to resolve or have more
+that compresses past 100:1 as a whole beyond 64 MiB, one not read within 30 s, or one whose links take more than 1 GiB of work to resolve or have more
 than 16 MiB of targets. **Live** for such packages: the upload answers `400` with the bound crossed.
 ConanCenter's `boost/1.86.0` for Linux is far from each, measured once on 2026-12-20 (the package of 22,371,316 bytes, 15,856 members,
 206,090,240 bytes inflated, its 1.3 MB manifest checked against it; a developer machine under a load of 44; the other two compressions

@@ -36,7 +36,7 @@ func (rd *reader) readContents() error {
 	}
 	member := &memberReader{r: rd.tr}
 	in := untrusted.NewTarGz(rd.ctx, io.TeeReader(member, w), untrusted.Limits{
-		Ratio: rd.lim.Ratio, UncompressedBytes: readmeReads * int64(rd.lim.ReadmeBytes+1),
+		Ratio: rd.lim.Ratio, RatioAllowance: rd.lim.RatioAllowance, UncompressedBytes: readmeReads * int64(rd.lim.ReadmeBytes+1),
 	}, untrusted.PassBounds(rd.lim.ContentsEntries, rd.lim.ContentsBytes), untrusted.ContainedSymlinks())
 	defer in.Close()
 	best, names := readmeRanks, int64(0)
@@ -107,7 +107,7 @@ func (rd *reader) contentsErr(member *memberReader, in *untrusted.TarReader, err
 // contents is contents.tar.gz as an archive of the client's.
 func (rd *reader) contents() archive {
 	return archive{
-		name: MemberContents, cause: ErrContents, entries: rd.lim.ContentsEntries, bytes: rd.lim.ContentsBytes, ratio: rd.lim.Ratio,
+		name: MemberContents, cause: ErrContents, entries: rd.lim.ContentsEntries, bytes: rd.lim.ContentsBytes, ratio: rd.lim.Ratio, allowance: rd.lim.RatioAllowance,
 		overEntries: errs.BoundHexContentsEntries, overBytes: errs.BoundHexContentsBytes, overNames: errs.BoundHexContentsNameBytes,
 		overRatio: errs.BoundHexContentsRatio,
 	}
@@ -120,6 +120,8 @@ type archive struct {
 	entries int
 	bytes   int64
 	ratio   int
+	// allowance is what the archive may unpack to beside that ratio.
+	allowance int64
 
 	overEntries, overBytes, overNames, overRatio errs.BoundKey
 }
@@ -157,7 +159,8 @@ func (a archive) refusal(in *untrusted.TarReader, err error, names bool) error {
 				maxNames+1, err)
 		}
 		// Every other bound of the walk is the ratio: of the stream so far, of an entry read into memory, of the zeros after the end.
-		return bound(fmt.Sprintf("%s compresses by more than %d:1.", a.name, a.ratio), a.overRatio, int64(a.ratio), int64(a.ratio)+1, err)
+		return bound(fmt.Sprintf("%s unpacks to more than %d times its packed bytes and %s, or one file in it to more than that many times its own.",
+			a.name, a.ratio, errs.SizeText(a.allowance)), a.overRatio, int64(a.ratio), int64(a.ratio)+1, err)
 	}
 	if e.Kind == errs.Unprocessable {
 		return refuse(fmt.Errorf("%w: %w", a.cause, err), a.name+" is not one the client unpacks: "+e.Detail)

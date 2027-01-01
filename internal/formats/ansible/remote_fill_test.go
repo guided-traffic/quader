@@ -11,6 +11,8 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
+	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 )
@@ -70,7 +72,7 @@ func TestR_ANS_020_ARoleArchiveMustBeAGzipTarArchive(t *testing.T) {
 
 // R-ANS-031, R-UI-299: an upstream's archive that crosses a bound of Quader's is refused in Quader's name and not as an error of the
 // upstream, and so is one its reader refuses for what it is; a file that compresses far beyond the archive refuses neither kind.
-// Milliseconds, archives up to 70 KB.
+// Milliseconds, archives up to 90 KB.
 func TestR_ANS_031_ABoundAnUpstreamsArchiveCrossesIsQuaders(t *testing.T) {
 	noise := make([]byte, 64<<10)
 	_, _ = rand.NewChaCha8([32]byte{}).Read(noise)
@@ -79,6 +81,10 @@ func TestR_ANS_031_ABoundAnUpstreamsArchiveCrossesIsQuaders(t *testing.T) {
 		return collectiontest.Spec{Namespace: "acme", Name: "tools", Version: "1.0.0", Files: files}
 	}
 	unlisted := append(collectiontest.Entries(spec(nil)), collectiontest.Entry{Name: "extra.txt", Body: []byte("x")})
+	many, err := io.ReadAll(crafted.TarGzEntries(untrusted.DefaultLimits().Entries + 1).Open())
+	if err != nil {
+		t.Fatal(err)
+	}
 	role := func(es ...collectiontest.Entry) []byte { return collectiontest.Pack(es) }
 	const collectionPath, rolePath = "collections/acme/tools/acme-tools-1.0.0.tar.gz", "roles/16/1.0.0.tar.gz"
 	for _, c := range []struct {
@@ -89,12 +95,12 @@ func TestR_ANS_031_ABoundAnUpstreamsArchiveCrossesIsQuaders(t *testing.T) {
 		begins     string
 	}{
 		{
-			"a collection past the ratio", collectionPath, collectiontest.Build(spec(map[string]string{"zeros.bin": string(zeros)})),
-			errs.CodeUpstreamItemTooLarge, remotecuration.ClassBound, "Quader refused the upstream's archive of acme.tools 1.0.0: the archive compresses by more than 100:1",
+			"a collection of too many entries", collectionPath, many,
+			errs.CodeUpstreamItemTooLarge, remotecuration.ClassBound, "Quader refused the upstream's archive of acme.tools 1.0.0: the archive holds more than 10000 entries",
 		},
 		{
-			"a role past the ratio", rolePath, role(collectiontest.Entry{Name: "role/files/zeros.bin", Body: zeros}),
-			errs.CodeUpstreamItemTooLarge, remotecuration.ClassBound, "Quader refused the upstream's archive of role/16 1.0.0: the archive compresses by more than 100:1",
+			"a role of too many entries", rolePath, many,
+			errs.CodeUpstreamItemTooLarge, remotecuration.ClassBound, "Quader refused the upstream's archive of role/16 1.0.0: the archive holds more than 10000 entries",
 		},
 		{
 			"a collection with a file FILES.json does not list", collectionPath, collectiontest.Pack(unlisted),

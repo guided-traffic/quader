@@ -209,7 +209,7 @@ func TestR_CUR_036_TheDetailsGoToTheirReaders(t *testing.T) {
 	})
 
 	t.Run("R-CUR-034 a bound says who raises it, and the entry's name goes to who reads the upstream's words alone", func(t *testing.T) {
-		const plain = "Quader does not take this: more than 100 times its packed size that an archive, or one file in it, unpacks to. No setting raises this limit."
+		const plain = "Quader does not take this: more than 100 times its packed size, and 64 MiB for the archive as a whole, that an archive or one file in it unpacks to. No setting raises this limit."
 		const again = " Another attempt ends the same."
 		f := &remotecuration.Failure{
 			Class: remotecuration.ClassBound, Step: remotecuration.StepParse, Code: "content_refused",

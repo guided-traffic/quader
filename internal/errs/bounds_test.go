@@ -222,7 +222,7 @@ func TestR_CUR_034_ABoundReadsAsASizeOrACount(t *testing.T) {
 		{BoundUpstreamDocumentBytes, 16 << 20, BoundInBytes, "a document of the upstream is larger than 16 MiB"},
 		{BoundSignatureBytes, 1000, BoundInBytes, "a signature is larger than 1,000 bytes"},
 		{BoundReadBytes, 4608, BoundInBytes, "what Quader reads at once is larger than 4.5 KiB"},
-		{BoundArchiveRatio, 100, BoundAsRatio, "more than 100 times its packed size that an archive, or one file in it, unpacks to"},
+		{BoundArchiveRatio, 100, BoundAsRatio, "more than 100 times its packed size, and 64 MiB for the archive as a whole, that an archive or one file in it unpacks to"},
 		{BoundUpstreamDocumentDepth, 64, BoundCounted, "more than 64 nested levels in one document of the upstream"},
 		{BoundReadSeconds, 1200, BoundCounted, "more than 1,200 seconds reading a file may take"},
 	} {

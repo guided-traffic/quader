@@ -521,8 +521,8 @@ Acceptance criteria:
 - An archive with a second spelling of one of the three documents, and a `MANIFEST.json` or `FILES.json` with a member twice, are refused
   (`TestR_ANS_031_CraftedArchivesAreRefusedEachForItsReason`); a member `Name` beside `name` is not read
   (`TestR_ANS_010_TheDocumentsAreReadByExactNames`; both unit).
-- An archive with a file that compresses by more than 100:1 beside ordinary content is accepted; one that compresses so as a whole is
-  refused, be it one large member or many small ones (`TestR_ANS_031_BoundsAreRefusedAsBounds`). A `meta/runtime.yml` past one of its bounds
+- An archive with a file that compresses by more than 100:1 beside ordinary content is accepted; one that compresses so as a whole,
+  beyond 64 MiB, is refused, be it one large member or many small ones (`TestR_ANS_031_BoundsAreRefusedAsBounds`). A `meta/runtime.yml` past one of its bounds
   leaves the archive accepted, and its digest still counts (`TestR_ANS_010_ARuntimeFileNeverRefusesAnArchiveForItsSize`; both unit).
 - An archive with a symbolic link beside its target, listed in `FILES.json` with the target's digest (as `ansible.posix` 2.2.2 holds ten),
   is accepted through a publish and through a remote, and its archive is served unchanged.
@@ -1279,7 +1279,7 @@ The archive a client uploads, an upstream's archive that a fill inspects and the
 |---|---|---|
 | Archive size (`ansible.max_archive_bytes`) | 1 GiB | publish |
 | Archive entries / total expanded bytes (streamed through a digest) | 10,000 / 2 GiB, the core's defaults: a format may lower a bound and not raise it (Q-ANS-30, [H-851](#h-851--a-collection-archive-beyond-the-cores-reader-bounds-is-refused)) | `Inspect`, `InspectFill` |
-| Compression ratio of the archive | 100:1 over what was read so far, beyond the first 128 KiB ([Q-ANS-176](#q-ans-176--the-compression-ratio-of-a-collection-or-role-archive-is-the-archives-not-a-members)) | `Inspect`, `InspectFill`, the signature check |
+| Compression ratio of the archive | 100:1 over what was read so far, beyond the first 64 MiB ([Q-ANS-176](#q-ans-176--the-compression-ratio-of-a-collection-or-role-archive-is-the-archives-not-a-members)) | `Inspect`, `InspectFill`, the signature check |
 | `MANIFEST.json` / `FILES.json` | 1 MiB / 16 MiB | `Inspect`, `InspectFill` |
 | `meta/runtime.yml` read for its `requires_ansible`: bytes / YAML indicators / nodes | 1 MiB / 40,000 / 20,000; past one the field is empty, with a warning ([Q-ANS-177](#q-ans-177--a-large-metaruntimeyml-never-refuses-an-archive)) | `Inspect`, `InspectFill` |
 | Dependencies in a manifest | 256 | `Inspect` |
@@ -5309,7 +5309,8 @@ Context: a member that compresses by more than 100:1 refused its archive. `commu
 | (d) The whole-stream form for every format that streams | One rule | Not looser everywhere, and no real package of the other formats was measured |
 | (e) No ratio | Refuses nothing a client installs | 1 MB sent costs 1 GiB and 2.7 s of a core |
 
-**Choice:** (a). What is read into memory (`MANIFEST.json`, `FILES.json`) and the zeros after the archive's end keep the ratio of an entry.
+**Choice:** (a), since 2027-01-01 beyond 64 MiB ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
+What is read into memory (`MANIFEST.json`, `FILES.json`) and the zeros after the archive's end keep the ratio of an entry.
 Measured on 2026-12-24 over the newest version of the 200 most used collections, which are 98 % of the Galaxy's downloads, and the other 14
 majors of `community.general`: 213 of 214 are accepted, where 18 were refused before; the one left lists a file it does not hold. The largest ratio
 is 21:1 (`vmware.alb` 32.1.4), so the margin is about five times.
@@ -5880,10 +5881,10 @@ use, would refuse the second replica; neither was observed, because the service 
 
 ### H-851 · A collection archive beyond the core's reader bounds is refused
 
-The archive reader runs under the core's bounds, 10,000 entries, 2 GiB inflated and 100:1 over the whole archive beyond the first 128 KiB
+The archive reader runs under the core's bounds, 10,000 entries, 2 GiB inflated and 100:1 over the whole archive beyond the first 64 MiB
 (R-ANS-031, Q-ANS-30, Q-ANS-176), and a format cannot raise them. A collection past one of them is refused at publish, in a fill and by the
 reindex, and the refusal names the bound. Dormant: the 200 most used collections of the public Galaxy need at most 21:1; real for an internal
-collection that vendors a large tree, or a small one that ships a large file of zeros. The bounds
+collection that vendors a large tree, or one that ships far more than 64 MiB of zeros. The bounds
 are kept by design and are no defect of the format: they are the core's for every format that reads an archive (R-ARCH-028), and
 `untrusted.Limits.Tighten` lowers a bound and never raises one (`TestR_ARCH_028_DefaultLimitsAndTighten`), so an operator who meets
 it learns it from the task and has no setting to change; raising them for one format would be a decision of R-ARCH-028, not of this

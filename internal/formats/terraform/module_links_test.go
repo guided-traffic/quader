@@ -308,8 +308,8 @@ func TestR_ARCH_028_TheCopiesOfLinksAreBounded(t *testing.T) {
 }
 
 // TestR_ARCH_028_AModulesRatioIsTheArchives: the upload, a remote's rewrite and the reindex hold the ratio of 100:1 over the archive
-// (Q-ARCH-4300). A README of zeros behind other content is read by all three; many small files of zeros, each within the allowance of the
-// ratio, are refused by the two that read every file, and the reindex passes over them. Milliseconds; archives under 70 KiB.
+// (Q-ARCH-219290), whose allowance is lowered to 64 KiB. A README of zeros behind other content is read by all three, many small files of
+// zeros are refused by all three. Milliseconds; archives under 70 KiB.
 func TestR_ARCH_028_AModulesRatioIsTheArchives(t *testing.T) {
 	noise := make([]byte, 64<<10)
 	_, _ = rand.NewChaCha8([32]byte{}).Read(noise)
@@ -318,13 +318,13 @@ func TestR_ARCH_028_AModulesRatioIsTheArchives(t *testing.T) {
 	for i := range 40 {
 		small = append(small, treeEntry{name: fmt.Sprintf("test/%d.bin", i), body: string(make([]byte, 127<<10))})
 	}
-	lim := Format{}.Descriptor().Limits
+	lim := Format{}.Descriptor().Limits.Tighten(untrusted.Limits{RatioAllowance: 64 << 10})
 	for name, tc := range map[string]struct {
 		entries []treeEntry
 		says    string // "" for an archive that is read
 	}{
 		"a README of zeros behind other content": {[]treeEntry{main, {name: "a.bin", body: string(noise)}, {name: "README.md", body: "# net\n" + string(make([]byte, 1<<20))}}, ""},
-		"many small files of zeros":              {small, "the archive compresses by more than 100:1 at entry "},
+		"many small files of zeros":              {small, "the archive unpacks to more than 100 times its packed bytes and 64 KiB at entry "},
 	} {
 		wrong := func(err error) bool {
 			return (err == nil) != (tc.says == "") || err != nil && !strings.Contains(err.Error(), tc.says)
@@ -334,10 +334,10 @@ func TestR_ARCH_028_AModulesRatioIsTheArchives(t *testing.T) {
 		if wrong(err) || err != nil && !untrusted.IsTooLarge(err) || err == nil && doc.Readme.Text != "# net\n" {
 			t.Errorf("%s, the upload: %v, README %q", name, err, doc.Readme.Text)
 		}
-		if _, err := stripped(packTree(topDir, tc.entries...)); wrong(err) {
+		if _, err := repackModule(context.Background(), bytes.NewReader(packTree(topDir, tc.entries...)), io.Discard, lim, nil); wrong(err) {
 			t.Errorf("%s, the rewrite: %v", name, err)
 		}
-		if _, err := moduledoc.FromTarGz(context.Background(), bytes.NewReader(plain), lim, ""); err != nil {
+		if _, err := moduledoc.FromTarGz(context.Background(), bytes.NewReader(plain), lim, ""); wrong(err) {
 			t.Errorf("%s, the reindex: %v", name, err)
 		}
 	}

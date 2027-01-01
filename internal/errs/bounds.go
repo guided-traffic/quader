@@ -169,7 +169,7 @@ var (
 	BoundArchiveEntryBytes    = BoundKey{"archive_entry_bytes", "a file read from an archive", nobody()}
 	BoundArchiveNameBytes     = BoundKey{"archive_name_bytes", "the length of the entry names of an archive", nobody()}
 	BoundArchiveLinkBytes     = BoundKey{"archive_link_bytes", "the length of the names an archive's links lead through", nobody()}
-	BoundArchiveRatio         = BoundKey{"archive_ratio", "times its packed size that an archive, or one file in it, unpacks to", nobody()}
+	BoundArchiveRatio         = BoundKey{"archive_ratio", "times its packed size, and 64 MiB for the archive as a whole, that an archive or one file in it unpacks to", nobody()}
 	// The time a reader has for one file of any format (architecture.md R-ARCH-028): the seconds of untrusted.Limits.Deadline.
 	BoundReadSeconds = BoundKey{"read_seconds", "seconds reading a file may take", nobody()}
 	// Generic.
@@ -213,13 +213,13 @@ var (
 	BoundHexContentsBytes        = BoundKey{"hex_contents_bytes", "the unpacked contents.tar.gz of a Hex package", nobody()}
 	BoundHexContentsEntries      = BoundKey{"hex_contents_entries", "entries of a Hex package's contents.tar.gz", nobody()}
 	BoundHexContentsNameBytes    = BoundKey{"hex_contents_name_bytes", "the length of the entry names of a Hex package's contents.tar.gz", nobody()}
-	BoundHexContentsRatio        = BoundKey{"hex_contents_ratio", "times its packed size that a Hex package's contents.tar.gz unpacks to", nobody()}
+	BoundHexContentsRatio        = BoundKey{"hex_contents_ratio", "times its packed size, and 64 MiB, that a Hex package's contents.tar.gz unpacks to", nobody()}
 	// Hex (R-HEX-013): a release's documentation, and the term a request's body carries (R-HEX-008).
 	BoundHexDocsBytes         = BoundKey{"hex_docs_bytes", "a Hex release's documentation", nobody()}
 	BoundHexDocsUnpackedBytes = BoundKey{"hex_docs_unpacked_bytes", "the unpacked documentation of a Hex release", nobody()}
 	BoundHexDocsEntries       = BoundKey{"hex_docs_entries", "entries of a Hex release's documentation", nobody()}
 	BoundHexDocsNameBytes     = BoundKey{"hex_docs_name_bytes", "the length of the entry names of a Hex release's documentation", nobody()}
-	BoundHexDocsRatio         = BoundKey{"hex_docs_ratio", "times its packed size that a Hex release's documentation unpacks to", nobody()}
+	BoundHexDocsRatio         = BoundKey{"hex_docs_ratio", "times its packed size, and 64 MiB, that a Hex release's documentation unpacks to", nobody()}
 	BoundHexTermBytes         = BoundKey{"hex_term_bytes", "the term in a request to Hex's API", nobody()}
 	// Hex (R-HEX-004): a registry resource Quader renders, which a client decodes up to hex_core's 16 MiB.
 	BoundHexRegistryBytes = BoundKey{"hex_registry_bytes", "a decoded Hex registry resource Quader renders", nobody()}

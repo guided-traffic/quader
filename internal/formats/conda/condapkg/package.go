@@ -275,12 +275,12 @@ func (t *infoTar) next() (untrusted.Entry, string, error) {
 // infoMember is a .conda's info member: every entry lies below info/, the info files Quader reads are files read whole, and the tar
 // reader's rules hold for every entry (a name used twice, a second spelling of an info file Quader reads, a link that leaves the archive,
 // a hard link to no earlier file). The walk keeps nothing else, so its bounds are those of a pass: the StreamBytes of lim and
-// [MaxInfoEntries] (Q-CONDA-86). The decoder's window is the malware walk's (Q-ARCH-7330); what it allocates is charged to work before it
+// [MaxInfoEntries], without the ratio of the archive as a whole (Q-CONDA-86). The decoder's window is the malware walk's (Q-ARCH-7330); what it allocates is charged to work before it
 // does.
 func infoMember(ctx context.Context, rc io.ReadCloser, lim untrusted.Limits, work *workmem.Meter) *infoTar {
 	work.Release() // the decoder of the walk before
 	tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.ZstdCharged(untrusted.MaxNeededWindow, work.Add), untrusted.PassBounds(infoEntries, 0),
-		untrusted.ContainedSymlinks(), untrusted.HardLinks(), untrusted.ReservedNames(reserved))
+		untrusted.WithoutArchiveRatio(), untrusted.ContainedSymlinks(), untrusted.HardLinks(), untrusted.ReservedNames(reserved))
 	return &infoTar{TarReader: tr, src: rc, pass: func(name string, e untrusted.Entry) error {
 		if !inInfo(name) && (name != "" || !e.Dir) { // the root ./ of a tar written from inside the package lies above info/
 			return invalid("the info member holds %s, which lies outside info/", quote(e.Name))
@@ -301,8 +301,8 @@ func readTarBz2(ctx context.Context, src Source, l untrusted.Limits, fs *infoFil
 		}
 		inRun := false
 		runEnds := func(name string) bool { return inRun && !inInfo(strings.TrimPrefix(name, "./")) }
-		tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.Bzip2Compressed(), untrusted.PassBounds(infoEntries, 0), untrusted.ContainedSymlinks(),
-			untrusted.HardLinks(), untrusted.SourceSize(src.Size()), untrusted.StopBefore(runEnds), untrusted.ReservedNames(reserved))
+		tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.Bzip2Compressed(), untrusted.PassBounds(infoEntries, 0), untrusted.WithoutArchiveRatio(),
+			untrusted.ContainedSymlinks(), untrusted.HardLinks(), untrusted.SourceSize(src.Size()), untrusted.StopBefore(runEnds), untrusted.ReservedNames(reserved))
 		return &infoTar{TarReader: tr, src: rc, pass: func(name string, _ untrusted.Entry) error {
 			inRun = inInfo(name)
 			return nil

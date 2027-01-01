@@ -8,8 +8,8 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// tarCodec is a compression a TarReader reads other than gzip. Its stream sits on the reader's count of compressed bytes, so the ratio
-// of every entry read and the cap of inflated bytes hold for it as they hold for gzip.
+// tarCodec is a compression a TarReader reads other than gzip. Its stream sits on the reader's count of compressed bytes, so the ratios
+// and the cap of inflated bytes hold for it as they hold for gzip.
 type tarCodec struct {
 	name string
 	// open returns the decompressed stream of r; limit is the reader's cap of inflated bytes.

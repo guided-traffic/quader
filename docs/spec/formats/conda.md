@@ -1267,7 +1267,8 @@ decides to install and shows their text in Details, for a local package, a cache
   package's list of files". A file of the payload that the list does not name is not looked for, but for one: where the job reads the
   payload, the package's own `pre-link` script becomes a row, since a client runs it from the unpacked package.
 - **The texts** are read by the job (queue `contents`, coalesced per repository and package, 5 attempts, 30 minutes): it opens the
-  stored file and passes over its whole payload within 2 GiB, 200,000 entries and 2 minutes, keeping nothing else. A payload it does
+  stored file and passes over its whole payload within 2 GiB, 200,000 entries, 2 minutes and 100:1 as a whole beyond 64 MiB
+  ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)), keeping nothing else. A payload it does
   not pass to its end, and one that holds a named script twice or under a second spelling, leaves every script `unread`; so does one
   whose folder of scripts is a link, and one that writes below `info/` again. No payload is opened for a package that names none. A
   file the store does not hand out, or that finds no room in the memory of the process
@@ -2787,17 +2788,18 @@ owner objects. It amends the bounds of Q-CONDA-25 and Q-CONDA-26. Built: `readCo
 
 Context: a package may carry its test suite and its licence texts in `info/`. Three bounds of the reader refused such packages: 64 MiB of a
 `.conda`'s info member, 10,000 entries, and the window of 64 MiB. Counted on 2026-12-24 in `linux-64` and `noarch` of Anaconda's `main`,
-conda-forge and bioconda, by the sizes the files state and a sample read: about 2,750 `.conda` files of 39 names, builds of transformers,
+conda-forge and bioconda, by the sizes the files state and a sample read, `.conda` members alone; a `.tar.bz2` is held by the read's 30 s:
+about 2,750 `.conda` files of 39 names, builds of transformers,
 biopython, torchaudio and pytorch 2.8 to 2.12 among them [V-live].
 
 *What holds the bytes of a `.conda`'s info member*
 
 | Option | For | Against |
 |---|---|---|
-| (a) `StreamBytes` (2 GiB) and the 30 s deadline, as for a `.tar.bz2` (chosen) | One rule for one content in both forms; reads every file found; the walk holds nothing the old number protected | A file that fills the bound costs 1 to 2 s of one core, where it cost 25 ms |
+| (a) `StreamBytes` (2 GiB) and the 30 s deadline, as for a `.tar.bz2` (chosen) | One rule for one content in both forms; reads every file found; the walk holds nothing the old number protected | A file that fills the bound is read for as long as its decoder takes, at most the read's 30 s |
 | (b) A higher number, 512 MiB or 1 GiB | One number changes | Two bounds for one content; it needs raising again |
 | (c) Stop once the three files are read, or at a number, and keep what was found | No higher bound | Gives up Q-CONDA-25: a second `index.json` behind the stop goes unseen; `index.json` stands up to 152 MiB into the member [V-live] |
-| (d) A ratio over the whole member | Bounds the work by the file's size | Members of real packages compress up to 216:1 [V-live] |
+| (d) A ratio over the whole member | Bounds the work by the file's size | Members of real packages compress up to 216:1 [V-live]. The payload's pass, which refuses no package, holds the shared ratio ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)); this walk leaves it out |
 | (e) Keep 64 MiB | Nothing to build | The packages stay refused |
 
 *How many entries the walk passes*

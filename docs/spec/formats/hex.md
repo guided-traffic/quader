@@ -263,7 +263,7 @@ checksums, its metadata and its README, [tarball](../../../internal/formats/hex/
   those of the tarball's path and of R-HEX-003 (a name of the older rule too, Q-HEX-53); every requirement names a valid name, once, and a
   requirement of R-HEX-003.
 - **`contents.tar.gz`** is walked in a stream within bounds and nothing of it is written to a disk: at most 10,000 entries, at most
-  100:1 over the whole stream, an entry the client's extraction refuses (a path or a link that leaves the directory) refused, and
+  100:1 over the whole stream beyond 64 MiB (Q-ARCH-219290), an entry the client's extraction refuses (a path or a link that leaves the directory) refused, and
   so are one a client would write through a link of the archive (Q-ARCH-1597), a hard link and a device (Q-HEX-54). An entry with two
   extension headers of a kind is refused in both tars (Q-ARCH-1600). The walk finds the README (Q-HEX-55); beyond it `contents.tar.gz` is
   read only by the malware gate (R-HEX-024).
@@ -495,7 +495,7 @@ is R-HEX-017's (HEX-8). Package HEX-12: **Documentation** on the release's page 
   | Unpacked | 128 MiB | `hex_docs_unpacked_bytes` |
   | Entries | 10,000 | `hex_docs_entries` |
   | The entries' names together | 16 MiB | `hex_docs_name_bytes` |
-  | Unpacked to packed | 100:1 | `hex_docs_ratio` |
+  | Unpacked to packed | 100:1, beyond 64 MiB | `hex_docs_ratio` |
 
 - **A second documentation replaces the first** with `deploy` alone (Q-HEX-61): documentation is not the release, and `mix hex.publish
   docs` sends it again. A publish that finds another one stored meanwhile answers `409`.

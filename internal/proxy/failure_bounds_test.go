@@ -84,7 +84,7 @@ func TestR_CUR_034_ARefusalOfContentIsMadeWhileQuaderReads(t *testing.T) {
 func TestR_REPO_040_ARememberedRefusalKeepsItsBound(t *testing.T) {
 	w := newRefusedWorld(t)
 	refusal := errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The archive is not read.",
-		errs.WithCause(untrusted.TooLarge("the archive compresses by more than 100:1", untrusted.PastRatio(100, 1000, 1))))
+		errs.WithCause(untrusted.TooLarge("the archive unpacks to more than 100 times its packed bytes and 64 MiB", untrusted.PastRatio(100, 1000, 1))))
 	rq := w.refusing(refusal)
 	if got, _ := w.ask(t, http.MethodGet, rq); got == nil {
 		t.Fatal("the file was served")

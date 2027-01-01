@@ -84,7 +84,7 @@ describe('Why a copy could not fetch a file, in the dialog (R-UI-299)', () => {
     const ratio = { key: 'archive_ratio', limit: 100, value: 101 } as const;
     const tooLarge = { class: 'bound', step: 'parse', code: 'upstream_item_too_large' } as const;
     expect(fetchFailureText(failure({ ...tooLarge, bound: { ...ratio, raisedBy: 'nobody' } }))).toBe(
-      'Quader refused the archive the upstream sent: it, or one file in it, unpacks to more than 100\u00a0times its packed size. No setting raises this limit. Copying it again ends the same.',
+      'Quader refused the archive the upstream sent: it unpacks to more than 100\u00a0times its packed size and 64\u00a0MiB, or one file in it to more than that many times its own. No setting raises this limit. Copying it again ends the same.',
     );
     // A read that did not end in time may end at the next copy.
     expect(fetchFailureText(failure({ ...tooLarge, bound: { key: 'read_seconds', limit: 30, value: 30, raisedBy: 'nobody' } }, 'may_pass'))).toBe(

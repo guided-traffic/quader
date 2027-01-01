@@ -26,8 +26,8 @@ func TestR_CUR_034_QuadersSentenceNamesTheBoundByItsKey(t *testing.T) {
 			"An operator can raise the limit as proxy.max_metadata_bytes.",
 		errs.BoundUpstreamDocumentBytes: "a document of the upstream is 11.7 KiB, more than the 9.8 KiB it reads. No setting raises this limit.",
 		errs.BoundArchiveEntries:        "more than 10,000 entries of an archive. No setting raises this limit.",
-		errs.BoundArchiveRatio:          "more than 10,000 times its packed size that an archive, or one file in it, unpacks to. No setting raises this limit.",
-		errs.BoundHexContentsRatio:      "more than 10,000 times its packed size that a Hex package's contents.tar.gz unpacks to. No setting raises this limit.",
+		errs.BoundArchiveRatio:          "more than 10,000 times its packed size, and 64 MiB for the archive as a whole, that an archive or one file in it unpacks to. No setting raises this limit.",
+		errs.BoundHexContentsRatio:      "more than 10,000 times its packed size, and 64 MiB, that a Hex package's contents.tar.gz unpacks to. No setting raises this limit.",
 		errs.BoundUpstreamDocumentDepth: "12,000 nested levels in one document of the upstream, more than the 10,000 it reads. No setting raises this limit.",
 	} {
 		r := key.Raised()

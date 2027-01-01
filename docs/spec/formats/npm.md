@@ -4869,7 +4869,7 @@ Context: the validation pass bounded the inflated bytes by `max_unpacked_size` (
 
 **Choice:** (a). The check is in the inflating reader of `internal/formats/npm/tarball`: output bytes against 100 times the compressed bytes the inflater has consumed, plus 8 MiB. The streaming memory test lifts the cap explicitly, because it feeds 64 MiB of zeros.
 
-**Rationale:** the inflater has consumed at least n/1,032 compressed bytes for n output bytes, so the check is sound for every byte it reports. The development agent would revisit the choice when a legitimate package is refused: the answer is a measured default, or a key, not a removal. Revisited on 2026-12-25: the slack is 64 MiB ([Q-NPM-3460](#q-npm-3460--the-allowance-beside-the-ratio-of-a-tarball-is-64-mib)).
+**Rationale:** the inflater has consumed at least n/1,032 compressed bytes for n output bytes, so the check is sound for every byte it reports. The development agent would revisit the choice when a legitimate package is refused: the answer is a measured default, or a key, not a removal. Revisited on 2026-12-25: the slack is 64 MiB ([Q-NPM-3460](#q-npm-3460--the-allowance-beside-the-ratio-of-a-tarball-is-64-mib)), since 2027-01-01 the one number of every format ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
 
 **Applied in the spec:** R-NPM-007 step 3 (the resource bounds).
 
@@ -6768,7 +6768,8 @@ publishers of local versions beside those of an upstream, which stay (R-NPM-027)
 Status: **Decided by the development agent on 2026-12-25** (package SRF-RATIO-2) — selected from the options below; it stands until the
 owner objects.
 
-**Built:** `totalRatioSlack` of [tarball.go](../../../internal/formats/npm/tarball/tarball.go); test `TestResourceLimits` (S-4).
+**Built:** `DefaultRatioAllowance` of [limits.go](../../../internal/formats/untrusted/limits.go), read by
+[tarball.go](../../../internal/formats/npm/tarball/tarball.go); test `TestResourceLimits` (S-4).
 
 Context: Q-NPM-54 allows a tarball 100 times its compressed bytes and 8 MiB. 28 of 26,197 real tarballs were refused by it
 ([Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came)), so they could be neither published nor copied out of a

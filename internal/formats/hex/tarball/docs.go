@@ -27,12 +27,12 @@ func CheckDocs(ctx context.Context, r io.Reader, lim Limits) (files int, err err
 		return bound(fmt.Sprintf("The documentation is larger than %d bytes.", limit), errs.BoundHexDocsBytes, limit, n, nil)
 	}}
 	a := archive{
-		name: docsName, cause: ErrDocs, entries: lim.ContentsEntries, bytes: lim.ContentsBytes, ratio: lim.Ratio,
+		name: docsName, cause: ErrDocs, entries: lim.ContentsEntries, bytes: lim.ContentsBytes, ratio: lim.Ratio, allowance: lim.RatioAllowance,
 		overEntries: errs.BoundHexDocsEntries, overBytes: errs.BoundHexDocsUnpackedBytes, overNames: errs.BoundHexDocsNameBytes,
 		overRatio: errs.BoundHexDocsRatio,
 	}
-	in := untrusted.NewTarGz(ctx, src, untrusted.Limits{Ratio: lim.Ratio}, untrusted.PassBounds(lim.ContentsEntries, lim.ContentsBytes),
-		untrusted.ContainedSymlinks())
+	in := untrusted.NewTarGz(ctx, src, untrusted.Limits{Ratio: lim.Ratio, RatioAllowance: lim.RatioAllowance},
+		untrusted.PassBounds(lim.ContentsEntries, lim.ContentsBytes), untrusted.ContainedSymlinks())
 	defer in.Close()
 	refusal := func(err error, names bool) error {
 		if src.err != nil {

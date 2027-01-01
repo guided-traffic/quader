@@ -247,7 +247,7 @@ kit) is refused by `Inspect` with `422 content_refused`, as every format's is (R
   grammar or is longer than 255 bytes (Q-PYPI-22), an egg, an `.exe`, an `.msi` or a `.tar.bz2` is refused with `400 invalid_filename`.
   There is no switch: an index whose names disagree with its metadata gives pip a file it skips.
 - **What is read** of the metadata, within the bounds of R-ARCH-028, but at most 150,000 entries (Q-PYPI-380), and a metadata file of at
-  most 4 MiB: `Metadata-Version`, `Name`,
+  most 4 MiB; a source distribution is held to 100:1 as a whole, beyond 64 MiB ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)): `Metadata-Version`, `Name`,
   `Version`, `Summary`, `Requires-Python`, `Requires-Dist`, `Provides-Extra`, `License-Expression` (else `License`, else the
   `License ::` classifiers), `Classifier`, `Keywords`, `Project-URL`, `Home-page`, `Author`, `Maintainer`, `Description` with
   `Description-Content-Type`. The rest stays in the file. A wheel's three tags are read from its name.

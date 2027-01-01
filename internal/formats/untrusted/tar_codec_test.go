@@ -19,6 +19,7 @@ import (
 	"github.com/ulikunitz/xz"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -366,15 +367,20 @@ func TestR_ARCH_028_APassReadsWithinItsOwnBounds(t *testing.T) {
 	}
 }
 
-// TestR_ARCH_028_WhatIsStreamedHoldsTheRatioOfTheArchive: an entry that compresses by more than 100:1 passes Stream behind other content
-// and is refused by ReadEntry, which keeps it; a file of zeros in front, and several small ones that cross the archive's ratio only
-// together, are refused (Q-ARCH-1401, Q-ARCH-4300). Milliseconds; tars of at most 70 KiB that hold 600 KiB.
-func TestR_ARCH_028_WhatIsStreamedHoldsTheRatioOfTheArchive(t *testing.T) {
+// TestR_ARCH_028_TheRatioOfAnArchiveHoldsWhateverIsDoneWithIt: what a tar inflates to is held to the ratio of the archive as read so far,
+// whether its entries are streamed or passed over and in every compression; a file that compresses by more than 100:1 passes behind other
+// content, and several small ones are refused only where they cross the allowance together. An entry read into memory keeps the ratio of an
+// entry (Q-ARCH-219290). The allowance is lowered to 64 KiB where a row says so. Milliseconds; tars of at most 70 KiB that hold 430 KiB.
+func TestR_ARCH_028_TheRatioOfAnArchiveHoldsWhateverIsDoneWithIt(t *testing.T) {
 	noise := make([]byte, 64<<10)
 	_, _ = rand.NewChaCha8([32]byte{}).Read(noise)
 	table := strings.Repeat("0, ", 120_000)
-	small := strings.Repeat("0, ", 40_000) // below the 128 KiB an entry has free
-	codecs := map[string]struct {
+	small := strings.Repeat("0, ", 64<<10/3)
+	lowered := untrusted.Limits{RatioAllowance: 64 << 10}
+	stream := func(tr *untrusted.TarReader, _ untrusted.Entry) error { _, err := tr.Stream(io.Discard); return err }
+	keep := func(tr *untrusted.TarReader, e untrusted.Entry) error { _, err := tr.ReadEntry(e.Size); return err }
+	pass := func(*untrusted.TarReader, untrusted.Entry) error { return nil }
+	for codec, c := range map[string]struct {
 		opts  []untrusted.TarOption
 		write func(w io.Writer) (io.WriteCloser, error)
 	}{
@@ -382,19 +388,23 @@ func TestR_ARCH_028_WhatIsStreamedHoldsTheRatioOfTheArchive(t *testing.T) {
 		"Zstandard": {[]untrusted.TarOption{untrusted.ZstdCompressed()}, func(w io.Writer) (io.WriteCloser, error) {
 			return zstd.NewWriter(w, zstd.WithEncoderConcurrency(1))
 		}},
-	}
-	stream := func(tr *untrusted.TarReader, _ untrusted.Entry) error { _, err := tr.Stream(io.Discard); return err }
-	keep := func(tr *untrusted.TarReader, e untrusted.Entry) error { _, err := tr.ReadEntry(e.Size); return err }
-	for codec, c := range codecs {
+		"xz": {[]untrusted.TarOption{untrusted.XzCompressed()}, func(w io.Writer) (io.WriteCloser, error) {
+			return xz.WriterConfig{DictCap: 1 << 16}.NewWriter(w)
+		}},
+	} {
 		for name, row := range map[string]struct {
 			files []string
 			take  func(*untrusted.TarReader, untrusted.Entry) error
+			l     untrusted.Limits
 			want  string // "" when the archive is read
 		}{
-			"streamed behind other content":    {[]string{string(noise), table}, stream, ""},
-			"streamed in front":                {[]string{table}, stream, `the archive compresses by more than 100:1 at entry "f0"`},
-			"small ones that cross together":   {[]string{small, small, small, small, small}, stream, "the archive compresses by more than 100:1 at entry "},
-			"read into memory, as an entry is": {[]string{string(noise), table}, keep, `entry "f1" compresses by more than 100:1`},
+			"streamed behind other content":    {[]string{string(noise), table}, stream, lowered, ""},
+			"passed over behind other content": {[]string{string(noise), table}, pass, lowered, ""},
+			"streamed in front":                {[]string{table, "x"}, stream, lowered, `the archive unpacks to more than 100 times its packed bytes and 64 KiB at entry "f0"`},
+			"passed over in front":             {[]string{table, "x"}, pass, lowered, `the archive unpacks to more than 100 times its packed bytes and 64 KiB at entry "f0"`},
+			"small ones together":              {[]string{small, small, small}, stream, untrusted.Limits{}, ""},
+			"small ones past the allowance":    {[]string{small, small, small}, stream, lowered, "the archive unpacks to more than 100 times its packed bytes and 64 KiB at entry "},
+			"read into memory, as an entry is": {[]string{string(noise), table}, keep, untrusted.Limits{}, `entry "f1" compresses by more than 100:1`},
 		} {
 			t.Run(codec+": "+name, func(t *testing.T) {
 				var b bytes.Buffer
@@ -409,7 +419,7 @@ func TestR_ARCH_028_WhatIsStreamedHoldsTheRatioOfTheArchive(t *testing.T) {
 				if err := errors.Join(tw.Close(), zw.Close()); err != nil {
 					t.Fatal(err)
 				}
-				tr := untrusted.NewTarGz(t.Context(), &b, untrusted.Limits{}, c.opts...)
+				tr := untrusted.NewTarGz(t.Context(), &b, row.l, c.opts...)
 				for err == nil {
 					var e untrusted.Entry
 					if e, err = tr.Next(); err == nil {
@@ -424,6 +434,38 @@ func TestR_ARCH_028_WhatIsStreamedHoldsTheRatioOfTheArchive(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestR_ARCH_028_TheAllowanceOfAnArchivesRatio: at the defaults an archive of 60 MiB of zeros is passed over and one of 80 MiB refused,
+// since the allowance is what is tested; a plain tar, whose bytes are all its own, meets no ratio, nor does a walk that leaves it out.
+// Half a second; archives of 80 KiB and a plain one of 1 MiB.
+func TestR_ARCH_028_TheAllowanceOfAnArchivesRatio(t *testing.T) {
+	zeros := func(size int64) []byte {
+		b, err := io.ReadAll(crafted.TarGzBomb("zeros", size).Open())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	if err := walkWith(zeros(60<<20), untrusted.Limits{}); err != nil {
+		t.Errorf("60 MiB: %v", err)
+	}
+	if err := walkWith(zeros(80<<20), untrusted.Limits{}); !untrusted.IsTooLarge(err) ||
+		!strings.Contains(err.Error(), `the archive unpacks to more than 100 times its packed bytes and 64 MiB at entry "zeros"`) {
+		t.Errorf("80 MiB: %v", err)
+	}
+	var plain bytes.Buffer
+	tw := tar.NewWriter(&plain)
+	file(t, tw, "zeros", strings.Repeat("\x00", 1<<20))
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := walkWith(plain.Bytes(), untrusted.Limits{RatioAllowance: 1}, untrusted.Uncompressed()); err != nil {
+		t.Errorf("a plain tar: %v", err)
+	}
+	if err := walkWith(zeros(1<<20), untrusted.Limits{RatioAllowance: 1}, untrusted.WithoutArchiveRatio()); err != nil {
+		t.Errorf("a walk without the ratio: %v", err)
 	}
 }
 

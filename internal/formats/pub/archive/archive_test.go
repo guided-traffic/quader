@@ -384,10 +384,11 @@ func TestR_PUB_004_TheFilesAreBounded(t *testing.T) {
 }
 
 // R-PUB-004: the ratio of 100:1 is held over the archive as it is read, not over a file: a file that compresses far better behind other
-// content is read, many small files of zeros that cross it together are refused. What is kept in memory keeps the ratio of an entry.
+// content is read, many small files of zeros that cross it together are refused. What is kept in memory keeps the ratio of an entry. The
+// allowance of the archive's ratio is lowered to 64 KiB.
 func TestR_PUB_004_TheRatioIsTheArchives(t *testing.T) {
 	small := []entry{file(PubspecFile, spec)}
-	for i := range 40 { // each below the 128 KiB the ratio of an entry allows
+	for i := range 40 {
 		small = append(small, entry{name: fmt.Sprintf("test/%d.bin", i), kind: tar.TypeReg, size: 127 << 10})
 	}
 	for name, c := range map[string]struct {
@@ -397,7 +398,7 @@ func TestR_PUB_004_TheRatioIsTheArchives(t *testing.T) {
 		"a file of zeros behind other content": {
 			[]entry{file(PubspecFile, spec), file("lib/a.dart", string(noise(64<<10))), {name: "test/a.pdf", kind: tar.TypeReg, size: 1 << 20}}, "",
 		},
-		"many small files of zeros": {small, `the archive compresses by more than 100:1 at entry "test/`},
+		"many small files of zeros": {small, `the archive unpacks to more than 100 times its packed bytes and 64 KiB at entry "test/`},
 		"a README of zeros behind other content": {
 			[]entry{file(PubspecFile, spec), file("lib/a.dart", string(noise(64<<10))), {name: ReadmeFile, kind: tar.TypeReg, size: 400 << 10}},
 			`entry "README.md" compresses by more than 100:1`,
@@ -407,7 +408,7 @@ func TestR_PUB_004_TheRatioIsTheArchives(t *testing.T) {
 		if len(data) > 48<<10 {
 			t.Errorf("%s: an archive of %d bytes", name, len(data))
 		}
-		_, err := Read(context.Background(), bytes.NewReader(data), untrusted.Limits{})
+		_, err := Read(context.Background(), bytes.NewReader(data), untrusted.Limits{RatioAllowance: 64 << 10})
 		if c.want == "" {
 			if err != nil {
 				t.Errorf("%s: %v", name, err)

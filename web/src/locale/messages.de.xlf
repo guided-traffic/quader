@@ -50874,8 +50874,8 @@
         <note category="location">src/app/features/repositories/downloads/download-words.ts:353</note>
       </notes>
       <segment>
-        <source>how many times its packed size an archive, or one file in it, unpacks to</source>
-        <target>Vielfaches der gepackten Größe, auf das sich ein Archiv oder eine Datei darin entpackt</target>
+        <source>how many times its packed size, and 64 MiB for the archive as a whole, an archive or one file in it unpacks to</source>
+        <target>Vielfaches der gepackten Größe (und 64 MiB für das ganze Archiv), auf das sich ein Archiv oder eine Datei darin entpackt</target>
       </segment>
     </unit>
     <unit id="downloads.bound.read-seconds">
@@ -51198,8 +51198,8 @@
         <note category="location">src/app/features/repositories/downloads/download-words.ts:389</note>
       </notes>
       <segment>
-        <source>times its packed size that a Hex package&apos;s contents.tar.gz unpacks to</source>
-        <target>Mal so groß entpackt wie gepackt (contents.tar.gz eines Hex-Pakets)</target>
+        <source>times its packed size, and 64 MiB, that a Hex package&apos;s contents.tar.gz unpacks to</source>
+        <target>Mal so groß entpackt wie gepackt, und 64 MiB (contents.tar.gz eines Hex-Pakets)</target>
       </segment>
     </unit>
     <unit id="downloads.bound.hex-docs-bytes">
@@ -51243,8 +51243,8 @@
         <note category="location">src/app/features/repositories/downloads/download-words.ts:394</note>
       </notes>
       <segment>
-        <source>times its packed size that a Hex release&apos;s documentation unpacks to</source>
-        <target>Mal so groß entpackt wie gepackt (Dokumentation eines Hex-Releases)</target>
+        <source>times its packed size, and 64 MiB, that a Hex release&apos;s documentation unpacks to</source>
+        <target>Mal so groß entpackt wie gepackt, und 64 MiB (Dokumentation eines Hex-Releases)</target>
       </segment>
     </unit>
     <unit id="downloads.bound.hex-term-bytes">
@@ -51315,8 +51315,8 @@
         <note category="location">src/app/features/repositories/downloads/download-words.ts:439</note>
       </notes>
       <segment>
-        <source>Quader refused the archive the upstream sent: it, or one file in it, unpacks to more than <ph id="0" equiv="limit" disp="limit"/> times its packed size.</source>
-        <target>Quader hat das Archiv des Upstreams abgelehnt: Es, oder eine Datei darin, entpackt sich auf mehr als das <ph id="0" equiv="limit" disp="limit"/>-Fache seiner gepackten Größe.</target>
+        <source>Quader refused the archive the upstream sent: it unpacks to more than <ph id="0" equiv="limit" disp="limit"/> times its packed size and 64 MiB, or one file in it to more than that many times its own.</source>
+        <target>Quader hat das Archiv des Upstreams abgelehnt: Es entpackt sich auf mehr als das <ph id="0" equiv="limit" disp="limit"/>-Fache seiner gepackten Größe und 64 MiB, oder eine Datei darin auf mehr als dieses Vielfache ihrer eigenen.</target>
       </segment>
     </unit>
     <unit id="downloads.why.archive-entries">

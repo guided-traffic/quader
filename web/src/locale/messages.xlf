@@ -45311,7 +45311,7 @@
         <note category="location">src/app/features/repositories/downloads/download-words.ts:353</note>
       </notes>
       <segment>
-        <source>how many times its packed size an archive, or one file in it, unpacks to</source>
+        <source>how many times its packed size, and 64 MiB for the archive as a whole, an archive or one file in it unpacks to</source>
       </segment>
     </unit>
     <unit id="downloads.bound.read-seconds">
@@ -45599,7 +45599,7 @@
         <note category="location">src/app/features/repositories/downloads/download-words.ts:389</note>
       </notes>
       <segment>
-        <source>times its packed size that a Hex package&apos;s contents.tar.gz unpacks to</source>
+        <source>times its packed size, and 64 MiB, that a Hex package&apos;s contents.tar.gz unpacks to</source>
       </segment>
     </unit>
     <unit id="downloads.bound.hex-docs-bytes">
@@ -45639,7 +45639,7 @@
         <note category="location">src/app/features/repositories/downloads/download-words.ts:394</note>
       </notes>
       <segment>
-        <source>times its packed size that a Hex release&apos;s documentation unpacks to</source>
+        <source>times its packed size, and 64 MiB, that a Hex release&apos;s documentation unpacks to</source>
       </segment>
     </unit>
     <unit id="downloads.bound.hex-term-bytes">
@@ -45703,7 +45703,7 @@
         <note category="location">src/app/features/repositories/downloads/download-words.ts:439</note>
       </notes>
       <segment>
-        <source>Quader refused the archive the upstream sent: it, or one file in it, unpacks to more than <ph id="0" equiv="limit" disp="limit"/> times its packed size.</source>
+        <source>Quader refused the archive the upstream sent: it unpacks to more than <ph id="0" equiv="limit" disp="limit"/> times its packed size and 64 MiB, or one file in it to more than that many times its own.</source>
       </segment>
     </unit>
     <unit id="downloads.why.archive-entries">

@@ -906,7 +906,7 @@ describe('The sentence of a download failure', () => {
     const none = { raisedBy: 'nobody' } as const;
     for (const key of ['archive_ratio', 'hex_contents_ratio', 'hex_docs_ratio'] as const) {
       expect(refusal({ key, limit: 100, ...none })).toBe(
-        'Quader refused the archive the upstream sent: it, or one file in it, unpacks to more than 100\u00a0times its packed size. No setting raises this limit.',
+        'Quader refused the archive the upstream sent: it unpacks to more than 100\u00a0times its packed size and 64\u00a0MiB, or one file in it to more than that many times its own. No setting raises this limit.',
       );
     }
     expect(refusal({ key: 'archive_entries', limit: 10_000, raisedBy: 'operator', setting: 'nuget.archive.max_entries' })).toBe(
@@ -1036,7 +1036,7 @@ describe('The sentence of a download failure', () => {
       // Q-CUR-27530: each key with each ending, in German.
       const operator = { raisedBy: 'operator', setting: 'storage.spool.max_bytes' } as const;
       expect(refusal({ key: 'archive_ratio', limit: 100, raisedBy: 'nobody' })).toBe(
-        'Quader hat das Archiv des Upstreams abgelehnt: Es, oder eine Datei darin, entpackt sich auf mehr als das 100-Fache seiner gepackten Größe. Keine Einstellung hebt diese Grenze an.',
+        'Quader hat das Archiv des Upstreams abgelehnt: Es entpackt sich auf mehr als das 100-Fache seiner gepackten Größe und 64\u00a0MiB, oder eine Datei darin auf mehr als dieses Vielfache ihrer eigenen. Keine Einstellung hebt diese Grenze an.',
       );
       expect(refusal({ key: 'spool_bytes', limit: 20 * GIB, ...operator })).toBe(
         'Die Datei ist größer als der gesamte Platz, den diese Installation für einen laufenden Download hat (20.0\u00a0GiB); sie wird nie gespeichert. Ein Betreiber kann die Grenze als storage.spool.max_bytes anheben.',

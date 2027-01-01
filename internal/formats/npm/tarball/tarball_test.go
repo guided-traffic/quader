@@ -399,6 +399,9 @@ func TestResourceLimits(t *testing.T) {
 		// read the one built here.
 		big := streamingTarball(t, 80<<20)
 		wantTooLarge(t, big, Limits{})
+		if _, err := validate(t, big, Limits{}); !strings.Contains(err.Error(), "the tarball unpacks to more than 100 times its packed bytes and 64 MiB") {
+			t.Errorf("the refusal reads %v", err)
+		}
 		// Below 64 MiB no archive is judged by its ratio (Q-NPM-3460).
 		if _, err := validate(t, streamingTarball(t, 48<<20), Limits{}); err != nil {
 			t.Fatalf("48 MiB of zeros: %v", err)

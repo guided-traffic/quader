@@ -14828,3 +14828,18 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration, `files` | one assertion more in `TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures` | under 0.01 s | one row changed | none measurable |
 
 With 25 formats the same: no test names a format's client, and the rule is the scheme's.
+
+## 981. What the one ratio of an archive adds (SRF-RATIOSLACK-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_TheRatioOfAnArchiveHoldsWhateverIsDoneWithIt`: seven shapes in three compressions, in place of the test of streamed bytes alone | 1.6 s | archives of at most 12 KB, 1 MiB unpacked | none measurable |
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_TheAllowanceOfAnArchivesRatio`, the one case at the real 64 MiB | 1.3 s | archives of 80 KB, 60 and 80 MiB of zeros passed over and not kept | the same, its own unit run |
+| Unit, the format packages | their cases of the ratio keep their small archives and lower the allowance | as before | as before | none |
+| Unit, `internal/proxy` | `TestR_CUR_034_AnArchivePastTheRatioIsQuadersRefusalInEveryFormat`: four cases more (PyPI, Cargo, Helm, a Terraform module) | 10 ms each | under 8 KB each, 1 MiB unpacked | none measurable |
+| Unit, `internal/formats/conda/condapkg` | `TestR_CONDA_004_TheWalkOfInfoLeavesOutTheRatioOfTheArchive`: both forms of a package | 20 ms | under 2 KB each, 1 and 4 MiB unpacked | none measurable |
+| Architecture | `TestR_ARCH_028_OnlyCondaLeavesOutTheRatioOfAnArchive`: a fixture and the tree, both parsed for the other checks already | under 1 s | none | none measurable |
+
+With 25 formats the same: the rule is the shared reader's and is tested there once.

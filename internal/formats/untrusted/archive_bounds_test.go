@@ -88,7 +88,7 @@ func TestR_CUR_034_EveryBoundOfAnArchiveIsMarked(t *testing.T) {
 		{"tar: link targets", links, walk(untrusted.Limits{}, nil, untrusted.TargetBytes(2)), errs.BoundArchiveNameBytes, 2, ""},
 		{"tar: links followed", links, walk(untrusted.Limits{}, nil, untrusted.LinkWork(1)), errs.BoundArchiveLinkBytes, 0, ""},
 		{"tar: ratio of a file read", files(zeros, "z"), walk(untrusted.Limits{Ratio: 2}, read), errs.BoundArchiveRatio, 2, "z"},
-		{"tar: ratio of a file streamed", files(zeros, "z"), walk(untrusted.Limits{Ratio: 2}, stream), errs.BoundArchiveRatio, 2, "z"},
+		{"tar: ratio of the archive", files(zeros, "z"), walk(untrusted.Limits{Ratio: 2, RatioAllowance: 1 << 10}, stream), errs.BoundArchiveRatio, 2, "z"},
 		{"tar: ratio of the zeros after the end", ended.Bytes(), walk(untrusted.Limits{Ratio: 2}, nil), errs.BoundArchiveRatio, 2, ""},
 		{"zip: entries", buildZip(t, "a", "b", "c"), unzip(untrusted.Limits{Entries: 2}, 0), errs.BoundArchiveEntries, 2, ""},
 		{"zip: declared bytes", buildZip(t, "a", "b", "c"), unzip(untrusted.Limits{StreamBytes: 20}, 0), errs.BoundArchiveUnpackedBytes, 20, ""},

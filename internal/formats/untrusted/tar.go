@@ -17,9 +17,9 @@ import (
 )
 
 const (
-	// ratioSlack is added to the allowance of every ratio check, an entry's and the
-	// archive's: the inflater reads ahead, so a small entry may have been paid for
-	// before its header.
+	// ratioSlack is added to the allowance of an entry's ratio check and of the
+	// zeros' after the archive's end: the inflater reads ahead, so a small entry may
+	// have been paid for before its header. The archive's is Limits.RatioAllowance.
 	ratioSlack = 128 << 10
 	// maxGzipHeaderBytes bounds the optional name, comment and extra fields.
 	maxGzipHeaderBytes = 64 << 10
@@ -81,7 +81,7 @@ type TarOption func(*TarReader)
 // may lie past the defaults: R-ARCH-028's streaming pass, whose bounds its format's page declares. A Conan archive's members are digested
 // as they stream, and a package of Boost holds more than the defaults' 10,000 (formats/conan.md Q-CONAN-39). What the reader holds stays
 // bound as before: what Read and ReadEntry hand out by Limits.UncompressedBytes, the names it keeps by their own bound. The ratio is not
-// this option's: it follows from [TarReader.Stream] or [TarReader.Read]. A bound that is not positive leaves the Limits' own.
+// this option's: the archive's holds for every walk but that of [WithoutArchiveRatio]. A bound that is not positive leaves the Limits' own.
 func PassBounds(entries int, inflated int64) TarOption {
 	return func(t *TarReader) {
 		if entries > 0 {
@@ -92,6 +92,11 @@ func PassBounds(entries int, inflated int64) TarOption {
 		}
 	}
 }
+
+// WithoutArchiveRatio leaves out the ratio of the archive as a whole (Limits.RatioAllowance), for a walk whose real archives compress
+// beyond it: that of a conda package's info/ (formats/conda.md Q-CONDA-86). Its bounds of entries, of inflated bytes and of time hold,
+// and the ratio of an entry read into memory.
+func WithoutArchiveRatio() TarOption { return func(t *TarReader) { t.unrated = true } }
 
 // ContainedSymlinks admits a symbolic link whose target, resolved against the link's own directory, is relative and stays inside the
 // archive (Q-ANS-91, R-ARCH-028). It is the rule of a format whose own client writes such links and checks them so on extraction; a link
@@ -182,6 +187,7 @@ type TarReader struct {
 	globals  bool
 	noExt    bool // NoExtensionHeaders
 	lineEnd  bool // LineBreakAtEnd
+	unrated  bool // WithoutArchiveRatio
 	plain    bool
 	codec    *tarCodec
 	stop     func(name string) bool
@@ -219,7 +225,7 @@ type TarReader struct {
 // archive.
 func NewTarGz(ctx context.Context, r io.Reader, l Limits, opts ...TarOption) *TarReader {
 	t := &TarReader{
-		l: effective(l), src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}, nameMax: maxNameTotal, targetMax: maxTargetTotal,
+		l: loweredBy(ctx, effective(l)), src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}, nameMax: maxNameTotal, targetMax: maxTargetTotal,
 		work: workmem.NewMeter(ctx, workStep),
 	}
 	t.linked = archiveLinks{work: maxLinkWork, charge: t.work.Add}
@@ -330,7 +336,7 @@ func (t *TarReader) start() error {
 		zr.Multistream(false)
 		r = zr
 	}
-	t.inf = &inflatedReader{r: r, st: t.st, limit: limit}
+	t.inf = &inflatedReader{r: r, st: t.st, limit: limit, over: t.overArchive}
 	t.tr = NewGuardedTar(t.inf)
 	t.tr.globals, t.tr.none = t.globals, t.noExt
 	return nil
@@ -480,7 +486,8 @@ func (t *TarReader) content() bool { return t.cur != nil && !t.cur.Dir && !t.cur
 
 // Read reads the content of the current entry. The bytes count against
 // Limits.UncompressedBytes, and an entry that shows a compression ratio above
-// Limits.Ratio fails with TooLarge.
+// Limits.Ratio fails with TooLarge: that is the entry's own ratio, beside the
+// archive's.
 func (t *TarReader) Read(p []byte) (int, error) {
 	if !t.content() {
 		return 0, io.EOF
@@ -510,11 +517,26 @@ func (t *TarReader) overRead() error {
 	return nil
 }
 
+// overArchive is the refusal of an archive that inflated to more than Limits.Ratio times the compressed bytes consumed so far and
+// Limits.RatioAllowance beside them, whatever the walk does with the bytes: reads, streams or passes over them (Q-ARCH-219290). A plain
+// archive's bytes are the bytes consumed, so it never is one.
+func (t *TarReader) overArchive() error {
+	if t.unrated || t.inf.n <= int64(t.l.Ratio)*t.cr.n+t.l.RatioAllowance {
+		return nil
+	}
+	detail, entry := fmt.Sprintf("the archive unpacks to more than %d times its packed bytes and %s", t.l.Ratio, errs.SizeText(t.l.RatioAllowance)), ""
+	if t.cur != nil {
+		entry = t.cur.Name
+		detail += fmt.Sprintf(" at entry %q", shorten(entry))
+	}
+	return ratioCrossed(detail, t.l.Ratio, t.inf.n, t.cr.n, entry)
+}
+
 // Stream copies the content of the current entry to dst and keeps none of it: a digest of a member, a count. The bytes count
 // against the inflated cap of Limits.StreamBytes, which is the bound of a pass that keeps nothing, and not against
-// Limits.UncompressedBytes, which bounds what is read into memory. Limits.Ratio holds over the archive as read so far, not for the
-// entry as in Read (Q-ARCH-1401, Q-ARCH-4300): one stream is compressed, so what an entry by itself compresses to only says where the
-// decoder stood, and xz and Zstandard decode ahead in blocks. It returns the bytes copied.
+// Limits.UncompressedBytes, which bounds what is read into memory. Of the ratios the archive's alone holds, not the entry's as in Read
+// (Q-ARCH-1401, Q-ARCH-4300): one stream is compressed, so what an entry by itself compresses to only says where the decoder stood, and
+// xz and Zstandard decode ahead in blocks. It returns the bytes copied.
 func (t *TarReader) Stream(dst io.Writer) (int64, error) {
 	if !t.content() {
 		return 0, Refused("the current entry has no content")
@@ -527,10 +549,6 @@ func (t *TarReader) Stream(dst io.Writer) (int64, error) {
 			t.copies.write(buf[:n])
 			total += int64(n)
 			t.curRead += int64(n)
-			if t.inf.n > int64(t.l.Ratio)*t.cr.n+ratioSlack {
-				return total, ratioCrossed(fmt.Sprintf("the archive compresses by more than %d:1 at entry %q", t.l.Ratio, shorten(t.cur.Name)),
-					t.l.Ratio, t.inf.n, t.cr.n, t.cur.Name)
-			}
 			if _, werr := dst.Write(buf[:n]); werr != nil {
 				return total, werr
 			}
@@ -791,14 +809,16 @@ func (c *countReader) ReadByte() (byte, error) {
 	return b, err
 }
 
-// inflatedReader caps the inflated bytes: a stream that expands beyond the cap
-// ends in 413 however it is built. Every read of decompressed bytes passes it, so
-// it is where the context is asked for every compression alike (Q-ARCH-41240).
+// inflatedReader caps the inflated bytes and holds them to the archive's ratio: a
+// stream that expands beyond either ends in 413 however it is built. Every read of
+// decompressed bytes passes it, so it is where the context is asked for every
+// compression alike (Q-ARCH-41240).
 type inflatedReader struct {
 	r     io.Reader
 	st    *state
 	n     int64
 	limit int64
+	over  func() error // the refusal once n crosses the archive's ratio (TarReader.overArchive)
 }
 
 func (i *inflatedReader) Read(p []byte) (int, error) {
@@ -815,6 +835,9 @@ func (i *inflatedReader) Read(p []byte) (int, error) {
 	i.n += int64(n)
 	if i.n > i.limit {
 		return 0, i.st.fail(unpackedCrossed("the archive expands beyond %d bytes", i.limit, i.n))
+	}
+	if over := i.over(); over != nil {
+		return 0, i.st.fail(over)
 	}
 	return n, err
 }
