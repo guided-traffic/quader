@@ -213,9 +213,9 @@ worker:
   # Slots: the most jobs of each long queue one replica runs at a time (config jobs.workers.<queue>; R-ARCH-016). An instance
   # administrator chooses from 1 to this number at run time, in the admin area under System; the number here is the choice they start from.
   # Memory: the chart refuses a maximum the limit cannot hold: 64 MiB + the sum of slots × the MiB below, of the queues a Deployment
-  # claims, + the model checks of the queue malware, twice the malware scanners' replicas × config.malware.scanner.slots, two of them at
-  # 160 MiB and the others at 30, must fit config.runtime.memory_limit_ratio × resources.limits.memory (the defaults need 1184 of 1305 MiB;
-  # Q-HA-584, Q-HA-8270).
+  # claims, + the model checks of the queue malware, twice the malware scanners' replicas (the one of a rollout included) ×
+  # config.malware.scanner.slots, two of them at 160 MiB and the others at 30, must fit config.runtime.memory_limit_ratio ×
+  # resources.limits.memory (the defaults need 1304 of 1305 MiB; Q-HA-584, Q-HA-8270).
   # Measured on 2026-12-21, the live heap of one slot at its peak:
   slots:
     downloads: 4                        # 46 MiB each: the index step of a remote (Fedora's primary.xml, 77,664 packages); a file is spooled and holds 1 MiB

@@ -178,9 +178,9 @@ func TestR_HA_050_SizingProfiles(t *testing.T) {
 				t.Errorf("api replicas = %v, want 2", at(api, "spec", "replicas"))
 			}
 
-			// The worker's limit holds the model checks of the profile's malware scanners beside the default slots (Q-HA-8270).
+			// The worker's limit holds the model checks of the profile's malware scanners beside the default slots, the one of a rollout included (Q-HA-8270).
 			workerRes := at(find(docs, "Deployment", "quader-worker"), "spec", "template", "spec", "containers", "0", "resources")
-			if got, want := quantity(at(workerRes, "limits", "memory")), map[string]string{"small": "1536Mi", "medium": "1792Mi", "large": "2Gi"}[name]; got != want {
+			if got, want := quantity(at(workerRes, "limits", "memory")), map[string]string{"small": "1536Mi", "medium": "2Gi", "large": "2304Mi"}[name]; got != want {
 				t.Errorf("worker memory limit = %q, want %q", got, want)
 			}
 

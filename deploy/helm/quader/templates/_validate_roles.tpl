@@ -202,15 +202,14 @@ without a memory limit or without such a queue.
 
 {{/*
 The model checks one worker runs at once (R-MAL-038, Q-MAL-163): one beside each call the scan controller has open, which are the slots of
-every malware scanner, at most config.malware.controller.max_in_flight, and as many again that outlast their call. 0 while the malware
+every malware scanner, the one a rollout runs beside them included (quader.unitMaxReplicas), at most config.malware.controller.max_in_flight, and as many again that outlast their call. 0 while the malware
 scanning is off. Argument: the root context.
 */}}
 {{- define "quader.modelChecks" -}}
 {{- $m := .Values.malwareScannerClamav -}}
 {{- $checks := 0 -}}
 {{- if include "quader.malwareOn" . -}}
-{{- $replicas := ternary $m.autoscaling.maxReplicas $m.replicaCount $m.autoscaling.enabled | int -}}
-{{- $calls := mul $replicas (dig "malware" "scanner" "slots" 2 .Values.config | int) -}}
+{{- $calls := mul (include "quader.unitMaxReplicas" $m | int) (dig "malware" "scanner" "slots" 2 .Values.config | int) -}}
 {{- $checks = mul 2 (min $calls (dig "malware" "controller" "max_in_flight" 256 .Values.config | int)) -}}
 {{- end -}}
 {{- $checks -}}

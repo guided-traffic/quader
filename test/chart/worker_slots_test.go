@@ -47,23 +47,24 @@ func TestR_ARCH_016_WorkerSlots(t *testing.T) {
 	t.Run("more slots than the memory limit holds are refused", func(t *testing.T) {
 		t.Parallel()
 		renderFails(t, required(), []string{"worker.slots.downloads=9"},
-			"worker.resources.limits.memory (1536Mi) holds 1305 MiB", "need up to 1414 MiB", "downloads 9 × 46", "malware 6 × 30 + 2 × 160",
-			"raise the limit to at least 1664Mi, lower worker.slots or the malware scanner's replicas, or switch this check off with worker.slotsMemoryCheck: false")
-		render(t, required(), "worker.slots.downloads=9", "worker.resources.limits.memory=1664Mi")
-		renderFails(t, required(), []string{"worker.resources.limits.memory=1Gi"}, "holds 870 MiB", "need up to 1184 MiB", "at least 1393Mi")
-		render(t, required(), "worker.resources.limits.memory=1393Mi")
+			"worker.resources.limits.memory (1536Mi) holds 1305 MiB", "need up to 1534 MiB", "downloads 9 × 46", "malware 10 × 30 + 2 × 160",
+			"raise the limit to at least 1805Mi, lower worker.slots or the malware scanner's replicas, or switch this check off with worker.slotsMemoryCheck: false")
+		render(t, required(), "worker.slots.downloads=9", "worker.resources.limits.memory=1805Mi")
+		renderFails(t, required(), []string{"worker.resources.limits.memory=1Gi"}, "holds 870 MiB", "need up to 1304 MiB", "at least 1535Mi")
+		render(t, required(), "worker.resources.limits.memory=1535Mi")
 	})
-	t.Run("the malware checks count with the scanner's fleet, where they run", func(t *testing.T) {
+	t.Run("the malware checks count with the scanner's fleet, the scanner a rollout runs beside it included, where they run", func(t *testing.T) {
 		t.Parallel()
-		renderFails(t, required(), []string{"malwareScannerClamav.replicaCount=6"}, "need up to 1664 MiB", "malware 22 × 30 + 2 × 160", "at least 1958Mi")
-		render(t, required(), "malwareScannerClamav.replicaCount=6", "worker.resources.limits.memory=1958Mi")
+		renderFails(t, required(), []string{"worker.resources.limits.memory=1Gi", "malwareScannerClamav.strategy.type=Recreate"}, "need up to 1184 MiB", "malware 6 × 30 + 2 × 160")
+		renderFails(t, required(), []string{"malwareScannerClamav.replicaCount=6"}, "need up to 1784 MiB", "malware 26 × 30 + 2 × 160", "at least 2099Mi")
+		render(t, required(), "malwareScannerClamav.replicaCount=6", "worker.resources.limits.memory=2099Mi")
 		fleet := []string{"malwareScannerClamav.autoscaling.enabled=true", "malwareScannerClamav.autoscaling.maxReplicas=3", "config.malware.scanner.slots=1"}
-		renderFails(t, required(), append(fleet, "worker.slots.contents=8"), "need up to 1404 MiB", "malware 4 × 30 + 2 × 160")
+		renderFails(t, required(), append(fleet, "worker.slots.contents=8"), "need up to 1464 MiB", "malware 6 × 30 + 2 × 160")
 		render(t, required(), "malwareScannerClamav.replicaCount=6", "config.malware.controller.max_in_flight=4") // 8 checks at most
 		render(t, required(), "worker.slots.contents=8", "config.malware.enabled=false")
 		pool := []string{"worker.pools[0].name=scans", "worker.pools[0].queues={malware}"}
-		renderFails(t, required(), append(pool, "worker.pools[0].resources.limits.memory=663Mi"), "worker.pools[scans].resources.limits.memory", "need up to 564 MiB", "malware 6 × 30 + 2 × 160", "at least 664Mi")
-		renderFails(t, required(), append(pool, "malwareScannerClamav.replicaCount=24"), "worker.pools[scans].resources.limits.memory", "need up to 3204 MiB", "malware 94 × 30 + 2 × 160")
+		renderFails(t, required(), append(pool, "worker.pools[0].resources.limits.memory=804Mi"), "worker.pools[scans].resources.limits.memory", "need up to 684 MiB", "malware 10 × 30 + 2 × 160", "at least 805Mi")
+		renderFails(t, required(), append(pool, "malwareScannerClamav.replicaCount=24"), "worker.pools[scans].resources.limits.memory", "need up to 3324 MiB", "malware 98 × 30 + 2 × 160")
 	})
 	t.Run("a Deployment counts the queues it claims, and the slots its pool sets", func(t *testing.T) {
 		t.Parallel()
@@ -84,7 +85,7 @@ func TestR_ARCH_016_WorkerSlots(t *testing.T) {
 				}
 			}
 		}
-		has(notesOf(t, required(), small...), "quader-worker   needs 1414 MiB, its limit 1536Mi holds 1305 MiB; 1664Mi would fit   (worker.slotsMemoryCheck: false)")
+		has(notesOf(t, required(), small...), "quader-worker   needs 1534 MiB, its limit 1536Mi holds 1305 MiB; 1805Mi would fit   (worker.slotsMemoryCheck: false)")
 		for _, sets := range [][]string{nil, {"worker.slotsMemoryCheck=false"}} { // on, and off where the limit holds the slots
 			if notes := notesOf(t, required(), sets...); strings.Contains(notes, warning) {
 				t.Errorf("%v: NOTES warns:\n%s", sets, notes)

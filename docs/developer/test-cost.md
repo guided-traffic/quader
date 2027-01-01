@@ -14877,3 +14877,11 @@ With 25 formats the same: no format takes part.
 ## 985. What the text of QuaderBackupCheckFailed adds (SRF-BACKUPCHECKTEXT-1, 2027-01-01)
 
 No test and no time: the rule test that holds the alert's text holds one word more. With 25 formats the same.
+
+## 986. What counting the malware scanner of a rollout adds (SRF-ROLLOUTSCANNER-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Chart, `test/chart` | one render more in `TestR_ARCH_016_WorkerSlots` (the strategy `Recreate`), its other figures and the two of `TestR_HA_050_SizingProfiles` follow | 0.1 s | values of two lines | none measurable |
+
+With 25 formats the same: the sum counts model checks, not formats.
