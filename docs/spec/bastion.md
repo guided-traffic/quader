@@ -3025,9 +3025,11 @@ handshake, and the card warns where a configured per-address figure lies above i
   2,500 a second ([e2e.md](../developer/e2e.md#the-bastion-tests), `TestBastion_R_BAS_049_EdgeLimit`). One `npm ci` of 475 packages over 15 kept-alive connections is 475 counted requests within one second from a warm
   Bastion (measured on 2026-12-04, [developer/bastion.md](../developer/bastion.md#the-busiest-second-and-the-requests-in-flight-of-one-address-measured-2026-12-04)):
   the former default of 100 refused it at the ingress.
-- The defaults, 2,500 requests a second and 1,024 in flight (one replica's `server.max_in_flight`), hold a `dotnet restore` of 1,000
-  packages, cold or warm, and three `npm ci` at once from one address (R-BAS-092, measured on 2026-12-04); a signed-in restore of 1,000
-  is 4,002 requests and passes, its busiest second above 2,500 (measured on 2027-01-01, H-2276).
+- The defaults, 5,000 requests a second and 1,024 in flight (one replica's `server.max_in_flight`), hold a `dotnet restore` of 1,000
+  packages, cold or warm, with or without a credential, and ten `npm ci` at once from one address (4,750, derived). A signed-in restore
+  sends each request first without its credential, 4,002 requests, and the edge counts both halves, whatever class the Bastion counts them
+  in: the figure is the whole command with a quarter of room ([Q-BAS-151200](#q-bas-151200--the-edges-default-holds-a-signed-in-restore-of-1000-packages-5000-requests-a-second);
+  its busiest second was 3,048 and 3,282, measured on 2027-01-01, H-2276).
 - Volumetric attacks on bandwidth are the network provider's, not the Bastion's (H-382).
 
 Acceptance criteria:
@@ -3070,7 +3072,7 @@ On a cold Bastion every one of these requests is a miss as well.
 | `limits.misses.anonymous_per_minute` | 30 | 2,500 | on a cold Bastion every request is a miss: a minute holds what the anonymous burst holds at once | 2,500 requests to the main installation (30) | 2,500,000 by count (30,000), but the main installation is reached through the 16 anonymous slots of a Bastion of two replicas (R-BAS-025, unchanged): the 17th waits 2 s and is answered `503 busy`, and each forward is charged to its caller's own budget at the main installation (R-BAS-017) |
 | `limits.misses.authenticated_per_minute` | 300 | 4,000 | as above, the burst with a credential | 4,000 (300) | bounded by the 64 slots of the budget (`bastion.main.max_concurrent`), as above |
 | `blocking.threshold` | 300 | 3,000 | the anonymous class's minute: an address is blocked only once it was refused as many requests in a minute as the class admits in one | blocked when it sends, after its burst, 6,000 anonymous (900) or 15,000 with a credential (3,300) requests a minute; within about 6 s at 1,000 a second | each address on its own, as before; a flood spread thin enough stays below every per-address figure (H-382, H-455) |
-| `edgeLimit.requestsPerSecond` | 100 | 2,500 | HAProxy Ingress counts HTTP requests also on a kept-alive connection (R-BAS-038): a warm `dotnet restore` of 1,000 packages is 2,001 within a second, an `npm ci` of 475 up to 475, three at once about 1,425 (measured on 2026-12-04; 1,000 from 2026-11-26) | at most 150,000 reach the Bastion's own stage (6,000) | per address only, as before |
+| `edgeLimit.requestsPerSecond` | 100 | 5,000 | HAProxy Ingress counts HTTP requests also on a kept-alive connection, with or without a credential (R-BAS-038): a signed-in `dotnet restore` of 1,000 packages is 4,002 (measured on 2027-01-01; 2,500 from 2026-12-04, the anonymous restore's 2,001; 1,000 from 2026-11-26) | at most 300,000 reach the Bastion's own stage (6,000), after about a second as `429 address_blocked` | per address only, as before |
 | `edgeLimit.connections` | 50 | 1,024 | requests in flight of one address: a cold `dotnet restore` holds every package reference at once, 1,000 for 1,000; `npm ci`'s 15 and docker's 3 (measured on 2026-12-04; 256 from 2026-11-26) | 1,024 at once (50), one replica's `server.max_in_flight` | per address only, as before |
 
 - The failed-authentication timeout (20 failures in 10 minutes, then 15 minutes) and the block's durations (15 minutes, doubling to
@@ -3090,7 +3092,8 @@ On a cold Bastion every one of these requests is a miss as well.
 - *Measured on 2026-12-04 (#102):* the Internet preset held one anonymous `dotnet restore` of 200 packages, not one of 500: its 1,001
   requests met the anonymous burst of 1,000 and the 1,000 misses a minute, NuGet sends each refused request again at once, and the
   restore failed. *Applied the same day (#102b):* the anonymous burst and misses a minute are 2,500, the edge 2,500 a second and 1,024
-  in flight, the rows above (H-2276).
+  in flight (H-2276). *Raised with SRF-EDGEDEFAULT-1:* the edge 5,000 a second
+  ([Q-BAS-151200](#q-bas-151200--the-edges-default-holds-a-signed-in-restore-of-1000-packages-5000-requests-a-second)).
 
 Acceptance criteria:
 
@@ -3099,7 +3102,7 @@ Acceptance criteria:
   at once, ten pulls in a row, a `dotnet restore` of 1,000 packages (2,001 requests within a second) anonymously and two signed-in ones
   14 s apart included, and an address that sends 1,000 anonymous requests a second is blocked within ten seconds (`TestR_BAS_092_TheDefaultsHoldOneNormalCommandOfEveryClient`).
 - Unit (`internal/bastion/settings`) and the chart test (`test/chart`): the defaults of the built-in configuration and of the chart's
-  edge values are the ones of the second table, and the chart renders `limit-rps: "2500"` and `limit-connections: "1024"`
+  edge values are the ones of the second table, and the chart renders `limit-rps: "5000"` and `limit-connections: "1024"`
   (`TestR_BAS_038_TheEdgeLimitIsRenderedAndReported`).
 
 ## Audit, observability, lifecycle
@@ -3870,7 +3873,7 @@ ingress:
 
 edgeLimit:                              # stage 1 of the blocking; HAProxy Ingress counts HTTP requests, also on a kept-alive connection; rendered into bastion.edge_limit and reported to the main installation
   enabled: true
-  requestsPerSecond: 2500               # per address, in the last second, no burst: a warm dotnet restore of 1,000 packages is 2,001; keep it above the signed-in flood figure of the Bastion's registration, which the card warns about
+  requestsPerSecond: 5000               # per address, in the last second, no burst: a signed-in dotnet restore of 1,000 packages is 4,002, each request first without its credential; keep it above the signed-in flood figure of the Bastion's registration, which the card warns about
   connections: 1024                     # per address: requests in flight at once, one replica's server.max_in_flight: a cold dotnet restore holds one per package
   exemptCIDRs: []                       # addresses the ingress does not limit (limit-whitelist); example: ["198.51.100.0/24"]
 
@@ -15315,6 +15318,8 @@ defaults hold `npm ci` with twice the room, not a restore of more than 256 packa
 development agent under the owner's rule that built-in limits are sized generously from what real clients do:* 2,500 a second, a warm
 restore of 1,000 packages with a quarter of room and three `npm ci` at once, and 1,024 in flight, one replica's `server.max_in_flight`
 and a cold restore of 1,000. One address that asks for one path can now fill the replica the routing by path pins it to (R-BAS-033).
+*Revised ([Q-BAS-151200](#q-bas-151200--the-edges-default-holds-a-signed-in-restore-of-1000-packages-5000-requests-a-second)):*
+5,000 a second, a signed-in restore of 1,000 packages.
 
 *Revised on 2026-11-26 by the owner's [Q-BAS-323](#q-bas-323--a-bastion-is-configured-on-its-card-at-the-main-installation):* the
 Bastion's own figures move to its registration, so the chart's check of the edge figure against them goes (R-BAS-093); the edge's defaults
@@ -22440,7 +22445,7 @@ Live on every Bastion with `edgeLimit.enabled` (the default), and for anonymous 
 ([developer/bastion.md](../developer/bastion.md#the-busiest-second-and-the-requests-in-flight-of-one-address-measured-2026-12-04)), with
 packages of bytes, so the rates are the clients' upper bound:
 
-| Command from one address | Busiest second | In flight | Against the defaults (2,500 a second, 1,024 in flight; anonymous burst and misses 2,500) |
+| Command from one address | Busiest second | In flight | Against the defaults of that day (2,500 a second, 1,024 in flight; anonymous burst and misses 2,500) |
 |---|---|---|---|
 | `npm ci`, 475 packages; two at once | 475; 950 | 15; 10 | holds |
 | `dotnet restore`, 200 / 500 / 1,000 packages, cold | 401 / 1,001 / 977 | 200 / 500 / 1,000 | holds; in flight above 1,024 from 1,025 packages |
@@ -22454,12 +22459,15 @@ in flight and an anonymous burst and misses of 1,000, which refused an anonymous
 *Measured on 2027-01-01*, a signed-in restore of 1,000 packages through a Bastion behind its edge
 ([developer/bastion.md](../developer/bastion.md#a-signed-in-restore-of-1000-packages-measured-2027-01-01)): it
 sends each request first without its credential, 4,002 requests, and it passes, cold and warm. Its busiest second was 3,048 and 3,282
-requests, above the edge's 2,500. Two replicas of the edge each counted about half of them. With one replica the restore passed as well,
-but on a loaded host, which kept the busiest second at 2,009 and 1,677. One replica on a quiet machine was not measured.
+requests, above the edge's 2,500 of that day. Two replicas of the edge each counted about half of them; with one replica the restore passed
+on a loaded host, which kept the busiest second at 2,009 and 1,677. The default is 5,000 since, the whole restore with a quarter of room
+([Q-BAS-151200](#q-bas-151200--the-edges-default-holds-a-signed-in-restore-of-1000-packages-5000-requests-a-second)).
+One replica on a quiet machine was not measured.
 
 What stays, each a refusal of a legitimate command:
 
-- A restore of more than about 1,000 packages. Where the Bastion refuses part of it, it can end in a block: each refused request is sent
+- A restore of more than about 1,000 packages: in flight from 1,025 on a cold Bastion, by the rate from 1,250 with a credential (5,002
+  requests). Where the Bastion refuses part of it, it can end in a block: each refused request is sent
   again at once, each refusal counts toward R-BAS-037's threshold of 3,000 a minute, and a blocked address is answered `429
   address_blocked` for every request, with or without a credential (measured on 2027-01-01 for refusals of the anonymous burst: 3,002
   within 7 s, then a block set for 15 minutes; the reach of the block read in the code, `stepBlocked` in
@@ -22523,6 +22531,34 @@ memory. Each replica holds a pair that fits, but for up to `metadata_revalidate_
 the new one; the client then refuses the root and its next run succeeds. `routeByPath` sends the two paths to two replicas and makes it
 likelier. With `backend: bucket` the replicas share the pair. What makes it real: a root that is built every few minutes, read through such a
 Bastion by many clients. What closes it: a feed entry for a build, which ends the old pair on every replica within seconds.
+
+### Q-BAS-151200 · The edge's default holds a signed-in restore of 1,000 packages: 5,000 requests a second
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-EDGEDEFAULT-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-BAS-038, R-BAS-092, Q-BAS-16, Q-BAS-315, H-2276. The edge counts the HTTP requests of an address in the last second, with or
+without a credential, in a table of each controller replica. What it refuses gets a `429` without a burst, without `Retry-After` and without
+a code, and the Bastion sees nothing of it. A signed-in `dotnet restore` of 1,000 packages is 4,002 requests, each first without its
+credential; its busiest second was 3,048 and 3,282, measured on 2027-01-01 with two replicas of the edge, which each counted about half. The
+Bastion's own figures admit the command ([Q-BAS-167140](#q-bas-167140--a-request-the-bastion-answers-with-its-own-challenge-counts-in-a-class-of-its-own-and-in-no-budget)).
+
+| Option | A flood | An honest build |
+|---|---|---|
+| (a) 5,000: the whole signed-in restore of 1,000 with a quarter of room (chosen) | One address brings up to 5,000 a second to the Bastion's own stage, for each controller replica, and is blocked after about a second (derived); many addresses are bounded elsewhere | Holds the restore at one replica of the edge, whatever the machine: no counter of one second reads more than the command's 4,002. Ten `npm ci` at once fit (4,750, derived) |
+| (b) 4,100: the measured busiest second with a quarter of room | About four fifths of (a) | 2 % of room above the whole command; the busiest second is one workstation's |
+| (c) 2,500, and the advice to run two replicas of the edge | Half of (a) | A signed-in restore of 625 to 1,000 packages can fail at one replica by the default alone, with a `429` that names no wait |
+| (d) No rate at the edge by default, in flight only | The Bastion answers every request of one address | Nothing refused; the owner chose two stages (Q-BAS-16) |
+
+**Choice:** (a). `edgeLimit.connections` stays 1,024, one replica's `server.max_in_flight`; the restore held 846 in flight.
+
+**Rationale:** the edge is the coarse stage and is meant to be wider than the Bastion's own. It counts the half of a restore without a
+credential as well, so the command it must hold is 4,002 requests, and no counter of one second reads more than that for one restore. The
+figure is per address: it bounds what one address brings to the Bastion's own stage, where a refused or blocked request costs 6.0 µs
+([Q-BAS-528](#q-bas-528--a-not-served-request-costs-one-valkey-round-trip-more-until-its-address-is-blocked)) and the address is blocked within about a second. The development agent would revisit it if blocked answers are shown
+to load a replica, or when the edge counts across its replicas.
+
+**Applied in the spec:** R-BAS-038, R-BAS-092, H-2276; code: the chart's `edgeLimit.requestsPerSecond`.
 
 ### Q-BAS-151330 · A Bastion holds the whole list of a Debian package's files, and the browser narrows it
 

@@ -21,15 +21,15 @@ that starts without reaching the main installation uses the figures it stored la
 | Pages of the web interface | 20 a second, burst 100 | A browser's first visit: 17 to 29 requests |
 | Misses (requests that need the main installation) | 2,500 a minute without, 4,000 with a credential | On an empty cache every request is one |
 | Blocking | 3,000 refusals in a minute block the address for 15 minutes, doubling up to 24 hours | Only a flood: twice the anonymous rate, or 1.25 times the rate with a credential |
-| `edgeLimit.requestsPerSecond`, `edgeLimit.connections` | 2,500 a second, 1,024 at once, refused `429` by the ingress | A warm `dotnet restore` of 1,000 packages: 2,001 in a second; a cold one: 1,000 at once |
+| `edgeLimit.requestsPerSecond`, `edgeLimit.connections` | 5,000 a second, 1,024 at once, refused `429` by the ingress | A signed-in `dotnet restore` of 1,000 packages: 4,002 in a second; a cold one: 1,000 at once |
 
-Every request counts, a scanner's `/.env` too. The figures
+Every request counts, a scanner's `/.env` too. Figures
 count per address, not per person: list a NAT of many build jobs under **Networks without flood protection** and in
 `edgeLimit.exemptCIDRs`. Keep the edge's figure above the figure with a credential. Another ingress
 controller ignores the edge's annotations; behind a load balancer that hides client addresses, switch on its proxy protocol.
 
 Without a Valkey of its own each replica holds its share: every figure divided by the replicas, or by `autoscaling.maxReplicas`. With
-one, each still holds its part of the slots. Change the number of replicas in the chart, not with `kubectl scale`.
+one, each still holds its part of the slots. Change the replicas in the chart, not with `kubectl scale`.
 
 ## The anonymous ceiling
 
@@ -44,8 +44,8 @@ fetched yet answers `403 populate_not_permitted`. For new versions, make the rem
 
 ## The throughput
 
-A Bastion reads at most 200 MB/s from the main installation and the object store together, its anonymous clients a quarter of it, by
-default. Set it to its share of the link between the two networks; what it serves from its cache does not cross it.
+By default a Bastion reads at most 200 MB/s from the main installation and the object store together, anonymous clients a quarter.
+Set it to its share of the link between the two networks. Cache hits do not count.
 At the cap running downloads share it. A new one that would wait longer than 5 s gets `503` with `Retry-After`.
 
 ## Limits on the card
@@ -79,7 +79,7 @@ Deployments of one registration heard within three minutes divide some figures e
 | Figure | With two deployments |
 |---|---|
 | Anonymous ceiling, slots, throughput, each class's hourly volume | Half each |
-| Flood figures, a caller's budgets, blocks, cache | Each deployment's own, in full |
+| Flood figures, a caller's budgets, blocks, cache | In full each |
 
 A new deployment takes its share at its first handshake; one silent for three minutes leaves it to the others. Once networks are
 listed on the card, only deployments from them count: list all. `quader_bastion_deployments` shows the count.
@@ -88,11 +88,11 @@ listed on the card, only deployments from them count: list all. `quader_bastion_
 
 A refusal of the Bastion's own limits, a block or the timeout after failed sign-ins answers `429` with `Retry-After` and the whole
 wait in words, on the ClamAV definitions `503`. NuGet, Ansible and Conan clients are told at most 30 seconds
-at a time.
+at a time. The ingress's own `429` names no wait and no code. Keep its figure above what your largest build sends in a second.
 
 A token the installation rejected is refused by the Bastion itself for five minutes by default (`bastion.answers.period`), at
-`docker login` too, also after you enable its owner again. Meanwhile it counts as one failed
-sign-in, however many requests a build sends, so colleagues behind the same address keep signing in. A missing or mistyped token, or
+`docker login` too, also after you re-enable its owner. Meanwhile it counts as one failed
+sign-in, however many requests a build sends. A missing or mistyped token, or
 an account password, does not count.
 With `auth.clients.basic.enabled` off, a Bastion refuses a token sent as a password itself, `401`, within a
 minute while it reaches the main installation. That is no failed sign-in, and sent as `Bearer` the token works.

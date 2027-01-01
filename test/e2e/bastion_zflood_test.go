@@ -165,7 +165,7 @@ func edgeInFlight(t testing.TB, s *basSite) (limit, replicas int) {
 // limit-connections in flight at every edge replica (256 at each of two, from deploy/dev/bastion-chart-volume.yaml: 1,024
 // connections), so the ingress refuses by the count in flight; a flood that held less than the limit at each replica (300
 // connections held about 150 at each) was refused only while it outran edgeLimit.requestsPerSecond at each, 2,500 a second
-// (R-BAS-092), which a GitHub runner's flood of 1,650 a second in all did not.
+// of that day (R-BAS-092), which a GitHub runner's flood of 1,650 a second in all did not.
 func TestBastion_R_BAS_049_EdgeLimit(t *testing.T) {
 	env := basFx(t)
 	site := env.vol
@@ -207,7 +207,7 @@ func TestBastion_R_BAS_049_EdgeLimit(t *testing.T) {
 }
 
 // TestBastion_R_BAS_049_FloodingAddress (R-BAS-037): an address that sends 8,000 anonymous requests at up to 900 a second on 50
-// connections, below the ingress's 2,500 a second and 1,024 in flight at each edge replica and far above the anonymous 50 a second
+// connections, below the ingress's 5,000 a second and 1,024 in flight at each edge replica and far above the anonymous 50 a second
 // with a burst of 2,500 (R-BAS-092), collects the 3,000 refusals of a minute that block it (about 5,000 beyond its burst and rate),
 // is blocked on both replicas (the block list is shared through Valkey) and answers 429 address_blocked; another address is
 // unaffected.

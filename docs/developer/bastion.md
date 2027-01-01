@@ -1346,7 +1346,7 @@ Against the defaults (`edgeLimit` 1,000 a second and 256 in flight; the preset I
 `server.max_in_flight`, which holds a cold restore of 1,000 packages; `edgeLimit.requestsPerSecond` 2,500, a warm restore of 1,000 (2,001)
 with a quarter of room and three `npm ci` at once; and the preset Internet's anonymous burst and misses a minute 2,500, a cold anonymous
 restore of 1,000. With a credential the restore is twice as many requests, each first without it:
-[measured on 2027-01-01](#a-signed-in-restore-of-1000-packages-measured-2027-01-01).
+[measured on 2027-01-01](#a-signed-in-restore-of-1000-packages-measured-2027-01-01), and the edge's default follows it: 5,000.
 
 Not measured: real content in size; a restore over several feeds; HAProxy itself (the edge's counts are read from the Bastion's records,
 which count what R-BAS-038 says HAProxy counts); TCP connections (a sampler of `netstat` saw none of the forwarded container connections on
@@ -1441,8 +1441,10 @@ The half without the credential took the address's anonymous burst of 2,500 in t
 holds 4,000 and fills at 200 a second
 ([Q-BAS-167140](../spec/bastion.md#q-bas-167140--a-request-the-bastion-answers-with-its-own-challenge-counts-in-a-class-of-its-own-and-in-no-budget)); a run with that class is not measured.
 
-The busiest second lies above the edge's default of 2,500 a second. Two replicas of the edge share the requests and count them apart. A
-single replica on a quiet machine may refuse some of them: its two runs here had a loaded host. That case was not measured.
+The busiest second lies above 2,500 a second, the edge's default of that day. Two replicas of the edge share the requests and count them
+apart, so it passed; a single replica counts all of them, and its two runs here had a loaded host. The default is 5,000 since
+([Q-BAS-151200](../spec/bastion.md#q-bas-151200--the-edges-default-holds-a-signed-in-restore-of-1000-packages-5000-requests-a-second)):
+the whole restore, 4,002, with a quarter of room. A single replica on a quiet machine was not measured, at either figure.
 
 ### A loop of builds at an hourly request figure (measured 2027-01-01)
 

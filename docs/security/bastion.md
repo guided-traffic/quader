@@ -303,17 +303,21 @@ Without Valkey every counter and block holds per replica at the configured value
   at once from one address, never meet them; a `dotnet restore` of 1,000 packages included since 2026-12-04). Anonymous: 50 requests a
   second with a burst of 2,500 and 2,500 misses a minute; with a credential: 200 a second with a burst of 4,000 and 4,000 misses a minute;
   challenges: 200 a second with a burst of 4,000; a
-  block after 3,000 refusals a minute; at the ingress 2,500 HTTP requests a second and 1,024 in flight, one replica's `server.max_in_flight`,
+  block after 3,000 refusals a minute; at the ingress 5,000 HTTP requests a second, which holds both halves of a signed-in restore of
+  1,000 packages (4,002), and 1,024 in flight, one replica's `server.max_in_flight`,
   so one address that asks for one path can fill the replica the routing by path pins it to (R-BAS-033). One address is admitted at most
   5,500 anonymous requests in its first minute and 3,000 in each further, is answered at most 16,000 challenges in its first and 12,000 in
   each further, sends at most 2,500 anonymous misses a minute toward the main
-  installation, and is blocked within about six seconds when it floods at 1,000 a second, about two at the ingress's 2,500. A thousand
+  installation, and is blocked within about six seconds when it floods at 1,000 a second, about one at the ingress's 5,000. A thousand
   addresses are not bounded by these figures, which are per address: by count they could send 3,000,000 anonymous requests and 2,500,000
   misses a minute (600,000 and 30,000 before R-BAS-092). What bounds them is the Bastion's capacity
   (`server.max_in_flight` per replica, hits served from the cache), the network provider (H-382), and toward the main installation the
   concurrency budget, which lets at most 16 anonymous requests of a Bastion of two replicas reach it at once and answers the rest
   `503 busy` after 2 s; each forward is charged to its caller at the main installation (R-BAS-017). Raising the per-address figures
-  therefore widened what one address can do, not what the main installation receives from many.
+  therefore widened what one address can do, not what the main installation receives from many. The ingress's figure is per address and per
+  replica of the controller ([Q-BAS-151200](../spec/bastion.md#q-bas-151200--the-edges-default-holds-a-signed-in-restore-of-1000-packages-5000-requests-a-second));
+  one address at that figure is blocked within about a second and then costs the Bastion a blocked answer from memory for each request (6.0 µs
+  in process, measured on 2026-11-27).
 - **The budget of one address or one subject** counts after the flood protection. In the profiles of a new registration the requests an hour
   are what the rate admits in an hour, 180,000 for an address without a credential and 720,000 for a signed-in subject, and the anonymous
   burst is the flood protection's, so the rate is the bound of the requests
