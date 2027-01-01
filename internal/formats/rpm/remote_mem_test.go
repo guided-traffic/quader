@@ -26,23 +26,12 @@ type remoteTwin struct {
 	// than the snapshot's, renewals the roots the port was asked to renew.
 	parsedAt        map[string]time.Time
 	later, renewals []string
+	// leftOut are the names of the packages the parse of a root left out, by root as roots is.
+	leftOut map[string][]string
 	// stored are the paths of the files the remote stores, held the names it holds a live package file of below remoteRoot.
 	stored, held []string
 	// describe are the files the port was asked to queue the description of, "<item> <package>".
 	describe []string
-	// between runs once after the first of the shadowing lookup's two reads, the roots' state and the name's rows: a parse that ends there.
-	between func()
-}
-
-// interleave runs what a test put between the lookup's two reads.
-func (t *twin) interleave() {
-	t.mu.Lock()
-	fn := t.remote.between
-	t.remote.between = nil
-	t.mu.Unlock()
-	if fn != nil {
-		fn()
-	}
 }
 
 func (t *twin) RemoteStoresAny(_ context.Context, _ int64, paths []string) (bool, error) {
@@ -176,7 +165,6 @@ func (t *twin) RemotePackageAt(_ context.Context, _ formats.Tx, _ int64, path st
 }
 
 func (t *twin) RemoteNameRows(_ context.Context, _ int64, name string, roots []string, limit int) ([]rows.RemotePackage, error) {
-	defer t.interleave()
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.RemotePackage
@@ -208,8 +196,7 @@ func (t *twin) RemoteSearch(_ context.Context, _ int64, roots, words []string, a
 	return names[:min(len(names), limit)], nil
 }
 
-func (t *twin) RemoteRootsParsed(_ context.Context, repoID int64, roots []string) ([]rows.RootParsed, error) {
-	defer t.interleave()
+func (t *twin) RemoteRootsParsed(_ context.Context, repoID int64, roots []string, name string) ([]rows.RootParsed, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.RootParsed
@@ -217,6 +204,9 @@ func (t *twin) RemoteRootsParsed(_ context.Context, repoID int64, roots []string
 		if k == rootKey(repoID, s.Root) && (len(roots) == 0 || slices.Contains(roots, s.Root)) {
 			out = append(out, rows.RootParsed{
 				Root: s.Root, Parsed: s.Parsed(), Snapshot: true, Renewed: slices.Contains(t.remote.later, s.Root), ParsedAt: t.remote.parsedAt[k],
+				Serves: slices.Contains(t.remote.leftOut[k], name) || slices.ContainsFunc(t.remote.pkgs, func(p rows.RemotePackage) bool {
+					return p.Root == s.Root && p.Name == name
+				}),
 			})
 		}
 	}

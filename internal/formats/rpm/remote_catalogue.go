@@ -258,7 +258,8 @@ func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, na
 // document per package, so the check reads the parsed rows of the roots the virtual repository serves of its remote members, its
 // rpm.paths (R-RPM-019). A virtual that lists none serves no package of the remote.
 //
-// The answer is served when a row of a root in the scope lists the name. It is not known while a root of the scope has no snapshot or no
+// The answer is served when a row of a root in the scope lists the name, or the parse left out a package of it, which the remote's clients
+// still read, or left out more names than it kept (Q-RPM-9710). It is not known while a root of the scope has no snapshot or no
 // rows of its snapshot yet; the check then asks rpm-remote-parse to fetch and parse what is missing through the background path, so that a
 // retry decides, unless each such root was parsed before (NameAnswer.Former): those names answer until the parse of the renewed repomd.xml
 // ended. An offline remote serves only what it stores (R-REPO-048 step 3, Q-RPM-200, Q-RPM-201): a package file of the name it
@@ -274,16 +275,12 @@ func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.N
 	if len(roots) == 0 {
 		return formats.NameAnswer{Known: true}, nil
 	}
-	// The state of the parses first, the rows after: a parse that ends in between is then found by its rows, and never read as parsed
-	// without them.
-	parsed, err := st.RemoteRootsParsed(ctx, q.Remote.ID, roots)
+	parsed, err := st.RemoteRootsParsed(ctx, q.Remote.ID, roots, q.Name)
 	if err != nil {
 		return none, err
 	}
 	served := formats.NameAnswer{Served: true, Known: true}
-	if rs, err := st.RemoteNameRows(ctx, q.Remote.ID, q.Name, roots, 1); err != nil {
-		return none, err
-	} else if len(rs) > 0 {
+	if slices.ContainsFunc(parsed, func(p rows.RootParsed) bool { return p.Serves }) {
 		return served, nil
 	}
 	state := map[string]rows.RootParsed{}

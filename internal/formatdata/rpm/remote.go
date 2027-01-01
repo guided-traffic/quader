@@ -286,13 +286,13 @@ func (s *Store) RemoteSearch(ctx context.Context, repoID int64, roots, words []s
 }
 
 // RemoteRootsParsed implements the port.
-func (s *Store) RemoteRootsParsed(ctx context.Context, repoID int64, roots []string) ([]rows.RootParsed, error) {
+func (s *Store) RemoteRootsParsed(ctx context.Context, repoID int64, roots []string, name string) ([]rows.RootParsed, error) {
 	var out []rows.RootParsed
 	err := s.run(ctx, nil, func(qs *q.Queries) error {
-		rs, err := qs.RpmRemoteRootsParsed(ctx, q.RpmRemoteRootsParsedParams{RepoID: repoID, Roots: orEmpty(roots)})
+		rs, err := qs.RpmRemoteRootsParsed(ctx, q.RpmRemoteRootsParsedParams{RepoID: repoID, Roots: orEmpty(roots), Name: name})
 		out = make([]rows.RootParsed, len(rs))
 		for i, r := range rs {
-			out[i] = rows.RootParsed{Root: r.Root, Parsed: r.Parsed, Snapshot: r.Snapshot, Renewed: r.Renewed}
+			out[i] = rows.RootParsed{Root: r.Root, Parsed: r.Parsed, Snapshot: r.Snapshot, Renewed: r.Renewed, Serves: r.Serves}
 			if r.ParsedUs > 0 {
 				out[i].ParsedAt = time.UnixMicro(r.ParsedUs).UTC()
 			}

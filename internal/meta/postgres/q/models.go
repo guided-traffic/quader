@@ -2859,6 +2859,8 @@ type RpmRemoteRoot struct {
 	NewestAt        pgtype.Timestamptz
 	WentBackAt      pgtype.Timestamptz
 	ParsedAt        pgtype.Timestamptz
+	LeftOut         []string
+	LeftOutMore     bool
 }
 
 type RpmRoot struct {

@@ -131,3 +131,56 @@ func (e *env) renewedNames() {
 	}
 	testenv.WaitFor(t, "the renewed root's primary parsed", 10*time.Second, func() bool { return ask(before) == testenv.NameServed })
 }
+
+// leftOutNames: the shadowing check counts a package the parse of a root left out as served, by its name, until the parse of a primary
+// without it, and every name without a row where the root has more such names than are kept (R-RPM-018, Q-RPM-9710). One remote, two primaries of three packages, under 1 s beside the job's polls.
+func (e *env) leftOutNames() {
+	t := e.t
+	t.Helper()
+	const key, name = "rpm-leftout", "libfoo"
+	twice := e.changed([2]string{"<name>" + name + "</name>", "<name>" + name + `</name><arch>noarch</arch>`})
+	gone := e.changed([2]string{"<name>" + name + "</name>", "<name>renamed</name>"})
+	up := &renewable{tree: twice.srv.Config.Handler}
+	srv := httptest.NewServer(up)
+	t.Cleanup(srv.Close)
+	v := *e
+	v.srv = srv
+	v.create(key, 600)
+	id := e.number(key, `r.id FROM repositories r JOIN project p ON p.id = r.project_id`)
+	ask := func(name string) string {
+		return e.st.NameAnswer(e.r, formats.NameQuery{
+			Remote: formats.RepoRef{ID: id, Class: formats.Remote, Format: "rpm"}, Name: name,
+			ViaSettings: json.RawMessage(`{"paths":["` + rpmstub.Root + `"]}`),
+		})
+	}
+	read := func() {
+		t.Helper()
+		e.st.Exec(`UPDATE remote_cache_entries SET fetched_at = fetched_at - interval '1 hour', validated_at = validated_at - interval '1 hour',
+			expires_at = now() - interval '1 second' WHERE repo_id = $1 AND kind = 'metadata'`, id)
+		if a := e.get(key, repoMD); a.Status != http.StatusOK {
+			t.Fatalf("repomd.xml: %d %.300s", a.Status, a.Body)
+		}
+	}
+	read()
+	e.parsed(key, 2) // of the stub's three
+	if got := ask(name); got != testenv.NameServed {
+		t.Errorf("the name of the package left out is %s, want %s", got, testenv.NameServed)
+	}
+	if got := ask("absent"); got != testenv.NameNotServed {
+		t.Errorf("a name the primary does not have is %s, want %s", got, testenv.NameNotServed)
+	}
+	// A list with more names left out than a root keeps: every name no row lists counts, until a list with fewer is read.
+	e.st.Exec(`UPDATE rpm_remote_roots SET left_out_more = true WHERE repo_id = $1`, id)
+	if got := ask("absent"); got != testenv.NameServed {
+		t.Errorf("a name no row lists of a root with more names left out is %s, want %s", got, testenv.NameServed)
+	}
+	up.set(func() { up.tree = gone.srv.Config.Handler })
+	read()
+	e.parsed(key, 3)
+	if got := ask("absent"); got != testenv.NameNotServed {
+		t.Errorf("a name no row lists after a list with fewer is %s, want %s", got, testenv.NameNotServed)
+	}
+	if got := ask(name); got != testenv.NameNotServed {
+		t.Errorf("the name after a primary without it is %s, want %s", got, testenv.NameNotServed)
+	}
+}

@@ -3,6 +3,7 @@ package repodata_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strconv"
@@ -91,6 +92,62 @@ func TestR_RPM_016_APackageThatDoesNotReadCostsOnlyItself(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestR_RPM_018_APackageLeftOutKeepsItsName: a package left out is kept by every name it says for itself, before its fault or after it, as
+// far as each is a whole name of a package; one that says none is counted alone. Unit, microseconds, documents of up to 7 KB.
+func TestR_RPM_018_APackageLeftOutKeepsItsName(t *testing.T) {
+	entry := func(body string) string {
+		return `<package type="rpm">` + body + `</package>`
+	}
+	long := strings.Repeat("x", 3<<10)
+	for label, c := range map[string]struct {
+		bad  string
+		want []string
+	}{
+		"a fault after the name":           {entry(`<name>b</name><size package="x"/>`), []string{"b"}},
+		"a fault before the name":          {entry(`<size package="x"/><name>b</name>`), []string{"b"}},
+		"a cut text before the name":       {entry("<description>" + long + "</description><name>b</name>"), []string{"b"}},
+		"a cut comment inside the name":    {entry("<name>b<!--" + long + "-->c</name>"), []string{"bc"}},
+		"a start tag of the name too long": {entry(`<name a="` + long + `">b</name>`), []string{"b"}},
+		"a large package before the name":  {entry(strings.Repeat("<file>/x</file>", 400) + "<name>b</name>"), []string{"b"}},
+		"two names":                        {entry("<name>b</name><name>d</name>"), []string{"b", "d"}},
+		"a name of another namespace":      {entry(`<name xmlns="urn:x">b</name>`), []string{"b"}},
+		"white space around the name":      {entry("<name>\n b </name>"), []string{"b"}},
+		"no name":                          {entry(`<size package="x"/>`), nil},
+		"no name of a package":             {entry("<name>../b</name>"), nil},
+		"a name past the bound of a value": {entry("<name>" + strings.Repeat("b", 65) + "</name>"), nil},
+		"a name cut":                       {entry("<name>" + long + "</name>"), nil},
+		"a name deeper in the package":     {entry(`<format><name>b</name></format>`), nil},
+	} {
+		_, names, left, err := readLeaving(strings.NewReader(primaryOf(pkg("a", ""), c.bad, pkg("c", ""))), smallLimits())
+		if err != nil || names != "ac" || left.Count != 1 || !slices.Equal(left.Names(), c.want) {
+			t.Errorf("%s: read %q, %d left out, named %q, %v; want a and c, and one named %q", label, names, left.Count, left.Names(), err, c.want)
+		}
+	}
+}
+
+// TestR_RPM_018_TheNamesLeftOutAreKeptOnceAndBounded: a list keeps each name of a package left out once and at most MaxLeftOutNames of them,
+// counts every package and says whether there are more names than it keeps. Unit, under a millisecond, no document.
+func TestR_RPM_018_TheNamesLeftOutAreKeptOnceAndBounded(t *testing.T) {
+	var u repodata.Unread
+	for i := range repodata.MaxLeftOutNames + 5 {
+		name := fmt.Sprintf("p%d", i)
+		u.Add([]string{name}, errors.New(name))
+		u.Add([]string{name}, errors.New("again"))
+		if want := i >= repodata.MaxLeftOutNames; u.More() != want {
+			t.Fatalf("after %d names and one that is no package's: more is %v, want %v", i+1, u.More(), want)
+		}
+		u.Add([]string{"not a name"}, errors.New("no name of a package"))
+	}
+	u.Add(nil, errors.New("without a name"))
+	names := u.Names()
+	if len(names) != repodata.MaxLeftOutNames || names[0] != "p0" || names[len(names)-1] != fmt.Sprintf("p%d", repodata.MaxLeftOutNames-1) {
+		t.Errorf("%d names kept, from %q to %q; want the first %d, each once", len(names), names[0], names[len(names)-1], repodata.MaxLeftOutNames)
+	}
+	if want := 3*(repodata.MaxLeftOutNames+5) + 1; u.Count != want || u.First.Error() != "p0" {
+		t.Errorf("%d counted, the first for %v; want %d, the first for p0", u.Count, u.First, want)
 	}
 }
 
@@ -218,7 +275,7 @@ func TestR_RPM_020_AnAdvisoryOrAGroupThatDoesNotReadCostsOnlyItself(t *testing.T
 		el := func(id, rest string) string { return "<" + c.el + "><id>" + id + "</id>" + rest + "</" + c.el + ">" }
 		doc := "<" + c.root + ` xmlns:v="urn:v">` + el("a", "<v:x/>") + el("b", "<description>"+long+"</description>") + el(strings.Repeat("c", 65), "") + el("d", "") + "</" + c.root + ">"
 		var left repodata.Unread
-		out, err := c.merge(readers(doc), smallLimits(), left.Add)
+		out, err := c.merge(readers(doc), smallLimits(), func(why error) { left.Add(nil, why) })
 		if want := "<" + c.root + ">\n" + el("a", "") + "\n" + el("d", "") + "\n</" + c.root + ">\n"; err != nil || !strings.HasSuffix(string(out), want) || left.Count != 2 {
 			t.Errorf("%s: %q, left out %+v, %v; want the end %q", c.root, out, left, err, want)
 		}

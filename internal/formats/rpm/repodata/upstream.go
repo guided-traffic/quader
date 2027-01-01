@@ -263,18 +263,21 @@ func Relocate(raw []byte, span [2]int, href string) []byte {
 
 // ReadPrimary reads a decompressed primary element by element within lim and calls fn with each package, in the file's order. A package
 // without a valid name, a version, a known checksum or a location inside the root does not read, nor one that names an element twice or
-// passes a bound of one package: left is told of it, and the others are read (Q-RPM-9710). A nil left refuses the file for it, as for a
+// passes a bound of one package: left is told of it at its end, and the others are read (Q-RPM-9710). names are those it says for itself
+// anywhere in the element, since a client may read what Quader does not, valid only during the call. A nil left refuses the file for it, as for a
 // location that names another server (Q-RPM-212). Whoever keeps the rows holds at most lim.KeptBytes of them: the package that passes it
 // refuses the file (Q-RPM-209). It returns the number of packages handed over.
-func ReadPrimary(r io.Reader, lim Limits, left func(why error), fn func(PackageRow) error) (int, error) {
+func ReadPrimary(r io.Reader, lim Limits, left func(names []string, why error), fn func(PackageRow) error) (int, error) {
 	n, kept := 0, int64(0)
+	said := &saidNames{max: lim.StringBytes}
 	spec := rootSpec{
 		file: "primary", space: NSCommon, local: "metadata", prefixes: map[string]string{"rpm": NSRPM}, childSpace: NSCommon,
 		child: func(t xml.StartElement) element {
 			if t.Name.Local != "package" || attr(t, "type") != "rpm" {
 				return nil // another type of package element; dnf reads only rpm
 			}
-			return &primaryRow{lim: lim, fn: func(p PackageRow) error {
+			said.reset()
+			return &primaryRow{lim: lim, said: said, fn: func(p PackageRow) error {
 				n++
 				if kept += p.KeptBytes(); kept > lim.KeptBytes {
 					return invalid("primary", "the values of its packages hold more than %d bytes", lim.KeptBytes)
@@ -284,10 +287,46 @@ func ReadPrimary(r io.Reader, lim Limits, left func(why error), fn func(PackageR
 		},
 	}
 	if left != nil {
-		spec.left = func(_ element, why error) { left(why) }
+		spec.left = func(_ element, why error) { left(said.list, why) }
 	}
 	_, err := stream(r, spec, lim)
 	return n, err
+}
+
+// saidNames collects what a package element says for its name: the text of each name element of it, of whichever namespace.
+type saidNames struct {
+	nameSet
+	max  int
+	text []byte
+	// in says that a name element is open, whole that its text was read whole so far.
+	in, whole bool
+}
+
+func (s *saidNames) reset() {
+	s.nameSet.reset()
+	s.in = false
+}
+
+func (s *saidNames) watch(depth int, tok xml.Token, cut bool) {
+	if depth != 2 {
+		return
+	}
+	switch t := tok.(type) {
+	case xml.StartElement:
+		s.in, s.whole, s.text = t.Name.Local == "name", true, s.text[:0]
+	case xml.CharData:
+		if !s.in {
+			return
+		}
+		if s.whole = s.whole && !cut && len(s.text)+len(t) <= s.max; s.whole {
+			s.text = append(s.text, t...)
+		}
+	case xml.EndElement:
+		if s.in && s.whole {
+			s.add(string(bytes.TrimSpace(s.text)))
+		}
+		s.in = false
+	}
 }
 
 // primaryRow collects one package element of primary.
@@ -297,6 +336,7 @@ type primaryRow struct {
 	row  PackageRow
 	cur  string
 	text strings.Builder
+	said *saidNames
 	// seen says which of onceElements the package named.
 	seen [len(onceElements)]bool
 }
@@ -376,6 +416,8 @@ func (p *primaryRow) token(depth int, tok xml.Token) error {
 	}
 	return nil
 }
+
+func (p *primaryRow) watch(depth int, tok xml.Token, cut bool) { p.said.watch(depth, tok, cut) }
 
 func (p *primaryRow) span(depth int, tok xml.Token, from, to int) {
 	if t, ok := tok.(xml.StartElement); ok && depth == 2 && t.Name.Space == NSCommon && t.Name.Local == "location" {

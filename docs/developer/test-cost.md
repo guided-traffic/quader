@@ -15573,3 +15573,14 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `upstream` | two declared repositories more; one subtest: Debian's archive switched on in its row | 0.1 s | the two documents | the area's shard as much |
 
 With 25 formats the same: both presets are Debian's. No client asks the two hosts in CI.
+
+## 1047. What the names of the packages an RPM parse leaves out add (SRF-RPMSHADOWLEFTOUT-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm/repodata` | `TestR_RPM_018_APackageLeftOutKeepsItsName`: 14 documents; `TestR_RPM_018_TheNamesLeftOutAreKeptOnceAndBounded` | under 0.01 s | documents of up to 7 KB | none measurable |
+| Integration, `rpmremote` | one subtest: a remote, two primaries of three packages, a root marked as one with more names | 0.1 s | two documents of 6 KB | the area's shard as much |
+
+With 25 formats the same: the names are RPM's.

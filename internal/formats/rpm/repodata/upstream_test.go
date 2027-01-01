@@ -255,7 +255,7 @@ func FuzzR_RPM_016_ReadPrimary(f *testing.F) {
 	lim := repodata.DefaultLimits()
 	lim.Bytes, lim.Elements, lim.ElementBytes, lim.TokenBytes = 1<<20, 100, 64<<10, 1<<10
 	f.Fuzz(func(t *testing.T, data []byte) {
-		_, _ = repodata.ReadPrimary(bytes.NewReader(data), lim, func(error) {}, func(p repodata.PackageRow) error {
+		_, _ = repodata.ReadPrimary(bytes.NewReader(data), lim, func([]string, error) {}, func(p repodata.PackageRow) error {
 			if !rpmver.ValidName(p.Name) || !repodata.RelativePath(p.Location) || len(p.Raw) == 0 {
 				t.Fatalf("a row %+v", p)
 			}

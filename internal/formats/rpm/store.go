@@ -111,8 +111,9 @@ type RemoteStore interface {
 	// RemoteSearch reads at most limit names after after, by name, that hold every word (every name for none), of the roots named, of
 	// every root when none is named.
 	RemoteSearch(ctx context.Context, repoID int64, roots, words []string, after string, limit int) ([]string, error)
-	// RemoteRootsParsed says of the roots named, of every root when none is named, whether each has a snapshot with parsed rows.
-	RemoteRootsParsed(ctx context.Context, repoID int64, roots []string) ([]rows.RootParsed, error)
+	// RemoteRootsParsed says of the roots named, of every root when none is named, whether each has a snapshot with parsed rows,
+	// and whether it serves that name, which is "" where none is asked about: a row lists it, or the parse left out a package of it.
+	RemoteRootsParsed(ctx context.Context, repoID int64, roots []string, name string) ([]rows.RootParsed, error)
 	// RemoteStoresAny reports whether the remote stores a file at one of the paths, whichever way it was fetched (Q-RPM-200).
 	RemoteStoresAny(ctx context.Context, repoID int64, paths []string) (bool, error)
 	// RemoteHoldsName reports whether the remote holds a live package file of the name below one of the roots (Q-RPM-201).

@@ -262,6 +262,9 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   ([H-5204](../spec/repositories-and-proxy.md#h-5204--the-shadowing-check-goes-by-an-index-as-it-is-stored-where-it-cannot-be-renewed)). One read before an invalidation, such as a change of
   the credential, decides nothing until it is renewed, also once the invalidation's row is deleted
   ([Q-REPO-192010](../spec/repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)).
+  A package of an RPM remote's list that Quader leaves out counts by its name, and where a root has more than 1,000 of them every
+  name without a row does; one without a name that reads is not known to the check
+  ([Q-RPM-9710](../spec/formats/rpm.md#q-rpm-9710--an-entry-of-an-upstreams-lists-that-does-not-read-costs-only-itself)).
 - **Every remote format can answer the check.** A format whose packages have no document is asked through its `NameServer`, and `Register`
   refuses one with package names and the classes `remote` and `virtual` that has none, so no format lands whose check has nothing to ask
   ([formats.go](../../internal/formats/formats.go) `checkNameServer`;

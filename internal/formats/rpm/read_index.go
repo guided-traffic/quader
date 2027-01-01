@@ -133,7 +133,7 @@ func (a remoteAdapter) indexRoots(ctx context.Context, u discover.Upstream) (roo
 	if err != nil {
 		return nil, nil, err
 	}
-	held, err := st.RemoteRootsParsed(ctx, repoID, nil)
+	held, err := st.RemoteRootsParsed(ctx, repoID, nil, "")
 	if err != nil {
 		return nil, nil, err
 	}

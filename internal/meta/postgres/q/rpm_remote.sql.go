@@ -302,25 +302,30 @@ func (q *Queries) RpmRemotePackageAt(ctx context.Context, arg RpmRemotePackageAt
 
 const rpmRemoteParsed = `-- name: RpmRemoteParsed :execrows
 UPDATE rpm_remote_roots
-   SET parsed_sha256 = $1::bytea, packages = $2::int,
-       parsed_at = to_timestamp($3::bigint / 1000000.0)
- WHERE repo_id = $4::bigint AND root = $5::text AND repomd_sha256 = $1::bytea
+   SET parsed_sha256 = $1::bytea, packages = $2::int, left_out = $3::text[],
+       left_out_more = $4::boolean, parsed_at = to_timestamp($5::bigint / 1000000.0)
+ WHERE repo_id = $6::bigint AND root = $7::text AND repomd_sha256 = $1::bytea
 `
 
 type RpmRemoteParsedParams struct {
 	RepomdSha256 []byte
 	Packages     int32
+	LeftOut      []string
+	LeftOutMore  bool
 	ReadUs       int64
 	RepoID       int64
 	Root         string
 }
 
 // Records that the rows of a root are of the repomd.xml with this SHA-256, only while the snapshot is still of it. read_us is the time
-// they count for (RpmRemoteUnparsed).
+// they count for (RpmRemoteUnparsed), left_out the names of the packages that have no row, left_out_more whether
+// there are more than it holds (Q-RPM-9710).
 func (q *Queries) RpmRemoteParsed(ctx context.Context, arg RpmRemoteParsedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, rpmRemoteParsed,
 		arg.RepomdSha256,
 		arg.Packages,
+		arg.LeftOut,
+		arg.LeftOutMore,
 		arg.ReadUs,
 		arg.RepoID,
 		arg.Root,
@@ -666,12 +671,15 @@ SELECT r.root, (r.parsed_sha256 IS NOT DISTINCT FROM r.repomd_sha256)::boolean A
        (r.refused_at IS NULL AND EXISTS (
          SELECT 1 FROM remote_cache_entries e
           WHERE e.repo_id = r.repo_id AND e.kind = 'metadata' AND e.variant = '' AND e.blob_sha256 <> r.repomd_sha256
-            AND e.path = CASE WHEN r.root = '' THEN '' ELSE r.root || '/' END || 'repodata/repomd.xml'))::boolean AS renewed
+            AND e.path = CASE WHEN r.root = '' THEN '' ELSE r.root || '/' END || 'repodata/repomd.xml'))::boolean AS renewed,
+       ($1::text <> '' AND (r.left_out_more OR $1::text = ANY(r.left_out) OR EXISTS (
+         SELECT 1 FROM rpm_remote_packages p WHERE p.repo_id = r.repo_id AND p.root = r.root AND p.name = $1::text)))::boolean AS serves
   FROM rpm_remote_roots r
- WHERE r.repo_id = $1::bigint AND (cardinality($2::text[]) = 0 OR r.root = ANY($2::text[]))
+ WHERE r.repo_id = $2::bigint AND (cardinality($3::text[]) = 0 OR r.root = ANY($3::text[]))
 UNION ALL
-SELECT root, true AS parsed, false AS snapshot, 0::bigint AS parsed_us, false AS renewed FROM rpm_remote_absent_roots a
- WHERE a.repo_id = $1::bigint AND (cardinality($2::text[]) = 0 OR a.root = ANY($2::text[]))
+SELECT root, true AS parsed, false AS snapshot, 0::bigint AS parsed_us, false AS renewed, false AS serves
+  FROM rpm_remote_absent_roots a
+ WHERE a.repo_id = $2::bigint AND (cardinality($3::text[]) = 0 OR a.root = ANY($3::text[]))
    AND a.recheck_at > now()
    AND NOT EXISTS (
          SELECT 1 FROM remote_cache_invalidations i
@@ -682,6 +690,7 @@ SELECT root, true AS parsed, false AS snapshot, 0::bigint AS parsed_us, false AS
 `
 
 type RpmRemoteRootsParsedParams struct {
+	Name   string
 	RepoID int64
 	Roots  []string
 }
@@ -692,6 +701,7 @@ type RpmRemoteRootsParsedRow struct {
 	Snapshot bool
 	ParsedUs int64
 	Renewed  bool
+	Serves   bool
 }
 
 // Whether each named root of a remote has a snapshot and rows of it: the shadowing lookup asks before it trusts an absence (R-RPM-018).
@@ -700,8 +710,11 @@ type RpmRemoteRootsParsedRow struct {
 // (invalidation.NegativeAllowance, R-REPO-028, R-REPO-045); it stores no document. parsed_us is the
 // time the rows count for, 0 for a root that was never parsed, whose rows then say nothing. renewed says that the remote stores another
 // repomd.xml than the snapshot's which it did not refuse: a request fetched it and has not taken the snapshot yet, or was cut before.
+// serves says that a row lists the name asked about, or that the parse left out a package of it, which has no row, or may have: where it
+// left out more names than it kept, every name counts (Q-RPM-9710). The state and the rows are of one snapshot, so a parse that ends
+// beside the question is either seen whole or not at all. False for the name "", which is no package's.
 func (q *Queries) RpmRemoteRootsParsed(ctx context.Context, arg RpmRemoteRootsParsedParams) ([]RpmRemoteRootsParsedRow, error) {
-	rows, err := q.db.Query(ctx, rpmRemoteRootsParsed, arg.RepoID, arg.Roots)
+	rows, err := q.db.Query(ctx, rpmRemoteRootsParsed, arg.Name, arg.RepoID, arg.Roots)
 	if err != nil {
 		return nil, err
 	}
@@ -715,6 +728,7 @@ func (q *Queries) RpmRemoteRootsParsed(ctx context.Context, arg RpmRemoteRootsPa
 			&i.Snapshot,
 			&i.ParsedUs,
 			&i.Renewed,
+			&i.Serves,
 		); err != nil {
 			return nil, err
 		}

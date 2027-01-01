@@ -286,7 +286,7 @@ func (u *unreadEntries) add(member, file string, why error) {
 	if u.files[k] == nil {
 		u.files[k] = &repodata.Unread{}
 	}
-	u.files[k].Add(why)
+	u.files[k].Add(nil, why)
 }
 
 // log names the files that lost entries, which no screen does.
@@ -649,9 +649,9 @@ func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []membe
 		if err != nil {
 			return nil, err
 		}
-		var left func(error)
+		var left func([]string, error)
 		if !in.local() {
-			left = func(why error) { unread.add(in.m.Name, repodata.Primary.Type(), why) }
+			left = func(_ []string, why error) { unread.add(in.m.Name, repodata.Primary.Type(), why) }
 		}
 		var own error // a fault of the build's, not of the member's file
 		_, err = repodata.ReadPrimary(r, vb.lim, left, func(p repodata.PackageRow) error {

@@ -573,6 +573,11 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		e := e.at(t)
 		e.renewedNames()
 	})
+
+	t.Run("R-RPM-018 a package the parse leaves out counts for the shadowing check by its name", func(t *testing.T) {
+		e := e.at(t)
+		e.leftOutNames()
+	})
 }
 
 // askedRoot holds the record of a root the upstream lacks to the time its 404 was asked (Q-RPM-70, Q-REPO-206350). One the job makes from the
@@ -613,7 +618,7 @@ func (e *env) askedRoot() {
 			t.Fatal(err)
 		}
 		// The data port's question, which queues no fetch that would write the record anew.
-		if got, err := port.RemoteRootsParsed(t.Context(), id, []string{nowhere}); err != nil || len(got) != c.want {
+		if got, err := port.RemoteRootsParsed(t.Context(), id, []string{nowhere}, ""); err != nil || len(got) != c.want {
 			t.Errorf("asked %s before, an invalidation 10 s before: %+v %v, want %d records that count", c.age, got, err, c.want)
 		}
 	}

@@ -1052,7 +1052,10 @@ Built (2026-12-17, package RPM-6): the shadowing lookup, `ServesName` of
 [probe_hint.go](../../../internal/formats/rpm/probe_hint.go) and [remote_probe.go](../../../internal/formats/rpm/remote_probe.go) (Q-RPM-63,
 [architecture.md](../architecture.md) Q-ARCH-1339); unit
 `TestR_RPM_018_ThePresets`, `TestR_RPM_018_TheConnectionTestsStages`, integration
-`TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor`. Built (2026-12-18, package SUSE-KEYS): SUSE's and openSUSE's
+`TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor`. Built (2027-01-01, package SRF-RPMSHADOWLEFTOUT-1):
+the names of the packages a parse leaves out, `Unread` of [stream.go](../../../internal/formats/rpm/repodata/stream.go), migration
+`00433_rpm_remote_left_out.sql`; unit `TestR_RPM_018_APackageLeftOutKeepsItsName`, `TestR_RPM_018_TheNamesLeftOutAreKeptOnceAndBounded`, the
+subtest "R-RPM-018 a package the parse leaves out …" of `rpmremote`. Built (2026-12-18, package SUSE-KEYS): SUSE's and openSUSE's
 Backports keys in the preset `opensuse` (Q-RPM-97); unit `TestR_RPM_018_ThePresets`. Built (2026-12-18, package RPM-KEYS-FORM): a signing
 upstream without keys fails the stage Signature and the key Quader ships for it, or else its `repomd.xml.key`, is offered (Q-RPM-94,
 Q-RPM-100, Q-RPM-95, `ProbeKeyFile` of
@@ -1138,7 +1141,9 @@ flowchart LR
   the URL with `repodata/repomd.xml` in it, and every stage asks there. After `rpm_root_absent` the form offers **Try a folder**.
 - **Shadowing** (R-REPO-048): a name a local member of a virtual holds is looked up in a remote's parsed rows of the roots the
   virtual's `rpm.paths` names (Q-RPM-58); with no paths the remote serves no name, and a root not parsed yet answers "not known" and
-  makes the parse job fetch it. A root whose `repomd.xml` was renewed and whose new `primary` is not parsed yet is answered for by the names
+  makes the parse job fetch it. An entry Quader leaves out of a root (Q-RPM-9710) counts by its name: the upload is a shadowing.
+  Where a root has more than 1,000 such names, every name no row lists counts as served, until a list with fewer is read. One without a
+  name that reads is not known to the check. A root whose `repomd.xml` was renewed and whose new `primary` is not parsed yet is answered for by the names
   parsed before. A further path in `rpm.paths` asks about the names the local members hold: one the remote serves in the new roots and no
   parsed row lists in those before ([Q-REPO-205360](../repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)). A stored root past its period is renewed first at a configuration change; a publish queues the renewal (R-REPO-048). A root
   the upstream lacks is recorded and counts as serving nothing until the remote's period of a missing file has passed since it was asked, or
@@ -4381,8 +4386,9 @@ flowchart TD
   groups of a local member were written by a person, so there one that does not read is left out as an upstream's is.
 - **A package whose checksum is SHA-224 or SHA-384** is left out and counted like one that does not read, since a fill is held to SHA-1,
   SHA-256 or SHA-512. So is one whose path passes the bounds of a path.
-- **A package left out** has no row: a remote that is asked for its file passes it on without a checksum to hold it to (H-4120), and the
-  shadowing check (R-RPM-018) does not know its name.
+- **A package left out** has no row: a remote that is asked for its file passes it on without a checksum to hold it to (H-4120). Its name is
+  kept with the root, wherever in the entry it stands, each once and at most 1,000 a root: the shadowing check (R-RPM-018) counts it as
+  served, and every name without a row where a root has more. One without a name that reads is not known to the check.
 - **The modules file** is still refused whole (Q-RPM-210).
 
 115 metadata files, Fedora 43's `Everything` with 77,664 packages among them, read to the same rows and bytes as before, no entry left out,

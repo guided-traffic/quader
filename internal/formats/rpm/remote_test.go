@@ -325,7 +325,8 @@ func TestR_RPM_016_ACachedPackageIsAVersion(t *testing.T) {
 	}
 }
 
-// TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots: a name is served when a parsed row of a root the virtual lists names it; a
+// TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots: a name is served when a parsed row of a root the virtual lists names it, or the
+// parse left out a package of it; a
 // root without rows leaves the answer unknown and asks the parse to fetch it; a virtual that lists no root serves none of the remote.
 // Microseconds.
 func TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots(t *testing.T) {
@@ -358,6 +359,10 @@ func TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots(t *testing.T) {
 	}
 	if served, known := ask("other", remoteRoot); served || !known {
 		t.Errorf("an unlisted name: served %v known %v", served, known)
+	}
+	twinOf(h).remote.leftOut = map[string][]string{rootKey(h.Ref().ID, remoteRoot): {"odd"}}
+	if served, known := ask("odd", remoteRoot); !served || !known {
+		t.Errorf("a name the parse left out: served %v known %v", served, known)
 	}
 }
 
@@ -464,8 +469,7 @@ func TestR_RPM_018_AnOfflineRemoteServesOnlyWhatItStores(t *testing.T) {
 	}
 	want("a stored primary not parsed", "absent", true, "unknown")
 
-	tw.remote.between = func() { listed(h, a) }
-	want("a parse that ends during the lookup", "libfoo", true, "served")
+	listed(h, a)
 	want("a parsed primary", "libfoo", true, "served")
 	want("a parsed primary", "absent", true, "not served")
 	want("a parsed primary, the other root unread", "absent", false, "unknown")

@@ -193,8 +193,8 @@ func (p *RemoteParse) parseRoot(ctx context.Context, up discover.Upstream, ref i
 type RootReader = func(ctx context.Context, up discover.Upstream, path string, max int64) ([]byte, bool, error)
 
 // parsePrimary reads the primary the root's snapshot names through up into the root's rows, in one transaction that replaces them, and
-// records the snapshot as parsed while it is still the root's. A package that does not read has no row and is counted in the log
-// (Q-RPM-9710). It returns the number of rows and the compressed primary's size.
+// records the snapshot as parsed while it is still the root's. A package that does not read has no row, is counted in the log
+// (Q-RPM-9710) and leaves its name with the root. It returns the number of rows and the compressed primary's size.
 func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read RootReader, repoID int64, r q.RpmRemoteUnparsedRow) (int, int64, error) {
 	md, err := repodata.ReadRepoMD(r.Repomd, untrusted.Limits{})
 	if err != nil {
@@ -214,7 +214,7 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 		return 0, 0, cmp.Or(ctx.Err(), err) // a list whose read ended with the run is not malformed
 	}
 	workmem.Last(ctx).Release() // the file is read; the rows hold none of it
-	if err := s.putRemotePackages(ctx, repoID, r, batch); err != nil {
+	if err := s.putRemotePackages(ctx, repoID, r, batch, &unread); err != nil {
 		return 0, 0, err
 	}
 	if unread.Count > 0 {
@@ -233,7 +233,7 @@ func primaryRows(plain io.Reader, root string) ([]rows.RemotePackage, repodata.U
 		if row, err := remoteRow(root, pr); err == nil {
 			batch = append(batch, row)
 		} else {
-			unread.Add(fmt.Errorf("%s in %s: %w", pr.Name, rootName(root), err))
+			unread.Add([]string{pr.Name}, fmt.Errorf("%s in %s: %w", pr.Name, rootName(root), err))
 		}
 		return nil
 	})
@@ -341,9 +341,9 @@ func remoteRow(root string, pr repodata.PackageRow) (rows.RemotePackage, error) 
 	}, nil
 }
 
-// putRemotePackages replaces the rows of the root of and records them as of its snapshot and for its time, in one transaction; errStale
-// when the root's snapshot changed meanwhile, which leaves the previous rows.
-func (s *Store) putRemotePackages(ctx context.Context, repoID int64, of q.RpmRemoteUnparsedRow, ps []rows.RemotePackage) error {
+// putRemotePackages replaces the rows of the root of and the names of the packages left out of them, and records both as of its snapshot
+// and for its time, in one transaction; errStale when the root's snapshot changed meanwhile, which leaves the previous ones.
+func (s *Store) putRemotePackages(ctx context.Context, repoID int64, of q.RpmRemoteUnparsedRow, ps []rows.RemotePackage, left *repodata.Unread) error {
 	root := of.Root
 	return s.run(ctx, nil, func(qs *q.Queries) error {
 		if err := qs.RpmRemoteDropPackages(ctx, q.RpmRemoteDropPackagesParams{RepoID: repoID, Root: root}); err != nil {
@@ -365,7 +365,7 @@ func (s *Store) putRemotePackages(ctx context.Context, repoID int64, of q.RpmRem
 			rest = rest[n:]
 		}
 		n, err := qs.RpmRemoteParsed(ctx, q.RpmRemoteParsedParams{
-			RepomdSha256: of.RepomdSha256, Packages: lim(len(ps)), ReadUs: of.ReadUs, RepoID: repoID, Root: root,
+			RepomdSha256: of.RepomdSha256, Packages: lim(len(ps)), LeftOut: orEmpty(left.Names()), LeftOutMore: left.More(), ReadUs: of.ReadUs, RepoID: repoID, Root: root,
 		})
 		if err == nil && n == 0 {
 			return errStale

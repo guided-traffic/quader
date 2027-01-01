@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -137,8 +138,8 @@ func TestR_RPM_016_APackageWithoutARowIsCounted(t *testing.T) {
 		if err != nil || len(got) != 1 || got[0].Name != "kept" {
 			t.Fatalf("%s: rows %+v, %v; want the row of the other package alone", c.name, got, err)
 		}
-		if unread.Count != 1 || unread.First.Error() != c.fault {
-			t.Errorf("%s: %d left out, the first for %v; want one: %s", c.name, unread.Count, unread.First, c.fault)
+		if unread.Count != 1 || unread.First.Error() != c.fault || !slices.Equal(unread.Names(), []string{"other"}) {
+			t.Errorf("%s: %d left out, named %q, the first for %v; want other alone: %s", c.name, unread.Count, unread.Names(), unread.First, c.fault)
 		}
 	}
 }

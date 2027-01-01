@@ -11,6 +11,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -142,6 +143,10 @@ type guard struct {
 	// dropped. owed is the end of what was cut, still to be handed out.
 	cuts, cut, dropping bool
 	owed                string
+	// lost says that bytes were dropped since the caller last cleared it, text counts those of the run that follow its markup: they are
+	// handed out up to the bound though the markup passed it, so that the name of an entry left out reads.
+	lost bool
+	text int
 	// tight says that an attribute followed another without white space since the caller last cleared it.
 	tight bool
 	// buf holds the bytes handed out from offset base on: the decoder's current token, or the element being read.
@@ -211,8 +216,10 @@ func (g *guard) hand(c byte) byte {
 
 func (g *guard) scan(c byte) error {
 	g.run++
+	was := g.state
 	switch g.state {
 	case stText:
+		g.text++
 		if c == '<' {
 			g.state, g.run, g.dropping = stLt, 1, false
 		}
@@ -269,6 +276,9 @@ func (g *guard) scan(c byte) error {
 		}
 	}
 	g.last = [2]byte{g.last[1], c}
+	if was != stText {
+		g.text = 0
+	}
 	return nil
 }
 
@@ -289,10 +299,13 @@ func (g *guard) past(c byte, was int) (keep bool, err error) {
 		return g.owed == "", nil
 	case was != stText && was != stValue && was != stComment && was != stCDATA && was != stPI:
 		return true, nil
+	case was == stText && !g.dropping && g.text <= g.lim.TokenBytes:
+		g.run--
+		return true, nil
 	case !g.dropping && !g.mayCut(c, was):
 		return true, nil
 	}
-	g.dropping = true
+	g.dropping, g.lost = true, true
 	g.run--
 	return false, nil
 }
@@ -332,6 +345,12 @@ type element interface {
 	done(raw []byte) error
 }
 
+// watcher is an element reader that is shown every token of its entry before the entry is held to a rule, and the rest of one that is left
+// out. cut says that bytes of the token are missing, which passed its bound.
+type watcher interface {
+	watch(depth int, tok xml.Token, cut bool)
+}
+
 // spanner is an element reader that is also told where each of its tokens lies in the element's bytes: from the token's first byte to
 // the byte after it, counted from the element's start.
 type spanner interface {
@@ -345,18 +364,58 @@ func (u unread) Error() string { return u.why.Error() }
 
 func notRead(file, format string, args ...any) error { return unread{invalid(file, format, args...)} }
 
-// Unread counts the entries of a file that a reader left out because they do not read, and keeps the first one's fault.
+// Unread counts the entries of a file that a reader left out because they do not read, and keeps the first one's fault and their names.
 type Unread struct {
 	Count int
 	First error
+	names nameSet
 }
 
-// Add counts an entry left out for why.
-func (u *Unread) Add(why error) {
+// MaxLeftOutNames is how many names of entries left out a file's Unread keeps.
+const MaxLeftOutNames = 1000
+
+// Add counts an entry left out for why, which names itself so: none where no name of it reads, more than one where it says several.
+func (u *Unread) Add(names []string, why error) {
 	if u.Count == 0 {
 		u.First = why
 	}
 	u.Count++
+	for _, n := range names {
+		u.names.add(n)
+	}
+}
+
+// Names are the names of the entries left out, each once, in the file's order, at most [MaxLeftOutNames].
+func (u *Unread) Names() []string { return u.names.list }
+
+// More says that entries left out have names past [MaxLeftOutNames], which Names does not hold.
+func (u *Unread) More() bool { return u.names.more }
+
+// nameSet keeps package names, each once and at most MaxLeftOutNames; what is no name of a package it does not take.
+type nameSet struct {
+	list []string
+	has  map[string]bool
+	more bool // a name came that the bound kept out
+}
+
+func (s *nameSet) add(name string) {
+	if s.has[name] || !rpmver.ValidName(name) {
+		return
+	}
+	if len(s.list) >= MaxLeftOutNames {
+		s.more = true
+		return
+	}
+	if s.has == nil {
+		s.has = map[string]bool{}
+	}
+	s.has[name] = true
+	s.list = append(s.list, name)
+}
+
+func (s *nameSet) reset() {
+	s.list, s.more = s.list[:0], false
+	clear(s.has)
 }
 
 // rootSpec says what a file's root is: its namespace, its name, the prefixes a merged file of its kind declares beside it and the children
@@ -371,7 +430,7 @@ type rootSpec struct {
 	alone bool
 	// child returns the reader of a child element of interest, or nil to skip the element.
 	child func(xml.StartElement) element
-	// left is told of every child element of interest that does not read, which is left out. Nil refuses the file for it.
+	// left is told of every child element of interest that does not read, at the element's end. Nil refuses the file for it.
 	left func(e element, why error)
 }
 
@@ -390,7 +449,7 @@ func stream(r io.Reader, spec rootSpec, lim Limits) (int, error) {
 		if s.cur == nil {
 			g.mark(s.dec.InputOffset())
 		}
-		g.cuts, g.cut, g.tight = spec.left != nil && s.depth > 0, false, false
+		g.cuts, g.cut, g.lost, g.tight = spec.left != nil && s.depth > 0, false, false, false
 		off := s.dec.InputOffset()
 		tok, err := s.dec.Token()
 		if errors.Is(err, io.EOF) {
@@ -421,9 +480,11 @@ type streamer struct {
 	read  bool
 	left  int
 	first *Error
-	// cur reads the entry that began at start, nil outside one and once it is left out.
+	// cur reads the entry that began at start, nil outside one and once it is left out; out is then the entry, left out for why.
 	cur   element
 	start int64
+	out   element
+	why   *Error
 	// renames says that the root names a namespace otherwise than a merged file; names writes the entry anew, nil while its bytes serve.
 	renames bool
 	names   *renamer
@@ -467,23 +528,35 @@ func (s *streamer) next(tok xml.Token, off int64) error {
 	if s.g.cut && level < 2 {
 		return invalid(s.spec.file, "a token is larger than %d bytes", s.lim.TokenBytes)
 	}
-	if s.cur == nil {
-		return nil
+	if s.cur != nil {
+		s.watch(s.cur, level-1, tok)
+		err := s.entry(level-1, tok, off)
+		var u unread
+		if !errors.As(err, &u) {
+			return err
+		}
+		if s.spec.left == nil {
+			return u.why
+		}
+		if s.left++; s.left == 1 {
+			s.first = u.why
+		}
+		s.out, s.why, s.cur, s.names = s.cur, u.why, nil, nil
+	} else if s.out != nil {
+		s.watch(s.out, level-1, tok)
 	}
-	err := s.entry(level-1, tok, off)
-	var u unread
-	if !errors.As(err, &u) {
-		return err
+	if _, last := tok.(xml.EndElement); last && s.depth == 1 && s.out != nil {
+		s.spec.left(s.out, s.why)
+		s.out = nil
 	}
-	if s.spec.left == nil {
-		return u.why
-	}
-	if s.left++; s.left == 1 {
-		s.first = u.why
-	}
-	s.spec.left(s.cur, u.why)
-	s.cur, s.names = nil, nil
 	return nil
+}
+
+// watch shows a token to the reader of an entry that may be left out.
+func (s *streamer) watch(e element, depth int, tok xml.Token) {
+	if w, ok := e.(watcher); ok && s.spec.left != nil {
+		w.watch(depth, tok, s.g.lost)
+	}
 }
 
 // open takes the start of an element.
