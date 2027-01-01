@@ -282,7 +282,7 @@ its own package's test binary only), `internal/tools/` and `internal/archtest/` 
 `test/chart/`, `test/compat/`, `test/coverage/`, the root `package.json` and `package-lock.json` and `hack/` (semantic-release), the test
 advisory source and the CI issuer double (`test/osvstub/`, `test/oidcstub/` and their manifests: `deploy/dev/e2e.sh` starts them for the
 vuln sets and for ci, access-long and backup only), the Bastion's chart, `deploy/ui-dev/` and `test/devidp/` (the layout checks), the
-workflows `performance.yml`, `build.yml` and `renovate.yml`, `.github/actions/select-leg/`, the report script of the scan of the images
+workflows `performance.yml`, `build.yml` and `renovate.yml`, `.github/actions/select-leg/` and `.github/scripts/nightly-images.*`, the report script of the scan of the images
 the chart runs (`.github/scripts/upstream-image-report.sh`), the configuration of golangci-lint, Trivy (both ignore files),
 Renovate, semantic-release and actionlint, and in release.yml every job that is not a leg's, `image` or `e2e-scope`. A compile error in a
 file of this list that a leg builds is found by `lint`, which builds every tag.
@@ -939,6 +939,12 @@ because their condition starts with `!cancelled()`. A job none of whose legs the
 its own `if` and takes no runner ([Q-ARCH-597](../spec/architecture.md#q-arch-597--a-partial-dispatch-of-the-nightly-starts-only-the-jobs-whose-legs-it-names)); before, every job took its runner, a `large` pod for a lane job, to skip its steps. A matrix leg that the list does not name in a job it
 starts still takes its runner and shows as green with its steps skipped, and its job summary says so (`-f sets=ha-suite` starts the four
 legs of `e2e-npm`, three of which skip). A list with a space fails every matrix leg with an error.
+A dispatch builds the images its sets use and no others. The jobs `image` and `client-images` ask
+[nightly-images.sh](../../.github/scripts/nightly-images.sh) after the checkout, which reads [nightly-images.sets](../../.github/scripts/nightly-images.sets):
+one row per image with the job keys and sets that load it. `-f sets=format-npm` builds the Quader image and runs the two rows of the npm
+clients image; `-f sets=fuzz-stored-format` makes no image. The steps of the others are skipped, and the job summary says so. A name the
+table does not have makes every image; [nightlyimages_test.go](../../internal/tools/ciworkflows/nightlyimages_test.go) holds the table to
+what the steps of each job load.
 The composite action [select-leg](../../.github/actions/select-leg/action.yml) decides for every leg, in its script
 [select-leg.sh](../../.github/actions/select-leg/select-leg.sh) ([Q-ARCH-324](../spec/architecture.md#q-arch-324--how-is-one-leg-of-the-nightly-run-dispatched));
 the jobs without a set of their own (`npm-ha-soak`, `latency`, `vuln-perf`, `fuzz-stored-format`, `fuzz-readers`, `ui-layout`, `docs-search-index`) call it too, for the check [below](#a-scheduled-run-after-a-full-run).

@@ -13475,7 +13475,7 @@ takes a large pod"). A job's `if` cannot read `matrix`, but it can read `inputs`
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Every job with the step `Select the leg`, but `image`, has a job-level `if` that names its key and the sets of its legs (chosen) | `!inputs.sets`, or a space in the list, or the key or a set of the job in the list; the step decides the leg as before | No job none of whose legs is named takes a runner; no new job; the decision of a leg and the schedule's check stay in `select-leg` | A named job still starts a pod for each matrix leg, named or not; the sets stand in the `if` beside the matrix, held equal by a test |
+| (a) Every job with the step `Select the leg`, but `image` and `client-images`, has a job-level `if` that names its key and the sets of its legs (chosen) | `!inputs.sets`, or a space in the list, or the key or a set of the job in the list; the step decides the leg as before | No job none of whose legs is named takes a runner; no new job; the decision of a leg and the schedule's check stay in `select-leg` | A named job still starts a pod for each matrix leg, named or not; the sets stand in the `if` beside the matrix, held equal by a test |
 | (b) A job on `self-hosted` decides the legs and each job's `if`, or a matrix built with `fromJSON`, reads its output | The row of the triage of 2026-11-23 | (with `fromJSON`) only the named legs start; the schedule's check once per run | Q-ARCH-324 (c): the entries leave the file and actionlint; one more job before every leg |
 | (c) As it is | Every job starts | — | The cost Q-ARCH-324 named |
 
@@ -15032,7 +15032,10 @@ the images and, from the artifact `client-images-<set>-<runner kind>-failure` th
 and after how many attempts ([Q-ARCH-639](#q-arch-639--every-fetch-of-an-image-build-has-a-bound-and-a-retry-of-its-own-and-a-failure-names-it)).
 The legs start when a row failed (`!cancelled()` and the job `image` succeeded), so that each says what it lacks. The builder sets
 up Buildx with the docker driver, so the build takes the base images the script pulled into the daemon within their bounds. The
-nightly's job asks select-leg with no sets, as the job `image` does. A leg's step was bounded at 10 minutes (a restore and a load) until Q-ARCH-1529;
+nightly's job asks [nightly-images.sh](../../.github/scripts/nightly-images.sh) by the set of its row, as the job `image` does ([Q-ARCH-522](#q-arch-522--the-kind-legs-load-the-quader-image-the-job-image-of-their-run-built-and-need-that-job)):
+a dispatch looks up, or builds, the sets its legs load, and the steps of the other rows are skipped.
+`TestTheTableOfTheNightlysImagesIsWhatItsJobsLoad` ([nightlyimages_test.go](../../internal/tools/ciworkflows/nightlyimages_test.go)) holds
+the table to the steps of the jobs, in both directions. A leg's step was bounded at 10 minutes (a restore and a load) until Q-ARCH-1529;
 the builder's is at 20 (a healthy build took 21 to 250 s; the deletion of a hosted runner's SDKs about two minutes; the longest retry
 cycle of one stalled fetch is a base image's pull, 3 × 180 s). **Rationale:** a miss is when the mirrors are read, and (a) reads
 them once per run; (b) costs as much runner time as building; (c) costs on every hit.
@@ -15245,8 +15248,11 @@ its inputs would miss on every push.
 | (c) The container scan takes the artifact too | `container-scan` needs `image` | One build fewer | Serialises two gating jobs: the scan would wait for the build, which can lengthen the time to a release; the scan stays parallel |
 
 **Choice:** (a), without (c). The upgrade leg's second image (`make image-marked`, the other UI bundle) is still built in its leg: it
-is one nightly leg. In the nightly, the job `image` asks select-leg with no sets, so a dispatch of any part builds it and a scheduled run
-that defers to a recent full run skips it with its legs. **Rationale:** the build moves to the one job that does it anyway, and the
+is one nightly leg. In the nightly, the job `image` asks [nightly-images.sh](../../.github/scripts/nightly-images.sh) whether a leg the dispatch names loads
+the image, by the table [nightly-images.sets](../../.github/scripts/nightly-images.sets) (one row per image: the job keys and sets that use it). When
+none does, it hands select-leg the sets and its steps are skipped; otherwise it hands over none, so the image is built, and a scheduled run
+that defers to a recent full run skips it with its legs. A run without sets, or with a name the table does not have, builds it. The legs that
+wait for the job's success are legs that load its image (`TestADispatchOfTheNightlyMakesTheImagesItsSetsUse`). **Rationale:** the build moves to the one job that does it anyway, and the
 legs' outside contacts drop from one per leg to one per run. The development agent revisits (c) if the scan's own build fails on the
 network, and the whole if the legs' start after the job `image` costs more than their own build saved (the first runs show both).
 `TestTheKindLegsLoadTheQuaderImageOfTheRun` ([caches_test.go](../../internal/tools/ciworkflows/caches_test.go)) holds it.

@@ -320,7 +320,8 @@ quader/
 │   ├── workflows/              # release.yml (Test and Release), performance.yml (nightly), build.yml (Release Docker & Helm), renovate.yml,
 │   │                           # e2e-leg.yml (the leg template every format's e2e job calls, Q-ARCH-1097)
 │   ├── actionlint.yaml         # actionlint's configuration (the App token inputs of the pinned version)
-│   ├── scripts/                # s3-conformance.sh, run by make s3-conformance; apt-install.sh, every OS package of a job, bounded in time
+│   ├── scripts/                # s3-conformance.sh, run by make s3-conformance; apt-install.sh, every OS package of a job, bounded in time;
+│   │                           # nightly-images.sh, the images a dispatch of the nightly makes (releasing.md)
 │   ├── actions/load-pins/      # loads tools/versions.env into the job
 │   ├── actions/build-tools/    # make, the C compiler and the commands a job names, when the runner lacks them (apt-install.sh)
 │   ├── actions/install-buildx/ # the pinned Docker Buildx, verified and cached under .bin (Q-ARCH-355)

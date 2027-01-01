@@ -1,0 +1,51 @@
+# The images of "HA and Performance (nightly)" and who uses them (.github/scripts/nightly-images.sh), one row per fact: <image> <name...>,
+# a name being a job key of performance.yml or a set its legs take, as a dispatch writes them in its input sets. A long row goes on in a
+# second one of the same image.
+#
+#   quader  the Quader image and the Bastion's, which the job image builds
+#   <set>   a set of clients images of client-images.sets, which a row of the job client-images finds in the cache or builds
+#   none    the jobs that load no image of the run
+#
+# A name that stands nowhere here makes every image: a job or a set that was forgotten costs a build and lacks nothing.
+# internal/tools/ciworkflows/nightlyimages_test.go holds the rows to what the steps of each job load.
+quader        k8s-matrix k8s-min-helm4 k8s-min-helm3 k8s-max-helm4 k8s-max-helm3
+quader        npm-ha-soak e2e drain-roles failover e2e-npm npm-ha ha-suite ha-faults ha-pooler
+quader        e2e-nuget nuget-ha cold-crash drain-load-b drain-load-c drain-load-e e2e-drain-pooler drain-load-pooler
+quader        e2e-ci ci-ha e2e-bastion bastion bastion-long e2e-vuln vuln vuln-long vuln-pooler
+quader        e2e-backup backup e2e-edge edge e2e-alerts alerts e2e-upgrade upgrade upgrade-release e2e-oci oci-long
+quader        format-npm npm format-nuget nuget format-oci oci format-deb deb format-ansible ansible format-terraform terraform
+quader        format-huggingface huggingface format-ollama ollama format-pypi pypi format-helm helm format-go go format-maven maven
+quader        format-rpm rpm format-apk apk format-conda conda format-cargo cargo format-composer composer format-rubygems rubygems
+quader        format-pub pub format-conan conan format-cran cran format-vsx vsx format-hex hex
+
+npm           format-npm npm npm-ha-soak e2e drain-roles failover e2e-npm npm-ha ha-suite ha-faults ha-pooler
+npm           e2e-nuget nuget-ha cold-crash drain-load-b drain-load-c drain-load-e e2e-drain-pooler drain-load-pooler
+npm           e2e-ci ci-ha e2e-bastion bastion bastion-long e2e-vuln vuln vuln-long vuln-pooler
+npm           e2e-backup backup e2e-edge edge e2e-upgrade upgrade upgrade-release
+
+nuget         format-nuget nuget
+nuget         e2e-nuget nuget-ha cold-crash drain-load-b drain-load-c drain-load-e e2e-drain-pooler drain-load-pooler
+nuget         e2e-ci ci-ha e2e-bastion bastion bastion-long e2e-vuln vuln vuln-long vuln-pooler
+nuget         e2e-edge edge e2e-upgrade upgrade upgrade-release
+
+oci           format-oci oci e2e-oci oci-long
+apt           format-deb deb
+ansible       format-ansible ansible
+terraform     format-terraform terraform
+huggingface   format-huggingface huggingface
+ollama        format-ollama ollama
+pypi          format-pypi pypi
+maven         format-maven maven
+rpm           format-rpm rpm
+apk           format-apk apk
+conda         format-conda conda
+cargo         format-cargo cargo
+composer      format-composer composer
+rubygems      format-rubygems rubygems
+pub           format-pub pub
+conan         format-conan conan
+cran          format-cran cran
+vsx           format-vsx vsx
+hex           format-hex hex
+
+none          fuzz-stored-format fuzz-readers ui-layout latency vuln-perf docs-search-index

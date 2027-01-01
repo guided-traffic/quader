@@ -102,9 +102,9 @@ env:
 jobs:
   # The Quader image of the commit, built once for every kind leg of the run (Q-ARCH-522): each leg loads it from the artifact
   # quader-image instead of building the Containerfile itself, which fetched the Node.js, Go and Alpine images, the npm packages of
-  # web/, the Go modules and the analyser from outside in every leg. select-leg gets no sets: a dispatch of any part builds it (a
-  # leg it names may need it; a dispatch of latency or vuln-perf alone builds it for nothing, about four
-  # minutes of a standard runner), and a scheduled run that defers to a recent full run skips it with its legs.
+  # web/, the Go modules and the analyser from outside in every leg. nightly-images.sh says from the sets of a dispatch whether a leg
+  # of it loads the image; when none does, select-leg gets the sets and the steps are skipped. Otherwise it gets none, so the job
+  # runs, and a scheduled run that defers to a recent full run skips it with its legs.
   image:
     name: Quader image for the kind legs
     runs-on: self-hosted
@@ -115,13 +115,23 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select the leg (on the schedule, a recent full run)
+      - name: Ask whether the sets of this run use the image
+        id: uses
+        env:
+          IMAGE: quader
+          SETS: ${{ inputs.sets }}
+        run: |
+          set -euo pipefail
+          answer="$(.github/scripts/nightly-images.sh "$IMAGE" "$SETS")"
+          echo "image=$answer" >> "$GITHUB_OUTPUT"
+
+      - name: Select the leg (the sets of a dispatch that use none of it; on the schedule, a recent full run)
         id: leg
         uses: ./.github/actions/select-leg
         with:
           leg: image
           job: image
-          sets: ''
+          sets: ${{ steps.uses.outputs.image == 'skip' && inputs.sets || '' }}
           token: ${{ github.token }}
 
       - name: Load the tool pins
@@ -206,10 +216,10 @@ jobs:
   # legs of this workflow built the same NuGet image side by side against a slow Ubuntu archive, and seven ran into the step's limit
   # of 30 minutes without a test. Two runner kinds: `self-hosted` for the legs on `large` (the same runner image), `ubuntu-24.04` for
   # the GitHub-hosted legs; both have zstd on PATH (the self-hosted runners in their image, Q-ARCH-1061), so the second row
-  # of a set finds the first's entry. Like the job image it asks select-leg with no sets: a
-  # dispatch of any part looks every set up (a lookup, or a build that the next run then finds), and a scheduled run that defers to
-  # a recent full run skips it with its legs. A failed row leaves its reason as an artifact; the legs still start and fail at their
-  # load step with that sentence. Runs beside the job image, which the legs need as well, so a hit adds no wall time.
+  # of a set finds the first's entry. Like the job image a row asks nightly-images.sh first: a dispatch makes the sets its legs load
+  # and the steps of the other rows are skipped. A scheduled run that defers to a recent full run skips them all with its legs. A
+  # failed row leaves its reason as an artifact; the legs still start and fail at their load step with that sentence. Runs beside the
+  # job image, which the legs need as well, so a hit adds no wall time.
   client-images:
     name: clients images (${{ matrix.images }}, ${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
@@ -247,13 +257,23 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select the leg (on the schedule, a recent full run)
+      - name: Ask whether the sets of this run use the images
+        id: uses
+        env:
+          IMAGE: ${{ matrix.images }}
+          SETS: ${{ inputs.sets }}
+        run: |
+          set -euo pipefail
+          answer="$(.github/scripts/nightly-images.sh "$IMAGE" "$SETS")"
+          echo "image=$answer" >> "$GITHUB_OUTPUT"
+
+      - name: Select the leg (the sets of a dispatch that use none of it; on the schedule, a recent full run)
         id: leg
         uses: ./.github/actions/select-leg
         with:
           leg: client-images
           job: client-images
-          sets: ''
+          sets: ${{ steps.uses.outputs.image == 'skip' && inputs.sets || '' }}
           token: ${{ github.token }}
 
       - name: Load the tool pins

@@ -14057,3 +14057,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Nightly, the job `fuzz-readers` | 15 of 129 fuzz targets | 12 minutes, as before | generated | nothing |
 
 With 25 formats the night costs the same; the unit test reads their files too.
+
+## 911. What the images of a partial nightly add (SRF-NIGHTLYIMAGES-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestTheTableOfTheNightlysImagesIsWhatItsJobsLoad`, `TestTheImageJobsOfTheNightlyAskWhatADispatchUses`, `TestADispatchOfTheNightlyMakesTheImagesItsSetsUse` | 0.6 s together, beside other work | the workflow, the table, 198 starts of a short script | the same in the job `unit` |
+
+With 25 formats one more start of the script per case.
