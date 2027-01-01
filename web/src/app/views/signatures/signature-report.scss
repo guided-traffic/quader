@@ -72,6 +72,10 @@
 .sig-text {
   overflow-wrap: anywhere;
 }
+/* One such text among the facts of a line (a path, a ref, an address): wider than the line, it begins behind its dot, not a line below. */
+.sig-token {
+  word-break: break-all;
+}
 .sig-actions {
   margin-block: var(--quader-space-2);
 }

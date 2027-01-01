@@ -14611,3 +14611,11 @@ With 25 formats the same: only Terraform's remote names the key a version's chec
 | Web unit | `signature-words.spec.ts`: nine pairs of state and reason, at the signature and at the artifact; a receipt's word | 7 ms [V] | literals | none measurable |
 
 With 25 formats the same: the reasons are every scheme's.
+
+## 960. What the separators of the signatures tab add (SRF-ORIGINLINE-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | `signatures.spec.ts`: the origin of a pipeline with and without a job, a commit and an issuer | 0.05 s [V] | literals | none measurable |
+
+With 25 formats the same: one template draws every format's signatures.

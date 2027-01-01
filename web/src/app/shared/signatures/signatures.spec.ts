@@ -15,7 +15,7 @@ import {
   entryKind,
   entrySentence,
   knownKindsSentence,
-  originWords,
+  originParts,
   schemeWords,
   signatureBadge,
   signatureStateSentence,
@@ -129,6 +129,11 @@ describe('The badge of the signatures (R-SIG-009, R-SIG-035)', () => {
 });
 
 describe('The details of the signatures (R-SIG-035)', () => {
+  /** The texts under root that hold a middle dot; `.dot-separated` draws its own, which is no text. */
+  const dots = (root: Element): string[] =>
+    [root, ...root.querySelectorAll('*')].flatMap((e) => [...e.childNodes]).filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.includes('·')).map((n) => n.textContent!);
+  const facts = (root: Element, line: string): string[] => [...root.querySelectorAll(`${line} .dot-separated > *`)].map((e) => text(e));
+
   it('R-SIG-035 R-SIG-010 lists a keyless signature with its kind, identity, time proof, certificate, anchor, CI job and the origin, and passes axe', async () => {
     const root = await report(repositoryReport());
     expect(text(root.querySelector('[data-testid="signature-state"]')!)).toContain('Verified · internal');
@@ -138,11 +143,29 @@ describe('The details of the signatures (R-SIG-035)', () => {
     expect(entry).toContain('https://gitlab.example.com/platform/portal//.gitlab-ci.yml@refs/heads/main');
     expect(entry).toContain('proven by the transparency log');
     expect(entry).toContain('valid for 10 minutes at signing; covered by the log entry');
-    expect(entry).toContain('Company Sigstore · Added by an administrator');
+    expect(facts(root, '[data-testid="signature-entry"]').join('|')).toContain('Company Sigstore|Added by an administrator');
     expect(entry).toContain('https://gitlab.example.com/platform/portal · refs/heads/main');
     expect(root.querySelector<HTMLAnchorElement>('a[download]')!.getAttribute('href')).toMatch(/^\/api\/v1\/signatures\/objects\//);
     expect(text(root.querySelector('[data-testid="signature-origin"]')!)).toContain('Uploaded by priya');
     await expectAccessible(root);
+  });
+
+  it('R-SIG-035 R-UI-173 the facts of the origin stand in the one container that keeps a dot off a line\'s start', async () => {
+    const view = repositoryReport();
+    const from = (ci: SignatureOrigin['ci']) => report({ ...view, origin: { ...view.origin!, principalKind: 'ci', principalName: null, ci } });
+    const line = '[data-testid="signature-origin"]';
+    let root = await from({ repositoryPath: 'platform/portal', ref: 'main', runId: '88231', refProtected: true });
+    expect(dots(root.querySelector(line)!)).toEqual([]);
+    expect(facts(root, `${line} dd > `).slice(0, 3)).toEqual(['Uploaded by CI job platform/portal', 'main', 'run 88231']);
+    expect(facts(root, `${line} .sig-line`)).toEqual(['protected ref']);
+    root = await from({ repositoryPath: 'platform/portal', ref: 'main', refProtected: false, jobId: '4711', sha: 'a'.repeat(40), issuer: 'https://gitlab.example.com' });
+    expect(dots(root.querySelector(line)!)).toEqual([]);
+    const parts = facts(root, `${line} .sig-line`);
+    expect([parts[0], parts[1], parts[3]]).toEqual(['ref not protected', 'job 4711', 'https://gitlab.example.com']);
+    expect(parts[2]).toMatch(/^commit/);
+    // A pipeline that told none of them has no second line, not an empty one.
+    root = await from({ repositoryPath: 'platform/portal' });
+    expect(root.querySelector(`${line} .sig-line`)).toBeNull();
   });
 
   it('R-SIG-083 an attestation held to its publisher shows Published from with the repository linked, its identity and statement in the technical details; passes axe', async () => {
@@ -566,17 +589,20 @@ describe('The words of the signatures (R-SIG-009, R-SIG-010, R-SIG-035)', () => 
   const origin = (over: Partial<SignatureOrigin>): SignatureOrigin => ({ kind: 'uploaded', principalKind: null, principalName: null, ci: null, upstreamUrl: null, ...over });
 
   it('R-SIG-010 the origin of a pipeline names its repository, ref and run', () => {
-    expect(originWords(origin({ principalKind: 'ci', principalName: 'ci:portal', ci: { repositoryPath: 'platform/portal', ref: 'main', runId: '88231' } }))).toBe(
-      'Uploaded by CI job platform/portal · main · run 88231',
-    );
-    expect(originWords(origin({ kind: 'fetched', upstreamUrl: 'https://registry.npmjs.org/', at: '2026-11-21T08:00:00Z' }))).toBe('Fetched from https://registry.npmjs.org/');
+    expect(originParts(origin({ principalKind: 'ci', principalName: 'ci:portal', ci: { repositoryPath: 'platform/portal', ref: 'main', runId: '88231' } }))).toEqual([
+      'Uploaded by CI job platform/portal',
+      'main',
+      'run 88231',
+    ]);
+    expect(originParts(origin({ principalKind: 'ci', ci: {} }))).toEqual(['Uploaded by a CI job']);
+    expect(originParts(origin({ kind: 'fetched', upstreamUrl: 'https://registry.npmjs.org/', at: '2026-11-21T08:00:00Z' }))).toEqual(['Fetched from https://registry.npmjs.org/']);
     expect(knownKindsSentence([])).toBe('This format has no signatures of the publisher.');
   });
 
   it('R-SIG-010 R-SIG-051 an origin that names nobody says the kind of account a receipt states, and "Uploaded" where none is told', () => {
-    const words = (['user', 'service_account', 'ci', 'anonymous', null] as const).map((principalKind) => originWords(origin({ principalKind })));
+    const words = (['user', 'service_account', 'ci', 'anonymous', null] as const).map((principalKind) => originParts(origin({ principalKind })).join('|'));
     expect(words).toEqual(['Uploaded by a user', 'Uploaded by a service account', 'Uploaded by a CI job', 'Uploaded without signing in', 'Uploaded']);
-    expect(originWords(origin({ principalKind: 'user', principalName: 'priya' }))).toBe('Uploaded by priya');
+    expect(originParts(origin({ principalKind: 'user', principalName: 'priya' }))).toEqual(['Uploaded by priya']);
   });
 
   it('R-SIG-009 the German sentence of a PyPI file names its kinds in German, none in English', () => {

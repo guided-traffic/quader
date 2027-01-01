@@ -36,27 +36,33 @@
     <dl class="facts sig-origin" data-testid="signature-origin">
       <dt i18n="@@sig.origin">Origin</dt>
       <dd>
-        <span translate="no">{{ originText(o) }}</span>
-        @if (o.at; as at) {
-          &ngsp;<span class="muted">·</span>&ngsp;<quader-time-ago [at]="at" absolute="title" />
-        }
-        @if (o.ci; as ci) {
+        <span class="dot-separated">
+          @for (part of originParts(o); track $index) {
+            <span [class.sig-token]="!part.includes(' ')" translate="no">{{ part }}</span>
+          }
+          @if (o.at; as at) {
+            <span><quader-time-ago [at]="at" absolute="title" /></span>
+          }
+        </span>
+        @if (originRest(o); as ci) {
           <span class="sig-line muted">
-            @if (ci.refProtected === true) {
-              <ng-container i18n="@@sig.origin.protected">protected ref</ng-container>
-            } @else if (ci.refProtected === false) {
-              <ng-container i18n="@@sig.origin.unprotected">ref not protected</ng-container>
-            }
-            @if (ci.jobId; as job) {
-              · <ng-container i18n="@@sig.origin.job">job</ng-container>&ngsp;<span translate="no">{{ job }}</span>
-            }
-            @if (ci.sha; as sha) {
-              <!-- The commit is no name of the build: its hash stands behind the button (R-UI-283). -->
-              · <ng-container i18n="@@sig.origin.commit">commit</ng-container>&ngsp;<quader-hash-details [hashes]="[revisionFact(sha)]" [label]="commitLabel" />
-            }
-            @if (ci.issuer; as issuer) {
-              · <span translate="no">{{ issuer }}</span>
-            }
+            <span class="dot-separated">
+              @if (ci.refProtected === true) {
+                <span i18n="@@sig.origin.protected">protected ref</span>
+              } @else if (ci.refProtected === false) {
+                <span i18n="@@sig.origin.unprotected">ref not protected</span>
+              }
+              @if (ci.jobId; as job) {
+                <span><ng-container i18n="@@sig.origin.job">job</ng-container>&ngsp;<span translate="no">{{ job }}</span></span>
+              }
+              @if (ci.sha; as sha) {
+                <!-- The commit is no name of the build: its hash stands behind the button (R-UI-283). -->
+                <span><ng-container i18n="@@sig.origin.commit">commit</ng-container>&ngsp;<quader-hash-details [hashes]="[revisionFact(sha)]" [label]="commitLabel" /></span>
+              }
+              @if (ci.issuer; as issuer) {
+                <span class="sig-token" translate="no">{{ issuer }}</span>
+              }
+            </span>
           </span>
         }
       </dd>
@@ -167,12 +173,12 @@
         }
         <dt i18n="@@sig.fact.signed">Signed</dt>
         <dd>
-          <time [attr.datetime]="time(e)">{{ time(e) | time }}</time>&ngsp;<span class="muted">· {{ proof(e) }}</span>
+          <span class="dot-separated"><time [attr.datetime]="time(e)">{{ time(e) | time }}</time><span class="muted">{{ proof(e) }}</span></span>
         </dd>
         @if (e.expiry; as end) {
           <!-- The end date the signer signed (R-SIG-007), not the certificate's: past it the signature has expired. -->
           <dt i18n="@@sig.fact.expiry">Valid until</dt>
-          <dd data-testid="signature-expiry"><time [attr.datetime]="end">{{ end | time }}</time>&ngsp;<span class="muted" i18n="@@sig.fact.expiry-by">· set by the signer</span></dd>
+          <dd data-testid="signature-expiry"><span class="dot-separated"><time [attr.datetime]="end">{{ end | time }}</time><span class="muted" i18n="@@sig.fact.expiry-by">set by the signer</span></span></dd>
         }
         @if (certificate(e); as cert) {
           <dt i18n="@@sig.fact.certificate">Certificate</dt>
@@ -183,7 +189,7 @@
           <dd>
             @for (a of t.anchors; track a.id) {
               <span class="sig-line"
-                >@if (a.title) {<span translate="no">{{ a.title }}</span>&ngsp;<span class="muted">· {{ scopeWords(a.scope) }}</span>} @else {<span
+                >@if (a.title) {<span class="dot-separated"><span translate="no">{{ a.title }}</span><span class="muted">{{ scopeWords(a.scope) }}</span></span>} @else {<span
                     class="muted"
                     >{{ scopeWords(a.scope) }}</span
                   >}</span
@@ -306,19 +312,23 @@
           @for (l of e.log; track l.index) {
             <dt i18n="@@sig.tech.log">Transparency log</dt>
             <dd>
-              <span translate="no">#{{ l.index }}</span>
-              @if (l.integratedTime; as t) {
-                &ngsp;<span class="muted">· <time [attr.datetime]="t">{{ t | time }}</time></span>
-              }
+              <span class="dot-separated">
+                <span translate="no">#{{ l.index }}</span>
+                @if (l.integratedTime; as t) {
+                  <time class="muted" [attr.datetime]="t">{{ t | time }}</time>
+                }
+              </span>
             </dd>
           }
           @for (ts of e.timestamps; track $index) {
             <dt i18n="@@sig.tech.timestamp">Timestamp</dt>
             <dd>
-              <time [attr.datetime]="ts.time">{{ ts.time | time }}</time>
-              @if (ts.authority; as authority) {
-                &ngsp;<span class="muted sig-text" translate="no">· {{ authority }}</span>
-              }
+              <span class="dot-separated">
+                <time [attr.datetime]="ts.time">{{ ts.time | time }}</time>
+                @if (ts.authority; as authority) {
+                  <span class="muted sig-text" translate="no">{{ authority }}</span>
+                }
+              </span>
             </dd>
           }
           @if (e.claimedAt; as claimed) {
@@ -340,7 +350,7 @@
           <dt i18n="@@sig.tech.attached">Attached at</dt>
           <dd>
             @for (a of e.attachments; track $index) {
-              <span class="sig-line sig-text" translate="no">{{ a.repository }} · {{ a.source }} · {{ a.location }}</span>
+              <span class="sig-line sig-text" translate="no"><span class="dot-separated"><span>{{ a.repository }}</span><span>{{ a.source }}</span><span class="sig-token">{{ a.location }}</span></span></span>
             }
           </dd>
           @if (e.cut; as cut) {
@@ -377,10 +387,12 @@
         @if (e.attestation; as att) {
           <dt i18n="@@sig.receipt.malware">Malware scan</dt>
           <dd data-testid="signature-receipt-malware">
-            {{ malwareWords(att.malware.state) }}
-            @if (att.malware.released) {
-              &ngsp;<span class="muted" i18n="@@sig.receipt.released">· released by a security administrator</span>
-            }
+            <span class="dot-separated">
+              <span>{{ malwareWords(att.malware.state) }}</span>
+              @if (att.malware.released) {
+                <span class="muted" i18n="@@sig.receipt.released">released by a security administrator</span>
+              }
+            </span>
             @if (att.malware.scannedAt; as scanned) {
               <span class="sig-line muted"
                 ><ng-container i18n="@@sig.receipt.scanned">scanned</ng-container>&ngsp;<time [attr.datetime]="scanned">{{ scanned | time }}</time></span
@@ -421,14 +433,18 @@
             <dt i18n="@@sig.tech.received">Received by Quader</dt>
             <dd><time [attr.datetime]="att.receivedAt">{{ att.receivedAt | time }}</time></dd>
             <dt i18n="@@sig.origin">Origin</dt>
-            <dd class="sig-text" translate="no">{{ originText(att.origin) }}</dd>
+            <dd class="sig-text" translate="no">
+              <span class="dot-separated">@for (part of originParts(att.origin); track $index) {<span [class.sig-token]="!part.includes(' ')">{{ part }}</span>}</span>
+            </dd>
             @if (att.malware.database; as db) {
               <dt i18n="@@sig.receipt.database">Signature database</dt>
               <dd>
-                <code class="sig-text" translate="no">{{ db }}</code>
-                @if (att.malware.databaseBuiltAt; as built) {
-                  &ngsp;<span class="muted">· <time [attr.datetime]="built">{{ built | time }}</time></span>
-                }
+                <span class="dot-separated">
+                  <span><code class="sig-text" translate="no">{{ db }}</code></span>
+                  @if (att.malware.databaseBuiltAt; as built) {
+                    <time class="muted" [attr.datetime]="built">{{ built | time }}</time>
+                  }
+                </span>
               </dd>
             }
             <dt i18n="@@sig.receipt.vulnerabilities">Vulnerabilities</dt>
@@ -468,7 +484,7 @@
           <dt i18n="@@sig.tech.attached">Attached at</dt>
           <dd>
             @for (a of e.attachments; track $index) {
-              <span class="sig-line sig-text" translate="no">{{ a.repository }} · {{ a.location }}</span>
+              <span class="sig-line sig-text" translate="no"><span class="dot-separated"><span>{{ a.repository }}</span><span class="sig-token">{{ a.location }}</span></span></span>
             }
           </dd>
         </dl>

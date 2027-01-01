@@ -28,7 +28,8 @@ import {
   isReceipt,
   knownKindsSentence,
   noPublisherSignature,
-  originWords,
+  originParts,
+  originRest,
   receiptIntegrityWords,
   receiptMalwareWords,
   receiptVulnerabilityWords,
@@ -186,7 +187,8 @@ export class SignatureReport {
   protected readonly time = signatureTime;
   protected readonly proof = timeProofWords;
   protected readonly scopeWords = anchorScopeWords;
-  protected readonly originText = originWords;
+  protected readonly originParts = originParts;
+  protected readonly originRest = originRest;
   protected readonly debSentence = debianIndexSentence();
   protected readonly apkSentence = apkIndexSentence();
   protected readonly size = formatSize;

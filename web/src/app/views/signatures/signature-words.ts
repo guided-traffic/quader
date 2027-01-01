@@ -700,24 +700,34 @@ export function blockKindWords(kind: SignatureBlockKind): string {
   }
 }
 
+/** What a pipeline told beside its repository, ref and run, for the origin's second line; null where it told none of it. */
+export function originRest(o: SignatureOrigin): SignatureOrigin['ci'] {
+  const ci = o.ci;
+  return ci && (typeof ci.refProtected === 'boolean' || ci.jobId || ci.sha || ci.issuer) ? ci : null;
+}
+
 /**
- * The line of who uploaded or where it came from (R-SIG-010, R-SIG-035), without the time, which the screen adds. An upload that says
+ * The facts of who uploaded or where it came from (R-SIG-010, R-SIG-035), one line of `.dot-separated`: a pipeline's repository, ref and
+ * run are parts of their own, anything else is one. Without the time, which the screen adds. An upload that says
  * nothing of who (a caller who is not internal, Q-SIG-2240, and every page of a Bastion, bastion.md R-BAS-106) is "Uploaded" alone
  * (Q-UI-1452); a receipt says the kind of account and no name (R-SIG-051).
  */
-export function originWords(o: SignatureOrigin): string {
+export function originParts(o: SignatureOrigin): readonly string[] {
+  if (o.kind === 'fetched' || !o.ci) return [originOf(o)];
+  const [job, ...rest] = [o.ci.repositoryPath, o.ci.ref, o.ci.runId ? $localize`:@@sig.origin.run:run ${o.ci.runId}:id:` : undefined].filter(
+    (p): p is string => !!p,
+  );
+  return job ? [$localize`:@@sig.origin.ci:Uploaded by CI job ${job}:job:`, ...rest] : [uploadedByKind('ci')];
+}
+
+/** The origin of an artifact no pipeline uploaded, in one phrase. */
+function originOf(o: SignatureOrigin): string {
   if (o.kind === 'fetched') {
     const from = o.upstreamUrl ?? '';
     return from ? $localize`:@@sig.origin.fetched:Fetched from ${from}:upstream:` : $localize`:@@sig.origin.fetched-remote:Fetched from the remote's upstream`;
   }
   const name = o.principalName ?? '';
-  if (!o.ci && !name) return uploadedByKind(o.principalKind);
-  if (o.ci) {
-    const parts = [o.ci.repositoryPath, o.ci.ref, o.ci.runId ? $localize`:@@sig.origin.run:run ${o.ci.runId}:id:` : undefined]
-      .filter((p): p is string => !!p)
-      .join(' · ');
-    return $localize`:@@sig.origin.ci:Uploaded by CI job ${parts}:job:`;
-  }
+  if (!name) return uploadedByKind(o.principalKind);
   switch (o.principalKind) {
     case 'service_account':
       return $localize`:@@sig.origin.service-account:Uploaded by the service account ${name}:name:`;

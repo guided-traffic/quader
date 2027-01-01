@@ -14,7 +14,7 @@ import { Loading } from '../../shared/ui/loading';
 import { NoValue } from '../../shared/ui/no-value';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { VSX_BLOCK_ACT, VsxBlockActInputs } from '../acts';
-import { originWords, registrySignatureMark } from '../signatures/signature-words';
+import { originParts, registrySignatureMark } from '../signatures/signature-words';
 import { VsxExtension, VsxHolder, VsxSignature, vsxHolders } from './vsx-facts';
 
 /**
@@ -74,7 +74,7 @@ import { VsxExtension, VsxHolder, VsxSignature, vsxHolders } from './vsx-facts';
         @if (h.origin; as o) {
           <dt i18n="@@sig.origin">Origin</dt>
           <dd data-testid="vsx-origin">
-            {{ words(o) }}
+            <span class="dot-separated">@for (part of originParts(o); track $index) {<span>{{ part }}</span>}</span>
             @if (several()) {
               &ngsp;<span class="muted" translate="no">{{ h.repository }}</span>
             }
@@ -211,7 +211,7 @@ export class VsxExtensionView {
   protected readonly holders = computed<readonly VsxHolder[]>(() => vsxHolders(valueOf(this.report)));
   /** Several local repositories hold the version: each origin then names its repository. */
   protected readonly several = computed(() => this.holders().filter((h) => h.origin !== null).length > 1);
-  protected readonly words = originWords;
+  protected readonly originParts = originParts;
   protected readonly link = repositoryCommands;
 
   /** The words of a file's fact for the same check (Q-UI-2582), so the platform and the file's page say one thing. */

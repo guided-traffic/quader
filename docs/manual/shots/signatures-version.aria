@@ -1,7 +1,7 @@
 - paragraph: Verified · public The signature matches the content, and a public trust anchor shipped with Quader knows the signer.
 - term: Origin
 - definition:
-  - text: Uploaded by priya ·
+  - text: · Uploaded by priya ·
   - time: <time>
 - article "Provenance attestation · SLSA Verified · public":
   - heading "Provenance attestation · SLSA Verified · public" [level=3]
@@ -12,12 +12,12 @@
       - /url: https://github.com/acme-oss/chart-render-kit
   - term: Signed
   - definition:
-    - time: <time>
+    - time: · <time>
     - text: · proven by the transparency log
   - term: Certificate
   - definition: valid for <time> at signing; covered by the log entry
   - term: Trust anchor
-  - definition: Public Sigstore · Shipped with Quader
+  - definition: · Public Sigstore · Shipped with Quader
   - term: File
   - definition: chart-render-kit/-/chart-render-kit-3.9.0.tgz
   - paragraph:
@@ -31,10 +31,10 @@
   - definition: registry.npmjs.org
   - term: Signed
   - definition:
-    - time: <time>
+    - time: · <time>
     - text: · received by Quader
   - term: Trust anchor
-  - definition: npm registry signing keys · Shipped with Quader
+  - definition: · npm registry signing keys · Shipped with Quader
   - paragraph:
     - link "Download original":
       - /url: /api/v1/signatures/objects/<digest>

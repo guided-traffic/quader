@@ -205,7 +205,7 @@ export interface GateSigning {
             @if (throughIndex() && platforms().length > 0) {
               <ul class="gate-platforms" data-testid="gate-platforms">
                 @for (p of platforms(); track p) {
-                  <li><span translate="no">{{ p }}</span>&ngsp;<span class="muted">·</span>&ngsp;<span i18n="@@sig.gate.through-index">Signed through its image index</span></li>
+                  <li><span class="dot-separated"><span translate="no">{{ p }}</span><span i18n="@@sig.gate.through-index">Signed through its image index</span></span></li>
                 }
               </ul>
             }
