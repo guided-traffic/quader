@@ -15627,3 +15627,13 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Unit, `internal/vuln/evaluate` | `TestR_VULN_010_ARepositoryWithoutTheScanningIsNotCovered` | milliseconds | none | none |
 
 PyPI alone shows it: the rule is the host's and the scanning's. With 25 formats the same.
+
+## 1052. What a part attached by a check adds (2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `signatures` | `TestR_SIG_008_APartAttachedByACheckIsJudgedForItsProject` | 0.3 s with its stack, no replica | four signature rows of bytes | the `integration` leg under 1 s |
+
+With 25 formats the same: no test names a format.

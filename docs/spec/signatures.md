@@ -825,8 +825,9 @@ artifact is read again.
 - **What reaches a project** is computed when the trust job runs. A batch that attaches a checked signature (`valid`, `no_key`) in a
   repository that held no attachment of it deletes the signature's installation row in its transaction and wakes the trust job, which
   computes it again with the projects that reach it now (`SignatureTrustForgetAttached`, a copy's `CopyForgetTrust`); until it has run, a
-  reader reads the signature as signed by a signer not trusted, never as more. What attaches a signature, a check and a batch of the trust
-  job hold it one after the other (`SignatureTrustHold`), so whichever is later reads what the earlier wrote. An attachment that lets a project reach a signature of the scheme `sigstore-bundle`
+  reader reads the signature as signed by a signer not trusted, never as more. So does a check that copies an object's attachments to its
+  further parts (`AddParts`), for a checked part it attaches in a repository that held none of it. What attaches a signature, a check and a
+  batch of the trust job hold it one after the other (`SignatureTrustHold`), so whichever is later reads what the earlier wrote. An attachment that lets a project reach a signature of the scheme `sigstore-bundle`
   that is `invalid` with `signature_mismatch` makes it due for its check (`SignatureRecheckMismatchAttached`, a copy's
   `CopyRecheckMismatch`), which asks the keys of the projects that reach it now. Recording an attachment again changes nothing.
 - **A project that starts to reach a repository** ([Q-SIG-124350](#q-sig-124350--a-project-that-starts-to-reach-signatures-has-its-rows-computed-none-forgotten)):
@@ -848,6 +849,9 @@ Acceptance criteria:
   while it ran is rolled back and stays due, the next run writes it; a trust batch decided under an older epoch is rolled back and continued.
 - Integration in process (area `signatures`, `TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject`, about 1 s, six rows of bytes):
   a signature attached by a detector's batch or a copy while a trust batch or a check judges it has the row of the project that now reaches it.
+- Integration in process (area `signatures`, `TestR_SIG_008_APartAttachedByACheckIsJudgedForItsProject`, under 1 s, four rows of bytes): a
+  further part of an object that a check attaches in a repository of a project with an anchor of its own has that project's row, also when
+  the part's own check ends beside it; the same copy again wakes nothing.
 - Integration in process (area `signatures`, `TestR_SIG_012_AProjectThatStartsToReachByAMemberOrAMoveReadsItsOwnTrust`, about 1 s, a dozen
   rows of bytes): a signature of a further member or of a repository moved in has the project's row, `valid` by the project's key where it
   was `no_key`, beside a trust batch and a check that judge it too, and a refuted one of a repository moved in is due; a project without an

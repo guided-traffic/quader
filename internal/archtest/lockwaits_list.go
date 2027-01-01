@@ -67,6 +67,7 @@ func unwordedWaits() map[string][]unwordedWait {
 		"SignatureAnchorsOfScope":          {{waitNoRequest, "store.declaredRows"}},
 		"SignatureAwaitChecks":             {{waitNoRequest, "store.Store.AwaitChecks"}},
 		"SignatureHoldEpoch":               {{waitNoRequest, "store.Store.HoldEpoch"}},
+		"SignatureHoldParts":               {{waitNoRequest, "store.Store.AddParts"}},
 		"SignatureHoldProjectAnchors":      {{waitNoRequest, "store.Store.RecheckReached"}},
 		"SignatureLockState":               {{waitNoRequest, "store.Store.KeysInForce, store.Store.WriteCheck"}},
 		"SignatureRootsHeldLock":           {{waitNoRequest, "store.lockHold"}},

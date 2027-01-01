@@ -309,6 +309,29 @@ SELECT s.object_sha256, p.part::smallint, s.subject_sha256, s.subject_name, s.ro
  WHERE s.id = sqlc.arg(id)::bigint AND s.part = 0
 ON CONFLICT (object_sha256, part, subject_sha256, subject_name, text_sha256(publisher::text)) DO NOTHING;
 
+-- name: SignatureHoldParts :many
+-- Holds, in id order, the rows of the object's other parts that SignatureCopyPartAttachments attaches in a repository that holds none of
+-- them yet, whatever their state (R-SIG-008): a verdict or a trust row written meanwhile is read once it has committed, and one written
+-- later waits and reads the new attachments.
+SELECT p.id FROM signatures p
+ WHERE p.id IN (SELECT n.id
+                  FROM signatures s
+                  JOIN signature_attachments a ON a.signature_id = s.id
+                  JOIN signatures n ON n.object_sha256 = s.object_sha256 AND n.subject_sha256 = s.subject_sha256
+                                   AND n.subject_name IS NOT DISTINCT FROM s.subject_name AND n.publisher IS NOT DISTINCT FROM s.publisher
+                                   AND n.part BETWEEN 1 AND sqlc.arg(parts)::int - 1
+                 WHERE s.id = sqlc.arg(id)::bigint
+                   AND NOT EXISTS (SELECT 1 FROM signature_attachments x WHERE x.signature_id = n.id AND x.repo_id = a.repo_id))
+ ORDER BY p.id
+   FOR NO KEY UPDATE OF p;
+
+-- name: SignatureTrustForgetHeld :execrows
+-- The installation rows of the checked signatures (valid, no_key) among those held before a further repository attaches them, as
+-- SignatureTrustForgetAttached removes them for a detector's batch (R-SIG-008).
+DELETE FROM signature_trust t
+ USING signatures s
+ WHERE t.signature_id = s.id AND t.project_id IS NULL AND s.id = ANY(sqlc.arg(ids)::bigint[]) AND s.state IN ('valid', 'no_key');
+
 -- name: SignatureCopyPartAttachments :execrows
 -- The attachments of a part-0 row, made for the rows of the object's other parts against the same subject, subject name and publisher
 -- statement. A part this attaches in a remote whose upstream keys its check reads (SignatureKeyRemotes), and that held none of it, is due

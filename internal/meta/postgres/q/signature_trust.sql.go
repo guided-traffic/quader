@@ -1087,6 +1087,48 @@ func (q *Queries) SignatureHoldEpoch(ctx context.Context) (int64, error) {
 	return anchor_epoch, err
 }
 
+const signatureHoldParts = `-- name: SignatureHoldParts :many
+SELECT p.id FROM signatures p
+ WHERE p.id IN (SELECT n.id
+                  FROM signatures s
+                  JOIN signature_attachments a ON a.signature_id = s.id
+                  JOIN signatures n ON n.object_sha256 = s.object_sha256 AND n.subject_sha256 = s.subject_sha256
+                                   AND n.subject_name IS NOT DISTINCT FROM s.subject_name AND n.publisher IS NOT DISTINCT FROM s.publisher
+                                   AND n.part BETWEEN 1 AND $1::int - 1
+                 WHERE s.id = $2::bigint
+                   AND NOT EXISTS (SELECT 1 FROM signature_attachments x WHERE x.signature_id = n.id AND x.repo_id = a.repo_id))
+ ORDER BY p.id
+   FOR NO KEY UPDATE OF p
+`
+
+type SignatureHoldPartsParams struct {
+	Parts int32
+	ID    int64
+}
+
+// Holds, in id order, the rows of the object's other parts that SignatureCopyPartAttachments attaches in a repository that holds none of
+// them yet, whatever their state (R-SIG-008): a verdict or a trust row written meanwhile is read once it has committed, and one written
+// later waits and reads the new attachments.
+func (q *Queries) SignatureHoldParts(ctx context.Context, arg SignatureHoldPartsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, signatureHoldParts, arg.Parts, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const signatureHoldProjectAnchors = `-- name: SignatureHoldProjectAnchors :one
 SELECT project_anchors FROM signature_settings WHERE id FOR SHARE
 `
@@ -2108,6 +2150,22 @@ type SignatureTrustForgetAttachedParams struct {
 // attachment again changes nothing.
 func (q *Queries) SignatureTrustForgetAttached(ctx context.Context, arg SignatureTrustForgetAttachedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, signatureTrustForgetAttached, arg.SignatureIds, arg.RepoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const signatureTrustForgetHeld = `-- name: SignatureTrustForgetHeld :execrows
+DELETE FROM signature_trust t
+ USING signatures s
+ WHERE t.signature_id = s.id AND t.project_id IS NULL AND s.id = ANY($1::bigint[]) AND s.state IN ('valid', 'no_key')
+`
+
+// The installation rows of the checked signatures (valid, no_key) among those held before a further repository attaches them, as
+// SignatureTrustForgetAttached removes them for a detector's batch (R-SIG-008).
+func (q *Queries) SignatureTrustForgetHeld(ctx context.Context, ids []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, signatureTrustForgetHeld, ids)
 	if err != nil {
 		return 0, err
 	}

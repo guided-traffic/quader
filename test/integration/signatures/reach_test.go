@@ -188,6 +188,79 @@ func TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject(t *testing.T)
 	}
 }
 
+// TestR_SIG_008_APartAttachedByACheckIsJudgedForItsProject: a check of an object's first signature copies its attachments to the object's
+// further signatures. One that was checked before, and that the copy attaches in a repository of a project with an anchor of its own for the
+// first time, has the project's row once the trust step the check wakes ran, whether it was checked long ago or its own check ends beside the
+// copy; the same copy again forgets nothing and wakes nothing. Integration in process, under a second beside the stack's start, four rows of
+// bytes.
+func TestR_SIG_008_APartAttachedByACheckIsJudgedForItsProject(t *testing.T) {
+	ctx := context.Background()
+	e := newEpochEnv(t, 0)
+	e.st.Repository("web/files", "local", "generic", `{}`)
+	e.st.RepositoryIn("ops", "ops-files", "local", "generic", `{}`)
+	e.keyedProject("ops")
+	wakes := 0
+	s := sigstore.New(sigstore.Options{Runner: e.db, WakeTrust: func(context.Context, meta.Tx) error { wakes++; return nil }})
+	addParts := func(tx meta.Tx, first int64) error { _, err := s.AddParts(ctx, tx, first, 2); return err }
+	// object is an object of two signatures attached in web, the second in the state named; the first is attached in ops too.
+	object := func(n int, state string, due bool) (first, second int64) {
+		first = e.npmSignature(n, "SHA256:a", "valid", "", false)
+		second = e.st.Number(`INSERT INTO signatures (object_sha256, part, subject_sha256, subject_name, role, state, key_ids, signed_digest, digest_alg, due)
+			SELECT object_sha256, 1, subject_sha256, subject_name, role, $2, key_ids, signed_digest, digest_alg, $3 FROM signatures WHERE id = $1 RETURNING id`, first, state, due)
+		e.st.Exec(`INSERT INTO signature_attachments (repo_id, signature_id, location, source)
+			SELECT repo_id, $2, location, source FROM signature_attachments WHERE signature_id = $1`, first, second)
+		if err := e.j.RunTrust(ctx, &result{}); err != nil {
+			t.Fatal(err)
+		}
+		e.st.Exec(`INSERT INTO signature_attachments (repo_id, signature_id, location, source)
+			SELECT r.id, $1, 'tool.sig', 'document' FROM repositories r WHERE r.key = 'ops-files'`, first)
+		return first, second
+	}
+	judged := func(name string, second int64) {
+		t.Helper()
+		if err := e.j.RunTrust(ctx, &result{}); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.projectRows(second); got != "ops:untrusted" || wakes != 1 {
+			t.Errorf("%s: the rows of projects are %q after %d wake-ups, want ops:untrusted after one", name, got, wakes)
+		}
+	}
+
+	first, second := object(1, "valid", false)
+	for range 2 {
+		if err := e.db.InTx(ctx, func(tx meta.Tx) error { return addParts(tx, first) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	judged("a signature checked before", second)
+
+	// The second signature's own check has read its reach and writes its verdict while the copy runs.
+	wakes = 0
+	first, second = object(2, "pending", true)
+	done := make(chan error, 1)
+	if err := e.db.InTx(ctx, func(tx meta.Tx) error {
+		if err := exec(tx, `UPDATE signatures SET state = 'valid', due = false WHERE id = $1`, second); err != nil {
+			return err
+		}
+		if err := exec(tx, `INSERT INTO signature_trust (signature_id, state, anchor_ids, anchor_epoch)
+			SELECT $1, 'untrusted', '{}', anchor_epoch FROM signature_settings`, second); err != nil {
+			return err
+		}
+		go func() { done <- e.db.InTx(ctx, func(tx meta.Tx) error { return addParts(tx, first) }) }()
+		e.waitLocked(1)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	judged("a signature whose check ends beside the copy", second)
+	if bad := e.bad.list(); len(bad) > 0 {
+		t.Errorf("statements failed: %v", bad)
+	}
+}
+
 // unheard drops what the service of projects announces: no replica listens here.
 type unheard struct{ authz.Changes }
 
