@@ -3,8 +3,8 @@
 // number outside the range of numeric. A value from a client, an upstream or an artifact that holds one of these fails the whole
 // statement, and with it the transaction, the batch or the run that carried it.
 //
-// [Clean], [Cut] and [JSON] make such text storable where it is shown and nothing rests on its bytes. [Storable] is the question where a
-// changed text would be a false one, a signature's evidence: the caller refuses the value instead. The package imports the standard
+// [Clean], [Cut] and [JSON] make such text storable where it is shown and nothing rests on its bytes. [Text] and [Storable] are the
+// question where a changed text would be a false one, a signature's evidence: the caller refuses the value instead. The package imports the standard
 // library only (leaf layer).
 package storedtext
 
@@ -34,6 +34,9 @@ func Clean(s string) string {
 	return strings.ReplaceAll(strings.ToValidUTF8(s, replacement), "\x00", replacement)
 }
 
+// Text reports whether a text column takes s as it stands: it is valid UTF-8 without U+0000.
+func Text(s string) bool { return utf8.ValidString(s) && strings.IndexByte(s, 0) < 0 }
+
 // Cut is [Clean] of s, at most n characters long.
 func Cut(s string, n int) string {
 	s = Clean(s)
@@ -47,9 +50,9 @@ func Cut(s string, n int) string {
 	return s
 }
 
-// JSON is doc, a valid JSON document, with every string in it, a member's name included, as [Clean] leaves it; a surrogate escape without
-// its other half becomes U+FFFD too. A document with nothing to clean is returned as it is. Numbers stay as they are: one outside the
-// range of numeric is still there afterwards, and [Storable] says so.
+// JSON is doc, a valid JSON document, as jsonb takes it: every string in it, a member's name included, as [Clean] leaves it, a surrogate
+// escape without its other half as U+FFFD, and null in the place of a number outside the range of numeric. Null and not a text: a reader
+// that expects a number takes it. A document with nothing to change is returned as it is.
 func JSON(doc []byte) []byte {
 	if !utf8.Valid(doc) {
 		doc = bytes.ToValidUTF8(doc, []byte(replacement))
@@ -63,9 +66,9 @@ func JSON(doc []byte) []byte {
 		return true
 	})
 	if out == nil {
-		return doc
+		out = doc
 	}
-	return out
+	return fitNumbers(out)
 }
 
 // Storable reports whether jsonb takes doc as it stands: it is JSON in valid UTF-8, no escape in it is one jsonb refuses, and every
@@ -79,7 +82,13 @@ func Storable(doc []byte) bool {
 		ok = false
 		return false
 	})
-	return ok && numbersFit(doc)
+	if ok {
+		eachUnfitNumber(doc, func(int, int) bool {
+			ok = false
+			return false
+		})
+	}
+	return ok
 }
 
 // eachRefusedEscape calls found with the place of each escape of doc that jsonb refuses, U+0000 and a surrogate without its other half,
@@ -122,8 +131,23 @@ func codeUnit(b []byte) (unit uint64, ok bool) {
 	return unit, err == nil
 }
 
-// numbersFit reports whether every number of doc, valid JSON, is in the range of numeric.
-func numbersFit(doc []byte) bool {
+// fitNumbers is doc, valid JSON, with null in the place of each number outside the range of numeric.
+func fitNumbers(doc []byte) []byte {
+	var out []byte
+	kept := 0 // the end of what out holds of doc
+	eachUnfitNumber(doc, func(at, end int) bool {
+		out = append(append(out, doc[kept:at]...), "null"...)
+		kept = end
+		return true
+	})
+	if kept == 0 {
+		return doc
+	}
+	return append(out, doc[kept:]...)
+}
+
+// eachUnfitNumber calls found with the place of each number of doc, valid JSON, outside the range of numeric, until it answers false.
+func eachUnfitNumber(doc []byte, found func(at, end int) bool) {
 	for i := 0; i < len(doc); {
 		switch c := doc[i]; {
 		case c == '"':
@@ -133,15 +157,14 @@ func numbersFit(doc []byte) bool {
 			for end < len(doc) && bytes.IndexByte([]byte("+-.0123456789eE"), doc[end]) >= 0 {
 				end++
 			}
-			if !fits(string(doc[i:end])) {
-				return false
+			if !fits(string(doc[i:end])) && !found(i, end) {
+				return
 			}
 			i = end
 		default:
 			i++
 		}
 	}
-	return true
 }
 
 // afterString is the place behind the string that starts at doc[at].

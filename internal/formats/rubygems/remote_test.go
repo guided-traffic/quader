@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // remoteHost is a remote repository over the fake upstream, with the twin as its data port.
@@ -256,6 +257,24 @@ func TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine(t *testing.T) {
 	other := gemtest.Gem(kitSpec("2.0.0"))
 	if _, err := a.InspectFill(context.Background(), h.FillContext(), formats.Path{Path: gemtest.Path(kitSpec(kitKept))}, formattest.Spool(other)); err == nil {
 		t.Error("a .gem of another version at the path was accepted")
+	}
+}
+
+// TestR_ARCH_028_ALineTheDatabaseDoesNotTakeIsTheGemsOwn: a .gem whose line in the upstream's info file holds text the database does not
+// take, in a member Quader does not know, is recorded with the line of its specification, as one the file does not list; no line is
+// cleaned, because a client compares it with the gem (Q-ARCH-1596). Unit, a gem of 4 KB, milliseconds.
+func TestR_ARCH_028_ALineTheDatabaseDoesNotTakeIsTheGemsOwn(t *testing.T) {
+	for _, note := range []string{"a\x00b", "Caf\xe9"} {
+		h := remoteHost(kitRemote(kitKept))
+		tw := h.FormatData(ID).(*twin)
+		tw.storeDocument(h.Ref().ID, names.InfoPath(kitGem), []byte("---\n"+kitLine(kitKept)+",note:"+note+"\n"))
+		gem := gemtest.Gem(kitSpec(kitKept))
+		fillAt(t, h, gemtest.Path(kitSpec(kitKept)), gem, formattest.Spool(gem).Digests())
+		sum := sha256.Sum256(gem)
+		want := kitKept + " |checksum:" + hex.EncodeToString(sum[:])
+		if len(tw.files) != 1 || !strings.HasPrefix(tw.files[0].Line, want) || !storedtext.Text(tw.files[0].Line) || strings.Contains(tw.files[0].Line, "note") {
+			t.Errorf("rows %+v, want one with the line %q of its specification", tw.files, want)
+		}
 	}
 }
 

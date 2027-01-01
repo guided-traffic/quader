@@ -122,7 +122,7 @@ func (r *RoleArchiveReader) facts() rows.RoleArchive {
 		return out
 	}
 	blob, err := roleDoc(eps)
-	if err != nil || int64(len(blob)) > r.lim.Entry || !storedtext.Storable(blob) {
+	if err != nil || int64(len(blob)) > r.lim.Entry {
 		return out
 	}
 	out.EntryPoints, out.ShortDescription, out.SearchText = blob, storedtext.Clean(short), storedtext.Clean(w.text())

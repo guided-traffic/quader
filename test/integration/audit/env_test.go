@@ -163,6 +163,17 @@ func openEnv(t *testing.T, migrate bool) *env {
 }
 
 // open opens the main pool as the schema owner.
+// refusedDetails are the details of the event refuseProbe makes the table refuse.
+const refusedDetails = `{"refuse":true}`
+
+// refuseProbe gives the table of this database a check that refuses an event with refusedDetails: an insert that fails in PostgreSQL.
+func (e *env) refuseProbe() {
+	e.t.Helper()
+	if _, err := e.admin.Exec(context.Background(), `ALTER TABLE quader.audit_event ADD CONSTRAINT probe_refused CHECK (NOT details ? 'refuse')`); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
 func (e *env) open() *postgres.DB {
 	e.t.Helper()
 	return e.openWith(e.cfg)

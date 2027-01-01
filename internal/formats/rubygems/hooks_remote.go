@@ -237,11 +237,10 @@ func storedSince(ctx context.Context, st Store, tx formats.Tx, repo formats.Repo
 	return at, nil
 }
 
-// filledLine is the line the row of a filled .gem keeps: line, the upstream's own, where its stored info file lists these bytes, else ownLine's. A
-// .gem Quader did not read keeps the upstream's only where the database takes it as it stands, because nothing serves that line and the
-// .gem is stored whatever its upstream wrote of it.
+// filledLine is the line the row of a filled .gem keeps: line, the upstream's own, where its stored info file lists these bytes and the
+// database takes it as it stands, else ownLine's. It is never cleaned, because a client compares a line with its .gem (Q-ARCH-1596).
 func filledLine(g *filledGem, line string, row rows.File) string {
-	if line == "" || row.Unread && storedtext.Clean(line) != line {
+	if line == "" || !storedtext.Text(line) {
 		line = ownLine(g, hex.EncodeToString(row.SHA256[:]), row.PublishedAt)
 	}
 	return line

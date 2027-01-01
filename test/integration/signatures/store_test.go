@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -260,5 +261,19 @@ func TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow(t *testing.T) {
 	}
 	if _, err := st.TryText(`UPDATE signatures SET publisher = '"GitHub"'::jsonb RETURNING 'stored'`); err == nil {
 		t.Fatal("a statement that is no JSON object was stored")
+	}
+
+	// A signature whose place or statement the columns do not take is not recorded, a long media type is cut, and the transaction that
+	// hands them goes on (R-SIG-003, Q-SIG-68640).
+	broken, whole := cand(""), cand("")
+	broken.Object.Locator, broken.Location = "a\x00b", "broken.provenance"
+	stated := cand(`{"kind":"a\u0000b"}`)
+	stated.Location = "stated.provenance"
+	bundle := []byte(`{"version":2}`)
+	whole.Object = signatures.Object{SHA256: sha256.Sum256(bundle), MediaType: "application/" + strings.Repeat("a", 288), Raw: bundle, Size: int64(len(bundle))}
+	whole.Location = "whole.provenance"
+	record(broken, stated, whole)
+	if got := st.Text(`SELECT string_agg(location, ', ') FROM signature_attachments WHERE location NOT LIKE 'packages/%'`); got != "whole.provenance" {
+		t.Errorf("attachments at %q, want the whole signature's alone", got)
 	}
 }

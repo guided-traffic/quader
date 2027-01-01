@@ -35,7 +35,7 @@ func TestR_ARCH_028_StorableIsWhatJsonbTakes(t *testing.T) {
 			t.Errorf("Storable(%q) = %v, and jsonb takes it: %v", doc, got, want)
 		}
 	}
-	for _, doc := range []string{`{"\u0000":"\ud83d\u0000"}`, "\"Caf\xe9\"", `"\\\u0000\ude00"`} {
+	for _, doc := range []string{`{"\u0000":"\ud83d\u0000"}`, "\"Caf\xe9\"", `"\\\u0000\ude00"`, `{"a":[1e131072,1.5e-16383,1]}`} {
 		if clean := storedtext.JSON([]byte(doc)); !takes(cast, clean) {
 			t.Errorf("jsonb refuses %q, which JSON made of %q", clean, doc)
 		}

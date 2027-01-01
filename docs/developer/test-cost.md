@@ -13665,3 +13665,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 With 25 formats the same: one file is read once. The image of the npm clients is named by its pins, so the leg `e2e (npm)` builds it anew
 once.
+
+## 875. What the last writers of foreign text add (SRF-TEXT-3, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/storedtext`, `internal/jobs`, `internal/formatdata/go`, `internal/signatures/store`, `internal/formats/rubygems` | two cases of the document's table, `TestR_ARCH_028_TheArgumentsOfAJobAreCleaned`, `TestR_ARCH_028_TheFactsOfAModuleVersionAreCleaned`, `TestR_SIG_003_ASignatureTheTablesCannotHoldIsLeftOut`, `TestR_ARCH_028_ALineTheDatabaseDoesNotTakeIsTheGemsOwn` | under 0.1 s | bytes; two gems of 4 KB | none measurable |
+| Integration, `conventions`, `signatures` | one more document of `TestR_ARCH_028_StorableIsWhatJsonbTakes`, one more batch of `TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow` | under 0.1 s | bytes | none measurable |
+
+With 25 formats the same: the rule and the store know no format.

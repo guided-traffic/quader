@@ -782,8 +782,8 @@ RubyGems checks no `.gem` against the index; Bundler does, against the `checksum
 have, or whose line names no checksum, is filled unchecked and carries the property `gem.unchecked` (Q-GEMS-42, H-4239).
 
 - **The row.** A filled `.gem` is read as a pushed one is (R-GEMS-004) and recorded with a line that names its stored SHA-256, so a held
-  version keeps the line Bundler checks: the upstream's line where the stored info file has one with that checksum, otherwise the line its
-  specification gives, under the path's last part. A `.gem` that is not the file its path names (R-GEMS-004) is
+  version keeps the line Bundler checks: the upstream's line where the stored info file has one with that checksum and the database takes
+  it as it stands (Q-ARCH-1596), otherwise the line its specification gives, under the path's last part. A `.gem` that is not the file its path names (R-GEMS-004) is
   `502 upstream_package_mismatch` and stored nowhere. A `.gem` Quader does not read, one outside the bounds or the grammar of R-GEMS-004, is
   stored as it came; its property `gem.unread` holds the reader's code, and `gem.unchecked` stands beside it where nothing held the fill
   (Q-GEMS-42).

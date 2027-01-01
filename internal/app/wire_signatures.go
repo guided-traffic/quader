@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
@@ -55,6 +56,8 @@ type signaturePorts struct {
 	MaxObjectSize int64
 	MaxPerSubject int
 	RefreshAfter  time.Duration
+	// Log takes the line of a signature a record leaves out, beside the detectors' (formathost).
+	Log *slog.Logger
 	// NPMSigning is the keys of a local npm repository and the work of a publish; nil: no keys, no work.
 	NPMSigning *npmSigningPort
 }
@@ -63,13 +66,13 @@ func (a *App) signaturePorts() signaturePorts {
 	cfg := a.cfg.Signatures
 	return signaturePorts{
 		Enabled: cfg.Enabled, MaxObjectSize: int64(cfg.MaxObjectSize), MaxPerSubject: cfg.MaxPerSubject, RefreshAfter: cfg.Remote.RefreshAfter,
-		NPMSigning: &npmSigningPort{a: a},
+		Log: a.log.With("component", "formathost"), NPMSigning: &npmSigningPort{a: a},
 	}
 }
 
 // storeOptions are the options of a signature store a data port records through.
 func (p signaturePorts) storeOptions(db meta.Runner) sigstore.Options {
-	o := sigstore.Options{Runner: db, MaxObjectSize: p.MaxObjectSize, MaxPerSubject: p.MaxPerSubject}
+	o := sigstore.Options{Runner: db, MaxObjectSize: p.MaxObjectSize, MaxPerSubject: p.MaxPerSubject, Log: p.Log}
 	if p.Enabled {
 		o.Wake = job.WakeVerify
 	}
@@ -91,6 +94,7 @@ func (a *App) wireSignatures(ctx context.Context, in infra) (signaturesArea, err
 	so := sigstore.Options{
 		Runner: in.db, MaxObjectSize: int64(cfg.MaxObjectSize), MaxPerSubject: cfg.MaxPerSubject, Wake: job.WakeVerify,
 		WakeTrust: job.WakeTrust, Audit: in.rec, Blobs: blobs,
+		Log: a.log.With("component", "formathost"),
 	}
 	if in.changes != nil {
 		so.Changes = in.changes

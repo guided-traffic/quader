@@ -121,8 +121,8 @@ func TestR_OPS_015_AsyncEventsSurviveALostConnectionAndGoToTheLogAtShutdown(t *t
 	}
 }
 
-// TestR_OPS_015_AnEventTheTableRefusesDoesNotCostTheOthers: of six events the one whose details hold a number outside the range of numeric
-// is dropped; of three the one whose path holds U+0000 is stored with the others, cleaned.
+// TestR_OPS_015_AnEventTheTableRefusesDoesNotCostTheOthers: of six events the one the table refuses is dropped; of three the one whose path
+// holds U+0000, and whose number is outside the range of numeric, is stored with the others, cleaned.
 func TestR_OPS_015_AnEventTheTableRefusesDoesNotCostTheOthers(t *testing.T) {
 	e := newEnv(t)
 	db := e.open()
@@ -143,16 +143,17 @@ func TestR_OPS_015_AnEventTheTableRefusesDoesNotCostTheOthers(t *testing.T) {
 		}
 		return m.dropped.Load()
 	}
-	dropped := record(6, 3, `{"n":1e999999}`) // valid JSON that jsonb cannot hold
+	e.refuseProbe()
+	dropped := record(6, 3, refusedDetails)
 	if n := count(t, e, "audit_event", "action = 'probe.hit.logged'"); n != 5 || dropped != 1 {
 		t.Errorf("rows %d, dropped %d; want 5 and 1", n, dropped)
 	}
-	dropped = record(3, 1, `{"path":"a\u0000b"}`)
+	dropped = record(3, 1, `{"path":"a\u0000b","n":1e999999}`)
 	if n := count(t, e, "audit_event", "action = 'probe.hit.logged'"); n != 8 || dropped != 0 {
 		t.Errorf("rows %d, dropped %d; want 8 and 0", n, dropped)
 	}
-	if n := count(t, e, "audit_event", "details ->> 'path' = 'a\uFFFDb'"); n != 1 {
-		t.Errorf("%d events with the cleaned path, want 1", n)
+	if n := count(t, e, "audit_event", "details ->> 'path' = 'a\uFFFDb' AND details -> 'n' = 'null'"); n != 1 {
+		t.Errorf("%d events with the cleaned path and number, want 1", n)
 	}
 }
 

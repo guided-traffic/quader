@@ -244,6 +244,8 @@ CREATE INDEX signatures_invalid ON signatures (checked_at) WHERE state = 'invali
 - The store `internal/signatures/store` is the one door to the tables; the commit hook's insert, the job's write and the trust step go
   through it, with the events of R-SIG-039. Built: the commit hook's and the fill hook's record, and the reads and writes the job and the
   API will use ([developer/signatures.md](../developer/signatures.md)).
+- A signature whose names or places the database cannot store is not recorded, with a line in the log; the artifact is stored without it
+  ([Q-SIG-68640](#q-sig-68640--a-signature-the-tables-cannot-hold-is-left-out-and-its-artifact-is-stored)).
 - **States of the integrity check:**
 
   | State | Meaning | Shown as (R-SIG-009) |
@@ -9265,6 +9267,26 @@ after the year 9999 cannot be written as JSON when the API shows the signature.
 **Choice:** (a), for every scheme in one place. A key identifier in another encoding than UTF-8 is cleaned and refuses nothing, since old
 certificates carry Latin-1 names: a block of `<issuer>|<serial>` then has to be written with U+FFFD, one of the certificate's SHA-256 as
 always. **Applied in the spec:** R-SIG-005, R-SIG-013.
+
+### Q-SIG-68640 · A signature the tables cannot hold is left out, and its artifact is stored
+
+Status: **Decided by the development agent on 2027-01-01** in building package SRF-TEXT-3; it stands until the owner objects. Built:
+`bounded` and `unstorable` of [store.go](../../internal/signatures/store/store.go). Tests:
+`TestR_SIG_003_ASignatureTheTablesCannotHoldIsLeftOut`, `TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow`.
+
+Context: a signature is recorded in the transaction that stores its artifact, with the names and places its format read: the locator, the
+subject's name, the location, the package's name, the digest algorithm, the publisher statement. What a column does not take would fail
+the publish or the fill.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Leave the signature out with a line in the log, and store the artifact; a media type, which only describes, is cleaned and cut (chosen)** | The artifact does not depend on what its signature says; a gate that asks for a signature finds none and refuses, as for an unsigned one | The signature's absence is explained in the log only |
+| (b) Clean the names and record it | A row to show | The names are part of what makes the row and of what a key is checked against; a changed one is another signature's |
+| (c) Refuse the artifact | The publisher learns of it | A remote's file would stay unfetchable over its signature |
+
+**Choice:** (a). A signature left out opens no gate: a gate passes an artifact on a signature that verifies and refuses none for a
+signature it holds (R-SIG-062), so the artifact is refused as `missing`. The bounds are constants beside those of the check, in characters as the columns count; a
+location's is in bytes, since it stands in a key. **Applied in the spec:** R-SIG-003.
 
 ### Q-SIG-541 · A verdict the database refuses is a check that could not run
 

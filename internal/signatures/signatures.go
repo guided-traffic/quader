@@ -113,6 +113,17 @@ const (
 	MaxKeyID = 2 << 10
 )
 
+// The bounds of the names and places a signature is recorded with, each its column's (R-SIG-003): in characters, a location in bytes,
+// since it stands in the keys of its table.
+const (
+	MaxMediaType   = 255
+	MaxSubjectName = 512
+	MaxLocator     = 1024
+	MaxLocation    = 2048
+	MaxName        = 255
+	MaxDigestAlg   = 32
+)
+
 // The priorities of a due signature (R-SIG-011): 0 a client's upload, 1 a fill, a pass or a background fetch, 2 a subject that
 // arrived after its signature, 3 discovery and the daily retry of failed.
 const (

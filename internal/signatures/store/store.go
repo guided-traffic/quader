@@ -16,11 +16,17 @@
 package store
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"regexp"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -28,6 +34,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // Options configure [New].
@@ -53,6 +60,8 @@ type Options struct {
 	Blobs scheme.Blobs
 	// Now is the clock of the checks on save; nil is the wall clock.
 	Now func() time.Time
+	// Log takes one line per signature Record leaves out; nil logs nothing.
+	Log *slog.Logger
 }
 
 // Notifier announces a change area in a transaction; *cluster.Changes implements it.
@@ -76,6 +85,9 @@ func New(o Options) *Store {
 	}
 	if o.Now == nil {
 		o.Now = time.Now
+	}
+	if o.Log == nil {
+		o.Log = slog.New(slog.DiscardHandler)
 	}
 	return &Store{o: o}
 }
@@ -140,7 +152,7 @@ func (s *Store) Record(ctx context.Context, tx meta.Tx, b signatures.Batch) erro
 	if err != nil {
 		return err
 	}
-	cands := s.bounded(b.Candidates)
+	cands := s.bounded(b.RepoID, b.Candidates)
 	if err := s.insert(ctx, qs, cands, b.Priority); err != nil {
 		return err
 	}
@@ -190,12 +202,19 @@ func (s *Store) Record(ctx context.Context, tx meta.Tx, b signatures.Batch) erro
 	return nil
 }
 
-// bounded keeps the candidates that can be stored, at most MaxPerSubject per subject, each once.
-func (s *Store) bounded(in []signatures.Candidate) []signatures.Candidate {
+// bounded keeps the candidates that can be stored, at most MaxPerSubject per subject, each once. One whose names or places the columns do
+// not take is left out with a line in the log: the artifact is stored without it (Q-SIG-68640).
+func (s *Store) bounded(repoID int64, in []signatures.Candidate) []signatures.Candidate {
 	per := map[[32]byte]int{}
 	seen := map[string]bool{}
 	out := make([]signatures.Candidate, 0, len(in))
 	for _, c := range in {
+		if what := unstorable(c); what != "" {
+			s.o.Log.Warn("signatures: a signature is not recorded, the database cannot store its "+what, "repository_id", repoID,
+				"location", storedtext.Cut(c.Location, 256), "source", c.Source)
+			continue
+		}
+		c.Object.MediaType = storedtext.Cut(c.Object.MediaType, signatures.MaxMediaType) // it describes the object; cut or cleaned, it equals no media type a scheme reads by
 		key := fmt.Sprintf("%x|%d|%x|%s|%s|%s", c.Object.SHA256, c.Part, c.Subject, c.SubjectName, c.Publisher, c.Location)
 		switch {
 		case seen[key], per[c.Subject] >= s.o.MaxPerSubject, c.Object.Size < 1, len(c.Object.Raw) > signatures.MaxRaw,
@@ -207,6 +226,50 @@ func (s *Store) bounded(in []signatures.Candidate) []signatures.Candidate {
 		out = append(out, c)
 	}
 	return out
+}
+
+// unstorable names what of a candidate the columns do not take as it stands, "" when they take it all.
+func unstorable(c signatures.Candidate) string {
+	for _, f := range []struct {
+		what, text string
+		chars      int
+	}{
+		{"locator", c.Object.Locator, signatures.MaxLocator},
+		{"content locator", c.ContentLocator, signatures.MaxLocator},
+		{"subject name", c.SubjectName, signatures.MaxSubjectName},
+		{"package name", c.Name, signatures.MaxName},
+		{"digest algorithm", c.DigestAlg, signatures.MaxDigestAlg},
+	} {
+		if !storedtext.Text(f.text) || utf8.RuneCountInString(f.text) > f.chars {
+			return f.what
+		}
+	}
+	switch {
+	case c.Location == "" || len(c.Location) > signatures.MaxLocation || !storedtext.Text(c.Location):
+		return "location"
+	case len(c.Publisher) > 0 && !statementHeld(c.Publisher):
+		return "publisher statement"
+	}
+	return ""
+}
+
+// statementHeld reports whether the row holds a publisher statement: jsonb takes it, and it holds no number with an exponent, which jsonb
+// writes out digit by digit, past the column's bound.
+func statementHeld(doc []byte) bool {
+	if !storedtext.Storable(doc) {
+		return false
+	}
+	dec := json.NewDecoder(bytes.NewReader(doc))
+	dec.UseNumber()
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return errors.Is(err, io.EOF)
+		}
+		if n, ok := tok.(json.Number); ok && strings.ContainsAny(n.String(), "eE") {
+			return false
+		}
+	}
 }
 
 // insert writes the objects and the signatures of a batch, each once. An object the batch names with a more specific scheme than it

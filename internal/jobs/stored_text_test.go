@@ -2,9 +2,11 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
@@ -73,4 +76,33 @@ func TestR_ARCH_028_WhatAJobStoresIsCleaned(t *testing.T) {
 			t.Errorf("%s: the statement got %q, want one document jsonb takes with the text cleaned", name, db.docs)
 		}
 	}
+}
+
+// TestR_ARCH_028_TheArgumentsOfAJobAreCleaned: the arguments of a job that carry a caller's text, a delete's actor among them, and those an
+// enqueue merges into a waiting job reach their statements cleaned, so that the change that queues the job commits (Q-ARCH-1596). Unit,
+// bytes against a fake, under a millisecond.
+func TestR_ARCH_028_TheArgumentsOfAJobAreCleaned(t *testing.T) {
+	p, err := paramsFor(KindSpec{MaxAttempts: 1}, EnqueueSpec{Kind: "k", Args: map[string]any{"actor": map[string]string{"user_agent": "a\x00b"}}})
+	if want := `{"actor":{"user_agent":"a\ufffdb"}}`; err != nil || p.Args != want {
+		t.Errorf("the insert gets %s, %v, want %s", p.Args, err, want)
+	}
+	db := &argsDB{}
+	e := EnqueueSpec{MergeArgs: func(json.RawMessage) (json.RawMessage, bool) { return json.RawMessage(`{"a":"a\u0000b"}`), true }}
+	if _, _, err := adjustWaiting(context.Background(), q.New(db), q.Job{Kind: "k"}, q.InsertJobParams{Kind: "k"}, e); err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"a":"a\ufffdb"}`; !slices.Contains(db.args, any(want)) {
+		t.Errorf("the merge gets %q, want %s among them", db.args, want)
+	}
+}
+
+// argsDB keeps the arguments of a query and answers no row.
+type argsDB struct {
+	keepingDB
+	args []any
+}
+
+func (d *argsDB) Query(_ context.Context, _ string, args ...any) (pgx.Rows, error) {
+	d.args = args
+	return noRows{}, nil
 }

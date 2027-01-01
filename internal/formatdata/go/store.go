@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // The table is data (R-BAK-004): a restore brings back the versions' rows with their items, and with them the tombstones of the deleted
@@ -128,15 +129,21 @@ func (s *Store) Confused(ctx context.Context, tx meta.Tx, repoID int64, module, 
 
 // PutVersion implements the port.
 func (s *Store) PutVersion(ctx context.Context, tx meta.Tx, v rows.Version) error {
+	p := versionRow(v)
+	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.GomodPutVersion(ctx, p) })
+}
+
+// versionRow is the row of a version as the statement takes it: its facts are cleaned of what jsonb refuses (Q-ARCH-1596), its README is
+// bytes and stays as published.
+func versionRow(v rows.Version) q.GomodPutVersionParams {
 	readme := v.Readme.Text
 	if readme == nil {
 		readme = []byte{}
 	}
-	p := q.GomodPutVersionParams{
+	return q.GomodPutVersionParams{
 		RepoID: v.RepoID, Module: v.Module, ModuleFolded: v.Folded, Version: v.Version, ZipHash: v.ZipHash, ModHash: v.ModHash,
-		Facts: v.Facts, ReadmeName: v.Readme.Name, Readme: readme, ReadmeCut: v.Readme.Cut,
+		Facts: storedtext.JSON(v.Facts), ReadmeName: v.Readme.Name, Readme: readme, ReadmeCut: v.Readme.Cut,
 	}
-	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.GomodPutVersion(ctx, p) })
 }
 
 // CopyVersion implements the port: the version's row, and the source's verified record of the checksum database where it is of the version's hashes (Q-GO-42,

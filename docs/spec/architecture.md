@@ -907,7 +907,7 @@ quader/
 │   ├── tlsfiles/                # TLS material read from PEM files and reloaded by content (leaf layer, R-ARCH-035)
 │   ├── clientnet/               # the network a client address counts as: Of, Text (leaf layer, R-AUTH-038)
 │   ├── textfold/                # the one case fold of text: Fold, Words, PrefixQuery, Pattern (leaf layer, R-HA-013, Q-HA-511)
-│   ├── storedtext/              # foreign text the database takes: Clean, Cut, JSON, Storable (leaf layer, R-ARCH-028, Q-ARCH-1564)
+│   ├── storedtext/              # foreign text the database takes: Clean, Cut, JSON, Text, Storable (leaf layer, R-ARCH-028, Q-ARCH-1564)
 │   ├── rowfilter/               # a listing's row decision as data a statement applies, and its evaluation in Go (leaf layer, Q-API-489)
 │   ├── upstreamurl/             # the one builder of an upstream address: Join, Dir, Path, each segment encoded once (leaf layer, R-REPO-025)
 │   ├── sidecar/                 # the checksum files beside a stored file: Split, Body, Parse, Mismatch (leaf layer, storage.md R-STOR-010)
@@ -21437,7 +21437,7 @@ statement stopped the checks of every project.
 | Refused by | What |
 |---|---|
 | `text` | U+0000; bytes that are no UTF-8 |
-| `jsonb` | the same in any string; a surrogate escape without its other half; a number of more than 131,072 digits before or 16,383 after its decimal point |
+| `jsonb` | the same in any string; a surrogate escape without its other half; a number of more than 131,072 digits before or 16,383 after its decimal point; `JSON` writes `null` for such a number ([Q-ARCH-205390](#q-arch-205390--a-number-the-database-does-not-take-is-stored-as-null)) |
 
 | Option | For | Against |
 |---|---|---|
@@ -22059,6 +22059,7 @@ Status: **Decided by the development agent on 2026-12-24** (package SRF-TEXT-2, 
 options below; it stands until the owner objects. Built: the writers of the table below. Tests:
 `TestR_ARCH_028_WhatAPackageSaysOfItselfIsStoredCleaned` and `TestR_OPS_015_AnEventTheTableRefusesDoesNotCostTheOthers` (integration), one
 unit case per writer, among them `TestR_ARCH_028_VersionFactsAndPropertiesAreCleaned`, `TestR_ARCH_028_WhatAJobStoresIsCleaned`,
+`TestR_ARCH_028_TheArgumentsOfAJobAreCleaned`, `TestR_ARCH_028_ALineTheDatabaseDoesNotTakeIsTheGemsOwn`,
 `TestR_HELM_005_AnAnnotationIsStoredAsWrittenButForWhatTheDatabaseRefuses`, `TestR_OPS_015_DetailsAreCleanedAndAJournalEntryIsRefused`.
 
 Context: a summary, a dependency's range or a chart's annotation with U+0000 passed `json.Valid` and `json.Marshal` and failed at the
@@ -22075,11 +22076,13 @@ statement: the upload answered `500`, and a remote never stored the file. A path
 |---|---|
 | A version's attributes, a file's properties | [writer.go](../../internal/packages/writer.go) |
 | Dependencies, declared runtimes | `clean` of [dependents](../../internal/packages/dependents/dependents.go) and [runtimes](../../internal/packages/runtimes/runtimes.go), before a text is measured and compared |
-| A crate's facts, a gem's specification, a Python file's Requires-Python, each in a column of its format | `PutVersion` and `PutFile` of [cargo](../../internal/formatdata/cargo/store.go), [rubygems](../../internal/formatdata/rubygems/store.go), [pypi](../../internal/formatdata/pypi/store.go) |
+| A crate's facts, a Go module's facts, a gem's specification, a Python file's Requires-Python, each in a column of its format; a crate's and a module's README are bytes and stay as published | `PutVersion` and `PutFile` of [cargo](../../internal/formatdata/cargo/store.go), [go](../../internal/formatdata/go/store.go), [rubygems](../../internal/formatdata/rubygems/store.go), [pypi](../../internal/formatdata/pypi/store.go) |
+| A remote gem's index line: not cleaned, because a client compares it with the gem; one the column does not take is replaced by the line of the gem's own specification | `filledLine` of [hooks_remote.go](../../internal/formats/rubygems/hooks_remote.go) |
+| The signatures a commit or a fill records: one whose names or places the columns do not take is left out ([signatures.md](signatures.md) Q-SIG-68640) | `bounded` of [store.go](../../internal/signatures/store/store.go) |
 | The own columns of Ansible, apk and RPM | their readers, before a text is measured ([Q-ANS-220](formats/ansible.md#q-ans-220--what-the-database-refuses-in-ansible-text-is-replaced-before-the-text-is-measured), [Q-APK-120](formats/alpine.md#q-apk-120--a-packages-descriptive-text-is-cleaned-where-the-package-is-read-a-relation-that-is-no-text-refuses-it)) |
 | A chart's annotations | `sanitize` of [chart.go](../../internal/formats/helm/chart/chart.go): U+FFFD alone. Helm's validation leaves annotations as written, and without its line breaks the image list is no YAML list. Of two names equal once cleaned the first in sorted order stays, so the index's sum stays the same |
 | An audit event's details | `toRow` of [row.go](../../internal/audit/row.go), after the scrubber |
-| A job's error, result and checkpoint, the list of downloads | [run.go](../../internal/jobs/run.go), [worker.go](../../internal/jobs/worker.go), [store_pg.go](../../internal/fills/store_pg.go) |
+| A job's arguments, the actor of a delete or a copy among them; its error, result and checkpoint; the list of downloads | [queue.go](../../internal/jobs/queue.go), [run.go](../../internal/jobs/run.go), [worker.go](../../internal/jobs/worker.go), [store_pg.go](../../internal/fills/store_pg.go) |
 | The `User-Agent` of a session, a command-line login and a CI issuance ([Q-ARCH-1710](#q-arch-1710--a-user-agent-is-cleaned-by-the-writer-of-its-row)) | [session](../../internal/auth/session/store.go), [clilogin](../../internal/auth/clilogin/store.go), [exchange_tx.go](../../internal/ci/exchange_tx.go) |
 | The path and the user agent of a Bastion's download event, before it is sent | `clipText` of [serve.go](../../internal/bastion/engine/serve.go), a function of its own because a Bastion links no package of the main installation (R-BAS-001) |
 
@@ -23102,6 +23105,24 @@ the compressed side, where each decoder takes its input in a way of its own.
 its time is up, with its format's code and a sentence that names the time
 ([Q-ARCH-159670](#q-arch-159670--the-time-of-a-reader-is-a-bound-and-travels-as-its-refusal)).
 **Applied in the spec:** R-ARCH-028.
+
+### Q-ARCH-205390 · A number the database does not take is stored as null
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-TEXT-3) — selected from the options below; it stands until the
+owner objects. Built: `JSON` of [storedtext.go](../../internal/storedtext/storedtext.go). Tests:
+`TestR_ARCH_028_AForeignDocumentIsMadeStorable`, `TestR_ARCH_028_StorableIsWhatJsonbTakes`.
+
+Context: `jsonb` keeps a number as `numeric`, whose range is smaller than what JSON can write. No caller of
+`JSON` decides by a number of the document it stores: what a package, an event or a download says of itself is shown, and a job's
+arguments, checkpoint and result are written from Quader's own values, whose numbers `numeric` takes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `null` (chosen) | A reader that expects a number takes `null`; the other facts of the document are kept | The page does not show the number |
+| (b) The number as a string | It can be shown | A reader that expects a number fails on a string |
+| (c) Refuse the document | Nothing is changed | An artifact fails over a fact nobody computes with |
+
+**Choice:** (a). `Storable` stays the question where a changed text would be a false one. **Applied in the spec:** Q-ARCH-1564, R-ARCH-028.
 
 ### Q-ARCH-159670 · The time of a reader is a bound and travels as its refusal
 
@@ -24393,7 +24414,7 @@ or fewer bytes per set.
 
 Component: every writer of a `text` or `jsonb` column whose value a client, an upstream or an artifact chose. Subject: the transaction,
 the batch or the run that carries it. `internal/storedtext` holds the rule
-([Q-ARCH-1564](#q-arch-1564--foreign-text-is-cleaned-or-refused-before-it-reaches-the-database)); the results of the signature checks, a
-sign-in's skipped group names and what [Q-ARCH-1596](#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written)
+([Q-ARCH-1564](#q-arch-1564--foreign-text-is-cleaned-or-refused-before-it-reaches-the-database)); the results of the signature checks, the
+signatures a commit records, a gem's index line, a job's arguments, a Go module's facts, a sign-in's skipped group names and what [Q-ARCH-1596](#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written)
 lists go through it. Live for a writer that neither calls it nor has a rule of its own: one such value fails its
 write. What would close it: a type that only `storedtext` makes, taken by the statements that write such columns.

@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats/go/rows"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
 )
 
@@ -26,5 +27,18 @@ func TestR_GO_020_TheExtractorReadsTheRequirementsOfAGoMod(t *testing.T) {
 		if got := Dependencies(factsOf([]byte(raw)).Requires); len(got) != 0 {
 			t.Errorf("facts %q: dependencies = %+v, want none", raw, got)
 		}
+	}
+}
+
+// TestR_ARCH_028_TheFactsOfAModuleVersionAreCleaned: the facts of a version's own row hold nothing jsonb refuses, a module's deprecation
+// and a retraction's reason among them; its README is bytes and stays as published (Q-ARCH-1596). Unit, bytes, microseconds.
+func TestR_ARCH_028_TheFactsOfAModuleVersionAreCleaned(t *testing.T) {
+	const readme = "# acme \x00\xe9"
+	p := versionRow(rows.Version{Facts: []byte(`{"deprecated":"a\u0000b"}`), Readme: rows.Readme{Text: []byte(readme)}})
+	if want := `{"deprecated":"a\ufffdb"}`; string(p.Facts) != want || string(p.Readme) != readme {
+		t.Errorf("facts %s, README %q, want %s and the README as published", p.Facts, p.Readme, want)
+	}
+	if p := versionRow(rows.Version{Facts: []byte(`{}`)}); p.Readme == nil {
+		t.Error("a version without a README has NULL where the column takes none")
 	}
 }

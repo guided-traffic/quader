@@ -1,6 +1,7 @@
 package storedtext
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -37,7 +38,7 @@ func TestR_ARCH_028_ForeignTextIsMadeStorable(t *testing.T) {
 }
 
 // TestR_ARCH_028_AForeignDocumentIsMadeStorable: the strings of a JSON document lose exactly the escapes and the bytes jsonb refuses, a
-// document without them comes back as the same bytes, and Storable names a document jsonb refuses, for an escape, for its bytes or for a
+// number outside the range of numeric becomes null, a document without them comes back as the same bytes, and Storable names a document jsonb refuses, for an escape, for its bytes or for a
 // number. That PostgreSQL judges the same documents alike is the area conventions' (TestR_ARCH_028_StorableIsWhatJsonbTakes). A table of
 // bytes, microseconds.
 func TestR_ARCH_028_AForeignDocumentIsMadeStorable(t *testing.T) {
@@ -58,15 +59,19 @@ func TestR_ARCH_028_AForeignDocumentIsMadeStorable(t *testing.T) {
 		{"a high surrogate before U+0000", `"\ud83d\u0000"`, `"\ufffd\ufffd"`, false},
 		{"bytes that are no UTF-8", "\"Caf\xe9\"", "\"Caf\uFFFD\"", false},
 		{"the largest number", `1e131071`, `1e131071`, true},
-		{"a number too large", `[1,-1e131072]`, `[1,-1e131072]`, false},
+		{"a number too large", `[1,-1e131072]`, `[1,null]`, false},
+		{"a number too large in a member", `{"a":{"b":1e200000},"c":"1e200000"}`, `{"a":{"b":null},"c":"1e200000"}`, false},
+		{"numbers too large around an escape", `[1e200000,"\u0000",2,1e200000]`, `[null,"\ufffd",2,null]`, false},
 		{"the most decimal places", `1.5e-16382`, `1.5e-16382`, true},
-		{"too many decimal places", `1.5e-16383`, `1.5e-16383`, false},
-		{"an exponent past every integer", `1e99999999999999999999`, `1e99999999999999999999`, false},
+		{"too many decimal places", `1.5e-16383`, `null`, false},
+		{"an exponent past every integer", `1e99999999999999999999`, `null`, false},
 		{"digits of a number inside a string", `"1e999999"`, `"1e999999"`, true},
 		{"no JSON", `{"a":`, `{"a":`, false},
 	} {
 		if got := string(JSON([]byte(tc.in))); got != tc.want {
 			t.Errorf("%s: JSON(%s) = %s, want %s", tc.name, tc.in, got, tc.want)
+		} else if json.Valid([]byte(tc.in)) && !Storable([]byte(got)) {
+			t.Errorf("%s: JSON(%s) = %s, which is not storable", tc.name, tc.in, got)
 		}
 		if got := Storable([]byte(tc.in)); got != tc.storable {
 			t.Errorf("%s: Storable(%s) = %v, want %v", tc.name, tc.in, got, tc.storable)

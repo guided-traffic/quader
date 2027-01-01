@@ -18624,10 +18624,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-549 questions on [spec/architecture.md](spec/architecture.md).
+550 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 549 questions</summary>
+<summary>Q-ARCH: 550 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19180,6 +19180,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-180850](spec/architecture.md#q-arch-180850--a-write-that-goes-by-a-setting-shares-the-settings-lock-in-its-commit-step) | A write that goes by a setting shares the settings' lock in its commit step | Decided by the development agent on 2026-12-31 | (a). | [ADR-950](#adr-950--a-format-says-that-its-writes-hold-a-setting-of-the-repository-from-their-body-on) |
 | [Q-ARCH-192340](spec/architecture.md#q-arch-192340--what-a-fetch-keeps-until-its-commit-is-charged-until-then-and-a-stored-document-the-cache-does-not-keep-is-charged-by-the-engine) | What a fetch keeps until its commit is charged until then, and a stored document the cache does not keep is charged by the engine | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-ARCH-192350](spec/architecture.md#q-arch-192350--what-a-job-is-handed-is-charged-until-it-asks-for-the-next) | What a job is handed is charged until it asks for the next | Decided by the development agent on 2026-12-31 | (b). | — |
+| [Q-ARCH-205390](spec/architecture.md#q-arch-205390--a-number-the-database-does-not-take-is-stored-as-null) | A number the database does not take is stored as null | Decided by the development agent on 2027-01-01 | (a) `null` | — |
 
 </details>
 
@@ -24392,10 +24393,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-324 questions on [spec/signatures.md](spec/signatures.md).
+325 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 324 questions</summary>
+<summary>Q-SIG: 325 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24723,6 +24724,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-66850](spec/signatures.md#q-sig-66850--an-anchor-a-restore-suspended-is-marked-until-somebody-decides-about-it) | An anchor a restore suspended is marked until somebody decides about it | Decided by the development agent on 2026-12-31 (package SRF-ANCHORMARK-1) | (a) The anchor carries the time (`suspendedAt`), and its row says **Switched off by a restore** until the anchor is switched on or gets other material | — |
 | [Q-SIG-66870](spec/signatures.md#q-sig-66870--a-blocked-signature-and-an-anchor-of-the-installation-say-only-what-is-known) | A blocked signature and an anchor of the installation say only what is known | Decided by the development agent on 2026-12-31 (package SRF-BLOCKEDUNKNOWNKEY-1) | — | — |
 | [Q-SIG-66880](spec/signatures.md#q-sig-66880--a-private-sigstores-trusted-root-has-at-most-512-kib) | A private Sigstore's trusted root has at most 512 KiB | Decided by the development agent on 2026-12-31 (package SRF-ANCHORSIZEFORM-1) | (a) The save's bound is 512 KiB, half of the row's 1 MiB | — |
+| [Q-SIG-68640](spec/signatures.md#q-sig-68640--a-signature-the-tables-cannot-hold-is-left-out-and-its-artifact-is-stored) | A signature the tables cannot hold is left out, and its artifact is stored | Decided by the development agent on 2027-01-01 in building package SRF-TEXT-3 | (a). | — |
 
 </details>
 

@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // Signals is the part of the cluster's signal path the queue uses: a wake-up
@@ -116,7 +117,7 @@ func paramsFor(spec KindSpec, e EnqueueSpec) (q.InsertJobParams, error) {
 		if err != nil {
 			return q.InsertJobParams{}, fmt.Errorf("jobs: args of %q: %w", e.Kind, err)
 		}
-		args = b
+		args = storedtext.JSON(b) // a caller's name or user agent among them (Q-ARCH-1596)
 	}
 	key := e.DedupKey
 	if spec.DedupMode != NoDedup && key == "" {
@@ -430,6 +431,7 @@ func adjustWaiting(ctx context.Context, qs *q.Queries, waiting q.Job, p q.Insert
 	args, merged := json.RawMessage(nil), false
 	if e.MergeArgs != nil && old.Kind == p.Kind {
 		args, merged = e.MergeArgs(old.Args)
+		args = storedtext.JSON(args)
 	}
 	rows, err := qs.AdjustWaitingJob(ctx, q.AdjustWaitingJobParams{
 		ID: old.ID, DelaySecs: p.DelaySecs, KeepRetry: e.KeepRetry, SetArgs: merged, Args: string(args),
