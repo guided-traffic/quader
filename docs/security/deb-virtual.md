@@ -81,9 +81,7 @@ than the recorded `Date`, the merged `Date` the index state names to a configura
 holds its file and leaves with it, the same package listed by a virtual repository created after the drop, a reader who may not fill the remote
 member reading the signed cached-only index and the file it lists once an administrator stored it. The upload through the deploy target is
 held by the unit tests of the dispatcher and the decision point (R-AUTHZ-009 rules 1 and 5); `apt-get update` and `apt-get install` through a
-virtual repository run in the e2e set `deb` (`TestDebVirtual`). **Not verified end to end:** `member_expired` (the stub can serve a `Valid-Until` in the past
-or six days ahead, not one that passes between two builds; `TestAdmitRelease…` in
-[virtual_build_test.go](../../internal/formatdata/deb/virtual_build_test.go) holds the rule) and the dropping of the recorded `Date` when a member
+virtual repository run in the e2e set `deb` (`TestDebVirtual`). **Not verified end to end:** the dropping of the recorded `Date` when a member
 leaves (the next record holds the members of that build only, so it follows from `virtualSuite`).
 
 ## What this does not cover

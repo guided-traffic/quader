@@ -73,7 +73,7 @@ deployment target by the dispatcher before the format sees it (Q-DEB-67).
 | [handlers_upload.go](../../internal/formats/deb/handlers_upload.go), [hooks.go](../../internal/formats/deb/hooks.go), [coordinates.go](../../internal/formats/deb/coordinates.go), [inspect.go](../../internal/formats/deb/inspect.go), [copy.go](../../internal/formats/deb/copy.go) | The upload, the storage hooks (commit, removal, trash restore), the coordinates and the properties, `Inspect`, the copier ([below](#copy-and-move)) |
 | [handlers_local.go](../../internal/formats/deb/handlers_local.go), [handlers_dists.go](../../internal/formats/deb/handlers_dists.go), [handlers_keys.go](../../internal/formats/deb/handlers_keys.go) | `GET` and `DELETE` of `pool/…`; `dists/…` and by-hash of a local repository; `signing-key.asc` of every class |
 | [remote.go](../../internal/formats/deb/remote.go), [remote_gate.go](../../internal/formats/deb/remote_gate.go), [remote_fill.go](../../internal/formats/deb/remote_fill.go), [remote_names.go](../../internal/formats/deb/remote_names.go), [handlers_remote.go](../../internal/formats/deb/handlers_remote.go), [answer.go](../../internal/formats/deb/answer.go), [bind.go](../../internal/formats/deb/bind.go) | The remote adapter, its digest gate, its fill hook (a fetched package file's own package and version, R-DEB-036), its `NameServer`, its answers, and the replica value with the three metrics of the remote class |
-| [remote_probe.go](../../internal/formats/deb/remote_probe.go) | The connection test's stage Signature: `deb.upstreamKeys` judged, the asked `Release` verified with `Release.gpg` or, where it is missing, the `InRelease` (`verifyProbed`), and held to its suite; skipped where the test asked the archive's address (Q-DEB-1321); `SettingsProbePath`, the first mirror suite's release (Q-DEB-76160) |
+| [remote_probe.go](../../internal/formats/deb/remote_probe.go) | The connection test's stage Signature: `deb.upstreamKeys` judged, the asked `Release` verified with `Release.gpg` or, where one of them is missing, the `InRelease` (`verifyProbed`), and held to its suite; skipped where the test asked the archive's address (Q-DEB-1321); `SettingsProbePath`, the first mirror suite's release (Q-DEB-76160) |
 | [remote_shipped.go](../../internal/formats/deb/remote_shipped.go) | The archive keyrings Quader ships, offered by that stage to a remote without keys or with expired ones where they verify the release (Q-DEB-76170) |
 | [mirror.go](../../internal/formats/deb/mirror.go) | The mirror lister |
 | [errors.go](../../internal/formats/deb/errors.go) | `WriteError`: the problem details of R-ARCH-023 with the codes of R-DEB-005 |
@@ -459,6 +459,7 @@ stores one of the address in force, and `unsettled` counts a record only at the 
 ([Q-REPO-85600](../spec/repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
 
 **Jobs** ([remote_parse.go](../../internal/formatdata/deb/remote_parse.go), [housekeeping.go](../../internal/formatdata/deb/housekeeping.go),
+[remote_judge.go](../../internal/formatdata/deb/remote_judge.go),
 [refresh_remote.go](../../internal/formatdata/deb/refresh_remote.go), [jobs.go](../../internal/formatdata/deb/jobs.go)): `deb-remote-parse` (queue
 `index`, coalesced per repository, directory and index path) reads the hash the stored release names, fetches the index through
 `Host.BackgroundUpstream` (by hash when the release has `Acquire-By-Hash`, below `dists/` and in a flat directory, without a `.` segment:
@@ -470,7 +471,8 @@ read, in `quader_deb_remote_index_parses_total{result}` through `Store.CountInde
 (`deb_remote_entries.source`), and a parse that recorded coordinates of cached files queues `vuln-rescan` of the repository
 (`enqueueVulnRescan`, coalesced): the vulnerability matching reads a file's source package and suites from them
 ([vulnerabilities.md](vulnerabilities.md#debian-keys-instead-of-names-q-deb-149)).
-`deb-index` of a remote (`RunIndex`) re-verifies the unverified releases from the cache, forgets the rows `deb.by_hash_keep` has passed and removes
+`deb-index` of a remote (`RunIndex`) re-verifies the unverified releases from the cache (`judgeInRelease`, `judgePair`: the signature, the suite and
+the `Valid-Until`, as a fetch does; a refusal that is no signature's is a warning in the log with its reason), forgets the rows `deb.by_hash_keep` has passed and removes
 the by-hash copies, `SHA256` and `SHA512`, whose blob's SHA-256 no remaining row of `deb_remote_files` lists (`DebRemoteOrphanByHash`, Q-DEB-164); the remote part
 of `deb-index-refresh` enqueues it. The runtime is `RemoteJobs`; the composition root wires it as a late value on a replica that claims jobs
 ([wire_deb_remote.go](../../internal/app/wire_deb_remote.go), ADR-187) and implements `Background` over the mirror host.

@@ -139,8 +139,8 @@ type Facts struct {
 	// format whose clients read one of two documents, as R reads PACKAGES where PACKAGES.gz is missing (formats/cran.md Q-CRAN-18,
 	// Q-ARCH-1462). Empty: none. A preset's own probe path has none.
 	ProbeFallbackPath string
-	// ProbeSignedFile is the name of the file beside the probe's file that carries its signature within, asked where that file answers 404
-	// or 410: Debian's "InRelease" beside "Release" (formats/debian.md Q-DEB-76160). Whatever named the file, the format's probe path, the
+	// ProbeSignedFile is the name of the file beside the probe's file that carries its signature within, asked where that file or its
+	// detached signature answers 404 or 410: Debian's "InRelease" beside "Release" (formats/debian.md Q-DEB-76160). Whatever named the file, the format's probe path, the
 	// settings or a person, the stage Signature then asks no detached signature. Empty: none. It needs a VerifySignatureSuffix.
 	ProbeSignedFile string
 	// ProbeBelow is the file the upstream test asks at a place below the URL a person names, for a format whose URL may be the top of a tree

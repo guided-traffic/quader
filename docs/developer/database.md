@@ -746,6 +746,8 @@ The run `remote-cache-cleanup` is not among them: it shares `(9, id)` (Q-ARCH-11
     with `Retry-After`, and nothing is stored.
   - An entry takes these rows when its turn comes: those of the members of a virtual repository it updates (`lockMembers`), those of the
     virtual repositories a detach rewrites (`lockReferencing`).
+- **The removal of a Debian remote's last key** reads the virtual repositories that list the remote without a lock (`VirtualsListing`): it
+  holds the remote's row, which a save that adds the remote as a member shares before it reads the keys, so the later one sees the earlier.
 - Where a batch and another writer then wait for each other (a batch over the same repositories, a first publish into one of them,
     a step in its second call, a new exposure rule on a virtual repository a detach rewrites), PostgreSQL ends one after
     `deadlock_timeout` and the runner runs it again (`TestR_ARCH_019_ABatchInACycleOfWaitsRunsAgainByItself`).

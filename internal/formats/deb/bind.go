@@ -39,14 +39,21 @@ type metrics struct {
 	unverified  *prometheus.CounterVec
 }
 
+// The names of the families of metrics.
+const (
+	metricRollbacks         = "quader_deb_release_rollbacks_total"
+	metricSignatureFailures = "quader_deb_upstream_signature_failures_total"
+	metricUnverifiedFills   = "quader_deb_unverified_fills_total"
+)
+
 func newMetrics(m *observability.Metrics) *metrics {
 	met := &metrics{
 		repos: m.Repos(),
-		rollbacks: m.NewCounterVec("quader_deb_release_rollbacks_total",
+		rollbacks: m.NewCounterVec(metricRollbacks,
 			"Fetched release documents older than the newest release verified for the directory, which were not stored (R-DEB-019).", "repo"),
-		sigFailures: m.NewCounterVec("quader_deb_upstream_signature_failures_total",
+		sigFailures: m.NewCounterVec(metricSignatureFailures,
 			"Release documents of a remote that failed the verification against deb.upstreamKeys, by reason (R-DEB-020).", "repo", "reason"),
-		unverified: m.NewCounterVec("quader_deb_unverified_fills_total",
+		unverified: m.NewCounterVec(metricUnverifiedFills,
 			"Package files stored without a digest to verify them against because no parsed index lists the path (R-DEB-022).", "repo"),
 	}
 	met.repos.DeleteOnForget(met.rollbacks, met.sigFailures, met.unverified)
@@ -55,19 +62,19 @@ func newMetrics(m *observability.Metrics) *metrics {
 
 func (m *metrics) rollback(repo string) {
 	if m != nil {
-		m.rollbacks.WithLabelValues(repo).Inc()
+		m.rollbacks.WithLabelValues(m.repos.Value(metricRollbacks, repo)).Inc()
 	}
 }
 
 func (m *metrics) signatureFailed(repo, reason string) {
 	if m != nil {
-		m.sigFailures.WithLabelValues(repo, reason).Inc()
+		m.sigFailures.WithLabelValues(m.repos.Value(metricSignatureFailures, repo), reason).Inc()
 	}
 }
 
 func (m *metrics) unverifiedFill(repo string) {
 	if m != nil {
-		m.unverified.WithLabelValues(repo).Inc()
+		m.unverified.WithLabelValues(m.repos.Value(metricUnverifiedFills, repo)).Inc()
 	}
 }
 

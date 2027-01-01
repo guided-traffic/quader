@@ -17,8 +17,8 @@ import (
 
 // The connection test's stage Signature of a Debian remote (R-DEB-020, R-UI-288, Q-DEB-1321, Q-DEB-76160). The test asks the Release of the
 // suite the person names, of the first suite of deb.mirror.suites or of the preset's current release, and the stage its Release.gpg;
-// where the archive has no Release it asks the InRelease beside it, which carries its signature. Without one of them it asks the archive's
-// address. The stage judges deb.upstreamKeys as a fetch does:
+// where the archive has no Release or no Release.gpg it asks the InRelease beside it, which carries its signature. Without a suite it asks
+// the archive's address. The stage judges deb.upstreamKeys as a fetch does:
 //
 //	no keys                              ─▶ passed: upstreamKeys none; APT verifies with the archive's own keyring
 //	keys that have all expired           ─▶ upstream_keys_expired, their user IDs (Q-RPM-1873), without deb.acceptExpiredKeys

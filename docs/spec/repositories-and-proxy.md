@@ -3398,7 +3398,7 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   API root.
 - **A second probe path**: a format may name one more document the probe asks where its own answers `404` or `410`, as R reads
   `PACKAGES` where `PACKAGES.gz` is missing (CRAN, [architecture.md](architecture.md) Q-ARCH-1462); the fact `probePath` names the one
-  that answered. Debian's test asks `InRelease` where the suite's `Release` is missing ([formats/debian.md](formats/debian.md) Q-DEB-76160).
+  that answered. Debian's test asks `InRelease` where the suite's `Release` or its `Release.gpg` is missing ([formats/debian.md](formats/debian.md) Q-DEB-76160).
 - **A file to try** ([Q-REPO-546](#q-repo-546--the-upstream-test-of-a-format-without-package-names-can-try-one-file-below-the-url)):
   a format without package names (`PatternSubject: path`: generic) has no probe path, so its test asks the URL itself, a folder that
   many file servers answer with `403` or `404`. Its test takes `path`, a file below the URL (the format's path rules, at most 1,024

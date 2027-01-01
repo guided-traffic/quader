@@ -259,10 +259,7 @@ func checksOf(set Settings, project string) releaseChecks {
 
 // suite judges a release that verified against the directory it was asked for: its name, and its Valid-Until (R-DEB-019).
 func (c releaseChecks) suite(rel *release.Release, dir string, now time.Time) error {
-	suite := ""
-	if strings.HasPrefix(dir, dirDists+"/") {
-		suite = suiteOf(dir)
-	}
+	suite := release.SuiteOf(dir)
 	if err := rel.CheckSuite(suite); err != nil {
 		return releaseError(err, rows.UpstreamKeys{})
 	}

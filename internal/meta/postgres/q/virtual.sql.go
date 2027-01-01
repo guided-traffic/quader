@@ -261,9 +261,7 @@ type ListReferencingVirtualsRow struct {
 }
 
 // The virtual repositories that list a repository as a member, a deploy target
-// or a pin-rule member (R-REPO-013), with their formats (the Debian check of a
-// member's upstream keys is a Debian virtual repository's, Q-REPO-543). The rows
-// are locked: a detach rewrites them.
+// or a pin-rule member (R-REPO-013). The rows are locked: a detach rewrites them.
 func (q *Queries) ListReferencingVirtuals(ctx context.Context, id int64) ([]ListReferencingVirtualsRow, error) {
 	rows, err := q.db.Query(ctx, listReferencingVirtuals, id)
 	if err != nil {
@@ -809,6 +807,44 @@ func (q *Queries) VirtualsAbove(ctx context.Context, ids []int64) ([]VirtualsAbo
 	for rows.Next() {
 		var i VirtualsAboveRow
 		if err := rows.Scan(&i.MemberID, &i.VirtualID, &i.VirtualFormat); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const virtualsListing = `-- name: VirtualsListing :many
+SELECT r.id, r.key, r.format
+  FROM repositories r
+ WHERE r.id IN (SELECT virtual_id FROM virtual_members WHERE member_id = $1::bigint
+                UNION SELECT virtual_id FROM virtual_deploy_targets WHERE target_id = $1::bigint
+                UNION SELECT virtual_id FROM virtual_pin_members WHERE member_id = $1::bigint)
+ ORDER BY r.key
+`
+
+type VirtualsListingRow struct {
+	ID     int64
+	Key    string
+	Format string
+}
+
+// The virtual repositories that list a repository as a member, a deploy target or a pin-rule member, with their formats, for the check
+// of a Debian member's upstream keys (formats/debian.md R-DEB-020, Q-REPO-543). It locks nothing: the caller holds the repository's own
+// row, which a save that adds it as a member takes FOR SHARE (LockRepositoriesByKeys) before it reads the keys.
+func (q *Queries) VirtualsListing(ctx context.Context, id int64) ([]VirtualsListingRow, error) {
+	rows, err := q.db.Query(ctx, virtualsListing, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VirtualsListingRow{}
+	for rows.Next() {
+		var i VirtualsListingRow
+		if err := rows.Scan(&i.ID, &i.Key, &i.Format); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

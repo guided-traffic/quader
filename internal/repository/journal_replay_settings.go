@@ -262,7 +262,7 @@ func (r *replayer) closeWeakened(weakened bool) error {
 		return nil
 	}
 	if wellknown.IsProject(r.name.Project) && remoteMode(&Document{Settings: Settings{Remote: r.doc["remote"]}}) != ModeMirror {
-		refs, err := r.qs.ListReferencingVirtuals(r.ctx, r.id)
+		refs, err := r.qs.VirtualsListing(r.ctx, r.id)
 		if err != nil {
 			return err
 		}

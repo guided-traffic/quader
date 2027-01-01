@@ -1145,7 +1145,7 @@ Priority: **P2** · Covers: PKG-DEB-021
   `deb.acceptExpiredKeys`; with it `signerExpired` is the day the key of `signedBy` expired.
   The test asks a release: the suite named in the test, else the first suite the mirror keeps, else the preset's own
   ([Q-DEB-76160](#q-deb-76160--the-connection-test-asks-a-release-so-that-a-key-that-is-not-the-archives-fails-it)).
-  It asks `Release.gpg` beside it and verifies the pair; where `Release` answers `404` it asks `InRelease` and verifies that. It reads at
+  It asks `Release.gpg` beside it and verifies the pair; where one of the two answers `404` it asks `InRelease` and verifies that. It reads at
   most 2 MiB of a release and 64 KiB of a `Release.gpg`; a larger one fails the stage with `response_too_large`. A key that is not the
   archive's fails the stage, and so does the release of another suite: `signedBy` names the key, `deb_upstream_signature_invalid` or
   `deb_release_invalid` says what a fetch would refuse; without keys it passes with `upstreamKeys` `none`.
@@ -1161,7 +1161,9 @@ Priority: **P2** · Covers: PKG-DEB-021
 - **A change of the keys re-verifies** (Q-DEB-32, Q-DEB-42). An update that removes fingerprints clears `verified_by` of every
   stored release that a removed key verified, in its transaction, and enqueues the remote's `deb-index` job, which re-verifies
   those releases from their stored bytes against the new set (no upstream request: the cache view of the engine, Q-DEB-82, Q-DEB-83)
-  and records the verifying fingerprint where one verifies. A release no key of the new set verifies counts as expired, and its next revalidation is sent **without validators**
+  and records the verifying fingerprint where one verifies. A flat repository's release is checked again without a suite, as it is when it is
+  fetched. A release that verifies but names another suite, or whose `Valid-Until` has passed, is logged as a warning with its reason.
+  A release no key of the new set verifies counts as expired, and its next revalidation is sent **without validators**
   (no `If-None-Match`, no `If-Modified-Since`: a HEAD whose answer says "moved", then the GET, Q-DEB-81), so the upstream answers
   with a body that `PrepareFill` verifies; an upstream 304 never marks a release verified. Nothing uses a release while its
   `verified_by` is cleared and keys are set: a request for a file of its directory answers 502 `deb_upstream_signature_invalid`, the
@@ -6583,7 +6585,8 @@ the owner objects. **Built:** `presetProbe` and `ProbeBelow` of [format.go](../.
 `TestR_DEB_020_TheConnectionTestOfAPresetRefusesAnotherArchivesKey`, `TestR_DEB_020_WhatTheConnectionTestAsksWithoutANamedSuite`,
 `TestR_DEB_020_TheConnectionTestHoldsTheReleaseToItsSuite`, `TestR_DEB_020_TheConnectionTestReadsAnInRelease`,
 `TestR_DEB_020_TheConnectionTestSaysThatItReadNoWholeSignature`,
-`TestR_REPO_024_AFormatsSignatureStageReadsTheFileThatCarriesItsSignature` (unit),
+`TestR_REPO_024_AFormatsSignatureStageReadsTheFileThatCarriesItsSignature`,
+`TestR_REPO_024_AFileWithoutItsSignatureBesideItIsVerifiedByTheOneThatCarriesIt` (unit),
 `TestR_DEB_020_TheKeysAreCheckedWhenTheyAreSavedAndTheirFingerprintsShown` (integration `debremote`), the case "R-DEB-020 R-UI-288 a test
 that asked nothing signed …" of `repository-create.spec.ts` (web unit).
 
@@ -6606,8 +6609,8 @@ Context: only a suite's `Release` is signed, and APT's protocol lists no suites.
 | the address itself | none of them: the stage Signature is skipped |
 
 A suite below `dists/` and an RPM root in a folder (Q-RPM-27630) are one mechanism: `catalog.Facts.ProbeBelow` is the template of the file,
-with one place holder for what the person names. A fetch reads `InRelease` or the pair, so the test does too: where `Release` is missing it
-asks the file `catalog.Facts.ProbeSignedFile` names beside it. **Applied in the spec:** R-DEB-001, R-DEB-020;
+with one place holder for what the person names. A fetch reads `InRelease` or the pair, so the test does too: where `Release` or its
+`Release.gpg` is missing it asks the file `catalog.Facts.ProbeSignedFile` names beside it. **Applied in the spec:** R-DEB-001, R-DEB-020;
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024; [architecture.md](../architecture.md) R-ARCH-008.
 
 ### Q-DEB-76170 · The connection test offers the keys Quader ships that verify what it has read

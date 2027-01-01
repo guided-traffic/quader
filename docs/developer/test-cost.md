@@ -15181,3 +15181,16 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `upstream` | the subtest "R-REPO-067 R-AUTHZ-031 a level the product narrows again is journaled" of the same test: one run; one count more in the subtest of step 2 | 0.1 s | none | the area's shard 0.1 s |
 
 With 25 formats the same: the hook of the keys and the one of the builds are Debian's, the other two know no format.
+
+## 1012. What the check of a Debian remote's releases after a change of its keys adds (SRF-DEBKEYCHECK-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb` | `TestR_DEB_020_AStoredReleaseIsCheckedAgainAsItIsWhenItIsFetched`: 14 cases | 0.01 s | releases of 200 bytes, one key | none measurable |
+| Unit, `internal/formats/deb` | `TestR_OPS_007_TheCountersOfADebianRemoteKeepTheLimitOfRepositoryNames` | under 0.01 s | two names | none measurable |
+| Unit, `internal/proxy/upstream` | `TestR_REPO_024_AFileWithoutItsSignatureBesideItIsVerifiedByTheOneThatCarriesIt` | 0.02 s | answers of a few bytes, one of 128 KiB | none measurable |
+| Integration, `repository` | `TestR_DEB_020_AMembersLastKeyAndTheSaveOfItsVirtualRepository`: three orders of two changes | 0.4 s | one key, six rows | the area's shard 0.4 s |
+
+With 25 formats the same: the keys of a member are Debian's, and the connection test's file is a fact of a format.

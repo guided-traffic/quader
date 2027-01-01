@@ -459,14 +459,13 @@ func (p *probeCheck) other() bool {
 	case p.fallback != "":
 		p.target, p.probePath = probeURL(p.cl.origin, p.fallback, false), p.fallback
 	case p.signedFile != "" && !p.bare():
-		beside := func(file string) string { return file[:strings.LastIndexByte(file, '/')+1] + p.signedFile }
 		u := *p.target
-		u.Path, u.RawPath = beside(u.Path), ""
+		u.Path, u.RawPath = p.signedFileBeside(u.Path), ""
 		p.target, p.inline = &u, true
 		if p.file != "" {
-			p.file = beside(p.file)
+			p.file = p.signedFileBeside(p.file)
 		} else {
-			p.probePath = beside(p.probePath)
+			p.probePath = p.signedFileBeside(p.probePath)
 		}
 	default:
 		return false
@@ -689,7 +688,8 @@ func (p *probeCheck) format(_ context.Context, s *outbound.Step) error {
 // verdict passes the stage, or fails it with the format's code. It follows a passed stage Format, so the answer is no error; an answer
 // larger than the format reads fails, and so does one that is not 2xx, which holds nothing the format signs. A format whose upstream
 // signs the file beside it is handed that answer too (Q-ARCH-1339): its request and status are facts of the stage, and a failure shows
-// it as the stage's last request and answer. A file that carries its signature within is handed over alone (Q-DEB-76160).
+// it as the stage's last request and answer. A file that carries its signature within is handed over alone, also in place of a file whose
+// detached signature is missing (Q-DEB-76160).
 func (p *probeCheck) signature(ctx context.Context, s *outbound.Step) error {
 	s.Answer(p.exchange)
 	// The address itself is no file its upstream signs in a file beside it: the format judges the settings alone, and there is no
@@ -700,21 +700,19 @@ func (p *probeCheck) signature(ctx context.Context, s *outbound.Step) error {
 	case p.status < http.StatusOK || p.status >= http.StatusMultipleChoices:
 		return outbound.Failed(ReasonProbeError, "GET "+p.asked+" answered "+p.statusLine+", which holds nothing to verify")
 	case int64(p.wholeLen) > p.verifyBytes:
-		return outbound.Failed(ReasonResponseTooLarge, "GET "+p.asked+" answered more than the "+strconv.FormatInt(p.verifyBytes>>20, 10)+" MiB the test reads to verify it")
+		return p.tooLarge(p.asked)
 	}
 	a := catalog.ProbeAnswer{Address: p.asked, Status: p.status, ContentType: p.header.Get("Content-Type")}
 	if !bare {
 		a.Body = p.whole[:min(int64(len(p.whole)), p.verifyBytes)]
 	}
 	if p.signatureSuffix != "" && !bare && !p.inline {
-		sig, err := p.beside(ctx, s, p.signatureSuffix, "the signature")
-		if err != nil {
+		if err := p.signedBeside(ctx, s, &a); err != nil {
 			return err
 		}
-		a.Signature = sig
 	}
 	if p.keySuffix != "" && a.Signature != nil && p.wantsKey(a, p.settings) {
-		key, err := p.beside(ctx, s, p.keySuffix, "the key file")
+		key, err := p.beside(ctx, s, p.target.Path+p.keySuffix, "the key file", maxProbeBody)
 		if err != nil {
 			return err
 		}
@@ -752,12 +750,44 @@ func (p *probeCheck) offer(s *outbound.Step, o *catalog.ProbeOffer) {
 	s.Offer(offer)
 }
 
-// beside asks a file beside the probe's file, the probe's address with the format's suffix: the detached signature (Q-ARCH-1339) or the
-// key file (Q-REPO-678), through the test's client and with the repository's credential as the probe was. The answer is bounded as
-// every other answer of the test (64 KiB). Any answer is the format's to judge; a request that fails fails the stage.
-func (p *probeCheck) beside(ctx context.Context, s *outbound.Step, suffix, what string) (*catalog.ProbeAnswer, error) {
+// signedBeside gives the answer a of the probe's file its detached signature. Where the upstream has none and the format names a file that
+// carries its signature within, and the upstream has that one, a becomes that file's answer: a fetch reads either (Q-DEB-76160).
+func (p *probeCheck) signedBeside(ctx context.Context, s *outbound.Step, a *catalog.ProbeAnswer) (err error) {
+	if a.Signature, err = p.beside(ctx, s, p.target.Path+p.signatureSuffix, "the signature", maxProbeBody); err != nil {
+		return err
+	}
+	if p.signedFile == "" || (a.Signature.Status != http.StatusNotFound && a.Signature.Status != http.StatusGone) {
+		return nil
+	}
+	within, err := p.beside(ctx, s, p.signedFileBeside(p.target.Path), "the file that carries its signature", p.verifyBytes)
+	switch {
+	case err != nil:
+		return err
+	case within.Status/100 != 2:
+		return nil
+	case within.Cut:
+		return p.tooLarge(within.Address)
+	}
+	*a = *within
+	return nil
+}
+
+// signedFileBeside is the path of the format's file that carries its signature within, beside file.
+func (p *probeCheck) signedFileBeside(file string) string {
+	return file[:strings.LastIndexByte(file, '/')+1] + p.signedFile
+}
+
+// tooLarge fails the stage Signature for an answer past the format's bound.
+func (p *probeCheck) tooLarge(asked string) error {
+	return outbound.Failed(ReasonResponseTooLarge, "GET "+asked+" answered more than the "+strconv.FormatInt(p.verifyBytes>>20, 10)+" MiB the test reads to verify it")
+}
+
+// beside asks a file beside the probe's file, at path on the probe's host: the detached signature (Q-ARCH-1339), the key file (Q-REPO-678)
+// or the file that carries its signature within (Q-DEB-76160), through the test's client and with the repository's credential as the probe
+// was. It reads at most limit bytes of the answer. Any answer is the caller's to judge; a request that fails fails the stage.
+func (p *probeCheck) beside(ctx context.Context, s *outbound.Step, path, what string, limit int64) (*catalog.ProbeAnswer, error) {
 	u := *p.target
-	u.Path, u.RawPath = u.Path+suffix, ""
+	u.Path, u.RawPath = path, ""
 	asked := addressOf(&u)
 	ctx = outbound.WithCall(ctx, outbound.Call{Repo: p.cl.key, FlightRole: probeFlightRole})
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
@@ -769,12 +799,15 @@ func (p *probeCheck) beside(ctx context.Context, s *outbound.Step, suffix, what 
 		return nil, redirectFailure(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxProbeBody+1))
+	body, err := readProbe(resp.Body, limit+1, p.work.Add)
+	if err != nil {
+		return nil, noRoom(err)
+	}
 	s.Fact("request", "GET "+asked)
 	s.Fact("status", resp.Status)
 	return &catalog.ProbeAnswer{
-		Address: asked, Status: resp.StatusCode, ContentType: resp.Header.Get("Content-Type"), Body: body[:min(len(body), maxProbeBody)],
-		Cut: len(body) > maxProbeBody,
+		Address: asked, Status: resp.StatusCode, ContentType: resp.Header.Get("Content-Type"), Body: body[:min(int64(len(body)), limit)],
+		Cut: int64(len(body)) > limit,
 	}, nil
 }
 

@@ -323,32 +323,27 @@ func (j *RemoteJobs) fetchRelease(ctx context.Context, up discover.Upstream, inf
 		}
 		return nil
 	}
-	return j.verifyPair(ctx, up, info, repoID, dir, doc)
+	_, err = j.verifyPair(ctx, up, info, dir, doc)
+	return err
 }
 
-// verifyPair verifies a Release with its Release.gpg against the keys and records it verified. It does nothing for a remote without
-// keys, whose Release the fill recorded. The name of the suite and the Valid-Until are not judged here: the fill that stored the Release
-// judged them, and the mirror and the virtual repository judge the date again when they use it.
-func (j *RemoteJobs) verifyPair(ctx context.Context, up discover.Upstream, info repoInfo, repoID int64, dir string, doc []byte) error {
+// verifyPair judges a stored Release with its Release.gpg and records it verified; reason says why it is refused, "" where it is recorded
+// or where there is nothing to judge: a remote without keys, whose Release the fill recorded, and an upstream without a Release.gpg.
+func (j *RemoteJobs) verifyPair(ctx context.Context, up discover.Upstream, info repoInfo, dir string, doc []byte) (reason string, err error) {
 	certs, err := info.certs()
 	if err != nil || len(certs) == 0 {
-		return err
+		return "", err
 	}
 	sig, found, err := j.document(ctx, up, info, dir, "Release.gpg")
 	if err != nil || !found {
-		return err
+		return "", err
 	}
-	signer, err := openpgp.VerifyDetached(doc, sig, certs, j.now(), openpgp.Limits{})
-	if err != nil {
-		j.signatureFailed(ctx, info, dir, openpgp.Reason(err))
-		return nil
+	rec, reason := j.judgePair(ctx, info, dir, doc, sig, certs)
+	if reason != "" {
+		return reason, nil
 	}
-	rel, err := release.Parse(doc)
-	if err != nil {
-		return nil //nolint:nilerr // the fill refused a Release that does not parse; nothing is recorded for it
-	}
-	_, err = j.Store.RecordVerified(ctx, rel.Record(repoID, dir, rows.DocRelease, sha256.Sum256(doc), signer, info.upstream()))
-	return err
+	_, err = j.Store.RecordVerified(ctx, rec)
+	return "", err
 }
 
 // parseIndex parses one index into rows; parsed says whether it replaced or removed them. kind is what it runs in. A round that ends with the file of a release that was replaced meanwhile is

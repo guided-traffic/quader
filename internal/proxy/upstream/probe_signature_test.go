@@ -401,6 +401,45 @@ func TestR_REPO_024_AFormatsSignatureStageReadsTheFileThatCarriesItsSignature(t 
 	}
 }
 
+// TestR_REPO_024_AFileWithoutItsSignatureBesideItIsVerifiedByTheOneThatCarriesIt: where the file the probe asks is there and its detached
+// signature is missing, the stage Signature verifies the file beside it that carries its signature, as a fetch does; where that one is
+// missing too the format judges the missing signature, and one past the format's bound fails the stage. Unit tier, answers of a few bytes
+// and one of 128 KiB.
+func TestR_REPO_024_AFileWithoutItsSignatureBesideItIsVerifiedByTheOneThatCarriesIt(t *testing.T) {
+	var asked []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.Path)
+		switch r.URL.Path {
+		case "/dists/a/Release", "/dists/none/Release", "/dists/big/Release":
+			_, _ = w.Write([]byte("unsigned"))
+		case "/dists/a/InRelease":
+			_, _ = w.Write([]byte("signed by k"))
+		case "/dists/big/InRelease":
+			_, _ = w.Write(bytes.Repeat([]byte("k"), signedBodyBytes+1))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}})
+	test := func(path string) outbound.TestResult {
+		asked = nil
+		return f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{
+			Format: "rootfmt", Settings: settings(srv.URL+"/", repository.AuthNone), FormatSettings: json.RawMessage(`{"key":"k"}`), Path: path,
+		}, nil)
+	}
+	res := test("dists/a/Release")
+	wantSigned(t, res)
+	if want := []string{"/dists/a/Release", "/dists/a/Release.sig", "/dists/a/InRelease"}; !slices.Equal(asked, want) {
+		t.Errorf("asked %v, want %v", asked, want)
+	}
+	if facts := res.Stages[len(res.Stages)-1].Facts; !slices.Contains(facts, outbound.Fact{Name: "request", Value: "GET " + srv.URL + "/dists/a/InRelease"}) {
+		t.Errorf("the stage names %+v, want the request for the file that carries its signature", facts)
+	}
+	wantFailure(t, test("dists/none/Release"), StageSignature, "signedfmt_unsigned")
+	wantFailure(t, test("dists/big/Release"), StageSignature, ReasonResponseTooLarge)
+}
+
 // fileOfSettings is the probe's file the settings of the test format rootfmt name.
 func fileOfSettings(settings json.RawMessage) string {
 	var m struct {

@@ -10,7 +10,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/openpgp"
-	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The rules of the Debian format's member of a document that the document alone decides (R-DEB-020): the upstream keys of a remote are
@@ -234,12 +233,13 @@ func debKeysDistrusted(cur, nd *Document, removed []string) []string {
 
 // checkDebKeysKept refuses an update that takes the last upstream key from a remote Debian repository that is a member of a virtual
 // repository (R-DEB-020): the virtual repository would sign content nobody verified. The document rules refuse the same for a mirror
-// (validateDeb).
-func (s *Service) checkDebKeysKept(ctx context.Context, qs *q.Queries, v *validation, id int64, name qname.Repo, cur, nd *Document) error {
+// (validateDeb). It locks no virtual repository: the update holds the remote's row, and a save that adds the remote as a member shares
+// that row before it reads the keys, so the one that comes second sees the first and is refused.
+func (s *Service) checkDebKeysKept(ctx context.Context, qs *q.Queries, v *validation, id int64, cur, nd *Document) error {
 	if nd.Format != debFormat || nd.Class != Remote || debKeysOf(debMemberMap(nd.Deb)) != "" || debKeysOf(debMemberMap(cur.Deb)) == "" {
 		return nil
 	}
-	refs, err := lockReferencing(ctx, qs, id, name)
+	refs, err := qs.VirtualsListing(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -253,6 +253,6 @@ func (s *Service) checkDebKeysKept(ctx context.Context, qs *q.Queries, v *valida
 // debSigners keeps the Debian virtual repositories of the virtual repositories that list a remote Debian repository: only they sign
 // what they merge (R-DEB-020). A virtual repository of a format whose protocol is /files/ lists it as a member of any format and
 // serves its stored files as they are (Q-REPO-543).
-func debSigners(refs []q.ListReferencingVirtualsRow) []q.ListReferencingVirtualsRow {
-	return slices.DeleteFunc(refs, func(r q.ListReferencingVirtualsRow) bool { return r.Format != debFormat })
+func debSigners(refs []q.VirtualsListingRow) []q.VirtualsListingRow {
+	return slices.DeleteFunc(refs, func(r q.VirtualsListingRow) bool { return r.Format != debFormat })
 }

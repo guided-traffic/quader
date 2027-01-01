@@ -835,7 +835,7 @@ func (s *Service) updatedDocument(ctx context.Context, tx meta.Tx, qs *q.Queries
 		return Document{}, nil, nil, err
 	}
 	// <<< M2 virtual
-	if err := s.checkDebKeysKept(ctx, qs, v, id, qname.Repo{Project: project, Key: cur.Key}, cur, &nd); err != nil {
+	if err := s.checkDebKeysKept(ctx, qs, v, id, cur, &nd); err != nil {
 		return Document{}, nil, nil, err
 	}
 	if err := s.checkInTx(ctx, qs, v, project, cur, &nd); err != nil {

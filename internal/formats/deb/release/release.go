@@ -55,6 +55,18 @@ func refuse(format string, args ...any) error { return &Error{Reason: fmt.Sprint
 // (R-DEB-019) and the code of the connection test's stage Signature (R-DEB-020).
 const ReasonValidUntilPassed = "valid_until_passed"
 
+// ReasonAnotherSuite is the reason of a release refused because it names another suite than its directory's (R-DEB-019).
+const ReasonAnotherSuite = "another_suite"
+
+// SuiteOf is the suite the releases of a directory are asked for (R-DEB-019): the name below dists/, and "" for the directory of a flat
+// repository, which has no suite. [Release.CheckSuite] and [Release.CheckValidUntil] take it.
+func SuiteOf(dir string) string {
+	if suite, ok := strings.CutPrefix(dir, "dists/"); ok {
+		return suite
+	}
+	return ""
+}
+
 // ExpiredError is a release whose Valid-Until has passed, for a remote that does not take such a release (R-DEB-019, Q-DEB-23060).
 type ExpiredError struct {
 	// Suite is the suite asked for, "" for a flat directory.

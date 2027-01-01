@@ -2,9 +2,7 @@ package deb
 
 import (
 	"context"
-	"crypto/sha256"
 	"strconv"
-	"strings"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
@@ -14,7 +12,6 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
-	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -82,29 +79,16 @@ func (j *RemoteJobs) reverify(ctx context.Context, up discover.Upstream, info re
 			continue
 		}
 		if doc == rows.DocRelease {
-			if err := j.verifyPair(ctx, up, info, repoID, dir, body); err != nil {
+			if _, err := j.verifyPair(ctx, up, info, dir, body); err != nil {
 				return err
 			}
 			continue
 		}
-		now := j.now()
-		rel, signer, err := release.Signed(body, certs, now)
-		if err == nil {
-			suite := strings.TrimPrefix(dir, "dists/")
-			if err = rel.CheckSuite(suite); err == nil {
-				err = rel.CheckValidUntil(suite, now, info.AcceptExpiredReleases)
-			}
+		rec, reason := j.judgeInRelease(ctx, info, dir, body, certs)
+		if reason != "" {
+			continue // counted or logged where it was judged; the release stays unverified
 		}
-		if reason := openpgp.Reason(err); reason != "" {
-			j.signatureFailed(ctx, info, dir, reason)
-			continue
-		}
-		if err != nil {
-			j.log().Info("a stored release is not the release of its suite or has expired", "repository", info.Project+"/"+info.Key, "dir", dir,
-				"error", err)
-			continue
-		}
-		if _, err := j.Store.RecordVerified(ctx, rel.Record(repoID, dir, rows.DocInRelease, sha256.Sum256(body), signer, info.upstream())); err != nil {
+		if _, err := j.Store.RecordVerified(ctx, rec); err != nil {
 			return err
 		}
 	}

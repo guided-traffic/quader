@@ -152,12 +152,12 @@ func TestR_REPO_023_AVirtualRepositoryOfAnyFormatDropsARefusedRemote(t *testing.
 }
 
 func TestR_REPO_017_OnlyADebianVirtualRepositoryHoldsAMemberToItsUpstreamKeys(t *testing.T) {
-	refs := []q.ListReferencingVirtualsRow{{ID: 1, Key: "files-all", Format: "generic"}, {ID: 2, Key: "deb-all", Format: debFormat}}
+	refs := []q.VirtualsListingRow{{ID: 1, Key: "files-all", Format: "generic"}, {ID: 2, Key: "deb-all", Format: debFormat}}
 	got := debSigners(refs)
 	if len(got) != 1 || got[0].Key != "deb-all" {
 		t.Fatalf("signers = %+v", got)
 	}
-	if len(debSigners([]q.ListReferencingVirtualsRow{{ID: 1, Key: "files-all", Format: "generic"}})) != 0 {
+	if len(debSigners([]q.VirtualsListingRow{{ID: 1, Key: "files-all", Format: "generic"}})) != 0 {
 		t.Fatal("a virtual repository of the /files/ protocol holds a Debian member to its keys")
 	}
 }

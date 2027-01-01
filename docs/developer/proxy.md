@@ -242,7 +242,7 @@ stage before carried, and `Fetch`, a GET below the upstream through the test's c
 one) whose `request` and `status` become the stage's facts and whose answer its exchange; `Fetch` streams the body to the format's writer, keeps its first 64 KiB and ends at 1 GiB
 (`maxStageFetchBytes`). `Facts.ProbeFallbackPath` is asked when the probe path answers `404` or `410`; the fact `probePath` names the
 document that answered. `Facts.ProbeSignedFile` is the file beside the probe's file that carries its signature within (Debian's `InRelease`),
-asked where that file answers `404` or `410`, whatever named it; no detached signature is asked for it. `Facts.ProbeBelow` is the template of the one file the test's `path` may name, with a place holder for what a
+asked where that file or its detached signature answers `404` or `410`, whatever named it, and verified by the signature it carries. `Facts.ProbeBelow` is the template of the one file the test's `path` may name, with a place holder for what a
 person names: a folder (RPM, Q-RPM-27630) or a suite (Debian, Q-DEB-76160; `ProbePath` of
 [repository/upstream.go](../../internal/repository/upstream.go)). Without a `path` the test asks what `formats.ProbePather` reads in the
 settings, else the preset's probe path, else the format's (`Entry.ProbePathOf`). `Settings` are the format's settings of the test's body, so a stage checks with the keys of a form that is not

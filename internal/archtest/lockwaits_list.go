@@ -43,7 +43,6 @@ func unwordedWaits() map[string][]unwordedWait {
 		"JournalRepositoryLockForClaims":   {{waitNoRequest, "repository.replayer.openForClaims"}},
 		"JournalVulnFindingLock":           {{waitNoRequest, "triage.lockTarget"}},
 		"JournalVulnFindingLockByIdentity": {{waitNoRequest, "triage.lockTarget"}},
-		"ListReferencingVirtuals":          {{waitNoRequest, "repository.replayer.closeWeakened"}},
 		"ListSealedRepositorySecretsAfter": {{waitNoRequest, "repository.ResealSecrets"}},
 		"ListSealedTerraformKeysAfter":     {{waitNoRequest, "terraform.ResealSigningKeys"}},
 		"LockBlobUpdate":                   {{waitNoRequest, "blob.run.claim"}},
