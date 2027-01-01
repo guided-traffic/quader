@@ -227,7 +227,8 @@ held, each within its bound. The pass has bounds of its own: 100,000 members and
 - **The top directory** is the package's name, the one directory every member lies below; another member at the top, a name that is not a
   clean relative path or holds a backslash, a link, a name used twice, an extension header before an entry (a PAX header or a GNU long name,
   [Q-ARCH-48930](../architecture.md#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike)), or a second spelling of `<pkg>/DESCRIPTION`
-  (`description`, Q-ARCH-1586) refuse the file, naming the member.
+  (`description`, Q-ARCH-1586) refuse the file, naming the member. So a path must fit a plain tar header: a file whose path needs an
+  extension header is answered `422 cran_invalid_package`.
 - **The DESCRIPTION** is read by R's DCF rules (Q-CRAN-3) within the bounds Debian's paragraphs have ([debian.md](debian.md)
   R-DEB-034: at most 512 fields, 1 MiB a field), and 1 MiB in all; a field repeated, a name outside printable ASCII or with white space
   or `:`, a line neither a field nor a continuation, a field that ends with " .", a control character refuse it with the field's name and

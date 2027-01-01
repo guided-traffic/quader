@@ -2346,7 +2346,10 @@ Component: the relay (R-GO-014). Subject: every go command that checks a module 
 direct connection, as the setup's `GOSUMDB` names the repository (Q-GO-43) and a `supported` Quader cannot answer `200` is `403`
 (Q-GO-44); before, a client whose `supported` was answered `200`. Every such module fails verification while the database is unreachable
 or the repository relays none; nothing of the relay is stored. What makes it real: the installation's egress to sum.golang.org blocked
-or the database down during a build, a remote without `checksumDatabase` (H-3386), a local repository alone as `GOPROXY`.
+or the database down during a build, a remote without `checksumDatabase` (H-3386), a local repository alone as `GOPROXY`. What would
+narrow it: Quader keeping, for each version it verified, the database's record and its proof under one stored head. Until then a site
+without the Internet names its modules in `GONOSUMDB` and installs the toolchain itself (`GOTOOLCHAIN=local`); a build whose `go.sum` is
+complete asks nothing.
 
 ### H-3386 · A remote of another upstream checks nothing until its database is set
 

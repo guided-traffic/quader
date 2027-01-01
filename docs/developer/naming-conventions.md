@@ -551,7 +551,7 @@ The families of the vulnerability scanning (M4b), defined once in [internal/vuln
 | Family | Labels |
 |---|---|
 | `quader_vuln_source_last_success_timestamp_seconds`, `quader_vuln_source_records`, `quader_vuln_source_consecutive_failures` | `source` (`osv`, `kev`, `eol`), `ecosystem`; gauges: the last run that ended changed or unchanged, the stored records, the failed runs in a row |
-| `quader_vuln_sync_runs_total` | `source`, `ecosystem`, `kind` (`full`, `incremental`), `outcome` (`changed`, `unchanged`, `failed`, `cancelled`) |
+| `quader_vuln_sync_runs_total` | `source`, `ecosystem`, `kind` (`full`, `incremental`), `outcome` (`changed`, `unchanged`, `failed`, `cancelled`). A run whose worker was cut off and that ran again can count twice; `quader_vuln_source_consecutive_failures` is exact. |
 | `quader_vuln_sync_records_total` | `source`, `ecosystem`, `result` (`written`, `skipped`, `rejected`, `deleted`) |
 | `quader_vuln_unevaluable_ranges_total` | `ecosystem`: advisory ranges the format's version order cannot evaluate |
 | `quader_vuln_evaluations_total`, `quader_vuln_evaluation_duration_seconds` | `trigger` (`publish`, `fill`, `miss`, `advisory`, `full`, `rescan`) |
