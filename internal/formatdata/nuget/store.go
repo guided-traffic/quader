@@ -30,6 +30,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formatdata/marks"
+	"github.com/guided-traffic/quader/internal/formats/nuget/nupkg"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -56,6 +57,8 @@ type Options struct {
 	// Blobs gives the package view ranged reads over a stored package, to read the README
 	// file it holds (view.go). nil leaves the view without README text.
 	Blobs BlobReader
+	// Limits are the package reader's (nuget.archive), the push's: a stored package is opened within them (R-NUGET-024).
+	Limits nupkg.Limits
 	// Jobs enqueues the indexing job of a symbol package in the transaction of its push
 	// (Q-NUGET-11).
 	Jobs Jobs

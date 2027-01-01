@@ -133,12 +133,17 @@ func (s *Store) Reparse(ctx context.Context, repoID, after int64, limit int, rea
 	return out, err
 }
 
-// reparseOne reads the stored package of a row and compares it with the row. What the read charges to the replica's memory ends with it
-// (Q-ARCH-179560).
+// reparseOne reads the stored package of a row and compares it with the row. An object store that fails during the read is that failure,
+// whatever the reader made of it: neither a refusal nor a package without its icon. What the read charges to the replica's memory ends
+// with it (Q-ARCH-179560).
 func reparseOne(ctx context.Context, reader rows.PackageReader, blobs BlobReader, r q.NuGetReparseBatchRow) (rows.Rewrite, bool, error) {
 	ctx, end := workmem.Scope(ctx)
 	defer end()
-	facts, err := reader.ReadPackage(ctx, blobs.ReaderAt(ctx, r.BlobSha256, r.Size), r.Size)
+	from := &notedReader{r: blobs.ReaderAt(ctx, r.BlobSha256, r.Size)}
+	facts, err := reader.ReadPackage(ctx, from, r.Size)
+	if from.err != nil {
+		err = from.err
+	}
 	if err != nil {
 		return rows.Rewrite{}, false, err
 	}

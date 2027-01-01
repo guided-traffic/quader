@@ -14378,3 +14378,14 @@ Measured (`darwin/arm64`) [V].
 | Unit, `nupkg` | `TestR_NUGET_005_TheHeadersOfAnEntryAgree`: one case for each rule and two packages that are read | 0.02 s | archives of under 2 KB, built in the test | none measurable |
 
 With 25 formats the same: the rule is the shared zip reader's, whose own tests hold its every form.
+
+## 941. What the limits of a stored NuGet package add (SRF-NUGETOPENLIMITS-1, 2027-01-01)
+
+Measured (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/nuget` | `TestR_NUGET_024_AStoredPackageIsOpenedWithinTheConfiguredLimits`, `TestR_NUGET_024_AFailingObjectStoreIsNoMissingFile`, `TestR_NUGET_025_AFailingObjectStoreIsNoRefusedPackage` | 0.01 s | archives of two and four entries of a few bytes | none measurable |
+| Integration, `nuget` | a second replica and one request more in `TestR_NUGET_024_TheEmbeddedFilesThroughTheDataPort` | about 1 s | none | the `integration` leg about 1 s |
+
+With 25 formats the same: the limits are NuGet's own.

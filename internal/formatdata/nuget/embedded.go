@@ -2,6 +2,8 @@ package nuget
 
 import (
 	"context"
+	"errors"
+	"io"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/nuget/nupkg"
@@ -35,53 +37,76 @@ func (s *Store) EmbeddedNames(ctx context.Context, repoID int64, lowerID, lowerV
 
 // EmbeddedFile reads one file of the stored package with the SHA-256 digest and the size given, at most max bytes, with ranged reads of
 // the object store through the one reader of a stored package (nupkg.Open): the end record, the central directory and the entry. A
-// package that cannot be opened, a path it does not hold, a folder and a file larger than max are no file (nil); an object store that
-// fails is an error, so that a failure is never answered as a missing file.
+// package that cannot be opened within the nuget.archive limits, a path it does not hold, a folder and a file larger than max are no file
+// (nil); an object store that fails is an error, so that a failure is never answered as a missing file.
 func (s *Store) EmbeddedFile(ctx context.Context, sha256 []byte, size int64, path string, max int64) ([]byte, error) {
 	if s.o.Blobs == nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "nuget: the data port reads no stored package")
+		return nil, errNoBlobs()
 	}
-	a, err := nupkg.Open(ctx, s.o.Blobs.ReaderAt(ctx, sha256, size), size, nupkg.Limits{})
+	return readStored(ctx, s.o.Blobs.ReaderAt(ctx, sha256, size), size, s.o.Limits, max, func(a *nupkg.Archive) (nupkg.Entry, bool) {
+		e, ok := a.Lookup(path)
+		return e, ok && !e.Dir && e.Size <= max
+	})
+}
+
+// StoredNuspec reads the .nuspec entry of the stored package with the SHA-256 digest and the size given, at most max bytes, as
+// EmbeddedFile reads a file: the .nuspec a remote of a v2 upstream answers out of its cached .nupkg (formats/nuget.md
+// Q-NUGET-256). A package that cannot be opened and a .nuspec larger than max are none (nil); an object store that fails is an error.
+func (s *Store) StoredNuspec(ctx context.Context, sha256 []byte, size int64, max int64) ([]byte, error) {
+	if s.o.Blobs == nil {
+		return nil, errNoBlobs()
+	}
+	return readStored(ctx, s.o.Blobs.ReaderAt(ctx, sha256, size), size, s.o.Limits, max, func(a *nupkg.Archive) (nupkg.Entry, bool) {
+		return a.NuspecEntry(), true
+	})
+}
+
+func errNoBlobs() error {
+	return errs.E(errs.Internal, errs.CodeInternal, "nuget: the data port reads no stored package")
+}
+
+// readStored reads the entry pick finds in the stored package r, size bytes long and opened within lim: nil for none and for what the
+// reader refuses.
+func readStored(
+	ctx context.Context, r io.ReaderAt, size int64, lim nupkg.Limits, max int64, pick func(*nupkg.Archive) (nupkg.Entry, bool),
+) ([]byte, error) {
+	from := &notedReader{r: r}
+	a, err := nupkg.Open(ctx, from, size, lim)
 	if err != nil {
-		if nupkg.IsRefusal(err) {
-			return nil, nil
-		}
-		return nil, err
+		return nil, from.fault(err)
 	}
-	e, ok := a.Lookup(path)
-	if !ok || e.Dir || e.Size > max {
+	e, ok := pick(a)
+	if !ok {
 		return nil, nil
 	}
 	b, err := a.Read(ctx, e, max)
 	if err != nil {
-		if nupkg.IsRefusal(err) {
-			return nil, nil
-		}
-		return nil, err
+		return nil, from.fault(err)
 	}
 	return b, nil
 }
 
-// StoredNuspec reads the .nuspec entry of the stored package with the SHA-256 digest and the size given, at most max bytes, with ranged
-// reads through nupkg.Open as EmbeddedFile does: the .nuspec a remote of a v2 upstream answers out of its cached .nupkg (formats/nuget.md
-// Q-NUGET-256). A package that cannot be opened and a .nuspec larger than max are none (nil); an object store that fails is an error.
-func (s *Store) StoredNuspec(ctx context.Context, sha256 []byte, size int64, max int64) ([]byte, error) {
-	if s.o.Blobs == nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "nuget: the data port reads no stored package")
+// notedReader keeps the first failure of r, which the archive reader reports as a damaged archive. Not safe for concurrent use.
+type notedReader struct {
+	r   io.ReaderAt
+	err error
+}
+
+func (n *notedReader) ReadAt(p []byte, off int64) (int, error) {
+	c, err := n.r.ReadAt(p, off)
+	if err != nil && !errors.Is(err, io.EOF) && n.err == nil {
+		n.err = err
 	}
-	a, err := nupkg.Open(ctx, s.o.Blobs.ReaderAt(ctx, sha256, size), size, nupkg.Limits{})
-	if err != nil {
-		if nupkg.IsRefusal(err) {
-			return nil, nil
-		}
-		return nil, err
+	return c, err
+}
+
+// fault is the failure of a read where one failed, nil for a refusal of the package's content, else err.
+func (n *notedReader) fault(err error) error {
+	switch {
+	case n.err != nil:
+		return n.err
+	case nupkg.IsRefusal(err):
+		return nil
 	}
-	b, err := a.Read(ctx, a.NuspecEntry(), max)
-	if err != nil {
-		if nupkg.IsRefusal(err) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	return b, nil
+	return err
 }

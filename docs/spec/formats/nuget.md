@@ -2259,7 +2259,8 @@ Packages may embed an icon, a license file and a README
 
 - The files the `.nuspec` names in `icon`, `license` (type `file`) and `readme` are read out of the stored `.nupkg` when a client
   asks for one, through the one reader of a stored package (`nupkg.Open`, the reader the package view's README uses), with ranged
-  reads: the end record, the central directory and the entry. No file is extracted at ingestion and none is stored as an item
+  reads: the end record, the central directory and the entry. The package is opened within the `nuget.archive` limits, as at its upload.
+  An object store that fails is an error, never a file the package does not hold. No file is extracted at ingestion and none is stored as an item
   ([Q-NUGET-135](#q-nuget-135--an-embedded-file-is-read-out-of-the-stored-package-when-a-client-asks-for-it)). Limits: icon at most
   1 MiB and JPEG or PNG by content; license and README at most 1 MiB of UTF-8 text. A file outside the limits, and one the package
   does not hold, is answered as one the package does not embed (404); the package is still accepted. The reading of a package (a push,
@@ -2319,7 +2320,8 @@ Acceptance criteria:
   `TestR_NUGET_024_AResultLinksAnEmbeddedFileOnlyWithinItsLimits`); the licence's address by the rows of Q-NUGET-199's table
   (`TestR_NUGET_024_TheCatalogEntryNeverLinksNuGetsDeprecationNotice`, `TestR_NUGET_024_AResultNeverLinksNuGetsDeprecationNotice`) and
   the version's page through the host (`TestR_NUGET_024_TheDocumentsLinkAnUnservedLicenceFileAtTheVersionsPage`); the kit's content cases `embedded icon`, `embedded license`
-  and `embedded readme`. Integration (`nuget`, about a second each): the three files through the PostgreSQL store and the object store,
+  and `embedded readme`; the configured limits and a failing object store (`TestR_NUGET_024_AStoredPackageIsOpenedWithinTheConfiguredLimits`,
+  `TestR_NUGET_024_AFailingObjectStoreIsNoMissingFile` of `internal/formatdata/nuget`). Integration (`nuget`, about a second each): the three files through the PostgreSQL store and the object store,
   local and through a virtual repository (`TestR_NUGET_024_TheEmbeddedFilesThroughTheDataPort`); an icon above 1 MiB not linked by the
   registration and the search after its push (`TestR_NUGET_024_AnIconOutsideItsLimitsIsNotLinked`).
 - `curl -I <feed>/flatcontainer/acme.widgets/1.5.0/readme` returns `text/markdown` with
@@ -2347,7 +2349,8 @@ on a local repository, two parts in this order:
    `search_doc` and `search_fields` of `nuget_version`, and the dependency and runtime rows the metadata gives (R-API-086, R-VULN-038).
    It keeps the listing state, the publish time, the origin, the download counts and the deprecation member of R-NUGET-036 (the one
    the row holds when the rewrite commits). A package whose ID or version no longer reads as the row's, or that the reader refuses
-   today, is left as stored and counted. It works in steps of 50 versions by version id: the packages are read outside a transaction,
+   today, is left as stored and counted; an object store that fails while a package is read is neither, the step fails and the queue
+   retries it. It works in steps of 50 versions by version id: the packages are read outside a transaction,
    the rewrites of a step and the raise of `packages.rev_seq` (R-ARCH-009) of every package it changed are one transaction, so no
    rendition cached under the old value is served again (R-ARCH-012); the step also attaches the early-eviction signal of a raised
    package (Q-ARCH-259). It never changes stored bytes.
@@ -2383,6 +2386,8 @@ Acceptance criteria:
 - The re-parse names exactly the columns a stored row holds differently from its package, leaves out the deprecation and the key
   order of the jsonb, and refuses a package that reads as another version or that the reader refuses
   (`TestR_NUGET_025_TheReparseRewritesWhatTheReaderReadsDifferently`).
+- An object store that fails at any read of a package is the step's failure: no package counts as refused and no row is rewritten for it
+  (`TestR_NUGET_025_AFailingObjectStoreIsNoRefusedPackage`).
 - After changing `metadata`, `declared_id` and `search_doc` of a stored version in the database, the reindex restores them: the
   registration (cached before), the search and the version list serve what the package says, the deprecation stays and the revision
   rose (`TestR_NUGET_025_AReindexServesWhatTheStoredPackageSays`). The same test reads `GET …/reindex`: `null` before the first

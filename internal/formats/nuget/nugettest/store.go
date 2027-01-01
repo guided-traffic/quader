@@ -25,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	nugetid "github.com/guided-traffic/quader/internal/formats/nuget/id"
+	"github.com/guided-traffic/quader/internal/formats/nuget/nupkg"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 )
 
@@ -63,6 +64,9 @@ type Store struct {
 	// packages are the bytes of the packages a test put, by hex SHA-256, and packageReads the reads of one (embedded.go).
 	packages     map[string][]byte
 	packageReads int
+
+	// Limits are the package reader's for the packages a test put; zero takes its defaults.
+	Limits nupkg.Limits
 
 	// Revisions answers packages.rev_seq and packages.display_name of a package for the
 	// documents the twin returns, which the database reads in the same statement. A test

@@ -457,7 +457,7 @@ reads them.
 | Step | Where | What |
 |---|---|---|
 | select | `NuGetReparseBatch` ([nuget_reindex.sql](../../internal/meta/postgres/queries/nuget_reindex.sql)) | the next 50 live versions by version id, the row and the `.nupkg` blob |
-| read | `nuget.StoredPackages` ([reindex.go](../../internal/formats/nuget/reindex.go)), outside a transaction | `readLocal`, the reading of a push, over ranged reads of the blob within `nuget.archive`; a refusal wraps `rows.ErrRefused` |
+| read | `nuget.StoredPackages` ([reindex.go](../../internal/formats/nuget/reindex.go)), outside a transaction | `readLocal`, the reading of a push, over ranged reads of the blob within `nuget.archive`; a refusal wraps `rows.ErrRefused`, a failed read of the object store is the step's error (`reparseOne`) |
 | compare | `rows.Reparse` ([reparse.go](../../internal/formats/nuget/rows/reparse.go)) | the columns that differ; metadata as JSON values without `deprecation`; another identity is refused |
 | write | `Store.Reparse` ([reparse.go](../../internal/formatdata/nuget/reparse.go)), one transaction per step | `NuGetReparseWrite` (keeps the row's deprecation), the dependency and runtime rows, `NuGetReparseBump` and the `metadata_changed` signal (`nugetRaised`) |
 

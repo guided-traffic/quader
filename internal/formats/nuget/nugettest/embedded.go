@@ -53,7 +53,7 @@ func (s *Store) EmbeddedFile(ctx context.Context, sha []byte, size int64, path s
 	if !ok || int64(len(data)) != size {
 		return nil, nil
 	}
-	a, err := nupkg.Open(ctx, bytes.NewReader(data), size, nupkg.Limits{})
+	a, err := nupkg.Open(ctx, bytes.NewReader(data), size, s.Limits)
 	if err != nil {
 		if nupkg.IsRefusal(err) {
 			return nil, nil
@@ -80,7 +80,7 @@ func (s *Store) StoredNuspec(ctx context.Context, sha []byte, size int64, max in
 	if !ok || int64(len(data)) != size {
 		return nil, nil
 	}
-	a, err := nupkg.Open(ctx, bytes.NewReader(data), size, nupkg.Limits{})
+	a, err := nupkg.Open(ctx, bytes.NewReader(data), size, s.Limits)
 	if err != nil {
 		if nupkg.IsRefusal(err) {
 			return nil, nil

@@ -9,7 +9,8 @@ import (
 
 // TestR_NUGET_024_TheEmbeddedFilesThroughTheDataPort: a pushed package's icon, license and README are read out of the stored .nupkg
 // through the PostgreSQL store and the object store, in the local repository and through a virtual repository that holds it as a
-// member; a version that embeds no README is a 404 (Q-NUGET-135, Q-NUGET-137). What the route decides beyond the data port is held by
+// member; a version that embeds no README is a 404 (Q-NUGET-135, Q-NUGET-137). A replica that allows fewer entries than the package has
+// reads none of them. What the route decides beyond the data port is held by
 // the unit tests and the kit (internal/formats/nuget). Bytes; about a second on the stack.
 func TestR_NUGET_024_TheEmbeddedFilesThroughTheDataPort(t *testing.T) {
 	e := newWriteEnv(t)
@@ -39,6 +40,10 @@ func TestR_NUGET_024_TheEmbeddedFilesThroughTheDataPort(t *testing.T) {
 		if a := e.st.Do(r, "GET", "/api/nuget/it/"+repo+"/v3/flatcontainer/acme.plain/1.0.0/readme", e.tokReader, nil); a.Status != 404 {
 			t.Errorf("%s: the README of a package that embeds none: %d, want 404", repo, a.Status)
 		}
+	}
+	tight := e.replica("web-b", "QUADER_NUGET_ARCHIVE_MAX_ENTRIES=4")
+	if a := e.st.Do(tight, "GET", "/api/nuget/it/nuget-local/v3/flatcontainer/acme.embedded/1.0.0/icon", e.tokReader, nil); a.Status != 404 {
+		t.Errorf("the icon of a package of five entries where four are allowed: %d, want 404", a.Status)
 	}
 }
 

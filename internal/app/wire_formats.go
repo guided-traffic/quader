@@ -114,7 +114,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		return formatPortsArea{}, err
 	}
 	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, formatConfigs{
-		Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk, RPM: a.cfg.RPM, NPM: a.cfg.NPM.Publish, Registry: ocis, Offline: a.offlineForMaintenance(in),
+		Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk, RPM: a.cfg.RPM, NPM: a.cfg.NPM.Publish, NuGet: a.cfg.NuGet, Registry: ocis, Offline: a.offlineForMaintenance(in),
 	}, a.signaturePorts(), a.log, in.caches)
 	if err != nil {
 		return formatPortsArea{}, err
@@ -504,6 +504,8 @@ type formatConfigs struct {
 	RPM config.RPM
 	// NPM are the publish limits, with which the job npm-remote-describe reads a cached tarball.
 	NPM config.NPMPublish
+	// NuGet holds the archive limits within which a stored package is opened.
+	NuGet config.NuGet
 	// Registry reads the host of a chart's dependency against the installation's endpoints (R-API-086); nil in a command that stores no
 	// chart and in a restore, whose charts the task describe reads.
 	Registry ocidata.Registry
@@ -555,8 +557,9 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, nil, fmt.Errorf("formats: npm data port: %w", err)
 	}
 	nuget, err := nugetdata.New(nugetdata.Options{
-		DB: db, Recorder: rec, Blobs: nugetBlobs(blobs), Jobs: queue, Source: caller.SourceFrom,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		DB: db, Recorder: rec, Blobs: nugetBlobs(blobs), Limits: nugetformat.ArchiveLimits(cfg.NuGet), Jobs: queue,
+		Source: caller.SourceFrom,
+		Actor:  func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: nuget data port: %w", err)
