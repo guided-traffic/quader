@@ -85208,7 +85208,7 @@
     <unit id="vuln.settings.import-now">
       <notes>
         <note category="location">src/app/features/settings/vulnerability-settings.html:49,51</note>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:300,302</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:302,304</note>
       </notes>
       <segment>
         <source>Import now</source>
@@ -85389,7 +85389,7 @@
     </unit>
     <unit id="vuln.settings.failure.why">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:171</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:173</note>
       </notes>
       <segment>
         <source>Why</source>
@@ -85398,7 +85398,7 @@
     </unit>
     <unit id="vuln.settings.failure.attempts">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:172,173</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:174,175</note>
       </notes>
       <segment>
         <source>Attempts</source>
@@ -85407,7 +85407,7 @@
     </unit>
     <unit id="vuln.settings.failure.when">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:175,176</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:177,178</note>
       </notes>
       <segment>
         <source>When</source>
@@ -85416,7 +85416,7 @@
     </unit>
     <unit id="vuln.settings.scanners">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:186,187</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:188,189</note>
       </notes>
       <segment>
         <source>Image scanners</source>
@@ -85425,7 +85425,7 @@
     </unit>
     <unit id="vuln.sources.scanners-ready">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:189,190</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:191,192</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 ready} other {<ph id="0" equiv="INTERPOLATION"/> ready}}</source>
@@ -85434,7 +85434,7 @@
     </unit>
     <unit id="vuln.sources.scanners-busy">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:191,192</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:193,194</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 scan running} other {<ph id="0" equiv="INTERPOLATION"/> scans running}}</source>
@@ -85443,7 +85443,7 @@
     </unit>
     <unit id="vuln.sources.scanners-database">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:193,195</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:195,197</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =0 {all on the database in use} =1 {1 not yet on the database in use} other {<ph id="0" equiv="INTERPOLATION"/> not yet on the database in use}}</source>
@@ -85452,7 +85452,7 @@
     </unit>
     <unit id="vuln.settings.database">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:204,205</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:206,207</note>
       </notes>
       <segment>
         <source>Vulnerability database</source>
@@ -85461,7 +85461,7 @@
     </unit>
     <unit id="vuln.settings.db.error.when">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:212,213</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:214,215</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Failed once,} other {Failed <ph id="0" equiv="INTERPOLATION"/> times in a row,}}</source>
@@ -85470,7 +85470,7 @@
     </unit>
     <unit id="vuln.settings.db.error.last">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:213,214</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:215,216</note>
       </notes>
       <segment>
         <source>last</source>
@@ -85479,7 +85479,7 @@
     </unit>
     <unit id="vuln.settings.db.in-use">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:225,226</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:227,228</note>
       </notes>
       <segment>
         <source>In use</source>
@@ -85488,7 +85488,7 @@
     </unit>
     <unit id="vuln.settings.db.of">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:230,231</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:232,233</note>
       </notes>
       <segment>
         <source>The database of <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;built&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ built | time: &apos;date&apos; }}"/></pc></source>
@@ -85497,7 +85497,7 @@
     </unit>
     <unit id="vuln.settings.db.a-database">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:232,234</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:234,236</note>
       </notes>
       <segment>
         <source>A database of unknown date</source>
@@ -85506,7 +85506,7 @@
     </unit>
     <unit id="vuln.settings.db.none">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:238,239</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:240,241</note>
       </notes>
       <segment>
         <source>None yet</source>
@@ -85515,7 +85515,7 @@
     </unit>
     <unit id="vuln.settings.db.built">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:243,245</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:245,247</note>
       </notes>
       <segment>
         <source>Built</source>
@@ -85524,7 +85524,7 @@
     </unit>
     <unit id="vuln.settings.db.stale">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:247,248</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:249,250</note>
       </notes>
       <segment>
         <source>Stale</source>
@@ -85533,7 +85533,7 @@
     </unit>
     <unit id="vuln.settings.db.current">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:249,250</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:251,252</note>
       </notes>
       <segment>
         <source>Current</source>
@@ -85542,7 +85542,7 @@
     </unit>
     <unit id="vuln.settings.db.imported">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:254,255</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:256,257</note>
       </notes>
       <segment>
         <source>Imported</source>
@@ -85551,7 +85551,7 @@
     </unit>
     <unit id="vuln.settings.db.confirmed">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:258,259</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:260,261</note>
       </notes>
       <segment>
         <source>Last confirmed</source>
@@ -85560,7 +85560,7 @@
     </unit>
     <unit id="vuln.settings.db.next">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:261,263</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:263,265</note>
       </notes>
       <segment>
         <source>Next import</source>
@@ -85569,7 +85569,7 @@
     </unit>
     <unit id="vuln.settings.db.no-schedule">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:266,269</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:268,271</note>
       </notes>
       <segment>
         <source>Not scheduled</source>
@@ -85578,7 +85578,7 @@
     </unit>
     <unit id="vuln.settings.db.repository">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:270,272</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:272,274</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -85587,7 +85587,7 @@
     </unit>
     <unit id="vuln.settings.db.stale-note">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:285,287</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:287,289</note>
       </notes>
       <segment>
         <source> The last confirmation of the database is older than <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">vulnerabilities.stale_after</pc>.</pc> Scanning goes on with it; a newer one arrives with the next import that succeeds. </source>
@@ -85596,7 +85596,7 @@
     </unit>
     <unit id="vuln.settings.db.local">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:294,296</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:296,298</note>
       </notes>
       <segment>
         <source> The database comes from a local repository of this installation, which you fill yourself: the commands are under <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/admin/advisory-sources&quot;&gt;" dispEnd="&lt;/a&gt;">Advisory sources</pc>. </source>
@@ -85605,7 +85605,7 @@
     </unit>
     <unit id="vuln.settings.db.loading">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:304,306</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:306,308</note>
       </notes>
       <segment>
         <source>Loading the database.</source>
@@ -85614,7 +85614,7 @@
     </unit>
     <unit id="vuln.settings.loading">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:310,312</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:312,314</note>
       </notes>
       <segment>
         <source>Loading the vulnerability scanning.</source>

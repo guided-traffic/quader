@@ -36204,7 +36204,7 @@ type VulnerabilityImageComponent struct {
 // VulnerabilityImageComponentFixState The state of the fix the analyser reports (R-VULN-057): `fixed` with `fixedVersion`, `not-fixed` while no fix is published, `wont-fix` when the distribution will not fix it. Absent when the analyser reports none.
 type VulnerabilityImageComponentFixState string
 
-// VulnerabilityImageScanFailure A failed image scan with everything it carried (R-VULN-053).
+// VulnerabilityImageScanFailure A failed image scan with everything of it the caller reads (R-VULN-053, Q-VULN-79610).
 type VulnerabilityImageScanFailure struct {
 	// At When it failed; null for a scan that failed before the time was recorded.
 	At *time.Time `json:"at"`
@@ -36215,11 +36215,11 @@ type VulnerabilityImageScanFailure struct {
 	// Code The code of R-VULN-034.
 	Code string `json:"code"`
 
-	// Detail The failure's own text, in English, at most 1,024 characters.
-	Detail string `json:"detail"`
+	// Detail The failure's own text, in English, at most 1,024 characters; absent where `digest` is.
+	Detail *string `json:"detail,omitempty"`
 
-	// Digest The manifest's digest, `sha256:<hex>`.
-	Digest string `json:"digest"`
+	// Digest The manifest's digest, `sha256:<hex>`; absent, with `repository`, `image` and `detail`, for an image the repository keeps from the caller.
+	Digest *string `json:"digest,omitempty"`
 
 	// Image The image's name in its repository; only to a caller with `content:metadata-read`.
 	Image *string `json:"image,omitempty"`

@@ -1317,7 +1317,8 @@ the runners were not measured.
 ([image_states.go](../../internal/vuln/store/image_states.go)), `VulnImageScanStates` (the rows of active repositories grouped by state,
 code, whether a pending row's call runs within `Config.ScanCallBound` and whether a scanned row's `db_digest` is not the database in use,
 with the earliest `created_at` of each group) and `VulnImageLastFailure` (the row with the latest `failed_at`, which `VulnImageFailed` sets
-since migration 00156). The repository and the image of the last failure go only to a holder of `content:metadata-read`. The page,
+since migration 00156). `lastScanFailure` gives the repository and the image of the last failure only to a holder of `content:metadata-read`, and
+of an image the repository keeps from the caller the code, the attempts and the time alone (`malwareScope.withholds`, Q-VULN-79610). The page,
 [vulnerability-settings.ts](../../web/src/app/features/settings/vulnerability-settings.ts), reads it beside the sources, today's database
 and the scanners; [web-ui.md](web-ui.md) has its row.
 

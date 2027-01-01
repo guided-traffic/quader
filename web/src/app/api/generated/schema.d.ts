@@ -9736,8 +9736,11 @@ export interface paths {
          *     scan, are in a call of the scanner now, are scanned (and how many of those against another database than the one in use) and
          *     failed; the codes of the waiting rows (why a row was put off: `scanner_busy`, `database_loading`, …) and of the failed rows, each
          *     with its count; when the row that waits longest was queued; and the failed scan that failed last with everything it carried. Its
-         *     repository and image are named to a caller with `content:metadata-read`; every other caller reads its manifest's digest only.
-         *     `enabled` is false, with every count 0, while the image scanning is off. Two statements whatever the number of rows.
+         *     repository and image are named to a caller with `content:metadata-read`; every other caller reads its manifest's digest only. Of an
+         *     image that waits for a decision on its request, or that a global claim keeps, a caller who does not manage the remote reads the
+         *     code, the attempts and the time alone (Q-VULN-79610).
+         *     `enabled` is false, with every count 0, while the image scanning is off. Two statements whatever the number of rows, and
+         *     for the failure of a remote whose requests the caller does not decide the reads of what the remote keeps.
          */
         get: operations["getVulnerabilityImageScans"];
         put?: never;
@@ -28926,18 +28929,18 @@ export interface components {
             /** Format: int64 */
             count: number;
         };
-        /** @description A failed image scan with everything it carried (R-VULN-053). */
+        /** @description A failed image scan with everything of it the caller reads (R-VULN-053, Q-VULN-79610). */
         VulnerabilityImageScanFailure: {
             /** @description The repository's qualified name; only to a caller with `content:metadata-read`. */
             repository?: string;
             /** @description The image's name in its repository; only to a caller with `content:metadata-read`. */
             image?: string;
-            /** @description The manifest's digest, `sha256:<hex>`. */
-            digest: string;
+            /** @description The manifest's digest, `sha256:<hex>`; absent, with `repository`, `image` and `detail`, for an image the repository keeps from the caller. */
+            digest?: string;
             /** @description The code of R-VULN-034. */
             code: string;
-            /** @description The failure's own text, in English, at most 1,024 characters. */
-            detail: string;
+            /** @description The failure's own text, in English, at most 1,024 characters; absent where `digest` is. */
+            detail?: string;
             /** @description The attempts the scan has made since its last success. */
             attempts: number;
             /**

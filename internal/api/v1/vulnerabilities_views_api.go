@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/malware"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/vuln"
@@ -125,9 +126,7 @@ func (s *Server) GetVulnerabilityDatabase(w http.ResponseWriter, r *http.Request
 }
 
 // GetVulnerabilityImageScans implements GET /api/v1/vulnerabilities/image-scans (R-VULN-053, settings:read): what the image scanning does
-// now, for its page of the admin area. The last failure's repository and image are named to a holder of content:metadata-read, as the
-// malware controller's queue names its files (Q-API-468); every other caller reads the manifest's digest. enabled false with every count
-// 0 while the image scanning is off.
+// now, for its page of the admin area. enabled false with every count 0 while the image scanning is off.
 func (s *Server) GetVulnerabilityImageScans(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	rep, err := s.vulnReport()
@@ -141,9 +140,8 @@ func (s *Server) GetVulnerabilityImageScans(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	st, err := rep.ImageScans(ctx)
-	var names bool
 	if err == nil && st.LastFailure != nil {
-		names, err = Holds(ctx, s.o.Access, string(authz.ContentMetadataRead))
+		out.LastFailure, err = s.lastScanFailure(ctx, *st.LastFailure)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -154,13 +152,49 @@ func (s *Server) GetVulnerabilityImageScans(w http.ResponseWriter, r *http.Reque
 	for _, x := range st.Reasons {
 		out.Reasons = append(out.Reasons, gen.VulnerabilityImageScanReason{State: gen.VulnerabilityImageScanReasonState(x.State), Code: x.Code, Count: x.N})
 	}
-	if f := st.LastFailure; f != nil {
-		out.LastFailure = &gen.VulnerabilityImageScanFailure{Digest: f.Digest, Code: f.Code, Detail: f.Detail, Attempts: f.Attempts, At: f.At}
-		if names {
-			out.LastFailure.Repository, out.LastFailure.Image = &f.Repository, &f.Name
-		}
-	}
 	writeJSON(w, r, http.StatusOK, out)
+}
+
+// lastScanFailure is the last failure as the caller reads it: its repository and image to a holder of content:metadata-read, as the
+// malware controller's queue names its files (Q-API-468), its manifest's digest and its text to everyone else; of an image the
+// repository keeps from the caller (R-CUR-015, R-REPO-023) the code, the attempts and the time alone (Q-VULN-79610).
+func (s *Server) lastScanFailure(ctx context.Context, f store.ImageScanFailure) (*gen.VulnerabilityImageScanFailure, error) {
+	out := &gen.VulnerabilityImageScanFailure{Code: f.Code, Attempts: f.Attempts, At: f.At}
+	kept, err := s.keepsScanFailure(ctx, f)
+	if err != nil || kept {
+		return out, err
+	}
+	out.Digest, out.Detail = &f.Digest, &f.Detail
+	names, err := Holds(ctx, s.o.Access, string(authz.ContentMetadataRead))
+	if err == nil && names {
+		out.Repository, out.Image = &f.Repository, &f.Name
+	}
+	return out, err
+}
+
+// keepsScanFailure asks what every list of stored files asks ([malwareScope.withholds]) about the manifest of a failed scan.
+func (s *Server) keepsScanFailure(ctx context.Context, f store.ImageScanFailure) (bool, error) {
+	key, err := qname.ParseRepo(f.Repository)
+	if err != nil {
+		return false, err
+	}
+	ctx, acc, err := requestHolder(ctx, s.o.Vuln.Decider, key)
+	if err != nil {
+		return false, err
+	}
+	if acc == nil {
+		return false, errNoDecisionPoint()
+	}
+	sc := &malwareScope{acc: acc}
+	if s.o.Files != nil {
+		sc.files = s.o.Files.Classified
+	}
+	if sc.kept, err = s.keptScopeOf(ctx, acc, s.o.Repositories.Reader, map[int64]qname.Repo{f.RepoID: key}); err != nil {
+		return false, err
+	}
+	return sc.withholds(ctx, malware.Item{
+		RepoID: f.RepoID, ProjectKey: key.Project, RepoKey: key.Key, Package: f.Name, Path: f.Name + "/_manifests/" + f.Digest,
+	}, nil)
 }
 
 // GetVulnerabilitySummary implements GET /api/v1/vulnerabilities/summary (R-VULN-021): per request, over the findings the

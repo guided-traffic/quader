@@ -160,7 +160,7 @@ SELECT s.state::text AS state, COALESCE(s.error_code, '')::text AS code,
 -- name: VulnImageLastFailure :many
 -- The failed scan that failed last, with everything it carried (R-VULN-053): its repository, image and manifest, its code and text, its
 -- attempts and when. A row that failed before failed_at was recorded comes after every row that has one.
-SELECT p.key::text AS project_key, r.key::text AS repo_key, s.name::text AS name, s.digest AS digest,
+SELECT s.repo_id::bigint AS repo_id, p.key::text AS project_key, r.key::text AS repo_key, s.name::text AS name, s.digest AS digest,
        COALESCE(s.error_code, '')::text AS code, COALESCE(s.error_detail, '')::text AS detail, s.attempts::int AS attempts,
        COALESCE((EXTRACT(EPOCH FROM s.failed_at) * 1000000)::bigint, 0)::bigint AS failed_us
   FROM vuln_image_scan s

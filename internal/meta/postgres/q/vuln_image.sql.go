@@ -715,7 +715,7 @@ func (q *Queries) VulnImageKnownExploited(ctx context.Context, ids []string) ([]
 }
 
 const vulnImageLastFailure = `-- name: VulnImageLastFailure :many
-SELECT p.key::text AS project_key, r.key::text AS repo_key, s.name::text AS name, s.digest AS digest,
+SELECT s.repo_id::bigint AS repo_id, p.key::text AS project_key, r.key::text AS repo_key, s.name::text AS name, s.digest AS digest,
        COALESCE(s.error_code, '')::text AS code, COALESCE(s.error_detail, '')::text AS detail, s.attempts::int AS attempts,
        COALESCE((EXTRACT(EPOCH FROM s.failed_at) * 1000000)::bigint, 0)::bigint AS failed_us
   FROM vuln_image_scan s
@@ -727,6 +727,7 @@ SELECT p.key::text AS project_key, r.key::text AS repo_key, s.name::text AS name
 `
 
 type VulnImageLastFailureRow struct {
+	RepoID     int64
 	ProjectKey string
 	RepoKey    string
 	Name       string
@@ -749,6 +750,7 @@ func (q *Queries) VulnImageLastFailure(ctx context.Context) ([]VulnImageLastFail
 	for rows.Next() {
 		var i VulnImageLastFailureRow
 		if err := rows.Scan(
+			&i.RepoID,
 			&i.ProjectKey,
 			&i.RepoKey,
 			&i.Name,

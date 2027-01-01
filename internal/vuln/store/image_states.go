@@ -24,7 +24,8 @@ type ImageScanGroup struct {
 
 // ImageScanFailure is the failed scan that failed last, with everything it carried (R-VULN-053).
 type ImageScanFailure struct {
-	// Repository is the qualified name of its repository; Name the image; Digest the manifest's, "sha256:<hex>".
+	// RepoID is its repository, Repository the qualified name of it; Name the image; Digest the manifest's, "sha256:<hex>".
+	RepoID                   int64
 	Repository, Name, Digest string
 	Code, Detail             string
 	Attempts                 int
@@ -55,7 +56,7 @@ func (s *Images) ScanStates(ctx context.Context, dbDigest string, bound time.Dur
 		}
 		f := fs[0]
 		last = &ImageScanFailure{
-			Repository: f.ProjectKey + "/" + f.RepoKey, Name: f.Name, Digest: "sha256:" + hex.EncodeToString(f.Digest),
+			RepoID: f.RepoID, Repository: f.ProjectKey + "/" + f.RepoKey, Name: f.Name, Digest: "sha256:" + hex.EncodeToString(f.Digest),
 			Code: f.Code, Detail: f.Detail, Attempts: int(f.Attempts), At: microTimePtr(f.FailedUs),
 		}
 		return nil

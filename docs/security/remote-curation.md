@@ -364,6 +364,7 @@ sequenceDiagram
   | the files view, its search, a download through the API, a checksum file | the files, of an image or a model also what no delivered tag holds, and a folder that holds nothing else (its first 200 files are read) | `files.keptFrom` |
   | the findings lists, detail, summary, trend, export, advisory page, version and package reports, the list's and a hit's grades, badges | the findings of a withheld version (of an image, the manifests no delivered tag holds), not listed and not counted | `report.withhold` (R-VULN-019, Q-VULN-374) |
   | the malware finds, a blob's status, the file named in the scan controller's queue and the oldest checks; the signature findings, the refused downloads, the gate's preview and releases, a signature's original | the files of a withheld version, of an image or a model also what no delivered tag holds, not listed and not counted; content held only by them answers `404` | `malwareScope.withholds` (R-MAL-022, Q-MAL-178) |
+  | the last failure on the image scanning's page | the repository, the image, the digest and the failure's text; the code, the attempts and the time stay | `lastScanFailure` (R-VULN-053, Q-VULN-79610) |
 
   What is withheld is read per request from the open entries with an asker and the requests' examination rows, the stored versions
   of their names and the files their examinations recorded, against the rules of the answering replica; a system subject and a

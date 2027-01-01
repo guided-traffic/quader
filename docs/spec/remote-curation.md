@@ -1638,6 +1638,7 @@ CREATE INDEX remote_delivery_request_askers_principal ON remote_delivery_request
   | the files view, its search, a download through the API (R-API-025, R-UI-010) | the examined files, and of an image or a model what no delivered tag holds, not listed and answered `404`; a folder that holds nothing else not listed |
   | the findings lists, their counts, badges and export, a search hit's grade ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019) | a finding of a withheld version (of an image, of the manifests no delivered tag holds) neither listed nor counted; read alone it answers `404` |
   | the malware finds and a blob's status ([malware-scanning.md](malware-scanning.md) R-MAL-022), the signature findings, the refused downloads, the gate's preview and releases, a signature's original ([signatures.md](signatures.md) R-SIG-034, R-SIG-038, R-SIG-072, R-SIG-073) | the file of a withheld version, and of an image or a model what no delivered tag holds, neither listed nor counted; content held only by such files answers `404` |
+  | the last failure on the image scanning's page ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-053) | of an image that waits the code, the attempts and the time alone |
 
   What is withheld is what an open entry with an asker, or a request's examination row, names and the rules do not deliver: of its name
   every stored version that is not delivered (also one its examination is still writing), and the package itself while none of its
@@ -3145,6 +3146,8 @@ Made in the same change as this page, each named in a decision block below or on
   `upstream_moved`; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040.
 - Q-CUR-108150 (2027-01-01): R-CUR-015 (the rows of the files view, the findings and the malware finds); [formats/oci.md](formats/oci.md)
   R-OCI-038, [formats/ollama.md](formats/ollama.md) R-OLL-016.
+- [Q-VULN-79610](vulnerability-scanning.md#q-vuln-79610--the-last-failure-of-the-image-scans-names-no-image-its-repository-keeps-from-the-caller)
+  (2027-01-01): R-CUR-015 (the row of the image scanning's page).
 - The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
   sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become
   `remote.mirror.include`.

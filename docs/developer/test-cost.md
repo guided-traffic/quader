@@ -15509,3 +15509,14 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Web, Vitest | the sentence with a reason, without one and with a code that adds nothing; the German sentence | milliseconds | none | none measurable |
 
 With 25 formats the same: only images are scanned. No integration or end-to-end case is added.
+
+## 1042. What the last failure of an image that waits adds (SRF-IMAGEWITHHELD-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_CUR_015_TheLastFailureOfTheImageScansNamesNoWaitingImage`, five cases | under 0.01 s, and 1 s the package's fixture takes alone | rows in memory | none measurable |
+| Web, Vitest | one case in the settings page's spec | milliseconds | none | none measurable |
+
+With 25 formats the same: only images are scanned. No integration or end-to-end case is added.
