@@ -128,6 +128,22 @@ describe('The scripts of a package file', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-BAS-106 a Bastion names the one file whose scripts it holds where the version has several, and says when it left them out', async () => {
+    const at = async (a: PackageVersionScripts | null): Promise<HTMLElement> => {
+      const r = await open(answer([]), {}, (fake) => {
+        Object.defineProperty(fake, 'filesOfEveryArchitecture', { value: false });
+        fake.scripts = (async () => a) as unknown as FakePackagesApi['scripts'];
+      });
+      expect(r.root.querySelector('select')).toBeNull();
+      await expectAccessible(r.root);
+      return r.root;
+    };
+    const two = await at(answer([script('postinst', 'x\n')], 'read', ['amd64', 'arm64']));
+    expect(text(two.querySelector('.of')!)).toBe('Scripts of amd64.deb');
+    expect((await at(answer([script('postinst', 'x\n')]))).querySelector('.of')).toBeNull();
+    expect(text(await at(null))).toBe("The scripts of this package do not fit this Bastion's catalogue. The main installation shows them.");
+  });
+
   it('R-UI-221 a format brings its own words, and the program that runs a script is named', async () => {
     const words: ScriptWords = {
       run: 'install-script',

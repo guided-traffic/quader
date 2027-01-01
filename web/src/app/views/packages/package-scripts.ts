@@ -44,8 +44,9 @@ interface Wanted {
 /**
  * The scripts a version's package file carries (R-UI-221), which run on the machine that installs the package or builds with it: one
  * closed row per script, opened its text as plain text with a copy action. The text is the package's bytes in their order; what the
- * reader left out of it is said, and so is a mark in it (MaskedNote). A script Quader keeps no text of is named with the reason. A version with several package files offers
- * each by its label. What a format alone can say of its scripts are its `words` (script-words.ts).
+ * reader left out of it is said, and so is a mark in it (MaskedNote). A script Quader keeps no text of is named with the reason. A
+ * version with several package files offers each by its label; where the reader holds the scripts of one file alone (a Bastion) that
+ * file is named. What a format alone can say of its scripts are its `words` (script-words.ts).
  */
 @Component({
   selector: 'quader-package-scripts',
@@ -71,7 +72,7 @@ export class PackageScripts {
   });
   /** The file the person picked, null for the version's first; another version starts at its first. */
   private readonly picked = linkedSignal<string, { file: string; repository: string } | null>({ source: this.key, computation: () => null });
-  private readonly read = (w: Wanted): Promise<PackageVersionScripts> =>
+  private readonly read = (w: Wanted): Promise<PackageVersionScripts | null> =>
     this.api.scripts(w.id, w.version, w.file === undefined ? {} : { file: w.file, repository: w.repository });
   private readonly wanted = computed<Wanted | undefined>(
     () => (this.seen() && this.names()?.length !== 0 ? { id: this.packageId(), version: this.version(), ...this.picked() } : undefined),
@@ -81,12 +82,16 @@ export class PackageScripts {
   protected readonly failure = failureOf(this.answer);
   /** The scripts of the file shown, never those of the one before it while they load. */
   protected readonly scripts = computed(() => valueOf(this.answer) ?? null);
+  /** A Bastion's catalogue left the scripts out. */
+  protected readonly omitted = computed(() => valueOf(this.answer) === null);
   /** The version's first answer, kept while another file loads: it names the files and the one it is about. */
   private readonly first = linkedSignal<{ key: string; answer: PackageVersionScripts | null }, PackageVersionScripts | null>({
     source: () => ({ key: this.key(), answer: this.scripts() }),
     computation: (now, before) => (before?.source.key === now.key ? before.value : null) ?? now.answer,
   });
   protected readonly files = computed(() => this.first()?.files ?? []);
+  /** Whether the scripts of every file can be read, so that the person picks one. */
+  protected readonly choice = this.api.filesOfEveryArchitecture;
   protected readonly file = computed(() => this.picked()?.file ?? this.first()?.file ?? '');
   protected readonly label = computed(() => this.files().find((f) => f.path === this.file())?.label ?? '');
   /** The long scripts the person opened whole, by their place in the file; another file starts folded. */

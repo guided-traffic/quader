@@ -64,7 +64,8 @@ publish step. The search finds a name with one slip too. With **Hide repositorie
 
 A package's scripts are shown as the package carries them, and so are its changelog, its license file, a chart's `values.yaml`, a
 model's texts and an image's commands, build history and environment. An address of the main installation in them is replaced by `[internal address]`;
-above a text the page says how many were.
+above a text the page says how many were. Of a version with several package files the page shows the scripts of one and names it. Scripts
+that do not fit the Bastion's catalogue are shown by the main installation; the page says so.
 
 In the top bar a visitor picks another language from a list and switches between light and dark. Without a choice the pages follow the
 visitor's system; a choice stays in their browser until they switch back.

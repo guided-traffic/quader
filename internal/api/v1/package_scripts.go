@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"net/http"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -23,6 +24,9 @@ type PackageScriptReader interface {
 	// and the scripts of the file; ok is false where the repository holds no such file.
 	Scripts(ctx context.Context, repo formats.RepoRef, pkg, version, path string) (file formats.ScriptFile, files []formats.ScriptFile, scripts []scripttext.Script, ok bool, err error)
 }
+
+// scriptsMaxFile bounds the path of a package file a reader asks for, in characters.
+const scriptsMaxFile = 1024
 
 // GetPackageVersionScripts implements GET /api/v1/packages/{packageId}/versions/{version}/scripts (R-UI-221): what the package runs on
 // the machine that installs it is a fact of the artifact, so whoever reads the version reads it and the wiki rule is not asked.
@@ -53,6 +57,13 @@ func (s *Server) versionScripts(r *http.Request, id gen.PackageId, version gen.P
 	if !ok || !st.Carries(format) {
 		return out, docsNotFound()
 	}
+	path := ""
+	if params.File != nil {
+		path = *params.File
+	}
+	if utf8.RuneCountInString(path) > scriptsMaxFile {
+		return out, refusedParam(errs.AtMost("file", scriptsMaxFile, errs.UnitCharacters))
+	}
 	ctx, sc, err := s.packageScope(r, ps, view.ScopeRequest{Formats: []string{format}, ExactName: name})
 	if err != nil {
 		return out, err
@@ -71,10 +82,6 @@ func (s *Server) versionScripts(r *http.Request, id gen.PackageId, version gen.P
 	cands, err := s.docsCandidates(ctx, ps, held, params.Repository, name, version)
 	if err != nil {
 		return out, err
-	}
-	path := ""
-	if params.File != nil {
-		path = *params.File
 	}
 	return firstScripts(ctx, st, format, cands, params.Repository, name, version, path)
 }

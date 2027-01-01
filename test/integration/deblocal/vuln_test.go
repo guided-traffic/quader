@@ -127,6 +127,15 @@ func TestR_VULN_009_ADebianPackageIsMatchedByItsSourcePackageInTheReleaseOfItsSu
 	if r := e.versionReport(vulnLib, "1.0-1+b1").Repositories[0]; !r.Blocked {
 		t.Errorf("the report of the blocked version: %+v", r)
 	}
+	// Who reads the version reads what its file holds, whether its download is served or not (formats/debian.md R-DEB-039, R-DEB-3980).
+	page := "/api/v1/packages/" + view.ID("deb", vulnLib) + "/versions/1.0-1+b1"
+	testenv.WaitFor(t, "the file list of the blocked version", 30*time.Second, func() bool {
+		c := e.st.Do(e.r, "GET", page+"/contents", e.tokC, nil)
+		return c.Status == http.StatusOK && c.JSON(t)["state"] == "available" && c.JSON(t)["files"] != nil
+	})
+	if s := e.st.Do(e.r, "GET", page+"/scripts", e.tokC, nil); s.Status != http.StatusOK || s.JSON(t)["state"] != "read" {
+		t.Errorf("the scripts of the blocked version: %d %s", s.Status, s.Body)
+	}
 }
 
 // TestR_VULN_010_AClaimChangeEvaluatesADebianPackageAgain: a claim names the binary package, Debian's advisories name its source package

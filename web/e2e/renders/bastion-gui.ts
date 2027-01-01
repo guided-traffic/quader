@@ -80,7 +80,8 @@ async function* searchVersion(page: Page): AsyncGenerator<string> {
 
 /**
  * A package's scripts at the Bastion, each opened, the first of which named an address of the main installation (bastion.md R-BAS-107): the
- * mark in its text and the sentence above it, answered in the browser, since no seeded package names the address of its instance.
+ * mark in its text and the sentence above it, answered in the browser, since no seeded package names the address of its instance. The
+ * version has two package files, so the one they are of is named. Then the scripts left out at the bound of a document (R-BAS-106).
  */
 async function* markedScripts(page: Page): AsyncGenerator<string> {
   await page.route('**/ui/data/v1/packages/*/versions/*/contents', (route: Route) =>
@@ -96,6 +97,14 @@ async function* markedScripts(page: Page): AsyncGenerator<string> {
   await openScripts(page);
   await expect(page.locator('main quader-package-scripts pre').first()).toContainText('[internal address]');
   yield '';
+  await page.unroute('**/ui/data/v1/packages/*/versions/*/contents');
+  await page.route('**/ui/data/v1/packages/*/versions/*/contents', (route: Route) =>
+    amendAs<{ readonly scripts?: unknown }>(route, ({ scripts: _, ...held }) => held),
+  );
+  await page.route('**/ui/data/v1/packages/*/versions/*/state', (route: Route) => amendAs<object>(route, (held) => ({ ...held, omitted: ['scripts'] })));
+  await page.reload();
+  await expect(page.locator('main quader-package-scripts .note')).toBeVisible();
+  yield 'left-out';
 }
 
 /**

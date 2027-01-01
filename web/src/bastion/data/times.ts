@@ -3,9 +3,12 @@ import { ApiError } from '../../app/api/problem';
 import { seg } from '../../app/api/query';
 import { BastionData } from './http';
 
-/** The times of a version's documents as the catalogue keeps them (bastion.md R-BAS-103): per kind of document, by JSON pointer. */
+/** A version's state document (bastion.md R-BAS-103). */
 interface VersionState {
+  /** The times of the version's documents: per kind of document, by JSON pointer. */
   readonly times?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /** What the catalogue left out of the version at the bound of a document. */
+  readonly omitted?: readonly string[];
 }
 
 /** How long one read of a version's state serves the documents of the version a page reads with it. */
@@ -32,6 +35,11 @@ export class VersionTimes {
       for (const [pointer, time] of Object.entries(times)) restore(value as unknown, pointer, time);
     }
     return value;
+  }
+
+  /** Whether the catalogue left the named part of the version out at the bound of a document. */
+  async leftOut(packageId: string, version: string, part: string): Promise<boolean> {
+    return (await this.state(packageId, version))?.omitted?.includes(part) ?? false;
   }
 
   private state(packageId: string, version: string): Promise<VersionState | null> {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -1179,6 +1180,56 @@ func TestR_BAS_106_APackagesScriptsAloneAreItsContents(t *testing.T) {
 			if got := string(store.Raw(regID)["packages/"+pkgID+"/versions/1.0.0/contents"]); got != want {
 				t.Errorf("%s: a version that runs %s has the contents %s, want %s", format, runs, got, want)
 			}
+		}
+	}
+}
+
+// TestR_BAS_106_ScriptsThatDoNotFitAreNamedInTheState: a version's state names the scripts where they are left out at the bound of a
+// document, beside a file list that fits, alone, and with a file list that does not fit; the file list stays wherever it fits, and a
+// version names no scripts where it runs nothing or this is not known. Unit, milliseconds, a bound of 8 KiB.
+func TestR_BAS_106_ScriptsThatDoNotFitAreNamedInTheState(t *testing.T) {
+	const at, bound = "packages/" + pkgID + "/versions/1.0.0/", 8 << 10
+	const maintainer = `[{"kind":"maintainer-scripts","names":["postinst"]}]`
+	items := func(n int) string {
+		return `[{"name":"postinst","kind":"text","text":"` + strings.Repeat("x", n) + `"}]`
+	}
+	for _, c := range []struct {
+		name, scripted, runs string
+		scripts, files       int
+		omitted              []string
+		held                 []string
+	}{
+		{"both fit", "", maintainer, 100, 10, nil, []string{"files", "scripts", "state"}},
+		{"together above the bound", "", maintainer, 5 << 10, 100, []string{"scripts"}, []string{"files", "state"}},
+		{"the scripts above the bound", "", maintainer, 9 << 10, 10, []string{"scripts"}, []string{"files", "state"}},
+		{"the scripts alone above the bound", "rpm", `[{"kind":"scriptlets","names":["%post"]}]`, 9 << 10, 0, []string{"scripts"}, nil},
+		{"the file list above the bound", "", maintainer, 100, 300, []string{"contents", "scripts"}, nil},
+		{"the file list above the bound, nothing runs", "", `[]`, 100, 300, []string{"contents"}, nil},
+		{"the file list above the bound, not known what runs", "", "", 100, 300, []string{"contents"}, nil},
+	} {
+		store, api := cataloguetest.New(), newFake()
+		api.deb, api.scripted, api.runs, api.pathCount, api.scripts = c.scripted == "", c.scripted, c.runs, c.files, items(c.scripts)
+		b := catalogue.New(catalogue.Options{Store: store, Renderer: api, Main: []string{mainOrigin}, Workers: 1, DocumentBytes: bound})
+		if rep := run(t, b, reg(true, false)); rep.Failed != 0 {
+			t.Fatalf("%s: %+v", c.name, rep)
+		}
+		docs := store.Raw(regID)
+		var state struct{ Omitted []string }
+		if err := json.Unmarshal(docs[at+"state"], &state); err != nil {
+			t.Fatalf("%s: %v: %s", c.name, err, docs[at+"state"])
+		}
+		if !slices.Equal(state.Omitted, c.omitted) {
+			t.Errorf("%s: the state names %q as left out, want %q", c.name, state.Omitted, c.omitted)
+		}
+		var held map[string]json.RawMessage
+		if raw, ok := docs[at+"contents"]; ok {
+			if err := json.Unmarshal(raw, &held); err != nil || len(raw) > bound {
+				t.Fatalf("%s: %d bytes: %v", c.name, len(raw), err)
+			}
+		}
+		delete(held, "readAt")
+		if got := slices.Sorted(maps.Keys(held)); !slices.Equal(got, c.held) {
+			t.Errorf("%s: the contents hold %q, want %q", c.name, got, c.held)
 		}
 	}
 }

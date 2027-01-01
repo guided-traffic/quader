@@ -265,12 +265,18 @@ export class BastionPackageReads extends PackageReads {
 
   /**
    * The scripts of the version's package file, a member of the contents the catalogue holds (bastion.md R-BAS-106): of the one file it
-   * was built from, so no other is offered.
+   * was built from, with the names of all. Without them the version's state says whether the catalogue left them out (null).
    */
-  override async scripts(packageId: string, version: string): Promise<PackageVersionScripts> {
-    const held = await this.data.get<{ readonly scripts?: PackageVersionScripts }>(`${versionPath(packageId, version)}/contents`);
-    if (!held.scripts) throw notHeld();
-    return { ...held.scripts, files: held.scripts.files.filter((f) => f.path === held.scripts?.file) };
+  override async scripts(packageId: string, version: string): Promise<PackageVersionScripts | null> {
+    let held: { readonly scripts?: PackageVersionScripts } = {};
+    try {
+      held = await this.data.get(`${versionPath(packageId, version)}/contents`);
+    } catch (e) {
+      if (!missing(e)) throw e;
+    }
+    if (held.scripts) return held.scripts;
+    if (await this.times.leftOut(packageId, version, 'scripts')) return null;
+    throw notHeld();
   }
 
   override async dependents(): Promise<PackageDependents> {

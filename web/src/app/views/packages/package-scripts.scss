@@ -24,6 +24,12 @@
   }
 }
 
+// The one file whose scripts a Bastion holds: its path wraps where the page is narrow.
+.of {
+  margin: var(--quader-space-3) 0 0;
+  overflow-wrap: anywhere;
+}
+
 .script {
   display: block;
   margin-block-start: var(--quader-space-3);
@@ -60,6 +66,12 @@
   &.warn {
     color: var(--quader-text);
   }
+}
+
+// What stands in the scripts' place keeps their distance to the details above it.
+:host > .note:first-child,
+.of + .note {
+  margin-block-start: var(--quader-space-3);
 }
 
 .more {

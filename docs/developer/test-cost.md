@@ -15904,3 +15904,17 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `rpmlocal` | one flag of a trigger the case has, and its member in the answer | none added | none added | none |
 
 With 25 formats the same: RPM's scripts alone have such flags.
+
+## 1074. What the scripts of a Bastion's page and the access to them add (SRF-BASTIONSCRIPTLABEL-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain/catalogue` | `TestR_BAS_106_ScriptsThatDoNotFitAreNamedInTheState` | 0.3 s | seven catalogues of one package, texts up to 9 KiB | none measurable |
+| Unit, `internal/api/v1` | `TestR_UI_221_APackageFilesPathIsBounded` | below 0.01 s | two paths | none measurable |
+| Web unit | one case each of `package-scripts.spec.ts` and `reads.spec.ts` | milliseconds | bytes | none measurable |
+| Integration, `rpmlocal` | the access to a version's scripts, in the installation the case has | milliseconds | seven requests | none measurable |
+| Integration, `deblocal` | the file list and the scripts of a blocked version, in the installation the case has | up to a second, the reading's job | two requests | about a second |
+
+With 25 formats the same: the scripts, their read and their place in the catalogue are one facility of every format.

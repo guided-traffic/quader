@@ -7729,8 +7729,8 @@ The priority is the one of R-BAS-101 to R-BAS-103.
   projects and repositories the anonymous caller lists, with the wiki public where the repository's wiki level is `public`, each
   project with the display name and the description the anonymous caller reads (R-BAS-128), and each repository with its description,
   its links rewritten (R-BAS-130).
-- **Bounds.** A document above `cataloguebounds.DocumentMaxBytes` is left out and named in its version's state (`omitted`); a path the
-  grammar does not admit (a generic file's name with a control character, a path above 4 KiB) is left out (R-BAS-103).
+- **Bounds.** A document above `cataloguebounds.DocumentMaxBytes` is left out and named in its version's state. `omitted` names what was
+  left out: `contents` for the file list, `scripts` for the scripts of a version whose `runs` names one, any other document by its kind. A path the grammar does not admit (a generic file's name with a control character, a path above 4 KiB) is left out (R-BAS-103).
 
 *Built on 2026-11-26 (W-35's P6):* [builder.go](../../internal/bastionmain/catalogue/builder.go),
 [render.go](../../internal/bastionmain/catalogue/render.go), [wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go).
@@ -7922,8 +7922,11 @@ row of `upstreamUrl` judges the host of what is left.
 
 The members of a document are written in name order. A Debian package's contents carry no changelog or copyright while `docs` is off. The
 scripts of its package file (`…/scripts` of the main installation, [api-and-ui.md](api-and-ui.md) R-API-029) are the document's member
-`scripts` and stay as the package carries them, without the main installation's origins (R-BAS-107); an RPM, an Alpine or a Conda package's contents are its scripts alone, and a version that runs none has no such document. A document they would take above its bound is kept without them and named in the version's state. The Bastion's page
-offers the one package file the document is about and names the architectures whose lists it does not hold
+`scripts` and stay as the package carries them, without the main installation's origins (R-BAS-107); an RPM, an Alpine or a Conda package's contents are its scripts alone, and a version that runs none has no such document. A document they would take above its bound is kept without them, and a package whose file list does not fit has no such document: the version's
+state then names the scripts, and the page says that they do not fit and that the main installation shows them
+([Q-BAS-166510](#q-bas-166510--scripts-left-out-of-a-catalogue-are-named-as-the-scripts-and-the-scripts-held-by-their-file)). The Bastion's page
+holds what the one package file of the document carries: it names that file above the scripts where the version has several, and the
+architectures whose lists it does not hold
 ([Q-BAS-151331](#q-bas-151331--a-bastion-holds-the-files-of-one-architecture-and-names-the-others)).
 
 The files of a Debian package are read in pages of 1,000 and joined, the texts with the first page alone. When the package file is read
@@ -7944,7 +7947,11 @@ Acceptance criteria:
   run, seconds, one npm tarball of bytes.
 - Unit: `TestR_BAS_106_TheContentsHoldEveryFileTheMainInstallationKeeps` (a list of 1,001 names joined from its pages, the texts once; a
   package file read again between the pages), `TestR_BAS_104_AVersionsSetupIsTheOneItsPageAsksFor`,
-  `TestR_BAS_105_APackageIsRenderedByItsNormalizedName`, milliseconds.
+  `TestR_BAS_105_APackageIsRenderedByItsNormalizedName`, milliseconds;
+  `TestR_BAS_106_ScriptsThatDoNotFitAreNamedInTheState` (each way scripts are left out, at a bound of 8 KiB), milliseconds.
+- Web unit: the scripts are read with the names of all package files, the one they are of is named where there are several, and scripts
+  left out are said ([reads.spec.ts](../../web/src/bastion/reads.spec.ts),
+  [package-scripts.spec.ts](../../web/src/app/views/packages/package-scripts.spec.ts)), milliseconds.
 
 ### R-BAS-107 · Links on the Bastion's base URL and its data path
 Priority: **P1** · Covers: quader-only
@@ -22495,3 +22502,21 @@ Context: R-BAS-106. A Debian version may have a package file per architecture, e
 
 **Choice:** (a). The package file is the first by its architecture's name. **Applied in the spec:** R-BAS-106. Code: `notHeld` of
 [deb-contents.ts](../../web/src/app/views/packages/deb-contents.ts).
+
+### Q-BAS-166510 · Scripts left out of a catalogue are named as the scripts, and the scripts held by their file
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-BASTIONSCRIPTLABEL-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-BAS-104, R-BAS-106. A version's contents hold the scripts of one package file beside its file list, and a document has a
+bound. A visitor has to tell whose scripts the page shows, and a package without scripts from one whose scripts are not here.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `omitted` has the word `scripts` of its own; the page says that they do not fit and where they are shown; above the scripts of one file of several stands "Scripts of" and its path (chosen) | True at a glance; the words are the state document's own, so the interface keeps its version | A second word for one document |
+| (b) The document's kind, `contents`, for either | One word | The page cannot tell a missing file list from missing scripts |
+| (c) Scripts in a document of their own | They fit more often | A new path in the grammar, a higher interface version, for a case no known package reaches |
+
+**Choice:** (a). On the main installation the choice between the files names the one shown. **Applied in the spec:** R-BAS-104,
+R-BAS-106, [api-and-ui.md](api-and-ui.md) R-UI-221. Code: `contents` of [builder.go](../../internal/bastionmain/catalogue/builder.go),
+[reads.ts](../../web/src/bastion/data/reads.ts), [package-scripts.ts](../../web/src/app/views/packages/package-scripts.ts).

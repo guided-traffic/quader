@@ -120655,9 +120655,27 @@
         <target>Externes Bild</target>
       </segment>
     </unit>
+    <unit id="pkg.scripts.of">
+      <notes>
+        <note category="location">src/app/views/packages/package-scripts.html:12,15</note>
+      </notes>
+      <segment>
+        <source>Scripts of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ file() }}"/></pc></source>
+        <target>Skripte von <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ file() }}"/></pc></target>
+      </segment>
+    </unit>
+    <unit id="pkg.scripts.left-out">
+      <notes>
+        <note category="location">src/app/views/packages/package-scripts.html:20,21</note>
+      </notes>
+      <segment>
+        <source>The scripts of this package do not fit this Bastion&apos;s catalogue. The main installation shows them.</source>
+        <target>Die Skripte dieses Pakets passen nicht in den Katalog dieser Bastion. Die Hauptinstallation zeigt sie.</target>
+      </segment>
+    </unit>
     <unit id="pkg.scripts.pending">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:18,20</note>
+        <note category="location">src/app/views/packages/package-scripts.html:24,26</note>
       </notes>
       <segment>
         <source>The scripts of this file are being read.</source>
@@ -120666,7 +120684,7 @@
     </unit>
     <unit id="pkg.scripts.unread">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:21,24</note>
+        <note category="location">src/app/views/packages/package-scripts.html:27,30</note>
       </notes>
       <segment>
         <source>The scripts of this file could not be read.</source>
@@ -120675,7 +120693,7 @@
     </unit>
     <unit id="pkg.scripts.interpreter">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:27,29</note>
+        <note category="location">src/app/views/packages/package-scripts.html:33,35</note>
       </notes>
       <segment>
         <source>Run by <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ program }}"/></pc>.</pc></source>
@@ -120684,7 +120702,7 @@
     </unit>
     <unit id="pkg.scripts.program-alone">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:32,33</note>
+        <note category="location">src/app/views/packages/package-scripts.html:38,39</note>
       </notes>
       <segment>
         <source>Runs the program <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ program }}"/></pc> alone, without a script.</source>
@@ -120693,7 +120711,7 @@
     </unit>
     <unit id="pkg.scripts.empty">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:35,36</note>
+        <note category="location">src/app/views/packages/package-scripts.html:41,42</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.script.name }}"/></pc> is empty.</source>
@@ -120702,7 +120720,7 @@
     </unit>
     <unit id="pkg.scripts.lines">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:42</note>
+        <note category="location">src/app/views/packages/package-scripts.html:48</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 line} other {<ph id="0" equiv="INTERPOLATION"/> lines}}</source>
@@ -120711,7 +120729,7 @@
     </unit>
     <unit id="pkg.scripts.less">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:51,52</note>
+        <note category="location">src/app/views/packages/package-scripts.html:57,58</note>
       </notes>
       <segment>
         <source>Show less</source>
@@ -120720,7 +120738,7 @@
     </unit>
     <unit id="pkg.scripts.whole">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:53</note>
+        <note category="location">src/app/views/packages/package-scripts.html:59</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Show the whole script (1 line)} other {Show the whole script (<ph id="0" equiv="INTERPOLATION"/> lines)}}</source>
@@ -120729,7 +120747,7 @@
     </unit>
     <unit id="pkg.scripts.too-large">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:61,62</note>
+        <note category="location">src/app/views/packages/package-scripts.html:67,68</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.script.name }}"/></pc> has <ph id="2" equiv="INTERPOLATION_1" disp="{{ size(r.script.size) }}"/>. Quader shows a script up to 128 KiB; download the package to read it.</source>
@@ -120738,7 +120756,7 @@
     </unit>
     <unit id="pkg.scripts.binary">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:65,66</note>
+        <note category="location">src/app/views/packages/package-scripts.html:71,72</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.script.name }}"/></pc> is not a text (<ph id="2" equiv="INTERPOLATION_1" disp="{{ size(r.script.size) }}"/>).</source>
@@ -120747,7 +120765,7 @@
     </unit>
     <unit id="pkg.scripts.text-pending">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:73,75</note>
+        <note category="location">src/app/views/packages/package-scripts.html:79,81</note>
       </notes>
       <segment>
         <source>The text of this script is being read.</source>
@@ -120756,7 +120774,7 @@
     </unit>
     <unit id="pkg.scripts.text-unread">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:76,77</note>
+        <note category="location">src/app/views/packages/package-scripts.html:82,83</note>
       </notes>
       <segment>
         <source>The text of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.script.name }}"/></pc> could not be read.</source>
@@ -120765,7 +120783,7 @@
     </unit>
     <unit id="pkg.scripts.missing">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:79,80</note>
+        <note category="location">src/app/views/packages/package-scripts.html:85,86</note>
       </notes>
       <segment>
         <source>The package&apos;s list of files names <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.script.name }}"/></pc> but the package does not hold it.</source>
@@ -120774,7 +120792,7 @@
     </unit>
     <unit id="pkg.scripts.controls">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:98,100</note>
+        <note category="location">src/app/views/packages/package-scripts.html:104,106</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 control character was left out.} other {<ph id="0" equiv="INTERPOLATION"/> control characters were left out.}}</source>
@@ -120783,7 +120801,7 @@
     </unit>
     <unit id="pkg.scripts.copy">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.ts:114</note>
+        <note category="location">src/app/views/packages/package-scripts.ts:119</note>
       </notes>
       <segment>
         <source>Copy <ph id="0" equiv="script" disp="script.name"/></source>

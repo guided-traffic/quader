@@ -2,7 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ClientSetupReads, PackageReads } from '../app/api/package-reads';
-import { ContentsQuery, PackageVersionContents } from '../app/api/packages-api';
+import { ContentsQuery, PackageVersionContents, PackageVersionScripts } from '../app/api/packages-api';
 import { bastionDataInterceptor } from './data/http';
 import { provideBastionReads } from './data/reads';
 
@@ -55,6 +55,27 @@ describe('The Bastion answers a query of its views (R-BAS-118)', () => {
     const list = await ask({ texts: false });
     expect([list.changelog, list.copyright]).toEqual([undefined, undefined]);
     await expect(ask({ architecture: 'arm64' })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('R-BAS-106 the scripts are of the one file the catalogue holds, with the names of all, and none where the catalogue left them out', async () => {
+    const reads = TestBed.inject(PackageReads);
+    const at = `/ui/data/v1/packages/${ID}/versions`;
+    const ask = async (version: string, contents: object | null, state?: object): Promise<PackageVersionScripts | null> => {
+      const answer = reads.scripts(ID, version);
+      answer.catch(() => undefined);
+      const req = http.expectOne(`${at}/${version}/contents`);
+      if (contents) req.flush(contents);
+      else req.flush({ status: 404 }, { status: 404, statusText: 'Not Found' });
+      await turn();
+      if (state) http.expectOne(`${at}/${version}/state`).flush(state);
+      return answer;
+    };
+    const files = ['amd64', 'arm64'].map((label) => ({ path: `${label}.deb`, label }));
+    const scripts = { repository: 'web/deb', file: 'amd64.deb', files, state: 'read', items: [] };
+    expect(await ask('1', { scripts })).toEqual(scripts);
+    expect(await ask('2', { files: {} }, { times: {}, omitted: ['scripts'] })).toBeNull();
+    expect(await ask('3', null, { times: {}, omitted: ['contents', 'scripts'] })).toBeNull();
+    await expect(ask('4', { files: {} }, { times: {}, omitted: ['contents'] })).rejects.toMatchObject({ status: 404 });
   });
 
   it('R-BAS-118 the packages whose name begins with a text are the search’s, those alone', async () => {

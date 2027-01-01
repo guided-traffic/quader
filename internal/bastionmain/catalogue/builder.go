@@ -39,7 +39,7 @@ const CodeAnonymousRefused = "anonymous_requests_refused"
 
 // revision is the builder's own part of every fingerprint: a change of what the builder makes of an answer (the strip, the paths)
 // raises it, and every registration's catalogue is rendered again at its next run.
-const revision = "catalogue/16"
+const revision = "catalogue/17"
 
 // indexPage is the number of packages of one page of the index (index/<n>).
 const indexPage = 100
@@ -49,6 +49,10 @@ const listPage = 100
 
 // contentsPage is the page size the builder reads the files of a Debian package with, the largest of the main installation's operation.
 const contentsPage = 1000
+
+// scriptsMember is the member of a version's contents that holds its scripts, and the name of the scripts among what the version's state
+// says was left out.
+const scriptsMember = "scripts"
 
 // statesFor is how long the versions' states take the times of newer checks for vulnerabilities before a run that waits ends it: a
 // change that hides something waits that long and for the packages in hand, and a catalogue that changes all the time still gets every
@@ -123,6 +127,8 @@ type Options struct {
 	Ecosystems map[string][]string
 	// Workers render packages in parallel (R-BAS-105); at least one.
 	Workers int
+	// DocumentBytes is the largest document built, raw; cataloguebounds.DocumentMaxBytes, the largest a Bastion reads, without one.
+	DocumentBytes int
 	// Waiting reports whether another run waits for the end of this one, a change that came meanwhile; nil: none ever does. The part of a
 	// run that brings the versions' states up to the newest check for vulnerabilities then ends early (statesFor), and the next run goes on.
 	Waiting func(context.Context) bool
@@ -139,6 +145,9 @@ type Builder struct {
 func New(o Options) *Builder {
 	if o.Workers < 1 {
 		o.Workers = 1
+	}
+	if o.DocumentBytes < 1 {
+		o.DocumentBytes = cataloguebounds.DocumentMaxBytes
 	}
 	if o.Now == nil {
 		o.Now = time.Now
@@ -899,7 +908,7 @@ func (r *run) docOf(a Answer, rw Rewrite, path iface.CataloguePath, target strin
 			return nil, errRender{target: target, status: a.Status, detail: err.Error()}
 		}
 	}
-	if len(p.Body) > cataloguebounds.DocumentMaxBytes {
+	if len(p.Body) > r.b.o.DocumentBytes {
 		// A document above the bound is left out and named in its version's state (R-BAS-103's bound, the measurement's proposal 6).
 		*omitted = append(*omitted, string(path.Kind))
 		return nil, nil
@@ -1208,8 +1217,12 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 		return nil, nil, err
 	}
 	if f.Name == "deb" || slices.Contains([]string{"rpm", "apk", "conda"}, f.Name) && mayRunScripts(vd.body) {
-		if err := r.contents(ctx, f.Name, at(iface.CatalogueContents), vt, times, &omitted, &out); err != nil {
+		left, err := r.contents(ctx, f.Name, at(iface.CatalogueContents), vt, times, &omitted, &out)
+		if err != nil {
 			return nil, nil, err
+		}
+		if left && runsScripts(vd.body) {
+			omitted = append(omitted, scriptsMember)
 		}
 	}
 	// The tree is asked for only where the version announces it (Q-BAS-574): metadata.docs is the main installation's answer of the
@@ -1240,20 +1253,25 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 // contents renders a package's contents: of a Debian package the whole kept file list and the scripts of its package file always, the changelog and the
 // copyright only while the documentation is on (the plan's section C); of an RPM, an Alpine or a Conda package, whose contents the main
 // installation does not read, the scripts alone. The scripts are the member scripts, the main installation's answer of the first package file (api-and-ui.md
-// R-UI-221); with them above the bound of a document they are left out and named in the state.
-func (r *run) contents(ctx context.Context, format string, p iface.CataloguePath, vt string, times map[string]any, omitted *[]string, out *[]rendered) error {
+// R-UI-221); above the bound of a document, alone, with the file list or with one that does not fit itself, they are left out, which
+// left reports.
+func (r *run) contents(ctx context.Context, format string, p iface.CataloguePath, vt string, times map[string]any, omitted *[]string,
+	out *[]rendered,
+) (left bool, err error) {
 	d := &rendered{path: p.String(), body: []byte("{}")}
 	if format == "deb" {
-		var err error
+		before := len(*omitted)
 		if d, err = r.debContents(ctx, p, vt+"/contents", times, omitted); err != nil || d == nil {
-			return err
+			return len(*omitted) > before, err
 		}
 	}
 	rw := r.rw
-	rw.At = "/scripts"
-	scripts, err := r.docWith(ctx, rw, p, vt+"/scripts", nil, omitted, nil)
+	rw.At = "/" + scriptsMember
+	var above []string
+	scripts, err := r.docWith(ctx, rw, p, vt+"/scripts", nil, &above, nil)
+	left = len(above) > 0
 	if err != nil || scripts == nil && format != "deb" {
-		return err
+		return left, err
 	}
 	var m map[string]json.RawMessage
 	if json.Unmarshal(d.body, &m) == nil {
@@ -1262,18 +1280,18 @@ func (r *run) contents(ctx context.Context, format string, p iface.CataloguePath
 				delete(m, k)
 			}
 		}
-		if scripts != nil && len(d.body)+len(scripts.body)+len(`,"scripts":`) > cataloguebounds.DocumentMaxBytes {
-			*omitted, scripts = append(*omitted, string(p.Kind)), nil
+		if scripts != nil && len(d.body)+len(scripts.body)+len(`,"scripts":`) > r.b.o.DocumentBytes {
+			left, scripts = true, nil
 		}
 		if scripts != nil {
-			m["scripts"] = scripts.body
+			m[scriptsMember] = scripts.body
 		}
 		if b, err := json.Marshal(m); err == nil {
 			d.body = b
 		}
 	}
 	*out = append(*out, *d)
-	return nil
+	return left, nil
 }
 
 // debContents renders the contents of a Debian package file with every file the main installation keeps of its list, which the Bastion's
@@ -1362,6 +1380,14 @@ func mayRunScripts(version []byte) bool {
 		Runs []json.RawMessage `json:"runs"`
 	}
 	return json.Unmarshal(version, &v) != nil || v.Runs == nil || len(v.Runs) > 0
+}
+
+// runsScripts reports whether a version's document says that it runs something: only then are its scripts named as left out.
+func runsScripts(version []byte) bool {
+	var v struct {
+		Runs []json.RawMessage `json:"runs"`
+	}
+	return json.Unmarshal(version, &v) == nil && len(v.Runs) > 0
 }
 
 // docs renders a version's documentation tree, every entry that has documentation and every file of it (the README and the
@@ -1602,7 +1628,7 @@ func (r *run) searchWords(ctx context.Context, e entry, version string, d *rende
 	if err != nil {
 		return err
 	}
-	if len(b) > cataloguebounds.DocumentMaxBytes {
+	if len(b) > r.b.o.DocumentBytes {
 		r.b.o.Log.Warn("a documentation tree is above the bound of a document with its search words; it is kept without them",
 			"bastion", r.reg.Name, "package", e.ID, "version", version)
 		return nil

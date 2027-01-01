@@ -85,6 +85,10 @@ read buffer, per running job. The bombs of the unit tests are files of kilobytes
   repository gets the state, the licences and the file list without them. The wiki of the repository the contents are read from decides.
 - The file list, the licences and the maintainer scripts are facts of the artifact, like its size and its control fields: who may read the
   version reads them (Q-DEB-6673).
+- A version stays on its page while its download is refused (a vulnerability block, the malware gate, the signature gate), and so do its
+  list and its texts, for the same readers; a Bastion's catalogue holds them as it holds the version. Of the package's content they carry
+  the maintainer scripts and, where the wiki is read, the changelog and the copyright file, each cut at its bound, and no other file's
+  bytes.
 
 ## What this does not cover
 

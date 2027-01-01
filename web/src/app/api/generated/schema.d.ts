@@ -7518,7 +7518,8 @@ export interface paths {
          *     the text of a script it names is read the script's kind is; a page reads the operation again meanwhile (R-UI-213). `repository` selects the repository (`<projectKey>/<repoKey>`); without it the first
          *     repository the caller may read that holds the version is used, local before remote; a virtual repository is resolved to its first
          *     member that holds it. `file` selects the package file by its path, one of `files`; without it the first of them. A version of a
-         *     format whose package files carry no script, a version that is not visible and a path that is none of its package files are `404`.
+         *     format whose package files carry no script, a version that is not visible and a path that is none of its package files are `404`; a
+         *     `file` above 1,024 characters is `422`.
          *     A read never queries an upstream. The `ETag` is a strong tag over the representation.
          */
         get: operations["getPackageVersionScripts"];
@@ -50141,6 +50142,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

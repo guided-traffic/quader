@@ -1940,7 +1940,7 @@ remain as their owners define them.)
 - `GET /api/v1/packages/{packageId}/versions/{version}/scripts` answers the scripts one package file of the version carries, for every format
   whose scripts Quader keeps (Debian, RPM, Alpine and Conda): `{"repository", "file", "files", "state", "items"}`.
   - `files` are the version's package files in the repository, each `{"path", "label"}`; `label` tells one from the others (the
-    architecture of a Debian, an RPM or an Alpine package, the subdir of a Conda package). `file` is the one answered: the first by its label, a source package (`src`) after the others, or the one the parameter `file` names by its path. The
+    architecture of a Debian, an RPM or an Alpine package, the subdir of a Conda package). `file` is the one answered: the first by its label, a source package (`src`) after the others, or the one the parameter `file` names by its path, of at most 1,024 characters (`422` above). The
     repository is chosen as the documentation's (`repository=`, else local before remote).
   - `state` is `pending` (not read yet), `read` or `unread` (the package file could not be read to the end of its scripts). Only `read`
     with no item says that there is none.
@@ -13206,8 +13206,9 @@ section **Package details**.
   over 40 lines or 4,000 characters shows its beginning until **Show the whole script**. A script is never cut in what Quader keeps; what
   was left out of a script's name, program and text is counted beside it
   ([Q-UI-76560](#q-ui-76560--a-scripts-name-and-program-follow-the-rule-of-its-text-and-the-texts-of-a-file-have-one-bound)).
-  At a Bastion an address of the main installation is replaced in it by a mark, and the page says how many ([bastion.md](bastion.md)
-  R-BAS-107). A script that is a program
+  Of a version with several package files the page offers each. A Bastion holds the scripts of one: it names that file, or says that its
+  catalogue left the scripts out ([bastion.md](bastion.md) R-BAS-106). At a Bastion an address of the main installation is replaced in a
+  script by a mark, and the page says how many (R-BAS-107). A script that is a program
   alone says so in the place of its text, and so does one whose text is not there, with the reason; while a text is still to be read the page reads again
   (R-UI-213). The names in `runs` are those over all the version's files, and `runs` is absent until every file is
   read.

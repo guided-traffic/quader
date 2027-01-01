@@ -1,17 +1,23 @@
 @if (files().length > 1 && names()?.length !== 0) {
-  <label class="file">
-    <span>{{ words().files }}</span>
-    <select class="select-input" [value]="file()" (change)="onFile($any($event.target).value)">
-      @for (f of files(); track f.path) {
-        <option [value]="f.path" translate="no">{{ f.label }}</option>
-      }
-    </select>
-  </label>
+  @if (choice) {
+    <label class="file">
+      <span>{{ words().files }}</span>
+      <select class="select-input" [value]="file()" (change)="onFile($any($event.target).value)">
+        @for (f of files(); track f.path) {
+          <option [value]="f.path" translate="no">{{ f.label }}</option>
+        }
+      </select>
+    </label>
+  } @else {
+    <p class="of" i18n="@@pkg.scripts.of">Scripts of <code translate="no">{{ file() }}</code></p>
+  }
 }
 @if (names()?.length === 0) {
   <!-- The page's facts say that there is none. -->
 } @else if (failure(); as e) {
   <quader-error-notice [error]="e" (retry)="failure.retry()" />
+} @else if (omitted()) {
+  <p class="note" i18n="@@pkg.scripts.left-out">The scripts of this package do not fit this Bastion's catalogue. The main installation shows them.</p>
 } @else if (scripts(); as s) {
   @switch (s.state) {
     @case ('pending') {
