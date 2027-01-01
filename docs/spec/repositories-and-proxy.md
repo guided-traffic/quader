@@ -19600,8 +19600,10 @@ local repository. The security event `repository.remote_package_shadowed` record
 | Which names | **(a) V where the caller reads V, R where they read V and R (chosen)** | Nobody learns a repository they cannot open | A sentence without names where they read none |
 | | (b) Every pair | One form | Names repositories the caller cannot see |
 
-- The answer names at most 5 pairs, in the order of the exposure set, and says `more` where the caller reads more. How many pairs they do
-  not read is not said. On an endpoint with exposure rules no header is set.
+- The answer names at most 5 pairs, in the order of the exposure set, and says `more` where there are more. A virtual repository the caller
+  does not read makes no pair. A remote member they do not read makes one pair without `remote` for its virtual repository. On an endpoint
+  with exposure rules nothing is told: every action but a read is refused there ([endpoints.md](endpoints.md) R-EP-013), and the header is
+  removed as `Quader-Resolved-From` is.
 - The header is a dictionary of RFC 8941: `repository="web/npm-local", claimed, in=("web/npm-all";remote="web/npm-remote"), more`. The
   note carries the same as `inFront`.
 - `claimed` says that the repository claims the name by itself (R-REPO-023): the virtual repositories then ask no remote member for it,

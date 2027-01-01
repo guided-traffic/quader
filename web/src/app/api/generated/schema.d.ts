@@ -16050,7 +16050,7 @@ export interface components {
             claimed: boolean;
             /** @description The virtual repositories the caller reads; empty where the caller reads none of them. */
             pairs: components["schemas"]["InFrontPair"][];
-            /** @description The caller reads more pairs than are listed. */
+            /** @description There are more such pairs than are listed. */
             more: boolean;
         };
         InFrontPair: {

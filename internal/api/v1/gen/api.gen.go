@@ -23001,7 +23001,7 @@ type InFront struct {
 	// a claim they serve the repository's versions first.
 	Claimed bool `json:"claimed"`
 
-	// More The caller reads more pairs than are listed.
+	// More There are more such pairs than are listed.
 	More bool `json:"more"`
 
 	// Pairs The virtual repositories the caller reads; empty where the caller reads none of them.

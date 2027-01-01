@@ -6,7 +6,7 @@ import (
 	"sync"
 )
 
-// MaxInFrontPairs is the most pairs an [InFront] names; InFront.More says that the writer may read more.
+// MaxInFrontPairs is the most pairs an [InFront] names; InFront.More says that there are more of them.
 const MaxInFrontPairs = 5
 
 // InFrontHeader is the header of an upload's answer that carries an [InFront] (repositories-and-proxy.md Q-REPO-219780).
@@ -23,7 +23,7 @@ type InFront struct {
 	// claim they serve the repository's versions first.
 	Claimed bool          `json:"claimed"`
 	Pairs   []InFrontPair `json:"pairs"`
-	// More says that the writer reads more pairs than MaxInFrontPairs.
+	// More says that there are more such pairs than MaxInFrontPairs.
 	More bool `json:"more"`
 }
 

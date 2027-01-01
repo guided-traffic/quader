@@ -223,9 +223,10 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
 - **The explanation names no member the caller cannot read.** Such members are a count, the claimants of `decidedBy` are filtered by `read`, and
   the keys appear only for a holder of `repositories:read-config`. The claim or pin pattern itself is shown (H-7 names the same disclosure).
 - **A passed shadowing check names repositories by `read`.** Who passes on `manage` or `content:bypass` is told in which virtual
-  repositories the version stands in front of a remote's package: a virtual repository is named where they read it, its remote member where
-  they read that one too, and what they cannot read is neither named nor counted, in the note of a copy and in the header `Quader-Shadows`
-  alike ([Q-REPO-219780](../spec/repositories-and-proxy.md#q-repo-219780--who-puts-a-version-in-front-of-a-remotes-package-is-told-after-the-act)).
+  repositories the version stands in front of a remote's package. A virtual repository is named where they read it; one they do not read is
+  neither named nor counted. Its remote member is named where they read that one too; one they do not read stands without a name, once for
+  its virtual repository. The note of a copy and the header `Quader-Shadows` say the same
+  ([Q-REPO-219780](../spec/repositories-and-proxy.md#q-repo-219780--who-puts-a-version-in-front-of-a-remotes-package-is-told-after-the-act)).
 - **The shadowing check fails closed.** An upstream that cannot be asked, a stored-state read that fails and a replica without the remote engine
   refuse a `deploy` holder; a `manage` holder proceeds on an undetermined answer and the commit records it. The probe of a package document
   stores nothing and no negative entry is read or written for it, so a forged entry in Valkey cannot admit a write. Each remote repository

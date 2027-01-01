@@ -39027,7 +39027,7 @@ components:
             $ref: "#/components/schemas/InFrontPair"
         more:
           type: boolean
-          description: The caller reads more pairs than are listed.
+          description: There are more such pairs than are listed.
     InFrontPair:
       type: object
       required: [virtual]

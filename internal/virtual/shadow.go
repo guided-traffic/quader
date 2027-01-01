@@ -418,7 +418,8 @@ func (read readRepos) virtuals(pairs []Exposure) []string {
 }
 
 // pairs are the first repository.MaxInFrontPairs pairs whose virtual repository is read, the remote member named where it is read too,
-// and whether there are more of them. What is not read is neither named nor counted.
+// and whether there are more of them. A virtual repository that is not read is neither named nor counted; a remote member that is not
+// read makes one pair without a name for its virtual repository.
 func (read readRepos) pairs(pairs []Exposure) (named []repository.InFrontPair, more bool) {
 	for _, x := range pairs {
 		if !read[x.Virtual.Name] {
