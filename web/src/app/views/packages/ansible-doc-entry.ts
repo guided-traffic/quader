@@ -23,6 +23,7 @@ import {
   visibleRows,
 } from './docs-model';
 import { PackageReadmeView } from './package-readme';
+import { UnreadNote } from './unread-note';
 import { safeHttpUrl, versionCommands, EXTERNAL_REL } from '../../features/packages/package-links';
 
 /** A sample of this many characters or fewer on one line stays inline in its cell; anything else is a code block with a copy button. */
@@ -58,7 +59,7 @@ interface FragmentSource {
  */
 @Component({
   selector: 'quader-ansible-doc-entry',
-  imports: [CopyButton, DataTable, DocProse, NgTemplateOutlet, NoValue, PackageReadmeView, RouterLink],
+  imports: [CopyButton, DataTable, DocProse, NgTemplateOutlet, NoValue, PackageReadmeView, RouterLink, UnreadNote],
   templateUrl: './ansible-doc-entry.html',
   styleUrl: './ansible-doc-entry.scss',
 })

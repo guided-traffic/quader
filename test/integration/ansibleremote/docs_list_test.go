@@ -76,12 +76,15 @@ func TestR_ANS_026_ACollectionInstalledThroughARemoteIsListedAndItsDocumentation
 			t.Errorf("callback lacks %s: %d %s", want, cb.Status, cb.Body)
 		}
 	}
-	// R-ANS-052: the entry points of the role are those of the cached archive's argument specs, in the tree, the entry and the searches.
+	// R-ANS-052: the entry points of the role are those of the cached archive's argument specs, in the tree, the entry and the searches; a
+	// role whose argument specs could not be read says so, and is found by its name.
 	rolesDocs := func(when string) {
 		t.Helper()
 		for path, wants := range map[string][]string{
 			p + "/docs?q=listen":                              {`"name":"webserver"`, `"hasDocs":true`, `"shortDescription":"Run a web server"`, `"matchCount":1`},
 			p + "/docs?q=listen_port":                         {`"name":"webserver"`, `"matchCount":1`},
+			p + "/docs/entries/role/broker":                   {`"hasDocs":false`, `"optionsRefused":"docs_yaml_refused"`},
+			p + "/docs?q=broker":                              {`"name":"broker"`, `"matchCount":1`},
 			p + "/docs/entries/role/webserver":                {`"entryPoints":[{`, `"name":"listen_port"`, `"default":8080`, `"readmeHtml":"`, `"source":"upstream"`},
 			"/api/v1/search/documentation?q=listen_port":      {`"name":"webserver"`, `"shortDescription":"Run a web server"`},
 			"/api/v1/search/documentation?q=webserver+listen": {`"name":"webserver"`},
@@ -133,7 +136,7 @@ func TestR_ANS_026_ACollectionInstalledThroughARemoteIsListedAndItsDocumentation
 	e.st.Exec(`DELETE FROM ansible_role_specs WHERE repo_id = $1`, rid)
 	e.st.Start(t, testenv.ReplicaOptions{Name: "all-late", Role: "all", DialOverride: e.dial})
 	eventually(t, 60*time.Second, "the changelog, the fragments and the argument specs read again", func() bool {
-		return e.st.Number(`SELECT count(*) FROM ansible_changelogs WHERE repo_id = $1 AND format = 'markdown'`, rid) == 1 && fragments() == 1 && specs() == 1
+		return e.st.Number(`SELECT count(*) FROM ansible_changelogs WHERE repo_id = $1 AND format = 'markdown'`, rid) == 1 && fragments() == 1 && specs() == 2
 	})
 	if a := e.st.Do(r, http.MethodDelete, "/files/"+project+"/"+repo+"/collections/acme/tools/acme-tools-2.0.0.tar.gz", e.admin, nil); a.Status/100 != 2 {
 		t.Fatalf("the removal of the archive: %d %s", a.Status, a.Body)

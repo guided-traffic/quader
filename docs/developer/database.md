@@ -2763,6 +2763,11 @@ written with the version's row of `ansible_changelogs` and go with the version. 
 `AnsibleDocsCandidates`, `AnsibleDocsSearch` and `BastionCatalogueDocSearchWords` join them to the role's row of `ansible_doc_entries`. Export
 class `transient` (R-BAK-004). Expand phase only, nothing is filled: `docgen.Version` was raised, so the task `describe` queues the reindex.
 
+[00430_ansible_role_specs_refused](../../internal/meta/postgres/migrations/00430_ansible_role_specs_refused.sql) adds `refused` to this table
+and to `ansible_role_archives` (00388): the code of argument specs that could not be read, `''` else
+([Q-ANS-55520](../spec/formats/ansible.md#q-ans-55520--a-role-whose-argument-specs-could-not-be-read-says-so-to-every-reader)). Such a role of a
+local version has a row here too, with an empty `doc` that no statement reads. Filled as above.
+
 ## Whether an image's detection has finished (00423)
 
 [00423_vuln_image_detected](../../internal/meta/postgres/migrations/00423_vuln_image_detected.sql) adds `vuln_image_scan.detected`

@@ -23405,6 +23405,11 @@ export interface components {
             requirements?: string[];
             author?: string[];
             options?: components["schemas"]["PackageDocOption"][];
+            /**
+             * @description A role's argument specification could not be read, so the entry has no `entryPoints`: the code why (`docs_yaml_refused`,
+             *     `docs_file_too_large`, `docs_entry_too_large`, `docs_budget_exhausted`). Absent otherwise (R-ANS-052).
+             */
+            optionsRefused?: string;
             returnValues?: components["schemas"]["PackageDocReturnValue"][];
             /** @description Text, shown in a code block; the client highlights it as YAML (R-ANS-050), and Quader never runs it. */
             examples?: string;

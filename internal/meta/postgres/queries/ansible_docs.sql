@@ -1,8 +1,9 @@
 -- The statements of the documentation of Ansible Galaxy collections (R-ANS-033 to R-ANS-036, R-ANS-044, R-ANS-053, R-ANS-063). The tables
 -- are ansible_doc_tables (ansible_version_docs, ansible_doc_entries, ansible_doc_files), ansible_doc_fetches, ansible_changelogs,
--- ansible_doc_fragments and ansible_role_specs. The documentation is derived data. ansible_role_specs has rows for a remote's cached
--- archives alone (R-ANS-052): the reads join a role's to its entry of the upstream's documentation, which has no entry points; a role the
--- documentation does not list has no entry to join.
+-- ansible_doc_fragments and ansible_role_specs. The documentation is derived data. ansible_role_specs has the argument specs of the roles
+-- of a remote's cached archives (R-ANS-052): the reads join a role's to its entry of the upstream's documentation, which has no entry
+-- points; a role the documentation does not list has no entry to join. In both classes a row with refused names a role whose specs could
+-- not be read, and has no document.
 
 -- name: AnsibleDocsDeleteVersion :execrows
 -- The rows of a version go with their version row: the entries and files cascade.
@@ -61,7 +62,7 @@ WITH t AS MATERIALIZED (
     FROM generate_series(1, cardinality(sqlc.arg(patterns)::text[])) AS i
 )
 SELECT e.content_type, e.content_name, COALESCE(NULLIF(e.short_description, ''), s.short_description, '')::text AS short_description,
-       (e.has_docs OR s.role IS NOT NULL)::boolean AS has_docs
+       (e.has_docs OR COALESCE(s.refused = '', false))::boolean AS has_docs
   FROM ansible_doc_entries e
   LEFT JOIN ansible_role_specs s ON e.content_type = 'role' AND s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version
                                 AND s.role = e.content_name
@@ -85,9 +86,11 @@ SELECT file_name, format, left(body, 16384)::text AS head
  ORDER BY file_name;
 
 -- name: AnsibleDocsGetEntry :one
--- One entry; a role's document is the one of its argument specs where the archive a remote cached has them (R-ANS-052).
+-- One entry; a role's document is the one of its argument specs where the archive a remote cached has them (R-ANS-052). refused is the code
+-- of specs that could not be read, '' else.
 SELECT e.content_type, e.content_name, COALESCE(NULLIF(e.short_description, ''), s.short_description, '')::text AS short_description,
-       (e.has_docs OR s.role IS NOT NULL)::boolean AS has_docs, COALESCE(s.doc, e.doc) AS doc, e.readme_md, e.readme_html, e.search_text
+       (e.has_docs OR COALESCE(s.refused = '', false))::boolean AS has_docs, (CASE WHEN s.refused = '' THEN s.doc ELSE e.doc END)::jsonb AS doc, e.readme_md, e.readme_html, e.search_text,
+       COALESCE(s.refused, '')::text AS refused
   FROM ansible_doc_entries e
   LEFT JOIN ansible_role_specs s ON e.content_type = 'role' AND s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version
                                 AND s.role = e.content_name
@@ -101,10 +104,14 @@ SELECT file_name, format, body
    AND file_name = sqlc.arg(file_name)::text;
 
 -- name: AnsibleDocsAllEntries :many
-SELECT content_type, content_name, short_description, has_docs, doc, readme_md, readme_html, search_text
-  FROM ansible_doc_entries
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
- ORDER BY content_type, content_name;
+-- The stored entries of a version, a role's with the code of argument specs that could not be read, '' else.
+SELECT e.content_type, e.content_name, e.short_description, e.has_docs, e.doc, e.readme_md, e.readme_html, e.search_text,
+       COALESCE(s.refused, '')::text AS refused
+  FROM ansible_doc_entries e
+  LEFT JOIN ansible_role_specs s ON e.content_type = 'role' AND s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version
+                                AND s.role = e.content_name
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.name = sqlc.arg(name)::text AND e.version = sqlc.arg(version)::text
+ ORDER BY e.content_type, e.content_name;
 
 -- name: AnsibleDocsAllFiles :many
 SELECT file_name, format, body
@@ -341,9 +348,10 @@ DELETE FROM ansible_role_specs
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
 
 -- name: AnsibleRoleSpecsInsert :exec
-INSERT INTO ansible_role_specs (repo_id, name, version, role, short_description, doc, search_text)
+-- doc is the text of the JSON, '' for a role whose specs could not be read.
+INSERT INTO ansible_role_specs (repo_id, name, version, role, short_description, doc, search_text, refused)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(role)::text, sqlc.arg(short_description)::text,
-        sqlc.arg(doc)::jsonb, sqlc.arg(search_text)::text);
+        COALESCE(NULLIF(sqlc.arg(doc)::text, ''), '{}')::jsonb, sqlc.arg(search_text)::text, sqlc.arg(refused)::text);
 
 -- name: AnsibleFragmentsDelete :exec
 DELETE FROM ansible_doc_fragments

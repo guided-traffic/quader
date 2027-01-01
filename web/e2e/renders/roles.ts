@@ -254,7 +254,17 @@ const agentReadme = `<h1>agent</h1>
 </code></pre>
 `;
 
-/** The rows of {@link remoteCollection} beside its file: the version and the upstream's documentation, which names the role without entry points. */
+/** The upstream's README of the collection's other role, whose argument specs in the archive are no YAML (R-ANS-052). */
+const brokerReadme = `<h1>broker</h1>
+<p>Runs the message broker of the edge hosts and opens its port in the firewall.</p>
+<h2>Example Playbook</h2>
+<pre><code class="language-yaml">- hosts: brokers
+  roles:
+    - role: acme.edge.broker
+</code></pre>
+`;
+
+/** The rows of {@link remoteCollection} beside its file: the version and the upstream's documentation, which names the roles without entry points. */
 function remoteCollectionRows(remote: string, path: string): string {
   const { name, version } = remoteCollection;
   const info = { namespace: 'acme', name: 'edge', version, authors: ['Acme <ansible@acme.example>'], description: 'Roles for the edge hosts of Acme.', license: ['MIT'], tags: ['linux'] };
@@ -267,7 +277,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO ansible_version_docs (repo_id, name, version, source, generator, entry_count, total_bytes) VALUES (${at}, 'upstream', 0, 1, ${agentReadme.length})
 ON CONFLICT DO NOTHING;
 INSERT INTO ansible_doc_entries (repo_id, name, version, content_type, content_name, has_docs, readme_html, search_text)
-VALUES (${at}, 'role', 'agent', false, ${lit(agentReadme)}, 'agent')
+VALUES (${at}, 'role', 'agent', false, ${lit(agentReadme)}, 'agent'), (${at}, 'role', 'broker', false, ${lit(brokerReadme)}, 'broker')
 ON CONFLICT DO NOTHING;`;
 }
 
@@ -289,7 +299,7 @@ ON CONFLICT DO NOTHING;`);
   const collectionPath = `collections/acme/edge/acme-edge-${version}.tar.gz`;
   const cached = [
     ...roleArchives.map(({ role, archive }) => ({ role, archive, path: `roles/${role.name.slice('role/'.length)}/${role.version}.tar.gz` })),
-    { role: remoteCollection, archive: collection('acme', 'edge', version), path: collectionPath },
+    { role: remoteCollection, archive: collection('acme', 'edge', version, [['roles/broker/meta/argument_specs.yml', 'argument_specs: [\n']]), path: collectionPath },
   ];
   for (const { role, archive, path } of cached) {
     const put = await patient(() =>

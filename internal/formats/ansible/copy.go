@@ -189,7 +189,7 @@ func copyDocs(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent,
 	if !found || d.Source != rows.DocSourceGenerated {
 		return st.QueueReindex(ctx, tx, e.Target.ID, name, stored, e.Actor)
 	}
-	texts := rows.ArchiveTexts{}
+	texts := d.ArchiveTexts() // the refusals of its roles (R-ANS-052); the changelog and the fragments are read below
 	cl, has, err := st.DocChangelog(ctx, e.Source.ID, name, stored)
 	if err != nil {
 		return err

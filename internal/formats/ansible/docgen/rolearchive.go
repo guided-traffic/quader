@@ -14,7 +14,7 @@ import (
 // What the archive of a role of its own says of the role (R-ANS-020, R-ANS-056, Q-ANS-19880): the licence, the minimum Ansible version and
 // the platforms of galaxy_info in meta/main.yml, and the entry points of its argument specs, shaped as a collection's role has them
 // (R-ANS-052). The files are read under the refusals of the argument specs (parseYAMLExpanded). A fact that cannot be read, or that passes a
-// bound, is left out and the others stay: nothing here refuses an archive.
+// bound, is left out and the others stay, argument specs with the code why: nothing here refuses an archive.
 
 // The bounds of a role's facts. A text past its bound is no fact, a list keeps its first entries.
 const (
@@ -110,19 +110,24 @@ func (r *RoleArchiveReader) facts() rows.RoleArchive {
 	files := make(map[string][]byte, len(r.files))
 	for _, f := range argSpecFiles {
 		if r.large[f] {
-			return out // the specs are in a file past the bound
+			out.Refused = refusedSpecs(&rows.DocWarning{Path: f, Code: CodeFileTooLarge}, nil)
+			return out
 		}
 		if body, ok := r.files[f]; ok {
 			files[f] = body
 			break
 		}
 	}
-	eps, short, _ := r.room.readEntryPoints(files, r.lim.File, &w)
+	eps, short, warn := r.room.readEntryPoints(files, r.lim.File, &w)
+	if warn != nil {
+		out.Refused = refusedSpecs(warn, files[warn.Path])
+	}
 	if len(eps) == 0 {
 		return out
 	}
 	blob, err := roleDoc(eps)
 	if err != nil || int64(len(blob)) > r.lim.Entry {
+		out.Refused = CodeEntryTooLarge
 		return out
 	}
 	out.EntryPoints, out.ShortDescription, out.SearchText = blob, storedtext.Clean(short), storedtext.Clean(w.text())

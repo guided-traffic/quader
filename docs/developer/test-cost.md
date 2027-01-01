@@ -15047,3 +15047,17 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `ansibleremote` | one question more of a collection's search, one of a role's | three requests | what the cases have | its own area |
 
 With 25 formats the same: Ansible's documentation alone is searched so.
+
+## 1001. What a role whose argument specs could not be read adds (SRF-ROLESPECSREFUSEDSHOWN-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ansible/docgen` | one role more in `TestR_ANS_052_ARemotesArchiveGivesItsRolesArgumentSpecs`, one case more of `TestR_ANS_056_ARoleArchivesFactsAreBounded` | below 0.01 s | bytes | none measurable |
+| Web unit | one case of `ansible-doc-entry.spec.ts` | milliseconds | none | none measurable |
+| Integration, `ansibleremote` | one role more in the stub's collection, two questions in each of two rounds | four requests | one file of 18 bytes | its own area |
+| Integration, `ansiblelocal` | one question, and the copy of a second version | 0.9 s the whole case | one file of 18 bytes, an archive of 2 KiB | its own area |
+| Render | the screen `ansible-doc-role-refused` | the time of one screen | one role of the seed | none: renders run locally |
+
+With 25 formats the same: Ansible's roles alone have argument specs.

@@ -328,6 +328,26 @@ describe('An entry page of the documentation', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-ANS-052 a role whose argument specs could not be read says so in the place of its options, the code under Technical details', async () => {
+    const role = { ...bareEntry('role', 'broker', 'upstream'), optionsRefused: 'docs_yaml_refused' };
+    const r = await show(role);
+    const note = r.root.querySelector('[data-testid="unread-note"]')!;
+    expect(text(note.querySelector('p')!)).toBe(
+      "Quader could not read this role's argument specification, so its options are missing here. The role itself is complete.",
+    );
+    expect(r.root.querySelector('quader-data-table')).toBeNull();
+    expect(r.root.querySelector('[data-testid="doc-no-docs"]')).toBeNull();
+    note.querySelector<HTMLButtonElement>('button')!.click();
+    await settle(r.fixture);
+    expect(text(note.querySelector('[data-testid="unread-files"]')!)).toBe('docs_yaml_refused');
+    await expectAccessible(r.root);
+
+    // Its README stays.
+    const read = await show({ ...role, readmeHtml: '<h1>broker</h1>' });
+    expect(read.root.querySelector('[data-testid="unread-note"]')).not.toBeNull();
+    expect(read.root.querySelector('quader-package-readme .readme h1')?.textContent).toBe('broker');
+  });
+
   it('R-ANS-063 names the collections parts of the page come from, each once, with its page and the repository that holds it', async () => {
     const from = { collection: 'acme.base', version: '1.4.0', repository: 'ops/collections' };
     const r = await show({

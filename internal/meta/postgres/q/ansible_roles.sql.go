@@ -13,18 +13,20 @@ import (
 )
 
 const ansibleRoleArchivePut = `-- name: AnsibleRoleArchivePut :execrows
-INSERT INTO ansible_role_archives AS a (item_id, generator, min_ansible_version, licenses, platforms, doc, short_description, search_text)
+INSERT INTO ansible_role_archives AS a (item_id, generator, min_ansible_version, licenses, platforms, doc, short_description, search_text,
+                                        refused)
 SELECT i.id, $1::integer, $2::text, $3::jsonb, $4::jsonb,
-       NULLIF($5::text, '')::jsonb, $6::text, $7::text
+       NULLIF($5::text, '')::jsonb, $6::text, $7::text,
+       $8::text
   FROM items i
- WHERE i.id = $8::bigint AND i.trashed_at IS NULL
+ WHERE i.id = $9::bigint AND i.trashed_at IS NULL
 ON CONFLICT (item_id) DO UPDATE
    SET generator = EXCLUDED.generator, min_ansible_version = EXCLUDED.min_ansible_version, licenses = EXCLUDED.licenses,
        platforms = EXCLUDED.platforms, doc = EXCLUDED.doc, short_description = EXCLUDED.short_description,
-       search_text = EXCLUDED.search_text, read_at = now()
- WHERE (a.generator, a.min_ansible_version, a.licenses, a.platforms, a.doc, a.short_description, a.search_text)
+       search_text = EXCLUDED.search_text, refused = EXCLUDED.refused, read_at = now()
+ WHERE (a.generator, a.min_ansible_version, a.licenses, a.platforms, a.doc, a.short_description, a.search_text, a.refused)
        IS DISTINCT FROM (EXCLUDED.generator, EXCLUDED.min_ansible_version, EXCLUDED.licenses, EXCLUDED.platforms, EXCLUDED.doc,
-                         EXCLUDED.short_description, EXCLUDED.search_text)
+                         EXCLUDED.short_description, EXCLUDED.search_text, EXCLUDED.refused)
 `
 
 type AnsibleRoleArchivePutParams struct {
@@ -35,6 +37,7 @@ type AnsibleRoleArchivePutParams struct {
 	Doc               string
 	ShortDescription  string
 	SearchText        string
+	Refused           string
 	ItemID            int64
 }
 
@@ -49,6 +52,7 @@ func (q *Queries) AnsibleRoleArchivePut(ctx context.Context, arg AnsibleRoleArch
 		arg.Doc,
 		arg.ShortDescription,
 		arg.SearchText,
+		arg.Refused,
 		arg.ItemID,
 	)
 	if err != nil {
@@ -166,16 +170,16 @@ WITH t AS MATERIALIZED (
   SELECT ($1::text[])[i] AS pattern, prefix_tsquery(($2::text[])[i]) AS query
     FROM generate_series(1, cardinality($1::text[])) AS i
 ), role AS (
-  SELECT COALESCE(ro.name, split_part(pk.name, '/', 2))::text AS entry, a.doc, a.short_description, a.search_text, a.read_at
+  SELECT COALESCE(ro.name, split_part(pk.name, '/', 2))::text AS entry, a.doc, a.short_description, a.search_text, a.refused, a.read_at
     FROM packages pk
     JOIN package_versions pv ON pv.package_id = pk.id AND pv.version = $3::text AND pv.trashed_at IS NULL
     JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL
-    JOIN ansible_role_archives a ON a.item_id = i.id AND a.doc IS NOT NULL
+    JOIN ansible_role_archives a ON a.item_id = i.id AND (a.doc IS NOT NULL OR a.refused <> '')
     LEFT JOIN ansible_roles ro ON ro.repo_id = pk.repo_id AND pk.name = ('role/' || ro.role_id) COLLATE "default"
    WHERE pk.repo_id = $4::bigint AND pk.name = $5::text
    LIMIT 1
 )
-SELECT entry, doc, short_description, read_at,
+SELECT entry, doc, short_description, refused, read_at,
        (NOT EXISTS (SELECT 1 FROM t WHERE NOT (entry ~ t.pattern
                                                OR COALESCE(to_tsvector('simple'::regconfig, search_text) @@ t.query, false))))::boolean AS matches
   FROM role
@@ -193,12 +197,13 @@ type AnsibleRoleDocGetRow struct {
 	Entry            string
 	Doc              json.RawMessage
 	ShortDescription string
+	Refused          string
 	ReadAt           pgtype.Timestamptz
 	Matches          bool
 }
 
-// The entry points of a role version (R-ANS-052, R-ANS-056), none for a version whose archive names none: the entry is named by the role,
-// by its id when the repository holds no facts of its lookup. matches says whether every term of a search finds it, by the rule of
+// The entry points of a role version (R-ANS-052, R-ANS-056), or the code refused of argument specs that could not be read; none for a
+// version whose archive names none. The entry is named by the role, by its id when the repository holds no facts of its lookup. matches says whether every term of a search finds it, by the rule of
 // AnsibleDocsTree.
 func (q *Queries) AnsibleRoleDocGet(ctx context.Context, arg AnsibleRoleDocGetParams) ([]AnsibleRoleDocGetRow, error) {
 	rows, err := q.db.Query(ctx, ansibleRoleDocGet,
@@ -219,6 +224,7 @@ func (q *Queries) AnsibleRoleDocGet(ctx context.Context, arg AnsibleRoleDocGetPa
 			&i.Entry,
 			&i.Doc,
 			&i.ShortDescription,
+			&i.Refused,
 			&i.ReadAt,
 			&i.Matches,
 		); err != nil {

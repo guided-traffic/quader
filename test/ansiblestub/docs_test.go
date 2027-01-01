@@ -10,7 +10,7 @@ func docsURL(f *fixture) string {
 }
 
 // TestR_ANS_038_TheStubServesTheDocsBlobOfAVersion: the route answers the document in the Galaxy's shape (a README that holds script, a
-// documentation file, a module with a full documentation, a filter without, a role with a README) and counts the request as the kind docs.
+// documentation file, a module with a full documentation, a filter without, two roles, the first with a README) and counts the request as the kind docs.
 func TestR_ANS_038_TheStubServesTheDocsBlobOfAVersion(t *testing.T) {
 	f := newFixture(t, Config{})
 	r := f.get(docsURL(f))
@@ -22,7 +22,7 @@ func TestR_ANS_038_TheStubServesTheDocsBlobOfAVersion(t *testing.T) {
 		t.Errorf("blob = %v", blob)
 	}
 	contents := list(blob["contents"])
-	if len(contents) != 4 || obj(contents[0])["doc_strings"] == nil || obj(contents[1])["doc_strings"] != nil || obj(contents[2])["readme_html"] == nil {
+	if len(contents) != 5 || obj(contents[0])["doc_strings"] == nil || obj(contents[1])["doc_strings"] != nil || obj(contents[2])["readme_html"] == nil {
 		t.Errorf("contents = %v", contents)
 	}
 	if n := f.counts().OfKind(ClassDocs, "GET"); n != 1 {

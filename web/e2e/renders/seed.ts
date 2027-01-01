@@ -1959,7 +1959,7 @@ releases:
 `;
 
 /** A collection archive with the MANIFEST.json and FILES.json ansible-galaxy builds (test/ansiblestub/ansiblegen). */
-export function collection(namespace: string, name: string, version: string): Buffer {
+export function collection(namespace: string, name: string, version: string, more: readonly (readonly [string, string])[] = []): Buffer {
   const files: [string, Buffer][] = [
     ['README.md', Buffer.from(`# ${namespace}.${name}\n\nRoles and modules of the platform team, version ${version}.\n`)],
     ['changelogs/changelog.yaml', Buffer.from(platformChangelog)],
@@ -1972,6 +1972,7 @@ export function collection(namespace: string, name: string, version: string): Bu
     ['roles/agent/tasks/main.yml', Buffer.from('---\n- name: Install the agent\n  ansible.builtin.package:\n    name: acme-agent\n')],
     ['roles/agent/meta/argument_specs.yml', Buffer.from(agentArgumentSpecs)],
     ['roles/agent/meta/main.yml', Buffer.from("---\ngalaxy_info:\n  author: platform\n  description: the agent\n  license: MIT\n  min_ansible_version: '2.15'\n  platforms: []\ndependencies: []\n")],
+    ...more.map(([path, text]): [string, Buffer] => [path, Buffer.from(text)]),
   ];
   const dirs = [
     'changelogs',
@@ -1985,8 +1986,9 @@ export function collection(namespace: string, name: string, version: string): Bu
     'roles/agent',
     'roles/agent/meta',
     'roles/agent/tasks',
+    ...more.flatMap(([path]) => path.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/'))),
   ];
-  return archive(namespace, name, version, files, dirs);
+  return archive(namespace, name, version, files, [...new Set(dirs)]);
 }
 
 /** The archive of {@link ansibleNotesPackage}: a README, a CHANGELOG.md (R-ANS-053) and a fragment another collection takes over (R-ANS-051). */

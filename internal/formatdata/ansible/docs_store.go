@@ -309,6 +309,9 @@ func (s docsStore) DocEntry(ctx context.Context, repoID int64, name, version, ty
 		}
 		found = true
 		out = entryOf(r.ContentType, r.ContentName, r.ShortDescription, r.HasDocs, r.Doc, r.ReadmeMd.String, r.ReadmeHtml.String, r.SearchText)
+		if !out.HasDocs {
+			out.OptionsRefused = r.Refused
+		}
 		return nil
 	})
 	return out, found, err
@@ -356,8 +359,9 @@ func (s docsStore) DocSet(ctx context.Context, repoID int64, name, version strin
 			return err
 		}
 		for _, r := range ents {
-			set.Entries = append(set.Entries, entryOf(r.ContentType, r.ContentName, r.ShortDescription, r.HasDocs, r.Doc,
-				r.ReadmeMd.String, r.ReadmeHtml.String, r.SearchText))
+			e := entryOf(r.ContentType, r.ContentName, r.ShortDescription, r.HasDocs, r.Doc, r.ReadmeMd.String, r.ReadmeHtml.String, r.SearchText)
+			e.OptionsRefused = r.Refused
+			set.Entries = append(set.Entries, e)
 		}
 		files, err := qs.AnsibleDocsAllFiles(ctx, q.AnsibleDocsAllFilesParams{RepoID: repoID, Name: name, Version: version})
 		if err != nil {

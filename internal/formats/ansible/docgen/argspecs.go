@@ -1,9 +1,11 @@
 package docgen
 
 import (
+	"bytes"
 	"encoding/json"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/storedtext"
@@ -15,7 +17,7 @@ import (
 // nested options are written as options (not suboptions); the generator shapes an entry point like a plugin's documentation, so the screens
 // draw its options with the same tables. The file is YAML read under the refusals of every other YAML the generator reads, except that an
 // anchor and a plain alias are expanded within the same bounds (parseYAMLExpanded); nothing in it is evaluated, and a role whose specs cannot
-// be read keeps its README and has no entry points, with a warning. A remote's documentation is the upstream's, which has no entry points,
+// be read keeps its README and has no entry points, with a warning and its code in the entry (DocEntry.OptionsRefused). A remote's documentation is the upstream's, which has no entry points,
 // so an ArchiveTextsReader reads the specs of a collection's roles from the archive it caches (RoleSpecs).
 
 // argSpecFiles are the files below a role's meta/ that can hold its argument specs, in the order ansible-doc tries them.
@@ -34,13 +36,39 @@ func argSpecFile(name string) bool {
 // entryPointKeys are the text members of an entry point that are kept as they are.
 var entryPointKeys = [...]string{"version_added", "version_added_collection"}
 
-// entryPoints reads the argument specs of a role of the collection, a file that cannot be read with a warning.
-func (g *Generator) entryPoints(role string, w *searchWords) (eps []any, short string, ok bool) {
-	eps, short, refused := g.room.readEntryPoints(g.roleSpecs[role], g.lim.File, w)
-	if refused != nil {
-		g.warns.add("roles/"+role+"/meta/"+refused.Path, refused.Code, refused.Message)
+// entryPoints reads the argument specs of a role of the collection, a file that cannot be read with a warning. refused is the code of specs
+// that could not be read, "" for a role that has none or whose specs were read.
+func (g *Generator) entryPoints(role string, w *searchWords) (eps []any, short, refused string) {
+	files, dir := g.roleSpecs[role], "roles/"+role+"/meta/"
+	eps, short, warn := g.room.readEntryPoints(files, g.lim.File, w)
+	if warn != nil {
+		g.warns.add(dir+warn.Path, warn.Code, warn.Message)
+		return nil, "", refusedSpecs(warn, files[warn.Path])
 	}
-	return eps, short, len(eps) > 0
+	for _, f := range argSpecFiles {
+		if _, have := files[f]; !have {
+			continue
+		}
+		if g.cutPaths[dir+f] && namesSpecs(f, nil) {
+			refused = CodeBudgetExhausted // its warning is from Wants
+		}
+		break
+	}
+	return eps, short, refused
+}
+
+// refusedSpecs is the code of a file that could not be read where it holds the argument specs of its role; body is what is there of it.
+func refusedSpecs(w *rows.DocWarning, body []byte) string {
+	if w == nil || !namesSpecs(w.Path, body) {
+		return ""
+	}
+	return w.Code
+}
+
+// namesSpecs reports whether one of argSpecFiles holds argument specs as far as that is known without reading it: meta/main, which every
+// role has, does when its text names the key.
+func namesSpecs(file string, body []byte) bool {
+	return strings.HasPrefix(file, "argument_specs.") || bytes.Contains(body, []byte("argument_specs"))
 }
 
 // readEntryPoints reads the argument specs of one role from files, the bodies of those of argSpecFiles it has: the shaped entry points, in
@@ -114,8 +142,8 @@ func entryPoint(name string, n *yamlNode, w *searchWords) (map[string]any, strin
 	return ep, short
 }
 
-// RoleSpecs are the roles whose argument specs could be read, in the order of their names, each as Build shapes its entry and within the
-// bounds of an entry and a version (R-ANS-052). A role whose specs cannot be read is left out: its entry stays the upstream's.
+// RoleSpecs are the roles with argument specs, in the order of their names, each as Build shapes its entry and within the bounds of an entry
+// and a version (R-ANS-052). A role whose specs could not be read has its name and the code of the refusal: its entry stays the upstream's.
 func (g *Generator) RoleSpecs() []rows.RoleSpecs {
 	var out []rows.RoleSpecs
 	var total int64
@@ -124,14 +152,17 @@ func (g *Generator) RoleSpecs() []rows.RoleSpecs {
 		if g.room.err != nil {
 			return nil
 		}
-		if !e.HasDocs {
+		if !e.HasDocs && e.OptionsRefused == "" {
 			continue
+		}
+		if e.OptionsRefused != "" {
+			e.SearchText = "" // of the name, by which the upstream's entry is found
 		}
 		total += int64(len(e.Doc) + len(e.SearchText) + len(e.ShortDescription))
 		if total > g.lim.BytesPerVersion || int64(len(out)) >= g.lim.EntriesPerVersion {
 			return out
 		}
-		out = append(out, rows.RoleSpecs{Name: name, Short: e.ShortDescription, Doc: e.Doc, SearchText: e.SearchText})
+		out = append(out, rows.RoleSpecs{Name: name, Short: e.ShortDescription, Doc: e.Doc, SearchText: e.SearchText, Refused: e.OptionsRefused})
 	}
 	return out
 }

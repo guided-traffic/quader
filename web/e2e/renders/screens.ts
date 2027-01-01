@@ -1811,6 +1811,16 @@ async function* docEntry(page: Page): AsyncGenerator<string> {
   yield '';
 }
 
+/** A note of what Quader could not read (R-ANS-052), as it opens, then with its Technical details unfolded. */
+async function* unreadNote(page: Page): AsyncGenerator<string> {
+  const note = page.getByTestId('unread-note');
+  await expect(note).toBeVisible();
+  yield '';
+  await note.locator('quader-technical-details button').click();
+  await expect(note.getByTestId('unread-files')).toBeVisible();
+  yield 'details';
+}
+
 /** An entry opened at the anchor of a suboption: the row marked and in view below the page's head (R-ANS-048). */
 async function* docAnchor(page: Page): AsyncGenerator<string> {
   await expect(page.locator('tr.is-target')).toBeInViewport();
@@ -8459,6 +8469,14 @@ export const screens: readonly Screen[] = [
     de: true,
     tables: 'quader-ansible-doc-entry quader-data-table',
     walk: docEntry,
+  },
+  // A role of it whose argument specs could not be read: the note in the place of its options, its details opened, and its README.
+  {
+    id: 'ansible-doc-role-refused',
+    path: `${ver(O, remoteCollection, remoteCollection.version)}?doc=role/broker`,
+    kinds: ['plain'],
+    de: true,
+    walk: unreadNote,
   },
   {
     id: 'ansible-doc-role-anchor',

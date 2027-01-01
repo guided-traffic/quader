@@ -180,18 +180,20 @@ DELETE FROM ansible_roles r
 -- name: AnsibleRoleArchivePut :execrows
 -- What the archive of a role version says of the role; nothing is written for the facts that are there already, read by the same generator,
 -- nor for an archive that left the cache, or went into the trash, while the reindex read it.
-INSERT INTO ansible_role_archives AS a (item_id, generator, min_ansible_version, licenses, platforms, doc, short_description, search_text)
+INSERT INTO ansible_role_archives AS a (item_id, generator, min_ansible_version, licenses, platforms, doc, short_description, search_text,
+                                        refused)
 SELECT i.id, sqlc.arg(generator)::integer, sqlc.arg(min_ansible_version)::text, sqlc.arg(licenses)::jsonb, sqlc.arg(platforms)::jsonb,
-       NULLIF(sqlc.arg(doc)::text, '')::jsonb, sqlc.arg(short_description)::text, sqlc.arg(search_text)::text
+       NULLIF(sqlc.arg(doc)::text, '')::jsonb, sqlc.arg(short_description)::text, sqlc.arg(search_text)::text,
+       sqlc.arg(refused)::text
   FROM items i
  WHERE i.id = sqlc.arg(item_id)::bigint AND i.trashed_at IS NULL
 ON CONFLICT (item_id) DO UPDATE
    SET generator = EXCLUDED.generator, min_ansible_version = EXCLUDED.min_ansible_version, licenses = EXCLUDED.licenses,
        platforms = EXCLUDED.platforms, doc = EXCLUDED.doc, short_description = EXCLUDED.short_description,
-       search_text = EXCLUDED.search_text, read_at = now()
- WHERE (a.generator, a.min_ansible_version, a.licenses, a.platforms, a.doc, a.short_description, a.search_text)
+       search_text = EXCLUDED.search_text, refused = EXCLUDED.refused, read_at = now()
+ WHERE (a.generator, a.min_ansible_version, a.licenses, a.platforms, a.doc, a.short_description, a.search_text, a.refused)
        IS DISTINCT FROM (EXCLUDED.generator, EXCLUDED.min_ansible_version, EXCLUDED.licenses, EXCLUDED.platforms, EXCLUDED.doc,
-                         EXCLUDED.short_description, EXCLUDED.search_text);
+                         EXCLUDED.short_description, EXCLUDED.search_text, EXCLUDED.refused);
 
 -- name: AnsibleRoleArchiveViewRows :many
 -- What the package screens read of the archives of the given generic versions of roles (R-ANS-056).
@@ -202,23 +204,23 @@ SELECT pv.id AS version_id, a.min_ansible_version, a.licenses, a.platforms
  WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]);
 
 -- name: AnsibleRoleDocGet :many
--- The entry points of a role version (R-ANS-052, R-ANS-056), none for a version whose archive names none: the entry is named by the role,
--- by its id when the repository holds no facts of its lookup. matches says whether every term of a search finds it, by the rule of
+-- The entry points of a role version (R-ANS-052, R-ANS-056), or the code refused of argument specs that could not be read; none for a
+-- version whose archive names none. The entry is named by the role, by its id when the repository holds no facts of its lookup. matches says whether every term of a search finds it, by the rule of
 -- AnsibleDocsTree.
 WITH t AS MATERIALIZED (
   SELECT (sqlc.arg(patterns)::text[])[i] AS pattern, prefix_tsquery((sqlc.arg(word_queries)::text[])[i]) AS query
     FROM generate_series(1, cardinality(sqlc.arg(patterns)::text[])) AS i
 ), role AS (
-  SELECT COALESCE(ro.name, split_part(pk.name, '/', 2))::text AS entry, a.doc, a.short_description, a.search_text, a.read_at
+  SELECT COALESCE(ro.name, split_part(pk.name, '/', 2))::text AS entry, a.doc, a.short_description, a.search_text, a.refused, a.read_at
     FROM packages pk
     JOIN package_versions pv ON pv.package_id = pk.id AND pv.version = sqlc.arg(version)::text AND pv.trashed_at IS NULL
     JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL
-    JOIN ansible_role_archives a ON a.item_id = i.id AND a.doc IS NOT NULL
+    JOIN ansible_role_archives a ON a.item_id = i.id AND (a.doc IS NOT NULL OR a.refused <> '')
     LEFT JOIN ansible_roles ro ON ro.repo_id = pk.repo_id AND pk.name = ('role/' || ro.role_id) COLLATE "default"
    WHERE pk.repo_id = sqlc.arg(repo_id)::bigint AND pk.name = sqlc.arg(name)::text
    LIMIT 1
 )
-SELECT entry, doc, short_description, read_at,
+SELECT entry, doc, short_description, refused, read_at,
        (NOT EXISTS (SELECT 1 FROM t WHERE NOT (entry ~ t.pattern
                                                OR COALESCE(to_tsvector('simple'::regconfig, search_text) @@ t.query, false))))::boolean AS matches
   FROM role;

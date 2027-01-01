@@ -104,16 +104,19 @@ type DocFragment struct {
 }
 
 // RoleSpecs are the argument specs of a role of a collection as the documentation shows them (R-ANS-052): the short description, the
-// document in the form of a role's DocEntry.Doc, and the words the role is found by.
+// document in the form of a role's DocEntry.Doc, and the words the role is found by. Refused is the warning's code of specs that could not
+// be read, "" else; such a role has nothing but its name beside it.
 type RoleSpecs struct {
 	Name, Short string
 	Doc         json.RawMessage
 	SearchText  string
+	Refused     string
 }
 
 // ArchiveTexts is what is read of an archive in the local and the remote class alike, beside a local version's documentation: the
-// changelog, nil for none (R-ANS-053), and the fragments (R-ANS-063). Roles are a remote's alone, whose documentation is the upstream's and
-// has no entry points; a local version's roles have theirs in their entries (R-ANS-052).
+// changelog, nil for none (R-ANS-053), and the fragments (R-ANS-063). Roles are the argument specs of a remote's roles, whose documentation
+// is the upstream's and has no entry points; a local version's roles have theirs in their entries, and Roles names those whose specs could
+// not be read (R-ANS-052).
 type ArchiveTexts struct {
 	Changelog *DocChangelog
 	Fragments []DocFragment
@@ -122,7 +125,13 @@ type ArchiveTexts struct {
 
 // ArchiveTexts are the texts of the set that both classes keep.
 func (d DocSet) ArchiveTexts() ArchiveTexts {
-	return ArchiveTexts{Changelog: d.Changelog, Fragments: d.Fragments}
+	t := ArchiveTexts{Changelog: d.Changelog, Fragments: d.Fragments}
+	for _, e := range d.Entries {
+		if e.OptionsRefused != "" {
+			t.Roles = append(t.Roles, RoleSpecs{Name: e.Name, Refused: e.OptionsRefused})
+		}
+	}
+	return t
 }
 
 // Empty reports whether a set holds no README, no file and no entry: the archive was read and yields no documentation. Its row is stored
@@ -171,6 +180,8 @@ type DocEntry struct {
 	ReadmeMD, ReadmeHTML string
 	// SearchText is at most [MaxDocSearchText] bytes, built by the producer (R-ANS-033).
 	SearchText string
+	// OptionsRefused is the warning's code of a role's argument specs that could not be read, "" else (R-ANS-052).
+	OptionsRefused string
 }
 
 // DocWarning is something the generator or the parser left out, with the member it concerned.

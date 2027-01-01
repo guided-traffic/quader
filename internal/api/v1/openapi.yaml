@@ -49419,6 +49419,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PackageDocOption"
+        optionsRefused:
+          type: string
+          description: |
+            A role's argument specification could not be read, so the entry has no `entryPoints`: the code why (`docs_yaml_refused`,
+            `docs_file_too_large`, `docs_entry_too_large`, `docs_budget_exhausted`). Absent otherwise (R-ANS-052).
         returnValues:
           type: array
           items:

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -249,7 +250,7 @@ func TestR_ANS_063_AnArchiveGivesItsFragmentsAndItsChangelog(t *testing.T) {
 
 // TestR_ANS_052_TheAliasCopiesOfAnArchivesRolesShareOneBound: what the aliases of the roles' argument specs copy counts against one bound of
 // the pass over an archive, for the reader of a remote's archive and for the generator alike: the first roles by name keep their entry
-// points, a role past the bound has none and a warning, and a role without an alias is read all the same. Unit, 40 files of about 200
+// points, a role past the bound has none and the code of its refusal, and a role without an alias is read all the same. Unit, 40 files of about 200
 // bytes, under a second with the race detector.
 func TestR_ANS_052_TheAliasCopiesOfAnArchivesRolesShareOneBound(t *testing.T) {
 	list := func(anchor string, n int) string { return strings.TrimSuffix(strings.Repeat("*"+anchor+", ", n), ", ") }
@@ -274,7 +275,9 @@ func TestR_ANS_052_TheAliasCopiesOfAnArchivesRolesShareOneBound(t *testing.T) {
 	}
 	var got []string
 	for _, role := range texts.Roles {
-		got = append(got, role.Name)
+		if role.Refused == "" {
+			got = append(got, role.Name)
+		}
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the reader of a remote's archive keeps %v, want %v", got, want)
@@ -327,8 +330,8 @@ func TestR_ANS_052_ARoleWhoseFirstSpecsFileWasNotReadHasNoEntryPoints(t *testing
 			t.Fatal(err)
 		}
 		e := entry(t, set, "role", "web")
-		if e.HasDocs != (c.want != "") || e.ShortDescription != c.want {
-			t.Errorf("%s: hasDocs %v, %q, want %q", name, e.HasDocs, e.ShortDescription, c.want)
+		if e.HasDocs != (c.want != "") || e.ShortDescription != c.want || (e.OptionsRefused == docgen.CodeBudgetExhausted) != (c.want == "") {
+			t.Errorf("%s: hasDocs %v, %q, refused %q, want %q", name, e.HasDocs, e.ShortDescription, e.OptionsRefused, c.want)
 		}
 		if len(set.Warnings) != 1 || set.Warnings[0].Path != c.second.Path || set.Warnings[0].Code != docgen.CodeBudgetExhausted {
 			t.Errorf("%s: warnings = %v", name, set.Warnings)
@@ -337,8 +340,9 @@ func TestR_ANS_052_ARoleWhoseFirstSpecsFileWasNotReadHasNoEntryPoints(t *testing
 }
 
 // TestR_ANS_052_ARemotesArchiveGivesItsRolesArgumentSpecs: the reader of a remote's archive takes the argument specs of the roles beside the
-// texts, shaped as the generator shapes a local collection's roles, and nothing else of a role; a role whose file is no YAML, is larger
-// than a file may be, or has a name the generator lists no role under gives nothing, and the rest of the archive is read all the same.
+// texts, shaped as the generator shapes a local collection's roles, and nothing else of a role; a role whose argument specs are no YAML or
+// larger than a file may be gives its name and the code of the refusal, as the generator's entry does, one whose unread meta/main.yml names
+// no argument specs or whose name the generator lists no role under gives nothing, and the rest of the archive is read all the same.
 // Unit, bytes and one file of 512 KiB, about a millisecond.
 func TestR_ANS_052_ARemotesArchiveGivesItsRolesArgumentSpecs(t *testing.T) {
 	const web = "argument_specs:\n  main:\n    short_description: Run a web server\n    options: {listen_port: {type: int, default: 8080, description: The port.}}\n  reload: {}\n"
@@ -348,6 +352,7 @@ func TestR_ANS_052_ARemotesArchiveGivesItsRolesArgumentSpecs(t *testing.T) {
 		"roles/db/meta/main.yaml":              "argument_specs: {main: {options: {data_dir: {type: path}}}}\n",
 		"roles/plain/meta/main.yml":            "galaxy_info: {license: MIT}\n",
 		"roles/broken/meta/argument_specs.yml": "argument_specs: [\n",
+		"roles/facts/meta/main.yml":            "galaxy_info: [\n",
 		"roles/large/meta/argument_specs.yml":  "argument_specs: {main: {}}\n#" + strings.Repeat("x", 512<<10),
 		"CHANGELOG.md":                         "# 1.0.0\n",
 	}
@@ -366,15 +371,22 @@ func TestR_ANS_052_ARemotesArchiveGivesItsRolesArgumentSpecs(t *testing.T) {
 		t.Fatal(err)
 	}
 	set := build(t, docgen.DefaultLimits(), "", files)
-	if len(got.Roles) != 2 || got.Roles[0].Name != "db" || got.Roles[1].Name != "web" || got.Changelog == nil {
-		t.Fatalf("the roles %+v, the changelog %v: want db and web, and the changelog", got.Roles, got.Changelog)
-	}
+	codes := map[string]string{}
 	for _, g := range got.Roles {
-		if e := entry(t, set, "role", g.Name); string(g.Doc) != string(e.Doc) || g.Short != e.ShortDescription || g.SearchText != e.SearchText {
+		codes[g.Name] = g.Refused
+		e := entry(t, set, "role", g.Name)
+		if string(g.Doc) != string(e.Doc) || g.Short != e.ShortDescription || g.Refused != e.OptionsRefused || g.Refused == "" && g.SearchText != e.SearchText {
 			t.Errorf("%s: the reader keeps %+v, the generator %+v", g.Name, g, e)
 		}
 	}
-	if w := got.Roles[1]; w.Short != "Run a web server" || !strings.Contains(string(w.Doc), `"name":"listen_port"`) || !strings.Contains(w.SearchText, "listen") {
+	want := map[string]string{"broken": docgen.CodeYAMLRefused, "db": "", "large": docgen.CodeFileTooLarge, "web": ""}
+	if !maps.Equal(codes, want) || len(got.Roles) != len(want) || got.Changelog == nil {
+		t.Fatalf("the roles and their refusals %v, the changelog %v: want %v, and the changelog", codes, got.Changelog, want)
+	}
+	if of := set.ArchiveTexts().Roles; len(of) != 2 || of[0].Name != "broken" || of[1].Name != "large" {
+		t.Errorf("a local version keeps %+v, want the refusals of broken and large", of)
+	}
+	if w := got.Roles[3]; w.Short != "Run a web server" || !strings.Contains(string(w.Doc), `"name":"listen_port"`) || !strings.Contains(w.SearchText, "listen") {
 		t.Errorf("web: %+v", w)
 	}
 }

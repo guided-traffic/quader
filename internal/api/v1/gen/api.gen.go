@@ -25869,6 +25869,10 @@ type PackageDocEntry struct {
 	Notes           *[]string                   `json:"notes,omitempty"`
 	Options         *[]PackageDocOption         `json:"options,omitempty"`
 
+	// OptionsRefused A role's argument specification could not be read, so the entry has no `entryPoints`: the code why (`docs_yaml_refused`,
+	// `docs_file_too_large`, `docs_entry_too_large`, `docs_budget_exhausted`). Absent otherwise (R-ANS-052).
+	OptionsRefused *string `json:"optionsRefused,omitempty"`
+
 	// Positional Filter, test and lookup plugins. The names of the options that are positional parameters, in their order (R-ANS-050).
 	Positional *[]string `json:"positional,omitempty"`
 

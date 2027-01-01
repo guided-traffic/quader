@@ -184,10 +184,13 @@ func (q *Queries) AnsibleDocsAddWords(ctx context.Context, names []string) error
 }
 
 const ansibleDocsAllEntries = `-- name: AnsibleDocsAllEntries :many
-SELECT content_type, content_name, short_description, has_docs, doc, readme_md, readme_html, search_text
-  FROM ansible_doc_entries
- WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
- ORDER BY content_type, content_name
+SELECT e.content_type, e.content_name, e.short_description, e.has_docs, e.doc, e.readme_md, e.readme_html, e.search_text,
+       COALESCE(s.refused, '')::text AS refused
+  FROM ansible_doc_entries e
+  LEFT JOIN ansible_role_specs s ON e.content_type = 'role' AND s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version
+                                AND s.role = e.content_name
+ WHERE e.repo_id = $1::bigint AND e.name = $2::text AND e.version = $3::text
+ ORDER BY e.content_type, e.content_name
 `
 
 type AnsibleDocsAllEntriesParams struct {
@@ -205,8 +208,10 @@ type AnsibleDocsAllEntriesRow struct {
 	ReadmeMd         pgtype.Text
 	ReadmeHtml       pgtype.Text
 	SearchText       string
+	Refused          string
 }
 
+// The stored entries of a version, a role's with the code of argument specs that could not be read, ” else.
 func (q *Queries) AnsibleDocsAllEntries(ctx context.Context, arg AnsibleDocsAllEntriesParams) ([]AnsibleDocsAllEntriesRow, error) {
 	rows, err := q.db.Query(ctx, ansibleDocsAllEntries, arg.RepoID, arg.Name, arg.Version)
 	if err != nil {
@@ -225,6 +230,7 @@ func (q *Queries) AnsibleDocsAllEntries(ctx context.Context, arg AnsibleDocsAllE
 			&i.ReadmeMd,
 			&i.ReadmeHtml,
 			&i.SearchText,
+			&i.Refused,
 		); err != nil {
 			return nil, err
 		}
@@ -371,9 +377,10 @@ type AnsibleDocsDeleteVersionParams struct {
 
 // The statements of the documentation of Ansible Galaxy collections (R-ANS-033 to R-ANS-036, R-ANS-044, R-ANS-053, R-ANS-063). The tables
 // are ansible_doc_tables (ansible_version_docs, ansible_doc_entries, ansible_doc_files), ansible_doc_fetches, ansible_changelogs,
-// ansible_doc_fragments and ansible_role_specs. The documentation is derived data. ansible_role_specs has rows for a remote's cached
-// archives alone (R-ANS-052): the reads join a role's to its entry of the upstream's documentation, which has no entry points; a role the
-// documentation does not list has no entry to join.
+// ansible_doc_fragments and ansible_role_specs. The documentation is derived data. ansible_role_specs has the argument specs of the roles
+// of a remote's cached archives (R-ANS-052): the reads join a role's to its entry of the upstream's documentation, which has no entry
+// points; a role the documentation does not list has no entry to join. In both classes a row with refused names a role whose specs could
+// not be read, and has no document.
 // The rows of a version go with their version row: the entries and files cascade.
 func (q *Queries) AnsibleDocsDeleteVersion(ctx context.Context, arg AnsibleDocsDeleteVersionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, ansibleDocsDeleteVersion, arg.RepoID, arg.Name, arg.Version)
@@ -425,7 +432,8 @@ func (q *Queries) AnsibleDocsFileHeads(ctx context.Context, arg AnsibleDocsFileH
 
 const ansibleDocsGetEntry = `-- name: AnsibleDocsGetEntry :one
 SELECT e.content_type, e.content_name, COALESCE(NULLIF(e.short_description, ''), s.short_description, '')::text AS short_description,
-       (e.has_docs OR s.role IS NOT NULL)::boolean AS has_docs, COALESCE(s.doc, e.doc) AS doc, e.readme_md, e.readme_html, e.search_text
+       (e.has_docs OR COALESCE(s.refused = '', false))::boolean AS has_docs, (CASE WHEN s.refused = '' THEN s.doc ELSE e.doc END)::jsonb AS doc, e.readme_md, e.readme_html, e.search_text,
+       COALESCE(s.refused, '')::text AS refused
   FROM ansible_doc_entries e
   LEFT JOIN ansible_role_specs s ON e.content_type = 'role' AND s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version
                                 AND s.role = e.content_name
@@ -450,9 +458,11 @@ type AnsibleDocsGetEntryRow struct {
 	ReadmeMd         pgtype.Text
 	ReadmeHtml       pgtype.Text
 	SearchText       string
+	Refused          string
 }
 
-// One entry; a role's document is the one of its argument specs where the archive a remote cached has them (R-ANS-052).
+// One entry; a role's document is the one of its argument specs where the archive a remote cached has them (R-ANS-052). refused is the code
+// of specs that could not be read, ” else.
 func (q *Queries) AnsibleDocsGetEntry(ctx context.Context, arg AnsibleDocsGetEntryParams) (AnsibleDocsGetEntryRow, error) {
 	row := q.db.QueryRow(ctx, ansibleDocsGetEntry,
 		arg.RepoID,
@@ -471,6 +481,7 @@ func (q *Queries) AnsibleDocsGetEntry(ctx context.Context, arg AnsibleDocsGetEnt
 		&i.ReadmeMd,
 		&i.ReadmeHtml,
 		&i.SearchText,
+		&i.Refused,
 	)
 	return i, err
 }
@@ -1086,7 +1097,7 @@ WITH t AS MATERIALIZED (
     FROM generate_series(1, cardinality($5::text[])) AS i
 )
 SELECT e.content_type, e.content_name, COALESCE(NULLIF(e.short_description, ''), s.short_description, '')::text AS short_description,
-       (e.has_docs OR s.role IS NOT NULL)::boolean AS has_docs
+       (e.has_docs OR COALESCE(s.refused = '', false))::boolean AS has_docs
   FROM ansible_doc_entries e
   LEFT JOIN ansible_role_specs s ON e.content_type = 'role' AND s.repo_id = e.repo_id AND s.name = e.name AND s.version = e.version
                                 AND s.role = e.content_name
@@ -1388,9 +1399,9 @@ func (q *Queries) AnsibleRoleSpecsDelete(ctx context.Context, arg AnsibleRoleSpe
 }
 
 const ansibleRoleSpecsInsert = `-- name: AnsibleRoleSpecsInsert :exec
-INSERT INTO ansible_role_specs (repo_id, name, version, role, short_description, doc, search_text)
+INSERT INTO ansible_role_specs (repo_id, name, version, role, short_description, doc, search_text, refused)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::text,
-        $6::jsonb, $7::text)
+        COALESCE(NULLIF($6::text, ''), '{}')::jsonb, $7::text, $8::text)
 `
 
 type AnsibleRoleSpecsInsertParams struct {
@@ -1399,10 +1410,12 @@ type AnsibleRoleSpecsInsertParams struct {
 	Version          string
 	Role             string
 	ShortDescription string
-	Doc              json.RawMessage
+	Doc              string
 	SearchText       string
+	Refused          string
 }
 
+// doc is the text of the JSON, ” for a role whose specs could not be read.
 func (q *Queries) AnsibleRoleSpecsInsert(ctx context.Context, arg AnsibleRoleSpecsInsertParams) error {
 	_, err := q.db.Exec(ctx, ansibleRoleSpecsInsert,
 		arg.RepoID,
@@ -1412,6 +1425,7 @@ func (q *Queries) AnsibleRoleSpecsInsert(ctx context.Context, arg AnsibleRoleSpe
 		arg.ShortDescription,
 		arg.Doc,
 		arg.SearchText,
+		arg.Refused,
 	)
 	return err
 }

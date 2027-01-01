@@ -180,6 +180,7 @@ type AnsibleRoleArchive struct {
 	ShortDescription  string
 	SearchText        string
 	ReadAt            pgtype.Timestamptz
+	Refused           string
 }
 
 type AnsibleRoleSpec struct {
@@ -191,6 +192,7 @@ type AnsibleRoleSpec struct {
 	Doc              json.RawMessage
 	SearchText       string
 	Search           interface{}
+	Refused          string
 }
 
 type AnsibleTombstone struct {

@@ -1666,7 +1666,7 @@ rules the one asked for ([endpoints.md](../endpoints.md) R-EP-018).
   (the UI highlights it as YAML, R-ANS-050; Quader never runs it); `seealso` entries carry `module`, `entry` (R-ANS-048), `description` and `link` (a link is kept only
   for `http` and `https`); `extendsFragments` is the list of fragment names that were **not** merged (R-ANS-051, R-ANS-063), `mergedFragments` the fragments of
   other collections that were, each `{name, collection, version, repository}` (R-ANS-063); `readmeHtml` is set
-  for roles, and `entryPoints` for a role with argument specs, a remote's from the cached archive (R-ANS-052). The tree carries `changelog` and the file operation answers the
+  for roles, and `entryPoints` for a role with argument specs, a remote's from the cached archive, or `optionsRefused` where they could not be read (R-ANS-052). The tree carries `changelog` and the file operation answers the
   name `changelog` (R-ANS-053), without `repository` the changelog of the documentation's repository or else of the first other the caller
   may read that keeps one, local before remote; `changelog.repository` names it
   ([Q-UI-51480](../api-and-ui.md#q-ui-51480--a-versions-changelog-is-the-one-of-the-first-readable-repository-that-keeps-one-and-says-whose-it-is)). `fullName` is
@@ -2273,9 +2273,12 @@ The generator reads a role's argument specs, as ansible-doc does for `-t role`
 - **Anchors.** The specs are read under R-ANS-034's refusals with one exception: an anchor and a plain alias (an option shared between
   entry points, as `sensu.sensu_go`'s roles do) are expanded, each copy counted against the 20,000 nodes, the depth of 24 and 1 MiB of
   text, the bound of an entry, and the copies of all roles of one archive against one bound of the pass, 200,000 nodes and 10 MiB of text, so an
-  alias bomb is refused and the work of a pass stays in proportion to the bytes it keeps. A tag and a merge key stay refused. A role whose specs
-  cannot be read keeps its README and has no entry points, with a warning; so does one whose first file did not fit the bytes the generator
-  keeps, since a later file is not the one Ansible reads.
+  alias bomb is refused and the work of a pass stays in proportion to the bytes it keeps. A tag and a merge key stay refused.
+- **Specs that could not be read.** The role keeps its README and has no entry points, with a warning for who publishes; so does one whose
+  first file did not fit the bytes the generator keeps, since a later file is not the one Ansible reads. The entry says it to every reader,
+  in the local and the remote class and for a role of its own: `optionsRefused` is the warning's code, and the page has the sentence in the
+  place of the options ([Q-ANS-55520](#q-ans-55520--a-role-whose-argument-specs-could-not-be-read-says-so-to-every-reader)). An unread
+  `meta/main` counts as argument specs only where its text names them.
 
 Acceptance criteria:
 
@@ -2288,6 +2291,9 @@ Acceptance criteria:
 - `TestR_ANS_052_ARemotesArchiveGivesItsRolesArgumentSpecs` and `TestR_ANS_052_ARemotesRoleHasItsReadmeAndItsEntryPoints` (unit): what is read
   of a remote's archive, and the entry beside the upstream's README.
 - `TestR_ANS_052_TheAliasCopiesOfAnArchivesRolesShareOneBound` and `TestR_ANS_052_ARoleWhoseFirstSpecsFileWasNotReadHasNoEntryPoints` (unit).
+- `optionsRefused` of a role whose specs are no YAML: `TestR_ANS_026_ACollectionInstalledThroughARemoteIsListedAndItsDocumentationIsShown`
+  (integration `ansibleremote`), `TestR_ANS_051_R_ANS_052_R_ANS_053_TheFragmentsTheEntryPointsAndTheChangelogAreServed` and, for a copy,
+  `TestR_ANS_012_ACopiedVersionIsServedByTheTargetWithItsSignatureAndDocumentation` (integration `ansiblelocal`).
 - `ansiblelocal` (integration): a role's two entry points and the link to an entry point's option. `ansibleremote` (integration): the tree, the
   entry and the searches of a remote's collection, whichever of the archive and the documentation came first, and nothing left after the
   version went.
@@ -2454,11 +2460,12 @@ Galaxy of 2026-11-25, recorded in `internal/formats/ansible/testdata/roles/`):
   | Minimum Ansible version | 64 characters on one line | Not shown |
   | Licences | 8, each 256 characters on one line | The first 8; a longer one is left out |
   | Platforms, their releases | 64 of 64 characters, each with 32 of 32 characters | The first ones; a longer one is left out |
-  | Entry points with their options | 1 MiB as stored, the bound of an entry (R-ANS-031) | No entry points |
+  | Entry points with their options | 1 MiB as stored, the bound of an entry (R-ANS-031) | No entry points, and the page says so (R-ANS-052) |
 
   The archive is stored and served the same whatever it names. A virtual repository's version shows what the archive of the member it is
   served from says; a Bastion's page shows what the main installation's does. The documentation operations (R-ANS-036) answer a role with entry
-  points as a version with one entry of type `role`, named by the role, and one without as a version without documentation. The entry points are
+  points, or with argument specs that could not be read, as a version with one entry of type `role`, named by the role, and one without as a
+  version without documentation. The entry points are
   wiki content (R-ANS-037).
 - **The README.** The content document `roles/<id>/content.json` is a metadata document of the role's package, fetched through the engine
   from `<v1>roles/<id>/content/` by the job ansible-docs-fill (R-ANS-042) with the role's package as its name, and never served to a client.
@@ -5789,6 +5796,26 @@ stands there as `listen` and `port`.
 **Choice:** (a), at the main installation, for a role of its own and in the browser of a Bastion alike.
 
 **Applied in the spec:** R-ANS-036, Q-ANS-67, [bastion.md](../bastion.md) Q-BAS-418.
+
+### Q-ANS-55520 · A role whose argument specs could not be read says so to every reader
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-ROLESPECSREFUSEDSHOWN-1) — selected from the options below; it stands
+until the owner objects. **Built.** R-ANS-052, R-ANS-036, R-ANS-056.
+
+Context: a role's options are missing on its page where Quader could not read its argument specs, and a remote has nobody who published the role
+and reads the warnings.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One sentence on the role's page for every reader, in both classes, the code under Technical details (chosen)** | A fact of the package, as an unread file is | One more member of the entry |
+| (b) The warning for who publishes alone | Nothing new | A remote's reader takes the role for one without options |
+
+**Choice:** (a). The warning's text stays with who may deploy. The code is kept beside the specs: in `ansible_role_specs` for a collection's role,
+a local one's included, whose document is then empty, and in `ansible_role_archives` for a role of its own.
+
+**Applied:** `refusedSpecs` of [argspecs.go](../../../internal/formats/ansible/docgen/argspecs.go), the migration
+[00430_ansible_role_specs_refused](../../../internal/meta/postgres/migrations/00430_ansible_role_specs_refused.sql), `quader-unread-note` of
+[unread-note.ts](../../../web/src/app/views/packages/unread-note.ts).
 
 ## What this does not cover
 

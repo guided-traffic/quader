@@ -14,7 +14,7 @@ import (
 )
 
 // contentSpec is a collection of about two kilobytes with what the documentation site shows beyond a plugin's own documentation: a
-// module that extends a fragment of the collection and one of ansible.builtin, a role with two entry points, and a changelog.yaml.
+// module that extends a fragment of the collection and one of ansible.builtin, a role with two entry points, one whose argument specs are no YAML, and a changelog.yaml.
 func contentSpec(version string) collectiontest.Spec {
 	s := spec(version)
 	s.Files["plugins/doc_fragments/conn.py"] = "class ModuleDocFragment(object):\n    DOCUMENTATION = r'''\noptions:\n  api_url:\n" +
@@ -25,6 +25,7 @@ func contentSpec(version string) collectiontest.Spec {
 		"    description: [Set O(tls.cert).]\n    options:\n      tls:\n        type: dict\n        description: TLS.\n" +
 		"        options:\n          cert: {type: path, required: true, description: The certificate.}\n" +
 		"  reload:\n    short_description: Reloads\n    options:\n      graceful: {type: bool, default: true, description: Waits.}\n"
+	s.Files["roles/broker/meta/argument_specs.yml"] = "argument_specs: [\n"
 	s.Files["changelogs/changelog.yaml"] = "releases:\n  1.0.0:\n    changes:\n      release_summary: First.\n" +
 		"  1.1.0:\n    changes:\n      bugfixes:\n      - ping - a <b>tag</b> stays text.\n"
 	return s
@@ -61,6 +62,11 @@ func TestR_ANS_051_R_ANS_052_R_ANS_053_TheFragmentsTheEntryPointsAndTheChangelog
 	if main["name"] != "main" || !strings.Contains(fmt.Sprint(main["description"]), `href="#parameter-main--tls/cert"`) ||
 		!strings.Contains(fmt.Sprint(main["options"]), "cert") {
 		t.Errorf("main = %v", main)
+	}
+
+	// Who only reads the collection learns that the options of a role are missing, by the code alone.
+	if a := e.st.Do(apiRep, "GET", p+"/docs/entries/role/broker", e.tokC, nil); a.Status != 200 || a.JSON(t)["optionsRefused"] != "docs_yaml_refused" {
+		t.Errorf("the role whose argument specs are no YAML: %d %s", a.Status, a.Body)
 	}
 
 	tree := e.st.Do(apiRep, "GET", p+"/docs", e.tokC, nil).JSON(t)

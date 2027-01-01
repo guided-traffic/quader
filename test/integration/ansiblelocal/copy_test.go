@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
 )
 
 const release = "galaxy-release"
@@ -64,5 +66,15 @@ func TestR_ANS_012_ACopiedVersionIsServedByTheTargetWithItsSignatureAndDocumenta
 	if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'package.published' AND details->>'copiedFrom' = $1
 		AND details->>'package' = 'acme.tools'`, project+"/"+repo); n != 1 {
 		t.Errorf("%d package.published events naming the source, want 1", n)
+	}
+
+	// The documentation the copy takes over says as well which role's argument specs could not be read (R-ANS-052).
+	e.task(e.tokA, e.publish(e.tokA, collectiontest.Build(contentSpec("1.1.0")), true))
+	if a := e.st.Do(e.r, http.MethodPost, strings.Replace(route, "1.0.0", "1.1.0", 1), e.tokA, map[string]any{"target": project + "/" + release}); a.Status != http.StatusOK {
+		t.Fatalf("the copy of 1.1.0: %d %s", a.Status, a.Body)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM ansible_role_specs s JOIN repositories r ON r.id = s.repo_id
+		WHERE r.key = $1 AND s.version = '1.1.0' AND s.role = 'broker' AND s.refused = 'docs_yaml_refused'`, release); n != 1 {
+		t.Errorf("%d rows of the role in the target, want 1", n)
 	}
 }

@@ -214,9 +214,10 @@ func (c *archiveCache) collection(def *collectionDef, v *versionDef, kind archiv
 			"changelogs/changelog.yaml": "releases:\n  1.0.0:\n    changes:\n      release_summary: First release.\n" +
 				"  " + v.version + ":\n    changes:\n      major_changes:\n      - Needs ansible-core 2.15.\n",
 			"plugins/doc_fragments/conn.py": "class ModuleDocFragment:\n    DOCUMENTATION = '''\noptions:\n  url: {type: str}\n'''\n",
-			// The role the documentation lists (galaxy.go), whose argument specs the documentation does not carry.
+			// The roles the documentation lists (galaxy.go), whose argument specs the documentation does not carry; broker's are no YAML.
 			"roles/webserver/meta/argument_specs.yml": "---\nargument_specs:\n  main:\n    short_description: Run a web server\n    options:\n" +
 				"      listen_port:\n        type: int\n        default: 8080\n        description: The port the web server listens on.\n",
+			"roles/broker/meta/argument_specs.yml": "argument_specs: [\n",
 		}
 	}
 	switch kind {

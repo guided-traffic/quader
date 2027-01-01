@@ -18034,10 +18034,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-157 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+158 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 157 questions</summary>
+<summary>Q-ANS: 158 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18198,6 +18198,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-40730](spec/formats/ansible.md#q-ans-40730--the-argument-specs-of-a-remotes-roles-are-rows-of-their-own-joined-when-the-documentation-is-read) | The argument specs of a remote's roles are rows of their own, joined when the documentation is read | Decided by the development agent on 2026-12-31 | (c). | — |
 | [Q-ANS-41580](spec/formats/ansible.md#q-ans-41580--a-roles-id-is-the-upstreams-number-or-the-text-of-another-quaders-virtual-repository) | A role's id is the upstream's number, or the text of another Quader's virtual repository | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-ANS-55510](spec/formats/ansible.md#q-ans-55510--a-term-of-the-search-inside-a-version-is-matched-by-each-of-its-words) | A term of the search inside a version is matched by each of its words | Decided by the development agent on 2027-01-01 | (a), at the main installation, for a role of its own and in the browser of a Bastion alike. | — |
+| [Q-ANS-55520](spec/formats/ansible.md#q-ans-55520--a-role-whose-argument-specs-could-not-be-read-says-so-to-every-reader) | A role whose argument specs could not be read says so to every reader | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 

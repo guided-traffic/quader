@@ -43,7 +43,7 @@ func (s roleStore) PutRoleArchive(ctx context.Context, tx meta.Tx, itemID int64,
 	}
 	n, err := qs.AnsibleRoleArchivePut(ctx, q.AnsibleRoleArchivePutParams{
 		ItemID: itemID, Generator: int32(a.Generator), MinAnsibleVersion: a.MinAnsibleVersion, Licenses: licenses, Platforms: pj, //nolint:gosec // a small constant
-		Doc: string(a.EntryPoints), ShortDescription: a.ShortDescription, SearchText: textfold.WordText(a.SearchText),
+		Doc: string(a.EntryPoints), ShortDescription: a.ShortDescription, SearchText: textfold.WordText(a.SearchText), Refused: a.Refused,
 	})
 	return n > 0, err
 }
@@ -76,7 +76,8 @@ type roleDoc struct {
 	matches bool
 }
 
-// roleDocOf reads the entry points of a role version as its documentation; a version whose archive names none has the state none.
+// roleDocOf reads the entry points of a role version as its documentation, or that they could not be read; a version whose archive names
+// none has the state none.
 func roleDocOf(ctx context.Context, qs *q.Queries, repoID int64, name, version string, terms []string) (roleDoc, error) {
 	patterns, words := termQueries(terms)
 	list, err := qs.AnsibleRoleDocGet(ctx, q.AnsibleRoleDocGetParams{RepoID: repoID, Name: name, Version: version, Patterns: patterns, WordQueries: words})
@@ -85,8 +86,10 @@ func roleDocOf(ctx context.Context, qs *q.Queries, repoID int64, name, version s
 	}
 	r := list[0]
 	return roleDoc{
-		state:   rows.DocState{State: rows.DocAvailable, Source: rows.DocSourceGenerated, Entries: 1, BuiltAt: r.ReadAt.Time.UTC()},
-		entry:   rows.DocEntry{Type: roleEntryType, Name: r.Entry, ShortDescription: r.ShortDescription, HasDocs: true, Doc: r.Doc},
+		state: rows.DocState{State: rows.DocAvailable, Source: rows.DocSourceGenerated, Entries: 1, BuiltAt: r.ReadAt.Time.UTC()},
+		entry: rows.DocEntry{
+			Type: roleEntryType, Name: r.Entry, ShortDescription: r.ShortDescription, HasDocs: r.Refused == "", Doc: r.Doc, OptionsRefused: r.Refused,
+		},
 		matches: r.Matches,
 	}, nil
 }
@@ -102,7 +105,7 @@ func (d roleDoc) tree() rows.DocTree {
 	}
 	t.Counts, t.CountBeforeQuery = map[string]int{roleEntryType: 1}, 1
 	if d.matches {
-		t.Entries = []rows.DocEntryHead{{Type: d.entry.Type, Name: d.entry.Name, ShortDescription: d.entry.ShortDescription, HasDocs: true}}
+		t.Entries = []rows.DocEntryHead{{Type: d.entry.Type, Name: d.entry.Name, ShortDescription: d.entry.ShortDescription, HasDocs: d.entry.HasDocs}}
 	}
 	return t
 }

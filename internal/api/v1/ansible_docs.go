@@ -689,6 +689,10 @@ func entryOf(d *docsRead, e rows.DocEntry) gen.PackageDocEntry {
 		h := d.ps.Readme.SanitizeHTML(e.ReadmeHTML)
 		out.ReadmeHtml = &h
 	}
+	if e.OptionsRefused != "" {
+		code := e.OptionsRefused
+		out.OptionsRefused = &code
+	}
 	if !e.HasDocs || len(e.Doc) == 0 {
 		return out
 	}

@@ -50,9 +50,15 @@
     }
   </header>
 
+  <!-- In the place of a role's options (R-ANS-052): its argument specs could not be read. -->
+  @if (entry().optionsRefused; as code) {
+    <quader-unread-note [unread]="[{ code }]" i18n="@@docs.role.options-refused"
+      >Quader could not read this role's argument specification, so its options are missing here. The role itself is complete.</quader-unread-note
+    >
+  }
   @if (readmeAlone(); as r) {
     <quader-package-readme [readme]="r" />
-  } @else if (!entry().hasDocs) {
+  } @else if (!entry().hasDocs && !entry().optionsRefused) {
     <p class="doc-none" data-testid="doc-no-docs">
       @if (entry().source === 'upstream') {
         <ng-container i18n="@@docs.no-docs-upstream">The upstream sent no documentation for this plugin.</ng-container>

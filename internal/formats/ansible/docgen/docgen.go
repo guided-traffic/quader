@@ -34,8 +34,9 @@ import (
 // documentation string assigned a value it does not read (docs_not_read, Q-ANS-150); 6 renders changelog.yaml with the titles and the
 // order of changelogs/config.yaml (R-ANS-053, Q-ANS-98); 7 merges a fragment once per entry and within the bounds of an entry and a version
 // (R-ANS-051, Q-ANS-173); 8 keeps the collection's fragments for the entries of other collections (R-ANS-063); 9 reads the
-// argument specs of the roles of an archive a remote cached (R-ANS-052).
-const Version = 9
+// argument specs of the roles of an archive a remote cached (R-ANS-052); 10 keeps the code of argument specs that could not be read
+// (R-ANS-052).
+const Version = 10
 
 // Limits are the bounds the generator reads under (R-ANS-031). A bound crossed drops that part, sets Truncated and adds a warning; it
 // never fails a publish (R-ANS-034).
@@ -128,7 +129,8 @@ type Generator struct {
 	spent     int64
 	exhausted bool
 	// held is what the generator keeps or has reserved of the members (Limits.Held).
-	held     int64
+	held int64
+	// cutPaths are the sources and the files of argument specs that were not read for a bound of the archive.
 	cutPaths map[string]bool
 	// collection is the full name of the collection, known at Build; fragments are the collection's fragments read so far (R-ANS-051).
 	collection string
@@ -174,6 +176,7 @@ func (g *Generator) Wants(p string, size int64) (maxBytes int64, ok bool) {
 		}
 		if role, file, spec := roleMember(strings.Split(p, "/")); spec {
 			g.addRoleSpecs(role, file, nil) // it is there, so no file of a lower rank is read in its place
+			g.cutPaths[p] = true
 		}
 		g.warns.add(p, CodeBudgetExhausted, "the file does not fit the bytes the generator keeps of an archive, so it is not read")
 		return 0, false
@@ -592,10 +595,13 @@ func (g *Generator) role(name string) rows.DocEntry {
 	var w searchWords
 	w.add(searchName(name))
 	defer g.room.drop(g.room.mark())
-	if eps, short, ok := g.entryPoints(name, &w); ok {
+	eps, short, refused := g.entryPoints(name, &w)
+	e.OptionsRefused = refused
+	if len(eps) > 0 {
 		if blob, err := roleDoc(eps); err == nil && int64(len(blob)) <= g.lim.Entry {
 			e.HasDocs, e.Doc, e.ShortDescription = true, blob, short
 		} else {
+			e.OptionsRefused = CodeEntryTooLarge
 			g.warns.add("roles/"+name+"/meta", CodeEntryTooLarge, "the argument specs of the role are larger than the bound of an entry, so it is listed without them")
 		}
 	}

@@ -116,15 +116,23 @@ func TestR_ANS_056_ARoleArchivesFactsAreBounded(t *testing.T) {
 		"no meta": {nil, func(a rows.RoleArchive) bool { return reflect.DeepEqual(a, rows.RoleArchive{Generator: Version}) }},
 		"specs refused": {
 			[]roleFile{{"r/meta/main.yml", roleMeta}, {"r/meta/argument_specs.yml", "argument_specs: !!python/none x"}},
-			func(a rows.RoleArchive) bool { return a.EntryPoints == nil && a.MinAnsibleVersion == "2.10" },
+			func(a rows.RoleArchive) bool {
+				return a.EntryPoints == nil && a.MinAnsibleVersion == "2.10" && a.Refused == CodeYAMLRefused
+			},
 		},
 		"meta refused": {
 			[]roleFile{{"r/meta/main.yml", "galaxy_info: [\n"}, {"r/meta/argument_specs.yml", roleSpecs}},
-			func(a rows.RoleArchive) bool { return a.EntryPoints != nil && a.Licenses == nil },
+			func(a rows.RoleArchive) bool { return a.EntryPoints != nil && a.Licenses == nil && a.Refused == "" },
 		},
 		"a file past its bound hides the ones behind it": {
 			[]roleFile{{"r/meta/argument_specs.yml", strings.Repeat("#", 512<<10+1)}, {"r/meta/argument_specs.json", `{"argument_specs":{"main":{}}}`}, {"r/meta/main.yml", roleMeta}},
-			func(a rows.RoleArchive) bool { return a.EntryPoints == nil && a.MinAnsibleVersion == "2.10" },
+			func(a rows.RoleArchive) bool {
+				return a.EntryPoints == nil && a.MinAnsibleVersion == "2.10" && a.Refused == CodeFileTooLarge
+			},
+		},
+		"meta refused that names no specs": {
+			[]roleFile{{"r/meta/main.yml", "galaxy_info: [\n"}},
+			func(a rows.RoleArchive) bool { return reflect.DeepEqual(a, rows.RoleArchive{Generator: Version}) },
 		},
 		"lists keep their first entries": {
 			[]roleFile{{"r/meta/main.yml", "galaxy_info:\n  license:\n" + many(20, "    - L%d\n") + "  platforms:\n" + many(100, "    - name: P%d\n      versions: ["+strings.Repeat("a,", 40)+"b]\n")}},

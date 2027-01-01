@@ -397,7 +397,7 @@ func TestAnsibleDocsRemoteScreens(t *testing.T) {
 	id := awaitPackageID(t, fx.adm, "acme.tools")
 	d := awaitDocs(t, fx.adm, id, "2.0.0", "")
 
-	t.Run("R-ANS-046 R-ANS-035 the tree is the upstream's document: its module, its filter without documentation and its role", func(t *testing.T) {
+	t.Run("R-ANS-046 R-ANS-035 the tree is the upstream's document: its module, its filter without documentation and its roles", func(t *testing.T) {
 		if d.Source != "upstream" || d.Repository != repoRef(repo) {
 			t.Errorf("the source and repository: %s %s", d.Source, d.Repository)
 		}
@@ -407,7 +407,7 @@ func TestAnsibleDocsRemoteScreens(t *testing.T) {
 		if got := d.entries("filter"); len(got) != 1 || got[0] != "is_cidr" {
 			t.Errorf("the filters: %v", got)
 		}
-		if got := d.entries("role"); len(got) != 1 || got[0] != "webserver" {
+		if got := d.entries("role"); len(got) != 2 || got[0] != "broker" || got[1] != "webserver" {
 			t.Errorf("the roles: %v", got)
 		}
 		if len(d.Files) != 2 || d.Files[0].Name != "README.md" {

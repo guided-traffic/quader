@@ -78,6 +78,8 @@ type RoleArchive struct {
 	EntryPoints      json.RawMessage
 	ShortDescription string
 	SearchText       string
+	// Refused is the code of argument specs that could not be read, "" else, as RoleSpecs has it.
+	Refused string
 }
 
 // RolePlatform is a platform a role supports, with the releases it names.
