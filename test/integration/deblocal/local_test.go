@@ -180,6 +180,42 @@ func TestR_DEB_013_DeleteRemovesTheFileAndRecordsIt(t *testing.T) {
 	e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", body, 201, []string{"stable"})
 }
 
+// TestR_DEB_013_ARemovalSeesAnOpenChangeOfTheFilesSuites: a version whose second file is being listed in one more suite goes to the trash
+// can: the removal waits for the open change and then raises that suite too, and neither transaction runs again for a deadlock.
+// Integration, area deblocal, three generated packages of a few hundred bytes, no index build; about one second.
+func TestR_DEB_013_ARemovalSeesAnOpenChangeOfTheFilesSuites(t *testing.T) {
+	e := newEnvOpts(t, envOpts{env: []string{"QUADER_DEB_INDEX_DELAY=60s"}})
+	for _, arch := range []string{"amd64", "arm64"} {
+		e.mustUpload(e.tokA, "hello_2.10-3_"+arch+".deb", build(t, "hello", "2.10-3", func(s *debgen.Spec) { s.Architecture = arch }), 201, []string{"stable"})
+	}
+	e.mustUpload(e.tokA, "tool_1.0-1_amd64.deb", build(t, "tool", "1.0-1", nil), 201, []string{"testing"})
+	seq, reruns := e.changeSeq("testing"), e.reruns()
+
+	// The change has listed the file in testing when it comes to the file's properties.
+	change := e.st.HeldAt("item_properties", func() testenv.Answer {
+		return e.setCoordinates(e.tokA, "pool/h/hello/hello_2.10-3_arm64.deb", [2]string{"stable", "main"}, [2]string{"testing", "main"})
+	})
+	removed := make(chan testenv.Answer, 1)
+	go func() { removed <- e.st.Do(e.r, "DELETE", "/files/"+project+"/"+repo+"/pool/h/hello", e.tokA, nil) }()
+	// The change waits for the lock of the hold, the removal for the change or, past the file's row, for the hold as well.
+	testenv.WaitFor(t, "the removal behind the open change", 4*time.Second, func() bool {
+		return len(removed) > 0 || e.st.Number(`SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+			WHERE a.datname = current_database() AND NOT l.granted`) > 1
+	})
+	if a := change(); a.Status != 200 {
+		t.Errorf("the change = %d %s", a.Status, a.Body)
+	}
+	if a := <-removed; a.Status != 204 {
+		t.Errorf("the removal = %d %s", a.Status, a.Body)
+	}
+	if got := e.changeSeq("testing"); got != seq+2 {
+		t.Errorf("testing was raised %d times, want once by the change and once by the removal", got-seq)
+	}
+	if n := e.reruns() - reruns; n > 0 {
+		t.Errorf("%v transactions ran again for a deadlock", n)
+	}
+}
+
 // R-API-086: a version whose two architectures depend on different names depends on both; deleting one architecture's file leaves the
 // relations of the other, in the removing transaction. Integration, area deblocal, two generated packages of a few hundred bytes; about
 // one second.

@@ -21171,10 +21171,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-184 questions on [spec/formats/debian.md](spec/formats/debian.md).
+185 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 184 questions</summary>
+<summary>Q-DEB: 185 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21362,6 +21362,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-76170](spec/formats/debian.md#q-deb-76170--the-connection-test-offers-the-keys-quader-ships-that-verify-what-it-has-read) | The connection test offers the keys Quader ships that verify what it has read | Decided by the development agent on 2027-01-01 (package SRF-TESTOFFERKEY-1) | (a), for RPM and Debian, where the form holds no keys ([Q-RPM-100](spec/formats/rpm.md#q-rpm-100--without-keys-the-test-offers-the-key-quader-ships-that-the-signature-names)) and where every key it holds has expired. | — |
 | [Q-DEB-76180](spec/formats/debian.md#q-deb-76180--an-alert-warns-30-days-before-a-remotes-last-upstream-key-ends) | An alert warns 30 days before a remote's last upstream key ends | Decided by the development agent on 2027-01-01 (package SRF-KEYEXPIRYSOON-1) | (a) One gauge per remote, the end of its last valid key; a warning from 30 days before it | — |
 | [Q-DEB-76400](spec/formats/debian.md#q-deb-76400--a-remote-member-is-merged-into-the-suites-of-the-settings-alone) | A remote member is merged into the suites of the settings alone | Decided by the development agent on 2027-01-01 (package SRF-DEBLOCALSUITESCOPE-1) | (a) A remote member takes part in the suites `deb.suites` names; a suite of a local member alone holds the local members' packages | — |
+| [Q-DEB-76730](spec/formats/debian.md#q-deb-76730--every-writer-of-a-package-files-coordinates-holds-the-packages-row-first) | Every writer of a package file's coordinates holds the package's row first | Decided by the development agent on 2027-01-01 (SRF-DEBREMOVELOCK-1) | (a) The package's row first, on every way; a removal locks the file's row too before it reads the suites, into the trash can as for good | — |
 
 </details>
 

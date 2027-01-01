@@ -58,7 +58,8 @@ SELECT item_id, repo_id, package, version, architecture, index_bytes
  WHERE item_id = sqlc.arg(item_id)::bigint AND repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: DebLockBinary :exec
--- Locks the row of a package file that is removed for good, so that no coordinate joins it between their reading and its deletion.
+-- Locks the row of a package file that leaves, for good or into the trash can, so that no place joins it between their reading and the end
+-- of the transaction.
 SELECT 1 FROM deb_binaries WHERE item_id = sqlc.arg(item_id)::bigint FOR UPDATE;
 
 -- name: DebBinaryByPath :many

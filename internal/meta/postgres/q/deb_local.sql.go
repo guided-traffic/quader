@@ -744,7 +744,8 @@ const debLockBinary = `-- name: DebLockBinary :exec
 SELECT 1 FROM deb_binaries WHERE item_id = $1::bigint FOR UPDATE
 `
 
-// Locks the row of a package file that is removed for good, so that no coordinate joins it between their reading and its deletion.
+// Locks the row of a package file that leaves, for good or into the trash can, so that no place joins it between their reading and the end
+// of the transaction.
 func (q *Queries) DebLockBinary(ctx context.Context, itemID int64) error {
 	_, err := q.db.Exec(ctx, debLockBinary, itemID)
 	return err

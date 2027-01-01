@@ -234,9 +234,16 @@ func (d debCoordinates) Replace(ctx context.Context, in v1.DebCoordinateChange) 
 	}
 	var res *rows.CoordinatesChanged
 	// The repository's row first: the ownership check locks the name's row, and a new suite's row names the repository; the removal of
-	// the repository takes them in this order.
+	// the repository takes them in this order. Then the package's row, as every writer of its files' coordinates takes it (Q-DEB-76730).
 	err = d.run.InTx(ctx, func(tx meta.Tx) error {
 		if err := repository.HoldForWrite(ctx, tx, in.RepoID, in.Repo); err != nil {
+			return err
+		}
+		w, err := packages.NewWriter(tx, "deb.")
+		if err != nil {
+			return err
+		}
+		if _, _, err := w.EnsureLocked(ctx, in.RepoID, b.Package, b.Package); err != nil {
 			return err
 		}
 		if err := in.Own(ctx, tx, b.Package); err != nil {
@@ -251,10 +258,6 @@ func (d debCoordinates) Replace(ctx context.Context, in v1.DebCoordinateChange) 
 		}
 		if len(res.Added) == 0 && len(res.Removed) == 0 {
 			return nil
-		}
-		w, err := packages.NewWriter(tx, "deb.")
-		if err != nil {
-			return err
 		}
 		if err := w.SetProperties(ctx, b.ItemID, rows.FileProperties(b, want)); err != nil {
 			return err

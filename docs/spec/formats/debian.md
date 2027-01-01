@@ -767,8 +767,9 @@ Priority: **P2** · Covers: PKG-DEB-006
 
 - `DELETE <repo URL>/pool/<path>` (format route), `DELETE /files/<projectKey>/<repoKey>/pool/<path>` and the item API (R-STOR-018)
   remove a package file; it goes to the trash can (R-STOR-022) unless purged. The removal hook raises `change_seq` of every suite
-  the file is listed in and enqueues the build; the rows stay while the item is in the trash can (a build lists files that are not
-  trashed) and go with its permanent removal, which makes room in a full index (R-DEB-009). A restore from the trash can (R-STOR-023, the
+  the file is listed in and enqueues the build, in order with a change of the file's coordinates
+  ([Q-DEB-76730](#q-deb-76730--every-writer-of-a-package-files-coordinates-holds-the-packages-row-first)); the rows stay while the item
+  is in the trash can (a build lists files that are not trashed) and go with its permanent removal, which makes room in a full index (R-DEB-009). A restore from the trash can (R-STOR-023, the
   `ItemsRestorer` hook) raises the suites' `change_seq` again. An upload of a package, version and architecture whose file is in the trash can is refused with
   409 `deb_version_exists` ("is in the trash; restore it, or upload the package under a new version"), as Go and Helm refuse it.
 - The deletion writes the audit event `deb.package.deleted` in its transaction; so does a move to another repository, whose removal
@@ -6630,6 +6631,31 @@ has to be found and compared with what the archive publishes.
 disabled one, and one that accepts expired keys; the alert stays after the end until a later key is in the settings. The list of the keys
 shows "Valid until", within 30 days "Ends on" and past it "Ended on" with the date. **Applied in the spec:** R-DEB-020; [rpm.md](rpm.md)
 R-RPM-017; [operations-and-observability.md](../operations-and-observability.md) R-OPS-007; [ha-and-helm.md](../ha-and-helm.md) R-HA-045.
+
+### Q-DEB-76730 · Every writer of a package file's coordinates holds the package's row first
+
+Status: **Decided by the development agent** on 2027-01-01 (SRF-DEBREMOVELOCK-1) — selected from the options below; it stands until the
+owner objects. **Built.** R-DEB-009, R-DEB-013.
+
+Context: a removal raises the suites a file is listed in, so it must read them after every change of them has ended. An upload and a
+deletion through the format's route lock the package's row, then touch the file's; a removal by path, a cleanup rule and a change of
+coordinates come by other ways.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The package's row first, on every way; a removal locks the file's row too before it reads the suites, into the trash can as for good (chosen) | One order, the one an upload has; no two writers wait for each other | A change of coordinates waits for an upload of the same name |
+| (b) The file's row first, then the package's | The file is the smaller lock | An upload would have to take the file's row before it knows the package |
+| (c) The file's row alone in a removal | One statement | A removal of two files of a package and a change of one of them wait for each other |
+
+**Choice:** (a).
+
+**Rationale:** the format contract has the hook for it (`RemovalLocker`): the item store calls it before it writes an item, for every
+removal and for a restore from the trash can. A remote's fill writes its item before the package's row, so the hook leaves a remote out.
+
+**Applied:** `LockRemoval` of [hooks.go](../../../internal/formats/deb/hooks.go), `leaveRow` of
+[local_store.go](../../../internal/formatdata/deb/local_store.go), `debCoordinates.Replace` of
+[wire_deb_api.go](../../../internal/app/wire_deb_api.go). Test: `TestR_DEB_013_ARemovalSeesAnOpenChangeOfTheFilesSuites` (integration,
+`deblocal`).
 
 ## What this does not cover
 

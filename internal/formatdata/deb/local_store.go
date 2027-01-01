@@ -220,8 +220,8 @@ func mapKeys(m map[string]bool) []string {
 }
 
 // SetCoordinates replaces the coordinates of a stored file (R-DEB-009) and raises change_seq of every suite that gained or lost it, in
-// the transaction's pre-commit step with the numbers of the result's Suites (Q-DEB-157). The caller has authorized both sides. A file
-// would be left without coordinates only by an empty list, which the caller refuses.
+// the transaction's pre-commit step with the numbers of the result's Suites (Q-DEB-157). The caller has authorized both sides and holds the
+// package's row (Q-DEB-76730). A file would be left without coordinates only by an empty list, which the caller refuses.
 func (s localStore) SetCoordinates(ctx context.Context, tx meta.Tx, in rows.CoordinatesChange) (*rows.CoordinatesChanged, error) {
 	out := &rows.CoordinatesChanged{}
 	qs, err := txQueries(tx)
@@ -426,14 +426,12 @@ func (s localStore) RewriteDependencies(ctx context.Context, tx meta.Tx, version
 	return rewriteDependencies(ctx, qs, versionID)
 }
 
-// leaveRow raises the suites of a file that leaves, deletes its rows for a permanent removal, taking them from the sums of the indexes,
-// and counts the files of its version that remain.
+// leaveRow raises the suites of a file that leaves, read once its row is locked, deletes its rows for a permanent removal, taking them from
+// the sums of the indexes, and counts the files of its version that remain.
 func (s localStore) leaveRow(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID, bytes int64, purge bool, out rows.RemovedFile) (rows.RemovedFile, bool, error) {
 	itemID := out.ItemID
-	if purge {
-		if err := qs.DebLockBinary(ctx, itemID); err != nil {
-			return out, false, err
-		}
+	if err := qs.DebLockBinary(ctx, itemID); err != nil {
+		return out, false, err
 	}
 	cs, err := qs.DebCoordinatesOf(ctx, itemID)
 	if err != nil {

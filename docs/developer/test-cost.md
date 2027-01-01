@@ -13857,3 +13857,11 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, area `login` | every connect of the existing tests reads its address from the list first; no test more | one request a connect | none | under 0.1 s |
 
 With 25 formats the same: no format is concerned.
+
+## 892. What a removal beside an open change of coordinates adds (SRF-DEBREMOVELOCK-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `deblocal` | `TestR_DEB_013_ARemovalSeesAnOpenChangeOfTheFilesSuites` | about 0.8 s | three packages of a few hundred bytes | about 1 s on the leg of `deblocal` |
+
+With 25 formats the same: only Debian lists a file in suites.

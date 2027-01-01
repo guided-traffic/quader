@@ -321,6 +321,29 @@ func controlText(in *incoming) string {
 	return string(b)
 }
 
+var _ formats.RemovalLocker = (*Format)(nil)
+
+// LockRemoval takes the package rows of the package files a removal or a restore takes, in name order, before the item store writes the
+// rows of the files: an upload, a copy and a change of coordinates hold the package's row before they write where a file is listed, so a
+// removal reads the suites of its files after every such write has ended (R-DEB-013, Q-DEB-76730). A remote's fill writes its item first.
+func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
+	if repo.Class != formats.Local {
+		return nil
+	}
+	names := map[string]bool{}
+	for _, p := range paths {
+		if info := f.Classify(formats.Path{Path: p}); info.Package != "" && strings.HasPrefix(p, dirPool+"/") {
+			names[info.Package] = true
+		}
+	}
+	for _, n := range slices.Sorted(maps.Keys(names)) {
+		if _, _, err := w.EnsureLocked(ctx, repo, n, n); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // OnItemsRemoved runs in the transaction that removed items of a Debian repository: the deletion of a package file through the
 // format's route, through /files/ or the items API, its move to the trash can (R-DEB-013) and its move to another repository
 // (R-STOR-019). The rows of a file in the trash can stay (a build lists files that are not trashed) and go with its permanent removal;
