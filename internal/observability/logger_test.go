@@ -475,6 +475,21 @@ func TestRedaction(t *testing.T) {
 		if !strings.Contains(out, `"n":12345678901234567`) || !strings.Contains(out, `"accept":"application/json"`) {
 			t.Errorf("harmless content changed: %s", out)
 		}
+		doc := json.RawMessage(`{"digest": "sha256:0", "url": "https://svc:docpw123@up.example/", "client_secret": "docsecret123"}`)
+		if out := scrub(t, "details", doc); !strings.Contains(out, `"details":{"client_secret":"`+RedactedValue+`","digest":"sha256:0","url":"https://svc:`+RedactedValue+`@up.example/"}`) {
+			t.Errorf("a raw document is not a scrubbed JSON value of the record: %s", out)
+		}
+		// A document its producer scrubbed keeps its members whatever they are called; its strings and names pass the scrubber again.
+		stored := ScrubbedJSON(`{"tokenId":"019","url":"https://svc:docpw123@up.example/","https://svc:docpw123@up.example/":1}`)
+		if out := scrub(t, "details", stored); !strings.Contains(out, `"details":{"https://svc:`+RedactedValue+`@up.example/":1,"tokenId":"019","url":"https://svc:`+RedactedValue+`@up.example/"}`) {
+			t.Errorf("a scrubbed document is not the value of the record with every member: %s", out)
+		}
+		var text bytes.Buffer
+		cfg := testLogCfg()
+		cfg.Format = "text"
+		if NewLogger(cfg, &text).Info("x", "details", ScrubbedJSON(`{"tokenId":"019"}`)); !strings.Contains(text.String(), `details="{\"tokenId\":\"019\"}"`) {
+			t.Errorf("a scrubbed document is no JSON text in a record of the format text: %s", text.String())
+		}
 		if out := scrub(t, "value", h); !strings.Contains(out, "application/json") {
 			t.Errorf("a harmless header lost its value: %s", out)
 		}

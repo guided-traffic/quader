@@ -291,6 +291,17 @@
           "x-quader-minimum": "0s",
           "x-quader-type": "duration"
         },
+        "log_line_max_bytes": {
+          "default": "64KiB",
+          "description": "Longest line the log copy of an audit event is written in. The details of a longer event go out in several lines with the same id, each with details_part and details_parts; set it below what your log pipeline takes in one line (R-OPS-015).",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "x-quader-env": "QUADER_AUDIT_LOG_LINE_MAX_BYTES",
+          "x-quader-minimum": "32KiB",
+          "x-quader-type": "bytes"
+        },
         "record_anonymous_denials": {
           "default": false,
           "type": "boolean",

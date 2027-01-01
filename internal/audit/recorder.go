@@ -64,7 +64,7 @@ type Options struct {
 	AppLog *slog.Logger
 	// Metrics counts events; nil counts nothing.
 	Metrics Metrics
-	// Config is the audit section: async_buffer, the two dedup windows and the
+	// Config is the audit section: async_buffer, the longest line of the log copy, the two dedup windows and the
 	// anonymous-denial and download switches.
 	Config config.Audit
 	// Now is the clock; nil means time.Now. Tests advance it.
@@ -148,6 +148,9 @@ func New(o Options) (*Writer, error) {
 func newWriter(o Options, s sink) *Writer {
 	if o.Config.AsyncBuffer <= 0 {
 		o.Config.AsyncBuffer = 10000
+	}
+	if o.Config.LogLineMaxBytes <= 0 {
+		o.Config.LogLineMaxBytes = 64 * config.KiB
 	}
 	w := &Writer{
 		o: o, sink: s, log: o.Log, app: o.AppLog, metrics: o.Metrics, now: o.Now,

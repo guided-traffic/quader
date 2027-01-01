@@ -89,7 +89,7 @@ switched off after the backup is off again; switch it on if you had done so sinc
 
 | Not done | Instead |
 |---|---|
-| Tamper evidence: the database owner can change audit rows, in single-role mode Quader's own login too | Ship the log stream `audit` out ([Audit log](audit-log.md#what-is-recorded-and-for-how-long)) |
+| Tamper evidence: the database owner can change audit rows, in single-role mode Quader's own login too | Ship the log stream `audit` out ([Audit log](audit-log.md#ship-the-events-to-another-store)) |
 | Auditing reads of the log; only exports are recorded | — |
 | Keeping buffered events, and a token's last use, when a replica is killed | A normal shutdown writes them |
 

@@ -335,9 +335,10 @@ func (l *Logging) replaceAttr(groups []string, a slog.Attr) slog.Attr {
 // scrubAny applies R-OPS-013 to a value of kind Any, whatever its type: an
 // error, a fmt.Stringer and a URL become their scrubbed text; an http.Header
 // keeps its names, with the values of sensitive headers redacted and the others
-// scrubbed; anything else (maps, slices, structs) is encoded as JSON, decoded
+// scrubbed; anything else (maps, slices, structs, a raw JSON document) is encoded as JSON, decoded
 // again, and every string in it is scrubbed and every value under a sensitive
-// key redacted. Nothing of kind Any reaches the output unscrubbed.
+// key redacted. A [ScrubbedJSON] is the one document whose members are not judged by their names. Nothing of kind Any reaches the
+// output unscrubbed.
 func (l *Logging) scrubAny(x any) slog.Value {
 	if isNil(x) {
 		return slog.AnyValue(nil)
@@ -353,6 +354,14 @@ func (l *Logging) scrubAny(x any) slog.Value {
 		return slog.AnyValue(l.scrubHeader(t))
 	case error:
 		return slog.StringValue(l.scrub.String(t.Error()))
+	case ScrubbedJSON:
+		doc, err := l.scrub.JSON(t)
+		if err != nil {
+			return slog.StringValue(l.scrub.String(string(t)))
+		}
+		return slog.AnyValue(json.RawMessage(doc))
+	case json.RawMessage:
+		// A Stringer by its type, and a document: it stays JSON in the record, scrubbed below.
 	case fmt.Stringer:
 		return slog.StringValue(l.scrub.String(t.String()))
 	case []string:

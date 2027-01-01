@@ -14154,3 +14154,14 @@ Measured on the development machine (`darwin/arm64`) beside other builds [V].
 | Unit, `internal/tools/ciworkflows` | `TestTwoRunsOfOneShardOnTwoInstancesShareNoFile`: seven dry runs of `make` on one package | 1.6 s | none | nothing beside the package's parallel tests |
 
 With 25 formats the same: the dry runs name one package.
+
+## 921. What the lines of a long audit event add (SRF-LOGEVENTLINE-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) beside other builds [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/audit` | The five tests of `logcopy_test.go` (`TestR_OPS_015_…`) | 0.3 s | one event of 1 MiB and one of 0.7 MiB, in memory: the size is what they test | under 1 s in the unit job |
+| Unit, `internal/observability` | Two more cases of `TestRedaction` | under 0.1 s | bytes | none measurable |
+
+With 25 formats the same: an event knows no format.

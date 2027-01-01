@@ -699,7 +699,11 @@ export interface DocPages {
     | 'readiness-checks'
     | 'system-status'
     | 'the-ops-listener';
-  'operate/audit-log': 'one-act-one-row' | 'read-the-log' | 'what-is-recorded-and-for-how-long';
+  'operate/audit-log':
+    | 'one-act-one-row'
+    | 'read-the-log'
+    | 'ship-the-events-to-another-store'
+    | 'what-is-recorded-and-for-how-long';
   'operate/maintenance':
     | 'banner-maintenance-mode-and-time-format'
     | 'flush-every-cache'

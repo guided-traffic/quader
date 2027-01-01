@@ -67,6 +67,7 @@ audit:
   retention_days: 365              # default; 0 keeps every event
   record_downloads: false          # default; true: every file served
   record_anonymous_denials: false  # default
+  log_line_max_bytes: 64KiB        # default; at least 32KiB
 authz:
   audit:
     reads: denied                  # default: none | denied | all
@@ -77,4 +78,25 @@ Repeated denials and rejected tokens fold into one event with a count per dedup 
 
 > [!WARNING]
 > The log is not tamper-evident: the database owner can change it, and a replica killed without a shutdown loses the events in its
-> buffer. Ship the log stream `audit` ([Monitor](monitor.md#logs)) to a store outside Quader's control for a copy nobody here can change.
+> buffer. [Ship the events](#ship-the-events-to-another-store) to a store outside Quader's control for a copy nobody here can change.
+
+## Ship the events to another store
+
+Quader also writes every event to its log, as a JSON line with `"log":"audit"` ([Monitor](monitor.md#logs)). Collect these lines with your
+log pipeline. Set `audit.log_line_max_bytes` below the longest line the pipeline takes.
+
+An event that needs a longer line is written as several lines. Each has all fields of the event and a part of `details`:
+
+| Field | Meaning |
+|---|---|
+| `id` | The event; the same in all its lines |
+| `details_part` | The number of this line, from 1; absent when the event is one line |
+| `details_parts` | How many lines the event has; fewer in your store means one is missing |
+
+A line of a long event need not fit the schema of its type. A required member can stand in another line. A value too long for any line
+is an object with `bytes` and `sha256`.
+
+- **Key of a record:** `id` together with `details_part`. With `id` alone, a store keeps only one of the lines.
+- **Counting events:** count the lines without `details_part` or with `details_part` 1.
+- **All details:** join the parts in order; a list goes on in the next part.
+- **A value with `bytes` and `sha256`:** the whole value is in the audit log.

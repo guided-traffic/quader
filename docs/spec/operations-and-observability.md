@@ -2492,9 +2492,17 @@ Audit events are stored in PostgreSQL and copied to the log stream (INV-16).
   PostgreSQL is reachable. What the shutdown deadline leaves unwritten counts as `reason="shutdown"`, and one app-log warning
   names how many, because the replica exits before most scrapes read the counter. Every drop fires `QuaderAuditEventsDropped`
   ([ha-and-helm.md](ha-and-helm.md) R-HA-045).
-- **Log copy.** After the commit, each event is also written as a `log: audit` record with the same
-  fields, whatever log level is set (Q-OPS-550); no setting switches it off. The database copy is authoritative. A crash between commit and log write can lose the log
-  copy, not the record.
+- **Log copy.** After the commit, each event is also written as a `log: audit` record with the same fields, whatever log level is set
+  (Q-OPS-550); no setting switches it off. The database copy is authoritative. A crash between commit and log write can lose the log
+  copy, not the record. No line is longer than `audit.log_line_max_bytes`. An event that needs more is written as several lines with
+  the same `id`: each has every field of the event and, in `details`, a part of the details as a JSON object, numbered by
+  `details_part` (from 1) and `details_parts`. The details in the log hold every member the table holds: the logger passes their
+  strings and names through its scrubber and judges no member by its name (R-OPS-013 rule 8). Put together, objects by their names and
+  lists one after the other, the parts are the details. A value that fits no line alone is replaced by its size and its SHA-256,
+  `{"bytes": n, "sha256": "…"}`: a string, an item of a list, an object below the fourth level and an object with a member's name
+  longer than 256 bytes. The digest is over the bytes of a string, and over the compact JSON with sorted names of anything else, its
+  numbers as the producer wrote them. A member of that form in a long event is a replacement or the member itself; the table says which
+  ([Q-OPS-34470](#q-ops-34470--a-long-audit-event-is-several-whole-lines-of-the-log)).
 - **Deduplication without updates.** Audit rows are never updated (Q-OPS-4). `authz.denied` is
   deduplicated per replica, principal, action, repository and path within
   `audit.denial_dedup_window`. `token.rejected` is deduplicated per replica and token ID within
@@ -2691,6 +2699,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON audit_policy FROM quader_app;
 ```yaml
 audit:
   async_buffer: 10000                    # default (proposed)
+  log_line_max_bytes: 64KiB              # default (proposed); at least 32KiB
   denial_dedup_window: 1m                # default (proposed)
   token_rejection_dedup_window: 5m       # default (proposed)
   record_anonymous_denials: false        # default (proposed)
@@ -2709,6 +2718,8 @@ audit:
   injection), the revocation rolls back: the token still authenticates and no `token.revoked` event
   exists. Removing `deploy` from a policy entry yields an `authz.policy.updated` row whose entry
   holds that policy entry's actions before (`deploy`, `read`) and after (`read`).
+- An event whose details hold 1,000 long names is several `log: audit` lines with one `id`, none longer than `audit.log_line_max_bytes`;
+  the lists of the parts, one after the other, are the event's list.
 - Ten pushes with a read-only token within one minute, all through one replica, yield two
   `authz.denied` events: the first with `details.count` = 1, then one summary with
   `details.count` = 9 and `details.repeat_of` naming the first.
@@ -4290,6 +4301,7 @@ tracing:
 audit:
   retention_days: 365                              # default (proposed)
   async_buffer: 10000                              # default (proposed)
+  log_line_max_bytes: 64KiB                        # default (proposed); at least 32KiB
   denial_dedup_window: 1m                          # default (proposed)
   token_rejection_dedup_window: 5m                 # default (proposed)
   record_anonymous_denials: false                  # default (proposed)
@@ -9241,6 +9253,29 @@ Context: a type publishes the schema of its data, and about forty packages write
 
 **Choice:** (a). An object of a schema that names its members and says nothing of others counts as closed, so a member the schema forgot is
 found; a schema that means to be open says `"additionalProperties": true`. **Applied in the spec:** R-OPS-014.
+
+### Q-OPS-34470 · A long audit event is several whole lines of the log
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-LOGEVENTLINE-1) — selected from the options below; it stands until
+the owner objects. **Built:** [logcopy.go](../../internal/audit/logcopy.go), [logsplit.go](../../internal/audit/logsplit.go),
+`audit.log_line_max_bytes` of [audit.go](../../internal/config/audit.go). **Tests:**
+`TestR_OPS_015_ALongEventIsSeveralWholeLinesOfTheLog`, `TestR_OPS_015_AValueLongerThanALineIsNamedBySizeAndDigest`,
+`TestR_OPS_015_AnOrdinaryEventIsOneLineOfTheLog`, `TestR_OPS_015_TheLogCopyHoldsEveryMemberOfTheDetails`,
+`TestR_OPS_015_TheEventsOwnFieldsLeaveRoomForTheDetails` (unit).
+
+Context: the details of an event hold up to 1 MiB, a log pipeline takes lines of a bounded length, and the log copy is the record outside
+the database's reach and the only one of an event the table never took.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Several whole lines with one `id`, each with every field of the event and a part of the details; the bound is that of the written line, and a setting (chosen)** | Nothing of the details is missing; any line that arrives proves the event and is a JSON document | A reader keys by `id` and `details_part`, not by `id` alone |
+| (b) One line with the size and a digest in place of long details | One line per event | The log no longer says what changed; the table keeps `jsonb`, so a digest over the written bytes cannot be worked out from it |
+| (c) Cut the details' text | The least code | A piece no parser reads |
+| (d) One line of any length | No change | Whether the event arrives depends on the pipeline |
+
+**Choice:** (a). The bound counts the written line, because that is what a pipeline counts, and is a key because the longest line differs
+per operator. At least 32 KiB: the event's own fields need up to 28 KiB. Where control characters would make them longer, they are cut by
+the bytes they take in the line, in the log copy only. **Applied in the spec:** R-OPS-015.
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 

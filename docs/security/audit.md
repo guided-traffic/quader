@@ -116,6 +116,9 @@ warning in the migrate Job and in every replica.
   keeps that record out, nor one of the request log ([logger.go](../../internal/observability/logger.go), `compHandler.Enabled`;
   [Q-OPS-550](../spec/operations-and-observability.md#q-ops-550--the-request-log-and-the-log-copy-of-the-audit-trail-follow-no-level)). For an event that never reached the
   table, the log record is the only copy, which is why shipping the stream out of Quader matters ([H-39](#h-39--audit-records-are-not-tamper-evident)).
+  A long event is several such records with one `id`, each with every field of the event and a part of its details, so that no line is
+  longer than `audit.log_line_max_bytes` ([logsplit.go](../../internal/audit/logsplit.go);
+  [Q-OPS-34470](../spec/operations-and-observability.md#q-ops-34470--a-long-audit-event-is-several-whole-lines-of-the-log)).
 
 ## The revocation journal row
 

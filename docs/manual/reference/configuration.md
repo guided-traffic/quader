@@ -73,12 +73,13 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `audit`
 
 <details>
-<summary>6 keys</summary>
+<summary>7 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
 | `audit.async_buffer` `QUADER_AUDIT_ASYNC_BUFFER` | integer, at least 1; default `10000` |  |
 | `audit.denial_dedup_window` `QUADER_AUDIT_DENIAL_DEDUP_WINDOW` | duration, at least 0s; default `1m` |  |
+| `audit.log_line_max_bytes` `QUADER_AUDIT_LOG_LINE_MAX_BYTES` | size, at least 32KiB; default `64KiB` | Longest line the log copy of an audit event is written in. The details of a longer event go out in several lines with the same id, each with details\_part and details\_parts; set it below what your log pipeline takes in one line. |
 | `audit.record_anonymous_denials` `QUADER_AUDIT_RECORD_ANONYMOUS_DENIALS` | boolean; default `false` |  |
 | `audit.record_downloads` `QUADER_AUDIT_RECORD_DOWNLOADS` | boolean; default `false` |  |
 | `audit.retention_days` `QUADER_AUDIT_RETENTION_DAYS` | integer, at least 0; default `365` |  |
