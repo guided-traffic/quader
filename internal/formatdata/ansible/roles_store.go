@@ -38,7 +38,7 @@ func (s roleStore) PutRoles(ctx context.Context, tx meta.Tx, repoID int64, roles
 	}
 	n := len(roles)
 	p := q.AnsibleRolesPutParams{
-		RepoID: repoID, Ids: make([]int64, n), Owners: make([]string, n), Names: make([]string, n), Descriptions: make([]string, n),
+		RepoID: repoID, Ids: make([]string, n), Owners: make([]string, n), Names: make([]string, n), Descriptions: make([]string, n),
 		GithubUsers: make([]string, n), GithubRepos: make([]string, n), GithubBranches: make([]string, n), Tags: make([]string, n),
 		Dependencies: make([]string, n), Downloads: make([]int64, n), Commits: make([]string, n), Imported: make([]string, n),
 		AWords: make([]string, n), BWords: make([]string, n), CWords: make([]string, n),
@@ -71,7 +71,7 @@ func nonNil(s []string) []string {
 }
 
 // Role implements ansible.RoleStore.
-func (s roleStore) Role(ctx context.Context, tx meta.Tx, repoID, id int64) (rows.Role, bool, error) {
+func (s roleStore) Role(ctx context.Context, tx meta.Tx, repoID int64, id string) (rows.Role, bool, error) {
 	var out rows.Role
 	found := false
 	err := s.read(ctx, tx, func(qs *q.Queries) error {
@@ -94,8 +94,8 @@ func (s roleStore) Role(ctx context.Context, tx meta.Tx, repoID, id int64) (rows
 }
 
 // RoleNames implements ansible.RoleStore.
-func (s roleStore) RoleNames(ctx context.Context, repoID int64, ids []int64, period time.Duration) (map[int64]rows.RoleName, error) {
-	out := make(map[int64]rows.RoleName, len(ids))
+func (s roleStore) RoleNames(ctx context.Context, repoID int64, ids []string, period time.Duration) (map[string]rows.RoleName, error) {
+	out := make(map[string]rows.RoleName, len(ids))
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
 		list, err := qs.AnsibleRoleNames(ctx, q.AnsibleRoleNamesParams{RepoID: repoID, Ids: ids, TtlSeconds: int32(min(period/time.Second, math.MaxInt32))}) //nolint:gosec // bounded here
 		for _, r := range list {
@@ -107,7 +107,7 @@ func (s roleStore) RoleNames(ctx context.Context, repoID int64, ids []int64, per
 }
 
 // SetRoleReadme implements ansible.RoleStore.
-func (s roleStore) SetRoleReadme(ctx context.Context, tx meta.Tx, repoID, id int64, r rows.RoleReadme) error {
+func (s roleStore) SetRoleReadme(ctx context.Context, tx meta.Tx, repoID int64, id string, r rows.RoleReadme) error {
 	return s.read(ctx, tx, func(qs *q.Queries) error {
 		_, err := qs.AnsibleRoleReadmeSet(ctx, q.AnsibleRoleReadmeSetParams{
 			RepoID: repoID, RoleID: id, State: r.State, Reason: r.Reason, File: r.File, Html: r.HTML,
@@ -118,7 +118,7 @@ func (s roleStore) SetRoleReadme(ctx context.Context, tx meta.Tx, repoID, id int
 
 // EnqueueRoleReadme implements ansible.RoleStore: the state queued and the job ansible-docs-fill with the role's package name and no
 // version, in tx. The job kind coalesces on its key, so a second enqueue finds the first and queues nothing.
-func (s roleStore) EnqueueRoleReadme(ctx context.Context, tx meta.Tx, repoID, id int64) error {
+func (s roleStore) EnqueueRoleReadme(ctx context.Context, tx meta.Tx, repoID int64, id string) error {
 	if s.o.Jobs == nil {
 		return errNotBuilt("the documentation fetch queue")
 	}
@@ -129,7 +129,7 @@ func (s roleStore) EnqueueRoleReadme(ctx context.Context, tx meta.Tx, repoID, id
 	if _, err := qs.AnsibleRoleQueued(ctx, q.AnsibleRoleQueuedParams{RepoID: repoID, RoleID: id}); err != nil {
 		return err
 	}
-	name := rolePackagePrefix + strconv.FormatInt(id, 10)
+	name := rolePackagePrefix + id
 	_, err = s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
 		Kind: DocsFillJobKind, DedupKey: DocsFillKey(repoID, name, ""), Args: DocsFillArgs{RepoID: repoID, Name: name},
 		TargetKind: "repository", TargetKey: strconv.FormatInt(repoID, 10),
@@ -138,18 +138,18 @@ func (s roleStore) EnqueueRoleReadme(ctx context.Context, tx meta.Tx, repoID, id
 }
 
 // UnlistRoles implements ansible.RoleStore.
-func (s roleStore) UnlistRoles(ctx context.Context, tx meta.Tx, repoID int64, l rows.RoleLookup, listed []int64) error {
+func (s roleStore) UnlistRoles(ctx context.Context, tx meta.Tx, repoID int64, l rows.RoleLookup, listed []string) error {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return err
 	}
 	return qs.AnsibleRolesUnlist(ctx, q.AnsibleRolesUnlistParams{
-		RepoID: repoID, OwnerPattern: exactPattern(l.Owner), NamePattern: exactPattern(l.Name), Listed: append([]int64{}, listed...),
+		RepoID: repoID, OwnerPattern: exactPattern(l.Owner), NamePattern: exactPattern(l.Name), Listed: append([]string{}, listed...),
 	})
 }
 
 // UnheldRoles implements ansible.RoleStore.
-func (s roleStore) UnheldRoles(ctx context.Context, tx meta.Tx, repoID int64, ids []int64) ([]rows.UnheldRole, error) {
+func (s roleStore) UnheldRoles(ctx context.Context, tx meta.Tx, repoID int64, ids []string) ([]rows.UnheldRole, error) {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return nil, err
@@ -174,7 +174,7 @@ func (s roleStore) DropRoleFacts(ctx context.Context, tx meta.Tx, repoID int64, 
 	if err != nil {
 		return err
 	}
-	p := q.AnsibleRolesDropFactsParams{RepoID: repoID, Ids: make([]int64, len(roles)), Recorded: make([]string, len(roles))}
+	p := q.AnsibleRolesDropFactsParams{RepoID: repoID, Ids: make([]string, len(roles)), Recorded: make([]string, len(roles))}
 	for i, r := range roles {
 		p.Ids[i], p.Recorded[i] = r.ID, r.Recorded
 	}

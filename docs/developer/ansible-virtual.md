@@ -80,8 +80,8 @@ the remote members of every virtual repository that has the target as a member f
 ## Roles
 
 A role exists in a remote member whose upstream has `v1`. The id a virtual repository serves is `<member tag>-<upstream id>`, the tag `formats.MemberTag` of the
-member's row ID ([Q-ANS-19](../spec/formats/ansible.md#q-ans-19--role-ids-in-a-virtual-repository-name-their-member)); the part after the last `-` is
-digits. `virtualRolesFind` runs the handler of the remote class for each remote member of the plan in order and answers with the first
+member's row ID ([Q-ANS-19](../spec/formats/ansible.md#q-ans-19--role-ids-in-a-virtual-repository-name-their-member)); the first tag is the
+member's, the rest the id its upstream gives the role, which has tags of its own when that is another Quader's virtual repository ([Q-ANS-41580](../spec/formats/ansible.md#q-ans-41580--a-roles-id-is-the-upstreams-number-or-the-text-of-another-quaders-virtual-repository)). `virtualRolesFind` runs the handler of the remote class for each remote member of the plan in order and answers with the first
 whose answer is not empty, the roles' `id` rewritten and every role route in the document given the member's id (`rewriteRoleRoutes`);
 `virtualRoleVersions` and `virtualRoleArchive` decode the id and run the handler of the remote class for that member with the upstream's
 id. An id that names a member that is not in the plan (not a member, not readable, not remote) is 404 in the `v1` shape. Local members take

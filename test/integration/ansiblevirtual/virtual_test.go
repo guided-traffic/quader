@@ -3,10 +3,12 @@
 package ansiblevirtual
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/test/ansiblestub"
 )
 
@@ -76,5 +78,49 @@ func TestR_ANS_022_ARoleLookupPassesOverAMemberThatDoesNotAllowTheRole(t *testin
 		if n := e.stub.Counts().Requests(http.MethodGet, "/api/v1/roles/"); n != int(tc.count) {
 			t.Errorf("%s: the stub saw %d lookups, want %v", tc.query, n, tc.count)
 		}
+	}
+}
+
+// TestR_ANS_022_ARoleOfAnotherQuadersVirtualRepositoryIsServedThroughAMember: the member's upstream answers as a virtual repository of
+// another Quader does, so the role's id has the upstream's tag, and this repository puts its member's before it. The versions and the archive
+// are found under that id, and the upstream is asked under its own. Integration, about 0.5 s beside the stack: one archive of a few hundred
+// bytes.
+func TestR_ANS_022_ARoleOfAnotherQuadersVirtualRepositoryIsServedThroughAMember(t *testing.T) {
+	e := newEnv(t, options{})
+	const upstreams = "0123456789abcdef-16"
+	if err := e.stub.SetMode(ansiblestub.Mode{MemberTag: "0123456789abcdef"}); err != nil {
+		t.Fatal(err)
+	}
+	id := formats.MemberTag(e.st.Number(`SELECT id FROM repositories WHERE key = $1`, rGalaxy)) + "-" + upstreams
+	var doc struct {
+		Results []struct {
+			ID          any // a role's is a text here, a version's a number
+			URL         string
+			Name        string
+			DownloadURL string `json:"download_url"`
+		}
+	}
+	read := func(path string) {
+		t.Helper()
+		doc.Results = nil
+		a := e.get(rVirtual, path, e.reader)
+		if err := json.Unmarshal(a.Body, &doc); a.Status != http.StatusOK || err != nil || len(doc.Results) == 0 {
+			t.Fatalf("%s: %d %s %v", path, a.Status, a.Body, err)
+		}
+	}
+	read("v1/roles/?owner__username=geerlingguy&name=pip")
+	if r := doc.Results[0]; r.ID != id || !strings.HasSuffix(r.URL, apiPath(rVirtual, "v1/roles/"+id+"/")) {
+		t.Fatalf("lookup: %+v, want the id %s", r, id)
+	}
+	read("v1/roles/" + id + "/versions/?page_size=50")
+	archive := apiPath(rVirtual, "v1/roles/archives/"+id+"/1.0.0.tar.gz")
+	if r := doc.Results[0]; r.Name != "1.0.0" || !strings.HasSuffix(r.DownloadURL, archive) {
+		t.Fatalf("versions: %+v, want the archive at %s", r, archive)
+	}
+	if a := e.get(rVirtual, "v1/roles/archives/"+id+"/1.0.0.tar.gz", e.reader); a.Status != http.StatusOK || len(a.Body) == 0 {
+		t.Errorf("archive: %d, %d bytes", a.Status, len(a.Body))
+	}
+	if n := e.stub.Counts().Requests(http.MethodGet, "/api/v1/roles/archives/"+upstreams+"/1.0.0.tar.gz"); n != 1 {
+		t.Errorf("the upstream saw %d requests for the archive under its own id, want 1", n)
 	}
 }

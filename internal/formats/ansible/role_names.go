@@ -5,7 +5,6 @@ import (
 	"context"
 	"math/rand/v2"
 	"slices"
-	"strconv"
 	"sync"
 	"time"
 
@@ -16,26 +15,26 @@ import (
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
-// The owners and names of the roles a remote's rules allow by the upstream's number (Q-ANS-30180). In mode onlyAllowed a lookup is sent only
-// for one of them. A name is learned by the number, from the facts the remote keeps of the role (ansible_roles) and, where they are missing
+// The owners and names of the roles a remote's rules allow by the upstream's id (Q-ANS-30180). In mode onlyAllowed a lookup is sent only
+// for one of them. A name is learned by the id, from the facts the remote keeps of the role (ansible_roles) and, where they are missing
 // or older than the metadata period, from the role's document v1/roles/<id>/, a stored document as every other, whose fill writes the facts.
 
-// The bounds of what one lookup reads by number: the documents, and how many of them at a time.
+// The bounds of what one lookup reads by id: the documents, and how many of them at a time.
 const (
 	maxRoleNamesRead = 64
 	roleNamesAtOnce  = 4
 )
 
-// allowedRoles are the numbers of the roles that a rule of a remote in mode onlyAllowed allows, its other rules let through and its patterns
-// admit. every says that a pattern allows roles, so that no list of numbers bounds them.
-func allowedRoles(rq *formats.Request, set *rules.Set) (ids []int64, every bool) {
+// allowedRoles are the ids of the roles that a rule of a remote in mode onlyAllowed allows, its other rules let through and its patterns
+// admit. every says that a pattern allows roles, so that no list of ids bounds them.
+func allowedRoles(rq *formats.Request, set *rules.Set) (ids []string, every bool) {
 	names, every := set.AllowedBelow(RolePrefix)
 	if every {
 		return nil, true
 	}
 	for _, n := range names {
-		id, err := strconv.ParseInt(roleIDOf(n), 10, 64)
-		if err == nil && set.Package(n).Delivered && rq.Repo.Admits(n, false) {
+		id := roleIDOf(n)
+		if id != "" && set.Package(n).Delivered && rq.Repo.Admits(n, false) {
 			ids = append(ids, id)
 		}
 	}
@@ -50,9 +49,9 @@ const (
 	readOutdated
 )
 
-// unreadRole is a role whose name is to be read by its number, with its place in that order.
+// unreadRole is a role whose name is to be read by its id, with its place in that order.
 type unreadRole struct {
-	id    int64
+	id    string
 	place int
 }
 
@@ -60,7 +59,7 @@ type unreadRole struct {
 // in no order among those of one place, so that a later lookup reads what this one left, and reports a name that none read so far bears as
 // none of the roles'. A document that cannot be read is the error of the lookup; the role last known by the name keeps it then, as a stored
 // document outlives its period while the upstream cannot be asked.
-func namesAllowedRole(ctx context.Context, rq *formats.Request, ids []int64, folded string) (bool, error) {
+func namesAllowedRole(ctx context.Context, rq *formats.Request, ids []string, folded string) (bool, error) {
 	if len(ids) == 0 {
 		return false, nil
 	}
@@ -107,7 +106,7 @@ func readRoleNames(ctx context.Context, rq *formats.Request, group []unreadRole,
 	wg.Add(len(group))
 	for i, r := range group {
 		panics.Go(log, "a read of the role document of a lookup", func() {
-			names[i], fails[i] = roleNameByID(ctx, rq, strconv.FormatInt(r.id, 10))
+			names[i], fails[i] = roleNameByID(ctx, rq, r.id)
 		}, func(err error) {
 			if err != nil {
 				fails[i] = err
@@ -129,7 +128,7 @@ func readRoleNames(ctx context.Context, rq *formats.Request, group []unreadRole,
 	return false, nil
 }
 
-// roleNameByID is the name (roleName) of the role with the upstream's number, from its stored document: "" for a number the upstream does not
+// roleNameByID is the name (roleName) of the role with the upstream's id, from its stored document: "" for an id the upstream does not
 // have, which the engine remembers as every missing document, and for a role whose owner or name no lookup can carry.
 func roleNameByID(ctx context.Context, rq *formats.Request, id string) (string, error) {
 	doc, err := storedDocument(ctx, rq, RoleDocumentPath(id), documentVariant)

@@ -540,11 +540,11 @@ func requireV1(ctx context.Context, rq *formats.Request) error {
 	return nil
 }
 
-// roleID reads the numeric id of a matched role route.
+// roleID reads the id of a matched role route.
 func roleID(rq *formats.Request) (string, error) {
 	id := rq.Params.Get(paramID)
-	if !roleNumber(id) {
-		return "", errs.E(errs.Invalid, errs.CodeAnsibleInvalidRequest, "A role id is 1 to 12 digits, the first not 0.")
+	if !roleIDOK(id) {
+		return "", errs.E(errs.Invalid, errs.CodeAnsibleInvalidRequest, "A role id is a number of 1 to 12 digits, the first not 0, or the one a virtual repository serves, <member tag>-<number>.")
 	}
 	return id, nil
 }

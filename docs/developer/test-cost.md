@@ -13778,3 +13778,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/app` | RubyGems' line in `TestR_CONDA_018_R_GEMS_015_AFilteredIndexIsHeldUpToWhatTheCacheKeeps` | none measurable | none | none |
 
 With 25 formats the same: only Conda and RubyGems hold a filtered index.
+
+## 885. What a role's id of another Quader's virtual repository adds (SRF-ANSROLEUPSTREAM-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ansible`, `test/ansiblestub` | `TestR_ANS_020_ARoleKeepsTheIdItsUpstreamGivesIt`, `TestR_ANS_020_ARoleHasOneSpellingOfItsId`, `TestR_ANS_032_TheRolesOfAVirtualRepositoryHaveTextIds` | under 0.1 s each | documents in memory | none measurable |
+| Integration, `ansibleremote` | `TestR_ANS_020_ARemoteOfAnotherQuadersVirtualRepositoryServesItsRoles` | about 0.6 s beside the stack | one archive of a few hundred bytes | its own area |
+| Integration, `ansiblevirtual` | `TestR_ANS_022_ARoleOfAnotherQuadersVirtualRepositoryIsServedThroughAMember` | about 0.5 s beside the stack | the same archive | its own area |
+
+With 25 formats the same: Ansible alone has roles with ids.

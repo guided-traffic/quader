@@ -235,7 +235,7 @@ type RemovedDocuments struct {
 	Versions    []VersionKey
 	Docs        []VersionKey
 	Lookups     []RoleLookup
-	Contents    []int64
+	Contents    []string
 }
 
 // Empty reports whether no removed document produced a row.

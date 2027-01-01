@@ -12,13 +12,15 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/searchguard"
 )
 
 // Roles through a virtual repository (R-ANS-022, Q-ANS-19). A role exists only in a remote member whose upstream has the v1 API (R-ANS-020),
-// and the upstream's role ids are numbers of that upstream, so two members can hold different roles under one id. The id a virtual
+// and the upstream's role ids are that upstream's own, so two members can hold different roles under one id. The id a virtual
 // repository serves therefore tells its member apart: "<member tag>-<upstream id>" (formats.MemberTag), so the id names no member to its
-// caller and survives a rename. The versions and archive routes decode it to the member and the upstream's id
+// caller and survives a rename. A member whose upstream is another Quader's virtual repository has ids with that one's tag in them, and
+// this repository's tag goes before it (roleIDOK). The versions and archive routes decode it to the member and the upstream's id
 // and ask that member, through the handler of the remote class on a request derived for the member. Local members take no part: a local
 // repository has no roles.
 //
@@ -26,8 +28,8 @@ import (
 // whatever address precedes it) takes the id of the member, so a link, a download address and a page link of the member's answer lead
 // back through the virtual repository.
 
-// roleIDRE is a role route of a document, with the upstream's numeric id.
-var roleIDRE = regexp.MustCompile(`(v1/roles/(?:archives/)?)([0-9]{1,12})/`)
+// roleIDRE is a role route of a document, with the upstream's id.
+var roleIDRE = regexp.MustCompile(`(v1/roles/(?:archives/)?)(` + roleIDPattern + `)/`)
 
 // maxRoleAnswer bounds a role document held in memory for the rewrite (R-ANS-031).
 const maxRoleAnswer = MaxDocumentBytes
@@ -35,13 +37,13 @@ const maxRoleAnswer = MaxDocumentBytes
 // encodeRoleID is the id a virtual repository serves for the role id of a member's upstream; member is the member's tag.
 func encodeRoleID(member, id string) string { return member + "-" + id }
 
-// decodeRoleID reads the id of a served role: the part after the last "-" is the upstream's id (digits), the rest the member's tag.
+// decodeRoleID reads the id of a served role: the first tag is the member's, the rest the id its upstream gives the role.
 func decodeRoleID(s string) (member, id string, ok bool) {
-	i := strings.LastIndexByte(s, '-')
-	if i <= 0 || !roleNumber(s[i+1:]) {
+	member, id, ok = strings.Cut(s, "-")
+	if !ok || !membertag.Valid(member) || !roleIDOK(id) {
 		return "", "", false
 	}
-	return s[:i], s[i+1:], true
+	return member, id, true
 }
 
 // rewriteRoleRoutes gives every role route in a document the id of the member.
@@ -244,16 +246,15 @@ func rewriteRoleFind(body []byte, member string, kept func(id string) (bool, err
 	}
 	served := results[:0]
 	for _, r := range results {
-		var id json.Number
-		if json.Unmarshal(r["id"], &id) == nil && roleNumber(id.String()) {
-			away, err := kept(id.String())
+		if id := roleIDIn(r["id"]); id != "" {
+			away, err := kept(id)
 			if err != nil {
 				return nil, 0, err
 			}
 			if away {
 				continue
 			}
-			r["id"], _ = json.Marshal(encodeRoleID(member, id.String())) //nolint:errcheck // a string
+			r["id"], _ = json.Marshal(encodeRoleID(member, id)) //nolint:errcheck // a string
 		}
 		served = append(served, r)
 	}

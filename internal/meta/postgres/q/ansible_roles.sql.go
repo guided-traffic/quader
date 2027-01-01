@@ -171,7 +171,7 @@ WITH t AS MATERIALIZED (
     JOIN package_versions pv ON pv.package_id = pk.id AND pv.version = $3::text AND pv.trashed_at IS NULL
     JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL
     JOIN ansible_role_archives a ON a.item_id = i.id AND a.doc IS NOT NULL
-    LEFT JOIN ansible_roles ro ON ro.repo_id = pk.repo_id AND pk.name = 'role/' || ro.role_id::text
+    LEFT JOIN ansible_roles ro ON ro.repo_id = pk.repo_id AND pk.name = ('role/' || ro.role_id) COLLATE "default"
    WHERE pk.repo_id = $4::bigint AND pk.name = $5::text
    LIMIT 1
 )
@@ -238,18 +238,18 @@ SELECT r.role_id, r.owner, r.name, r.description, r.github_user, r.github_repo, 
        EXISTS (SELECT 1
                  FROM packages pk
                  JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
-                WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text) AS packaged
+                WHERE pk.repo_id = r.repo_id AND pk.name = ('role/' || r.role_id) COLLATE "default") AS packaged
   FROM ansible_roles r
- WHERE r.repo_id = $1::bigint AND r.role_id = $2::bigint
+ WHERE r.repo_id = $1::bigint AND r.role_id = $2::text
 `
 
 type AnsibleRoleGetParams struct {
 	RepoID int64
-	RoleID int64
+	RoleID string
 }
 
 type AnsibleRoleGetRow struct {
-	RoleID       int64
+	RoleID       string
 	Owner        string
 	Name         string
 	Description  string
@@ -314,18 +314,18 @@ SELECT r.role_id, r.owner, r.name,
        (greatest(r.recorded_at, e.validated_at) > now() - make_interval(secs => $1::integer))::boolean AS current
   FROM ansible_roles r
   LEFT JOIN remote_cache_entries e
-    ON e.repo_id = r.repo_id AND e.path = 'roles/' || r.role_id::text || '/role.json' AND e.variant = 'doc'
- WHERE r.repo_id = $2::bigint AND r.role_id = ANY ($3::bigint[])
+    ON e.repo_id = r.repo_id AND e.path = 'roles/' || r.role_id || '/role.json' AND e.variant = 'doc'
+ WHERE r.repo_id = $2::bigint AND r.role_id = ANY ($3::text[])
 `
 
 type AnsibleRoleNamesParams struct {
 	TtlSeconds int32
 	RepoID     int64
-	Ids        []int64
+	Ids        []string
 }
 
 type AnsibleRoleNamesRow struct {
-	RoleID  int64
+	RoleID  string
 	Owner   string
 	Name    string
 	Current bool
@@ -360,12 +360,12 @@ func (q *Queries) AnsibleRoleNames(ctx context.Context, arg AnsibleRoleNamesPara
 
 const ansibleRoleQueued = `-- name: AnsibleRoleQueued :execrows
 UPDATE ansible_roles SET readme_state = 'queued'
- WHERE repo_id = $1::bigint AND role_id = $2::bigint
+ WHERE repo_id = $1::bigint AND role_id = $2::text
 `
 
 type AnsibleRoleQueuedParams struct {
 	RepoID int64
-	RoleID int64
+	RoleID string
 }
 
 // Marks the README of a role queued, keeping what it holds until the fetch answers.
@@ -381,7 +381,7 @@ const ansibleRoleReadmeSet = `-- name: AnsibleRoleReadmeSet :execrows
 UPDATE ansible_roles
    SET readme_state = $1::text, readme_reason = $2::text, readme_file = $3::text,
        readme_html = $4::text, readme_commit = CASE WHEN $1::text = 'queued' THEN readme_commit ELSE commit_sha END
- WHERE repo_id = $5::bigint AND role_id = $6::bigint
+ WHERE repo_id = $5::bigint AND role_id = $6::text
 `
 
 type AnsibleRoleReadmeSetParams struct {
@@ -390,7 +390,7 @@ type AnsibleRoleReadmeSetParams struct {
 	File   string
 	Html   string
 	RepoID int64
-	RoleID int64
+	RoleID string
 }
 
 // The README of a role and its state (none, queued, available, absent, unavailable with a reason); a role without a row is left alone.
@@ -416,7 +416,7 @@ SELECT repo_id, role_id, owner, name, description, tags FROM ansible_roles WHERE
 
 type AnsibleRoleSearchPendingRow struct {
 	RepoID      int64
-	RoleID      int64
+	RoleID      string
 	Owner       string
 	Name        string
 	Description string
@@ -457,7 +457,7 @@ const ansibleRoleSearchSet = `-- name: AnsibleRoleSearchSet :exec
 UPDATE ansible_roles ro
    SET search = setweight(to_tsvector('simple'::regconfig, f.a_words), 'A') || setweight(to_tsvector('simple'::regconfig, f.b_words), 'B')
                 || setweight(to_tsvector('simple'::regconfig, f.c_words), 'C')
-  FROM (SELECT unnest($1::bigint[]) AS repo_id, unnest($2::bigint[]) AS role_id,
+  FROM (SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS role_id,
                unnest($3::text[]) AS a_words, unnest($4::text[]) AS b_words,
                unnest($5::text[]) AS c_words) f
  WHERE ro.repo_id = f.repo_id AND ro.role_id = f.role_id
@@ -465,7 +465,7 @@ UPDATE ansible_roles ro
 
 type AnsibleRoleSearchSetParams struct {
 	RepoIds []int64
-	RoleIds []int64
+	RoleIds []string
 	AWords  []string
 	BWords  []string
 	CWords  []string
@@ -490,7 +490,7 @@ SELECT pv.id AS version_id,
   FROM ansible_roles ro
   JOIN repositories r ON r.id = ro.repo_id
   JOIN project p ON p.id = r.project_id
-  JOIN packages pk ON pk.repo_id = ro.repo_id AND pk.name = 'role/' || ro.role_id::text
+  JOIN packages pk ON pk.repo_id = ro.repo_id AND pk.name = ('role/' || ro.role_id) COLLATE "default"
   JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
  WHERE (p.key || '/' || r.key) = ANY($2::text[])
    AND (($1::text <> '' AND ro.search @@ (SELECT prefix_tsquery($1::text)))
@@ -547,7 +547,7 @@ SELECT pv.id AS version_id, pk.name AS package, r.role_id, r.owner, r.name, r.de
        CASE WHEN $1::boolean THEN r.readme_html ELSE '' END::text AS readme_html
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
-  JOIN ansible_roles r ON r.repo_id = pk.repo_id AND pk.name = 'role/' || r.role_id::text
+  JOIN ansible_roles r ON r.repo_id = pk.repo_id AND pk.name = ('role/' || r.role_id) COLLATE "default"
  WHERE pv.id = ANY($2::bigint[])
 `
 
@@ -559,7 +559,7 @@ type AnsibleRoleViewRowsParams struct {
 type AnsibleRoleViewRowsRow struct {
 	VersionID    int64
 	Package      string
-	RoleID       int64
+	RoleID       string
 	Owner        string
 	Name         string
 	Description  string
@@ -617,12 +617,12 @@ func (q *Queries) AnsibleRoleViewRows(ctx context.Context, arg AnsibleRoleViewRo
 
 const ansibleRolesDropFacts = `-- name: AnsibleRolesDropFacts :exec
 DELETE FROM ansible_roles r
- USING (SELECT unnest($1::bigint[]) AS role_id, unnest($2::text[]) AS recorded) k
+ USING (SELECT unnest($1::text[]) AS role_id, unnest($2::text[]) AS recorded) k
  WHERE r.repo_id = $3::bigint AND r.role_id = k.role_id AND r.recorded_at = k.recorded::timestamptz
 `
 
 type AnsibleRolesDropFactsParams struct {
-	Ids      []int64
+	Ids      []string
 	Recorded []string
 	RepoID   int64
 }
@@ -641,10 +641,10 @@ DELETE FROM ansible_roles r
    AND NOT EXISTS (SELECT 1
                      FROM packages pk
                      JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
-                    WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text)
+                    WHERE pk.repo_id = r.repo_id AND pk.name = ('role/' || r.role_id) COLLATE "default")
    AND NOT EXISTS (SELECT 1
                      FROM remote_cache_entries e
-                    WHERE e.repo_id = r.repo_id AND e.path = 'roles/' || r.role_id::text || '/role.json' AND e.variant = 'doc')
+                    WHERE e.repo_id = r.repo_id AND e.path = 'roles/' || r.role_id || '/role.json' AND e.variant = 'doc')
 `
 
 type AnsibleRolesDropLookupsParams struct {
@@ -665,16 +665,16 @@ func (q *Queries) AnsibleRolesDropLookups(ctx context.Context, arg AnsibleRolesD
 const ansibleRolesDropReadmes = `-- name: AnsibleRolesDropReadmes :exec
 UPDATE ansible_roles r
    SET readme_state = 'none', readme_reason = '', readme_file = '', readme_html = '', readme_commit = ''
- WHERE r.repo_id = $1::bigint AND r.role_id = ANY ($2::bigint[])
+ WHERE r.repo_id = $1::bigint AND r.role_id = ANY ($2::text[])
    AND NOT EXISTS (SELECT 1
                      FROM packages pk
                      JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
-                    WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text)
+                    WHERE pk.repo_id = r.repo_id AND pk.name = ('role/' || r.role_id) COLLATE "default")
 `
 
 type AnsibleRolesDropReadmesParams struct {
 	RepoID int64
-	Ids    []int64
+	Ids    []string
 }
 
 // The READMEs of the roles whose content documents the cache cleanup removes (storage.md R-STOR-045, Q-ANS-162): the state is none
@@ -701,7 +701,7 @@ const ansibleRolesPut = `-- name: AnsibleRolesPut :exec
 
 INSERT INTO ansible_roles (repo_id, role_id, owner, name, description, github_user, github_repo, github_branch, tags, dependencies,
                            downloads, commit_sha, imported_at, search)
-SELECT $1::bigint, ($2::bigint[])[i], ($3::text[])[i], ($4::text[])[i],
+SELECT $1::bigint, ($2::text[])[i], ($3::text[])[i], ($4::text[])[i],
        ($5::text[])[i], ($6::text[])[i], ($7::text[])[i],
        ($8::text[])[i], (($9::text[])[i])::jsonb, (($10::text[])[i])::jsonb,
        NULLIF(($11::bigint[])[i], -1), ($12::text[])[i],
@@ -709,7 +709,7 @@ SELECT $1::bigint, ($2::bigint[])[i], ($3::text[])[i], ($4::text[])[i],
        setweight(to_tsvector('simple'::regconfig, ($14::text[])[i]), 'A')
        || setweight(to_tsvector('simple'::regconfig, ($15::text[])[i]), 'B')
        || setweight(to_tsvector('simple'::regconfig, ($16::text[])[i]), 'C')
-  FROM generate_series(1, cardinality($2::bigint[])) AS i
+  FROM generate_series(1, cardinality($2::text[])) AS i
 ON CONFLICT (repo_id, role_id) DO UPDATE
    SET owner = EXCLUDED.owner, name = EXCLUDED.name, description = EXCLUDED.description, github_user = EXCLUDED.github_user,
        github_repo = EXCLUDED.github_repo, github_branch = EXCLUDED.github_branch, tags = EXCLUDED.tags,
@@ -719,7 +719,7 @@ ON CONFLICT (repo_id, role_id) DO UPDATE
 
 type AnsibleRolesPutParams struct {
 	RepoID         int64
-	Ids            []int64
+	Ids            []string
 	Owners         []string
 	Names          []string
 	Descriptions   []string
@@ -739,6 +739,7 @@ type AnsibleRolesPutParams struct {
 // The statements of the facts of the roles a remote Ansible Galaxy repository read (internal/formatdata/ansible; R-ANS-056): the table
 // ansible_roles of migration ansible_roles, and ansible_role_archives of the migration of its name. A time travels as the column's own
 // type: the tables are read and written by this package alone.
+// role_id compares byte by byte, a package's name by the database's collation: the two are joined in the name's, which its index has.
 // Records the facts of the roles of a lookup in the transaction that stores it. A role with a row keeps its README and the state of
 // it; a lookup that names another commit than the one the README was fetched for leaves the state as it is, and the format asks again.
 // a_words, b_words and c_words are the folded words of the owner and name, of the tags and of the description (RoleSearch, Q-HA-511),
@@ -768,21 +769,21 @@ func (q *Queries) AnsibleRolesPut(ctx context.Context, arg AnsibleRolesPutParams
 const ansibleRolesUnheld = `-- name: AnsibleRolesUnheld :many
 SELECT r.role_id, r.owner, r.name, isfinite(r.recorded_at)::boolean AS listed, r.recorded_at::text AS recorded
   FROM ansible_roles r
- WHERE r.repo_id = $1::bigint AND r.role_id = ANY ($2::bigint[])
+ WHERE r.repo_id = $1::bigint AND r.role_id = ANY ($2::text[])
    AND NOT EXISTS (SELECT 1
                      FROM packages pk
                      JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
-                    WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text)
+                    WHERE pk.repo_id = r.repo_id AND pk.name = ('role/' || r.role_id) COLLATE "default")
  ORDER BY r.role_id
 `
 
 type AnsibleRolesUnheldParams struct {
 	RepoID int64
-	Ids    []int64
+	Ids    []string
 }
 
 type AnsibleRolesUnheldRow struct {
-	RoleID   int64
+	RoleID   string
 	Owner    string
 	Name     string
 	Listed   bool
@@ -822,10 +823,10 @@ WITH gone AS (
   SELECT r.role_id, EXISTS (SELECT 1
                               FROM packages pk
                               JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
-                             WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text) AS held
+                             WHERE pk.repo_id = r.repo_id AND pk.name = ('role/' || r.role_id) COLLATE "default") AS held
     FROM ansible_roles r
    WHERE r.repo_id = $1::bigint AND r.owner ~ $2::text AND r.name ~ $3::text
-     AND r.role_id <> ALL ($4::bigint[])
+     AND r.role_id <> ALL ($4::text[])
 ), dropped AS (
   DELETE FROM ansible_roles r USING gone WHERE r.repo_id = $1::bigint AND r.role_id = gone.role_id AND NOT gone.held
 )
@@ -838,7 +839,7 @@ type AnsibleRolesUnlistParams struct {
 	RepoID       int64
 	OwnerPattern string
 	NamePattern  string
-	Listed       []int64
+	Listed       []string
 }
 
 // A lookup's answer replaces what an earlier one of the same owner and name said (formats/ansible.md Q-ANS-14850): the facts of the roles

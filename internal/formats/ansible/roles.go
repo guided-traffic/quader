@@ -46,16 +46,16 @@ const (
 // upstreamRole is the part of a role document of the v1 API that a remote keeps (the lookup of the public Galaxy, recorded in
 // the spec's table of client behaviour). The owner is "username"; a Galaxy that sends none names it in summary_fields.namespace.
 type upstreamRole struct {
-	ID            json.Number `json:"id"`
-	Name          string      `json:"name"`
-	Username      string      `json:"username"`
-	Description   string      `json:"description"`
-	GitHubUser    string      `json:"github_user"`
-	GitHubRepo    string      `json:"github_repo"`
-	GitHubBranch  string      `json:"github_branch"`
-	Commit        string      `json:"commit"`
-	Imported      string      `json:"imported"`
-	DownloadCount *int64      `json:"download_count"`
+	ID            upstreamRoleID `json:"id"`
+	Name          string         `json:"name"`
+	Username      string         `json:"username"`
+	Description   string         `json:"description"`
+	GitHubUser    string         `json:"github_user"`
+	GitHubRepo    string         `json:"github_repo"`
+	GitHubBranch  string         `json:"github_branch"`
+	Commit        string         `json:"commit"`
+	Imported      string         `json:"imported"`
+	DownloadCount *int64         `json:"download_count"`
 	SummaryFields struct {
 		Namespace struct {
 			Name string `json:"name"`
@@ -95,13 +95,7 @@ func factsOfRoles(ctx context.Context, doc []byte) []rows.Role {
 
 func roleFacts(raw json.RawMessage) (rows.Role, bool) {
 	var u upstreamRole
-	dec := json.NewDecoder(strings.NewReader(string(raw)))
-	dec.UseNumber()
-	if dec.Decode(&u) != nil {
-		return rows.Role{}, false
-	}
-	id, err := strconv.ParseInt(u.ID.String(), 10, 64)
-	if err != nil || id < 1 || !roleNumber(u.ID.String()) {
+	if json.Unmarshal(raw, &u) != nil || u.ID == "" {
 		return rows.Role{}, false
 	}
 	owner := u.Username
@@ -112,7 +106,7 @@ func roleFacts(raw json.RawMessage) (rows.Role, bool) {
 		return rows.Role{}, false
 	}
 	r := rows.Role{
-		ID: id, Owner: owner, Name: u.Name, Description: storedtext.Cut(strings.TrimSpace(u.Description), maxRoleDescription),
+		ID: string(u.ID), Owner: owner, Name: u.Name, Description: storedtext.Cut(strings.TrimSpace(u.Description), maxRoleDescription),
 		GitHubUser: bounded(u.GitHubUser, maxRoleGitHubWord), GitHubRepo: bounded(u.GitHubRepo, maxRoleGitHubWord),
 		GitHubBranch: bounded(u.GitHubBranch, maxRoleGitHubWord), Commit: bounded(u.Commit, maxRoleCommit),
 		Imported: parseTime(u.Imported), Downloads: -1,
@@ -223,16 +217,16 @@ func checkRoleSize(size int64) error {
 		errs.WithBound(errs.BoundUpstreamDocumentBytes, maxRoleDocument, size))
 }
 
-// checkRoleDocument reads the facts of a role from its document, which must be that of the number asked for: none where its owner or name is
+// checkRoleDocument reads the facts of a role from its document, which must be that of the id asked for: none where its owner or name is
 // no word of a lookup.
 func checkRoleDocument(doc []byte, id string) ([]rows.Role, error) {
 	var d struct {
-		ID json.Number `json:"id"`
+		ID upstreamRoleID `json:"id"`
 	}
 	if err := galaxydoc.Decode(doc, "a role document", &d); err != nil {
 		return nil, err
 	}
-	if d.ID.String() != id {
+	if string(d.ID) != id {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
 			"The upstream answered the role "+id+" with the document of another one (identity_mismatch).")
 	}
@@ -251,10 +245,10 @@ func (a remoteAdapter) onRoleFacts(ctx context.Context, tx formats.Tx, ev format
 	if err != nil {
 		return err
 	}
-	listed := make([]int64, len(data.roles))
+	listed := make([]string, len(data.roles))
 	for i, r := range data.roles {
 		listed[i] = r.ID
-		if _, err := ev.Packages.SetDisplayName(ctx, ev.Repo, RolePackage(strconv.FormatInt(r.ID, 10)), r.Owner+"."+r.Name); err != nil {
+		if _, err := ev.Packages.SetDisplayName(ctx, ev.Repo, RolePackage(r.ID), r.Owner+"."+r.Name); err != nil {
 			return err
 		}
 	}
@@ -276,7 +270,7 @@ func (a remoteAdapter) onRoleFacts(ctx context.Context, tx formats.Tx, ev format
 
 // queueRoleReadme queues the fetch of a role's README when the role has a page (its package exists), documentation is fetched, and the
 // README was never asked for or was fetched for another commit; a queued fetch is not queued again.
-func queueRoleReadme(ctx context.Context, tx formats.Tx, st Store, repoID, id int64, fetchDocs bool) error {
+func queueRoleReadme(ctx context.Context, tx formats.Tx, st Store, repoID int64, id string, fetchDocs bool) error {
 	if !fetchDocs {
 		return nil
 	}
@@ -305,11 +299,7 @@ func onRoleContent(ctx context.Context, tx formats.Tx, ev formats.FillEvent, dat
 	if err != nil {
 		return err
 	}
-	id, err := strconv.ParseInt(strings.TrimPrefix(data.pkg, RolePrefix), 10, 64)
-	if err != nil {
-		return errs.E(errs.Internal, errs.CodeInternal, "The content document of a role names no role id.", errs.WithCause(err))
-	}
-	if err := st.SetRoleReadme(ctx, tx, ev.Repo.ID, id, data.content.readme()); err != nil {
+	if err := st.SetRoleReadme(ctx, tx, ev.Repo.ID, strings.TrimPrefix(data.pkg, RolePrefix), data.content.readme()); err != nil {
 		return err
 	}
 	return ev.Packages.Notify(catalog.MetadataChangedArea, catalog.PackageChanged(ev.Repo.ID, data.pkg))

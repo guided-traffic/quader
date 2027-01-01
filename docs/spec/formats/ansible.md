@@ -672,7 +672,7 @@ version and digest that a registry could validate. Hence ([Q-ANS-6](#q-ans-6--ro
 
 | Role source in a client | Through Quader |
 |---|---|
-| `ansible-galaxy role install <owner>.<role>` (Galaxy role) | **Served by a remote repository** of a Galaxy (and by a virtual repository over one), by translation of the role API and pull-through of the archive (R-ANS-020); not by a remote whose upstream is another Quader's virtual repository, which gives a remote collections, not roles |
+| `ansible-galaxy role install <owner>.<role>` (Galaxy role) | **Served by a remote repository** of a Galaxy (and by a virtual repository over one), by translation of the role API and pull-through of the archive (R-ANS-020) |
 | `requirements.yml` `roles:` entry with `name: <owner>.<role>` or `src: <owner>.<role>` | As above |
 | `src: https://…/x.git` or `git+https://…` with or without `scm: git`; `src: <url>.tar.gz` | **Not served and not seen by Quader**: the client clones or downloads on its own; Quader has no Git format ([H-844](#h-844--git-and-url-roles-bypass-quader)) |
 | `ansible-galaxy role search <words>` (`--tag`, `--platform`, `--author`) | **Served by a remote repository** of a Galaxy by passing the search through, and by a virtual repository through its first remote member that answers it (R-ANS-056) |
@@ -899,7 +899,11 @@ serves the three role operations of the client, in the `v1` shape:
 | Versions of a role | `v1/roles/<id>/versions/?page_size=50` and its `next_link` pages | `roles/<id>/versions.json`, variant `page=<n>` |
 | Role archive | `v1/roles/archives/<id>/<ref>.tar.gz` | item `roles/<id>/<ref>.tar.gz` |
 
-- `<id>` is the upstream's numeric id (digits, at most 12, the first not 0, so that a role has one name to the patterns and rules), `<ref>` the version name (`[A-Za-z0-9._+-]{1,128}`); the owner and role
+- A role's id is the upstream's number, or, where the upstream is another Quader's virtual repository, that repository's text, `<member tag>-<number>`
+  ([Q-ANS-41580](#q-ans-41580--a-roles-id-is-the-upstreams-number-or-the-text-of-another-quaders-virtual-repository)): a number of at most 12 digits, the first not 0, after at most three tags of 16
+  lower-case hex digits, so that a role has one name to the patterns and rules. It is served in the form it came. Another Quader serves the
+  archives itself, so its host is an entry of `remote.extraHosts`. In mode `onlyAllowed` a role of another Quader is allowed by a pattern
+  that covers every role (`role/*`); it serves no `v1/roles/<id>/` to read a name from. `<ref>` is the version name (`[A-Za-z0-9._+-]{1,128}`); the owner and role
   parameters follow the grammar `[A-Za-z0-9._-]{1,64}`; anything else is 400 in the `v1` shape.
 - **Translation.** `download_url` of each served version entry is rewritten to the role archive route of this repository and
   `next_link`/`previous_link` to this repository's address. A version entry whose `download_url` is not an `https` URL on a host of
@@ -912,8 +916,8 @@ serves the three role operations of the client, in the `v1` shape:
 - **A protected name is not looked up** ([Q-ANS-1360](#q-ans-1360--a-role-lookup-of-a-protected-name-is-not-sent)). A lookup whose `<owner>.<name>` a rule blocks or a claim or a pin rule keeps from the remote is
   answered with no role and not sent; so is every lookup in mode `onlyAllowed` while no rule can allow a role. The name is read in lower
   case with `_` for `-`, as a rule or a claim could name it.
-- **In mode `onlyAllowed` an allowed role is looked up, and no other** ([Q-ANS-30180](#q-ans-30180--a-remote-that-allows-roles-by-number-looks-up-those-roles-alone)). Where the rules allow roles by their numbers (`role/16`), a lookup is
-  sent only for the owner and name of one of them; any other is answered with no role and not sent. Quader reads the name by the number, from
+- **In mode `onlyAllowed` an allowed role is looked up, and no other** ([Q-ANS-30180](#q-ans-30180--a-remote-that-allows-roles-by-number-looks-up-those-roles-alone)). Where the rules allow roles by their ids (`role/16`), a lookup is
+  sent only for the owner and name of one of them; any other is answered with no role and not sent. Quader reads the name by the id, from
   `v1/roles/<id>/`, and keeps it for the metadata period (`roles/<id>/role.json`, variant `doc`; no route serves it). A pattern that can match
   a role (`role/*`, `**`) allows any role, so the lookup is sent.
 - **Archive.** The first request for a role archive path fetches the upstream URL that the versions document recorded for exactly that
@@ -946,6 +950,9 @@ Acceptance criteria:
   GitHub stand-in serves, the stub counts one request per document and archive for any number of clients, and the stored archive is
   returned for a second install without an upstream request.
 - A versions document with a `download_url` on an unlisted host: that version is not in the served list.
+- Unit (milliseconds) and `ansibleremote` (under 1 s, an archive of a few hundred bytes): a role whose upstream id is `<member tag>-<number>`
+  keeps it, its versions and archive are asked at the upstream under it, and a grant for `role/<number>` does not read it; `ansiblevirtual`
+  (0.5 s): the same remote as a member.
 - Unit (milliseconds, the recorded lookup of 1.6 KB) and `ansibleremote` (one assertion on the install case): a lookup names no
   `github_user` or `github_repo` and a version entry no `source`, while the role's page still links its GitHub repository.
 
@@ -1013,7 +1020,7 @@ A virtual repository serves local and remote Ansible repositories behind one ser
   of a merge.
 - **Roles.** `v1/roles/` lookups and `v1/roles/<id>/versions/` are answered by the first remote member whose answer is not empty
   ([Q-ANS-19](#q-ans-19--role-ids-in-a-virtual-repository-name-their-member)); the role `id` of the served document is rewritten to `<member tag>-<upstream id>`, the member's tag (`formats.MemberTag`, 16 hex
-  digits), so the id names no member key and survives a rename (the part after the last `-` is digits), and the versions and archive routes decode it to the member and its id; an id that names a member not in the
+  digits), so the id names no member key and survives a rename (the first tag is the member's, whatever the upstream's id is), and the versions and archive routes decode it to the member and its id; an id that names a member not in the
   repository, or a member without `v1`, is 404. Local members take no part. A member that a claim or a pin rule keeps the name from is not
   asked for it, by a lookup or by a search (Q-ANS-1360). The include and exclude patterns, claims and pin rules in effect read a role by its
   package `role/<id>` too (Q-ANS-36): one they keep from the member is in no lookup and no search, and its versions and archive are 404.
@@ -3198,7 +3205,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `id` becomes `<member tag>-<upstream id>`, decoded by the last `-` (chosen); the tag is `formats.MemberTag` of the member's row ID, 16 hex digits ([Q-EP-44290](../endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id)) | No stored mapping | Stateless, valid on any replica, validated against the current members; names no member and survives a rename | Not numeric; verified only by reading: the client uses it as a path segment (`_urljoin`) and never as a number |
+| (a) `id` becomes `<member tag>-<upstream id>`, decoded by the first `-` (chosen; the upstream's id may have tags of its own, Q-ANS-41580); the tag is `formats.MemberTag` of the member's row ID, 16 hex digits ([Q-EP-44290](../endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id)) | No stored mapping | Stateless, valid on any replica, validated against the current members; names no member and survives a rename | Not numeric; verified only by reading: the client uses it as a path segment (`_urljoin`) and never as a number |
 | (b) A table of Quader-assigned numeric ids | Numeric ids | Looks like Galaxy's | A table and a sweep for a rarely used feature |
 | (c) Roles not through a virtual repository | Simpler | | The recommended client target would not install roles |
 
@@ -5732,6 +5739,35 @@ searches and the words of a Bastion's catalogue join it; the short description i
 [argspecs.go](../../../internal/formats/ansible/docgen/argspecs.go),
 [rolespecs_store.go](../../../internal/formatdata/ansible/rolespecs_store.go), the statements of
 [ansible_docs.sql](../../../internal/meta/postgres/queries/ansible_docs.sql). Migration `ansible_role_specs`.
+
+### Q-ANS-41580 · A role's id is the upstream's number, or the text of another Quader's virtual repository
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-ANSROLEUPSTREAM-1) — selected from the options below; it stands until
+the owner objects. **Built.** R-ANS-020, R-ANS-022.
+
+Context: a virtual repository serves a role under `<member tag>-<number>` (Q-ANS-19), and the upstream of a remote can be such a repository.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The id is a text, the number or the number behind member tags, and is kept as it came (chosen)** | One id from the lookup to the archive, as the client has it; a virtual repository puts its own tag before it | The column and the lists of ids are texts |
+| (b) The remote gives each role a number of its own | Ids stay numbers | A table of ids, and a rule by `role/<id>` would name a number nobody else knows |
+| (c) The remote reads the number behind the tags alone | No new form | Two members of the upstream can hold different roles under one number |
+
+**Choice:** (a).
+
+| Question | Rule |
+|---|---|
+| The form | `([0-9a-f]{16}-){0,3}[1-9][0-9]{0,11}`, at most 64 characters: one spelling per role; any other id names no role |
+| Whose tag is which | the first tag is the member's of the repository that serves the id, and it is checked against that repository's members; what follows is the upstream's and never names a member here |
+| What names the role | its package `role/<id>` with the whole id, to the patterns, the rules and the grants; the package belongs to one repository, so an upstream's id names no role of another |
+| The archive | its `download_url` is on the other Quader's host, which the remote takes when it is an entry of `remote.extraHosts` (Q-ANS-7, Q-ANS-40) |
+
+**Applied:** `roleIDOK` and `roleIDIn` of [paths.go](../../../internal/formats/ansible/paths.go), `decodeRoleID` of
+[virtual_roles.go](../../../internal/formats/ansible/virtual_roles.go), the migration
+[00425_ansible_role_ids](../../../internal/meta/postgres/migrations/00425_ansible_role_ids.sql). Tests:
+`TestR_ANS_020_ARoleKeepsTheIdItsUpstreamGivesIt`, `TestR_ANS_020_ARoleHasOneSpellingOfItsId`, `TestR_ANS_022_ARoleIdNamesItsMember` (unit),
+`TestR_ANS_020_ARemoteOfAnotherQuadersVirtualRepositoryServesItsRoles` (integration `ansibleremote`),
+`TestR_ANS_022_ARoleOfAnotherQuadersVirtualRepositoryIsServedThroughAMember` (integration `ansiblevirtual`).
 
 ## What this does not cover
 

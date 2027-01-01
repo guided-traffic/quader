@@ -18031,10 +18031,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-155 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+156 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 155 questions</summary>
+<summary>Q-ANS: 156 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18056,7 +18056,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-16](spec/formats/ansible.md#q-ans-16--a-mirror-of-the-collection-index-is-offered-it-keeps-what-the-patterns-select) | A mirror of the collection index is offered; it keeps what the patterns select | Decided by the development agent | (a) `MirrorLister` over the collection index (`listing`) and literal names (`names`), selected by patterns; roles and the hub's index excluded; no default selection | — |
 | [Q-ANS-17](spec/formats/ansible.md#q-ans-17--the-hub-token-exchange-is-a-separate-optional-interface-built-after-the-core-class) | The hub token exchange is a separate optional interface, built after the core class | Decided by the development agent | (a) A new additive optional interface of the remote adapter that gets the stored credential for one exchange; built as the last package of the remote class | [ADR-191](#adr-191--the-format-contract-gains-the-route-flag-for-the-galaxy-token-scheme-and-the-hub-token-exchange-is-an-optional-interface-of-the-remote-adapter) |
 | [Q-ANS-18](spec/formats/ansible.md#q-ans-18--the-virtual-merge-unions-the-versions-and-lets-the-first-tier-win-per-version) | The virtual merge unions the versions and lets the first tier win per version | Decided by the development agent | (a) Merge lists, first match for documents and archives, local before remote, a counter for differing digests | — |
-| [Q-ANS-19](spec/formats/ansible.md#q-ans-19--role-ids-in-a-virtual-repository-name-their-member) | Role ids in a virtual repository name their member | Decided by the development agent | (a) `id` becomes `<member tag>-<upstream id>`, decoded by the last `-`; the tag is `formats.MemberTag` of the member's row ID, 16 hex digits ([Q-EP-44290](spec/endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id)) | [ADR-304](#adr-304--the-main-installation-renders-a-forwards-problems-for-a-caller-of-a-bastion-and-a-registry-token-seals-what-it-does-not-need-to-show) |
+| [Q-ANS-19](spec/formats/ansible.md#q-ans-19--role-ids-in-a-virtual-repository-name-their-member) | Role ids in a virtual repository name their member | Decided by the development agent | (a) `id` becomes `<member tag>-<upstream id>`, decoded by the first `-` (chosen; the upstream's id may have tags of its own, Q-ANS-41580); the tag is `formats.MemberTag` of the member's row ID, 16 hex digits ([Q-EP-44290](spec/endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id)) | [ADR-304](#adr-304--the-main-installation-renders-a-forwards-problems-for-a-caller-of-a-bastion-and-a-registry-token-seals-what-it-does-not-need-to-show) |
 | [Q-ANS-20](spec/formats/ansible.md#q-ans-20--the-import-task-of-a-publish-through-a-virtual-repository-is-read-through-the-virtual-repository) | The import task of a publish through a virtual repository is read through the virtual repository | Decided by the development agent | (a) The task URL is on the repository the client published to; the read looks the id up in the current deploy target | — |
 | [Q-ANS-21](spec/formats/ansible.md#q-ans-21--the-galaxy-import-is-one-more-format-of-the-importer-collections-only) | The Galaxy import is one more `Format` of the importer, collections only | Decided by the development agent | (a) `internal/importer/ansible.go` implements `Format`; the road is the target's own publish protocol | — |
 | [Q-ANS-22](spec/formats/ansible.md#q-ans-22--the-setup-writes-the-token-as-an-environment-variable-not-into-ansiblecfg) | The setup writes the token as an environment variable, not into `ansible.cfg` | Decided by the development agent | (a) `ansible.cfg` without the token, plus `ANSIBLE_GALAXY_SERVER_QUADER_TOKEN=${QUADER_TOKEN}` | — |
@@ -18193,6 +18193,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-20240](spec/formats/ansible.md#q-ans-20240--the-documentations-similar-names-come-from-the-vocabulary-which-its-writer-fills) | The documentation's similar names come from the vocabulary, which its writer fills | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-ANS-30180](spec/formats/ansible.md#q-ans-30180--a-remote-that-allows-roles-by-number-looks-up-those-roles-alone) | A remote that allows roles by number looks up those roles alone | Decided by the development agent on 2026-12-31 | (c). | — |
 | [Q-ANS-40730](spec/formats/ansible.md#q-ans-40730--the-argument-specs-of-a-remotes-roles-are-rows-of-their-own-joined-when-the-documentation-is-read) | The argument specs of a remote's roles are rows of their own, joined when the documentation is read | Decided by the development agent on 2026-12-31 | (c). | — |
+| [Q-ANS-41580](spec/formats/ansible.md#q-ans-41580--a-roles-id-is-the-upstreams-number-or-the-text-of-another-quaders-virtual-repository) | A role's id is the upstream's number, or the text of another Quader's virtual repository | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 

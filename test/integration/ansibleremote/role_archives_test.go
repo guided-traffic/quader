@@ -90,7 +90,7 @@ func TestR_ANS_056_ARolesPageShowsWhatItsArchiveNames(t *testing.T) {
 	// What no archive read yet, as after a restore, is read by the reindex that the task describe queues; it asks the upstream nothing. The
 	// role's README job ends first, whose request is the upstream's.
 	eventually(t, 30*time.Second, "the README job", func() bool {
-		return e.st.Text(`SELECT readme_state FROM ansible_roles WHERE repo_id = $1 AND role_id = 16`, repoID) == "available"
+		return e.st.Text(`SELECT readme_state FROM ansible_roles WHERE repo_id = $1 AND role_id = '16'`, repoID) == "available"
 	})
 	rows := func() int64 {
 		return e.st.Number(`SELECT count(*) FROM ansible_role_archives a JOIN items i ON i.id = a.item_id WHERE i.repo_id = $1`, repoID)

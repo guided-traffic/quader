@@ -1,6 +1,7 @@
 package ansible
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 )
 
 // Two kinds of path meet in this format and must not be mixed up.
@@ -33,8 +35,14 @@ const (
 	dirDocs = "docs"
 )
 
-// maxRoleIDDigits bounds the upstream's numeric role id (R-ANS-020).
-const maxRoleIDDigits = 12
+// The bounds of a role's id (R-ANS-020): the digits of the number, and the whole with the member tags before it, which leaves room for three.
+const (
+	maxRoleIDDigits = 12
+	maxRoleID       = 64
+)
+
+// roleIDPattern is a role's id as a regular expression, for the places that find one in a text; roleIDOK decides whether a text is one.
+const roleIDPattern = `(?:[0-9a-f]{16}-){0,3}[0-9]{1,12}`
 
 // CollectionDir is the canonical directory of a collection, "collections/<ns>/<name>".
 func CollectionDir(namespace, name string) string {
@@ -70,7 +78,7 @@ func DocsDocumentPath(namespace, name, ver string) string {
 // PackageDocumentPath implements the contract: the canonical path of the document that stands for a normalized package name
 // upstream, the collection document (R-REPO-029, R-REPO-048). ok is false for a string that is no collection name.
 func (f *Format) PackageDocumentPath(name string) (formats.Path, bool) {
-	if id, ok := strings.CutPrefix(name, RolePrefix); ok && roleNumber(id) {
+	if id, ok := strings.CutPrefix(name, RolePrefix); ok && roleIDOK(id) {
 		return formats.Path{Path: RoleVersionsDocumentPath(id)}, true
 	}
 	ns, n, ok := collection.SplitName(name)
@@ -84,7 +92,7 @@ func (f *Format) PackageDocumentPath(name string) (formats.Path, bool) {
 // "role/<id>" and a collection's "<namespace>.<name>".
 func (f *Format) PackageDocumentRewrite() []catalog.Rewrite {
 	return []catalog.Rewrite{
-		{Pattern: `(?s)^role/([0-9]{1,12})$`, Replacement: dirRoles + `/\1/` + roleVersionsDocument},
+		{Pattern: `(?s)^role/(` + roleIDPattern + `)$`, Replacement: dirRoles + `/\1/` + roleVersionsDocument},
 		{Pattern: `(?s)^([a-z0-9_]+)\.([a-z0-9_]+)$`, Replacement: dirCollections + `/\1/\2/` + CollectionDocument},
 	}
 }
@@ -149,7 +157,7 @@ func classifyCollection(rest []string) formats.PathInfo {
 // collection name has no slash.
 const RolePrefix = "role/"
 
-// RolePackage is the package name of the role with the upstream's numeric id.
+// RolePackage is the package name of the role with the upstream's id.
 func RolePackage(id string) string { return RolePrefix + id }
 
 // RoleLookupDocument is the canonical path of the stored role lookup (variant "owner=<o>&name=<n>"); the version pages of a role are
@@ -180,7 +188,7 @@ func RoleArchivePath(id, ref string) string {
 // role has no version a grant could name, so the paths carry none.
 func classifyRole(rest []string) formats.PathInfo {
 	meta := formats.PathInfo{Kind: formats.PathMetadata}
-	if len(rest) != 2 || !roleNumber(rest[0]) {
+	if len(rest) != 2 || !roleIDOK(rest[0]) {
 		return meta
 	}
 	meta.Package = RolePackage(rest[0])
@@ -207,9 +215,24 @@ func roleRefOK(s string) bool {
 	return true
 }
 
-// roleNumber reports whether s is a role's id as the upstream writes it: one to 12 decimal digits, the first not 0, so that a role has
-// one name to the patterns, the rules and the grants.
-func roleNumber(s string) bool {
+// roleIDOK reports whether s is a role's id as the upstream writes it (Q-ANS-41580): a number, one to 12 decimal digits, the first not 0; or,
+// where the upstream is a virtual repository of another Quader, that repository's text, the number behind the tag of its member
+// ("<member tag>-<number>", virtual_roles.go), one tag for every virtual repository the role came through. Each has one spelling, so that a
+// role has one name to the patterns, the rules and the grants.
+func roleIDOK(s string) bool {
+	if len(s) > maxRoleID {
+		return false
+	}
+	for {
+		tag, rest, tagged := strings.Cut(s, "-")
+		if !tagged {
+			break
+		}
+		if !membertag.Valid(tag) {
+			return false
+		}
+		s = rest
+	}
 	if s == "" || len(s) > maxRoleIDDigits || s[0] == '0' {
 		return false
 	}
@@ -219,6 +242,34 @@ func roleNumber(s string) bool {
 		}
 	}
 	return true
+}
+
+// upstreamRoleID is the id of a role in an upstream's document, which names it as a number or as a string; "" for anything that is no id
+// (roleIDOK).
+type upstreamRoleID string
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (x *upstreamRoleID) UnmarshalJSON(b []byte) error {
+	s := string(b)
+	if strings.HasPrefix(s, `"`) {
+		if err := json.Unmarshal(b, &s); err != nil {
+			return err
+		}
+	}
+	if !roleIDOK(s) {
+		s = ""
+	}
+	*x = upstreamRoleID(s)
+	return nil
+}
+
+// roleIDIn reads the id of a role from the member of its document, "" where the role cannot be addressed by it.
+func roleIDIn(raw json.RawMessage) string {
+	var id upstreamRoleID
+	if json.Unmarshal(raw, &id) != nil {
+		return ""
+	}
+	return string(id)
 }
 
 // StoredPath implements formats.StoredPather: the canonical path of the stored thing the read route of a protocol path addresses

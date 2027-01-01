@@ -144,19 +144,31 @@ func (s *Server) gate(w http.ResponseWriter, r *http.Request, class string, m Mo
 	return true
 }
 
-func (s *Server) serveGalaxy(w http.ResponseWriter, r *http.Request, rt route, m Mode) {
+// authorized answers a request without the credential the mode wants with 401 and reports whether it goes on.
+func (s *Server) authorized(w http.ResponseWriter, r *http.Request, m Mode) bool {
 	if m.RejectToken {
 		w.Header().Set("WWW-Authenticate", `Token realm="ansiblestub"`)
 		writeDoc(w, r, m, http.StatusUnauthorized, unauthenticated())
-		return
+		return false
 	}
 	if !s.checkBearer(r.Header.Get("Authorization")) {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="ansiblestub"`)
 		writeDoc(w, r, m, http.StatusUnauthorized, unauthenticated())
+		return false
+	}
+	return true
+}
+
+func (s *Server) serveGalaxy(w http.ResponseWriter, r *http.Request, rt route, m Mode) {
+	if !s.authorized(w, r, m) {
 		return
 	}
 	if strings.HasPrefix(rt.kind, "role") && m.NoV1 {
 		writeDoc(w, r, m, http.StatusNotFound, roleNotFound())
+		return
+	}
+	if m.MemberTag != "" && strings.HasPrefix(r.URL.Path, "/api/v1/") {
+		s.serveVirtualRoles(w, r, m)
 		return
 	}
 	if m.Redirect && rt.short && isRedirectableShort(rt.kind) {
@@ -289,13 +301,7 @@ func (s *Server) serveRoleArchive(w http.ResponseWriter, r *http.Request, site s
 		http.Redirect(w, r, target, http.StatusFound) //nolint:gosec // the host is the configured codeload host, the rest a role tag the corpus has
 		return
 	}
-	data, err := s.archives.role(user, repo, tag)
-	if err != nil {
-		writeText(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	w.Header().Set("Content-Type", "application/x-gzip")
-	http.ServeContent(w, r, "", corpusStart, bytes.NewReader(data))
+	s.writeRoleArchive(w, r, user, repo, tag)
 }
 
 func (s *Server) roleList() []*roleDef {

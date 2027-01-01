@@ -42,7 +42,7 @@ func TestR_ANS_056_TheFactsOfARoleAreReadFromTheLookup(t *testing.T) {
 		t.Fatalf("roles = %+v, %v", got, err)
 	}
 	r := got[0]
-	if r.ID != 10923 || r.Owner != "geerlingguy" || r.Name != "docker" || r.Description != "Docker for Linux." ||
+	if r.ID != "10923" || r.Owner != "geerlingguy" || r.Name != "docker" || r.Description != "Docker for Linux." ||
 		r.GitHubUser != "geerlingguy" || r.GitHubRepo != "ansible-role-docker" || r.GitHubBranch != "master" ||
 		r.Downloads != 30832123 || len(r.Commit) != 40 || r.Imported.IsZero() || len(r.Dependencies) != 0 {
 		t.Errorf("role = %+v", r)
@@ -172,7 +172,7 @@ func TestR_ANS_056_ARoleSearchAnswerKeepsWhatTheCallerMaySee(t *testing.T) {
 // names, never taken from the upstream as an address, and none is built from a name GitHub does not allow.
 func TestR_ANS_056_ARolesPageShowsItsFacts(t *testing.T) {
 	v := rows.RoleView{VersionID: 3, Package: "role/16", Role: rows.Role{
-		ID: 16, Owner: "geerlingguy", Name: "pip", Description: "Pip.", GitHubUser: "geerlingguy", GitHubRepo: "ansible-role-pip",
+		ID: "16", Owner: "geerlingguy", Name: "pip", Description: "Pip.", GitHubUser: "geerlingguy", GitHubRepo: "ansible-role-pip",
 		Tags: []string{"python"}, Dependencies: []string{"geerlingguy.repo-epel"}, Downloads: 12,
 		Readme: rows.RoleReadme{State: rows.RoleReadmeAvailable, File: "README.md", HTML: "<h1>pip</h1>"},
 	}}
@@ -201,36 +201,36 @@ func TestR_ANS_056_ARolesPageShowsItsFacts(t *testing.T) {
 func TestR_ANS_056_TheREADMEIsAskedForOncePerCommitOfARoleWithAPage(t *testing.T) {
 	ctx := context.Background()
 	st := &ansibletest.Store{}
-	role := rows.Role{ID: 16, Owner: "geerlingguy", Name: "pip", Commit: "aaa"}
+	role := rows.Role{ID: "16", Owner: "geerlingguy", Name: "pip", Commit: "aaa"}
 	if err := st.PutRoles(ctx, nil, 1, []rows.Role{role}); err != nil {
 		t.Fatal(err)
 	}
-	if err := queueRoleReadme(ctx, nil, st, 1, 16, true); err != nil || len(st.RoleJobs) != 0 {
+	if err := queueRoleReadme(ctx, nil, st, 1, "16", true); err != nil || len(st.RoleJobs) != 0 {
 		t.Fatalf("a role without a page: %v %v", st.RoleJobs, err)
 	}
-	st.MarkPackaged(1, 16)
-	if err := queueRoleReadme(ctx, nil, st, 1, 16, false); err != nil || len(st.RoleJobs) != 0 {
+	st.MarkPackaged(1, "16")
+	if err := queueRoleReadme(ctx, nil, st, 1, "16", false); err != nil || len(st.RoleJobs) != 0 {
 		t.Fatalf("a repository that fetches no documentation: %v %v", st.RoleJobs, err)
 	}
 	for range 2 {
-		if err := queueRoleReadme(ctx, nil, st, 1, 16, true); err != nil {
+		if err := queueRoleReadme(ctx, nil, st, 1, "16", true); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if len(st.RoleJobs) != 1 {
 		t.Fatalf("jobs = %v, want one while it is queued", st.RoleJobs)
 	}
-	if err := st.SetRoleReadme(ctx, nil, 1, 16, rows.RoleReadme{State: rows.RoleReadmeAvailable, HTML: "<p>x</p>"}); err != nil {
+	if err := st.SetRoleReadme(ctx, nil, 1, "16", rows.RoleReadme{State: rows.RoleReadmeAvailable, HTML: "<p>x</p>"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := queueRoleReadme(ctx, nil, st, 1, 16, true); err != nil || len(st.RoleJobs) != 1 {
+	if err := queueRoleReadme(ctx, nil, st, 1, "16", true); err != nil || len(st.RoleJobs) != 1 {
 		t.Fatalf("a README of the role's commit is asked for again: %v %v", st.RoleJobs, err)
 	}
 	role.Commit = "bbb"
 	if err := st.PutRoles(ctx, nil, 1, []rows.Role{role}); err != nil {
 		t.Fatal(err)
 	}
-	if err := queueRoleReadme(ctx, nil, st, 1, 16, true); err != nil || len(st.RoleJobs) != 2 {
+	if err := queueRoleReadme(ctx, nil, st, 1, "16", true); err != nil || len(st.RoleJobs) != 2 {
 		t.Errorf("another commit: %v %v", st.RoleJobs, err)
 	}
 }
@@ -258,7 +258,7 @@ func TestR_ANS_056_TheRoleContentIsAMetadataDocumentOfTheRolesPackage(t *testing
 // body that is no role document, and words that are no role's give no facts. The role document the public Galaxy answered, microseconds.
 func TestR_ANS_020_ARolesDocumentIsThatOfTheNumberAskedFor(t *testing.T) {
 	doc := roleFixture(t, "role.json")
-	if got, err := checkRoleDocument(doc, "10923"); err != nil || len(got) != 1 || got[0].ID != 10923 || got[0].Owner != "geerlingguy" || got[0].Name != "docker" {
+	if got, err := checkRoleDocument(doc, "10923"); err != nil || len(got) != 1 || got[0].ID != "10923" || got[0].Owner != "geerlingguy" || got[0].Name != "docker" {
 		t.Errorf("the document of the role = %+v, %v", got, err)
 	}
 	if _, err := checkRoleDocument(doc, "16"); errs.KindOf(err) != errs.UpstreamFailed {

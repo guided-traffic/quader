@@ -4,7 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
-	"strconv"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
@@ -62,7 +62,7 @@ func (a remoteAdapter) DropDocumentRows(ctx context.Context, tx formats.Tx, e fo
 
 // removedDocuments sorts the removed entries by the rows their kind produced, roles being the numbers of the removed role documents; an
 // entry of another variant than the one its kind is stored with was never filled by the format.
-func removedDocuments(docs []formats.RemovedDocument) (d rows.RemovedDocuments, roles []int64) {
+func removedDocuments(docs []formats.RemovedDocument) (d rows.RemovedDocuments, roles []string) {
 	for _, doc := range docs {
 		t, err := parseTarget(doc.Path)
 		if err != nil {
@@ -85,13 +85,9 @@ func removedDocuments(docs []formats.RemovedDocument) (d rows.RemovedDocuments, 
 		case kindDocs:
 			d.Docs = append(d.Docs, rows.VersionKey{Name: t.pkg(), Version: t.version})
 		case kindRoleContent:
-			if id, err := strconv.ParseInt(t.roleID, 10, 64); err == nil {
-				d.Contents = append(d.Contents, id)
-			}
+			d.Contents = append(d.Contents, t.roleID)
 		case kindRole:
-			if id, err := strconv.ParseInt(t.roleID, 10, 64); err == nil {
-				roles = append(roles, id)
-			}
+			roles = append(roles, t.roleID)
 		}
 	}
 	return d, roles
@@ -138,15 +134,11 @@ func (a remoteAdapter) ItemsRemoved(ctx context.Context, tx formats.Tx, e format
 			stands(VersionDocumentPath(ns, n, r.version), func(d *rows.RemovedDocuments) { d.Versions = append(d.Versions, k) })
 		}
 	}
-	var ids []int64
+	var ids []string
 	for name := range roles {
-		rid := roleIDOf(name)
-		id, err := strconv.ParseInt(rid, 10, 64)
-		if err != nil {
-			continue
-		}
+		id := strings.TrimPrefix(name, RolePrefix)
 		ids = append(ids, id)
-		stands(RoleContentDocumentPath(rid), func(d *rows.RemovedDocuments) { d.Contents = append(d.Contents, id) })
+		stands(RoleContentDocumentPath(id), func(d *rows.RemovedDocuments) { d.Contents = append(d.Contents, id) })
 	}
 	docs := make([]rows.DocumentKey, len(sources))
 	for i, s := range sources {
@@ -220,7 +212,7 @@ const lookupPage = 5000
 // dropRoleFacts drops the facts of those of the roles the repository holds no version of, no stored document of the role gives and no stored
 // lookup names (Q-ANS-14850). A lookup is stored as it was asked, so its owner and name are compared without case, as the upstream compares
 // them. Each document found is held against its removal, which takes the facts itself when it comes later.
-func dropRoleFacts(ctx context.Context, tx formats.Tx, st Store, repoID int64, ids []int64) error {
+func dropRoleFacts(ctx context.Context, tx formats.Tx, st Store, repoID int64, ids []string) error {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -237,8 +229,8 @@ func dropRoleFacts(ctx context.Context, tx formats.Tx, st Store, repoID int64, i
 			asked[fold(r.Owner, r.Name)] = true
 		}
 	}
-	document := func(id int64) rows.DocumentKey {
-		return rows.DocumentKey{Path: RoleDocumentPath(strconv.FormatInt(id, 10)), Variant: documentVariant}
+	document := func(id string) rows.DocumentKey {
+		return rows.DocumentKey{Path: RoleDocumentPath(id), Variant: documentVariant}
 	}
 	docs := make([]rows.DocumentKey, 0, len(unheld))
 	for _, r := range unheld {

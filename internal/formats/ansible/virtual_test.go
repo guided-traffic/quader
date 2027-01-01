@@ -940,33 +940,25 @@ func TestR_ANS_024_TheImportTaskIsLookedUpInTheDeploymentTargetAtTheTimeOfTheRea
 	}
 }
 
+// TestR_ANS_022_ARoleIdNamesItsMember: the id a virtual repository serves is its member's tag before the id of the member's upstream, and
+// the first tag is the member's, whatever tags the upstream's own id has: an upstream cannot name another member. Unit tier.
 func TestR_ANS_022_ARoleIdNamesItsMember(t *testing.T) {
-	for in, want := range map[string]struct {
-		member, id string
-		ok         bool
-	}{
-		"rem-16":            {"rem", "16", true},
-		"my-remote-9":       {"my-remote", "9", true},
-		"a-1-2":             {"a-1", "2", true},
-		"16":                {"", "", false},
-		"-16":               {"", "", false},
-		"rem-":              {"", "", false},
-		"rem-x":             {"", "", false},
-		"rem-1234567890123": {"", "", false},
+	for id, want := range map[string]bool{
+		"16": true, tagB + "-16": true, tagB + "-" + tagA + "-16": true, tagB + "-" + tagA + "-" + tagB + "-16": true, strings.Repeat(tagB+"-", 4) + "16": false,
+		"": false, "x": false, "016": false, "1234567890123": false, "rem-16": false,
 	} {
-		m, id, ok := decodeRoleID(in)
-		if m != want.member || id != want.id || ok != want.ok {
-			t.Errorf("decodeRoleID(%q) = %q %q %v", in, m, id, ok)
+		m, got, ok := decodeRoleID(encodeRoleID(tagA, id))
+		if ok != want || ok && (m != tagA || got != id) {
+			t.Errorf("the role %q of a member: %q %q %v, want %v", id, m, got, ok, want)
 		}
 	}
-	if got := encodeRoleID("my-remote", "9"); got != "my-remote-9" {
-		t.Error(got)
+	for _, bad := range []string{"16", "-16", "rem-16", tagA, strings.ToUpper(tagA) + "-16"} {
+		if m, id, ok := decodeRoleID(bad); ok {
+			t.Errorf("decodeRoleID(%q) = %q %q", bad, m, id)
+		}
 	}
-	if a, b := formats.MemberTag(3), formats.MemberTag(4); len(a) != 16 || a == b || a != formats.MemberTag(3) {
-		t.Errorf("member tags %q %q", a, b)
-	}
-	if m, id, ok := decodeRoleID(encodeRoleID(formats.MemberTag(3), "16")); !ok || m != formats.MemberTag(3) || id != "16" {
-		t.Errorf("round trip %q %q %v", m, id, ok)
+	if len(tagA) != 16 || tagA == tagB || tagA != formats.MemberTag(3) {
+		t.Errorf("member tags %q %q", tagA, tagB)
 	}
 	doc := `{"url":"/api/ansible/it/virt/v1/roles/16/","related":{"versions":"https://h/api/ansible/it/virt/v1/roles/16/versions/"},"download_url":"https://h/x/v1/roles/archives/16/v1.0.0.tar.gz","other":"v1/roles/xx/"}`
 	got := string(rewriteRoleRoutes([]byte(doc), "rem"))
@@ -974,6 +966,10 @@ func TestR_ANS_022_ARoleIdNamesItsMember(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("%s missing in %s", want, got)
 		}
+	}
+	chain := string(rewriteRoleRoutes([]byte(`"v1/roles/`+tagB+`-16/versions/" "v1/roles/archives/`+tagB+`-16/1.0.0.tar.gz"`), tagA))
+	if chain != `"v1/roles/`+tagA+`-`+tagB+`-16/versions/" "v1/roles/archives/`+tagA+`-`+tagB+`-16/1.0.0.tar.gz"` {
+		t.Errorf("the routes of a role that came through a virtual repository: %s", chain)
 	}
 	// R-CUR-034: a member's role document past the bound held for the rewrite is refused as Quader's bound.
 	c := &capture{}

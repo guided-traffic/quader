@@ -41,7 +41,7 @@ func TestR_STOR_045_TheCleanupsStatementsTakeTheRowsOfWhatTheRemoteDoesNotHold(t
 	}
 	// The held role's archive queued its README; no replica runs jobs, so the README written below stays.
 	eventually(t, 10*time.Second, "the README of the held role queued", func() bool {
-		return e.st.Text(`SELECT readme_state FROM ansible_roles WHERE repo_id = $1 AND role_id = 16`, id) == "queued"
+		return e.st.Text(`SELECT readme_state FROM ansible_roles WHERE repo_id = $1 AND role_id = '16'`, id) == "queued"
 	})
 	e.st.Exec(`INSERT INTO ansible_upstream_versions (repo_id, name, version, sha256, size)
 		VALUES ($1, 'acme.base', '1.0.0', $2, 1), ($1, 'acme.gone', '1.0.0', $2, 1) ON CONFLICT DO NOTHING`, id, make([]byte, 32))
@@ -71,12 +71,12 @@ func TestR_STOR_045_TheCleanupsStatementsTakeTheRowsOfWhatTheRemoteDoesNotHold(t
 			t.Fatal(err)
 		}
 	}
-	readme := func(role int) string {
+	readme := func(role string) string {
 		return e.st.Text(`SELECT coalesce((SELECT readme_state FROM ansible_roles WHERE repo_id = $1 AND role_id = $2), 'no row')`, id, role)
 	}
 
 	vs := []rows.VersionKey{{Name: "acme.base", Version: "1.0.0"}, {Name: "acme.gone", Version: "1.0.0"}}
-	drop(rows.RemovedDocuments{Collections: []string{"acme.base", "acme.gone"}, Versions: vs, Docs: vs, Contents: []int64{16, 17}})
+	drop(rows.RemovedDocuments{Collections: []string{"acme.base", "acme.gone"}, Versions: vs, Docs: vs, Contents: []string{"16", "17"}})
 	for _, table := range []string{"ansible_collection_deprecations", "ansible_upstream_versions", "ansible_version_docs", "ansible_doc_fetches"} {
 		count := func(name string) int64 {
 			return e.st.Number(`SELECT count(*) FROM `+table+` WHERE repo_id = $1 AND name = $2`, id, name)
@@ -85,22 +85,22 @@ func TestR_STOR_045_TheCleanupsStatementsTakeTheRowsOfWhatTheRemoteDoesNotHold(t
 			t.Errorf("%s: %d rows of the held collection (want 1), %d of the unheld one (want 0)", table, held, gone)
 		}
 	}
-	if s := readme(17); s != "none" {
+	if s := readme("17"); s != "none" {
 		t.Errorf("the README of the unheld role after its content document went: %s, want none", s)
 	}
 	lookups := rows.RemovedDocuments{Lookups: []rows.RoleLookup{{Owner: "GeerlingGuy", Name: "PIP"}, {Owner: "ACME", Name: "RoleX"}}}
 	// The entry of the lookup stands for the role's own document, which gives its facts too.
 	e.st.Exec(`UPDATE remote_cache_entries SET path = 'roles/17/role.json', variant = 'doc' WHERE repo_id = $1 AND variant = 'owner=acme&name=rolex'`, id)
 	drop(lookups)
-	if s := readme(17); s != "none" {
+	if s := readme("17"); s != "none" {
 		t.Errorf("the unheld role whose own document is stored after its lookup went: %s, want its row", s)
 	}
 	e.st.Exec(`DELETE FROM remote_cache_entries WHERE repo_id = $1 AND path = 'roles/17/role.json'`, id)
 	drop(lookups)
-	if s := readme(17); s != "no row" {
+	if s := readme("17"); s != "no row" {
 		t.Errorf("the unheld role after its lookup went: %s, want no row", s)
 	}
-	if s := readme(16); s != "available" {
+	if s := readme("16"); s != "available" {
 		t.Errorf("the held role after its content document and its lookup went: %s, want its row with the README", s)
 	}
 }

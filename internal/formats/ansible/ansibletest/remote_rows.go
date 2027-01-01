@@ -3,7 +3,6 @@ package ansibletest
 import (
 	"context"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -45,7 +44,7 @@ func (s *Store) DropDocuments(_ context.Context, _ formats.Tx, repoID int64, d r
 		}
 	}
 	for k, r := range s.roles {
-		own := rows.DocumentKey{Path: "roles/" + strconv.FormatInt(k.id, 10) + "/role.json", Variant: "doc"}
+		own := rows.DocumentKey{Path: "roles/" + k.id + "/role.json", Variant: "doc"}
 		if k.repo != repoID || s.packaged[k] || s.stored[storedDocument{repoID, own}] {
 			continue
 		}

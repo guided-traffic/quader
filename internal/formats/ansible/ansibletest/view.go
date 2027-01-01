@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -91,7 +90,7 @@ func (s *Store) viewMatches(keys []string, words []string, keyword string) (cols
 				continue
 			}
 			if rank, ok := matchOf(words, keyword, r.Owner+" "+r.Name, r.Tags, r.Description); ok {
-				roles = append(roles, found{repo: vr, name: "role/" + strconv.FormatInt(r.ID, 10), rank: rank})
+				roles = append(roles, found{repo: vr, name: "role/" + r.ID, rank: rank})
 			}
 		}
 	}

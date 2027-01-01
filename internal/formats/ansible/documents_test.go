@@ -201,6 +201,8 @@ var ownDocuments = map[string]string{
 
 	"catalogue.go Search":                         partOf,
 	"catalogue.go Children":                       partOf,
+	"paths.go roleIDIn":                           partOf,
+	"paths.go UnmarshalJSON":                      partOf,
 	"remote_docs.go parseRoleVersions":            partOf,
 	"remote_docs.go renderRoleLookup":             partOf,
 	"remote_docs.go renderRolePage":               partOf,

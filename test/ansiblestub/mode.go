@@ -72,6 +72,9 @@ type Mode struct {
 	RejectToken bool `json:"reject_token,omitempty"`
 	// NoV1 leaves "v1" out of the API root and answers the v1 routes 404, as a hub that serves collections only.
 	NoV1 bool `json:"no_v1,omitempty"`
+	// MemberTag makes the v1 API answer as the virtual repository of another Quader does (virtual.go): a role's id is the text
+	// "<member tag>-<number>" and its archives are on the Galaxy host.
+	MemberTag string `json:"member_tag,omitempty"`
 	// DigestChanged lists collections ("ns.name", or AllCollections) whose archives the upstream has republished: the stub serves
 	// a second archive of each version and announces that archive's SHA-256 and size.
 	DigestChanged []string `json:"digest_changed,omitempty"`

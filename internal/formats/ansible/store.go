@@ -168,25 +168,25 @@ type RoleStore interface {
 	// PutRoles records the facts of the roles of a lookup in the transaction of its fill (OnFill); a role's README and its state stay.
 	PutRoles(ctx context.Context, tx formats.Tx, repoID int64, roles []rows.Role) error
 	// Role reads the facts of a role without the README's HTML, in tx or alone (nil); found is false when the remote has none.
-	Role(ctx context.Context, tx formats.Tx, repoID, id int64) (rows.Role, bool, error)
+	Role(ctx context.Context, tx formats.Tx, repoID int64, id string) (rows.Role, bool, error)
 	// RoleNames reads the owner and name of those of the roles that have facts, by the role's id, and whether each is current: recorded, or
 	// confirmed for the role's own document, within the period (Q-ANS-30180).
-	RoleNames(ctx context.Context, repoID int64, ids []int64, period time.Duration) (map[int64]rows.RoleName, error)
+	RoleNames(ctx context.Context, repoID int64, ids []string, period time.Duration) (map[string]rows.RoleName, error)
 	// SetRoleReadme records the README of a role and its state, in the fill's transaction (tx) or alone (nil); a role without facts is
 	// left alone.
-	SetRoleReadme(ctx context.Context, tx formats.Tx, repoID, id int64, r rows.RoleReadme) error
+	SetRoleReadme(ctx context.Context, tx formats.Tx, repoID int64, id string, r rows.RoleReadme) error
 	// EnqueueRoleReadme marks the README of a role queued and queues the job ansible-docs-fill for it in tx; it queues nothing when a job
 	// for the role exists.
-	EnqueueRoleReadme(ctx context.Context, tx formats.Tx, repoID, id int64) error
+	EnqueueRoleReadme(ctx context.Context, tx formats.Tx, repoID int64, id string) error
 	// PutRoleArchive records what the archive of a role version, the stored item, says of the role, in the transaction of the fill
 	// (R-ANS-056); the row goes with the item. It reports whether a fact changed.
 	PutRoleArchive(ctx context.Context, tx formats.Tx, itemID int64, a rows.RoleArchive) (changed bool, err error)
 	// UnlistRoles drops, in the transaction of a lookup's fill, the facts of the roles of the lookup's owner and name, compared without
 	// case, that its answer does not list (listed are the ids it lists). A role the repository holds a version of keeps its facts until
 	// its last archive goes (UnheldRole.Listed).
-	UnlistRoles(ctx context.Context, tx formats.Tx, repoID int64, lookup rows.RoleLookup, listed []int64) error
+	UnlistRoles(ctx context.Context, tx formats.Tx, repoID int64, lookup rows.RoleLookup, listed []string) error
 	// UnheldRoles reads, in tx, those of the roles that have facts and of which the repository holds no version.
-	UnheldRoles(ctx context.Context, tx formats.Tx, repoID int64, ids []int64) ([]rows.UnheldRole, error)
+	UnheldRoles(ctx context.Context, tx formats.Tx, repoID int64, ids []string) ([]rows.UnheldRole, error)
 	// DropRoleFacts drops, in tx, the facts of the roles with their READMEs, as UnheldRoles read them.
 	DropRoleFacts(ctx context.Context, tx formats.Tx, repoID int64, roles []rows.UnheldRole) error
 }

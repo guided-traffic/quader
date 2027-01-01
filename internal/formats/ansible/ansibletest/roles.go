@@ -15,7 +15,10 @@ import (
 // The facts of the roles a remote read (R-ANS-056), in memory. A role counts as packaged once MarkPackaged named it, which stands for the
 // live version the host's writer keeps.
 
-type roleKey struct{ repo, id int64 }
+type roleKey struct {
+	repo int64
+	id   string
+}
 
 func (s *Store) roleInit() {
 	if s.roles == nil {
@@ -44,7 +47,7 @@ func (s *Store) PutRoles(_ context.Context, _ formats.Tx, repoID int64, roles []
 }
 
 // UnlistRoles drops the facts of the roles of the lookup's owner and name that are not listed, and marks those of a held role.
-func (s *Store) UnlistRoles(_ context.Context, _ formats.Tx, repoID int64, l rows.RoleLookup, listed []int64) error {
+func (s *Store) UnlistRoles(_ context.Context, _ formats.Tx, repoID int64, l rows.RoleLookup, listed []string) error {
 	defer s.lock()()
 	s.roleInit()
 	for k, r := range s.roles {
@@ -60,7 +63,7 @@ func (s *Store) UnlistRoles(_ context.Context, _ formats.Tx, repoID int64, l row
 }
 
 // UnheldRoles reads those of the roles that have facts and are not packaged.
-func (s *Store) UnheldRoles(_ context.Context, _ formats.Tx, repoID int64, ids []int64) ([]rows.UnheldRole, error) {
+func (s *Store) UnheldRoles(_ context.Context, _ formats.Tx, repoID int64, ids []string) ([]rows.UnheldRole, error) {
 	defer s.lock()()
 	s.roleInit()
 	var out []rows.UnheldRole
@@ -85,7 +88,7 @@ func (s *Store) DropRoleFacts(_ context.Context, _ formats.Tx, repoID int64, rol
 }
 
 // Role reads the facts without the README's HTML.
-func (s *Store) Role(_ context.Context, _ formats.Tx, repoID, id int64) (rows.Role, bool, error) {
+func (s *Store) Role(_ context.Context, _ formats.Tx, repoID int64, id string) (rows.Role, bool, error) {
 	defer s.lock()()
 	s.roleInit()
 	r, ok := s.roles[roleKey{repoID, id}]
@@ -95,10 +98,10 @@ func (s *Store) Role(_ context.Context, _ formats.Tx, repoID, id int64) (rows.Ro
 }
 
 // RoleNames reads the owners and names, current until OutdateRoles.
-func (s *Store) RoleNames(_ context.Context, repoID int64, ids []int64, _ time.Duration) (map[int64]rows.RoleName, error) {
+func (s *Store) RoleNames(_ context.Context, repoID int64, ids []string, _ time.Duration) (map[string]rows.RoleName, error) {
 	defer s.lock()()
 	s.roleInit()
-	out := map[int64]rows.RoleName{}
+	out := map[string]rows.RoleName{}
 	for _, id := range ids {
 		if r, ok := s.roles[roleKey{repoID, id}]; ok {
 			out[id] = rows.RoleName{Owner: r.Owner, Name: r.Name, Current: !s.outdated[roleKey{repoID, id}]}
@@ -117,7 +120,7 @@ func (s *Store) OutdateRoles() {
 }
 
 // SetRoleReadme records the README and its state; the commit is the role's.
-func (s *Store) SetRoleReadme(_ context.Context, _ formats.Tx, repoID, id int64, rd rows.RoleReadme) error {
+func (s *Store) SetRoleReadme(_ context.Context, _ formats.Tx, repoID int64, id string, rd rows.RoleReadme) error {
 	defer s.lock()()
 	s.roleInit()
 	k := roleKey{repoID, id}
@@ -135,7 +138,7 @@ func (s *Store) SetRoleReadme(_ context.Context, _ formats.Tx, repoID, id int64,
 }
 
 // EnqueueRoleReadme marks the README queued and records the job.
-func (s *Store) EnqueueRoleReadme(_ context.Context, _ formats.Tx, repoID, id int64) error {
+func (s *Store) EnqueueRoleReadme(_ context.Context, _ formats.Tx, repoID int64, id string) error {
 	defer s.lock()()
 	s.roleInit()
 	k := roleKey{repoID, id}
@@ -148,19 +151,19 @@ func (s *Store) EnqueueRoleReadme(_ context.Context, _ formats.Tx, repoID, id in
 }
 
 // MarkPackaged says that the repository holds a version of the role; EvictRole that it holds none any more.
-func (s *Store) MarkPackaged(repoID, id int64) { s.setPackaged(repoID, id, true) }
+func (s *Store) MarkPackaged(repoID int64, id string) { s.setPackaged(repoID, id, true) }
 
 // EvictRole is the end of MarkPackaged.
-func (s *Store) EvictRole(repoID, id int64) { s.setPackaged(repoID, id, false) }
+func (s *Store) EvictRole(repoID int64, id string) { s.setPackaged(repoID, id, false) }
 
-func (s *Store) setPackaged(repoID, id int64, held bool) {
+func (s *Store) setPackaged(repoID int64, id string, held bool) {
 	defer s.lock()()
 	s.roleInit()
 	s.packaged[roleKey{repoID, id}] = held
 }
 
 // RoleFacts reads the facts of a role with its README's HTML, for a test.
-func (s *Store) RoleFacts(repoID, id int64) (rows.Role, bool) {
+func (s *Store) RoleFacts(repoID int64, id string) (rows.Role, bool) {
 	defer s.lock()()
 	s.roleInit()
 	r, ok := s.roles[roleKey{repoID, id}]
@@ -187,5 +190,5 @@ func (s *Store) PutRoleArchive(_ context.Context, _ formats.Tx, itemID int64, a 
 }
 
 func (k roleKey) String() string {
-	return strconv.FormatInt(k.repo, 10) + "/role/" + strconv.FormatInt(k.id, 10)
+	return strconv.FormatInt(k.repo, 10) + "/role/" + k.id
 }

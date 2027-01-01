@@ -220,7 +220,7 @@ What an `ansible-galaxy` client, a token and the storage see of an Ansible Galax
 | Repository address | `<base URL>/api/ansible/<projectKey>/<repoKey>/`, the `url` of a server in `ansible.cfg`; the address itself answers the discovery document (`available_versions`: `v3`, and `v1` on a remote) | yes |
 | Collection routes | `v3/collections/<namespace>/<name>/`, `…/versions/`, `…/versions/<version>/`, `v3/artifacts/collections/<namespace>-<name>-<version>.tar.gz` | yes |
 | Publish and its task | `POST v3/artifacts/collections/` (multipart `file` and `sha256`, either order; `202` with the task address); `GET v3/imports/collections/<task id>/` | yes (local) |
-| Role routes (remote only) | `v1/roles/?owner__username=<owner>&name=<role>`, `v1/roles/<id>/versions/`, `v1/roles/archives/<id>/<ref>.tar.gz` | yes |
+| Role routes (remote only) | `v1/roles/?owner__username=<owner>&name=<role>`, `v1/roles/<id>/versions/`, `v1/roles/archives/<id>/<ref>.tar.gz`; `<id>` the upstream's number or another Quader's `<member tag>-<number>` | yes |
 | Collection name and version | `<namespace>.<name>`, each part lower case `[a-z0-9_]`, 1 to 64 characters; a semantic version, newest first by precedence with build metadata ignored | yes |
 | Stored path of an archive | `collections/<namespace>/<name>/<namespace>-<name>-<version>.tar.gz` (lower case); a remote also stores `collections/<namespace>/<name>/collection.json`, `versions.json` (variant `offset=<n>`), `<version>.json`, `api-root.json` and below `roles/` | yes |
 | Authorization schemes | `Authorization: Token <token>` (the scheme of `ansible-galaxy`, accepted on the routes of this format only), `Bearer`, and `Basic` with the token as the password | yes |

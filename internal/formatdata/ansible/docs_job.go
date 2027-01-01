@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
@@ -85,11 +84,7 @@ type RoleReadmeReader func(doc []byte) (rows.RoleReadme, error)
 // lookup wrote. A document answered as it was stored runs no fill, so the job records its README itself: the facts it stood on may have gone
 // and come back meanwhile (Q-ANS-14850). A failure is recorded as the version documentation's is, with the same reasons.
 func roleReadme(ctx context.Context, run *jobs.Run, st *Store, bg Background, readme RoleReadmeReader, repoID int64, id string) error {
-	n, err := strconv.ParseInt(id, 10, 64)
-	if err != nil || n < 1 {
-		return jobs.Permanent(fmt.Errorf("ansible-docs-fill: %q is no role id", id))
-	}
-	if _, found, err := st.Role(ctx, nil, repoID, n); err != nil || !found {
+	if _, found, err := st.Role(ctx, nil, repoID, id); err != nil || !found {
 		return err // the facts went with the cache: the next lookup writes them and asks again
 	}
 	up, err := bg.Upstream(ctx, repoID, run.ID)
@@ -97,13 +92,13 @@ func roleReadme(ctx context.Context, run *jobs.Run, st *Store, bg Background, re
 		return err
 	}
 	if !fetchesDocumentation(up.Settings()) {
-		return st.SetRoleReadme(ctx, nil, repoID, n, rows.RoleReadme{State: rows.RoleReadmeNone})
+		return st.SetRoleReadme(ctx, nil, repoID, id, rows.RoleReadme{State: rows.RoleReadmeNone})
 	}
 	doc, found, err := up.Document(ctx, "roles/"+id+"/content.json", "doc")
 	switch {
 	case err != nil:
 		reason := galaxydoc.FetchFailure(err)
-		if serr := st.SetRoleReadme(ctx, nil, repoID, n, rows.RoleReadme{State: rows.RoleReadmeUnavailable, Reason: reason}); serr != nil {
+		if serr := st.SetRoleReadme(ctx, nil, repoID, id, rows.RoleReadme{State: rows.RoleReadmeUnavailable, Reason: reason}); serr != nil {
 			return serr
 		}
 		if reason != rows.DocReasonUpstreamError {
@@ -111,9 +106,9 @@ func roleReadme(ctx context.Context, run *jobs.Run, st *Store, bg Background, re
 		}
 		return err
 	case !found:
-		return st.SetRoleReadme(ctx, nil, repoID, n, rows.RoleReadme{State: rows.RoleReadmeAbsent})
+		return st.SetRoleReadme(ctx, nil, repoID, id, rows.RoleReadme{State: rows.RoleReadmeAbsent})
 	}
-	switch r, held, err := st.Role(ctx, nil, repoID, n); {
+	switch r, held, err := st.Role(ctx, nil, repoID, id); {
 	case err != nil || !held:
 		return err
 	case r.Readme.State == rows.RoleReadmeAvailable || r.Readme.State == rows.RoleReadmeAbsent:
@@ -123,7 +118,7 @@ func roleReadme(ctx context.Context, run *jobs.Run, st *Store, bg Background, re
 	if err != nil {
 		return jobs.Permanent(err) // the fill took this document, so a retry reads the same
 	}
-	return st.SetRoleReadme(ctx, nil, repoID, n, rd)
+	return st.SetRoleReadme(ctx, nil, repoID, id, rd)
 }
 
 // fetchesDocumentation reads ansible.fetchDocumentation from the format's member of the repository document (default true).

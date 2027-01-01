@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/ansiblestub"
 	"github.com/guided-traffic/quader/test/ansiblestub/ansiblegen"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -193,5 +194,61 @@ func TestR_ANS_020_ARemoteThatDeliversAllowedRolesAsksForThoseAlone(t *testing.T
 	c := e.stub.Counts()
 	if all, sent := c.Requests(http.MethodGet, "/api/v1/roles/"), c.Query(http.MethodGet, "/api/v1/roles/", allowed); all != 1 || sent != 1 {
 		t.Errorf("the stub saw %d lookups, %d of the allowed role; want 1 and 1", all, sent)
+	}
+}
+
+// TestR_ANS_020_ARemoteOfAnotherQuadersVirtualRepositoryServesItsRoles: the upstream answers as a virtual repository does, a role's id a
+// text with its member's tag and the archives on its own host. The lookup keeps the id, the versions and the archive are asked under it, and
+// the role is the package role/<id>, which a grant for the number alone does not name. Integration, under 1 s beside the stack: one archive
+// of a few hundred bytes.
+func TestR_ANS_020_ARemoteOfAnotherQuadersVirtualRepositoryServesItsRoles(t *testing.T) {
+	e := newEnv(t, options{})
+	const repo, tag, id = "ans-quader", "0123456789abcdef", "0123456789abcdef-16"
+	if err := e.stub.SetMode(ansiblestub.Mode{MemberTag: tag}); err != nil {
+		t.Fatal(err)
+	}
+	e.repo(repo, "verify-if-available", ansiblestub.GalaxyLoopbackHost)
+	readers := map[string]string{}
+	for name, pkg := range map[string]string{"by-number": "role/16", "by-id": "role/" + id} {
+		who := e.st.User(name)
+		e.st.Policy(name, []string{"read"}, []string{repo}, who)
+		e.st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern) SELECT id, 'package', 'include', $2 FROM authz_policy WHERE name = $1`, name, pkg)
+		readers[name] = e.st.Token(who, scope.Default())
+	}
+	r := e.start(1)[0]
+
+	look := e.get(r, repo, "v1/roles/?owner__username=geerlingguy&name=pip")
+	found := list(look.JSON(t)["results"])
+	if look.Status != http.StatusOK || len(found) != 1 || obj(found[0])["id"] != id || obj(found[0])["url"] != baseURL+base(repo)+"v1/roles/"+id+"/" {
+		t.Fatalf("lookup: %d %s", look.Status, look.Body)
+	}
+	versions := e.get(r, repo, "v1/roles/"+id+"/versions/?page_size=50")
+	if got := strings.Join(roleNames(t, versions.JSON(t)), " "); versions.Status != http.StatusOK || got != "1.0.0 1.1.0 2.0.0" {
+		t.Fatalf("versions: %d %s", versions.Status, versions.Body)
+	}
+	link, _ := obj(list(versions.JSON(t)["results"])[2])["download_url"].(string)
+	want, err := ansiblegen.Role(ansiblegen.RoleSpec{User: "geerlingguy", Repo: "ansible-role-pip", Tag: "2.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if a := e.get(r, repo, e.follow(repo, link)); a.Status != http.StatusOK || !bytes.Equal(a.Body, want) {
+			t.Fatalf("archive at %s: %d, %d bytes (want %d)", link, a.Status, len(a.Body), len(want))
+		}
+	}
+	if n := e.requests("/api/v1/roles/archives/" + id + "/2.0.0.tar.gz"); n != 1 {
+		t.Errorf("two installs made %d requests for the archive, want 1", n)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM packages p JOIN ansible_roles r ON r.repo_id = p.repo_id AND p.name = ('role/' || r.role_id) COLLATE "default"
+		WHERE p.repo_id = $1 AND r.role_id = $2 AND r.owner = 'geerlingguy'`, e.repoID(repo), id); n != 1 {
+		t.Errorf("%d packages with the facts of role/%s, want 1", n, id)
+	}
+	for name, want := range map[string]int{"by-number": http.StatusNotFound, "by-id": http.StatusOK} {
+		if a := e.st.Do(r, http.MethodGet, base(repo)+"v1/roles/"+id+"/versions/?page_size=50", readers[name], nil); a.Status != want {
+			t.Errorf("the versions for the caller %s: %d, want %d", name, a.Status, want)
+		}
+	}
+	if a := e.get(r, repo, "v1/roles/"+tag+"-016/versions/"); a.Status != http.StatusBadRequest {
+		t.Errorf("another spelling of the id: %d %s, want 400", a.Status, a.Body)
 	}
 }

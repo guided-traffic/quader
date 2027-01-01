@@ -43,10 +43,10 @@ func TestR_STOR_045_ARemovedGalaxyDocumentTakesTheRowsItsFillWrote(t *testing.T)
 		// acme.kept 1.0.0 is cached: its version row stands for the archive.
 		must(twin.PutCachedVersion(ctx, nil, rows.VersionRow{RepoID: repo, Name: "acme.kept", Version: "1.0.0"}))
 		must(twin.PutRoles(ctx, nil, repo, []rows.Role{
-			{ID: 16, Owner: "Acme", Name: "Tools"}, {ID: 17, Owner: "acme", Name: "tools"}, {ID: 18, Owner: "acme", Name: "other"},
+			{ID: "16", Owner: "Acme", Name: "Tools"}, {ID: "17", Owner: "acme", Name: "tools"}, {ID: "18", Owner: "acme", Name: "other"},
 		}))
-		twin.MarkPackaged(repo, 17)
-		for _, id := range []int64{16, 17, 18} {
+		twin.MarkPackaged(repo, "17")
+		for _, id := range []string{"16", "17", "18"} {
 			must(twin.SetRoleReadme(ctx, nil, repo, id, rows.RoleReadme{State: rows.RoleReadmeAvailable, File: "README.md", HTML: "<p>x</p>"}))
 		}
 		return h, twin
@@ -82,7 +82,7 @@ func TestR_STOR_045_ARemovedGalaxyDocumentTakesTheRowsItsFillWrote(t *testing.T)
 		if _, ok, _ := twin.Announced(ctx, h.Ref().ID, "acme.tools", "1.0.0"); !ok {
 			t.Error("the digest went")
 		}
-		if r, ok := twin.RoleFacts(h.Ref().ID, 16); !ok || r.Readme.State != rows.RoleReadmeAvailable {
+		if r, ok := twin.RoleFacts(h.Ref().ID, "16"); !ok || r.Readme.State != rows.RoleReadmeAvailable {
 			t.Errorf("role 16: %+v, %v", r, ok)
 		}
 		if n := h.Notifications(); len(n) != 0 {
@@ -114,13 +114,13 @@ func TestR_STOR_045_ARemovedGalaxyDocumentTakesTheRowsItsFillWrote(t *testing.T)
 			t.Error("the fetch row of an uncached version stayed")
 		}
 		// Role 16 matches the lookup without case and is not held; 17 is held; 18 is another name, whose README went with its content.
-		if _, ok := twin.RoleFacts(repo, 16); ok {
+		if _, ok := twin.RoleFacts(repo, "16"); ok {
 			t.Error("the facts of role 16 stayed")
 		}
-		if r, ok := twin.RoleFacts(repo, 17); !ok || r.Readme.State != rows.RoleReadmeAvailable {
+		if r, ok := twin.RoleFacts(repo, "17"); !ok || r.Readme.State != rows.RoleReadmeAvailable {
 			t.Errorf("held role 17: %+v, %v", r, ok)
 		}
-		if r, ok := twin.RoleFacts(repo, 18); !ok || r.Readme.State != rows.RoleReadmeNone || r.Readme.HTML != "" {
+		if r, ok := twin.RoleFacts(repo, "18"); !ok || r.Readme.State != rows.RoleReadmeNone || r.Readme.HTML != "" {
 			t.Errorf("role 18: %+v, %v; want its facts with no README", r, ok)
 		}
 		if n := h.Notifications(); len(n) != 2 {
@@ -136,21 +136,21 @@ func TestR_STOR_045_ARemovedGalaxyDocumentTakesTheRowsItsFillWrote(t *testing.T)
 		}
 		stored(doc(RoleDocumentPath("16")), true)
 		drop(t, h, twin, lookup)
-		if _, ok := twin.RoleFacts(repo, 16); !ok {
+		if _, ok := twin.RoleFacts(repo, "16"); !ok {
 			t.Error("the facts of role 16 went with a lookup while its own document is stored")
 		}
 		stored(doc(RoleDocumentPath("16")), false)
 		stored(lookup, true)
 		drop(t, h, twin, doc(RoleDocumentPath("16")))
-		if _, ok := twin.RoleFacts(repo, 16); !ok {
+		if _, ok := twin.RoleFacts(repo, "16"); !ok {
 			t.Error("the facts of role 16 went with its document while a lookup of its name is stored")
 		}
 		stored(lookup, false)
 		drop(t, h, twin, doc(RoleDocumentPath("16")), doc(RoleDocumentPath("17")))
-		if _, ok := twin.RoleFacts(repo, 16); ok {
+		if _, ok := twin.RoleFacts(repo, "16"); ok {
 			t.Error("the facts of role 16 stayed though no document gives them")
 		}
-		if _, ok := twin.RoleFacts(repo, 17); !ok {
+		if _, ok := twin.RoleFacts(repo, "17"); !ok {
 			t.Error("the facts of the held role 17 went with its document")
 		}
 	})
@@ -269,9 +269,9 @@ func TestR_ANS_018_WhatARemoteShowsOfARemovedArchiveGoesWithIt(t *testing.T) {
 				}
 			}
 			must(twin.SetUpstreamDeprecated(ctx, nil, repo, "acme.tools", true))
-			must(twin.PutRoles(ctx, nil, repo, []rows.Role{{ID: 16, Owner: "acme", Name: "web"}}))
-			must(twin.SetRoleReadme(ctx, nil, repo, 16, rows.RoleReadme{State: rows.RoleReadmeAvailable, HTML: "<p>x</p>"}))
-			twin.MarkPackaged(repo, 16)
+			must(twin.PutRoles(ctx, nil, repo, []rows.Role{{ID: "16", Owner: "acme", Name: "web"}}))
+			must(twin.SetRoleReadme(ctx, nil, repo, "16", rows.RoleReadme{State: rows.RoleReadmeAvailable, HTML: "<p>x</p>"}))
+			twin.MarkPackaged(repo, "16")
 			if tc.unlisted {
 				must(twin.UnlistRoles(ctx, nil, repo, rows.RoleLookup{Owner: "acme", Name: "web"}, nil))
 			}
@@ -301,7 +301,7 @@ func TestR_ANS_018_WhatARemoteShowsOfARemovedArchiveGoesWithIt(t *testing.T) {
 			if tc.held {
 				must(twin.PutCachedVersion(ctx, nil, rows.VersionRow{RepoID: repo, Name: "acme.tools", Version: "2.0.0"}))
 			} else {
-				twin.EvictRole(repo, 16)
+				twin.EvictRole(repo, "16")
 			}
 			must(h.Write(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
 				return New().OnItemsRemoved(ctx, tx, formats.ItemsEvent{
@@ -322,7 +322,7 @@ func TestR_ANS_018_WhatARemoteShowsOfARemovedArchiveGoesWithIt(t *testing.T) {
 			}
 			_, flag, err := twin.CollectionDeprecation(ctx, nil, repo, "acme.tools")
 			must(err)
-			r, facts := twin.RoleFacts(repo, 16)
+			r, facts := twin.RoleFacts(repo, "16")
 			got := []bool{flag, facts, r.Readme.State == rows.RoleReadmeAvailable}
 			if want := []bool{tc.flag, tc.facts, tc.readme}; !slices.Equal(got, want) {
 				t.Errorf("flag, facts, README stay %v, want %v", got, want)

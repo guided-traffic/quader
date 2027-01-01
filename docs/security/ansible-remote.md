@@ -39,8 +39,8 @@ whole (502), and a documentation `href` outside the rule is not used
 | Collection | 16 MiB | the namespace and the name are the path's | `checkCollection` |
 | Version list (a page) | 16 MiB; at most 51,200 versions per collection | `meta.count` and the entries parse; a longer list is 502 | `parsePage` |
 | Version | 16 MiB | the namespace, name and version are the path's; `artifact.sha256` is 64 lower-case hexadecimal digits; `download_url` is `http` or `https` on an allowed host without user information | `checkVersion` |
-| Role lookup, a role's version page | 16 MiB | a JSON object with a list of results; a role without a numeric id is left out | `renderRoleLookup`, `parseRoleVersions` |
-| A role by its number | 1 MiB | the id is the number asked for; an owner or a name that no lookup can carry is left out | `checkRoleDocument` |
+| Role lookup, a role's version page | 16 MiB | a JSON object with a list of results; a role without an id of the grammar (Q-ANS-41580) is left out | `renderRoleLookup`, `parseRoleVersions` |
+| A role by its id | 1 MiB | the id is the one asked for; an owner or a name that no lookup can carry is left out | `checkRoleDocument` |
 
 A document that fails is 502 and the previous stored entry stays; nothing of it is stored. The stored bytes are the upstream's, as received; a
 client sees a rendering of them with Quader's addresses and without the plugin listing (`metadata.contents`, `docs_blob`, `manifest`, `files`), so
@@ -70,6 +70,11 @@ A role is not an archive the Galaxy stores: each version names a `download_url`,
   `remote.extraHosts` (the defaults are `github.com` and `codeload.github.com`). Any other version is left out of the list the client sees,
   counted in `quader_ansible_role_versions_dropped_total{repo}`, and no URL-map row is recorded for it, so neither the list nor a direct request
   can make Quader fetch from another host ([Q-ANS-40](../spec/formats/ansible.md#q-ans-40--the-role-host-rule-is-applied-twice-when-a-version-list-is-stored-and-when-it-is-served)). The engine's host check applies at the fetch as well.
+- **Another Quader as the upstream.** It serves a role's archive itself, so its roles are offered only when its host is an entry of
+  `remote.extraHosts`. The entry is a host name: every `https` address on that host, at any port, then passes the rule for a role's
+  archive. The credential goes there by row 5 of the table above and no other way. A role's id is then that repository's text
+  ([Q-ANS-41580](../spec/formats/ansible.md#q-ans-41580--a-roles-id-is-the-upstreams-number-or-the-text-of-another-quaders-virtual-repository)),
+  and a pattern, a rule or a grant names the role by the whole of it.
 - **No address to fall back to.** For a version without a `download_url` in its list, `ansible-galaxy` downloads the entry's `source`, else
   `https://github.com/<github_user>/<github_repo>/archive/<version>.tar.gz` (`GalaxyRole.fetch`). A served version entry carries no `source`
   and a served role (lookup and search) no `github_user` or `github_repo`, so a version the list lacks, or `role install <o>.<n>,master`,
@@ -89,8 +94,8 @@ A role is not an archive the Galaxy stores: each version names a `download_url`,
 A remote keeps what the upstream says of a role to show it ([R-ANS-056](../spec/formats/ansible.md#r-ans-056--a-role-read-through-a-remote-reads-like-a-role-and-role-search-passes-through)):
 the facts of a lookup ([roles.go](../../internal/formats/ansible/roles.go), the table `ansible_roles` of [roles_store.go](../../internal/formatdata/ansible/roles_store.go))
 and the README of the role's content document. Every part of it is untrusted, and one part decides a request: in mode `onlyAllowed` the owner and name the upstream gives for an allowed
-number are the ones a lookup is sent for ([Q-ANS-30180](../spec/formats/ansible.md#q-ans-30180--a-remote-that-allows-roles-by-number-looks-up-those-roles-alone)).
-What is served stays decided by the number.
+id are the ones a lookup is sent for ([Q-ANS-30180](../spec/formats/ansible.md#q-ans-30180--a-remote-that-allows-roles-by-number-looks-up-those-roles-alone)).
+What is served stays decided by the id.
 
 | What the upstream sends | What Quader does with it | Where |
 |---|---|---|

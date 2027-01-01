@@ -34,7 +34,7 @@ func TestR_ANS_056_ARoleInstalledThroughARemoteReadsLikeARole(t *testing.T) {
 	repo := e.fresh()
 	e.installRole(r, repo)
 	eventually(t, 30*time.Second, "the README job", func() bool {
-		return e.st.Text(`SELECT readme_state FROM ansible_roles WHERE repo_id = $1 AND role_id = 16`, e.repoID(repo)) == "available"
+		return e.st.Text(`SELECT readme_state FROM ansible_roles WHERE repo_id = $1 AND role_id = '16'`, e.repoID(repo)) == "available"
 	})
 	// The management API's requests go to a replica of the role api, which serves no package protocol and builds no format host
 	// (R-ARCH-001, Q-ARCH-1070).

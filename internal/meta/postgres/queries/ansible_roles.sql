@@ -1,6 +1,7 @@
 -- The statements of the facts of the roles a remote Ansible Galaxy repository read (internal/formatdata/ansible; R-ANS-056): the table
 -- ansible_roles of migration ansible_roles, and ansible_role_archives of the migration of its name. A time travels as the column's own
 -- type: the tables are read and written by this package alone.
+-- role_id compares byte by byte, a package's name by the database's collation: the two are joined in the name's, which its index has.
 
 -- name: AnsibleRolesPut :exec
 -- Records the facts of the roles of a lookup in the transaction that stores it. A role with a row keeps its README and the state of
@@ -9,7 +10,7 @@
 -- of which the row's search vector is built (R-ANS-057).
 INSERT INTO ansible_roles (repo_id, role_id, owner, name, description, github_user, github_repo, github_branch, tags, dependencies,
                            downloads, commit_sha, imported_at, search)
-SELECT sqlc.arg(repo_id)::bigint, (sqlc.arg(ids)::bigint[])[i], (sqlc.arg(owners)::text[])[i], (sqlc.arg(names)::text[])[i],
+SELECT sqlc.arg(repo_id)::bigint, (sqlc.arg(ids)::text[])[i], (sqlc.arg(owners)::text[])[i], (sqlc.arg(names)::text[])[i],
        (sqlc.arg(descriptions)::text[])[i], (sqlc.arg(github_users)::text[])[i], (sqlc.arg(github_repos)::text[])[i],
        (sqlc.arg(github_branches)::text[])[i], ((sqlc.arg(tags)::text[])[i])::jsonb, ((sqlc.arg(dependencies)::text[])[i])::jsonb,
        NULLIF((sqlc.arg(downloads)::bigint[])[i], -1), (sqlc.arg(commits)::text[])[i],
@@ -17,7 +18,7 @@ SELECT sqlc.arg(repo_id)::bigint, (sqlc.arg(ids)::bigint[])[i], (sqlc.arg(owners
        setweight(to_tsvector('simple'::regconfig, (sqlc.arg(a_words)::text[])[i]), 'A')
        || setweight(to_tsvector('simple'::regconfig, (sqlc.arg(b_words)::text[])[i]), 'B')
        || setweight(to_tsvector('simple'::regconfig, (sqlc.arg(c_words)::text[])[i]), 'C')
-  FROM generate_series(1, cardinality(sqlc.arg(ids)::bigint[])) AS i
+  FROM generate_series(1, cardinality(sqlc.arg(ids)::text[])) AS i
 ON CONFLICT (repo_id, role_id) DO UPDATE
    SET owner = EXCLUDED.owner, name = EXCLUDED.name, description = EXCLUDED.description, github_user = EXCLUDED.github_user,
        github_repo = EXCLUDED.github_repo, github_branch = EXCLUDED.github_branch, tags = EXCLUDED.tags,
@@ -31,9 +32,9 @@ SELECT r.role_id, r.owner, r.name, r.description, r.github_user, r.github_repo, 
        EXISTS (SELECT 1
                  FROM packages pk
                  JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
-                WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text) AS packaged
+                WHERE pk.repo_id = r.repo_id AND pk.name = ('role/' || r.role_id) COLLATE "default") AS packaged
   FROM ansible_roles r
- WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = sqlc.arg(role_id)::bigint;
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = sqlc.arg(role_id)::text;
 
 -- name: AnsibleRoleNames :many
 -- The owner and name of each of the roles that has facts, and whether they are current (formats/ansible.md Q-ANS-30180): recorded, or
@@ -42,20 +43,20 @@ SELECT r.role_id, r.owner, r.name,
        (greatest(r.recorded_at, e.validated_at) > now() - make_interval(secs => sqlc.arg(ttl_seconds)::integer))::boolean AS current
   FROM ansible_roles r
   LEFT JOIN remote_cache_entries e
-    ON e.repo_id = r.repo_id AND e.path = 'roles/' || r.role_id::text || '/role.json' AND e.variant = 'doc'
- WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = ANY (sqlc.arg(ids)::bigint[]);
+    ON e.repo_id = r.repo_id AND e.path = 'roles/' || r.role_id || '/role.json' AND e.variant = 'doc'
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = ANY (sqlc.arg(ids)::text[]);
 
 -- name: AnsibleRoleReadmeSet :execrows
 -- The README of a role and its state (none, queued, available, absent, unavailable with a reason); a role without a row is left alone.
 UPDATE ansible_roles
    SET readme_state = sqlc.arg(state)::text, readme_reason = sqlc.arg(reason)::text, readme_file = sqlc.arg(file)::text,
        readme_html = sqlc.arg(html)::text, readme_commit = CASE WHEN sqlc.arg(state)::text = 'queued' THEN readme_commit ELSE commit_sha END
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND role_id = sqlc.arg(role_id)::bigint;
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND role_id = sqlc.arg(role_id)::text;
 
 -- name: AnsibleRoleQueued :execrows
 -- Marks the README of a role queued, keeping what it holds until the fetch answers.
 UPDATE ansible_roles SET readme_state = 'queued'
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND role_id = sqlc.arg(role_id)::bigint;
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND role_id = sqlc.arg(role_id)::text;
 
 -- name: AnsibleRoleViewRows :many
 -- The facts the package screens read for the given generic versions of roles (R-ANS-056): the package of a role is "role/<id>".
@@ -64,7 +65,7 @@ SELECT pv.id AS version_id, pk.name AS package, r.role_id, r.owner, r.name, r.de
        CASE WHEN sqlc.arg(readme)::boolean THEN r.readme_html ELSE '' END::text AS readme_html
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
-  JOIN ansible_roles r ON r.repo_id = pk.repo_id AND pk.name = 'role/' || r.role_id::text
+  JOIN ansible_roles r ON r.repo_id = pk.repo_id AND pk.name = ('role/' || r.role_id) COLLATE "default"
  WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]);
 
 -- name: AnsibleRoleViewFind :many
@@ -79,7 +80,7 @@ SELECT pv.id AS version_id,
   FROM ansible_roles ro
   JOIN repositories r ON r.id = ro.repo_id
   JOIN project p ON p.id = r.project_id
-  JOIN packages pk ON pk.repo_id = ro.repo_id AND pk.name = 'role/' || ro.role_id::text
+  JOIN packages pk ON pk.repo_id = ro.repo_id AND pk.name = ('role/' || ro.role_id) COLLATE "default"
   JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
  WHERE (p.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[])
    AND ((sqlc.arg(query)::text <> '' AND ro.search @@ (SELECT prefix_tsquery(sqlc.arg(query)::text)))
@@ -99,7 +100,7 @@ SELECT repo_id, role_id, owner, name, description, tags FROM ansible_roles WHERE
 UPDATE ansible_roles ro
    SET search = setweight(to_tsvector('simple'::regconfig, f.a_words), 'A') || setweight(to_tsvector('simple'::regconfig, f.b_words), 'B')
                 || setweight(to_tsvector('simple'::regconfig, f.c_words), 'C')
-  FROM (SELECT unnest(sqlc.arg(repo_ids)::bigint[]) AS repo_id, unnest(sqlc.arg(role_ids)::bigint[]) AS role_id,
+  FROM (SELECT unnest(sqlc.arg(repo_ids)::bigint[]) AS repo_id, unnest(sqlc.arg(role_ids)::text[]) AS role_id,
                unnest(sqlc.arg(a_words)::text[]) AS a_words, unnest(sqlc.arg(b_words)::text[]) AS b_words,
                unnest(sqlc.arg(c_words)::text[]) AS c_words) f
  WHERE ro.repo_id = f.repo_id AND ro.role_id = f.role_id;
@@ -119,21 +120,21 @@ DELETE FROM ansible_roles r
    AND NOT EXISTS (SELECT 1
                      FROM packages pk
                      JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
-                    WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text)
+                    WHERE pk.repo_id = r.repo_id AND pk.name = ('role/' || r.role_id) COLLATE "default")
    AND NOT EXISTS (SELECT 1
                      FROM remote_cache_entries e
-                    WHERE e.repo_id = r.repo_id AND e.path = 'roles/' || r.role_id::text || '/role.json' AND e.variant = 'doc');
+                    WHERE e.repo_id = r.repo_id AND e.path = 'roles/' || r.role_id || '/role.json' AND e.variant = 'doc');
 
 -- name: AnsibleRolesDropReadmes :exec
 -- The READMEs of the roles whose content documents the cache cleanup removes (storage.md R-STOR-045, Q-ANS-162): the state is none
 -- again, so the fill of the role's next archive asks for it. A role the repository holds a live version of keeps its README.
 UPDATE ansible_roles r
    SET readme_state = 'none', readme_reason = '', readme_file = '', readme_html = '', readme_commit = ''
- WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = ANY (sqlc.arg(ids)::bigint[])
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = ANY (sqlc.arg(ids)::text[])
    AND NOT EXISTS (SELECT 1
                      FROM packages pk
                      JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
-                    WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text);
+                    WHERE pk.repo_id = r.repo_id AND pk.name = ('role/' || r.role_id) COLLATE "default");
 
 -- name: AnsibleRolesUnlist :exec
 -- A lookup's answer replaces what an earlier one of the same owner and name said (formats/ansible.md Q-ANS-14850): the facts of the roles
@@ -144,10 +145,10 @@ WITH gone AS (
   SELECT r.role_id, EXISTS (SELECT 1
                               FROM packages pk
                               JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
-                             WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text) AS held
+                             WHERE pk.repo_id = r.repo_id AND pk.name = ('role/' || r.role_id) COLLATE "default") AS held
     FROM ansible_roles r
    WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.owner ~ sqlc.arg(owner_pattern)::text AND r.name ~ sqlc.arg(name_pattern)::text
-     AND r.role_id <> ALL (sqlc.arg(listed)::bigint[])
+     AND r.role_id <> ALL (sqlc.arg(listed)::text[])
 ), dropped AS (
   DELETE FROM ansible_roles r USING gone WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = gone.role_id AND NOT gone.held
 )
@@ -160,18 +161,18 @@ UPDATE ansible_roles r SET recorded_at = '-infinity'
 -- by, whether a lookup that was stored last still named them, and the time their facts were recorded, for AnsibleRolesDropFacts.
 SELECT r.role_id, r.owner, r.name, isfinite(r.recorded_at)::boolean AS listed, r.recorded_at::text AS recorded
   FROM ansible_roles r
- WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = ANY (sqlc.arg(ids)::bigint[])
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = ANY (sqlc.arg(ids)::text[])
    AND NOT EXISTS (SELECT 1
                      FROM packages pk
                      JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
-                    WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text)
+                    WHERE pk.repo_id = r.repo_id AND pk.name = ('role/' || r.role_id) COLLATE "default")
  ORDER BY r.role_id;
 
 -- name: AnsibleRolesDropFacts :exec
 -- The facts and READMEs of roles whose last archive a removal took and no stored lookup names (formats/ansible.md Q-ANS-14850). recorded is
 -- what AnsibleRolesUnheld read: facts a lookup recorded anew since then stay.
 DELETE FROM ansible_roles r
- USING (SELECT unnest(sqlc.arg(ids)::bigint[]) AS role_id, unnest(sqlc.arg(recorded)::text[]) AS recorded) k
+ USING (SELECT unnest(sqlc.arg(ids)::text[]) AS role_id, unnest(sqlc.arg(recorded)::text[]) AS recorded) k
  WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = k.role_id AND r.recorded_at = k.recorded::timestamptz;
 
 -- name: AnsibleRoleArchivePut :execrows
@@ -211,7 +212,7 @@ WITH t AS MATERIALIZED (
     JOIN package_versions pv ON pv.package_id = pk.id AND pv.version = sqlc.arg(version)::text AND pv.trashed_at IS NULL
     JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL
     JOIN ansible_role_archives a ON a.item_id = i.id AND a.doc IS NOT NULL
-    LEFT JOIN ansible_roles ro ON ro.repo_id = pk.repo_id AND pk.name = 'role/' || ro.role_id::text
+    LEFT JOIN ansible_roles ro ON ro.repo_id = pk.repo_id AND pk.name = ('role/' || ro.role_id) COLLATE "default"
    WHERE pk.repo_id = sqlc.arg(repo_id)::bigint AND pk.name = sqlc.arg(name)::text
    LIMIT 1
 )

@@ -287,21 +287,17 @@ func renderRoleLookup(doc []byte, repo string, owner, name string, keep func(pkg
 	}
 	kept := results[:0]
 	for _, r := range results {
-		var id int64
-		if json.Unmarshal(r["id"], &id) != nil || id < 1 || !roleNumber(strconv.FormatInt(id, 10)) {
-			continue // a role without a usable id cannot be addressed
-		}
-		sid := strconv.FormatInt(id, 10)
-		if !keep(RolePackage(sid)) {
+		id := roleIDIn(r["id"]) // a role without a usable id cannot be addressed
+		if id == "" || !keep(RolePackage(id)) {
 			continue
 		}
 		withoutGitHubRepository(r)
-		r["url"] = rawString(repo + "v1/roles/" + sid + "/")
+		r["url"] = rawString(repo + "v1/roles/" + id + "/")
 		if raw, ok := r["related"]; ok {
 			var rel map[string]string
 			if json.Unmarshal(raw, &rel) == nil {
 				for k := range rel {
-					rel[k] = repo + "v1/roles/" + sid + "/" + k + "/"
+					rel[k] = repo + "v1/roles/" + id + "/" + k + "/"
 				}
 				r["related"], _ = json.Marshal(rel) //nolint:errcheck // a map of strings
 			}

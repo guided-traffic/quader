@@ -33,8 +33,8 @@ export interface RoleFacts {
   readonly bare: boolean;
 }
 
-/** The package name of a role, `role/<id>` (Q-ANS-36). */
-const ROLE_PACKAGE = /^role\/[0-9]{1,12}$/;
+/** The package name of a role, `role/<id>` (Q-ANS-36), the id a number or another Quader's `<member tag>-<number>` (Q-ANS-41580). */
+const ROLE_PACKAGE = /^role\/(?:[0-9a-f]{16}-){0,3}[0-9]{1,12}$/;
 
 const README_STATES: readonly RoleReadmeState[] = ['none', 'queued', 'available', 'absent', 'unavailable'];
 

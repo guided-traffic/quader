@@ -87,7 +87,7 @@ func newEnv(t *testing.T, o options) *venv {
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 	}})
 	host := func(h string) map[string]any { return map[string]any{"pattern": h, "sendCredentials": false} }
-	e.remote(rGalaxy, e.run.APIRoot(), host(ansiblestub.DefaultGitHubHost), host(ansiblestub.DefaultCodeloadHost))
+	e.remote(rGalaxy, e.run.APIRoot(), host(ansiblestub.DefaultGitHubHost), host(ansiblestub.DefaultCodeloadHost), host(ansiblestub.GalaxyLoopbackHost))
 	if o.allowed != nil {
 		e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{remote,delivery}', '{"mode":"onlyAllowed"}') WHERE key = $1`, rGalaxy)
 	}

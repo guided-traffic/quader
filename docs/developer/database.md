@@ -1556,6 +1556,8 @@ dependencies (JSON arrays), the upstream's download count, the commit and the im
 are [ansible_roles.sql](../../internal/meta/postgres/queries/ansible_roles.sql); the view joins it to the package `role/<id>` by
 `'role/' || role_id`. Export class `transient` ([roles_store.go](../../internal/formatdata/ansible/roles_store.go)): it is derived from
 upstream documents, a restore leaves it empty and the next lookup writes it; a restore without the remote caches deletes it with them.
+`role_id` is a text that compares byte by byte ([00425_ansible_role_ids](../../internal/meta/postgres/migrations/00425_ansible_role_ids.sql), Q-ANS-41580); a statement
+that joins it to a package's name compares in the name's collation, which the index of `packages` has.
 The rows are content: `upstream_repository_purge` is replaced again, the body of 00120 with the delete of `ansible_roles`. A `recorded_at`
 of `-infinity` marks the facts of a held role its lookup no longer lists; they go with the role's last archive (Q-ANS-14850).
 [00135_packages_display_words](../../internal/meta/postgres/migrations/00135_packages_display_words.sql) is one statement without a

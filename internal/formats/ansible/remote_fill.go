@@ -223,11 +223,7 @@ func commitRole(ctx context.Context, tx formats.Tx, c formats.CommitEvent, r *in
 	if err != nil {
 		return err
 	}
-	id, err := strconv.ParseInt(r.id, 10, 64)
-	if err != nil {
-		return errs.E(errs.Internal, errs.CodeInternal, "A role archive names no role id.", errs.WithCause(err))
-	}
-	facts, found, err := st.Role(ctx, tx, c.Repo.ID, id)
+	facts, found, err := st.Role(ctx, tx, c.Repo.ID, r.id)
 	if err != nil {
 		return err
 	}
@@ -274,7 +270,7 @@ func commitRole(ctx context.Context, tx formats.Tx, c formats.CommitEvent, r *in
 	if err := c.Packages.SetProperties(ctx, c.Item, in.Properties); err != nil {
 		return err
 	}
-	return queueRoleReadme(ctx, tx, st, c.Repo.ID, id, r.fetchDocs)
+	return queueRoleReadme(ctx, tx, st, c.Repo.ID, r.id, r.fetchDocs)
 }
 
 // boundCrossed is the 502 of an upstream's archive of the named version that crosses a bound of Quader's: its code is classed as Quader's

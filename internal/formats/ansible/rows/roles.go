@@ -23,8 +23,8 @@ const MaxRoleReadmeBytes = 512 << 10
 // of a lookup, as the upstream sent them, and the state of its README. Nothing of it decides a request: the package of a role stays
 // "role/<id>" (Q-ANS-36).
 type Role struct {
-	// ID is the upstream's numeric id.
-	ID                                   int64
+	// ID is the upstream's id of the role: a number, or the text of another Quader's virtual repository (Q-ANS-41580).
+	ID                                   string
 	Owner, Name, Description             string
 	GitHubUser, GitHubRepo, GitHubBranch string
 	Tags, Dependencies                   []string
@@ -56,7 +56,7 @@ type RoleView struct {
 
 // UnheldRole is a role with facts whose last archive left the repository (Q-ANS-14850).
 type UnheldRole struct {
-	ID int64
+	ID string
 	// Owner and Name are what a lookup asks for the role by.
 	Owner, Name string
 	// Listed is false when a later answer to the role's lookup no longer listed the role: no stored lookup stands for its facts.

@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -106,7 +105,7 @@ func roleVersionProbe(ctx context.Context, u discover.Upstream, id, ref string) 
 // roleIDOf is the id of a role's package name, "" for another name.
 func roleIDOf(name string) string {
 	id, ok := strings.CutPrefix(strings.TrimSpace(strings.ToLower(name)), RolePrefix)
-	if !ok || !roleNumber(id) {
+	if !ok || !roleIDOK(id) {
 		return ""
 	}
 	return id
@@ -126,10 +125,10 @@ const maxRoleDocumentBytes = 1 << 20
 
 // roleDocument is what the catalogue reads of a role document of the API v1: its id, owner, name and description.
 type roleDocument struct {
-	ID          int64  `json:"id"`
-	Username    string `json:"username"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	ID          upstreamRoleID `json:"id"`
+	Username    string         `json:"username"`
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
 }
 
 // roleByID reads the role document v1/roles/<id>/ for the name a person knows the role by and its description (Q-ANS-169): one request
@@ -156,7 +155,7 @@ func roleByID(ctx context.Context, u discover.Upstream, id string) (display, des
 	if err := galaxydoc.Decode(resp.Body, "a role document", &r); err != nil {
 		return "", "", galaxydoc.Crossed(err) // a role document that does not parse leaves the role without its name, not the lookup failed
 	}
-	if strconv.FormatInt(r.ID, 10) != id {
+	if string(r.ID) != id {
 		return "", "", nil
 	}
 	return roleDisplayName(r.Username, r.Name), strings.TrimSpace(r.Description), nil
@@ -181,8 +180,8 @@ func roleByName(ctx context.Context, u discover.Upstream, full string, rq discov
 		return discover.PackageInfo{}, false, err
 	}
 	for _, r := range page.Results {
-		id := strconv.FormatInt(r.ID, 10)
-		if r.ID < 1 || !roleNumber(id) {
+		id := string(r.ID)
+		if id == "" {
 			continue
 		}
 		info, err := rolePackageInfo(ctx, u, id, rq)

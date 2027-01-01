@@ -206,10 +206,10 @@ func TestR_API_029_TheDescriptionSearchStatementsFindNoWikiText(t *testing.T) {
 			}); err != nil {
 				return err
 			}
-			if err := port.PutRoles(ctx, tx, remote, []ansiblerows.Role{{ID: 16, Owner: "acme", Name: "widget", Description: "Widgets for " + describedWord, Tags: []string{"tools"}}}); err != nil {
+			if err := port.PutRoles(ctx, tx, remote, []ansiblerows.Role{{ID: "16", Owner: "acme", Name: "widget", Description: "Widgets for " + describedWord, Tags: []string{"tools"}}}); err != nil {
 				return err
 			}
-			return port.SetRoleReadme(ctx, tx, remote, 16, ansiblerows.RoleReadme{State: ansiblerows.RoleReadmeAvailable, File: "README.md", HTML: "<p>The " + wikiWord + " guide.</p>"})
+			return port.SetRoleReadme(ctx, tx, remote, "16", ansiblerows.RoleReadme{State: ansiblerows.RoleReadmeAvailable, File: "README.md", HTML: "<p>The " + wikiWord + " guide.</p>"})
 		})
 		if got := st.Number(`SELECT (SELECT count(*) FROM ansible_doc_files WHERE body LIKE '%' || $1 || '%') + (SELECT count(*) FROM ansible_doc_entries WHERE search_text LIKE '%' || $1 || '%')
 		                       + (SELECT count(*) FROM ansible_roles WHERE readme_html LIKE '%' || $1 || '%')`, wikiWord); got != 4 {

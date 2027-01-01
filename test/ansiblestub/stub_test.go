@@ -873,3 +873,30 @@ func mustJSON(t *testing.T, b []byte, into any) {
 		t.Fatalf("%s: %v", b, err)
 	}
 }
+
+// TestR_ANS_032_TheRolesOfAVirtualRepositoryHaveTextIds: under MemberTag the lookup, the version list and the archive carry the id
+// "<member tag>-<number>" on the Galaxy host, no GitHub repository is named, and the number alone is no role. Unit tier, one archive of a
+// few hundred bytes.
+func TestR_ANS_032_TheRolesOfAVirtualRepositoryHaveTextIds(t *testing.T) {
+	f := newFixture(t, Config{})
+	if err := f.stub.SetMode(Mode{MemberTag: "0123456789abcdef"}); err != nil {
+		t.Fatal(err)
+	}
+	roles := f.api("v1/roles/")
+	role := obj(list(f.get(roles + "?owner__username=geerlingguy&name=pip").json(t)["results"])[0])
+	if _, named := role["github_user"]; role["id"] != "0123456789abcdef-16" || role["url"] != roles+"0123456789abcdef-16/" || named {
+		t.Errorf("role %v", role)
+	}
+	first := obj(list(f.get(roles + "0123456789abcdef-16/versions/?page_size=50").json(t)["results"])[0])
+	if first["download_url"] != roles+"archives/0123456789abcdef-16/1.0.0.tar.gz" {
+		t.Errorf("version %v", first)
+	}
+	if a := f.get(first["download_url"].(string)); a.status != 200 || len(a.body) == 0 {
+		t.Errorf("archive: %d, %d bytes", a.status, len(a.body))
+	}
+	for _, p := range []string{"16/versions/", "0123456789abcdef-16/", "0123456789abcdef-16/content/", "archives/0123456789abcdef-16/9.9.9.tar.gz"} {
+		if a := f.get(roles + p); a.status != 404 {
+			t.Errorf("%s: %d, want 404", p, a.status)
+		}
+	}
+}

@@ -1,5 +1,5 @@
 import { Provider } from '@angular/core';
-import { PackagesApi } from '../../api/packages-api';
+import { PackagesApi, PackageVersion } from '../../api/packages-api';
 import { DOCS_SERVED } from '../../core/help-topics';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { SessionApi } from '../../api/session-api';
@@ -7,6 +7,7 @@ import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
 import { FakePackagesApi, ROLE_ARCHIVE, roleDocs, roleFixture } from '../../api/testing/fakes-packages';
 import { expectAccessible, inProject, renderScreen, settle, text } from '../../testing/screen';
+import { roleFacts } from '../../views/packages/ansible-role';
 import { PackageVersionPage } from './package-version';
 
 async function openRole(
@@ -148,6 +149,12 @@ describe('The page of a role a remote read (R-ANS-056)', () => {
     expect(text(r.root.querySelector('h1')!)).toBe('role/16 2.0.0');
     expect(tabLabels(r.root)[0]).toBe('README');
     expect(text(r.root.querySelector('[data-testid="role-readme-state"]')!)).toContain("come with the role's next lookup");
+  });
+
+  it('R-ANS-020 takes a role by every id a remote keeps: the number, and the text of another Quader\'s virtual repository', () => {
+    const named = (name: string) => roleFacts({ format: 'ansible', name, metadata: {} } as unknown as PackageVersion)?.packageName;
+    for (const name of ['role/16', 'role/0123456789abcdef-16', 'role/0123456789abcdef-fedcba9876543210-16']) expect(named(name)).toBe(name);
+    for (const name of ['acme.tools', 'role/abcd-16', 'role/0123456789abcdef-']) expect(named(name)).toBeUndefined();
   });
 
   it('R-ANS-056 Details names the owner, the downloads at the upstream apart from Quader\'s, and the name the rules see with the way to the tab Upstream', async () => {

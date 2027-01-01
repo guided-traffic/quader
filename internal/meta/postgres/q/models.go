@@ -148,7 +148,7 @@ type AnsibleImportTask struct {
 
 type AnsibleRole struct {
 	RepoID       int64
-	RoleID       int64
+	RoleID       string
 	Owner        string
 	Name         string
 	Description  string

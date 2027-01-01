@@ -24,13 +24,14 @@ whole is [ansible.md](ansible.md).
 | Version list, one page | `collections/<ns>/<name>/versions.json` | `offset=<n>` | `<v3>collections/<ns>/<name>/versions/?limit=100&offset=<n>` |
 | Version | `collections/<ns>/<name>/<version>.json` | `doc` | `<v3>collections/<ns>/<name>/versions/<version>/` |
 | Collection archive | `collections/<ns>/<name>/<ns>-<name>-<version>.tar.gz` | none | the `download_url` of the version document (URL map) |
-| A role by its number (served by no route, Q-ANS-30180) | `roles/<id>/role.json` | `doc` | `<v1>roles/<id>/` |
+| A role by its id (served by no route, Q-ANS-30180) | `roles/<id>/role.json` | `doc` | `<v1>roles/<id>/` |
 | Role lookup | `roles/lookup.json` | `owner=<o>&name=<n>` | `<v1>roles/?owner__username=<o>&name=<n>` |
 | A role's versions, one page | `roles/<id>/versions.json` | `page=<n>` | `<v1>roles/<id>/versions/?page_size=50&page=<n>` |
 | Role archive | `roles/<id>/<ref>.tar.gz` | none | the `download_url` of the version entry (URL map) |
 | A role's content (its README) | `roles/<id>/content.json` | `doc` | `<v1>roles/<id>/content/` |
 | A role search (passed through, never stored) | `roles/search` (the key of the replica's cache) | the parameters | `<v1>search/roles/?<the client's bounded words>` |
 
+- **A role's id is the upstream's text** (`roleIDOK`, [Q-ANS-41580](../spec/formats/ansible.md#q-ans-41580--a-roles-id-is-the-upstreams-number-or-the-text-of-another-quaders-virtual-repository)): a number, or `<member tag>-<number>` of another Quader's virtual repository; `upstreamRoleID` reads it from a document as a number or a string.
 - **The package of a role is `role/<id>`** ([Q-ANS-36](../spec/formats/ansible.md#q-ans-36--a-role-is-a-package-of-the-cores-name-machinery-named-role-and-its-id)): `Classify`,
   `PackageDocumentPath` and `Names.Normalize` know it, which is what lets the URL map record the archive a version page names. Its display
   name is `<owner>.<name>` once a lookup's facts are kept ([R-ANS-056](../spec/formats/ansible.md#r-ans-056--a-role-read-through-a-remote-reads-like-a-role-and-role-search-passes-through)):
@@ -54,7 +55,7 @@ whole is [ansible.md](ansible.md).
 | [`roles.go`](../../internal/formats/ansible/roles.go) | a role's facts from a lookup, its README from its content document, the queueing of the README, what the screens show of a role (`describeRole`) and of its archive (`describeRoleArchive`, R-ANS-056) |
 | [`docgen/rolearchive.go`](../../internal/formats/ansible/docgen/rolearchive.go), [`role_archives_store.go`](../../internal/formatdata/ansible/role_archives_store.go) | What a role's archive says of it (Q-ANS-19880): the reader with its bounds; the row, the documentation operations' answer for a role (`roleDocOf`) and the reindex step |
 | [`role_search.go`](../../internal/formats/ansible/role_search.go) | `role search`: the bounds of the client's words, `roleSearchKept` (a search with a protected word is not sent, Q-CUR-1350), `roleLookupKept` (nor is the lookup of a protected name, Q-ANS-1360, or of a role no rule allows, Q-ANS-30180), `UpstreamQuery`, the hits the caller may see (`renderRoleSearch`); `ownPage`, a narrow reader's page that counts only its own hits (Q-ANS-168) |
-| [`role_names.go`](../../internal/formats/ansible/role_names.go) | the names of the roles a remote's rules allow by number (Q-ANS-30180): `allowedRoles`, `namesAllowedRole` with its bounds, the read of a role's document |
+| [`role_names.go`](../../internal/formats/ansible/role_names.go) | the names of the roles a remote's rules allow by id (Q-ANS-30180): `allowedRoles`, `namesAllowedRole` with its bounds, the read of a role's document |
 | [`catalogue_roles.go`](../../internal/formats/ansible/catalogue_roles.go) | a role in the tab Upstream by `role/<id>` and the version probe of its download (Q-ANS-115) |
 | [`web/…/ansible-role.ts`](../../web/src/app/views/packages/ansible-role.ts) | the page of a role: its facts on Details with what its archive names (`rolePlatforms`), the state of its README and the line on publishing a role inside a collection; the page is addressed by the key `role/<id>` and titled by the summary's name ([api-and-ui.md](../spec/api-and-ui.md) Q-UI-1261) |
 | [`mirror.go`](../../internal/formats/ansible/mirror.go) | `discover.Lister`: the methods, the index listing by offset, the exact names, the plan of a collection |
@@ -144,6 +145,7 @@ command. It answers over TLS only ([R-ANS-032](../spec/formats/ansible.md#r-ans-
 | [`corpus.go`](../../test/ansiblestub/corpus.go) | the collections and roles, the archive cache |
 | [`route.go`](../../test/ansiblestub/route.go) | host dispatch (five hosts), the path grammar of the Galaxy host |
 | [`galaxy.go`](../../test/ansiblestub/galaxy.go), [`roles.go`](../../test/ansiblestub/roles.go) | the v3 and v1 documents, a role's content (its README) and the role search |
+| [`virtual.go`](../../test/ansiblestub/virtual.go) | the v1 routes as the virtual repository of another Quader answers them (`Mode.MemberTag`) |
 | [`serve.go`](../../test/ansiblestub/serve.go) | the handler, the counters, the gate of the switches, archives |
 | [`mode.go`](../../test/ansiblestub/mode.go), [`throttle.go`](../../test/ansiblestub/throttle.go), [`realm.go`](../../test/ansiblestub/realm.go) | the switches, the rate limit, the hub's realm |
 | [`counts.go`](../../test/ansiblestub/counts.go), [`inflight.go`](../../test/ansiblestub/inflight.go), [`control.go`](../../test/ansiblestub/control.go) | counters, open requests, the control API |
@@ -201,6 +203,7 @@ returns the whole stub to its start.
 | `digest_changed` | `Mode.DigestChanged` | the listed collections ("ns.name" or "all") have a second archive per version, announced with its own SHA-256 and size |
 | `wrong_digest` | `Mode.WrongDigest` | the second archive is served, the document keeps the first digest; wins over `digest_changed` |
 | — | `Mode.WrongIdentity` | the archive of another collection (`swapped.other`, the same version) is served and announced with its own digest: the digest verifies, only the identity inside the archive is wrong; wins over the digest modes |
+| — | `Mode.MemberTag` | the roles of another Quader's virtual repository: text ids `<member tag>-<number>`, archives on the Galaxy host, no role or content document |
 | — | `Mode.NoV1`, `Down`, `FailStatus` | a hub without `v1`; 503, reset or hang; a 5xx per class |
 | the hub's realm | `SetRealm` | `Require` makes the Galaxy accept only `Bearer` tokens the realm issued, not expired and not revoked; `RefreshTokens` are the offline tokens the realm takes (another is 400 `invalid_grant`), `ClientID` the client it requires (another is 401 `invalid_client`); `ExpireAccessTokens` revokes what was issued |
 | — | `AddVersion`, `DropVersion` | the upstream publishes or removes a version (a dropped one is 404 everywhere) |

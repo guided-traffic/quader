@@ -75,7 +75,7 @@ func FillRoleSearch(ctx context.Context, tx meta.Tx, limit int) (int, error) {
 	}
 	n := len(pending)
 	p := q.AnsibleRoleSearchSetParams{
-		RepoIds: make([]int64, n), RoleIds: make([]int64, n), AWords: make([]string, n), BWords: make([]string, n), CWords: make([]string, n),
+		RepoIds: make([]int64, n), RoleIds: make([]string, n), AWords: make([]string, n), BWords: make([]string, n), CWords: make([]string, n),
 	}
 	for i, r := range pending {
 		p.RepoIds[i], p.RoleIds[i] = r.RepoID, r.RoleID

@@ -1173,7 +1173,7 @@ export function roleFixture(fake: FakePackagesApi, readme: 'available' | 'queued
     hasReadme: readme === 'available',
     metadata: {
       role: {
-        id: 16, owner: 'geerlingguy', name: 'pip', packageName: 'role/16', readme, upstreamDownloads: 30_832_123, branch: 'master',
+        id: '16', owner: 'geerlingguy', name: 'pip', packageName: 'role/16', readme, upstreamDownloads: 30_832_123, branch: 'master',
         dependencies: ['geerlingguy.repo-epel'], ...(readme === 'unavailable' ? { readmeReason: 'too_large' } : {}),
       },
       repositoryUrl: 'https://github.com/geerlingguy/ansible-role-pip',
