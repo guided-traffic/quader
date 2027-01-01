@@ -181,6 +181,29 @@ func fill(t *testing.T, f *Format, twin *npmtest.Store, body []byte, ev formats.
 	return decision, prep
 }
 
+// TestR_SIG_006_ARegistrysKeysStoredWithOtherContentAreAnnounced: a fill of the keys document that stores other content, the first
+// included, has the remote's signatures checked again; the stored content again and a version's attestations do not. Unit, microseconds.
+func TestR_SIG_006_ARegistrysKeysStoredWithOtherContentAreAnnounced(t *testing.T) {
+	for name, c := range map[string]struct {
+		path   string
+		stored [32]byte
+		want   []int64
+	}{
+		"the first":                {KeysPath, [32]byte{}, []int64{9}},
+		"other content":            {KeysPath, [32]byte{2}, []int64{9}},
+		"the same content":         {KeysPath, [32]byte{1}, nil},
+		"a version's attestations": {AttestationsPrefix + "react@1.0.0", [32]byte{2}, nil},
+	} {
+		twin := npmtest.New()
+		d, err := New().Remote().OnFill(context.Background(), nil, formats.FillEvent{
+			Repo: formats.RepoRef{ID: 9}, Path: formats.Path{Path: c.path}, Digest: [32]byte{1}, StoredDigest: c.stored, Data: twin,
+		})
+		if err != nil || d != formats.FillByFetchTime || !slices.Equal(twin.StoredKeys, c.want) {
+			t.Errorf("%s: %v, %v, announced for %v, want %v", name, d, err, twin.StoredKeys, c.want)
+		}
+	}
+}
+
 func TestR_NPM_024_OnFillRecordsAFillAndKeepsTheNewerDocument(t *testing.T) {
 	f := New()
 	twin := npmtest.New()

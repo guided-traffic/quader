@@ -155,6 +155,24 @@ UPDATE signatures SET due = true, priority = 3, attempts = 0, not_before = now()
    AND ((state = 'invalid' AND reason = 'signature_mismatch') OR (state = 'no_key' AND NOT sqlc.arg(emptied)::boolean))
    AND id IN (SELECT a.signature_id FROM signature_attachments a WHERE a.repo_id = sqlc.arg(repo_id)::bigint);
 
+-- name: SignatureRecheckStoredKeys :execrows
+-- The signatures a remote attaches that the keys its upstream announces may decide otherwise, due again in the fill that stores those keys
+-- with other content (R-SIG-006, Q-SIG-80730): no_key and signature_mismatch, at discovery's priority; folder holds them to the
+-- attachments whose location starts with it; an empty one names every attachment of the remote. A row that is due is locked and left as
+-- it is: a verdict written meanwhile is judged here once it has committed (held reads the row as it is then), and one written later waits
+-- for the fill and reads its keys (KeysInForce). A trashed item's signature is checked again too (R-STOR-022).
+WITH held AS (
+     SELECT s.id, s.due
+       FROM signatures s
+      WHERE (s.due OR s.state = 'no_key' OR (s.state = 'invalid' AND s.reason = 'signature_mismatch'))
+        AND s.id IN (SELECT a.signature_id FROM signature_attachments a
+                      WHERE a.repo_id = sqlc.arg(repo_id)::bigint AND starts_with(a.location, sqlc.arg(folder)::text))
+      ORDER BY s.id
+        FOR NO KEY UPDATE OF s)
+UPDATE signatures u SET due = true, priority = 3, attempts = 0, not_before = now()
+  FROM held
+ WHERE u.id = held.id AND NOT held.due;
+
 -- name: SignatureKeyRemotes :many
 -- The remote repositories that attach a signature and whose upstream keys its check reads (SignatureUpstreamKeys), in id order.
 SELECT DISTINCT r.id

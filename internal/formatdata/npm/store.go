@@ -53,6 +53,8 @@ type Options struct {
 	Actor func(ctx context.Context) audit.Actor
 	// Signatures queues the background fetch of a remote's signatures (signatures.md R-SIG-026); nil queues nothing.
 	Signatures SignatureFetchQueue
+	// Rechecks has a remote's signatures checked again once the registry's keys are stored (signatures.md R-SIG-006); nil does nothing.
+	Rechecks KeyRechecker
 	// Signing is Quader's registry signing of local versions (signatures.md R-SIG-050): the keys of a local repository and the work
 	// a publish writes. nil: no keys, and a publish writes no work.
 	Signing RegistrySigning
@@ -114,6 +116,21 @@ func (s *Store) ServedIdentities(ctx context.Context) ([]int64, error) {
 type SignatureFetchQueue interface {
 	Enqueue(ctx context.Context, tx meta.Tx, repoID int64, format, target string, subject [32]byte, refresh bool) error
 	EnqueueAgain(ctx context.Context, tx meta.Tx, repoID int64, format, target string, subject [32]byte) error
+}
+
+// KeyRechecker makes due again, in tx, the signatures a remote attaches below folder ("" for all) that the keys its upstream announces may
+// decide otherwise, and wakes their check; the signature store (internal/signatures/store) implements it.
+type KeyRechecker interface {
+	RecheckStoredKeys(ctx context.Context, tx meta.Tx, repoID int64, folder string) (int64, error)
+}
+
+// KeysStored implements the port through the signature store the composition root wired; a replica without it does nothing.
+func (s *Store) KeysStored(ctx context.Context, tx meta.Tx, repoID int64) error {
+	if s.o.Rechecks == nil {
+		return nil
+	}
+	_, err := s.o.Rechecks.RecheckStoredKeys(ctx, tx, repoID, "")
+	return err
 }
 
 // EnqueueSignatureFetch queues the background fetch of a remote's signatures (R-SIG-026) through the queue the composition root

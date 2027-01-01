@@ -14315,3 +14315,16 @@ Measured on the first development machine beside other runs, load 50 (`darwin/ar
 | Integration, `signatures` | `TestR_SIG_006_AChangeOfARemotesUpstreamKeysHasItsSignaturesCheckedAgain`: six saves, six runs of the job, one change of the keys as a restore's replay makes it | 7 to 10 s, most of it the start of the stack and of one replica | the committed fixtures, 16 KB | the `integration` leg 3 to 10 s |
 
 With 25 formats the same: the statement and the order of a save and a check are every format's.
+
+## 935. What the check of a remote's signatures after other keys are stored adds (SRF-STOREDKEYSRECHECK-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/npm`, `internal/formats/terraform` | `TestR_SIG_006_ARegistrysKeysStoredWithOtherContentAreAnnounced`, `TestR_SIG_006_ADownloadAnswerStoredWithOtherContentIsAnnounced` | under 0.01 s | literals | none measurable |
+| Integration, `signatures` | `TestR_SIG_006_KeysARemoteStoresHaveItsSignaturesCheckedAgain` | 2.2 s, of it 0.4 s the four cases | eight rows of bytes | the `integration` leg 2 s |
+| Integration, `npm` | in the existing `TestR_SIG_028_ARemotesRegistrySignatureIsMatchedByTheKeysItsUpstreamAnnounces`: another key first, the registry's key after it, the same document again | 1 to 2 s more | a keys document of 300 bytes | the `integration` leg 1 to 2 s |
+| Integration, `terraformremote` | in the existing `TestR_TF_016_TheUpstreamsSignatureIsKeptAsARegistrySignature`: another platform's answer and zip, the signature checked again | under 1 s more | a zip of a few hundred bytes | the `integration` leg under 1 s |
+
+With 25 formats the same, and one unit case more for a format whose remote stores its upstream's keys.

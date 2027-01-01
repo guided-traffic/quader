@@ -67,6 +67,8 @@ type Store struct {
 
 	// Fetches are the targets of the background fetch of signatures the format queued (R-SIG-026), "+" before a refresh.
 	Fetches []string
+	// StoredKeys are the remotes whose keys document the format stored with other content (R-SIG-006), one per fill.
+	StoredKeys []int64
 	// Describes are the packages ("<repo>/<name>") whose cached versions the format queued the description of (R-NPM-050), "?" before
 	// one queued only while the repository holds a version, "!" before one a refused copy queued in a transaction of its own.
 	Describes []string
@@ -470,6 +472,14 @@ func (s *Store) EnqueueSignatureFetch(_ context.Context, _ formats.Tx, _ int64, 
 		target = "+" + target
 	}
 	s.Fetches = append(s.Fetches, target)
+	return nil
+}
+
+// KeysStored records the remote whose keys document the format stored with other content.
+func (s *Store) KeysStored(_ context.Context, _ formats.Tx, repoID int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.StoredKeys = append(s.StoredKeys, repoID)
 	return nil
 }
 

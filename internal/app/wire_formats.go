@@ -541,6 +541,12 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if fetches != nil {
 		npmOpts.Signatures = fetches
 	}
+	// The keys a remote of npm or Terraform stores have its signatures checked again (signatures.md R-SIG-006).
+	var rechecks npm.KeyRechecker
+	if sig.Enabled {
+		rechecks = sigstore.New(sig.storeOptions(db))
+	}
+	npmOpts.Rechecks = rechecks
 	if sig.NPMSigning != nil {
 		npmOpts.Signing = sig.NPMSigning
 	}
@@ -616,7 +622,8 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	// README out of its stored archive (R-TF-022).
 	tfOpts := terraformdata.Options{
 		DB: db, Ring: ring, Recorder: rec, Source: caller.SourceFrom, Blobs: ansibleBlobs(blobs), Ranges: terraformRanges(blobs),
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Rechecks: rechecks,
+		Actor:    func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
 	// The reindex queue; the removal of cached files' refuses every enqueue, the replay's writes declared kinds only.
 	if jq, ok := queue.(terraformdata.Jobs); ok {

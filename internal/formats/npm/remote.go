@@ -145,8 +145,16 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 // describe one document, whichever fill commits last. Both are decided in the data port,
 // under the lock of the package's record and against what is stored at that moment.
 func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillEvent) (formats.FillDecision, error) {
-	if _, _, _, sig := signaturePath(ev.Path.Path); sig {
-		return formats.FillByFetchTime, nil // the keys and the attestations own no row; the signature store records what they carry
+	if _, _, keys, sig := signaturePath(ev.Path.Path); sig {
+		// The keys and the attestations own no row; the signature store records what they carry, and checks again what other keys may decide.
+		if !keys || ev.Digest == ev.StoredDigest {
+			return formats.FillByFetchTime, nil
+		}
+		st, err := storeOf(ev.Data)
+		if err != nil {
+			return formats.FillByFetchTime, err
+		}
+		return formats.FillByFetchTime, st.KeysStored(ctx, tx, ev.Repo.ID)
 	}
 	doc, ok := ev.Prepared.Data.(*remote.Doc)
 	if !ok {

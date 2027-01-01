@@ -46,6 +46,32 @@ func TestR_TF_016_TheUpstreamSignatureIsARegistrySignatureOfTheSHA256SUMS(t *tes
 	}
 }
 
+// TestR_SIG_006_ADownloadAnswerStoredWithOtherContentIsAnnounced: a fill of a platform's download answer that stores other content, a
+// platform's first included, has the signatures of its version checked again; the stored content again and another document of the
+// version do not. Microseconds.
+func TestR_SIG_006_ADownloadAnswerStoredWithOtherContentIsAnnounced(t *testing.T) {
+	answer := MirrorDownloadPath(upstreamPkg, upstreamKept, "linux", "amd64")
+	version := []string{"7 mirror/" + upstreamPkg + "/" + upstreamKept + "/"}
+	for name, c := range map[string]struct {
+		path   string
+		stored [32]byte
+		want   []string
+	}{
+		"a platform's first answer": {answer, [32]byte{}, version},
+		"other content":             {answer, [32]byte{2}, version},
+		"the same content":          {answer, [32]byte{1}, nil},
+		"SHA256SUMS":                {MirrorFilePath(upstreamPkg, upstreamKept, upstreamProviderAddr.Release(upstreamKept).SumsName()), [32]byte{2}, nil},
+	} {
+		st := newMem()
+		d, err := (remoteAdapter{}).OnFill(context.Background(), nil, formats.FillEvent{
+			Repo: formats.RepoRef{ID: 7}, Path: formats.Path{Path: c.path}, Digest: [32]byte{1}, StoredDigest: c.stored, Data: st,
+		})
+		if err != nil || d != formats.FillByFetchTime || !reflect.DeepEqual(st.storedKeys, c.want) {
+			t.Errorf("%s: %v, %v, announced %q, want %q", name, d, err, st.storedKeys, c.want)
+		}
+	}
+}
+
 // TestR_TF_016_ARemotesZipIsCoveredByTheUpstreamsSHA256SUMS: the details of a remote's zip list the upstream's SHA256SUMS of its version
 // as the document that covers it, by its file name, with its digest (the subject of the upstream's signatures) and the key that verified
 // it at the fill (Q-SIG-499); a version without a stored SHA256SUMS, a local repository's zip and another file name none, nor does a

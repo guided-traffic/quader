@@ -31,6 +31,9 @@ type Store interface {
 	// EnqueueSignatureFetchAgain queues the fetch of a version's signatures for a tarball the remote stored, whatever an earlier fetch
 	// says, and forgets that fetch: the tarball may be a fill after an eviction that took the attestations with it (R-SIG-026).
 	EnqueueSignatureFetchAgain(ctx context.Context, tx formats.Tx, repoID int64, target string, subject [32]byte) error
+	// KeysStored has the signatures the remote attaches that its registry's keys may decide checked again, in the transaction of the fill
+	// that stores the keys document with other content (signatures.md R-SIG-006).
+	KeysStored(ctx context.Context, tx formats.Tx, repoID int64) error
 	// Repositories reads, in tx, the repository member of the stored manifests of versions of a local repository (signatures.md
 	// R-SIG-084). A version without a stored manifest is absent.
 	Repositories(ctx context.Context, tx formats.Tx, repoID int64, versions []rows.NameVersion) ([]rows.VersionRepository, error)

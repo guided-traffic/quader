@@ -35,6 +35,8 @@ type memStore struct {
 	docs map[string]rows.DocSet
 	// queued are the repositories whose reindex is queued.
 	queued map[int64]bool
+	// storedKeys are the version folders whose signatures a fill had checked again (R-SIG-006), by repository.
+	storedKeys []string
 	// docsQueued are the provider versions ("<name> <version>") whose documentation fetch is queued (R-TF-024).
 	docsQueued []string
 	// sums are the SHA-256 of a remote's stored SHA256SUMS documents by their stored paths (RemoteSums).
@@ -602,6 +604,14 @@ func (m *memStore) RecordVerified(_ context.Context, v rows.Version) error {
 		v.Files = nil
 		m.versions[k] = v
 	}
+	return nil
+}
+
+// KeysStored records the folder whose signatures the format asked to check again.
+func (m *memStore) KeysStored(_ context.Context, _ formats.Tx, repoID int64, folder string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.storedKeys = append(m.storedKeys, fmt.Sprintf("%d %s", repoID, folder))
 	return nil
 }
 

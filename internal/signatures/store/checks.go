@@ -182,6 +182,22 @@ func (s *Store) recheckUpstreamKeys(ctx context.Context, qs upstreamKeysRechecke
 	return n, s.wakeFor(ctx, tx, n)
 }
 
+// RecheckStoredKeys makes due again, in the transaction of the fill that stores the keys a remote's upstream announces, the signatures the
+// remote attaches that those keys may decide otherwise (R-SIG-006, Q-SIG-80730), and wakes the job signature-verify in it when it made any
+// due. folder holds them to what is attached below it, a provider version's folder of a Terraform remote; "" is the whole remote, as an
+// npm registry's keys are. It answers how many it made due.
+func (s *Store) RecheckStoredKeys(ctx context.Context, tx meta.Tx, repoID int64, folder string) (int64, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return 0, err
+	}
+	n, err := qs.SignatureRecheckStoredKeys(ctx, q.SignatureRecheckStoredKeysParams{RepoID: repoID, Folder: folder})
+	if err != nil {
+		return 0, fmt.Errorf("make the signatures of stored upstream keys due: %w", err)
+	}
+	return n, s.wakeFor(ctx, tx, n)
+}
+
 // wakeFor wakes the job signature-verify in tx when a statement made n signatures due, and not for none.
 func (s *Store) wakeFor(ctx context.Context, tx meta.Tx, n int64) error {
 	if n == 0 || s.o.Wake == nil {

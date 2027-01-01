@@ -212,9 +212,19 @@ func prepareDownload(rc formats.RemoteContext, p formats.Path, s MirrorStored, d
 	}}, nil
 }
 
-// OnFill keeps the engine's order of fetches: the format records nothing of a document in the fill.
-func (remoteAdapter) OnFill(context.Context, formats.Tx, formats.FillEvent) (formats.FillDecision, error) {
-	return formats.FillByFetchTime, nil
+// OnFill keeps the engine's order of fetches and records nothing of a document. A platform's download answer names the keys its version's
+// signature is checked with (signatures.md R-SIG-006, the latest answer of any platform): one stored with other content, or the first of
+// its platform, has the version's signature checked again where no key verified it.
+func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillEvent) (formats.FillDecision, error) {
+	s, ok := ParseMirrorPath(ev.Path.Path)
+	if !ok || s.Document != fileDownload || ev.Digest == ev.StoredDigest {
+		return formats.FillByFetchTime, nil
+	}
+	st, err := portOf(ev.Data)
+	if err != nil {
+		return formats.FillByFetchTime, err
+	}
+	return formats.FillByFetchTime, st.KeysStored(ctx, tx, ev.Repo.ID, MirrorFilePath(s.Package, s.Version, ""))
 }
 
 // Rewrite returns the stored document unchanged: no upstream document is served as it is, the handlers render the mirror's own.

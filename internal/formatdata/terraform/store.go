@@ -55,6 +55,15 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Rechecks has a remote version's signature checked again once an answer with other keys is stored (signatures.md R-SIG-006); nil does
+	// nothing.
+	Rechecks KeyRechecker
+}
+
+// KeyRechecker makes due again, in tx, the signatures a remote attaches below folder that the keys its upstream announces may decide
+// otherwise, and wakes their check; the signature store (internal/signatures/store) implements it.
+type KeyRechecker interface {
+	RecheckStoredKeys(ctx context.Context, tx meta.Tx, repoID int64, folder string) (int64, error)
 }
 
 // Store implements the data port of the format.

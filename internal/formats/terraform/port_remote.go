@@ -15,6 +15,9 @@ type RemoteStore interface {
 	// kind, a provider's protocols and the key that signed its SHA256SUMS ("" for an upstream that returned no keys). A row that exists
 	// stays as it is.
 	RecordVerified(ctx context.Context, v rows.Version) error
+	// KeysStored has the signatures the remote attaches below folder, a provider version's with its last slash, that the keys of a
+	// download answer may decide checked again, in the transaction of the fill that stores the answer (signatures.md R-SIG-006).
+	KeysStored(ctx context.Context, tx formats.Tx, repoID int64, folder string) error
 	// PutRemoteFile writes the row of a stored file of a checked version in tx; found is false when the version has no row, which
 	// refuses the file.
 	PutRemoteFile(ctx context.Context, tx formats.Tx, repoID int64, name, ver string, f rows.File) (found bool, err error)

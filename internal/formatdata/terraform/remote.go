@@ -17,6 +17,16 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
+// KeysStored implements the remote part of the port through the signature store the composition root wired; a replica without it does
+// nothing.
+func (s *Store) KeysStored(ctx context.Context, tx meta.Tx, repoID int64, folder string) error {
+	if s.o.Rechecks == nil {
+		return nil
+	}
+	_, err := s.o.Rechecks.RecheckStoredKeys(ctx, tx, repoID, folder)
+	return err
+}
+
 // RecordVerified implements the remote part of the port (R-TF-016): the row of a remote's version whose check passed, written in a
 // transaction of its own so that the files fetched after it find it.
 func (s *Store) RecordVerified(ctx context.Context, v rows.Version) error {
