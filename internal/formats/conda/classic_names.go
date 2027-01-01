@@ -94,10 +94,7 @@ func scanNames(ctx context.Context, st Store, d rows.StoredDocument, name string
 		found = n == name
 		return !found
 	})
-	if untrusted.IsRefused(err) || untrusted.IsTooLarge(err) {
-		err = invalidUpstream("classic index", err)
-	}
-	return found, err
+	return found, unreadIndex("classic index", err)
 }
 
 // eachClassicName hands the package names of the stored classic index d to visit, file by file, until it returns false; a file's name that

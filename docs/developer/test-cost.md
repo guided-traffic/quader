@@ -13941,3 +13941,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/conda` | `TestR_CONDA_010_WhatAShardIndexHoldsIsCharged`, nine roads three times each; `TestR_CONDA_010_AFilteredShardIndexHoldsTheLargerOfItsSteps` | 0.2 s together | indexes of at most three names; one of 2,000 names, 0.5 MB in memory | none measurable |
 
 With 25 formats the same: only Conda has a shard index.
+
+## 901. What the status of a filtered Conda index adds (SRF-CONDASTREAMSTATUS-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | `TestR_CONDA_015_AFilteredIndexSendsItsStatusWithItsFirstByte`, six sources in two forms and two methods; `TestR_CONDA_013_AStoredIndexThatIsNotReadIsNotTheUpstreams`, seven reads by up to six readers | 0.1 s together | documents of at most 200 bytes | none measurable |
+| Unit, `internal/proxy` | `TestR_STOR_036_AStoredDocumentsReadTheStoreBreaksOffIsTheStoresOutage`, two roads and four errors each | below 0.01 s | none | none measurable |
+
+With 25 formats the same: two are Conda's own, and the third is the remote engine's, which every format shares.

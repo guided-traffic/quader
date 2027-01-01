@@ -60,23 +60,59 @@ func filteredBuild(st Store, b rows.Build, cp condaPath, keep func(condapkg.File
 // write writes the records the members keep as their sources have them, compressed for a .zst. A source is read twice (repodata.Merge).
 func (x filteredIndex) write(ctx context.Context, w io.Writer) error {
 	_, err := writeMerged(ctx, w, x.subdir, x.members, x.zst)
-	return err
+	return unreadIndex("classic index", err)
 }
 
-// stream answers with the index filtered while it is sent; etag is "" for one no validator names.
+// opens opens the first source of the index and closes it: the answer to a HEAD, which writes nothing.
+func (x filteredIndex) opens(ctx context.Context) error {
+	for _, m := range x.members {
+		if m.Open == nil {
+			continue
+		}
+		rc, err := m.Open(ctx)
+		if err != nil {
+			return err
+		}
+		return rc.Close()
+	}
+	return nil
+}
+
+// atFirstByte is an answer whose status goes out with its first byte: until then an error is the answer.
+type atFirstByte struct {
+	w     io.Writer
+	start func()
+}
+
+func (a *atFirstByte) Write(p []byte) (int, error) {
+	if a.start != nil {
+		a.start()
+		a.start = nil
+	}
+	return a.w.Write(p)
+}
+
+// stream answers with the index filtered while it is sent; etag is "" for one no validator names. An error before the index has a byte is
+// returned with nothing sent.
 func (x filteredIndex) stream(ctx context.Context, method string, w http.ResponseWriter, etag string) error {
 	release, err := streamRoom(ctx, method, x.zst)
 	if err != nil {
 		return err
 	}
 	defer release()
-	indexHeaders(w, etag, x.changed)
-	w.Header().Set("Content-Type", classicMedia(x.zst))
-	w.WriteHeader(http.StatusOK)
-	if method == http.MethodHead {
-		return nil
+	start := func() {
+		indexHeaders(w, etag, x.changed)
+		w.Header().Set("Content-Type", classicMedia(x.zst))
+		w.WriteHeader(http.StatusOK)
 	}
-	return x.write(ctx, w)
+	if method != http.MethodHead {
+		return x.write(ctx, &atFirstByte{w: w, start: start})
+	}
+	if err := x.opens(ctx); err != nil {
+		return err
+	}
+	start()
+	return nil
 }
 
 // undated is the index made for one request, for a caller who is shown a part of its sources and has no read set: it states no time, since

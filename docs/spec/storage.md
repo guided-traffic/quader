@@ -4885,6 +4885,9 @@ the replica logs one `WARN` line per minute and connection with the store's code
 [errors.go](../../internal/blob/errors.go)); the codes come from MinIO's and Ceph's documentation and are tested against a fake store,
 not against either product.
 
+A read of a stored document that the object store breaks off answers `503 object_store_unavailable` with `Retry-After`, as a store
+that does not open the object does.
+
 There is no storage-specific readiness configuration: the opt-in uses the thresholds of R-OPS-001,
 so one hysteresis mechanism exists. The longest outage of an object store known to this specification is about 17.5 hours, of the
 owner's provider in July 2026 (a research of 2026-11-22 from its status page; earlier ones there lasted up to about 10 hours): with one

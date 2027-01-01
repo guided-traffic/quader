@@ -582,7 +582,7 @@ func classicNames(ctx context.Context, x vheld, subdir string, set *rules.Set, a
 			return nil
 		}
 		if err != nil {
-			return invalidUpstream("classic index of "+subdir, err)
+			return unreadIndex("classic index of "+subdir, err)
 		}
 		fn, err := condapkg.ParseFileName(e.File)
 		if err != nil || seen[fn.Name] || (set != nil && !set.Decide(fn.Name, fn.Version).Delivered) {

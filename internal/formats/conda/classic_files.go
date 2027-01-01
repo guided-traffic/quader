@@ -208,10 +208,7 @@ func scanClassic(ctx context.Context, doc *formats.RemoteDocument, zst bool, fil
 		out = classicFacts(e.Record)
 		return false
 	})
-	if untrusted.IsRefused(err) || untrusted.IsTooLarge(err) {
-		err = invalidUpstream("classic index", err)
-	}
-	return out, err
+	return out, unreadIndex("classic index", err)
 }
 
 // classicFacts reads a classic record's sha256 and size from the members a client reads (their exact names); a record without a sha256 of

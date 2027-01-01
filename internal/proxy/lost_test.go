@@ -265,3 +265,30 @@ func TestR_REPO_025_AReadOfALostDocumentAnswersItsOwnRequest(t *testing.T) {
 		}
 	}
 }
+
+// TestR_STOR_036_AStoredDocumentsReadTheStoreBreaksOffIsTheStoresOutage: a transport error in the middle of a stored document's read is
+// 503 object_store_unavailable with Retry-After, the store's and not the reading request's own, whole or as a stream; an error that has a
+// kind, and the end of the request, stay what they are. Milliseconds, no data.
+func TestR_STOR_036_AStoredDocumentsReadTheStoreBreaksOffIsTheStoresOutage(t *testing.T) {
+	ctx := context.Background()
+	broke := errors.New("read tcp: connection reset by peer")
+	reads := map[string]func(error) error{
+		"read whole": func(at error) error { return storedBytesError(ctx, at) },
+		"as a stream": func(at error) error {
+			_, err := (&storedStream{ctx: ctx, rc: io.NopCloser(iotest.ErrReader(at))}).Read(make([]byte, 1))
+			return err
+		},
+	}
+	for how, read := range reads {
+		err := read(broke)
+		ee, ok := errs.As(err)
+		if !ok || ee.Status() != 503 || ee.Code != errs.CodeObjectStoreUnavail || ee.RetryAfter <= 0 || !errors.Is(err, broke) || errs.IsOwn(err) {
+			t.Errorf("%s: %v, want 503 object_store_unavailable with Retry-After", how, err)
+		}
+		for _, stays := range []error{context.Canceled, context.DeadlineExceeded, errs.E(errs.Unavailable, errs.CodeServerBusy, "busy")} {
+			if got := read(stays); got != stays { //nolint:errorlint // the error itself, not one that wraps it
+				t.Errorf("%s: %v became %v", how, stays, got)
+			}
+		}
+	}
+}

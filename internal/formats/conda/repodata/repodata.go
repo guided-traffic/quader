@@ -32,16 +32,23 @@ type Writer struct {
 	w       io.Writer
 	subdir  string
 	section condapkg.Type
+	begun   bool
 	empty   bool
 	closed  bool
 	err     error
 }
 
-// NewWriter starts a classic index of subdir on w.
+// NewWriter is the writer of a classic index of subdir on w. Nothing reaches w before the first record, or Close.
 func NewWriter(w io.Writer, subdir string) *Writer {
-	cw := &Writer{w: w, subdir: subdir, section: condapkg.TarBz2, empty: true}
-	cw.write(`{"info":{"subdir":`, jsonString(subdir), `},"packages":{`)
-	return cw
+	return &Writer{w: w, subdir: subdir, section: condapkg.TarBz2, empty: true}
+}
+
+// begin writes what stands before the first record, once.
+func (w *Writer) begin() {
+	if !w.begun {
+		w.begun = true
+		w.write(`{"info":{"subdir":`, jsonString(w.subdir), `},"packages":{`)
+	}
 }
 
 // Add writes the record of file, a compact JSON object (condapkg.Record.ClassicJSON, or a record [Reader] read), into the section of
@@ -50,6 +57,7 @@ func (w *Writer) Add(t condapkg.Type, file string, record []byte) error {
 	if w.closed || t == condapkg.TarBz2 && w.section == condapkg.Conda {
 		return errors.New("repodata: a .tar.bz2 record after a .conda record, or a record after the end")
 	}
+	w.begin()
 	if t == condapkg.Conda && w.section == condapkg.TarBz2 {
 		w.write(`},"packages.conda":{`)
 		w.section, w.empty = condapkg.Conda, true
@@ -70,6 +78,7 @@ func (w *Writer) Close() error {
 	if w.closed {
 		return w.err
 	}
+	w.begin()
 	if w.section == condapkg.TarBz2 {
 		w.write(`},"packages.conda":{`)
 	}

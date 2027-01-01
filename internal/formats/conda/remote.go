@@ -351,6 +351,15 @@ func invalidUpstream(what string, err error) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, detail+".", errs.WithCause(err))
 }
 
+// unreadIndex is the error of a read of a stored index or shard: a refusal or a bound says that conda does not read it, which is the
+// upstream's (invalidUpstream); any other is as it came, the store's or the end of the request.
+func unreadIndex(what string, err error) error {
+	if untrusted.IsRefused(err) || untrusted.IsTooLarge(err) {
+		return invalidUpstream(what, err)
+	}
+	return err
+}
+
 // readStoredIndex is readIndex of the size bytes of r, which are charged as well.
 func readStoredIndex(work *workmem.Meter, r io.Reader, size int64) (repodata.ShardIndex, error) {
 	if size > MaxDocumentBytes {
@@ -391,17 +400,37 @@ func checked(ctx context.Context, what string, err error) error {
 	return invalidUpstream(what, err)
 }
 
-// classicReader is the decompressed stream of a stored classic index: a .zst within R-ARCH-028's StreamBytes and window.
+// classicReader is the decompressed stream of a stored classic index: a .zst within R-ARCH-028's StreamBytes and window. A stream that is
+// not valid Zstandard is refused; an error of r passes through as it is.
 func classicReader(r io.Reader, zst bool) (io.Reader, func(), error) {
 	if !zst {
 		return r, func() {}, nil
 	}
-	zr, err := untrusted.NewZstdReaderMax(r, untrusted.DefaultLimits().StreamBytes)
+	src := &storedBytes{r: r}
+	zr, err := untrusted.NewZstdReaderMax(src, untrusted.DefaultLimits().StreamBytes)
 	if err != nil {
 		return nil, nil, err
 	}
 	// The decoder runs on the reader's goroutine (concurrency 1): a stream left unread holds nothing that needs a close.
-	return zr, func() {}, nil
+	return &inflated{zr: zr, src: src}, func() {}, nil
+}
+
+// inflated reads a .zst through zr and tells what ended it: src, or a stream that is not valid.
+type inflated struct {
+	zr  io.Reader
+	src *storedBytes
+}
+
+func (i *inflated) Read(p []byte) (int, error) {
+	n, err := i.zr.Read(p)
+	switch {
+	case err == nil || errors.Is(err, io.EOF):
+	case i.src.err != nil:
+		err = i.src.err
+	case !untrusted.IsRefused(err) && !untrusted.IsTooLarge(err):
+		err = untrusted.Refused("the content is not a valid Zstandard stream", errs.WithCause(err))
+	}
+	return n, err
 }
 
 // checkTerms holds terms.json to a JSON object within its bound.

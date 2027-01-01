@@ -188,8 +188,10 @@ func storedObjectError(ctx context.Context, err error) error {
 
 // storedBytesError maps an error of reading a stored document's bytes after its object was opened: a copy found damaged at the end
 // of its read (its digest, R-STOR-013) is marked, and another copy, or a fetch again of a remote, can serve the next request, so it
-// is 503 content_unavailable with Retry-After and not the blob_unreadable of a file whose every copy is damaged (Q-STOR-847). Any
-// other error is [storedObjectError]'s.
+// is 503 content_unavailable with Retry-After and not the blob_unreadable of a file whose every copy is damaged (Q-STOR-847). An
+// error without a kind is a connection to the store that broke off: 503 object_store_unavailable as for a store that does not open the
+// object (R-STOR-036), which everyone who waits for the document shares. The end of ctx stays itself, and any other error is
+// [storedObjectError]'s.
 func storedBytesError(ctx context.Context, err error) error {
 	if errors.Is(err, blob.ErrCorrupt) {
 		return errs.Own(errs.E(errs.Unavailable, errs.CodeContentUnavailable,
@@ -197,7 +199,12 @@ func storedBytesError(ctx context.Context, err error) error {
 				"an upstream; retry, the next read takes another copy or fetches it again.",
 			items.WithRequestRef(ctx), errs.WithRetryAfter(lostRetry), errs.WithCause(err)))
 	}
-	return storedObjectError(ctx, err)
+	err = storedObjectError(ctx, err)
+	if _, kinded := errs.As(err); kinded || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	return errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "The object store stopped answering while a stored document was read; retry.",
+		errs.WithRetryAfter(5*time.Second), errs.WithCause(err))
 }
 
 // noteDamaged writes the log line of a cached item whose object is lost, at most once a minute per item and replica: the

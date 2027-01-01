@@ -681,7 +681,8 @@ Status: **Built**: the platform's part (CONDA-1): `RemoteDocument.Open` reads a 
 of [address.go](../../../internal/formats/conda/repodata/address.go), unit `TestR_CONDA_013_AClassicIndexNamesNoPlaceOfItsOwn`; the copy
 without channel relations (SRF-CONDARELATIONS-1): [relations.go](../../../internal/formats/conda/relations.go) over `FindRelations` and
 `CopyWithout` of [repodata/relations.go](../../../internal/formats/conda/repodata/relations.go), unit
-`TestR_CONDA_013_AClassicIndexNamesNoOtherChannel`.
+`TestR_CONDA_013_AClassicIndexNamesNoOtherChannel`; whose failure a read is (SRF-CONDASTREAMSTATUS-1, Q-CONDA-111840): `unreadIndex`, unit
+`TestR_CONDA_013_AStoredIndexThatIsNotReadIsNotTheUpstreams`.
 
 - **The classic index** is fetched as the upstream's `repodata.json.zst` (conda-forge's linux-64: 62 MB instead of 484 MB [V-live]) and
   stored once (Q-CONDA-9). `.zst` is served as stored; `repodata.json` by decompressing the stored document while it is sent, never whole
@@ -704,6 +705,8 @@ without channel relations (SRF-CONDARELATIONS-1): [relations.go](../../../intern
 - **Periods** (Q-CONDA-12): a shard index, a classic index and `terms.json` are fresh for `remote.metadataTtlSeconds` (default `1200`, the
   `max-age` conda-forge sends [V-live]), then revalidated with the upstream's `ETag` (R-REPO-027); the upstream's `404` is remembered for
   `notFoundTtlSeconds` (default `600`, R-REPO-028); a stored index stays served while the upstream fails (R-REPO-029).
+- **Whose failure**: a stored index that cannot be read answers `503` with `Retry-After` while the storage does not answer;
+  `502 upstream_error` is an index conda does not read (Q-CONDA-111840).
 - **Absence**: the upstream's `404` of a platform subdir's documents is the remote's `404`, an empty subdir; its `404` of
   `noarch/repodata.json` is the remote's `404` too, which tells conda the URL is no channel, the truth. A shard index and
   `repodata.json.zst` the upstream refuses with `403`, and a shard of a subdir whose shard index it refuses, are the remote's `404` only
@@ -776,7 +779,8 @@ GAP-53a, Q-CONDA-36150: the kept filtered indexes, `viewedIndex` of [handlers_re
 `TestR_CONDA_015_CallersOfOneReadSetShareARender`, `TestR_CONDA_015_AFilteredIndexThatIsNotHeldIsStreamed`, integration `condaremote`;
 SRF-READSETVALIDATOR-1, Q-CONDA-44240: unit `TestR_CONDA_015_AFetchIsItsCallersOwn`, `TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn`;
 SRF-CONDAMERGEPACE-1, Q-CONDA-78090: unit `TestR_CONDA_015_AFilteredIndexTakesAPlace`; SRF-VALIDATORRULE-1: unit
-`TestR_CONDA_015_AFilteredIndexWithoutAReadSetStatesNoTime`).
+`TestR_CONDA_015_AFilteredIndexWithoutAReadSetStatesNoTime`; SRF-CONDASTREAMSTATUS-1, Q-CONDA-111840: unit
+`TestR_CONDA_015_AFilteredIndexSendsItsStatusWithItsFirstByte`).
 
 The delivery rules of R-CUR-001 decide by name, and by version only for the names a `package` rule with a range or a `version` rule names.
 So a remote filters its indexes without reading every shard (Q-CONDA-11):
@@ -802,6 +806,7 @@ So a remote filters its indexes without reading every shard (Q-CONDA-11):
   check of R-AUTHZ-008 is asked on the repository, not on the document's path, which no grant by name covers (Q-CONDA-68). A replica makes at
   most three of the classic indexes it keeps under a read set at a time; a further one waits as long as its request does, and one filtered
   while it is sent takes no turn ([Q-CONDA-78090](#q-conda-78090--a-replica-makes-at-most-three-filtered-classic-indexes-at-a-time)).
+  A filtered index sends its status with its first byte, so a source that does not open is an error answer (Q-CONDA-111840).
   A remote answers a caller who is shown no name of a platform subdir with an empty index: that an upstream has the subdir is no secret of
   the repository.
 - A remote without rules and a caller who reads the whole repository pay nothing: the upstream's index is served as stored (R-ARCH-027).
@@ -3833,6 +3838,29 @@ rendering several requests wait for it is the answer of each, since it is the re
 ([Q-ARCH-1360](../architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth)).
 
 **Applied in the spec:** R-CONDA-010, Q-CONDA-20050.
+
+### Q-CONDA-111840 · A filtered index sends its status with its first byte, and a storage that fails is not the upstream
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-CONDASTREAMSTATUS-1) — selected from the options below; it stands
+until the owner objects. **Built:** `filteredIndex.stream` of [kept.go](../../../internal/formats/conda/kept.go), `unreadIndex` and
+`classicReader` of [remote.go](../../../internal/formats/conda/remote.go), `Writer` of
+[repodata.go](../../../internal/formats/conda/repodata/repodata.go). Tests:
+`TestR_CONDA_015_AFilteredIndexSendsItsStatusWithItsFirstByte`, `TestR_CONDA_013_AStoredIndexThatIsNotReadIsNotTheUpstreams`.
+
+Context: an index that is not kept is filtered, or merged, while it is sent, from stored documents that are opened for it. A read of one
+can end for the document's sake, the storage's or the request's.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The status with the first byte; the kind of the error says whose it is (chosen)** | What fails before the first record is an answer with its reason and its `Retry-After`; nothing is held for it | A source that fails later still ends a download that has begun |
+| (b) Open every source before the status | The same for every source that does not open | A merge holds all its members' streams open at once; a read that breaks off is not covered |
+| (c) Hold the index whole first | Every failure is an answer | An index that is streamed is one that does not fit the hold |
+
+**Choice:** (a). The writer of an index writes nothing before its first record, and a `HEAD` opens the first source and closes it. Of a
+read's errors only a refusal of the document or a bound it crosses is `502 upstream_error`, and a `.zst` that is not valid is such a
+refusal; every other error is passed on as it came. A storage that does not answer when the document is opened is
+`503 object_store_unavailable` with `Retry-After` (R-STOR-036).
+**Applied in the spec:** R-CONDA-013, R-CONDA-015.
 
 ## What this does not cover
 

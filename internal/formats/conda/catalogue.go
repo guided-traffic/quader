@@ -306,7 +306,7 @@ func eachClassicRecord(
 			return true, nil
 		}
 		if err != nil {
-			return true, invalidUpstream("classic index", err)
+			return true, unreadIndex("classic index", err)
 		}
 		if f, err := condapkg.ParseFileName(e.File); err == nil && f.Type == e.Type {
 			fn(f, e.Record)

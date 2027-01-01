@@ -52,11 +52,8 @@ func (f *Format) relationsOf(ctx context.Context, doc *formats.RemoteDocument, z
 	}
 	defer rc.Close()
 	s, err := repodata.FindRelations(untrusted.WithContext(ctx, rc), untrusted.DefaultLimits())
-	switch {
-	case untrusted.IsRefused(err) || untrusted.IsTooLarge(err):
-		return repodata.Span{}, invalidUpstream("classic index", err)
-	case err != nil: // the read of the store, or the request's end
-		return repodata.Span{}, err
+	if err != nil {
+		return repodata.Span{}, unreadIndex("classic index", err)
 	}
 	f.relations.put(doc.Digest, s)
 	return s, nil
