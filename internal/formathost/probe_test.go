@@ -1,16 +1,20 @@
 package formathost
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
@@ -38,48 +42,102 @@ func (s storeFake) readStored(_ context.Context, f formats.Path, _ int64) ([]byt
 
 func (storeFake) settings() json.RawMessage { return nil }
 
+// storedImage is an index of one platform, the files the probe of its tag names (oci's probeTag), its parts by their paths, and the path
+// of the platform's layer, which parts lacks.
+func storedImage() (probe formats.Probe, parts storeFake, manifest, layer string) {
+	digest := func(b []byte) string { s := sha256.Sum256(b); return "sha256:" + hex.EncodeToString(s[:]) }
+	cfg, content := []byte(`{}`), []byte("layer")
+	image := fmt.Appendf(nil, `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json",`+
+		`"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":%d},`+
+		`"layers":[{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":%q,"size":%d}]}`,
+		digest(cfg), len(cfg), digest(content), len(content))
+	index := fmt.Appendf(nil, `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[`+
+		`{"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":%q,"size":%d,"platform":{"os":"linux","architecture":"amd64"}}]}`,
+		digest(image), len(image))
+	top, manifest := oci.ManifestPath("app", digest(index)), oci.ManifestPath("app", digest(image))
+	parts = storeFake{top: index, manifest: image, oci.BlobPath("app", digest(cfg)): cfg}
+	return formats.Probe{Name: "app", Version: "1", Files: []formats.Path{{Path: top}, {Path: manifest}}}, parts, manifest, oci.BlobPath("app", digest(content))
+}
+
 // TestR_REPO_065_AProbeOfAStoredIndexWhosePlatformLacksALayerStartsTheDownload: the decision counts what the stored platform manifests
 // name, not only the files the probe's answer names (Q-REPO-364): an index whose manifest of linux/amd64 is stored and one of whose
 // layers is not is content not stored, so the probe starts the background download; with the layer stored it starts nothing.
 func TestR_REPO_065_AProbeOfAStoredIndexWhosePlatformLacksALayerStartsTheDownload(t *testing.T) {
-	digest := func(b []byte) string { s := sha256.Sum256(b); return "sha256:" + hex.EncodeToString(s[:]) }
-	cfg, layer := []byte(`{}`), []byte("layer")
-	image := fmt.Appendf(nil, `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json",`+
-		`"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":%d},`+
-		`"layers":[{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":%q,"size":%d}]}`,
-		digest(cfg), len(cfg), digest(layer), len(layer))
-	index := fmt.Appendf(nil, `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[`+
-		`{"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":%q,"size":%d,"platform":{"os":"linux","architecture":"amd64"}}]}`,
-		digest(image), len(image))
-	// The files the probe of the tag names: the index under its digest and the manifest of the platform (oci's probeTag).
-	probe := formats.Probe{Name: "app", Version: "1", Files: []formats.Path{
-		{Path: oci.ManifestPath("app", digest(index))}, {Path: oci.ManifestPath("app", digest(image))},
-	}}
-	ra := oci.New().Remote()
-	for _, tc := range []struct {
-		name   string
-		layer  bool
-		stored bool
-	}{
-		{"a layer of the stored platform is missing", false, false},
-		{"every layer is stored", true, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			st := storeFake{
-				oci.ManifestPath("app", digest(index)): index, oci.ManifestPath("app", digest(image)): image,
-				oci.BlobPath("app", digest(cfg)): cfg,
-			}
-			if tc.layer {
-				st[oci.BlobPath("app", digest(layer))] = layer
-			}
-			got, err := probeContentStored(t.Context(), st, ra, probe)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != tc.stored {
-				t.Errorf("stored = %v, want %v", got, tc.stored)
-			}
-		})
+	probe, st, _, layer := storedImage()
+	for _, stored := range []bool{false, true} {
+		if stored {
+			st[layer] = []byte("layer")
+		}
+		if got, err := probeContentStored(t.Context(), st, oci.New().Remote(), probe); err != nil || got != stored {
+			t.Errorf("the layer stored %v: stored = %v, %v", stored, got, err)
+		}
+	}
+}
+
+// storedCache is a remote engine whose cache holds the files of a storeFake.
+type storedCache struct {
+	RemoteEngine
+	files storeFake
+}
+
+func (c storedCache) Cached(_ context.Context, rq proxy.Request) (items.Item, bool, error) {
+	b, ok := c.files[rq.Path]
+	return items.Item{RepoID: 42, Path: rq.Path, Kind: items.KindFile, Size: int64(len(b)), ContentStatus: blob.StatusOK}, ok, nil
+}
+
+// storedItems is the item store behind it; it counts what is recorded as served.
+type storedItems struct {
+	ItemOps
+	files  storeFake
+	served int
+}
+
+func (s *storedItems) Open(_ context.Context, it items.Item, _ *items.Range) (io.ReadCloser, error) {
+	return io.NopCloser(bytes.NewReader(s.files[it.Path])), nil
+}
+
+func (s *storedItems) Served(context.Context, items.ServedEvent) { s.served++ }
+
+// TestR_REPO_065_TheDecisionReadsAStoredManifestAndHandsNothingOut: the decision on a probe runs with the context of a request that was
+// allowed a tag's document alone. It reads the stored platform manifest from the item store and answers whether the content is stored;
+// the formats' door keeps refusing that manifest on the same context, no download is counted and nothing more is decided (Q-REPO-364,
+// Q-ARCH-149870). Unit, under a millisecond, four documents below 1 KB.
+func TestR_REPO_065_TheDecisionReadsAStoredManifestAndHandsNothingOut(t *testing.T) {
+	probe, files, manifest, layer := storedImage()
+	repo, err := repository.Build(42, 1, qr("hub"), repository.Remote, "oci", []byte(`{"remote":{"url":"https://registry.example.org/"}}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, store := &fakeDecider{}, &storedItems{files: files}
+	h := newTestHost(t, d)
+	h.o.Formats = func(string) (formats.Format, bool) { return oci.New(), true }
+	h.o.Items, h.o.Refusal = store, &refuser{}
+	rq := testRequest(formats.Metadata)
+	rq.Repo = &repo
+	h.Begin(rq)
+	if err := h.Authorize(rq.Context(), rq, formats.Target{Package: "app", Version: "1", Actions: []formats.Action{formats.ActionRead}}); err != nil {
+		t.Fatal(err)
+	}
+	d.got = authz.Coordinate{}
+	ctx, st := context.WithoutCancel(rq.Context()), remoteStore{r: &remote{h: h, e: storedCache{files: files}}, rq: rq}
+
+	if b, found, err := st.readStored(ctx, formats.Path{Path: manifest}, 1<<20); err != nil || !found || !bytes.Equal(b, files[manifest]) {
+		t.Errorf("the decision's read of the stored manifest: %d bytes, found %v, %v", len(b), found, err)
+	}
+	for _, stored := range []bool{false, true} {
+		if stored {
+			files[layer] = []byte("layer")
+		}
+		if got, err := probeContentStored(ctx, st, oci.New().Remote(), probe); err != nil || got != stored {
+			t.Errorf("the layer stored %v: stored = %v, %v", stored, got, err)
+		}
+	}
+	it, _, _ := st.r.Cached(ctx, rq, formats.Path{Path: manifest})
+	if _, err := h.Items().Open(ctx, it); errs.KindOf(err) != errs.Internal {
+		t.Errorf("the formats' door on the same context: %v, want its refusal", err)
+	}
+	if store.served != 0 || !reflect.DeepEqual(d.got, authz.Coordinate{}) || len(d.asked)+len(d.recorded) != 0 {
+		t.Errorf("%d downloads counted, decided %+v, asked %+v, recorded %+v, want none", store.served, d.got, d.asked, d.recorded)
 	}
 }
 

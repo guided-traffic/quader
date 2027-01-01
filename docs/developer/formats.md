@@ -368,7 +368,8 @@ The kit's Host does the same (`mayHandOut` of [formattest/decided.go](../../inte
 that decides on a document and serves a file fails your format's own tests. A route that builds a document out of stored content
 declares `ContentAsDocument`. A function of a data port that opens a blob needs a line in
 [blobreaders.go](../../internal/archtest/blobreaders.go) that names what calls it, and one that calls `Remote().Exchange` a line
-there that names what it reads.
+there that names what it reads. `ProbeContent` reads what is stored through `u.Artifact` of the upstream it gets, never through
+`Items()`.
 
 A link an answer hands a person to a screen of the web interface (npm's `links.npm`, Hugging Face's redirect, NuGet's licence page, a
 delivery refusal's "Ask for it at") is `rq.Host.Links(rq).Page(route)`, never `Base()` and a hand-written path: the screens live below

@@ -213,12 +213,11 @@ func TestR_REPO_065_AProbeOfATagDownloadsTheImageOfTheListedPlatformsInTheBackgr
 
 	t.Run("a second probe of the stored image starts nothing", func(t *testing.T) {
 		e := e.at(t)
-		jobs, taken := e.st.Number(`SELECT count(*) FROM remote_download WHERE origin = 'probe'`), e.decisions(rep, rProbe)
+		jobs := e.st.Number(`SELECT count(*) FROM remote_download WHERE origin = 'probe'`)
 		if a := e.get(rep, rProbe, "library/alpine/manifests/3.20"); a.Status != http.StatusOK {
 			t.Fatalf("the second probe: %d", a.Status)
 		}
-		// A row is inserted before its decision is counted.
-		testenv.WaitFor(t, "the decision on the second probe", 30*time.Second, func() bool { return e.decisions(rep, rProbe) > taken })
+		e.awaitDecision(rep, rProbe, "stored")
 		if n := e.st.Number(`SELECT count(*) FROM remote_download WHERE origin = 'probe'`); n != jobs {
 			t.Errorf("%d jobs after the second probe, %d before", n, jobs)
 		}
@@ -359,18 +358,6 @@ func (e *renv) awaitDecision(rep *testenv.Replica, repo, outcome string) {
 	testenv.WaitFor(e.t, "the decision "+outcome+" on a probe of "+repo, 30*time.Second, func() bool {
 		return testenv.MetricValue(rep.Metrics(e.t), series) >= 1
 	})
-}
-
-// decisions is how many decisions on probes of the repository the replica took, whatever their outcome; the series completed counts the
-// ends of the downloads.
-func (e *renv) decisions(rep *testenv.Replica, repo string) (n float64) {
-	e.t.Helper()
-	text := rep.Metrics(e.t)
-	for _, outcome := range []string{"started", "stored", "active", "failed", "limited", "off", "not_admitted", "queue_full", "busy"} {
-		series := `quader_remote_downloads_total{origin="probe",outcome="` + outcome + `",repo="` + testenv.DefaultProject + "/" + repo + `"}`
-		n += max(0, testenv.MetricValue(text, series))
-	}
-	return n
 }
 
 // readerID is the principal ID of the person reader, the subject_ref of its usage rows.

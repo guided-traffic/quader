@@ -24010,6 +24010,8 @@ say what a handler serves. Where content leaves the host the path is known.
   addressed. A decision on the wiki part covers nothing.
 - **What an omission answers.** `500`, nothing served, no upstream asked: "The format serves `<path>` and asked for no permission to read it."
 - **A context of no request is not held**: a job, a pass and a hook read for the system.
+- **The host's decision on a probe reads from the item store**, past these doors ([repositories-and-proxy.md](repositories-and-proxy.md)
+  Q-REPO-364): what it reads of a stored manifest is handed to no route and leaves as one answer, stored or not.
 - **A fill is asked by what it stores.** The populate check of a path of the class `Content` is asked as an artifact on every route, a declared
   one included ([authorization.md](authorization.md) R-AUTHZ-008).
 - **The data ports are a list.** A data port opens a blob by its digest and hands out no path, so the host cannot hold it. Every

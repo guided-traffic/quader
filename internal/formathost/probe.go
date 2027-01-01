@@ -457,7 +457,8 @@ func (r *remote) admits(ctx context.Context, rq *formats.Request, f formats.Form
 
 // probeStore is what probeContentStored reads of a remote repository's cache, never of its upstream: whether a file is stored, the
 // bytes of a stored one when they are at most max (found true with a nil body above it), and the format's member of the repository
-// document.
+// document. The read is the host's own and not a format's: it goes to the item store and not through [formats.ItemStore], whose guard
+// holds what a route is handed (Q-ARCH-149870). What was read reaches no route; the decision leaves as one answer, stored or not.
 type probeStore interface {
 	isStored(ctx context.Context, file formats.Path) (bool, error)
 	readStored(ctx context.Context, file formats.Path, max int64) (body []byte, found bool, err error)
@@ -554,7 +555,8 @@ func (s remoteStore) readStored(ctx context.Context, file formats.Path, max int6
 	case it.Size > max:
 		return nil, true, nil
 	}
-	rc, err := s.r.h.Items().Open(ctx, itemOf(s.rq.RepoRef(), it))
+	// The host's own read, past the formats' door (probeStore).
+	rc, err := s.r.h.o.Items.Open(ctx, it, nil)
 	if err != nil {
 		return nil, false, err
 	}

@@ -279,8 +279,9 @@ A read is held the same way where the content leaves the host: a route that is n
 fill of it only after an allowed artifact read of its path or of a file of its package, else `500` and nothing served
 ([Q-ARCH-149870](../spec/architecture.md#q-arch-149870--a-read-of-stored-content-needs-an-allowed-artifact-decision-on-its-path-or-its-package)).
 A decision on one file of a package covers its other files here; the format's own check holds them apart. Not held: a route that
-declares that it reads content as a document, a format's data port that opens a blob by its digest, and an upstream's answer a
-format passes on unstored; each is a pinned list ([all_test.go](../../internal/formats/all/all_test.go),
+declares that it reads content as a document, the host's own decision on a probe, which reads a stored manifest and hands it to no
+route, a format's data port that opens a blob by its digest, and an upstream's answer a format passes on unstored; each of the other
+three is a pinned list ([all_test.go](../../internal/formats/all/all_test.go),
 [blobreaders.go](../../internal/archtest/blobreaders.go)). Tests: `TestR_ARCH_008_AStateHandsOutTheContentThatWasAskedFor`,
 `TestR_ARCH_008_EveryDoorOfTheHostHoldsTheContentARouteDidNotAskFor` (unit), `TestR_ARCH_008_ARouteAsksForTheContentItServes` (kit).
 

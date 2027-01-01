@@ -13735,3 +13735,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | the state `keys-ending` of `repository-settings-deb-remote` and of `repository-settings-rpm-remote` | about 4 s | none | the same in one of the six parts of `ui-renders` |
 
 With 25 formats the same: a format whose remotes hold OpenPGP keys takes part in the export by its settings.
+
+## 881. What the decision's read of a stored manifest adds (SRF-PROBESTOREDREAD-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_REPO_065_TheDecisionReadsAStoredManifestAndHandsNothingOut` | under 0.01 s | four documents below 1 KB | none measurable |
+| Integration, `ociremote` | the second probe awaits the outcome `stored` in place of a wait of 2 s | 2 s less | none more | 2 s less in the leg of `ociremote` |
+
+With 25 formats the same: the read knows no format.

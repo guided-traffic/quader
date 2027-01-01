@@ -12326,7 +12326,9 @@ misses is an interrupted pull, which the client's next pull completes.
 layers count too; the gap of (a) is closed.
 
 **Applied in the spec:** R-REPO-065. Code: `probeContentStored` in [probe.go](../../internal/formathost/probe.go), `probeTag` in
-[probe.go](../../internal/formats/oci/probe.go).
+[probe.go](../../internal/formats/oci/probe.go). The stored manifests are read from the item store (`remoteStore.readStored`,
+[Q-ARCH-149870](architecture.md#q-arch-149870--a-read-of-stored-content-needs-an-allowed-artifact-decision-on-its-path-or-its-package)).
+Tests: `TestR_REPO_065_TheDecisionReadsAStoredManifestAndHandsNothingOut` (unit), the second probe of integration `ociremote`.
 
 ### Q-REPO-365 · The include and exclude patterns hold for every background fill
 
