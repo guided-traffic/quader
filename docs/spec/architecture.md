@@ -8542,7 +8542,7 @@ Priority: **MVP** · Covers: quader-only
   out of a package, and a request's `User-Agent`, is cleaned by the writer of its row,
   [Q-ARCH-1596](#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written); where
   that is not so yet: H-4805).
-- The fuzz targets of the formats' readers run every night in rotation, in one job of a fixed budget
+- The fuzz targets of every reader run every night in rotation, in one job of a fixed budget, `fuzz-readers`
   ([Q-ARCH-33440](#q-arch-33440--the-formats-fuzz-targets-run-every-night-in-one-job-of-a-fixed-budget-a-share-of-them-a-night)).
 - A panic in a format handler, a storage hook, `Rewrite`, `Merge` or a job handler is recovered. The
   request answers `500` and the job is retried. The process never crashes, and the log names the
@@ -23000,19 +23000,20 @@ Alpine: Go's toolchain is static and builds with `CGO_ENABLED=0`. The developmen
 ### Q-ARCH-33440 · The formats' fuzz targets run every night in one job of a fixed budget, a share of them a night
 
 Status: **Decided by the development agent on 2026-12-27** (package GAP-65) — selected from the options below; it stands until the owner
-objects. Built: [fuzzrotation](../../internal/tools/fuzzrotation/main.go), `make fuzz-formats`, the job `fuzz-formats` of
+objects. Built: [fuzzrotation](../../internal/tools/fuzzrotation/main.go), `make fuzz-readers`, the job `fuzz-readers` of
 [performance.yml](../../.github/workflows/performance.yml). Tests (unit): `TestR_ARCH_028_EveryFuzzTargetHasItsTurnInARound`,
 `TestR_ARCH_028_TheFuzzRunSharesItsBudget`, `TestR_ARCH_028_AFuzzRunThatStandsStillIsSeen`,
-`TestR_ARCH_028_TheNightlyFindsTheTargetsOfEveryFormat`, `TestR_ARCH_028_TheFormatsReadersAreFuzzedInOneJobOfAFixedTime`.
+`TestR_ARCH_028_EveryFuzzTargetHasItsTurnAtNight`, `TestR_ARCH_028_TheReadersAreFuzzedInOneJobOfAFixedTime`.
 
-Context: the readers of untrusted packages have 117 fuzz targets in 89 packages. Every `go test` runs their seeds; new inputs were searched
+Context: the readers of foreign bytes, of packages, signatures, tokens, claims, pictures and names, have 129 fuzz targets in 97 packages
+beside the five of the stored format. Every `go test` runs their seeds; new inputs were searched
 for by hand, and for npm and NuGet in the run that closes a phase. By the rule "Tests stay runnable" a night must not grow with the formats.
 
 | Option | For | Against |
 |---|---|---|
 | (a) A job or a leg per format | A format's run bears its name | Grows with every format |
 | (b) Every target every night, the time divided | No rotation | 12 minutes are 6 seconds a target, which the build and the start of its test binary use up |
-| **(c) 15 targets a night in 12 minutes, the next night the next 15 (chosen)** | The same cost with any number of formats; about 40 seconds a target | A target has its turn every eighth night, and later with more formats |
+| **(c) 15 targets a night in 12 minutes, the next night the next 15 (chosen)** | The same cost with any number of formats; about 40 seconds a target | A target has its turn every ninth night, and later with more targets |
 | (d) The share by a counter kept between runs | A night that did not run is not left out | State in a cache that may be evicted, for a turn that comes again a round later |
 
 **Choice:** (c), the share taken from the date in UTC. **Rationale:** what a fuzz run finds comes from many nights, not from a long one, and
@@ -23020,8 +23021,8 @@ a fixed budget is the only one that still holds with the next ten formats.
 
 - The builds count against the budget; what is left is shared equally among the targets that wait. One the budget leaves less than 5
   seconds turns the job red and is named.
-- The targets are found in the source, so a new one needs no entry. The OpenPGP and signature readers belong to them: the formats hand
-  them the bytes of a package.
+- The targets are found in the source, below `internal/`, so a new one needs no entry; those of the stored format have their own job
+  (`fuzz-stored-format`, [Q-STOR-323](storage.md#q-stor-323--the-closing-run-does-not-start-the-fuzz-job-of-the-stored-format)).
 - A new input is shrunk for 100 ms, not for the 5 s of the long runs. In 20 seconds that tried 21 times the inputs for apk's package reader
   and 36 times for Hex's (measured on 2026-12-27).
 - What is found in one night is not carried into the next: a corpus kept in the Actions cache would reach deeper, and is worth its state

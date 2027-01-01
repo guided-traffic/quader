@@ -3,8 +3,10 @@ package main
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -32,6 +34,7 @@ func TestR_ARCH_028_TheFuzzTargetsAreFoundInTheTestFiles(t *testing.T) {
 		"formats/a/a_test.go":                  "package a\n\n// func FuzzComment(f *testing.F) {\n\nfunc FuzzArgs(f *testing.F, n int) {\n}\n",
 		"formats/a/testdata/x_test.go":         "package x\n\nfunc FuzzData(f *testing.F) {\n}\n",
 		"formats/formattest/form/form_test.go": "package form\n\nfunc FuzzKit(f *testing.F) {\n}\n",
+		"formats/skipped/deep/s_test.go":       "package s\n\nfunc FuzzSkipped(f *testing.F) {\n}\n",
 		"other/o_test.go":                      "package o\n\nfunc FuzzOther(f *testing.F) {\n}\n",
 	} {
 		if err := os.MkdirAll(filepath.Join(root, filepath.Dir(path)), 0o755); err != nil {
@@ -41,15 +44,18 @@ func TestR_ARCH_028_TheFuzzTargetsAreFoundInTheTestFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := find(root, []string{"formats"})
+	got, err := find(root, []string{"formats"}, []string{"formats/skipped"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"formats/a/deep FuzzRead", "formats/b FuzzOne", "formats/b FuzzTwo"}; !slices.Equal(names(got), want) {
 		t.Errorf("found %q, want %q", names(got), want)
 	}
-	if _, err := find(root, []string{"moved"}); err == nil {
+	if _, err := find(root, []string{"moved"}, nil); err == nil {
 		t.Error("a directory that is not there is no error: the job would fuzz less and stay green")
+	}
+	if _, err := find(root, []string{"formats"}, []string{"formats/moved"}); err == nil {
+		t.Error("a skipped directory that is not there is no error: its targets would run in two jobs")
 	}
 }
 
@@ -156,36 +162,81 @@ func TestR_ARCH_028_AFuzzRunThatStandsStillIsSeen(t *testing.T) {
 	}
 }
 
-// The directories the nightly job names hold the targets of every format package.
-func TestR_ARCH_028_TheNightlyFindsTheTargetsOfEveryFormat(t *testing.T) {
-	t.Parallel()
+// makeVar is the default the Makefile gives the variable, as words.
+func makeVar(t *testing.T, name string) []string {
+	t.Helper()
 	mk, err := os.ReadFile(filepath.Join(repoRoot, "Makefile"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, rest, ok := strings.Cut(string(mk), "\nFORMATS_FUZZ_DIRS ?= ")
+	_, rest, ok := strings.Cut(string(mk), "\n"+name+" ?= ")
 	line, _, _ := strings.Cut(rest, "\n")
 	if !ok {
-		t.Fatal("the Makefile sets no FORMATS_FUZZ_DIRS")
+		t.Fatalf("the Makefile sets no %s", name)
 	}
-	all, err := find(repoRoot, strings.Fields(line))
+	return strings.Fields(line)
+}
+
+// Every fuzz target below internal/ has its turn at night: in the rotation, or in the job of the stored format. The kit's own test format
+// is no reader of the product. The targets are looked for with a wider pattern than the run's, so one that gofmt's form hides is named.
+func TestR_ARCH_028_EveryFuzzTargetHasItsTurnAtNight(t *testing.T) {
+	t.Parallel()
+	all, err := find(repoRoot, makeVar(t, "READERS_FUZZ_DIRS"), makeVar(t, "READERS_FUZZ_SKIP"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	of := map[string]bool{}
+	turn := map[string]bool{}
+	formats := map[string]bool{}
 	for _, tg := range all {
+		turn[tg.dir+" "+tg.name] = true
 		if rest, ok := strings.CutPrefix(tg.dir, "internal/formats/"); ok {
 			format, _, _ := strings.Cut(rest, "/")
-			of[format] = true
+			formats[format] = true
 		}
+	}
+	for _, name := range makeVar(t, "STORED_FORMAT_FUZZ_TARGETS") {
+		turn["internal/blob/blobcrypt "+name] = true
+	}
+	declared := regexp.MustCompile(`(?m)^func\s+(Fuzz\w*)\s*\(\s*\w*\s*\*testing\.F\s*\)`)
+	found := 0
+	err = filepath.WalkDir(filepath.Join(repoRoot, "internal"), func(path string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && (d.Name() == "testdata" || d.Name() == "formattest"):
+			return filepath.SkipDir
+		case d.IsDir() || !strings.HasSuffix(path, "_test.go"):
+			return nil
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		dir, err := filepath.Rel(repoRoot, filepath.Dir(path))
+		if err != nil {
+			return err
+		}
+		for _, m := range declared.FindAllSubmatch(src, -1) {
+			found++
+			if at := filepath.ToSlash(dir) + " " + string(m[1]); !turn[at] {
+				t.Errorf("%s has no turn at night", at)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found < 100 {
+		t.Errorf("%d fuzz targets found below internal/", found)
 	}
 	kits, err := filepath.Glob(filepath.Join(repoRoot, "internal", "formats", "*", "conformance_test.go"))
 	if err != nil || len(kits) < 20 {
 		t.Fatalf("%d format packages found: %v", len(kits), err)
 	}
 	for _, k := range kits {
-		if format := filepath.Base(filepath.Dir(k)); !of[format] {
-			t.Errorf("no fuzz target of the format %s is found", format)
+		if format := filepath.Base(filepath.Dir(k)); !formats[format] {
+			t.Errorf("the format %s has no fuzz target", format)
 		}
 	}
 }

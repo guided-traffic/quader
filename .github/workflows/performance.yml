@@ -21,7 +21,7 @@
 # long transfers and R-HA-038 through the Ingress and through an HTTPRoute, E5.5); job e2e-alerts runs the set alerts (the alerts of R-HA-045 in their
 # R-HA-052 scenarios and "Maintenance stays quiet", E5.5; GitHub-hosted). Job fuzz-stored-format fuzzes the readers of the stored
 # format of an encrypted connection, five targets for five minutes each (storage.md R-STOR-091), on a self-hosted runner beside the lanes. Job
-# fuzz-formats fuzzes the readers of every format, 15 targets a night in rotation within 12 minutes (Q-ARCH-33440), on such a runner too.
+# fuzz-readers fuzzes every other reader of foreign bytes, 15 targets a night in rotation within 12 minutes (Q-ARCH-33440), on such a runner too.
 # Job ui-layout renders every screen of the UI layout checks in six parts on self-hosted runners beside the lanes; a push renders
 # only each format's budget of screens and the whole of the formats it changed (Q-ARCH-1096).
 # The perf jobs start after every kind leg of this workflow has finished, so they measure on the large VM without this workflow's
@@ -517,14 +517,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The readers of every format's packages, indexes and names, and the OpenPGP and signature readers behind them: the day's 15 of
-  # their fuzz targets share 12 minutes, builds included, and the next night takes the next 15 (make fuzz-formats, Q-ARCH-33440). The
-  # cost is the same with any number of formats: a new one lengthens the round, eight nights with 117 targets. About 15 minutes of one
+  # Every reader below internal/ with a fuzz target, without those of the stored format (the job above): the day's 15 of the targets
+  # share 12 minutes, builds included, and the next night takes the next 15 (make fuzz-readers, Q-ARCH-33440). The cost is the same
+  # with any number of formats: a new target lengthens the round, nine nights with 129 targets. About 15 minutes of one
   # self-hosted runner, beside the lanes (it starts no cluster). A crash fails the job, the other targets still run, and its input is
   # uploaded beside the seeds of the repository.
-  fuzz-formats:
-    name: fuzz the formats' readers (a share of them every night)
-    if: ${{ !inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',fuzz-formats,') }}
+  fuzz-readers:
+    name: fuzz the readers (a share of them every night)
+    if: ${{ !inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',fuzz-readers,') }}
     runs-on: self-hosted
     timeout-minutes: 40
     steps:
@@ -537,8 +537,8 @@ jobs:
         id: leg
         uses: ./.github/actions/select-leg
         with:
-          leg: fuzz-formats
-          job: fuzz-formats
+          leg: fuzz-readers
+          job: fuzz-readers
           sets: ${{ inputs.sets }}
           token: ${{ github.token }}
 
@@ -560,17 +560,17 @@ jobs:
         timeout-minutes: 9
         uses: ./.github/actions/build-tools
 
-      - name: make fuzz-formats
+      - name: make fuzz-readers
         if: steps.leg.outputs.run == 'true'
         timeout-minutes: 20
-        run: make fuzz-formats FORMATS_FUZZ_BUDGET=12m
+        run: make fuzz-readers READERS_FUZZ_BUDGET=12m
 
       - name: Upload the failing input
         if: failure() && steps.leg.outputs.run == 'true'
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: fuzz-formats
+          name: fuzz-readers
           path: internal/**/testdata/fuzz/
           if-no-files-found: ignore
           retention-days: 14

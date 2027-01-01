@@ -843,7 +843,7 @@ make image VERSION=dev && make dev-up && make e2e SET=npm && make dev-down   # Q
 make fuzz-npm FUZZ=FuzzMatch FUZZTIME=1m
 make nuget-vectors-check                # needs Docker; make nuget-vectors writes the file
 make nuget-reference-check              # perf/nuget/reference against a regeneration (no Docker)
-make fuzz-formats                       # today's share of every format's fuzz targets, 12 minutes (CI: nightly)
+make fuzz-readers                       # today's share of the readers' fuzz targets, 12 minutes (CI: nightly)
 make fuzz-nuget NUGET_FUZZTIME=1m       # the ten NuGet fuzz targets, one minute each (CI: 30 minutes each, closing run only)
 ```
 
@@ -933,7 +933,7 @@ jobs in progress.
 
 The input `sets` of a dispatch is a comma-separated list of set names or job keys, without spaces: `gh workflow run "HA and Performance (nightly)" --ref main -f sets=upgrade-release,ha-suite`
 runs the leg `upgrade-release` and the leg `ha-suite` and no other. A job key selects every leg of its job (`-f sets=e2e-npm` runs `npm-ha` and `ha-suite`), and the perf jobs are
-selected by their keys `latency` and `vuln-perf`, the fuzz jobs by `fuzz-stored-format` and `fuzz-formats`, the layout checks of every screen by `ui-layout`, the docs search's index build by `docs-search-index`. An empty list runs everything, as the schedule does, except the leg `upgrade-release`, which runs only when the
+selected by their keys `latency` and `vuln-perf`, the fuzz jobs by `fuzz-stored-format` and `fuzz-readers`, the layout checks of every screen by `ui-layout`, the docs search's index build by `docs-search-index`. An empty list runs everything, as the schedule does, except the leg `upgrade-release`, which runs only when the
 list names it or its job `e2e-upgrade` until the first stable release (the input `nightly` of select-leg, [the switches](#switched-off-until-the-first-stable-release)); the perf jobs, which need the job, run all the same,
 because their condition starts with `!cancelled()`. A job none of whose legs the list names, by set or by its key, is skipped by
 its own `if` and takes no runner ([Q-ARCH-597](../spec/architecture.md#q-arch-597--a-partial-dispatch-of-the-nightly-starts-only-the-jobs-whose-legs-it-names)); before, every job took its runner, a `large` pod for a lane job, to skip its steps. A matrix leg that the list does not name in a job it
@@ -941,7 +941,7 @@ starts still takes its runner and shows as green with its steps skipped, and its
 legs of `e2e-npm`, three of which skip). A list with a space fails every matrix leg with an error.
 The composite action [select-leg](../../.github/actions/select-leg/action.yml) decides for every leg, in its script
 [select-leg.sh](../../.github/actions/select-leg/select-leg.sh) ([Q-ARCH-324](../spec/architecture.md#q-arch-324--how-is-one-leg-of-the-nightly-run-dispatched));
-the jobs without a set of their own (`npm-ha-soak`, `latency`, `vuln-perf`, `fuzz-stored-format`, `fuzz-formats`, `ui-layout`, `docs-search-index`) call it too, for the check [below](#a-scheduled-run-after-a-full-run).
+the jobs without a set of their own (`npm-ha-soak`, `latency`, `vuln-perf`, `fuzz-stored-format`, `fuzz-readers`, `ui-layout`, `docs-search-index`) call it too, for the check [below](#a-scheduled-run-after-a-full-run).
 The input exists on `main` once the change is merged, because `gh` runs the workflow file of the ref.
 The run name says what a run is: `HA and Performance (all legs)` for the schedule and a dispatch without `sets`,
 `HA and Performance (sets: upgrade,vuln-long)` for a dispatch of a part. It is what the list of runs shows (`gh run list --workflow "HA and Performance (nightly)"`).
@@ -1105,11 +1105,11 @@ has 30-minute fuzz legs for npm and NuGet, does not start it
 night (estimated); a crash fails the job and uploads its input as `fuzz-stored-format` (14 days). Its seeds, the vector files, run in every unit
 job ([stored-content-encryption.md](stored-content-encryption.md#tests-and-their-cost)). By hand: `make fuzz-stored-format STORED_FORMAT_FUZZTIME=1m`.
 
-Job `fuzz-formats` ("fuzz the formats' readers (a share of them every night)") runs `make fuzz-formats FORMATS_FUZZ_BUDGET=12m`: 15 of the
-117 fuzz targets of the formats' readers a night, in rotation, on a self-hosted runner beside the lanes
+Job `fuzz-readers` ("fuzz the readers (a share of them every night)") runs `make fuzz-readers READERS_FUZZ_BUDGET=12m`: 15 of the
+129 fuzz targets below `internal/` without the stored format's five a night, in rotation, on a self-hosted runner beside the lanes
 ([how it works](formats.md#fuzzing), [Q-ARCH-33440](../spec/architecture.md#q-arch-33440--the-formats-fuzz-targets-run-every-night-in-one-job-of-a-fixed-budget-a-share-of-them-a-night)).
 About 15 runner minutes a night with any number of formats (12 fixed, the setup estimated until its first run). A failing target does not
-stop the others; its input is uploaded as `fuzz-formats` (14 days).
+stop the others; its input is uploaded as `fuzz-readers` (14 days).
 
 Job `ui-layout` ("UI layout checks (every screen, part i of n)") renders every screen of the render set, in the six parts and with the
 steps of the job of Test and Release, but without `UI_RENDERS_FORMATS`: a push renders the screens of no format, each format's budget and

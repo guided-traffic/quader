@@ -232,7 +232,7 @@ make e2e SET=backup-pitr      # the point-in-time restore drill of R-HA-025 (QUA
 make e2e SET=backup          # the backup and restore suite (R-BAK-029): the drill into the namespace quader-restore, the drain and the kill -9 of a backup and a restore, the journal across a restore with E5.12's CI bullets (starts the issuer double); the profile backup, one npm client pod (CI: job e2e-backup of the nightly workflow, on dispatch; about 25 minutes)
 make e2e SET=edge            # E5.5: R-HA-039's 6 GiB upload, 17-minute download at 2 MiB/s and 1 GiB NuGet push, and R-HA-038, through the Ingress and through an HTTPRoute on Envoy Gateway (CI: job e2e-edge, nightly and on dispatch; about 90 minutes)
 make e2e SET=alerts          # E5.5: the alerts of R-HA-045 in their R-HA-052 scenarios and "Maintenance stays quiet" against the Prometheus of the profile alerts, on the cluster without the poolerss (CI: job e2e-alerts, nightly and on dispatch)
-make fuzz-npm FUZZ=FuzzMatch FUZZTIME=1m   # npm's fuzz targets (CI: 30 minutes, closing run; nightly in make fuzz-formats)
+make fuzz-npm FUZZ=FuzzMatch FUZZTIME=1m   # npm's fuzz targets (CI: 30 minutes, closing run; nightly in make fuzz-readers)
 ```
 
 Needs Docker, kind, kubectl, Helm (pinned, checked by `up.sh`), `jq` and Go. k6 is a container: `K6_IMAGE`

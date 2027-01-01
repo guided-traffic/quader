@@ -7600,11 +7600,11 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Nightly, the job `fuzz-formats` | 15 of 117 fuzz targets a night, each about 40 s with 8 workers | 12.0 min with an empty build cache [V], and about 3 min of checkout, Go and modules [I]: about 15 runner minutes on `self-hosted` | generated | nothing on a push; no lane of the nightly |
-| Unit, `internal/tools/fuzzrotation` | five tests: the targets found, the round, the budget, a run that stands still, every format found | under 0.1 s, 1 s with the start of the binary | seven files of a few lines | the same in the job `unit` |
-| Unit, `internal/tools/ciworkflows` | `TestR_ARCH_028_TheFormatsReadersAreFuzzedInOneJobOfAFixedTime` | one dry run of `make`, under 1 s | the workflow file | the same in the job `unit` |
+| Nightly, the job `fuzz-readers` | 15 of 129 fuzz targets a night, each about 40 s with 8 workers | 12.0 min with an empty build cache [V], and about 3 min of checkout, Go and modules [I]: about 15 runner minutes on `self-hosted` | generated | nothing on a push; no lane of the nightly |
+| Unit, `internal/tools/fuzzrotation` | five tests: the targets found, the round, the budget, a run that stands still, every target below `internal/` and every format found | under 0.1 s, 1 s with the start of the binary | seven files of a few lines | the same in the job `unit` |
+| Unit, `internal/tools/ciworkflows` | `TestR_ARCH_028_TheReadersAreFuzzedInOneJobOfAFixedTime` | one dry run of `make`, under 1 s | the workflow file | the same in the job `unit` |
 
-With 25 formats, and with 50, the night costs the same: a format adds about four targets, which lengthen the round of eight nights by a
+With 25 formats, and with 50, the night costs the same: a format adds about four targets, which lengthen the round of nine nights by a
 quarter of a night.
 
 ## 374. What the identity of a Go checksum record adds (SRF-GOCOPYRECORD-1, 2026-12-27)
@@ -14046,3 +14046,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/archtest` | `TestR_ARCH_002_OneYAMLModuleIsImported` | 0.5 s | the import lines of the repository's Go files | the same in the unit job |
 
 With 25 formats the second reads their files too.
+
+## 910. What the turn of every fuzz target adds (SRF-FUZZREST-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/fuzzrotation` | `TestR_ARCH_028_EveryFuzzTargetHasItsTurnAtNight` | 1 s | the test files below `internal/`, read twice | the same in the job `unit` |
+| Nightly, the job `fuzz-readers` | 15 of 129 fuzz targets | 12 minutes, as before | generated | nothing |
+
+With 25 formats the night costs the same; the unit test reads their files too.

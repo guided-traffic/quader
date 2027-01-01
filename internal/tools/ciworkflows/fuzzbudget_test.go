@@ -7,16 +7,16 @@ import (
 	"time"
 )
 
-// The nightly fuzzes the formats' readers in one job whose time is fixed: no matrix, no lane, one run of make fuzz-formats with a
+// The nightly fuzzes the readers in one job whose time is fixed: no matrix, no lane, one run of make fuzz-readers with a
 // budget, which make hands to the rotation (Q-ARCH-33440). A job or a leg per format would grow with the formats.
-func TestR_ARCH_028_TheFormatsReadersAreFuzzedInOneJobOfAFixedTime(t *testing.T) {
+func TestR_ARCH_028_TheReadersAreFuzzedInOneJobOfAFixedTime(t *testing.T) {
 	t.Parallel()
 	jobs := loadWorkflows(t)["performance.yml"].Jobs
-	budget := regexp.MustCompile(`^make fuzz-formats FORMATS_FUZZ_BUDGET=(\S+)$`)
+	budget := regexp.MustCompile(`^make fuzz-readers READERS_FUZZ_BUDGET=(\S+)$`)
 	found := 0
 	for id, j := range jobs {
 		for _, s := range j.Steps {
-			if !strings.Contains(s.Run, "fuzz-formats") {
+			if !strings.Contains(s.Run, "fuzz-readers") {
 				continue
 			}
 			found++
@@ -35,12 +35,12 @@ func TestR_ARCH_028_TheFormatsReadersAreFuzzedInOneJobOfAFixedTime(t *testing.T)
 			if limit, ok := minutes(s.TimeoutMinutes); !ok || time.Duration(limit)*time.Minute < d+3*time.Minute {
 				t.Errorf("job %s: a step limit of %v minutes ends the run before it has reported", id, s.TimeoutMinutes.Value)
 			}
-			if out := makeDryRun(t, "fuzz-formats", "FORMATS_FUZZ_BUDGET="+m[1]); !strings.Contains(out, "./internal/tools/fuzzrotation -budget "+m[1]+" ") {
-				t.Errorf("make fuzz-formats does not hand on its budget:\n%s", out)
+			if out := makeDryRun(t, "fuzz-readers", "READERS_FUZZ_BUDGET="+m[1]); !strings.Contains(out, "./internal/tools/fuzzrotation -budget "+m[1]+" ") {
+				t.Errorf("make fuzz-readers does not hand on its budget:\n%s", out)
 			}
 		}
 	}
 	if found != 1 {
-		t.Errorf("%d steps of the nightly fuzz the formats' readers, want one", found)
+		t.Errorf("%d steps of the nightly fuzz the readers, want one", found)
 	}
 }

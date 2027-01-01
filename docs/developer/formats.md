@@ -1143,23 +1143,23 @@ further argument: what follows it has to be clean). `FuzzInspect(f, format, path
 kit's tightened limits: it must not panic, finish within its deadline, fail only with a client error (never `Internal`, never unclassified) and return properties below the descriptor's
 `PropertyPrefix` only. Run one with `go test -run '^$' -fuzz FuzzR_ARCH_028_Match -fuzztime 2m ./internal/formats/formattest/testformat/`.
 
-Every `go test` runs the seeds. New inputs are searched for every night by the job `fuzz-formats` of
+Every `go test` runs the seeds. New inputs are searched for every night by the job `fuzz-readers` of
 [performance.yml](../../.github/workflows/performance.yml) ([Q-ARCH-33440](../spec/architecture.md#q-arch-33440--the-formats-fuzz-targets-run-every-night-in-one-job-of-a-fixed-budget-a-share-of-them-a-night)):
 
 ```mermaid
 flowchart LR
-  F["every func Fuzz… below internal/formats,<br/>internal/openpgp, internal/signatures"] --> O["one order,<br/>by package and name"]
+  F["every func Fuzz… below internal/,<br/>without the stored format's"] --> O["one order,<br/>by package and name"]
   O --> S["the day's share:<br/>the next 15"]
   S --> B["12 minutes, builds included,<br/>shared equally: about 40 s each"]
   B -->|"a crash, a hang, no input run"| R["red, with the command<br/>that repeats it"]
 ```
 
 - **A new format or target needs no entry.** [fuzzrotation](../../internal/tools/fuzzrotation/main.go) finds it by its name; it lengthens
-  the round (117 targets: eight nights), not the night. A reader of a format outside the three directories joins `FORMATS_FUZZ_DIRS` of
-  the Makefile.
-- **By hand:** `make fuzz-formats`; `FORMATS_FUZZ_DAY=2026-12-27` repeats that day's share, `FORMATS_FUZZ_TARGETS` and
-  `FORMATS_FUZZ_BUDGET` change its size.
-- **A crash** is uploaded as the artifact `fuzz-formats` (14 days). The fix brings the smallest input that shows it as a seed: a file in the
+  the round (129 targets: nine nights), not the night. The readers of the stored format have
+  [a job of their own](stored-content-encryption.md#tests-and-their-cost).
+- **By hand:** `make fuzz-readers`; `READERS_FUZZ_DAY=2026-12-27` repeats that day's share, `READERS_FUZZ_TARGETS` and
+  `READERS_FUZZ_BUDGET` change its size.
+- **A crash** is uploaded as the artifact `fuzz-readers` (14 days). The fix brings the smallest input that shows it as a seed: a file in the
   package's `testdata/fuzz/<target>/` or an `f.Add`, so every later `go test` runs it.
 - **A hang:** Go kills the workers at the end of the run and answers green. The job fails a target that ended no input in its last 12
   seconds. A hang that holds only some of the eight workers is not seen.

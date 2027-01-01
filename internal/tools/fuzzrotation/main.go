@@ -1,11 +1,11 @@
 // Command fuzzrotation fuzzes a day's share of the fuzz targets below the directories it is given, within one budget of time
-// (Q-ARCH-33440): the nightly job fuzz-formats runs it over the readers of every format (make fuzz-formats). The targets stand in one
+// (Q-ARCH-33440): the nightly job fuzz-readers runs it over every reader below internal/ (make fuzz-readers). The targets stand in one
 // order, by package and name; a day takes the next -targets of them, so every target has its turn once in a round of days, and a new
 // format lengthens the round and not the night. The builds count against the budget, and what is left of it is shared equally among
 // the targets that still wait. A failing target does not stop the others; the run ends red and names each one with the command that
 // repeats it. It is a developer tool, not part of the product:
 //
-//	go run ./internal/tools/fuzzrotation -budget 12m -targets 15 internal/formats internal/openpgp internal/signatures
+//	go run ./internal/tools/fuzzrotation -budget 12m -targets 15 -skip internal/blob/blobcrypt internal
 package main
 
 import (
@@ -51,19 +51,21 @@ func main() {
 	count := flag.Int("targets", 15, "how many targets a day takes")
 	minimize := flag.Duration("minimize", 100*time.Millisecond, "the time spent shrinking each new input")
 	day := flag.String("day", time.Now().UTC().Format(time.DateOnly), "the day whose share runs")
+	skip := flag.String("skip", "", "directories left out, separated by commas: their targets have a job of their own")
 	flag.Parse()
-	if err := run(os.Stdout, *budget, *count, *minimize, *day, flag.Args()); err != nil {
+	skipped := strings.FieldsFunc(*skip, func(r rune) bool { return r == ',' })
+	if err := run(os.Stdout, *budget, *count, *minimize, *day, flag.Args(), skipped); err != nil {
 		fmt.Fprintln(os.Stderr, "fuzzrotation:", err)
 		os.Exit(1)
 	}
 }
 
-func run(out io.Writer, budget time.Duration, count int, minimize time.Duration, day string, dirs []string) error {
+func run(out io.Writer, budget time.Duration, count int, minimize time.Duration, day string, dirs, skip []string) error {
 	date, err := time.Parse(time.DateOnly, day)
 	if err != nil {
 		return err
 	}
-	all, err := find(".", dirs)
+	all, err := find(".", dirs, skip)
 	if err != nil {
 		return err
 	}
@@ -81,16 +83,21 @@ func run(out io.Writer, budget time.Duration, count int, minimize time.Duration,
 
 var fuzzFunc = regexp.MustCompile(`(?m)^func (Fuzz\w*)\(\w+ \*testing\.F\)`)
 
-// find lists the fuzz targets of the test files below dirs, by package and name. The conformance kit's own test format is no
-// format and left out.
-func find(root string, dirs []string) ([]target, error) {
+// find lists the fuzz targets of the test files below dirs, by package and name, without those below a directory of skip. The
+// conformance kit's own test format is no reader of the product and left out.
+func find(root string, dirs, skip []string) ([]target, error) {
 	var all []target
+	for _, dir := range skip {
+		if _, err := os.Stat(filepath.Join(root, dir)); err != nil {
+			return nil, fmt.Errorf("-skip: %w", err)
+		}
+	}
 	for _, dir := range dirs {
 		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error { // #nosec G703 -- a directory of the checkout
 			switch {
 			case err != nil:
 				return err
-			case d.IsDir() && (d.Name() == "testdata" || d.Name() == "formattest"):
+			case d.IsDir() && (d.Name() == "testdata" || d.Name() == "formattest" || slices.ContainsFunc(skip, func(s string) bool { return path == filepath.Join(root, s) })):
 				return filepath.SkipDir
 			case d.IsDir() || !strings.HasSuffix(path, "_test.go"):
 				return nil
