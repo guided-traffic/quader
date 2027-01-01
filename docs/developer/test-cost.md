@@ -14637,3 +14637,11 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Integration, `files` | a case of `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted`: two generated files with a link each, one removed by the publication port | 0.05 s | two files of 5 bytes | none measurable |
 
 With 25 formats the same: the port is every format's.
+
+## 963. What the reading of a gem's file name in the upload dialog adds (SRF-GEMPATHUI-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | `rubygems-api.spec.ts`: 20 file names by the server's rule, two uploads the server stores under another spelling of the platform | 0.09 s [V] | two gems of 1.5 KB, built in the test | none measurable |
+
+With 25 formats the same: only RubyGems names its files so.

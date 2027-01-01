@@ -75,6 +75,45 @@ describe("The screens' upload of a gem (R-GEMS-011, R-GEMS-024)", () => {
     expect(gemOf('specs.4.8.gz')).toBeNull();
   });
 
+  it("R-GEMS-002 reads a file's name by the server's rule: the shortest name whose rest is a version and a last part", () => {
+    for (const [full, name, version, platform] of [
+      ['http-2-next-1.0.3', 'http-2-next', '1.0.3', 'ruby'],
+      ['sorbet-static-0.5.1-universal-darwin-20', 'sorbet-static', '0.5.1', 'universal-darwin-20'],
+      ['x-1.0-x86_64-darwin-19', 'x', '1.0', 'x86_64-darwin-19'],
+      ['oldgem-0.9.1-x86-mswin32-60', 'oldgem', '0.9.1', 'x86-mswin32-60'],
+      ['nokogiri-1.19.7-x86_64-linux-gnu', 'nokogiri', '1.19.7', 'x86_64-linux-gnu'],
+      ['foo-2-1.0', 'foo-2', '1.0', 'ruby'],
+      ['foo-2-1.0-java', 'foo-2', '1.0', 'java'],
+      ['a-1.0-1.0-java', 'a-1.0', '1.0', 'java'],
+      ['foo-2-deadbeef-1.0', 'foo-2-deadbeef', '1.0', 'ruby'],
+      ['shopify-proxy-2-jit-3.6.5-aarch64-linux-musl', 'shopify-proxy-2-jit', '3.6.5', 'aarch64-linux-musl'],
+      ['foo-1.0-20261224', 'foo', '1.0', '20261224'],
+      ['rack-1.0-i386-mingw32', 'rack', '1.0', 'i386-mingw32'],
+      ['rack-1.0-x86_64-darwin10.7.0', 'rack', '1.0', 'x86_64-darwin10.7.0'],
+      ['rack-1.0-x64-mingw-ucrt-3.2-3.2.2', 'rack', '1.0', 'x64-mingw-ucrt-3.2-3.2.2'],
+      ['rack-1.0-java-17', 'rack-1.0-java', '17', 'ruby'],
+      ['rack-1.0-x86_64-linux-3.2.0', 'rack-1.0-x86_64-linux', '3.2.0', 'ruby'],
+    ] as const) {
+      expect(gemOf(`gems/${full}.gem`), full).toEqual({ name, version, platform });
+    }
+    for (const full of ['.foo-1.0', '1-2', 'rack-1.0-linux-', 'rack-1.0-ruby', `rack-1.0-${'a'.repeat(65)}`]) {
+      expect(gemOf(`gems/${full}.gem`), full).toBeNull();
+    }
+  });
+
+  it('R-GEMS-024 names the gem as the screen read it where the server stores it under another spelling of its platform', async () => {
+    const spec = (name: string) => `--- !ruby/object:Gem::Specification\nname: ${name}\nversion: !ruby/object:Gem::Version\n  version: '1.0'\nplatform: i686-linux\n`;
+    for (const name of ['acme', 'acme-2-java']) {
+      const moved = new ApiError(422, { code: 'rubygems_deploy_path', status: 422, canonicalPath: `gems/${name}-1.0-x86-linux.gem` }, 'r-4');
+      let sent = 0;
+      const t = api(async () => {
+        if (sent++ === 0) throw moved;
+        return stored();
+      });
+      await expect(t.api.publish('acme/gems-local', new File([await gem(spec(name))], 'a.gem'))).resolves.toEqual({ name, version: '1.0', platform: 'x86-linux' });
+    }
+  });
+
   it('R-GEMS-011 puts the .gem at its path with the upload token, goes once more where the server says, and revokes the token', async () => {
     const file = new File([await gem(nokogiri)], 'nokogiri.gem');
     const t = api(async () => stored());

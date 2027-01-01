@@ -69,33 +69,57 @@ export function gemPath(g: GemPublished): string {
   return `gems/${g.name}-${g.version}${g.platform === 'ruby' ? '' : `-${g.platform}`}.gem`;
 }
 
-/**
- * The gem of a canonical path, read as RubyGems names a file: the version is the first segment after the name that starts with a digit,
- * the platform what follows it. `null` for a path of another shape. A name with a segment that starts with a digit is read short; the
- * upload then reads the gem's own name from its specification first.
- */
-export function gemOf(path: string): GemPublished | null {
-  const m = /^gems\/([^/]+)\.gem$/.exec(path);
-  if (!m) return null;
-  const parts = m[1]!.split('-');
-  const at = parts.findIndex((p, i) => i > 0 && /^\d/.test(p));
-  if (at < 0) return null;
-  const platform = parts.slice(at + 1).join('-');
-  return { name: parts.slice(0, at).join('-'), version: parts[at]!, platform: platform || 'ruby' };
-}
+/** The longest gem name and the longest platform (the server's bounds). */
+const MAX_NAME = 128;
+const MAX_PLATFORM = 64;
+/** A version as RubyGems writes it in a file's name. */
+const VERSION = /^\d+(?:\.[0-9A-Za-z]+)*$/;
 
 /** A file name's last part that is the file's content address (R-GEMS-003): the server names a build for one Ruby alone by it. */
 const ADDRESS = /^[0-9a-f]{8,64}$/;
 
+/** The platforms a file name's last part can be: none of its parts begins with a digit, or it ends in its system's version or in Ruby versions. */
+const PLATFORMS = [
+  /^[A-Za-z][A-Za-z0-9._]*(?:-[A-Za-z][A-Za-z0-9._]*)*$/,
+  /^(?![^-]*i\d86)[A-Za-z][A-Za-z0-9._]*-(?:(?:aix|darwin|freebsd|dalvik|mswin\d+|[A-Za-z0-9_]+_platform)-\d+|(?:java|macruby|dotnet)-\d+(?:\.\d+)*|(?:openbsd|solaris)-\d+\.\d+|(?:linux|mingw)-\w+)$/,
+  /^(?:x86-mingw32|x86-mswin32|x64-mingw32|x64-mingw-ucrt)(?:-\d+(?:\.\d+)+){1,2}$/,
+];
+
+/** Whether a name is one a gem can have: ASCII letters, digits, `.`, `-` and `_`, a letter among them, a letter or a digit first. */
+const isName = (s: string): boolean => s.length <= MAX_NAME && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(s) && /[A-Za-z]/.test(s);
+
+/** Whether a part may end a file's name after its version; `ruby`, a pure gem's platform, is never written there. */
+const isLastPart = (s: string): boolean => s !== 'ruby' && (ADDRESS.test(s) || (s.length <= MAX_PLATFORM && PLATFORMS.some((p) => p.test(s))));
+
 /**
- * The gem an upload stored at a path. A content address is a hash and no platform (R-UI-283): the platform is then the one read from the
- * .gem, and none is named where the screen could not read it.
+ * The gem of a canonical path, read as the server reads it (R-GEMS-002): the shortest name whose rest is a version and, after it, nothing
+ * or a last part, so `http-2-next-1.0.3` is 1.0.3 of http-2-next. `null` for a path that is no gem's file. The platform is the last
+ * part as it stands, a content address included.
+ */
+export function gemOf(path: string): GemPublished | null {
+  const full = /^gems\/([^/]+)\.gem$/.exec(path)?.[1];
+  if (!full) return null;
+  for (let i = full.indexOf('-'); i >= 0; i = full.indexOf('-', i + 1)) {
+    const [version, ...after] = full.slice(i + 1).split('-');
+    const last = after.join('-');
+    if (isName(full.slice(0, i)) && VERSION.test(version!) && (!after.length || isLastPart(last))) {
+      return { name: full.slice(0, i), version: version!, platform: last || 'ruby' };
+    }
+  }
+  return null;
+}
+
+/**
+ * The gem an upload stored at a path. Of a .gem the screen read, the name and the version are the ones read, and the path gives what
+ * follows them. A content address is a hash and no platform (R-UI-283): the platform is then the one read from the .gem, and none is named
+ * where the screen could not read it.
  */
 function storedAt(path: string, read: GemPublished | null): GemPublished {
-  const at = gemOf(path) ?? { name: '', version: '', platform: 'ruby' };
-  const address = ADDRESS.test(at.platform);
-  if (read && (address || gemPath(read) === path)) return read;
-  return address ? { ...at, platform: 'ruby' } : at;
+  const own = read && gemPath({ ...read, platform: 'ruby' }).slice(0, -'.gem'.length);
+  const at = own && (path === `${own}.gem` || path.startsWith(`${own}-`))
+    ? { name: read.name, version: read.version, platform: path.slice(own.length + 1, -'.gem'.length) || 'ruby' }
+    : (gemOf(path) ?? { name: '', version: '', platform: 'ruby' });
+  return ADDRESS.test(at.platform) ? { ...at, platform: read?.platform ?? 'ruby' } : at;
 }
 
 /**
