@@ -197,6 +197,21 @@ func (s *openedStore) OpenDocument(ctx context.Context, d rows.StoredDocument) (
 	return s.twin.OpenDocument(ctx, d)
 }
 
+// dated gives every revision and shard the twin holds one fixed time: an index carries the time of what it lists, to the second, so two
+// fixtures give the same bytes whenever they were made.
+func (t *twin) dated() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	for id, r := range t.revs {
+		r.ChangedAt = at
+		t.revs[id] = r
+	}
+	for i := range t.shards {
+		t.shards[i].writtenAt = at
+	}
+}
+
 // TestR_CONDA_010_WhatAShardIndexHoldsIsCharged: every road that reads or writes a shard index charges what it holds before it reads the
 // stored bytes, gives all back once the index is made, and gives the bytes it gives without a guard; a replica without room answers 503
 // server_busy. Unit tier, indexes of at most three names, milliseconds.
@@ -277,10 +292,12 @@ func TestR_CONDA_010_WhatAShardIndexHoldsIsCharged(t *testing.T) {
 			if err := uploaded(condatest.Spec{Name: "acme-a", Version: "1.0", Build: "py_0", Noarch: "python"})(h); err != nil {
 				t.Fatal(err)
 			}
+			twinOf(h).dated()
 			return served(h)
 		}},
 		{"a virtual's index for a caller who reads a part", writes, func(t *testing.T, _ *int) road {
 			x := newViewFixture(t, heldIndexBytes)
+			x.tw.dated()
 			x.get(FileShardIndex, "", http.StatusOK) // the choice is kept
 			x.caller = viewCaller{remote: among("acme-other"), set: "other"}
 			return func(ctx context.Context) ([]byte, error) {
