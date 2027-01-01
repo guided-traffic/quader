@@ -196,8 +196,8 @@ describe('Project settings (R-UI-041)', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
-  it('R-AUTHZ-026 the Owners the API withholds have no line; a project without an Owner says so', async () => {
-    const owners = async (value: Project['owners']): Promise<string | null> => {
+  it('R-AUTHZ-026 the Owners the API withholds have no line and are not announced; a project without an Owner says so', async () => {
+    const owners = async (value: Project['owners']): Promise<{ line: string | null; announced: boolean }> => {
       const { root } = await renderScreen(ProjectSettings, {
         inputs: { project: 'web' },
         setup: (g) => {
@@ -205,10 +205,13 @@ describe('Project settings (R-UI-041)', () => {
         },
       });
       const term = [...root.querySelectorAll('dt')].find((t) => text(t) === 'Owners');
-      return term ? text(term.nextElementSibling!) : null;
+      const hints = [...root.querySelectorAll('.hint')].map((h) => text(h)).filter((h) => h.endsWith('what it holds.'));
+      expect(hints.length).toBe(1);
+      return { line: term ? text(term.nextElementSibling!) : null, announced: hints[0]!.includes('owns the project') };
     };
-    expect(await owners(null)).toBeNull();
-    expect(await owners([])).toBe('None yet.');
+    expect(await owners(null)).toEqual({ line: null, announced: false });
+    expect(await owners([])).toEqual({ line: 'None yet.', announced: true });
+    expect(await owners(['group:web-leads'])).toEqual({ line: 'group:web-leads', announced: true });
   });
 
   it('R-STOR-049 shows the gross size of the project with the exact bytes and what they count', async () => {

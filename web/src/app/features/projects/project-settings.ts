@@ -175,8 +175,7 @@ import { agentFill, oneOf } from '../../shared/agent-fill-map';
           remember="project-settings.details"
           i18n-heading="@@project.details"
           heading="Details"
-          i18n-hint="@@project.details-hint"
-          hint="Who owns the project, your role in it and what it holds."
+          [hint]="detailsHint()"
           class="first"
         >
           <dl class="facts">
@@ -410,6 +409,12 @@ export class ProjectSettings {
         return $localize`:@@project.visibility-summary-private:This project is private.`;
     }
   });
+  /** The hint of **Details** announces the Owners only to who is told them (Q-AUTHZ-470). */
+  protected readonly detailsHint = computed(() =>
+    this.record()?.owners
+      ? $localize`:@@project.details-hint:Who owns the project, your role in it and what it holds.`
+      : $localize`:@@project.details-hint-reader:Your role in the project and what it holds.`,
+  );
   protected readonly actionError = signal<ApiError | null>(null);
   protected readonly busy = signal(false);
   protected readonly visibilityOpen = signal(false);

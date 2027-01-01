@@ -9381,7 +9381,8 @@ everyone, a visitor without an account included. They are the accounts with the 
 | (c) Name it as a gap in [visibility.md](../security/visibility.md) | No code; some public registries show their maintainers | The names are sign-in names |
 
 **Choice:** (a). An external user who is no member is an outsider like a visitor, and a request through a Bastion comes from outside. A
-withheld name is `null` and its member stays required, so that an empty list keeps saying "no Owner". Who may list the members
+withheld name is `null` and its member stays required, so that an empty list keeps saying "no Owner". The hint of the section
+**Details** names the Owners only to who is told them. Who may list the members
 (a member, a holder of `projects:read`) reads the Owners there anyway, whatever door it comes through. This narrows Q-UI-323, which spoke
 of a plain user, not of a visitor. **Applied in the spec:** R-AUTHZ-026, R-AUTHZ-035 rule 8; [api-and-ui.md](api-and-ui.md) R-API-047,
 R-UI-020, Q-UI-323; [terraform-provider.md](terraform-provider.md) R-TFP-013.

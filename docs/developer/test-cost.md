@@ -14661,3 +14661,11 @@ With 25 formats the same: an image alone has commit tags, every other format's c
 | Lint, `lint-rules.test.mjs` | the rule on 11 texts; `check-rules.mjs` searches the sources of both applications once more | milliseconds | literals | none measurable |
 
 With 25 formats the same: one search over the templates.
+
+## 966. What the hint of a project's details adds (SRF-OWNERHINT-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | in the existing case of the withheld Owners (`projects.spec.ts`): the hint, and a project with an Owner | 0.05 s [V] | literals | none measurable |
+
+With 25 formats the same: a project has no format.
