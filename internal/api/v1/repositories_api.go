@@ -271,6 +271,8 @@ type summaryRep struct {
 	// DeployTarget is a virtual repository's deployment target, `<project>/<key>`, for a caller who may deploy through it (Q-API-550:
 	// the copy dialog leaves out a target that writes into the source); absent otherwise (deployTargets).
 	DeployTarget *string `json:"deployTarget,omitempty"`
+	// SimilarNames are the names that are only like q, when no name the caller sees holds it (Q-API-7501).
+	SimilarNames *[]string `json:"similarNames,omitempty"`
 }
 
 func toSummary(bases addressBases, st repository.Stored, icon string, showLifecycle bool) summaryRep {
@@ -892,11 +894,15 @@ func (s *Server) listRepositories(w http.ResponseWriter, r *http.Request, projec
 		httpserver.Problem(w, r, err)
 		return
 	}
+	like := textfold.NewLikeness(textfold.Fold(f.Query))
 	WritePage(w, r, MapPage(page, func(st repository.Stored) any {
 		out := toSummary(bases, s.listedBastions(st), icons[st.Repository.ID], own.sees(st.Repository.Name.Project))
 		out.LogicalBytes = sizes[st.Repository.ID]
 		if t, ok := targets[st.Repository.Name]; ok {
 			out.DeployTarget = &t
+		}
+		if f.Similar {
+			out.SimilarNames = similarRepositoryNames(like, st.Repository.Name)
 		}
 		return out
 	}))

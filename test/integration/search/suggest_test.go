@@ -292,8 +292,8 @@ func TestR_API_062_AMisspelledNameIsFoundInEveryKind(t *testing.T) {
 		if got := f.suggest(f.tokAda, "mobille", "&kind=project"); len(got.Projects.Items) != 1 || got.Projects.Items[0].Key != "mobile" {
 			t.Errorf("projects %+v", got.Projects)
 		}
-		for q, want := range map[string]string{"carool": "carol", "extrnal": "erin"} {
-			if got := f.suggest(f.tokAda, q, "&kind=user"); len(got.Users.Items) != 1 || got.Users.Items[0].Username != want {
+		for q, want := range map[string]string{"carool": "carol [username]", "extrnal": "erin [displayName]", "carol": "carol []"} {
+			if got := f.suggest(f.tokAda, q, "&kind=user"); len(got.Users.Items) != 1 || fmt.Sprint(got.Users.Items[0].Username, " ", got.Users.Items[0].SimilarNames) != want {
 				t.Errorf("q=%s: users %+v, want %s", q, got.Users, want)
 			}
 		}
@@ -332,17 +332,23 @@ func TestR_API_062_AMisspelledNameIsFoundInEveryKind(t *testing.T) {
 	})
 	t.Run("R-API-062 the lists of the results page name what only resembles the text when nothing holds it", func(t *testing.T) {
 		f := f.at(t)
+		// names are the keys a list answers, each with its similarNames.
 		names := func(tok, path string) (out []string) {
 			a := f.st.Do(f.r, "GET", path, tok, nil)
 			if a.Status != 200 {
 				t.Fatalf("%s: %d %s", path, a.Status, a.Body)
 			}
 			for _, i := range a.JSON(t)["items"].([]any) {
-				out = append(out, fmt.Sprint(i.(map[string]any)["key"]))
+				row := i.(map[string]any)
+				name := fmt.Sprint(row["key"])
+				if similar, ok := row["similarNames"]; ok {
+					name += fmt.Sprint(" ", similar)
+				}
+				out = append(out, name)
 			}
 			return out
 		}
-		if got := names(f.tokFrank, "/api/v1/repositories?q=intrnal"); !slices.Equal(got, []string{"npm-internal"}) {
+		if got := names(f.tokFrank, "/api/v1/repositories?q=intrnal"); !slices.Equal(got, []string{"npm-internal [key]"}) {
 			t.Errorf("Frank's repositories for intrnal: %v", got)
 		}
 		if got := names(f.tokErin, "/api/v1/repositories?q=intrnal"); len(got) != 0 {
@@ -351,7 +357,7 @@ func TestR_API_062_AMisspelledNameIsFoundInEveryKind(t *testing.T) {
 		if got := names(f.tokAda, "/api/v1/repositories?q=internl"); !slices.Equal(got, []string{"internl-docs"}) {
 			t.Errorf("the repositories for internl, which one name holds: %v", got)
 		}
-		if got := names(f.tokAda, "/api/v1/projects?q=mobille"); !slices.Equal(got, []string{"mobile"}) {
+		if got := names(f.tokAda, "/api/v1/projects?q=mobille"); !slices.Equal(got, []string{"mobile [key displayName]"}) {
 			t.Errorf("the projects for mobille: %v", got)
 		}
 		if got := names(f.tokFrank, "/api/v1/projects?q=mobille"); len(got) != 0 {

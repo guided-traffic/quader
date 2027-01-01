@@ -1357,7 +1357,7 @@ export class FakePackagesApi extends PackagesApi {
         .filter((p) => !filters.repository?.length || p.repositories.some((r) => filters.repository?.includes(r)))
         // The server reads each name by the format's rule (NuGet's ID without case) and compares it with the key.
         .filter((p) => !filters.name || filters.name.some((n) => n === p.name || n === p.key || n.toLowerCase() === p.key))
-        .filter((p) => !q || p.name.toLowerCase().includes(q) || (p.description ?? '').toLowerCase().includes(q))
+        .filter((p) => !q || p.similar === true || p.name.toLowerCase().includes(q) || (p.description ?? '').toLowerCase().includes(q))
         .filter((p) => !filters.namePrefix || p.name.startsWith(filters.namePrefix))
         .filter((p) => !filters.namespace || namespaceHolds(p.format, p.name, filters.namespace))
         .filter((p) => !filters.signed || !!p.signature)

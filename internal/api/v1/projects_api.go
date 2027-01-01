@@ -161,9 +161,10 @@ func (s *Server) ListProjects(w http.ResponseWriter, r *http.Request, _ gen.List
 	}
 	q := textfold.Fold(lq.First("q"))
 	rows, found := page(func(p project.Project) bool { return projectMatches(p, q) })
-	if !found && textfold.HasSimilar(q) {
+	like := textfold.NewLikeness(q)
+	similar := !found && textfold.HasSimilar(q)
+	if similar {
 		// No project the caller sees holds the text: those with a name like it (Q-API-7501).
-		like := textfold.NewLikeness(q)
 		rows, _ = page(func(p project.Project) bool { return like.Of(p.Key, p.DisplayName) > 0 })
 	}
 	err = s.forCaller(r.Context(), sight.all, rows)
@@ -176,7 +177,13 @@ func (s *Server) ListProjects(w http.ResponseWriter, r *http.Request, _ gen.List
 		return
 	}
 	out := NewPage(lq, rows, func(p project.Project) []string { return []string{p.Key} })
-	WritePage(w, r, MapPage(out, func(p project.Project) gen.Project { return toProject(p, sight.roles[p.Key], rd) }))
+	WritePage(w, r, MapPage(out, func(p project.Project) gen.Project {
+		row := toProject(p, sight.roles[p.Key], rd)
+		if similar {
+			row.SimilarNames = similarProjectNames(like, p.Key, p.DisplayName)
+		}
+		return row
+	}))
 }
 
 // hasLevel reports whether the project has one of the levels; no level asks for every project. The built-in project upstream has none of

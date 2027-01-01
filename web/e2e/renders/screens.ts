@@ -7269,6 +7269,9 @@ export const screens: readonly Screen[] = [
   { id: 'projects-anonymous-assistant', path: '/ui/projects', kinds: ['anonymous'], de: true, walk: assistantVisitor, expected: tooMany },
   // The results page of the search (R-UI-098): every tab with matches, a text without a match, a tab opened by `kind`.
   { id: 'search-results', path: '/ui/search?q=web', kinds: all, de: true },
+  // Two letters swapped, of "frontend" and of "format" (Q-UI-13410): the repositories, projects and packages found say why they are listed.
+  { id: 'search-results-similar', path: '/ui/search?q=frnotend', kinds: ['plain'], de: true, only: narrowAndWide },
+  { id: 'search-results-similar-package', path: '/ui/search?q=fromat&kind=package', kinds: ['plain'], de: true, only: narrowAndWide, tables: searchHits },
   { id: 'search-results-none', path: '/ui/search?q=zzqx', kinds: ['plain'] },
   { id: 'search-results-kind-package', path: '/ui/search?q=acme&kind=package', kinds: all, de: ['plain'], tables: searchHits },
   // The packages found, sorted by grade on the server once its header was chosen (Q-UI-373), the worst first.

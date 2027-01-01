@@ -170,6 +170,8 @@ type suggestions struct {
 			DisplayName *string `json:"displayName"`
 			Disabled    bool    `json:"disabled"`
 			AvatarURL   *string `json:"avatarUrl"`
+			// SimilarNames are the names that are only like the text (R-API-062).
+			SimilarNames []string `json:"similarNames"`
 		} `json:"items"`
 		More bool `json:"more"`
 	} `json:"users"`

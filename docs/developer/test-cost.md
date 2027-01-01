@@ -15022,3 +15022,16 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Render | `package-npm-longest-name`, `package-version-longest-name`: two states for one kind of user, two widths | seconds | the seed's package | the renders' leg |
 
 With 25 formats the same: the header and the breadcrumb know no format.
+
+## 999. What the mark of a similar name in every tab of the search adds (SRF-SIMILARTABS-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `packages` | one case of `TestR_API_029_ListFiltersAndSorts` | 0.23 s, three requests | the rows it has | its own area |
+| Go unit | `TestR_API_062_ASuggestionSaysWhichNameIsOnlyLikeTheText`, nine texts | milliseconds | none | none measurable |
+| Web unit | one case of `search-results.spec.ts` | milliseconds | none | none measurable |
+| Render | the screens `search-results-similar` and `search-results-similar-package`, and a hit more in `search-results-documentation` | the time of two screens | the seed's rows | none: renders run locally |
+
+With 25 formats the same: members of an answer.

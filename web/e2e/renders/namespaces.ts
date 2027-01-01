@@ -352,6 +352,8 @@ export async function* documentationHits(page: Page): AsyncGenerator<string> {
                 'firewall_ports',
                 'The ports a rule opens, as a list',
               ),
+              // Found by a similar spelling of its name: the mark Similar name.
+              { ...hit('acme.network', '2.0.1', 'module', 'firewal_report', 'Lists the packets each zone refused'), similar: true },
             ],
             nextCursor: 'more',
           }),

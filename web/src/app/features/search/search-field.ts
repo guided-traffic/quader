@@ -33,6 +33,7 @@ import { DeprecationMark, deprecatedWord } from '../../shared/ui/deprecation-mar
 import { ActiveOption, heldEnter, optionDomId } from '../../shared/ui/active-option';
 import { QuaderAvatar } from '../../shared/ui/avatar';
 import { Segment, highlight } from './highlight';
+import { similarName } from './similar-mark';
 import {
   SearchEntry,
   SearchFilter,
@@ -140,7 +141,7 @@ export class SearchField {
   /** The mark of a system repository of upstream (R-UI-193, Q-UI-902). */
   protected readonly systemText = systemBadge();
   /** The mark of an entry found by a similar spelling (Q-API-500, Q-UI-13410), as the results page's tab Files says it. */
-  protected readonly similarText = $localize`:@@search.files.similar:Similar name`;
+  protected readonly similarText = similarName;
   /** The suggestions take a shorter text than the results page behind Enter (Q-UI-2626). */
   private readonly tooLong = $localize`:@@search.long:No suggestions for a text this long. Press Enter to search.`;
   protected readonly anonymous = computed(() => !this.session.authenticated());
@@ -343,16 +344,17 @@ export class SearchField {
   }
 
   /**
-   * The spoken name of an entry, one text: the name, "· <where>", ", Disabled" and ", Admin area" where they apply
-   * ("Users, Admin area", R-UI-099). Written out, because hidden words in their own span get a space before their comma in a
+   * The spoken name of an entry, one text: the name, "· <where>", ", Similar name" after whichever of the two it marks, ", Disabled" and
+   * ", Admin area" where they apply ("Users, Admin area", R-UI-099). Written out, because hidden words in their own span get a space before their comma in a
    * browser's name.
    */
   protected optionName(entry: SearchEntry): string {
-    let name = this.optionText(entry);
+    const said = (text: string, part: 'label' | 'secondary'): string => (entry.similar === part ? `${text}, ${this.similarText}` : text);
+    let name = said(entry.label, 'label');
+    if (entry.secondary) name += ` · ${said(entry.secondary, 'secondary')}`;
     if (entry.disabled) name += `, ${this.disabledText}`;
     if (entry.system) name += `, ${this.systemText}`;
     if (entry.deprecated) name += `, ${deprecatedWord(entry.format)}`;
-    if (entry.similar) name += `, ${this.similarText}`;
     if (entry.area === 'admin') name += `, ${this.adminText}`;
     if (entry.href) name += ` ${this.newTabText}`;
     return name;

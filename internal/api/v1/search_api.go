@@ -316,9 +316,11 @@ func repositorySuggestions(sr suggestRequest, facts []authz.RepositoryFacts, vis
 			continue
 		}
 		names = append(names, f.Name)
-		matches[f.Name] = ranked[gen.RepositorySuggestion]{rank: rank, score: score, order: f.Name.String(), item: gen.RepositorySuggestion{
-			Project: f.Name.Project, Key: f.Name.Key, Format: f.Format, Class: gen.RepositorySuggestionClass(f.Class),
-		}}
+		item := gen.RepositorySuggestion{Project: f.Name.Project, Key: f.Name.Key, Format: f.Format, Class: gen.RepositorySuggestionClass(f.Class)}
+		if rank == similarRank {
+			item.SimilarNames = similarRepositoryNames(like, f.Name)
+		}
+		matches[f.Name] = ranked[gen.RepositorySuggestion]{rank: rank, score: score, order: f.Name.String(), item: item}
 	}
 	if len(names) == 0 {
 		return &gen.RepositorySuggestions{Items: []gen.RepositorySuggestion{}}, nil
@@ -423,7 +425,11 @@ func projectSuggestions(sr suggestRequest, rows []q.SearchProjectsRow, listed fu
 			continue
 		}
 		if rank, score := orSimilar(projectRank(sr.text, sr.terms, p.Key, p.DisplayName), like, p.Key, p.DisplayName); rank >= 0 {
-			kept = append(kept, ranked[gen.ProjectSuggestion]{rank: rank, score: score, order: p.Key, item: gen.ProjectSuggestion{Key: p.Key, DisplayName: p.DisplayName}})
+			item := gen.ProjectSuggestion{Key: p.Key, DisplayName: p.DisplayName}
+			if rank == similarRank {
+				item.SimilarNames = similarProjectNames(like, p.Key, p.DisplayName)
+			}
+			kept = append(kept, ranked[gen.ProjectSuggestion]{rank: rank, score: score, order: p.Key, item: item})
 		}
 	}
 	items, more := cutRanked(kept, sr.limit)
@@ -442,11 +448,16 @@ func (s *Server) suggestIdentities(ctx context.Context, sr suggestRequest, out *
 			return err
 		}
 		out.Users = &gen.UserSuggestions{Items: make([]gen.UserSuggestion, 0, len(users)), More: more}
+		like := textfold.NewLikeness(sr.text)
 		for _, u := range users {
-			out.Users.Items = append(out.Users.Items, gen.UserSuggestion{
+			item := gen.UserSuggestion{
 				Id: uuidOf(u.ID), Username: u.Username, DisplayName: optString(u.DisplayName), Disabled: u.Disabled, AvatarUrl: avatarURL(u.AvatarSHA256),
 				Origin: gen.UserSuggestionOrigin(u.Origin),
-			})
+			}
+			if !containsAll(sr.terms, u.Username, textfold.Fold(u.DisplayName)) {
+				item.SimilarNames = similarNames(like, shownName{"username", u.Username}, shownName{"displayName", u.DisplayName})
+			}
+			out.Users.Items = append(out.Users.Items, item)
 		}
 	}
 	if sr.wants(kindGroup) {

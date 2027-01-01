@@ -382,7 +382,7 @@ describe('Live suggestions (R-UI-097)', () => {
     await answered(fixture, root);
     expect(groupNames(root)).toContain('Files');
     const files = options(root.querySelector('[role="group"][aria-label="Files"]')!);
-    expect(said(files)).toEqual(['setup-guide.pdf · web / generic-local', 'settup.exe · web / generic-local, Similar name']);
+    expect(said(files)).toEqual(['setup-guide.pdf · web / generic-local', 'settup.exe, Similar name · web / generic-local']);
     // A long name is cut with an ellipsis inside its entry: the title offers the entry's words whole (R-UI-171).
     expect(files.map((f) => f.querySelector('.search-option-text')?.getAttribute('title'))).toEqual([
       'setup-guide.pdf · web / generic-local',
@@ -412,12 +412,21 @@ describe('Live suggestions (R-UI-097)', () => {
         s.repositories = [
           { project: 'web', key: 'npm-local', format: 'npm', class: 'local' },
           { project: 'web', key: 'loacl', format: 'npm', class: 'local' },
+          { project: 'local', key: 'npm', format: 'npm', class: 'local' },
+          { project: 'local', key: 'rpm-local', format: 'rpm', class: 'local' },
         ];
         s.packages = [{ id: 'pkg_a', format: 'npm', name: '@web/local', project: 'web', repository: 'npm-local' }];
         s.fileHits = [];
-        s.projects = [{ key: 'loc', displayName: 'Local tools' }];
+        s.projects = [
+          { key: 'loc', displayName: 'Local tools' },
+          { key: 'local', displayName: 'Tools' },
+          { key: 'local-web', displayName: 'Local web' },
+        ];
         s.documentationHits = [{ ...s.documentationHits[0]!, name: 'local_rule' }];
-        s.users = [{ ...s.users[0]!, username: 'lo', displayName: 'Lo Local' }];
+        s.users = [
+          { ...s.users[0]!, username: 'lo', displayName: 'Lo Local' },
+          { ...s.users[0]!, username: 'local', displayName: 'Lo Reader' },
+        ];
         s.groups = [{ name: 'local-admins', description: '' }];
       },
     });
@@ -426,12 +435,21 @@ describe('Live suggestions (R-UI-097)', () => {
     await answered(fixture, root);
     const marked = options(root).filter((o) => spokenText(o).includes('Similar name'));
     expect(said(marked)).toEqual([
-      'npm-local · web, Similar name',
-      '@web/local · web / npm-local, Similar name',
-      'Local tools · loc, Similar name',
-      'local_rule · module · acme.tools 1.2.0, Similar name',
-      'Lo Local · lo, Similar name, Admin area',
+      // The mark stands beside the name that is like the text, and is heard after it; once in an entry, at its own name when that is like it.
+      'npm-local, Similar name · web',
+      'npm · local, Similar name',
+      'rpm-local, Similar name · local',
+      '@web/local, Similar name · web / npm-local',
+      'Local tools, Similar name · loc',
+      'Tools · local, Similar name',
+      'Local web, Similar name · local-web',
+      'local_rule, Similar name · module · acme.tools 1.2.0',
+      'Lo Local, Similar name · lo, Admin area',
+      'Lo Reader · local, Similar name, Admin area',
       'local-admins, Similar name, Admin area',
+    ]);
+    expect(marked.map((o) => text(o.querySelector('.similar')!.previousElementSibling!))).toEqual([
+      'npm-local', '· local', 'rpm-local', '@web/local', 'Local tools', '· local', 'Local web', 'local_rule', 'Lo Local', '· local', 'local-admins',
     ]);
     expect(marked.every((o) => o.querySelector('b') === null)).toBe(true);
     expect(said(options(root))[0]).toBe('loacl · web');

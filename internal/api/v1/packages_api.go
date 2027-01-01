@@ -240,6 +240,9 @@ func summaryOf(p view.Package) gen.PackageSummary {
 		out.LatestRefs = &refs
 	}
 	out.LatestCommittedAt = p.LatestCommittedAt
+	if p.Similar {
+		out.Similar = &p.Similar
+	}
 	return out
 }
 

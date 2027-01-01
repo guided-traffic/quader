@@ -92,6 +92,38 @@ func orSimilar(rank int, like textfold.Likeness, names ...string) (int, float32)
 	return -1, 0
 }
 
+// shownName is one of the names of a row, with the member of the answer that holds it.
+type shownName struct{ member, name string }
+
+// similarNames are the members of the names that are like the text, for a row of which no name holds it (similarNames of R-API-062): a list
+// marks the name that was meant (Q-UI-13410). A row found only by its names read together, such as webnpm in web/npm, names them all.
+func similarNames(like textfold.Likeness, names ...shownName) *[]string {
+	var out, all []string
+	for _, n := range names {
+		if n.name == "" {
+			continue
+		}
+		all = append(all, n.member)
+		if like.Of(n.name) > 0 {
+			out = append(out, n.member)
+		}
+	}
+	if len(out) == 0 {
+		out = all
+	}
+	return &out
+}
+
+// similarRepositoryNames are the similarNames of a repository: its project's key and its own.
+func similarRepositoryNames(like textfold.Likeness, name qname.Repo) *[]string {
+	return similarNames(like, shownName{"project", name.Project}, shownName{"key", name.Key})
+}
+
+// similarProjectNames are the similarNames of a project.
+func similarProjectNames(like textfold.Likeness, key, displayName string) *[]string {
+	return similarNames(like, shownName{"key", key}, shownName{"displayName", displayName})
+}
+
 // ranked is a match of a kind with its rank, its likeness to the text (similarRank) and the text it is ordered by within them.
 type ranked[T any] struct {
 	rank  int

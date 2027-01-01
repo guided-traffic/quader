@@ -3399,8 +3399,11 @@ type Project struct {
 
 	// ServiceAccounts The number of the project's service accounts. Only for a caller who may list them (an Owner of the project, a holder of
 	// `identities:read`); absent for any other.
-	ServiceAccounts *int      `json:"serviceAccounts,omitempty"`
-	UpdatedAt       time.Time `json:"updatedAt"`
+	ServiceAccounts *int `json:"serviceAccounts,omitempty"`
+
+	// SimilarNames The names of the project that are only like `q` (R-API-062, Q-UI-13410); absent when one of its names holds `q`.
+	SimilarNames *SimilarProjectNames `json:"similarNames,omitempty"`
+	UpdatedAt    time.Time            `json:"updatedAt"`
 
 	// UpdatedBy A principal reference, by the rules of `createdBy`.
 	UpdatedBy *string `json:"updatedBy"`
@@ -4364,6 +4367,9 @@ type SecretReference struct {
 
 // SignatureRole The role of a signature (R-SIG-001); only `publisher` and `provenance` count for the badge (R-SIG-009).
 type SignatureRole string
+
+// SimilarProjectNames The names of the project that are only like `q` (R-API-062, Q-UI-13410); absent when one of its names holds `q`.
+type SimilarProjectNames = []string
 
 // SyncSettings The downloads a remote repository keeps in sync (`remote.syncs`, remote-curation.md R-CUR-020, R-CUR-027): configuration, which
 // `repositories:write-config` and the project's Owner set. The syncs themselves are set up through `…/download-syncs` by the

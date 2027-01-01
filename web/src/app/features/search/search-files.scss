@@ -1,4 +1,4 @@
-// The tab Files of the results page (R-UI-015): a hit's folder and version under its name, the mark of a similar name, the date ranges
+// The tab Files of the results page (R-UI-015): a hit's folder and version under its name, the date ranges
 // of the drawer.
 
 // The matched part of a name is bold and the rest of it regular, as in the field's suggestions; nothing else is coloured (Q-UI-409). In
@@ -23,10 +23,6 @@
 
 .hit-name {
   overflow-wrap: anywhere;
-}
-
-.similar-mark {
-  margin-inline-start: var(--quader-space-1);
 }
 
 // A disabled repository's mark after its name (Q-UI-2139): a margin, since a stacked row's cell drops the space between them.

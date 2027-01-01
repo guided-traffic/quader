@@ -129,8 +129,13 @@ The top bar's field and the results page are the web UI's ([R-UI-095 to R-UI-099
 - **Measured once** (2026-12-26, a throwaway PostgreSQL 18.7, 50,000 rows like users', the machine loaded): `strict_word_similarity` 206 ms,
   each word of the name by `similarity` 346 ms, by `search_words_of` 576 to 636 ms.
 - **Who takes a similar name.** `holdsText` of [search-text.ts](../../web/src/app/shared/ui/search-text.ts) marks a suggestion whose names do
-  not hold the text, so that Enter alone never takes it in the principal fields and the audit log's search. The top bar's field says **Similar
-  name** by the same rule for a repository, project, user and group; a package's and a documentation entry's answer carry `similar`
+  not hold the text, so that Enter alone never takes it in the principal fields and the audit log's search.
+- **Which name is similar.** `similarNames` of [search_match.go](../../internal/api/v1/search_match.go) compares each name of an answered
+  repository, project and user by itself (`Likeness`, in memory) and names those that are like the text; all of them when only their run
+  together is. The top bar's field (`SearchEntry.similar`) and the tabs of the results page
+  ([similar-mark.ts](../../web/src/app/features/search/similar-mark.ts)) put **Similar name** beside that name, once where the two
+  stand in one line or cell. A package's and a documentation
+  entry's answer carry `similar`, a file's `match`; a group has one name (`holdsText`)
   ([Q-UI-13410](../spec/api-and-ui.md#q-ui-13410--every-suggestion-that-only-resembles-the-text-says-similar-name)).
 
 ## Measured at 1,000,000 files
@@ -209,7 +214,6 @@ them (84 and 37 µs a row); the trigger alone added about 12 % in the comparison
 
 ## What is not built
 
-- The mark **Similar name** in the results page's tabs **Repositories**, **Packages**, **Projects** and **Documentation**.
 - A similar name for a text of several words, in any search ([Q-API-13411](../spec/api-and-ui.md#q-api-13411--a-misspelled-word-is-found-only-when-it-is-the-whole-text),
   [H-5128](../spec/api-and-ui.md#h-5128--a-misspelled-word-in-a-text-of-several-words-finds-nothing)).
 - A name wholly outside ASCII gets no trigrams under the C character type ([H-2612](../spec/api-and-ui.md#h-2612--a-name-of-letters-outside-ascii-is-matched-as-a-part-through-a-wider-read)):

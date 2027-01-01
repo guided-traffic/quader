@@ -17364,6 +17364,7 @@ export interface components {
              */
             avatarUrl: string | null;
             visibility: components["schemas"]["VisibilityLevel"];
+            similarNames?: components["schemas"]["SimilarProjectNames"];
             /**
              * @description References of the members with the role Owner, `user:<name>` and `group:<name>`, ordered by kind and name: whom to ask
              *     for access (Q-UI-323). An empty list is a project without an Owner. `null` where the caller is not told: only an
@@ -21688,6 +21689,7 @@ export interface components {
              *     target that would write into the source.
              */
             deployTarget?: string;
+            similarNames?: components["schemas"]["SimilarRepositoryNames"];
         };
         RepositoryList: {
             items: (components["schemas"]["RepositorySummary"] | components["schemas"]["Repository"])[];
@@ -22477,6 +22479,8 @@ export interface components {
             vulnerabilityGrade?: components["schemas"]["VulnerabilityGrade"];
             /** @description The deprecation of `latestVersion` (R-API-085); absent when it is not deprecated. */
             deprecation?: components["schemas"]["PackageDeprecation"];
+            /** @description `true` when the search `q` found the package only because a word of its name is like the text; absent otherwise. */
+            similar?: boolean;
             /**
              * @description In the answer of one package (`GET /api/v1/packages/{packageId}`, its lookup) only: present and `true` while a remote
              *     repository among `repositories` renews in the background the page of its upstream the versions' upstream state is read from,
@@ -30882,6 +30886,11 @@ export interface components {
             /** @description A readable match of the kind was left out (R-API-061); never `true` because of an object the caller cannot read. */
             more: boolean;
         };
+        /**
+         * @description The names of the repository that are only like `q` (R-API-062, Q-UI-13410): the key of its project, its own key, or both when `q`
+         *     is like the two together; absent when `<project>/<key>` or the description holds `q`.
+         */
+        SimilarRepositoryNames: ("project" | "key")[];
         RepositorySuggestion: {
             /** @description The key of the repository's project; the name is `<project>/<key>` (Q-API-277). */
             project: string;
@@ -30889,6 +30898,7 @@ export interface components {
             format: string;
             /** @enum {string} */
             class: "local" | "remote" | "virtual";
+            similarNames?: components["schemas"]["SimilarRepositoryNames"];
         };
         FileSuggestions: {
             items: components["schemas"]["FileSuggestion"][];
@@ -31005,15 +31015,20 @@ export interface components {
             /** @description A readable match of the kind was left out (R-API-061); never `true` because of an object the caller cannot read. */
             more: boolean;
         };
+        /** @description The names of the project that are only like `q` (R-API-062, Q-UI-13410); absent when one of its names holds `q`. */
+        SimilarProjectNames: ("key" | "displayName")[];
         ProjectSuggestion: {
             key: string;
             displayName: string;
+            similarNames?: components["schemas"]["SimilarProjectNames"];
         };
         UserSuggestions: {
             items: components["schemas"]["UserSuggestion"][];
             /** @description Another matching user was left out. */
             more: boolean;
         };
+        /** @description The names of the user that are only like `q` (R-API-062, Q-UI-13410); absent when one of its names holds `q`. */
+        SimilarUserNames: ("username" | "displayName")[];
         UserSuggestion: {
             /**
              * Format: uuid
@@ -31030,6 +31045,7 @@ export interface components {
             disabled: boolean;
             /** @description The path of the user's uploaded avatar (`/api/v1/avatars/<sha256>`), `null` for none (R-UI-150). */
             avatarUrl: string | null;
+            similarNames?: components["schemas"]["SimilarUserNames"];
         };
         GroupSuggestions: {
             items: components["schemas"]["GroupSuggestion"][];

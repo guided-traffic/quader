@@ -985,7 +985,7 @@ func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListPar
 		pkgs[i] = Package{
 			ID: ID(r.Format, r.Name), Format: r.Format, Name: r.DisplayName, Key: r.Name,
 			CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time,
-			VersionCount: r.VersionCount, DownloadCount: r.Downloads, Relevance: r.Relevance, GradeKey: r.GradeKey,
+			VersionCount: r.VersionCount, DownloadCount: r.Downloads, Relevance: r.Relevance, GradeKey: r.GradeKey, Similar: r.SimilarName,
 		}
 		keys[i] = r.Format + "\x1f" + r.Name
 	}

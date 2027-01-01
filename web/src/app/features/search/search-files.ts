@@ -37,6 +37,7 @@ import {
   nameTooLong,
 } from './file-search';
 import { Segment, highlight } from './highlight';
+import { SimilarMark } from './similar-mark';
 import { fileTitle } from '../../shared/blob-name';
 import { HashDetails, HashFact, fileNameFact, realNameOf, sha256Fact } from '../../shared/ui/hash-details';
 
@@ -71,6 +72,7 @@ interface Chip extends ListChip {
     NoValue,
     PrincipalField,
     RouterLink,
+    SimilarMark,
     TimeAgo,
     Tooltip,
   ],
@@ -218,7 +220,7 @@ interface Chip extends ListChip {
                   ><span class="entry-name">@for (s of segments(h); track $index) {@if (s.match) {<b>{{ s.text }}</b>} @else {{{ s.text }}}}</span></a
                 >
                 @if (h.match === 'similar') {
-                  &ngsp;<span class="badge similar-mark" tabindex="0" [quaderTooltip]="similarTip()">{{ similarText }}</span>
+                  &ngsp;<quader-similar-mark [text]="term()" />
                 }
                 <!-- Its folder, which the link opens ("show in its folder"), its size, and the version it belongs to, where it belongs to one:
                      the size here, not in a column of its own, keeps the hits a table at 1,024 px with where each is. -->
@@ -314,10 +316,6 @@ export class SearchFiles {
   protected readonly folderOf = folderOf;
   protected readonly verb = contentShapeOf('generic').commandVerb;
   protected readonly disabledTip = $localize`:@@search.files.disabled-tip:The repository is disabled: nobody can download this file until it is enabled again.`;
-  protected readonly similarText = $localize`:@@search.files.similar:Similar name`;
-  protected readonly similarTip = computed(
-    () => $localize`:@@search.files.similar-tip:Found because a word of its name is spelled like “${this.term()}:text:”: one letter missing, too many or another, or two letters swapped.`,
-  );
 
   protected readonly malware = computed(() => malwareShown(this.malwareMarks, this.list.items()));
   /**

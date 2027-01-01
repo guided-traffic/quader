@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/textfold"
@@ -80,6 +81,55 @@ func TestR_API_062_RepositoriesAndProjectsAreRankedByTheirNames(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestR_API_062_ASuggestionSaysWhichNameIsOnlyLikeTheText: a suggested repository, project or user names the names that are like the text
+// (similarNames), and none when one of its names holds it.
+func TestR_API_062_ASuggestionSaysWhichNameIsOnlyLikeTheText(t *testing.T) {
+	said := func(names *[]string) string {
+		if names == nil {
+			return ""
+		}
+		return strings.Join(*names, " ")
+	}
+	t.Run("R-API-062 a repository: its project's key, its own, both, or both read together", func(t *testing.T) {
+		for _, c := range []struct{ text, name, want string }{
+			{"frnotend", "web-frontend/npm", "project"},
+			{"frnotend", "web/frontend-npm", "key"},
+			{"frnotend", "web-frontend/frontend", "project key"},
+			{"webnpm", "web/npm", "project key"},
+			{"frontend", "web-frontend/npm", ""},
+		} {
+			name, err := qname.ParseRepo(c.name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			facts := []authz.RepositoryFacts{{Name: name, Class: repository.Local, Format: "npm"}}
+			got, err := repositorySuggestions(suggestOf(t, c.text, 10), facts, func(names []qname.Repo) ([]qname.Repo, error) { return names, nil })
+			if err != nil || len(got.Items) != 1 {
+				t.Fatalf("%s for %s: %+v, %v", c.name, c.text, got, err)
+			}
+			if names := said(got.Items[0].SimilarNames); names != c.want {
+				t.Errorf("%s for %s: similarNames %q, want %q", c.name, c.text, names, c.want)
+			}
+		}
+	})
+	t.Run("R-API-062 a project: its key or its display name", func(t *testing.T) {
+		for _, c := range []struct{ text, key, display, want string }{
+			{"frnotend", "fe", "Web Frontend", "displayName"},
+			{"frnotend", "frontend", "Shop", "key"},
+			{"frnotend", "frontend", "Frontend", "key displayName"},
+			{"frontend", "fe", "Web Frontend", ""},
+		} {
+			got := projectSuggestions(suggestOf(t, c.text, 10), []q.SearchProjectsRow{{Key: c.key, DisplayName: c.display}}, func(string, string) bool { return true })
+			if len(got.Items) != 1 {
+				t.Fatalf("%s (%s) for %s: %+v", c.key, c.display, c.text, got)
+			}
+			if names := said(got.Items[0].SimilarNames); names != c.want {
+				t.Errorf("%s (%s) for %s: similarNames %q, want %q", c.key, c.display, c.text, names, c.want)
+			}
+		}
+	})
 }
 
 // TestR_API_062_PackageTextsAreWordsAndBounds: the words of a text, its tsquery and its prefix bounds (R-API-062, R-API-064): no

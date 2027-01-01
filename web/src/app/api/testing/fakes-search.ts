@@ -218,15 +218,24 @@ export class FakeSearchApi extends SearchApi {
     });
     const out: SearchSuggestions = {};
     // The rows of which a name holds the text, then those with a name only like it (Q-API-7500).
-    const found = <T>(rows: readonly T[], names: (row: T) => readonly (string | null)[], over: Partial<T> = {}): { items: T[]; more: boolean } => {
+    const found = <T>(rows: readonly T[], names: (row: T) => readonly (string | null)[], over: (row: T) => Partial<T> = () => ({})): { items: T[]; more: boolean } => {
       const holds = (r: T): boolean => names(r).some((n) => matches(n));
       const like = (r: T): boolean => names(r).some((n) => fakeMatch(n ?? '', request.q) === 'similar');
-      return cut([...rows.filter(holds), ...rows.filter((r) => !holds(r) && like(r)).map((r) => ({ ...r, ...over }))]);
+      return cut([...rows.filter(holds), ...rows.filter((r) => !holds(r) && like(r)).map((r) => ({ ...r, ...over(r) }))]);
     };
-    if (kinds.includes('repository')) out.repositories = found(this.repositories, (r) => [`${r.project}/${r.key}`]);
-    if (kinds.includes('package')) out.packages = found(this.packages, (p) => [p.name], { similar: true });
-    if (kinds.includes('project')) out.projects = found(this.projects, (p) => [p.key, p.displayName]);
-    if (kinds.includes('user')) out.users = found(this.users, (u) => [u.username, u.displayName]);
+    // Which of the names are like it, as the server says it (R-API-062).
+    const similar = <N extends string>(names: Partial<Record<N, string | null>>): N[] =>
+      (Object.keys(names) as N[]).filter((n) => fakeMatch(names[n] ?? '', request.q) === 'similar');
+    if (kinds.includes('repository')) {
+      out.repositories = found(this.repositories, (r) => [`${r.project}/${r.key}`], (r) => ({ similarNames: similar({ project: r.project, key: r.key }) }));
+    }
+    if (kinds.includes('package')) out.packages = found(this.packages, (p) => [p.name], () => ({ similar: true }));
+    if (kinds.includes('project')) {
+      out.projects = found(this.projects, (p) => [p.key, p.displayName], (p) => ({ similarNames: similar({ key: p.key, displayName: p.displayName }) }));
+    }
+    if (kinds.includes('user')) {
+      out.users = found(this.users, (u) => [u.username, u.displayName], (u) => ({ similarNames: similar({ username: u.username, displayName: u.displayName }) }));
+    }
     if (kinds.includes('group')) out.groups = found(this.groups, (g) => [g.name]);
     if (kinds.includes('service_account')) out.serviceAccounts = cut(this.serviceAccounts.filter((a) => matches(a.name)));
     if (kinds.includes('token')) {
@@ -252,7 +261,9 @@ export class FakeSearchApi extends SearchApi {
   override documentation(q: string): PageFetcher<DocumentationHit> {
     this.documentationQueries.push(q);
     const terms = q.trim().toLowerCase().split(/\s+/);
-    const rows = this.documentationHits.filter((d) => terms.every((t) => `${d.name} ${d.shortDescription}`.toLowerCase().includes(t)));
+    const text = this.documentationHits.filter((d) => terms.every((t) => `${d.name} ${d.shortDescription}`.toLowerCase().includes(t)));
+    const like = this.documentationHits.filter((d) => !text.includes(d) && fakeMatch(d.name, q) === 'similar');
+    const rows = [...text, ...like.map((d) => ({ ...d, similar: true }))];
     return async (cursor: string | null, limit: number): Promise<Page<DocumentationHit>> => {
       const start = cursor ? Number(cursor) : 0;
       const items = rows.slice(start, start + limit);

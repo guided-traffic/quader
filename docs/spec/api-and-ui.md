@@ -1895,9 +1895,9 @@ remain as their owners define them.)
   namespaces, `GET /api/v1/formats` `namespaces`, and without `namePrefix`) lists the packages of a namespace, scope or path prefix of
   their key, so a role (key `role/<id>`) is in none; `signed=true` the packages whose latest visible version carries a verified
   signature. `q` also finds a name or display name with a word like it (a text of 4 characters or more, the ladder of
-  [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)). `sort=relevance` puts the
-  best match of `q` first: 5000 a name or display name equal to it, 4000 one that starts with it, 3000 one with a word that starts with
-  it, 2000 one that holds it, 1000 one with a word like it, plus the format's rank of a matched version (0 to 999, `formats.ViewRanker`,
+  [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)); `similar` says that only a
+  similar word of the name matched `q`. `sort=relevance` puts the best match of `q` first: 5000 a name or display name equal to it, 4000
+  one that starts with it, 3000 one with a word that starts with it, 2000 one that holds it, 1000 one with a word like it, plus the format's rank of a matched version (0 to 999, `formats.ViewRanker`,
   ADR-287); a package found by a version's wiki text alone ranks −1, after every other (Q-API-568); without `q` it is the name's order. `sort=grade` puts the best grade of R-VULN-038 first and `-grade` the worst, over the whole list, by the grade the job
   `vuln-grade` stored for the latest version the caller sees; a package without one comes last in both directions (Q-UI-373). An entry's `signature` is the verified badge of its latest version (`verified_internal`, `verified_public`), absent
   otherwise, one statement per page on an installation that verifies signatures. `GET /api/v1/packages/namespace?format=&name=&project=`
@@ -3848,6 +3848,9 @@ matches in either case; its **terms** are its parts between white space.
 
 - A suggested package and documentation entry carries `similar: true` when only the similar rung found it: a wiki text or a description finds
   them too, so a client cannot tell by the name ([Q-UI-13410](#q-ui-13410--every-suggestion-that-only-resembles-the-text-says-similar-name)).
+- A repository, project or user found because a name is like `q` names which one in `similarNames`: `project` and `key`, `key` and
+  `displayName`, or `username` and `displayName`. Both stand there when `q` is like the two only together (`webnpm` and `web/npm`). The
+  lists `GET /api/v1/repositories` and `GET /api/v1/projects` say it in the same member (Q-API-7501).
 - A package matches on its stored name (`packages.name`, the format's normalized name), by a word also on its display name (an Ansible
   role `role/<id>` by the words of `<owner>.<name>`), and shows its display name. A package held by
   several repositories is one entry, placed in the first of them by qualified name that the caller reads; these are local and
@@ -9651,7 +9654,7 @@ Priority: **MVP** · Covers: quader-only
   <project key> / <repository key>" muted; a file the file's icon, the name, "· <project key> / <repository key>" muted; a project the
   letter mark, the display name and "· <key>" muted; a page its side-bar icon and label; a user the avatar (R-UI-002), the display name or
   the username, "· <username>" muted and **Disabled** where it is; a group the `group` icon and the name. An entry of any kind but the pages
-  that only resembles the text says **Similar name**, with the reason on hover
+  that only resembles the text says **Similar name** beside the name that does: the entry's own, else the muted one after it
   ([Q-UI-13410](#q-ui-13410--every-suggestion-that-only-resembles-the-text-says-similar-name)). Keys and names carry `translate="no"`.
 - **Where it leads**: a repository `/projects/<project>/repositories/<key>`; a package its page in the project of the answer's
   repository (`/projects/<project>/packages/<format>/<name>`); a file its page in its repository's files
@@ -9726,6 +9729,10 @@ the reader did not choose.
   its object's page in the main area. The packages are sorted by relevance (R-ANS-057), or by grade once its header is chosen (`sort` in
   the address, Q-UI-373); a package's namespace links to the page of the
   name across every project, its tags to the search for them (R-UI-220).
+- **Similar name** marks a hit of any tab that is listed only because a word of a name is like the text, with the reason on hover. It stands
+  beside the name that is like it: a repository found by its project's name has it in the column Project, a project found by its key alone
+  beside the key ([Q-UI-13410](#q-ui-13410--every-suggestion-that-only-resembles-the-text-says-similar-name)). A hit whose description or wiki text
+  holds the text has no mark.
 - **Where** a package or an entry is: one column with its repository's one-string name `<project>/<repository>` (R-REPO-002), each part a
   link to its page, a break only after the slash. As two columns, project and repository, the packages stood as blocks at 1,440 px with
   the side bar pinned (1,270 px at their least against 1,113); as one of 7 rem they need 1,098 px in German, the widest
@@ -50270,22 +50277,29 @@ R-REPO-004.
 ### Q-UI-13410 · Every suggestion that only resembles the text says Similar name
 
 Status: **Decided by the development agent on 2026-12-27** (package GAP-67b) — selected from the options below; it stands until the
-owner objects. **Built:** [search-model.ts](../../web/src/app/features/search/search-model.ts), `similar` of `PackageSuggestion` and
-`DocumentationHit` in [openapi.yaml](../../api/openapi.yaml). Test: `R-UI-097 a suggestion of any kind whose name is only like the text`.
+owner objects. **Built:** [search-model.ts](../../web/src/app/features/search/search-model.ts),
+[similar-mark.ts](../../web/src/app/features/search/similar-mark.ts), `similarNames` of
+[search_match.go](../../internal/api/v1/search_match.go), and `similar` of `PackageSuggestion`, `PackageSummary` and
+`DocumentationHit` in [openapi.yaml](../../api/openapi.yaml). Tests: `R-UI-097 a suggestion of any kind whose name is only like the text`,
+`R-UI-098 every tab marks a hit whose name only resembles the text`, `TestR_API_062_ASuggestionSaysWhichNameIsOnlyLikeTheText`,
+`TestR_API_062_AMisspelledNameIsFoundInEveryKind`, `TestR_API_029_ListFiltersAndSorts`.
 
 Context: only a file said why it was listed (Q-UI-1761). Since every kind has the similar rung, a repository or a person stood unexplained under a
 text its name does not hold.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The mark of Q-UI-1761 at every kind: the browser decides it by the names it shows, for a package and a documentation entry the API says it (chosen)** | One mark for one meaning; no member where the client can tell | Two ways of deciding it |
-| (b) A member at every kind | One way | Four members that repeat what the answer's names say |
+| **(a) The mark of Q-UI-1761 at every kind, beside the name that is like the text, which the API names (chosen)** | The reader sees which name was meant: `npm` of `web-frontend` is not called similar to `frnotend`, its project is | A member in five answers |
+| (b) The mark beside the entry's own name whichever name was found, decided by the browser from the names it shows | No member where the client can tell that no name holds the text | The mark stands beside a name that is not like the text |
 | (c) A heading **Similar names** in each group | Said once | A heading more in up to seven groups of five entries |
 
-**Choice:** (a). A package is also found by its wiki's text and a documentation entry by its description, so their names do not tell. The tabs
-**Repositories**, **Packages**, **Projects** and **Documentation** of the results page do not carry the mark; the tab **Files** does.
+**Choice:** (a). A browser sees that no name holds the text, but not which one is like it: the likeness is the server's measure (Q-API-7500).
+The server has compared the names of these rows already, so the member costs no query: only the rows of the answer are compared once more, name
+by name. A package, a file, a documentation entry and a group are found by the one name they show; `similar` says it for a package and an entry,
+which a wiki's text and a description find too. Every tab of the results page carries the mark. Where two names of an entry are like the text,
+one mark stands at its own name: two in one line would cut both names short on a narrow screen. In the tab Repositories each column has its own.
 
-**Applied in the spec:** R-UI-097, R-API-062.
+**Applied in the spec:** R-UI-097, R-UI-098, R-API-029, R-API-062.
 
 ### Q-UI-20610 · A lookup names the levels it left out, and the tab reads a root or directory it does not list
 

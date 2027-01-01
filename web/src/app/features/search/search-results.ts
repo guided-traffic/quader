@@ -56,6 +56,7 @@ import { SecurityCell, packageSecurityColumns } from '../../shared/vulnerability
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { FileFilters, dayOf } from './file-search';
 import { SearchFiles } from './search-files';
+import { SimilarMark } from './similar-mark';
 
 type Param = string | readonly string[] | undefined;
 
@@ -108,6 +109,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
     ProjectLink,
     ProjectMark,
     SignatureBadge,
+    SimilarMark,
     TabContent,
     TabGroup,
     TabPage,
@@ -144,6 +146,9 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                     <quader-format-mark [format]="row.format" [name]="formatLabel(row.format)" [imageUrl]="row.avatarUrl" />
                     <span class="icon-name-text">
                       <a [routerLink]="['/projects', row.project, 'repositories', row.key]" translate="no">{{ row.key }}</a>
+                      @if (row.similarNames?.includes('key')) {
+                        &ngsp;<quader-similar-mark [text]="term()" />
+                      }
                       <quader-distribution-mark [bastions]="row.bastions" />
                       <!-- A system repository of upstream is found and marked, so that it does not read as one more repository of
                            its project (R-UI-193, Q-UI-902); where its class cell says System, that is the mark (Q-UI-1203). -->
@@ -156,7 +161,12 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                     </span>
                   </span>
                 </th>
-                <td class="project-cell"><quader-project-link [key]="row.project" /></td>
+                <td class="project-cell">
+                  <quader-project-link [key]="row.project" />
+                  @if (row.similarNames?.includes('project')) {
+                    &ngsp;<quader-similar-mark [text]="term()" />
+                  }
+                </td>
                 <td class="level"><quader-visibility-icon [level]="row.visibility.artifacts" [project]="row.project" />{{ levelText(row.visibility.artifacts) }}</td>
                 <td class="class-cell">
                   @let k = shownClassOf(row);
@@ -205,6 +215,9 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                        (R-ANS-057) beside the name. -->
                   <span class="name-line">
                     <quader-package-name [format]="row.format" [name]="row.name" [key]="row.key" [link]="packageLink(row)" />
+                    @if (row.similar) {
+                      <quader-similar-mark [text]="term()" />
+                    }
                     <quader-deprecation-mark [format]="row.format" [deprecation]="row.deprecation" />
                     <quader-signature-badge [state]="row.signature" [reason]="null" />
                     <!-- The format after the name, the time under the version: no columns Format and Updated, as in a project's list
@@ -298,11 +311,19 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                     <quader-project-mark [key]="p.key" [name]="p.displayName" [imageUrl]="context.pictureOf(p.key)" size="medium" />
                     <span class="icon-name-text">
                       <a [routerLink]="['/projects', p.key]">{{ p.displayName || p.key }}</a>
+                      @if (p.similarNames?.includes('displayName')) {
+                        &ngsp;<quader-similar-mark [text]="term()" />
+                      }
                       <!-- The product's project, as the start page shows it (R-UI-190): its badge, no role and no members. -->
                       @if (builtIn(p.key)) {
                         &ngsp;<span class="badge" i18n="@@projects.built-in">Built-in</span>
                       }
-                      <span class="secondary" translate="no">{{ p.key }}</span>
+                      <span class="secondary"
+                        ><span translate="no">{{ p.key }}</span>
+                        @if (p.similarNames && !p.similarNames.includes('displayName')) {
+                          &ngsp;<quader-similar-mark [text]="term()" />
+                        }
+                      </span>
                     </span>
                   </span>
                 </th>
@@ -359,6 +380,9 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
               <tr>
                 <th scope="row" class="wrap-name">
                   <a [routerLink]="docLink(d)" [queryParams]="{ doc: d.type + '/' + d.name }" translate="no">{{ d.name }}</a>
+                  @if (d.similar) {
+                    &ngsp;<quader-similar-mark [text]="term()" />
+                  }
                   <!-- The entry's type, then its short description, muted and bounded as every description in a list (R-UI-275). -->
                   <quader-row-description class="secondary" [text]="d.shortDescription ? d.type + ' · ' + d.shortDescription : d.type" [of]="d.name" />
                 </th>

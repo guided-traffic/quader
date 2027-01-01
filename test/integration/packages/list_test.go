@@ -150,6 +150,21 @@ func TestR_API_029_ListFiltersAndSorts(t *testing.T) {
 		}
 	})
 
+	t.Run("similar marks a package found only because a word of its name is like q", func(t *testing.T) {
+		e := e.at(t)
+		// The name one letter off, a part of the name, and a word of the description.
+		for q, want := range map[string]any{"leftt": true, "left": nil, "strings": nil} {
+			rows := e.all(e.tokE, "/api/v1/packages?q="+q)
+			if got := names(rows); !slices.Equal(got, []string{"left-pad"}) {
+				t.Errorf("q=%s: %v", q, got)
+				continue
+			}
+			if got := rows[0]["similar"]; got != want {
+				t.Errorf("q=%s: similar %v, want %v", q, got, want)
+			}
+		}
+	})
+
 	t.Run("namePrefix, keyword and the creation period", func(t *testing.T) {
 		e := e.at(t)
 		if got := filter("namePrefix=%40team"); !slices.Equal(got, []string{"@team-a/ui", "@team-b/core"}) {

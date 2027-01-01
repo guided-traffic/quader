@@ -118,12 +118,20 @@
       }
     </span>
     <!-- A long key is cut with an ellipsis inside its entry; the title offers the entry's words whole (R-UI-171). -->
-    <span class="search-option-text" [attr.title]="optionText(e)">
+    <span class="search-option-text" [class.marked]="!!e.similar" [attr.title]="optionText(e)">
       <span class="search-option-label" [attr.translate]="e.literal ? 'no' : null"
         >@for (s of segments(e); track $index) {@if (s.match) {<b>{{ s.text }}</b>} @else {{{ s.text }}}}</span
       >
+      <!-- Found by a similar spelling (Q-API-500, Q-UI-13410): nothing of the text is bold, the mark beside the name that is like it says
+           why the entry is listed. -->
+      @if (e.similar === 'label') {
+        <span class="badge similar" aria-hidden="true">{{ similarText }}</span>
+      }
       @if (e.secondary) {
         <span class="search-option-secondary" translate="no">&ngsp;· {{ e.secondary }}</span>
+      }
+      @if (e.similar === 'secondary') {
+        <span class="badge similar" aria-hidden="true">{{ similarText }}</span>
       }
     </span>
     @if (e.disabled) {
@@ -133,10 +141,6 @@
          is part of the option's name. -->
     @if (e.system) {
       <span class="badge" aria-hidden="true">{{ systemText }}</span>
-    }
-    <!-- Found by a similar spelling (Q-API-500, Q-UI-13410): nothing of the text is bold, the mark says why it is listed. -->
-    @if (e.similar) {
-      <span class="badge" aria-hidden="true">{{ similarText }}</span>
     }
     <!-- A deprecated package (R-API-085): the mark of every list; the word is part of the option's name. -->
     @if (e.deprecated) {

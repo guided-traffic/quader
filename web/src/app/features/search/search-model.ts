@@ -43,8 +43,11 @@ export interface SearchEntry {
   readonly disabled?: boolean;
   /** A system repository of the project `upstream`, marked **System** among the others (R-UI-193, Q-UI-902). */
   readonly system?: boolean;
-  /** Found by a similar spelling of its name (Q-API-500, Q-UI-13410): it holds nothing of the text to mark, so it says why it is here. */
-  readonly similar?: boolean;
+  /**
+   * Found by a similar spelling (Q-API-500, Q-UI-13410): the label is only like the text, or else the muted part after it. Neither holds
+   * anything of it to mark, so the mark beside the name says why the entry is here; once, since an entry is one line.
+   */
+  readonly similar?: 'label' | 'secondary';
   /** A package whose latest version is deprecated, marked as every list marks it (R-API-085, Q-UI-1300). */
   readonly deprecated?: boolean;
   /** Whether the label is a name the typed text matched (keys and names are `translate="no"`). */
@@ -285,11 +288,12 @@ export function liveGroups(input: LiveInput): SearchGroup[] {
   const add = (id: string, area: Area, entries: SearchEntry[]): void => {
     if (entries.length > 0) out.push({ id, heading: h[id] ?? null, area, entries });
   };
-  // The names of these kinds are all the server compares with the text; a package and an entry of the documentation, which other texts find
-  // too, and a file say it themselves.
-  const similar = (...names: readonly (string | null)[]): { similar?: true } => (holdsText(q, ...names) ? {} : { similar: true });
+  // The server says which of its names found a repository, a project or a user; the other kinds are found by the one name they show.
+  const named = { similar: 'label' } as const;
+  const similar = <N extends string>(names: readonly N[] | undefined, label: N): Pick<SearchEntry, 'similar'> =>
+    names ? { similar: names.includes(label) ? 'label' : 'secondary' } : {};
   if (answer.repositories) {
-    const rows = answer.repositories.items.map((r) => ({ ...repositoryEntry(r.project, r.key, r.format, 'live'), ...similar(`${r.project}/${r.key}`) }));
+    const rows = answer.repositories.items.map((r) => ({ ...repositoryEntry(r.project, r.key, r.format, 'live'), ...similar(r.similarNames, 'key') }));
     add('repository', 'main', answer.repositories.more ? [...rows, moreEntry('repository', q)] : rows);
   }
   if (answer.packages) {
@@ -303,7 +307,7 @@ export function liveGroups(input: LiveInput): SearchGroup[] {
         format: p.format,
         literal: true,
         ...(p.deprecated ? { deprecated: true } : {}),
-        ...(p.similar ? { similar: true } : {}),
+        ...(p.similar ? named : {}),
         commands: packageCommands(p.project, p.format, p.key ?? p.name),
       }),
     );
@@ -320,14 +324,14 @@ export function liveGroups(input: LiveInput): SearchGroup[] {
         secondary: `${f.project} / ${f.repository}`,
         icon: iconOf('file'),
         literal: true,
-        ...(f.match === 'similar' ? { similar: true } : {}),
+        ...(f.match === 'similar' ? named : {}),
         commands: filesCommands(`${f.project}/${f.repository}`, f.path.split('/')),
       }),
     );
     add('file', 'main', answer.files.more ? [...rows, moreEntry('file', q)] : rows);
   }
   if (answer.projects) {
-    const rows = answer.projects.items.map((p) => ({ ...projectEntry(p.key, p.displayName, 'live'), ...similar(p.key, p.displayName) }));
+    const rows = answer.projects.items.map((p) => ({ ...projectEntry(p.key, p.displayName, 'live'), ...similar(p.similarNames, 'displayName') }));
     add('project', 'main', answer.projects.more ? [...rows, moreEntry('project', q)] : rows);
   }
   if (answer.documentation) {
@@ -341,7 +345,7 @@ export function liveGroups(input: LiveInput): SearchGroup[] {
         secondary: `${d.type} · ${d.package} ${d.version}`,
         icon: 'menu_book',
         literal: true,
-        ...(d.similar ? { similar: true } : {}),
+        ...(d.similar ? named : {}),
         commands: packageCommands(d.project, d.format, d.package),
         queryParams: { doc: `${d.type}/${d.name}` },
       }),
@@ -372,7 +376,7 @@ export function liveGroups(input: LiveInput): SearchGroup[] {
         avatar: u.id,
         avatarUrl: u.avatarUrl,
         disabled: u.disabled,
-        ...similar(u.username, u.displayName),
+        ...similar(u.similarNames, 'displayName'),
         literal: true,
         commands: ['/admin/users', u.username],
       })),
@@ -388,7 +392,7 @@ export function liveGroups(input: LiveInput): SearchGroup[] {
         kind: 'group',
         label: g.name,
         icon: 'group',
-        ...similar(g.name),
+        ...(holdsText(q, g.name) ? {} : named),
         literal: true,
         commands: ['/admin/groups', g.name],
       })),

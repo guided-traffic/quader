@@ -26502,6 +26502,9 @@ type PackageSummary struct {
 	// page shows every state.
 	Signature *PackageSummarySignature `json:"signature,omitempty"`
 
+	// Similar `true` when the search `q` found the package only because a word of its name is like the text; absent otherwise.
+	Similar *bool `json:"similar,omitempty"`
+
 	// UpdatedAt When the latest visible version was published.
 	UpdatedAt time.Time `json:"updatedAt"`
 
@@ -27515,8 +27518,11 @@ type Project struct {
 
 	// ServiceAccounts The number of the project's service accounts. Only for a caller who may list them (an Owner of the project, a holder of
 	// `identities:read`); absent for any other.
-	ServiceAccounts *int      `json:"serviceAccounts,omitempty"`
-	UpdatedAt       time.Time `json:"updatedAt"`
+	ServiceAccounts *int `json:"serviceAccounts,omitempty"`
+
+	// SimilarNames The names of the project that are only like `q` (R-API-062, Q-UI-13410); absent when one of its names holds `q`.
+	SimilarNames *SimilarProjectNames `json:"similarNames,omitempty"`
+	UpdatedAt    time.Time            `json:"updatedAt"`
 
 	// UpdatedBy A principal reference, by the rules of `createdBy`.
 	UpdatedBy *string `json:"updatedBy"`
@@ -27679,6 +27685,9 @@ type ProjectStorageQuotaWrite struct {
 type ProjectSuggestion struct {
 	DisplayName string `json:"displayName"`
 	Key         string `json:"key"`
+
+	// SimilarNames The names of the project that are only like `q` (R-API-062, Q-UI-13410); absent when one of its names holds `q`.
+	SimilarNames *SimilarProjectNames `json:"similarNames,omitempty"`
 }
 
 // ProjectSuggestions defines model for ProjectSuggestions.
@@ -29786,6 +29795,10 @@ type RepositorySuggestion struct {
 
 	// Project The key of the repository's project; the name is `<project>/<key>` (Q-API-277).
 	Project string `json:"project"`
+
+	// SimilarNames The names of the repository that are only like `q` (R-API-062, Q-UI-13410): the key of its project, its own key, or both when `q`
+	// is like the two together; absent when `<project>/<key>` or the description holds `q`.
+	SimilarNames *SimilarRepositoryNames `json:"similarNames,omitempty"`
 }
 
 // RepositorySuggestionClass defines model for RepositorySuggestion.Class.
@@ -29842,6 +29855,10 @@ type RepositorySummary struct {
 
 	// QuotaBytes The repository's own storage quota in bytes (`storage.quota` of its document, R-STOR-029); absent while it has none.
 	QuotaBytes *int64 `json:"quotaBytes,omitempty"`
+
+	// SimilarNames The names of the repository that are only like `q` (R-API-062, Q-UI-13410): the key of its project, its own key, or both when `q`
+	// is like the two together; absent when `<project>/<key>` or the description holds `q`.
+	SimilarNames *SimilarRepositoryNames `json:"similarNames,omitempty"`
 
 	// Visibility The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and
 	// download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts
@@ -31811,6 +31828,16 @@ type SigningSubject struct {
 	OU *string `json:"OU,omitempty"`
 	ST *string `json:"ST,omitempty"`
 }
+
+// SimilarProjectNames The names of the project that are only like `q` (R-API-062, Q-UI-13410); absent when one of its names holds `q`.
+type SimilarProjectNames = []string
+
+// SimilarRepositoryNames The names of the repository that are only like `q` (R-API-062, Q-UI-13410): the key of its project, its own key, or both when `q`
+// is like the two together; absent when `<project>/<key>` or the description holds `q`.
+type SimilarRepositoryNames = []string
+
+// SimilarUserNames The names of the user that are only like `q` (R-API-062, Q-UI-13410); absent when one of its names holds `q`.
+type SimilarUserNames = []string
 
 // SnippetMark defines model for SnippetMark.
 type SnippetMark struct {
@@ -35295,8 +35322,11 @@ type UserSuggestion struct {
 	Id openapi_types.UUID `json:"id"`
 
 	// Origin How the account came to exist, as the user's `origin`; `system` is the local administrator, whose name a screen shows in its own language.
-	Origin   UserSuggestionOrigin `json:"origin"`
-	Username string               `json:"username"`
+	Origin UserSuggestionOrigin `json:"origin"`
+
+	// SimilarNames The names of the user that are only like `q` (R-API-062, Q-UI-13410); absent when one of its names holds `q`.
+	SimilarNames *SimilarUserNames `json:"similarNames,omitempty"`
+	Username     string            `json:"username"`
 }
 
 // UserSuggestionOrigin How the account came to exist, as the user's `origin`; `system` is the local administrator, whose name a screen shows in its own language.

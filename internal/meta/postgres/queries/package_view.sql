@@ -216,7 +216,9 @@ WITH walk AS (
                              CASE WHEN sqlc.arg(descending)::boolean THEN -1 ELSE 9223372036854775807 END) END)::bigint AS grade_key
     FROM grouped g
 ), page AS (
-  SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, g.relevance, g.grade_key
+  SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, g.relevance, g.grade_key,
+         -- Only the similar rung found it (R-API-029): no version of it matched the text by what the format's search reads.
+         g.name_rank = 1000 AND g.q_rank IS NULL AS similar_name
     FROM ranked g
    WHERE (NOT sqlc.arg(deprecated)::boolean OR g.latest_vid = ANY(sqlc.arg(deprecated_ids)::bigint[]))
      AND (NOT sqlc.arg(signed)::boolean OR EXISTS (
@@ -338,7 +340,7 @@ WITH walk AS (
    GROUP BY f.format, f.name
 )
 SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, COALESCE(d.downloads, 0)::bigint AS downloads,
-       g.relevance, g.grade_key
+       g.relevance, g.grade_key, g.similar_name::boolean AS similar_name
   FROM page g
   LEFT JOIN dl d ON d.format = g.format AND d.name = g.name
  ORDER BY

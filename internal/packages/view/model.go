@@ -316,6 +316,9 @@ type Package struct {
 	// starts with the text, 1000 for one that holds it, plus the best rank its format gave a matched version; -1 for a package found by
 	// a version's wiki text alone ([WikiRank]); 0 without a text. The sort relevance orders by it and the cursor carries it.
 	Relevance int64
+	// Similar says that the list's text found the package only because a word of its name is like it: no name holds the text and no
+	// version matched it (R-API-029).
+	Similar bool
 	// GradeKey orders the sort grade (Q-UI-373) and the cursor carries it: the worst stored rank of R-VULN-038 of a holder whose graded
 	// version is LatestVersion, or, without one, the key that sorts the package last in the order's direction; 0 for every other sort.
 	GradeKey int64

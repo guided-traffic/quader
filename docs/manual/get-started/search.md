@@ -34,8 +34,8 @@ Packages are found in this order, the closest first: the name equals your text, 
 holds it (from three characters). Then come names with a word like your one-word text (from four characters): a letter missing, one too
 many or another, or two letters swapped, as in `plugn` or `pluign` for `plugin`. Repositories, projects, documentation and, for administrators,
 people and groups are found by such a spelling too, always after the names that hold your text; the tabs **Repositories** and **Projects**
-list them only when no name holds it. In the list such a name says **Similar name**. Two mistakes in a short word may not be found, nor one
-in a text of several words: type the word alone. Case does not matter, also for letters such as `Ö`.
+list them only when no name holds it. In the list and on the results page **Similar name** stands beside such a name. Two mistakes in a short
+word may not be found, nor one in a text of several words: type the word alone. Case does not matter, also for letters such as `Ö`.
 
 ## The results page
 
@@ -46,9 +46,8 @@ The tab you look at updates itself every 30 seconds.
 ## Find a file
 
 **Files** finds every file you may read, of every format, by the text in the top bar. A checksum (SHA-256, SHA-1, MD5, SHA-512, or
-npm's `sha512-…`) finds every copy of that content; any other text finds the names in the order above. The matched part is bold; a name
-found by a similar spelling says **Similar name**. Under each name stand its folder, its size and, for a package's file, its
-version; the terminal sign at the row's end shows its download address and commands. A file of a disabled repository is marked
+npm's `sha512-…`) finds every copy of that content; any other text finds the names in the order above. The matched part is bold.
+Under each name stand its folder, its size and, for a package's file, its version; the terminal sign at the row's end shows its download address and commands. A file of a disabled repository is marked
 **Disabled** and offers neither, since nobody can download it until the repository is enabled again.
 
 ![The tab Files for setup: the closest names first, the match bold, each with its folder, size, where it is and its malware scan](../shots/search-files.light.webp)

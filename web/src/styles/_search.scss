@@ -231,6 +231,24 @@ quader-search-field {
     color: var(--quader-text-muted);
   }
 
+  // A name that is only like the text has its mark beside it (Q-UI-13410): each name is cut by itself, the mark never.
+  .search-option-text.marked {
+    display: flex;
+    align-items: center;
+    gap: var(--quader-space-2);
+
+    .search-option-label,
+    .search-option-secondary {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge {
+      flex: none;
+    }
+  }
+
   .search-admin-mark {
     flex: none;
     display: inline-flex;

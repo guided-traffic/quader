@@ -2,10 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PackagesApi } from '../../api/packages-api';
+import { ProjectsApi } from '../../api/projects-api';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { SearchApi } from '../../api/search-api';
 import { FakePackagesApi } from '../../api/testing/fakes-packages';
 import { FakeRepositoriesApi, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
+import { FakeProjectsApi } from '../../api/testing/fakes-projects';
 import { FakeSearchApi } from '../../api/testing/fakes-search';
 import { UpstreamApi } from '../../api/upstream-api';
 import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
@@ -222,6 +224,65 @@ describe('The results page of the search (R-UI-098)', () => {
     expect((sorted.get(PackagesApi) as FakePackagesApi).listFilters.at(-1)).toEqual({ q: 'pkg', sort: '-grade', include: ['vulnerabilities'] });
     expect(sorted.root.querySelector('th[aria-sort="descending"]')?.textContent).toContain('Vulnerabilities');
     expect(text(sorted.root.querySelector('tbody tr quader-grade-shield .letter')!)).toBe('E');
+  });
+
+  it('R-UI-098 every tab marks a hit whose name only resembles the text, with the reason; a hit a name or a description holds has no mark', async () => {
+    const marked = (root: HTMLElement) =>
+      [...root.querySelectorAll('tbody tr')].map((tr) => [
+        text(tr.querySelector('th a')!),
+        // What each mark stands beside.
+        ...[...tr.querySelectorAll('quader-similar-mark')].map((m) => `${text(m.previousElementSibling!)}: ${text(m)}`),
+      ]);
+    const list = <T>(items: readonly T[]) => () => async () => ({ items, nextCursor: null });
+    const setup = (get: Get) => {
+      const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+      const [row] = repos.repositories;
+      const named = (project: string, key: string, description: string, similarNames?: string[]) =>
+        ({ ...row!, project, key, description, visibility: { artifacts: 'internal', wiki: 'internal' }, ...(similarNames ? { similarNames } : {}) });
+      repos.list = list([
+        named('web', 'npm-local', '', ['key']),
+        named('local-team', 'npm', '', ['project']),
+        named('local-team', 'local', '', ['project', 'key']),
+        named('web', 'generic', 'Files of the locla team'),
+      ]) as never;
+      const pkgs = get(PackagesApi) as FakePackagesApi;
+      pkgs.packages = [
+        { ...pkgs.packages[0]!, id: 'pkg_a', name: 'locla-tools', description: null },
+        { ...pkgs.packages[0]!, id: 'pkg_b', name: 'local-tools', description: null, similar: true },
+      ];
+      const projects = get(ProjectsApi) as FakeProjectsApi;
+      const [project] = projects.projects;
+      projects.list = list([
+        { ...project!, key: 'loc', displayName: 'Local tools', similarNames: ['displayName'] },
+        { ...project!, key: 'local', displayName: 'Tools', similarNames: ['key'] },
+        { ...project!, key: 'local-web', displayName: 'Local web', similarNames: ['key', 'displayName'] },
+        { ...project!, key: 'locla', displayName: 'Another' },
+      ]) as never;
+      const search = get(SearchApi) as FakeSearchApi;
+      const [entry] = search.documentationHits;
+      search.documentationHits = [
+        { ...entry!, name: 'local_rule' },
+        { ...entry!, name: 'rule', shortDescription: 'A rule of the locla host' },
+      ];
+    };
+    const expected = {
+      repository: [
+        ['npm-local', 'npm-local: Similar name'],
+        ['npm', 'local-team: Similar name'],
+        ['local', 'local: Similar name', 'local-team: Similar name'],
+        ['generic'],
+      ],
+      package: [['local-tools', 'local-tools: Similar name'], ['locla-tools']],
+      project: [['Local tools', 'Local tools: Similar name'], ['Tools', 'local: Similar name'], ['Local web', 'Local web: Similar name'], ['Another']],
+      documentation: [['rule'], ['local_rule', 'local_rule: Similar name']],
+    };
+    for (const [kind, want] of Object.entries(expected)) {
+      const r = await open('locla', kind, setup);
+      expect(marked(r.root), kind).toEqual(want);
+      const mark = r.root.querySelector<HTMLElement>('quader-similar-mark .badge')!;
+      expect(mark.tabIndex, kind).toBe(0);
+      await expectAccessible(r.root);
+    }
   });
 
   it('R-UI-098 choosing a tab puts its kind into the address', async () => {
