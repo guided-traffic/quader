@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/cluster"
 )
 
@@ -43,6 +44,8 @@ type WatchOptions struct {
 	Known func(ctx context.Context, bastionID string, names []string) ([]string, error)
 	// OffSince returns since when a switch of a registration is off ([RegistrationSnapshot.OffSince]).
 	OffSince func(bastionID string, sw OffSwitch) (time.Time, bool)
+	// Limits returns a registration's limits and when it was changed last ([RegistrationSnapshot.Limits]).
+	Limits func(bastionID string) (l iface.Limits, changed time.Time, ok bool)
 	// InFlight holds the forwards in flight on this replica.
 	InFlight *InFlight
 	// Windows adds up over the replicas what a registration takes (kv.WindowStore); without it each replica counts alone.
@@ -114,7 +117,8 @@ func (w *Watch) Note(c Case) {
 	w.add(c, 1, c.At)
 }
 
-// add counts n cases of which c was the first and the last was at last.
+// add counts n cases of which c was the first and the last was at last. Of a rule with windows a case of a window that is counted already
+// counts nothing, and the one that held its figure most often is shown.
 func (w *Watch) add(c Case, n int64, last time.Time) {
 	key := signKey{c.BastionID, c.Rule}
 	w.mu.Lock()
@@ -123,14 +127,32 @@ func (w *Watch) add(c Case, n int64, last time.Time) {
 		t = &tally{}
 		w.tally[key] = t
 	}
-	if t.n == 0 {
-		t.c = c
+	switch {
+	case t.n == 0:
+		t.c, t.n = c, n
+	case c.Window.IsZero():
+		t.n += n
+	default:
+		t.addWindow(c)
 	}
-	t.n += n
 	t.last = last
 	w.mu.Unlock()
 	if !ok {
 		w.wakeUp()
+	}
+}
+
+// addWindow merges a case of a rule with windows into the one that waits. Of two windows that run at the same time the later one's start
+// stands, so that the row's last time tells whether it is a new one.
+func (t *tally) addWindow(c Case) {
+	switch {
+	case t.last.Before(c.Window):
+		t.n++
+	case t.n == 1 && c.Window.After(t.c.Window):
+		t.c.Window = c.Window
+	}
+	if multiple(c.Seen, c.Expected) > multiple(t.c.Seen, t.c.Expected) {
+		t.c.Seen, t.c.Expected = c.Seen, c.Expected
 	}
 }
 
@@ -157,7 +179,9 @@ func (w *Watch) write(ctx context.Context, all bool) {
 		w.mu.Unlock()
 		now := w.o.Now()
 		wctx, cancel := context.WithTimeout(ctx, signWriteTimeout)
-		err := w.o.Signs.Raise(wctx, Cases{Case: took.c, Count: took.n, FirstAge: now.Sub(took.c.At), LastAge: now.Sub(took.last)})
+		err := w.o.Signs.Raise(wctx, Cases{
+			Case: took.c, Count: took.n, FirstAge: now.Sub(took.c.At), LastAge: now.Sub(took.last), WindowAge: now.Sub(took.c.Window),
+		})
 		cancel()
 		w.mu.Lock()
 		switch {

@@ -10,10 +10,10 @@ import (
 	"github.com/valkey-io/valkey-go"
 )
 
-// The counters of what the main installation's replicas see a Bastion take (bastion.md R-BAS-9350, rule over_limits), added up over the
-// replicas in windows of time. A key is bsign:v1:<measure>:<registration>:<index>, the index counting windows from the Unix epoch, so the
-// replicas name the same window without asking each other. The commands are the limiters' and the throughput's: INCRBY and EXPIRE in
-// MULTI/EXEC.
+// The counters of what the main installation's replicas see a Bastion take (bastion.md R-BAS-9350, rules over_limits and
+// over_throughput), added up over the replicas in windows of time. A key is bsign:v1:<measure>:<registration>:<index>, the index counting
+// windows from the Unix epoch, so the replicas name the same window without asking each other. The commands are the limiters' and the
+// throughput's: INCRBY and EXPIRE in MULTI/EXEC.
 
 // MaxWindowTTL bounds a counter's life: two of the longest windows, an hour each.
 const MaxWindowTTL = 2 * time.Hour

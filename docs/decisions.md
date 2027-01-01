@@ -19783,10 +19783,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-563 questions on [spec/bastion.md](spec/bastion.md).
+564 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 563 questions</summary>
+<summary>Q-BAS: 564 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20353,6 +20353,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-151331](spec/bastion.md#q-bas-151331--a-bastion-holds-the-files-of-one-architecture-and-names-the-others) | A Bastion holds the files of one architecture and names the others | Decided by the development agent on 2027-01-01 (package SRF-BASTIONCONTENTSQUERY-1) | (a) The list of the one package file the document is about, with a line that names its architecture and those without a list here | — |
 | [Q-BAS-151980](spec/bastion.md#q-bas-151980--a-formats-constant-routes-travel-in-the-handshakes-format-table-and-a-bastion-answers-them-itself) | A format's constant routes travel in the handshake's format table, and a Bastion answers them itself | Decided by the development agent on 2027-01-01 | (a), interface version 42. | [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 | [Q-BAS-152060](spec/bastion.md#q-bas-152060--a-contact-from-outside-the-listed-networks-is-shown-as-unlisted-and-counts-as-no-replica) | A contact from outside the listed networks is shown as unlisted and counts as no replica | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-BAS-167130](spec/bastion.md#q-bas-167130--the-limits-of-a-bastion-are-watched-at-the-main-installation-and-not-enforced-there) | The limits of a Bastion are watched at the main installation and not enforced there | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 

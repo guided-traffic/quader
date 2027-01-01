@@ -923,6 +923,8 @@ func (e BastionSignKind) Valid() bool {
 const (
 	BastionSignRuleForbiddenCall  BastionSignRule = "forbidden_call"
 	BastionSignRuleNoHandshake    BastionSignRule = "no_handshake"
+	BastionSignRuleOverLimits     BastionSignRule = "over_limits"
+	BastionSignRuleOverThroughput BastionSignRule = "over_throughput"
 	BastionSignRuleSwitchedOff    BastionSignRule = "switched_off"
 	BastionSignRuleTokenElsewhere BastionSignRule = "token_elsewhere"
 )
@@ -933,6 +935,10 @@ func (e BastionSignRule) Valid() bool {
 	case BastionSignRuleForbiddenCall:
 		return true
 	case BastionSignRuleNoHandshake:
+		return true
+	case BastionSignRuleOverLimits:
+		return true
+	case BastionSignRuleOverThroughput:
 		return true
 	case BastionSignRuleSwitchedOff:
 		return true
@@ -967,6 +973,30 @@ func (e BastionSignSeenFamily) Valid() bool {
 	case BastionSignSeenFamilyOther:
 		return true
 	case BastionSignSeenFamilyRegistry:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BastionSignSeenMeasure.
+const (
+	Anon1h    BastionSignSeenMeasure = "anon1h"
+	Anon5m    BastionSignSeenMeasure = "anon5m"
+	Bytes10m  BastionSignSeenMeasure = "bytes10m"
+	Flights5m BastionSignSeenMeasure = "flights5m"
+)
+
+// Valid indicates whether the value is a known member of the BastionSignSeenMeasure enum.
+func (e BastionSignSeenMeasure) Valid() bool {
+	switch e {
+	case Anon1h:
+		return true
+	case Anon5m:
+		return true
+	case Bytes10m:
+		return true
+	case Flights5m:
 		return true
 	default:
 		return false
@@ -17958,7 +17988,7 @@ type BastionSign struct {
 	// names. Null when it is not known.
 	Address *string `json:"address"`
 
-	// Count How many calls made it since it opened.
+	// Count How many calls made it since it opened; of `over_limits` and `over_throughput` in how many time windows it was seen.
 	Count int64 `json:"count"`
 
 	// Expected What a healthy Bastion does instead; empty where the rule needs no figure.
@@ -17979,10 +18009,13 @@ type BastionSign struct {
 
 	// Rule What a sign stands for (R-BAS-9350). `forbidden_call`: a call no Bastion makes. `token_elsewhere`: the Bastion's token as an
 	// ordinary credential on a route of the main installation. `no_handshake`: work under a replica name that made no handshake, or
-	// under very many such names. `switched_off`: lasting use of what was switched off.
+	// under very many such names. `switched_off`: lasting use of what was switched off. `over_limits`: over all its replicas it takes
+	// clearly more than its limits allow. `over_throughput`: over all its replicas it is sent clearly more than its throughput allows,
+	// which its clients can cause. Nothing is refused because of either.
 	Rule BastionSignRule `json:"rule"`
 
-	// Seen What the first call of the sign showed; each rule sets its own members alone.
+	// Seen What the first call of the sign showed, of `over_limits` and `over_throughput` the time window that held its figure most often;
+	// each rule sets its own members alone.
 	Seen BastionSignSeen `json:"seen"`
 }
 
@@ -17998,11 +18031,20 @@ type BastionSignAcknowledgement struct {
 
 // BastionSignExpected What a healthy Bastion does instead; empty where the rule needs no figure.
 type BastionSignExpected struct {
+	// Figure Of `over_limits` and `over_throughput`, what the registration's limits allowed in the time window, in the unit of `value`.
+	Figure *int64 `json:"figure,omitempty"`
+
 	// HandshakeWithinSeconds Of `no_handshake`, how often a replica makes its handshake.
 	HandshakeWithinSeconds *int `json:"handshakeWithinSeconds,omitempty"`
 
+	// PerSecond Of `over_limits` and `over_throughput`, the configured figure a second that `figure` follows from; absent for an hour and for the slots.
+	PerSecond *int64 `json:"perSecond,omitempty"`
+
 	// Since Of `switched_off`, since when it is off, as the replica that saw the call knows it.
 	Since *time.Time `json:"since,omitempty"`
+
+	// Threshold Of `over_limits` and `over_throughput`, what opens the sign once `value` is above it, twice `figure` and a reserve.
+	Threshold *int64 `json:"threshold,omitempty"`
 
 	// WithinSeconds Of `switched_off`, how long a Bastion may go on using it.
 	WithinSeconds *int `json:"withinSeconds,omitempty"`
@@ -18010,16 +18052,27 @@ type BastionSignExpected struct {
 
 // BastionSignRule What a sign stands for (R-BAS-9350). `forbidden_call`: a call no Bastion makes. `token_elsewhere`: the Bastion's token as an
 // ordinary credential on a route of the main installation. `no_handshake`: work under a replica name that made no handshake, or
-// under very many such names. `switched_off`: lasting use of what was switched off.
+// under very many such names. `switched_off`: lasting use of what was switched off. `over_limits`: over all its replicas it takes
+// clearly more than its limits allow. `over_throughput`: over all its replicas it is sent clearly more than its throughput allows,
+// which its clients can cause. Nothing is refused because of either.
 type BastionSignRule string
 
-// BastionSignSeen What the first call of the sign showed; each rule sets its own members alone.
+// BastionSignSeen What the first call of the sign showed, of `over_limits` and `over_throughput` the time window that held its figure most often;
+// each rule sets its own members alone.
 type BastionSignSeen struct {
 	// Calls Of `no_handshake` and `switched_off`, the calls that made the sign.
 	Calls *int64 `json:"calls,omitempty"`
 
 	// Family Of `forbidden_call`, the family of the path.
 	Family *BastionSignSeenFamily `json:"family,omitempty"`
+
+	// From Of `over_limits` and `over_throughput`, when the time window began.
+	From *time.Time `json:"from,omitempty"`
+
+	// Measure What was counted. Of `over_limits`: the requests without a credential in five minutes (`anon5m`) or in an hour (`anon1h`), or
+	// the requests at the same time as a mean over five minutes (`flights5m`). Of `over_throughput`: the bytes the main
+	// installation sent in ten minutes (`bytes10m`).
+	Measure *BastionSignSeenMeasure `json:"measure,omitempty"`
 
 	// Method Of `forbidden_call` and `token_elsewhere`, the method.
 	Method *BastionSignSeenMethod `json:"method,omitempty"`
@@ -18033,12 +18086,23 @@ type BastionSignSeen struct {
 	// Switch Of `switched_off`, what was used: the Bastion itself, its web interface, its documentation or its direct reads.
 	Switch *BastionSignSeenSwitch `json:"switch,omitempty"`
 
+	// Value Of `over_limits` and `over_throughput`, how much it came to.
+	Value *int64 `json:"value,omitempty"`
+
 	// What Of `forbidden_call`, what of the call no Bastion sends.
 	What *BastionSignSeenWhat `json:"what,omitempty"`
+
+	// WindowSeconds Of `over_limits` and `over_throughput`, the length of the time window.
+	WindowSeconds *int `json:"windowSeconds,omitempty"`
 }
 
 // BastionSignSeenFamily Of `forbidden_call`, the family of the path.
 type BastionSignSeenFamily string
+
+// BastionSignSeenMeasure What was counted. Of `over_limits`: the requests without a credential in five minutes (`anon5m`) or in an hour (`anon1h`), or
+// the requests at the same time as a mean over five minutes (`flights5m`). Of `over_throughput`: the bytes the main
+// installation sent in ten minutes (`bytes10m`).
+type BastionSignSeenMeasure string
 
 // BastionSignSeenMethod Of `forbidden_call` and `token_elsewhere`, the method.
 type BastionSignSeenMethod string

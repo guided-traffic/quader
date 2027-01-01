@@ -31,6 +31,10 @@ export function signSentence(rule: Rule): string {
       return $localize`:@@bastion.sign.no-handshake:Something works with its token that never introduced itself.`;
     case 'switched_off':
       return $localize`:@@bastion.sign.switched-off:It keeps using what was switched off.`;
+    case 'over_limits':
+      return $localize`:@@bastion.sign.over-limits:It takes more than its limits allow.`;
+    case 'over_throughput':
+      return $localize`:@@bastion.sign.over-throughput:More is sent to it than its throughput allows.`;
   }
 }
 
@@ -45,6 +49,10 @@ export function signRemedy(rule: Rule): string {
       return $localize`:@@bastion.sign.no-handshake.help:Compare the name under Details with your pods. If it is none of them, rotate the token and invalidate the old one.`;
     case 'switched_off':
       return $localize`:@@bastion.sign.switched-off.help:The main installation refuses it. Check that the pods run the release you installed.`;
+    case 'over_limits':
+      return $localize`:@@bastion.sign.over-limits.help:Does it run more replicas than bastion.replicas says, or did it restart several times within the hour? If neither, check that its pods run the release you installed.`;
+    case 'over_throughput':
+      return $localize`:@@bastion.sign.over-throughput.help:Downloads that were broken off count with everything that was sent for them. Look at the addresses it blocks and at its flood protection. If that does not explain it, check that its pods run the release you installed.`;
   }
 }
 
@@ -73,6 +81,9 @@ export function seenText(sign: BastionSign, now: number, locale: string): SeenTe
       return text(s.calls ? $localize`:@@bastion.sign.seen.calls:${requests(s.calls, locale)}:requests: under this name` : null);
     case 'switched_off':
       return text(s.switch && s.calls && sign.expected.since ? offText(s.switch, requests(s.calls, locale), moment(sign.expected.since, now)) : null);
+    case 'over_limits':
+    case 'over_throughput':
+      return null;
   }
 }
 
@@ -96,6 +107,9 @@ export function expectedText(sign: BastionSign, locale: string): string | null {
       const within = sign.expected.withinSeconds;
       return within ? $localize`:@@bastion.sign.expected.off:none after ${formatDuration(within, locale)}:duration:` : null;
     }
+    case 'over_limits':
+    case 'over_throughput':
+      return null;
   }
 }
 

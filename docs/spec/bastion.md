@@ -1983,7 +1983,7 @@ the registration's ÷ `configuration.deployments`, rounded down and at least 1; 
   behalf of anonymous callers may hold at most `bastion.main.anonymous_share`, rounded down and at least one slot while the share is above 0
   ([Q-BAS-75](#q-bas-75--the-anonymous-cap-of-the-budget-is-the-share-rounded-down-at-least-one-slot)). A request that gets no slot within
   `bastion.main.queue_timeout` answers `503 busy` with `Retry-After: 1`. Misses can therefore never put more than the
-  budget onto the main installation, whatever arrives. A slot is held until the response body ends, and no client's speed
+  budget onto the main installation, whatever arrives. The main installation notices a Bastion that passes this figure clearly (R-BAS-9350, `over_limits`). A slot is held until the response body ends, and no client's speed
   decides how long that is ([Q-BAS-123](#q-bas-123--the-fill-reads-the-main-installation-at-its-own-speed-and-no-client-holds-a-slot-or-a-waiter)):
   an artifact fill reads its body at the main installation's speed; the body of a pass-through, that of a xorb included, is cut when the client takes a chunk
   slower than 10 s or, after a grace period of 30 s, averages less than 64 KiB per second. A write probe takes the class of the
@@ -6397,6 +6397,7 @@ anonymous callers of a Bastion together, and the paths on which an anonymous req
   error shape (R-BAS-095); hits are served; a refused request consumes nothing (Q-BAS-127's rule). It is one limiter key, in memory or,
   with Valkey, in Valkey (each replica holds its share without Valkey, R-ARCH-034). *Amended on 2026-11-28 (R-BAS-138, Bastion Valkey
   P6):* each of its three figures is the deployment's share, the registration's ÷ `configuration.deployments`, rounded down and at least 1.
+  The main installation notices a Bastion that passes this figure clearly (R-BAS-9350, `over_limits`).
 - **Anonymous registry tokens come from the Bastion**
   ([Q-BAS-335](#q-bas-335--the-bastion-answers-an-anonymous-token-request-itself)). A `GET` or `POST /v2/_token` without a credential is
   answered by the Bastion while `anonymousReads` is true (R-BAS-019 otherwise): `200` with the body of the token service of R-OCI-005
@@ -6855,7 +6856,7 @@ throughput is enforced at the Bastion, on every byte it reads.
   share of 0 admits no anonymous miss; a share of 1 is the total alone.
 - **The figures**: `limits.throughput.bytesPerSecond`, the card's row "Maximum throughput" in MB/s, **200 MB/s by default**, of
   which the anonymous share is 50 MB/s ([Q-BAS-455](#q-bas-455--the-throughput-is-200-mbs-by-default-a-quarter-for-anonymous-callers));
-  `null` is unlimited. On demand `bytesPerHour` per class (`anonymous`, `signedIn`, `catalogue`), unlimited by default. The card says that
+  `null` is unlimited. The main installation notices a Bastion that passes this figure clearly (R-BAS-9350, `over_throughput`). On demand `bytesPerHour` per class (`anonymous`, `signedIn`, `catalogue`), unlimited by default. The card says that
   the figure is the Bastion's share of the real link between the two networks and that only misses cross it (R-UI-240). A new figure holds
   for the next bytes every transfer reserves, also for one that runs (R-BAS-093). *Amended on 2026-11-28 (R-BAS-138, Bastion Valkey P6):*
   `bytesPerSecond` and each class's `bytesPerHour` are the deployment's share, the registration's ÷ `configuration.deployments`, rounded
@@ -9865,10 +9866,21 @@ registration.
 | `token_elsewhere` | Its token was used as an ordinary credential on a route of the main installation. The answer is the one for an unknown token ([Q-BAS-96570](#q-bas-96570--the-bastion-token-at-an-ordinary-route-is-looked-up-after-the-refusal)) |
 | `no_handshake` | Something works with its token under a replica name that made no handshake for three minutes, or under more than 256 such names within an hour |
 | `switched_off` | It goes on using, for three minutes, what was switched off more than five minutes ago: the Bastion itself, its web interface, its documentation or its direct reads |
+| `over_limits` | It takes more than its limits allow, counted at the main installation over all its replicas: requests without a credential in five minutes or an hour, or requests at the same time as a mean over five minutes. The bound is twice the configured figure, for the slots plus 32, for the requests plus 1,000. An unlimited figure is not judged; after a change of the registration only a window that began two minutes later. **It is noticed and not enforced** ([Q-BAS-167130](#q-bas-167130--the-limits-of-a-bastion-are-watched-at-the-main-installation-and-not-enforced-there)) |
+| `over_throughput` | More is sent to it than its throughput allows: the bytes the main installation sent in ten minutes, counted over all its replicas, are above twice the configured figure and 1 GiB for each slot. An unlimited throughput is not judged; after a change of the registration only a window that began two minutes later. **It is noticed and not enforced** ([Q-BAS-167130](#q-bas-167130--the-limits-of-a-bastion-are-watched-at-the-main-installation-and-not-enforced-there)) |
 
-All four are of the kind `certain`. A call of another interface version is counted (`quader_bastion_refused_requests_total{reason="version"}`)
-and never a sign, since every upgrade makes one. **A healthy Bastion opens none while something else is wrong**: a rollout of either side, a
-restart, an outage, a database that does not answer or a wrong address in its configuration.
+The first four are of the kind `certain`, `over_limits` is `likely`, `over_throughput` is `through`. A call of another interface version is
+counted (`quader_bastion_refused_requests_total{reason="version"}`) and never a sign, since every upgrade makes one. **A healthy Bastion opens
+no `certain` sign while something else is wrong**: a rollout of either side, a restart, an outage, a database that does not answer or a wrong
+address in its configuration. `over_limits` can open for one that runs more replicas than `bastion.replicas` says, that restarts several times
+within an hour, or whose slots were lowered while long transfers ran: it is `likely`.
+
+**How `over_limits` and `over_throughput` count.** What the replicas of the main installation count is added in Valkey (R-ARCH-030); without it each replica
+judges its own part, so a sign can be missed and none is invented. A request counts as one without a credential by what it carries, as the
+Bastion counts it, not by the caller the main installation accepted. The bytes are those the main installation sent. A
+download that is broken off counts with all that was sent for it, which can be more than the Bastion read, so the bytes are a sign of their own
+that never says the Bastion caused them. A sign's count is the number of time windows, one for a window whichever replica judges it, and it
+shows the measure that passed its figure most often. An acknowledged window does not open it again.
 
 ```mermaid
 flowchart LR
@@ -9906,8 +9918,9 @@ handshake's contact either.
 
 **Code:** [sign.go](../../internal/bastionmain/sign.go) (`Signs`, the table's one writer; the rules and their kinds),
 [watch.go](../../internal/bastionmain/watch.go) (`Watch`, what a replica collects),
-[watch_rules.go](../../internal/bastionmain/watch_rules.go) (the four rules), called by
-[recognize.go](../../internal/bastionmain/recognize.go), by the check, the catalogue's handlers and
+[watch_rules.go](../../internal/bastionmain/watch_rules.go) (the rules of a call), [tally.go](../../internal/bastionmain/tally.go) (`over_limits`
+and `over_throughput`: the measures with their rules, windows and bounds) over [valkey_bastion_watch.go](../../internal/cluster/kv/valkey_bastion_watch.go), called by
+[recognize.go](../../internal/bastionmain/recognize.go), [mark.go](../../internal/api/bastionmark/mark.go), by the check, the catalogue's handlers and
 [stage.go](../../internal/auth/stage.go) (`Options.BastionToken`); [bastion_signs_api.go](../../internal/api/v1/bastion_signs_api.go);
 [sign_gauge.go](../../internal/bastionmain/sign_gauge.go), [bastion-signs.ts](../../web/src/app/features/bastions/bastion-signs.ts), [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl);
 [events_bastion_iface.go](../../internal/audit/events_bastion_iface.go), migration
@@ -9918,13 +9931,18 @@ handshake's contact either.
 `TestR_BAS_9350_AForbiddenCallIsASign`, `TestR_BAS_9350_ACheckOfAValueNoBastionSendsCountsAtOneRelease`,
 `TestR_BAS_9350_ARolloutLeavesNoSignBehind`, `TestR_BAS_9350_ANameWithoutAHandshake`,
 `TestR_BAS_9350_UseOfWhatIsSwitchedOff`, `TestR_BAS_9350_TheSnapshotKnowsSinceWhenASwitchIsOff`,
-`TestR_BAS_9350_AnOrdinaryUseOfTheTokenIsLookedUpAside`; `TestR_BAS_9350_AStageReportsABastionToken` (`internal/auth`),
+`TestR_BAS_9350_AnOrdinaryUseOfTheTokenIsLookedUpAside`; ([tally_test.go](../../internal/bastionmain/tally_test.go))
+`TestR_BAS_9350_AForwardWithoutACredentialIsCountedByWhatItCarries`, `TestR_BAS_9350_WhatABastionTakesIsAddedUpOverTheReplicas`,
+`TestR_BAS_9350_ABastionOverItsLimitsIsASign`, `TestR_BAS_9350_AHealthyBastionStaysBelowItsBounds`,
+`TestR_BAS_9350_TheReplicasJudgeTheirSumTogether`, `TestR_BAS_9350_WhatWaitsCountsWindows`;
+`TestR_BAS_9350_AdditionsThatFailAreCountedAsDegraded` (`internal/cluster/kv`); `TestR_BAS_9350_AStageReportsABastionToken` (`internal/auth`),
 `TestR_BAS_9350_ABastionTokenOnAnOrdinaryRouteIsAnsweredBeforeItsLookup` and
 `TestR_BAS_9350_AMissOnAnOrdinaryRouteHoldsBackNoBastion` (`internal/app`),
 `TestR_BAS_9350_ACheckOfAValueNoBastionSendsIsReported`, `TestR_BAS_9350_AnAdministratorAcknowledgesASign` and
 `TestR_BAS_9350_TheOpenSignsAreReadWithEndpointsRead` (`internal/api/v1`). Check 19 of the format contract's kit holds that a read route with
-a body is a `POST`. Integration, area `bastionreg`: `TestR_BAS_9350_ASignIsOneRowWithItsEvents`
-([signs_test.go](../../test/integration/bastionreg/signs_test.go)). Each alert fires for its kind alone
+a body is a `POST`. Integration, area `bastionreg`: `TestR_BAS_9350_ASignIsOneRowWithItsEvents`,
+`TestR_BAS_9350_AWindowIsCountedOnceByAllReplicas` ([signs_test.go](../../test/integration/bastionreg/signs_test.go)); area `valkey`:
+`TestR_BAS_9350_ReplicasAddUpWhatABastionTakes`. Each alert fires for its kind alone
 ([rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml)). Vitest: the card's words and **Acknowledge**
 ([bastion-signs.spec.ts](../../web/src/app/features/bastions/bastion-signs.spec.ts)).
 
@@ -21762,6 +21780,38 @@ as deployments (Q-BAS-15531). Its state, its warnings and its number of replicas
 `factsOf`, `Presences` and `StateOf` of [state.go](../../internal/bastionmain/state.go), `replicasOf` of
 [presence.ts](../../web/src/app/features/bastions/presence.ts). Test: `TestR_BAS_133_AContactFromOutsideTheNetworksIsNoReplica`
 (`internal/bastionmain`).
+
+### Q-BAS-167130 · The limits of a Bastion are watched at the main installation and not enforced there
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-BASTIONWATCH-W4) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-025, R-BAS-094, R-BAS-097. A Bastion holds its slots, its anonymous ceiling and its throughput itself, before a call leaves.
+The main installation sees every forward and can count them.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A sign above twice the figure (chosen)** | A Bastion that does not keep its figures is named on its card and by an alert; no client is refused for it | Nothing is stopped, and what stays below the bound is not named |
+| (b) A cap at the main installation | The figures hold whatever the Bastion runs | It answers the clients of a healthy Bastion with an error for a fault that is not theirs, and is a second place that counts on every request |
+| (c) No notice | Nothing to build | Nobody learns that a Bastion does not keep its limits |
+
+**Choice:** (a). The Bastion keeps its figures against its clients; each forward is also a request of its caller, whose own limits hold at the
+main installation.
+
+- *Twice the figure:* without a Valkey at the Bastion a rollout runs old and new replicas side by side, each with its share, a restart begins
+  the hour anew, and a deployment that joins takes the whole figure until its next poll.
+- *The reserves:* an ingress before the main installation takes bytes ahead of the Bastion (1 GiB per slot), small figures are rounded up to one
+  for each replica (32 slots), and the replicas' shares of the hour are rounded up and requests in flight together pass it by their number
+  (1,000 requests). [What a healthy Bastion reaches](../developer/bastion.md#a-healthy-bastion-at-the-main-installation-measured-2027-01-01)
+  was measured.
+- *The bytes are a sign of their own, of the kind `through`:* the main installation counts what it sent and cannot tell a Bastion
+  that reads past its cap from downloads that were broken off. A sign that named the Bastion would name the wrong cause.
+- *A mean for the slots:* the forwards of a lost pod stay open until `transfer_stall_timeout`.
+- *Both modes of the limits are judged:* the mode `audit` lifts the callers' budgets and none of these figures.
+- *An acknowledged window stays acknowledged:* only one that began after it opens the sign again.
+
+**Applied in the spec:** R-BAS-9350, R-BAS-025, R-BAS-094, R-BAS-097, [architecture.md](architecture.md) R-ARCH-030. Code:
+[tally.go](../../internal/bastionmain/tally.go) (`measureTable`, `judgeTaken`), [sign.go](../../internal/bastionmain/sign.go) (`Cases.adds`).
 
 ## What this does not cover
 

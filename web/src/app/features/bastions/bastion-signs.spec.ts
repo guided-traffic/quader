@@ -17,7 +17,7 @@ import { BastionList } from './bastion-list';
 import { expectedText, seenText, signRemedy, signSentence } from './bastion-signs';
 
 const WRITER = ['endpoints:read', 'endpoints:write', 'tokens:revoke', 'audit:read'];
-const RULES: readonly BastionSign['rule'][] = ['forbidden_call', 'token_elsewhere', 'no_handshake', 'switched_off'];
+const RULES: readonly BastionSign['rule'][] = ['forbidden_call', 'token_elsewhere', 'no_handshake', 'switched_off', 'over_limits', 'over_throughput'];
 const elsewhere = (over: Partial<BastionSign> = {}): BastionSign =>
   sampleBastionSign({ rule: 'token_elsewhere', seen: { route: 'GET /api/v1/projects/{key}', method: 'GET' }, replica: '', ...over });
 
@@ -205,6 +205,15 @@ describe("A Bastion's signs on its open card (R-UI-240, R-BAS-9350)", () => {
     expect(blocks(root)[0]!.classList).not.toContain('tone-bad');
     expect(acts(root)).toBeNull();
     expect(acknowledgeButtons(root)).toHaveLength(1);
+  });
+
+  it('R-BAS-9350 more than its throughput allows is sent to it: the block names broken-off downloads first and the release last, and offers neither act', async () => {
+    const { root } = await openCard(sampleBastion({ signs: [sampleBastionSign({ rule: 'over_throughput', kind: 'through', seen: {}, expected: {} })] }));
+    const block = text(blocks(root)[0]!);
+    expect(block).toMatch(/^This can come from a client outside\. The Bastion itself need not be the cause\./);
+    expect(block).toContain('More is sent to it than its throughput allows.');
+    expect(block).toMatch(/Downloads that were broken off count with everything that was sent for them\. Look at the addresses it blocks .* check that its pods run the release you installed\./);
+    expect(acts(root)).toBeNull();
   });
 
   it('R-UI-240 endpoints:read alone sees the signs with their details and no act, and no way to an audit log it may not read', async () => {

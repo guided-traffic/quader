@@ -184,16 +184,15 @@ func TestR_BAS_9350_ASignIsOneRowWithItsEvents(t *testing.T) {
 		}
 	}
 
-	// A quiet day closes a sign that is not certain. No rule makes one yet, so the row is turned into one.
-	raise(cases(bastionmain.SignNoHandshake, 1, 0))
+	// A quiet day closes a sign that is not certain.
+	raise(cases(bastionmain.SignOverLimits, 1, 0))
 	e.exec(`UPDATE bastion_sign SET last_at = last_at - interval '25 hours'`)
-	e.exec(`UPDATE bastion_sign SET kind = 'likely' WHERE rule = 'no_handshake'`)
 	for range 2 {
 		if err := signs.CloseQuiet(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if d := events("bastion.sign.closed", 2)[1].Details; d["reason"] != "quiet" || d["rule"] != "no_handshake" {
+	if d := events("bastion.sign.closed", 2)[1].Details; d["reason"] != "quiet" || d["rule"] != "over_limits" {
 		t.Fatalf("bastion.sign.closed = %v", d)
 	}
 	if n := count(bastionmain.SignForbiddenCall); n != 2 {
@@ -206,5 +205,101 @@ func TestR_BAS_9350_ASignIsOneRowWithItsEvents(t *testing.T) {
 	raise(cases(bastionmain.SignForbiddenCall, 1, 0)) // of a registration that is gone: no error, no row
 	if n := e.number(`SELECT count(*) FROM bastion_sign`); n != 0 {
 		t.Fatalf("%d signs outlived the registration", n)
+	}
+}
+
+// TestR_BAS_9350_AWindowIsCountedOnceByAllReplicas: of a rule that counts in windows two replicas raise one window once, however often; the
+// next one is one more; the sign shows the case that held its figure most often, and a closed sign opens again only by a window that began
+// after its closing.
+func TestR_BAS_9350_AWindowIsCountedOnceByAllReplicas(t *testing.T) {
+	e := newEnv(t)
+	a, b := e.newReplica("web-1", replicaOpts{}), e.newReplica("web-2", replicaOpts{})
+	ctx := context.Background()
+	admin := principal.Caller{Actor: audit.Actor{Kind: "user", ID: a.user("alice").ID, Name: "alice"}}
+	reg, err := a.regs.Create(ctx, admin, bastionmain.NewRegistration{Name: "edge", Source: "api"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// raise writes n windows, the first of which began ago ago; the last case is now.
+	raise := func(r *replica, n int64, ago time.Duration, measure string, value, figure int64) {
+		t.Helper()
+		err := bastionmain.NewSigns(r.db, r.writer).Raise(ctx, bastionmain.Cases{
+			Case: bastionmain.Case{
+				Bastion: "edge", BastionID: reg.ID, Rule: bastionmain.SignOverLimits, Window: time.Now().Add(-ago),
+				Seen:     bastionmain.SignSeen{Measure: measure, Value: value, WindowSeconds: 300},
+				Expected: bastionmain.SignExpected{Figure: figure, Threshold: 2 * figure},
+			},
+			Count: n, WindowAge: ago,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := func(step string, count int64, measure string, value, figure int64) bastionmain.Sign {
+		t.Helper()
+		got, err := a.regs.Get(ctx, "edge")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Signs) != 1 {
+			t.Fatalf("%s: %d signs, want 1", step, len(got.Signs))
+		}
+		if s := got.Signs[0]; s.Kind != bastionmain.SignLikely || s.Count != count || s.Seen.Measure != measure || s.Seen.Value != value ||
+			s.Expected.Figure != figure || s.Expected.Threshold != 2*figure || s.Replica != "" || s.Address != "" {
+			t.Fatalf("%s: %+v, want %d windows that show %d of %s", step, s, count, value, measure)
+		}
+		return got.Signs[0]
+	}
+	// later moves what the row remembers into the past, as if d had passed.
+	later := func(d string) {
+		t.Helper()
+		e.exec(`UPDATE bastion_sign SET first_at = first_at - $1::text::interval, last_at = last_at - $1::text::interval, closed_at = closed_at - $1::text::interval`, d)
+	}
+
+	raise(a, 1, time.Minute, "anon5m", 64_001, 32_000)
+	raise(b, 1, time.Minute, "anon5m", 64_001, 32_000)
+	raise(a, 1, time.Minute, "anon5m", 70_000, 32_000)
+	want("one window, seen three times", 1, "anon5m", 70_000, 32_000)
+	later("2 minutes")
+	raise(b, 1, time.Minute, "anon5m", 65_000, 32_000)
+	raise(a, 1, time.Minute, "anon5m", 65_000, 32_000)
+	want("the next one, which holds less", 2, "anon5m", 70_000, 32_000)
+	raise(a, 1, time.Hour, "flights5m", 210, 64)
+	want("another measure's window that runs since before, a larger multiple", 2, "flights5m", 210, 64)
+	raise(b, 3, 2*time.Minute, "anon5m", 65_000, 32_000)
+	shown := want("three that waited, the first of them counted", 4, "flights5m", 210, 64)
+
+	if err := bastionmain.NewSigns(a.db, a.writer).Acknowledge(ctx, admin, "edge", bastionmain.SignOverLimits, shown.FirstAt); err != nil {
+		t.Fatal(err)
+	}
+	raise(a, 1, time.Minute, "anon5m", 90_000, 32_000)
+	if got, err := a.regs.Get(ctx, "edge"); err != nil || len(got.Signs) != 0 {
+		t.Fatalf("the window the administrator acknowledged opened the sign again: %+v, %v", got.Signs, err)
+	}
+	later("2 minutes")
+	raise(a, 1, time.Minute, "anon5m", 65_000, 32_000)
+	want("a window that began after the closing", 1, "anon5m", 65_000, 32_000)
+
+	// What the rule judges by: the limits and when the registration was changed last, as a replica reads them at its start.
+	snapshot := func() (iface.Limits, time.Time, bool) {
+		t.Helper()
+		s := bastionmain.NewRegistrationSnapshot(b.db, nil, nil)
+		if err := s.Start(ctx); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = s.Stop(ctx) }()
+		return s.Limits(reg.ID)
+	}
+	e.exec(`UPDATE principal SET revision_at = '2026-01-02T03:04:05Z' WHERE id = $1::text::uuid`, reg.ID)
+	if l, changed, ok := snapshot(); !ok || l.Slots.MaxConcurrent < 1 || !changed.Equal(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)) {
+		t.Fatalf("the snapshot has %+v, changed %v, %t", l, changed, ok)
+	}
+	e.exec(`UPDATE principal SET revision_at = NULL WHERE id = $1::text::uuid`, reg.ID)
+	if _, changed, ok := snapshot(); !ok || !changed.IsZero() {
+		t.Fatalf("a registration changed long ago: %v, %t", changed, ok)
+	}
+	e.exec(`UPDATE bastion SET disabled = 'soft', disabled_at = now() WHERE principal_id = $1::text::uuid`, reg.ID)
+	if _, _, ok := snapshot(); ok {
+		t.Fatal("a disabled registration is judged")
 	}
 }

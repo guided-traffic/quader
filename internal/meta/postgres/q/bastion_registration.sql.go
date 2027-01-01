@@ -1044,7 +1044,7 @@ func (q *Queries) BastionSetHandover(ctx context.Context, arg BastionSetHandover
 }
 
 const bastionSnapshot = `-- name: BastionSnapshot :many
-SELECT b.principal_id::text AS id, p.name, p.revision, b.handover, b.egress::text[] AS egress, b.gui, b.docs, b.hide_repositories,
+SELECT b.principal_id::text AS id, p.name, p.revision, p.revision_at, b.handover, b.egress::text[] AS egress, b.gui, b.docs, b.hide_repositories,
        coalesce(b.disabled, '')::text AS disabled, b.limits_mode, b.limits_preset, b.limits_flood, b.limits_slots, b.limits_throughput, b.limits_ceiling,
        COALESCE((SELECT jsonb_agg(jsonb_build_object(
                     'id', a.id::text, 'whoKind', a.who_kind, 'whoRef', a.who_ref, 'profile', lp.key, 'overrides', a.overrides,
@@ -1067,6 +1067,7 @@ type BastionSnapshotRow struct {
 	ID               string
 	Name             string
 	Revision         int64
+	RevisionAt       pgtype.Timestamptz
 	Handover         bool
 	Egress           []string
 	Gui              bool
@@ -1084,8 +1085,8 @@ type BastionSnapshotRow struct {
 
 // What every replica's snapshot of the registrations holds (internal/bastionmain/snapshot.go): the switch of the handover per blob
 // (R-BAS-071), the networks the Bastion connects from (R-BAS-017) and the configuration the handshake sends (R-BAS-093) of each
-// registration, with its revision and the rules of its place (R-LIM-043), each rule's profile figures as the API names them, in one
-// statement, so that the revision and the rules it reads are of one moment (Q-BAS-320). At most bastions.max_registrations rows, read
+// registration, with its revision, when that was raised last (NULL for long ago) and the rules of its place (R-LIM-043), each rule's
+// profile figures as the API names them, in one statement, so that the revision and the rules it reads are of one moment (Q-BAS-320). At most bastions.max_registrations rows, read
 // at the start, on a change of the area bastion_handover, bastion_egress, bastion_configuration or limits and once a minute; never by a
 // request.
 func (q *Queries) BastionSnapshot(ctx context.Context) ([]BastionSnapshotRow, error) {
@@ -1101,6 +1102,7 @@ func (q *Queries) BastionSnapshot(ctx context.Context) ([]BastionSnapshotRow, er
 			&i.ID,
 			&i.Name,
 			&i.Revision,
+			&i.RevisionAt,
 			&i.Handover,
 			&i.Egress,
 			&i.Gui,

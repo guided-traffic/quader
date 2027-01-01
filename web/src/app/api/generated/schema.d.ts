@@ -25164,10 +25164,12 @@ export interface components {
         /**
          * @description What a sign stands for (R-BAS-9350). `forbidden_call`: a call no Bastion makes. `token_elsewhere`: the Bastion's token as an
          *     ordinary credential on a route of the main installation. `no_handshake`: work under a replica name that made no handshake, or
-         *     under very many such names. `switched_off`: lasting use of what was switched off.
+         *     under very many such names. `switched_off`: lasting use of what was switched off. `over_limits`: over all its replicas it takes
+         *     clearly more than its limits allow. `over_throughput`: over all its replicas it is sent clearly more than its throughput allows,
+         *     which its clients can cause. Nothing is refused because of either.
          * @enum {string}
          */
-        BastionSignRule: "forbidden_call" | "token_elsewhere" | "no_handshake" | "switched_off";
+        BastionSignRule: "forbidden_call" | "token_elsewhere" | "no_handshake" | "switched_off" | "over_limits" | "over_throughput";
         /**
          * @description An open sign on a Bastion's registration (R-BAS-9350), one per rule. It names no path, package or repository and no credential.
          *     An administrator closes it with `POST /api/v1/bastions/{name}/signs/{rule}/acknowledge`; one of the kinds `likely` and `through`
@@ -25208,7 +25210,7 @@ export interface components {
             lastAt: string;
             /**
              * Format: int64
-             * @description How many calls made it since it opened.
+             * @description How many calls made it since it opened; of `over_limits` and `over_throughput` in how many time windows it was seen.
              */
             count: number;
             seen: components["schemas"]["BastionSignSeen"];
@@ -25228,7 +25230,10 @@ export interface components {
              */
             firstAt: string;
         };
-        /** @description What the first call of the sign showed; each rule sets its own members alone. */
+        /**
+         * @description What the first call of the sign showed, of `over_limits` and `over_throughput` the time window that held its figure most often;
+         *     each rule sets its own members alone.
+         */
         BastionSignSeen: {
             /**
              * @description Of `forbidden_call`, what of the call no Bastion sends.
@@ -25262,6 +25267,25 @@ export interface components {
              * @description Of `no_handshake`, how many replica names without a handshake called within an hour.
              */
             names?: number;
+            /**
+             * @description What was counted. Of `over_limits`: the requests without a credential in five minutes (`anon5m`) or in an hour (`anon1h`), or
+             *     the requests at the same time as a mean over five minutes (`flights5m`). Of `over_throughput`: the bytes the main
+             *     installation sent in ten minutes (`bytes10m`).
+             * @enum {string}
+             */
+            measure?: "anon5m" | "anon1h" | "bytes10m" | "flights5m";
+            /**
+             * Format: int64
+             * @description Of `over_limits` and `over_throughput`, how much it came to.
+             */
+            value?: number;
+            /** @description Of `over_limits` and `over_throughput`, the length of the time window. */
+            windowSeconds?: number;
+            /**
+             * Format: date-time
+             * @description Of `over_limits` and `over_throughput`, when the time window began.
+             */
+            from?: string;
         };
         /** @description What a healthy Bastion does instead; empty where the rule needs no figure. */
         BastionSignExpected: {
@@ -25274,6 +25298,21 @@ export interface components {
             since?: string;
             /** @description Of `switched_off`, how long a Bastion may go on using it. */
             withinSeconds?: number;
+            /**
+             * Format: int64
+             * @description Of `over_limits` and `over_throughput`, what the registration's limits allowed in the time window, in the unit of `value`.
+             */
+            figure?: number;
+            /**
+             * Format: int64
+             * @description Of `over_limits` and `over_throughput`, the configured figure a second that `figure` follows from; absent for an hour and for the slots.
+             */
+            perSecond?: number;
+            /**
+             * Format: int64
+             * @description Of `over_limits` and `over_throughput`, what opens the sign once `value` is above it, twice `figure` and a reserve.
+             */
+            threshold?: number;
         };
         /**
          * @description What a stored replica is now, as the main installation decides it from what it heard (Q-BAS-78240). `running`: heard within 5

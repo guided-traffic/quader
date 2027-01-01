@@ -376,7 +376,7 @@ func (a *App) bastionWatch() *bastionmain.Watch {
 			return
 		}
 		o := bastionmain.WatchOptions{
-			Signs: bastionmain.NewSigns(in.db, a.auditRecorder()), OffSince: a.bastionSnapshot().OffSince, Log: a.log.With("component", "bastion"),
+			Signs: bastionmain.NewSigns(in.db, a.auditRecorder()), OffSince: a.bastionSnapshot().OffSince, Limits: a.bastionSnapshot().Limits, Log: a.log.With("component", "bastion"),
 			Known: bastionmain.ReplicasKnown(in.db), InFlight: a.bastionInFlight(), Windows: kv.NewWindowStore(in.vk),
 			Replicas: func(ctx context.Context) (out []cluster.ReplicaInfo, err error) {
 				err = in.db.Read(ctx, func(tx q.DBTX) error {

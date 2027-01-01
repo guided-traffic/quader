@@ -35,17 +35,22 @@ const bastionSignAdd = `-- name: BastionSignAdd :one
 UPDATE bastion_sign s
    SET count = s.count + $1::bigint,
        last_at = greatest(s.last_at, now() - make_interval(secs => $2::float8)),
-       event_at = CASE WHEN $3::boolean THEN now() ELSE s.event_at END,
-       event_count = CASE WHEN $3::boolean THEN s.count + $1::bigint ELSE s.event_count END
+       seen = CASE WHEN $3::boolean THEN $4::text::jsonb ELSE s.seen END,
+       expected = CASE WHEN $3::boolean THEN $5::text::jsonb ELSE s.expected END,
+       event_at = CASE WHEN $6::boolean THEN now() ELSE s.event_at END,
+       event_count = CASE WHEN $6::boolean THEN s.count + $1::bigint ELSE s.event_count END
   FROM (SELECT o.event_count FROM bastion_sign o
-         WHERE o.bastion_id = $4::text::uuid AND o.rule = $5::text) before
- WHERE s.bastion_id = $4::text::uuid AND s.rule = $5::text
+         WHERE o.bastion_id = $7::text::uuid AND o.rule = $8::text) before
+ WHERE s.bastion_id = $7::text::uuid AND s.rule = $8::text
 RETURNING (s.count - before.event_count)::bigint AS since_event, s.last_at
 `
 
 type BastionSignAddParams struct {
 	Count       int64
 	LastAgeSecs float64
+	Replace     bool
+	Seen        string
+	Expected    string
 	EventDue    bool
 	BastionID   string
 	Rule        string
@@ -56,11 +61,15 @@ type BastionSignAddRow struct {
 	LastAt     pgtype.Timestamptz
 }
 
-// Add cases to an open sign. With event_due the row remembers the event the caller writes; since_event is the count that event tells.
+// Add cases to an open sign, with replace also what it shows. With event_due the row remembers the event the caller writes; since_event is
+// the count that event tells.
 func (q *Queries) BastionSignAdd(ctx context.Context, arg BastionSignAddParams) (BastionSignAddRow, error) {
 	row := q.db.QueryRow(ctx, bastionSignAdd,
 		arg.Count,
 		arg.LastAgeSecs,
+		arg.Replace,
+		arg.Seen,
+		arg.Expected,
 		arg.EventDue,
 		arg.BastionID,
 		arg.Rule,
@@ -232,6 +241,7 @@ func (q *Queries) BastionSignList(ctx context.Context, bastionID string) ([]Bast
 const bastionSignLock = `-- name: BastionSignLock :many
 SELECT (closed_at IS NULL)::boolean AS open,
        (closed_at IS NULL OR now() - make_interval(secs => $1::float8) > closed_at)::boolean AS younger,
+       (last_at >= now() - make_interval(secs => $1::float8))::boolean AS seen_since, seen, expected,
        (event_at <= now() - make_interval(secs => $2::float8))::boolean AS event_due
   FROM bastion_sign
  WHERE bastion_id = $3::text::uuid AND rule = $4::text
@@ -239,23 +249,26 @@ SELECT (closed_at IS NULL)::boolean AS open,
 `
 
 type BastionSignLockParams struct {
-	LastAgeSecs float64
-	EventSecs   float64
-	BastionID   string
-	Rule        string
+	AgeSecs   float64
+	EventSecs float64
+	BastionID string
+	Rule      string
 }
 
 type BastionSignLockRow struct {
-	Open     bool
-	Younger  bool
-	EventDue bool
+	Open      bool
+	Younger   bool
+	SeenSince bool
+	Seen      json.RawMessage
+	Expected  json.RawMessage
+	EventDue  bool
 }
 
-// The row of a rule, locked: whether it is open, whether a case of that age is younger than its closing, and whether its last event is an
-// hour old.
+// The row of a rule, locked: whether it is open, whether what began age_secs ago (the last case, or the window of a rule that counts in
+// windows) began after its closing, whether the row was seen since then, whether its last event is an hour old, and what it shows.
 func (q *Queries) BastionSignLock(ctx context.Context, arg BastionSignLockParams) ([]BastionSignLockRow, error) {
 	rows, err := q.db.Query(ctx, bastionSignLock,
-		arg.LastAgeSecs,
+		arg.AgeSecs,
 		arg.EventSecs,
 		arg.BastionID,
 		arg.Rule,
@@ -267,7 +280,14 @@ func (q *Queries) BastionSignLock(ctx context.Context, arg BastionSignLockParams
 	items := []BastionSignLockRow{}
 	for rows.Next() {
 		var i BastionSignLockRow
-		if err := rows.Scan(&i.Open, &i.Younger, &i.EventDue); err != nil {
+		if err := rows.Scan(
+			&i.Open,
+			&i.Younger,
+			&i.SeenSince,
+			&i.Seen,
+			&i.Expected,
+			&i.EventDue,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

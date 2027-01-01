@@ -98,7 +98,8 @@ bastion_disabled` for a forward, the check and the catalogue: the Bastion learns
 ([H-2443](#h-2443--a-disabled-bastions-token-still-answers-the-handshake-the-feed-and-the-download-intake)).
 
 A call that no Bastion makes, the token used as an ordinary credential, work under a name without a handshake and use of what was switched
-off open a sign on the registration, with an audit event and a critical alert ([bastion.md](../spec/bastion.md) R-BAS-9350). List the
+off open a sign on the registration, with an audit event and a critical alert; so does, with a warning, taking clearly more than its limits
+allow or being sent clearly more than its throughput allows ([bastion.md](../spec/bastion.md) R-BAS-9350). List the
 networks the Bastion connects from, and after a suspicion replace the token **and** the credentials of the callers who used the Bastion
 meanwhile: they went through it.
 
@@ -1051,7 +1052,8 @@ Stage: R-BAS-097 (package E10, built: `throughput.Pacer`), the owner's option (a
 network between a Bastion and the main installation, and the object store's egress through handovers. Live for a Bastion that does not run
 its own code: since E10 the cap holds for every Bastion that does. A process that took
 over a Bastion pod reads at the speed the main installation and the object store give it, bounded by the callers' budgets at the main installation (each forward is its caller's request there) and by the main
-installation's own limits; a handover's direct read still needs a forward per blob. What would close it: the owner's option (c) of k8, a cap
+installation's own limits; the main installation notices it above twice the figure and 1 GiB for each slot (the sign
+`over_throughput`, which does not say whether the Bastion or its clients caused it), except for what is read from the object store directly, and does not stop it; a handover's direct read still needs a forward per blob. What would close it: the owner's option (c) of k8, a cap
 at the main installation as well, not chosen.
 
 ### H-2290 · The protected markers are neither signed nor hard to earn
@@ -1779,7 +1781,7 @@ registration. The joining deployment takes its share at its first handshake; the
 them handshake again, one feed poll and one handshake later (about 3 s at the defaults [derived]). Within that window the deployments
 together may admit up to one share above each figure. Live for every join. What makes it real: a flood that reaches both deployments in
 the seconds a second deployment starts; a feed the others cannot read (an outage) keeps the window open until their next scheduled
-handshake.
+handshake. The bound of the sign `over_limits` (R-BAS-9350) is twice the figure, so a join opens none.
 
 ### H-2456 · A caller that uses two deployments gets each one's flood figures and budgets, and a block holds where it was set
 
@@ -1844,6 +1846,18 @@ Stage: the signs of R-BAS-9350. Subject: the network the Bastion stands in, and 
 The main installation sees the calls it gets itself. What it does not reach: the main installation's own content beyond the rights above. What
 holds: the network policy of the Bastion's chart, the monitoring of its cluster. What would close it: nothing at the main installation. What
 makes it real: a compromise of the Bastion's pod.
+
+### H-5297 · Below twice its limits and a reserve a Bastion goes unnoticed, and requests with a credential and direct reads from the object store are not measured
+
+Stage: the signs `over_limits` and `over_throughput` of R-BAS-9350. Subject: the network between the Bastion and the main installation, and
+the object store's egress. Live for every Bastion. The bound stands at twice the figure and a reserve (32 slots, 1 GiB for each slot, 1,000
+requests), because a rollout and a restart pass the figure itself; with a small figure the reserve is most of the bound. Requests are counted
+only where they carry no credential: one that carries a credential, whatever the main installation makes of it, and a request for a registry
+token count with their bytes and their time in flight alone. Of the calls of the Bastion interface only the check about the anonymous caller
+is counted. A direct read (R-BAS-074) is a forward whose bytes are not counted.
+What it does not reach: what a caller may read. What holds: the caller's own limits at the main installation (each forward is its caller's
+request there) and the installation's own. What would close it: a cap at the main installation, not chosen
+([H-2289](#h-2289--a-bastion-that-was-taken-over-ignores-its-throughput-cap)). What makes it real: a Bastion that does not run its own code.
 
 ### H-5267 · A Bastion reports a read of metadata alone that it answers from a counted entry as a download
 

@@ -15755,8 +15755,10 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/bastionmain` | `TestR_BAS_9350_AForwardWithoutACredentialIsCountedByWhatItCarries`, `TestR_BAS_9350_WhatABastionTakesIsAddedUpOverTheReplicas` | below 0.02 s | headers and numbers | none measurable |
+| Unit, `internal/bastionmain` | `TestR_BAS_9350_ABastionOverItsLimitsIsASign`, `TestR_BAS_9350_AHealthyBastionStaysBelowItsBounds`, `TestR_BAS_9350_TheReplicasJudgeTheirSumTogether`, `TestR_BAS_9350_WhatWaitsCountsWindows`, a clock that is set | below 0.02 s | numbers | none measurable |
 | Unit, `internal/cluster/kv` | `TestR_BAS_9350_AdditionsThatFailAreCountedAsDegraded`, against a fake server | below 0.1 s | one command | none measurable |
 | Unit, `internal/api/bastionmark`, `internal/api/v1` | one check more in each of two cases | none measurable | what the cases have | none measurable |
 | Integration, `valkey` | `TestR_BAS_9350_ReplicasAddUpWhatABastionTakes` | 1.7 s, most of it two clients that connect | nine additions | its own area |
+| Integration, `bastionreg` | `TestR_BAS_9350_AWindowIsCountedOnceByAllReplicas` | 4.1 s, most of it the area's two replicas on a new database | one row | its own area |
 
 With 25 formats the same: nothing here knows a format.

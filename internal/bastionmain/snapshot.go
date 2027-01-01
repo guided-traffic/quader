@@ -42,6 +42,8 @@ type SnapshotRow struct {
 	// the handshake answers instead of a guess.
 	Configuration    iface.Configuration
 	ConfigurationErr error
+	// RevisionAt is when the registration was changed last, by the database's clock; zero for long ago.
+	RevisionAt time.Time
 }
 
 // OffSwitch names what an administrator can switch off at a registration, as a sign of use after it says it (R-BAS-9350).
@@ -136,7 +138,7 @@ func NewRegistrationSnapshot(db Reader, r *cache.Registry, log *slog.Logger) *Re
 
 // snapshotRowOf builds a registration's row of the snapshot, its configuration included.
 func snapshotRowOf(row q.BastionSnapshotRow) SnapshotRow {
-	out := SnapshotRow{ID: row.ID, Handover: row.Handover, Egress: egressOf(row.Egress), Disabled: iface.DisableMode(row.Disabled)}
+	out := SnapshotRow{ID: row.ID, Handover: row.Handover, Egress: egressOf(row.Egress), Disabled: iface.DisableMode(row.Disabled), RevisionAt: row.RevisionAt.Time}
 	rules, err := placeRulesOf(row.Rules)
 	if err == nil {
 		l := limitsOf(limitsColumns{
@@ -241,6 +243,16 @@ func (s *RegistrationSnapshot) Configuration(bastionID string) (c iface.Configur
 	}
 	row, ok := s.state.Load().configuration[bastionID]
 	return row.Configuration, ok, row.ConfigurationErr
+}
+
+// Limits returns the limits of the registration bastionID and when it was changed last; false for one that is disabled, whose configuration
+// could not be built, or that the snapshot does not hold.
+func (s *RegistrationSnapshot) Limits(bastionID string) (l iface.Limits, changed time.Time, ok bool) {
+	if s == nil {
+		return iface.Limits{}, time.Time{}, false
+	}
+	row, ok := s.state.Load().configuration[bastionID]
+	return row.Configuration.Limits, row.RevisionAt, ok && row.ConfigurationErr == nil && row.Disabled == ""
 }
 
 // RuleFigures are the effective figures of rules of the registration bastionID's place, the most generous of them as the Bastion

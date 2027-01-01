@@ -3,6 +3,7 @@ package bastionmain
 import (
 	"context"
 	"maps"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -15,8 +16,9 @@ import (
 )
 
 // What each registration takes of the main installation, counted in windows of time over all its replicas (R-BAS-9350): a request adds to
-// memory and nothing else; every watchFlush each replica adds its part to the shared counters in one round trip and reads the sums.
-// A part is never larger than the whole, so a Valkey that is missing or fails can hide that a Bastion takes too much and never invent it.
+// memory and nothing else; every watchFlush each replica adds its part to the shared counters in one round trip, reads the sums and judges
+// them by the registration's limits. A part is never larger than the whole, so a Valkey that is missing or fails can hide that a Bastion
+// takes too much and never invent it.
 
 // flightEvery is how often the forwards in flight are added up; a window's sum divided by its length is their mean.
 const flightEvery = time.Second
@@ -38,23 +40,88 @@ const (
 	measureCount
 )
 
-// measured is how a measure is counted.
+// The bounds of the rules over_limits and over_throughput. They follow from what a healthy Bastion reaches: docs/developer/bastion.md, "A healthy Bastion at the
+// main installation", section "The thresholds".
+const (
+	// overFactor is how often a window holds the configured figure before it is a sign: a rollout, a restart and a deployment that joins
+	// pass the figure itself.
+	overFactor = 2
+	// slotBytes is added to the bound of the bytes for each slot: what a proxy before the main installation takes ahead of the Bastion.
+	slotBytes = 1 << 30
+	// slotReserve keeps few slots apart from their shares, which every replica rounds up to one. requestReserve is for the shares of the
+	// hour, which are rounded up, and for the requests in flight together, which pass it by their number.
+	slotReserve    = 32
+	requestReserve = 1000
+	// limitsSettle is how long after a change of the registration a window begins to be judged.
+	limitsSettle = 2 * time.Minute
+)
+
+// bound is what the limits allow in a window: the configured figure over it, the figure a second it follows from (0 for none), and what a
+// window holds at most without a sign.
+type bound struct{ figure, perSecond, threshold int64 }
+
+// measured is how a measure is counted and judged.
 type measured struct {
 	// name is the measure's in the shared counters and in a sign.
-	name   string
+	name string
+	// rule is the sign a window above the bound is.
+	rule   SignRule
 	window time.Duration
+	// samples is how often a window adds up a state, whose mean, rounded up, is then the value; 1 for what is counted.
+	samples int64
+	// bound is the measure's under a registration's limits; false where they set none.
+	bound func(l iface.Limits) (bound, bool)
 }
 
 func measureTable() [measureCount]measured {
 	return [measureCount]measured{
 		// The forwards and checks without a credential.
-		anon5m: {"anon5m", 5 * time.Minute},
-		anon1h: {"anon1h", time.Hour},
-		// The body bytes of the forwards.
-		bytes10m: {"bytes10m", 10 * time.Minute},
+		anon5m: {"anon5m", SignOverLimits, 5 * time.Minute, 1, func(l iface.Limits) (bound, bool) {
+			rate := l.AnonymousCeiling.RequestsPerSecond
+			if rate == nil {
+				return bound{}, false
+			}
+			burst := *rate // as the Bastion reads a rate without a burst
+			if b := l.AnonymousCeiling.Burst; b != nil {
+				burst = *b
+			}
+			return requestBound(linear(*rate, 300, burst), *rate), true
+		}},
+		anon1h: {"anon1h", SignOverLimits, time.Hour, 1, func(l iface.Limits) (bound, bool) {
+			hour := l.AnonymousCeiling.RequestsPerHour
+			if hour == nil {
+				return bound{}, false
+			}
+			return requestBound(*hour, 0), true
+		}},
+		// The body bytes of the forwards, as the main installation sent them: a download that is broken off counts with all of them, so they
+		// are a sign of their own that does not say who caused it.
+		bytes10m: {"bytes10m", SignOverThroughput, 10 * time.Minute, 1, func(l iface.Limits) (bound, bool) {
+			rate := l.Throughput.BytesPerSecond
+			if rate == nil {
+				return bound{}, false
+			}
+			figure := linear(*rate, 600, 0)
+			return bound{figure, *rate, linear(figure, overFactor, linear(int64(l.Slots.MaxConcurrent), slotBytes, 0))}, true
+		}},
 		// The forwards in flight, added up once every flightEvery.
-		flights5m: {"flights5m", 5 * time.Minute},
+		flights5m: {"flights5m", SignOverLimits, 5 * time.Minute, int64(5 * time.Minute / flightEvery), func(l iface.Limits) (bound, bool) {
+			slots := int64(l.Slots.MaxConcurrent)
+			return bound{slots, 0, linear(slots, overFactor, slotReserve)}, true
+		}},
 	}
+}
+
+func requestBound(figure, perSecond int64) bound {
+	return bound{figure, perSecond, linear(figure, overFactor, requestReserve)}
+}
+
+// linear is a × n + b of numbers that are not negative, at most the largest number: a configured figure has no upper bound.
+func linear(a, n, b int64) int64 {
+	if n > 0 && a > (math.MaxInt64-b)/n {
+		return math.MaxInt64
+	}
+	return a*n + b
 }
 
 // taken is what this replica counted of a registration.
@@ -136,15 +203,15 @@ func (w *Watch) sampleFlights() {
 	})
 }
 
-// flushTaken moves the additions since the last flush into the windows of now, the shared ones in one round trip. An addition the shared
-// counters did not take is not sent again: it may have arrived, and a sum never holds one twice.
+// flushTaken moves the additions since the last flush into the windows of now, the shared ones in one round trip, and judges each window it
+// added to. An addition the shared counters did not take is not sent again: it may have arrived, and a sum never holds one twice.
 func (w *Watch) flushTaken(ctx context.Context) {
 	now, table := w.o.Now(), measureTable()
 	w.takenMu.Lock()
 	all := maps.Clone(w.taken)
 	w.takenMu.Unlock()
 	var adds []kv.WindowAdd
-	var sums []*windowSum
+	var added []addedWindow
 	for _, id := range slices.Sorted(maps.Keys(all)) {
 		t := all[id]
 		for m := range table {
@@ -159,7 +226,7 @@ func (w *Watch) flushTaken(ctx context.Context) {
 			s.own += n
 			t.last = now
 			adds = append(adds, kv.WindowAdd{Measure: table[m].name, ID: id, Index: index, Window: table[m].window, N: n})
-			sums = append(sums, s)
+			added = append(added, addedWindow{t, measure(m), s})
 		}
 		if now.Sub(t.last) > time.Hour { // no window holds anything of it
 			w.takenMu.Lock()
@@ -167,14 +234,46 @@ func (w *Watch) flushTaken(ctx context.Context) {
 			w.takenMu.Unlock()
 		}
 	}
-	if w.o.Windows == nil || len(adds) == 0 {
+	if w.o.Windows != nil && len(adds) > 0 {
+		// The store counts a failure; this replica's own sums go on.
+		if shared, err := w.o.Windows.AddWindows(ctx, adds); err == nil {
+			for i, a := range added {
+				a.sum.shared = shared[i]
+			}
+		}
+	}
+	for i, a := range added {
+		w.judgeTaken(adds[i].ID, a.t.bastion, table[a.m], *a.sum, now)
+	}
+}
+
+// addedWindow is a running window this replica added to at a flush.
+type addedWindow struct {
+	t   *taken
+	m   measure
+	sum *windowSum
+}
+
+// judgeTaken notes a running window that holds clearly more than the registration's limits allow. A window that began before the limits'
+// last change had settled is not judged, nor is a registration whose limits are not known.
+func (w *Watch) judgeTaken(bastionID, bastion string, m measured, sum windowSum, now time.Time) {
+	if w.o.Limits == nil {
 		return
 	}
-	shared, err := w.o.Windows.AddWindows(ctx, adds)
-	if err != nil {
-		return // the store counts the failure; this replica's own sums go on
+	l, changed, ok := w.o.Limits(bastionID)
+	from := time.Unix(sum.index*int64(m.window/time.Second), 0).UTC()
+	if !ok || from.Before(changed.Add(limitsSettle)) {
+		return
 	}
-	for i, s := range sums {
-		s.shared = shared[i]
+	b, ok := m.bound(l)
+	if !ok || sum.value() <= linear(b.threshold, m.samples, 0) {
+		return
 	}
+	w.add(Case{
+		Bastion: bastion, BastionID: bastionID, Rule: m.rule, At: now, Window: from,
+		Seen: SignSeen{
+			Measure: m.name, Value: (sum.value() + m.samples - 1) / m.samples, WindowSeconds: int(m.window / time.Second), From: &from,
+		},
+		Expected: SignExpected{Figure: b.figure, PerSecond: b.perSecond, Threshold: b.threshold},
+	}, 1, now)
 }

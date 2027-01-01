@@ -1544,7 +1544,7 @@ tests:
       - {eval_time: 60m, alertname: QuaderBastionCallersPooled, exp_alerts: []}
 
   # --- the signs of a Bastion (R-BAS-9350) ------------------------------------------------------------------------
-  # Every replica reads the signs from PostgreSQL, so both pods say the same. No rule makes a sign of the kinds likely and through yet.
+  # Every replica reads the signs from PostgreSQL, so both pods say the same.
   - name: "QuaderBastionForbiddenBehaviour fires once for an open sign of the kind certain, no other alert does, and it ends with the sign"
     interval: 1m
     input_series:
@@ -1567,18 +1567,18 @@ tests:
   - name: "QuaderBastionSuspicious fires once for an open sign of the kind likely, no other alert does, and it ends with the sign"
     interval: 1m
     input_series:
-      - {series: "quader_bastion_sign_open{namespace=\"default\",pod=\"a1\",bastion=\"partners\",reason=\"example\",kind=\"likely\"}", values: "_x2 1x20 stale"}
-      - {series: "quader_bastion_sign_open{namespace=\"default\",pod=\"a2\",bastion=\"partners\",reason=\"example\",kind=\"likely\"}", values: "_x2 1x20 stale"}
-      - {series: "quader_bastion_sign_open{namespace=\"other\",pod=\"a1\",bastion=\"elsewhere\",reason=\"example\",kind=\"likely\"}", values: "1x60"}
+      - {series: "quader_bastion_sign_open{namespace=\"default\",pod=\"a1\",bastion=\"partners\",reason=\"over_limits\",kind=\"likely\"}", values: "_x2 1x20 stale"}
+      - {series: "quader_bastion_sign_open{namespace=\"default\",pod=\"a2\",bastion=\"partners\",reason=\"over_limits\",kind=\"likely\"}", values: "_x2 1x20 stale"}
+      - {series: "quader_bastion_sign_open{namespace=\"other\",pod=\"a1\",bastion=\"elsewhere\",reason=\"over_limits\",kind=\"likely\"}", values: "1x60"}
     alert_rule_test:
       - {eval_time: 1m, alertname: QuaderBastionSuspicious, exp_alerts: []}
       - {eval_time: 5m, alertname: QuaderBastionSuspicious, exp_alerts: []}
       - eval_time: 10m
         alertname: QuaderBastionSuspicious
         exp_alerts:
-          - exp_labels: {severity: "warning", bastion: "partners", reason: "example"}
+          - exp_labels: {severity: "warning", bastion: "partners", reason: "over_limits"}
             exp_annotations:
-              summary: "The Bastion partners behaves unusually (example)."
+              summary: "The Bastion partners behaves unusually (over_limits)."
               description: "It may have a harmless cause. Open its card under Admin area, Bastions; it names what was seen and what was expected. The alert ends when an administrator acknowledges the sign, or 24 hours after it was last seen."
       - {eval_time: 15m, alertname: QuaderBastionForbiddenBehaviour, exp_alerts: []}
       - {eval_time: 15m, alertname: QuaderBastionAttackPassing, exp_alerts: []}
@@ -1587,18 +1587,18 @@ tests:
   - name: "QuaderBastionAttackPassing fires once for an open sign of the kind through, no other alert does, and it ends with the sign"
     interval: 1m
     input_series:
-      - {series: "quader_bastion_sign_open{namespace=\"default\",pod=\"a1\",bastion=\"partners\",reason=\"example\",kind=\"through\"}", values: "_x2 1x20 stale"}
-      - {series: "quader_bastion_sign_open{namespace=\"default\",pod=\"a2\",bastion=\"partners\",reason=\"example\",kind=\"through\"}", values: "_x2 1x20 stale"}
-      - {series: "quader_bastion_sign_open{namespace=\"other\",pod=\"a1\",bastion=\"elsewhere\",reason=\"example\",kind=\"through\"}", values: "1x60"}
+      - {series: "quader_bastion_sign_open{namespace=\"default\",pod=\"a1\",bastion=\"partners\",reason=\"over_throughput\",kind=\"through\"}", values: "_x2 1x20 stale"}
+      - {series: "quader_bastion_sign_open{namespace=\"default\",pod=\"a2\",bastion=\"partners\",reason=\"over_throughput\",kind=\"through\"}", values: "_x2 1x20 stale"}
+      - {series: "quader_bastion_sign_open{namespace=\"other\",pod=\"a1\",bastion=\"elsewhere\",reason=\"over_throughput\",kind=\"through\"}", values: "1x60"}
     alert_rule_test:
       - {eval_time: 1m, alertname: QuaderBastionAttackPassing, exp_alerts: []}
       - {eval_time: 5m, alertname: QuaderBastionAttackPassing, exp_alerts: []}
       - eval_time: 10m
         alertname: QuaderBastionAttackPassing
         exp_alerts:
-          - exp_labels: {severity: "warning", bastion: "partners", reason: "example"}
+          - exp_labels: {severity: "warning", bastion: "partners", reason: "over_throughput"}
             exp_annotations:
-              summary: "An attack passes through the Bastion partners (example)."
+              summary: "An attack passes through the Bastion partners (over_throughput)."
               description: "It can come from a client outside; the Bastion itself need not be the cause. Open its card under Admin area, Bastions; it names what was seen and what was expected. Look at the addresses it blocks and at its flood limits before you disable it. The alert ends when an administrator acknowledges the sign, or 24 hours after it was last seen."
       - {eval_time: 15m, alertname: QuaderBastionForbiddenBehaviour, exp_alerts: []}
       - {eval_time: 15m, alertname: QuaderBastionSuspicious, exp_alerts: []}

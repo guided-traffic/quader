@@ -47,12 +47,18 @@ const (
 	SignNoHandshake SignRule = "no_handshake"
 	// SignSwitchedOff is use of what an administrator switched off.
 	SignSwitchedOff SignRule = "switched_off"
+	// SignOverLimits is taking more than the registration's limits allow, over all its replicas.
+	SignOverLimits SignRule = "over_limits"
+	// SignOverThroughput is being sent more than the registration's throughput allows, over all its replicas. The main installation counts
+	// what it sent and cannot tell who caused it.
+	SignOverThroughput SignRule = "over_throughput"
 )
 
 // signKinds are the rules with their kinds.
 func signKinds() map[SignRule]SignKind {
 	return map[SignRule]SignKind{
 		SignForbiddenCall: SignCertain, SignTokenElsewhere: SignCertain, SignNoHandshake: SignCertain, SignSwitchedOff: SignCertain,
+		SignOverLimits: SignLikely, SignOverThroughput: SignThrough,
 	}
 }
 
@@ -76,6 +82,12 @@ type SignSeen struct {
 	// Calls counts the calls, Names the replica names, that together made the case.
 	Calls int64 `json:"calls,omitempty"`
 	Names int64 `json:"names,omitempty"`
+	// Measure is what was counted in a window (measureTable), Value how much it came to, WindowSeconds the window's length and From its
+	// start.
+	Measure       string     `json:"measure,omitempty"`
+	Value         int64      `json:"value,omitempty"`
+	WindowSeconds int        `json:"windowSeconds,omitempty"`
+	From          *time.Time `json:"from,omitempty"`
 }
 
 // SignExpected is what a Bastion does instead.
@@ -85,6 +97,11 @@ type SignExpected struct {
 	// Since is when it was switched off and WithinSeconds how long a Bastion may go on using it.
 	Since         *time.Time `json:"since,omitempty"`
 	WithinSeconds int        `json:"withinSeconds,omitempty"`
+	// Figure is what the registration's limits allow in the window, PerSecond the configured figure it follows from where that is one a
+	// second, and Threshold what opens the sign; they are in the unit of SignSeen.Value.
+	Figure    int64 `json:"figure,omitempty"`
+	PerSecond int64 `json:"perSecond,omitempty"`
+	Threshold int64 `json:"threshold,omitempty"`
 }
 
 // Case is one occurrence of a rule.
@@ -98,6 +115,14 @@ type Case struct {
 	Replica string
 	Address netip.Addr
 	At      time.Time
+	// Window is the start of the window of time a case stands for, zero for a rule that counts calls. The cases of one window are one,
+	// whichever replica sees them and however often.
+	Window time.Time
+}
+
+// multiple is how often a case holds its own figure, by which the cases of different measures compare.
+func multiple(s SignSeen, e SignExpected) float64 {
+	return float64(s.Value) / float64(max(e.Figure, 1))
 }
 
 // Sign is an open sign of a registration as the API shows it (Registration.Signs).
@@ -124,12 +149,22 @@ func signOf(r q.BastionSignListRow) Sign {
 }
 
 // Cases are the occurrences of one rule at one registration that are written together: Case is the one that is shown, Count how many
-// there were, FirstAge and LastAge how long ago the first and the last were. The ages are placed by the database's clock, so no
+// there were, FirstAge and LastAge how long ago the first and the last were, and WindowAge how long ago the first one's window began, for
+// a rule with windows. The ages are placed by the database's clock, so no
 // replica's own clock reaches a row.
 type Cases struct {
 	Case
 	Count             int64
 	FirstAge, LastAge time.Duration
+	WindowAge         time.Duration
+}
+
+// began is how long ago what the cases stand for began: their first window, or the last case of a rule without windows.
+func (c Cases) began() time.Duration {
+	if c.Window.IsZero() {
+		return c.LastAge
+	}
+	return c.WindowAge
 }
 
 const (
@@ -169,8 +204,9 @@ func NewSigns(db SignDatabase, rec audit.Recorder) *Signs {
 }
 
 // Raise writes cases of a rule. The first case of a rule, and the first one younger than the sign's closing, opens the sign; one
-// older than the closing changes nothing; any other adds to the open sign, with one event an hour. A registration deleted meanwhile is no
-// error.
+// older than the closing changes nothing; any other adds to the open sign, with one event an hour. Of a rule with windows the window's start
+// is compared with the closing, a window the sign was seen in already is not counted again, and the sign shows the case that held its figure
+// most often. A registration deleted meanwhile is no error.
 func (s *Signs) Raise(ctx context.Context, c Cases) error {
 	kind := c.Rule.Kind()
 	if kind == "" || c.Count < 1 {
@@ -194,7 +230,7 @@ func (s *Signs) Raise(ctx context.Context, c Cases) error {
 			return s.opened(ctx, tx, c, kind, addr, opened[0].Time)
 		}
 		rows, err := qs.BastionSignLock(ctx, q.BastionSignLockParams{
-			LastAgeSecs: c.LastAge.Seconds(), EventSecs: signEventEvery.Seconds(), BastionID: c.BastionID, Rule: string(c.Rule),
+			AgeSecs: c.began().Seconds(), EventSecs: signEventEvery.Seconds(), BastionID: c.BastionID, Rule: string(c.Rule),
 		})
 		switch {
 		case err != nil || len(rows) == 0 || !rows[0].Younger:
@@ -209,8 +245,10 @@ func (s *Signs) Raise(ctx context.Context, c Cases) error {
 			}
 			return s.opened(ctx, tx, c, kind, addr, first.Time)
 		}
+		count, replace := c.adds(rows[0])
 		added, err := qs.BastionSignAdd(ctx, q.BastionSignAddParams{
-			Count: c.Count, LastAgeSecs: c.LastAge.Seconds(), EventDue: rows[0].EventDue, BastionID: c.BastionID, Rule: string(c.Rule),
+			Count: count, LastAgeSecs: c.LastAge.Seconds(), Replace: replace, Seen: seen, Expected: expected, EventDue: rows[0].EventDue,
+			BastionID: c.BastionID, Rule: string(c.Rule),
 		})
 		if err != nil || !rows[0].EventDue {
 			return err
@@ -223,6 +261,21 @@ func (s *Signs) Raise(ctx context.Context, c Cases) error {
 		return nil
 	}
 	return err
+}
+
+// adds says how many cases an open row gains and whether it shows these from now on.
+func (c Cases) adds(row q.BastionSignLockRow) (count int64, replace bool) {
+	if c.Window.IsZero() {
+		return c.Count, false
+	}
+	var seen SignSeen
+	var expected SignExpected
+	_, _ = json.Unmarshal(row.Seen, &seen), json.Unmarshal(row.Expected, &expected)
+	count = c.Count
+	if row.SeenSince {
+		count--
+	}
+	return count, multiple(c.Seen, c.Expected) > multiple(seen, expected)
 }
 
 func (s *Signs) opened(ctx context.Context, tx meta.Tx, c Cases, kind SignKind, addr string, first time.Time) error {
