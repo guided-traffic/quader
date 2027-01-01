@@ -16165,7 +16165,7 @@ PostgreSQL 18.7 with 1,000,000 files, 100,000 of them in the trash can in 5,000 
 |---|---|---|
 | (a) `(repo_id, path)` in place of the old one (chosen) | A purge of many single deletions no longer reads the whole trash can for each | The build of the index at the upgrade |
 | (b) Both indexes | Nothing is taken away | One more write for each trashed file, for an order nobody asks for |
-| (c) The old one alone | No migration | PostgreSQL 16 and 17 have no skip scan, and 18's helps only where few deletions share few times |
+| (c) The old one alone | No migration | PostgreSQL's skip scan helps only where few deletions share few times |
 
 **Choice:** (a), 12 MB as before. **Applied in the spec:** the schema above.
 

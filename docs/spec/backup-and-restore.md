@@ -1762,14 +1762,14 @@ Priority: **MVP** · Covers: OPS-035, OPS-039
   the last release that restores older backups. Before the first stable release a step
   may still drop or rewrite what an earlier backup holds ([Q-ARCH-340](architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release)).
 - PostgreSQL: the table files are `COPY` text and the schema is built by Quader's migrations, so a
-  backup taken on one supported major version restores onto any other supported one
+  backup holds nothing of the server's storage format. A restore goes onto PostgreSQL 18
   ([ha-and-helm.md](ha-and-helm.md) R-HA-013).
 
 Acceptance criteria:
 
 - A backup taken by release N−1 is restored by release N, and the restored installation passes
   the npm and NuGet client suites.
-- A backup taken on PostgreSQL 16 is restored onto PostgreSQL 18 (CI matrix of R-HA-013).
+- A restore onto a server older than PostgreSQL 18 is refused by check 6 with the version found (R-HA-013).
 - A binary built with one migration file edited refuses the restore with exit `6` and names the
   step.
 
@@ -4605,4 +4605,4 @@ Component: `backup_run`, the API of R-API-050 and the alerts of R-BAK-014. Subje
 
 ### H-568 · The restore across releases and across PostgreSQL major versions is not run by the drill
 
-Component: the end-to-end suite (R-BAK-023 criteria, R-BAK-029 scenario 6). Subject: that a backup taken by release N−1 is restored by release N and that a backup taken on PostgreSQL 16 restores onto 18. The drill backs up and restores with one image and one PostgreSQL version. The compatibility of the schema steps is checked by the checksums of R-BAK-020 check 2 and `TestR_BAK_023_*`/`TestR_BAK_020_Preconditions` (an edited migration refuses with exit 6); the CI matrix of R-HA-013 runs the integration tier on both versions but does not restore a backup across them. Before the first stable release a changed migration file needs a new database anyway (Q-ARCH-340), so a cross-release restore has no meaning yet.
+Component: the end-to-end suite (R-BAK-023 criteria, R-BAK-029 scenario 6). Subject: that a backup taken by release N−1 is restored by release N. Quader supports one major version of PostgreSQL, 18 (R-HA-013), so a restore across major versions has no case until a second one is supported. The drill backs up and restores with one image and one PostgreSQL version. The compatibility of the schema steps is checked by the checksums of R-BAK-020 check 2 and `TestR_BAK_023_*`/`TestR_BAK_020_Preconditions` (an edited migration refuses with exit 6); before the first stable release a changed migration file needs a new database anyway (Q-ARCH-340), so a cross-release restore has no meaning yet.

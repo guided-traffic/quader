@@ -9,12 +9,11 @@ SELECT current_setting('server_version_num')::int AS version_num,
 
 -- name: DatabaseLocale :one
 -- The connected database's default collation and character type (R-HA-013, Q-HA-510): the provider (c libc, b builtin, i ICU),
--- LC_COLLATE, LC_CTYPE and the provider's own locale. PostgreSQL 17 renamed daticulocale to datlocale; the row's JSON form reads
--- whichever column the server has.
+-- LC_COLLATE, LC_CTYPE and the provider's own locale.
 SELECT d.datlocprovider::text AS provider,
        d.datcollate::text     AS lc_collate,
        d.datctype::text       AS lc_ctype,
-       coalesce(to_jsonb(d) ->> 'datlocale', to_jsonb(d) ->> 'daticulocale', '')::text AS provider_locale
+       coalesce(d.datlocale, '')::text AS provider_locale
   FROM pg_catalog.pg_database d
  WHERE d.datname = current_database();
 

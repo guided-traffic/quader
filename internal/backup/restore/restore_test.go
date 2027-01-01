@@ -604,8 +604,8 @@ func TestR_BAK_020_Checks(t *testing.T) {
 	})
 	t.Run("R-BAK-020 check 6: an unsupported server and a credential that does not own the schema", func(t *testing.T) {
 		e := newEnv(t)
-		e.sess.server = errors.New("PostgreSQL 14 is older than the supported minimum 16")
-		wantExit(t, e.check(backup.RestoreOptions{}), backup.ExitPrecondition, "check 6", "minimum 16")
+		e.sess.server = errors.New("PostgreSQL 17.12 is older than the supported minimum 18")
+		wantExit(t, e.check(backup.RestoreOptions{}), backup.ExitPrecondition, "check 6", "minimum 18")
 
 		e = newEnv(t)
 		e.sess.inspect.OwnsSchema = false

@@ -50,6 +50,9 @@ const (
 	TypeMulti = "multi"
 )
 
+// pgRestrictViolation is what PostgreSQL raises for a set an assignment still names (ON DELETE RESTRICT, 00216_property_sets.sql).
+const pgRestrictViolation = "23001"
+
 var nameRE = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 
 // Definition is one property of a set.
@@ -284,7 +287,8 @@ func (s *Service) Delete(ctx context.Context, actor audit.Actor, name string, re
 			return err
 		}
 		n, err := qs.DeletePropertySet(ctx, q.DeletePropertySetParams{Name: name, Revision: revision})
-		if postgres.IsState(err, "23503") { // a repository took it after the lock: its assignment locks no set row
+		// The lock on the set's row keeps a new assignment out until this transaction ends; the reference behind it is the backstop.
+		if postgres.IsState(err, pgRestrictViolation) {
 			return inUse(name, nil)
 		}
 		if err != nil {

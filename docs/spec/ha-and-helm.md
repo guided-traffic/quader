@@ -2,8 +2,7 @@
 
 Status: built, except R-HA-055 (the content host at the edge) and R-HA-030's `bootstrap.existingConfigMap`; R-HA-044 and R-HA-046 are built at the chart's render and schema tier, and their runs on a cluster are not
 ([Q-HA-558](#q-ha-558--the-charts-edge-and-extension-values-are-accepted-at-the-render-and-schema-tier)); R-HA-053's Gateway carries a ping and a small file in the nightly
-([Q-HA-567](#q-ha-567--the-nightlys-edge-leg-sends-a-ping-and-a-small-file-through-the-charts-gateway)). Two parts are decided not to build for now: R-HA-013's CI matrix over the supported PostgreSQL versions (one version in
-every environment, [Q-ARCH-219](architecture.md#q-arch-219--which-postgresql-version-does-the-integration-tier-and-the-dev-profile-run)) and
+([Q-HA-567](#q-ha-567--the-nightlys-edge-leg-sends-a-ping-and-a-small-file-through-the-charts-gateway)). One part is decided not to build for now:
 R-HA-022's table `background_migration` with its pause, resume and shared runner (no background migration is kept before the first stable
 release); the values of R-HA-031's block that the chart does not carry yet are those of `unbuiltPrefixes` in
 [values_reference_test.go](../../test/chart/values_reference_test.go).
@@ -24,7 +23,7 @@ This page specifies how Quader stays available, scales out and is deployed. It c
   acceptance test under npm and NuGet load.
 - Rolling upgrades with expand/contract migrations (promised from the first stable release on, [Q-ARCH-340](architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release)),
   and the migration Job.
-- PostgreSQL requirements: version floor, server settings, roles and privileges, TLS, connection
+- PostgreSQL requirements: version, server settings, roles and privileges, TLS, connection
   budget, the optional transaction-mode pooler and credential rotation.
 - Valkey requirements: discovery through Sentinel, credentials and TLS, supported topologies and
   the degraded mode.
@@ -1974,27 +1973,15 @@ standby on it leaves by rule 5, and a primary that is in the way is moved before
 ### R-HA-013 · Supported PostgreSQL versions and server settings
 Priority: **MVP** · Covers: HA-058, HA-003
 
-**Versions.** Quader MUST support PostgreSQL 16, 17 and 18 and MUST refuse to start against an
-older server (`server_version_num < 160000`) with a message naming the version found. The floor is
-16 (Q-HA-2). Support dates verified 2026-10-28 on the
-[PostgreSQL versioning page](https://www.postgresql.org/support/versioning/): 14 ends 2026-11-12,
-15 on 2027-11-11, 16 on 2028-11-09, 17 on 2029-11-08, 18 on 2030-11-14.
+**Versions.** Quader MUST support PostgreSQL 18 and MUST refuse to start against an older server
+(`server_version_num < 180000`), before it writes anything, with a message naming the version found and
+the supported minimum 18 (Q-HA-2). The community supports 18 until 2030-11-14
+([PostgreSQL versioning page](https://www.postgresql.org/support/versioning/), verified 2026-10-28).
 
 - **Version under test (Q-ARCH-219, Q-ARCH-1280).** The integration tier of CI and the dev profile run PostgreSQL
-  18.7 (`tools/versions.env`, [compose.yaml](../../test/integration/compose.yaml)). No CI run starts a
-  real server of 16 or 17, so the floor and the line after it are not verified against a server, and
-  the refusal below `server_version_num` 160000 (`internal/meta/postgres/preflight.go`) has no test in the
-  repository. The CI matrix over every supported version is not built yet: until it is, support of 16 and
-  17 is what this page states, not what CI has run. Next step: a 16 leg of the integration tier and a test
-  of the refusal, decided with the owner (Q-ARCH-219 option (c)).
-- A new major version joins the support list once it is generally available and the CI matrix
-  passes on it. PostgreSQL 19 is at release candidate stage; its general availability is planned
-  for 2026-11-19 ([RC 1 announcement](https://www.postgresql.org/about/news/postgresql-19-rc-1-released-3409/),
-  verified 2026-10-28).
-- The floor moves only with the community support window: the first Quader minor release published
-  after a major version's end of life MAY drop that version, and the release notes of the minor
-  release before it MUST announce the drop. A schema or query feature that needs a newer version
-  than the floor is not used until the floor reaches it.
+  18.7 (`tools/versions.env`, [compose.yaml](../../test/integration/compose.yaml)).
+- A newer server is not refused, and nothing is tested on one.
+- A migration or a query may use whatever 18 offers.
 
 Quader uses only the primary. Read replicas are not used for queries, because every node must see
 one consistent view (HA-003) and replica lag would show stale permissions and stale package lists.
@@ -2065,12 +2052,11 @@ spec:
 
 Acceptance criteria:
 
-- Starting against PostgreSQL 15 exits with status 1 and the log line names `15.x` and the minimum
-  `16`.
+- Starting against PostgreSQL 17 exits with status 1 and the log line names `17.x` and the minimum
+  `18`.
 - Starting against a database whose collation or character type is not C's exits with status 1, and the log line names
   what the database has and the `CREATE DATABASE` statement of a fitting one (Q-HA-510).
-- The CI matrix runs the integration suite against every supported major version (16, 17 and 18;
-  19 once it is added).
+- CI runs the integration suite against PostgreSQL 18.
 - `SHOW tcp_keepalives_idle` on the test cluster returns `60`; R-HA-006's partition test passes.
 
 ### R-HA-014 · Database provisioning, roles and privileges
@@ -2087,7 +2073,7 @@ modes exist:
 In single-role mode a replica logs a warning at startup: the runtime role can change the schema,
 so a SQL injection would have DDL rights.
 
-Provisioning, run once by a database administrator (PostgreSQL 16+):
+Provisioning, run once by a database administrator (PostgreSQL 18):
 
 ```sql
 CREATE ROLE quader_owner LOGIN PASSWORD :'owner_password';   -- migration Job only
@@ -7165,7 +7151,7 @@ evidence record carries from the nightly.
 | Gateway API (optional) | CRDs v1.2 or later, Standard channel |
 | Prometheus Operator CRDs (optional) | `monitoring.coreos.com/v1` for ServiceMonitor and PrometheusRule |
 | cert-manager | `cert-manager.io/v1` with an issuer for the standard TLS path, a `Certificate` per kind of pod (R-HA-063); the platform matrix installs cert-manager `DEV_CERT_MANAGER_CHART_VERSION` with the dev profile's dependencies. Not needed with `tls.existingSecrets` or `tls.enabled: false` |
-| PostgreSQL | 16+ (R-HA-013), highly available (CloudNativePG, Patroni, a managed service) |
+| PostgreSQL | 18 (R-HA-013), highly available (CloudNativePG, Patroni, a managed service) |
 | Connection pooler (optional) | PgBouncer 1.23 or later in transaction mode for the main pool: a request pooler and a control pooler, at least two instances each (R-HA-058, Q-HA-20) |
 | Valkey | 9.0 or later, highly available with Sentinel: a primary, at least one replica, at least three Sentinels on different nodes (R-HA-056) |
 | Object storage | S3 API meeting R-STOR-035, versioning recommended (R-HA-023) |
@@ -7604,27 +7590,22 @@ scenario.
 
 ### Q-HA-2 · PostgreSQL version floor
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the owner on 2027-01-01** — "Wir brauchen wirklich nur postgres 18 unterstützen. Gibt keinen Grund alte Versionen zu supporten".
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) 15 | Support 15, 16, 17, 18 | Widest reach | End of life 2027-11-11, probably within a year of Quader's first release, which forces a floor bump soon after the beta; four versions in the CI matrix before 19 arrives |
-| (b) 16 | Support 16, 17, 18; 19 after its general availability | End of life 2028-11-09; nothing in the design needs a newer version | Installations on 15 must upgrade PostgreSQL first |
-| (c) 17 | Support 17 and 18 | Fewest versions to test | Excludes 16, which the community supports for two more years, without a feature that needs 17 |
+| (a) 15 | Support 15, 16, 17, 18 | Widest reach | End of life 2027-11-11; four versions to test |
+| (b) 16 | Support 16, 17, 18 | End of life 2028-11-09 | Three versions to test; no query may use what only 18 has |
+| (c) 17 | Support 17 and 18 | One version fewer | Two versions to test |
+| (d) 18 (chosen) | Support 18 alone; an older server is refused at the start | The supported version is the one every test tier runs, so every statement of this page is one CI has run; end of life 2030-11-14 | An installation on an older server upgrades PostgreSQL first |
 
-**Choice:** (b) — PostgreSQL 16 is the floor; the floor moves only after a version's community end
-of life, announced one minor release ahead.
+**Choice:** (d) — PostgreSQL 18 is the floor and the one version the pages name.
 
-**Rationale:** A floor that expires within months of the first release would force a breaking bump
-right after the beta, and a higher floor would exclude supported servers for no gain. The spec was
-searched for version-specific features: UUIDv7 values are generated in Go ([architecture.md](architecture.md)), not with
-PostgreSQL 18's `uuidv7()`, and nothing else needs 17 or 18. Tying later bumps to the community end
-of life makes the floor predictable for operators. The development agent revisits this if a
-required feature exists only in 17 or later.
+**Rationale:** Quader has no installation on an older server to keep, so a wider range buys nothing and costs a test matrix. A
+newer server is not refused: a refusal would stop an operator's major upgrade for no known reason.
 
-**Applied in the spec:** R-HA-013: the floor is stated as decided; PostgreSQL 19 joins after its
-general availability (planned 2026-11-19, verified 2026-10-28) and a passing CI matrix; a rule for
-dropping a version after its end of life; the CI criterion covers every supported version.
+**Applied in the spec:** R-HA-013 (versions and acceptance), R-HA-014 (provisioning), the requirements table of the chart, R-BAK-023;
+`minServerVersion` in [preflight.go](../../internal/meta/postgres/preflight.go), `TestR_HA_013_AServerOlderThanPostgreSQL18IsRefused`.
 
 ### Q-HA-3 · S3 component of the local profile after MinIO's archival
 
@@ -15058,17 +15039,17 @@ objects. Closes H-2459.
 
 Context: an index on text is ordered by the rules of its collation, and on `lower()` by those of the character type. When an update
 changes the rules under an existing index, the index misses or duplicates rows, a unique one included, until a `REINDEX`. What
-PostgreSQL's documentation of 16, 17 and 18 says of each setting ([Locale Support](https://www.postgresql.org/docs/18/locale.html),
+PostgreSQL 18's documentation says of each setting ([Locale Support](https://www.postgresql.org/docs/18/locale.html),
 [Collation Support](https://www.postgresql.org/docs/18/collation.html), [CREATE DATABASE](https://www.postgresql.org/docs/18/sql-createdatabase.html)):
 
 | Provider and locale | Order | Character type | Rules change | Passes |
 |---|---|---|---|---|
-| `libc` `C` or `POSIX` (16+) | Bytes | Only ASCII letters are letters | Never: "stable across all versions for a given database encoding" | Yes |
+| `libc` `C` or `POSIX` | Bytes | Only ASCII letters are letters | Never: "stable across all versions for a given database encoding" | Yes |
 | `libc` with any other name (`en_US.utf8`, `de_DE.UTF-8`, `C.UTF-8`) | The C library's | The C library's | With the C library; "the same locale name may have different behavior on different platforms" | No |
-| `builtin` `C` (17+) | Bytes | ASCII | Never: "identical to the C locale in the libc provider" | Yes |
-| `builtin` `C.UTF-8` (17+) | Code points | Unicode, simple case mapping | With a major version: "stable within a PostgreSQL major version" | No |
-| `builtin` `PG_UNICODE_FAST` (18+) | Code points | Unicode, full case mapping | With a major version, as `C.UTF-8` | No |
-| `icu`, any locale (16+) | ICU's | ICU's | With the ICU library: "results may depend on the version of the ICU library used" | No |
+| `builtin` `C` | Bytes | ASCII | Never: "identical to the C locale in the libc provider" | Yes |
+| `builtin` `C.UTF-8` | Code points | Unicode, simple case mapping | With a major version: "stable within a PostgreSQL major version" | No |
+| `builtin` `PG_UNICODE_FAST` | Code points | Unicode, full case mapping | With a major version, as `C.UTF-8` | No |
+| `icu`, any locale | ICU's | ICU's | With the ICU library: "results may depend on the version of the ICU library used" | No |
 
 **The character type is checked too**, because the schema has indexes and stored columns that depend on it: `packages_name_lower`
 on `lower(name)` and the stored `packages.name_words` (00076), the GIN index on `lower(display_name)` with its predicate (00135), the
@@ -15085,11 +15066,11 @@ index or stored column folds case; the stored vectors still split their text wit
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `LC_COLLATE` and `LC_CTYPE` `C` or `POSIX` for every provider; the provider `libc`, or `builtin` with `C` (chosen) | The rows "Yes" of the table | No update of PostgreSQL, the C library or ICU changes an index; works on 16 | `lower()`, `ILIKE` and the text search change only ASCII letters: a search for `ölmann` does not find `Ölmann` |
-| (b) (a) and `builtin` `C.UTF-8` and `PG_UNICODE_FAST` | Unicode case rules where the server has them | Case-insensitive search of every letter | Not on 16; a major upgrade with `pg_upgrade` keeps the indexes on `lower()` and the stored vectors of the older Unicode tables: the gap again, at every major version |
+| (a) `LC_COLLATE` and `LC_CTYPE` `C` or `POSIX` for every provider; the provider `libc`, or `builtin` with `C` (chosen) | The rows "Yes" of the table | No update of PostgreSQL, the C library or ICU changes an index | `lower()`, `ILIKE` and the text search change only ASCII letters: a search for `ölmann` does not find `Ölmann` |
+| (b) (a) and `builtin` `C.UTF-8` and `PG_UNICODE_FAST` | Unicode case rules where the server has them | Case-insensitive search of every letter | A major upgrade with `pg_upgrade` keeps the indexes on `lower()` and the stored vectors of the older Unicode tables: the gap again, at every major version |
 | (c) The collation only, any character type | `LC_CTYPE` free | Unicode case rules of the C library | The indexes on `lower()` follow the C library's rules: H-2459's corruption, through the character type |
 
-**Choice:** (a). **Rationale:** it is the only choice that closes the gap for every supported version without a condition on how a
+**Choice:** (a). **Rationale:** it is the only choice that closes the gap without a condition on how a
 major version is upgraded. The search's cost is a capital letter outside ASCII, typed in the other case; the owner's own
 installation runs `C` and `C` already. The development agent would revisit it when a search must fold such letters: the fold would be
 computed in Go into a stored column, as NuGet IDs are, not by the database.
@@ -15109,7 +15090,7 @@ acceptance), R-HA-014 (the provisioning statement); H-2459 is closed. Code: `loc
 [testenv.go](../../test/integration/testenv/testenv.go)), and the `up.sh` of each profile names an older database's settings and the
 command that replaces it. Tests: `TestR_HA_013_ADatabaseStartsOnlyWhenItOrdersAndClassifiesTextLikeC` and
 `TestR_HA_013_TheRefusalNamesTheStatementThatCreatesAFittingDatabase` ([preflight_test.go](../../internal/meta/postgres/preflight_test.go),
-unit, milliseconds, 15 rows of PostgreSQL 16 to 19), `TestR_HA_013_AReplicaRefusesADatabaseThatDoesNotOrderTextLikeC`
+unit, milliseconds, 15 rows), `TestR_HA_013_AReplicaRefusesADatabaseThatDoesNotOrderTextLikeC`
 ([collation_test.go](../../test/integration/postgres/collation_test.go), integration, `postgres`, 0.3 s, two empty databases: the
 unit test cannot show that the server's row, the provider included, reaches the decision).
 

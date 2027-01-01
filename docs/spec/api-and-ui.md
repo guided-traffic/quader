@@ -50046,7 +50046,7 @@ beside it. The rung runs for a text of one word of 4 to 41 characters, one more 
 ranks above one that is only similar, because a slip is the likelier meaning, and of the 8 words of the vocabulary a swap comes first, because it
 keeps every letter; all stay below every name that holds the text. The extension
 comes from PostgreSQL's contrib and is trusted, as pg_trgm: the database's owner installs it (tried with the pinned images of the official
-build and of CloudNativePG, and with PostgreSQL 16 and 17). The 8 words are still chosen from the vocabulary of every name, readable or
+build and of CloudNativePG). The 8 words are still chosen from the vocabulary of every name, readable or
 not (Q-API-500).
 
 Measured on 2026-12-27 on the development machine beside other work (load average 26 to 36 on 20 cores), numbers and way in

@@ -11007,32 +11007,24 @@ hold the pins; [docs/developer/e2e.md](../developer/e2e.md) and [perf/README.md]
 
 ### Q-ARCH-219 · Which PostgreSQL version does the integration tier and the dev profile run?
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the owner on 2027-01-01** — "Wir brauchen wirklich nur postgres 18 unterstützen. Gibt keinen Grund alte Versionen zu supporten".
 
-Context: Renovate proposed PostgreSQL 18.6 for the integration stack (`docker.io/library/postgres`) and for the dev profile
-(`ghcr.io/cloudnative-pg/postgresql`). Both pins were 16.15, the floor of R-HA-013 (Q-HA-2). Three integration tests asserted
-`server_version_num` in the 16 range (`test/integration/postgres/migrate_test.go`, `env_test.go`, `test/integration/smoke/postgres_test.go`).
-R-HA-013 requires every supported version (16, 17, 18) to be covered by the CI matrix, and CI covers one version today. The owner's
-instruction of 2026-10-30 is to take all pending changes, and the coordinator chose option (b) on that basis. The digests
-were resolved on 2026-10-30: `postgres:18.6` `sha256:979bccfd…`, `cloudnative-pg/postgresql:18.6-standard-trixie` `sha256:39add80f…`.
+Context: the integration stack (`docker.io/library/postgres`) and the dev profile (`ghcr.io/cloudnative-pg/postgresql`) each pin one
+PostgreSQL image, and R-HA-013 says which versions Quader supports.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Keep 16 | Both pins stay at 16.15; the floor is what CI runs | The floor is what CI runs against a real server; no test changes | 18 is supported (R-HA-013) and no CI run uses it; the Renovate pull requests stay open |
-| (b) Move to 18 (chosen) | The integration stack and the dev profile run 18.6; the three assertions name 18; the floor is no longer run against a real server | One version in every environment (the one-version rule); the newest supported line is what CI exercises; `PGDATA` moves to the tmpfs path the stack already uses | 16 and 17 have no real-server run in CI until the matrix exists; the refusal below 16 has no test |
-| (c) A 16 and an 18 leg | Two integration legs, one per version, both in CI | Covers every supported version, as R-HA-013 requires | Two PostgreSQL versions in use, against the one-version rule, unless the owner grants a matrix exception; a second stack in the compose file |
+| (a) Keep 16 | Both pins stay on the 16 line | An older line is covered | Not the newest supported line, against the one-version rule |
+| (b) 18 alone (chosen) | The integration stack, the dev profile and the tests' assertions name 18, and 18 is what Quader supports | One version in every environment (the one-version rule); what CI runs is what the pages promise | An installation on an older server upgrades PostgreSQL first |
+| (c) A leg per version | One integration leg for each supported version | Covers a range of versions | Several PostgreSQL versions in use and a second stack, for servers nobody runs Quader on |
 
-**Choice:** (b). The stack, the dev profile and the assertions move to 18.6 in one change.
+**Choice:** (b).
 
-**Rationale:** The one-version rule is binding: when two versions of a dependency are in use, the newer one goes everywhere, and
-(c) would put 16 and 18 in use at once. The owner's instruction names the same direction. The cost is real and is recorded on
-R-HA-013 ("Version under test"): the floor is no longer exercised by a real server, and the refusal below 160000 has no test.
-The development agent would revisit the choice when one of these happens: the owner grants an exception that allows a matrix, so (c)
-is built with a 16 leg and the refusal test; a feature of the spec needs a PostgreSQL version that the stack does not run; or
-PostgreSQL 18 leaves support (2030-11-14, as R-HA-013 records).
+**Rationale:** there is no reason to support an older version, so one version is run everywhere and an older server is refused
+(R-HA-013, [Q-HA-2](ha-and-helm.md#q-ha-2--postgresql-version-floor)).
 
-**Applied in the spec:** R-HA-013 (the "Version under test" bullet names the gap); `test/integration/compose.yaml` (the header and
-`PGDATA`); `tools/versions.env` (`INTEGRATION_POSTGRES_IMAGE`, `DEV_CNPG_POSTGRES_IMAGE`); the three assertions; the pages of
+**Applied in the spec:** R-HA-013; `test/integration/compose.yaml`; `tools/versions.env` (`INTEGRATION_POSTGRES_IMAGE`,
+`DEV_CNPG_POSTGRES_IMAGE`); `minServerVersion` in [preflight.go](../../internal/meta/postgres/preflight.go); the pages of
 [developer](../developer/build-and-test.md) and [local profile](../developer/local-profile.md) name 18.
 
 ### Q-ARCH-220 · P-13 starts its clock at the commit, and its p99 is enforced in the nightly performance run

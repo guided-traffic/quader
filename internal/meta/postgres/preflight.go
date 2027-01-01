@@ -16,8 +16,8 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// minServerVersion is the PostgreSQL floor (R-HA-013, Q-HA-2).
-const minServerVersion = 160000
+// minServerVersion is the oldest PostgreSQL Quader starts on, as server_version_num (R-HA-013, Q-HA-2).
+const minServerVersion = 180000
 
 // serverChecks is the part of the preflight that every process runs (R-HA-013, R-HA-014): server version, encoding, the
 // database's collation and character type, and the runtime role. Replicas run it in Open, the migration Job in Migrate, the
@@ -29,7 +29,8 @@ func serverChecks(ctx context.Context, db q.DBTX, cfg config.Database) (q.Server
 		return info, err
 	}
 	if info.VersionNum < minServerVersion {
-		return info, fmt.Errorf("PostgreSQL %s is older than the supported minimum 16 (server_version_num %d)", info.Version, info.VersionNum)
+		return info, fmt.Errorf("PostgreSQL %s is older than the supported minimum %d (server_version_num %d)",
+			info.Version, minServerVersion/10000, info.VersionNum)
 	}
 	if !strings.EqualFold(info.Encoding, "UTF8") {
 		return info, fmt.Errorf("the database encoding is %s, Quader needs UTF8; %s", info.Encoding, createDatabaseHint(cfg.Name))

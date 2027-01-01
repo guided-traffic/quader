@@ -14855,3 +14855,11 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, the formats and the model check | one case for each place that maps a reader's error to a refusal (`TestR_ARCH_028_AGuardWithoutRoom…`), the classic index of a conda connection test, and a zchunk file refused at its dictionary | milliseconds each | files under 1 KiB | none measurable |
 
 With 25 formats the same: the charge is the shared decoders' and is tested there once.
+
+## 983. What the refusal of a PostgreSQL older than 18 adds (SRF-PGFLOOR-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/meta/postgres` | `TestR_HA_013_AServerOlderThanPostgreSQL18IsRefused` | under 0.01 s | four stubbed rows | none measurable |
+
+With 25 formats the same: the check is the database's.

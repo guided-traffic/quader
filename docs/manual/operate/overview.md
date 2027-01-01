@@ -41,7 +41,7 @@ The chart installs none of them. A pod keeps nothing on its own disk but an ephe
 
 | Service | Holds | Without it |
 |---|---|---|
-| PostgreSQL 16 or later | Everything that is not file content: repositories, packages, users, tokens, policies, the audit journal, the job queue, the change log that keeps the replicas' caches in step | Replicas turn unready after `health.database_outage_grace` and answer `503` |
+| PostgreSQL 18 | Everything that is not file content: repositories, packages, users, tokens, policies, the audit journal, the job queue, the change log that keeps the replicas' caches in step | Replicas turn unready after `health.database_outage_grace` and answer `503` |
 | Valkey 9.0 or later, with Sentinel | Rate-limit counters, fetch locks, the negative cache of upstream misses, cache evictions: never the only copy of anything | Quader keeps serving, slower: limits per replica, evictions through PostgreSQL's change log |
 | S3-compatible object storage | The content of every file, stored once under its SHA-256 digest | Uploads and downloads fail |
 

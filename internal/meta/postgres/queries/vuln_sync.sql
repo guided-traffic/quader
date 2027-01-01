@@ -356,7 +356,7 @@ SELECT a.id FROM vuln_advisory a
 -- name: VulnSyncAnalyze :exec
 -- The statistics of the tables a large import fills (Q-VULN-96): the autovacuum analyzes a table a minute or more after its first rows, and
 -- every statement of the rest of the run, the group recomputation, the known-exploited flags and the evaluation the run requests, is
--- planned before that on the estimates of an empty table. It needs the ownership of the tables (or MAINTAIN, PostgreSQL 17); a role without
+-- planned before that on the estimates of an empty table. It needs the ownership of the tables (or MAINTAIN); a role without
 -- it gets a warning from the server and no statistics, which the statements of the sync do not depend on (Q-VULN-94, Q-VULN-95).
 ANALYZE vuln_advisory, vuln_affected, vuln_sync_touched, vuln_pending_evaluation;
 

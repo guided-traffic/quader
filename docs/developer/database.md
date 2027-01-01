@@ -580,7 +580,7 @@ Rules that hold for them:
 - **What cascades and what restricts.** Every table that names a repository by `repo_id` or `virtual_id` cascades on its
   delete. A repository that is a member (`virtual_members.member_id`), a deploy target (`virtual_deploy_targets.target_id`)
   or a pin member (`virtual_pin_members.member_id`) cannot be deleted while it is listed: the foreign key is
-  `ON DELETE RESTRICT` and the error is SQLSTATE `23503`. The service validates first and answers 409 (R-REPO-013); the
+  `ON DELETE RESTRICT` and the error is SQLSTATE `23001` (a reference without `RESTRICT` raises `23503`). The service validates first and answers 409 (R-REPO-013); the
   database is the backstop for a concurrent change.
 - **Tombstones survive.** `npm_tombstones` references only `repositories`: the version row, the item and the package row
   may go (unpublish, permanent removal, trash retention) and the tombstone stays (R-NPM-008).
@@ -1212,7 +1212,7 @@ on pg_trgm of 00214:
 | Object | What it serves |
 |---|---|
 | `vuln_trgm_fold(t)` | `t` with the Kelvin sign and the long s written as `k` and `s`: the two code points outside ASCII that share a class of `textfold.Pattern` with an ASCII letter, and through which pg_trgm, under the C classification, reads no trigram. The statements compare it with `q_trgm`, the pattern without them, which matches exactly when the pattern matches `t` |
-| `vuln_advisory_text(summary, id, aliases)` | the record's searched text in one value, the parts joined by U+001F and folded the same way; `IMMUTABLE` and not inlined, so a query calls it to use the index; its body names only functions of `pg_catalog`, which PostgreSQL 17 and later require of an index expression in `ANALYZE` and `REINDEX` |
+| `vuln_advisory_text(summary, id, aliases)` | the record's searched text in one value, the parts joined by U+001F and folded the same way; `IMMUTABLE` and not inlined, so a query calls it to use the index; its body names only functions of `pg_catalog`, which PostgreSQL requires of an index expression in `ANALYZE` and `REINDEX` |
 | `vuln_advisory_text_trgm` | GIN `gin_trgm_ops` on that function, without a pending list: `VulnSearchRecords` reads the records whose text matches `q_trgm` and checks each part with `textfold.Pattern(q)` |
 | `vuln_finding_text_trgm` | GIN `gin_trgm_ops` on `vuln_finding (package_fold, vuln_trgm_fold(advisory_id))`, without a pending list: the `LIKE` of the folded package name and the pattern of the finding's identifier, in `VulnSearchFindings` and the list's walk |
 
@@ -1878,8 +1878,7 @@ the column for local rows.
 [00123_unranked_versions](../../internal/meta/postgres/migrations/00123_unranked_versions.sql) makes an image tag that is no version
 (`latest`, `main`, `sha-5ccfd1a`) a string its format does not rank, `versionkey.NotVersion` ([api-and-ui.md](../spec/api-and-ui.md)
 Q-API-431, [formats/oci.md](../spec/formats/oci.md) Q-OCI-269). It replaces `oci_tag_sort_key` (the one of 00116); writes the remote tag
-entries whose generated `tag_sort_key` has the old class (0x01 0x00) again (`UPDATE … SET path = path`: `ALTER COLUMN … SET EXPRESSION` needs
-PostgreSQL 17); sets `sort_key` and `prerelease` of the local OCI version rows of the old class to NULL, which 00225 then deletes; and
+entries whose generated `tag_sort_key` has the old class (0x01 0x00) again (`UPDATE … SET path = path`); sets `sort_key` and `prerelease` of the local OCI version rows of the old class to NULL, which 00225 then deletes; and
 adds the two partial
 indexes of the second part of the order of the versions, `package_versions_unranked (package_id, created_at, version COLLATE "C")` and
 `remote_cache_entries_tag_unranked (repo_id, tag_name, fetched_at, tag)`, both `WHERE … sort_key < '\x01'`.
