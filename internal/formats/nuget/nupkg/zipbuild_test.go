@@ -9,7 +9,7 @@ import (
 )
 
 // ent describes one entry of a hand-built archive. Everything a reader could be
-// confused by can be set apart from the truth: the local header name, the
+// confused by can be set apart from the truth: what the local header states, the
 // declared sizes, the flags.
 type ent struct {
 	name      string
@@ -24,6 +24,15 @@ type ent struct {
 	rawData   []byte // the compressed bytes as they are, instead of body
 	method    uint16 // method when not 0
 	omit      bool   // a central record without any data (declared sizes only)
+	// local changes what the local header states, which is otherwise what the central record does
+	local func(*localHead)
+}
+
+// localHead is what a local header states beside its entry's name, and the bytes behind the entry's data.
+type localHead struct {
+	flags, method uint16
+	csize, usize  uint32
+	extra, after  []byte
 }
 
 type build struct {
@@ -82,20 +91,26 @@ func (bd build) bytes() []byte {
 		if local == "" {
 			local = e.name
 		}
+		h := localHead{flags: e.flags, method: method, csize: uint32(csize), usize: uint32(usize)}
+		if e.local != nil {
+			e.local(&h)
+		}
 		at := int64(out.Len())
 		if !e.omit {
 			put32(&out, sigLocal)
 			put16(&out, 20)
-			put16(&out, e.flags)
-			put16(&out, method)
+			put16(&out, h.flags)
+			put16(&out, h.method)
 			put32(&out, 0)
 			put32(&out, crc)
-			put32(&out, uint32(len(comp)))
-			put32(&out, uint32(len(e.body)))
+			put32(&out, h.csize)
+			put32(&out, h.usize)
 			put16(&out, uint16(len(local)))
-			put16(&out, 0)
+			put16(&out, uint16(len(h.extra)))
 			out.WriteString(local)
+			out.Write(h.extra)
 			out.Write(comp)
+			out.Write(h.after)
 		}
 
 		var extra bytes.Buffer

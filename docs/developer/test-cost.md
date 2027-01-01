@@ -14368,3 +14368,13 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Unit, `test/e2e/clientstatus` | `TestR_LIM_039_TheStatusIsCountedInTheClientsOwnWords` | under 0.01 s | lines of text | none measurable |
 
 The end-to-end cases run what they ran before. A format whose client words a status in its own way adds one line to the package.
+
+## 940. What the agreement of a NuGet package's headers adds (SRF-NUPKGSIZE-1, 2027-01-01)
+
+Measured (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `nupkg` | `TestR_NUGET_005_TheHeadersOfAnEntryAgree`: one case for each rule and two packages that are read | 0.02 s | archives of under 2 KB, built in the test | none measurable |
+
+With 25 formats the same: the rule is the shared zip reader's, whose own tests hold its every form.

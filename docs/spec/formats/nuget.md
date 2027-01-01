@@ -491,9 +491,11 @@ size, spool, one-pass SHA-256, SHA-1, MD5 and SHA-512, commit). That covers prot
 (R-NUGET-006), its upload on the screen (the same push, R-NUGET-006) and remote cache fills; a copy and a move link the stored bytes and read none (below). A raw deploy is not an ingestion path of NuGet (Q-NUGET-13). The NuGet plug-in adds these steps between spooling and commit:
 
 1. Open the archive as ZIP within the archive limits below (400 on violation). Entries are read
-   through the central directory only. An archive with an encrypted entry, a split or multi-disk
-   archive, or a central-directory name that differs from the entry's local header name is
-   rejected (400). So is an archive whose entry data overlaps another entry's or runs past the
+   through the central directory only. The local header of every entry states the name, the method and
+   the sizes the central directory states; a data descriptor states the same checksum and sizes;
+   neither header marks the entry as encrypted
+   ([Q-NUGET-66200](#q-nuget-66200--a-packages-headers-are-held-to-each-other-by-the-shared-zip-readers-rule)).
+   An archive that breaks one of these rules and a split or multi-disk archive are rejected (400). So is an archive whose entry data overlaps another entry's or runs past the
    central directory, and one that the standard library reads differently from the bounded scan of
    the central directory (Q-NUGET-23): another end-of-central-directory signature after the end
    record whose comment ends the archive, a central directory that does not end where that record,
@@ -9093,6 +9095,31 @@ What the archive keeps is held until the request ends, since the push and the fi
 it back at once. A job gives it back package by package ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)). The guard's refusal passes every road as it is: no 400, no
 judgement of an upstream's package.
 **Applied in the spec:** R-NUGET-005, Q-ARCH-1080, Q-ARCH-169330.
+
+### Q-NUGET-66200 · A package's headers are held to each other by the shared zip reader's rule
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-NUPKGSIZE-1) — selected from the options below; it stands until the
+owner objects. Built: `ZipMember.HeadersAgree` and `ZipEncrypted` of [zip.go](../../../internal/formats/untrusted/zip.go), called by
+`checkLocal` of [scan.go](../../../internal/formats/nuget/nupkg/scan.go). Test (unit): `TestR_NUGET_005_TheHeadersOfAnEntryAgree`.
+
+Context: a zip states the method and the sizes of a file in its central directory and again beside the file, and what unpacks by the one
+and what unpacks by the other must see the same package
+([Q-ARCH-7331](../architecture.md#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes),
+[Q-ARCH-20740](../architecture.md#q-arch-20740--the-shared-zip-reader-refuses-a-member-whose-headers-or-data-descriptor-disagree)). NuGet
+reads its packages with a reader of its own ([Q-NUGET-52770](#q-nuget-52770--nugets-reader-charges-what-it-keeps-of-a-packages-entries-itself)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The shared reader's rule as one function that both readers call (chosen)** | One rule, one sentence for a refusal | The shared package exports a type for it |
+| (b) The same rules written into NuGet's reader | Nothing exported | Two tables of rules that can part |
+| (c) The shared reader in place of NuGet's | One reader | It refuses packages NuGet's clients install (Q-NUGET-52770) |
+
+**Choice:** (a). It holds wherever a package is opened: a push and a symbols push answer 400, a remote's fill stores nothing, a reindex
+leaves a stored package out as unreadable (R-NUGET-025), and the icon, licence file and README of such a package are not read. A stored
+package is served on. Of 53 packages and symbol packages from nuget.org and the SDK on the development machine none is refused
+[V, 2027-01-01]; none of them has a data descriptor. A file with one costs one read more.
+
+**Applied in the spec:** R-NUGET-005 step 1, [architecture.md](../architecture.md) R-ARCH-028.
 
 ## What this does not cover
 

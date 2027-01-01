@@ -824,7 +824,7 @@ func checkLocal(ctx context.Context, ra io.ReaderAt, size int64, recs []cdRecord
 		if _, err := ra.ReadAt(h[:], r.local); err != nil || le.Uint32(h[:]) != sigLocal {
 			return Refused("a local header is damaged")
 		}
-		if (r.flags|le.Uint16(h[6:]))&flagsEncrypted != 0 {
+		if ZipEncrypted(r.flags | le.Uint16(h[6:])) {
 			return Refused(fmt.Sprintf("entry %q is encrypted", shorten(r.name)))
 		}
 		n := int(le.Uint16(h[26:]))
@@ -848,25 +848,46 @@ func checkLocal(ctx context.Context, ra io.ReaderAt, size int64, recs []cdRecord
 	return nil
 }
 
-// checkStored compares how the member is stored and how long it is: by the record, by its local header h with its extra field, and by the
-// data descriptor when h announces one, which is one read more.
+// checkStored holds the member to its local header h with its extra field ([ZipMember.HeadersAgree]).
 func (r *cdRecord) checkStored(ra io.ReaderAt, size int64, h, extra []byte) error {
-	if le.Uint16(h[8:]) != r.method {
-		return Refused(fmt.Sprintf("entry %q is stored another way in its local header", shorten(r.name)))
+	m := ZipMember{Name: r.name, Method: r.method, CRC: r.crc, Size: r.usize, CompressedSize: r.csize, Local: r.local}
+	return m.HeadersAgree(ra, size, h, extra)
+}
+
+// ZipMember is a member of a zip as its central directory record states it, the zip64 field resolved. Local is where its local header
+// begins. It is for a format whose reader of its package is its own: the rule on what the headers of a member state stands here once.
+type ZipMember struct {
+	Name                 string
+	Method               uint16
+	CRC                  uint32
+	Size, CompressedSize uint64
+	Local                int64
+}
+
+// ZipEncrypted reports whether the general purpose flags of a local header or of a directory record mark the member as encrypted, by any of
+// the marks the format has.
+func ZipEncrypted(flags uint16) bool { return flags&flagsEncrypted != 0 }
+
+// HeadersAgree compares how the member is stored and how long it is: by the record, by the fixed part of its local header with its extra
+// field, and by the data descriptor when the header announces one, which is one read more of ra, size bytes long. The caller has compared
+// the names and refused a member that either header marks as encrypted.
+func (m ZipMember) HeadersAgree(ra io.ReaderAt, size int64, local, extra []byte) error {
+	if le.Uint16(local[8:]) != m.Method {
+		return Refused(fmt.Sprintf("entry %q is stored another way in its local header", shorten(m.Name)))
 	}
-	if !r.sizedAs(h, extra) {
-		return Refused(fmt.Sprintf("entry %q has another size in its local header", shorten(r.name)))
+	if !m.sizedAs(local, extra) {
+		return Refused(fmt.Sprintf("entry %q has another size in its local header", shorten(m.Name)))
 	}
-	if le.Uint16(h[6:])&flagDescriptor != 0 && !r.describedAt(ra, size, r.local+localLen+int64(len(r.name)+len(extra))) {
-		return Refused(fmt.Sprintf("entry %q has another size or checksum in its data descriptor", shorten(r.name)))
+	if le.Uint16(local[6:])&flagDescriptor != 0 && !m.describedAt(ra, size, m.Local+localLen+int64(len(m.Name)+len(extra))) {
+		return Refused(fmt.Sprintf("entry %q has another size or checksum in its data descriptor", shorten(m.Name)))
 	}
 	return nil
 }
 
 // describedAt reports whether the bytes directly behind the member's data, which begins at data, are a data descriptor that states the
 // checksum and the sizes of the record, in one of its four forms: with or without its signature, the sizes in 32 or in 64 bits.
-func (r *cdRecord) describedAt(ra io.ReaderAt, size, data int64) bool {
-	csize, ok := fit(r.csize)
+func (m ZipMember) describedAt(ra io.ReaderAt, size, data int64) bool {
+	csize, ok := fit(m.CompressedSize)
 	if !ok || csize > size-data {
 		return false
 	}
@@ -874,26 +895,26 @@ func (r *cdRecord) describedAt(ra io.ReaderAt, size, data int64) bool {
 	if n, _ := ra.ReadAt(b, data+csize); n < len(b) { // a read up to the end may answer io.EOF beside its bytes
 		return false
 	}
-	return r.describedBy(b) || len(b) >= 4 && le.Uint32(b) == sigDescr && r.describedBy(b[4:])
+	return m.describedBy(b) || len(b) >= 4 && le.Uint32(b) == sigDescr && m.describedBy(b[4:])
 }
 
 // describedBy reports whether b begins with the checksum and the sizes of the record.
-func (r *cdRecord) describedBy(b []byte) bool {
-	if len(b) < 12 || le.Uint32(b) != r.crc {
+func (m ZipMember) describedBy(b []byte) bool {
+	if len(b) < 12 || le.Uint32(b) != m.CRC {
 		return false
 	}
-	return uint64(le.Uint32(b[4:])) == r.csize && uint64(le.Uint32(b[8:])) == r.usize ||
-		len(b) >= 20 && le.Uint64(b[4:]) == r.csize && le.Uint64(b[12:]) == r.usize
+	return uint64(le.Uint32(b[4:])) == m.CompressedSize && uint64(le.Uint32(b[8:])) == m.Size ||
+		len(b) >= 20 && le.Uint64(b[4:]) == m.CompressedSize && le.Uint64(b[12:]) == m.Size
 }
 
 // sizedAs reports whether the local header h with its extra field states the sizes of the record. A header with a data descriptor (flag
 // bit 3) was written before the sizes were known: a size of 0 states none there. Some writers fill in one of the two, which then counts.
-func (r *cdRecord) sizedAs(h, extra []byte) bool {
+func (m ZipMember) sizedAs(h, extra []byte) bool {
 	usize, csize, _, err := zip64Fields(extra, uint64(le.Uint32(h[22:])), uint64(le.Uint32(h[18:])), 0)
 	if err != nil {
 		return false
 	}
 	later := le.Uint16(h[6:])&flagDescriptor != 0
 	same := func(local, central uint64) bool { return local == central || later && local == 0 }
-	return same(usize, r.usize) && same(csize, r.csize)
+	return same(usize, m.Size) && same(csize, m.CompressedSize)
 }

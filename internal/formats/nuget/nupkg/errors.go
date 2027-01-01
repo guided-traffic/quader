@@ -20,8 +20,9 @@ var (
 	ErrMultiDisk = errors.New("a ZIP archive in several parts is not accepted")
 	// ErrEncrypted: an entry is encrypted.
 	ErrEncrypted = errors.New("an entry of the archive is encrypted")
-	// ErrLocalMismatch: a central-directory name differs from the local header
-	// name, or the two readers of the archive would see different entries.
+	// ErrLocalMismatch: what the central directory states of an entry differs from
+	// its local header or its data descriptor, or the two readers of the archive
+	// would see different entries.
 	ErrLocalMismatch = errors.New("the central directory and the local headers disagree")
 	// ErrName: an entry name breaks the name rules.
 	ErrName = errors.New("an entry name breaks the name rules")

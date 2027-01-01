@@ -8475,7 +8475,9 @@ Priority: **MVP** · Covers: quader-only
   [Q-ARCH-1599](#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it); for zip one reading of the central
   directory, below, its names, methods and sizes against those of the local headers, its checksums and sizes against a member's data
   descriptor, and no member either header marks as encrypted
-  ([Q-ARCH-7331](#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes), [Q-ARCH-20740](#q-arch-20740--the-shared-zip-reader-refuses-a-member-whose-headers-or-data-descriptor-disagree));
+  ([Q-ARCH-7331](#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes), [Q-ARCH-20740](#q-arch-20740--the-shared-zip-reader-refuses-a-member-whose-headers-or-data-descriptor-disagree)),
+  and NuGet's own reader holds a package to the same rules by the same function
+  ([formats/nuget.md](formats/nuget.md#q-nuget-66200--a-packages-headers-are-held-to-each-other-by-the-shared-zip-readers-rule) Q-NUGET-66200);
   a tar compressed with Zstandard or bzip2 instead of gzip is read under the same rules,
   [formats/conda.md](formats/conda.md) R-CONDA-004, and so is one compressed with xz, its checks, index and footer verified
   (Q-ARCH-1386, [formats/conan.md](formats/conan.md) R-CONAN-012); `ZipReader.OpenEntry` streams one entry for
@@ -22540,8 +22542,8 @@ the code its fetches fail with, and without an exchange. **Applied in the spec:*
 ### Q-ARCH-20740 · The shared zip reader refuses a member whose headers or data descriptor disagree
 
 Status: **Decided by the development agent on 2026-12-26** (package SRF-ZIPDESCRIPTOR-1) — selected from the options below; it stands until
-the owner objects. It adds to [Q-ARCH-7331](#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes). Built: `checkStored` and
-`describedAt`, called by `checkLocal` of [zip.go](../../internal/formats/untrusted/zip.go). Tests:
+the owner objects. It adds to [Q-ARCH-7331](#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes). Built: `HeadersAgree` and
+`describedAt` of `ZipMember`, called by `checkLocal` of [zip.go](../../internal/formats/untrusted/zip.go). Tests:
 `TestR_ARCH_028_AZipMembersHeadersAgree`, `TestR_ARCH_028_ADataDescriptorIsOneRead`.
 
 Context: what a reader finds by the directory and what one finds front to back must be the same archive. Q-ARCH-7331 holds the sizes of the

@@ -11,6 +11,7 @@ import (
 	"sort"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 const (
@@ -33,6 +34,7 @@ var le = binary.LittleEndian
 type record struct {
 	name          string
 	flags, method uint16
+	crc           uint32
 	usize, csize  int64
 	local         int64
 	// data is where the entry's data starts, after the local header checkLocal read.
@@ -242,9 +244,9 @@ func (c *centralReader) next() (record, error) {
 		return record{}, invalid(ErrLimit, fmt.Sprintf("the entry names are larger than %d bytes", int64(maxNameTotal)),
 			errs.WithBound(errs.BoundArchiveNameBytes, maxNameTotal, c.nameTot))
 	}
-	r := record{name: string(name), flags: le.Uint16(h[8:]), method: le.Uint16(h[10:])}
-	if r.flags&0x1 != 0 || r.flags&0x40 != 0 {
-		return record{}, invalid(ErrEncrypted, fmt.Sprintf("entry %q is encrypted", shorten(r.name)))
+	r := record{name: string(name), flags: le.Uint16(h[8:]), method: le.Uint16(h[10:]), crc: le.Uint32(h[16:])}
+	if untrusted.ZipEncrypted(r.flags) {
+		return record{}, encrypted(r.name)
 	}
 	if le.Uint16(h[34:]) != 0 {
 		return record{}, invalid(ErrMultiDisk, "a ZIP archive in several parts is not accepted")
@@ -303,11 +305,13 @@ func zip64Fields(extra []byte, needU, needC, needO bool, usize, csize, local uin
 	return usize, csize, local, nil
 }
 
-// checkLocal compares the name of every local header with the name of its
-// central-directory record, so that a reader that walks the local headers and
-// one that reads the central directory see the same archive, refuses entries
-// whose data overlaps another's or runs into the central directory, and records
-// where the data of each entry starts.
+// checkLocal compares every local header, and the data descriptor where one
+// follows the data, with the central-directory record: the name here, the method
+// and the sizes by the rule of the shared zip reader (Q-NUGET-66200). A reader
+// that walks the local headers and one that reads the central directory so see
+// the same archive. It refuses an entry its local header marks as encrypted and
+// entries whose data overlaps another's or runs into the central directory, and
+// records where the data of each entry starts.
 func checkLocal(ctx context.Context, ra io.ReaderAt, size, cdAt int64, recs []record) error {
 	type span struct{ from, to int64 }
 	spans := make([]span, 0, len(recs))
@@ -322,21 +326,27 @@ func checkLocal(ctx context.Context, ra io.ReaderAt, size, cdAt int64, recs []re
 		if _, err := ra.ReadAt(h[:], r.local); err != nil || le.Uint32(h[:]) != sigLocal {
 			return invalid(ErrNotZip, "a local header is damaged")
 		}
+		if untrusted.ZipEncrypted(le.Uint16(h[6:])) {
+			return encrypted(r.name)
+		}
 		n, extra := int(le.Uint16(h[26:])), int(le.Uint16(h[28:]))
 		if n != len(r.name) || r.local+localLen+int64(n) > size {
 			return invalid(ErrLocalMismatch, fmt.Sprintf("entry %q is named differently in its local header", shorten(r.name)))
 		}
-		name := make([]byte, n)
-		if _, err := ra.ReadAt(name, r.local+localLen); err != nil {
+		buf := make([]byte, n+extra)
+		if _, err := ra.ReadAt(buf, r.local+localLen); err != nil {
 			return invalid(ErrNotZip, "a local header is damaged")
 		}
-		if string(name) != r.name {
+		if string(buf[:n]) != r.name {
 			return invalid(ErrLocalMismatch, fmt.Sprintf("entry %q is named differently in its local header", shorten(r.name)))
 		}
 		data := r.local + localLen + int64(n) + int64(extra)
 		end := data + r.csize
 		if end > cdAt || end < r.local {
 			return invalid(ErrNotZip, fmt.Sprintf("the data of entry %q runs beyond the archive", shorten(r.name)))
+		}
+		if err := headersAgree(ra, size, r, h[:], buf[n:]); err != nil {
+			return err
 		}
 		recs[i].data = data
 		spans = append(spans, span{r.local, end})
@@ -348,4 +358,19 @@ func checkLocal(ctx context.Context, ra io.ReaderAt, size, cdAt int64, recs []re
 		}
 	}
 	return nil
+}
+
+// headersAgree is [untrusted.ZipMember.HeadersAgree] as a refusal of this package.
+func headersAgree(ra io.ReaderAt, size int64, r record, local, extra []byte) error {
+	m := untrusted.ZipMember{Name: r.name, Method: r.method, CRC: r.crc, Local: r.local}
+	m.Size, m.CompressedSize = uint64(r.usize), uint64(r.csize) //nolint:gosec // G115: fit gave both, neither is negative
+	err := m.HeadersAgree(ra, size, local, extra)
+	if e, ok := errs.As(err); ok {
+		return invalid(ErrLocalMismatch, e.Detail)
+	}
+	return err
+}
+
+func encrypted(name string) *errs.Error {
+	return invalid(ErrEncrypted, fmt.Sprintf("entry %q is encrypted", shorten(name)))
 }

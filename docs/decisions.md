@@ -22933,10 +22933,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-215 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+216 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 215 questions</summary>
+<summary>Q-NUGET: 216 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23155,6 +23155,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-34920](spec/formats/nuget.md#q-nuget-34920--a-pdb-is-indexed-only-if-an-assembly-of-its-package-names-it) | A PDB is indexed only if an assembly of its package names it | Decided by the development agent on 2026-12-28 | (a), in the indexing job: an assembly is a compressed member of the `.nupkg`, and the push answers before the indexing as it did. | — |
 | [Q-NUGET-42900](spec/formats/nuget.md#q-nuget-42900--a-guarded-lookup-of-a-v2-id-held-in-part-answers-the-held-pages-and-says-that-they-are-a-part) | A guarded lookup of a v2 ID held in part answers the held pages and says that they are a part | Decided by the development agent on 2026-12-28 (GAP-71b) | (a) Answer the versions of the held pages before the gap, with a note of its own, `guardedPart` | [ADR-941](#adr-941--a-lookup-says-that-a-repository-holds-a-part-of-a-packages-version-list) |
 | [Q-NUGET-52770](spec/formats/nuget.md#q-nuget-52770--nugets-reader-charges-what-it-keeps-of-a-packages-entries-itself) | NuGet's reader charges what it keeps of a package's entries itself | Decided by the development agent on 2026-12-31 | (a), in steps of 64 KiB: the entries by the number the end record names, then the names as they are read. | — |
+| [Q-NUGET-66200](spec/formats/nuget.md#q-nuget-66200--a-packages-headers-are-held-to-each-other-by-the-shared-zip-readers-rule) | A package's headers are held to each other by the shared zip reader's rule | Decided by the development agent on 2026-12-31 | (a). | — |
 
 </details>
 
