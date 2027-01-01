@@ -416,7 +416,8 @@ minutes unless `maintenance.tasks.proxy-invalidation-fold` says otherwise; it ca
    `expires_at = LEAST(expires_at, row time)` and `voided_at = GREATEST(voided_at, row time)` for the metadata
    entries under the prefix with `validated_at` before the row time that lack one of the two, locked in key order
    and not skipped (Q-REPO-103). A refresh of an entry takes `voided_at` from the rows itself
-   (`ProxyMetadataUpsert`, `ProxyMetadataRenew`), and `DocumentStates` reads it (Q-REPO-192010). Then `folded_at` is set. A `negative` row has nothing to fold and is marked at once.
+   (`ProxyMetadataUpsert`, `ProxyMetadataRenew`), and `DocumentStates` reads it (Q-REPO-192010), against `upstream_gone_at` where the document
+   is marked gone (`answeredAt`, Q-REPO-206360). Then `folded_at` is set. A `negative` row has nothing to fold and is marked at once.
 2. For each row that is due, one more fold pass, then the delete, and a `Notify(del)` per repository in the
    same transaction. Due is: a `metadata` row one hour after `folded_at`; a `negative` or `all` row 86,405 s
    after `created_at` (`NegativeRetention`), the largest `notFoundTtlSeconds` plus the clock allowance, and

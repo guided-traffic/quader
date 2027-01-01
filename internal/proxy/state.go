@@ -377,7 +377,8 @@ func (e *Engine) markEnsured(repoID int64) {
 }
 
 // markGone marks a stored document gone because the upstream answered 404 or 410
-// for it, and writes the audit event on the first such answer (R-REPO-029). It
+// for it, and writes the audit event on the first such answer (R-REPO-029). An
+// answer after an invalidation moves the time of the mark alone (Q-REPO-206360). It
 // reports whether this call set the mark. The answer of an address or of settings the
 // repository has left marks nothing and is the error of holdRepository.
 func (f *fetcher) markGone(ctx context.Context) (bool, error) {
@@ -393,8 +394,8 @@ func (f *fetcher) markGone(ctx context.Context) (bool, error) {
 		if err := f.holdRepository(ctx, tx, qs); err != nil {
 			return err
 		}
-		n, err := qs.ProxyMetadataMarkGone(ctx, q.ProxyMetadataMarkGoneParams{RepoID: rem.id, Path: rq.Path, Variant: rq.Variant})
-		if err != nil || n == 0 {
+		first, err := qs.ProxyMetadataMarkGone(ctx, q.ProxyMetadataMarkGoneParams{RepoID: rem.id, Path: rq.Path, Variant: rq.Variant})
+		if err != nil || len(first) == 0 || !first[0] {
 			return err
 		}
 		set = true

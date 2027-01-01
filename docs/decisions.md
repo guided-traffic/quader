@@ -23782,10 +23782,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-461 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+462 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 461 questions</summary>
+<summary>Q-REPO: 462 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24250,6 +24250,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-205630](spec/repositories-and-proxy.md#q-repo-205630--a-rendered-document-is-keyed-by-what-the-repository-serves) | A rendered document is keyed by what the repository serves | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-REPO-206130](spec/repositories-and-proxy.md#q-repo-206130--rsa-keys-are-made-behind-one-gate-per-process) | RSA keys are made behind one gate per process | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-REPO-206350](spec/repositories-and-proxy.md#q-repo-206350--a-suite-or-a-root-recorded-as-missing-carries-the-time-its-404-was-asked) | A suite or a root recorded as missing carries the time its `404` was asked | Decided by the development agent on 2027-01-01 (package SRF-ABSENTASKTIME-1) | (a) The engine's `404` says when the upstream was asked, a negative entry's its own time; the record carries it | — |
+| [Q-REPO-206360](spec/repositories-and-proxy.md#q-repo-206360--what-an-invalidation-covers-of-a-document-the-upstream-deleted-is-the-mark) | What an invalidation covers of a document the upstream deleted is the mark | Decided by the development agent on 2027-01-01 (package SRF-GONEVOIDED-1) | (a) For a marked document the time that counts is the mark's: an invalidation newer than it has the document asked for again, and the next `404` gives the mark its own time | — |
 
 </details>
 

@@ -360,8 +360,8 @@ func (e *Engine) fresh(rem Remote, path string, en entry, restoredAt time.Time) 
 
 // PageState says whether the remote stores the metadata document at path and variant, and whether a read of it now would be answered
 // without asking the upstream: current is false for a stored document past its period or made stale by an invalidation (R-REPO-027,
-// R-REPO-045) and for one whose object is missing or damaged (R-STOR-027); a document the upstream deleted is current, since the engine
-// serves it without asking again (R-REPO-029). It reads one row and asks nobody: a screen's read decides by it whether to renew the
+// R-REPO-045) and for one whose object is missing or damaged (R-STOR-027); a document the upstream deleted is current until an
+// invalidation is newer than its mark (R-REPO-029, Q-REPO-206360). It reads one row and asks nobody: a screen's read decides by it whether to renew the
 // document in the background (Q-REPO-625).
 func (e *Engine) PageState(ctx context.Context, rem Remote, path, variant string) (stored, current bool, err error) {
 	en, found, err := e.getEntry(ctx, rem.id, path, variant)
@@ -378,8 +378,8 @@ type DocumentState struct {
 	Stored bool
 	// Current: a read of it now would be answered without asking the upstream ([Engine.PageState]).
 	Current bool
-	// Voided: an invalidation covers it (R-REPO-045), so it was read with what the repository no longer goes by. A document marked gone is
-	// never voided.
+	// Voided: an invalidation covers it (R-REPO-045), so it was read with what the repository no longer goes by; of a document marked gone,
+	// one that is newer than the mark.
 	Voided bool
 	// Age is the time since the upstream confirmed the document, on the database clock.
 	Age time.Duration
@@ -408,8 +408,13 @@ func (e *Engine) DocumentStates(ctx context.Context, rem Remote, paths []string)
 // documentState is DocumentStates' decision on one stored document of the given age.
 func (e *Engine) documentState(rem Remote, path string, en entry, age time.Duration) DocumentState {
 	stored, current := e.pageState(rem, path, en, true)
-	voided := en.VoidedAt.After(en.ValidatedAt) || !e.MetadataValid(rem.id, path, en.ValidatedAt)
-	return DocumentState{Stored: stored, Current: current, Voided: stored && !en.Gone() && voided, Age: age, VoidedAt: en.VoidedAt}
+	return DocumentState{Stored: stored, Current: current, Voided: stored && e.voided(rem, path, en), Age: age, VoidedAt: en.VoidedAt}
+}
+
+// voided says that an invalidation is newer than the upstream's answer the entry stands for: one the entry records, or one the replica
+// holds.
+func (e *Engine) voided(rem Remote, path string, en entry) bool {
+	return en.VoidedAt.After(en.answeredAt()) || !e.MetadataValid(rem.id, path, en.answeredAt())
 }
 
 // MetadataValid says that no invalidation the replica holds covers what was read of the document at path at the given time of the database
@@ -425,8 +430,10 @@ func (e *Engine) pageState(rem Remote, path string, en entry, found bool) (store
 		return false, false
 	case en.Damaged():
 		return true, false
+	case en.Gone():
+		return true, !e.voided(rem, path, en)
 	}
-	return true, en.Gone() || e.fresh(rem, path, en, time.Time{})
+	return true, e.fresh(rem, path, en, time.Time{})
 }
 
 // withinMaxStale applies cache.maxStaleSeconds (R-REPO-029): stale serving ends that

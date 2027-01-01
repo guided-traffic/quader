@@ -70,6 +70,15 @@ type entry struct {
 // Gone reports a gone mark (R-REPO-029).
 func (e entry) Gone() bool { return !e.GoneAt.IsZero() }
 
+// answeredAt is when the upstream gave the answer the entry stands for: that it has none for a marked one (Q-REPO-206360), otherwise the
+// document. An invalidation since then covers it (R-REPO-045).
+func (e entry) answeredAt() time.Time {
+	if e.Gone() {
+		return e.GoneAt
+	}
+	return e.ValidatedAt
+}
+
 // Damaged reports that the entry's blob has no usable object: the entry serves
 // nobody and counts as a cache miss (R-STOR-027, Q-REPO-202).
 func (e entry) Damaged() bool { return damagedStatus(e.ContentStatus) }
@@ -122,10 +131,7 @@ func (e *Engine) documentEntries(ctx context.Context, repoID int64, paths []stri
 		for _, r := range rows {
 			en := entry{
 				Kind: entryMetadata, ValidatedAt: micro(r.ValidatedUs), TTL: time.Duration(r.TtlUs) * time.Microsecond, ContentStatus: r.BlobContentStatus,
-				VoidedAt: micro(r.VoidedUs),
-			}
-			if r.Gone {
-				en.GoneAt = en.ValidatedAt
+				VoidedAt: micro(r.VoidedUs), GoneAt: micro(r.GoneUs),
 			}
 			out[r.Path] = agedEntry{entry: en, age: time.Duration(r.AgeUs) * time.Microsecond}
 		}

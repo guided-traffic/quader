@@ -366,7 +366,8 @@ type IndexState struct {
 	Stored bool
 	// Current: the remote serves the index without asking its upstream. One that is stored and not current is due.
 	Current bool
-	// Voided: an invalidation covers it (R-REPO-045), so it was read with settings the remote no longer has.
+	// Voided: an invalidation covers it (R-REPO-045), so it was read with settings the remote no longer has; of one the upstream deleted, the
+	// answer that it did.
 	Voided bool
 	// Age is the time since the upstream confirmed it, on the database clock.
 	Age time.Duration

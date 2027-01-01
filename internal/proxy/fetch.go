@@ -64,6 +64,8 @@ type fetcher struct {
 	// stored is the entry this fetch revalidates, if it is not marked gone.
 	stored     entry
 	haveStored bool
+	// marked: the repository stores the document, marked gone.
+	marked bool
 	// hs is the handshake the request ran, nil when it ran none (Q-OCI-127).
 	hs          *handshake
 	conditional bool
@@ -319,8 +321,11 @@ func (f *fetcher) inSlot(ctx context.Context) flightResult {
 	if rq.Kind == Metadata {
 		if en, found, err := e.getEntry(ctx, rem.id, rq.Path, rq.Variant); err != nil {
 			return flightResult{err: err}
-		} else if found && !en.Gone() {
-			f.stored, f.haveStored = en, true
+		} else if found {
+			f.marked = en.Gone()
+			if !f.marked {
+				f.stored, f.haveStored = en, true
+			}
 		}
 	}
 	if res, done := f.appendTail(ctx); done {
@@ -816,13 +821,14 @@ func (f *fetcher) notFound(ctx context.Context, resp *http.Response) flightResul
 	if err := f.stillAsked(ctx); err != nil {
 		return flightResult{err: err}
 	}
-	if err := e.neg.record(ctx, rem, rq.Path, rq.Variant, resp.StatusCode, f.sentAt); err != nil {
-		e.log.Warn("recording a negative entry failed", "repo", rem.Repo.Name, "error", err)
-	}
-	if rq.Kind == Metadata && f.haveStored {
+	// The mark first: a negative entry would keep the next request from setting one that failed.
+	if rq.Kind == Metadata && (f.haveStored || f.marked) {
 		if _, err := f.markGone(ctx); err != nil {
 			return flightResult{err: err}
 		}
+	}
+	if err := e.neg.record(ctx, rem, rq.Path, rq.Variant, resp.StatusCode, f.sentAt); err != nil {
+		e.log.Warn("recording a negative entry failed", "repo", rem.Repo.Name, "error", err)
 	}
 	if rq.Kind == Metadata {
 		f.versionsDeleted(ctx)

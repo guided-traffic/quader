@@ -2211,7 +2211,8 @@ nothing; it ends early with a stored change of R and once R stores an index of t
 ([Q-REPO-8240](#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)).
 
 **"Not served" goes by a current index.** An index R stores that lists the name answers at once, whatever its age. Before the check
-answers "not served" from an index past its period, or from one an invalidation covers (R-REPO-045), it has R renew it: one conditional
+answers "not served" from an index past its period, or from one an invalidation covers (R-REPO-045), also one the upstream deleted
+(R-REPO-029), it has R renew it: one conditional
 request within the same 10 s, stored as a client's read stores it, and none again within the period. If the renewal fails or does not end in
 time, an index past its period decides as it is, so an upstream that is down stops no publish an index was read for; one that an
 invalidation covers decides nothing, and the name is undetermined: it was read with settings the remote no longer has. A failed renewal is
@@ -4539,7 +4540,8 @@ Outcome classification:
   detail=upstream-gone`, then `quader; hit; detail=upstream-gone` while the negative entry stands),
   on its cache view and as a contribution to virtual merges, beyond `cache.maxStaleSeconds`: the
   bound waits for a newer copy, and the upstream has none. A later 2xx for the document clears the
-  mark and replaces the copy. For a format with a `NameServer` the answer of an address the repository has left marks nothing and is the
+  mark and replaces the copy. The mark carries the time of that first answer, and after an invalidation that is newer the time of the next one,
+  without another event ([Q-REPO-206360](#q-repo-206360--what-an-invalidation-covers-of-a-document-the-upstream-deleted-is-the-mark)). For a format with a `NameServer` the answer of an address the repository has left marks nothing and is the
   `503` of R-REPO-011 (Q-REPO-85600); so does the answer to a credential or header it has changed since (Q-REPO-192540).
 - **Gone packages.** When the marked document is the package document of package n (the path the
   format registers, R-REPO-003), n is gone from R. What R holds of n stays served; a request for
@@ -6139,7 +6141,8 @@ because RMT-026 is. This requirement specifies its semantics and mechanism.
 - **Mechanism.** An invalidation is a row (repository, prefix, scope, time). Its time is taken inside
   the inserting transaction as its first statement, not at the start of the transaction (Q-REPO-101).
   A metadata entry is invalid when an invalidation of its repository with a covering prefix and a
-  matching scope is newer than its `validated_at`. A negative entry is invalid under the rule of R-REPO-028: its time is its
+  matching scope is newer than its `validated_at`, and the mark of a document the upstream deleted when one is newer than the mark
+  (R-REPO-029). A negative entry is invalid under the rule of R-REPO-028: its time is its
   creation time `c`, compared with a 5 s allowance in the invalidation's favour.
   - Each replica keeps the invalidations in memory, loaded at start. The inserting transaction
     calls `cluster.Notify("cache_invalidation", …)` with the repository id
@@ -19162,7 +19165,8 @@ cleared cache. A client's read renews such an index before it is served.
 What a renewal stores is what a client's read would store, so the check changes nothing a client sees but when.
 
 - **Renewed** is what the upstream confirmed, replaced or no longer has. The answer to the request decides, not the period, which can be
-  zero. An index the upstream no longer has is what the remote still serves (R-REPO-029), and decides.
+  zero. An index the upstream no longer has is what the remote still serves (R-REPO-029), and decides until an invalidation is newer than that
+  answer ([Q-REPO-206360](#q-repo-206360--what-an-invalidation-covers-of-a-document-the-upstream-deleted-is-the-mark)).
 - **The time of a parse** is that of the reading and not of its end: the database's clock before the list was read, or the time the document that
   names the list was confirmed where that is earlier. So a parse that ran while an invalidation came does not count as made after it.
 - **An invalidation outlives its row** in the document it covered (`voided_at`, R-REPO-045), so neither a document nor names read before it
@@ -19367,6 +19371,30 @@ Debian as for RPM
 
 **Applied in the spec:** R-REPO-028; [debian.md](formats/debian.md) R-DEB-019, R-DEB-023, Q-DEB-41; [rpm.md](formats/rpm.md) R-RPM-018,
 Q-RPM-70; H-5204.
+
+### Q-REPO-206360 · What an invalidation covers of a document the upstream deleted is the mark
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-GONEVOIDED-1) — selected from the options below; it stands until the
+owner objects. **Built:** `voided` and `pageState` of [metadata.go](../../internal/proxy/metadata.go), `notFound` of
+[fetch.go](../../internal/proxy/fetch.go), the statements `ProxyMetadataMarkGone` and `ProxyDocumentStates`. Tests:
+`TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage` (unit), `TestR_REPO_045_AnInvalidationCoversADeletedDocumentsMark` (integration,
+`proxy`).
+
+Context: an index the upstream answers `404` or `410` for stays stored and marked (R-REPO-029), and the shadowing check goes by it. What the
+entry says is then that answer and no longer the document, and an invalidation, such as that of another credential (R-REPO-011), covers what
+was answered before it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) For a marked document the time that counts is the mark's: an invalidation newer than it has the document asked for again, and the next `404` gives the mark its own time (chosen) | One rule for a document and for its absence; no new column | The time of a mark is the first answer since the last invalidation, not the first of all |
+| (b) The invalidation removes the mark | Nothing to compare | The document would count as offered until it is asked for again |
+| (c) Each `404` gives the mark its time | No comparison | The time since when the upstream has no such document would be lost with every request; Hugging Face's cleanup compares with it (Q-HF-15490) |
+
+**Choice:** (a). The comparison is the one of every document: the invalidation the entry records (`voided_at`), or one the replica holds. A
+screen's read renews such a page as it renews any other an invalidation covers (Q-REPO-625). What a client is served does not change: the
+stored copy. The mark is written before the negative entry, so that an entry never stands beside a mark that could not be written.
+
+**Applied in the spec:** R-REPO-029, R-REPO-045, R-REPO-048; Q-REPO-192010; H-5204.
 
 ## What this does not cover
 
@@ -19664,9 +19692,7 @@ Component: the shadowing check of a format that answers from its remote's index 
 RPM). Subject: a first publish of a name, or a configuration change that puts a held name in front of the remote, where the upstream lists
 the name since the index was last fetched. Live with these formats. What happens: the check renews an index past its period before it
 answers "not served". If the upstream does not answer within the check's time, refuses, or the index takes longer to fetch, the index as it
-is stored decides, and it has no longest age. An index the upstream answered `404` or `410` for stays stored and marked (R-REPO-029). It
-counts as current: the check does not renew it and no invalidation covers it, so it decides as it is, also after a change of the remote's
-credential or headers, until a read of it is answered by the upstream again. For Debian and RPM a publish only queues the renewal, so the
+is stored decides, and it has no longest age. For Debian and RPM a publish only queues the renewal, so the
 first publish after the period goes by the lists read before; a name the upstream added since the lists parsed before passes until the parse
 of the new ones ended. So does a name the upstream moved from one list of the scope to another, while one of the two is parsed and the other
 is not. The names parsed before have no longest age either: a list whose parse keeps failing leaves them to decide. At a configuration

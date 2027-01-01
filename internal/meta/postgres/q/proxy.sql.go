@@ -290,7 +290,7 @@ func (q *Queries) ProxyClock(ctx context.Context) (int64, error) {
 const proxyDocumentStates = `-- name: ProxyDocumentStates :many
 SELECT e.path,
        b.content_status AS blob_content_status,
-       (e.upstream_gone_at IS NOT NULL)::boolean AS gone,
+       COALESCE((extract(epoch FROM e.upstream_gone_at) * 1000000)::bigint, 0)::bigint AS gone_us,
        (extract(epoch FROM e.validated_at) * 1000000)::bigint AS validated_us,
        (extract(epoch FROM (clock_timestamp() - e.validated_at)) * 1000000)::bigint AS age_us,
        COALESCE((extract(epoch FROM e.voided_at) * 1000000)::bigint, 0)::bigint AS voided_us,
@@ -311,7 +311,7 @@ type ProxyDocumentStatesParams struct {
 type ProxyDocumentStatesRow struct {
 	Path              string
 	BlobContentStatus string
-	Gone              bool
+	GoneUs            int64
 	ValidatedUs       int64
 	AgeUs             int64
 	VoidedUs          int64
@@ -320,7 +320,7 @@ type ProxyDocumentStatesRow struct {
 
 // How the stored metadata documents of one repository at the given paths stand, one row for each that is stored (variant ”): the time left
 // of its period and the time since the upstream confirmed it, both on the database clock, the newest invalidation it records (0 for none),
-// whether it is marked gone, and the content status of its blob. The shadowing check reads it before it answers from an index (R-REPO-048).
+// when it was marked gone (0 for not), and the content status of its blob. The shadowing check reads it before it answers from an index (R-REPO-048).
 func (q *Queries) ProxyDocumentStates(ctx context.Context, arg ProxyDocumentStatesParams) ([]ProxyDocumentStatesRow, error) {
 	rows, err := q.db.Query(ctx, proxyDocumentStates, arg.RepoID, arg.Paths)
 	if err != nil {
@@ -333,7 +333,7 @@ func (q *Queries) ProxyDocumentStates(ctx context.Context, arg ProxyDocumentStat
 		if err := rows.Scan(
 			&i.Path,
 			&i.BlobContentStatus,
-			&i.Gone,
+			&i.GoneUs,
 			&i.ValidatedUs,
 			&i.AgeUs,
 			&i.VoidedUs,
@@ -706,14 +706,25 @@ func (q *Queries) ProxyMarkBackgroundDownloaded(ctx context.Context, arg ProxyMa
 	return result.RowsAffected(), nil
 }
 
-const proxyMetadataMarkGone = `-- name: ProxyMetadataMarkGone :execrows
-UPDATE remote_cache_entries
+const proxyMetadataMarkGone = `-- name: ProxyMetadataMarkGone :many
+WITH e AS (
+  SELECT repo_id, path, variant, voided_at, upstream_gone_at
+    FROM remote_cache_entries
+   WHERE repo_id = $1::bigint
+     AND path = $2::text COLLATE "C"
+     AND variant = $3::text
+     AND kind = 'metadata'
+     FOR UPDATE
+)
+UPDATE remote_cache_entries r
    SET upstream_gone_at = clock_timestamp()
- WHERE repo_id = $1::bigint
-   AND path = $2::text COLLATE "C"
-   AND variant = $3::text
-   AND kind = 'metadata'
-   AND upstream_gone_at IS NULL
+  FROM e
+ WHERE r.repo_id = e.repo_id AND r.path = e.path AND r.variant = e.variant
+   AND (e.upstream_gone_at IS NULL
+        OR e.upstream_gone_at < GREATEST(e.voided_at, (SELECT max(i.created_at) FROM remote_cache_invalidations i
+             WHERE i.repo_id = e.repo_id AND i.scope IN ('metadata', 'all')
+               AND (i.prefix = '' OR starts_with(e.path COLLATE "C" || '/', i.prefix || '/')))))
+RETURNING (e.upstream_gone_at IS NULL)::boolean AS first
 `
 
 type ProxyMetadataMarkGoneParams struct {
@@ -722,14 +733,27 @@ type ProxyMetadataMarkGoneParams struct {
 	Variant string
 }
 
-// The upstream answered 404 or 410 for a stored document (R-REPO-029): the entry is
-// marked, not deleted. A second answer changes nothing and returns 0.
-func (q *Queries) ProxyMetadataMarkGone(ctx context.Context, arg ProxyMetadataMarkGoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, proxyMetadataMarkGone, arg.RepoID, arg.Path, arg.Variant)
+// The upstream answered 404 or 410 for a stored document (R-REPO-029): the entry is marked, not deleted. A second answer leaves the time of
+// the mark and returns no row, unless an invalidation is newer than the mark, recorded by the entry or still a row: the mark then takes the
+// time of this answer (Q-REPO-206360). first says that the entry carried no mark.
+func (q *Queries) ProxyMetadataMarkGone(ctx context.Context, arg ProxyMetadataMarkGoneParams) ([]bool, error) {
+	rows, err := q.db.Query(ctx, proxyMetadataMarkGone, arg.RepoID, arg.Path, arg.Variant)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []bool{}
+	for rows.Next() {
+		var first bool
+		if err := rows.Scan(&first); err != nil {
+			return nil, err
+		}
+		items = append(items, first)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const proxyMetadataRenew = `-- name: ProxyMetadataRenew :many

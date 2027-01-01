@@ -14565,3 +14565,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `proxy` | the time of the answer in the existing case of the second request | no request more | none | none measurable |
 
 With 25 formats the same: only Debian and RPM record what an upstream lacks.
+
+## 956. What the mark of a deleted document adds to the invalidations (SRF-GONEVOIDED-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | one row more in the table of the page's states | microseconds | none | none measurable |
+| Integration, `proxy` | `TestR_REPO_045_AnInvalidationCoversADeletedDocumentsMark`: a document deleted, invalidated, asked for again, offered again | 0.5 s | one document of 5 bytes | 0.5 s in the shard of `proxy` |
+
+With 25 formats the same: the rule is the engine's.

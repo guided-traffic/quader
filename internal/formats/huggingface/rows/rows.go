@@ -50,8 +50,8 @@ type Commit struct {
 type Document struct {
 	Path, Variant string
 	ValidatedAt   time.Time
-	// GoneAt is when the upstream first answered that the document it once served exists no longer; zero while it does. Only
-	// RefDocuments reads it.
+	// GoneAt is when the upstream first answered that the document it once served exists no longer, since the last invalidation; zero
+	// while it does. Only RefDocuments reads it.
 	GoneAt time.Time
 	Body   []byte
 }

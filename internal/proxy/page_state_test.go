@@ -17,9 +17,9 @@ func (invalidAfter) NegativeValid(int64, string, time.Time) bool { return true }
 
 // R-REPO-027, Q-REPO-625: a screen's read renews a remote's page only when it is stored and not current. PageState says which: a page
 // within its period is current; one past it, one an invalidation covers and one whose object is damaged are stored and not current; a
-// page the upstream deleted is current, since the engine serves it without asking (R-REPO-029); a negative entry, an artifact's entry and
-// no entry are no stored page. DocumentStates says of the same entries which an invalidation covers, never one that is only old or that the
-// upstream deleted (R-REPO-048). Microseconds, no data.
+// page the upstream deleted is current until an invalidation is newer than its mark (R-REPO-029, Q-REPO-206360); a negative entry, an
+// artifact's entry and no entry are no stored page. DocumentStates says of the same entries which an invalidation covers, never one that is
+// only old (R-REPO-048). Microseconds, no data.
 func TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage(t *testing.T) {
 	validated := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
 	page := func(change func(*entry)) entry {
@@ -41,7 +41,8 @@ func TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage(t *testing.T) {
 		{name: "past its period", en: page(func(e *entry) { e.TTL = 0 }), found: true, stored: true},
 		{name: "invalidated", en: page(nil), found: true, invalidated: true, stored: true, voided: true},
 		{name: "past its period and invalidated", en: page(func(e *entry) { e.TTL = 0 }), found: true, invalidated: true, stored: true, voided: true},
-		{name: "gone upstream and invalidated", en: page(func(e *entry) { e.GoneAt = validated }), found: true, invalidated: true, stored: true, current: true},
+		{name: "gone upstream, then invalidated", en: page(func(e *entry) { e.GoneAt = validated }), found: true, invalidated: true, stored: true, voided: true},
+		{name: "invalidated, then gone upstream", en: page(func(e *entry) { e.GoneAt = validated.Add(2 * time.Second) }), found: true, invalidated: true, stored: true, current: true},
 		{name: "its object damaged", en: page(func(e *entry) { e.ContentStatus = "missing" }), found: true, stored: true},
 		{name: "gone upstream, past its period", en: page(func(e *entry) { e.TTL, e.GoneAt = 0, validated }), found: true, stored: true, current: true},
 		{name: "a negative entry", en: page(func(e *entry) { e.Kind = "negative" }), found: true},

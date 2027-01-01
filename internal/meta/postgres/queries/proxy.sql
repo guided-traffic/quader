@@ -193,16 +193,28 @@ UPDATE remote_cache_entries
 RETURNING (extract(epoch FROM validated_at) * 1000000)::bigint AS validated_us,
           (extract(epoch FROM expires_at) * 1000000)::bigint AS expires_us;
 
--- name: ProxyMetadataMarkGone :execrows
--- The upstream answered 404 or 410 for a stored document (R-REPO-029): the entry is
--- marked, not deleted. A second answer changes nothing and returns 0.
-UPDATE remote_cache_entries
+-- name: ProxyMetadataMarkGone :many
+-- The upstream answered 404 or 410 for a stored document (R-REPO-029): the entry is marked, not deleted. A second answer leaves the time of
+-- the mark and returns no row, unless an invalidation is newer than the mark, recorded by the entry or still a row: the mark then takes the
+-- time of this answer (Q-REPO-206360). first says that the entry carried no mark.
+WITH e AS (
+  SELECT repo_id, path, variant, voided_at, upstream_gone_at
+    FROM remote_cache_entries
+   WHERE repo_id = sqlc.arg(repo_id)::bigint
+     AND path = sqlc.arg(path)::text COLLATE "C"
+     AND variant = sqlc.arg(variant)::text
+     AND kind = 'metadata'
+     FOR UPDATE
+)
+UPDATE remote_cache_entries r
    SET upstream_gone_at = clock_timestamp()
- WHERE repo_id = sqlc.arg(repo_id)::bigint
-   AND path = sqlc.arg(path)::text COLLATE "C"
-   AND variant = sqlc.arg(variant)::text
-   AND kind = 'metadata'
-   AND upstream_gone_at IS NULL;
+  FROM e
+ WHERE r.repo_id = e.repo_id AND r.path = e.path AND r.variant = e.variant
+   AND (e.upstream_gone_at IS NULL
+        OR e.upstream_gone_at < GREATEST(e.voided_at, (SELECT max(i.created_at) FROM remote_cache_invalidations i
+             WHERE i.repo_id = e.repo_id AND i.scope IN ('metadata', 'all')
+               AND (i.prefix = '' OR starts_with(e.path COLLATE "C" || '/', i.prefix || '/')))))
+RETURNING (e.upstream_gone_at IS NULL)::boolean AS first;
 
 -- name: ProxyMarkBackgroundDownloaded :execrows
 -- The background download a probe started stored the content of the document at path (R-REPO-065): the entry records the digest it
@@ -278,10 +290,10 @@ SELECT path
 -- name: ProxyDocumentStates :many
 -- How the stored metadata documents of one repository at the given paths stand, one row for each that is stored (variant ''): the time left
 -- of its period and the time since the upstream confirmed it, both on the database clock, the newest invalidation it records (0 for none),
--- whether it is marked gone, and the content status of its blob. The shadowing check reads it before it answers from an index (R-REPO-048).
+-- when it was marked gone (0 for not), and the content status of its blob. The shadowing check reads it before it answers from an index (R-REPO-048).
 SELECT e.path,
        b.content_status AS blob_content_status,
-       (e.upstream_gone_at IS NOT NULL)::boolean AS gone,
+       COALESCE((extract(epoch FROM e.upstream_gone_at) * 1000000)::bigint, 0)::bigint AS gone_us,
        (extract(epoch FROM e.validated_at) * 1000000)::bigint AS validated_us,
        (extract(epoch FROM (clock_timestamp() - e.validated_at)) * 1000000)::bigint AS age_us,
        COALESCE((extract(epoch FROM e.voided_at) * 1000000)::bigint, 0)::bigint AS voided_us,
