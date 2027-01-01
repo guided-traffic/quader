@@ -278,8 +278,8 @@ func (f *Format) buildRoutes() []formats.Route {
 }
 
 // Classify says how a path behaves (R-COMPOSER-002): an archive is content of its package version, which never changes
-// (R-COMPOSER-011); a remote's archive is content of the version its address names, in the form a rule names it (versionCanon), and of its
-// package alone where the address holds a hash in the version's place (versionSegment); a package's documents are the package's;
+// (R-COMPOSER-011); a remote's archive is content of the version its address names, in the form a rule names it (versionCanon), and where
+// the address holds a hash in the version's place (versionSegment) of the version its row names; a package's documents are the package's;
 // packages.json is rendered for every class; the advisories' path is passed through. A folder and any other path name no stored file.
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	switch {
@@ -296,7 +296,7 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	}
 	if ps, ok := distParts(parts); ok {
 		v, _ := versionCanon{}.Canonical(ps.Get(paramVersion))
-		return formats.PathInfo{Kind: formats.Content, Package: ps.Get(paramName), Version: v}
+		return formats.PathInfo{Kind: formats.Content, Package: ps.Get(paramName), Version: v, VersionInRow: v == ""}
 	}
 	if name, v, ok := parseArchivePath(p.Path); ok {
 		return formats.PathInfo{Kind: formats.Content, Package: lowerASCII(name), Version: v}

@@ -631,6 +631,9 @@ type PathInfo struct {
 	// to no package or version.
 	Package string
 	Version string
+	// VersionInRow marks the file of one version whose path does not say which, Version being "": the core reads it from the file's stored
+	// row wherever it decides the stored file by its version (Composer's archive under a hash, R-COMPOSER-027, ADR-956).
+	VersionInRow bool
 	// RoutingName is the name a format derives for an artifact that belongs to no
 	// package, so that patterns, claims and pin rules can protect it.
 	RoutingName string

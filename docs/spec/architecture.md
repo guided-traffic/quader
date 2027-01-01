@@ -2083,7 +2083,10 @@ type PathInfo struct {
 	Kind        PathKind
 	Package     string // normalized, "" when the path belongs to no package
 	Version     string
-	RoutingName string // for an artifact without a package, so patterns, claims and pins can protect it
+	// VersionInRow: the file of one version whose path does not say which, Version being ""; where the core decides the stored file by
+	// its version, the file's row names it (Composer's archive under a hash, formats/composer.md R-COMPOSER-027).
+	VersionInRow bool
+	RoutingName  string // for an artifact without a package, so patterns, claims and pins can protect it
 	// Unnamed: a package's file whose path does not say whose (a Debian package file of another name); the delivery rules decide it by the
 	// package its facts name (formats/debian.md Q-DEB-17210, ADR-923).
 	Unnamed bool
@@ -2216,7 +2219,8 @@ type MirrorLister = discover.Lister
 // R-ARCH-027, Q-ARCH-291). The adapter decides on them when they were read for its own key and asks the data port
 // otherwise; it returns the facts the artifact's serve check is to use, which are the ones it read again after a
 // revalidation. RemoteFetcher.GateWith is the host's side of the same call (Gate with the facts), for a remote member of a
-// virtual repository.
+// virtual repository. For a file that is not stored and whose path does not say its version (PathInfo.VersionInRow) it returns the
+// version in ServeFacts.RowVersion, by which the delivery rules decide the file before its fetch (R-COMPOSER-027).
 type FactsGate interface {
 	BeforeArtifactWith(ctx context.Context, h Host, rq *Request, p Path, have ServeFacts) (Digests, ServeFacts, error)
 }

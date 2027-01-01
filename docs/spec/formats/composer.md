@@ -1162,11 +1162,14 @@ The format implements `Exposure()` (R-EP-018), so its repositories can be served
 
 - Filtered: both documents (a hidden version's entry left out, a name with none left `404`), archives of hidden versions `404`, the
   advisories of a hidden name withheld.
-- Under `/files/` an archive is decided by the version its path names, a remote's `dist/<name>/<version>/…` too; an
-  archive whose address holds a hash in the version's place is a missing file there
-  ([Q-EP-78360](../endpoints.md#q-ep-78360--a-stored-file-whose-path-names-no-version-is-not-exposed)). The version of a remote's archive is
-  the same wherever the core reads it: the delivery rules, the vulnerability gate of a miss, the download's unit and a discard decide it by
-  the version its address names.
+- Under `/files/` an archive is decided by the version its path names, a remote's `dist/<name>/<version>/…` too
+  ([Q-EP-78360](../endpoints.md#q-ep-78360--a-stored-file-whose-path-names-no-version-is-not-exposed)). An archive whose address holds a
+  hash in the version's place is decided by the version of its stored row, under `/files/` as on the package route: by the exposure rules,
+  by the delivery rules, by what an examination keeps (remote-curation.md R-CUR-015) and by a discard. One that is not stored is decided by
+  the version of its entry in the upstream's document, before its fetch. A virtual repository decides a remote member's archive the same way,
+  by that member's rules, and takes one they refuse from the next member that serves it. The version an
+  address names is the same wherever the core reads it: the delivery rules, the vulnerability gate of a miss, the download's unit and a
+  discard decide the archive by it.
 
 Acceptance criteria:
 

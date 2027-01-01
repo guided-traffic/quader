@@ -108,6 +108,25 @@ func liveItems(ctx context.Context, qs *q.Queries, repo RepoRef, keys []LiveKey,
 	return nil
 }
 
+// RowVersions reads the versions of the repository's stored files at the paths, by path, as their rows hold them, a statement per liveBatch
+// of them; a file of no version is absent. It answers for a file whose path does not say its version (formats.PathInfo.VersionInRow).
+func (s *Store) RowVersions(ctx context.Context, repo RepoRef, paths []string) (map[string]string, error) {
+	out := make(map[string]string, len(paths))
+	for page := range slices.Chunk(paths, liveBatch) {
+		err := s.run.Read(ctx, func(db q.DBTX) error {
+			rows, err := q.New(db).ItemRowVersions(ctx, q.ItemRowVersionsParams{RepoID: repo.ID, Paths: page})
+			for _, r := range rows {
+				out[r.Path] = r.Version
+			}
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
 func liveItem(ctx context.Context, qs *q.Queries, repo RepoRef, path string) (Item, bool, error) {
 	prm := q.GetLiveItemParams{
 		RepoID: repo.ID, Path: path, Enforce: repo.Vuln.QueryEnforce(), BlockMalicious: repo.Vuln.QueryBlockMalicious(),

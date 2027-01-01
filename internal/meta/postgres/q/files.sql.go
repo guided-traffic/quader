@@ -482,6 +482,45 @@ func (q *Queries) ItemPathByID(ctx context.Context, arg ItemPathByIDParams) ([]s
 	return items, nil
 }
 
+const itemRowVersions = `-- name: ItemRowVersions :many
+SELECT i.path, pv.version
+  FROM items i
+  JOIN package_versions pv ON pv.id = i.version_id
+ WHERE i.repo_id = $1::bigint AND i.path = ANY($2::text[]) AND i.kind = 'file' AND i.trashed_at IS NULL
+`
+
+type ItemRowVersionsParams struct {
+	RepoID int64
+	Paths  []string
+}
+
+type ItemRowVersionsRow struct {
+	Path    string
+	Version string
+}
+
+// The version each of the live files at the paths is of, as its row holds it, for files whose path does not say it
+// (formats.PathInfo.VersionInRow): a Composer archive under a hash. A file of no version is absent.
+func (q *Queries) ItemRowVersions(ctx context.Context, arg ItemRowVersionsParams) ([]ItemRowVersionsRow, error) {
+	rows, err := q.db.Query(ctx, itemRowVersions, arg.RepoID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ItemRowVersionsRow{}
+	for rows.Next() {
+		var i ItemRowVersionsRow
+		if err := rows.Scan(&i.Path, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const leadItemsOfVersions = `-- name: LeadItemsOfVersions :many
 SELECT id, COALESCE(lead_item_id, 0)::bigint AS lead_item_id FROM package_versions WHERE id = ANY($1::bigint[])
 `

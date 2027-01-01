@@ -51,6 +51,7 @@ type ItemOps interface {
 	Live(ctx context.Context, repo items.RepoRef, path string) (items.Item, bool, error)
 	Open(ctx context.Context, it items.Item, rng *items.Range) (io.ReadCloser, error)
 	Usable(ctx context.Context, it items.Item) (items.Item, error)
+	RowVersions(ctx context.Context, repo items.RepoRef, paths []string) (map[string]string, error)
 	Served(ctx context.Context, e items.ServedEvent)
 }
 

@@ -173,8 +173,8 @@ func (h *Host) serveOf(ctx context.Context, rq *formats.Request, repo formats.Re
 // of the repository that holds it, for the package and version the holder's format classifies its path in (a file of no version by
 // the package's decision, an OCI blob as R-OCI-038 says), and for a format whose file names do not carry the version its rules compare
 // in the version the facts read with the item name (a Debian pool file, R-DEB-036). The rule set is the replica's snapshot of the
-// holder, the request's own repository or a member of the virtual repository it addressed, so the check costs no statement. A system
-// read is not refused.
+// holder, the request's own repository or a member of the virtual repository it addressed, so the check costs no statement, but for a file
+// whose version its row alone names, which is read where the holder has rules (rowFacts). A system read is not refused.
 func (h *Host) rulesRefusal(ctx context.Context, rq *formats.Request, holder formats.RepoRef, path string, facts formats.ServeFacts) (error, error) {
 	if holder.Class != formats.Remote || systemRead(rq) {
 		return nil, nil
@@ -204,7 +204,23 @@ func (h *Host) rulesRefusal(ctx context.Context, rq *formats.Request, holder for
 		return nil, nil
 	}
 	p := formats.Path{Path: path}
-	return formats.UndeliveredFile(held, p, f.Classify(p), facts, true, rules.KindArtifact), nil
+	info := f.Classify(p)
+	facts, err := h.rowFacts(ctx, *held.Repo, p, info, facts)
+	if err != nil {
+		return nil, err
+	}
+	return formats.UndeliveredFile(held, p, info, facts, true, rules.KindArtifact), nil
+}
+
+// rowFacts adds to the facts of a stored file the version its row names, for a file whose path does not say it
+// (formats.PathInfo.VersionInRow) in a repository with delivery rules; the facts of every other file are returned as they are.
+func (h *Host) rowFacts(ctx context.Context, repo repository.Repository, p formats.Path, info formats.PathInfo, facts formats.ServeFacts) (formats.ServeFacts, error) {
+	if !info.VersionInRow || facts.RowVersion != "" || repo.Delivery() == nil {
+		return facts, nil
+	}
+	got, err := h.o.Items.RowVersions(ctx, items.RepoOf(repo), []string{p.Path})
+	facts.RowVersion = got[p.Path]
+	return facts, err
 }
 
 // gateDownload builds the signature gate's view of a download: the addressed repository and the holder from the replica's snapshot, and

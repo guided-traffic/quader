@@ -1324,7 +1324,8 @@ Priority: **MVP** · Covers: quader-only
   ([Q-EP-59](#q-ep-59--raw-paths-of-a-format-with-package-names-on-an-endpoint-with-rules)). A file whose
   path names a digest and no version (an image's manifest or layer) is exposed as the format's protocol exposes the
   digest ([Q-EP-119](#q-ep-119--a-file-stored-under-a-digest-is-exposed-as-the-format-exposes-the-digest)). A stored
-  file whose path names a package and no version is not exposed where the format's rules cut versions
+  file whose path names a package and no version is not exposed where the format's rules cut versions, unless it is a file of the one
+  version its stored row names, which decides it
   ([Q-EP-78360](#q-ep-78360--a-stored-file-whose-path-names-no-version-is-not-exposed)).
   The items operations of the management API decide their paths the same way.
 - **Generic repositories** are exposed through `paths`; a rule with a non-empty `packages`,
@@ -3942,14 +3943,15 @@ R-CI-027; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-010, R-R
 
 Status: **Decided by the development agent on 2027-01-01** (package SRF-FILESDOCS-1) — selected from the options below; it stands until
 the owner objects. **Built:** `FilesSeam.Unexposed` and `hiddenPaths` of [hooks.go](../../internal/formathost/hooks.go), `Classify` of
-[composer/routes.go](../../internal/formats/composer/routes.go). Tests: `TestR_EP_014_AStoredDocumentWithoutAVersionIsNotExposed` (unit, over
-the registered formats), a case of `TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository` (integration area `composerremote`).
+[composer/routes.go](../../internal/formats/composer/routes.go), `readRows` of [kept.go](../../internal/files/kept.go). Tests:
+`TestR_EP_014_AStoredDocumentWithoutAVersionIsNotExposed` (unit, over the registered formats),
+`TestR_COMPOSER_027_AnArchiveUnderAHashIsDecidedByTheVersionOfItsRow` (unit), a case of `TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository` (integration area `composerremote`).
 
 Context: the decision point decides a raw path by the package and the version it names, and has no version to decide where the path names a
-package alone. A file of one version can have such a path (a Composer archive whose address holds a hash in the version's place), and a
-document of a package names many versions, which the protocol cuts before it answers, while the raw view serves stored bytes and cuts
-nothing. A remote keeps its upstream's documents beside its files (`remote_cache_entries`), where `/files/` does not look, so the rule is the
-guard of a format or a hook that stores one as a file.
+package alone. A file of one version can have such a path (a Composer archive whose address holds a hash in the version's place, whose
+stored row names the version), and a document of a package names many versions, which the protocol cuts before it answers, while the raw view
+serves stored bytes and cuts nothing. A remote keeps its upstream's documents beside its files (`remote_cache_entries`), where `/files/` does
+not look, so the rule is the guard of a format or a hook that stores one as a file.
 
 | Option | For | Against |
 |---|---|---|
@@ -3963,6 +3965,7 @@ guard of a format or a hook that stores one as a file.
 |---|---|
 | names a version | by the decision point, and by the version in the form the rules name it (Composer's `v2.1.0` is asked as `2.1.0`) |
 | names no version | no |
+| is of one version and does not say which (`PathInfo.VersionInRow`: a Composer archive under a hash) | by the version its stored row names; no where the row names none |
 | names no version, and the endpoint exposes the addressed repository's class whole ([Q-EP-115](#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts)) | yes |
 | names nothing the repository holds (Go's checksum database, [Q-EP-118](#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository)) | yes |
 | of a format that decides its stored paths itself (OCI, Q-EP-119; RPM, whose file names carry no epoch, [formats/rpm.md](formats/rpm.md) R-RPM-029) | as the format answers |
@@ -3971,10 +3974,11 @@ guard of a format or a hook that stores one as a file.
 The addressed repository's class decides: a virtual repository cuts its documents, so its member's are not exposed through it, a member of a
 class that is exposed whole on its own included. A format's `Classify` therefore names the version of every file that is of one, whole and
 as its path writes it; a format whose file names leave a part of the version out answers for its stored paths itself (`PathExposer`).
-Composer's `Classify` names the version of a remote's archive, except where the address holds a hash in the version's place: that file is
-not exposed as a raw file, and the protocol serves it.
+Composer's `Classify` names the version of a remote's archive; where the address holds a hash in the version's place it says so
+(`VersionInRow`), and the version of the stored row decides the raw file as it decides the package route
+([formats/composer.md](formats/composer.md) R-COMPOSER-027).
 
-**Applied in the spec:** R-EP-014, Q-EP-119.
+**Applied in the spec:** R-EP-014, Q-EP-119, R-COMPOSER-027.
 
 ### Q-EP-79180 · An endpoint's details name the client certificates it admits to an administrator
 

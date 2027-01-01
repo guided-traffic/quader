@@ -240,7 +240,8 @@ request ─► edge.SubjectFrom (Subject.Endpoint) ─► DecideOn / ReadableOn 
   setting (`TestR_EP_014_FilesOnAnEndpointWithRules`). A path that names a digest is then asked of the format: `edge.ExposureOf`
   ([exposure.go](../../internal/api/edge/exposure.go)) gives the dispatcher and the files layer one view and fingerprint, and
   `formats.PathExposer` answers for a page of paths (Q-EP-119; [files.md](files.md#what-is-kept-from-a-caller)). For a format without
-  one, a path that names no version is hidden where the rules cut versions (`hiddenPaths`, Q-EP-78360).
+  one, a path that names no version is hidden where the rules cut versions (`hiddenPaths`, Q-EP-78360); a
+  file whose path does not say the one version it is of (`PathInfo.VersionInRow`) goes by the version of its row (`Exposure.RowVersions`).
 - **Formats.** What a rule may narrow is the format's `catalog.Exposure` ([catalog.go](../../internal/formats/catalog/catalog.go)),
   which `formats.Register` derives from the format's `Exposure()` adapter and `ExposureCeiling` reads from the catalog: generic
   repositories are exposable through `paths` alone; npm narrows packages, versions (node-semver ranges, R-NPM-048) and
@@ -490,8 +491,8 @@ addressed repository into `Coordinate.Addressed` when deciding a member of a vir
    that lists versions goes into one of these fixtures; one that does not is H-295.
 6. A layout that stores content under a digest implements `formats.PathExposer`, or `/files/` and the items operations serve what the
    protocol hides (Q-EP-119). For any other layout the core hides a stored file whose path names no version (Q-EP-78360): `Classify` names
-   the version of every file that is of one, whole and as its path writes it; a format whose file names leave a part of the version out
-   answers for its stored paths itself (`PathExposer`). The format gets its rows in
+   the version of every file that is of one, whole and as its path writes it, or says `VersionInRow` where the path holds no version and the
+   stored row names it; a format whose file names leave a part of the version out answers for its stored paths itself (`PathExposer`). The format gets its rows in
    [exposed_files_test.go](../../internal/formats/all/exposed_files_test.go), which fails without them.
    Test it on the R-EP-012 fixture in its integration area ([npm's](../../test/integration/npm/exposure_test.go) is the model).
    Still open for every format: listing a package's stored versions in the dry run (R-EP-016).

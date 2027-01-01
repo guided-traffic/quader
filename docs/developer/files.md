@@ -67,7 +67,7 @@ quotas are P1 (all built).
 | [httpserver/content.go](../../internal/httpserver/content.go) | `ContentWriter`, `ContentWriterFor`: the content headers of R-ARCH-007, `same-origin` for a request the session cookie authenticated (Q-ARCH-86) |
 | [httpserver/router.go](../../internal/httpserver/router.go) | `Router.HandleUncleaned`: paths `ServeMux` would redirect reach the handler; `Router.HideMethods`: the fallback's 404 instead of a 405 for a caller a route hides itself from |
 | [api/v1/items_api.go](../../internal/api/v1/items_api.go) | `GetItem`, `DeleteItem` (strict for every caller without `content:bypass`, Q-AUTHZ-162), `ListChildren`, `GetItemStats`; `filesCaller`, `filesAccess` |
-| [formathost/hooks.go](../../internal/formathost/hooks.go) | `FilesSeam`, the `Formats` of the composition root: `Classify` over the registry, `ServeCheck`, `RawDeploy` (`/files/` deploys only into a format whose protocol is `/files/`, Q-ARCH-223), `CheckRemoval` and `CheckRestore` (the ownership of the packages a delete removes and a restore brings back, Q-AUTHZ-161, Q-STOR-207320), `Unexposed` (a format's `PathExposer`, OCI's and RPM's, Q-EP-119; for any other format `hiddenPaths`, the files whose path names no version, Q-EP-78360) |
+| [formathost/hooks.go](../../internal/formathost/hooks.go) | `FilesSeam`, the `Formats` of the composition root: `Classify` over the registry, `ServeCheck`, `RawDeploy` (`/files/` deploys only into a format whose protocol is `/files/`, Q-ARCH-223), `CheckRemoval` and `CheckRestore` (the ownership of the packages a delete removes and a restore brings back, Q-AUTHZ-161, Q-STOR-207320), `Unexposed` (a format's `PathExposer`, OCI's and RPM's, Q-EP-119; for any other format `hiddenPaths`, the files whose path names no version, Q-EP-78360, and by its row's version one whose path does not say it, `VersionInRow`) |
 | [app/wire_files.go](../../internal/app/wire_files.go) | `wireFiles` (the store, then the service, then the delete job's guard over `auth.JobStanding`), `filesComponent` (flush loops, `Flusher`; its `Stop` logs what no flush could write), `registerFiles`, `registerFilesJobs`, `filesDecider`, `repositoryAPI` |
 | [audit/events_copy.go](../../internal/audit/events_copy.go) | `artifact.copied`, `artifact.moved` (transactional) |
 | [audit/events_files.go](../../internal/audit/events_files.go) | `artifact.deployed`, `artifact.deleted`, `artifact.restored`, `artifact.purged` (transactional), `artifact.downloaded` (with `delivery` for a link, a handover and a mount) and `artifact.delete_stopped` (asynchronous; a delete job its guard stopped, Q-STOR-193) |
@@ -82,6 +82,12 @@ question; every read of the package takes its item through it (`look`, `live`) a
 | what a request's examination stored in a remote (R-CUR-015) | `remotecuration.Withheld` | who does not decide the requests (`manage`); a system subject reads it |
 | the files of a name a global claim keeps from a remote (R-REPO-023, Q-REPO-739), a file of no package by its `RoutingName` (Q-NUGET-266) | `Router.RemoteRefused` | everyone; a holder of `manage` is shown them by the item API on the remote itself |
 | content whose digest, a document whose versions, or an RPM whose row's version the endpoint's rules do not expose (R-EP-014, Q-EP-119, Q-EP-78360, R-RPM-029) | `Formats.Unexposed`, then the format's `PathExposer` or `hiddenPaths` | everyone on that endpoint |
+
+A file whose path does not say the one version it is of (`PathClass.VersionInRow`, a Composer archive under a hash) is asked about with the
+version its stored row names. `readRows` reads those versions in one statement for all rows of the question (`Store.RowVersions`), only
+where an examination or an endpoint's rules keep something, or, for a file that is read, where the repository has delivery rules: `rowFacts`
+puts the version into the item's facts, and `DeliverySubject` decides by it (R-COMPOSER-027). A row that names no version hides the file from
+the endpoint, and from who does not decide the requests while a version of the package is withheld; rules that go by the version answer `404`.
 
 ```mermaid
 flowchart LR

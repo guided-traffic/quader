@@ -23,6 +23,8 @@ import (
 //   - the endpoint's rules do not expose what its path names: a digest (endpoints.md R-EP-014, Q-EP-119), a document of many versions, or a
 //     package file by the version of its row (Q-EP-78360).
 //
+// A file whose path does not say its version is asked about with the version its stored row names (PathClass.VersionInRow).
+//
 // A kept item answers as a path that holds nothing: a read is the 404 of a missing path, a listing and a search leave it out. [kept.look]
 // is the one lookup of a read, and [kept.lookAll] the same for many paths; a test holds the package to it (TestR_EP_014_EveryReadAsksWhatIsKept).
 
@@ -53,7 +55,9 @@ type kept struct {
 	claims, claimed bool
 	refused         map[string]bool
 	exposure        Exposure
-	manage          *bool
+	// rows are the versions read from the stored rows, by path, of files whose path does not say theirs; "" for a row that names none.
+	rows   map[string]string
+	manage *bool
 }
 
 // keptFrom is the question what the repository, read through via or directly, keeps from the caller.
@@ -153,7 +157,12 @@ func (k *kept) look(ctx context.Context, ref items.RepoRef, path string) (it ite
 		bastionmain.NoteUnknown(ctx)
 		return items.Item{}, false, true, nil
 	}
-	return it, true, false, nil
+	if k.repo.Delivery() == nil {
+		return it, true, false, nil
+	}
+	one := map[string]items.Item{path: it}
+	err = k.rowFacts(ctx, one)
+	return one[path], err == nil, false, err
 }
 
 // lookAll is look for many paths, the items by their path: one read and one question whatever their number. An item that is kept is not
@@ -177,13 +186,63 @@ func (k *kept) lookAll(ctx context.Context, ref items.RepoRef, keys []items.Live
 			delete(found, r.Abs)
 		}
 	}
-	return found, nil
+	return found, k.rowFacts(ctx, found)
 }
 
 // live is look for a read to which a kept item is a missing one.
 func (k *kept) live(ctx context.Context, ref items.RepoRef, path string) (items.Item, bool, error) {
 	it, found, _, err := k.look(ctx, ref, path)
 	return it, found, err
+}
+
+// rowFacts puts the version their rows name into the facts of the items found at their paths whose path does not say it, for a repository
+// with delivery rules, which decide each by it when it is served (Formats.DeliverySubject).
+func (k *kept) rowFacts(ctx context.Context, found map[string]items.Item) error {
+	if k.repo.Delivery() == nil {
+		return nil
+	}
+	rows := make([]items.Child, 0, len(found))
+	for path, it := range found {
+		rows = append(rows, items.Child{Abs: path, Kind: it.Kind})
+	}
+	if err := k.readRows(ctx, rows, nil); err != nil {
+		return err
+	}
+	for path, it := range found {
+		if v := k.rows[path]; v != "" {
+			it.Facts.RowVersion = v
+			found[path] = it
+		}
+	}
+	return nil
+}
+
+// readRows reads the versions the rows of the files name whose path does not say theirs, in one read and each once. shown leaves out a row
+// that is not shown; nil leaves out none.
+func (k *kept) readRows(ctx context.Context, rows []items.Child, shown []bool) error {
+	var paths []string
+	for i, r := range rows {
+		if shown != nil && !shown[i] || r.Abs == "" || r.Kind == items.KindFolder {
+			continue
+		}
+		if _, read := k.rows[r.Abs]; !read && k.s.classify(k.repo, r.Abs, false).VersionInRow {
+			paths = append(paths, r.Abs)
+		}
+	}
+	if len(paths) == 0 {
+		return nil
+	}
+	got, err := k.s.items.RowVersions(ctx, items.RepoOf(k.repo), paths)
+	if err != nil {
+		return err
+	}
+	if k.rows == nil {
+		k.rows = map[string]string{}
+	}
+	for _, p := range paths {
+		k.rows[p] = got[p]
+	}
+	return nil
 }
 
 // clear clears in shown the rows that are kept from the caller. A row that is not shown already is not asked about.
@@ -193,6 +252,11 @@ func (k *kept) clear(ctx context.Context, rows []items.Child, shown []bool) erro
 	}
 	if err := k.load(ctx); err != nil {
 		return err
+	}
+	if !k.withheld.Empty() || k.exposure.View != nil {
+		if err := k.readRows(ctx, rows, shown); err != nil {
+			return err
+		}
 	}
 	var files []string
 	var at []int
@@ -212,7 +276,9 @@ func (k *kept) clear(ctx context.Context, rows []items.Child, shown []bool) erro
 	if len(files) == 0 {
 		return nil
 	}
-	unexposed, err := k.s.formats.Unexposed(ctx, k.repo, k.exposure, files)
+	x := k.exposure
+	x.RowVersions = k.rows
+	unexposed, err := k.s.formats.Unexposed(ctx, k.repo, x, files)
 	if err != nil {
 		return err
 	}
@@ -250,6 +316,11 @@ func (k *kept) named(ctx context.Context, path string, folder bool) (bool, error
 		if held, err := k.withheld.Content(ctx, path); err != nil || held {
 			return held, err
 		}
+		if pc.VersionInRow {
+			if pc.Version = k.rows[path]; pc.Version == "" {
+				return k.unversioned(ctx, pc.Package)
+			}
+		}
 		return k.version(ctx, pc.Package, pc.Version)
 	}
 	if refused, err := k.refuses(ctx, pc.Package); err != nil || refused || k.withheld.Empty() {
@@ -257,6 +328,17 @@ func (k *kept) named(ctx context.Context, path string, folder bool) (bool, error
 	}
 	name, _ := k.repo.Delivery().Fold(pc.Package, pc.Version)
 	return k.withheld.Package(name), nil
+}
+
+// unversioned reports whether an examination or a claim keeps a file of one version of the package that neither its path nor its row names:
+// the examination, when it keeps any version of the package.
+func (k *kept) unversioned(ctx context.Context, pkg string) (bool, error) {
+	kept, err := k.version(ctx, pkg, "")
+	if err != nil || kept || k.withheld.Empty() {
+		return kept, err
+	}
+	name, _ := k.repo.Delivery().Fold(pkg, "")
+	return len(k.withheld.Versions(name)) > 0, nil
 }
 
 // version reports whether an examination or a claim keeps the version of the package.

@@ -59,6 +59,7 @@ type Items interface {
 	CreateFolder(ctx context.Context, spec items.FolderSpec) (items.FolderResult, error)
 	Live(ctx context.Context, repo items.RepoRef, path string) (items.Item, bool, error)
 	LiveAll(ctx context.Context, repo items.RepoRef, keys []items.LiveKey) (map[string]items.Item, error)
+	RowVersions(ctx context.Context, repo items.RepoRef, paths []string) (map[string]string, error)
 	Open(ctx context.Context, it items.Item, rng *items.Range) (io.ReadCloser, error)
 	Usable(ctx context.Context, it items.Item) (items.Item, error)
 	Children(ctx context.Context, repo items.RepoRef, cq items.ChildrenQuery, visible items.Visibility) (items.ChildrenPage, error)

@@ -46,11 +46,7 @@ func catalogueRepos(e *tenv) (uploader string) {
 	e.stub.SetPackage("shadow", "acme/core", version("acme/core", "1.0.0"))
 	e.st.Repository("composer-local", "local", "composer", "")
 	e.repo("composer-shadow", "shadow")
-	e.st.Repository("composer-v", "virtual", "composer", "")
-	for i, m := range []string{"composer-local", "composer-shadow"} {
-		e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
-			SELECT v.id, $2, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $3`, "composer-v", i, m)
-	}
+	e.virtual("composer-v", "composer-local", "composer-shadow")
 	alice := e.st.User("alice")
 	e.st.Policy("alice-uploads", []string{"read", "deploy"}, []string{"composer-local"}, alice)
 	return e.st.Token(alice, scope.Default())

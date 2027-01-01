@@ -516,8 +516,8 @@ func (s *FilesSeam) Classify(repo repository.Repository, p repository.Cleaned) f
 	}
 	info := f.Classify(p)
 	return files.PathClass{
-		Kind: info.Kind.RequestKind(), Package: info.Package, Version: info.Version, RoutingName: info.RoutingName,
-		ByName: f.Descriptor().PatternSubject == formats.SubjectName,
+		Kind: info.Kind.RequestKind(), Package: info.Package, Version: info.Version, VersionInRow: info.VersionInRow,
+		RoutingName: info.RoutingName, ByName: f.Descriptor().PatternSubject == formats.SubjectName,
 	}
 }
 
@@ -723,7 +723,8 @@ func (s *FilesSeam) Unexposed(ctx context.Context, repo repository.Repository, x
 
 // hiddenPaths says for each path of a file whether the rules of the exposure hide it where the format cuts versions (Q-EP-78360): a path
 // that names no version is a document of many, which the protocol cuts before it answers and the raw view would show whole. An answer for the
-// repository as a whole names none. A path whose version the rules spell otherwise is asked in their spelling, since the decision point
+// repository as a whole names none. The file of a version that only its row names (formats.PathInfo.VersionInRow) goes by that version
+// (files.Exposure.RowVersions). A path whose version the rules spell otherwise is asked in their spelling, since the decision point
 // took it as the path writes it. nil hides nothing: the format cuts no versions, or an endpoint exposes the addressed repository whole.
 func hiddenPaths(f formats.Format, repo repository.Repository, x files.Exposure, paths []string) []bool {
 	a := f.Exposure()
@@ -744,22 +745,29 @@ func hiddenPaths(f formats.Format, repo repository.Repository, x files.Exposure,
 	out := make([]bool, len(paths))
 	for i, path := range paths {
 		info := f.Classify(formats.Path{Path: path})
-		if info.Version == "" {
+		version := info.Version
+		if info.VersionInRow {
+			version = x.RowVersions[path]
+		}
+		if version == "" {
 			out[i] = dim.RepositoryPaths == nil || !dim.RepositoryPaths(path)
 			continue
 		}
-		if canon == nil {
-			continue
+		asked := version
+		if canon != nil {
+			if v, ok := canon.Canonical(version); ok {
+				asked = v
+			}
 		}
-		if v, ok := canon.Canonical(info.Version); ok && v != info.Version {
-			out[i] = !x.View.Version(info.Package, v)
+		if info.VersionInRow || asked != version {
+			out[i] = !x.View.Version(info.Package, asked)
 		}
 	}
 	return out
 }
 
 // DeliverySubject implements [files.Formats]: what the delivery rules decide a stored file by, read from the facts of its lookup where
-// the file's name does not carry it (servefacts.FileSubject, R-DEB-036).
+// the file's name does not carry it (servefacts.FileSubject, R-DEB-036) or from the version its row names (formats.PathInfo.VersionInRow).
 func (s *FilesSeam) DeliverySubject(repo repository.Repository, path, pkg string, facts servefacts.Facts) servefacts.Subject {
 	f, ok := s.d.lookup(repo.Format)
 	if !ok {
@@ -767,7 +775,7 @@ func (s *FilesSeam) DeliverySubject(repo repository.Repository, path, pkg string
 	}
 	p := formats.Path{Path: path}
 	info := f.Classify(p)
-	return servefacts.FileSubject(serveKeyOf(repoRef(repo), p), pkg, info.Version, info.Unnamed, facts)
+	return servefacts.FileSubject(serveKeyOf(repoRef(repo), p), pkg, info.Version, info.Unnamed, info.VersionInRow, facts)
 }
 
 // ServeFactsKey implements [files.Formats]: the rows the format's ServeCheck decides on for a path, read by the item lookup.

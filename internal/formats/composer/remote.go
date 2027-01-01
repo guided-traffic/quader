@@ -324,41 +324,51 @@ func (a remoteAdapter) Rewrite(ctx context.Context, _ formats.RemoteContext, p f
 // entry is read from the archive's document, which is filled first under its period when it is not stored. An archive the document does
 // not name is 404 before any request for it. The cache view never contacts the upstream.
 func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
+	d, _, err := a.BeforeArtifactWith(ctx, h, rq, p, formats.ServeFacts{})
+	return d, err
+}
+
+// BeforeArtifactWith implements [formats.FactsGate]: of an archive that is not stored and whose address holds a hash in the version's place
+// the facts name the version of its entry, by which the delivery rules decide the archive before its fetch (R-COMPOSER-027).
+func (a remoteAdapter) BeforeArtifactWith(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path, have formats.ServeFacts) (formats.Digests, formats.ServeFacts, error) {
 	addr, ok := parseDistPath(p.Path)
 	if !ok || rq.CacheView {
-		return formats.Digests{}, nil
+		return formats.Digests{}, have, nil
 	}
 	if it, found, err := h.Remote().Cached(ctx, rq, p); err != nil {
-		return formats.Digests{}, err
+		return formats.Digests{}, have, err
 	} else if found {
-		return formats.Digests{SHA256: it.Digests.SHA256}, nil
+		return formats.Digests{SHA256: it.Digests.SHA256}, have, nil
 	}
 	doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: documentPath(addr.name, addr.dev)}, "")
 	if err != nil {
-		return formats.Digests{}, err
+		return formats.Digests{}, have, err
 	}
 	if doc.Status.Negative {
-		return formats.Digests{}, notFound("package " + addr.name)
+		return formats.Digests{}, have, notFound("package " + addr.name)
 	}
 	b, err := doc.Bytes(ctx)
 	if err != nil {
-		return formats.Digests{}, err
+		return formats.Digests{}, have, err
 	}
 	mem := newMeter(ctx)
 	defer mem.Release()
 	up, err := readDocument(ctx, mem, b, addr.name, addr.dev, a.f.limits())
 	if err != nil {
-		return formats.Digests{}, err
+		return formats.Digests{}, have, err
 	}
 	e, ok := up.archive(addr)
 	if !ok {
-		return formats.Digests{}, notFound("archive " + p.Path)
+		return formats.Digests{}, have, notFound("archive " + p.Path)
+	}
+	if a.f.Classify(p).VersionInRow {
+		have.RowVersion = e.version
 	}
 	if e.shasum == "" {
-		return formats.Digests{}, nil
+		return formats.Digests{}, have, nil
 	}
 	sum, _ := hex.DecodeString(e.shasum) // sha1Hex kept 40 hexadecimal digits
-	return formats.Digests{SHA1: sum}, nil
+	return formats.Digests{SHA1: sum}, have, nil
 }
 
 // archive finds the entry of the version an archive's address names (Q-COMPOSER-55): its token, its type and its version's segment. Two

@@ -319,3 +319,11 @@ UPDATE repositories r
    SET last_activity_at = greatest(r.last_activity_at, (a ->> 'at')::timestamptz)
   FROM jsonb_array_elements(sqlc.arg(activity)::text::jsonb) AS a
  WHERE r.id = (a ->> 'id')::bigint;
+
+-- name: ItemRowVersions :many
+-- The version each of the live files at the paths is of, as its row holds it, for files whose path does not say it
+-- (formats.PathInfo.VersionInRow): a Composer archive under a hash. A file of no version is absent.
+SELECT i.path, pv.version
+  FROM items i
+  JOIN package_versions pv ON pv.id = i.version_id
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = ANY(sqlc.arg(paths)::text[]) AND i.kind = 'file' AND i.trashed_at IS NULL;

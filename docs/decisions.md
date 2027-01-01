@@ -17957,6 +17957,27 @@ implement it, and most have nothing to say.
 
 **Spec:** [authorization.md](spec/authorization.md) R-AUTHZ-018; [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-010, R-ARCH-025.
 
+### ADR-956 · The format contract names a file whose version only its stored row says
+
+**Status:** Decided by the development agent on 2027-01-02, building package SRF-COMPOSERHASHVER-1
+([formats/composer.md](spec/formats/composer.md) R-COMPOSER-027); it stands until the owner objects. An addition: `ContractVersion` stays 46.
+
+**Context.** The address of a Composer remote's archive holds a hash where the version is no token of a path. Such a file is of one version,
+and its path does not say which.
+
+**Decision.** `formats.PathInfo.VersionInRow` marks the file of one version whose path does not say which. The core reads the version from the
+file's row wherever it decides a stored file by its version: an endpoint's rules, the delivery rules under `/files/` and at the serve point of
+the package route, what an examination keeps and a discard. Of a file that is not stored the format's `FactsGate` names the version in
+`ServeFacts.RowVersion` before the fetch.
+
+**Consequences.** Composer sets it for a remote's archive whose address holds a hash in the version's place; no other format needs it. A
+download of such a file from a remote with delivery rules reads the version of its row as well. `internal/formats/testdata/contract.txt` records the field.
+
+**Alternatives considered.** The version in the address: a version with a slash is no segment of a path. The package's decision alone: a rule
+for one version would not hold for the file.
+
+**Spec:** [formats/composer.md](spec/formats/composer.md) R-COMPOSER-027; [architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the

@@ -149,7 +149,7 @@ func memberUndelivered(ctx context.Context, rc virtual.RemoteCall, pkg string, i
 	// A file whose name does not carry the version its rules compare (a Debian pool file, an RPM package file) is decided here by the package
 	// its name says alone; the member's own request decides it once the format's gate has read what names it (remote.go, R-DEB-036, R-RPM-016).
 	ref := formats.RepoRef{ID: rc.Remote.NumericID(), Name: rc.Remote.Name, Class: formats.Remote, Format: formats.ID(rc.Remote.Format)}
-	file := servefacts.FileSubject(serveKeyOf(ref, formats.Path{Path: rc.Path}), pkg, info.Version, info.Unnamed, formats.ServeFacts{})
+	file := servefacts.FileSubject(serveKeyOf(ref, formats.Path{Path: rc.Path}), pkg, info.Version, info.Unnamed, info.VersionInRow, formats.ServeFacts{})
 	version, d, _ := set.DecideFile(file, false)
 	if file.ByName {
 		d = set.Package(pkg)

@@ -142,6 +142,9 @@ func (r *remote) artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 			noteRemote(rq, herr)
 			return herr
 		}
+		if err = r.decideStored(ctx, rq, p, &preq, &hit, cached, herr != nil); err != nil {
+			return err
+		}
 		if cached {
 			// A cached artifact is served without asking the upstream, whatever it deleted since (R-REPO-029, Q-REPO-494): the gate
 			// decides on the rows read with the item. A format's switch may make the gate revalidate first (npm's

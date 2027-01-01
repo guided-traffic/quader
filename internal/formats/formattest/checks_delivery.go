@@ -181,7 +181,7 @@ func (r rulesRemote) decide(rq *formats.Request, p formats.Path, facts formats.S
 		}
 		return nil
 	}
-	f := servefacts.FileSubject(r.key(rq, p), info.Package, info.Version, info.Unnamed, facts)
+	f := servefacts.FileSubject(r.key(rq, p), info.Package, info.Version, info.Unnamed, info.VersionInRow, facts)
 	version, d, unknown := set.DecideFile(f, final)
 	switch {
 	case unknown:

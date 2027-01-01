@@ -7,8 +7,9 @@
 //
 // What is removed of a version is format-independent (Q-CUR-140): the files the queue's runs recorded in its examination row and the
 // items the generic package rows link to the version, each kept only when the format classifies its path as a file of that package and
-// version. A file the version shares with others by its digest (an image's manifest and layers) classifies to no version; the format
-// names those of them only the examination fetched (Options.Leftovers, Q-CUR-140), and they go with it.
+// version; where the path is a file of one version and does not say which, the link alone names it. A file the version shares with others
+// by its digest (an image's manifest and layers) classifies to no version; the format names those of them only the examination fetched
+// (Options.Leftovers, Q-CUR-140), and they go with it.
 package retention
 
 import (
@@ -45,8 +46,9 @@ type Remover interface {
 	RemoveIn(ctx context.Context, tx meta.Tx, spec items.RemoveSpec) error
 }
 
-// Classifier names the package and the version a path of a repository belongs to (the format's Classify); "" for none.
-type Classifier func(repo repository.Repository, path string) (pkg, version string)
+// Classifier names the package and the version a path of a repository belongs to (the format's Classify); "" for none. inRow says that the
+// path is the file of one version and does not say which: the package rows' link names it (formats.PathInfo.VersionInRow).
+type Classifier func(repo repository.Repository, path string) (pkg, version string, inRow bool)
 
 // NameSpeller spells a version as the repository's format spells it in the name of the file at path: the version itself, but a Debian
 // version without its epoch, which a pool file's name does not carry (R-DEB-036).
@@ -158,17 +160,19 @@ func (s *Service) DiscardTx(ctx context.Context, tx meta.Tx, repo repository.Rep
 }
 
 // fileOf reports whether the format classifies the path as a file of the package name and the version (both folded by set): of that
-// version as the rules hold it, or as the format's file names spell it, a Debian file of `1:2.0` being named `…_2.0_…` (R-DEB-036).
-func (s *Service) fileOf(repo repository.Repository, set *rules.Set, path, name, version string) bool {
-	pkg, pv := s.o.Classify(repo, path)
-	if pkg == "" || pv == "" {
+// version as the rules hold it, or as the format's file names spell it, a Debian file of `1:2.0` being named `…_2.0_…` (R-DEB-036). linked
+// says that the package rows link the file to the version, which decides a path that does not say its version.
+func (s *Service) fileOf(repo repository.Repository, set *rules.Set, path, name, version string, linked bool) bool {
+	pkg, pv, inRow := s.o.Classify(repo, path)
+	inRow = inRow && linked
+	if pkg == "" || pv == "" && !inRow {
 		return false
 	}
 	cn, cv := set.Fold(pkg, pv)
 	if cn != name {
 		return false
 	}
-	if cv == version {
+	if cv == version || inRow {
 		return true
 	}
 	if s.o.NameVersion == nil {
@@ -182,15 +186,15 @@ func (s *Service) fileOf(repo repository.Repository, set *rules.Set, path, name,
 type versionFiles map[string][]string
 
 // plan finds the versions of the subject that the rules do not deliver and their files: the examination rows' recorded files and the
-// items the package rows link to each version, each kept when the format classifies it as a file of that package and version. loose are
-// the files the examination rows recorded that the format classifies as files of the package and of no version (Q-CUR-140).
+// items the package rows link to each version, each kept when the format classifies it as a file of that package and version (fileOf).
+// loose are the files the examination rows recorded that the format classifies as files of the package and of no version (Q-CUR-140).
 func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repository, name, version, requestID string) (versionFiles, []string, error) {
 	set := repo.Delivery()
 	plan := versionFiles{}
 	seen := map[string]map[string]bool{}
 	var loose []string
 	looseSeen := map[string]bool{}
-	add := func(v, path string) {
+	add := func(v, path string, linked bool) {
 		_, fv := set.Fold(name, v)
 		if fv == "" || set.Decide(name, fv).Delivered || (version != "" && fv != version) {
 			return
@@ -201,7 +205,7 @@ func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repos
 		if path == "" || seen[fv][path] {
 			return
 		}
-		if !s.fileOf(repo, set, path, name, fv) {
+		if !s.fileOf(repo, set, path, name, fv, linked) {
 			if s.versionless(repo, set, path, name) && !looseSeen[path] {
 				looseSeen[path] = true
 				loose = append(loose, path)
@@ -219,9 +223,9 @@ func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repos
 		if requestID != "" && x.RequestID != requestID {
 			continue
 		}
-		add(x.Version, "")
+		add(x.Version, "", false)
 		for _, f := range x.Files {
-			add(x.Version, f)
+			add(x.Version, f, false)
 		}
 	}
 	examined := loose
@@ -236,7 +240,7 @@ func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repos
 				continue // a decline discards only what its request's examination stored
 			}
 		}
-		add(row.Version, row.Path)
+		add(row.Version, row.Path, true)
 	}
 	// Only what an examination recorded is a leftover of it: a file of no version that the package rows link is no examination's.
 	return plan, examined, nil
@@ -245,8 +249,8 @@ func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repos
 // versionless reports whether the format classifies the path as a file of the package name and of no version: an image's manifest or
 // layer, named by its digest (Q-CUR-140).
 func (s *Service) versionless(repo repository.Repository, set *rules.Set, path, name string) bool {
-	pkg, pv := s.o.Classify(repo, path)
-	if pkg == "" || pv != "" {
+	pkg, pv, inRow := s.o.Classify(repo, path)
+	if pkg == "" || pv != "" || inRow {
 		return false
 	}
 	cn, _ := set.Fold(pkg, "")

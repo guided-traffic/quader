@@ -15712,3 +15712,17 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration, `search` | one name more in the existing case: the list, the versions and a version's page | 12 requests, about 0.5 s | one claim row, one package row | about 0.5 s in `integration` |
 
 With 25 formats the same: one function decides for every format.
+
+## 1059. What the version of an archive under a hash adds (SRF-COMPOSERHASHVER-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/all` | `TestR_COMPOSER_027_AnArchiveUnderAHashIsDecidedByTheVersionOfItsRow`: the delivery rules, an examination and an endpoint's rules over four paths | 0.01 s | literals | none measurable |
+| Unit, `internal/remotecuration/retention` | `TestR_CUR_016_ADiscardTakesAFileWhoseVersionItsRowNames` | under 0.01 s | literals | none measurable |
+| Integration, `composerremote` | one case more: two archives fetched, a rule, the package route and the raw file, a discard | 0.4 s | two archives under 400 bytes | 0.4 s in `integration` |
+| Unit, `internal/formathost` | `TestR_COMPOSER_027_AMembersStoredArchiveIsDecidedByTheVersionOfItsRow`, `TestR_COMPOSER_027_ALostArchiveIsFilledAgainByTheVersionOfItsRow` | under 0.01 s | literals | none measurable |
+| Integration, `composerremote` | one case more: a virtual repository over two remotes, two rules, three archives asked through it | 1.5 s | archives under 400 bytes | 1.5 s in `integration` |
+
+With 25 formats the same: a format whose paths name their versions adds nothing.

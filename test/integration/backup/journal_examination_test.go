@@ -49,11 +49,11 @@ func TestR_CUR_016_ADiscardAfterARestorePointIsReplayed(t *testing.T) {
 	rm := &noRemover{}
 	svc, err := retention.New(retention.Options{
 		Runner: w.src.db, Recorder: w.src.rec, Remover: rm, Repos: noRepos{},
-		Classify: func(_ repository.Repository, path string) (string, string) {
+		Classify: func(_ repository.Repository, path string) (string, string, bool) {
 			if path == "a/-/a-1.0.0.tgz" {
-				return "a", "1.0.0"
+				return "a", "1.0.0", false
 			}
-			return "a", "2.0.0"
+			return "a", "2.0.0", false
 		},
 	})
 	if err != nil {

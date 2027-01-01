@@ -275,6 +275,10 @@ func (s *store) Search(context.Context, items.SearchQuery, items.HitVisibility) 
 	return items.SearchPage{}, nil
 }
 
+func (s *store) RowVersions(context.Context, items.RepoRef, []string) (map[string]string, error) {
+	return nil, nil
+}
+
 func (s *store) HitVersions(context.Context, []int64) (map[int64]items.HitVersion, error) {
 	return nil, nil
 }

@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/servefacts"
@@ -29,10 +30,15 @@ func undelivered(rq *formats.Request, p formats.Path, info formats.PathInfo, kin
 
 // fileUndelivered is step 5a for a file whose name does not carry what its rules compare (servefacts.Kind.VersionInFacts): decided by the
 // package and the version the facts of the format's gate name, which it read from the format's rows and not from the upstream, before the
-// upstream is asked for the file; nil for every other file, decided by undelivered alone (R-CUR-003, R-DEB-036, R-RPM-016). The requests of a
-// background pass and of the upstream catalogue are not refused by the rules (R-CUR-014, R-CUR-008).
+// upstream is asked for the file, and for a file whose version its row alone names (formats.PathInfo.VersionInRow) once the facts hold it:
+// read from the stored row (rowFacts), or by the format's gate from what it read before the fetch (R-COMPOSER-027); nil for every other
+// file, decided by undelivered alone (R-CUR-003, R-DEB-036, R-RPM-016). The requests of a background pass and of the upstream catalogue are
+// not refused by the rules (R-CUR-014, R-CUR-008).
 func (r *remote) fileUndelivered(ctx context.Context, rq *formats.Request, p formats.Path, facts formats.ServeFacts) error {
 	info, ok := r.decidedByFacts(ctx, rq, p)
+	if !ok && facts.RowVersion != "" {
+		info, ok = r.clientsFile(ctx, rq, p)
+	}
 	if !ok {
 		return nil
 	}
@@ -43,15 +49,46 @@ func (r *remote) fileUndelivered(ctx context.Context, rq *formats.Request, p for
 // as. A source package's file of a Debian repository is none: no rule names it.
 func (r *remote) decidedByFacts(ctx context.Context, rq *formats.Request, p formats.Path) (formats.PathInfo, bool) {
 	key := serveKeyOf(rq.RepoRef(), p)
-	if _, bg := backgroundFrom(ctx); bg || ctx.Value(catalogueFlow{}) != nil || !key.Kind.VersionInFacts() {
+	if !key.Kind.VersionInFacts() {
+		return formats.PathInfo{}, false
+	}
+	info, ok := r.clientsFile(ctx, rq, p)
+	return info, ok && !servefacts.FileSubject(key, info.Package, info.Version, info.Unnamed, info.VersionInRow, formats.ServeFacts{}).Read
+}
+
+// clientsFile is what the format classifies the path as; ok is false for a request of a background pass or of the upstream catalogue, which
+// the rules do not refuse.
+func (r *remote) clientsFile(ctx context.Context, rq *formats.Request, p formats.Path) (info formats.PathInfo, ok bool) {
+	if _, bg := backgroundFrom(ctx); bg || ctx.Value(catalogueFlow{}) != nil {
 		return formats.PathInfo{}, false
 	}
 	f, ok := r.h.o.Formats(rq.Repo.Format)
 	if !ok {
 		return formats.PathInfo{}, false
 	}
-	info := f.Classify(p)
-	return info, !servefacts.FileSubject(key, info.Package, info.Version, info.Unnamed, formats.ServeFacts{}).Read
+	return f.Classify(p), true
+}
+
+// decideStored adds the version its row names to the facts of a file the remote stores, where the rules decide a client's request by it
+// (rowFacts): the serve point decides a cached file by it, and one whose object is lost is not fetched again for a version the rules refuse.
+// A file that is not stored is left as it is.
+func (r *remote) decideStored(ctx context.Context, rq *formats.Request, p formats.Path, preq *proxy.Request, hit *items.Item, cached, lost bool) error {
+	if !cached && !lost || formats.Delivery(rq) == nil {
+		return nil
+	}
+	info, ok := r.clientsFile(ctx, rq, p)
+	if !ok {
+		return nil
+	}
+	facts, err := r.h.rowFacts(ctx, *rq.Repo, p, info, hit.Facts)
+	if err != nil {
+		return err
+	}
+	hit.Facts = facts
+	if lost && preq.Undelivered == nil && facts.RowVersion != "" {
+		preq.Undelivered = r.fileUndelivered(ctx, rq, p, facts)
+	}
+	return nil
 }
 
 // waitsForFile says that the rules let a file pass by an index row its bytes are not held to: no digest is announced for it, or the

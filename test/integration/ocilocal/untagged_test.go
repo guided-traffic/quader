@@ -419,9 +419,9 @@ func TestH_1842_ADiscardTakesWhatOnlyTheExaminationFetched(t *testing.T) {
 	f := oci.New()
 	svc, err := retention.New(retention.Options{
 		Runner: e.db, Recorder: e.events, Remover: e.r.App.Items(), Repos: e.r.App.Repositories(),
-		Classify: func(_ repository.Repository, path string) (string, string) {
+		Classify: func(_ repository.Repository, path string) (string, string, bool) {
 			info := f.Classify(formats.Path{Path: path})
-			return info.Package, info.Version
+			return info.Package, info.Version, info.VersionInRow
 		},
 		Leftovers: func(ctx context.Context, tx meta.Tx, repo repository.Repository, name string, versions, paths []string) ([]string, error) {
 			return e.store.ExaminationLeftovers(ctx, tx, repo.NumericID(), name, versions, paths)

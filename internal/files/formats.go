@@ -20,6 +20,9 @@ type PathClass struct {
 	Kind    authz.RequestKind
 	Package string
 	Version string
+	// VersionInRow marks the file of one version whose path does not say which (Version is ""): its stored row names it, and decides the
+	// file wherever a version does (formats.PathInfo.VersionInRow).
+	VersionInRow bool
 	// RoutingName is the name the format derives for an artifact that belongs to no package (R-REPO-003). The refusal of a globally
 	// claimed name (kept) and the routing of a virtual repository (servingMember) read it, a permission and the repository's own
 	// patterns do not.
@@ -49,6 +52,9 @@ type Exposure struct {
 	Endpoint, Fingerprint string
 	Addressed             qname.Repo
 	View                  ExposureView
+	// RowVersions are the versions the stored rows name, by path, of the files asked about whose path does not say theirs
+	// (PathClass.VersionInRow); a file that is not among them has none.
+	RowVersions map[string]string
 }
 
 // ExposureView answers what the rules expose of a package (formats.ExposureView).

@@ -54,9 +54,9 @@ func (a *App) buildRequests() (*requests.Service, *retention.Service, error) {
 	}
 	ret, err := retention.New(retention.Options{
 		Runner: db, Recorder: a.auditRecorder(), Remover: itemStore, Repos: repos,
-		Classify: func(repo repository.Repository, path string) (string, string) {
+		Classify: func(repo repository.Repository, path string) (string, string, bool) {
 			c := seam.Classify(repo, repository.Cleaned{Path: path})
-			return c.Package, c.Version
+			return c.Package, c.Version, c.VersionInRow
 		},
 		NameVersion: func(repo repository.Repository, path, version string) string {
 			return seam.ServeFactsKey(repo, path).Kind.NameVersion(version)

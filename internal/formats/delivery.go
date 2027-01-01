@@ -54,7 +54,8 @@ func Undelivered(rq *Request, name, version string, kind rules.RefusalKind) erro
 // UndeliveredFile is the refusal of the request's repository's rules for a file of it (R-CUR-003 points 1 and 2), nil when they deliver
 // it. info is what the repository's format classifies the path as. The file is decided by its subject (servefacts.FileSubject): the
 // package and version of info, or for a file whose facts' kind carries what the rules compare (a Debian or an RPM package file, whose name
-// has no epoch and need not name the package, R-DEB-036, R-RPM-016) those the facts name. final says that the facts are all the caller will read: a file
+// has no epoch and need not name the package, R-DEB-036, R-RPM-016) those the facts name; of a file whose version its row alone names
+// (PathInfo.VersionInRow) the facts hold that version (ServeFacts.RowVersion). final says that the facts are all the caller will read: a file
 // they leave undecided is then refused with rules.FileUnknown. A format without package names decides the path by its sections
 // (R-CUR-001, Q-REPO-545). The core asks it before a fill and at the serve point; a format asks it before it answers with something of a
 // stored file that is not the file, its digest (Q-CUR-440).
@@ -73,7 +74,7 @@ func UndeliveredFile(rq *Request, p Path, info PathInfo, facts ServeFacts, final
 	if k := CapabilitiesFor(rq.RepoRef().Format).ServeFacts; k != nil {
 		key = k.ServeFactsKey(rq.RepoRef(), p)
 	}
-	f := servefacts.FileSubject(key, info.Package, info.Version, info.Unnamed, facts)
+	f := servefacts.FileSubject(key, info.Package, info.Version, info.Unnamed, info.VersionInRow, facts)
 	version, d, unknown := set.DecideFile(f, final)
 	switch {
 	case unknown:

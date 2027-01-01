@@ -8,7 +8,8 @@
 // delivery rule's held-back version, a metadata-url and a dist on a host outside extraHosts, checksumPolicy require refused, the
 // upstream's abandoned and filter lists, the removal of a remote's archive and its next fill, a version promoted into a local, and the
 // purge of a restore (R-BAK-008) with the archive asked first after it, the raw files of an endpoint with rules (R-EP-014), the discard of
-// a version (R-CUR-016), and of R-COMPOSER-018 the search packages.json names, a mirror pass and the shadowing check of a local's first
+// a version (R-CUR-016), an archive under a hash held to the version of its row, in a member of a
+// virtual repository as well (R-COMPOSER-027), and of R-COMPOSER-018 the search packages.json names, a mirror pass and the shadowing check of a local's first
 // upload (catalogue_test.go). The reading of a document, the rewrite, the tokens, the held entries of the data port, the catalogue and the
 // probe are the unit tests' and the kit's (internal/formats/composer). The stub runs in
 // the test process on TLS as repo.composer.localhost, api.composer.localhost, files.composer.localhost and foreign.composer.localhost;
@@ -21,6 +22,8 @@ package composerremote
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -132,6 +135,16 @@ func (e *tenv) repo(key, reg string, opts ...func(remote map[string]any)) {
 	}
 }
 
+// virtual writes a virtual repository over the members, in their order.
+func (e *tenv) virtual(key string, members ...string) {
+	e.t.Helper()
+	e.st.Repository(key, "virtual", "composer", "")
+	for i, m := range members {
+		e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
+			SELECT v.id, $2, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $3`, key, i, m)
+	}
+}
+
 // withPassword gives a remote a user name and the password file passwordRef, sent as Basic.
 func withPassword(remote map[string]any) {
 	remote["authMode"] = "basic"
@@ -186,13 +199,18 @@ func version(name, v string) composerstub.Version {
 	return composerstub.Version{Name: name, Version: v, Body: composertest.Archive(composertest.Spec{Name: name, Version: v})}
 }
 
-// dist is a remote's address of a version's archive below the repository.
+// dist is a remote's address of a version's archive below the repository; a version that is no token stands in it as its hash
+// (R-COMPOSER-006).
 func dist(v composerstub.Version) string {
-	name := v.Name
+	name, segment := v.Name, v.Version
+	if strings.Contains(segment, "/") {
+		sum := sha256.Sum256([]byte(segment))
+		segment = "h-" + hex.EncodeToString(sum[:])[:40]
+	}
 	if strings.HasPrefix(v.Version, "dev-") {
 		name += "~dev"
 	}
-	return "dist/" + name + "/" + v.Version + "/" + v.Reference() + ".zip"
+	return "dist/" + name + "/" + segment + "/" + v.Reference() + ".zip"
 }
 
 // entry is an entry of a rendered document as the test reads it.

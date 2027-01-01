@@ -250,7 +250,9 @@ type Probe struct {
 // FactsGate is an optional interface of a [RemoteAdapter]: [RemoteAdapter.BeforeArtifact] for a caller that already holds the
 // rows the item lookup read for the artifact ([ItemRef.Facts]). The adapter decides on them when they were read for its own key
 // and reads them itself otherwise; it returns the facts the serve check is to use, which are the ones it read again after a
-// revalidation, so that a refusal the revalidation brought is not served from the facts read before it (R-ARCH-027, R-NPM-026).
+// revalidation, so that a refusal the revalidation brought is not served from the facts read before it (R-ARCH-027, R-NPM-026). For a file
+// that is not stored and whose path does not say its version ([PathInfo.VersionInRow]) it returns the version in ServeFacts.RowVersion,
+// so that the rules decide the file by it before its fetch (R-COMPOSER-027).
 type FactsGate interface {
 	BeforeArtifactWith(ctx context.Context, h Host, rq *Request, p Path, have ServeFacts) (Digests, ServeFacts, error)
 }

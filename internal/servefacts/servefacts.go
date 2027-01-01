@@ -99,6 +99,10 @@ type Facts struct {
 	DebRemote DebRemoteFacts
 	// RPMRemote is what a remote RPM repository knows of the package file at the path (RPMRemote).
 	RPMRemote RPMRemoteFacts
+	// RowVersion is the version the item's row names, for a file whose path does not say its version (formats.PathInfo.VersionInRow) and a
+	// repository whose rules may ask for it; "" for a row of no version and where it was not read. For a file that is not stored it is the
+	// version the row will name, where the format's gate read it (formats.FactsGate). It belongs to the item, not to Key.
+	RowVersion string
 	// Refreshed is set by an artifact gate that asked the upstream after the item was looked up (a revalidation of the package
 	// document): everything read with the item, the item, its cache entry and the scanning's verdict, is older than the answer
 	// and the caller reads it again before it serves.
@@ -148,8 +152,11 @@ type Subject struct {
 
 // FileSubject is the subject of a file: the package and the version its path classifies as, or for a file whose key's kind is
 // VersionInFacts what the facts name. unnamed says that the path is a package's file whose name does not say whose
-// (formats.PathInfo.Unnamed).
-func FileSubject(key Key, pkg, version string, unnamed bool, f Facts) Subject {
+// (formats.PathInfo.Unnamed), inRow that it is the file of one version which its row alone names (formats.PathInfo.VersionInRow).
+func FileSubject(key Key, pkg, version string, unnamed, inRow bool, f Facts) Subject {
+	if inRow {
+		return Subject{Package: pkg, Version: f.RowVersion, Known: f.RowVersion != "", Read: true}
+	}
 	if key.Kind == RPMRemote {
 		if r := f.RPMRemote; f.For(key) && r.Package != "" && r.Version != "" {
 			return Subject{Package: r.Package, Version: r.Version, Known: true, Read: true}

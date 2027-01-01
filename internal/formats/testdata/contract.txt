@@ -614,6 +614,7 @@ formats.PathInfo: field Package string
 formats.PathInfo: field RoutingName string
 formats.PathInfo: field Unnamed bool
 formats.PathInfo: field Version string
+formats.PathInfo: field VersionInRow bool
 formats.PathKind: method RequestKind() RequestKind
 formats.PathKind: method String() string
 formats.PathKind: type uint8

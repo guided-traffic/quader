@@ -61,7 +61,14 @@ func TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository(t *tes
 	e.stub.SetPackage("plain", "acme/hello", h100)
 	c100, c200 := version("acme/cut", "1.0.0"), version("acme/cut", "2.0.0")
 	e.stub.SetPackage("plain", "acme/cut", c200, c100)
+	k100, kbranch, klater := version("acme/held", "1.0.0"), version("acme/held", "dev-feature/x"), version("acme/held", "dev-feature/y")
+	e.stub.SetPackage("plain", "acme/held", k100, kbranch, klater)
 	e.repo("composer-plain", "plain")
+	// Two remotes whose documents name acme/held at the same addresses, in one virtual repository.
+	e.stub.SetPackage("twin", "acme/held", k100, kbranch, klater)
+	e.repo("composer-first", "plain")
+	e.repo("composer-second", "twin")
+	e.virtual("composer-both", "composer-first", "composer-second")
 	// R-COMPOSER-014: a metadata-url on a host outside extraHosts.
 	e.stub.SetRegistry("foreign", composerstub.Registry{MetadataHost: composerstub.ForeignHost})
 	e.stub.SetPackage("foreign", "acme/hello", h100)
@@ -386,6 +393,52 @@ func TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository(t *tes
 		if a.Status != http.StatusOK || e.items("composer-plain", dist(c100)) != 0 || e.items("composer-plain", dist(c200)) != 1 {
 			t.Errorf("the discard of 1.0.0: %d %s, its archive %d times, 2.0.0's %d times, want none and once", a.Status, a.Body,
 				e.items("composer-plain", dist(c100)), e.items("composer-plain", dist(c200)))
+		}
+	})
+
+	t.Run("R-COMPOSER-027 an archive under a hash is a file of the version its row names", func(t *testing.T) {
+		e := e.at(t)
+		raw := func(v composerstub.Version) testenv.Answer {
+			return e.st.Do(e.r, http.MethodGet, "/files/"+project+"/composer-plain/"+dist(v), e.admin, nil)
+		}
+		for _, v := range []composerstub.Version{k100, kbranch} {
+			if a := e.get("composer-plain", dist(v)); a.Status != http.StatusOK || raw(v).Status != http.StatusOK {
+				t.Fatalf("%s before the rule: %d %.200s, the raw file %d", v.Version, a.Status, a.Body, raw(v).Status)
+			}
+		}
+		e.st.MustPutDeliveryRule(e.r, e.admin, "composer-plain", testenv.VersionRule("acme/held", "dev-feature/x", "block"))
+		e.st.WaitDelivered(t, e.r, e.admin, "composer-plain", "acme/held", "dev-feature/x", false)
+		if a, f := e.get("composer-plain", dist(kbranch)), raw(kbranch); a.Status != http.StatusForbidden || f.Status != http.StatusForbidden {
+			t.Errorf("the blocked branch's archive: %d, its raw file %d %.200s, want 403 for both", a.Status, f.Status, f.Body)
+		}
+		if a := raw(k100); a.Status != http.StatusOK || !bytes.Equal(a.Body, k100.Body) {
+			t.Errorf("the raw file of 1.0.0: %d %.200s", a.Status, a.Body)
+		}
+		a := e.st.Do(e.r, http.MethodPost, testenv.ManagementURL(project, "composer-plain")+"/examinations/discard", e.admin,
+			map[string]any{"name": "acme/held", "version": "dev-feature/x"})
+		if a.Status != http.StatusOK || e.items("composer-plain", dist(kbranch)) != 0 || e.items("composer-plain", dist(k100)) != 1 {
+			t.Errorf("the discard of the branch: %d %s, its archive %d times, 1.0.0's %d times, want none and once", a.Status, a.Body,
+				e.items("composer-plain", dist(kbranch)), e.items("composer-plain", dist(k100)))
+		}
+	})
+
+	t.Run("R-COMPOSER-027 a virtual repository takes an archive under a hash from the member whose rules deliver its version", func(t *testing.T) {
+		e := e.at(t)
+		if a := e.get("composer-both", dist(kbranch)); a.Status != http.StatusOK || e.items("composer-first", dist(kbranch)) != 1 {
+			t.Fatalf("before the rules: %d, stored in the first member %d times, want once", a.Status, e.items("composer-first", dist(kbranch)))
+		}
+		for _, v := range []composerstub.Version{kbranch, klater} {
+			e.st.MustPutDeliveryRule(e.r, e.admin, "composer-first", testenv.VersionRule("acme/held", v.Version, "block"))
+			e.st.WaitDelivered(t, e.r, e.admin, "composer-first", "acme/held", v.Version, false)
+		}
+		for name, v := range map[string]composerstub.Version{"stored in the first member": kbranch, "stored in none": klater} {
+			a := e.get("composer-both", dist(v))
+			if from := a.Header.Get("Quader-Resolved-From"); a.Status != http.StatusOK || !bytes.Equal(a.Body, v.Body) || from != "composer-second" {
+				t.Errorf("the archive %s: %d from %q, want the second member's", name, a.Status, from)
+			}
+		}
+		if n := e.items("composer-first", dist(klater)); n != 0 {
+			t.Errorf("the first member stores the archive its rules refuse %d times, want none", n)
 		}
 	})
 }

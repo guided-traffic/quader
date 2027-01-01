@@ -106,9 +106,9 @@ func TestR_CUR_016_TheRemovalGoesByWhatIsStored(t *testing.T) {
 		noted := &notedRemovals{during: during}
 		s, err := retention.New(retention.Options{
 			Runner: db, Recorder: noAudit{}, Remover: noted, Repos: snapshot,
-			Classify: func(_ repository.Repository, path string) (string, string) {
+			Classify: func(_ repository.Repository, path string) (string, string, bool) {
 				name, version, _ := strings.Cut(path, "/")
-				return name, version
+				return name, version, false
 			},
 		})
 		if err != nil {
