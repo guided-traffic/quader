@@ -40,7 +40,7 @@ const statusPartial = "quader; detail=partial"
 const resolvedFromHeader = "Quader-Resolved-From"
 
 // virtualRenderVersion is part of a kept merge's key: a change of what the merge writes raises it.
-const virtualRenderVersion = 1
+const virtualRenderVersion = 2
 
 // vmember is one member of a virtual repository's request.
 type vmember struct {
@@ -256,12 +256,12 @@ func (vm *vmerge) key(path string) formats.RenditionKey {
 	}
 	for _, m := range vm.ms {
 		field(strconv.FormatInt(m.pm.Member.ID, 10) + "/" + strconv.Itoa(int(m.pm.Tier)) + "/" + strconv.FormatBool(m.pm.MayFill) + "/" +
-			strconv.FormatInt(m.mrq.Repo.Version, 10) + "/" + formats.Delivery(m.mrq).Fingerprint())
+			strconv.FormatInt(m.mrq.Repo.Serving, 10) + "/" + formats.Delivery(m.mrq).Fingerprint())
 		field(strings.Join(m.state, " "))
 	}
 	return formats.RenditionKey{
 		Repo: vm.rq.RepoRef(), Variant: "virtual@" + path + "@" + hex.EncodeToString(h.Sum(nil)), Encoding: "identity",
-		Endpoint: vm.rq.Endpoint.Name, Exposure: vm.rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(vm.rq.Repo.Version, 10),
+		Endpoint: vm.rq.Endpoint.Name, Exposure: vm.rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(vm.rq.Repo.Serving, 10),
 		RenderVersion: virtualRenderVersion,
 	}
 }

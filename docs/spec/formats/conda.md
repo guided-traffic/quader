@@ -3408,7 +3408,7 @@ period (`metadataTtlSeconds`), then as the refusal; a package file not yet store
   three forms of seven subdirs. A stored form costs none, and the one request for a stale copy takes its place. A subdir the
   upstream refuses or lacks in every form is asked for again only after its note's end (Q-CUR-18550). A lookup of a name the read subdirs do
   not have is the refusal each time and is not kept.
-- A form passed over is noted in the replica's memory for `notFoundTtlSeconds`, for the remote's `config_version` (`formats.RefusedForms`,
+- A form passed over is noted in the replica's memory for `notFoundTtlSeconds`, for the remote's `serving_version` (`formats.RefusedForms`,
   at most 4,096 notes): the engine keeps no memory of a `403`, and each package file would cost a request for the refused form. The proof
   is asked for each time, which costs no request while the other form is within its period. A noted form without a proof is asked for again.
   An answer of the upstream ends the note; a cache view, a failure and a stale copy do not.

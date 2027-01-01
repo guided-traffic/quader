@@ -21,7 +21,7 @@ import (
 
 // RenderVersion is the version of the rendering of the indexes and of Meta/archive.rds: it is part of a rendition's key and its ETag, and
 // rises when the bytes rendered from the same rows change.
-const RenderVersion = 1
+const RenderVersion = 2
 
 // entryFields are the fields of an entry (R-CRAN-005): R's standard fields of a repository's index in R's order, as
 // tools::write_PACKAGES of R 4.6.2 writes them (tools:::.get_standard_repository_db_fields), NeedsCompilation for the sources and Built

@@ -166,7 +166,7 @@ func TestR_NUGET_002_TheServiceIndexCarriesAWeakETag(t *testing.T) {
 }
 
 // TestR_NUGET_002_TheETagFollowsItsInputs: the validator is a function of the inputs of the
-// document - base URL, repository, configuration version, endpoint, exposure - and of nothing
+// document - base URL, repository, serving version, endpoint, exposure - and of nothing
 // else, so two replicas send one value and a change of an input sends another.
 func TestR_NUGET_002_TheETagFollowsItsInputs(t *testing.T) {
 	etagOf := func(o formattest.HostOptions) string {
@@ -195,11 +195,11 @@ func TestR_NUGET_002_TheETagFollowsItsInputs(t *testing.T) {
 	if indexETag(rq, base2, false, "off") == orig {
 		t.Error("the publish resources do not change the ETag")
 	}
-	rq.Repo.Version++
+	rq.Repo.Serving++
 	if indexETag(rq, base2, true, "off") == orig {
-		t.Error("a new configuration version keeps the ETag")
+		t.Error("a new serving version keeps the ETag")
 	}
-	rq.Repo.Version--
+	rq.Repo.Serving--
 	rq.Endpoint.ExposureFingerprint = "rules-1"
 	if indexETag(rq, base2, true, "off") == orig {
 		t.Error("an exposure fingerprint keeps the ETag")

@@ -115,7 +115,7 @@ func (f *Format) serveRemote(ctx context.Context, rq *formats.Request, w http.Re
 	repo := rq.RepoRef()
 	links := rq.Host.Links(rq)
 	serving := servingName(rq).String()
-	config := strconv.FormatInt(rq.Repo.Version, 10) + "/" + spec.settings + vulnInput
+	config := strconv.FormatInt(rq.Repo.Serving, 10) + "/" + spec.settings + vulnInput
 	settings := config + "/" + src.fingerprint
 	// The key and the validator name what filters the document, the endpoint's exposure and the remote's delivery rules
 	// (R-NUGET-035, R-CUR-003), so a change of the rules is never answered with a rendition filtered by the old ones.

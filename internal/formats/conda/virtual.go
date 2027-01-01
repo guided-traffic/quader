@@ -73,7 +73,7 @@ func errNoCoreMerge() error {
 }
 
 // virtualRenderVersion is part of a kept choice's key: a change of what the choice holds or the index writes raises it.
-const virtualRenderVersion = 1
+const virtualRenderVersion = 2
 
 // How a member holds a subdir.
 const (
@@ -340,11 +340,11 @@ func (v *vview) key(rq *formats.Request) [32]byte {
 			_, _ = h.Write([]byte{0})
 		}
 	}
-	put(strconv.FormatInt(rq.RepoRef().ID, 10), strconv.FormatInt(rq.Repo.Version, 10), rq.Endpoint.Name, rq.Endpoint.ExposureFingerprint,
+	put(strconv.FormatInt(rq.RepoRef().ID, 10), strconv.FormatInt(rq.Repo.Serving, 10), rq.Endpoint.Name, rq.Endpoint.ExposureFingerprint,
 		v.subdir, strconv.Itoa(virtualRenderVersion))
 	for _, m := range v.ms {
 		put(strconv.FormatInt(m.pm.Member.ID, 10), strconv.Itoa(int(m.pm.Tier)), strconv.FormatBool(m.pm.MayFill),
-			strconv.FormatInt(m.mrq.Repo.Version, 10), m.set.Fingerprint(), strconv.FormatInt(m.rev.Revision, 10))
+			strconv.FormatInt(m.mrq.Repo.Serving, 10), m.set.Fingerprint(), strconv.FormatInt(m.rev.Revision, 10))
 		for _, x := range []vheld{m.sub, m.arch} {
 			put(strconv.Itoa(int(x.how)), x.index.key.Variant)
 			if x.classic != nil {

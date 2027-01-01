@@ -707,8 +707,9 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
   virtual repository, and of a remote with rules, is made from the `serving_version` of the repositories it reads, and an update
   that leaves it MUST NOT enqueue a build ([formats/rubygems.md](formats/rubygems.md) R-GEMS-020,
   [formats/debian.md](formats/debian.md) R-DEB-026, [formats/rpm.md](formats/rpm.md) R-RPM-021,
-  [formats/conda.md](formats/conda.md) R-CONDA-018). A member of the document counts as one that alters what is served unless it
-  is proven not to.
+  [formats/conda.md](formats/conda.md) R-CONDA-018). So are the rendered documents and their `ETag`
+  ([Q-REPO-205630](#q-repo-205630--a-rendered-document-is-keyed-by-what-the-repository-serves)). A member of the document counts as
+  one that alters what is served unless it is proven not to.
 - An update and a delete wait for the writes that decided by the repository's settings and are about to commit: a first publish in
   its pre-commit step (R-REPO-048), a fill whose documents are checked with settings (Q-REPO-720), a fill or a renewal of a format
   with a `NameServer` (Q-REPO-85600). They go before every such write that comes after them. They do not wait for a transaction only
@@ -17942,7 +17943,7 @@ repository again with the result it had.
 
 **Choice:** (a). The list names what is inert and may grow by a member proven so; it never becomes a list of what matters. Visibility,
 hidden existence and the scanners' settings keep raising the counter. A remote that goes online builds at once on purpose: that build
-fetches the index it does not have yet. What is rendered at a request stays keyed by `config_version`.
+fetches the index it does not have yet. What is rendered at a request takes the same counter (Q-REPO-205630).
 
 **Applied in the spec:** R-REPO-011, R-GEMS-020, R-DEB-026, R-RPM-021, R-CONDA-018, R-BAK-022.
 
@@ -19269,6 +19270,33 @@ builds of [deb](../../internal/formatdata/deb/build.go) and [rpm](../../internal
 repositories, `failureReasonText` of [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts). Tests:
 `TestR_REPO_081_ABuildThatFindsNoRoomWaitsForIt`, `TestR_REPO_081_OneBuildOfAReplicaWaitsForRoom`,
 `TestR_REPO_081_AnIndexLargerThanTheSpoolDoesNotWait`, `TestR_RPM_012_ARootThatFindsNoRoomIsReadAnewAfterTheWait` (unit).
+
+### Q-REPO-205630 · A rendered document is keyed by what the repository serves
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-RENDITIONKEY-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a document rendered at a request is kept under a key, and most carry an `ETag` made from it. The key names the repository's
+settings by a counter. `config_version` rises with every stored change, `serving_version` with every one that can alter what the repository
+serves (Q-REPO-45790).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `serving_version` in every key, validator and note a format keeps, and a rule that no format reads `config_version` (chosen)** | A changed description costs no client a download; one counter for the built and the rendered documents; a new format cannot take the other one | Each client fetches each document whose `ETag` names the counter once more after the upgrade |
+| (b) `serving_version` in the validators alone | The smallest change | The replica renders every document again for the same bytes |
+| (c) A digest of the settings a document reads | Only a setting that matters moves the key | A setting missing from one format's list answers `304` for a stale document |
+
+**Choice:** (a). The two notes of what an upstream refused or left unchanged take it too: a description is none of the settings a
+request goes out with. `serving_version` lies below `config_version`, so the render version of Ansible, Conda, CRAN, Helm, npm and
+NuGet rises by one and keeps a new `ETag` apart from one made with the other counter. Alpine's and Composer's rise with them and
+move no `ETag`: theirs is the digest of the document's bytes. Who may read a name and what a rule withholds have inputs of their own
+in the key (the caller's read set, the endpoint's exposure, the delivery rules' fingerprint), and every change of the repository's
+document but its description and the administrator's notes raises both counters, its visibility and its members included. **Applied
+in the spec:** R-ARCH-012, R-REPO-011, R-BAS-058 (kit check 19), R-NPM-013. Code: `CheckServingKeys` of
+[servingkeys.go](../../internal/archtest/servingkeys.go), `revalidates` of
+[checks_bastion.go](../../internal/formats/formattest/checks_bastion.go). Tests:
+`TestR_ARCH_012_AFormatKeysWhatItServesByTheServingVersion`, `TestR_ANS_017_TheValidatorFollowsTheServingVersion`, and the validator
+cases of npm, NuGet, Conda, CRAN and Helm.
 
 ## What this does not cover
 

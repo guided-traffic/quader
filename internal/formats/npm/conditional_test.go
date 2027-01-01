@@ -63,6 +63,16 @@ func TestR_NPM_013_ConditionalRequestsAndCacheHeaders(t *testing.T) {
 			}
 		}
 	})
+	t.Run("R-ARCH-012 serving_version makes the old validator obsolete, config_version alone does not", func(t *testing.T) {
+		rf.h.Repo().Version++
+		if r := rf.get("@acme%2fui", "If-None-Match", etag); r.Code != 304 {
+			t.Fatalf("after config_version alone rose: %d, want 304", r.Code)
+		}
+		rf.h.Repo().Serving++
+		if r := rf.get("@acme%2fui", "If-None-Match", etag); r.Code != 200 || r.Header().Get("ETag") == etag {
+			t.Fatalf("after serving_version rose: %d etag %q (old %q)", r.Code, r.Header().Get("ETag"), etag)
+		}
+	})
 	t.Run("a dist-tag change makes the old validator obsolete", func(t *testing.T) {
 		rf.publish("@acme/ui", "1.1.0")
 		if r := rf.do(http.MethodPut, "-/package/@acme%2fui/dist-tags/stable", `"1.0.0"`); r.Code != 200 {

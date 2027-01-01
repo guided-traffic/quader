@@ -24,7 +24,7 @@ import (
 
 // RenderVersion is the version of the index's rendering: it is part of the rendition's key and its ETag, and rises when the bytes of an
 // index from the same rows change.
-const RenderVersion = 1
+const RenderVersion = 2
 
 // The answer of an index (R-HELM-006): YAML (RFC 9512), revalidated on every use, since it changes with every commit.
 const (
@@ -63,7 +63,7 @@ func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.Re
 	links := rq.Host.Links(rq)
 	key := formats.RenditionKey{
 		Repo: rq.RepoRef(), Variant: fileIndex + "@" + contextPath(links.Repository()), Encoding: "identity", BaseURL: links.Base(),
-		Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(rq.Repo.Version, 10),
+		Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(rq.Repo.Serving, 10),
 		RenderVersion: RenderVersion,
 	}
 	source := func(begin func(rows.Revision) error, row func(*rows.IndexRow) error) error {

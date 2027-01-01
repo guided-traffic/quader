@@ -14210,3 +14210,15 @@ Measured [V].
 | Unit, `internal/api/v1` | `TestR_CUR_009_AVersionHeldUnderAnotherSpellingCountsAsStored` (eight cases over three formats' canons), `TestR_MAL_039_AQueuesRowFindsItsStoredVersionAsTyped` | under 0.01 s | literals | none measurable |
 
 With 25 formats the same: the lookup is one for every format, and the cases name the kinds of difference, not the formats.
+
+## 926. What the key of a rendered document adds (SRF-RENDITIONKEY-1, 2027-01-01)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Source rule, `internal/archtest` | `TestR_ARCH_012_AFormatKeysWhatItServesByTheServingVersion`: a fixture module of five files and the typed load the package's other rules share | under 0.1 s beside the shared load | five files of a few lines | none measurable |
+| Kit check 19, every format | one conditional request more for each document case; one defect of `testformat` | milliseconds a format | each fixture's | none measurable |
+| Unit, `npm`, `nuget`, `conda`, `cran`, `helm`, `ansible` | the validator after each counter rose, in the existing validator cases; `TestR_ANS_017_TheValidatorFollowsTheServingVersion` | under 0.01 s each | the cases' own | none measurable |
+
+With 25 formats the same: a new format is held by the rule and the kit without a line of its own.

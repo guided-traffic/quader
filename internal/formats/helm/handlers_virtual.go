@@ -255,7 +255,7 @@ func (vi *virtualIndex) key() (formats.RenditionKey, time.Time) {
 		}
 		for _, s := range []string{
 			strconv.FormatInt(m.pm.Member.ID, 10), strconv.Itoa(int(m.pm.Tier)), strconv.FormatBool(m.pm.MayFill), strconv.FormatBool(m.listing),
-			strconv.FormatInt(rev, 10), strconv.FormatInt(m.mrq.Repo.Version, 10), m.set.Fingerprint(),
+			strconv.FormatInt(rev, 10), strconv.FormatInt(m.mrq.Repo.Serving, 10), m.set.Fingerprint(),
 		} {
 			_, _ = io.WriteString(h, s)
 			_, _ = h.Write([]byte{0})
@@ -268,7 +268,7 @@ func (vi *virtualIndex) key() (formats.RenditionKey, time.Time) {
 	return formats.RenditionKey{
 		Repo: rq.RepoRef(), Variant: fileIndex + "@virtual@" + vi.ctxPath + "@" + hex.EncodeToString(h.Sum(nil)), Encoding: "identity",
 		BaseURL: links.Base(), Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint,
-		Settings: strconv.FormatInt(rq.Repo.Version, 10), RenderVersion: RenderVersion,
+		Settings: strconv.FormatInt(rq.Repo.Serving, 10), RenderVersion: RenderVersion,
 	}, changed
 }
 

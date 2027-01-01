@@ -20,7 +20,7 @@ import (
 
 // RenderVersion is the version of the indexes' rendering: it is part of a rendition's key and its ETag, and rises when the bytes of an
 // index from the same rows change.
-const RenderVersion = 3
+const RenderVersion = 4
 
 // The answers of the indexes (R-CONDA-006, R-CONDA-007): revalidated on every use, since they change with every commit.
 const (
@@ -134,7 +134,7 @@ func (f *Format) openIndex(ctx context.Context, rq *formats.Request, w http.Resp
 	}
 	x := &indexAnswer{rq: rq, w: w, st: st, cp: cp, media: media, all: all, key: formats.RenditionKey{
 		Repo: rq.RepoRef(), Variant: cp.path(), Encoding: "identity", Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint,
-		Settings: strconv.FormatInt(rq.Repo.Version, 10), RenderVersion: RenderVersion,
+		Settings: strconv.FormatInt(rq.Repo.Serving, 10), RenderVersion: RenderVersion,
 	}}
 	if !all {
 		if x.read, err = f.callerFilter(ctx, rq, st, cp.subdir); err != nil {

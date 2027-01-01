@@ -239,6 +239,7 @@ func TestR_BAS_058_KitCheck19(t *testing.T) {
 		{"a document with a protocol header it does not declare", testformat.UndeclaredReplayHeader, "carries " + testformat.UndeclaredHeader, nil},
 		{"a document that varies by a request header a Bastion does not forward (R-BAS-021)", testformat.VariesByUnforwarded, "names User-Agent in Vary, which a Bastion does not forward", nil},
 		{"a document that answers its own validator 200", testformat.DocumentIgnoresConditional, "answered 200 to If-None-Match", nil},
+		{"a validator that follows config_version", testformat.KeysByConfigVersion, "after config_version alone rose", nil},
 		{"a format whose rate limit is not the status it declares", testformat.RateLimitedStatusDiffers, "WriteError answers a rate limit 429 and catalog.Facts.Bastion says 503", nil},
 		{"a format whose WriteError caps the wait it does not declare (R-BAS-091)", testformat.CapsRetryAfterUndeclared, `wait Retry-After "30" and catalog.Facts.Bastion says 86400`, nil},
 		{"a format that declares a cap its WriteError does not apply (R-BAS-091)", testformat.DeclaresRetryAfterCap, `wait Retry-After "86400" and catalog.Facts.Bastion says 30`, nil},

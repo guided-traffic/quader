@@ -87,7 +87,7 @@ func (f *Format) serveDocument(ctx context.Context, rq *formats.Request, w http.
 		return document.Inputs{
 			RenderVersion: RenderVersion, Repo: repo.ID, Package: int64(row.Ref.ID), Rev: rev, Variant: spec.variant,
 			Serving: serving, BaseURL: links.Base(), Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint,
-			Settings: strconv.FormatInt(rq.Repo.Version, 10) + "/" + spec.settings + vulnInput,
+			Settings: strconv.FormatInt(rq.Repo.Serving, 10) + "/" + spec.settings + vulnInput,
 		}
 	}
 

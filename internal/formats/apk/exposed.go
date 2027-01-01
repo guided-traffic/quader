@@ -31,7 +31,7 @@ import (
 //	                                          ─▶ the asked file of the cut, its SHA-256 as ETag, dated as a merge (Q-APK-47)
 
 // exposedRenderVersion is part of a kept cut's key: a change of what the cut writes or of how it is kept raises it.
-const exposedRenderVersion = 2
+const exposedRenderVersion = 3
 
 // exposedKeep is what an endpoint lets into an index: on an endpoint with rules, the entries whose name and version its view exposes,
 // none where the view is missing (an endpoint with rules whose view cannot be read exposes nothing, R-EP-018); nil elsewhere.
@@ -113,7 +113,7 @@ func exposedKey(rq *formats.Request, dir string, src []*formats.Item, keys []row
 	}
 	return formats.RenditionKey{
 		Repo: rq.RepoRef(), Package: dir, Variant: "exposed@" + hex.EncodeToString(h.Sum(nil)), Encoding: "identity",
-		Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(rq.Repo.Version, 10),
+		Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(rq.Repo.Serving, 10),
 		RenderVersion: exposedRenderVersion,
 	}
 }

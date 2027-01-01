@@ -99,6 +99,10 @@ func TestR_CONDA_006_R_CONDA_010_TheIndexesOfALocalRepository(t *testing.T) {
 	}
 	again, err := get(h, "noarch/"+FileRepodata, func(r *http.Request) { r.Header.Set("If-None-Match", cr.Header().Get("ETag")) })
 	must(t, again, err, http.StatusNotModified)
+	// R-ARCH-012: the index is keyed by serving_version.
+	h.Repo().Serving++
+	moved, err := get(h, "noarch/"+FileRepodata, func(r *http.Request) { r.Header.Set("If-None-Match", cr.Header().Get("ETag")) })
+	must(t, moved, err, http.StatusOK)
 }
 
 // TestR_CONDA_009_R_CONDA_010_AFileOnceAndTheOldShards: the same bytes again answer 200, a file in the trash 409 conda_file_exists; a

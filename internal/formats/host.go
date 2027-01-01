@@ -466,7 +466,7 @@ type RenditionKey struct {
 	// format's own. "" is a rendition that every caller of the endpoint shares, so a filtered document without either is not kept
 	// (Q-ARCH-80570, Q-ARCH-88660).
 	ReadSet string
-	// Settings is config_version of the serving repository plus the format's
+	// Settings is serving_version of the serving repository plus the format's
 	// byte-changing quader.yaml keys.
 	Settings      string
 	RenderVersion int

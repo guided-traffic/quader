@@ -92,7 +92,7 @@ func (f *Format) serveFull(ctx context.Context, rq *formats.Request, w http.Resp
 	if rq.Repo.Class == formats.Virtual && src.form != formAbbreviated {
 		variant += uploadersPart(rq) // who published a local member's version is told to some callers only (Q-NPM-1830)
 	}
-	settings := fmt.Sprintf("%d/%t/%s", rq.Repo.Version, rep.cfg.AbbreviatedTime, src.content)
+	settings := fmt.Sprintf("%d/%t/%s", rq.Repo.Serving, rep.cfg.AbbreviatedTime, src.content)
 	// The key and the validator name what filters the document: the endpoint's exposure and a remote's delivery rules (R-NPM-049,
 	// R-CUR-003), so a change of either is never answered with a rendition filtered by the old ones.
 	filter := formats.DocumentFingerprint(rq)

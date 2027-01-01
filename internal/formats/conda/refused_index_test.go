@@ -165,7 +165,7 @@ func TestR_CONDA_013_ARefusedIndexIsAskedForOncePerPeriod(t *testing.T) {
 					t.Fatalf("%s: listed %t, %v", file, listed, err)
 				}
 				if c.changed {
-					h.Repo().Version++
+					h.Repo().Serving++
 				}
 			}
 			if got := times(up, shardsPath); got != c.want {

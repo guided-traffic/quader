@@ -387,7 +387,7 @@ func (f *Format) handleVirtualMetadata(ctx context.Context, rq *formats.Request,
 	sum := sha256.Sum256(merged)
 	key := formats.RenditionKey{
 		Repo: rq.RepoRef(), Package: name, Variant: variant + "@" + hex.EncodeToString(sum[:]), Encoding: encodingIdentity, BaseURL: base,
-		Endpoint: rq.Endpoint.Name, Exposure: formats.DocumentFingerprint(rq), Settings: strconv.FormatInt(rq.Repo.Version, 10),
+		Endpoint: rq.Endpoint.Name, Exposure: formats.DocumentFingerprint(rq), Settings: strconv.FormatInt(rq.Repo.Serving, 10),
 		RenderVersion: renderVersion,
 	}
 	body, err := rq.Host.Renditions().Load(ctx, key, func(context.Context) ([]byte, error) {

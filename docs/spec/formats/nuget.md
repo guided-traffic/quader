@@ -203,7 +203,7 @@ HTTP conventions for every NuGet endpoint:
     digest of every contributing remote document. A push to a local member therefore changes the
     virtual document's ETag, and so does a claim or pin rule that drops a member for the ID without
     any push; two IDs whose merges have one fingerprint keep two values (Q-NUGET-87);
-  - for the service index: the repository's configuration version and `<base>`; for a
+  - for the service index: the repository's `serving_version` and `<base>`; for a
     remote or virtual repository in mode `upstream` also the stored digests of the upstream service indexes and the
     member fingerprint that decide whether the vulnerability entry is listed (R-NUGET-023); in mode
     `local` whether Quader's NuGet advisory data is complete, which decides whether Quader's own
@@ -2794,7 +2794,7 @@ The backup format, its consistency and the restore procedure belong to
   After a restore, nothing NuGet serves has to be rebuilt; only the in-process caches of every
   replica start empty.
 - **ETags after a restore.** The ETags of local documents contain `packages.rev_seq`, and that of
-  the service index `repositories.config_version` (R-NUGET-002). The restore raises both by 2^32
+  the service index `repositories.serving_version` (R-NUGET-002). The restore raises both by 2^32
   (R-BAK-022). A client that cached a document from the old installation after the snapshot
   therefore gets 200, not 304. Remote documents take their ETags from stored upstream digests and
   need nothing.
@@ -5354,7 +5354,7 @@ Context: R-NUGET-002 fixes the weak validator and R-NUGET-009 the gzip hives; th
 | (c) `Cache-Control: private, max-age=N` on documents | As the npm documents do | Fewer requests | A client would keep a version list after a push for N seconds; a restore right after a push misses the version (R-NUGET-030's push-then-restore flow) |
 | (d) The media type recorded in the item row | Whatever ingestion stored | One source | A row written by a restore or a reindex with another type changes the protocol |
 
-**Choice:** (a). The validator's inputs are the render version, the repository and package ids, `packages.rev_seq`, the document, the key the document is served under, the base URL, the endpoint with its exposure fingerprint, the repository's configuration version and the paging settings; the content coding is not one.
+**Choice:** (a). The validator's inputs are the render version, the repository and package ids, `packages.rev_seq`, the document, the key the document is served under, the base URL, the endpoint with its exposure fingerprint, the repository's `serving_version` and the paging settings; the content coding is not one.
 
 **Rationale:**
 - The push-then-restore flows of R-NUGET-030 cannot tolerate a lifetime on the version list.

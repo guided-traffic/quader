@@ -143,6 +143,11 @@ func TestR_CRAN_008_AFilteredListIsKeptPerReadSet(t *testing.T) {
 				}
 				h.ForgetRenditions()
 				answered(t, h, p, http.StatusNotModified, revalidate(etag))
+				h.Repo().Serving++ // R-ARCH-012: the lists are keyed by serving_version
+				answered(t, h, p, http.StatusOK, revalidate(etag))
+				h.Repo().Serving--
+				asked = 0
+				answered(t, h, p, http.StatusNotModified, revalidate(etag))
 				if asked != 0 {
 					t.Errorf("a kept list and a 304 asked the read of %d names", asked)
 				}

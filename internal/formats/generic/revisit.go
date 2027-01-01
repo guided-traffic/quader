@@ -109,7 +109,7 @@ func (a remoteAdapter) revisit(ctx context.Context, h formats.Host, rq *formats.
 		return false
 	}
 	now := time.Now()
-	k := noteKey{host: h, repo: rq.Repo.NumericID(), version: rq.Repo.Version, path: p.Path}
+	k := noteKey{host: h, repo: rq.Repo.NumericID(), version: rq.Repo.Serving, path: p.Path}
 	if a.notes.quiet(k, now) {
 		return false
 	}

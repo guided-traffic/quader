@@ -33,7 +33,7 @@ const docCacheControl = "no-cache"
 
 // renderVersion is the version of the rendering: a change of the bytes a document renders from the same rows raises it, so that no
 // rendition of the previous rendering is served.
-const renderVersion = 1
+const renderVersion = 2
 
 // maxDocumentBytes bounds a rendered document, which the rendition cache keeps whole: a package of 20,000 versions with entries as large
 // as Packagist's largest fits many times (laravel/framework, 1,032,331 bytes minified, R-COMPOSER-005).
@@ -94,7 +94,7 @@ func (f *Format) handleMetadata(ctx context.Context, rq *formats.Request, w http
 	base := rq.Host.Links(rq).Repository()
 	key := formats.RenditionKey{
 		Repo: repo, Package: name, RevSeq: rev, Variant: variant, Encoding: encodingIdentity, BaseURL: base,
-		Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(rq.Repo.Version, 10),
+		Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(rq.Repo.Serving, 10),
 		RenderVersion: renderVersion,
 	}
 	body, err := rq.Host.Renditions().Load(ctx, key, func(ctx context.Context) ([]byte, error) {

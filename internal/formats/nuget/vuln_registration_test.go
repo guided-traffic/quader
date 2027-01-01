@@ -74,7 +74,7 @@ func TestR_VULN_032_ARegistrationEntryCarriesTheAdvisoriesOfItsVersion(t *testin
 	delete(data.internal, "acme.widgets")
 
 	fx.host.Repo().Config = []byte(`{"nuget":{"vulnerabilityInfo":"off"}}`)
-	fx.host.Repo().Version++
+	fx.host.Repo().Serving++
 	if r := fx.get(index); strings.Contains(r.Body.String(), "vulnerabilities") {
 		t.Errorf("mode off lists vulnerabilities: %s", r.Body)
 	}
@@ -128,7 +128,7 @@ func TestR_VULN_032_ARemotesEntriesListQuadersAdvisoriesInPlaceOfTheUpstreams(t 
 	}
 
 	h.Repo().Config = []byte(`{"nuget":{"vulnerabilityInfo":"upstream"}}`)
-	h.Repo().Version++
+	h.Repo().Serving++
 	r = rget(t, h, index)
 	got = entries(r.Body.String())
 	if !strings.Contains(got["1.1.0"], upstreams) || strings.Contains(r.Body.String(), ghsa) {

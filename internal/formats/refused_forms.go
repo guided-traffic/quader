@@ -37,7 +37,7 @@ type refusedKey struct {
 const maxRefusedForms = 4096
 
 func refusedKeyOf(rq *Request, path string) refusedKey {
-	return refusedKey{repo: rq.Repo.ID, version: rq.Repo.Version, path: path}
+	return refusedKey{repo: rq.Repo.ID, version: rq.Repo.Serving, path: path}
 }
 
 // Refused reports whether the form at path of the remote rq addresses is noted as refused. The cache view contacts no upstream, so it

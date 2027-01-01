@@ -41,7 +41,7 @@ func init() {
 }
 
 // remoteRenderVersion is part of every validator of a rendered document: a release that changes the rendering raises it.
-const remoteRenderVersion = 1
+const remoteRenderVersion = 2
 
 // cacheSuffix is the suffix of the key of the cache view of a remote repository (R-REPO-032).
 const cacheSuffix = "~cache"
@@ -114,7 +114,7 @@ func storedDocument(ctx context.Context, rq *formats.Request, path, variant stri
 }
 
 // etag is the weak validator of a rendering: a hash of the inputs of the rendering, computed without rendering. The inputs are the
-// render version, the repository (its id, the key it is served under and its configuration version), the base URL, the endpoint with
+// render version, the repository (its id, the key it is served under and its serving version), the base URL, the endpoint with
 // its exposure fingerprint and the revision of the repository's delivery rules (R-CUR-003: a change of the rules is never answered with
 // a document rendered under the old ones), and the parts: what the document is a function of (the digests of the stored documents, the
 // paging). Every replica sends the same value for the same inputs.
@@ -130,7 +130,7 @@ func etag(rq *formats.Request, kind string, parts ...string) string {
 	field(strconv.Itoa(remoteRenderVersion))
 	field(rq.Repo.ID)
 	field(servingName(rq).String())
-	field(strconv.FormatInt(rq.Repo.Version, 10))
+	field(strconv.FormatInt(rq.Repo.Serving, 10))
 	field(rq.Host.Links(rq).Base())
 	field(rq.Endpoint.Name)
 	field(formats.DocumentFingerprint(rq))

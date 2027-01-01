@@ -443,3 +443,22 @@ func TestR_ANS_017_TheRenderingOfAStoredDocumentIsDeterministic(t *testing.T) {
 		t.Errorf("an upstream address is left: %s", out)
 	}
 }
+
+// TestR_ANS_017_TheValidatorFollowsTheServingVersion: the validator of a remote's document is the same after config_version alone rose, as a
+// changed description raises it, and another after serving_version rose (R-ARCH-012). Microseconds, no data.
+func TestR_ANS_017_TheValidatorFollowsTheServingVersion(t *testing.T) {
+	h := newHost(t)
+	rq, err := h.NewRequest(t.Context(), http.MethodGet, "v3/collections/acme/tools/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := etag(rq, "collection", "digest")
+	rq.Repo.Version++
+	if etag(rq, "collection", "digest") != first {
+		t.Error("R-ARCH-012 config_version alone moves the validator")
+	}
+	rq.Repo.Serving++
+	if etag(rq, "collection", "digest") == first {
+		t.Error("R-ARCH-012 serving_version leaves the validator")
+	}
+}

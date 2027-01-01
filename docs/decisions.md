@@ -23766,10 +23766,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-458 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+459 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 458 questions</summary>
+<summary>Q-REPO: 459 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24231,6 +24231,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-192010](spec/repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served) | The check renews a stored index before it answers "not served" | Decided by the development agent on 2026-12-31 (package SRF-SHADOWINDEXAGE-1) | — | [ADR-953](#adr-953--a-name-server-names-the-documents-its-answer-rests-on) |
 | [Q-REPO-192540](spec/repositories-and-proxy.md#q-repo-192540--an-answer-to-the-settings-before-a-change-is-not-stored-for-the-shadowing-check) | An answer to the settings before a change is not stored for the shadowing check | Decided by the development agent on 2027-01-01 (package SRF-FETCHACROSSCHANGE-1) | (a) The fill, the renewal and a `404` of a format with a `NameServer` compare the configuration version their request was built from with the repository's, under the lock Q-REPO-85600 shares; an older one is refused while an invalidation of all the repository stores is on record | — |
 | [Q-REPO-205360](spec/repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first) | A virtual repository that serves more of its remote members asks first | Decided by the development agent on 2027-01-01 (package SRF-SHADOWSCOPEWIDEN-1) | — | [ADR-954](#adr-954--a-question-for-a-name-can-ask-for-the-rows-there-are-alone) |
+| [Q-REPO-205630](spec/repositories-and-proxy.md#q-repo-205630--a-rendered-document-is-keyed-by-what-the-repository-serves) | A rendered document is keyed by what the repository serves | Decided by the development agent on 2026-12-31 | (a). | — |
 
 </details>
 

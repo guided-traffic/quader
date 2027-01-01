@@ -119,7 +119,7 @@ type Inputs struct {
 	// Endpoint and Exposure are the endpoint of the request and its exposure fingerprint
 	// (R-NUGET-034); Exposure is "" in mode all.
 	Endpoint, Exposure string
-	// Settings is the config_version of the serving repository and the keys of the
+	// Settings is the serving_version of the serving repository and the keys of the
 	// nuget section that change bytes (the paging of the registrations).
 	Settings string
 	// Content is the [ContentDigest] of the identity rendering, set on an endpoint with

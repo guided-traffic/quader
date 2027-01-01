@@ -45,7 +45,7 @@ func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w h
 	links := rq.Host.Links(rq)
 	key := formats.RenditionKey{
 		Repo: rq.RepoRef(), Variant: fileIndex + "@remote", Encoding: "identity", BaseURL: links.Base(), Endpoint: rq.Endpoint.Name,
-		Exposure: formats.DocumentFingerprint(rq), Settings: strconv.FormatInt(rq.Repo.Version, 10), RenderVersion: RenderVersion,
+		Exposure: formats.DocumentFingerprint(rq), Settings: strconv.FormatInt(rq.Repo.Serving, 10), RenderVersion: RenderVersion,
 	}
 	set := formats.Delivery(rq)
 	read := st.RemoteIndexRows

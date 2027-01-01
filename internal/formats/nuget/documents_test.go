@@ -241,6 +241,21 @@ func TestR_NUGET_002_ETagChangesWithAPush(t *testing.T) {
 	for name, path := range documentURLs() {
 		before[name] = fx.get(path).Header().Get("ETag")
 	}
+	// R-ARCH-012: the settings are serving_version, which a changed description leaves.
+	fx.host.Repo().Version++
+	for name, path := range documentURLs() {
+		if resp := fx.get(path, "If-None-Match", before[name]); resp.Code != 304 {
+			t.Errorf("%s: after config_version alone rose = %d, want 304", name, resp.Code)
+		}
+	}
+	fx.host.Repo().Serving++
+	for name, path := range documentURLs() {
+		resp := fx.get(path, "If-None-Match", before[name])
+		if resp.Code != 200 || resp.Header().Get("ETag") == before[name] {
+			t.Errorf("%s: after serving_version rose = %d, ETag %q", name, resp.Code, resp.Header().Get("ETag"))
+		}
+		before[name] = resp.Header().Get("ETag")
+	}
 	fx.put("1.4.0", true, `{}`)
 	for name, path := range documentURLs() {
 		resp := fx.get(path, "If-None-Match", before[name])

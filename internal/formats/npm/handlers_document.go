@@ -173,7 +173,7 @@ func (f *Format) serveRendering(ctx context.Context, rq *formats.Request, w http
 		return err
 	}
 	settings := func(served []int64) string {
-		return fmt.Sprintf("%d/%t/signed-by=%v", rq.Repo.Version, rep.cfg.AbbreviatedTime, served)
+		return fmt.Sprintf("%d/%t/signed-by=%v", rq.Repo.Serving, rep.cfg.AbbreviatedTime, served)
 	}
 	inputs := func(rev int64, served []int64) document.Inputs {
 		return document.Inputs{

@@ -109,7 +109,7 @@ func (l list) serve(ctx context.Context, rq *formats.Request, w http.ResponseWri
 	cache := cacheControl(ctx, rq)
 	key, kept := view.key(formats.RenditionKey{
 		Repo: rq.RepoRef(), Variant: l.variant, Encoding: "identity", Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint,
-		Settings: strconv.FormatInt(rq.Repo.Version, 10), RenderVersion: RenderVersion, RevSeq: formats.RevSeq(l.rev),
+		Settings: strconv.FormatInt(rq.Repo.Serving, 10), RenderVersion: RenderVersion, RevSeq: formats.RevSeq(l.rev),
 	})
 	if !kept {
 		body, err := l.render(ctx, view.names())

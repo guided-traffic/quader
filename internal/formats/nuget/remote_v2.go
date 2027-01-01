@@ -171,7 +171,7 @@ func upstreamSpeaksV2(ctx context.Context, h formats.Host, rq *formats.Request) 
 func protocolKey(rq *formats.Request) formats.RenditionKey {
 	return formats.RenditionKey{
 		Repo: rq.RepoRef(), Variant: "remote/protocol", Encoding: encodingOf(false),
-		Settings: strconv.FormatInt(rq.Repo.Version, 10), RenderVersion: RenderVersion,
+		Settings: strconv.FormatInt(rq.Repo.Serving, 10), RenderVersion: RenderVersion,
 	}
 }
 

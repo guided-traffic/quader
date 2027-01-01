@@ -29,6 +29,7 @@ import (
 	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -215,6 +216,9 @@ const (
 	// DocumentIgnoresConditional answers the documents (the package document and -/all) 200 to If-None-Match with their own ETag,
 	// so every revalidation of a Bastion's copy costs a whole transfer: check 19.
 	DocumentIgnoresConditional Defect = "document-ignores-conditional"
+	// KeysByConfigVersion puts config_version into the validator of the documents, so a changed description makes every client fetch them
+	// whole: check 19 (architecture.md R-ARCH-012).
+	KeysByConfigVersion Defect = "keys-by-config-version"
 	// RateLimitedStatusDiffers declares the rate-limit status 503 while WriteError answers a rate limit 429, so a Bastion's own
 	// refusals on the format's family would differ from the format's: check 19.
 	RateLimitedStatusDiffers Defect = "rate-limited-status-differs"
@@ -1721,10 +1725,13 @@ func (f Format) offLocalDocument(ctx context.Context, rq *formats.Request, w htt
 
 // writeDocument writes a document with its validator, the SHA-256 of its bytes as a strong ETag, and answers an If-None-Match
 // that names it 304, as a Bastion revalidates the documents it keeps (bastion.md R-BAS-058). DocumentIgnoresConditional answers
-// 200 all the same.
+// 200 all the same, KeysByConfigVersion names config_version in the validator.
 func (f Format) writeDocument(w http.ResponseWriter, rq *formats.Request, doc []byte) error {
 	sum := sha256.Sum256(doc)
 	etag := `"` + hex.EncodeToString(sum[:]) + `"`
+	if f.has(string(KeysByConfigVersion)) {
+		etag = `"` + strconv.FormatInt(rq.Repo.Version, 10) + "-" + etag[1:]
+	}
 	w.Header().Set("ETag", etag)
 	if !f.has(string(DocumentIgnoresConditional)) {
 		for tag := range strings.SplitSeq(rq.Header.Get("If-None-Match"), ",") {

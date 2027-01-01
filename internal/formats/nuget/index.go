@@ -23,8 +23,9 @@ import (
 // it (R-NUGET-002, Q-NUGET-9). 3: the service index lists the autocomplete resource
 // (R-NUGET-011), so a client's cached index must not be confirmed by a 304. 4: the registration
 // and the search link a licence file the feed does not serve at the version's page in Quader,
-// never at NuGet's deprecation notice (Q-NUGET-199).
-const RenderVersion = 4
+// never at NuGet's deprecation notice (Q-NUGET-199). 5: the settings are the repository's
+// serving_version (Q-REPO-205630).
+const RenderVersion = 5
 
 // serviceIndexVersion is the "version" member of the service index (R-NUGET-002).
 const serviceIndexVersion = "3.0.0"
@@ -105,7 +106,7 @@ func takesPushes(ctx context.Context, rq *formats.Request) (bool, error) {
 // indexETag is the weak validator of the service index (R-NUGET-002): a hash of the inputs
 // of the rendering, computed without rendering. The inputs are the render version, the
 // repository (its id, and the key it is served under, which the URLs of the document
-// carry) and its configuration version, the base URL, whether the publish resources
+// carry) and its serving version, the base URL, whether the publish resources
 // are listed, what decided whether the vulnerability information is listed (vulnListing: in mode local whether the NuGet
 // data is complete, R-VULN-018; in mode upstream the stored service indexes of the upstreams and the members that read them,
 // R-NUGET-023), and the endpoint of the request with its exposure fingerprint (R-NUGET-034).
@@ -122,7 +123,7 @@ func indexETag(rq *formats.Request, base string, publish bool, vulnerabilities s
 	field(strconv.Itoa(RenderVersion))
 	field(rq.Repo.ID)
 	field(servingName(rq).String())
-	field(strconv.FormatInt(rq.Repo.Version, 10))
+	field(strconv.FormatInt(rq.Repo.Serving, 10))
 	field(base)
 	field(strconv.FormatBool(publish))
 	field(vulnerabilities)

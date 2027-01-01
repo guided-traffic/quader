@@ -66,7 +66,7 @@ func (f *Format) handleRemoteMetadata(ctx context.Context, rq *formats.Request, 
 	}
 	key := formats.RenditionKey{
 		Repo: rq.RepoRef(), Package: name, RevSeq: rev, Variant: "remote-" + variant, Encoding: encodingIdentity, BaseURL: base,
-		Endpoint: rq.Endpoint.Name, Exposure: formats.DocumentFingerprint(rq), Settings: strconv.FormatInt(rq.Repo.Version, 10),
+		Endpoint: rq.Endpoint.Name, Exposure: formats.DocumentFingerprint(rq), Settings: strconv.FormatInt(rq.Repo.Serving, 10),
 		RenderVersion: renderVersion,
 	}
 	var body []byte

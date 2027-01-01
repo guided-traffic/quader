@@ -81,7 +81,7 @@ const statusPartial = "quader; detail=partial"
 const resolvedFromHeader = "Quader-Resolved-From"
 
 // virtualRenderVersion is part of a kept merge's key: a change of what the merge writes raises it.
-const virtualRenderVersion = 2
+const virtualRenderVersion = 3
 
 // vfile is one index file of a member: whether it has it, what identifies its bytes, and how they are read.
 type vfile struct {
@@ -576,7 +576,7 @@ func (vm *vmerge) key() formats.RenditionKey {
 	}
 	for _, m := range vm.ms {
 		field(strconv.FormatInt(m.pm.Member.ID, 10))
-		field(strconv.Itoa(int(m.pm.Tier)) + "/" + strconv.FormatBool(m.pm.MayFill) + "/" + strconv.FormatInt(m.mrq.Repo.Version, 10))
+		field(strconv.Itoa(int(m.pm.Tier)) + "/" + strconv.FormatBool(m.pm.MayFill) + "/" + strconv.FormatInt(m.mrq.Repo.Serving, 10))
 		field(m.set.Fingerprint())
 		for _, vf := range m.files {
 			field(vf.path + "/" + strconv.FormatBool(vf.found) + "/" + hex.EncodeToString(vf.sum[:]) + "/" + vf.id)
@@ -592,7 +592,7 @@ func (vm *vmerge) key() formats.RenditionKey {
 	}
 	return formats.RenditionKey{
 		Repo: vm.rq.RepoRef(), Variant: "virtual@" + vm.dir + "@" + vm.family[0] + "@" + hex.EncodeToString(h.Sum(nil)),
-		Encoding: "identity", Settings: strconv.FormatInt(vm.rq.Repo.Version, 10), RenderVersion: virtualRenderVersion,
+		Encoding: "identity", Settings: strconv.FormatInt(vm.rq.Repo.Serving, 10), RenderVersion: virtualRenderVersion,
 		Endpoint: vm.rq.Endpoint.Name, Exposure: vm.rq.Endpoint.ExposureFingerprint,
 	}
 }

@@ -988,17 +988,18 @@ Priority: **MVP** · Covers: PKG-NPM-032
   during a rolling upgrade ([ha-and-helm.md](../ha-and-helm.md) R-HA-020), replicas of two
   releases that render differently never share an ETag. In detail:
   - "rendering settings" are the `npm` keys of `quader.yaml` that change rendered bytes
-    (`npm.abbreviated_time`) and the `config_version` of the serving repository, which covers its
+    (`npm.abbreviated_time`) and the `serving_version` of the serving repository, which covers its
     repository settings;
   - the *merge fingerprint* of a virtual document is: the member fingerprint of R-REPO-020 (which
     already reflects patterns, pin rules, claims, the caller's readable members, whether the caller
     may fill each remote member and the endpoint, Q-REPO-110), each contributing member's revision
     (local: `packages.rev_seq`, 0 when absent; remote: the stored document digest), for each
     remote member the versions whose tarballs are cached (the engine's `Merged.MergeFingerprint`
-    covers these three), the `config_version` of the virtual repository and of each member (covering
-    `latestStrategy`, `distTagStrategy`, `externalDependencies` and `serveRemovedVersions`), the key and
+    covers these three and the digest of the merged bytes, which every member's setting that alters the merge moves:
+    `latestStrategy`, `distTagStrategy`, `externalDependencies` and `serveRemovedVersions`), the `serving_version` of the
+    virtual repository, the key and
     upstream URL of every remote `externalDependencies` uses (R-NPM-034), the public base URL and `npmRenderVersion`;
-  - after a restore, `rev_seq` and `config_version` have grown by 2^32 (R-BAK-022, R-NPM-047), so
+  - after a restore, `rev_seq` and `serving_version` have grown by 2^32 (R-BAK-022, R-NPM-047), so
     no ETag of the old installation matches a restored document.
 - Package documents MUST carry `Vary: Accept, Accept-Encoding` and `Cache-Control: private,
   max-age=<npm.document_max_age>, must-revalidate`. They are always `private`: a merged document
@@ -2997,7 +2998,7 @@ A backup holds a transactionally consistent snapshot of PostgreSQL and every blo
   `npm_tombstones` in particular must come back with every restore, because it is what refuses a
   reused version number (R-NPM-008).
 - **Revision columns** (R-BAK-022). npm keeps no counter of its own. `_rev`, document ETags and the
-  merge fingerprint derive from `packages.rev_seq` and `repositories.config_version`, both
+  merge fingerprint derive from `packages.rev_seq` and `repositories.serving_version`, both
   registered revision columns, so no `_rev` or ETag of the old installation matches a restored
   document (R-NPM-013). npm adds no entry to the registry.
 - **Valkey.** Nothing npm needs after a restore is in Valkey; the restored installation starts

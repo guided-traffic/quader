@@ -61,7 +61,8 @@ func keptKind(k formats.RouteKind) bool {
 //     "sha256:<sha256 hex>", equal to the SHA-256 of its body: the Bastion keeps an artifact under its content address and
 //     verifies it, and passes one without it through on every request;
 //   - a document a Metadata or Computed route serves carries an ETag and answers the same request with that ETag in
-//     If-None-Match 304: the Bastion revalidates the documents it keeps with conditional requests;
+//     If-None-Match 304: the Bastion revalidates the documents it keeps with conditional requests. It answers so after
+//     config_version alone rose as well, as a changed description raises it (R-ARCH-012);
 //   - every header of the refusal of a download's checks (the malware gate, the vulnerability block) that WriteError renders for a
 //     forward is a representation header of the core, one a Bastion passes on of every answer (PassedHeaders) or a declared one: a
 //     Bastion passes the answer on with those alone (R-BAS-099 row 5);
@@ -259,20 +260,33 @@ func contentAddressOf(etag string) (sum string, ok bool) {
 }
 
 // revalidates is the duty of a document: an ETag, and 304 to the same request with that ETag in If-None-Match, on the Host that
-// served it.
+// served it, at once and after config_version alone rose for the repository and its members.
 func revalidates(h *Host, c ContentCase, resp *Response) []string {
 	etag := resp.Result().Header.Get("Etag")
 	if etag == "" {
 		return []string{"the document carries no ETag, so a Bastion cannot revalidate the copy it keeps and fetches it whole every period: give it a validator and answer If-None-Match with 304"}
 	}
-	rq, err := h.NewRequest(context.Background(), http.MethodGet, c.Path, bytes.NewReader(c.Body))
+	conditional := func() (int, error) {
+		rq, err := h.NewRequest(context.Background(), http.MethodGet, c.Path, bytes.NewReader(c.Body))
+		if err != nil {
+			return 0, err
+		}
+		rq.Header.Set("If-None-Match", etag)
+		return h.ServeRequest(rq, false).Code, nil
+	}
+	code, err := conditional()
 	if err != nil {
 		return []string{fmt.Sprintf("the conditional request cannot be built: %v", err)}
 	}
-	rq.Header.Set("If-None-Match", etag)
-	again := h.ServeRequest(rq, false)
-	if again.Code != http.StatusNotModified {
-		return []string{fmt.Sprintf("the document answered %d to If-None-Match %s, its own ETag, want 304: a Bastion revalidates the documents it keeps with conditional requests, and each one costs a whole transfer", again.Code, etag)}
+	if code != http.StatusNotModified {
+		return []string{fmt.Sprintf("the document answered %d to If-None-Match %s, its own ETag, want 304: a Bastion revalidates the documents it keeps with conditional requests, and each one costs a whole transfer", code, etag)}
+	}
+	h.repo.Version++
+	for i := range h.repo.Members() {
+		h.repo.Members()[i].Version++
+	}
+	if code, err = conditional(); err != nil || code != http.StatusNotModified {
+		return []string{fmt.Sprintf("the document answered %d (%v) to If-None-Match %s, its own ETag, after config_version alone rose, want 304: a changed description raises it and alters no document, so key the document by Repository.Serving (serving_version)", code, err, etag)}
 	}
 	return nil
 }

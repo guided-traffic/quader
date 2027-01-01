@@ -93,6 +93,16 @@ func TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository(t *testing.T) {
 	if r, _ := getIndex(t, h, "If-None-Match", etag); r.Code != http.StatusNotModified || r.Header().Get("ETag") != etag || r.Body.Len() != 0 {
 		t.Fatalf("If-None-Match of the ETag: %d %q", r.Code, r.Body)
 	}
+	// R-ARCH-012: the index is keyed by serving_version, which a changed description leaves.
+	h.Repo().Version++
+	if r, _ := getIndex(t, h, "If-None-Match", etag); r.Code != http.StatusNotModified {
+		t.Fatalf("after config_version alone rose: %d, want 304", r.Code)
+	}
+	h.Repo().Serving++
+	if r, _ := getIndex(t, h, "If-None-Match", etag); r.Code != http.StatusOK || r.Header().Get("ETag") == etag {
+		t.Fatalf("after serving_version rose: %d %q", r.Code, r.Header().Get("ETag"))
+	}
+	h.Repo().Serving--
 
 	del, err := h.Serve(ctx, http.MethodDelete, pathDeletePrefix+"nginx/1.10.0", nil, false)
 	wantAnswer(t, del, err, http.StatusOK, "")

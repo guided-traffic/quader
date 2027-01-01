@@ -479,7 +479,7 @@ func (h *Host) SetPatterns(t testing.TB, include, exclude []string) {
 	if err != nil {
 		t.Fatalf("formattest: the patterns do not build: %v", err)
 	}
-	r.ID, r.Lifecycle, r.Config = h.repo.ID, h.repo.Lifecycle, h.repo.Config
+	r.ID, r.Lifecycle, r.Config, r.Serving = h.repo.ID, h.repo.Lifecycle, h.repo.Config, h.repo.Serving+1
 	if ms := h.repo.Members(); len(ms) > 0 {
 		r = repository.Assemble(r, ms, nil, 0)
 	}

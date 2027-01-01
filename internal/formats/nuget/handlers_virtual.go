@@ -67,7 +67,7 @@ func (f *Format) serveVirtual(ctx context.Context, rq *formats.Request, w http.R
 	}
 	links := rq.Host.Links(rq)
 	serving := rq.Addressed()
-	settings := strconv.FormatInt(rq.Repo.Version, 10) + "/" + spec.settings + vulnInput
+	settings := strconv.FormatInt(rq.Repo.Serving, 10) + "/" + spec.settings + vulnInput
 	fingerprint := hex.EncodeToString(m.MergeFingerprint[:])
 	// The engine's fingerprint names the members and their revisions, not the ID, so the
 	// validator names the ID itself, as the remote's does.

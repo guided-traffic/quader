@@ -409,7 +409,7 @@ flowchart LR
 - **A revision per directory**: each contrib directory of a repository has a row with a revision raised in the transaction of every
   change of the directory: a commit, a removal and a restore of a file in it. The three forms are rendered under that revision and kept
   in the rendition cache (`cache.rendition_bytes`, R-ARCH-018), keyed by the repository, the path, the revision, the endpoint and its
-  exposure, the caller's read set, the repository's configuration version and the rendering's version; the `ETag` is a hash of that key.
+  exposure, the caller's read set, the repository's `serving_version` and the rendering's version; the `ETag` is a hash of that key.
 - **The caller's view**: an index lists only the names the caller may read (R-AUTHZ-005, R-AUTHZ-009). A caller who reads every package
   gets the cached rendition; the callers of one read set share a rendition of the names they read ([Q-CRAN-21610](#q-cran-21610--a-filtered-list-is-kept-under-the-callers-read-set)).
   A caller without a read set is served an index rendered at the request, never cached, whose `ETag` is a hash of its bytes (H-4537) and which
