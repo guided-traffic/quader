@@ -85,8 +85,8 @@ func badProbePath(bad errs.FieldError) error {
 
 // ProbePath checks the file an upstream test asks in place of the format's probe resource (R-REPO-024,
 // Q-REPO-546): a format without package names takes one, since its URL is a folder that many file
-// servers refuse to list, and so does a format that finds its probe resource in folders below the URL, which takes
-// that resource in a folder and nothing else (catalog.Facts.ProbeInFolders, RPM's Q-RPM-27630); every other format answers
+// servers refuse to list, and so does a format that asks a file at a place below the URL, which takes that file
+// and nothing else (catalog.Facts.ProbeBelow, RPM's Q-RPM-27630, Debian's Q-DEB-76160); every other format answers
 // 422 validation_failed at /path. It is a canonical path of a file below the URL, at most MaxProbePathBytes (422
 // invalid_path). "" is no path.
 func ProbePath(cat *catalog.Registry, format, path string) (string, *errs.FieldError) {
@@ -94,7 +94,7 @@ func ProbePath(cat *catalog.Registry, format, path string) (string, *errs.FieldE
 		return "", nil
 	}
 	e, ok := catalog.Or(cat).Lookup(format)
-	if !ok || e.PackageNames && !e.ProbeInFolders {
+	if !ok || e.PackageNames && e.ProbeBelow == "" {
 		f := errs.InvalidValue("/path", errs.ReasonNotForKind,
 			"the upstream test of this format asks its probe resource and takes no other file below the URL")
 		return "", &f
@@ -109,9 +109,9 @@ func ProbePath(cat *catalog.Registry, format, path string) (string, *errs.FieldE
 			"path is the canonical path of a file below the URL: segments separated by single slashes, no leading or trailing slash, at most 1024 bytes").Answering(errs.CodeInvalidPath)
 		return "", &f
 	}
-	if e.ProbeInFolders && path != e.ProbePath && !strings.HasSuffix(path, "/"+e.ProbePath) {
+	if e.ProbeBelow != "" && path != e.ProbePath && !e.BelowPath(path) {
 		f := errs.InvalidValue("/path", errs.ReasonPath,
-			"path names a folder below the URL and "+e.ProbePath+" in it, which is all the upstream test of this format asks").Answering(errs.CodeInvalidPath)
+			"path is "+e.ProbeBelow+" below the URL, which is all the upstream test of this format asks").Answering(errs.CodeInvalidPath)
 		return "", &f
 	}
 	return path, nil

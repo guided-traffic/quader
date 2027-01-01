@@ -3,6 +3,7 @@ package deb
 import (
 	"encoding/json"
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -10,17 +11,22 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
-// The connection test's stage Signature of a Debian remote (R-DEB-020, R-UI-288, Q-DEB-1321). The test asks the archive's address, or the
-// Release a preset's probe path names, whose Release.gpg the stage asks beside it. The stage judges deb.upstreamKeys as a fetch does:
+// The connection test's stage Signature of a Debian remote (R-DEB-020, R-UI-288, Q-DEB-1321, Q-DEB-76160). The test asks the Release of the
+// suite the person names, of the first suite of deb.mirror.suites or of the preset's current release, and the stage its Release.gpg;
+// where the archive has no Release it asks the InRelease beside it, which carries its signature. Without one of them it asks the archive's
+// address. The stage judges deb.upstreamKeys as a fetch does:
 //
 //	no keys                              ─▶ passed: upstreamKeys none; APT verifies with the archive's own keyring
 //	keys that have all expired           ─▶ upstream_keys_expired, their user IDs (Q-RPM-1873), without deb.acceptExpiredKeys
 //	other keys, the address itself asked ─▶ passed, and the test skips the stage: nothing asked is signed, no suite is known to it
 //	keys, an answer that is no Release   ─▶ deb_release_invalid
+//	a Release.gpg past the test's 64 KiB ─▶ response_too_large
 //	keys that do not verify the Release  ─▶ deb_upstream_signature_invalid, the sentence of the fetch's refusal
+//	the Release of another suite         ─▶ deb_release_invalid
 //	a Valid-Until that has passed        ─▶ valid_until_passed, without deb.acceptExpiredReleases (Q-DEB-23062)
 //	a key that verifies it               ─▶ passed: signedBy the key's user ID, signerExpired where it has expired since, and validUntil
 
@@ -31,6 +37,9 @@ const probeReleaseBytes = 2 << 20
 // probeKeysExpired is the stage's code of a form whose every key of deb.upstreamKeys has expired, the code of an RPM remote's too
 // (Q-RPM-1873).
 const probeKeysExpired = "upstream_keys_expired"
+
+// probeSignatureCut is the stage's code of a Release.gpg of which the test read a part alone, the test's own for an answer past a bound.
+const probeSignatureCut = "response_too_large"
 
 // Fact names of the stage Signature.
 const (
@@ -49,7 +58,16 @@ const (
 var (
 	_ formats.ProbeVerifier      = remoteAdapter{}
 	_ formats.ProbeSignatureFile = remoteAdapter{}
+	_ formats.ProbePather        = remoteAdapter{}
 )
+
+// SettingsProbePath names the Release of the first suite a mirror keeps, "" without one.
+func (remoteAdapter) SettingsProbePath(settings json.RawMessage) string {
+	if s := SettingsOf(settings).Mirror.Suites; len(s) > 0 && suitePartRE.MatchString(s[0]) {
+		return SuitePath(s[0], FileRelease)
+	}
+	return ""
+}
 
 // ProbeBodyBytes bounds the Release the stage Signature reads.
 func (remoteAdapter) ProbeBodyBytes() int64 { return probeReleaseBytes }
@@ -57,7 +75,8 @@ func (remoteAdapter) ProbeBodyBytes() int64 { return probeReleaseBytes }
 // ProbeSignatureSuffix names Release.gpg beside the probe's Release.
 func (remoteAdapter) ProbeSignatureSuffix() string { return ".gpg" }
 
-// ProbeVerify judges the keys of the member and, where the test asked a Release, verifies it with the Release.gpg beside it.
+// ProbeVerify judges the keys of the member and, where the test asked a release, verifies it: a Release with the Release.gpg beside it, an
+// InRelease with the signature it carries.
 func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage) formats.ProbeVerdict {
 	set := SettingsOf(settings)
 	keys := set.Keys()
@@ -76,21 +95,13 @@ func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage
 		}
 		return formats.ProbeVerdict{Facts: facts, Code: probeKeysExpired, Message: expired.Advice("deb.acceptExpiredKeys")}
 	}
-	sig := a.Signature
-	if sig == nil {
+	if a.Signature == nil && !probedInline(a) {
 		return formats.ProbeVerdict{Facts: facts}
 	}
-	rel, err := release.Parse(a.Body)
-	if err != nil {
-		return formats.ProbeVerdict{Facts: facts, Code: errs.CodeDebReleaseInvalid, Message: "GET " + a.Address + " answered no release document: " + err.Error()}
-	}
-	if sig.Status != http.StatusOK {
-		return formats.ProbeVerdict{Facts: facts, Code: errs.CodeDebUpstreamSignatureInvalid, Message: "No key of deb.upstreamKeys verifies the " +
-			"upstream's release document: GET " + sig.Address + " answered " + strconv.Itoa(sig.Status) + "."}
-	}
-	signer, err := openpgp.VerifyDetached(a.Body, sig.Body, certs, now, openpgp.Limits{})
-	if err != nil {
-		return refusedRelease(facts, releaseError(err, keys))
+	rel, signer, refused := verifyProbed(a, certs, keys, now)
+	if refused != nil {
+		refused.Facts = facts
+		return *refused
 	}
 	facts = append(facts, formats.ProbeFact{Name: factSignedBy, Value: nameOf(certs, signer)})
 	for _, c := range certs {
@@ -98,7 +109,54 @@ func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage
 			facts = append(facts, formats.ProbeFact{Name: factSignerExpired, Value: end.Format(time.DateOnly)})
 		}
 	}
-	return judgeValidUntil(facts, rel, probedSuite(a.Address), now, set.AcceptExpiredReleases)
+	suite := probedSuite(a.Address)
+	if err := rel.CheckSuite(suite); err != nil {
+		return refusedRelease(facts, releaseError(err, rows.UpstreamKeys{}))
+	}
+	return judgeValidUntil(facts, rel, suite, now, set.AcceptExpiredReleases)
+}
+
+// probedInline reports an answer that is the InRelease of a suite, which carries its signature.
+func probedInline(a formats.ProbeAnswer) bool {
+	return a.Body != nil && strings.HasSuffix(a.Address, "/"+FileInRelease)
+}
+
+// verifyProbed reads the release the test asked and verifies it as a fetch does, an InRelease with the signature it carries and a Release
+// with the Release.gpg beside it: the release and the fingerprint of the key that verifies it, or the verdict that refuses it.
+func verifyProbed(a formats.ProbeAnswer, certs []openpgp.Certificate, keys rows.UpstreamKeys, now time.Time) (*release.Release, string, *formats.ProbeVerdict) {
+	refuse := func(err error) (*release.Release, string, *formats.ProbeVerdict) {
+		v := refusedRelease(nil, releaseError(err, keys))
+		return nil, "", &v
+	}
+	sig := a.Signature
+	if sig == nil {
+		// The verifier copies the signed text out of the document.
+		if a.Charge != nil {
+			if err := a.Charge(int64(len(a.Body))); err != nil {
+				return refuse(err)
+			}
+		}
+		rel, signer, err := release.Signed(a.Body, certs, now)
+		if err != nil {
+			return refuse(err)
+		}
+		return rel, signer, nil
+	}
+	rel, err := release.Parse(a.Body)
+	switch {
+	case err != nil:
+		return nil, "", &formats.ProbeVerdict{Code: errs.CodeDebReleaseInvalid, Message: "GET " + a.Address + " answered no release document: " + err.Error()}
+	case sig.Status != http.StatusOK:
+		return nil, "", &formats.ProbeVerdict{Code: errs.CodeDebUpstreamSignatureInvalid, Message: "No key of deb.upstreamKeys verifies the " +
+			"upstream's release document: GET " + sig.Address + " answered " + strconv.Itoa(sig.Status) + "."}
+	case sig.Cut:
+		return nil, "", &formats.ProbeVerdict{Code: probeSignatureCut, Message: "GET " + sig.Address + " answered more than the 64 KiB the test reads of a signature."}
+	}
+	signer, err := openpgp.VerifyDetached(a.Body, sig.Body, certs, now, openpgp.Limits{})
+	if err != nil {
+		return refuse(err)
+	}
+	return rel, signer, nil
 }
 
 // judgeValidUntil says what the Valid-Until of a release that verified is and, as a fetch does, fails the stage for one that has passed
@@ -121,14 +179,15 @@ func judgeValidUntil(facts []formats.ProbeFact, rel *release.Release, suite stri
 	return v
 }
 
-// probedSuite is the suite whose Release the test asked, "" for an address that names none.
+// probedSuite is the suite whose Release or InRelease the test asked, "" for an address that names none. The last folder dists counts: the
+// archive's own address may have one.
 func probedSuite(address string) string {
-	dir, isRelease := strings.CutSuffix(address, "/"+FileRelease)
-	_, suite, below := strings.Cut(dir, "/"+dirDists+"/")
-	if !isRelease || !below {
+	dir, file := path.Split(address)
+	at := strings.LastIndex(dir, "/"+dirDists+"/")
+	if file != FileRelease && file != FileInRelease || at < 0 {
 		return ""
 	}
-	return suite
+	return strings.Trim(dir[at+len("/"+dirDists+"/"):], "/")
 }
 
 // refusedRelease fails the stage as a fetch refuses the release: the code and the sentence of err.

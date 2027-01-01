@@ -412,13 +412,16 @@ func capabilityReference(all []formatFacts) ([]byte, error) {
 		column{"Presets", func(f formatFacts) string { return list(presetNames(f)) }},
 		column{"Probe", func(f formatFacts) string {
 			if f.d.ProbePath == "" {
+				if f.d.ProbeBelow != "" {
+					return no + ", or " + code(f.d.ProbeBelow)
+				}
 				return no
 			}
 			if f.d.ProbeFallbackPath != "" {
 				return code(f.d.ProbePath) + ", else " + code(f.d.ProbeFallbackPath)
 			}
-			if f.d.ProbeInFolders {
-				return code(f.d.ProbePath) + ", also in a folder below the address"
+			if f.d.ProbeBelow != "" {
+				return code(f.d.ProbePath) + ", or " + code(f.d.ProbeBelow)
 			}
 			return code(f.d.ProbePath)
 		}},
@@ -438,8 +441,8 @@ func capabilityReference(all []formatFacts) ([]byte, error) {
 			_, ok := f.c.Remote.Catalogue.(discover.Documented)
 			return ok
 		}))
-	d.para("Probe: what the connection test asks below the upstream's address; a dash asks the address itself, and a preset may name " +
-		"another. Hint: `formats.ProbeHinter` reads the answer. Stage Signature: `formats.ProbeVerifier` judges it. " +
+	d.para("Probe: what the connection test asks below the upstream's address; a dash asks the address itself, and a preset or the remote's settings " +
+		"may name another; a place holder stands for what a person names in the test. Hint: `formats.ProbeHinter` reads the answer. Stage Signature: `formats.ProbeVerifier` judges it. " +
 		"Own stages: `formats.ProbeStager`'s stages after it.")
 	d.reasons(all, "Why an upstream is not searched", func(f formatFacts) string { return f.d.Catalogue.NoSearch })
 

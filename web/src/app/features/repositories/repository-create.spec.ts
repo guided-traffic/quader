@@ -671,6 +671,41 @@ describe('The creation form of a repository', () => {
     expect(r.root.querySelector('[data-testid="upstream-asked-setting"]')).toBeNull();
   });
 
+  it('R-DEB-020 R-UI-288 a test that asked nothing signed offers Try a suite, which asks the release of the suite named', async () => {
+    const url = 'https://packages.example.com/debian/';
+    const passed = upstreamTestPassed(url, 'none');
+    const r = await openForm('deb', {
+      setup: (fake) =>
+        (fake.upstreamTestResult = {
+          ...passed,
+          stages: [...passed.stages, testStage('signature', { state: 'skipped', reason: 'nothing_signed_asked', facts: [{ name: 'upstreamKeys', value: '1' }] })],
+        }),
+    });
+    await chooseClass(r, 'remote');
+    type($(r, '#f-remote-url'), url);
+    await settle(r.fixture);
+    button(r.root, 'Test connection').click();
+    await settle(r.fixture);
+    expect(text($(r, '[data-testid="upstream-try-file"]'))).toContain('Name a suite of the archive to test its release.');
+    expect(text($(r, 'label[for="f-remote-test-path"]'))).toBe('Suite');
+    type($(r, '#f-remote-test-path'), 'bookworm');
+    await settle(r.fixture);
+    const release = upstreamTestPassed(`${url}dists/bookworm/Release`, 'none');
+    r.fake.upstreamTestResult = {
+      ...release,
+      passed: false,
+      stages: [...release.stages, testStage('signature', { state: 'failed', reason: 'deb_upstream_signature_invalid', detail: 'unknown_key' })],
+    };
+    button(r.root, 'Try a suite').click();
+    await settle(r.fixture);
+    expect((r.fake.upstreamTests as { path?: string }[]).map((t) => t.path)).toEqual([undefined, 'dists/bookworm/Release']);
+    expect(text($(r, '[data-testid="connection-test"] [data-stage="http"]'))).toContain('dists/bookworm/Release');
+    // Another suite can be tried under the failed stage, without the sentence of the skipped one.
+    const again = $(r, '[data-stage="signature"] [data-testid="upstream-try-file"]');
+    expect(text(again)).not.toContain('Name a suite of the archive');
+    expect($(r, '#f-remote-test-path').value).toBe('bookworm');
+  });
+
   it('R-HELM-021 the line that points to OCI stands on Helm\'s form alone', async () => {
     const r = await openForm('pypi', { formats: [GENERIC_FORMAT, PYPI_FORMAT] });
     expect(r.root.querySelector('.oci-pointer')).toBeNull();

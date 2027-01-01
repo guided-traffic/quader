@@ -537,8 +537,8 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		// PackageNames is the catalog fact Facts.PackageNames: the format's content has package names; a remote of a format without
 		// them delivers by path sections and refuses what names a package (Q-REPO-545).
 		PackageNames bool `json:"packageNames"`
-		// FolderProbe is Facts.ProbePath of a format whose upstream test takes it in a folder below the URL (Facts.ProbeInFolders,
-		// formats/rpm.md Q-RPM-27630); null for every other format.
+		// FolderProbe is Facts.ProbeBelow: the file the upstream test asks in a folder below the URL a person names, with its place holder
+		// (formats/rpm.md Q-RPM-27630, formats/debian.md Q-DEB-76160); null for every other format.
 		FolderProbe *string `json:"folderProbe"`
 		// SourceAccess is the catalog fact Facts.SourceAccess: a remote of the format has remote.sources (formats/terraform.md R-TF-017).
 		SourceAccess    bool `json:"sourceAccess"`
@@ -629,8 +629,8 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			PriorityMembers: d.PriorityMembers, PinsAndClaims: d.PinsAndClaims, ChecksumSidecars: d.ChecksumSidecars, PassThrough: d.PassThrough, Wiki: d.Wiki, Unlistable: d.Unlistable, SystemOnly: d.SystemOnly, SettingsSchema: json.RawMessage("null"),
 			SignatureKinds: []gen.FormatSignatureKind{}, RefusedKeys: append([]string{}, d.RefusedKeys...),
 		}
-		if d.ProbeInFolders {
-			x.FolderProbe = &d.ProbePath
+		if d.ProbeBelow != "" {
+			x.FolderProbe = &d.ProbeBelow
 		}
 		if d.RefusedKeysReason != "" {
 			x.RefusedKeysReason = &d.RefusedKeysReason

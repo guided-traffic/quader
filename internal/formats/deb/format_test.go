@@ -24,11 +24,14 @@ func TestDescriptor(t *testing.T) {
 		t.Errorf("addresses = %q %q", d.ProtocolBasePath, d.ProbePath)
 	}
 	// R-REPO-062: Debian (the default), Debian's security updates and Ubuntu's archive, security updates and ports, without hosts
-	// and with the archive keys of their distribution (Q-REPO-379); Ubuntu's ask a release document in their test (Q-REPO-630).
+	// and with the archive keys of their distribution (Q-REPO-379); each asks a release document in its test (Q-REPO-630, Q-DEB-76160).
 	debian, ubuntu := archiveKeySettings(debianArchiveKeyring), archiveKeySettings(ubuntuArchiveKeyring)
 	wantPresets := []catalog.UpstreamPreset{
-		{ID: "debian", DisplayName: "Debian", URL: "https://deb.debian.org/debian/", Default: true, Settings: debian},
-		{ID: "debian-security", DisplayName: "Debian security updates", URL: "https://deb.debian.org/debian-security/", Settings: debian},
+		{ID: "debian", DisplayName: "Debian", URL: "https://deb.debian.org/debian/", Default: true, Settings: debian, ProbePath: "dists/stable/Release"},
+		{
+			ID: "debian-security", DisplayName: "Debian security updates", URL: "https://deb.debian.org/debian-security/", Settings: debian,
+			ProbePath: "dists/stable-security/Release",
+		},
 		{ID: "ubuntu", DisplayName: "Ubuntu", URL: "https://archive.ubuntu.com/ubuntu/", Settings: ubuntu, ProbePath: "dists/noble/Release"},
 		{
 			ID: "ubuntu-security", DisplayName: "Ubuntu security updates", URL: "https://security.ubuntu.com/ubuntu/", Settings: ubuntu,

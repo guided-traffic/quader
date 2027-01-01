@@ -26,7 +26,8 @@ func (p *pathProber) TestUnsaved(_ context.Context, u UnsavedProbe, _ outbound.P
 // TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile holds the test's file to try (R-REPO-024, R-GENERIC-026,
 // Q-REPO-546): a format without package names takes a canonical path of a file below the URL and hands it to the probe; a format with
 // package names answers 422 not_applicable at /path, and a path that is no canonical file path 422 invalid_path, before anything is sent.
-// A format that finds its probe resource in folders below the URL takes that resource in a folder and nothing else (Q-RPM-27630).
+// A format that asks a file at a place below the URL takes that file and nothing else, with a value its rule takes (Q-RPM-27630,
+// Q-DEB-76160).
 func TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile(t *testing.T) {
 	cat := remoteCatalog()
 	cat.Register(catalog.Entry{Facts: catalog.Facts{
@@ -34,7 +35,11 @@ func TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile(t *tes
 	}})
 	cat.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "treelike", Classes: []Class{Local, Remote}, Layout: "treelike", ProtocolBasePath: "/api/treelike/", PatternSubject: SubjectPath,
-		PackageNames: true, ProbePath: "meta/index.xml", ProbeInFolders: true,
+		PackageNames: true, ProbePath: "meta/index.xml", ProbeBelow: "<folder>/meta/index.xml",
+	}, Names: lower{}})
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "suitelike", Classes: []Class{Local, Remote}, Layout: "suitelike", ProtocolBasePath: "/api/suitelike/", PatternSubject: SubjectPath,
+		PackageNames: true, ProbeBelow: "dists/<suite>/Release", ProbeBelowValue: "^[a-z-]+(/[a-z]+)*$",
 	}, Names: lower{}})
 	for _, c := range []struct{ format, path, code string }{
 		{"treelike", "meta/index.xml", ""},
@@ -42,6 +47,12 @@ func TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile(t *tes
 		{"treelike", "10/BaseOS/x86_64/os", errs.ReasonPath.String()},
 		{"treelike", "10/xmeta/index.xml", errs.ReasonPath.String()},
 		{"treelike", "../meta/index.xml", errs.ReasonPath.String()},
+		{"suitelike", "dists/stable/Release", ""},
+		{"suitelike", "dists/stable/updates/Release", ""},
+		{"suitelike", "dists/Stable 13/Release", errs.ReasonPath.String()},
+		{"suitelike", "dists/Release", errs.ReasonPath.String()},
+		{"suitelike", "stable/Release", errs.ReasonPath.String()},
+		{"suitelike", "dists/stable/InRelease", errs.ReasonPath.String()},
 		{"filelike", "", ""},
 		{"filelike", "v1.2/tool.tar.gz", ""},
 		{"filelike", "dir with space/ünïcode.bin", ""},

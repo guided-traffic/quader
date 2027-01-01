@@ -226,22 +226,36 @@ export function withoutPackageNames(format: Pick<FormatDescriptor, 'packageNames
   return format?.packageNames === false;
 }
 
-/** The words of what a failed connection test offers to try below the address (Q-UI-2009, Q-RPM-27630). */
+/** The words of what a connection test offers to try below the address (Q-UI-2009, Q-RPM-27630, Q-DEB-76160), and its field's width. */
 export interface TriedWords {
   readonly hint: string;
   readonly label: string;
   readonly example: string;
   readonly action: string;
+  readonly width: 'field-w-name' | 'field-w-version';
 }
 
-/** A format whose test finds its probe resource in folders below the address (`folderProbe`, RPM) tries a folder, every other a file. */
+/**
+ * What a person names below the address, by the place holder of the format's `folderProbe`: a suite (Debian), a folder that holds the
+ * format's probe resource (RPM), or, without one, a file.
+ */
 export function triedWords(format: Pick<FormatDescriptor, 'folderProbe'>): TriedWords {
+  if (format.folderProbe?.includes('<suite>')) {
+    return {
+      hint: $localize`:@@upstream.test.try-suite-hint:Name a suite of the archive to test its release. With upstream keys entered, the test checks its signature too.`,
+      label: $localize`:@@upstream.test.suite:Suite`,
+      example: 'bookworm',
+      action: $localize`:@@upstream.test.try-suite:Try a suite`,
+      width: 'field-w-version',
+    };
+  }
   if (format.folderProbe) {
     return {
       hint: $localize`:@@upstream.test.try-folder-hint:Name a folder below the address that holds repodata/ to test it there; the address stays as it is.`,
       label: $localize`:@@upstream.test.folder:Folder below the address`,
       example: '10/BaseOS/x86_64/os',
       action: $localize`:@@upstream.test.try-folder:Try a folder`,
+      width: 'field-w-name',
     };
   }
   return {
@@ -249,14 +263,21 @@ export function triedWords(format: Pick<FormatDescriptor, 'folderProbe'>): Tried
     label: $localize`:@@upstream.test.file:File below the address`,
     example: 'v1.2/tool.tar.gz',
     action: $localize`:@@upstream.test.try-file:Try a file`,
+    width: 'field-w-name',
   };
 }
 
-/** The file a test asks for what a person named: the file itself, or the format's probe resource in the folder named (Q-RPM-27630). */
+/**
+ * The file a test asks for what a person named: the file itself, or `folderProbe` with the folder or the suite named in place of its
+ * place holder (Q-RPM-27630, Q-DEB-76160). A whole path of that file, or its start, stands for the same.
+ */
 export function probePathOf(path: string, folderProbe: string | null): string {
   const named = path.replace(/^\/+|(?<!\/)\/+$/g, '');
-  if (!folderProbe || named === folderProbe || named.endsWith(`/${folderProbe}`)) return named;
-  return named === '' ? folderProbe : `${named}/${folderProbe}`;
+  const [before, after] = folderProbe?.split(/<[a-z]+>/) ?? [];
+  if (before === undefined || after === undefined) return named;
+  const rest = `/${named}`.endsWith(after) ? `/${named}`.slice(1, -after.length) : named;
+  const value = rest.startsWith(before) ? rest.slice(before.length) : rest;
+  return value === '' ? `${before}${after}`.replace(/^\/|(?<=\/)\//g, '') : `${before}${value}${after}`;
 }
 
 /** What a format proposes for its remote repositories (`FormatDescriptor`): the values a form leaves unwritten. */

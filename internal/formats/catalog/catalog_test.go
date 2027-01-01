@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"sync"
@@ -22,6 +23,13 @@ type rangeless struct{}
 func (rangeless) ValidateRange(string) error        { return nil }
 func (rangeless) Prerelease(string) (bool, bool)    { return false, true }
 func (rangeless) InRange(version, expr string) bool { return version == expr }
+
+// below are the facts of a remote format whose upstream test asks the file at a place a person names.
+func below(file, value string) Facts {
+	return Facts{
+		ID: "belowfmt", Classes: []Class{Remote}, Layout: "x", PatternSubject: SubjectName, PackageNames: true, ProbeBelow: file, ProbeBelowValue: value,
+	}
+}
 
 func valid(id string) Entry {
 	return Entry{Facts: Facts{ID: ID(id), Classes: []Class{Local}, Layout: id, PatternSubject: SubjectPath}}
@@ -49,10 +57,22 @@ func TestR_REPO_003_RegisterRefusesAMalformedEntry(t *testing.T) {
 		// R-AUTHZ-018: an ownership default needs package names and is enforce or off.
 		"an ownership default without package names": {Facts: Facts{ID: "noown", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectPath, OwnershipDefault: OwnershipEnforce}},
 		"an ownership default out of the set":        {Facts: Facts{ID: "badown", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectName, PackageNames: true, OwnershipDefault: "sometimes"}, Names: lower{}},
-		// Q-RPM-27630: a probe asked in folders below the URL is one of a format that names its probe resource.
-		"a probe in folders without a probe path": {
-			Facts: Facts{ID: "nofolder", Classes: []Class{Remote}, Layout: "x", PatternSubject: SubjectName, PackageNames: true, ProbeInFolders: true},
-			Names: lower{},
+		// Q-DEB-76160: a probe at a place a person names is a relative path with one place holder, of a format with package names.
+		"a probe below the URL without a place holder":  {Facts: below("dists/Release", ""), Names: lower{}},
+		"a probe below the URL with two place holders":  {Facts: below("<folder>/<suite>/Release", ""), Names: lower{}},
+		"a probe below the URL that starts at the host": {Facts: below("/dists/<suite>/Release", ""), Names: lower{}},
+		"a place holder that is part of a segment":      {Facts: below("dists/v<suite>/Release", ""), Names: lower{}},
+		"a rule of a place holder that is not anchored": {Facts: below("dists/<suite>/Release", "[a-z]+"), Names: lower{}},
+		"a rule of a place holder without a template":   {Facts: below("", "^[a-z]+$"), Names: lower{}},
+		"a probe below the URL without package names": {
+			Facts: Facts{ID: "nofolder", Classes: []Class{Remote}, Layout: "x", PatternSubject: SubjectPath, ProbeBelow: "<folder>/index"},
+		},
+		"a probe's file with its signature within, without a detached one": {
+			Facts: Facts{ID: "nosigned", Classes: []Class{Remote}, Layout: "x", PatternSubject: SubjectPath, ProbeSignedFile: "InRelease"},
+		},
+		"a probe's file with its signature within that is a path": {
+			Facts:  Facts{ID: "signedpath", Classes: []Class{Remote}, Layout: "x", PatternSubject: SubjectPath, ProbeSignedFile: "a/InRelease"},
+			Verify: func(ProbeAnswer, json.RawMessage) ProbeVerdict { return ProbeVerdict{} }, VerifyBodyBytes: 1, VerifySignatureSuffix: ".gpg",
 		},
 		// Q-HF-11: a default artifact limit is a remote's, of at least one byte.
 		"a default artifact limit without the class remote": {Facts: Facts{ID: "nolim", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectPath, DefaultMaxArtifactBytes: new(int64(1))}},

@@ -568,6 +568,8 @@ export const DEB_FORMAT: FormatDescriptor = {
   name: 'deb',
   displayName: 'Debian (APT)',
   clients: [{ id: 'apt', displayName: 'APT (apt, apt-get)' }],
+  // The connection test asks the release of a suite a person names (Q-DEB-76160).
+  folderProbe: 'dists/<suite>/Release',
   protocolBasePath: '/api/deb/{project}/{key}/',
   upstreamPresets: [...DEB_PRESETS],
   settingsSchema: DEB_SETTINGS_SCHEMA,
@@ -590,7 +592,7 @@ export const RPM_FORMAT: FormatDescriptor = {
   // The settings page asks what an RPM remote stored of its upstream's signatures (Q-UI-2379).
   upstreamSignatures: true,
   // The connection test of a tree's top asks repomd.xml in a folder of the tree (Q-RPM-27630).
-  folderProbe: 'repodata/repomd.xml',
+  folderProbe: '<folder>/repodata/repomd.xml',
   clients: [
     { id: 'dnf', displayName: 'DNF (dnf, yum)' },
     { id: 'zypper', displayName: 'zypper' },

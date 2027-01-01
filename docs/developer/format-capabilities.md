@@ -49,7 +49,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `conda` | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | `noarch/repodata.json` | – | yes | – | index | yes | yes | – | – |
 | `cran` | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | `src/contrib/PACKAGES.gz`, else `src/contrib/PACKAGES` | – | yes | – | index, file | yes | yes | – | – |
 | `pub` | pub.dev | `api/packages/meta` | – | yes | – | – | yes | yes | – | – |
-| `deb` | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | – | – | – | yes | – | yes | yes | suite, component, architecture | – |
+| `deb` | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | –, or `dists/<suite>/Release` | – | – | yes | – | yes | yes | suite, component, architecture | – |
 | `generic` | GitHub releases, Flutter SDK | – | – | – | – | – | – | – | – | – |
 | `go` | Go module mirror | `golang.org/x/mod/@v/list` | – | yes | – | – | yes | – | – | – |
 | `helm` | Prometheus Community | `index.yaml` | – | yes | – | – | yes | yes | – | – |
@@ -61,12 +61,12 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `oci` | Docker Hub, Quay, GitHub (ghcr.io), GitLab | `v2/` | yes | yes | – | – | yes | yes | namespace | – |
 | `ollama` | Ollama, Hugging Face GGUF | `v2/` | yes | – | – | – | yes | – | – | – |
 | `pypi` | PyPI | – | – | yes | – | – | yes | – | – | – |
-| `rpm` | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | `repodata/repomd.xml`, also in a folder below the address | – | yes | yes | – | yes | yes | root | – |
+| `rpm` | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | `repodata/repomd.xml`, or `<folder>/repodata/repomd.xml` | – | yes | yes | – | yes | yes | root | – |
 | `rubygems` | rubygems.org | `versions` | – | yes | – | index | yes | yes | – | – |
 | `terraform` | Terraform Registry, OpenTofu Registry | `.well-known/terraform.json` | – | – | – | – | yes | – | – | – |
 | `vsx` | Open VSX | `api/-/search?size=1` | – | yes | – | registry, extension, signingKey | yes | yes | – | – |
 
-Probe: what the connection test asks below the upstream's address; a dash asks the address itself, and a preset may name another. Hint: `formats.ProbeHinter` reads the answer. Stage Signature: `formats.ProbeVerifier` judges it. Own stages: `formats.ProbeStager`'s stages after it.
+Probe: what the connection test asks below the upstream's address; a dash asks the address itself, and a preset or the remote's settings may name another; a place holder stands for what a person names in the test. Hint: `formats.ProbeHinter` reads the answer. Stage Signature: `formats.ProbeVerifier` judges it. Own stages: `formats.ProbeStager`'s stages after it.
 
 <details>
 <summary>Why an upstream is not searched</summary>

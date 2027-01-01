@@ -225,8 +225,8 @@ func testCatalog() *catalog.Registry {
 	}, Verify: verifyKeyFile, VerifyBodyBytes: maxProbeBody, VerifySignatureSuffix: ".sig", VerifyKeySuffix: ".key", VerifyWantsKey: wantsKeyFile})
 	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "rootfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "rootfmt", ProtocolBasePath: "/api/rootfmt/{project}/{key}/",
-		PatternSubject: catalog.SubjectPath,
-	}, Verify: verifyRoot, VerifyBodyBytes: signedBodyBytes, VerifySignatureSuffix: ".sig"})
+		PatternSubject: catalog.SubjectPath, ProbeSignedFile: "InRelease",
+	}, SettingsProbePath: fileOfSettings, Verify: verifyRoot, VerifyBodyBytes: signedBodyBytes, VerifySignatureSuffix: ".sig"})
 	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "hintregistryfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "hintregistryfmt",
 		ProtocolBasePath: "/api/hintregistryfmt/{project}/{key}/", PatternSubject: catalog.SubjectPath, ProbePath: "v2/", ProbeChallengeReachable: true,

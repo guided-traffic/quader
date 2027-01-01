@@ -327,6 +327,8 @@ type probeCheck struct {
 	member             string // the format's member of the repository document, the only one an offer may name
 	settings           json.RawMessage
 	fallback           string // the path asked when the probe path answers 404 or 410 (Q-ARCH-1462), "" for none
+	signedFile         string // the file beside the probe's file, with its signature within, asked when that one does (Q-DEB-76160), "" for none
+	inline             bool   // the probe's answer is signedFile's
 	stages             []string
 	stageBytes         int64
 	stage              func(context.Context, string, catalog.ProbeRun) catalog.ProbeVerdict
@@ -359,10 +361,10 @@ func (c *Clients) probe(ctx context.Context, cl *Client, q probeOf, progress out
 	defer pc.work.Release()
 	var registryRoot bool
 	if e, ok := c.cat.Lookup(q.format); ok {
-		// A preset's URL asks the preset's probe path where the format's is not on that registry (Q-MVN-33).
-		pc.probePath, pc.challengeReachable, registryRoot, pc.hint = e.ProbePathFor(s.URL), e.ProbeChallengeReachable, e.RegistryRoot, e.Hint
+		// The file the settings name, a preset's probe path where the format's is not on that registry (Q-MVN-33), or the format's.
+		pc.probePath, pc.challengeReachable, registryRoot, pc.hint = e.ProbePathOf(s.URL, q.settings), e.ProbeChallengeReachable, e.RegistryRoot, e.Hint
 		pc.verify, pc.verifyBytes, pc.signatureSuffix, pc.facts = e.Verify, e.VerifyBodyBytes, e.VerifySignatureSuffix, e.ProbeFacts
-		pc.keySuffix, pc.wantsKey, pc.member = e.VerifyKeySuffix, e.VerifyWantsKey, "/"+q.format+"/"
+		pc.keySuffix, pc.wantsKey, pc.member, pc.signedFile = e.VerifyKeySuffix, e.VerifyWantsKey, "/"+q.format+"/", e.ProbeSignedFile
 		pc.stages, pc.stageBytes, pc.stage = e.Stages, e.StageBodyBytes, e.Stage
 		// A preset's own probe path is the only one asked of that registry.
 		if pc.probePath == e.ProbePath {
@@ -419,11 +421,8 @@ func (p *probeCheck) http(ctx context.Context, s *outbound.Step) error {
 	if err != nil {
 		return err
 	}
-	if p.fallback != "" && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone) {
-		// The format's clients read the other document where this one is missing (Q-ARCH-1462): it is the probe's answer.
+	if (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone) && p.other() {
 		_ = resp.Body.Close()
-		p.target, p.probePath = probeURL(p.cl.origin, p.fallback, false), p.fallback
-		p.asked = addressOf(p.target)
 		if resp, err = p.send(ctx, s, local.Load); err != nil {
 			return err
 		}
@@ -451,6 +450,33 @@ func (p *probeCheck) http(ctx context.Context, s *outbound.Step) error {
 	}
 	return nil
 }
+
+// other turns the probe to the document the format's clients read where the one asked is missing, and reports whether there is one: the
+// second probe path (Q-ARCH-1462), or the file beside the one asked that carries its signature within (Q-DEB-76160). The address itself has
+// no file beside it.
+func (p *probeCheck) other() bool {
+	switch {
+	case p.fallback != "":
+		p.target, p.probePath = probeURL(p.cl.origin, p.fallback, false), p.fallback
+	case p.signedFile != "" && !p.bare():
+		beside := func(file string) string { return file[:strings.LastIndexByte(file, '/')+1] + p.signedFile }
+		u := *p.target
+		u.Path, u.RawPath = beside(u.Path), ""
+		p.target, p.inline = &u, true
+		if p.file != "" {
+			p.file = beside(p.file)
+		} else {
+			p.probePath = beside(p.probePath)
+		}
+	default:
+		return false
+	}
+	p.asked = addressOf(p.target)
+	return true
+}
+
+// bare reports a test that asked the upstream's address itself: neither the format, its preset or the settings name a file, nor the person.
+func (p *probeCheck) bare() bool { return p.probePath == "" && p.file == "" }
 
 // readProbe reads at most limit bytes of an answer's body; a body that breaks off is what came of it. Its first buffer holds what every
 // test reads (maxProbeBody and the byte past it), part of what an admitted request is charged already; each larger one is charged before
@@ -663,12 +689,12 @@ func (p *probeCheck) format(_ context.Context, s *outbound.Step) error {
 // verdict passes the stage, or fails it with the format's code. It follows a passed stage Format, so the answer is no error; an answer
 // larger than the format reads fails, and so does one that is not 2xx, which holds nothing the format signs. A format whose upstream
 // signs the file beside it is handed that answer too (Q-ARCH-1339): its request and status are facts of the stage, and a failure shows
-// it as the stage's last request and answer.
+// it as the stage's last request and answer. A file that carries its signature within is handed over alone (Q-DEB-76160).
 func (p *probeCheck) signature(ctx context.Context, s *outbound.Step) error {
 	s.Answer(p.exchange)
 	// The address itself is no file its upstream signs in a file beside it: the format judges the settings alone, and there is no
 	// signature to verify (Q-DEB-1321).
-	bare := p.signatureSuffix != "" && p.probePath == ""
+	bare := p.signatureSuffix != "" && p.bare()
 	switch {
 	case bare:
 	case p.status < http.StatusOK || p.status >= http.StatusMultipleChoices:
@@ -680,7 +706,7 @@ func (p *probeCheck) signature(ctx context.Context, s *outbound.Step) error {
 	if !bare {
 		a.Body = p.whole[:min(int64(len(p.whole)), p.verifyBytes)]
 	}
-	if p.signatureSuffix != "" && !bare {
+	if p.signatureSuffix != "" && !bare && !p.inline {
 		sig, err := p.beside(ctx, s, p.signatureSuffix, "the signature")
 		if err != nil {
 			return err

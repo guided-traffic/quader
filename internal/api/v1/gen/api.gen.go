@@ -22396,9 +22396,10 @@ type FormatDescriptor struct {
 	DefaultNotFoundTtlSeconds *int    `json:"defaultNotFoundTtlSeconds"`
 	DisplayName               *string `json:"displayName,omitempty"`
 
-	// FolderProbe The file the upstream test of the format asks, where the test may name the folder below the URL that holds it: RPM's
-	// `repodata/repomd.xml`, which every root of a tree has and the top of a tree has not (formats/rpm.md Q-RPM-27630). The test's
-	// `path` is then `<folder>/` and this file. Null for a format whose test names no folder.
+	// FolderProbe The file the upstream test of the format asks below the URL at a place the person names, with one place holder for it: RPM's
+	// `<folder>/repodata/repomd.xml`, which every root of a tree has and the top of a tree has not (formats/rpm.md Q-RPM-27630), and
+	// Debian's `dists/<suite>/Release` (formats/debian.md Q-DEB-76160). The test's `path` is this file with the name in place of the
+	// place holder. Null for a format whose test takes no such name.
 	FolderProbe *string `json:"folderProbe"`
 
 	// IndexState Whether the format builds the index of its local and virtual repositories in units (a Debian suite, an RPM root) whose state
@@ -34646,8 +34647,8 @@ type UpstreamTestOptions struct {
 	// Path A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
 	// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). A format without
 	// package names takes any file, since its URL is a folder that many file servers answer with `403` or `404`. A format with a
-	// `folderProbe` (RPM) takes that file in a folder below the URL (`10/BaseOS/x86_64/os/repodata/repomd.xml`; `422 invalid_path`
-	// for any other), since its URL may be the top of a tree. Another format answers `422 validation_failed` at `/path`. The stages
+	// `folderProbe` takes that file and no other (RPM `10/BaseOS/x86_64/os/repodata/repomd.xml`, Debian `dists/bookworm/Release`;
+	// `422 invalid_path` for any other), since its URL may be the top of a tree. Another format answers `422 validation_failed` at `/path`. The stages
 	// are the same, about the file named.
 	Path *UpstreamTestPath `json:"path,omitempty"`
 }
@@ -34655,8 +34656,8 @@ type UpstreamTestOptions struct {
 // UpstreamTestPath A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
 // segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). A format without
 // package names takes any file, since its URL is a folder that many file servers answer with `403` or `404`. A format with a
-// `folderProbe` (RPM) takes that file in a folder below the URL (`10/BaseOS/x86_64/os/repodata/repomd.xml`; `422 invalid_path`
-// for any other), since its URL may be the top of a tree. Another format answers `422 validation_failed` at `/path`. The stages
+// `folderProbe` takes that file and no other (RPM `10/BaseOS/x86_64/os/repodata/repomd.xml`, Debian `dists/bookworm/Release`;
+// `422 invalid_path` for any other), since its URL may be the top of a tree. Another format answers `422 validation_failed` at `/path`. The stages
 // are the same, about the file named.
 type UpstreamTestPath = string
 
@@ -34668,8 +34669,8 @@ type UpstreamTestRequest struct {
 	// Path A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
 	// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). A format without
 	// package names takes any file, since its URL is a folder that many file servers answer with `403` or `404`. A format with a
-	// `folderProbe` (RPM) takes that file in a folder below the URL (`10/BaseOS/x86_64/os/repodata/repomd.xml`; `422 invalid_path`
-	// for any other), since its URL may be the top of a tree. Another format answers `422 validation_failed` at `/path`. The stages
+	// `folderProbe` takes that file and no other (RPM `10/BaseOS/x86_64/os/repodata/repomd.xml`, Debian `dists/bookworm/Release`;
+	// `422 invalid_path` for any other), since its URL may be the top of a tree. Another format answers `422 validation_failed` at `/path`. The stages
 	// are the same, about the file named.
 	Path *UpstreamTestPath `json:"path,omitempty"`
 

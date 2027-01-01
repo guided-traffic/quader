@@ -301,20 +301,26 @@ func TestR_REPO_024_AFormatsSignatureStageOffersTheKeyBesideTheSignature(t *test
 
 // TestR_UI_288_AFormatsSignatureStageWithNothingToCheckIsSkipped: where the format's upstream signs a file beside it and the test asked
 // the upstream's address itself, no signature is asked: the verifier judges the settings alone, whatever the size of that answer; its
-// refusal fails the stage, and a stage it passes is skipped with why, never passed (Q-DEB-1321). Milliseconds; an answer of 128 KiB.
+// refusal fails the stage, and a stage it passes is skipped with why, never passed (Q-DEB-1321). A file the settings or the person names is
+// asked with its signature, and the stage checks it (Q-DEB-76160). Milliseconds; an answer of 128 KiB.
 func TestR_UI_288_AFormatsSignatureStageWithNothingToCheckIsSkipped(t *testing.T) {
 	var asked []string
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked = append(asked, r.URL.Path)
+		if strings.HasPrefix(r.URL.Path, "/dists/") {
+			_, _ = w.Write([]byte("release of k"))
+			return
+		}
 		_, _ = w.Write(bytes.Repeat([]byte("x"), signedBodyBytes+1))
 	}))
 	t.Cleanup(srv.Close)
 	f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}})
-	test := func(member string) outbound.TestResult {
+	testAt := func(member, path string) outbound.TestResult {
 		return f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{
-			Format: "rootfmt", Settings: settings(srv.URL+"/", repository.AuthNone), FormatSettings: json.RawMessage(member),
+			Format: "rootfmt", Settings: settings(srv.URL+"/", repository.AuthNone), FormatSettings: json.RawMessage(member), Path: path,
 		}, nil)
 	}
+	test := func(member string) outbound.TestResult { return testAt(member, "") }
 	res := test(`{"key":"k"}`)
 	st := res.Stages[len(res.Stages)-1]
 	if !res.Passed || st.Name != StageSignature || st.State != outbound.StageSkipped || st.Reason != ReasonNothingSigned || st.Detail == "" ||
@@ -322,6 +328,86 @@ func TestR_UI_288_AFormatsSignatureStageWithNothingToCheckIsSkipped(t *testing.T
 		t.Fatalf("nothing to check: passed %v, %+v, asked %v", res.Passed, st, asked)
 	}
 	wantFailure(t, test(``), StageSignature, "signedfmt_no_keys")
+
+	// A file the settings name is asked in place of the address, and a file the person names in place of both, each with its signature.
+	for path, want := range map[string]string{"": "/dists/a/Release", "dists/b/Release": "/dists/b/Release"} {
+		asked = nil
+		res := testAt(`{"key":"k","file":"dists/a/Release"}`, path)
+		wantSigned(t, res)
+		if !slices.Equal(asked, []string{want, want + ".sig"}) {
+			t.Errorf("path %q: asked %v, want %s and its signature", path, asked, want)
+		}
+	}
+	// The same where neither the settings nor the format name a file.
+	asked = nil
+	wantSigned(t, testAt(`{"key":"k"}`, "dists/b/Release"))
+	if !slices.Equal(asked, []string{"/dists/b/Release", "/dists/b/Release.sig"}) {
+		t.Errorf("asked %v, want the named file and its signature", asked)
+	}
+}
+
+// wantSigned fails the test unless the result passed with a stage Signature that names a signer.
+func wantSigned(t *testing.T, res outbound.TestResult) {
+	t.Helper()
+	wantPassed(t, res)
+	st := res.Stages[len(res.Stages)-1]
+	if st.Name != StageSignature || st.State != outbound.StagePassed || !slices.Contains(st.Facts, outbound.Fact{Name: "signedBy", Value: "k"}) {
+		t.Errorf("the stage Signature: %+v, want it passed by the key", st)
+	}
+}
+
+// TestR_REPO_024_AFormatsSignatureStageReadsTheFileThatCarriesItsSignature: where the probe's file answers 404 and the format names a file
+// beside it that carries its signature within, the test asks that one, names it and hands the verifier its body without asking a detached
+// signature; where both are missing the stage Format says what has nothing (Q-DEB-76160). Milliseconds; answers of a few bytes.
+func TestR_REPO_024_AFormatsSignatureStageReadsTheFileThatCarriesItsSignature(t *testing.T) {
+	var asked []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.Path)
+		if r.URL.Path != "/dists/a/InRelease" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte("release of k"))
+	}))
+	t.Cleanup(srv.Close)
+	f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}})
+	test := func(member, path string) outbound.TestResult {
+		asked = nil
+		return f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{
+			Format: "rootfmt", Settings: settings(srv.URL+"/", repository.AuthNone), FormatSettings: json.RawMessage(member), Path: path,
+		}, nil)
+	}
+	for _, c := range []struct{ member, path, fact string }{
+		{`{"key":"k","file":"dists/a/Release"}`, "", "probePath"},
+		{`{"key":"k"}`, "dists/a/Release", "file"},
+	} {
+		res := test(c.member, c.path)
+		wantSigned(t, res)
+		if !slices.Equal(asked, []string{"/dists/a/Release", "/dists/a/InRelease"}) {
+			t.Errorf("%s: asked %v, want the file, then the one that carries its signature", c.fact, asked)
+		}
+		format := res.Stages[slices.IndexFunc(res.Stages, func(s outbound.Stage) bool { return s.Name == StageFormat })]
+		if !slices.Contains(format.Facts, outbound.Fact{Name: c.fact, Value: "dists/a/InRelease"}) {
+			t.Errorf("the stage Format names %+v, want %s of the file that answered", format.Facts, c.fact)
+		}
+	}
+	if st := wantFailure(t, test(`{"key":"k"}`, "dists/b/Release"), StageFormat, ReasonProbeNotFound); !strings.Contains(st.Detail, "/dists/b/InRelease") {
+		t.Errorf("neither file: %q", st.Detail)
+	}
+	// The address itself has no file beside it.
+	test(`{"key":"k"}`, "")
+	if !slices.Equal(asked, []string{"/"}) {
+		t.Errorf("the address alone: asked %v", asked)
+	}
+}
+
+// fileOfSettings is the probe's file the settings of the test format rootfmt name.
+func fileOfSettings(settings json.RawMessage) string {
+	var m struct {
+		File string `json:"file"`
+	}
+	_ = json.Unmarshal(settings, &m)
+	return m.File
 }
 
 // verifyRoot is the verifier of the test format rootfmt, whose test asks the upstream's address: with a key it passes what holds neither a

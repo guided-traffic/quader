@@ -108,7 +108,7 @@ Format registration (R-REPO-003):
 | ID, display name, layout | `deb`, `Debian (APT)`, `deb` |
 | Classes | `local`, `remote`, `virtual` |
 | Protocol base path | `/api/deb/{project}/{key}/` |
-| Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Debian (`debian`, `https://deb.debian.org/debian/`, the default), Debian security updates (`debian-security`, `https://deb.debian.org/debian-security/`), Ubuntu (`ubuntu`, `https://archive.ubuntu.com/ubuntu/`), Ubuntu security updates (`ubuntu-security`, `https://security.ubuntu.com/ubuntu/`) and Ubuntu ports (`ubuntu-ports`, `https://ports.ubuntu.com/ubuntu-ports/`, where arm64 and the other ports live); no extra hosts and no archive keys (Q-REPO-326); probe path empty (the upstream test asks the URL, which a Debian archive answers with a listing); Ubuntu's three presets ask the release document of the LTS release, `dists/noble/Release` (`dists/noble-security/Release` on the security archive), since Ubuntu's archives answer their root with `403` ([Q-REPO-630](#q-repo-630--ubuntus-presets-test-asks-the-release-document-of-the-lts-release)) |
+| Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Debian (`debian`, `https://deb.debian.org/debian/`, the default), Debian security updates (`debian-security`, `https://deb.debian.org/debian-security/`), Ubuntu (`ubuntu`, `https://archive.ubuntu.com/ubuntu/`), Ubuntu security updates (`ubuntu-security`, `https://security.ubuntu.com/ubuntu/`) and Ubuntu ports (`ubuntu-ports`, `https://ports.ubuntu.com/ubuntu-ports/`, where arm64 and the other ports live); no extra hosts and no archive keys (Q-REPO-326); each asks a release document in its connection test: Debian's `dists/stable/Release` and `dists/stable-security/Release` ([Q-DEB-76160](#q-deb-76160--the-connection-test-asks-a-release-so-that-a-key-that-is-not-the-archives-fails-it)), Ubuntu's that of the LTS release, `dists/noble/Release` (`dists/noble-security/Release` on the security archive, [Q-REPO-630](#q-repo-630--ubuntus-presets-test-asks-the-release-document-of-the-lts-release)); the format has no probe path |
 | Cache periods of a remote | metadata 600 s, not-found 300 s (Q-DEB-29) |
 | Pattern subject | `name`: the binary package name |
 | Package names | yes; normalization is the identity after the grammar of R-DEB-002 (upper case is refused, never folded) |
@@ -1127,11 +1127,15 @@ Priority: **P2** · Covers: PKG-DEB-021
   expired fail it with `upstream_keys_expired` and their user IDs, whatever the test asked
   ([Q-RPM-1873](rpm.md#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)), without
   `deb.acceptExpiredKeys`; with it `signerExpired` is the day the key of `signedBy` expired.
-  A test that asks a suite's `Release`, as Ubuntu's presets do, asks `Release.gpg` beside it and verifies the pair: `signedBy` names the key,
-  `deb_upstream_signature_invalid` or `deb_release_invalid` says what a fetch would refuse; without keys it passes with `upstreamKeys` `none`.
+  The test asks a release: the suite named in the test, else the first suite the mirror keeps, else the preset's own
+  ([Q-DEB-76160](#q-deb-76160--the-connection-test-asks-a-release-so-that-a-key-that-is-not-the-archives-fails-it)).
+  It asks `Release.gpg` beside it and verifies the pair; where `Release` answers `404` it asks `InRelease` and verifies that. It reads at
+  most 2 MiB of a release and 64 KiB of a `Release.gpg`; a larger one fails the stage with `response_too_large`. A key that is not the
+  archive's fails the stage, and so does the release of another suite: `signedBy` names the key, `deb_upstream_signature_invalid` or
+  `deb_release_invalid` says what a fetch would refuse; without keys it passes with `upstreamKeys` `none`.
   `validUntil` states the verified release's date, and one that has passed fails the stage with `valid_until_passed` unless the form has
   `deb.acceptExpiredReleases` on ([Q-DEB-23062](#q-deb-23062--the-connection-test-states-the-valid-until-and-fails-on-one-that-has-passed)).
-  A test of the archive's address asked nothing that is signed: the stage is skipped with `nothing_signed_asked`.
+  For another address without a suite the stage is skipped with `nothing_signed_asked`, and the form offers **Try a suite**.
 - **No signature gate.** A repository's gate "only artifacts with a verified signature" (stage 3 of [signatures.md](../signatures.md),
   R-SIG-061) is not offered for Debian: apt checks the index's signature and no package's, so no `.deb` carries a
   publisher's signature that could pass; `deb.upstreamKeys` stays the remote's condition on its upstream's index
@@ -5692,7 +5696,7 @@ remote would be "not served" for a name its clients install.
 ### Q-REPO-630 · Ubuntu's presets' test asks the release document of the LTS release
 
 Status: **Decided by the development agent on 2026-12-17** (package CT-2), applying the owner's rule that a one-click preset failing its
-own test is broken — it stands until the owner objects. Built: `ubuntuProbePath` and `ubuntuSecurityProbePath` of
+own test is broken — it stands until the owner objects. Built: `presetProbe` of
 [format.go](../../../internal/formats/deb/format.go); `checkPresets` of [catalog.go](../../../internal/formats/catalog/catalog.go) no longer
 refuses a preset's probe path for a format without one. Tests: the subtest "a preset of a format without a probe path asks its own, any
 other URL the URL itself" of `TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules` (unit, microseconds).
@@ -5925,8 +5929,10 @@ suite's `Release` (Q-REPO-630).
 | (c) The test asks for a suite to verify | Every archive's signature is checked | One more field, or a guess at a suite the archive may not have |
 
 **Choice:** (a). A format that names a file's signature by a suffix is handed neither body nor signature where the test asked the address
-itself, and its stage is skipped once the format has nothing against the settings. **Applied in the spec:** R-DEB-020,
-[api-and-ui.md](../api-and-ui.md) R-UI-288, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024.
+itself, and its stage is skipped once the format has nothing against the settings. Which suite the test asks is
+[Q-DEB-76160](#q-deb-76160--the-connection-test-asks-a-release-so-that-a-key-that-is-not-the-archives-fails-it)'s.
+**Applied in the spec:** R-DEB-020, [api-and-ui.md](../api-and-ui.md) R-UI-288, [repositories-and-proxy.md](../repositories-and-proxy.md)
+R-REPO-024.
 
 ### Q-DEB-6670 · The scripts of a package are read once by the job that reads its contents
 
@@ -6229,8 +6235,8 @@ Context: the stage Signature passed on a release the first fetch refuses for its
 | (a) The stage fails with `valid_until_passed` and names the setting; with the setting of the form on it passes and says so (chosen) | The test says what a fetch does (R-UI-288) | None found |
 | (b) The stage passes with a warning | The connection does work | The saved remote answers 502 after a passed test |
 
-**Choice:** (a). The date is read only where the test asks a suite's `Release`, today Ubuntu's presets; a test of the archive's address knows
-no suite (Q-DEB-1321), and the first fetch's refusal then names the setting. **Applied in the spec:** R-DEB-020,
+**Choice:** (a). The date is read where the test asks a suite's `Release` (Q-DEB-76160); a test of the archive's address knows no suite, and
+the first fetch's refusal then names the setting. **Applied in the spec:** R-DEB-020,
 [api-and-ui.md](../api-and-ui.md) R-UI-288, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024.
 
 ### Q-DEB-30090 · A Debian remote names the suites it holds with the end of life of their releases
@@ -6531,6 +6537,43 @@ asked about and what is merged from it must be one set.
 ([Q-UI-128540](../api-and-ui.md#q-ui-128540--what-a-virtual-repository-serves-of-its-remote-members-is-filled-from-the-members-and-an-empty-setting-is-said)).
 
 **Applied in the spec:** R-DEB-025, Q-DEB-37, the setting `suites`.
+
+### Q-DEB-76160 · The connection test asks a release, so that a key that is not the archive's fails it
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-DEBTESTWRONGKEY-1) — selected from the options below; it stands until
+the owner objects. **Built:** `presetProbe` and `ProbeBelow` of [format.go](../../../internal/formats/deb/format.go), `SettingsProbePath` of
+[remote_probe.go](../../../internal/formats/deb/remote_probe.go), `ProbePathOf` and `BelowPath` of
+[catalog.go](../../../internal/formats/catalog/catalog.go), `triedWords` of
+[upstream-model.ts](../../../web/src/app/features/repositories/upstream-model.ts). Tests:
+`TestR_DEB_020_TheConnectionTestOfAPresetRefusesAnotherArchivesKey`, `TestR_DEB_020_WhatTheConnectionTestAsksWithoutANamedSuite`,
+`TestR_DEB_020_TheConnectionTestHoldsTheReleaseToItsSuite`, `TestR_DEB_020_TheConnectionTestReadsAnInRelease`,
+`TestR_DEB_020_TheConnectionTestSaysThatItReadNoWholeSignature`,
+`TestR_REPO_024_AFormatsSignatureStageReadsTheFileThatCarriesItsSignature` (unit),
+`TestR_DEB_020_TheKeysAreCheckedWhenTheyAreSavedAndTheirFingerprintsShown` (integration `debremote`), the case "R-DEB-020 R-UI-288 a test
+that asked nothing signed …" of `repository-create.spec.ts` (web unit).
+
+Context: only a suite's `Release` is signed, and APT's protocol lists no suites. A test that asks the archive's address checks no key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The test asks the release of a suite that is known, and offers to name one where none is (chosen) | The keys are checked as the first fetch checks them | For an archive of no preset the person names a suite |
+| (b) The test tries the names archives commonly have | Nothing to type | Requests for suites the archive may not have; a `404` says nothing |
+| (c) The stage is skipped for every address that names no suite | No rule | A key of another archive is found at the first fetch |
+
+**Choice:** (a), the first of these that is there:
+
+| Asked | From |
+|---|---|
+| `dists/<suite>/Release` | the suite the person names in the test (**Try a suite**, the test's `path`; `422 invalid_path` for what is no suite) |
+| the same | the first suite of `deb.mirror.suites` |
+| `dists/stable/Release`, `dists/stable-security/Release` | the presets `debian` and `debian-security`; the archive keeps `stable` for every release, so the path does not age |
+| `dists/noble/Release`, `dists/noble-security/Release` | Ubuntu's presets (Q-REPO-630) |
+| the address itself | none of them: the stage Signature is skipped |
+
+A suite below `dists/` and an RPM root in a folder (Q-RPM-27630) are one mechanism: `catalog.Facts.ProbeBelow` is the template of the file,
+with one place holder for what the person names. A fetch reads `InRelease` or the pair, so the test does too: where `Release` is missing it
+asks the file `catalog.Facts.ProbeSignedFile` names beside it. **Applied in the spec:** R-DEB-001, R-DEB-020;
+[repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024; [architecture.md](../architecture.md) R-ARCH-008.
 
 ## What this does not cover
 

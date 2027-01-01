@@ -139,11 +139,18 @@ type Facts struct {
 	// format whose clients read one of two documents, as R reads PACKAGES where PACKAGES.gz is missing (formats/cran.md Q-CRAN-18,
 	// Q-ARCH-1462). Empty: none. A preset's own probe path has none.
 	ProbeFallbackPath string
-	// ProbeInFolders is true for a format whose upstream URL may be the top of a tree that holds ProbePath in folders below it and not at
-	// the top: RPM's repodata/repomd.xml of each root (formats/rpm.md R-RPM-018). The upstream test of such a format takes a path that ends
-	// in ProbePath, the folder a person names (Q-REPO-546, Q-RPM-27630). A format without package names takes any file and leaves it false.
-	// Register refuses it without a ProbePath and on a format without package names.
-	ProbeInFolders bool
+	// ProbeSignedFile is the name of the file beside the probe's file that carries its signature within, asked where that file answers 404
+	// or 410: Debian's "InRelease" beside "Release" (formats/debian.md Q-DEB-76160). Whatever named the file, the format's probe path, the
+	// settings or a person, the stage Signature then asks no detached signature. Empty: none. It needs a VerifySignatureSuffix.
+	ProbeSignedFile string
+	// ProbeBelow is the file the upstream test asks at a place below the URL a person names, for a format whose URL may be the top of a tree
+	// that holds no such file itself: a path with one place holder, RPM's "<folder>/repodata/repomd.xml" (formats/rpm.md Q-RPM-27630) and
+	// Debian's "dists/<suite>/Release" (formats/debian.md Q-DEB-76160). The test's path is ProbePath or this file (Q-REPO-546). "" for
+	// every other format; one without package names takes any file. Register refuses a template without exactly one place holder, one on a
+	// format without package names and one that is not relative to the URL.
+	ProbeBelow string
+	// ProbeBelowValue is the anchored regular expression of what may stand for ProbeBelow's place holder, "" for any canonical path.
+	ProbeBelowValue string
 	// ProbeChallengeReachable is true for a format whose upstream authenticates with a token handshake: its probe resource
 	// answers 401 with a Bearer challenge to a client that holds no token, and the upstream test's stage Credential follows the
 	// challenge to its token service, which it names and asks once for a Basic credential that host receives (R-OCI-021, R-REPO-024, R-REPO-064).
@@ -388,6 +395,42 @@ const TermsNoteOllama = "ollama"
 
 // termsNotes are the kinds of note a preset's terms may name; each is worded by the UI (R-REPO-062).
 var termsNotes = []string{TermsNoteAnaconda, TermsNoteChocolatey, TermsNoteOllama}
+
+// BelowPath reports whether path is ProbeBelow with a value its place holder takes.
+func (f Facts) BelowPath(path string) bool {
+	before, after, ok := belowOf(f.ProbeBelow)
+	value, ok1 := strings.CutPrefix(path, before)
+	value, ok2 := strings.CutSuffix(value, after)
+	if !ok || !ok1 || !ok2 || value == "" {
+		return false
+	}
+	return f.ProbeBelowValue == "" || regexp.MustCompile(f.ProbeBelowValue).MatchString(value)
+}
+
+// belowOf splits a template of a probe below the URL at its one place holder, a word in angle brackets that stands for whole segments.
+func belowOf(template string) (before, after string, ok bool) {
+	at := belowHolder.FindAllStringIndex(template, 2)
+	if len(at) != 1 {
+		return "", "", false
+	}
+	before, after = template[:at[0][0]], template[at[0][1]:]
+	return before, after, (before == "" || strings.HasSuffix(before, "/")) && strings.HasPrefix(after, "/") &&
+		!strings.HasPrefix(before, "/") && !strings.ContainsAny(before+after, "<>")
+}
+
+// belowHolder is the place holder of ProbeBelow.
+var belowHolder = regexp.MustCompile(`<[a-z]+>`)
+
+// ProbePathOf is the resource the upstream test asks where the person names none (R-REPO-024): the one the format reads in its member of
+// the settings, else ProbePathFor.
+func (e Entry) ProbePathOf(normalizedURL string, settings json.RawMessage) string {
+	if e.SettingsProbePath != nil {
+		if p := e.SettingsProbePath(settings); p != "" {
+			return p
+		}
+	}
+	return e.ProbePathFor(normalizedURL)
+}
 
 // ProbePathFor is the resource the upstream test of a remote with the normalized URL asks (R-REPO-024): the probe path of the preset
 // whose URL it is, where that preset names one, else the format's.
@@ -657,6 +700,10 @@ type Entry struct {
 	// packages.json, where it puts the packages' documents and the search. formats.Register derives it from the adapter's optional
 	// formats.ProbeNamer. Nil: the stage names no more than the answer.
 	ProbeFacts func(ProbeAnswer) []ProbeFact
+	// SettingsProbePath is the resource the format's member of the remote's settings names for the probe, "" for none: the release of the
+	// first suite a Debian mirror keeps (formats/debian.md Q-DEB-76160). It goes before a preset's and the format's ProbePath.
+	// formats.Register derives it from the remote adapter's optional formats.ProbePather. Nil: the settings name none.
+	SettingsProbePath func(settings json.RawMessage) string
 	// Verify judges the whole answer of the upstream test's probe with the format's member of the remote's settings, after the stage
 	// Format: a stage Signature of the test (R-REPO-024, Q-ARCH-1335), where the format's remote verifies what it fetches with keys of
 	// its settings (Alpine's signed index, formats/alpine.md R-APK-017). formats.Register derives it from the remote adapter's optional
@@ -1007,7 +1054,7 @@ func check(e Entry) error {
 var testStages = []string{"address", "dns", "tcp", "tls", "http", "credential", "format", "signature"}
 
 // checkStages refuses a format's own stages of the upstream test without the function that runs them, a name twice or one of the test's
-// own, a fallback probe path that is not relative to the upstream URL (Q-ARCH-1462), and a probe in folders without one to ask there.
+// own, a fallback probe path that is not relative to the upstream URL (Q-ARCH-1462), and a probe below the URL that is no template (ProbeBelow).
 func checkStages(e Entry) error {
 	if (len(e.Stages) > 0) != (e.Stage != nil) {
 		return fmt.Errorf("%q names its own stages of the upstream test without the function that runs them, or the reverse", e.ID)
@@ -1020,17 +1067,34 @@ func checkStages(e Entry) error {
 	if strings.HasPrefix(e.ProbeFallbackPath, "/") || e.ProbeFallbackPath != "" && e.ProbePath == "" {
 		return fmt.Errorf("%q names the fallback probe path %q, which needs a probe path and is relative to the upstream URL", e.ID, e.ProbeFallbackPath)
 	}
-	if e.ProbeInFolders && (e.ProbePath == "" || !e.PackageNames) {
-		return fmt.Errorf("%q probes in folders, which needs a probe path and package names (a format without them tries any file, Q-REPO-546)", e.ID)
+	return checkProbeBelow(e.Facts)
+}
+
+// checkProbeBelow refuses a probe below the URL that is no relative path with exactly one place holder, one on a format without package
+// names, which tries any file (Q-REPO-546), and a rule of its value that is no anchored expression or has no template.
+func checkProbeBelow(f Facts) error {
+	if f.ProbeBelow == "" && f.ProbeBelowValue == "" {
+		return nil
+	}
+	if _, _, ok := belowOf(f.ProbeBelow); !ok || !f.PackageNames {
+		return fmt.Errorf("%q names the probe %q below the URL, which needs package names and is a relative path with one place holder", f.ID, f.ProbeBelow)
+	}
+	if v := f.ProbeBelowValue; v != "" {
+		if _, err := regexp.Compile(v); err != nil || !strings.HasPrefix(v, "^") || !strings.HasSuffix(v, "$") {
+			return fmt.Errorf("%q names the rule %q of its probe below the URL, which is no anchored expression", f.ID, v)
+		}
 	}
 	return nil
 }
 
 // checkSignatureSuffix refuses a signature suffix without a verifier to hand the signature to, and one that is more than the end of a
-// file name (Q-ARCH-1339).
+// file name (Q-ARCH-1339), and a file with its signature within that stands beside no detached one or is a path (Q-DEB-76160).
 func checkSignatureSuffix(e Entry) error {
 	if e.VerifySignatureSuffix != "" && (e.Verify == nil || strings.ContainsAny(e.VerifySignatureSuffix, "/?#")) {
 		return fmt.Errorf("%q names the signature suffix %q, which needs a verifier and is the end of a file name (Q-ARCH-1339)", e.ID, e.VerifySignatureSuffix)
+	}
+	if e.ProbeSignedFile != "" && (e.VerifySignatureSuffix == "" || strings.ContainsAny(e.ProbeSignedFile, "/?#")) {
+		return fmt.Errorf("%q names the probe's file %q with its signature within, which needs a signature suffix and is a file name (Q-DEB-76160)", e.ID, e.ProbeSignedFile)
 	}
 	if (e.VerifyKeySuffix != "") != (e.VerifyWantsKey != nil) || e.VerifyKeySuffix != "" && (e.VerifySignatureSuffix == "" || strings.ContainsAny(e.VerifyKeySuffix, "/?#")) {
 		return fmt.Errorf("%q names the key suffix %q, which needs its wish, a signature suffix and is the end of a file name (Q-REPO-678)", e.ID, e.VerifyKeySuffix)

@@ -13697,3 +13697,16 @@ Measured on the development machines (`darwin/arm64`) [V].
 | Integration, `debremote` | one more step of `TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed` | 0.2 s | one remote, three files of a kilobyte | 0.2 s |
 
 With 25 formats the same: the rule is this format's alone.
+
+## 878. What the connection test of a Debian release adds (SRF-DEBTESTWRONGKEY-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/deb`, `internal/formats/catalog`, `internal/repository`, `internal/proxy/upstream` | `TestR_DEB_020_TheConnectionTestOfAPresetRefusesAnotherArchivesKey`, `TestR_DEB_020_WhatTheConnectionTestAsksWithoutANamedSuite`, `TestR_DEB_020_TheConnectionTestHoldsTheReleaseToItsSuite`, `TestR_DEB_020_TheConnectionTestReadsAnInRelease`, `TestR_DEB_020_TheConnectionTestSaysThatItReadNoWholeSignature`, `TestR_REPO_024_AFormatsSignatureStageReadsTheFileThatCarriesItsSignature`; cases of four tests | under 0.1 s | a key of 1 KB, a release of 100 bytes | none measurable |
+| Integration, `debremote` | three connection tests more in `TestR_DEB_020_TheKeysAreCheckedWhenTheyAreSavedAndTheirFingerprintsShown` | under 0.1 s | the stub's release, kilobytes | none measurable |
+| Web unit | one case of `repository-create.spec.ts` | 0.2 s | none | none measurable |
+| Renders | the screen `new-deb-remote-suite` in two states | about 5 s | none | the same in one of the six parts of `ui-renders` |
+
+With 25 formats the same: a format that asks a file at a named place declares its template.

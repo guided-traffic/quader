@@ -199,6 +199,7 @@ import { downloadsRunningWalk } from './downloads-running';
 import { downloadPreviewFailedExpected, downloadPreviewFailedWalk, mirrorFailureItems, upstreamUnknownHostWalk, upstreamVersionFailedWalk } from './downloads-why';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
 import { debExpiredReleaseTest, debExpiredReleasesAccepted } from './deb-expired-releases';
+import { debSuiteTest } from './deb-suite-test';
 import { debMemberDates } from './deb-member-dates';
 import { debSetForm, debUnnamedPage, debUnnamedSettings, debVirtualForm } from './deb-virtual-scope';
 import { documentationRefused, explainPath } from './explain-path';
@@ -3912,6 +3913,7 @@ const createStates: Screen[] = [
   { id: 'new-oci-set', path: `/ui/projects/${mainProject}/repositories/new/oci/set`, kinds: ['power'], walk: setForm },
   { id: 'new-deb-class-hints', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debClassHints, de: true },
   { id: 'new-deb-remote-test', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debExpiredReleaseTest, de: true },
+  { id: 'new-deb-remote-suite', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debSuiteTest, de: true },
   { id: 'new-npm-errors', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: createErrors, expected: refused },
   { id: 'new-npm-eight-members', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: eightMembers },
   { id: 'new-npm-restricted', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], walk: restrictedCreate },

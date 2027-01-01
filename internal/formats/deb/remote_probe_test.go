@@ -80,6 +80,156 @@ func TestR_DEB_020_R_UI_288_TheConnectionTestsStageSignature(t *testing.T) {
 	}
 }
 
+// TestR_DEB_020_TheConnectionTestOfAPresetRefusesAnotherArchivesKey: the test of every preset's address asks a release, so a valid key that
+// is not the archive's fails the stage Signature, as a fetch of that release would (Q-DEB-76160). Milliseconds, a key of 1 KB and a release of
+// 100 bytes.
+func TestR_DEB_020_TheConnectionTestOfAPresetRefusesAnotherArchivesKey(t *testing.T) {
+	now := time.Now()
+	archive := newTestKey(t)
+	doc := releaseText(now, "stable")
+	sig, err := openpgp.DetachSign(doc, []*openpgp.Key{archive.key}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := json.Marshal(map[string]string{"upstreamKeys": openpgptest.PublicOf(t, "Another vendor", "keys@example.com", now.Add(-48*time.Hour), 0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts := New().Descriptor().Facts
+	for _, p := range facts.UpstreamPresets {
+		at := p.URL + facts.ProbePathFor(p.URL)
+		a := formats.ProbeAnswer{Address: at, Status: http.StatusOK}
+		if at != p.URL { // what the test hands the stage: an address that is no file holds nothing signed
+			a.Body, a.Signature = doc, &formats.ProbeAnswer{Address: at + ".gpg", Status: http.StatusOK, Body: sig}
+		}
+		if v := (remoteAdapter{f: New()}).ProbeVerify(a, other); v.Code != errs.CodeDebUpstreamSignatureInvalid {
+			t.Errorf("%s at %s: %+v, want %s", p.ID, at, v, errs.CodeDebUpstreamSignatureInvalid)
+		}
+	}
+}
+
+// TestR_DEB_020_TheConnectionTestHoldsTheReleaseToItsSuite: a release the form's key signed passes the stage Signature as the release of the
+// suite the test asked, by its Suite or its Codename, and fails as a fetch refuses it where it is another suite's, whichever document it
+// was read from and wherever the archive's address has a folder dists itself (Q-DEB-76160). Milliseconds, a key of 1 KB and releases of
+// 200 bytes.
+func TestR_DEB_020_TheConnectionTestHoldsTheReleaseToItsSuite(t *testing.T) {
+	now := time.Now()
+	key := newTestKey(t)
+	doc := []byte(strings.Replace(string(releaseText(now, "stable")), "Codename: stable", "Codename: trixie", 1))
+	sig, err := openpgp.DetachSign(doc, []*openpgp.Key{key.key}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inline, err := openpgp.ClearSign(doc, []*openpgp.Key{key.key}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	member, err := json.Marshal(map[string]string{"upstreamKeys": key.public})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ base, suite, code string }{
+		{"https://packages.example.com/debian/", "stable", ""},
+		{"https://packages.example.com/debian/", "trixie", ""},
+		{"https://packages.example.com/debian/", "bookworm", errs.CodeDebReleaseInvalid},
+		{"https://packages.example.com/dists/debian/", "stable", ""},
+	} {
+		at := c.base + "dists/" + c.suite + "/Release"
+		in := c.base + "dists/" + c.suite + "/InRelease"
+		for name, a := range map[string]formats.ProbeAnswer{
+			"Release":   {Address: at, Status: http.StatusOK, Body: doc, Signature: &formats.ProbeAnswer{Address: at + ".gpg", Status: http.StatusOK, Body: sig}},
+			"InRelease": {Address: in, Status: http.StatusOK, Body: inline},
+		} {
+			v := remoteAdapter{f: New()}.ProbeVerify(a, member)
+			signed := slices.ContainsFunc(v.Facts, func(f formats.ProbeFact) bool { return f.Name == "signedBy" })
+			if v.Code != c.code || !signed || c.code != "" && !strings.Contains(v.Message, `"`+c.suite+`"`) {
+				t.Errorf("%s of %s below %s: %+v, want %q", name, c.suite, c.base, v, c.code)
+			}
+		}
+	}
+}
+
+// TestR_DEB_020_TheConnectionTestReadsAnInRelease: an InRelease the test asked where the archive has no Release is verified by the signature it
+// carries; another key, an altered text and a page in its place fail the stage as a fetch refuses them (Q-DEB-76160). Milliseconds, keys
+// of 1 KB and a release of 200 bytes.
+func TestR_DEB_020_TheConnectionTestReadsAnInRelease(t *testing.T) {
+	now := time.Now()
+	key := newTestKey(t)
+	inline, err := openpgp.ClearSign(releaseText(now, "stable"), []*openpgp.Key{key.key}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := openpgptest.PublicOf(t, "Another vendor", "keys@example.com", now.Add(-48*time.Hour), 0)
+	for name, c := range map[string]struct {
+		body []byte
+		keys string
+		code string
+	}{
+		"its key":             {inline, key.public, ""},
+		"another key":         {inline, other, errs.CodeDebUpstreamSignatureInvalid},
+		"an altered text":     {[]byte(strings.Replace(string(inline), "Origin: test", "Origin: tost", 1)), key.public, errs.CodeDebUpstreamSignatureInvalid},
+		"a page in its place": {[]byte("<html></html>"), key.public, errs.CodeDebUpstreamSignatureInvalid},
+		"without keys":        {inline, "", ""},
+	} {
+		member, err := json.Marshal(map[string]string{"upstreamKeys": c.keys})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := remoteAdapter{f: New()}.ProbeVerify(formats.ProbeAnswer{
+			Address: "https://packages.example.com/debian/dists/stable/InRelease", Status: http.StatusOK, Body: c.body,
+		}, member)
+		signed := slices.ContainsFunc(v.Facts, func(f formats.ProbeFact) bool { return f.Name == "signedBy" })
+		if v.Code != c.code || signed != (name == "its key") {
+			t.Errorf("%s: %+v, want %q", name, v, c.code)
+		}
+	}
+}
+
+// TestR_DEB_020_TheConnectionTestSaysThatItReadNoWholeSignature: a Release.gpg past what the test reads of it fails the stage with that
+// bound, never as a key that verifies nothing (Q-DEB-76160). Milliseconds, a signature of 1 KB.
+func TestR_DEB_020_TheConnectionTestSaysThatItReadNoWholeSignature(t *testing.T) {
+	now := time.Now()
+	key := newTestKey(t)
+	member, err := json.Marshal(map[string]string{"upstreamKeys": key.public})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const at = "https://packages.example.com/debian/dists/stable/Release"
+	v := remoteAdapter{f: New()}.ProbeVerify(formats.ProbeAnswer{
+		Address: at, Status: http.StatusOK, Body: releaseText(now, "stable"),
+		Signature: &formats.ProbeAnswer{Address: at + ".gpg", Status: http.StatusOK, Body: []byte("-----BEGIN PGP SIGNATURE-----\n"), Cut: true},
+	}, member)
+	if v.Code != "response_too_large" || !strings.Contains(v.Message, at+".gpg") || !strings.Contains(v.Message, "64 KiB") {
+		t.Errorf("a signature of which the test read a part: %+v", v)
+	}
+}
+
+// TestR_DEB_020_WhatTheConnectionTestAsksWithoutANamedSuite: the release of the first suite the mirror keeps goes before the preset's, and
+// an address of no preset is asked itself (Q-DEB-76160). Microseconds, no key.
+func TestR_DEB_020_WhatTheConnectionTestAsksWithoutANamedSuite(t *testing.T) {
+	e := formats.CatalogEntry(New())
+	const debian, other = "https://deb.debian.org/debian/", "https://packages.example.com/debian/"
+	for _, c := range []struct{ url, member, want string }{
+		{debian, `{"mirror":{"suites":["bookworm/updates","trixie"]}}`, "dists/bookworm/updates/Release"},
+		{debian, `{"mirror":{"suites":[]}}`, "dists/stable/Release"},
+		{other, `{"mirror":{"suites":["jammy"]}}`, "dists/jammy/Release"},
+		{other, ``, ""},
+		{other, `{"mirror":{"suites":["a/../../b"]}}`, ""},
+	} {
+		if got := e.ProbePathOf(c.url, json.RawMessage(c.member)); got != c.want {
+			t.Errorf("%s with %s asks %q, want %q", c.url, c.member, got, c.want)
+		}
+	}
+	for path, want := range map[string]bool{
+		"dists/bookworm/Release": true, "dists/stable-security/Release": true, "dists/bookworm/updates/Release": true,
+		"dists/-x/Release": false, "dists/book worm/Release": false, "dists/Release": false, "dists/bookworm/main/binary-amd64/Packages": false,
+	} {
+		if got := e.BelowPath(path); got != want {
+			t.Errorf("the test takes %q: %v, want %v", path, got, want)
+		}
+	}
+}
+
 // TestR_DEB_020_TheConnectionTestTakesAnExpiredKeyAsTheFetchDoes: with deb.acceptExpiredKeys the stage Signature verifies the Release with a
 // key that has expired since, passes and names the key and the day it expired; without a Release the test asked it passes too (Q-DEB-7390).
 // Without the setting it fails as ever, and its sentence names the setting. Milliseconds, a key of 1 KB and a release of 100 bytes.

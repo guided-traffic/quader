@@ -710,6 +710,8 @@ type RemoteCaps struct {
 	Hint ProbeHinter
 	// ProbeNames names what an answer the hint passed says of the upstream, facts of the stage Format; nil for an adapter that names none.
 	ProbeNames ProbeNamer
+	// ProbeSettings names the probe's file from the remote's settings (Q-DEB-76160); nil for an adapter whose settings name none.
+	ProbeSettings ProbePather
 	// Verify judges the probe's answer with the remote's settings (Q-ARCH-1335); nil for an adapter whose test has no stage Signature.
 	Verify ProbeVerifier
 	// SignatureFile names the detached signature beside the probe's file that the stage Signature hands Verify (Q-ARCH-1339); nil for
@@ -785,6 +787,14 @@ type ProbeHinter interface {
 // Register derives the catalog's ProbeFacts from it.
 type ProbeNamer interface {
 	ProbeFacts(a ProbeAnswer) []ProbeFact
+}
+
+// ProbePather is an optional interface of a [RemoteAdapter] whose settings name what the remote fetches, so that the upstream test asks it
+// (R-REPO-024, formats/debian.md Q-DEB-76160): the release of the first suite of deb.mirror.suites. SettingsProbePath answers a file
+// relative to the upstream URL, "" where the settings name none; it goes before the probe path of a preset and of the format, and after a
+// file the person names. Register derives the catalog's SettingsProbePath from it.
+type ProbePather interface {
+	SettingsProbePath(settings json.RawMessage) string
 }
 
 // ProbeVerifier is an optional interface of a [RemoteAdapter]: the format judges the whole answer of the upstream test's probe with

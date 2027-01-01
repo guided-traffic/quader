@@ -2446,9 +2446,10 @@ type FormatDescriptor struct {
 	DefaultNotFoundTtlSeconds *int    `json:"defaultNotFoundTtlSeconds"`
 	DisplayName               *string `json:"displayName,omitempty"`
 
-	// FolderProbe The file the upstream test of the format asks, where the test may name the folder below the URL that holds it: RPM's
-	// `repodata/repomd.xml`, which every root of a tree has and the top of a tree has not (formats/rpm.md Q-RPM-27630). The test's
-	// `path` is then `<folder>/` and this file. Null for a format whose test names no folder.
+	// FolderProbe The file the upstream test of the format asks below the URL at a place the person names, with one place holder for it: RPM's
+	// `<folder>/repodata/repomd.xml`, which every root of a tree has and the top of a tree has not (formats/rpm.md Q-RPM-27630), and
+	// Debian's `dists/<suite>/Release` (formats/debian.md Q-DEB-76160). The test's `path` is this file with the name in place of the
+	// place holder. Null for a format whose test takes no such name.
 	FolderProbe *string `json:"folderProbe"`
 
 	// IndexState Whether the format builds the index of its local and virtual repositories in units (a Debian suite, an RPM root) whose state

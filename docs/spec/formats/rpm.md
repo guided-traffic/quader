@@ -4651,7 +4651,7 @@ Context: the notice of Q-UI-2379 stands on the settings page, for who may read t
 ### Q-RPM-27630 · The connection test of a tree's top takes a folder of the tree
 
 Status: **Decided by the development agent** on 2026-12-28 (package GAP-31) — selected from the options below; it stands until the owner
-objects. Built: `catalog.Facts.ProbeInFolders`, `ProbePath` of [upstream.go](../../../internal/repository/upstream.go), the descriptor's
+objects. Built: `catalog.Facts.ProbeBelow`, `ProbePath` of [upstream.go](../../../internal/repository/upstream.go), the descriptor's
 `folderProbe`, `probePathOf` of [upstream-model.ts](../../../web/src/app/features/repositories/upstream-model.ts). Tests:
 `TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile` (unit), the subtest "R-RPM-018 the connection test verifies …"
 (integration `rpmremote`), the case "R-RPM-018 the top of an RPM tree offers Try a folder …" of `repository-create.spec.ts` (web unit).

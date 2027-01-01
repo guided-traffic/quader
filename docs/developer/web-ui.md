@@ -1493,8 +1493,9 @@ order:
   stage's reason: a stage Credential failed with `token_service_not_allowed` names the fact `tokenService` and offers **Allow <host>**
   (`foreignTokenHost`, `allow`): the host becomes a further host, receiving the credential unless the authentication is none, and the test
   runs again; a folder's `403` or `404` of a format without package names offers **Try a file** (`folderRefused`, `tryFile`), which stays
-  below the result after a file's test. A format whose descriptor has a `folderProbe` (RPM) offers **Try a folder** in its words
-  (`triedWords`), and the test asks that file in the folder (`probePathOf`, Q-UI-28110); **Use this key** then tests the same folder again.
+  below the result after a file's test. A format whose descriptor has a `folderProbe` offers **Try a folder** (RPM) or **Try a suite** (Debian,
+  also where the stage Signature was skipped: `nothingSigned`) in its words (`triedWords`), and the test asks that file with the name in its
+  place holder (`probePathOf`, Q-UI-28110, Q-DEB-76160); **Use this key** then tests the same folder again.
 - *Upstream details.* A `btn-tertiary` toggle with `aria-expanded` and `aria-controls` over a `collapse-region`, closed at first and opened by the user or by a
   field error under `/remote/extraHosts`, `/remote/cache` or `/remote/availability` (`detailsOpen`, R-UI-083). It holds **Further hosts** (a row per host: the
   pattern `field-w-name`, **Receives the credential**, **Remove**; **Add host**), the two cache periods (`field-w-duration`) and, with `edit`, **Offline**.

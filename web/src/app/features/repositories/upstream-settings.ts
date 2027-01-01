@@ -530,18 +530,20 @@ export function upstreamAuthLabel(mode: string): string {
         }
       }
       <!-- A file server that refuses its folder (Q-UI-2009): the test asks a file below the URL in its place (Q-REPO-546); the top of a
-           tree of an RPM repository is tested at a folder of the tree (Q-RPM-27630). Enter runs the test, never the page's save. Under the
-           failed stage, or under a passed test of a file, so another can be tried. -->
+           tree of an RPM repository is tested at a folder of the tree (Q-RPM-27630), a Debian archive at a suite, also where the archive
+           answered and nothing signed was asked (Q-DEB-76160). Enter runs the test, never the page's save. Under the failed stage, or
+           under a passed test, so another can be tried. -->
       <ng-template #fileTry>
         <div class="try-file" data-testid="upstream-try-file">
-          @if (folderRefused()) {
+          @if (folderRefused() || nothingSigned()) {
             <p>{{ tried().hint }}</p>
           }
           <label class="field-label" for="f-remote-test-path">{{ tried().label }}</label>
           <div class="field-action-row">
             <input
               id="f-remote-test-path"
-              class="text-input field-w-name"
+              class="text-input"
+              [class]="tried().width"
               type="text"
               autocomplete="off"
               spellcheck="false"
@@ -1514,7 +1516,7 @@ export class UpstreamSettings {
     if (value.startsWith('named:')) this.set({ proxyMode: 'named', proxyName: value.slice('named:'.length) });
     else this.set({ proxyMode: value === 'direct' ? 'direct' : 'default', proxyName: '' });
   }
-  /** What the test tries below the address, in the format's words: a file, or a folder that holds the format's probe resource. */
+  /** What the test tries below the address, in the format's words: a file, a folder that holds the format's probe resource, or a suite. */
   protected readonly tried = computed(() => triedWords(this.format()));
   /** The file or folder **Try a file** tests; kept while the section's fields change, so the next test can try it again. */
   protected readonly filePath = signal('');
@@ -1530,9 +1532,15 @@ export class UpstreamSettings {
     const status = s?.exchange?.status;
     return !this.fileTested() && (s?.name === 'credential' || s?.name === 'format') && (status === 403 || status === 404);
   });
-  /** **Try a file** with the result: after a folder's refusal, and after a test of a file, so another can be tried. */
+  /** The stage Signature was skipped, for the test asked the address and no file the upstream signs (Q-DEB-76160). */
+  protected readonly nothingSigned = computed(
+    () => this.testRun().result?.stages.some((s) => s.state === 'skipped' && s.reason === 'nothing_signed_asked') ?? false,
+  );
+  /** **Try a file** with the result: after a folder's refusal, a skipped check of the signature, or a test of a file, so another can be tried. */
   protected readonly tryFile = computed(
-    () => (this.byPath() || !!this.format().folderProbe) && (this.folderRefused() || (this.fileTested() && this.testRun().result !== null)),
+    () =>
+      (this.byPath() || !!this.format().folderProbe) &&
+      (this.folderRefused() || this.nothingSigned() || (this.fileTested() && this.testRun().result !== null)),
   );
 
   /** The token field of a format whose upstream takes a token alone (R-HF-014); null for the choice of Authentication. */

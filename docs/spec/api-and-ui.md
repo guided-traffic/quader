@@ -16386,6 +16386,8 @@ Signature ([Q-DEB-1321](formats/debian.md#q-deb-1321--the-connection-test-of-a-d
 setting for an archive too, and with it on it passes and says since when the key has expired ([Q-RPM-14500](formats/rpm.md#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own)).
 Built (package SRF-DEBVALIDUNTIL-1): a Debian remote's stage states the release's `Valid-Until`, and one that has passed fails it with the setting for
 an archive ([Q-DEB-23062](formats/debian.md#q-deb-23062--the-connection-test-states-the-valid-until-and-fails-on-one-that-has-passed)).
+Built (package SRF-DEBTESTWRONGKEY-1): a Debian remote's test asks a release and checks it with the keys; where no suite is known the skipped
+stage is followed by **Try a suite** ([Q-DEB-76160](formats/debian.md#q-deb-76160--the-connection-test-asks-a-release-so-that-a-key-that-is-not-the-archives-fails-it)).
 
 Built (package CT-3): the CI issuer's test with the stages Discovery and Keys, a broken rule of a create failing Address, an issuer's
 own CA bundle named by its reference ([ci-federation.md](ci-federation.md) Q-CI-145 to Q-CI-147,

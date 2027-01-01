@@ -122,8 +122,11 @@ import (
 // Version 44 is the age of a stored index (repositories-and-proxy.md Q-REPO-192010, ADR-953): [NameServer.ServesName] answers a [NameAnswer],
 // which names the stored documents a "not served" goes by and the lists parsed before; [NameIndexer.NameIndexes] answers every
 // [IndexSet] of a publish with its stored index. [NameRenewer] is an addition.
+// Version 45 is the upstream test at a place a person names (formats/debian.md Q-DEB-76160): catalog.Facts.ProbeBelow, a template with one
+// place holder, replaces ProbeInFolders, and catalog.Facts.ProbeSignedFile names the file with its signature within that the test asks where
+// the probe's file is missing.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 44
+const ContractVersion = 45
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and
@@ -809,6 +812,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Index, _ = ra.(IndexReader)
 		c.Remote.Hint, _ = ra.(ProbeHinter)
 		c.Remote.ProbeNames, _ = ra.(ProbeNamer)
+		c.Remote.ProbeSettings, _ = ra.(ProbePather)
 		c.Remote.Verify, _ = ra.(ProbeVerifier)
 		c.Remote.SignatureFile, _ = ra.(ProbeSignatureFile)
 		c.Remote.KeyFile, _ = ra.(ProbeKeyFile)
@@ -903,6 +907,9 @@ func CatalogEntry(f Format) catalog.Entry {
 		if n := caps.Remote.ProbeNames; n != nil {
 			e.ProbeFacts = n.ProbeFacts
 		}
+	}
+	if s := caps.Remote.ProbeSettings; s != nil {
+		e.SettingsProbePath = s.SettingsProbePath
 	}
 	if v := caps.Remote.Verify; v != nil {
 		e.Verify, e.VerifyBodyBytes = v.ProbeVerify, v.ProbeBodyBytes()

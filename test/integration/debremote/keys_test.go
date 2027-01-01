@@ -120,14 +120,20 @@ func TestR_DEB_020_TheKeysAreCheckedWhenTheyAreSavedAndTheirFingerprintsShown(t 
 		_, _ = w.Write([]byte(`<a href="dists/">dists/</a>`))
 	}))
 	t.Cleanup(listing.Close)
+	testAt := func(url, keys, path string) (int, string) {
+		body := map[string]any{"format": "deb", "remote": map[string]any{"url": url}, "settings": map[string]any{"upstreamKeys": keys}}
+		if path != "" {
+			body["path"] = path
+		}
+		st, _, raw := e.api(http.MethodPost, "/api/v1/projects/"+project+"/upstream-tests", body)
+		return st, string(raw)
+	}
 	test := func(keys string) string {
-		st, _, raw := e.api(http.MethodPost, "/api/v1/projects/"+project+"/upstream-tests", map[string]any{
-			"format": "deb", "remote": map[string]any{"url": listing.URL + "/"}, "settings": map[string]any{"upstreamKeys": keys},
-		})
+		st, raw := testAt(listing.URL+"/", keys, "")
 		if st != http.StatusOK {
 			t.Errorf("the connection test: %d %s", st, raw)
 		}
-		return string(raw)
+		return raw
 	}
 	const namesExpired = `"facts":[{"name":"upstreamKeys","value":"1"},{"name":"expiredKey","value":`
 	if got := test(string(expired)); !strings.Contains(got, namesExpired) || !strings.Contains(got, `"name":"signature","reason":"upstream_keys_expired","state":"failed"`) {
@@ -135,6 +141,18 @@ func TestR_DEB_020_TheKeysAreCheckedWhenTheyAreSavedAndTheirFingerprintsShown(t 
 	}
 	if got := test(string(ring)); !strings.Contains(got, `"name":"signature","reason":"nothing_signed_asked","state":"skipped"`) || !strings.Contains(got, `"passed":true`) {
 		t.Errorf("the connection test of a valid key: %s", got)
+	}
+	// With a suite named its release is asked and checked with the keys: the archive's key passes, another valid one fails (Q-DEB-76160).
+	const release = suitePath + "Release"
+	if st, got := testAt(e.srv.URL+"/debian/", e.keyA, release); st != http.StatusOK || !strings.Contains(got, `"passed":true`) || !strings.Contains(got, `"signedBy"`) ||
+		!strings.Contains(got, `{"name":"file","value":"`+release+`"}`) {
+		t.Errorf("the connection test of a suite with the archive's key: %d %s", st, got)
+	}
+	if st, got := testAt(e.srv.URL+"/debian/", e.keyB, release); st != http.StatusOK || !strings.Contains(got, `"name":"signature","reason":"deb_upstream_signature_invalid","state":"failed"`) {
+		t.Errorf("the connection test of a suite with another key: %d %s", st, got)
+	}
+	if st, got := testAt(e.srv.URL+"/debian/", e.keyA, "dists/no suite/Release"); st != http.StatusUnprocessableEntity || !strings.Contains(got, `"pointer":"/path"`) {
+		t.Errorf("the connection test of what is no suite: %d %s", st, got)
 	}
 	e.st.Exec(`UPDATE repositories SET config = jsonb_set(jsonb_set(config, '{deb,upstreamKeys}', to_jsonb($1::text)), '{remote,url}', to_jsonb($2::text))
 		WHERE key = 'keys-ok'`, string(expired), listing.URL+"/")

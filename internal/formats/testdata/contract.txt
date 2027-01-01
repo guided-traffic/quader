@@ -1,4 +1,4 @@
-contract version 44
+contract version 45
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -641,6 +641,7 @@ formats.ProbeKeyFile: method ProbeKeySuffix() string
 formats.ProbeKeyFile: method ProbeWantsKey(ProbeAnswer, json.RawMessage) bool
 formats.ProbeNamer: method ProbeFacts(ProbeAnswer) []ProbeFact
 formats.ProbeOffer: alias catalog.ProbeOffer
+formats.ProbePather: method SettingsProbePath(json.RawMessage) string
 formats.ProbeRoute: field File bool
 formats.ProbeRoute: field Method string
 formats.ProbeRoute: field Route string
@@ -737,6 +738,7 @@ formats.RemoteCaps: field NameIndexes NameIndexer
 formats.RemoteCaps: field NameRenewals NameRenewer
 formats.RemoteCaps: field Names NameServer
 formats.RemoteCaps: field ProbeNames ProbeNamer
+formats.RemoteCaps: field ProbeSettings ProbePather
 formats.RemoteCaps: field Redirects RedirectNamer
 formats.RemoteCaps: field Refresh ViewRefresher
 formats.RemoteCaps: field Refusal RefusalReader
@@ -1301,7 +1303,7 @@ formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
 formats.ContentRuns: value = "runs"
-formats.ContractVersion: value = 44
+formats.ContractVersion: value = 45
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"
@@ -1515,6 +1517,7 @@ catalog.Entry: field Names Names
 catalog.Entry: field ProbeFacts func(ProbeAnswer) []ProbeFact
 catalog.Entry: field PropertyPrefix string
 catalog.Entry: field RepositoryEcosystem func(Class, string) string
+catalog.Entry: field SettingsProbePath func(json.RawMessage) string
 catalog.Entry: field SpellingRewrite func(string) []Rewrite
 catalog.Entry: field Spellings func(string, string) (string, string)
 catalog.Entry: field Stage func(context.Context, string, ProbeRun) ProbeVerdict
@@ -1529,6 +1532,7 @@ catalog.Entry: field VersionCanon VersionCanon
 catalog.Entry: field VersionOrder VersionOrder
 catalog.Entry: method EcosystemOf(Class, string) string
 catalog.Entry: method HasSettings() bool
+catalog.Entry: method ProbePathOf(string, json.RawMessage) string
 catalog.Entry: method RuleVersions() VersionCanon
 catalog.Entry: method ScopeOf(json.RawMessage) Scope
 catalog.Entry: method UpstreamEvidenceChanged(json.RawMessage, json.RawMessage) bool
@@ -1570,10 +1574,12 @@ catalog.Facts: field PatternSubject PatternSubject
 catalog.Facts: field PinsAndClaims bool
 catalog.Facts: field PrereleaseFlag string
 catalog.Facts: field PriorityMembers bool
+catalog.Facts: field ProbeBelow string
+catalog.Facts: field ProbeBelowValue string
 catalog.Facts: field ProbeChallengeReachable bool
 catalog.Facts: field ProbeFallbackPath string
-catalog.Facts: field ProbeInFolders bool
 catalog.Facts: field ProbePath string
+catalog.Facts: field ProbeSignedFile string
 catalog.Facts: field ProtocolBasePath string
 catalog.Facts: field RedirectsHeldToHosts bool
 catalog.Facts: field RefusedKeys []string
@@ -1587,6 +1593,7 @@ catalog.Facts: field UpstreamEvidence []string
 catalog.Facts: field UpstreamPresets []UpstreamPreset
 catalog.Facts: field WholeIndex bool
 catalog.Facts: field Wiki bool
+catalog.Facts: method BelowPath(string) bool
 catalog.Facts: method BoundPrefixes() []string
 catalog.Facts: method DefaultPreset() (UpstreamPreset, bool)
 catalog.Facts: method PresetAnonymousCeiling(string) int

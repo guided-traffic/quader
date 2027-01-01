@@ -37,15 +37,12 @@ const ID formats.ID = "deb"
 // files below dists/, and nothing else.
 const Layout = "deb"
 
-// The probes of Ubuntu's presets (Q-REPO-630): the release document of the current LTS release, the first file apt reads of a suite.
-// Ubuntu's archives answer their root and pool/ with 403 [V-live 2026-12-17], and the security archive dists/ too; Debian's answer
-// their root with a listing, which the format's empty probe path asks. A release leaves these archives at its end of life, and the
-// paths then name a newer LTS release.
-const (
-	ubuntuSuite             = "noble"
-	ubuntuProbePath         = "dists/" + ubuntuSuite + "/Release"
-	ubuntuSecurityProbePath = "dists/" + ubuntuSuite + "-security/Release"
-)
+// ubuntuSuite is Ubuntu's current LTS release. A release leaves Ubuntu's archives at its end of life; this then names a newer one.
+const ubuntuSuite = "noble"
+
+// presetProbe is the probe of a preset (Q-REPO-630, Q-DEB-76160): the release document of the archive's current release (firstSuite), which
+// Release.gpg signs, so that the connection test checks the preset's keys.
+func presetProbe(preset string) string { return SuitePath(firstSuite(preset), FileRelease) }
 
 // upstreamPresets are the public archives of Debian and Ubuntu a remote proposes (R-DEB-001, R-REPO-062, Q-REPO-321), Debian the
 // default. Ubuntu's arm64 and other ports are on ports.ubuntu.com, not on the archive. Each carries the archive keys its distribution's
@@ -54,14 +51,17 @@ const (
 func upstreamPresets() []catalog.UpstreamPreset {
 	debian, ubuntu := archiveKeySettings(debianArchiveKeyring), archiveKeySettings(ubuntuArchiveKeyring)
 	return []catalog.UpstreamPreset{
-		{ID: "debian", DisplayName: "Debian", URL: "https://deb.debian.org/debian/", Default: true, Settings: debian},
-		{ID: "debian-security", DisplayName: "Debian security updates", URL: "https://deb.debian.org/debian-security/", Settings: debian},
-		{ID: "ubuntu", DisplayName: "Ubuntu", URL: "https://archive.ubuntu.com/ubuntu/", Settings: ubuntu, ProbePath: ubuntuProbePath},
+		{ID: "debian", DisplayName: "Debian", URL: "https://deb.debian.org/debian/", Default: true, Settings: debian, ProbePath: presetProbe("debian")},
+		{
+			ID: "debian-security", DisplayName: "Debian security updates", URL: "https://deb.debian.org/debian-security/", Settings: debian,
+			ProbePath: presetProbe("debian-security"),
+		},
+		{ID: "ubuntu", DisplayName: "Ubuntu", URL: "https://archive.ubuntu.com/ubuntu/", Settings: ubuntu, ProbePath: presetProbe("ubuntu")},
 		{
 			ID: "ubuntu-security", DisplayName: "Ubuntu security updates", URL: "https://security.ubuntu.com/ubuntu/", Settings: ubuntu,
-			ProbePath: ubuntuSecurityProbePath,
+			ProbePath: presetProbe("ubuntu-security"),
 		},
-		{ID: "ubuntu-ports", DisplayName: "Ubuntu ports", URL: "https://ports.ubuntu.com/ubuntu-ports/", Settings: ubuntu, ProbePath: ubuntuProbePath},
+		{ID: "ubuntu-ports", DisplayName: "Ubuntu ports", URL: "https://ports.ubuntu.com/ubuntu-ports/", Settings: ubuntu, ProbePath: presetProbe("ubuntu-ports")},
 	}
 }
 
@@ -165,7 +165,11 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Classes:          f.Classes(),
 			Layout:           Layout,
 			ProtocolBasePath: "/api/deb/{project}/{key}/",
-			// The upstream test requests the upstream URL itself: there is no probe path (R-DEB-001, R-REPO-024).
+			// The upstream test requests a release where the test, the settings or a preset name a suite, else the upstream URL itself: no
+			// suite is known to be there, so the format has no probe path (R-DEB-001, R-REPO-024, Q-DEB-76160).
+			ProbeSignedFile:           FileInRelease,
+			ProbeBelow:                SuitePath("<suite>", FileRelease),
+			ProbeBelowValue:           suitePartRE.String(),
 			UpstreamPresets:           upstreamPresets(),
 			DefaultMetadataTTLSeconds: &metadataTTL,
 			DefaultNotFoundTTLSeconds: &notFoundTTL,
