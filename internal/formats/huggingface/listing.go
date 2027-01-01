@@ -21,7 +21,7 @@ import (
 // document of the remote, its variant the cursor of the page (the first page has none), in the form the format writes it as it
 // arrives: the entries with type, path, oid, size and lfs alone (every Xet member dropped) and the cursor of the next page, which the
 // upstream names in a Link header the engine does not store. The handlers read every page of a commit and serve the merged entries in
-// one page.
+// one page while they fit one, else in pages of their own (tree_pages.go).
 
 // The bounds of a listing (R-HF-016).
 const (

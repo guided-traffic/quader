@@ -15140,3 +15140,14 @@ The bound of an entry is lowered by the tests. Measured on the development machi
 | Unit, `internal/formats/composer` | `TestR_COMPOSER_013_ACopyOutOfARemoteIsHeldToTheEntrysBound` | 0.01 s | entries of 8 KB | none measurable |
 | Unit, `internal/formats/composer` | `TestR_COMPOSER_018_TheCatalogueReadsPackagesJSONOnce` | under 0.01 s | a document under 1 KB | none measurable |
 | Unit, `internal/formathost` | `TestR_CUR_008_ACatalogueReadResolvesTheDiscoveryDocumentFromTheKeeper` | under 0.05 s | documents under 1 KB | none measurable |
+
+## 1008. What the pages of a long Hugging Face tree add (SRF-HFTREEPAGES-1, 2027-01-01)
+
+The bound of a page is lowered by the tests; the rows have no content. Measured on the development machine beside other runs
+(`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_HF_005_ATreeLongerThanAPageIsAnsweredInPagesARemoteReads` | under 0.01 s | 40 rows, 9 KB of text | none measurable |
+| Unit, `internal/formats/huggingface` | `TestR_HF_005_TheChildrenOfAFolderArePagedByTheAnswersEntries` | about 0.03 s | 42 rows, 9 KB of text | none measurable |
+| Unit, `internal/formats/huggingface` | `TestR_HF_005_ACursorQuaderDidNotWriteIsRefused` | under 0.01 s | 12 rows | none measurable |

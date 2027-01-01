@@ -8532,7 +8532,7 @@ Priority: **MVP** · Covers: quader-only
   Cargo's index line ([formats/cargo.md](formats/cargo.md) R-CARGO-010), Conan's binary search ([formats/conan.md](formats/conan.md)
   R-CONAN-006), Composer's document and its entry ([formats/composer.md](formats/composer.md)
   R-COMPOSER-005, R-COMPOSER-010), Hex's registry resource ([formats/hex.md](formats/hex.md)
-  R-HEX-004), OCI's page of referrers ([formats/oci.md](formats/oci.md) R-OCI-016), RubyGems' `versions` line
+  R-HEX-004), a Hugging Face tree ([formats/huggingface.md](formats/huggingface.md) R-HF-005), OCI's page of referrers ([formats/oci.md](formats/oci.md) R-OCI-016), RubyGems' `versions` line
   ([formats/rubygems.md](formats/rubygems.md) R-GEMS-005). A reader's bound stands at least twice above the largest real document known.
 - These limits bind entries whose content is read into memory. A format MAY add a streaming pass
   that only counts entries and sums their sizes without keeping content, for example to record

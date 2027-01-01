@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -329,7 +330,8 @@ func listingOf(ctx context.Context, rq *formats.Request, id, rev string) (*Listi
 }
 
 // tree is GET api/models/{id}/tree/{rev}[/{path}] (R-HF-005): the entries of the commit's listing below path, all of them with
-// recursive=true, else the direct children, in one page without Link; expand, cursor and limit are answered with the same page.
+// recursive=true, else the direct children, in one page without Link while they fit one, else in pages by cursor (tree_pages.go); expand
+// and limit change nothing.
 func (f Format) tree(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	id, rev, sub := rq.Params.Get(paramModel), rq.Params.Get(paramRev), rq.Params.Get(paramFile)
 	if err := authorize(ctx, rq, id, "", InfoPath(id), rules.KindDocument); err != nil {
@@ -339,22 +341,26 @@ func (f Format) tree(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	if err != nil {
 		return err
 	}
-	commit := l.Commit
-	recursive, _ := strconv.ParseBool(rq.URL.Query().Get("recursive"))
+	commit, query := l.Commit, rq.URL.Query()
+	recursive, _ := strconv.ParseBool(query.Get("recursive"))
+	page, err := newTreePage(query)
+	if err != nil {
+		return err
+	}
 	m := readMeter(ctx)
 	defer m.Release()
-	body := []byte{'['}
-	found, err := l.Tree(m, sub, recursive, func(e Entry) (err error) {
-		body, err = appendEntry(m, body, e)
-		return err
-	})
+	found, err := l.Tree(m, sub, recursive, func(e Entry) error { return page.keep(m, e) })
 	switch {
+	case errors.Is(err, errPageFull):
+		w.Header().Set("Link", nextTreePage(rq, id, commit, sub, recursive, page.seen))
 	case err != nil:
 		return err
 	case !found:
 		return entryNotFound(commit, sub)
+	case page.skip > 0 && page.seen <= page.skip:
+		return errCursor()
 	}
-	return writeDocument(rq, w, append(body, ']'), commit)
+	return writeDocument(rq, w, append(page.body, ']'), commit)
 }
 
 // maxPathsInfoForm bounds the body of a paths-info form.

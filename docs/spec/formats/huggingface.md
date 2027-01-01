@@ -313,7 +313,7 @@ the kit's route checks and `FuzzR_ARCH_028_Match`.
 | Request | Answer | Requirement |
 |---|---|---|
 | `GET`, `HEAD api/models/{org}/{name}` and `…/revision/{rev}` | the model info as the upstream wrote it, its members in their order and spelling, every `xetHash` member removed; `sha` is the commit R-HF-004 resolved | R-HF-004, R-HF-008 |
-| `GET api/models/{org}/{name}/tree/{rev}[/{path}]` with `recursive`, `expand`, `cursor`, `limit` | the entries of the commit's listing under `path`, in one page | R-HF-005 |
+| `GET api/models/{org}/{name}/tree/{rev}[/{path}]` with `recursive`, `expand`, `cursor`, `limit` | the entries of the commit's listing under `path`, in one page, or in pages past 16 MiB | R-HF-005 |
 | `POST api/models/{org}/{name}/paths-info/{rev}` (form `paths`, `expand`) | the entries of the listing the form names | R-HF-005 |
 | `GET api/models/{org}/{name}/refs` | the upstream's refs | R-HF-004 |
 | `HEAD {org}/{name}/resolve/{rev}/{path}` | the headers of R-HF-006, from the listing | R-HF-006 |
@@ -399,16 +399,24 @@ Priority: **P2** · Covers: PKG-HF-006, PKG-HF-018
 
 Status: **Built** (HF-12): [listing.go](../../../internal/formats/huggingface/listing.go); unit `TestR_HF_005_*` over a tree page
 recorded from the Hub; integration `TestR_HF_005_AListingOfThreeUpstreamPagesIsServedInOnePage` (HF-3). The pass of paths-info: unit
-`TestR_HF_005_OnePassOverTheListingAnswersEveryPath`.
+`TestR_HF_005_OnePassOverTheListingAnswersEveryPath`. The pages of a long tree:
+[tree_pages.go](../../../internal/formats/huggingface/tree_pages.go); unit
+`TestR_HF_005_ATreeLongerThanAPageIsAnsweredInPagesARemoteReads`, `TestR_HF_005_TheChildrenOfAFolderArePagedByTheAnswersEntries`,
+`TestR_HF_005_ACursorQuaderDidNotWriteIsRefused`.
 
-- **One listing per commit** ([Q-HF-8](#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page)): the first request
+- **One listing per commit** ([Q-HF-8](#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page-while-it-fits-one)): the first request
   that needs a commit's entries fetches `api/models/{org}/{name}/tree/{commit}?recursive=true` from the upstream, every page (`Link:
   rel="next"`). Each page is stored as it arrives, as one document under the listing's path whose variant is the page's cursor, with
   the cursor of the next page beside its entries; the pages are merged when read and kept merged in the replica's cache
   ([Q-HF-18](#q-hf-18--a-commits-listing-is-stored-page-by-page-and-kept-merged-in-the-replicas-cache)). Each entry keeps `type`,
   `path`, `oid`, `size` and `lfs` (`oid`, `size`, `pointerSize`); every other member, `xetHash` among them, is dropped.
 - **Tree.** `tree/{rev}[/{path}]` answers from the listing: with `recursive=true` every entry below `path`, else its direct children
-  (directories as entries of `type: "directory"`, derived from the paths), sorted as the upstream sorted them, in one page without `Link`.
+  (directories as entries of `type: "directory"`, derived from the paths), sorted as the upstream sorted them, in one page without `Link`
+  while the answer fits one page of a remote (R-HF-016: 16 MiB less 64 KiB, about 55,000 entries with paths of 100 bytes). A longer answer
+  is written in pages: each but the last carries `Link: <…>; rel="next"` with the tree's address by its commit and a `cursor`, the number
+  of entries the pages before held ([Q-HF-40760](#q-hf-40760--a-tree-longer-than-one-page-of-a-remote-is-answered-in-pages)).
+  `huggingface_hub` follows it as it does on the Hub [V-code 1.13.0 `_pagination.py`]; llama.cpp reads the first page [V-code]. A cursor
+  that names no entry of the answer is refused with `400`. `limit` changes nothing, and
   `expand=true` is answered with the same entries (the Hub's extra members are not kept). A `path` that is neither a file nor a directory
   of the listing answers 404 `EntryNotFound` with `X-Repo-Commit`.
 - **Paths-info** answers the entries of the paths the form names, each once and in the form's order; a path the listing lacks is left out,
@@ -418,7 +426,8 @@ recorded from the Hub; integration `TestR_HF_005_AListingOfThreeUpstreamPagesIsS
 Acceptance criteria:
 
 - Unit: a recursive and a non-recursive tree of a three-level fixture, a sub-path, `additional_chat_templates` absent (404 `EntryNotFound`
-  with `X-Repo-Commit`), a paged upstream listing merged into one page, `xetHash` gone from every entry.
+  with `X-Repo-Commit`), a paged upstream listing merged into one page, `xetHash` gone from every entry; a listing past a page's
+  bound answered in pages a remote's reader reads, by a lowered bound.
 - Integration (`huggingfaceremote`): a stub model whose tree spans three upstream pages is served in one page; a second request sends
   nothing upstream.
 
@@ -821,6 +830,7 @@ The upstream's documents are untrusted (R-ARCH-028):
 | Refs: branches, tags and converts together | 10,000 | remote fill, every read |
 | A commit's listing: entries / bytes / upstream pages | 100,000 / 64 MiB / 1,000 | R-HF-005 |
 | One page of a listing: entries | 100,000 | remote fill, every read |
+| One page of a tree Quader answers | 16 MiB less 64 KiB | R-HF-005 |
 | A path (R-HF-002's file path, not the rules of a stored name) / an `oid` / an `lfs.oid` | 1,024 bytes / 40 hex / 64 hex | R-HF-005 |
 | A size | 0 to 2^53 − 1 | R-HF-005 |
 | A form of `paths-info`: paths | 1,000 | R-HF-005 |
@@ -831,6 +841,11 @@ replica's memory guard
 ([Q-HF-189](#q-hf-189--an-upstreams-document-is-counted-before-it-is-decoded-an-info-up-to-1000000-values)). The kit's
 crafted-input corpus adds: a listing with `..` in a path, a duplicate path, an `oid` of the wrong length, a negative size, a `sha` that is
 no commit, and a tree page whose `Link` points to another host (refused: pages are fetched only from the upstream's origin).
+
+A model info lists every file of its commit and has no pages: above 16 MiB (100,000 files with paths of about 150 bytes) a remote of
+another Quader refuses it. A remote of another Quader names the address that Quader gives its clients: the next page's address is on it.
+A local commit is held to 100,000 files, not to the length of its tree: one whose pages together pass 64 MiB is served by the local and
+refused by a remote in front of it.
 
 ### R-HF-017 · Test suites
 Priority: **P2** · Covers: quader-only
@@ -2505,16 +2520,17 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Applied in the spec:** R-HF-006.
 
-### Q-HF-8 · A commit's listing is fetched whole, stored once and served in one page
+### Q-HF-8 · A commit's listing is fetched whole, stored once and served in one page while it fits one
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) All pages merged into one document, served in one page (chosen) | `tree` and `paths-info` answered from it | llama.cpp reads only the first page and finds its file in a large repository; one document per commit | A repository of many files costs memory once (bounded, R-HF-016) |
+| (a) All pages merged into one document, served in one page while it fits one (chosen) | `tree` and `paths-info` answered from it | llama.cpp reads only the first page and finds its file in a large repository; one document per commit | A repository of many files costs memory once (bounded, R-HF-016) |
 | (b) Pages stored and served as the upstream pages them | `Link` rewritten to Quader | Mirrors the Hub | llama.cpp misses files beyond page one; the cursor is the Hub's |
 
-**Choice:** (a).
+**Choice:** (a). What does not fit one page is answered in pages of Quader's own
+([Q-HF-40760](#q-hf-40760--a-tree-longer-than-one-page-of-a-remote-is-answered-in-pages)).
 
 **Applied in the spec:** R-HF-005.
 
@@ -4395,6 +4411,30 @@ answer that is neither `404` nor `410` marks nothing, so the commit stays protec
 repository's counts for none ([Q-REPO-206370](../repositories-and-proxy.md#q-repo-206370--a-cached-document-carries-the-address-it-was-asked-at)).
 **Applied in the spec:** R-HF-004.
 
+### Q-HF-40760 · A tree longer than one page of a remote is answered in pages
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-HFTREEPAGES-1) — selected from the options below; it stands until
+the owner objects. Code: [tree_pages.go](../../../internal/formats/huggingface/tree_pages.go), `tree` of
+[handlers.go](../../../internal/formats/huggingface/handlers.go). Tests: `TestR_HF_005_ATreeLongerThanAPageIsAnsweredInPagesARemoteReads`,
+`TestR_HF_005_TheChildrenOfAFolderArePagedByTheAnswersEntries`, `TestR_HF_005_ACursorQuaderDidNotWriteIsRefused` (unit).
+
+Context: a commit's listing holds up to 64 MiB, and a remote, another Quader's included, reads 16 MiB of one page (R-HF-016). llama.cpp
+reads the first page alone (Q-HF-8), `huggingface_hub` follows `Link: rel="next"` [V-code 1.13.0].
+
+| Option | For | Against |
+|---|---|---|
+| (a) One page while the answer fits a page of a remote, pages with `Link` past it (chosen) | A remote reads the tree of every commit another Quader serves, up to its bound of a listing; an answer that fits is one page, which llama.cpp needs | llama.cpp sees the first 16 MiB of a longer one |
+| (b) Pages of the Hub's size for every tree | The Hub's own form | llama.cpp misses the files past the first 1,000 |
+| (c) A remote reads 64 MiB of one page | One page always | Four times the memory for a page of any upstream |
+| (d) Refuse a commit whose tree is longer than a page | No pages | A dataset of 60,000 files could not be uploaded |
+
+**Choice:** (a). The cursor is a count of entries: a commit's listing never changes, so every replica finds the same entry without keeping
+anything between two pages. The next page is named by the commit, so a branch that moves between two pages does not mix two listings. Each
+page is authorized and decided as the first is.
+
+Not verified: no client was run against a tree of several pages of Quader's; that `huggingface_hub` follows them rests on its source.
+**Applied in the spec:** R-HF-005, R-HF-016, Q-HF-8.
+
 ## What this does not cover
 
 ### H-2930 · An anonymous remote shares the Hub's limit of one address
@@ -4624,7 +4664,7 @@ read from a network that reaches only Quader.
 ### H-4305 · A commit of more than 100,000 files cannot be read through a remote
 
 Stage: R-HF-041, R-HF-005, R-HF-016. A remote fetches a commit's listing whole before it serves the commit's first file
-([Q-HF-8](#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page)) and refuses a listing above 100,000 entries or
+([Q-HF-8](#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page-while-it-fits-one)) and refuses a listing above 100,000 entries or
 1,000 upstream pages with 502. Datasets of many single files (images, audio clips) pass it, models seldom [I]; the Hub's own limits on the
 number of files were not read for this page [NV]. Live since HFDS-2 (2026-12-19). What makes it real: an image dataset kept on the Hub as one file
 per image rather than in Parquet files or archives.

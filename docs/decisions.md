@@ -22257,10 +22257,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-128 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+129 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 128 questions</summary>
+<summary>Q-HF: 129 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22271,7 +22271,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-5](spec/formats/huggingface.md#q-hf-5--a-branch-or-tag-resolves-by-a-stored-model-info-for-600-s-everything-a-commit-addresses-is-immutable) | A branch or tag resolves by a stored model info for 600 s; everything a commit addresses is immutable | Decided by the development agent | (a) 600 s for a name, never expiring for a commit | — |
 | [Q-HF-6](spec/formats/huggingface.md#q-hf-6--files-are-stored-by-commit-a-file-unchanged-in-a-new-commit-is-fetched-again-in-l1) | Files are stored by commit; a file unchanged in a new commit is fetched again in L1 | Decided by the development agent | (a), with (b) deferred. | — |
 | [Q-HF-7](spec/formats/huggingface.md#q-hf-7--quader-answers-head-of-resolve-from-the-listing-and-never-forwards-it) | Quader answers `HEAD` of `resolve` from the listing and never forwards it | Decided by the development agent | (a) From the commit's listing | — |
-| [Q-HF-8](spec/formats/huggingface.md#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page) | A commit's listing is fetched whole, stored once and served in one page | Decided by the development agent | (a) All pages merged into one document, served in one page | — |
+| [Q-HF-8](spec/formats/huggingface.md#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page-while-it-fits-one) | A commit's listing is fetched whole, stored once and served in one page while it fits one | Decided by the development agent | (a) All pages merged into one document, served in one page while it fits one | — |
 | [Q-HF-9](spec/formats/huggingface.md#q-hf-9--every-file-is-verified-lfs-files-by-sha-256-git-files-by-their-git-blob-sha-1) | Every file is verified: LFS files by SHA-256, git files by their git blob SHA-1 | Decided by the development agent | (a) Always verified | — |
 | [Q-HF-10](spec/formats/huggingface.md#q-hf-10--errors-in-the-hubs-shape-an-upstream-refusal-the-format-reads-is-its-own-answer) | Errors in the Hub's shape; an upstream refusal the format reads is its own answer | Decided by the development agent | (a) `{"error"}` (the `npm` shape) with `X-Error-Code` and `X-Error-Message`; `RepoNotFound` and `GatedRepo` of the upstream read by the format | — |
 | [Q-HF-11](spec/formats/huggingface.md#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field) | A remote's artifact limit is 50 GB, the client's own limit, as a value in the field | Decided by the development agent | (a) 50,000,000,000 for a new remote of the format | [ADR-358](#adr-358--a-format-may-declare-the-artifact-limit-a-new-remote-of-it-stores) |
@@ -22392,6 +22392,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-15490](spec/formats/huggingface.md#q-hf-15490--a-name-the-remote-learned-its-upstream-deleted-protects-no-commit) | A name the remote learned its upstream deleted protects no commit | Decided by the development agent on 2026-12-28 (GAP-71b) | (a) The newest statement about a name counts: refs confirmed after the name's own model info do not list it, or the upstream answered that the revision exists no longer while another document of the model was confirmed after that | [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
 | [Q-HF-25990](spec/formats/huggingface.md#q-hf-25990--a-file-whose-git-hash-shows-a-collision-attack-is-refused) | A file whose Git hash shows a collision attack is refused | Decided by the development agent on 2026-12-31 | (a) The SHA-1 of [Q-TF-15400](spec/formats/terraform.md#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit) at every place, and a file it reports is refused: a remote's with 502, a commit's with 400 | — |
 | [Q-HF-26000](spec/formats/huggingface.md#q-hf-26000--a-former-names-page-says-the-stored-current-name-and-a-gated-former-name-is-redirected) | A former name's page says the stored current name, and a gated former name is redirected | Decided by the development agent on 2026-12-31 | (a) in each. | — |
+| [Q-HF-40760](spec/formats/huggingface.md#q-hf-40760--a-tree-longer-than-one-page-of-a-remote-is-answered-in-pages) | A tree longer than one page of a remote is answered in pages | Decided by the development agent on 2027-01-01 | (a) One page while the answer fits a page of a remote, pages with `Link` past it | — |
 
 </details>
 
