@@ -549,12 +549,13 @@ Status: **Built** (GO-5): the settings ([settings.go](../../../internal/formats/
 ([sumdb.go](../../../internal/formats/go/sumdb.go)), the gate in `BeforeArtifact` and the check in `InspectFill`
 ([verify.go](../../../internal/formats/go/verify.go), [remote_fill.go](../../../internal/formats/go/remote_fill.go)), the serve check
 ([servecheck.go](../../../internal/formats/go/servecheck.go), Q-GO-10790), the rows
-`gomod_sumdb_records` and `gomod_sumdb_heads` (migration 00258) and the tiles' cache `gomod_sumdb_tiles`
+`gomod_sumdb_records` and `gomod_sumdb_heads` (migrations 00258, 00424) and the tiles' cache `gomod_sumdb_tiles`
 ([formatdata/go/sumdb.go](../../../internal/formatdata/go/sumdb.go)), the stub's test database
 ([test/gostub/sumdb.go](../../../test/gostub/sumdb.go)); unit `TestR_GO_012_TheChecksumDatabasesPolicies`,
 `TestR_GO_012_ALookupProvesTheRecordAgainstTheLog`, `TestR_GO_012_ALookupNeedsTheSignatureOfEveryKeyOfAKnownName`,
 `TestR_GO_012_ARefetchOfAnEvictedZipTakesOnlyItsBytes`,
-`TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes`, `TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder`,
+`TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes`, `TestR_GO_012_TheSettingHoldsAPostQuantumKeyWithItsAddress`,
+`TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder`,
 `TestR_GO_012_AStoredFileTheDatabaseContradictsWritesTheSecurityEvent` (LO-89),
 `TestR_GO_012_RequireSaysWhyAStoredVersionIsNotServed` (GAP-18b),
 `TestR_GO_012_ALookupVerifiesTheVersionAsAWhole`, `TestR_GO_012_RequireServesNoStoredFileWithoutAVerifiedRecord` (SRF-GOFILESGATE-1),
@@ -591,8 +592,9 @@ flowchart LR
 - **The database of a remote** is its setting `checksumDatabase` in the form of `GOSUMDB`: `sum.golang.org` (Go's database, whose two keys
   Quader carries [V-doc] `modfetch/key.go`), `sum.golang.org https://<mirror>/` (the same database read elsewhere), `<name>+<key> <url>`
   (another database) or empty (none). A remote made from the preset `golang` holds `sum.golang.org`; one made from any other URL holds
-  none until it is set (Q-GO-13). The database's host is reached through the remote's client and must be its upstream's host or in its
-  `extraHosts`, without a credential (R-REPO-024).
+  none until it is set (Q-GO-13). The setting holds at most 2,600 characters, room for a post-quantum key (ML-DSA-44) with its database's
+  address ([Q-GO-36600](#q-go-36600--the-setting-of-a-checksum-database-holds-2600-characters)). The database's host is reached through the
+  remote's client and must be its upstream's host or in its `extraHosts`, without a credential (R-REPO-024).
 - **Private paths**: the setting `privatePaths`, comma-separated patterns in the form of `GONOSUMDB`, names module paths that are never
   looked up; their files are stored as `Not checked`.
 - **The lookup** runs in `BeforeArtifact` of a `.zip` or `.mod` whose version has no recorded hashes, for a client's fetch, a virtual's
@@ -650,7 +652,8 @@ flowchart LR
 
 Acceptance criteria:
 
-- Integration (`goremote`, the stub serving a test checksum database of x/mod's `sumdb.TestServer` with a key made in the test): a zip whose
+- Integration (`goremote`, the stub serving a test checksum database of x/mod's `sumdb.TestServer` with an ML-DSA-44 key made in the test,
+  by which the remotes name it): a zip whose
   `h1:` the database holds is stored `Verified` after one lookup; a second version of the module costs one lookup more and no tile
   already read; a zip whose bytes differ `502` and no item; a module the database lacks stored as `Not in the checksum database`, with
   `require` `502`; the database unreachable `502`; a path of `privatePaths` stored as `Not checked` with no lookup; a database note whose
@@ -2268,6 +2271,26 @@ Context: a module may hold hundreds of vendored packages and nested modules. The
 | (c) The number alone | Shortest | Does not say whether a folder is missed that the publisher meant to send |
 
 **Choice:** (a). The event `package.published` keeps every name. **Applied in the spec:** R-GO-006.
+
+### Q-GO-36600 · The setting of a checksum database holds 2,600 characters
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-GOSUMLONGKEY-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a database Quader does not know is named by its whole key (R-GO-012), and that key is the database's identity in every record and
+the key of its tree head ([Q-GO-23370](#q-go-23370--a-record-carries-the-identity-of-the-database-that-made-it)). The `note` package reads
+Ed25519 and ML-DSA-44 keys: the first takes 44 characters in base64, the second 1,752, before the name, the hash and an address.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) 2,600 characters for the whole setting, 2,600 bytes for an identity in the tables (chosen)** | Every key `note` reads, with an address of several hundred characters; below the 2,704 bytes an entry of an index may have, also where the key does not compress | A key of a longer algorithm needs another bound |
+| (b) 4,096 characters | More room | A setting the schema takes and the table's key cannot hold |
+| (c) A digest of the key as the identity | Any length | Refused by Q-GO-23370 (c): a second form of an identity |
+
+**Choice:** (a). A key whose name has letters of more than one byte each, and which is longer than 2,600 bytes for that, names no database.
+**Applied in the spec:** R-GO-012. Code: [settings.schema.json](../../../internal/formats/go/settings.schema.json), `databaseOf` of
+[settings.go](../../../internal/formats/go/settings.go), migration
+[00424](../../../internal/meta/postgres/migrations/00424_sumdb_key_bound.sql).
 
 ## What this does not cover
 

@@ -2730,3 +2730,10 @@ class `transient` (R-BAK-004). Expand phase only, nothing is filled: `docgen.Ver
 and a change of it makes the image's stored grade due (`package_grade_due_image`, the function of 00194 with that comparison);
 `db_digest` says only what is due. The table stays transient for backups. Expand phase only, nothing is filled: a row stored before the step
 counts as not detected until its next detection.
+
+## The longest identity of a Go checksum database (00424)
+
+[00424_sumdb_key_bound](../../internal/meta/postgres/migrations/00424_sumdb_key_bound.sql) bounds `gomod_sumdb_records.database` and
+`gomod_sumdb_heads.key` at 2,600 bytes, room for a post-quantum key
+([Q-GO-36600](../spec/formats/go.md#q-go-36600--the-setting-of-a-checksum-database-holds-2600-characters)); the second is a primary key, whose
+entries hold at most 2,704 bytes. Expand phase only, no row changes.

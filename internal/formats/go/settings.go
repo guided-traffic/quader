@@ -4,6 +4,7 @@ import (
 	_ "embed" // the settings schema
 	"encoding/json"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"golang.org/x/mod/sumdb/note"
@@ -18,6 +19,10 @@ import (
 //
 //go:embed settings.schema.json
 var settingsSchema []byte
+
+// maxIdentityBytes bounds a database's identity (Q-GO-36600): as the key of its tree head it has to fit an entry of an index (migration
+// 00424). The setting's own bound, 2,600 characters, holds it but for a name of letters of more than one byte each.
+const maxIdentityBytes = 2600
 
 // knownKeys are the verifier keys the go command carries for a checksum database a remote names without one (modfetch/key.go of Go
 // 1.27.5), the newest first and the oldest last, nil for a name it does not know. A record of the database is taken only when its note
@@ -95,6 +100,9 @@ func databaseOf(s settings) (database, bool, error) {
 	}
 	if len(f) > 2 {
 		return database{}, false, invalid("too many fields")
+	}
+	if len(f[0]) > maxIdentityBytes {
+		return database{}, false, invalid("its key is longer than " + strconv.Itoa(maxIdentityBytes) + " bytes")
 	}
 	keys := knownKeys(f[0])
 	if keys == nil {

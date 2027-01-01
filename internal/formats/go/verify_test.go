@@ -359,10 +359,10 @@ func TestR_GO_012_ALookupProvesTheRecordAgainstTheLog(t *testing.T) {
 	}
 }
 
-// mldsaKey makes an ML-DSA-44 signer of a database's name and its verifier, encoded as x/mod's note reads them: x/mod exports no
-// generator for the algorithm. The key's hash is the first four bytes of SHA-256 over the name, a newline, the algorithm's byte 6 and the
-// public key.
-func mldsaKey(t *testing.T, name string) (note.Signer, note.Verifier) {
+// mldsaKey makes an ML-DSA-44 signer of a database's name, its verifier and the verifier key a GOSUMDB names it by, encoded as x/mod's
+// note reads them: x/mod exports no generator for the algorithm. The key's hash is the first four bytes of SHA-256 over the name, a
+// newline, the algorithm's byte 6 and the public key.
+func mldsaKey(t *testing.T, name string) (note.Signer, note.Verifier, string) {
 	t.Helper()
 	k, err := mldsa.GenerateKey(mldsa.MLDSA44())
 	if err != nil {
@@ -375,11 +375,12 @@ func mldsaKey(t *testing.T, name string) (note.Signer, note.Verifier) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := note.NewVerifier(id + base64.StdEncoding.EncodeToString(pub))
+	vkey := id + base64.StdEncoding.EncodeToString(pub)
+	v, err := note.NewVerifier(vkey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s, v
+	return s, v, vkey
 }
 
 // asKey is a signer whose signatures claim another key's hash.
@@ -399,8 +400,8 @@ func TestR_GO_012_ALookupNeedsTheSignatureOfEveryKeyOfAKnownName(t *testing.T) {
 	l := newFakeLog(t)
 	zipHash, modHash := "h1:"+strings.Repeat("A", 43)+"=", "h1:"+strings.Repeat("B", 43)+"="
 	l.hold(lib, "v1.0.0", zipHash, modHash)
-	signer, verifier := mldsaKey(t, l.name)
-	other, _ := mldsaKey(t, l.name)
+	signer, verifier, _ := mldsaKey(t, l.name)
+	other, _, _ := mldsaKey(t, l.name)
 	ed, err := note.NewVerifier(l.vkey)
 	if err != nil {
 		t.Fatal(err)

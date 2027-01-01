@@ -866,7 +866,7 @@ export const GO_SETTINGS_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   properties: {
-    checksumDatabase: { title: 'Checksum database', type: 'string', maxLength: 512, default: '', 'x-quader-classes': ['remote'] },
+    checksumDatabase: { title: 'Checksum database', type: 'string', maxLength: 2600, default: '', 'x-quader-classes': ['remote'] },
     privatePaths: { title: 'Private module paths', type: 'string', maxLength: 4096, default: '', 'x-quader-classes': ['remote'] },
   },
 };

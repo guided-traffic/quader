@@ -58938,7 +58938,7 @@ components:
       properties:
         checksumDatabase:
           type: string
-          maxLength: 512
+          maxLength: 2600
           default: ""
           pattern: "^$|^(sum\\.golang\\.org|[^\\s+]+\\+[0-9a-f]{8}\\+[A-Za-z0-9+/]+=*)( https?://[^\\s]+)?$"
           description: |

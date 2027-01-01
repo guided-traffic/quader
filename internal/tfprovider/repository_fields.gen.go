@@ -344,7 +344,7 @@ func repositoryFields() []field {
 					description: "Remote repositories (R-GO-012, R-GO-014). The checksum database a fetched module version is looked up in before it is stored, in the form of GOSUMDB: `sum.golang.org`, `sum.golang.org` with the URL of a mirror after a space, or `<name>+<hash>+<key>` and its URL for another database. The remote also relays the database at `sumdb/<name>/`. Empty checks nothing; a version whose files differ from the database's record answers 502 upstream_integrity_mismatch.",
 					def:         "\"\"",
 					pattern:     "^$|^(sum\\.golang\\.org|[^\\s+]+\\+[0-9a-f]{8}\\+[A-Za-z0-9+/]+=*)( https?://[^\\s]+)?$",
-					maxLength:   512,
+					maxLength:   2600,
 				},
 				{
 					name:        "private_paths",

@@ -4,18 +4,23 @@ package goremote
 
 import (
 	"bytes"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"golang.org/x/mod/sumdb/note"
-
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
+	"github.com/guided-traffic/quader/internal/formats/go/rows"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/gostub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/stubkit"
@@ -44,17 +49,44 @@ func (e *tenv) lookups(module, v string) int {
 	return e.requests(gostub.KindSumLookup, "/lookup/"+module+"@"+v)
 }
 
-// Integration, area goremote: one installation, a test checksum database at the stub's third host signed with a key made here, five
+// postQuantumKey makes the signer and the verifier of an ML-DSA-44 key of a database's name in x/mod's encoding, which has no generator
+// for the algorithm: the key's hash is the first four bytes of SHA-256 over the name, a newline, the algorithm's byte 6 and the public key.
+func postQuantumKey(t *testing.T, name string) (signer, verifier string) {
+	t.Helper()
+	k, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub := append([]byte{6}, k.PublicKey().Bytes()...)
+	hash := sha256.Sum256(append([]byte(name+"\n"), pub...))
+	id := fmt.Sprintf("%s+%08x+", name, hash[:4])
+	return "PRIVATE+KEY+" + id + base64.StdEncoding.EncodeToString(append([]byte{6}, k.Bytes()...)), id + base64.StdEncoding.EncodeToString(pub)
+}
+
+// sumStore is the format's data port over the installation's database.
+func (e *tenv) sumStore() *gomoddata.Store {
+	e.t.Helper()
+	db, err := postgres.Open(e.t.Context(), e.st.DatabaseConfig(), "goremote", meta.RoleWeb, testenv.Quiet())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.t.Cleanup(db.Close)
+	st, err := gomoddata.New(gomoddata.Options{DB: db})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return st
+}
+
+// Integration, area goremote: one installation, a test checksum database at the stub's third host signed with an ML-DSA-44 key made here,
+// by whose verifier of about 1,800 characters the remotes name it (Q-GO-36600), five
 // remotes that check against it (verify-if-available with a private prefix, require, a database that is down, a copy whose notes do not
 // verify, one that a reader may not fill), one that is given its database and require after it stored versions, one without a
 // database, two virtual repositories with the one set later as a member, alone and before another, and a local one that takes copies (R-GO-012, R-GO-014). The stub's
 // counts show each version looked up once and each tile read once; the rows show the record of each version. Modules of one file, and one of a 96 KiB zip that streams; nothing reaches sum.golang.org.
 func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt(t *testing.T) {
 	e := newEnv(t)
-	skey, vkey, err := note.GenerateKey(rand.Reader, gostub.SumHost)
-	if err != nil {
-		t.Fatal(err)
-	}
+	skey, vkey := postQuantumKey(t, gostub.SumHost)
 	e.stub.EnableSumDB(skey)
 	const private = gostub.Private
 	e.repoWith("go-sum", sumRemote(vkey, e.run.SumURL(), "verify-if-available", private, "read"))
@@ -367,6 +399,32 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 		}
 		if n := e.requests(gostub.KindSumLatest, "/latest") - before; n != 1 {
 			t.Errorf("the latest head twice was asked %d times, want once within its minute", n)
+		}
+	})
+
+	t.Run("the longest identity of a database is stored and read again", func(t *testing.T) {
+		e := e.at(t)
+		random := make([]byte, 1950)
+		_, _ = rand.Read(random)
+		id := base64.StdEncoding.EncodeToString(random) // 2,600 characters that do not compress
+		st, repo := e.sumStore(), e.st.Number(`SELECT id FROM repositories WHERE key = 'go-plain'`)
+		put := func(id string) error {
+			return st.PutSumRecord(t.Context(), nil, repo, gostub.Summed, "v9.0.0", rows.SumRecord{State: rows.SumAbsent, Database: id})
+		}
+		if err := put(id); err != nil {
+			t.Fatalf("the record: %v", err)
+		}
+		if r, found, err := st.SumRecord(t.Context(), nil, repo, gostub.Summed, "v9.0.0"); err != nil || !found || r.Database != id {
+			t.Errorf("the record read again: %v %v", found, err)
+		}
+		if ok, err := st.SwapSumHead(t.Context(), id, nil, []byte("head")); err != nil || !ok {
+			t.Fatalf("the tree head: %v %v", ok, err)
+		}
+		if head, err := st.SumHead(t.Context(), id); err != nil || string(head) != "head" {
+			t.Errorf("the tree head read again: %q %v", head, err)
+		}
+		if put(id+"A") == nil {
+			t.Error("a record takes an identity of 2,601 bytes")
 		}
 	})
 

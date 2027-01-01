@@ -13561,3 +13561,14 @@ With 25 formats the same: the evaluation is one for all formats.
 | Integration, `vulnimage` | `TestR_VULN_015_AnImageIsHeldFromTheSwitchOnToItsDetection` | 2.9 s with its stack | one image of bytes, no scanner | the integration leg 2.9 s |
 
 With 25 formats the same: only images are scanned.
+
+## 866. What a checksum database with a post-quantum key adds (SRF-GOSUMLONGKEY-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/go` | `TestR_GO_012_TheSettingHoldsAPostQuantumKeyWithItsAddress` | under 0.01 s | two keys of 1.3 KB, settings of 2.6 KB | none measurable |
+| Integration, `goremote` | a step of `TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt`, whose database now has an ML-DSA-44 key | the step 0.04 s | one record and one tree head of 2.6 KB | below 0.1 s in the area's leg |
+
+With 25 formats the same: only Go has a checksum database.
