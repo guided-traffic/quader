@@ -765,6 +765,7 @@ formats.RemoteContext: field Repo *repository.Repository
 formats.RemoteContext: field Reread bool
 formats.RemoteContext: field Settings json.RawMessage
 formats.RemoteContext: field Upstream *url.URL
+formats.RemoteDocument: field AskedAt time.Time
 formats.RemoteDocument: field Bytes func(context.Context) ([]byte, error)
 formats.RemoteDocument: field Digest [32]byte
 formats.RemoteDocument: field ExpiresAt time.Time
@@ -1842,6 +1843,7 @@ discover.About: field License string
 discover.About: field Links []Link
 discover.About: field Version string
 discover.About: method Empty() bool
+discover.Asked: method AskedDocument(context.Context, string, string) ([]byte, bool, time.Time, error)
 discover.Bounded: method VersionBounds() Bounds
 discover.Bounds: field IncludePrereleases bool
 discover.Bounds: field MaxVersions int

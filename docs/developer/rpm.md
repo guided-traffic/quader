@@ -202,8 +202,8 @@ flowchart LR
 
 **The tables** ([00306_rpm_virtual.sql](../../internal/meta/postgres/migrations/00306_rpm_virtual.sql)). `rpm_roots` gains `inputs`, what
 a root's last merge read, and `checked_at`, its last check. `rpm_remote_absent_roots` records a remote's root whose upstream
-answered `404` for `repomd.xml`, with the time of its next check: the shadowing lookup counts such a root as parsed and serving nothing,
-a snapshot stored later deletes the record (Q-RPM-70), and one checked before an invalidation of the remote's missing files, which a change of
+answered `404` for `repomd.xml`, with the time it was asked (Q-REPO-206350) and that of its next check: the shadowing lookup counts such a root as parsed and serving nothing,
+a snapshot stored later deletes the record (Q-RPM-70), and one asked before an invalidation of the remote's missing files, which a change of
 the credential or the headers writes, no longer counts (Q-REPO-192010). The parse and the build pass the address that answered, and the statement
 inserts nothing for one the repository has left; another `remote.url` deletes every root and record (`DropRemoteTree`, Q-REPO-85600). A
 parse that runs across that delete fails once, since its rows refer to a root that is gone (`putRemotePackages`); the job is tried again and

@@ -1625,7 +1625,7 @@ SELECT dir, document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
  WHERE r.repo_id = $1::bigint AND r.dir = ANY($2::text[])
    AND NOT (r.document = 'absent' AND EXISTS (
          SELECT 1 FROM remote_cache_invalidations i
-          WHERE i.repo_id = r.repo_id AND i.scope IN ('negative', 'all') AND i.created_at >= r.stored_at
+          WHERE i.repo_id = r.repo_id AND i.scope IN ('negative', 'all') AND i.created_at > r.stored_at - interval '5 seconds'
             AND (i.prefix = '' OR starts_with(r.dir COLLATE "C" || '/InRelease/', i.prefix || '/')
                  OR starts_with(r.dir COLLATE "C" || '/Release/', i.prefix || '/'))))
  ORDER BY r.dir, r.document
@@ -1650,8 +1650,9 @@ type DebRemoteReleasesOfDirsRow struct {
 }
 
 // The stored documents of several directories (the candidates of a path, the suites of a scope), 'absent' records included, each with
-// whether its cache entry is stored, as DebRemoteReleases says it. An 'absent' record that an invalidation of the remote's missing files is
-// newer than, such as that of another credential or header, is left out: a negative entry of the time counts no more either (R-REPO-045).
+// whether its cache entry is stored, as DebRemoteReleases says it. An 'absent' record whose 404s were asked before an invalidation of the
+// remote's missing files, such as that of another credential or header, is left out, as a negative entry of the time is: with the same 5 s
+// between a replica's clock and the database's (invalidation.NegativeAllowance, R-REPO-028, R-REPO-045).
 func (q *Queries) DebRemoteReleasesOfDirs(ctx context.Context, arg DebRemoteReleasesOfDirsParams) ([]DebRemoteReleasesOfDirsRow, error) {
 	rows, err := q.db.Query(ctx, debRemoteReleasesOfDirs, arg.RepoID, arg.Dirs)
 	if err != nil {
@@ -2077,19 +2078,28 @@ func (q *Queries) DebRemoteUnverified(ctx context.Context, repoID int64) ([]DebR
 
 const debRemoteUpsertAbsent = `-- name: DebRemoteUpsertAbsent :exec
 INSERT INTO deb_remote_releases (repo_id, dir, document, upstream, stored_at)
-VALUES ($1::bigint, $2::text, 'absent', NULLIF($3::text, ''), now())
-ON CONFLICT (repo_id, dir, document) DO UPDATE SET upstream = EXCLUDED.upstream, stored_at = now()
+VALUES ($1::bigint, $2::text, 'absent', NULLIF($3::text, ''),
+        LEAST($4::text::timestamptz, now()))
+ON CONFLICT (repo_id, dir, document) DO UPDATE SET upstream = EXCLUDED.upstream, stored_at = EXCLUDED.stored_at
+ WHERE deb_remote_releases.upstream IS DISTINCT FROM EXCLUDED.upstream OR deb_remote_releases.stored_at < EXCLUDED.stored_at
 `
 
 type DebRemoteUpsertAbsentParams struct {
 	RepoID   int64
 	Dir      string
 	Upstream string
+	AskedAt  string
 }
 
-// The upstream at the address has no such suite (Q-DEB-41).
+// The upstream at the address has no such suite (Q-DEB-41), as of the time it was asked and never later than now. Of two records of one
+// address the one asked later stays.
 func (q *Queries) DebRemoteUpsertAbsent(ctx context.Context, arg DebRemoteUpsertAbsentParams) error {
-	_, err := q.db.Exec(ctx, debRemoteUpsertAbsent, arg.RepoID, arg.Dir, arg.Upstream)
+	_, err := q.db.Exec(ctx, debRemoteUpsertAbsent,
+		arg.RepoID,
+		arg.Dir,
+		arg.Upstream,
+		arg.AskedAt,
+	)
 	return err
 }
 

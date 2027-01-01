@@ -206,12 +206,12 @@ func keepStored(ctx context.Context, st RemoteStore, repoID int64, stored rows.R
 
 // fetchPairBackground reads a root's pair through a background upstream, each document in its period.
 func fetchPairBackground(ctx context.Context, u discover.Upstream, root string) (fetchedPair, error) {
-	md, found, err := u.Document(ctx, repoMDPath(root), "")
+	md, found, asked, err := discover.AskDocument(ctx, u, repoMDPath(root), "")
 	if err != nil {
 		return fetchedPair{}, err
 	}
 	if !found {
-		return fetchedPair{}, errs.NotFoundBecause("the upstream has no repomd.xml in " + rootName(root))
+		return fetchedPair{}, errs.NotFoundBecause("the upstream has no repomd.xml in "+rootName(root), errs.WithAsked(asked))
 	}
 	out := fetchedPair{repoMD: md, repoMDSum: sha256.Sum256(md), fetchedAt: time.Now()}
 	sig, found, err := u.Document(ctx, repoMDPath(root)+".asc", "")

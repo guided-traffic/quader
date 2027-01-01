@@ -452,7 +452,8 @@ the directory (`lockDir`, category 7 `cluster.LockDebRemoteDirectory`, keyed by 
 a fill below it keeps the stored document, and is refused with `release.ErrRolledBack` as its cause where none is stored (`OnFill`).
 A release carries the address it came from (Q-DEB-45090): `OnFill` compares `FillEvent.Upstream` with the repository's and refuses a release
 of an address it has left (`upstreamMoved`); `RecordVerified` takes the address of the stored row and moves no floor for another one.
-An `absent` record carries the address that was asked (`RecordAbsent`). `record` deletes the directory's records of other addresses when it
+An `absent` record carries the address that was asked and the time, the earlier of its two documents' (`RecordAbsent`,
+[Q-REPO-206350](../spec/repositories-and-proxy.md#q-repo-206350--a-suite-or-a-root-recorded-as-missing-carries-the-time-its-404-was-asked)). `record` deletes the directory's records of other addresses when it
 stores one of the address in force, and `unsettled` counts a record only at the address of `NameScope.Upstream`, for the not-found period and
 `absentFloor` at least; `Releases` leaves out one older than an invalidation of the remote's missing files
 ([Q-REPO-85600](../spec/repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).

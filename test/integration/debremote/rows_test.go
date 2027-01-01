@@ -356,10 +356,85 @@ func TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesI
 		e.offlineNames()
 	})
 
+	t.Run("R-DEB-023 the record of a missing suite is as old as the upstream's answer", func(t *testing.T) {
+		e := e.at(t)
+		e.askedSuite(st)
+	})
+
 	t.Run("R-DEB-023 the names parsed before stay until the parse of a renewed release ended", func(t *testing.T) {
 		e := e.at(t)
 		e.renewedNames()
 	})
+}
+
+// askedSuite holds the record of a suite the upstream lacks to the time its 404s were asked (Q-DEB-41, Q-REPO-206350). A record made from the
+// negative entries, by a request or by the check's job, carries the time of the answer they remember, and the miss of an offline remote
+// makes none. A record counts for the not-found period from its asking, and an invalidation covers one asked before it or within the 5 s a
+// replica's clock may differ. Of two records the one asked later stays. Under 1 s, two requests to the stub, no data.
+func (e *denv) askedSuite(st debformat.Store) {
+	t := e.t
+	t.Helper()
+	const dir = "dists/testing"
+	if err := e.stub.SetMode(debstub.Mode{NotFound: []string{"testing"}}); err != nil {
+		t.Fatal(err)
+	}
+	repo := e.fresh(true)
+	id := e.repoID(repo)
+	sc := rows.NameScope{RepoID: id, Name: "acme-tool", Suites: []string{"testing"}, Components: []string{"main"}, Architectures: []string{"amd64"}}
+	recorded := func() int64 {
+		return e.st.Number(`SELECT COALESCE(max((extract(epoch FROM stored_at) * 1000000)::bigint), 0)::bigint FROM deb_remote_releases
+			WHERE repo_id = $1 AND dir = $2 AND document = 'absent'`, id, dir)
+	}
+	forget := func() { e.st.Exec(`DELETE FROM deb_remote_releases WHERE repo_id = $1 AND document = 'absent'`, id) }
+	miss := func() {
+		t.Helper()
+		if a := e.get(repo, dir+"/InRelease"); a.Status != http.StatusNotFound {
+			t.Fatalf("%d %.300s", a.Status, a.Body)
+		}
+	}
+	miss()
+	answered := time.Now().UnixMicro()
+	if at := recorded(); at == 0 || at > answered {
+		t.Fatalf("the suite is recorded as of %d, want a time before %d", at, answered)
+	}
+	forget()
+	miss()
+	if at := recorded(); at == 0 || at > answered {
+		t.Errorf("from the negative entries it is recorded as of %d, want the time of the answer, before %d", at, answered)
+	}
+	forget()
+	if _, err := st.EnsureParsed(t.Context(), sc); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, 30*time.Second, "the job to record the suite", func() bool { return recorded() != 0 })
+	if at := recorded(); at > answered {
+		t.Errorf("the job recorded it as of %d, want the time of the answer, before %d", at, answered)
+	}
+	forget()
+	a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+repo, e.admin,
+		map[string]any{"remote": map[string]any{"availability": map[string]any{"mode": "offline"}}},
+		"Content-Type", "application/merge-patch+json", "If-Match", "*")
+	if a.Status != http.StatusOK {
+		t.Fatalf("set %s offline: %d %s", repo, a.Status, a.Body)
+	}
+	miss()
+	if at := recorded(); at != 0 {
+		t.Errorf("the miss of the offline remote recorded the suite as of %d, want no record", at)
+	}
+
+	now := time.Now()
+	e.st.Exec(`INSERT INTO remote_cache_invalidations (repo_id, prefix, scope, created_at) VALUES ($1, '', 'all', $2)`, id, now.Add(-10*time.Second))
+	for _, c := range []struct {
+		age   time.Duration // of the asking
+		known bool
+	}{{10 * time.Minute, false}, {11 * time.Second, false}, {6 * time.Second, false}, {4 * time.Second, true}, {11 * time.Second, true}} {
+		if err := st.RecordAbsent(t.Context(), id, dir, e.srv.URL+"/debian/", now.Add(-c.age)); err != nil {
+			t.Fatal(err)
+		}
+		if a, err := st.ServesName(t.Context(), sc); err != nil || a.Served || a.Known != c.known {
+			t.Errorf("asked %s before, an invalidation 10 s before: %+v %v, want known %t", c.age, a, err, c.known)
+		}
+	}
 }
 
 // movedNames asks the check of a remote whose suite stable is parsed and whose suite testing is absent at its upstream (Q-DEB-41,

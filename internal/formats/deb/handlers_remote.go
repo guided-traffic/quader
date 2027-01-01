@@ -129,7 +129,7 @@ type docView struct {
 func (f *Format) metadata(ctx context.Context, rq *formats.Request, st RemoteStore, dir, p string) (docView, []byte, error) {
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: p}, "")
 	if err == nil && doc.Status.Negative {
-		err = errs.NotFoundBecause("the upstream has no such file", errs.WithHeader("Cache-Status", doc.Status.Header))
+		err = errs.NotFoundBecause("the upstream has no such file", errs.WithHeader("Cache-Status", doc.Status.Header), errs.WithAsked(doc.AskedAt))
 	}
 	if err != nil {
 		f.noteSignature(ctx, rq, st, dir, err)
@@ -214,15 +214,20 @@ func verifiedInRelease(ctx context.Context, st RemoteStore, repoID int64, dir st
 }
 
 // absentOnMissing answers the 404 of a release document and, where the upstream has neither InRelease nor Release for a dists/
-// directory, records the suite absent so that the shadowing check can settle it (Q-DEB-41).
+// directory, records the suite absent so that the shadowing check can settle it (Q-DEB-41), with the earlier of the times the two were asked
+// for. Only the upstream's answer has such a time: the miss of an offline remote records nothing, for it would outlive the offline mode.
 func (f *Format) absentOnMissing(ctx context.Context, rq *formats.Request, st RemoteStore, rp remotePath, other string, err error) error {
-	if !isNotFound(err) || !strings.HasPrefix(rp.dir, dirDists+"/") {
+	asked := errs.AskedAt(err)
+	if asked.IsZero() || !strings.HasPrefix(rp.dir, dirDists+"/") {
 		return err
 	}
-	if _, _, oerr := f.metadata(ctx, rq, st, rp.dir, joinDir(rp.dir, other)); isNotFound(oerr) {
-		if aerr := st.RecordAbsent(ctx, rq.RepoRef().ID, rp.dir, upstreamURL(rq)); aerr != nil {
-			return aerr
-		}
+	_, _, oerr := f.metadata(ctx, rq, st, rp.dir, joinDir(rp.dir, other))
+	then := errs.AskedAt(oerr)
+	if then.IsZero() {
+		return err
+	}
+	if aerr := st.RecordAbsent(ctx, rq.RepoRef().ID, rp.dir, upstreamURL(rq), rows.Earlier(asked, then)); aerr != nil {
+		return aerr
 	}
 	return err
 }

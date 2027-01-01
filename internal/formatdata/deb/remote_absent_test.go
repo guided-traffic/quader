@@ -29,3 +29,19 @@ func TestR_DEB_023_ARecordOfAnAbsentSuiteCountsForTheNotFoundPeriod(t *testing.T
 		}
 	}
 }
+
+// TestR_DEB_023_AnAnswerWithoutATimeRecordsNoAbsentSuite: a record is as old as the upstream's answer, and an answer of no known time leaves
+// none (Q-REPO-206350). Unit, microseconds, no data.
+func TestR_DEB_023_AnAnswerWithoutATimeRecordsNoAbsentSuite(t *testing.T) {
+	db := &states{}
+	st := remoteStore{&group{o: Options{DB: db}}}
+	for _, c := range []struct {
+		asked time.Time
+		want  int
+	}{{time.Time{}, 0}, {time.Now(), 1}} {
+		db.n = 0
+		if err := st.RecordAbsent(t.Context(), 7, "dists/testing", "https://deb.example.com/debian/", c.asked); err != nil || db.n != c.want {
+			t.Errorf("asked at %s: %v, %d transactions, want %d", c.asked, err, db.n, c.want)
+		}
+	}
+}

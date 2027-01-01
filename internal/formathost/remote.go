@@ -526,7 +526,7 @@ func (r *remote) document(rq *formats.Request, d *proxy.Document, err error) (*f
 	}
 	out := &formats.RemoteDocument{
 		Digest: d.Digest, Size: d.Size, MediaType: d.MediaType, FetchedAt: d.FetchedAt, ValidatedAt: d.ValidatedAt, ExpiresAt: d.ExpiresAt,
-		GoneAt: d.GoneAt, Stale: d.Stale,
+		GoneAt: d.GoneAt, AskedAt: d.AskedAt, Stale: d.Stale,
 		Status: formats.CacheStatus{
 			Hit: d.Status.Hit, Stale: d.Status.Stale, Stored: d.Status.Stored, Negative: d.Status.Negative,
 			Collapsed: d.Status.Collapsed, TTL: d.Status.TTL, Detail: d.Status.Detail, Header: d.Status.Header(),

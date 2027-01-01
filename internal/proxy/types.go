@@ -291,6 +291,9 @@ type Document struct {
 	FetchedAt, ValidatedAt, ExpiresAt time.Time
 	// GoneAt is when the document was marked gone; zero when it is not.
 	GoneAt time.Time
+	// AskedAt is when the upstream was asked for a document it does not have (a negative document, and the stored copy its 404 or 410 was
+	// met with), on the clock of the replica that asked, which may be another one; zero for every other document.
+	AskedAt time.Time
 	// ETag and LastModified are the upstream's of the stored copy, for a conditional request; "" and zero for none.
 	ETag         string
 	LastModified time.Time

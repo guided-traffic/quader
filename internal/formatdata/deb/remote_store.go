@@ -133,7 +133,7 @@ func (s remoteStore) record(ctx context.Context, tx meta.Tx, qs *q.Queries, in r
 	}
 	if in.Absent {
 		return rows.ReleaseDecision{Stored: true}, qs.DebRemoteUpsertAbsent(ctx, q.DebRemoteUpsertAbsentParams{
-			RepoID: in.RepoID, Dir: in.Dir, Upstream: in.Upstream,
+			RepoID: in.RepoID, Dir: in.Dir, Upstream: in.Upstream, AskedAt: stamp(in.AskedAt),
 		})
 	}
 	floor, err := qs.DebRemoteFloor(ctx, q.DebRemoteFloorParams{RepoID: in.RepoID, Dir: in.Dir, Upstream: in.Upstream})
@@ -224,16 +224,20 @@ func (s remoteStore) enqueueChanged(ctx context.Context, tx meta.Tx, qs *q.Queri
 	return n, nil
 }
 
-// RecordAbsent records that the upstream at the address asked answered 404 or 410 for the release documents of a suite (Q-DEB-41), in a
-// transaction of its own. A later successful fill deletes the record. The record counts only while the remote has that address, so one
-// that is written after a change of it settles nothing.
-func (s remoteStore) RecordAbsent(ctx context.Context, repoID int64, dir, upstream string) error {
+// RecordAbsent records that the upstream at the address answered 404 or 410 for the release documents of a suite (Q-DEB-41), in a
+// transaction of its own and with the time it was asked: an invalidation since then covers the record (Q-REPO-206350). A later successful
+// fill deletes it. It counts only while the remote has that address, so one that is written after a change of it settles nothing. A zero
+// time, which no upstream was asked at, records nothing.
+func (s remoteStore) RecordAbsent(ctx context.Context, repoID int64, dir, upstream string, asked time.Time) error {
+	if asked.IsZero() {
+		return nil
+	}
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
 		if err != nil {
 			return err
 		}
-		_, err = s.record(ctx, tx, qs, rows.ReleaseRecord{RepoID: repoID, Dir: dir, Upstream: upstream, Absent: true}, true)
+		_, err = s.record(ctx, tx, qs, rows.ReleaseRecord{RepoID: repoID, Dir: dir, Upstream: upstream, Absent: true, AskedAt: asked}, true)
 		return err
 	})
 }

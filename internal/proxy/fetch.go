@@ -827,7 +827,7 @@ func (f *fetcher) notFound(ctx context.Context, resp *http.Response) flightResul
 	if rq.Kind == Metadata {
 		f.versionsDeleted(ctx)
 	}
-	return flightResult{negative: true, status: resp.StatusCode}
+	return flightResult{negative: true, askedAt: f.sentAt, status: resp.StatusCode}
 }
 
 // versionsDeleted hands the upstream's 404 or 410 for a document to the adapter's [DeletionHook], which marks the versions the document

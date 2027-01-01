@@ -190,7 +190,7 @@ func (s *Store) MirrorReadIndex(ctx context.Context, up discover.Upstream, sc ro
 // mirrorRelease reads the release of a suite for a pass and judges it: a note names why it plans nothing.
 func (j *RemoteJobs) mirrorRelease(ctx context.Context, up discover.Upstream, info repoInfo, certs []openpgp.Certificate, repoID int64, suite, dir string) (*release.Release, string, error) {
 	now := j.now()
-	body, found, err := j.document(ctx, up, info, dir, rows.DocInRelease)
+	body, found, asked, err := j.askDocument(ctx, up, info, dir, rows.DocInRelease)
 	if err != nil {
 		return notedRefusal(err)
 	}
@@ -202,12 +202,12 @@ func (j *RemoteJobs) mirrorRelease(ctx context.Context, up discover.Upstream, in
 			return nil, noteReleaseUnverified, nil //nolint:nilerr // the release is noted and plans nothing (Q-DEB-32)
 		}
 	} else {
-		doc, ok, err := j.document(ctx, up, info, dir, rows.DocRelease)
+		doc, ok, then, err := j.askDocument(ctx, up, info, dir, rows.DocRelease)
 		if err != nil {
 			return notedRefusal(err)
 		}
 		if !ok {
-			return nil, noteSuiteUnavailable, j.Store.RecordAbsent(ctx, repoID, dir, up.Base().String())
+			return nil, noteSuiteUnavailable, j.Store.RecordAbsent(ctx, repoID, dir, up.Base().String(), rows.Earlier(asked, then))
 		}
 		if err := j.verifyPair(ctx, up, info, repoID, dir, doc); err != nil {
 			return nil, "", err

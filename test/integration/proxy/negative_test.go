@@ -23,13 +23,21 @@ func TestNegativeCache(t *testing.T) {
 		up := e.upstream()
 		rem := e.remote("neg", up)
 		a, b := e.newReplica("a", replicaOpts{}), e.newReplica("b", replicaOpts{})
-		if s := a.metadata(rem, path); s.status != 404 {
+		before := time.Now()
+		first, err := a.engine.Metadata(t.Context(), a.request(rem, path, proxy.Metadata))
+		if s := a.document(first, err); s.status != 404 {
 			t.Fatalf("first answer: %d %q", s.status, s.cacheStatus())
 		}
+		if first.AskedAt.Before(before) || first.AskedAt.After(time.Now()) {
+			t.Errorf("asked at %s, want the time of the request", first.AskedAt)
+		}
 		for _, r := range []*replica{a, b} {
-			s := r.metadata(rem, path)
-			if s.status != 404 || s.cacheStatus() != "quader; hit; detail=negative" {
+			doc, err := r.engine.Metadata(t.Context(), r.request(rem, path, proxy.Metadata))
+			if s := r.document(doc, err); s.status != 404 || s.cacheStatus() != "quader; hit; detail=negative" {
 				t.Fatalf("%s: %d %q", r.name, s.status, s.cacheStatus())
+			}
+			if d := doc.AskedAt.Sub(first.AskedAt).Abs(); d >= time.Millisecond {
+				t.Errorf("%s: the hit says asked at %s, want the first answer's %s", r.name, doc.AskedAt, first.AskedAt)
 			}
 		}
 		if n := up.Count("GET", "/"+path); n != 1 {

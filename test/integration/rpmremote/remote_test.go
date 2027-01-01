@@ -564,10 +564,59 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		e.moved048()
 	})
 
+	t.Run("R-RPM-018 the record of a missing root is as old as the upstream's answer", func(t *testing.T) {
+		e := e.at(t)
+		e.askedRoot()
+	})
+
 	t.Run("R-RPM-018 the names parsed before stay until the parse of a renewed repomd.xml ended", func(t *testing.T) {
 		e := e.at(t)
 		e.renewedNames()
 	})
+}
+
+// askedRoot holds the record of a root the upstream lacks to the time its 404 was asked (Q-RPM-70, Q-REPO-206350). One the job makes from the
+// negative entry carries the time of the answer that remembers. A record counts for the period of a missing file from its asking, and an
+// invalidation covers one asked before it or within the 5 s a replica's clock may differ. Of two records the one asked later stays. Under
+// 1 s, one request to the stub, no data.
+func (e *env) askedRoot() {
+	t := e.t
+	t.Helper()
+	const key, nowhere = "rpm-asked", "nowhere"
+	e.create(key, 600, "a")
+	id := e.number(key, `r.id FROM repositories r JOIN project p ON p.id = r.project_id`)
+	port, ok := e.r.App.FormatHost().FormatData("rpm").(*rpmdata.Store)
+	if !ok {
+		t.Fatal("the replica has no data port of the RPM format")
+	}
+	if a := e.get(key, nowhere+"/repodata/repomd.xml"); a.Status != http.StatusNotFound {
+		t.Fatalf("%d %.200s", a.Status, a.Body)
+	}
+	answered := time.Now().UnixMicro()
+	ask := formats.NameQuery{Remote: formats.RepoRef{ID: id, Format: "rpm"}, Name: "acme-nowhere", ViaSettings: json.RawMessage(`{"paths":["` + nowhere + `"]}`)}
+	recorded := func() int64 {
+		return e.st.Number(`SELECT COALESCE(max((extract(epoch FROM checked_at) * 1000000)::bigint), 0)::bigint FROM rpm_remote_absent_roots WHERE repo_id = $1`, id)
+	}
+	testenv.WaitFor(t, "the job to record the root", 30*time.Second, func() bool { return e.st.NameAnswer(e.r, ask) == testenv.NameNotServed })
+	if at := recorded(); at == 0 || at > answered {
+		t.Errorf("the root is recorded as of %d, want the time of the answer, before %d", at, answered)
+	}
+	e.st.Exec(`DELETE FROM rpm_remote_absent_roots WHERE repo_id = $1`, id)
+
+	now := time.Now()
+	e.st.Exec(`INSERT INTO remote_cache_invalidations (repo_id, prefix, scope, created_at) VALUES ($1, '', 'all', $2)`, id, now.Add(-10*time.Second))
+	for _, c := range []struct {
+		age  time.Duration // of the asking
+		want int
+	}{{24 * time.Hour, 0}, {11 * time.Second, 0}, {6 * time.Second, 0}, {4 * time.Second, 1}, {11 * time.Second, 1}} {
+		if err := port.MarkRemoteRootAbsent(t.Context(), id, e.srv.URL+"/", nowhere, now.Add(-c.age)); err != nil {
+			t.Fatal(err)
+		}
+		// The data port's question, which queues no fetch that would write the record anew.
+		if got, err := port.RemoteRootsParsed(t.Context(), id, []string{nowhere}); err != nil || len(got) != c.want {
+			t.Errorf("asked %s before, an invalidation 10 s before: %+v %v, want %d records that count", c.age, got, err, c.want)
+		}
+	}
 }
 
 // moved048 gives a remote whose root is parsed, and of which another root is recorded absent, another upstream address (R-REPO-048,
@@ -588,7 +637,7 @@ func (e *env) moved048() {
 	if !ok {
 		t.Fatal("the replica has no data port of the RPM format")
 	}
-	if err := port.MarkRemoteRootAbsent(ctx, id, before, nowhere); err != nil {
+	if err := port.MarkRemoteRootAbsent(ctx, id, before, nowhere, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	pair, found, err := port.RemoteRoot(ctx, nil, id, rpmstub.Root)
@@ -604,7 +653,7 @@ func (e *env) moved048() {
 	e.st.NamesAfterHeader(e.r, e.admin, key, func() string { return e.st.NameAnswer(e.r, ask(nowhere)) })
 	e.st.NamesAfterMove(e.r, e.admin, key, ask(rpmstub.Root), testenv.NameNotServed,
 		func() testenv.Answer { return e.get(key, rpmstub.Packages[0].File()) })
-	if err := port.MarkRemoteRootAbsent(ctx, id, before, nowhere); err != nil {
+	if err := port.MarkRemoteRootAbsent(ctx, id, before, nowhere, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if stored, err := port.PutRemoteRoot(ctx, nil, id, before, pair); stored || errs.KindOf(err) != errs.Unavailable {

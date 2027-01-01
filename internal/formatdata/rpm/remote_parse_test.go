@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -169,6 +170,22 @@ func TestR_ARCH_028_ThePrimaryOfARemoteIsReadAsLongAsItsRunLasts(t *testing.T) {
 		cancel()
 		if err == nil || errors.Is(err, context.Canceled) != ends {
 			t.Errorf("a run that ends %v: %v", ends, err)
+		}
+	}
+}
+
+// TestR_RPM_018_AnAnswerWithoutATimeRecordsNoAbsentRoot: a record is as old as the upstream's answer, and an answer of no known time leaves
+// none (Q-REPO-206350). Unit, microseconds, no data.
+func TestR_RPM_018_AnAnswerWithoutATimeRecordsNoAbsentRoot(t *testing.T) {
+	n := 0
+	s := &Store{o: Options{DB: writeSees{seen: func() { n++ }}}}
+	for _, c := range []struct {
+		asked time.Time
+		want  int
+	}{{time.Time{}, 0}, {time.Now(), 1}} {
+		n = 0
+		if err := s.MarkRemoteRootAbsent(t.Context(), 7, "https://rpm.example.com/", "os", c.asked); err != nil || n != c.want {
+			t.Errorf("asked at %s: %v, %d transactions, want %d", c.asked, err, n, c.want)
 		}
 	}
 }

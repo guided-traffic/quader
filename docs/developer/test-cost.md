@@ -14552,3 +14552,16 @@ Run once by hand, no test: a generated stream of 200,000 arrays of one element a
 (11 MB), is `clean` after 0.9 s, both readings together.
 
 With 25 formats the same: the model check's package alone.
+
+## 955. What the time of a missing suite's or root's record adds (SRF-ABSENTASKTIME-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb`, `internal/formatdata/rpm` | a record of a zero time, one case each | microseconds | none | none measurable |
+| Integration, `debremote` | one subtest: two records from negative entries, one of the job, an offline miss, five records beside an invalidation | 0.2 s | none | none measurable |
+| Integration, `rpmremote` | one subtest: one record from a negative entry, five beside an invalidation | 0.2 s | none | none measurable |
+| Integration, `proxy` | the time of the answer in the existing case of the second request | no request more | none | none measurable |
+
+With 25 formats the same: only Debian and RPM record what an upstream lacks.

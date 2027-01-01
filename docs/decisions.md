@@ -23782,10 +23782,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-460 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+461 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 460 questions</summary>
+<summary>Q-REPO: 461 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24249,6 +24249,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-205360](spec/repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first) | A virtual repository that serves more of its remote members asks first | Decided by the development agent on 2027-01-01 (package SRF-SHADOWSCOPEWIDEN-1) | — | [ADR-954](#adr-954--a-question-for-a-name-can-ask-for-the-rows-there-are-alone) |
 | [Q-REPO-205630](spec/repositories-and-proxy.md#q-repo-205630--a-rendered-document-is-keyed-by-what-the-repository-serves) | A rendered document is keyed by what the repository serves | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-REPO-206130](spec/repositories-and-proxy.md#q-repo-206130--rsa-keys-are-made-behind-one-gate-per-process) | RSA keys are made behind one gate per process | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-REPO-206350](spec/repositories-and-proxy.md#q-repo-206350--a-suite-or-a-root-recorded-as-missing-carries-the-time-its-404-was-asked) | A suite or a root recorded as missing carries the time its `404` was asked | Decided by the development agent on 2027-01-01 (package SRF-ABSENTASKTIME-1) | (a) The engine's `404` says when the upstream was asked, a negative entry's its own time; the record carries it | — |
 
 </details>
 

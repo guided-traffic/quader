@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -260,6 +261,17 @@ func (b *backgroundUpstream) Document(ctx context.Context, path, variant string)
 		return e
 	})
 	return doc, found, err
+}
+
+var _ discover.Asked = (*backgroundUpstream)(nil)
+
+// AskedDocument implements [discover.Asked] through the window.
+func (b *backgroundUpstream) AskedDocument(ctx context.Context, path, variant string) (doc []byte, found bool, asked time.Time, err error) {
+	err = b.do(ctx, false, func(c context.Context, u *passUpstream) (e error) {
+		doc, found, asked, e = u.AskedDocument(c, path, variant)
+		return e
+	})
+	return doc, found, asked, err
 }
 
 var _ discover.Dated = (*backgroundUpstream)(nil)

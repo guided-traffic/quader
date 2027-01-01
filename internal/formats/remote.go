@@ -903,8 +903,12 @@ type RemoteDocument struct {
 	// GoneAt is when the upstream deleted the document (it answered 404 or 410 for it); zero when it did not. The stored copy is
 	// served all the same (R-REPO-029, Q-REPO-494).
 	GoneAt time.Time
-	Stale  bool
-	Status CacheStatus
+	// AskedAt is when the upstream was asked for a document it does not have (Status.Negative, GoneAt), also where a negative entry
+	// answers: on the clock of the replica that asked. Zero for every other document. What a format records from the answer carries this
+	// time and not that of its write, so that an invalidation in between covers it (R-REPO-045).
+	AskedAt time.Time
+	Stale   bool
+	Status  CacheStatus
 }
 
 // Currency says how current a document is after EnsureCurrent (Q-NPM-13).

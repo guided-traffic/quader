@@ -2,6 +2,7 @@ package deb
 
 import (
 	"context"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
@@ -17,8 +18,9 @@ type RemoteStore interface {
 	// records an 'absent' suite, replaces the files the directory's current release lists and enqueues the parse of the indexes the
 	// new release changes.
 	RecordRelease(ctx context.Context, tx formats.Tx, in rows.ReleaseRecord) (rows.ReleaseDecision, error)
-	// RecordAbsent records that the upstream at the address asked has no such suite, in a transaction of its own (Q-DEB-41).
-	RecordAbsent(ctx context.Context, repoID int64, dir, upstream string) error
+	// RecordAbsent records that the upstream at the address has no such suite, as of the time it was asked, in a transaction of its own
+	// (Q-DEB-41).
+	RecordAbsent(ctx context.Context, repoID int64, dir, upstream string, asked time.Time) error
 	// RecordVerified records a release a signature verified after it was stored (a Release with its Release.gpg, a release a key
 	// change left unverified), in a transaction of its own and by the rules of RecordRelease. A signer that is no key of the
 	// repository's set when the transaction reads it is not recorded (Q-DEB-133), nor is one found under deb.acceptExpiredKeys once the

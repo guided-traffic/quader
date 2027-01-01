@@ -172,12 +172,12 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 func (e *Engine) beforeFetch(ctx context.Context, rq Request, held heldCopy) (doc *Document, done bool, err error) {
 	rem := rq.Remote
 	// Step 8: the negative entry, the replica's L1 first and then Valkey.
-	if _, hit := e.neg.lookup(ctx, rem, rq.Path, rq.Variant); hit {
+	if v, hit := e.neg.lookup(ctx, rem, rq.Path, rq.Variant); hit {
 		if held.found {
 			// The upstream answered 404 for a document the cache holds: the stored copy is served, and the upstream is not asked
 			// again while the negative entry stands (R-REPO-029, Q-REPO-494).
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
-			return held.doc(servedGone()), true, nil
+			return lackingSince(held.doc(servedGone()), v.sentAt), true, nil
 		}
 		e.m.lookup(rem.Repo.Name.String(), Metadata, resultNegative)
 		if held.lost && !rq.background() {
@@ -185,7 +185,7 @@ func (e *Engine) beforeFetch(ctx context.Context, rq Request, held heldCopy) (do
 			// that did not see the entry): the item exists, so its loss is the answer, not the 404 (Q-REPO-205).
 			return nil, true, lostContent(ctx, held.en.ContentStatus, "the upstream answered that it does not have it", nil)
 		}
-		return negativeDocument(false), true, nil
+		return negativeDocument(false, v.sentAt), true, nil
 	}
 	// Step 9: the cache-fill check.
 	if !e.mayFill(ctx, rq) {
@@ -324,9 +324,9 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 		// The upstream deleted a document the cache holds: the stored copy is served, with the mark the 404 set (R-REPO-029,
 		// Q-REPO-494).
 		e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
-		return e.goneCopy(ctx, rq, held, res.status, st.collapsed), nil
+		return lackingSince(e.goneCopy(ctx, rq, held, res.status, st.collapsed), res.askedAt), nil
 	case res.negative:
-		return negativeDocument(st.collapsed), nil
+		return negativeDocument(st.collapsed, res.askedAt), nil
 	case res.doc != nil:
 		d := *res.doc
 		d.Status.Collapsed = st.collapsed
@@ -335,8 +335,14 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 	return nil, errs.E(errs.Unavailable, errs.CodeUnavailable, "The refresh left no document to serve; retry.", errs.WithRetryAfter(time.Second))
 }
 
-func negativeDocument(collapsed bool) *Document {
-	return &Document{Status: CacheStatus{Hit: true, Negative: true, Detail: detailNegative, Collapsed: collapsed}}
+func negativeDocument(collapsed bool, askedAt time.Time) *Document {
+	return &Document{AskedAt: askedAt, Status: CacheStatus{Hit: true, Negative: true, Detail: detailNegative, Collapsed: collapsed}}
+}
+
+// lackingSince is the stored copy of a document the upstream does not have, with the time it was asked.
+func lackingSince(d *Document, askedAt time.Time) *Document {
+	d.AskedAt = askedAt
+	return d
 }
 
 // fresh applies the freshness rules (R-REPO-027): the period has not run out on the

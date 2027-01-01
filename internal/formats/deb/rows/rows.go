@@ -357,8 +357,19 @@ type ReleaseRecord struct {
 	// Files are the files the release lists with their SHA-256 (the checksum section of the document); they name the index files
 	// the remote serves (R-DEB-021). They are kept only from a document that is usable: verified when KeysSet.
 	Files []ReleaseFile
-	// Absent records that the upstream has no such suite (Q-DEB-41); the other fields are then unused.
+	// Absent records that the upstream has no such suite (Q-DEB-41): of the other fields only RepoID, Dir, Upstream and AskedAt count.
 	Absent bool
+	// AskedAt is when the upstream was asked for the documents of an absent suite, the earlier of the two times: the record carries it, not
+	// the time of its write.
+	AskedAt time.Time
+}
+
+// Earlier is the earlier of the times the two release documents of a suite were asked for.
+func Earlier(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
 }
 
 // Usable says that the record may name index files: the remote has no keys, or a key verified the document.

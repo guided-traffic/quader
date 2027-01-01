@@ -158,15 +158,19 @@ func nameOf(ctx context.Context, qs *q.Queries, repoID int64) (string, error) {
 // BindRollbackCounter implements the port.
 func (s *Store) BindRollbackCounter(count func(repo string)) { s.rollbacks.Store(&count) }
 
-// MarkRemoteRootAbsent records that the upstream at the address asked has no repomd.xml in a root (Q-RPM-70), so that the shadowing lookup
-// counts the root as serving nothing until the remote's period of a missing file has passed. It records nothing once the repository has
-// left the address.
-func (s *Store) MarkRemoteRootAbsent(ctx context.Context, repoID int64, upstream, root string) error {
+// MarkRemoteRootAbsent records that the upstream at the address had no repomd.xml in a root when it was asked (Q-RPM-70), so that the
+// shadowing lookup counts the root as serving nothing until the remote's period of a missing file has passed since, or an invalidation
+// covers the asking (Q-REPO-206350). It records nothing once the repository has left the address, and nothing for a zero time, which no
+// upstream was asked at.
+func (s *Store) MarkRemoteRootAbsent(ctx context.Context, repoID int64, upstream, root string, asked time.Time) error {
+	if asked.IsZero() {
+		return nil
+	}
 	return s.runTx(ctx, nil, func(tx meta.Tx, qs *q.Queries) error {
 		if err := cluster.LockSettings(ctx, tx, []int64{repoID}, false, settingsChanging); err != nil {
 			return err
 		}
-		return qs.RpmRemoteAbsent(ctx, q.RpmRemoteAbsentParams{RepoID: repoID, Root: root, Upstream: upstream})
+		return qs.RpmRemoteAbsent(ctx, q.RpmRemoteAbsentParams{RepoID: repoID, Root: root, Upstream: upstream, AskedUs: asked.UnixMicro()})
 	})
 }
 

@@ -53,6 +53,8 @@ type flightResult struct {
 	doc *Document
 	// negative: the upstream answered 404 or 410 and a negative entry was recorded.
 	negative bool
+	// askedAt is when the upstream was asked for what a negative result says it lacks, on the clock of the replica that asked.
+	askedAt time.Time
 	// stored: an artifact entry exists now; the requests read it.
 	stored bool
 	// linked: the entry is the content of another path of the repository, linked without an upstream request (Q-OCI-280).
@@ -696,8 +698,8 @@ func (e *Engine) recheck(ctx context.Context, rq Request, st *reqState) (res fli
 		}
 		return flightResult{err: assumedOffline(retry)}, true, nil
 	}
-	if _, hit := e.neg.lookup(ctx, rem, rq.Path, rq.Variant); hit {
-		return flightResult{negative: true}, true, nil
+	if v, hit := e.neg.lookup(ctx, rem, rq.Path, rq.Variant); hit {
+		return flightResult{negative: true, askedAt: v.sentAt}, true, nil
 	}
 	if err := e.refusedBefore(rq); err != nil {
 		return flightResult{err: err}, true, nil //nolint:nilerr // the result of the flight it waited for, or of one that ended before

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/panics"
@@ -289,6 +290,17 @@ func (u windowedUpstream) Document(ctx context.Context, path, variant string) (d
 		return e
 	})
 	return doc, found, err
+}
+
+var _ discover.Asked = windowedUpstream{}
+
+// AskedDocument implements [discover.Asked].
+func (u windowedUpstream) AskedDocument(ctx context.Context, path, variant string) (doc []byte, found bool, asked time.Time, err error) {
+	err = u.request(ctx, func(c context.Context, up discover.Upstream) (e error) {
+		doc, found, asked, e = discover.AskDocument(c, up, path, variant)
+		return e
+	})
+	return doc, found, asked, err
 }
 
 // Artifact implements [discover.Upstream].

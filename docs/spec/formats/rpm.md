@@ -1128,8 +1128,9 @@ flowchart LR
   virtual's `rpm.paths` names (Q-RPM-58); with no paths the remote serves no name, and a root not parsed yet answers "not known" and
   makes the parse job fetch it. A root whose `repomd.xml` was renewed and whose new `primary` is not parsed yet is answered for by the names
   parsed before. A further path in `rpm.paths` asks about the names the local members hold: one the remote serves in the new roots and no
-  parsed row lists in those before ([Q-REPO-205360](../repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)). A stored root past its period is renewed first at a configuration change; a publish queues the renewal (R-REPO-048). A root the upstream lacks is recorded and counts as serving nothing until the remote's period of a
-  missing file has passed or its credential or headers change (Q-RPM-70). Roots and such records are of the address the remote has now: another `remote.url` drops them all,
+  parsed row lists in those before ([Q-REPO-205360](../repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)). A stored root past its period is renewed first at a configuration change; a publish queues the renewal (R-REPO-048). A root
+  the upstream lacks is recorded and counts as serving nothing until the remote's period of a missing file has passed since it was asked, or
+  its credential or headers change (Q-RPM-70). Roots and such records are of the address the remote has now: another `remote.url` drops them all,
   and neither a pair nor a `404` of an address the repository has left is recorded (R-REPO-011, [Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
 - **Shadowing beside an offline remote** (R-REPO-048 step 3). It serves what it stores and asks no upstream: `rpm.paths` says which roots
   are asked, the stored files say what is known of them
@@ -2905,6 +2906,9 @@ the record is of the address that answered `404`; another `remote.url` deletes i
 **Extended on 2026-12-31** by [Q-REPO-192010](../repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served):
 the record counts only where no invalidation of the remote's missing files is newer, such as that of a change of the credential or the
 headers.
+
+**Extended on 2027-01-01** by [Q-REPO-206350](../repositories-and-proxy.md#q-repo-206350--a-suite-or-a-root-recorded-as-missing-carries-the-time-its-404-was-asked):
+the record carries the time the upstream was asked, and its period counts from it.
 
 ### Q-RPM-71 · Any other path of a virtual is its first member's document
 

@@ -675,7 +675,7 @@ SELECT root, true AS parsed, false AS snapshot, 0::bigint AS parsed_us, false AS
    AND a.recheck_at > now()
    AND NOT EXISTS (
          SELECT 1 FROM remote_cache_invalidations i
-          WHERE i.repo_id = a.repo_id AND i.scope IN ('negative', 'all') AND i.created_at >= a.checked_at
+          WHERE i.repo_id = a.repo_id AND i.scope IN ('negative', 'all') AND i.created_at > a.checked_at - interval '5 seconds'
             AND (i.prefix = ''
                  OR starts_with((CASE WHEN a.root = '' THEN '' ELSE a.root || '/' END || 'repodata/repomd.xml/') COLLATE "C", i.prefix || '/')))
  ORDER BY root
@@ -696,7 +696,8 @@ type RpmRemoteRootsParsedRow struct {
 
 // Whether each named root of a remote has a snapshot and rows of it: the shadowing lookup asks before it trusts an absence (R-RPM-018).
 // A root the upstream does not serve counts as parsed, with no rows, until its recheck (Q-RPM-70) or an invalidation of the remote's
-// missing files, such as that of another credential or header (R-REPO-045); it stores no document. parsed_us is the
+// missing files that is newer than the asking, such as that of another credential or header, less the 5 s a replica's clock may differ
+// (invalidation.NegativeAllowance, R-REPO-028, R-REPO-045); it stores no document. parsed_us is the
 // time the rows count for, 0 for a root that was never parsed, whose rows then say nothing. renewed says that the remote stores another
 // repomd.xml than the snapshot's which it did not refuse: a request fetched it and has not taken the snapshot yet, or was cut before.
 func (q *Queries) RpmRemoteRootsParsed(ctx context.Context, arg RpmRemoteRootsParsedParams) ([]RpmRemoteRootsParsedRow, error) {

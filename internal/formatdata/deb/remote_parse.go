@@ -170,9 +170,15 @@ func (r repoInfo) certs() ([]openpgp.Certificate, error) {
 // document reads a metadata document of the remote through the engine (up.Document) for a job. A release the fill refused because no
 // key of deb.upstreamKeys verifies it is counted and written as the security event, as a client's request would be (R-DEB-020).
 func (j *RemoteJobs) document(ctx context.Context, up discover.Upstream, info repoInfo, dir, name string) ([]byte, bool, error) {
-	doc, found, err := up.Document(ctx, join(dir, name), "")
-	j.signatureFailed(ctx, info, dir, release.SignatureReason(err))
+	doc, found, _, err := j.askDocument(ctx, up, info, dir, name)
 	return doc, found, err
+}
+
+// askDocument is document with when the upstream was asked for one it does not have.
+func (j *RemoteJobs) askDocument(ctx context.Context, up discover.Upstream, info repoInfo, dir, name string) ([]byte, bool, time.Time, error) {
+	doc, found, asked, err := discover.AskDocument(ctx, up, join(dir, name), "")
+	j.signatureFailed(ctx, info, dir, release.SignatureReason(err))
+	return doc, found, asked, err
 }
 
 // signatureFailed counts a failed verification a job met and writes its security event (R-DEB-020, Q-DEB-146); reason "" is none.
@@ -304,17 +310,17 @@ func (j *RemoteJobs) usableRelease(ctx context.Context, up discover.Upstream, in
 // them). When the upstream answers 404 or 410 for both InRelease and Release of a dists/ directory the suite is recorded absent
 // (Q-DEB-41). With keys and no InRelease, the pair Release and Release.gpg is verified here (R-DEB-019).
 func (j *RemoteJobs) fetchRelease(ctx context.Context, up discover.Upstream, info repoInfo, repoID int64, dir string) error {
-	_, found, err := j.document(ctx, up, info, dir, rows.DocInRelease)
+	_, found, asked, err := j.askDocument(ctx, up, info, dir, rows.DocInRelease)
 	if err != nil || found {
 		return err
 	}
-	doc, found, err := j.document(ctx, up, info, dir, rows.DocRelease)
+	doc, found, then, err := j.askDocument(ctx, up, info, dir, rows.DocRelease)
 	if err != nil {
 		return err
 	}
 	if !found {
 		if strings.HasPrefix(dir, "dists/") {
-			return j.Store.RecordAbsent(ctx, repoID, dir, up.Base().String())
+			return j.Store.RecordAbsent(ctx, repoID, dir, up.Base().String(), rows.Earlier(asked, then))
 		}
 		return nil
 	}

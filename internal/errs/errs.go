@@ -153,6 +153,8 @@ type Error struct {
 	// refusal, a serve-time check or a cache that merely does not hold the item. Only the core's lookups read
 	// it, to tell the marking of a Bastion request that a negative entry may stand for the answer (R-BAS-013).
 	Absent bool
+	// Asked is when the upstream was asked for the item it does not have ([WithAsked]); it never leaves the process.
+	Asked time.Time
 	// ForwardDetail, when set, is the detail a caller of a Bastion reads instead of Detail ([WithForwardDetail], bastion.md
 	// R-BAS-114): the text where it is made says what it says without the installation's own names, so one error answers a
 	// forward and an ordinary caller at once.
@@ -447,6 +449,18 @@ func refusalIn(err error, below bool) (*Error, bool) {
 		}
 	}
 	return nil, false
+}
+
+// WithAsked says when the upstream was asked for the item a NotFound says it does not have: a negative entry may have answered since
+// (R-REPO-028). The zero time says nothing.
+func WithAsked(at time.Time) Option { return func(e *Error) { e.Asked = at } }
+
+// AskedAt is the time of [WithAsked], zero for an error that has none.
+func AskedAt(err error) time.Time {
+	if e, ok := As(err); ok {
+		return e.Asked
+	}
+	return time.Time{}
 }
 
 // WithAbsent marks a NotFound as "missing for every subject" (see [Error.Absent]).

@@ -1076,9 +1076,12 @@ Priority: **P2** · Covers: PKG-DEB-021
 - The stored release that names a directory's index files (R-DEB-021) is the `InRelease` when the upstream has one, else the
   verified `Release`; it is recorded in `deb_remote_releases` (R-DEB-023).
 - **An absent suite is recorded** (Q-DEB-41). When the upstream answers 404 or 410 for both `InRelease` and `Release` of a
-  `dists/` directory, the remote writes a row with `document = 'absent'` in `deb_remote_releases`; a later successful release
-  fetch deletes it, and a record older than the remote's not-found period, a minute at least, or than an invalidation of the remote's
-  missing files (a change of the credential or the headers, R-REPO-045) counts as unknown, so the next check fetches again.
+  `dists/` directory, the remote writes a row with `document = 'absent'` in `deb_remote_releases`, dated by the time the upstream was asked,
+  also where a negative entry answers
+  ([Q-REPO-206350](../repositories-and-proxy.md#q-repo-206350--a-suite-or-a-root-recorded-as-missing-carries-the-time-its-404-was-asked)). A
+  later successful release fetch deletes it, and a record older than the remote's not-found period, a minute at least, or than an
+  invalidation of the remote's missing files (a change of the credential or the headers, R-REPO-045) counts as unknown, so the next check
+  fetches again. An offline remote's miss records nothing.
 - **A record is of one address.** `upstream` names the address a release or an `absent` record was fetched from. The shadowing check counts
   only the records of `remote.url` as it is now, and recording a release of it deletes the directory's records of other addresses
   ([Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
@@ -3498,6 +3501,9 @@ undetermined.
 **Revised on 2026-12-31** by [Q-REPO-192010](../repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served):
 names parsed before decide until the parse of a renewed release ended. An `absent` record counts a minute at least, also where
 `notFoundTtlSeconds` is 0, and no longer than until the remote's credential or headers change.
+
+**Extended on 2027-01-01** by [Q-REPO-206350](../repositories-and-proxy.md#q-repo-206350--a-suite-or-a-root-recorded-as-missing-carries-the-time-its-404-was-asked):
+an `absent` record carries the time the upstream was asked, and the miss of an offline remote records none.
 
 **Applied in the spec:** R-DEB-019, R-DEB-023; Q-REPO-270.
 

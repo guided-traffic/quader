@@ -636,6 +636,31 @@ func (u *passUpstream) Document(ctx context.Context, path, variant string) ([]by
 	return b, found, err
 }
 
+var _ discover.Asked = (*passUpstream)(nil)
+
+// AskedDocument implements [discover.Asked]: for a document a negative entry or the gone mark answers, the time of that.
+func (u *passUpstream) AskedDocument(ctx context.Context, path, variant string) ([]byte, bool, time.Time, error) {
+	began := time.Now()
+	d, b, found, err := u.document(ctx, path, variant)
+	if err != nil || found {
+		return b, found, time.Time{}, err
+	}
+	return nil, false, askedAt(d, began), nil
+}
+
+// askedAt is when the upstream was asked for the document d that it does not have, or when it was marked gone; otherwise, for what the
+// settings in force at the request refuse, the time began.
+func askedAt(d *formats.RemoteDocument, began time.Time) time.Time {
+	switch {
+	case d == nil:
+	case !d.AskedAt.IsZero():
+		return d.AskedAt
+	case !d.GoneAt.IsZero():
+		return d.GoneAt
+	}
+	return began
+}
+
 var _ discover.Dated = (*passUpstream)(nil)
 
 // DatedDocument implements [discover.Dated]: a copy served because its revalidation failed is not current.
@@ -701,7 +726,7 @@ func (u *passUpstream) storedDocument(ctx context.Context, path, variant string)
 }
 
 // readDocument reads the bytes of a document the engine answered, as what the work of ctx is handed next: a not_found, a negative entry
-// and, unless gone counts, a document the upstream deleted are found=false.
+// and, unless gone counts, a document the upstream deleted are found=false, with the document the engine answered, if any.
 func readDocument(ctx context.Context, doc *formats.RemoteDocument, err error, gone bool) (*formats.RemoteDocument, []byte, bool, error) {
 	if err != nil {
 		if ee, ok := errs.As(err); ok && ee.Code == errs.CodeNotFound {
@@ -710,7 +735,7 @@ func readDocument(ctx context.Context, doc *formats.RemoteDocument, err error, g
 		return nil, nil, false, mapBackground(err)
 	}
 	if doc == nil || doc.Status.Negative || doc.Bytes == nil || (!gone && !doc.GoneAt.IsZero()) {
-		return nil, nil, false, nil
+		return doc, nil, false, nil
 	}
 	var b []byte
 	if err := workmem.Take(ctx, func(ctx context.Context) (e error) { b, e = doc.Bytes(ctx); return e }); err != nil {

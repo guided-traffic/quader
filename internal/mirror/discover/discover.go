@@ -220,6 +220,24 @@ type Upstream interface {
 	Artifact(ctx context.Context, path string, max int64) (body []byte, found bool, err error)
 }
 
+// Asked is implemented by the [Upstream] of the engine: [Upstream.Document] with when the upstream was asked for a document it does not
+// have, which a negative entry may have answered since (repositories-and-proxy.md R-REPO-028). A format that records what the upstream
+// lacks dates the record by it ([AskDocument]).
+type Asked interface {
+	AskedDocument(ctx context.Context, path, variant string) (doc []byte, found bool, asked time.Time, err error)
+}
+
+// AskDocument is u's document, with when the upstream was asked for it where it is not found: for an Upstream that is not [Asked], the
+// time before the call.
+func AskDocument(ctx context.Context, u Upstream, path, variant string) (doc []byte, found bool, asked time.Time, err error) {
+	if a, ok := u.(Asked); ok {
+		return a.AskedDocument(ctx, path, variant)
+	}
+	asked = time.Now()
+	doc, found, err = u.Document(ctx, path, variant)
+	return doc, found, asked, err
+}
+
 // StoredArtifact is an artifact [Opening.Open] stored or found stored.
 type StoredArtifact struct {
 	Size int64

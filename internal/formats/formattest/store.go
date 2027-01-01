@@ -1645,7 +1645,7 @@ func (m *MemRemote) doc(p formats.Path) (*formats.RemoteDocument, error) {
 	b, ok := m.Docs[p.Path]
 	switch {
 	case !ok && m.NegativeMisses:
-		return &formats.RemoteDocument{Status: formats.CacheStatus{Hit: true, Negative: true, Detail: "negative", Header: "quader; hit; detail=negative"}}, nil
+		return &formats.RemoteDocument{AskedAt: time.Now(), Status: formats.CacheStatus{Hit: true, Negative: true, Detail: "negative", Header: "quader; hit; detail=negative"}}, nil
 	case !ok:
 		return nil, errs.UpstreamMissing()
 	}

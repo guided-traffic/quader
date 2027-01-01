@@ -4420,7 +4420,8 @@ Priority: **MVP** · Covers: RMT-020
   ([authorization.md](authorization.md) R-AUTHZ-016). `0` disables negative caching. No
   other status is cached negatively (R-REPO-029), and what Quader itself refused of an upstream's answer is no negative entry: each
   replica remembers it for 5 minutes on its own (R-REPO-040). Only requests that passed the cache-fill check
-  reach the upstream, so only they create entries.
+  reach the upstream, so only they create entries. An entry's 404 says when the upstream was asked, and what a format records from it carries
+  that time ([Q-REPO-206350](#q-repo-206350--a-suite-or-a-root-recorded-as-missing-carries-the-time-its-404-was-asked)).
 - **Where entries live** ([architecture.md](architecture.md) Q-ARCH-16). A negative entry is shared
   ephemeral state, not a record (INV-3).
   - It is the Valkey key `quader:<ks>:neg:v1:<repo id>:<f>`, with `<f>` as in R-REPO-026, and the
@@ -19204,10 +19205,10 @@ it would therefore count as read with the changed settings, and the shadowing ch
 **Choice:** (a). The refusal is that of another address, `503 unavailable` with `Retry-After: 1`, with one difference: the stored copy is of
 the same upstream, so it answers as after any failed refresh, within `maxStaleSeconds`. A document is sent to a client only once it is
 stored, so no client loses bytes it had begun to receive. A package file is stored whichever settings fetched it. A `404` is refused before
-it is remembered. Debian and RPM record a suite or a root as missing afterwards, in a transaction of their own and with the time of that
-write: a change that commits between the two leaves a record that counts for its period (`notFoundTtlSeconds`, 24 h at most). Not covered:
-an account that the configuration file declares and that is replaced there, and a secret the remote names by reference whose value is
-replaced where it lies: neither changes a configuration version.
+it is remembered. Debian and RPM record a suite or a root as missing with the time its `404` was asked, so an invalidation newer than the
+asking covers the record wherever it is written ([Q-REPO-206350](#q-repo-206350--a-suite-or-a-root-recorded-as-missing-carries-the-time-its-404-was-asked)).
+Not covered: an account that the configuration file declares and that is replaced there, and a secret the remote names by reference whose
+value is replaced where it lies: neither changes a configuration version.
 
 **Applied in the spec:** R-REPO-011, R-REPO-029, R-REPO-048.
 
@@ -19337,6 +19338,35 @@ flowchart LR
 
 **Applied in the spec:** R-REPO-080. Code: `generateGate` of [rsa.go](../../internal/repokeys/rsa.go), `gated` and `generate` of
 [custody.go](../../internal/repokeys/custody.go). Test: `TestR_REPO_080_ACostlyKeyIsMadeBehindItsKindsGate` (unit).
+
+### Q-REPO-206350 · A suite or a root recorded as missing carries the time its `404` was asked
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-ABSENTASKTIME-1) — selected from the options below; it stands
+until the owner objects. **Built:** `Document.AskedAt` of [types.go](../../internal/proxy/types.go), `AskDocument` of
+[discover.go](../../internal/mirror/discover/discover.go), the statements `DebRemoteUpsertAbsent`, `DebRemoteReleasesOfDirs`,
+`RpmRemoteAbsent` and `RpmRemoteRootsParsed`. Tests: `TestNegativeCache` (integration, `proxy`), the subtests "the record of a missing suite
+is as old as the upstream's answer" (`debremote`) and "the record of a missing root is as old as the upstream's answer" (`rpmremote`),
+`TestR_DEB_023_AnAnswerWithoutATimeRecordsNoAbsentSuite`, `TestR_RPM_018_AnAnswerWithoutATimeRecordsNoAbsentRoot` (unit).
+
+Context: Debian and RPM record in PostgreSQL that the upstream has no such suite or root, and the shadowing check counts that record until its
+period has passed or an invalidation is newer (Q-DEB-41, Q-RPM-70). The `404` behind it may be a negative entry's: remembered some time ago,
+and on a replica that an invalidation reaches a moment later (R-REPO-045).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The engine's `404` says when the upstream was asked, a negative entry's its own time; the record carries it (chosen) | One rule for a negative entry and for what is made from it: the same age, the same invalidations | One time more on the engine's answer |
+| (b) The record carries the time of its write | Nothing to hand on | The record is younger than the answer it stands for |
+| (c) Record only from an answer the upstream gave just now | No time to hand on | A suite known to be missing would be asked for once more, only to record it |
+
+**Choice:** (a). For a suite it is the earlier of the times `InRelease` and `Release` were asked for. The period counts from that time, never
+from one in the future, and of two records of one address the later asking stays. A record is compared with an invalidation as a negative
+entry is, with 5 s for a replica's clock that differs from the database's (R-REPO-028): an absence asked within 5 s after an invalidation
+does not count yet, and the next check asks again. An answer without such a time, as the miss of an offline remote, records nothing, for
+Debian as for RPM
+([Q-RPM-202](formats/rpm.md#q-rpm-202--an-offline-remotes-miss-is-no-answer-of-its-upstream)).
+
+**Applied in the spec:** R-REPO-028; [debian.md](formats/debian.md) R-DEB-019, R-DEB-023, Q-DEB-41; [rpm.md](formats/rpm.md) R-RPM-018,
+Q-RPM-70; H-5204.
 
 ## What this does not cover
 
@@ -19644,7 +19674,7 @@ change a pair beyond the 50 probes is not renewed: its index past its period dec
 confirmed. A directory the replica remembers as one the upstream lacks is not asked for again until that note ends (`notFoundTtlSeconds`, 24
 h at most). On another replica than the one that took a change of the remote, an index read before the change counts as current until the
 change arrives there, within `cluster.epoch_poll_interval` (R-REPO-045). A missing file remembered before the change answers there in that
-time as well, and a suite (Debian) or a root (RPM) recorded as missing from it counts for its period, 24 h at most.
+time as well.
 
 What remains possible: the name passes without the confirmation and is served from the local member; a claim set beforehand decides it. What
 makes it real: an upstream that is down or slow while a name it gained is published for the first time, or a Debian or RPM remote nobody

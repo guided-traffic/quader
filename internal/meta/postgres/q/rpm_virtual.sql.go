@@ -303,26 +303,35 @@ func (q *Queries) RpmRecordInputs(ctx context.Context, arg RpmRecordInputsParams
 
 const rpmRemoteAbsent = `-- name: RpmRemoteAbsent :exec
 INSERT INTO rpm_remote_absent_roots (repo_id, root, checked_at, recheck_at)
-SELECT r.id, $1::text, now(),
-       now() + make_interval(secs => GREATEST(COALESCE((r.config -> 'remote' -> 'cache' ->> 'notFoundTtlSeconds')::int, 0), 60)::double precision)
+SELECT r.id, $1::text, a.at,
+       a.at + make_interval(secs => GREATEST(COALESCE((r.config -> 'remote' -> 'cache' ->> 'notFoundTtlSeconds')::int, 0), 60)::double precision)
   FROM repositories r
- WHERE r.id = $2::bigint AND COALESCE(r.config -> 'remote' ->> 'url', '') = $3::text
-   FOR KEY SHARE
+ CROSS JOIN (SELECT LEAST(timestamptz 'epoch' + $2::bigint * interval '1 microsecond', now()) AS at) AS a
+ WHERE r.id = $3::bigint AND COALESCE(r.config -> 'remote' ->> 'url', '') = $4::text
+   FOR KEY SHARE OF r
 ON CONFLICT (repo_id, root) DO UPDATE SET checked_at = EXCLUDED.checked_at, recheck_at = EXCLUDED.recheck_at
+ WHERE rpm_remote_absent_roots.checked_at <= EXCLUDED.checked_at
 `
 
 type RpmRemoteAbsentParams struct {
 	Root     string
+	AskedUs  int64
 	RepoID   int64
 	Upstream string
 }
 
-// Records that a remote's upstream has no repomd.xml in a root (Q-RPM-70): the shadowing lookup counts the root as serving nothing until
-// the remote's period of a missing file has passed, at least 60 s. Nothing is recorded where the repository has left the address that was
+// Records that a remote's upstream has no repomd.xml in a root (Q-RPM-70), as of the time it was asked and never later than now: the
+// shadowing lookup counts the root as serving nothing until the remote's period of a missing file has passed since, at least 60 s. Of two
+// records the one asked later stays. Nothing is recorded where the repository has left the address that was
 // asked: the statement before it shared the lock of the repository's settings (cluster.LockSettings), so a change of the address that has
 // not committed was waited for (R-RPM-018).
 func (q *Queries) RpmRemoteAbsent(ctx context.Context, arg RpmRemoteAbsentParams) error {
-	_, err := q.db.Exec(ctx, rpmRemoteAbsent, arg.Root, arg.RepoID, arg.Upstream)
+	_, err := q.db.Exec(ctx, rpmRemoteAbsent,
+		arg.Root,
+		arg.AskedUs,
+		arg.RepoID,
+		arg.Upstream,
+	)
 	return err
 }
 

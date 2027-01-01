@@ -19,8 +19,9 @@ SELECT document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
 
 -- name: DebRemoteReleasesOfDirs :many
 -- The stored documents of several directories (the candidates of a path, the suites of a scope), 'absent' records included, each with
--- whether its cache entry is stored, as DebRemoteReleases says it. An 'absent' record that an invalidation of the remote's missing files is
--- newer than, such as that of another credential or header, is left out: a negative entry of the time counts no more either (R-REPO-045).
+-- whether its cache entry is stored, as DebRemoteReleases says it. An 'absent' record whose 404s were asked before an invalidation of the
+-- remote's missing files, such as that of another credential or header, is left out, as a negative entry of the time is: with the same 5 s
+-- between a replica's clock and the database's (invalidation.NegativeAllowance, R-REPO-028, R-REPO-045).
 SELECT dir, document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
        (release_date IS NOT NULL)::boolean AS has_date, to_char(COALESCE(release_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS release_date,
        COALESCE(by_hash, false)::boolean AS by_hash, COALESCE(verified_by, '')::text AS verified_by,
@@ -32,7 +33,7 @@ SELECT dir, document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
  WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.dir = ANY(sqlc.arg(dirs)::text[])
    AND NOT (r.document = 'absent' AND EXISTS (
          SELECT 1 FROM remote_cache_invalidations i
-          WHERE i.repo_id = r.repo_id AND i.scope IN ('negative', 'all') AND i.created_at >= r.stored_at
+          WHERE i.repo_id = r.repo_id AND i.scope IN ('negative', 'all') AND i.created_at > r.stored_at - interval '5 seconds'
             AND (i.prefix = '' OR starts_with(r.dir COLLATE "C" || '/InRelease/', i.prefix || '/')
                  OR starts_with(r.dir COLLATE "C" || '/Release/', i.prefix || '/'))))
  ORDER BY r.dir, r.document;
@@ -86,10 +87,13 @@ ON CONFLICT (repo_id, dir, document) DO UPDATE
        verified_by = EXCLUDED.verified_by, upstream = EXCLUDED.upstream, stored_at = now();
 
 -- name: DebRemoteUpsertAbsent :exec
--- The upstream at the address has no such suite (Q-DEB-41).
+-- The upstream at the address has no such suite (Q-DEB-41), as of the time it was asked and never later than now. Of two records of one
+-- address the one asked later stays.
 INSERT INTO deb_remote_releases (repo_id, dir, document, upstream, stored_at)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, 'absent', NULLIF(sqlc.arg(upstream)::text, ''), now())
-ON CONFLICT (repo_id, dir, document) DO UPDATE SET upstream = EXCLUDED.upstream, stored_at = now();
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, 'absent', NULLIF(sqlc.arg(upstream)::text, ''),
+        LEAST(sqlc.arg(asked_at)::text::timestamptz, now()))
+ON CONFLICT (repo_id, dir, document) DO UPDATE SET upstream = EXCLUDED.upstream, stored_at = EXCLUDED.stored_at
+ WHERE deb_remote_releases.upstream IS DISTINCT FROM EXCLUDED.upstream OR deb_remote_releases.stored_at < EXCLUDED.stored_at;
 
 -- name: DebRemoteDeleteOtherReleases :exec
 -- A release of the address the repository has now is recorded for the directory: the records of the documents of another address go, so
