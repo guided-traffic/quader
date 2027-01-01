@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 func listHost(t *testing.T, st *memStore, mods ...func(*formattest.HostOptions)) *formattest.Host {
@@ -474,6 +476,63 @@ func TestAReferrersPageReadsOnlyWhatItCanHold(t *testing.T) {
 	}
 	if c.rows > 140 || c.statements < 2 {
 		t.Fatalf("%d rows read in %d statements for a page of %d descriptors", c.rows, c.statements, len(pg.descs))
+	}
+}
+
+// TestR_OCI_016_APageOfReferrersIsReadByARemote: a page whose descriptors alone would fill the bound leaves room for the index around them,
+// so that it is no longer than a remote reads of its upstream's answer; what does not fit follows with the Link (R-OCI-016).
+func TestR_OCI_016_APageOfReferrersIsReadByARemote(t *testing.T) {
+	defer func(n int) { maxReferrersPage = n }(maxReferrersPage)
+	maxReferrersPage = 4 << 10
+	subject := digestN(1)
+	st := newMemStore()
+	_, empty, _ := descriptorOf(referrer(100, "t", subject, `{"k":""}`))
+	for i := range 4 {
+		// Each descriptor with the comma counted for it is a quarter of the bound, the last one 40 bytes shorter.
+		n := maxReferrersPage/4 - empty - 1
+		if i == 3 {
+			n -= 40
+		}
+		m := referrer(100, "t", subject, `{"k":"`+strings.Repeat("x", n)+`"}`)
+		m.Digest = digestN(byte(i + 2))
+		st.putManifest(m)
+	}
+	h := listHost(t, st)
+	var listed []string
+	pages := 0
+	for next := "app/referrers/" + digestText(subject); next != ""; pages++ {
+		resp := get(t, h, next)
+		if resp.Code != http.StatusOK || resp.Body.Len() > maxReferrersPage {
+			t.Fatalf("page %d: %d with %d bytes, a remote reads %d", pages+1, resp.Code, resp.Body.Len(), maxReferrersPage)
+		}
+		for _, d := range referrersIndexOf(t, resp).Manifests {
+			listed = append(listed, d.Digest)
+		}
+		next = strings.TrimSuffix(strings.TrimPrefix(resp.Header().Get("Link"), "</v2/it/main/"), `>; rel="next"`)
+	}
+	want := []string{digestText(digestN(2)), digestText(digestN(3)), digestText(digestN(4)), digestText(digestN(5))}
+	if pages != 2 || !slices.Equal(listed, want) {
+		t.Errorf("%d pages list %v, want two with %v", pages, listed, want)
+	}
+
+	// A virtual repository's page of the same descriptors ends where the local's does.
+	ms, err := st.Referrers(context.Background(), 0, "app", subject, "", nil, referrersChunk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var union []unionDesc
+	for _, m := range ms {
+		d, _, _ := descriptorOf(m)
+		raw, err := json.Marshal(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		union = append(union, unionDesc{digest: d.Digest, raw: raw})
+	}
+	rq := &formats.Request{Host: h, Repo: &repository.Repository{ID: "1", Class: repository.Virtual, Format: string(ID)}}
+	page, _, cutOff, err := New().pageReferrers(context.Background(), rq, "app", union)
+	if err != nil || len(page) != 3 || !cutOff {
+		t.Errorf("a virtual repository's page has %d of the four descriptors, more %v, %v, want three and more", len(page), cutOff, err)
 	}
 }
 

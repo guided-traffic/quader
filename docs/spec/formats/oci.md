@@ -750,7 +750,7 @@ Priority: **P1** · Covers: PKG-OCI-009, PKG-OCI-010, PKG-OCI-011
   manifest's own, else its config's media type; none for an index without one) and its `annotations`.
 - No referrer, or a subject that does not exist: an empty index with 200. An invalid digest answers 400 `DIGEST_INVALID`.
 - `?artifactType=<type>` filters and the answer carries `OCI-Filters-Applied: artifactType`.
-- Pages hold at most 1,000 descriptors or 4 MiB; a longer list continues with `Link: <…>; rel="next"`, which repeats the
+- Pages hold at most 1,000 descriptors or 4 MiB, the index around them counted; a longer list continues with `Link: <…>; rel="next"`, which repeats the
   `artifactType` filter and carries `last=<digest>`, the digest the page ended at (the list is in digest order). An answer that
   holds a manifest whose annotations were cut at 64 KiB when it was recorded (R-OCI-007) carries `Quader-Annotations-Cut: true`
   (Q-OCI-70). A referrer in the trash can is not listed.
@@ -1107,8 +1107,8 @@ Priority: **P1** · Covers: PKG-DOCKER-022, PKG-OCI-009
   ([Q-OCI-47280](#q-oci-47280--a-page-of-tags-links-to-a-next-page-only-if-the-caller-finds-a-tag-there)). An empty page of the upstream
   ends the list. Offline, with the circuit open, or for a caller who may not fill the repository, the stored window answers and no
   pass-through is sent ([Q-OCI-128](#q-oci-128--a-remote-that-cannot-ask-its-upstream-answers-with-what-it-stores)).
-- Referrers of a remote are passed through to the upstream's referrers API as a volatile query, cached for the metadata period, limited to
-  1,000 descriptors as the local class's page is and filtered for the caller (Q-OCI-123);
+- Referrers of a remote are the first page of the upstream's answer, at most 1,000 descriptors and 4 MiB, passed through as a volatile
+  query, cached for the metadata period and filtered for the caller (Q-OCI-123); a `Link` of the upstream to a further page is not followed;
   a descriptor is listed without content it embeds (`data`), which the client fetches by the digest (Q-OCI-47190);
   an upstream 404 is answered 404, so that the client falls back to the tag schema through the same remote (Q-OCI-15), and so is an answer that
   cannot be had (offline, circuit open, a caller who may not fill, or an upstream that was asked and failed, [Q-OCI-204](#q-oci-204--the-referrers-of-a-remote-whose-upstream-was-asked-and-failed-are-404)): an empty index would say that nothing refers to the digest (Q-OCI-128). The

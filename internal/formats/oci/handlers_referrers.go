@@ -14,11 +14,14 @@ import (
 // The answer of the referrers API is an OCI image index (R-OCI-016).
 const (
 	mediaTypeImageIndex = "application/vnd.oci.image.index.v1+json"
-	// MaxReferrersBytes bounds the descriptors of one page; a longer list continues with a Link (R-OCI-016).
+	// MaxReferrersBytes bounds one page; a longer list continues with a Link (R-OCI-016). A remote reads as much of its upstream's.
 	MaxReferrersBytes = 4 << 20
 	// maxArtifactTypeBytes bounds the artifactType filter, as the column is (R-OCI-007).
 	maxArtifactTypeBytes = 255
 )
+
+// maxReferrersPage is the most bytes of a page this repository writes. A test lowers it.
+var maxReferrersPage = MaxReferrersBytes
 
 // referrerDescriptor is one descriptor of the answer: the manifest, with its artifact type and its annotations.
 type referrerDescriptor struct {
@@ -35,6 +38,9 @@ type referrersIndex struct {
 	MediaType     string               `json:"mediaType"`
 	Manifests     []referrerDescriptor `json:"manifests"`
 }
+
+// emptyReferrers is the length of the index around a page's descriptors, which counts against the page's bound as they do.
+const emptyReferrers = len(`{"schemaVersion":2,"mediaType":"` + mediaTypeImageIndex + `","manifests":[]}`)
 
 // referrersLink is the Link header of a page that is followed by more: the same path with the filter and the digest the page ended at.
 func referrersLink(rq *formats.Request, artifactType, last string) string {
@@ -148,12 +154,12 @@ func descriptorOf(m rows.Manifest) (referrerDescriptor, int, bool) {
 }
 
 // readReferrers reads the rows of a page in chunks and keeps the ones allow admits, until the page is full: MaxPage descriptors or
-// MaxReferrersBytes of the answer's own encoding. The row that does not fit is not listed and ends the page with a Link, so a list that
+// maxReferrersPage bytes of the answer's own encoding, the index around them counted. The row that does not fit is not listed and ends the page with a Link, so a list that
 // goes on is never answered without one. A single statement for 1,001 rows would read up to 64 MiB of annotations for a page of 4 MiB,
 // at the cost of every reader of a name somebody pushed fat referrers to.
 func readReferrers(ctx context.Context, st Store, repoID int64, name string, subject [32]byte, artifactType string, after *[32]byte, allow func([]rows.Manifest) ([]bool, error)) (referrersPage, error) {
 	pg := referrersPage{descs: []referrerDescriptor{}}
-	total, scanned := 0, 0
+	total, scanned := emptyReferrers, 0
 	for {
 		chunk, err := st.Referrers(ctx, repoID, name, subject, artifactType, after, referrersChunk)
 		if err != nil {
@@ -172,7 +178,7 @@ func readReferrers(ctx context.Context, st Store, repoID int64, name string, sub
 			if !ok {
 				continue
 			}
-			if len(pg.descs) >= MaxPage || (len(pg.descs) > 0 && total+n+1 > MaxReferrersBytes) {
+			if len(pg.descs) >= MaxPage || (len(pg.descs) > 0 && total+n+1 > maxReferrersPage) {
 				pg.more = true
 				return pg, nil
 			}

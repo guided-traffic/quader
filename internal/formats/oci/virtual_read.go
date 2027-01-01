@@ -770,7 +770,7 @@ func olderSignatureTag(ctx context.Context, members []vmember, name string, subj
 }
 
 // pageReferrers keeps the descriptors of the union the caller may read on the virtual repository itself, up to a page of MaxPage
-// descriptors and MaxReferrersBytes. cursor is the digest of the last descriptor listed; cutOff says that descriptors follow it.
+// descriptors and maxReferrersPage bytes, the index around them counted. cursor is the digest of the last descriptor listed; cutOff says that descriptors follow it.
 func (f *Format) pageReferrers(ctx context.Context, rq *formats.Request, name string, union []unionDesc) (page []json.RawMessage, cursor string, cutOff bool, err error) {
 	page = []json.RawMessage{}
 	paths := make([]string, len(union))
@@ -785,12 +785,12 @@ func (f *Format) pageReferrers(ctx context.Context, rq *formats.Request, name st
 		}
 		allowed = append(allowed, part...)
 	}
-	total := 0
+	total := emptyReferrers
 	for i, d := range union {
 		if !allowed[i] {
 			continue
 		}
-		if len(page) >= MaxPage || (len(page) > 0 && total+len(d.raw)+1 > MaxReferrersBytes) {
+		if len(page) >= MaxPage || (len(page) > 0 && total+len(d.raw)+1 > maxReferrersPage) {
 			return page, cursor, true, nil
 		}
 		total += len(d.raw) + 1
