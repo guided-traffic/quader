@@ -3678,6 +3678,8 @@ sequenceDiagram
   its own: `waitFor` answers `422 validation_failed`.
 - The format's members of a unit go only where the format's rules let them: Debian's `deb.memberReleases` to a caller who may read the
   repository's configuration (R-DEB-014).
+- For a virtual repository the reason names the member behind the code (`member_invalid: <member>`) to a caller who reads the
+  configuration; another caller gets the code alone.
 
 Acceptance criteria:
 
@@ -3687,6 +3689,8 @@ Acceptance criteria:
   (`TestR_API_090_AWaitForANumberTheUnitHasNotBeenGivenEndsAtOnce`, unit).
 - A wait for a unit that is `failed` answers at once with the `reason` while no build is due, and goes on to the publish while one is
   (`TestR_API_090_AWaitEndsWhenTheBuildFailedAndNoneIsDue`, unit; the root without a signing key, integration `rpmlocal`).
+- A reader of a virtual repository gets a failed unit's code without the member, an owner of its project and a reader of every
+  configuration the name too (`TestR_API_090_TheMemberOfAFailedBuildIsNamedToReadersOfTheConfiguration`, unit).
 
 ### R-API-058 · Operations that serve wiki content
 Priority: **MVP** · Covers: quader-only

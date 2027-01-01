@@ -20,8 +20,6 @@ type VirtualStore interface {
 	EnsureSuites(ctx context.Context, repoID int64, suites []string) error
 	// ClaimsFingerprint is a digest of the claim revisions of the Debian repositories: part of the inputs a virtual build compares.
 	ClaimsFingerprint(ctx context.Context) (string, error)
-	// Repositories reads the key, class and upstream of repositories by id.
-	Repositories(ctx context.Context, ids []int64) ([]rows.RepositoryMeta, error)
 	// HeldLive answers, for each file of a remote member that a virtual repository keeps listing after the member's upstream index
 	// dropped it, whether the member still holds it: a live file at its path with its SHA-256 (R-DEB-025, Q-REPO-494).
 	HeldLive(ctx context.Context, memberID int64, files []rows.HeldFile) ([]bool, error)

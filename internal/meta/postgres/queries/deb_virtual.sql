@@ -59,12 +59,6 @@ SELECT r.id
        < now() - make_interval(secs => COALESCE((r.config -> 'virtual' ->> 'mergedMetadataTtlSeconds')::int, 300)::double precision)
  ORDER BY r.id;
 
--- name: DebRepositoryMeta :many
--- The class and key of a repository and the upstream of a remote, for the member list of a build.
-SELECT r.id, p.key AS project, r.key, r.class, r.format, COALESCE(r.config -> 'remote' ->> 'url', '')::text AS url
-  FROM repositories r JOIN project p ON p.id = r.project_id
- WHERE r.id = ANY(sqlc.arg(ids)::bigint[]);
-
 -- name: DebClaimsFingerprint :one
 -- A digest of the claim revisions of the Debian repositories: a change of a claim changes what a virtual repository's members may serve (R-DEB-025).
 SELECT COALESCE(md5(string_agg(id::text || ':' || claims_version::text, ',' ORDER BY id)), '')::text

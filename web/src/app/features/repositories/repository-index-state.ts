@@ -75,7 +75,7 @@ export function unitName(unit: { readonly unit: string }): string {
 
 /**
  * Why the last build of a unit failed, in words (R-UI-291; Debian's member codes of R-DEB-016 and R-DEB-029). The API sends a code, with
- * the member's name behind a colon for the member codes of a virtual repository; a code the panel does not know is shown as it is.
+ * the member's name behind a colon for the member codes of a virtual repository where the caller reads its configuration; a code the panel does not know is shown as it is.
  */
 export function failureReasonText(reason: string): string {
   const at = reason.indexOf(':');
@@ -85,15 +85,28 @@ export function failureReasonText(reason: string): string {
     case 'no_signing_key':
       return $localize`:@@index-state.reason.no-key:The repository has no primary signing key, so nothing can be signed. Reinstate a withheld key, or create a next key and promote it.`;
     case 'member_unverified':
+      if (!detail) return $localize`:@@index-state.reason.unverified-unnamed:A member's release could not be verified against its upstream keys.`;
       return $localize`:@@index-state.reason.unverified:A member's release could not be verified against its upstream keys: ${detail}:member:.`;
     case 'member_expired':
+      if (!detail) {
+        return $localize`:@@index-state.reason.expired-unnamed:A member's release is past its Valid-Until. The build goes on once the member's upstream serves a newer release or the member accepts releases past their date.`;
+      }
       return $localize`:@@index-state.reason.expired:A member's release is past its Valid-Until: ${detail}:member:. If its upstream is an archive that no longer changes, switch on “Accept releases past their Valid-Until” in the member's settings.`;
     case 'member_rollback': // refused by this repository's record or by the member's own floor: the help holds for both (Q-DEB-37510)
+      if (!detail) {
+        return $localize`:@@index-state.reason.rollback-unnamed:The upstream of a member serves a release older than one Quader already took from it. The build goes on once the upstream serves a newer release.`;
+      }
       return $localize`:@@index-state.reason.rollback:The upstream of the member ${detail}:member: serves a release older than one Quader already took from it. The build goes on once the upstream serves a newer release. To accept the older one, take the member out and add it back; if the build fails again, use a new remote repository instead.`;
-    // A virtual RPM repository's folder whose build one member failed (formats/rpm.md R-RPM-021); the code names no member.
+    // A member that failed the build (R-DEB-026, formats/rpm.md R-RPM-021): Debian's code names the member, RPM's does not.
     case 'member_unavailable':
+      if (detail) {
+        return $localize`:@@index-state.reason.unavailable-member:The member ${detail}:member: could not be asked, and Quader holds no copy of its index. The next build tries again.`;
+      }
       return $localize`:@@index-state.reason.unavailable:A remote member could not be asked, and Quader holds no copy of its index for this folder. The next build tries again.`;
     case 'member_invalid':
+      if (detail) {
+        return $localize`:@@index-state.reason.invalid-member:An index of the member ${detail}:member: could not be read. Rebuild the indexes of that member, then those of this repository.`;
+      }
       return $localize`:@@index-state.reason.invalid:A member's index could not be read or does not match its checksums. The member's next change builds the folder again.`;
     // After a restore a local member's index waits for its build, and the merge with it (Q-ARCH-1534): Debian's code names the member, RPM's does not.
     case 'member_withheld':

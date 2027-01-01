@@ -78,7 +78,6 @@ var settingsReaders = map[string][]reading{
 	"DebConfiguredArchitectures": {{serving, "IndexTakes, a refusal ahead of the commit; applySums decides again after the lock"}, {save, "IndexSettingsChanged"}},
 	"DebAddIndexSums":            {{afterLock, "Raiser.GoesBy, for applySums"}},
 	"DebRepositoryOf":            {{job, "deb-index"}},
-	"DebRepositoryMeta":          {{job, "deb-index"}},
 	"DebVirtualsDue":             {{job, "deb-index-refresh"}},
 	"DebRemoteUpstreamShared":    {{rowShare, "RecordVerified, Unverify, UpstreamNow"}},
 	"DebRemoteRepoMeta":          {{job, "deb-index, deb-remote-parse"}, {serving, "ServesName, a mirror's pass and a read of an index"}},

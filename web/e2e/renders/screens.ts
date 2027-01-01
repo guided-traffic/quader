@@ -201,7 +201,7 @@ import { cachedDeb, cachedNpm, goneNpm } from './cached';
 import { debExpiredReleaseTest, debExpiredReleasesAccepted } from './deb-expired-releases';
 import { debSuiteTest } from './deb-suite-test';
 import { upstreamKeysEnding } from './upstream-keys-end';
-import { debMemberDates } from './deb-member-dates';
+import { debMemberDates, debMemberUnnamed } from './deb-member-dates';
 import { debSetForm, debUnnamedPage, debUnnamedSettings, debVirtualForm } from './deb-virtual-scope';
 import { documentationRefused, explainPath } from './explain-path';
 import { nestedMembers } from './nested-members';
@@ -9225,6 +9225,8 @@ export const screens: readonly Screen[] = [
   // and the tombstones of a local Ansible one under its facts, closed and open; the permission check answered in the browser (manage-panels.ts).
   { id: 'repository-consumer-deb-manage', path: `${O}/repositories/${longDebKey}/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/${longDebKey}`), de: true },
   { id: 'repository-consumer-ansible-manage', path: `${O}/repositories/collections/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/collections`), de: true },
+  // The indexes of a virtual Debian repository in the same view: each suite that stops at a member says why without the member (R-API-090).
+  { id: 'repository-consumer-deb-virtual-manage', path: `${O}/repositories/apt/settings`, kinds: ['plain'], walk: debMemberUnnamed, de: true, only: narrowAndWide },
   // The reindex of a local NuGet repository (R-NUGET-025, Q-NUGET-182, Q-NUGET-183): its section closed and open, the question, the job's
   // progress in place, its outcome, and a reindex another administrator started; for a holder of manage in the consumer view, closed and
   // open.

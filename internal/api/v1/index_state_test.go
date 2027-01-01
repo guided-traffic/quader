@@ -177,6 +177,67 @@ func TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState(t *testing.T) {
 	}
 }
 
+// failedIndex is an index state whose units failed for the given reasons.
+type failedIndex struct {
+	*stalledIndex
+	reasons []string
+}
+
+func (f failedIndex) State(context.Context, int64) ([]IndexUnitState, error) {
+	out := make([]IndexUnitState, len(f.reasons))
+	for i, r := range f.reasons {
+		out[i] = IndexUnitState{Unit: "stable", State: "failed", Reason: r}
+	}
+	return out, nil
+}
+
+// TestR_API_090_TheMemberOfAFailedBuildIsNamedToReadersOfTheConfiguration: the reason of a virtual repository's failed unit names the
+// member behind its code to a caller who reads the configuration, as the member list does, and is the code alone to another; a local
+// repository's reason is whole for every caller. Unit, microseconds, no data.
+func TestR_API_090_TheMemberOfAFailedBuildIsNamedToReadersOfTheConfiguration(t *testing.T) {
+	codes := []string{"member_unverified", "member_expired", "member_rollback", "member_unavailable", "member_withheld", "member_invalid"}
+	named := make([]string, len(codes))
+	for i, c := range codes {
+		named[i] = c + ": other/private"
+	}
+	repos := map[string]repository.Repository{
+		"deb-virtual": {ID: "13", Name: qname.Repo{Project: "web", Key: "deb-virtual"}, Class: repository.Virtual, Format: "deb"},
+		"deb-local":   {ID: "11", Name: qname.Repo{Project: "web", Key: "deb-local"}, Class: repository.Local, Format: "deb"},
+	}
+	for _, c := range []struct {
+		label, key string
+		access     projectCaller
+		want       []string
+	}{
+		{"a reader of the virtual repository", "deb-virtual", projectCaller{}, codes},
+		{"an owner of its project", "deb-virtual", projectCaller{owns: map[string]bool{"web": true}}, named},
+		{"a reader of every configuration", "deb-virtual", projectCaller{caps: map[string]bool{capabilityReadConfig: true}}, named},
+		{"a reader of a local repository", "deb-local", projectCaller{}, named},
+	} {
+		s := &Server{o: Options{
+			Access:      c.access,
+			IndexStates: map[string]IndexStateService{"deb": failedIndex{&stalledIndex{}, named}},
+			Reindexers:  map[string]Reindexer{"deb": asPort(&debdata.Store{}, &fakeReindexer{kind: "deb-index"})},
+			Packages:    PackageServices{Reader: packagesReader{repos: repos}},
+		}}
+		rec := httptest.NewRecorder()
+		s.GetIndexState(rec, httptest.NewRequest(http.MethodGet, "/api/v1/projects/web/repositories/"+c.key+"/index", nil), "web", c.key, gen.GetIndexStateParams{})
+		var body struct {
+			Units []struct{ Reason string } `json:"units"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s, want 200", c.label, rec.Code, rec.Body)
+		}
+		got := make([]string, len(body.Units))
+		for i, u := range body.Units {
+			got[i] = u.Reason
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s reads the reasons %q, want %q", c.label, got, c.want)
+		}
+	}
+}
+
 // heldSuites is an index state service whose remotes hold two suites of their upstream: one names a release that ended, one names none.
 type heldSuites struct{ *stalledIndex }
 

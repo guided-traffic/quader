@@ -63,8 +63,15 @@ describe('Repository index state panel', () => {
     expect(failureReasonText('member_expired: m')).toContain('is past its Valid-Until: m. If its upstream is an archive');
     expect(failureReasonText('member_rollback: m')).toContain('The upstream of the member m serves a release older than one Quader already took from it. The build goes on once');
     expect(failureReasonText('member_rollback: m')).toContain('take the member out and add it back; if the build fails again, use a new remote repository');
+    // The codes alone, as a caller who does not read the configuration gets them.
+    expect(failureReasonText('member_unverified')).toBe("A member's release could not be verified against its upstream keys.");
+    expect(failureReasonText('member_expired')).toContain("A member's release is past its Valid-Until. The build goes on once");
+    expect(failureReasonText('member_rollback')).toContain('The upstream of a member serves a release older than one Quader already took from it.');
     expect(failureReasonText('deb_members_unreadable: m')).toContain('cannot be read with your permissions: m.');
-    expect(failureReasonText('member_unavailable')).toContain('The next build tries again.');
+    expect(failureReasonText('member_unavailable')).toContain('A remote member could not be asked');
+    expect(failureReasonText('member_unavailable: m')).toContain('The member m could not be asked');
+    expect(failureReasonText('member_invalid')).toContain("A member's index could not be read");
+    expect(failureReasonText('member_invalid: upstream/debian')).toContain('An index of the member upstream/debian could not be read. Rebuild the indexes of that member');
     expect(failureReasonText('key_too_young')).toContain("this server's clock");
     expect(failureReasonText('member_withheld: m')).toContain('the index of the member m is built again first');
     expect(failureReasonText('member_withheld')).toContain("a member's index is built again first");

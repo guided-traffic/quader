@@ -186,6 +186,9 @@ func (p *Plain) Paragraph(b []byte) error {
 // Bytes is the merged index.
 func (p *Plain) Bytes() []byte { return p.buf.Bytes() }
 
+// ErrMemberIndex is a member's index that does not read, as opposed to a fault of what the merge writes or asks.
+var ErrMemberIndex = errors.New("index: a member's index does not read")
+
 // MergeResult counts what a member's index gave a merge.
 type MergeResult struct {
 	Kept int
@@ -199,7 +202,7 @@ type MergeResult struct {
 // admits its binary package name and version (the member's patterns, the pin rules and claims, R-DEB-025, and a remote member's delivery
 // rules, R-DEB-036) and no earlier member kept the same package, version and architecture. The Filename of a kept paragraph becomes the
 // member path of member, the member's tag; every other field stays as the member serves it. A paragraph that does not validate is left out and counted, as the parse
-// of a remote does (R-DEB-034). With v, the paragraphs keep admits go into the cached-only index too, by its own set of what it kept
+// of a remote does (R-DEB-034); an index that does not read ends the merge with [ErrMemberIndex]. With v, the paragraphs keep admits go into the cached-only index too, by its own set of what it kept
 // (Variant).
 func MergeMember(ctx context.Context, w ParagraphSink, seen *Seen, member string, r io.Reader, keep func(name, version string) bool, v *Variant) (MergeResult, error) {
 	var res MergeResult
@@ -218,7 +221,7 @@ func MergeMember(ctx context.Context, w ParagraphSink, seen *Seen, member string
 			return res, v.flush(batch)
 		}
 		if err != nil {
-			return res, fmt.Errorf("index: a member's index does not read: %w", err)
+			return res, fmt.Errorf("%w: %w", ErrMemberIndex, err)
 		}
 		name, version, arch := p.Value("Package"), p.Value("Version"), p.Value("Architecture")
 		filename, ok := MemberFilename(member, p.Value("Filename"))

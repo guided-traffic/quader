@@ -538,17 +538,6 @@ type VersionView struct {
 	ScriptsRead bool
 }
 
-// RepositoryMeta is the key, class and upstream of a repository as a virtual build names its members.
-type RepositoryMeta struct {
-	ID      int64
-	Project string
-	Key     string
-	Class   string
-	Format  string
-	// URL is remote.url of a remote repository: its upstream identity (R-REPO-011, Q-DEB-43).
-	URL string
-}
-
 // The states of the reading of a package file's data archive (R-DEB-039, the column deb_contents.state); a file without a row is
 // ContentsPending.
 const (

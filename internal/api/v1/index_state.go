@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -298,7 +299,8 @@ func (s *Server) GetIndexState(w http.ResponseWriter, r *http.Request, projectKe
 	if err == nil {
 		list, err = svc.State(r.Context(), repoID)
 	}
-	// The members of a virtual repository are part of its configuration (R-REPO-010): their release dates go to its readers only.
+	// The members of a virtual repository are part of its configuration (R-REPO-010): their release dates and the name of the one a build
+	// stopped at go to its readers only.
 	var members *repository.Repository
 	if err == nil && repo.Class == repository.Virtual {
 		var reads bool
@@ -314,6 +316,9 @@ func (s *Server) GetIndexState(w http.ResponseWriter, r *http.Request, projectKe
 		Units []indexUnitJSON `json:"units"`
 	}{Units: make([]indexUnitJSON, 0, len(list))}
 	for _, st := range list {
+		if repo.Class == repository.Virtual && members == nil {
+			st.Reason, _, _ = strings.Cut(st.Reason, ":") // the code without the member
+		}
 		body.Units = append(body.Units, unitBody(st, members))
 	}
 	writeJSON(w, r, http.StatusOK, body)

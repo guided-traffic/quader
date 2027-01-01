@@ -23071,7 +23071,9 @@ type IndexUnit struct {
 	PublishedAt  *time.Time `json:"publishedAt,omitempty"`
 	PublishedSeq int64      `json:"publishedSeq"`
 
-	// Reason Why the last build failed (`no_signing_key`, `member_unverified: <key>`, ...), while the state is `failed`.
+	// Reason Why the last build failed (`no_signing_key`, `spool_busy`, ...), while the state is `failed`. For a virtual repository the
+	// reason names the member behind the code (`member_invalid: <member>`) to a caller who reads the configuration; another caller
+	// gets the code alone.
 	Reason *string `json:"reason,omitempty"`
 
 	// SignedBy The fingerprints of the keys that signed the published generation, in the form of the format's key kind.

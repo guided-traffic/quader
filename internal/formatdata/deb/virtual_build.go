@@ -38,9 +38,12 @@ const (
 	ReasonMemberExpired     = "member_expired"
 	ReasonMemberRollback    = "member_rollback"
 	ReasonMemberUnavailable = "member_unavailable"
+	// ReasonMemberInvalid is a member's index that does not open, read or merge.
+	ReasonMemberInvalid = "member_invalid"
 )
 
-// memberError is the failure of a member whose release may not be merged, or that could not be asked and has no stored copy.
+// memberError is the failure of a member whose release may not be merged, that could not be asked and has no stored copy, or whose index
+// does not read.
 type memberError struct{ reason, member, detail string }
 
 func (e *memberError) Error() string {
@@ -502,6 +505,9 @@ func (m *suiteMerge) mergeMember(ctx context.Context, part memberInput, sources 
 		_, err = index.MergeMember(ctx, w, seen, tag, r, func(name, version string) bool { return m.keeps(ctx, part.m, name, version) }, v)
 		_ = r.Close()
 		workmem.Last(ctx).Release() // the index is merged; what follows holds none of it
+		if errors.Is(err, index.ErrMemberIndex) && m.err == nil && r.stored.err == nil && ctx.Err() == nil && !untrusted.NoRoom(err) {
+			return &memberError{reason: ReasonMemberInvalid, member: part.m.Name, detail: err.Error()}
+		}
 		if err = errors.Join(err, m.err); err != nil {
 			return fmt.Errorf("the merge of member %s: %w", part.m.Name, err)
 		}
@@ -694,9 +700,35 @@ func admitRelease(m VirtualMember, rel rows.Release, parsed *release.Release, ac
 	return rec, until, nil
 }
 
+// memberIndex is a member's index as a plain stream over its stored file.
+type memberIndex struct {
+	io.Reader
+	stored *storedIndex
+}
+
+func (i *memberIndex) Close() error { return i.stored.Close() }
+
+// storedIndex is the stored file of an index. It keeps the error that ended its read, so that a store that failed or a build that ended is
+// told from a file that does not decompress or parse.
+type storedIndex struct {
+	io.ReadCloser
+	err error
+}
+
+func (s *storedIndex) Read(p []byte) (int, error) {
+	n, err := s.ReadCloser.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		s.err = err
+	}
+	return n, err
+}
+
 // openMemberIndex opens a member's index for a path relative to dists/<suite>/ ("main/binary-amd64/Packages") as a plain stream; ok is
-// false when the member has none, which is no failure.
-func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, base string) (io.ReadCloser, bool, error) {
+// false when the member has none, which is no failure. One that does not open as the compression its name says is a memberError.
+func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, base string) (*memberIndex, bool, error) {
+	invalid := func(err error) error {
+		return &memberError{reason: ReasonMemberInvalid, member: part.m.Name, detail: err.Error()}
+	}
 	if part.local != nil {
 		if _, ok := part.local.Files[base+".gz"]; !ok {
 			return nil, false, nil
@@ -705,15 +737,16 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 		if err != nil || !found {
 			return nil, false, err
 		}
-		zr, err := gzip.NewReader(rc)
+		stored := &storedIndex{ReadCloser: rc}
+		zr, err := gzip.NewReader(stored)
 		if err != nil {
 			_ = rc.Close()
-			return nil, false, fmt.Errorf("deb: the index of member %s is not a gzip stream: %w", part.m.Name, err)
+			if stored.err != nil {
+				return nil, false, fmt.Errorf("deb: the index of member %s: %w", part.m.Name, err)
+			}
+			return nil, false, invalid(fmt.Errorf("the index is not a gzip stream: %w", err))
 		}
-		return struct {
-			io.Reader
-			io.Closer
-		}{untrusted.WithContext(ctx, untrusted.Limit(zr, maxIndexRead)), rc}, true, nil
+		return &memberIndex{Reader: untrusted.WithContext(ctx, untrusted.Limit(zr, maxIndexRead)), stored: stored}, true, nil
 	}
 	ref, ok := part.refs[base]
 	if !ok {
@@ -731,18 +764,19 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 	if err != nil {
 		return nil, false, unavailable(err)
 	}
-	r, err := decompress(ctx, ref.File, rc)
+	stored := &storedIndex{ReadCloser: rc}
+	r, err := decompress(ctx, ref.File, stored)
 	if err != nil {
 		_ = rc.Close()
 		if untrusted.NoRoom(err) {
 			return nil, false, err // it says nothing of the member: the build tries again
 		}
-		return nil, false, unavailable(err)
+		if stored.err != nil {
+			return nil, false, unavailable(err)
+		}
+		return nil, false, invalid(err)
 	}
-	return struct {
-		io.Reader
-		io.Closer
-	}{untrusted.WithContext(ctx, r), rc}, true, nil
+	return &memberIndex{Reader: untrusted.WithContext(ctx, r), stored: stored}, true, nil
 }
 
 // mergeForm is the form a merged index has: a change of it raises the number, so that every suite is built once in the new form.

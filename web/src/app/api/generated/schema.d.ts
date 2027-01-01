@@ -30837,7 +30837,11 @@ export interface components {
             publishedAt?: string | null;
             /** @enum {string} */
             state: "pending" | "current" | "failed";
-            /** @description Why the last build failed (`no_signing_key`, `member_unverified: <key>`, ...), while the state is `failed`. */
+            /**
+             * @description Why the last build failed (`no_signing_key`, `spool_busy`, ...), while the state is `failed`. For a virtual repository the
+             *     reason names the member behind the code (`member_invalid: <member>`) to a caller who reads the configuration; another caller
+             *     gets the code alone.
+             */
             reason?: string | null;
             /** @description The fingerprints of the keys that signed the published generation, in the form of the format's key kind. */
             signedBy?: string[];

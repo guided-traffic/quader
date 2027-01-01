@@ -15520,3 +15520,17 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Web, Vitest | one case in the settings page's spec | milliseconds | none | none measurable |
 
 With 25 formats the same: only images are scanned. No integration or end-to-end case is added.
+
+## 1043. What the name of a member whose index does not read adds (SRF-DEBFAILNAME-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb` | `TestR_DEB_026_AMembersIndexThatDoesNotReadIsTheReasonWithItsName`: 10 cases | under 0.01 s | indexes of three packages | none measurable |
+| Unit, `internal/api/v1` | `TestR_API_090_TheMemberOfAFailedBuildIsNamedToReadersOfTheConfiguration`: four callers | under 0.01 s | six codes | none measurable |
+| Unit, `web` | seven sentences more in the test of the member reasons | under 0.01 s | literals | none measurable |
+| Render, `repository-settings-deb-virtual` | one suite more in its index state | none measurable | one row | none measurable |
+| Render, `repository-consumer-deb-virtual-manage` | a walk of two states: the index panel without the member's name | 4 s | six rows | none: renders run at a landing |
+
+With 25 formats the same: the merge is Debian's.

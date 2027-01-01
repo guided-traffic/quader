@@ -70,7 +70,7 @@ It is the same signature over a subset of the same paragraphs. A file brought in
 
 **A build that cannot merge a member publishes nothing.** The suite keeps its previous signed generation and its state says `failed` with the
 reason (`member_unverified`, `member_expired`, `member_rollback`, `member_unavailable`, after a restore `member_withheld`), because a signed index without a member's packages would
-remove them from every client. The cost is that a deletion does not reach clients until a build succeeds
+remove them from every client. A member's index that does not read stops the suite with `member_invalid` and the member's name; the suite keeps its last generation. The name goes to the readers of the configuration only, as the member list does. The cost is that a deletion does not reach clients until a build succeeds
 ([R-DEB-010](../spec/formats/debian.md#r-deb-010--index-builds-a-job-a-consistent-snapshot-a-delay-bound)).
 
 **Verified in this repo.** `test/integration/debvirtual` runs the production composition root with a local member, a remote member that reads the

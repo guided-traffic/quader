@@ -180,22 +180,6 @@ func (s virtualStore) CacheState(ctx context.Context, memberID int64) (string, e
 	return out, err
 }
 
-// Repositories reads the key, class and upstream of repositories by id.
-func (s virtualStore) Repositories(ctx context.Context, ids []int64) ([]rows.RepositoryMeta, error) {
-	var out []rows.RepositoryMeta
-	err := s.read(ctx, nil, func(qs *q.Queries) error {
-		list, err := qs.DebRepositoryMeta(ctx, ids)
-		if err != nil {
-			return err
-		}
-		for _, r := range list {
-			out = append(out, rows.RepositoryMeta{ID: r.ID, Project: r.Project, Key: r.Key, Class: r.Class, Format: r.Format, URL: r.Url})
-		}
-		return nil
-	})
-	return out, err
-}
-
 // ClaimsFingerprint is a digest of the claim revisions of the Debian repositories.
 func (s virtualStore) ClaimsFingerprint(ctx context.Context) (string, error) {
 	var out string

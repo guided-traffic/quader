@@ -148,49 +148,6 @@ func (q *Queries) DebRecordCheck(ctx context.Context, arg DebRecordCheckParams) 
 	return err
 }
 
-const debRepositoryMeta = `-- name: DebRepositoryMeta :many
-SELECT r.id, p.key AS project, r.key, r.class, r.format, COALESCE(r.config -> 'remote' ->> 'url', '')::text AS url
-  FROM repositories r JOIN project p ON p.id = r.project_id
- WHERE r.id = ANY($1::bigint[])
-`
-
-type DebRepositoryMetaRow struct {
-	ID      int64
-	Project string
-	Key     string
-	Class   string
-	Format  string
-	Url     string
-}
-
-// The class and key of a repository and the upstream of a remote, for the member list of a build.
-func (q *Queries) DebRepositoryMeta(ctx context.Context, ids []int64) ([]DebRepositoryMetaRow, error) {
-	rows, err := q.db.Query(ctx, debRepositoryMeta, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []DebRepositoryMetaRow{}
-	for rows.Next() {
-		var i DebRepositoryMetaRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Project,
-			&i.Key,
-			&i.Class,
-			&i.Format,
-			&i.Url,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const debVirtualCacheState = `-- name: DebVirtualCacheState :one
 SELECT count(*)::bigint AS files, COALESCE(max(i.id), 0)::bigint AS last_id
   FROM items i

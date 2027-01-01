@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
@@ -391,6 +392,85 @@ func TestR_ARCH_028_AMembersIndexIsReadAsLongAsTheMergeLasts(t *testing.T) {
 	defer end()
 	if err := merge(ctx, endingIndexes{files, end}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("a merge that ended: %v", err)
+	}
+}
+
+// rawIndexes are the published index files of local members, "<key>/<path>", as the store answers them: the bytes, then the error.
+type rawIndexes struct {
+	namedIndexes
+	body []byte
+	err  error
+}
+
+func (f rawIndexes) Open(context.Context, items.RepoRef, string) (io.ReadCloser, bool, error) {
+	var r io.Reader = bytes.NewReader(f.body)
+	if f.err != nil {
+		r = io.MultiReader(r, iotest.ErrReader(f.err))
+	}
+	return io.NopCloser(r), true, nil
+}
+
+// TestR_DEB_026_AMembersIndexThatDoesNotReadIsTheReasonWithItsName: a member's index that does not open, read or merge fails the suite with
+// member_invalid and the member's name; a store that does not answer, a claim that cannot be read and a build that ended are no fault of
+// the member's file. Unit tier, milliseconds, bytes.
+func TestR_DEB_026_AMembersIndexThatDoesNotReadIsTheReasonWithItsName(t *testing.T) {
+	const base = "main/binary-amd64/Packages"
+	zipped := func(doc string) []byte {
+		var b bytes.Buffer
+		zw := gzip.NewWriter(&b)
+		_, _ = io.WriteString(zw, doc)
+		_ = zw.Close()
+		return b.Bytes()
+	}
+	whole := zipped(string(packagesIndex(3, 0)))
+	down := errors.New("the store does not answer")
+	ended, end := context.WithCancel(t.Context())
+	end()
+	const invalid = "member_invalid: os/team-deb-local"
+	local := memberInput{
+		m:     VirtualMember{ID: 2, Key: "team-deb-local", Name: "os/team-deb-local", Class: "local", Ref: items.RepoRef{ID: 2, Name: qname.Repo{Project: "os", Key: "team-deb-local"}}},
+		local: &rows.LocalSuite{Files: map[string]string{base + ".gz": ""}},
+	}
+	remote := func(file string, body []byte) memberInput {
+		return memberInput{
+			m: VirtualMember{ID: 3, Key: "debian", Name: "upstream/debian", Class: "remote"}, rel: rows.Release{ByHash: true}, dir: "dists/stable",
+			up:   &openedUpstream{pathUpstream: pathUpstream{body: body}},
+			refs: map[string]rows.IndexRef{base: {Path: base, File: file, SHA256: sha256.Sum256(body)}},
+		}
+	}
+	for _, c := range []struct {
+		name   string
+		ctx    context.Context
+		part   memberInput
+		files  rawIndexes
+		keeps  error
+		reason string
+	}{
+		{"whole", t.Context(), local, rawIndexes{body: whole}, nil, ""},
+		{"cut short", t.Context(), local, rawIndexes{body: whole[:len(whole)-12]}, nil, invalid},
+		{"no gzip stream", t.Context(), local, rawIndexes{body: []byte("Package: hello\n")}, nil, invalid},
+		{"no paragraphs", t.Context(), local, rawIndexes{body: zipped("hello\n")}, nil, invalid},
+		{"a remote's that does not decompress", t.Context(), remote(base+".gz", []byte("Package: hello\n")), rawIndexes{}, nil, "member_invalid: upstream/debian"},
+		{"a remote's that is cut short", t.Context(), remote(base+".gz", whole[:len(whole)-12]), rawIndexes{}, nil, "member_invalid: upstream/debian"},
+		{"a store that fails before the index", t.Context(), local, rawIndexes{err: down}, nil, "build_error"},
+		{"a store that fails within the index", t.Context(), local, rawIndexes{body: whole[:len(whole)-12], err: down}, nil, "build_error"},
+		{"a decision that cannot be read", t.Context(), local, rawIndexes{body: whole[:len(whole)-12]}, errors.New("the database does not answer"), "build_error"},
+		{"a build that ended", ended, local, rawIndexes{body: whole}, nil, "interrupted"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sm := &suiteMerge{
+				x: &Indexer{Virtual: c.files, Local: c.files, Remote: &RemoteJobs{}}, suite: "stable",
+				allowed: map[string]map[string]bool{}, held: map[string][]rows.HeldFile{}, err: c.keeps,
+			}
+			err := sm.mergeMember(c.ctx, c.part, []string{base}, &index.Plain{}, index.NewSeen(0), nil)
+			got := ""
+			if err != nil {
+				got = reasonOf(err)
+			}
+			if got != c.reason {
+				t.Errorf("reason %q, want %q: %v", got, c.reason, err)
+			}
+		})
 	}
 }
 

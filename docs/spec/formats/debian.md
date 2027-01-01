@@ -1740,7 +1740,8 @@ Priority: **P2** · Covers: PKG-DEB-023
   revalidated when expired, under the rules of R-DEB-025. A member that fails transiently contributes its stored copy; a member
   without one makes the build publish nothing and keep the previous generation (`state: failed`, reason
   `member_unavailable: <member>`), because a signed index without that member's packages would remove them from every client. A
-  member that answers 404 for the suite contributes nothing and is no failure.
+  member that answers 404 for the suite contributes nothing and is no failure. A member's index that does not read stops the suite with
+  `member_invalid` and the member's name; the suite keeps its last generation.
 - The build enqueues `deb-remote-parse` for every remote member index it merged whose rows are missing or older, so the shadowing
   check has rows in the virtual repository's scope (R-DEB-023).
 - A build whose inputs did not change (each member's published generation or stored release digest and `Date`, the files a remote
@@ -1766,9 +1767,10 @@ Acceptance criteria:
   request in between.
 - The stub stopped after `debian` stored its release: the next build of `apt` publishes from the stored copy. The stub stopped for a
   suite `debian` never stored: the build fails with `member_unavailable: debian` and the previous generation is served.
-- Unit (`formatdata/deb`, `TestR_DEB_026_TheKeysThatSignAMergeAreThoseAfterIt`, `TestR_DEB_026_AnUnchangedSuiteRecordsItsCheckOnly`): a key
-  withdrawn or replaced during the merge; which build records its check only. `TestR_DEB_016_AKeyWithdrawnWhileABuildWaitsSignsNothing`: the
-  same during the wait for the clock. `TestR_DEB_026_ABuildReadsTheRepositoryBetweenTwoCatchUps`: the order of a build's reads.
+- Unit (`formatdata/deb`, `TestR_DEB_026_TheKeysThatSignAMergeAreThoseAfterIt`, `TestR_DEB_026_AnUnchangedSuiteRecordsItsCheckOnly`,
+  `TestR_DEB_026_AMembersIndexThatDoesNotReadIsTheReasonWithItsName`): a key withdrawn or replaced during the merge; which build records its
+  check only; which fault names a member. `TestR_DEB_016_AKeyWithdrawnWhileABuildWaitsSignsNothing`: the same during the wait for the
+  clock. `TestR_DEB_026_ABuildReadsTheRepositoryBetweenTwoCatchUps`: the order of a build's reads.
 
 ### R-DEB-027 · Virtual repository: reads, the gate and member paths
 Priority: **P2** · Covers: PKG-DEB-023

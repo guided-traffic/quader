@@ -1,6 +1,7 @@
 import { Page, Route, expect } from '@playwright/test';
 import { ui } from '../texts';
 import { Schema, Schemas, answer, read } from './answer';
+import { managePanels } from './manage-panels';
 import { locale } from './paths';
 import { longDebKey, otherProject } from './seed';
 
@@ -41,7 +42,8 @@ export async function changeReal<K extends keyof Schemas = never>(route: Route, 
  * candidate debian-security, its settings and its stored suite, which the page reads for the suites it offers (Q-UI-128540), and the index
  * state are answered in the browser, since the profile's remotes reach no archive; whether the caller may read the configuration stays the
  * server's. Then its index with a suite that waits for the local member's after a restore
- * (member_withheld, Q-ARCH-1534) and one that waits for a newer release of the remote's upstream (member_rollback, Q-DEB-37510).
+ * (member_withheld, Q-ARCH-1534), one that waits for a newer release of the remote's upstream (member_rollback, Q-DEB-37510) and one that
+ * stops at a member whose index does not read (member_invalid, R-DEB-026).
  */
 export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   const now = Date.now();
@@ -100,6 +102,7 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
       suite('testing', 17, [['debian', 2 * 24]]),
       { ...suite('internal', 6, []), changeSeq: 13, publishedSeq: 12, publishedAt: before(now, 9), state: 'failed' as const, reason: `member_withheld: ${longDebKey}` },
       { ...suite('oldstable', 23, []), changeSeq: 47, publishedAt: before(now, 30), state: 'failed' as const, reason: 'member_rollback: debian' },
+      { ...suite('experimental', 3, []), changeSeq: 7, publishedAt: before(now, 2), state: 'failed' as const, reason: 'member_invalid: debian' },
     ],
   };
   await page.route(index, (route) => answer<'IndexState'>(route, state));
@@ -111,12 +114,35 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   yield '';
   const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: ui('repo.settings.index-state', locale) });
   await toggle.click();
-  await expect(toggle.locator('xpath=ancestor::quader-disclosure[1]').locator('[data-testid="index-state-table"] tbody tr')).toHaveCount(4);
+  await expect(toggle.locator('xpath=ancestor::quader-disclosure[1]').locator('[data-testid="index-state-table"] tbody tr')).toHaveCount(5);
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'index';
   await page.unroute(repo);
   await page.unroute(list);
   await page.unroute(frozen);
   await page.unroute(frozenIndex);
+  await page.unroute(index);
+}
+
+/**
+ * The same repository's index for a holder of `manage` who does not read the configuration (R-API-090): every suite that stops at a member
+ * gives its reason without the member's name, one row for each of the six. The index state is answered in the browser.
+ */
+export async function* debMemberUnnamed(page: Page): AsyncGenerator<string> {
+  const now = Date.now();
+  const index = (url: URL): boolean => url.pathname === `/api/v1/projects/${otherProject}/repositories/apt/index`;
+  const reasons = ['withheld', 'unavailable', 'invalid', 'unverified', 'expired', 'rollback'];
+  const units = reasons.map((reason, i): Schema<'IndexUnit'> => ({
+    unit: ['stable', 'testing', 'oldstable', 'internal', 'experimental', 'trixie-backports'][i]!,
+    changeSeq: 13 + i,
+    publishedSeq: 12,
+    generation: 6,
+    publishedAt: before(now, 9 + i),
+    state: 'failed',
+    reason: `member_${reason}`,
+    signedBy: ['3F2A0000000000000000000000000000000090C0'],
+  }));
+  await page.route(index, (route) => answer<'IndexState'>(route, { units }));
+  yield* managePanels(`${otherProject}/apt`)(page);
   await page.unroute(index);
 }
