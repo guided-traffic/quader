@@ -152,7 +152,7 @@ describe("A Bastion's signs on its open card (R-UI-240, R-BAS-9350)", () => {
     const [many, once] = blocks(root);
     expect(text(many!.querySelector('.what')!)).toBe('errorIt made a call that no Bastion makes.');
     // The first time lies on another day, so it carries its date; both times have their full form as the title.
-    expect(text(many!.querySelector('.often')!)).toMatch(new RegExp(`^1,041 times since ${formatTime(yesterday, { part: 'stamp' }).replace(/[.()]/g, '\\$&')}, last 2 minutes ago$`));
+    expect(text(many!.querySelector('.often')!)).toMatch(new RegExp(`^1,041 times since ${formatTime(yesterday, { part: 'stamp' }).replace(/[.()]/g, '\\$&')}, most recently 2 minutes ago$`));
     expect([...many!.querySelectorAll('.often time')].map((t) => t.getAttribute('title'))).toEqual([formatTime(yesterday), expect.stringMatching(/\d{4}/)]);
     expect(text(many!)).toContain('If nobody was testing:');
     expect(text(once!.querySelector('.often')!)).toBe('Once, 2 minutes ago');

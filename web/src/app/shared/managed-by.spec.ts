@@ -79,7 +79,7 @@ describe('Managed by a pipeline (R-TFP-013)', () => {
     expect(card.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe('Copy the principal');
     choice.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await settle(fixture);
-    expect(text(note)).toMatch(/last written\s3\shours ago/);
+    expect(text(note)).toMatch(/made here\s*written\s3\shours ago/);
     expect(note.querySelector('time')?.getAttribute('datetime')).toBe(BY.lastWrite);
     await expectAccessible(root);
     fixture.componentInstance.by.set(null);

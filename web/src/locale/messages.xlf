@@ -10810,7 +10810,7 @@
         <note category="location">src/app/features/bastions/bastion-signs.ts:206,208</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="INTERPOLATION" disp="{{ b.count }}"/> times since <pc id="1" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;b.sign.firstAt&quot; [attr.title]=&quot;b.firstTitle&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="2" equiv="INTERPOLATION_1" disp="{{ b.since }}"/></pc>, last <pc id="3" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;b.sign.lastAt&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;b.sign.lastAt&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;"></pc></source>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ b.count }}"/> times since <pc id="1" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;b.sign.firstAt&quot; [attr.title]=&quot;b.firstTitle&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="2" equiv="INTERPOLATION_1" disp="{{ b.since }}"/></pc>, most recently <pc id="3" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;b.sign.lastAt&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;b.sign.lastAt&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;"></pc></source>
       </segment>
     </unit>
     <unit id="bastion.sign.acknowledge">
@@ -11091,7 +11091,7 @@
         <note category="location">src/app/features/bastions/bastion-switches.ts:64,66</note>
       </notes>
       <segment>
-        <source>Last built <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;builtAt()&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;builtAt()&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;"></pc></source>
+        <source>Built <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;builtAt()&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;builtAt()&quot; absolute=&quot;title&quot; [now]=&quot;now()&quot; /&gt;"></pc></source>
       </segment>
     </unit>
     <unit id="bastion.switches.catalogue-pending">
@@ -23464,7 +23464,7 @@
         <note category="location">src/app/features/file-links/file-link-row.ts:52</note>
       </notes>
       <segment>
-        <source>last used</source>
+        <source>used</source>
       </segment>
     </unit>
     <unit id="file-links.show">
@@ -68305,7 +68305,7 @@
         <note category="location">src/app/features/settings/malware-settings.html:130</note>
       </notes>
       <segment>
-        <source>last</source>
+        <source>most recently</source>
       </segment>
     </unit>
     <unit id="malware.db.version">
@@ -98909,7 +98909,7 @@
         <note category="location">src/app/shared/ui/managed-by-note.ts:36</note>
       </notes>
       <segment>
-        <source>last written</source>
+        <source>written</source>
       </segment>
     </unit>
     <unit id="no-value">

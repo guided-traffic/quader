@@ -61,7 +61,7 @@ type SwitchName = 'gui' | 'docs' | 'hideRepositories';
         @switch (note()?.kind) {
           @case ('built') {
             <span class="muted" data-testid="bastion-catalogue-line" i18n="@@bastion.switches.catalogue-built"
-              >Last built <quader-time-ago [at]="builtAt()" absolute="title" [now]="now()" /></span>
+              >Built <quader-time-ago [at]="builtAt()" absolute="title" [now]="now()" /></span>
           }
           @case ('pending') {
             <span class="muted" data-testid="bastion-catalogue-line" i18n="@@bastion.switches.catalogue-pending">Not built yet</span>

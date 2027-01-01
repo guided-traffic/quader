@@ -590,7 +590,7 @@ of `managed-by.spec.ts`, `project-members.spec.ts` and `general-settings.spec.ts
   caller without `settings:read`; a request that marks is told both; the lists of projects, repositories, policies and mappings never carry it
   ([Q-TFP-31](#q-tfp-31--the-reads-of-one-object-carry-the-marker-the-lists-do-not)). A body that sends it back has it ignored.
 - **The screen.** A marked object's detail and edit view (the project's settings, the repository's settings, the policy's editor, the
-  mapping's editor, the section **Theme** of the admin area) and a marked member's row say "Managed by `<principal>` · its next run undoes a change made here · last written
+  mapping's editor, the section **Theme** of the admin area) and a marked member's row say "Managed by `<principal>` · its next run undoes a change made here · written
   `<time>`" ([Q-UI-1915](api-and-ui.md#q-ui-1915--a-marked-object-says-so-in-one-line-and-each-act-that-takes-its-access-away-names-the-pipeline)).
   An act that removes or lowers access on a marked object (a member removed or its role lowered, a project's or a repository's
   visibility lowered, a policy or a CI mapping deleted, a policy's or a mapping's save that may take access away, a mapping disabled, a

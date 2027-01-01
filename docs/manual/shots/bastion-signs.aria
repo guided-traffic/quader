@@ -8,7 +8,7 @@
       - paragraph:
         - text: 41 times since
         - time: <time>
-        - text: ", last"
+        - text: ", most recently"
         - time: <time>
       - paragraph: "If nobody was testing: disable it, rotate its token, invalidate the old one and rebuild its pods."
       - button "Acknowledge It made a call that no Bastion makes."
@@ -18,7 +18,7 @@
       - paragraph:
         - text: 1,212 times since
         - time: <time>
-        - text: ", last"
+        - text: ", most recently"
         - time: <time>
       - paragraph: The main installation refuses it. Check that the pods run the release you installed.
       - button "Acknowledge It keeps using what was switched off."

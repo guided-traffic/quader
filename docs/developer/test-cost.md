@@ -14653,3 +14653,11 @@ With 25 formats the same: only RubyGems names its files so.
 | Web unit | `cleanup-model.spec.ts`: a commit tag, a model's tag and a version that is a hash, in both languages | 2 ms [V] | literals | none measurable |
 
 With 25 formats the same: an image alone has commit tags, every other format's commit has one name.
+
+## 965. What the words before a relative time add (SRF-LASTWEEKTWICE-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Lint, `lint-rules.test.mjs` | the rule on 11 texts; `check-rules.mjs` searches the sources of both applications once more | milliseconds | literals | none measurable |
+
+With 25 formats the same: one search over the templates.

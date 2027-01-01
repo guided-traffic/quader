@@ -49,7 +49,7 @@ import { linkLive, linkShowable, linkStateReason, linkStateWord } from './file-l
         >
         <span i18n="@@file-links.downloads">{l.downloads, plural, =0 {Not used yet} =1 {1&nbsp;download} other {{{ l.downloads }}&nbsp;downloads}}</span>
         @if (l.lastUsedAt; as at) {
-          <span><ng-container i18n="@@file-links.last-used">last used</ng-container>&ngsp;<quader-time-ago [at]="at" /></span>
+          <span><ng-container i18n="@@file-links.last-used">used</ng-container>&ngsp;<quader-time-ago [at]="at" /></span>
         }
         @if (l.revokedAt; as at) {
           <span

@@ -9,7 +9,7 @@
   - text: Web interface
   - button "About Web interface"
   - switch "Web interface of artifacts" [checked]
-  - text: Last built
+  - text: Built
   - time: <time>
   - text: Documentation
   - button "About Documentation"

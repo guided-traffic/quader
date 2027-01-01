@@ -173,7 +173,7 @@ describe('Project members (R-UI-041)', () => {
     const [alice, bob] = [...members.querySelectorAll<HTMLElement>('tbody tr')] as [HTMLElement, HTMLElement];
     expect(alice.querySelector('[data-testid="managed-by-note"]')).toBeNull();
     expect(text(bob)).toContain('Managed by platform');
-    expect(text(bob)).toMatch(/last written\s1\shour ago/);
+    expect(text(bob)).toMatch(/Managed by platform\s*written\s1\shour ago/);
 
     // Lowering the role asks first; a cancel sends nothing and puts the select back.
     const select = members.querySelector<HTMLSelectElement>('select[name="role-user:bob"]')!;

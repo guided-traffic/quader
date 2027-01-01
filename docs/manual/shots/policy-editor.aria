@@ -4,7 +4,7 @@
 - note:
   - text: · Managed by
   - button "Provisioning pipeline platform-infrastructure, details": platform-infrastructure
-  - text: · its next run undoes a change made here · last written
+  - text: · its next run undoes a change made here · written
   - time: <time>
 - navigation "Sections of this policy":
   - list:

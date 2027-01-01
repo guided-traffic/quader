@@ -28,6 +28,7 @@ import { busyFindings } from './busy-rule.mjs';
 import { viewFindings } from './views-rule.mjs';
 import { bastionBundleFindings } from './bastion-bundle-rule.mjs';
 import { TIME_FORMATTER, directTimeFormatting } from './time-format-rule.mjs';
+import { lastBeforeRelativeTime } from './last-time-rule.mjs';
 import { spacedWrappers, spacedWrappersInTargets, unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
 import { untypedAnswers } from './render-answers-rule.mjs';
 import { englishLocators, pageWords } from './walk-words-rule.mjs';
@@ -914,6 +915,27 @@ test('R-UI-250 a time formatted beside the one formatter fails the lint, in the 
   ];
   for (const line of good) assert.deepEqual(directTimeFormatting('src/app/features/probe/probe.ts', line), [], line);
   assert.deepEqual(directTimeFormatting(TIME_FORMATTER, "const f = new Intl.DateTimeFormat('en-US');"), []);
+});
+
+test('R-UI-045 "last" in the sentence before a relative time fails the lint, which can begin with it itself ("last week")', () => {
+  const time = '<quader-time-ago [at]="at" absolute="title" />';
+  const bad = [
+    `<span><ng-container i18n="@@probe.used">last used</ng-container>&ngsp;${time}</span>`,
+    `<span i18n="@@probe.built"\n  >Last built ${time}</span>`,
+    `<p>{{ n }} times since {{ since }}, last ${time}</p>`,
+    `<ng-container i18n="@@probe.last">last</ng-container\n>&ngsp;${time}`,
+    `<span>last</span> <span>${time}</span>`,
+  ];
+  for (const text of bad) assert.equal(lastBeforeRelativeTime(text).length, 1, text);
+  assert.equal(lastBeforeRelativeTime(`<p>\n  <b>x</b>\n  last used ${time}</p>`)[0].line, 3);
+  const good = [
+    `<span><ng-container i18n="@@probe.last">used</ng-container>&ngsp;${time}</span>`,
+    `<p>{{ n }} times since {{ since }}, most recently ${time}</p>`,
+    `<dt>Last used</dt><dd>${time}</dd>`,
+    `<p>Kept at last. Built ${time}</p>`,
+    '<p>last used {{ at | time }}</p>',
+  ];
+  for (const text of good) assert.deepEqual(lastBeforeRelativeTime(text), [], text);
 });
 
 test('R-UI-171 a marked value before a mark outside the with-stop wrapper fails the lint, in a template and in a German target', () => {

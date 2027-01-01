@@ -1725,7 +1725,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     expect(limitsOf(root, 'partners').querySelector('[data-testid="bastion-catalogue-stopped"]')).toBeNull();
     // A built catalogue and one not built yet say so after the switch's word; no warning.
     expect(stopped('edge')).toBeNull();
-    expect(text(line('edge')!)).toMatch(/^Last built \S.*ago$/);
+    expect(text(line('edge')!)).toMatch(/^Built \S.*ago$/);
     expect(text(line('fresh')!)).toBe('Not built yet');
     // The web interface off: nothing of a catalogue, also while the builder still holds one until its run.
     expect(stopped('off')).toBeNull();

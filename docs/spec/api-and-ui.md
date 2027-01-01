@@ -13390,7 +13390,7 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
 - **Signs** ([bastion.md](bastion.md#r-bas-9350--the-main-installation-notices-what-no-bastion-does) R-BAS-9350,
   [Q-UI-94880](#q-ui-94880--a-bastions-signs-stand-first-on-its-card-and-the-acts-that-help-stand-once-under-them)), only while one is open,
   before the main settings: one block per sign in the API's order, a line at its start in the tone's colour. It says what happened, how often
-  ("41 times since 14:05, last 2 minutes ago", a time of another day with its date), what helps, and holds **Acknowledge**, which closes the
+  ("41 times since 14:05, most recently 2 minutes ago", a time of another day with its date), what helps, and holds **Acknowledge**, which closes the
   sign without a dialog. A closed **Details** holds **Seen**, **Expected**, **Replica** and **Address**, each left out where the sign does not
   say it, and for a holder of `audit:read` the link **Audit log of this Bastion** from the sign's first minute on. A route's pattern is shown
   as code. Under the blocks stand **Disable…** and **Rotate token** once, the card's own acts, while a `certain` sign is open. A sign of the
@@ -13403,7 +13403,7 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   reads from the object store** (R-BAS-071). Visible stays, one muted line under the control, while a connection is encrypted: that the
   direct reads hand the Bastion each file's key (R-UI-267's "what leaves for the DMZ"). What a public remote's page lists through the web
   interface is the row's help since W-41: the act that sends a remote's cache out through a Bastion is its repository's choice. After the
-  web interface's switch its word and the time of the last build ("Last built 3 minutes ago"), "Not built yet", or "Built once the Bastion
+  web interface's switch its word and the time of the last build ("Built 3 minutes ago"), "Not built yet", or "Built once the Bastion
   has made contact" while no replica made contact.
 - **Limits** (`h3`): first the section's warnings, then the rows **Preset** (a segmented control **Internet**, **Partner network**,
   **Internal**, **Custom** shown and not offered once a kind rule or a flood figure differs; a change opens the dialog of
@@ -13542,7 +13542,7 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
 - **The card's clock is the server's** ([Q-UI-1701](#q-ui-1701--a-bastions-card-judges-its-times-by-the-servers-time-of-the-read)):
   every time of the card is judged at the registration's `asOf`, the server's time of the read that answered it, at which its `state` was
   judged: the replicas' last contact and the warning of silence, which reports are **Now**, the hosts of the last 24 hours, the tokens'
-  expiry, "Created", "Last built" and the blocks of the limits' page. Never by the browser's clock: with it ten minutes ahead the card
+  expiry, "Created", "Built" and the blocks of the limits' page. Never by the browser's clock: with it ten minutes ahead the card
   said "No replica has made contact for 11 minutes." beside **Connected**, with it behind it counted a report of 12 minutes ago as the
   state now beside **Contact lost**.
 
@@ -16812,7 +16812,7 @@ Unset everywhere, it is `warm`. A reader's own choice (R-UI-293) wins over all t
   it has. A theme the values declare fails the apply with the values named (Q-TFP-11).
 - **A pipeline's theme says so.** A write that marks ([R-TFP-013](terraform-provider.md#r-tfp-013--an-object-a-pipeline-writes-is-marked-as-the-pipelines))
   marks the theme. The section **Theme** then begins with the notice "Managed by `<principal>` · its next run undoes a change made here ·
-  last written `<time>`"; the theme stays editable. `GET` and `PUT` answer `managedBy` to a caller with `settings:read` and to a request
+  written `<time>`"; the theme stays editable. `GET` and `PUT` answer `managedBy` to a caller with `settings:read` and to a request
   that marks; nobody else is told that a pipeline manages the theme.
 
 Built (2026-12-20, package THEME-1): `ui.default_theme` of [ui.go](../../internal/config/ui.go), [theme.go](../../internal/sysstate/theme.go),
@@ -39851,7 +39851,7 @@ deployment, true for as long as it runs, about what would happen on a restart du
 | "The ingress refuses more than 60 requests a second per address, below this Bastion's flood figures." at the head of **Limits** | Kept | A figure fixed below the edge's: wrong now |
 | "Its last contact came from …, which is not listed: …" with **Add …**, and "No address this Bastion connects from is listed: …" after a contact | Kept | Act now: one click adds the address |
 | The lines of **Replicas** (no contact for 20 minutes, different versions, a deployment silent) and of **Tokens** (expires in 3 weeks, has expired), the marks **Expires soon** and **Expired**, the badges **Contact lost** and **Disable not confirmed**, the meter's warning and danger colours | Kept | Wrong now, or to act on before a date |
-| "Last built 3 minutes ago", "Not built yet", "Built once the Bastion has made contact", "3 downloads still running", "No replica has made contact yet.", "No token yet.", "· from the Helm configuration" (muted) | Kept, muted | A state in a word, no colour |
+| "Built 3 minutes ago", "Not built yet", "Built once the Bastion has made contact", "3 downloads still running", "No replica has made contact yet.", "No token yet.", "· from the Helm configuration" (muted) | Kept, muted | A state in a word, no colour |
 
 Elsewhere in the admin area (the owner's rule of 2026-11-19), the clear case is moved: a group's "This group is managed by SCIM and cannot be
 changed here." stood in the warning's colour with its lock; it stays visible (it says why nothing on the page acts, Q-UI-1628), muted. The
@@ -41959,7 +41959,7 @@ Context: the owner chose a notice and no hold
 | (b) A warning banner on every marked view | | cannot be missed | a wall of banners on a provisioned installation, where most objects are marked |
 | (c) Only in the confirmations | | nothing on the views | who opens an object learns only at the act that a pipeline owns it |
 
-**Choice:** (a). The line reads "Managed by `<principal>` · its next run undoes a change made here · last written `<time>`" (since
+**Choice:** (a). The line reads "Managed by `<principal>` · its next run undoes a change made here · written `<time>`" (since
 [Q-UI-2063](#q-ui-2063--a-marked-objects-notice-names-the-provisioning-pipeline-and-its-principal-is-the-notices-detail) the
 pipeline's name, the principal in the name's card). The acts
 that ask, on a marked object: a member removed or its role lowered (`roleLowered`), a project's or a repository's visibility lowered
@@ -44622,7 +44622,7 @@ their check box ([endpoint-detail.html](../../web/src/app/features/endpoints/end
 Context: the track shows the state (the accent's fill and a check against the border colour and a cross) and `aria-checked` gives it to
 assistive technology; the word **On** or **Off** after it repeated it on every switch, and the spinner of a switch that saves took the
 word's place. Without the word the spinner needs a place of its own that moves nothing and covers nothing: a note follows some switches on
-their line (a Bastion's **Last built**, a registry's status, a package's badge).
+their line (a Bastion's **Built**, a registry's status, a package's badge).
 
 | Option | For | Against |
 |---|---|---|

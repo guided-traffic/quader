@@ -298,6 +298,8 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   time with the absolute after a dot, "3 hours ago · 26.11.2026 21:22:18 (Thu.)", never in brackets, which the reader's form has of its own
   ([Q-UI-431](../spec/api-and-ui.md#q-ui-431--a-time-in-a-list-is-relative-with-the-absolute-time-as-its-title-a-log-writes-the-moment),
   [Q-UI-1525](../spec/api-and-ui.md#q-ui-1525--a-relative-time-and-its-absolute-time-are-joined-by-a-dot-not-brackets)).
+  A relative time can itself begin with "last": the word before it is a verb ("used last week"), never "last"
+  ([last-time-rule.mjs](../../web/scripts/last-time-rule.mjs), part of `make web-lint`).
   Every `<time>` is one value that never breaks inside itself (`main.scss`): a line breaks before or after "Nov 24, 2026", in a
   fact or a sentence as in a list's cell, whatever the date's length.
 - An inline control in a row (the role select, a level, a switch) has no visible label and an `aria-label` that names the row. It

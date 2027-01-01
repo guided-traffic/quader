@@ -203,7 +203,7 @@ function rangeStart(iso: string): string {
                 <p class="often" i18n="@@bastion.sign.once">Once, <quader-time-ago [at]="b.sign.lastAt" absolute="title" [now]="now()" /></p>
               } @else {
                 <p class="often" i18n="@@bastion.sign.times"
-                  >{{ b.count }}&nbsp;times since <time [attr.datetime]="b.sign.firstAt" [attr.title]="b.firstTitle">{{ b.since }}</time>, last <quader-time-ago [at]="b.sign.lastAt" absolute="title" [now]="now()" /></p
+                  >{{ b.count }}&nbsp;times since <time [attr.datetime]="b.sign.firstAt" [attr.title]="b.firstTitle">{{ b.since }}</time>, most recently <quader-time-ago [at]="b.sign.lastAt" absolute="title" [now]="now()" /></p
                 >
               }
               <p>{{ b.remedy }}</p>

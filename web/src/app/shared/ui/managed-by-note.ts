@@ -6,7 +6,7 @@ import { TimeAgo } from './time-ago';
 
 /**
  * The notice of an object a provisioning pipeline wrote (terraform-provider.md R-TFP-013, Q-UI-1915): one calm line on its detail and
- * edit view, "Managed by `platform` · its next run undoes a change made here · last written 3 hours ago". It names the provisioning
+ * edit view, "Managed by `platform` · its next run undoes a change made here · written 3 hours ago". It names the provisioning
  * choice by its name; the whole principal `ci:gitlab-com/provisioning:platform` is its detail, in the card the name opens, with its copy
  * button (Q-UI-2063): whole in the line it broke inside a word at 390 px. It locks nothing; nothing shows for an unmarked object. `row` is the form of a list's row (a project's member): the smaller text of a
  * row's second line, without the icon and without the sentence of the next run, which the confirmation of a restricting act says.
@@ -33,7 +33,7 @@ import { TimeAgo } from './time-ago';
           @if (!row()) {
             <span i18n="@@managed.note.undo">its next run undoes a change made here</span>
           }
-          <span><ng-container i18n="@@managed.note.last-write">last written</ng-container>&ngsp;<quader-time-ago [at]="m.lastWrite" absolute="title" /></span>
+          <span><ng-container i18n="@@managed.note.last-write">written</ng-container>&ngsp;<quader-time-ago [at]="m.lastWrite" absolute="title" /></span>
         </span>
       </p>
       <ng-template #principal>

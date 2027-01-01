@@ -31,7 +31,7 @@
         - note:
           - text: · Managed by
           - button "Provisioning pipeline platform-infrastructure, details": platform-infrastructure
-          - text: · last written
+          - text: · written
           - time: <time>
       - cell "Direct member"
       - cell "Reader":
