@@ -40,14 +40,16 @@ import (
 //	       ─▶ per changed name the first member that holds it and is not kept away from it (R-GEMS-019), its lines under its rules
 //	       ─▶ versions: a line appended per name whose served lines changed, written anew on the first run of a month;
 //	          names, the specs files and the state of each name written anew
-//	       ─▶ of a virtual repository the member of each name whose member changed, which its info and its files come from (owner)
+//	       ─▶ the member of each name whose member changed, which a virtual repository's info and files come from (owner), and the names
+//	          nobody serves any more, whose info is the empty document while versions names them (handleInfoRoute)
 //
 // A name's served lines carry its member's MD5: a local's info MD5, a remote's upstream MD5 while the remote serves its stored info
-// unchanged, and zeroMD5 where the remote appends held lines or its rules remove lines, an MD5 no info file has (Q-GEMS-25).
+// unchanged, and zeroMD5 where the remote appends held lines or its rules remove lines, an MD5 no info file has (Q-GEMS-25). The line that
+// removes a name nobody serves any more carries emptyInfoMD5 (Q-GEMS-66970).
 
 // buildRenderVersion is part of a build's configuration: a change of what a build writes, or of what its fingerprint takes, raises it, and
 // the next run builds every name.
-const buildRenderVersion = 6
+const buildRenderVersion = 7
 
 // VersionsPath is the path of the compact index's versions, the document of a remote member a build reads (BuildRepo.Fetch).
 const VersionsPath = pathVersions
@@ -390,6 +392,8 @@ type builder struct {
 	old          rows.Build
 	cfg          string
 	now          time.Time
+	// rewritten says that the run writes versions anew, so that it names no gem that nobody serves (files).
+	rewritten bool
 	// mem charges what the run holds until its end, links what the specs file that is written keeps; open are the stored files it reads.
 	mem, links *workmem.Meter
 	open       []io.Closer
@@ -413,13 +417,10 @@ func (b *builder) run(ctx context.Context) (rows.Build, map[string]io.Reader, ro
 	return nb, files, b.members(next), err
 }
 
-// members are the names whose member changed since the old build, every name where the run knows no old one; none for a filtered remote,
-// whose names all come from itself.
+// members are the names whose member changed since the old build, every name where the run knows no old one, and 0 for a name nobody
+// serves any more. The names of a remote with rules all come from itself.
 func (b *builder) members(next map[string]*servedName) rows.NameMembers {
-	if b.repo.Class != formats.Virtual {
-		return rows.NameMembers{}
-	}
-	out := rows.NameMembers{Whole: b.before == nil, Members: map[string]int64{}}
+	out := rows.NameMembers{Whole: b.before == nil, Rewritten: b.rewritten, Members: map[string]int64{}}
 	for n := range b.before {
 		if next[n] == nil {
 			out.Members[n] = 0
@@ -864,11 +865,11 @@ func (b *builder) memberLeft() bool {
 }
 
 // appendLine is the line a run appends for a name whose served lines changed (R-GEMS-020): the removal of each entry no longer served,
-// each entry new, and the new MD5; zeroMD5 for a name no member serves any more. A change of the MD5 alone lists the newest entry again,
+// each entry new, and the new MD5; emptyInfoMD5 for a name nobody serves any more. A change of the MD5 alone lists the newest entry again,
 // since a line without versions is no line a client reads. ok is false when nothing changed.
 func appendLine(name string, old, now *servedName) (index.VersionsLine, bool) {
 	var was, is []index.Entry
-	oldMD5, md5 := "", zeroMD5
+	oldMD5, md5 := "", emptyInfoMD5
 	if old != nil {
 		was, oldMD5 = old.entries, old.md5
 	}

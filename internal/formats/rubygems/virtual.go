@@ -121,8 +121,8 @@ func (c *captured) Write(p []byte) (int, error) {
 	return c.body.Write(p)
 }
 
-// builtFrom is the member the stored build took a name from (Q-GEMS-19941). ok is false for a name the build does not list, before the
-// first build, and for a member the settings in effect no longer take the name from: one that left the repository or is switched off, one
+// builtFrom is the member the stored build took a name from (Q-GEMS-19941). ok is false for a name the build does not list or nobody
+// served when it was made, before the first build, and for a member the settings in effect no longer take the name from: one that left the repository or is switched off, one
 // a claim, a pin rule, a pattern or its delivery rules keep the name from. A setting so applies at once, not with the build it asked for.
 func builtFrom(ctx context.Context, rq *formats.Request, name string) (int64, bool, error) {
 	st, err := hostPort(rq.Host)
@@ -130,7 +130,7 @@ func builtFrom(ctx context.Context, rq *formats.Request, name string) (int64, bo
 		return 0, false, err
 	}
 	id, ok, err := st.BuildMember(ctx, rq.RepoRef().ID, name)
-	if err != nil || !ok {
+	if err != nil || !ok || id == 0 {
 		return 0, false, err
 	}
 	ms := buildMembers(rq)

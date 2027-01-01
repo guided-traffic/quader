@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
@@ -74,6 +75,54 @@ func (f *Format) handleInfo(ctx context.Context, rq *formats.Request, w http.Res
 		return err
 	}
 	return writeDoc(w, rq, mediaText, body, index.MD5(body))
+}
+
+// emptyInfo is the info of a gem without versions, and emptyInfoMD5 its MD5: what versions names in the line that removes a gem nobody
+// serves any more (Q-GEMS-66970).
+const emptyInfo = index.Separator + "\n"
+
+var emptyInfoMD5 = index.MD5([]byte(emptyInfo))
+
+// handleInfoRoute is GET and HEAD of info/<name> as a client asks for it: handleInfo, and the empty document in place of a miss or of a
+// rule's refusal for a gem that the versions the caller is sent still names and nobody serves any more (namedOnly), so that the two
+// documents agree (R-GEMS-020, Q-GEMS-66970). A virtual repository asks its members through handleInfo, which tells it the miss.
+func (f *Format) handleInfoRoute(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	err := f.handleInfo(ctx, rq, w)
+	if err == nil || !builds(rq) || (errs.KindOf(err) != errs.NotFound && !errs.IsRuleRefusal(err)) {
+		return err
+	}
+	named, nerr := f.namedOnly(ctx, rq, rq.Params.Get(paramName))
+	switch {
+	case nerr != nil:
+		return nerr
+	case !named:
+		return err
+	}
+	return writeDoc(w, rq, mediaText, []byte(emptyInfo), emptyInfoMD5)
+}
+
+// namedOnly reports whether the repository's stored versions names a gem nobody serves any more, to a caller who is sent that file as
+// stored: one whose names are filtered is sent a versions without the gem.
+func (f *Format) namedOnly(ctx context.Context, rq *formats.Request, name string) (bool, error) {
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return false, err
+	}
+	repoID := rq.RepoRef().ID
+	if member, ok, err := st.BuildMember(ctx, repoID, name); err != nil || !ok || member != 0 {
+		return false, err
+	}
+	vrq := *rq
+	vrq.Path, vrq.Escaped, vrq.Params = formats.Path{Path: pathVersions}, "/"+pathVersions, nil
+	_, caller, _, err := f.builtAccess(ctx, &vrq)
+	switch {
+	case errs.KindOf(err) == errs.NotFound:
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	b, found, err := st.Build(ctx, repoID)
+	return err == nil && found && caller.readsWhole(b), err
 }
 
 // listedFiles keeps the files an index lists (rows.File.InIndex).

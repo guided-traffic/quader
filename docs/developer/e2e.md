@@ -5770,7 +5770,7 @@ flowchart LR
 | Test | What it proves |
 |---|---|
 | `TestR_GEMS_022_RubyGemsClients` | Ruby is the release the pin names, `gem` and Bundler of one release; `gem sources --add` reaches the edge with the certificate verified and stops on Quader's `401` |
-| `TestR_GEMS_022_RubyGemsCases`, case 1 | `gem build` of a pure gem that depends on the stub's and of a native gem of the pod's platform, both with the gemspec snippet's `allowed_push_host`, and the push snippet with `GEM_HOST_API_KEY` to `rubygems-all` ("Successfully registered gem"); the pushes build the virtual's index; `gem sources --add` with the token in the URL loads its `specs.4.8.gz`, `gem search --remote` names the native gem's platform from it, and `gem install` of the native gem loads the `.rz` Quader writes and installs the platform's `.gem`; the Gemfile snippet, `BUNDLE_LOCALHOST` and `bundle add` resolve both gems through the virtual; `Gemfile.lock` names the virtual without the token, and its `CHECKSUMS` are the SHA-256 of the `.gem` `gem build` wrote and of the stub's; `bundle lock --update --verbose` gets `304` for `versions`; the guide's `gem yank` ("Successfully deleted gem"), a reindex of the virtual, and `bundle install` of the lock with empty caches exits 7 with "Your bundle is locked to … that version can no longer be found in that source" |
+| `TestR_GEMS_022_RubyGemsCases`, case 1 | `gem build` of a pure gem that depends on the stub's and of a native gem of the pod's platform, both with the gemspec snippet's `allowed_push_host`, and the push snippet with `GEM_HOST_API_KEY` to `rubygems-all` ("Successfully registered gem"); the pushes build the virtual's index; `gem sources --add` with the token in the URL loads its `specs.4.8.gz`, `gem search --remote` names the native gem's platform from it, and `gem install` of the native gem loads the `.rz` Quader writes and installs the platform's `.gem`; the Gemfile snippet, `BUNDLE_LOCALHOST` and `bundle add` resolve both gems through the virtual; `Gemfile.lock` names the virtual without the token, and its `CHECKSUMS` are the SHA-256 of the `.gem` `gem build` wrote and of the stub's; `bundle lock --update --verbose` gets `304` for `versions`; the guide's `gem yank` ("Successfully deleted gem"), and `bundle install` of the lock with empty caches exits 7 with "Your bundle is locked to … that version can no longer be found in that source" |
 | case 2 | a revoked token: `bundle install` exits 17 with "Bad username or password for localhost", `gem push` prints Quader's "invalid_token: The token is not valid." |
 
 Measured locally on `linux/arm64` on 2026-12-19 (`make e2e SET=rubygems` on the worktree's own cluster, beside other sessions' runs at a
@@ -5779,11 +5779,11 @@ load average of about 25) [V]: the go test of the set 7.7 s: `TestR_GEMS_022_Rub
 from the cached base and loaded into the running cluster. Data: three gems of one line, about 4 KB each, built by `gem` in the pod, and the
 stub's of the same size.
 
-The virtual's build follows a push and a yank at once (Q-GEMS-19940). After the yank of a gem's last version it still names the gem until
-the month's rewrite ([H-5156](../spec/formats/rubygems.md#h-5156--a-virtuals-versions-names-a-gem-whose-last-version-is-gone-until-the-months-rewrite));
-the case asks for a reindex, which writes `versions` without it. The versions file comes from the stored build, one `ETag` on every replica, so the `304`
-does not depend on the replica. What the classes, the merge, the build's appends, the names, the bounds
-and every refusal do is tested once, in process, at the integration tier ([test/integration/rubygemslocal](../../test/integration/rubygemslocal),
+The virtual's build follows a push and a yank at once (Q-GEMS-19940). After the yank of a gem's last version it takes the version back, and
+the gem's `info` is the empty document (Q-GEMS-66970); the case waits for that build. The versions file comes from the stored build, one
+`ETag` on every replica, so the `304` does not depend on the replica. What the classes, the merge, the build's appends, the names, the
+bounds and every refusal do is tested once, in process, at the integration tier
+([test/integration/rubygemslocal](../../test/integration/rubygemslocal),
 [rubygemsremote](../../test/integration/rubygemsremote), [rubygemsvirtual](../../test/integration/rubygemsvirtual)); the set shows only what
 `gem` and Bundler do with Quader's answers.
 

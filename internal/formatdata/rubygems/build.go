@@ -99,7 +99,8 @@ func (s *Store) Build(ctx context.Context, repoID int64) (rows.Build, bool, erro
 // names).
 const buildNamesBatch = 10_000
 
-// putBuildNames writes the members of the names a run changed, in the batches of buildNamesBatch in the names' order.
+// putBuildNames writes the members of the names a run changed, in the batches of buildNamesBatch in the names' order, and removes the
+// names nobody serves where the run wrote versions anew.
 func putBuildNames(ctx context.Context, qs *q.Queries, repoID int64, ns rows.NameMembers) error {
 	if ns.Whole {
 		if err := qs.RubyGemsDropBuildNames(ctx, repoID); err != nil {
@@ -108,26 +109,17 @@ func putBuildNames(ctx context.Context, qs *q.Queries, repoID int64, ns rows.Nam
 	}
 	for names := range slices.Chunk(slices.Sorted(maps.Keys(ns.Members)), buildNamesBatch) {
 		put := q.RubyGemsPutBuildNamesParams{RepoID: repoID}
-		var gone []string
 		for _, n := range names {
-			if m := ns.Members[n]; m != 0 {
-				put.Names, put.Members = append(put.Names, n), append(put.Members, m)
-			} else {
-				gone = append(gone, n)
-			}
+			put.Names, put.Members = append(put.Names, n), append(put.Members, ns.Members[n])
 		}
-		if len(put.Names) > 0 {
-			if err := qs.RubyGemsPutBuildNames(ctx, put); err != nil {
-				return err
-			}
-		}
-		if len(gone) > 0 {
-			if err := qs.RubyGemsRemoveBuildNames(ctx, q.RubyGemsRemoveBuildNamesParams{RepoID: repoID, Names: gone}); err != nil {
-				return err
-			}
+		if err := qs.RubyGemsPutBuildNames(ctx, put); err != nil {
+			return err
 		}
 	}
-	return nil
+	if !ns.Rewritten {
+		return nil
+	}
+	return qs.RubyGemsRemoveUnservedBuildNames(ctx, repoID)
 }
 
 // BuildMember implements the port.

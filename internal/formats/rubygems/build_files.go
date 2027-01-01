@@ -131,7 +131,7 @@ func (b *builder) files(ctx context.Context, next map[string]*servedName) (rows.
 	oldVersions, hasOld := b.old.Files[rows.BuildVersions]
 	month := func(t time.Time) string { return t.UTC().Format("2006-01") }
 	if !hasOld || !b.old.Built() || month(b.old.CreatedAt) != month(b.now) || b.memberLeft() {
-		nb.CreatedAt = b.now.Truncate(time.Second)
+		nb.CreatedAt, b.rewritten = b.now.Truncate(time.Second), true
 		files[rows.BuildVersions] = linesFile(ctx, index.VersionsHeader(nb.CreatedAt), names, func(n string) (index.VersionsLine, bool) {
 			return index.VersionsLine{Name: n, Versions: next[n].entries, MD5: next[n].md5}, true
 		})

@@ -445,9 +445,10 @@ func (t *twin) PutBuild(_ context.Context, b rows.Build, files map[string]io.Rea
 		t.nameMembers[b.RepoID] = map[string]int64{}
 	}
 	for n, m := range ns.Members {
-		if t.nameMembers[b.RepoID][n] = m; m == 0 {
-			delete(t.nameMembers[b.RepoID], n)
-		}
+		t.nameMembers[b.RepoID][n] = m
+	}
+	if ns.Rewritten {
+		maps.DeleteFunc(t.nameMembers[b.RepoID], func(_ string, m int64) bool { return m == 0 })
 	}
 	return nil
 }

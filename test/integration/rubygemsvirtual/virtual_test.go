@@ -146,6 +146,11 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		status(t, a, http.StatusOK, "the yank")
 		status(t, e.get(local, "info/acme-new"), http.StatusNotFound, "the deployment target's info of the yanked gem")
 		e.versionsUntil("acme-new -1.0.0 ")
+		// R-GEMS-020: versions names the gem in the line of its removal, and its info is the empty document until the file is written anew.
+		info := e.get(all, "info/acme-new")
+		if status(t, info, http.StatusOK, "the info of the gem versions still names"); string(info.Body) != "---\n" || unserved(e) != "acme-new" {
+			t.Errorf("info/acme-new after the yank: %q; the names without a member: %q", info.Body, unserved(e))
+		}
 
 		// A withdrawal of one platform's build is followed alone.
 		for _, platform := range []string{"", "x86_64-linux"} {
@@ -189,6 +194,10 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		if status(t, v, http.StatusOK, "versions after the reindex"); strings.Contains(string(v.Body), "acme-new") ||
 			!strings.Contains(string(v.Body), "\nshared 9.0.0 ") {
 			t.Errorf("versions after the reindex is not written anew:\n%s", v.Body)
+		}
+		status(t, e.get(all, "info/acme-new"), http.StatusNotFound, "the info of the gem the new versions does not name")
+		if got := unserved(e); got != "" {
+			t.Errorf("the names without a member after the reindex: %q", got)
 		}
 	})
 

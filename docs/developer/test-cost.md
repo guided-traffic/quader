@@ -2876,7 +2876,7 @@ and the nightly's `format-rubygems`. Measured on the development machine (the cl
 
 With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, one image that no other leg loads,
 and one job in the nightly's lane that ended first. Every case runs in a `HOME` and a `GEM_HOME` of its own, so no case reads another's
-caches. The virtual's built index is written without the yanked gem's name by the reindex call after the yank (H-5156); the compact index answers showed no effect of the replicas.
+caches. The locked install after the yank waits for the build that takes the gem's version back; the compact index answers showed no effect of the replicas.
 Not measured: the leg on an amd64 runner, its minutes in CI.
 
 ## 61. What a Hugging Face dataset's names and routes add (HFDS-1, 2026-12-19)
@@ -15986,3 +15986,15 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Render, `repository-settings-rpm-virtual-index` | one folder more in the state | none measurable | literals | none |
 
 With 25 formats the same: the member path is RPM's.
+
+## 1081. What the empty `info` of a gem that `versions` still names adds (SRF-GEMEMPTYINFO-1, 2027-01-01)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` | the gem yanked, published again, gone with the month; a filtered caller and an endpoint's rule; a claim; a delivery rule; an upstream that fails | 0.03 s | gems of one line, under 1 KB a case | none measurable |
+| Integration, `rubygemsvirtual` | three requests and two reads of the rows in two subtests that are there | under 0.1 s | none | none measurable |
+| End to end, `e2e (rubygems)` | a reindex less | one build's wait less | none | nothing |
+
+With 25 formats the same: the compact index is RubyGems'.

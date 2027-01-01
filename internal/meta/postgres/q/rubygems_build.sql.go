@@ -125,7 +125,8 @@ type RubyGemsBuildNameMemberParams struct {
 	Name   string
 }
 
-// The member a name of a repository's build was taken from (R-GEMS-019): no row for a name the build does not list.
+// The member a name of a repository's build was taken from (R-GEMS-019), 0 for a name its versions still names and nobody serves any more
+// (Q-GEMS-66970): no row for a name the build does not list.
 func (q *Queries) RubyGemsBuildNameMember(ctx context.Context, arg RubyGemsBuildNameMemberParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, rubyGemsBuildNameMember, arg.RepoID, arg.Name)
 	if err != nil {
@@ -282,24 +283,19 @@ type RubyGemsPutBuildNamesParams struct {
 	Members []int64
 }
 
-// Writes the members of names of a build, the n-th member that of the n-th name; each name is given once.
+// Writes the members of names of a build, the n-th member that of the n-th name, 0 for a name nobody serves any more; each name is given once.
 func (q *Queries) RubyGemsPutBuildNames(ctx context.Context, arg RubyGemsPutBuildNamesParams) error {
 	_, err := q.db.Exec(ctx, rubyGemsPutBuildNames, arg.RepoID, arg.Names, arg.Members)
 	return err
 }
 
-const rubyGemsRemoveBuildNames = `-- name: RubyGemsRemoveBuildNames :exec
-DELETE FROM rubygems_build_names WHERE repo_id = $1::bigint AND name = ANY($2::text[])
+const rubyGemsRemoveUnservedBuildNames = `-- name: RubyGemsRemoveUnservedBuildNames :exec
+DELETE FROM rubygems_build_names WHERE repo_id = $1::bigint AND member_id = 0
 `
 
-type RubyGemsRemoveBuildNamesParams struct {
-	RepoID int64
-	Names  []string
-}
-
-// Removes the names a build no longer lists.
-func (q *Queries) RubyGemsRemoveBuildNames(ctx context.Context, arg RubyGemsRemoveBuildNamesParams) error {
-	_, err := q.db.Exec(ctx, rubyGemsRemoveBuildNames, arg.RepoID, arg.Names)
+// Removes the names of a build that nobody serves any more, with a run that wrote versions without them (formats/rubygems.md Q-GEMS-66970).
+func (q *Queries) RubyGemsRemoveUnservedBuildNames(ctx context.Context, repoID int64) error {
+	_, err := q.db.Exec(ctx, rubyGemsRemoveUnservedBuildNames, repoID)
 	return err
 }
 

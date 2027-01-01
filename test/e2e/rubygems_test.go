@@ -13,9 +13,8 @@ package e2e
 //     token in the URL, which loads the virtual's built specs.4.8.gz, `gem search -r` listing the native gem's platform from it, and
 //     `gem install` of the native gem, which loads the Go-written .rz; the Gemfile's source and BUNDLE_<HOST>, `bundle add` of the pure
 //     gem, which Bundler resolves with the stub's through the virtual; Gemfile.lock holds no token and its CHECKSUMS are the SHA-256 of
-//     the .gem gem built and of the stub's; `bundle lock --update` revalidates versions with a 304; the guide's `gem yank`, a reindex of
-//     the virtual, which writes versions without the gem's name (H-5156), and the locked `bundle install` with empty caches fails with
-//     Bundler's words for a removed version, exit 7.
+//     the .gem gem built and of the stub's; `bundle lock --update` revalidates versions with a 304; the guide's `gem yank`, and the
+//     locked `bundle install` with empty caches fails with Bundler's words for a removed version, exit 7.
 //  2. A revoked token: Bundler stops with exit 17 and "Bad username or password", `gem push` prints Quader's sentence of the 401.
 //
 // The classes, the merge, the build's appends, the names, the requirements, the bounds and every refusal are the integration tier's
@@ -455,15 +454,14 @@ func TestR_GEMS_022_RubyGemsCases(t *testing.T) {
 			t.Errorf("Bundler printed the token:\n%s", gemsLines(out, "<token>"))
 		}
 
-		// The guide's yank through the virtual reaches its deploy target. The build it starts takes the gem's
-		// versions back in lines of its own and so still names the gem (H-5156); a reindex writes versions without it (R-REPO-016).
-		// Then a locked install with empty caches fails with Bundler's words for a version removed from its source.
+		// The guide's yank through the virtual reaches its deploy target. The build it starts takes the gem's version back in a line of
+		// its own, and the gem's info is then the empty document (R-GEMS-020). A locked install with empty caches fails with Bundler's
+		// words for a version removed from its source.
 		yank := strings.NewReplacer("<gem>", gemsPure, "1.0.1", gemsVersion).Replace(e.yank)
 		out = gemsMust(t, e.token, "cd "+gemsWork+"/push && "+gemsIn("push")+"export GEM_HOST_API_KEY=\"${QUADER_TOKEN}\"\n"+yank+"\n")
 		if want := "Successfully deleted gem: " + gemsPure + " (" + gemsVersion + ")"; !strings.Contains(out, want) {
 			t.Fatalf("gem yank did not print Quader's answer %q:\n%s", want, tailLines(out, 10))
 		}
-		e.adm.do(http.MethodPost, repoAPI(gemsVirtual)+"/reindex", nil).want(t, "reindex "+gemsVirtual, 202)
 		e.gemsBuiltWithout(t, gemsPure)
 		out, err := gemsTry(t, e.token, "cd "+gemsWork+"/push/app && "+gemsIn("push")+"rm -rf ../gems ../home/.bundle/cache ../home/.cache .bundle\n"+
 			e.snippet(t, "bundler.configure.env")+"bundle install 2>&1; echo \"bundle-exit=$?\"")

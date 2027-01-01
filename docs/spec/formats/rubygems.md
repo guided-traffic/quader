@@ -997,8 +997,8 @@ damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubyge
   the last build meanwhile (Q-GEMS-53). A build made before a remote member had `versions` stored is not served while the member has some:
   the read asks for the job at once and waits for it as before a first build, then takes the last build.
 - **What a build keeps**: the five files, and a sixth, `state`, the lines each name is served with and its member, from which the next
-  run appends and a filtered caller is served; of a virtual repository the member of each name as a row (`rubygems_build_names`), which
-  `info/<name>` and the files are served from (R-GEMS-019); per remote member a cursor (the file's header, the offset read up to and the bytes before
+  run appends and a filtered caller is served; the member of each name as a row (`rubygems_build_names`), which a virtual repository's
+  `info/<name>` and files are served from (R-GEMS-019): a name that left keeps its row, without a member, until `versions` is written anew; per remote member a cursor (the file's header, the offset read up to and the bytes before
   it), from which the next run reads the member's appended tail, or the member whole where its file no longer begins so.
 - **Any number of versions of one gem.** A gem whose entries pass 256 KiB takes several lines, in the `state` and in `versions`, each of
   `versions` with the gem's MD5; `sorbet-static` of rubygems.org does today (Q-GEMS-56). A run's work is linear in what the members list,
@@ -1015,6 +1015,11 @@ damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubyge
 - **MD5s.** A name served from a local member carries the local's info MD5; from a remote member the upstream's MD5 when the remote serves
   its stored info unchanged, and `00000000000000000000000000000000` when the remote appends held lines or a rule removes lines, an MD5 no
   file has, so Bundler revalidates that `info` on every run and gets `304` [V-doc].
+- **A name that is no longer served.** The line that removes its versions carries the MD5 of the empty document, and while `versions`
+  names it, `info/<name>` answers that document (`---` and a line end) with `200`, whatever took the gem away: a yank, a delete, a rule or
+  a claim. Once the file is written anew without the name, `info` answers as for any gem the repository does not have
+  ([Q-GEMS-66970](#q-gems-66970--info-answers-the-empty-document-for-a-gem-versions-still-names)). A caller whose names are filtered is sent
+  a `versions` without the gem, and `404` for its `info`; an upstream that fails answers its failure.
 - **A reindex** (`POST …/reindex`, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016,
   [Q-REPO-681](../repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own)) of a
   virtual repository or a remote with rules answers `202` with the job `rubygems-index` and writes the build anew, current or not: every
@@ -1340,8 +1345,8 @@ the clients themselves show.
   its deploy target with `GEM_HOST_API_KEY`; `gem sources` with the token in the source URL, `gem search -r` names the native gem's
   platform from the built `specs.4.8.gz`, `gem install` of the native gem loads its `.rz`; a `Gemfile` naming the virtual, the credential
   in `BUNDLE_<HOST>`, `bundle add` of the pure gem with the stub's through the remote; `Gemfile.lock` holds no token and its `CHECKSUMS`
-  equal the SHA-256s of both `.gem`s; `bundle lock --update` revalidates `versions` with a `304`; the guide's `gem yank`, a reindex of the
-  virtual (H-5156), and `bundle install` with the lock and empty caches fails with Bundler's words for a removed version, exit 7.
+  equal the SHA-256s of both `.gem`s; `bundle lock --update` revalidates `versions` with a `304`; the guide's `gem yank`, and
+  `bundle install` with the lock and empty caches fails with Bundler's words for a removed version, exit 7.
 - **Case two**: a revoked token: `bundle install` exits 17 with "Bad username or password", `gem push` prints Quader's sentence.
 - **No size**: gems of one line, 4,096 bytes each, the floor of a gem's tar of three entries [V-run]; the bounds are unit cases of
   declared sizes.
@@ -2940,6 +2945,41 @@ flowchart LR
 `TestR_GEMS_004_AVersionWrittenWithAHyphenIsStoredAsItsLineReads`; integration `rubygemsremote`, "a .gem whose version is written with a
 hyphen".
 
+### Q-GEMS-66970 · `info` answers the empty document for a gem `versions` still names
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-GEMEMPTYINFO-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a build only appends to `versions` within a month (Q-GEMS-24). When nobody serves a gem any more, the file ends the gem with the
+removal of its versions and goes on naming it until it is written anew.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `info/<name>` answers `200` with the empty document for each name the endpoint's own `versions` lists and nobody serves, a name that left through a rule or a claim too (chosen)** | The two documents agree; the client says that the gem is not there; it tells nobody a name the same file does not show | The reason of a rule's refusal is not told to `gem` for such a name; the package's page keeps it |
+| (b) `versions` is written anew at each such removal | One document to mend | Every client reads the whole file again after one yank |
+| (c) `info/<name>` answers `404` for the name | No row to keep | The two documents disagree |
+
+**Choice:** (a). It is held to the names the same endpoint's `versions` shows the same caller, so it names nothing that file does not. Local
+repositories are not concerned: their two documents always agree. The build keeps the name's row with the member 0, and a run that writes
+`versions` anew removes it in the transaction that stores the build; a remote with delivery rules keeps the rows of its names too. The
+members are asked first, so a gem that is published again has its own `info` before the next build.
+
+```mermaid
+flowchart LR
+  rq["GET info/&lt;name&gt;"] --> m{"served by<br/>a member?"}
+  m -- yes --> own["the member's info"]
+  m -- "no: a miss or<br/>a rule's refusal" --> n{"a row without a member, and<br/>the caller is sent versions<br/>as stored?"}
+  m -- "the upstream fails" --> f["its failure"]
+  n -- yes --> e["200, the empty document"]
+  n -- no --> x["404 or the refusal"]
+```
+
+**Applied in the spec:** R-GEMS-020. Code: `handleInfoRoute` and `namedOnly` of [info.go](../../../internal/formats/rubygems/info.go),
+`members` and `appendLine` of [build.go](../../../internal/formats/rubygems/build.go), `putBuildNames` of
+[formatdata/rubygems/build.go](../../../internal/formatdata/rubygems/build.go). Tests: unit
+[gone_test.go](../../../internal/formats/rubygems/gone_test.go); integration `rubygemsvirtual`, "a yank through the virtual repository" and
+"a reindex writes the build anew"; end to end the yank of R-GEMS-022.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -2983,15 +3023,6 @@ and each Bundler client fetches it whole once. What makes it real: the first day
 Component: the local's compact index (R-GEMS-005, Q-GEMS-16). Subject: a local repository read directly, not through a virtual. Live. A
 rendered `versions` ignores `Range`, so after any change a client fetches it whole. What makes it real: a local of tens of thousands of gems
 read directly by many clients; at a few hundred gems the file is a few kilobytes.
-
-### H-5156 · A virtual's `versions` names a gem whose last version is gone until the month's rewrite
-
-Component: the built index (R-GEMS-020). Subject: a gem of a virtual repository, or of a remote with delivery rules, that no member serves
-any more: its last version was yanked or deleted, or a claim or a rule keeps it out. Live since GEMS-9. The build that follows appends
-the removal of each version, so the file keeps lines of the name until a run writes it anew (the first of the next month, or the one after a
-member left the repository), while `info/<name>`
-answers `404`. No version of the gem is offered or served meanwhile. What makes it real: a project whose lock still names the gem. A
-reindex of the repository (R-REPO-016) writes `versions` without the name at once.
 
 ### H-4238 · A filtered `versions` is fetched whole after a new build, and on every run without a read set
 

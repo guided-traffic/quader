@@ -61,19 +61,20 @@ SELECT COALESCE(md5(string_agg(r.id::text || ':' || r.claims_version::text, ',' 
         OR EXISTS (SELECT 1 FROM namespace_claims c WHERE c.repo_id = r.id AND c.source = 'manual' AND c.scope = 'global'));
 
 -- name: RubyGemsBuildNameMember :many
--- The member a name of a repository's build was taken from (R-GEMS-019): no row for a name the build does not list.
+-- The member a name of a repository's build was taken from (R-GEMS-019), 0 for a name its versions still names and nobody serves any more
+-- (Q-GEMS-66970): no row for a name the build does not list.
 SELECT member_id FROM rubygems_build_names WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text;
 
 -- name: RubyGemsDropBuildNames :exec
 -- Removes every name of a build, before a run that knows no build before it writes them all.
 DELETE FROM rubygems_build_names WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
--- name: RubyGemsRemoveBuildNames :exec
--- Removes the names a build no longer lists.
-DELETE FROM rubygems_build_names WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = ANY(sqlc.arg(names)::text[]);
+-- name: RubyGemsRemoveUnservedBuildNames :exec
+-- Removes the names of a build that nobody serves any more, with a run that wrote versions without them (formats/rubygems.md Q-GEMS-66970).
+DELETE FROM rubygems_build_names WHERE repo_id = sqlc.arg(repo_id)::bigint AND member_id = 0;
 
 -- name: RubyGemsPutBuildNames :exec
--- Writes the members of names of a build, the n-th member that of the n-th name; each name is given once.
+-- Writes the members of names of a build, the n-th member that of the n-th name, 0 for a name nobody serves any more; each name is given once.
 INSERT INTO rubygems_build_names (repo_id, name, member_id)
 SELECT sqlc.arg(repo_id)::bigint, unnest(sqlc.arg(names)::text[]), unnest(sqlc.arg(members)::bigint[])
 ON CONFLICT (repo_id, name) DO UPDATE SET member_id = EXCLUDED.member_id;

@@ -268,7 +268,7 @@ func TestR_GEMS_020_AReindexRewritesTheBuildWhole(t *testing.T) {
 	up += "rails -8.0.0 " + upMD5 + "\n"
 	fx.upstream(up)
 	appended := fx.run()
-	if got := fx.file(appended, rows.BuildVersions); !strings.HasSuffix(got, "rails 8.0.0 "+upMD5+"\nrails -8.0.0 "+zeroMD5+"\n") {
+	if got := fx.file(appended, rows.BuildVersions); !strings.HasSuffix(got, "rails 8.0.0 "+upMD5+"\nrails -8.0.0 "+emptyInfoMD5+"\n") {
 		t.Fatalf("the run before the reindex did not append the removal:\n%s", got)
 	}
 
@@ -386,7 +386,8 @@ func TestR_GEMS_020_AMemberThatJoinsAppendsItsLines(t *testing.T) {
 }
 
 // TestR_GEMS_019_ABuildKeepsTheMemberOfEachName: a run writes the member of each name it changed: a name that moves to another member
-// with the same lines, one that goes, a new one; a reindex writes every name. Unit, over the twin; milliseconds.
+// with the same lines, one that nobody serves any more, which stays without a member until versions is written anew; a reindex writes
+// every name served. Unit, over the twin; milliseconds.
 func TestR_GEMS_019_ABuildKeepsTheMemberOfEachName(t *testing.T) {
 	fx := newBuildFixture(t, nil)
 	fx.publish("acme", "1.0.0")
@@ -403,7 +404,7 @@ func TestR_GEMS_019_ABuildKeepsTheMemberOfEachName(t *testing.T) {
 			t.Fatal(err)
 		}
 		for n, m := range want {
-			if state[n] == nil || state[n].member != m {
+			if m != 0 && (state[n] == nil || state[n].member != m) {
 				t.Errorf("%s: the state's member of %s is not %d", when, n, m)
 			}
 		}
@@ -419,7 +420,7 @@ func TestR_GEMS_019_ABuildKeepsTheMemberOfEachName(t *testing.T) {
 	}
 	fx.away["acme"] = blID
 	fx.repo.Serving++
-	check("a name no member serves", fx.run(), map[string]int64{"both": brID, "rack": brID})
+	check("a name no member serves", fx.run(), map[string]int64{"acme": 0, "both": brID, "rack": brID})
 	check("a reindex", fx.runAs(true), map[string]int64{"both": brID, "rack": brID})
 }
 

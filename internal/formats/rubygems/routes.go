@@ -140,7 +140,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		{
 			Name: routeInfo, Method: http.MethodGet, Template: "/info/{name}", Action: read, Kind: formats.Computed,
 			Examples: []string{"info/rack", "info/Acme_Tools", "info/acme-tools"}, Match: matchInfo, PackageParam: paramName,
-			Handler: f.handleInfo,
+			Handler: f.handleInfoRoute,
 		},
 		{
 			Name: routeNames, Method: http.MethodGet, Template: "/" + pathNames, Action: read, Kind: formats.Computed,

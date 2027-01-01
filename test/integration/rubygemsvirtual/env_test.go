@@ -217,6 +217,12 @@ func (e *tenv) builtUntil(repo, what string, want ...string) {
 	})
 }
 
+// unserved are the names of the virtual repository's build that no member serves any more.
+func unserved(e *tenv) string {
+	return e.st.Text(`SELECT coalesce(string_agg(n.name, ' ' ORDER BY n.name), '') FROM rubygems_build_names n
+		JOIN repositories r ON r.id = n.repo_id WHERE r.key = $1 AND n.member_id = 0`, all)
+}
+
 // idle waits until no build of an index runs or is due, for at most 15 s; one that a read asked for may wait for the interval.
 func (e *tenv) idle() {
 	e.t.Helper()

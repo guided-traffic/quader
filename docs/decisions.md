@@ -21613,10 +21613,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-83 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+84 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 83 questions</summary>
+<summary>Q-GEMS: 84 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21703,6 +21703,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-38930](spec/formats/rubygems.md#q-gems-38930--a-run-catches-its-replica-up-before-it-reads-the-repository-and-after-it-read-the-claims-digest) | A run catches its replica up before it reads the repository and after it read the claims' digest | Decided by the development agent on 2026-12-31 | (a) The run asks the change log for what was committed, before it reads the repository and again after the digest | — |
 | [Q-GEMS-38940](spec/formats/rubygems.md#q-gems-38940--a-reservation-covers-a-gems-name-in-every-spelling-of-case) | A reservation covers a gem's name in every spelling of case | Decided by the development agent on 2026-12-31 | (a) In a local RubyGems repository a reservation covers every spelling its row stands for; the most specific decides, and of two that differ only by case the one that covers the name as written | — |
 | [Q-GEMS-52540](spec/formats/rubygems.md#q-gems-52540--a-version-the-gem-writes-with-a-hyphen-is-stored-as-its-line-reads) | A version the gem writes with a hyphen is stored as its line reads | Decided by the development agent on 2027-01-01 | (a) and (a). | — |
+| [Q-GEMS-66970](spec/formats/rubygems.md#q-gems-66970--info-answers-the-empty-document-for-a-gem-versions-still-names) | `info` answers the empty document for a gem `versions` still names | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 
