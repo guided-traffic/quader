@@ -315,7 +315,7 @@ func TestR_CRAN_018_StrictReader(t *testing.T) {
 		runtime.ReadMemStats(&before)
 		wantTooLarge(t, readBytes(stream(13, 1<<30), Limits{}), ErrBytes)       // 4 GiB of integers declared
 		wantTooLarge(t, readBytes(stream(13, -1, 1, 0), Limits{}), ErrBytes)    // a long vector of 2^32
-		wantTooLarge(t, readBytes(stream(16, 3_000_000), Limits{}), ErrNodes)   // 3,000,000 strings declared
+		wantTooLarge(t, readBytes(stream(16, 12_000_000), Limits{}), ErrNodes)  // 12,000,000 strings declared
 		wantTooLarge(t, readBytes(stream(16, 1, 9, 1<<30), Limits{}), ErrBytes) // a string of 1 GiB declared
 		compact := stream(sxpAltrep, sxpPair, 1, 9|maskASCII<<levelShift, 15, "compact_realseq", sxpPair, 1,
 			9|maskASCII<<levelShift, 4, "base", sxpPair, 13, 1, 14, sxpNil, 14, 3,

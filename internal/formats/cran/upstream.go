@@ -25,7 +25,7 @@ import (
 //
 //	PACKAGES[.gz] ─▶ gunzip ≤ 64 MiB ─▶ dcf records ≤ 200,000 ─▶ upstreamIndex: every entry re-rendered, an entry that leaves the root
 //	                                                              dropped, a Path with a query removed (Q-CRAN-19)
-//	archive.rds   ─▶ the strict reader of cran/rds, one data frame at a time (256 MiB, 3,000,000 nodes, depth 16; 1,000,000 files and
+//	archive.rds   ─▶ the strict reader of cran/rds, one data frame at a time (256 MiB, 12,000,000 nodes, depth 16; 1,000,000 files and
 //	                 64 MiB of paths kept) ─▶ upstreamArchive (Q-CRAN-21, Q-CRAN-121)
 //
 // Both readers charge the replica's memory guard for what they build while they build it (Q-CRAN-122).

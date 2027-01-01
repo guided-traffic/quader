@@ -704,7 +704,8 @@ document with its periods and absences and the join with the stored versions, `h
   an external pointer, an ALTREP class other than the compact sequences and wrapped vectors) refuses the document, as do a stream
   that is not XDR, bytes after the value and text not valid in its encoding (Q-CRAN-44). Bounds: 256 MiB inflated (an expanded compact
   sequence counted in), an xz dictionary of 64 MiB
-  ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), 3,000,000 nodes, each object the reader builds (Q-CRAN-42), a depth of 16, each checked against the count a
+  ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), 12,000,000 nodes, each object the reader builds
+  (Q-CRAN-42, [Q-CRAN-45670](#q-cran-45670--the-archives-node-bound-is-12000000-what-1000000-files-make)), a depth of 16, each checked against the count a
   vector declares before it is allocated (CRAN's file is 38 MB inflated [V-live] and holds about 1.9 million nodes at a depth of 4
   [M], H-4425). It is read one data frame at a time and only each file's path, size, mode and times are kept, at most 1,000,000 files
   and 64 MiB of paths and package names ([Q-CRAN-121](#q-cran-121--an-upstreams-archiverds-is-read-one-data-frame-at-a-time-and-what-is-kept-of-it-is-bounded)). What the served file carries is rendered
@@ -720,7 +721,8 @@ Acceptance criteria:
   compact sequences and a wrapper expanded; a closure, an environment and a promise refused (fixtures written by R 4.6.2; the promise is
   the element of R's dots of a call, cut out of R's stream); the bounds by declared counts, with no allocation for them.
 - Unit (`cran/rds`, `TestR_CRAN_018_AnArchiveIsReadFrameByFrame`): 100 frames charged as one and what is kept; a compact sequence charged
-  before it is built; the bounds of files and paths; a wrapped list.
+  before it is built; the bounds of files and paths; a wrapped list. `TestR_CRAN_018_AnArchiveOfTheMostFilesIsWithinTheNodes`: the default bounds of
+  files and nodes, each a thousandth, agree for packages of six files.
 - Integration (`cranremote`): the stub's `archive.rds` served with a stored version joined; an upstream `404` served as an empty list.
 
 ### R-CRAN-019 · Remote: the presets, the connection test, the probe, the catalogue, the shadowing check, the mirror
@@ -1834,7 +1836,7 @@ operator; whatever follows `)` is dropped. R's `R_version` filter removes all wh
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-003.
 
-### Q-CRAN-42 · The strict reader counts every object it builds and allows 3,000,000
+### Q-CRAN-42 · The strict reader counts every object it builds
 
 Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-2 — selected from the options below; it stands until
 the owner objects. Built: `Limits` and `DefaultLimits` of [read.go](../../../internal/formats/cran/rds/read.go).
@@ -1842,12 +1844,12 @@ the owner objects. Built: `Limits` and `DefaultLimits` of [read.go](../../../int
 Context: R-CRAN-018 named 2,000,000 nodes. CRAN's `Meta/archive.rds` of 2026-12-21 (5,886,088 bytes, 28,857 packages, 185,560 files)
 makes 519,446 vectors, 1,191,552 strings and 202,008 attributes; counted as every object built it holds between 1,910,000 and 1,920,000
 nodes, 4 % under that bound, and counted as every item of the stream (references and the NULL that ends an attribute list included) it is
-past it [M]. It grows by three strings per archived version and some 45 objects per new package [I]. The bound guards memory: the
-reader holds a vector in about 150 bytes and a string in 24 bytes and its text, while the byte bound alone lets tiny items multiply memory.
+past it [M]. It grows by three strings per archived version and some 45 objects per new package [I]. The reader holds a vector in
+about 150 bytes and a string in 24 bytes and its text, so the byte bound alone lets tiny items multiply the work and the memory of a read.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Every object the reader builds counts (a vector, a list, a NULL, each element of a character vector or a list, each attribute, each symbol; a reference to a symbol read before builds nothing), 3,000,000 (chosen) | CRAN's file fits with 57 % to spare; a value read whole stays under about 700 MB at the bounds [I], and an archive is not read whole (Q-CRAN-121) | Half as much memory again at the bounds as 2,000,000 |
+| (a) Every object the reader builds counts (a vector, a list, a NULL, each element of a character vector or a list, each attribute, each symbol; a reference to a symbol read before builds nothing), 12,000,000 ([Q-CRAN-45670](#q-cran-45670--the-archives-node-bound-is-12000000-what-1000000-files-make), chosen) | CRAN's file makes a sixth of the bound; an archive is not read whole, and what its read holds is charged as it is built (Q-CRAN-121) | The count alone does not bound the memory of a value read whole |
 | (b) The same count, 2,000,000 | Less memory at the bounds | CRAN's file is refused once it grows by 4 %, and every CRAN remote loses its archived versions |
 | (c) Vectors, lists and attributes only, 2,000,000; strings bounded by bytes | CRAN's file at about 721,000 | 256 MiB of empty strings is 33 million strings, about 800 MB, outside the count |
 
@@ -2553,11 +2555,28 @@ of Q-CRAN-42 hold the value, not what stays. A list's names come after its eleme
 
 | Option | For | Against |
 |---|---|---|
-| (a) Each data frame is turned into its files as soon as it is read and dropped, the names matched by position at the end; at most 1,000,000 files and 64 MiB of paths and package names kept (chosen) | A read of CRAN's file holds 25.5 MB at its peak [M]; CRAN has 185,695 files with 5.6 MB of paths and names, a fifth and a twelfth of the bounds | A refused data frame is named by its place and its first file, as its package is not read yet |
+| (a) Each data frame is turned into its files as soon as it is read and dropped, the names matched by position at the end; at most 1,000,000 files and 64 MiB of paths and package names kept (chosen) | A read of CRAN's file holds 25.5 MB at its peak [M]; CRAN has 185,695 files with 5.6 MB of paths and names and makes 1.9 million nodes: a fifth, a twelfth and a sixth of the bounds | A refused data frame is named by its place and its first file, as its package is not read yet |
 | (b) The whole value, charged at the reader's bounds | No new reader | Every read of CRAN's file reserves some 700 MB [I]; a small replica refuses it |
 | (c) Smaller bounds on the whole value | One number | CRAN's file needs 1.9 million nodes today |
 
 **Choice:** (a). The strict reader's rules stay as they are. **Applied in the spec:** R-CRAN-018.
+
+### Q-CRAN-45670 · The archive's node bound is 12,000,000, what 1,000,000 files make
+
+Status: **Decided by the development agent** on 2027-01-01 in building package SRF-LINEBOUNDS-1 — selected from the options below; it stands
+until the owner objects. Built: `DefaultLimits` of [read.go](../../../internal/formats/cran/rds/read.go).
+
+Context: a read keeps at most 1,000,000 files of an archive (Q-CRAN-121). CRAN's archive holds six files a package and makes about ten nodes a
+file, one Quader writes of such packages fewer, so the node bound has to admit what that many files make.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 12,000,000 nodes (chosen) | The bound of the files is the one an archive reaches; CRAN's stands at a sixth of the nodes | More work for a stream at the bound, which 256 MiB inflated bound as well |
+| (b) At most 290,000 files | One fewer number to keep apart | CRAN stands at 1.6 times below it |
+| (c) Each bound by itself | No change | The bound of the files says what no archive reaches |
+
+**Choice:** (a). The count guards the work of a read, not its memory: a data frame is turned into its files and dropped, and every object is
+charged to the replica's memory bound before it is built. **Applied in the spec:** R-CRAN-018, Q-CRAN-42.
 
 ### Q-CRAN-122 · The readers of an upstream's lists charge themselves, and a replica parses a document once at a time
 

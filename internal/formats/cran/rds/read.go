@@ -33,11 +33,12 @@ type Limits struct {
 	TextBytes int64
 }
 
-// DefaultLimits are R-CRAN-018's bounds: 256 MiB inflated, 3,000,000 nodes, a depth of 16 (Q-CRAN-42), and of an archive 1,000,000 files
-// and 64 MiB of paths and names (Q-CRAN-121). CRAN's archive.rds is 38 MB inflated and makes about 1.9 million nodes at a depth of 4; it
-// lists 185,695 files with 5.6 MB of paths and names (H-4425).
+// DefaultLimits are R-CRAN-018's bounds: 256 MiB inflated, 12,000,000 nodes, a depth of 16 (Q-CRAN-42), and of an archive 1,000,000
+// files and 64 MiB of paths and names (Q-CRAN-121). CRAN's archive.rds is 38 MB inflated and makes about 1.9 million nodes at a depth of 4;
+// it lists 185,695 files with 5.6 MB of paths and names (H-4425), so a million files in packages as large make about ten million nodes (Q-CRAN-45670). The nodes
+// bound the work of a read; what it holds is charged as it is built.
 func DefaultLimits() Limits {
-	return Limits{Bytes: 256 << 20, Nodes: 3_000_000, Depth: 16, Files: 1_000_000, TextBytes: 64 << 20}
+	return Limits{Bytes: 256 << 20, Nodes: 12_000_000, Depth: 16, Files: 1_000_000, TextBytes: 64 << 20}
 }
 
 func (l Limits) effective() Limits {

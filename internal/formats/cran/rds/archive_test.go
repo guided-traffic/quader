@@ -164,3 +164,31 @@ func TestR_CRAN_018_AnArchiveIsReadFrameByFrame(t *testing.T) {
 		}
 	})
 }
+
+// TestR_CRAN_018_AnArchiveOfTheMostFilesIsWithinTheNodes: an archive of as many files as a read keeps, six a package as CRAN's has, is within
+// its nodes too, each bound a thousandth of its default: the bound of the files is the one such an archive reaches (Q-CRAN-45670). Unit, 60 KB.
+func TestR_CRAN_018_AnArchiveOfTheMostFilesIsWithinTheNodes(t *testing.T) {
+	const each = 6
+	d := DefaultLimits()
+	lim := Limits{Files: d.Files / 1000, Nodes: d.Nodes / 1000}
+	var written Archive
+	for i := range lim.Files {
+		if i%each == 0 {
+			written = append(written, ArchivedPackage{Name: "p" + strconv.Itoa(i/each)})
+		}
+		p := &written[len(written)-1]
+		p.Files = append(p.Files, ArchivedFile{Path: p.Name + "/" + p.Name + "_1." + strconv.Itoa(i%each) + ".tar.gz", Size: 1, Mode: 0o644})
+	}
+	v, err := written.Value()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := Write(&out, v); err != nil {
+		t.Fatal(err)
+	}
+	read, err := ReadArchive(t.Context(), &out, lim, nil)
+	if err != nil || len(read) != len(written) {
+		t.Errorf("an archive of %d files within %d nodes: %d of %d packages, %v", lim.Files, lim.Nodes, len(read), len(written), err)
+	}
+}
