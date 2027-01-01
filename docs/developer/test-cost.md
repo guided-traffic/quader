@@ -15412,8 +15412,9 @@ No test is added in Go: three tests of `internal/formats/apk` assert more. Web u
 With 25 formats the same: the code and the facts are apk's own.
 
 What a key named as a person recognises it adds: one unit test each in `internal/formats/deb` and `internal/formats/rpm`, one case of
-`connection-test.spec.ts`, all milliseconds, and one state of the render walk `new-apk-remote-test`, about 2 s in the renders' leg of a
-change under `web/`. With 25 formats the same: the view folds a key's ID for every format.
+`connection-test.spec.ts`, another that holds the sentences to the label of the server's message, all milliseconds, and one state of the
+render walk `new-apk-remote-test`, about 2 s in the renders' leg of a change under `web/`. With 25 formats the same: the view folds a key's
+ID for every format.
 
 ## 1033. What reading the package list in the test of an RPM remote adds (SRF-RPMSTAGE-1, 2027-01-01)
 

@@ -872,8 +872,8 @@ flowchart LR
 | `rubygems_web_page` | a success, `404` or `410` that is a web page | The address answered with a web page, not as a gem source. A gem source's URL is the one a Gemfile's source line names, such as https://rubygems.org/. |
 | `rubygems_no_compact_index` | another `404` or `410` | The source serves no compact index: versions is not there. Quader reads a gem source's compact index (versions, info/&lt;name&gt;), as Bundler does. |
 | `rubygems_index_unreadable` | another success without the line `---` in its first 4 KiB | The address answered, but not with a compact index's versions, whose line --- stands within its first lines. |
-| `rubygems_index_host_unreadable` | stage `index`: the index host answered, but not with `versions` | The host the remote reads the compact index from answered, but not with one: a proxy or a firewall may answer in its place. The server's note says what came. |
-| `foreign_host_denied` | stage `index`: the repository's further hosts do not name the index host | The remote reads this address on a host this repository may not reach; the server's note names it. Add the host to the repository's further hosts. |
+| `rubygems_index_host_unreadable` | stage `index`: the index host answered, but not with `versions` | The host the remote reads the compact index from answered, but not with one: a proxy or a firewall may answer in its place. The server's message says what came. |
+| `foreign_host_denied` | stage `index`: the repository's further hosts do not name the index host | The remote reads this address on a host this repository may not reach; the server's message names it. Add the host to the repository's further hosts. |
 
   An index host that does not answer fails the stage with the connection's own reason (`egress_denied`, `name_not_found`, `timeout`, …).
 

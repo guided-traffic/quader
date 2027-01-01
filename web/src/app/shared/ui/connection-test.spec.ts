@@ -3,9 +3,10 @@ import { ConnectionTestRun, finishedRun } from '../../api/connection-test';
 import { agentTestPassed, testStage } from '../../api/testing/fakes-agent-settings';
 import { EXPIRED_KEYS, rpmUpstreamTest } from '../../api/testing/fakes-upstream-test';
 import { germanTranslations } from '../../testing/german';
+import xliff from '../../../locale/messages.de.xlf' with { loader: 'text' };
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { ConnectionTest } from './connection-test';
-import { connectionTestReport, factValue, reasonText, stageFacts, stageReason, stageTitle } from './connection-test-words';
+import { CONNECTION_TEST_WORDS, connectionTestReport, factValue, reasonText, stageFacts, stageReason, stageTitle } from './connection-test-words';
 
 const AT = new Date('2026-12-17T10:42:07Z');
 
@@ -217,7 +218,7 @@ describe('A connection test in stages (R-UI-288)', () => {
   it('R-UI-288 R-APK-017 an Alpine index that does not read and one that Quader refuses have a sentence each, and what was left out its labels', () => {
     expect(reasonText('apk_index_unreadable')).toBe('The address answered, but not with an index apk reads.');
     expect(reasonText('apk_index_refused')).toBe(
-      "The index tells apk to fetch its packages from outside the index's own folder, so Quader does not take it. The server's note names the value.",
+      "The index tells apk to fetch its packages from outside the index's own folder, so Quader does not take it. The server's message names the value.",
     );
     const passed = testStage('signature', { facts: [{ name: 'leftOut', value: '1' }, { name: 'firstLeftOut', value: 'entry 2: no version' }] });
     expect(stageFacts(passed, 'en-US').map((f) => [f.label, f.text])).toEqual([['Entries left out', '1'], ['First one left out because', 'entry 2: no version']]);
@@ -242,7 +243,7 @@ describe('A connection test in stages (R-UI-288)', () => {
     const failed = rpmUpstreamTest('https://rpm.example.com/el10/', 'elsewhere').stages.at(-1)!;
     expect(stageTitle(failed.name)).toBe('Package list');
     expect(stageReason(failed)).toBe(
-      "The package list sends clients to another server for the packages, so Quader does not serve this repository. The server's note names the address.",
+      "The package list sends clients to another server for the packages, so Quader does not serve this repository. The server's message names the address.",
     );
     const passed = testStage('packageList', { facts: ['not_checked', 'no_list_read'].map((value) => ({ name: 'checkedAgainst', value })) });
     expect(stageFacts(passed, 'en-US').map((f) => f.text)).toEqual([
@@ -275,6 +276,12 @@ describe('A connection test in stages (R-UI-288)', () => {
       clearTranslations();
     }
     expect(new Set(english)).toEqual(new Set(['None']));
+  });
+
+  it("R-UI-288 a sentence that sends its reader to the server's message calls it by its label, in both languages", () => {
+    const called = (pointer: RegExp) => [...new Set([...xliff.matchAll(pointer)].map((m) => m[1]!.replace('&apos;', "'").toLowerCase()))];
+    expect(called(/(the server&apos;s \w+) (?:names|says|holds)\b/gi)).toEqual([`the ${CONNECTION_TEST_WORDS.serverMessage.toLowerCase()}`]);
+    expect(called(/((?:der|die|das) \p{L}+ des Servers) (?:nennt|sagt)\b/giu)).toEqual([`die ${germanTranslations()['failure.server-message']!.toLowerCase()}`]);
   });
 
   it('R-UI-288 the certificate of the outbound proxy is called its own', () => {

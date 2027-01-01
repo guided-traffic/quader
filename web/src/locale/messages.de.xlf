@@ -109381,8 +109381,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:87</note>
       </notes>
       <segment>
-        <source>The remote reads this address on a host this repository may not reach; the server&apos;s note names it. Add the host to the repository&apos;s further hosts.</source>
-        <target>Das Remote liest diese Adresse auf einem Host, den dieses Repository nicht erreichen darf; der Hinweis des Servers nennt ihn. Tragen Sie den Host bei den weiteren Hosts des Repositorys ein.</target>
+        <source>The remote reads this address on a host this repository may not reach; the server&apos;s message names it. Add the host to the repository&apos;s further hosts.</source>
+        <target>Das Remote liest diese Adresse auf einem Host, den dieses Repository nicht erreichen darf; die Meldung des Servers nennt ihn. Tragen Sie den Host bei den weiteren Hosts des Repositorys ein.</target>
       </segment>
     </unit>
     <unit id="upstream.test.login-required">
@@ -109489,8 +109489,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:99</note>
       </notes>
       <segment>
-        <source>The address answered with a NuGet service index that lacks a resource Quader needs; the server&apos;s note names it.</source>
-        <target>Die Adresse hat mit einem NuGet-Dienstindex geantwortet, dem eine Ressource fehlt, die Quader braucht; der Hinweis des Servers nennt sie.</target>
+        <source>The address answered with a NuGet service index that lacks a resource Quader needs; the server&apos;s message names it.</source>
+        <target>Die Adresse hat mit einem NuGet-Dienstindex geantwortet, dem eine Ressource fehlt, die Quader braucht; die Meldung des Servers nennt sie.</target>
       </segment>
     </unit>
     <unit id="upstream.test.hint.npm-registry">
@@ -109579,8 +109579,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:109</note>
       </notes>
       <segment>
-        <source>No key of the upstream keys verifies the index the address answered; the server&apos;s note names the key the index names.</source>
-        <target>Kein Upstream-Schlüssel bestätigt den Index, mit dem die Adresse geantwortet hat; der Hinweis des Servers nennt den Schlüssel, den der Index nennt.</target>
+        <source>No key of the upstream keys verifies the index the address answered; the server&apos;s message names the key the index names.</source>
+        <target>Kein Upstream-Schlüssel bestätigt den Index, mit dem die Adresse geantwortet hat; die Meldung des Servers nennt den Schlüssel, den der Index nennt.</target>
       </segment>
     </unit>
     <unit id="upstream.test.apk-index-unreadable">
@@ -109597,8 +109597,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:111</note>
       </notes>
       <segment>
-        <source>The index tells apk to fetch its packages from outside the index&apos;s own folder, so Quader does not take it. The server&apos;s note names the value.</source>
-        <target>Der Index lässt apk die Pakete außerhalb seines eigenen Ordners holen, deshalb nimmt Quader ihn nicht an. Der Hinweis des Servers nennt den Wert.</target>
+        <source>The index tells apk to fetch its packages from outside the index&apos;s own folder, so Quader does not take it. The server&apos;s message names the value.</source>
+        <target>Der Index lässt apk die Pakete außerhalb seines eigenen Ordners holen, deshalb nimmt Quader ihn nicht an. Die Meldung des Servers nennt den Wert.</target>
       </segment>
     </unit>
     <unit id="upstream.test.hint.conda-channel-page">
@@ -109606,8 +109606,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:112</note>
       </notes>
       <segment>
-        <source>The address is a web page of anaconda.org, not a channel. A channel&apos;s URL is on conda.anaconda.org, such as https://conda.anaconda.org/conda-forge/; the server&apos;s note names this one&apos;s.</source>
-        <target>Die Adresse ist eine Webseite von anaconda.org, kein Channel. Die URL eines Channels liegt auf conda.anaconda.org, etwa https://conda.anaconda.org/conda-forge/; der Hinweis des Servers nennt die dieses Channels.</target>
+        <source>The address is a web page of anaconda.org, not a channel. A channel&apos;s URL is on conda.anaconda.org, such as https://conda.anaconda.org/conda-forge/; the server&apos;s message names this one&apos;s.</source>
+        <target>Die Adresse ist eine Webseite von anaconda.org, kein Channel. Die URL eines Channels liegt auf conda.anaconda.org, etwa https://conda.anaconda.org/conda-forge/; die Meldung des Servers nennt die dieses Channels.</target>
       </segment>
     </unit>
     <unit id="upstream.test.hint.conda-subdir-url">
@@ -109615,8 +109615,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:113</note>
       </notes>
       <segment>
-        <source>The address ends in a subdir such as linux-64 or noarch. A channel&apos;s URL ends before its subdirs; the server&apos;s note names it.</source>
-        <target>Die Adresse endet auf einem Subdir wie linux-64 oder noarch. Die URL eines Channels endet vor seinen Subdirs; der Hinweis des Servers nennt sie.</target>
+        <source>The address ends in a subdir such as linux-64 or noarch. A channel&apos;s URL ends before its subdirs; the server&apos;s message names it.</source>
+        <target>Die Adresse endet auf einem Subdir wie linux-64 oder noarch. Die URL eines Channels endet vor seinen Subdirs; die Meldung des Servers nennt sie.</target>
       </segment>
     </unit>
     <unit id="upstream.test.hint.conda-anaconda-terms">
@@ -109642,8 +109642,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:116</note>
       </notes>
       <segment>
-        <source>The channel&apos;s shard index, noarch/repodata_shards.msgpack.zst, did not come, or conda does not read what came; the server&apos;s note says why. Quader reads it before every download from this channel.</source>
-        <target>Der Shard-Index des Channels, noarch/repodata_shards.msgpack.zst, kam nicht, oder conda liest nicht, was kam; der Hinweis des Servers sagt, warum. Quader liest ihn vor jedem Download aus diesem Channel.</target>
+        <source>The channel&apos;s shard index, noarch/repodata_shards.msgpack.zst, did not come, or conda does not read what came; the server&apos;s message says why. Quader reads it before every download from this channel.</source>
+        <target>Der Shard-Index des Channels, noarch/repodata_shards.msgpack.zst, kam nicht, oder conda liest nicht, was kam; die Meldung des Servers sagt, warum. Quader liest ihn vor jedem Download aus diesem Channel.</target>
       </segment>
     </unit>
     <unit id="upstream.test.conda-host-not-allowed">
@@ -109651,8 +109651,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:117</note>
       </notes>
       <segment>
-        <source>The channel keeps its package lists or its package files on a host this repository may not reach; the server&apos;s note names it. Add the host to the repository&apos;s further hosts.</source>
-        <target>Der Channel hält seine Paketlisten oder seine Paketdateien auf einem Host, den dieses Repository nicht erreichen darf; der Hinweis des Servers nennt ihn. Tragen Sie den Host bei den weiteren Hosts des Repositorys ein.</target>
+        <source>The channel keeps its package lists or its package files on a host this repository may not reach; the server&apos;s message names it. Add the host to the repository&apos;s further hosts.</source>
+        <target>Der Channel hält seine Paketlisten oder seine Paketdateien auf einem Host, den dieses Repository nicht erreichen darf; die Meldung des Servers nennt ihn. Tragen Sie den Host bei den weiteren Hosts des Repositorys ein.</target>
       </segment>
     </unit>
     <unit id="upstream.test.conda-shard-absent">
@@ -109660,8 +109660,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:118</note>
       </notes>
       <segment>
-        <source>The host the channel names for its package lists answered, but without the list the test asked for; the server&apos;s note names the address.</source>
-        <target>Der Host, den der Channel für seine Paketlisten nennt, hat geantwortet, aber ohne die Liste, nach der der Test gefragt hat; der Hinweis des Servers nennt die Adresse.</target>
+        <source>The host the channel names for its package lists answered, but without the list the test asked for; the server&apos;s message names the address.</source>
+        <target>Der Host, den der Channel für seine Paketlisten nennt, hat geantwortet, aber ohne die Liste, nach der der Test gefragt hat; die Meldung des Servers nennt die Adresse.</target>
       </segment>
     </unit>
     <unit id="upstream.test.conda-classic-index-unreadable">
@@ -109669,8 +109669,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:119</note>
       </notes>
       <segment>
-        <source>The channel has no shard index, and its package list, noarch/repodata.json, did not come, or Quader does not read it; the server&apos;s note says why.</source>
-        <target>Der Channel hat keinen Shard-Index, und seine Paketliste, noarch/repodata.json, kam nicht, oder Quader liest sie nicht; der Hinweis des Servers sagt, warum.</target>
+        <source>The channel has no shard index, and its package list, noarch/repodata.json, did not come, or Quader does not read it; the server&apos;s message says why.</source>
+        <target>Der Channel hat keinen Shard-Index, und seine Paketliste, noarch/repodata.json, kam nicht, oder Quader liest sie nicht; die Meldung des Servers sagt, warum.</target>
       </segment>
     </unit>
     <unit id="upstream.test.hint.cargo-sparse-index-expected">
@@ -109750,8 +109750,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:128</note>
       </notes>
       <segment>
-        <source>The host the remote reads the compact index from answered, but not with one: a proxy or a firewall may answer in its place. The server&apos;s note says what came.</source>
-        <target>Der Host, von dem das Remote den Compact Index liest, hat geantwortet, aber nicht mit einem solchen Index: Vielleicht antwortet ein Proxy oder eine Firewall an seiner Stelle. Der Hinweis des Servers sagt, was kam.</target>
+        <source>The host the remote reads the compact index from answered, but not with one: a proxy or a firewall may answer in its place. The server&apos;s message says what came.</source>
+        <target>Der Host, von dem das Remote den Compact Index liest, hat geantwortet, aber nicht mit einem solchen Index: Vielleicht antwortet ein Proxy oder eine Firewall an seiner Stelle. Die Meldung des Servers sagt, was kam.</target>
       </segment>
     </unit>
     <unit id="upstream.test.hint.rubygems-index-unreadable">
@@ -109795,8 +109795,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:133</note>
       </notes>
       <segment>
-        <source>The upstream&apos;s archives are on a host this repository may not reach; the server&apos;s note names it. Add the host to the repository&apos;s further hosts.</source>
-        <target>Die Archive des Upstreams liegen auf einem Host, den dieses Repository nicht erreichen darf; der Hinweis des Servers nennt ihn. Tragen Sie den Host bei den weiteren Hosts des Repositorys ein.</target>
+        <source>The upstream&apos;s archives are on a host this repository may not reach; the server&apos;s message names it. Add the host to the repository&apos;s further hosts.</source>
+        <target>Die Archive des Upstreams liegen auf einem Host, den dieses Repository nicht erreichen darf; die Meldung des Servers nennt ihn. Tragen Sie den Host bei den weiteren Hosts des Repositorys ein.</target>
       </segment>
     </unit>
     <unit id="upstream.test.hint.conan-web-page">
@@ -109849,8 +109849,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:139</note>
       </notes>
       <segment>
-        <source>No key of the upstream keys verifies the repository&apos;s repomd.xml; the server&apos;s note says why.</source>
-        <target>Kein Upstream-Schlüssel bestätigt die repomd.xml des Repositorys; der Hinweis des Servers sagt, warum.</target>
+        <source>No key of the upstream keys verifies the repository&apos;s repomd.xml; the server&apos;s message says why.</source>
+        <target>Kein Upstream-Schlüssel bestätigt die repomd.xml des Repositorys; die Meldung des Servers sagt, warum.</target>
       </segment>
     </unit>
     <unit id="upstream.test.rpm-package-list-elsewhere">
@@ -109858,8 +109858,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:140</note>
       </notes>
       <segment>
-        <source>The package list sends clients to another server for the packages, so Quader does not serve this repository. The server&apos;s note names the address.</source>
-        <target>Die Paketliste schickt Clients für die Pakete zu einem anderen Server, deshalb liefert Quader dieses Repository nicht aus. Der Hinweis des Servers nennt die Adresse.</target>
+        <source>The package list sends clients to another server for the packages, so Quader does not serve this repository. The server&apos;s message names the address.</source>
+        <target>Die Paketliste schickt Clients für die Pakete zu einem anderen Server, deshalb liefert Quader dieses Repository nicht aus. Die Meldung des Servers nennt die Adresse.</target>
       </segment>
     </unit>
     <unit id="upstream.test.rpm-package-list-unreadable">
@@ -109867,8 +109867,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:141</note>
       </notes>
       <segment>
-        <source>The package list that repomd.xml names does not come, or Quader does not read it; the server&apos;s note says why.</source>
-        <target>Die Paketliste, die repomd.xml nennt, kommt nicht an, oder Quader liest sie nicht; der Hinweis des Servers sagt, warum.</target>
+        <source>The package list that repomd.xml names does not come, or Quader does not read it; the server&apos;s message says why.</source>
+        <target>Die Paketliste, die repomd.xml nennt, kommt nicht an, oder Quader liest sie nicht; die Meldung des Servers sagt, warum.</target>
       </segment>
     </unit>
     <unit id="upstream.test.rpm-repomd-unreadable">
@@ -109903,8 +109903,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:145</note>
       </notes>
       <segment>
-        <source>The address answered, but not with an index R reads; the server&apos;s note says why.</source>
-        <target>Die Adresse hat geantwortet, aber nicht mit einem Index, den R liest; der Hinweis des Servers sagt, warum.</target>
+        <source>The address answered, but not with an index R reads; the server&apos;s message says why.</source>
+        <target>Die Adresse hat geantwortet, aber nicht mit einem Index, den R liest; die Meldung des Servers sagt, warum.</target>
       </segment>
     </unit>
     <unit id="upstream.test.hint.apk-directory-missing">
@@ -109975,8 +109975,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:153</note>
       </notes>
       <segment>
-        <source>The registry limits the requests from Quader for now; the server&apos;s note names when to try again.</source>
-        <target>Die Registry begrenzt die Anfragen von Quader vorerst; der Hinweis des Servers nennt, wann ein neuer Versuch möglich ist.</target>
+        <source>The registry limits the requests from Quader for now; the server&apos;s message names when to try again.</source>
+        <target>Die Registry begrenzt die Anfragen von Quader vorerst; die Meldung des Servers nennt, wann ein neuer Versuch möglich ist.</target>
       </segment>
     </unit>
     <unit id="upstream.test.vsx-registry-unreadable">
@@ -109984,8 +109984,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:154</note>
       </notes>
       <segment>
-        <source>The registry did not answer its search or api/version as an Open VSX registry does; the server&apos;s note says which.</source>
-        <target>Die Registry hat auf ihre Suche oder auf api/version nicht wie eine Open-VSX-Registry geantwortet; der Hinweis des Servers nennt, worauf.</target>
+        <source>The registry did not answer its search or api/version as an Open VSX registry does; the server&apos;s message says which.</source>
+        <target>Die Registry hat auf ihre Suche oder auf api/version nicht wie eine Open-VSX-Registry geantwortet; die Meldung des Servers nennt, worauf.</target>
       </segment>
     </unit>
     <unit id="upstream.test.vsx-extension-unreadable">
@@ -109993,8 +109993,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:155</note>
       </notes>
       <segment>
-        <source>The registry did not answer an extension&apos;s document as Open VSX&apos;s API does; the server&apos;s note says why.</source>
-        <target>Die Registry hat das Dokument einer Erweiterung nicht so beantwortet, wie es die API von Open VSX tut; der Hinweis des Servers sagt, warum.</target>
+        <source>The registry did not answer an extension&apos;s document as Open VSX&apos;s API does; the server&apos;s message says why.</source>
+        <target>Die Registry hat das Dokument einer Erweiterung nicht so beantwortet, wie es die API von Open VSX tut; die Meldung des Servers sagt, warum.</target>
       </segment>
     </unit>
     <unit id="upstream.test.vsx-key-untrusted">
@@ -110056,8 +110056,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:162</note>
       </notes>
       <segment>
-        <source>The upstream root keys do not verify the lists of the upstream&apos;s keys: they are another repository&apos;s, or the upstream changed its keys. The server&apos;s note says which list and why.</source>
-        <target>Die Root-Schlüssel des Upstreams bestätigen die Listen seiner Schlüssel nicht: Sie gehören zu einem anderen Repository, oder der Upstream hat seine Schlüssel gewechselt. Der Hinweis des Servers nennt die Liste und den Grund.</target>
+        <source>The upstream root keys do not verify the lists of the upstream&apos;s keys: they are another repository&apos;s, or the upstream changed its keys. The server&apos;s message says which list and why.</source>
+        <target>Die Root-Schlüssel des Upstreams bestätigen die Listen seiner Schlüssel nicht: Sie gehören zu einem anderen Repository, oder der Upstream hat seine Schlüssel gewechselt. Die Meldung des Servers nennt die Liste und den Grund.</target>
       </segment>
     </unit>
     <unit id="upstream.test.hex-names-unverified">
@@ -110083,8 +110083,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:165</note>
       </notes>
       <segment>
-        <source>The upstream&apos;s package list is out of date. A cache between Quader and the upstream served an old one, or this server&apos;s clock is wrong; the server&apos;s note names until when it was current.</source>
-        <target>Die Paketliste des Upstreams ist veraltet. Ein Cache zwischen Quader und dem Upstream hat eine alte geliefert, oder die Uhr dieses Servers geht falsch; der Hinweis des Servers nennt, bis wann sie aktuell war.</target>
+        <source>The upstream&apos;s package list is out of date. A cache between Quader and the upstream served an old one, or this server&apos;s clock is wrong; the server&apos;s message names until when it was current.</source>
+        <target>Die Paketliste des Upstreams ist veraltet. Ein Cache zwischen Quader und dem Upstream hat eine alte geliefert, oder die Uhr dieses Servers geht falsch; die Meldung des Servers nennt, bis wann sie aktuell war.</target>
       </segment>
     </unit>
     <unit id="upstream.test.hex-names-unreadable">
@@ -110092,8 +110092,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:166</note>
       </notes>
       <segment>
-        <source>The upstream&apos;s package list does not read as a Hex repository&apos;s; the server&apos;s note says why.</source>
-        <target>Die Paketliste des Upstreams lässt sich nicht als die eines Hex-Repositorys lesen; der Hinweis des Servers nennt den Grund.</target>
+        <source>The upstream&apos;s package list does not read as a Hex repository&apos;s; the server&apos;s message says why.</source>
+        <target>Die Paketliste des Upstreams lässt sich nicht als die eines Hex-Repositorys lesen; die Meldung des Servers nennt den Grund.</target>
       </segment>
     </unit>
     <unit id="upstream.test.hex-other-repository">
@@ -110101,8 +110101,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:167</note>
       </notes>
       <segment>
-        <source>The upstream&apos;s package list is another repository&apos;s than the remote expects. The server&apos;s note holds both names; the one the upstream states belongs in the field Upstream repository name.</source>
-        <target>Die Paketliste des Upstreams gehört zu einem anderen Repository, als das Remote erwartet. Der Hinweis des Servers nennt beide Namen; der vom Upstream genannte gehört in das Feld „Repository-Name des Upstreams“.</target>
+        <source>The upstream&apos;s package list is another repository&apos;s than the remote expects. The server&apos;s message holds both names; the one the upstream states belongs in the field Upstream repository name.</source>
+        <target>Die Paketliste des Upstreams gehört zu einem anderen Repository, als das Remote erwartet. Die Meldung des Servers nennt beide Namen; der vom Upstream genannte gehört in das Feld „Repository-Name des Upstreams“.</target>
       </segment>
     </unit>
     <unit id="upstream.test.rpm-keys-missing">
@@ -110119,8 +110119,8 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:169</note>
       </notes>
       <segment>
-        <source>No key of the upstream keys verifies the archive&apos;s release; the server&apos;s note says why.</source>
-        <target>Kein Upstream-Schlüssel bestätigt das Release des Archivs; der Hinweis des Servers sagt, warum.</target>
+        <source>No key of the upstream keys verifies the archive&apos;s release; the server&apos;s message says why.</source>
+        <target>Kein Upstream-Schlüssel bestätigt das Release des Archivs; die Meldung des Servers sagt, warum.</target>
       </segment>
     </unit>
     <unit id="upstream.test.deb-release-invalid">

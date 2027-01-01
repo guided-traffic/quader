@@ -97380,7 +97380,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:87</note>
       </notes>
       <segment>
-        <source>The remote reads this address on a host this repository may not reach; the server&apos;s note names it. Add the host to the repository&apos;s further hosts.</source>
+        <source>The remote reads this address on a host this repository may not reach; the server&apos;s message names it. Add the host to the repository&apos;s further hosts.</source>
       </segment>
     </unit>
     <unit id="upstream.test.login-required">
@@ -97476,7 +97476,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:99</note>
       </notes>
       <segment>
-        <source>The address answered with a NuGet service index that lacks a resource Quader needs; the server&apos;s note names it.</source>
+        <source>The address answered with a NuGet service index that lacks a resource Quader needs; the server&apos;s message names it.</source>
       </segment>
     </unit>
     <unit id="upstream.test.hint.npm-registry">
@@ -97556,7 +97556,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:109</note>
       </notes>
       <segment>
-        <source>No key of the upstream keys verifies the index the address answered; the server&apos;s note names the key the index names.</source>
+        <source>No key of the upstream keys verifies the index the address answered; the server&apos;s message names the key the index names.</source>
       </segment>
     </unit>
     <unit id="upstream.test.apk-index-unreadable">
@@ -97572,7 +97572,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:111</note>
       </notes>
       <segment>
-        <source>The index tells apk to fetch its packages from outside the index&apos;s own folder, so Quader does not take it. The server&apos;s note names the value.</source>
+        <source>The index tells apk to fetch its packages from outside the index&apos;s own folder, so Quader does not take it. The server&apos;s message names the value.</source>
       </segment>
     </unit>
     <unit id="upstream.test.hint.conda-channel-page">
@@ -97580,7 +97580,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:112</note>
       </notes>
       <segment>
-        <source>The address is a web page of anaconda.org, not a channel. A channel&apos;s URL is on conda.anaconda.org, such as https://conda.anaconda.org/conda-forge/; the server&apos;s note names this one&apos;s.</source>
+        <source>The address is a web page of anaconda.org, not a channel. A channel&apos;s URL is on conda.anaconda.org, such as https://conda.anaconda.org/conda-forge/; the server&apos;s message names this one&apos;s.</source>
       </segment>
     </unit>
     <unit id="upstream.test.hint.conda-subdir-url">
@@ -97588,7 +97588,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:113</note>
       </notes>
       <segment>
-        <source>The address ends in a subdir such as linux-64 or noarch. A channel&apos;s URL ends before its subdirs; the server&apos;s note names it.</source>
+        <source>The address ends in a subdir such as linux-64 or noarch. A channel&apos;s URL ends before its subdirs; the server&apos;s message names it.</source>
       </segment>
     </unit>
     <unit id="upstream.test.hint.conda-anaconda-terms">
@@ -97612,7 +97612,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:116</note>
       </notes>
       <segment>
-        <source>The channel&apos;s shard index, noarch/repodata_shards.msgpack.zst, did not come, or conda does not read what came; the server&apos;s note says why. Quader reads it before every download from this channel.</source>
+        <source>The channel&apos;s shard index, noarch/repodata_shards.msgpack.zst, did not come, or conda does not read what came; the server&apos;s message says why. Quader reads it before every download from this channel.</source>
       </segment>
     </unit>
     <unit id="upstream.test.conda-host-not-allowed">
@@ -97620,7 +97620,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:117</note>
       </notes>
       <segment>
-        <source>The channel keeps its package lists or its package files on a host this repository may not reach; the server&apos;s note names it. Add the host to the repository&apos;s further hosts.</source>
+        <source>The channel keeps its package lists or its package files on a host this repository may not reach; the server&apos;s message names it. Add the host to the repository&apos;s further hosts.</source>
       </segment>
     </unit>
     <unit id="upstream.test.conda-shard-absent">
@@ -97628,7 +97628,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:118</note>
       </notes>
       <segment>
-        <source>The host the channel names for its package lists answered, but without the list the test asked for; the server&apos;s note names the address.</source>
+        <source>The host the channel names for its package lists answered, but without the list the test asked for; the server&apos;s message names the address.</source>
       </segment>
     </unit>
     <unit id="upstream.test.conda-classic-index-unreadable">
@@ -97636,7 +97636,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:119</note>
       </notes>
       <segment>
-        <source>The channel has no shard index, and its package list, noarch/repodata.json, did not come, or Quader does not read it; the server&apos;s note says why.</source>
+        <source>The channel has no shard index, and its package list, noarch/repodata.json, did not come, or Quader does not read it; the server&apos;s message says why.</source>
       </segment>
     </unit>
     <unit id="upstream.test.hint.cargo-sparse-index-expected">
@@ -97708,7 +97708,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:128</note>
       </notes>
       <segment>
-        <source>The host the remote reads the compact index from answered, but not with one: a proxy or a firewall may answer in its place. The server&apos;s note says what came.</source>
+        <source>The host the remote reads the compact index from answered, but not with one: a proxy or a firewall may answer in its place. The server&apos;s message says what came.</source>
       </segment>
     </unit>
     <unit id="upstream.test.hint.rubygems-index-unreadable">
@@ -97748,7 +97748,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:133</note>
       </notes>
       <segment>
-        <source>The upstream&apos;s archives are on a host this repository may not reach; the server&apos;s note names it. Add the host to the repository&apos;s further hosts.</source>
+        <source>The upstream&apos;s archives are on a host this repository may not reach; the server&apos;s message names it. Add the host to the repository&apos;s further hosts.</source>
       </segment>
     </unit>
     <unit id="upstream.test.hint.conan-web-page">
@@ -97796,7 +97796,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:139</note>
       </notes>
       <segment>
-        <source>No key of the upstream keys verifies the repository&apos;s repomd.xml; the server&apos;s note says why.</source>
+        <source>No key of the upstream keys verifies the repository&apos;s repomd.xml; the server&apos;s message says why.</source>
       </segment>
     </unit>
     <unit id="upstream.test.rpm-package-list-elsewhere">
@@ -97804,7 +97804,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:140</note>
       </notes>
       <segment>
-        <source>The package list sends clients to another server for the packages, so Quader does not serve this repository. The server&apos;s note names the address.</source>
+        <source>The package list sends clients to another server for the packages, so Quader does not serve this repository. The server&apos;s message names the address.</source>
       </segment>
     </unit>
     <unit id="upstream.test.rpm-package-list-unreadable">
@@ -97812,7 +97812,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:141</note>
       </notes>
       <segment>
-        <source>The package list that repomd.xml names does not come, or Quader does not read it; the server&apos;s note says why.</source>
+        <source>The package list that repomd.xml names does not come, or Quader does not read it; the server&apos;s message says why.</source>
       </segment>
     </unit>
     <unit id="upstream.test.rpm-repomd-unreadable">
@@ -97844,7 +97844,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:145</note>
       </notes>
       <segment>
-        <source>The address answered, but not with an index R reads; the server&apos;s note says why.</source>
+        <source>The address answered, but not with an index R reads; the server&apos;s message says why.</source>
       </segment>
     </unit>
     <unit id="upstream.test.hint.apk-directory-missing">
@@ -97908,7 +97908,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:153</note>
       </notes>
       <segment>
-        <source>The registry limits the requests from Quader for now; the server&apos;s note names when to try again.</source>
+        <source>The registry limits the requests from Quader for now; the server&apos;s message names when to try again.</source>
       </segment>
     </unit>
     <unit id="upstream.test.vsx-registry-unreadable">
@@ -97916,7 +97916,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:154</note>
       </notes>
       <segment>
-        <source>The registry did not answer its search or api/version as an Open VSX registry does; the server&apos;s note says which.</source>
+        <source>The registry did not answer its search or api/version as an Open VSX registry does; the server&apos;s message says which.</source>
       </segment>
     </unit>
     <unit id="upstream.test.vsx-extension-unreadable">
@@ -97924,7 +97924,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:155</note>
       </notes>
       <segment>
-        <source>The registry did not answer an extension&apos;s document as Open VSX&apos;s API does; the server&apos;s note says why.</source>
+        <source>The registry did not answer an extension&apos;s document as Open VSX&apos;s API does; the server&apos;s message says why.</source>
       </segment>
     </unit>
     <unit id="upstream.test.vsx-key-untrusted">
@@ -97980,7 +97980,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:162</note>
       </notes>
       <segment>
-        <source>The upstream root keys do not verify the lists of the upstream&apos;s keys: they are another repository&apos;s, or the upstream changed its keys. The server&apos;s note says which list and why.</source>
+        <source>The upstream root keys do not verify the lists of the upstream&apos;s keys: they are another repository&apos;s, or the upstream changed its keys. The server&apos;s message says which list and why.</source>
       </segment>
     </unit>
     <unit id="upstream.test.hex-names-unverified">
@@ -98004,7 +98004,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:165</note>
       </notes>
       <segment>
-        <source>The upstream&apos;s package list is out of date. A cache between Quader and the upstream served an old one, or this server&apos;s clock is wrong; the server&apos;s note names until when it was current.</source>
+        <source>The upstream&apos;s package list is out of date. A cache between Quader and the upstream served an old one, or this server&apos;s clock is wrong; the server&apos;s message names until when it was current.</source>
       </segment>
     </unit>
     <unit id="upstream.test.hex-names-unreadable">
@@ -98012,7 +98012,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:166</note>
       </notes>
       <segment>
-        <source>The upstream&apos;s package list does not read as a Hex repository&apos;s; the server&apos;s note says why.</source>
+        <source>The upstream&apos;s package list does not read as a Hex repository&apos;s; the server&apos;s message says why.</source>
       </segment>
     </unit>
     <unit id="upstream.test.hex-other-repository">
@@ -98020,7 +98020,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:167</note>
       </notes>
       <segment>
-        <source>The upstream&apos;s package list is another repository&apos;s than the remote expects. The server&apos;s note holds both names; the one the upstream states belongs in the field Upstream repository name.</source>
+        <source>The upstream&apos;s package list is another repository&apos;s than the remote expects. The server&apos;s message holds both names; the one the upstream states belongs in the field Upstream repository name.</source>
       </segment>
     </unit>
     <unit id="upstream.test.rpm-keys-missing">
@@ -98036,7 +98036,7 @@
         <note category="location">src/app/shared/ui/connection-test-words.ts:169</note>
       </notes>
       <segment>
-        <source>No key of the upstream keys verifies the archive&apos;s release; the server&apos;s note says why.</source>
+        <source>No key of the upstream keys verifies the archive&apos;s release; the server&apos;s message says why.</source>
       </segment>
     </unit>
     <unit id="upstream.test.deb-release-invalid">

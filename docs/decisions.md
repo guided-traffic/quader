@@ -3783,7 +3783,7 @@ as a login the upstream asks for. The first request through such a repository fa
   below `500` at the ping and at `/v2/`.
 - No hint for Debian (an archive root answers a directory listing like any directory, and a flat directory may stand anywhere, even
   below `dists/`), the generic format and ClamAV (no API root).
-- A screen says the code in its language under the verdict and shows the sentence among the facts as the server's note. No setting.
+- A screen says the code in its language under the verdict and shows the sentence among the facts as the server's message. No setting.
 
 **Consequences.** A new format adds its hook, its code in the API's enum and the code's sentence in both languages: a constant. A hook
 reads a successful answer's body, which the result never returned before; what it says of it is a fixed sentence per case (H-282).

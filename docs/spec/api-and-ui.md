@@ -16406,7 +16406,7 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
   its discovery document and its keys, a language model with its models list and a real request to the model that offers one harmless
   tool and passes only when the model answers with a call of it.
 - **The sentence the server wrote** stands in the technical details of the stage under its own name, "Server's message", and in the copied
-  report under the same; it is never read as part of the answer above it.
+  report under the same; it is never read as part of the answer above it. A reason that points to it calls it "the server's message".
 - **A key a stage names is named as a person recognises it** (R-UI-283): by its user ID or the file name the upstream gives it, otherwise
   by its kind or by saying that it has no name. Its key ID and its fingerprint open from that row, each with its copy action, and the
   copied report writes them.
