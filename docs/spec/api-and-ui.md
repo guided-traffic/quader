@@ -5889,6 +5889,10 @@ Priority: **P1** · Covers: UI-013
   Q-HF-135) and sent with `Repr-Digest`; one that cannot be read for hashing is sent without it and the server's own digest stands.
 - Several files upload one after another with per-file status; "Cancel" aborts the current one. Closing the dialog after an upload
   reloads the folder's list.
+- The upload dialog of every format shows `<quader-uploads-in-front>`: where the answer's `Quader-Shadows` says that the package comes from
+  this repository now in place of a remote's, or before it, one sentence names where and how to undo it
+  ([repositories-and-proxy.md](repositories-and-proxy.md#q-repo-219780--who-puts-a-version-in-front-of-a-remotes-package-is-told-after-the-act)
+  Q-REPO-219780).
 - An upload cut without an answer (a drain that reaches the shutdown deadline, R-API-051, Q-ARCH-18
   in [architecture.md](architecture.md)) has stored nothing ([storage.md](storage.md) R-STOR-004).
   The dialog sends it once more from the start through the Service, from the `File` object it
@@ -5960,10 +5964,14 @@ menu ([package-version.ts](../../web/src/app/features/packages/package-version.t
   ([Q-UI-2414](#q-ui-2414--a-copy-refused-for-a-moment-is-offered-again)); its line says **not yet** in the text's colour, where any
   other refusal says **refused** in the error's ([Q-UI-2415](#q-ui-2415--a-version-refused-for-a-moment-is-not-yet-not-refused)). A note on
   a version that is taken (`CopyNoteCode`, [formats/go.md](formats/go.md#q-go-16941--the-note-stands-at-the-version-and-the-same-copy-again-brings-the-record)
-  Q-GO-16941) stands under its line in the text's colour, one sentence for each code, and counts as nothing left out; of more than five
+  Q-GO-16941) stands under its line in the text's colour, one sentence for each code, and counts as nothing left out; `shadows_remote` names where the package comes from the target now and
+  how to undo it ([repositories-and-proxy.md](repositories-and-proxy.md#q-repo-219780--who-puts-a-version-in-front-of-a-remotes-package-is-told-after-the-act)
+  Q-REPO-219780). Of more than five
   versions the refused and the noted come first. A real run without a refusal and without a note closes the dialog and names
   where the content went; any other shows what was done. Above `storage.delete.max_sync_items` items, or when an upstream has to be asked first, the operation runs as a job,
   whose progress the dialog follows by itself (R-UI-042, R-UI-213) and whose report it shows when it ends.
+- Where every repository the caller may write to holds the version already, the dialog says so instead of offering a target
+  ([Q-UI-142690](#q-ui-142690--a-copys-failed-fetch-leads-to-its-download-and-a-dialog-without-a-target-says-why)).
 
 Acceptance criteria:
 
@@ -5973,10 +5981,11 @@ Tests: web unit `copy-dialog.spec.ts` (the targets, the folder's preview and its
 browse's folders read alone, the dry run by file, a dry run that refused all of it leaving **Copy** off, a path's whole versions, a version's rename only where its format renames and its
 targets without one writing into the source, the job, a refusal of the whole request, a version the remote has not described yet offered
 again, a version taken with a note, an image's commit tag named in the title and the line, its hash behind the button), `copy-model.spec.ts` (a version's name and line; a note's sentence, and its line among the first five; every `CopyCode` its own sentence; a key missing from the map fails the build's type check; when a report
-takes nothing and refused something; a refusal that passes in a moment; the word of each outcome, **not yet** for a refusal that passes in a moment), Go unit `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList`
+takes nothing and refused something; which targets hold the version already; a refusal that passes in a moment; the word of each outcome, **not yet** for a refusal that passes in a moment), Go unit `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList`
 (`internal/api/v1`: every code a format's copier or `internal/items/copy.go` refuses with is in `CopyCode`) and
 `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` (the same of a note and `CopyNoteCode`), `repository-files.spec.ts` (the folder's menu by permission) and `package-version.spec.ts`
-(**Copy to…** by format and sign-in); the dialog states `copy-dialog-file-report`, `copy-dialog-version-report` and `copy-dialog-refused`
+(**Copy to…** by format and sign-in); the dialog states `copy-dialog-file-report`, `copy-dialog-version-report`, `copy-dialog-all-held`, `copy-dialog-in-front`,
+`copy-dialog-fetch-failed` and `copy-dialog-refused`
 of `copy.states.spec.ts`; Go unit `TestR_UI_013_ACopyReportsEachVersionItTook` (`internal/items`) and
 `TestR_UI_013_TheFormatListSaysWhichFormatsCopyAndRename` (`internal/api/v1`); the integration `TestR_STOR_119_*` of the area `npm` reads
 the versions of the result; the renders `copy-folder`, `copy-file-move`, `copy-npm-version`, `copy-oci-image` (an image's rename under **Advanced**),
@@ -16905,6 +16914,9 @@ gerade in den Downloads aus. Hier fehlt leider auch der Fortschrittsbalken."
   follow in a moment." A continued download's bar starts at the bytes that were there, and its speed counts only what is fetched now. The
   figures are the row's `progress` ([remote-curation.md](remote-curation.md) Q-CUR-337), read again by the tab's
   poll.
+- **A copy's failed fetch leads to its row**: under **Technical details** of a version that the upstream or the connection failed, the copy
+  dialog links to the source's tab **Downloads** with the package's name as its filter, where the stages stand
+  ([Q-UI-142690](#q-ui-142690--a-copys-failed-fetch-leads-to-its-download-and-a-dialog-without-a-target-says-why)).
 - **A failure every attempt repeats is not tried again**, neither by the queue nor by a client: what Quader refused of an upstream is not
   fetched again at a client's next request ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040). **Retry** asks the upstream
   at once.
@@ -51075,3 +51087,26 @@ the owner objects. R-UI-14180.
 **Choice:** (a), as [H-133](../security/repository-model.md#h-133--paths-are-compared-byte-for-byte-without-unicode-normalisation) admits
 them. ALM, LRM and RLM are kept beside a letter or a digit of a right-to-left script, Persian digits among them: an Arabic date holds them
 between its digits and has no letter. Alone among other characters they move digits, so there they are signed.
+
+### Q-UI-142690 · A copy's failed fetch leads to its download, and a dialog without a target says why
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-COPYFETCHDETAILS-1) — it stands until the owner objects. R-UI-013,
+R-UI-299. Built: [copy-fetch-facts.ts](../../web/src/app/features/repositories/content/copy-fetch-facts.ts),
+[copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts),
+[copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts). Tests: `copy-dialog.spec.ts`, `copy-model.spec.ts`, the
+dialog states `copy-dialog-fetch-failed` and `copy-dialog-all-held`, integration `conanremote`.
+
+Context: a copy out of a remote fetches what the remote lacks, and a failed fetch is a row of the remote's tab **Downloads** with its
+stages. The copy's answer names the cause, whose failure it was and the trace ID.
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| The stages of a copy's failed fetch | **(a) A link to the row in Downloads (chosen)** | One place holds stages; who may read them is decided there | One click more |
+| | (b) The stages in the copy's answer | Seen at once | A second home for the upstream's words, which fewer may read than may copy |
+| No target is left | **(a) Two sentences: no repository to write to, or every one of them holds the version (chosen)** | The reader knows that nothing is missing | The dialog asks which targets hold it, as it does for the list |
+| | (b) One sentence | Less text | Reads as a missing permission |
+
+**Choice:** (a) in each. The link stands only where the source is a remote repository and the failure was the upstream's or the
+connection's: a refusal of Quader's own fetched nothing.
+
+**Applied in the spec:** R-UI-013, R-UI-299.

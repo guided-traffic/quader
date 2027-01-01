@@ -328,7 +328,7 @@ describe('The copy and move dialog (R-UI-013)', () => {
     const note = { code: 'go_copied_unverified', text: 'No checksum database has verified git.example.com/acme/lib v1.0.0.' } as const;
     const mod = (version: string) => ({ package: 'git.example.com/acme/lib', version, targetPackage: 'git.example.com/acme/lib', targetVersion: version, outcome: 'done' as const, files: 2 });
     const d = await open({ source: { kind: 'path', repository: 'web/npm-local', format: 'npm', path: 'git.example.com/acme/lib' } }, (f) => {
-      f.copy.answer = () => ({ done: true, result: copyResult({ files: 4, versions: [{ ...mod('v1.0.0'), note }, mod('v1.1.0')] }) });
+      f.copy.answer = () => ({ done: true, result: copyResult({ files: 4, versions: [{ ...mod('v1.0.0'), notes: [note] }, mod('v1.1.0')] }) });
     });
     await d.choose('#copy-target', 'web/npm-release');
     const lines = () => [...d.root.querySelectorAll('[data-testid="copy-report"] li')];
@@ -342,6 +342,29 @@ describe('The copy and move dialog (R-UI-013)', () => {
     expect(d.closed).toEqual([]);
     expect(text(lines()[0]!)).toMatch(/^git\.example\.com\/acme\/lib v1\.0\.0copiedNo checksum database has verified it, /);
     expect(d.button('copy-again')).toBeNull();
+  });
+
+  it("R-REPO-048 a version that comes in front of a remote repository's package says where and how to undo it, beside what the format says, in the dry run and after the copy", async () => {
+    const inFront = { repository: 'web/npm-release', claimed: true, pairs: [{ virtual: 'web/npm-all', remote: 'web/npm-remote' }], more: false };
+    const notes = [
+      { code: 'go_copied_unverified' as const, text: 'x' },
+      { code: 'shadows_remote' as const, text: 'With this version …', inFront },
+    ];
+    const d = await open({ source: { kind: 'version', repositories: ['web/npm-local'], format: 'npm', name: 'lib', version: '1.0.0', versionName: '1.0.0' } }, (f) => {
+      f.copy.answer = () => ({
+        done: true,
+        result: copyResult({ versions: [{ package: 'lib', version: '1.0.0', targetPackage: 'lib', targetVersion: '1.0.0', outcome: 'done', files: 1, notes }] }),
+      });
+    });
+    const said = () => [...d.root.querySelectorAll('[data-testid="copy-note"]')].map((n) => text(n));
+    const want =
+      'With this version the package comes from web/npm-release in web/npm-all, no longer from web/npm-remote. To undo it, delete the version and remove the claim of its name through the API.';
+    await d.press('copy-dry-run');
+    expect(said()).toEqual([expect.stringMatching(/^No checksum database/), want]);
+    await expectAccessible(d.root);
+    await d.press('copy-run');
+    expect(d.closed).toEqual([]);
+    expect(said()[1]).toBe(want);
   });
 
   it('R-STOR-119 a version is copied to a repository of its format, its name and version under Advanced only where the format renames', async () => {
@@ -465,6 +488,42 @@ describe('The copy and move dialog (R-UI-013)', () => {
     }
   });
 
+  it("R-UI-299 a fetch the upstream or the connection failed leads to its download in the remote's tab Downloads and closes the dialog, one Quader refused or a remote the reader does not see leads nowhere", async () => {
+    const version: CopyDialogData = {
+      source: { kind: 'version', repositories: ['web/npm-remote'], format: 'npm', name: '@team-a/ui', version: '1.0.0', versionName: '1.0.0' },
+    };
+    const show = async (side: CopyFetchFailure['side'], seen = true) => {
+      const d = await open(version, (f) => {
+        f.repos.repositories = f.repos.repositories.filter((r) => r.key !== 'npm-remote');
+        if (seen) f.repos.repositories.push({ key: 'npm-remote', project: 'web', class: 'remote', format: 'npm' });
+        const fetch: CopyFetchFailure = {
+          class: 'upstream_error', side, step: 'status', code: 'upstream_error', status: 503, retry: { decision: 'none', reason: 'may_pass', at: null },
+        };
+        f.copy.answer = () => ({
+          done: true,
+          result: copyResult({
+            files: 0,
+            versions: [
+              { package: '@team-a/ui', version: '1.0.0', targetPackage: '@team-a/ui', targetVersion: '1.0.0', outcome: 'refused', code: 'conan_not_cached', text: '', files: 1, fetch },
+            ],
+          }),
+        });
+      });
+      await d.press('copy-dry-run');
+      return { ...d, link: d.root.querySelector<HTMLAnchorElement>('[data-testid="copy-fetch-downloads"]') };
+    };
+    for (const side of ['upstream', 'connection'] as const) {
+      const d = await show(side);
+      expect(text(d.link!)).toBe('Show this download in Downloads of web/npm-remote');
+      expect(d.link!.getAttribute('href')).toBe('/projects/web/repositories/npm-remote/downloads?name=@team-a%2Fui');
+      await expectAccessible(d.root);
+      d.link!.click();
+      expect(d.closed).toEqual([{ changed: false, pending: false, reported: false, target: 'web/npm-local', targetPath: '' }]);
+    }
+    expect((await show('quader')).link).toBeNull();
+    expect((await show('upstream', false)).link).toBeNull();
+  });
+
   it('R-UI-013 a copy above the synchronous bound runs as a job, which the dialog follows and whose result it shows', async () => {
     const d = await open(SOURCE_FILE, (f) => {
       f.copy.answer = () => ({ done: false, job: { id: 'job-copy-1', kind: 'items-copy', state: 'queued', href: '/api/v1/system/jobs/job-copy-1' } });
@@ -512,6 +571,27 @@ describe('The copy and move dialog (R-UI-013)', () => {
     expect(none.button('copy-run').disabled).toBe(true);
   });
 
+  it('R-UI-013 where every repository the caller may write to holds the version, the dialog says so, asked with the same check', async () => {
+    const held = { kind: 'version', repositories: ['web/npm-local', 'web/npm-release'], format: 'npm', name: 'lib', version: '1.0.0', versionName: '1.0.0' } as const;
+    const d = await open({ source: held });
+    expect(text(d.button('copy-no-target'))).toBe('Every repository you may copy this to already holds it.');
+    expect(d.button('copy-run').disabled).toBe(true);
+    expect(d.session.checkCalls).toEqual([
+      ['web/npm-all', 'web/npm-local', 'web/npm-release'].map((repository) => ({ repository, action: 'deploy', package: 'lib' })),
+    ]);
+    // A target that lacks it is offered as ever, and a holder the caller may not write to is none to speak of.
+    const other = await open({ source: { ...held, repositories: ['web/npm-local'] } });
+    expect(other.button('copy-no-target')).toBeNull();
+    const reader = await open({ source: held }, (f) => {
+      f.session.allow = () => false;
+    });
+    expect(text(reader.button('copy-no-target'))).toBe('There is no repository you may copy this to.');
+    const move = await open({ source: { kind: 'path', repository: 'web/npm-local', format: 'npm', path: 'lib/-/lib-1.0.0.tgz' }, move: true }, (f) => {
+      f.session.allow = (c) => c.repository === 'web/npm-local';
+    });
+    expect(text(move.button('copy-no-target'))).toBe('Every repository you may move this to already holds it.');
+  });
+
   it('R-UI-013 a level of many files shows its folders, eight of nine with the hint that more are there', async () => {
     const d = await open(SOURCE_FILE, (f) => {
       // Many files before the folders in the byte order of the paths: the browse asks the folders alone, nine tiny rows.
@@ -546,7 +626,8 @@ describe('The targets of a copy (R-UI-013)', () => {
       version: '1.4.0',
       versionName: '1.4.0',
     });
-    expect(got.map((t) => t.ref)).toEqual(['web/npm-release']);
+    expect(got.targets.map((t) => t.ref)).toEqual(['web/npm-release']);
+    expect(got.held.map((t) => t.ref)).toEqual(['web/npm-local', 'web/npm-staging']);
     // A format without a copier offers no target of its own format.
     expect(
       targetCandidates(all as never, [GENERIC_FORMAT, { ...PACKAGE_FORMAT, copies: false }], {
@@ -554,7 +635,7 @@ describe('The targets of a copy (R-UI-013)', () => {
         repository: 'web/npm-local',
         format: 'npm',
         path: '@team-a/ui',
-      }).map((t) => t.ref),
-    ).toEqual(['web/generic-local']);
+      }),
+    ).toMatchObject({ targets: [{ ref: 'web/generic-local' }], held: [] });
   });
 });

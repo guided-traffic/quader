@@ -9,6 +9,7 @@ import { FailureToasts } from '../../../shared/failure-dialog';
 import { serverMessage } from '../../../shared/failure-report';
 import { Busy } from '../../../shared/ui/busy';
 import { DIALOG_DATA, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
+import { UploadsInFrontNotice } from '../../../shared/in-front';
 import { versionCommands } from '../../packages/package-links';
 import { MavenCoordinates, MavenPlan, PlannedFile, planUpload } from './maven-upload-plan';
 
@@ -40,7 +41,7 @@ type Phase = 'choose' | 'ready' | 'sending' | 'done' | 'refused';
  */
 @Component({
   selector: 'quader-maven-upload-dialog',
-  imports: [DialogTitle, RouterLink, Busy],
+  imports: [DialogTitle, RouterLink, Busy, UploadsInFrontNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@npm.upload.title">Upload package</h2>
     <div class="dialog-body">
@@ -175,6 +176,7 @@ type Phase = 'choose' | 'ready' | 'sending' | 'done' | 'refused';
           The POM and the files of one release version, as mvn package writes them into target/. Quader reads the coordinates from the POM and puts each file at its path.
         </p>
       }
+      <quader-uploads-in-front />
       <span class="visually-hidden" role="status">{{ announcement() }}</span>
     </div>
     <div class="dialog-actions">

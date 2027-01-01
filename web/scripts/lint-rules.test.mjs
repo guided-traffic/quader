@@ -33,6 +33,7 @@ import { spacedWrappers, spacedWrappersInTargets, unwrappedStops, unwrappedStops
 import { untypedAnswers } from './render-answers-rule.mjs';
 import { englishLocators, pageWords } from './walk-words-rule.mjs';
 import { openHas } from './open-has-rule.mjs';
+import { uploadWithoutNotice } from './upload-notice-rule.mjs';
 import { journeyArtifactFindings } from './journey-artifacts-rule.mjs';
 import { unsignedTexts } from './shown-text-rule.mjs';
 import { componentsOf, failureComponents, narrowFailureDialogs, remOf, sharedWidth } from './dialog-width-rule.mjs';
@@ -1121,6 +1122,13 @@ test('R-UI-174 a shared rule that asks an element without a name, or the root of
   ];
   for (const css of good) assert.deepEqual(openHas(css), [], css);
   assert.deepEqual(openHas('p { margin: 0; }\n\n:has(.b) { margin: 0; }'), [{ line: 3, text: ':has(.b)' }]);
+});
+
+test("R-REPO-048 an upload dialog of a format without the notice of a package in front of a remote repository's fails the check", () => {
+  const dialog = 'src/app/features/repositories/content/hex-upload-dialog.ts';
+  assert.equal(uploadWithoutNotice(dialog, 'template: `<div class="dialog-body"></div>`'), true);
+  assert.equal(uploadWithoutNotice(dialog, 'template: `<quader-uploads-in-front />`'), false);
+  assert.equal(uploadWithoutNotice('src/app/features/repositories/content/upload-dialog.ts', ''), false);
 });
 
 test('R-UI-047 a configuration that records a journey from its sign-in on or reports it unredacted fails the rule, and so does a journey that traces by itself, shows a token in a picture or prints an address with its query', () => {

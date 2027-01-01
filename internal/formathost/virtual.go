@@ -443,6 +443,7 @@ func (r *resolver) ShadowCheck(ctx context.Context, rq *formats.Request, name st
 		return formats.ShadowOutcome{}, err
 	}
 	stateOf(rq).noteShadowCheck(local, name, out.Basis)
+	stateOf(rq).noteInFront(local, name, out)
 	res := formats.ShadowOutcome{
 		Proceed: out.Proceed, Code: out.Code, RetryAfter: out.RetryAfter, Undetermined: out.Undetermined, Refusal: out.Err(name),
 	}

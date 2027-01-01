@@ -10,6 +10,7 @@ import { DIALOG_DATA, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { versionCommands } from '../../packages/package-links';
 import { fileSize } from '../../../shared/file-size';
 import { FigureText } from '../../../shared/ui/figure';
+import { UploadsInFrontNotice } from '../../../shared/in-front';
 
 /** What the dialog is opened with (formats/conda.md R-CONDA-022): the repository the package goes into, `<project>/<key>`. */
 export interface CondaUploadData {
@@ -38,7 +39,7 @@ export function condaProblem(subdir: string, file: string | null): 'subdir' | 'f
  */
 @Component({
   selector: 'quader-conda-upload-dialog',
-  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice],
+  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, UploadsInFrontNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@conda.upload.title">Upload package</h2>
     <div class="dialog-body">
@@ -135,6 +136,7 @@ export function condaProblem(subdir: string, file: string | null): 'subdir' | 'f
           <quader-error-notice [error]="f" />
         }
       }
+      <quader-uploads-in-front />
       <span class="visually-hidden" role="status">{{ announcement() }}</span>
     </div>
     <div class="dialog-actions">

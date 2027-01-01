@@ -367,11 +367,12 @@ interface RowFiles {
       align-items: flex-start;
       gap: var(--quader-space-2);
     }
+    /* The files stand below the sentence that holds for them, at every width. */
     .reason {
       display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: var(--quader-space-1) var(--quader-space-2);
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--quader-space-1);
       margin: 0;
     }
     .outcome-line {

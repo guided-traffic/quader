@@ -20815,7 +20815,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-62](spec/formats/conda.md#q-conda-62--aboutjsons-facts-are-the-versions-attributes-its-dependencies-are-the-union-of-its-files-depends) | about.json's facts are the version's attributes; its dependencies are the union of its files' depends | Decided by the development agent on 2026-12-17 (package CONDA-11) | (a) The facts of a file's `about.json` (summary, description, license, home, `dev_url`, `doc_url`, each bounded, a link only `http` or `https`) are written into the version's `attributes`, index.json's license before about.json's; the files are read from `conda_records` at the page; the dependencies and the runtime are read from the live files' records at a commit, a removal that leaves files and a restore | — |
 | [Q-CONDA-63](spec/formats/conda.md#q-conda-63--channel_alias-is-the-repositorys-address-cut-by-the-template-function-formatbase) | channel_alias is the repository's address cut by the template function `formatbase` | Decided by the development agent on 2026-12-17 (package CONDA-11) | (a) A template function of every format, `formatbase`, that drops the address's last two segments; the template adds the project upstream; at a Bastion the alias and the mirrors are left out | — |
 | [Q-CONDA-64](spec/formats/conda.md#q-conda-64--a-versions-files-are-a-table-of-their-own-and-its-depends-a-group-per-distinct-list-of-its-files) | A version's files are a table of their own, and its depends a group per distinct list of its files | Decided by the development agent on 2026-12-18 (package CONDA-12) | (a) A table **Files** with **Subdir**, **Build** and **Published**, the MD5 behind the checksums button beside the SHA-256 and SHA-1; depends and constrains one group where every file names the same list, else one per distinct list named by its files | — |
-| [Q-CONDA-65](spec/formats/conda.md#q-conda-65--an-unverified-file-carries-a-badge-under-its-name) | An unverified file carries a badge under its name | Decided by the development agent on 2026-12-18 (package CONDA-12) | (a) **Not checked**, a warning badge under the file's name, its tooltip saying that no upstream record named it and that a client that pinned its checksum checks it | — |
+| [Q-CONDA-65](spec/formats/conda.md#q-conda-65--an-unverified-file-carries-a-badge-under-its-name) | An unverified file carries a badge under its name | Decided by the development agent on 2026-12-18 (package CONDA-12) | (a) **Not checked**, a warning badge under the file's name, its tooltip saying that no upstream record named it and that a client that pinned its checksum checks it, in a local repository that nothing confirmed its checksum when it was fetched and that it was copied from a remote | — |
 | [Q-CONDA-66](spec/formats/conda.md#q-conda-66--a-versions-depends-name-the-shared-entries-once-and-each-builds-own-after-them) | A version's depends name the shared entries once and each build's own after them | Decided by the development agent on 2026-12-18 (package FIX-4) | (a) One plain list where every file names the same; else the entries every file shares under `depends · every file`, then per group of files whose other entries are the same only those, named by the files' subdir and build | — |
 | [Q-CONDA-68](spec/formats/conda.md#q-conda-68--a-caller-whose-read-depends-on-the-name-fills-a-remotes-indexes-and-shards-when-it-may-fill-the-remote-anywhere) | A caller whose read depends on the name fills a remote's indexes and shards when it may fill the remote anywhere | Decided by the development agent on 2026-12-18 (package CONDA-14, the owner's "H-4111 einplanen" of 2026-12-17) | (a) For a caller with a filter, the check of a path in no package is asked on the repository, the coordinate of "anywhere in this repository" (R-AUTHZ-005, [Q-API-549](spec/api-and-ui.md#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path)); a package file stays decided on its name | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 | [Q-CONDA-71](spec/formats/conda.md#q-conda-71--the-mamba-case-cuts-the-snippets-mirrored_channels) | The mamba case cuts the snippet's `mirrored_channels` | Superseded by [Q-CONDA-73](spec/formats/conda.md#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels) | (a) The case runs the snippets as rendered, cuts the block after holding that it is there, and the gap is H-4169 | — |
@@ -23801,10 +23801,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-465 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+466 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 465 questions</summary>
+<summary>Q-REPO: 466 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24272,6 +24272,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-206360](spec/repositories-and-proxy.md#q-repo-206360--what-an-invalidation-covers-of-a-document-the-upstream-deleted-is-the-mark) | What an invalidation covers of a document the upstream deleted is the mark | Decided by the development agent on 2027-01-01 (package SRF-GONEVOIDED-1) | (a) For a marked document the time that counts is the mark's: an invalidation newer than it has the document asked for again, and the next `404` gives the mark its own time | — |
 | [Q-REPO-206370](spec/repositories-and-proxy.md#q-repo-206370--a-cached-document-carries-the-address-it-was-asked-at) | A cached document carries the address it was asked at | Decided by the development agent on 2027-01-01 (package SRF-ADDRREVALIDATE-1) | (a) The entry names its address; another one counts as expired | — |
 | [Q-REPO-219730](spec/repositories-and-proxy.md#q-repo-219730--a-circuit-a-429-opened-says-that-the-upstream-asked-for-a-pause) | A circuit a `429` opened says that the upstream asked for a pause | Decided by the development agent on 2027-01-01 | (a) A code of its own, `503 upstream_pause` with `Retry-After`, class `circuit_open`, read from `last_failure` | — |
+| [Q-REPO-219780](spec/repositories-and-proxy.md#q-repo-219780--who-puts-a-version-in-front-of-a-remotes-package-is-told-after-the-act) | Who puts a version in front of a remote's package is told after the act | Decided by the development agent on 2027-01-01 | (a) in each. | — |
 | [Q-REPO-234540](spec/repositories-and-proxy.md#q-repo-234540--a-creation-has-the-place-of-its-first-key-before-its-transaction-opens) | A creation has the place of its first key before its transaction opens | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
@@ -25441,10 +25442,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1337 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1338 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1337 questions</summary>
+<summary>Q-UI: 1338 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26784,6 +26785,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-141891](spec/api-and-ui.md#q-ui-141891--a-zero-width-character-has-no-sign) | A zero-width character has no sign | Decided by the development agent on 2027-01-01 (package SRF-SHOWNTEXTMARKS-1) | (a), as [H-133](security/repository-model.md#h-133--paths-are-compared-byte-for-byte-without-unicode-normalisation) admits them. | — |
 | [Q-UI-142330](spec/api-and-ui.md#q-ui-142330--a-stored-backup-reads-signed-only-when-a-trusted-key-signed-it) | A stored backup reads "Signed" only when a trusted key signed it | Decided by the development agent on 2027-01-01 | (a) A column with a word for each state, the refused ones in a warning under the table, a key's ID behind a button | — |
 | [Q-UI-142340](spec/api-and-ui.md#q-ui-142340--a-very-long-name-is-cut-where-it-is-shown-and-whole-on-demand) | A very long name is cut where it is shown and whole on demand | Decided by the development agent on 2027-01-01 | (a) A bound where it is shown, the whole on demand | — |
+| [Q-UI-142690](spec/api-and-ui.md#q-ui-142690--a-copys-failed-fetch-leads-to-its-download-and-a-dialog-without-a-target-says-why) | A copy's failed fetch leads to its download, and a dialog without a target says why | Decided by the development agent on 2027-01-01 | (a) in each. | — |
 | [Q-UI-143050](spec/api-and-ui.md#q-ui-143050--a-snippet-that-is-a-part-of-a-file-is-copied-not-downloaded) | A snippet that is a part of a file is copied, not downloaded | Decided by the development agent on 2027-01-01 (package SRF-SNIPPETPART-1) | (a) The format says per template whether the text is the whole file or a part; a part has **Copy snippet** alone | — |
 
 </details>

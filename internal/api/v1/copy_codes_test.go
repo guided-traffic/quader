@@ -13,6 +13,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/items"
 )
 
 // TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList holds the API's list of a copy's per-item codes (CopyCode, Q-UI-2090) to
@@ -78,14 +79,14 @@ func TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList(t *testing.T) {
 	}
 }
 
-// TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList holds the API's list of what a format says of a version it took (CopyNoteCode,
-// formats/go.md Q-GO-16941) to the constants note… of the formats' copy.go, in both directions. Source files only, milliseconds.
+// TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList holds the API's list of what is said of a version a copy took (CopyNoteCode,
+// formats/go.md Q-GO-16941) to the constants note… of the formats' copy.go and the shadowing check's note, in both directions. Source files only, milliseconds.
 func TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList(t *testing.T) {
 	copiers, err := filepath.Glob(filepath.Join("..", "..", "formats", "*", "copy.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var said []string
+	said := []string{items.NoteShadowsRemote}
 	for _, file := range copiers {
 		said = append(said, stringConstants(t, file, "note")...)
 	}

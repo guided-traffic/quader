@@ -43,7 +43,7 @@ The table lists the versions you may see, highest first. **Filter versions** mat
 | **Repositories** | Which hold it, where rows differ |
 
 An image's row shows its tags, highest first, and signature badge; **Filter tags** leaves the matching, the
-others behind **+N more**. Images with only commit tags stand last, under **Commit tags**.
+others behind **+N more**. Images with only commit tags stand last.
 
 **Details** at the end name the package's owners in each local repository that checks ownership: only they and whoever
 manages the repository publish its next version. An owner who may publish, or a manager, adds or removes owners; only a manager
@@ -59,10 +59,10 @@ reservation's owners and who may start a new name.
 The head holds the version switch and **Install** or **Pull**, or why no client can. Below stand
 the facts (grade, published, size, last download, licences), declared links, the code it runs when installed, built or applied, **Deprecated.**,
 **Blocked in** a repository, or **Malware found in** a file, each with its reason. Its menu offers
-**Copy to…**: a version you could download, into a repository you may deploy to ([formats with **Copy and move**](../reference/formats.md#packages-and-versions)). A copied Go module may carry
+**Copy to…** a repository you may deploy to ([formats with **Copy and move**](../reference/formats.md#packages-and-versions)). A copied Go module may carry
 [a note](../formats/go-modules.md#a-versions-page). Copying out of a remote
 hides no other version; [publishing your own](#your-own-version-of-a-copied-package) does. A refused copy says why and whether
-repeating helps.
+repeating helps; a failed fetch's **Technical details** link its download.
 
 | Tab | Shows |
 |---|---|
@@ -72,10 +72,10 @@ repeating helps.
 | **Signatures** | Its signatures and whether they verify ([Signatures](../security/signatures.md)) |
 | **Details** | Description, keywords, dependencies, **Used by**, an image's platforms, the format's own facts, authors, repositories |
 
-A file Quader cannot read, such as a damaged archive, is still served; the page says what is missing.
+A file Quader cannot read is still served; the page says what is missing.
 
-Invisible marks that reorder text show as signs, such as `[RLO]`; copy buttons keep them. A Debian package's
-changelog, copyright file and paths omit such marks and say so.
+Invisible marks that reorder text show as signs, such as `[RLO]`; copy buttons keep them. A Debian changelog,
+copyright file and paths omit them and say so.
 
 **Used by** ([which formats](../reference/formats.md#packages-and-versions)) lists the packages you may read that depend on it, each by its newest version
 whose range includes this version. Others carry a mark, whose tooltip compares both. **other version**: none of its versions uses this one.
@@ -83,16 +83,17 @@ whose range includes this version. Others carry a mark, whose tooltip compares b
 
 ## Your own version of a copied package
 
-Where a repository holds a name only as copies from a remote, your first version is the name's first publish: if a remote
-beside it serves the name, a manager publishes it or claims the name first. By default the virtual repository then offers the local
-versions alone. To keep the upstream's, publish under a name of your own, copy the versions you need, or
+Where a repository holds a name only as copies from a remote, your first version is its first publish: if a remote
+beside it serves the name, a manager publishes or claims it first. By default virtual repositories then offer local versions alone, as the
+dialog says. To undo, delete the version and remove the claim through the [API](../reference/api.md) (`removeAuto`). To keep the
+upstream's, publish under another name, copy the versions you need, or
 [pin](../administer/repositories.md#protection-against-dependency-confusion) the name to both members.
 
 ## The command of a version
 
 1. Select **Install** (**Pull** for an image) in the head, or the terminal sign at a row.
-2. Under **Repository**, choose where to install from: those that deliver the version, a virtual one
-   preselected. Under **From**, choose this installation or a Bastion with the repository.
+2. Under **Repository**, choose one that delivers the version; a virtual one is preselected. Under **From**,
+   choose this installation or a Bastion with the repository.
 3. Choose your client's tab, then copy.
 
 The command holds no token: **Set up client** adds it ([how](../formats/client-setup.md)). When a remote's rules withhold the version, a

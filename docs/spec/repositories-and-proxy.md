@@ -2256,6 +2256,10 @@ The role `api` probes nothing: where no stored state shows that a remote serves 
   name an upload stores ([Q-REPO-431](#q-repo-431--oci-and-debian-record-packagepublished-with-the-guards-of-a-first-version)), in
   Hugging Face the model's create, its first commit without a file
   ([R-HF-022](formats/huggingface.md#r-hf-022--create_repo-and-delete_repo)).
+- Who passes on `manage` or `content:bypass` while R serves n is told after the act, in which virtual repositories the package comes from
+  L now and how to undo it: a copy in the version's note `shadows_remote`, also in its dry run, an upload in the header
+  `Quader-Shadows` of its `2xx`, which the upload dialogs show as a sentence. V is named where the caller reads V, R where they read R too
+  ([Q-REPO-219780](#q-repo-219780--who-puts-a-version-in-front-of-a-remotes-package-is-told-after-the-act)).
 - The check comes in addition to `deploy` and package ownership ([R-AUTHZ-018](authorization.md));
   it never grants anything. A refusal is audited as a denial with reason `deny.shadowing`.
 - An unreachable upstream fails closed: it must not be a way around the check. Only first publishes
@@ -2270,7 +2274,7 @@ The role `api` probes nothing: where no stored state shows that a remote serves 
   `lodash` (or `@acme/*`) on `npm-patches`, after which a release job holding only `deploy`
   publishes there.
 - The error body names the package and the virtual repositories in which the publish would shadow a
-  remote package, limited to those the caller holds `read` on. It never names remote members. The `503`
+  remote package, limited to those the caller holds `read` on. It never names remote members: whoever it refuses holds no `manage`. The `503`
   says whether a remote repository was late or refused the request, or gave an answer that could not be used; for Debian, Helm, RPM and CRAN,
   whose index a job reads, it says that no usable answer came in time ([Q-REPO-153600](#q-repo-153600--a-name-that-is-not-checked-says-whether-its-remote-member-was-late-or-failed)).
 - The check reads L's committed versions and claims before the commit transaction and needs no
@@ -19574,6 +19578,41 @@ sequenceDiagram
 - **Between two runs of a create** whose shadowing check asks the remote members (R-REPO-048) no place is held.
 
 **Applied in the spec:** R-REPO-009.
+
+### Q-REPO-219780 · Who puts a version in front of a remote's package is told after the act
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-COPYFETCHDETAILS-1) — it stands until the owner objects. R-REPO-048.
+Built: [in_front.go](../../internal/repository/in_front.go), `ShadowOutcome.InFront` of [shadow.go](../../internal/virtual/shadow.go),
+`tellInFront` of [state.go](../../internal/formathost/state.go) and of [copy.go](../../internal/files/copy.go),
+[in-front.ts](../../web/src/app/shared/in-front.ts). Tests: `TestR_REPO_048_*` of these packages, of `internal/formats` and of the
+integration area `npm`; `in-front.spec.ts`, `upload-transfer.spec.ts`, `copy-dialog.spec.ts`.
+
+Context: a holder of `manage` passes the shadowing check, and from then on the clients of a virtual repository get the package from the
+local repository. The security event `repository.remote_package_shadowed` records it for the auditor.
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| When | **(a) After the act, in its answer (chosen)** | No step more on the plain path; a copy's dry run says it before the act | Who uploads learns it when it holds |
+| | (b) A question before the act | Nothing happens unseen | Only the browser can ask it, and most uploads come from clients |
+| | (c) A line on the package's page | Stands for everyone | Says it to who did not do it |
+| Where an upload says it | **(a) The header `Quader-Shadows` of the `2xx` (chosen)** | One place for every format; the body stays the protocol's | A client shows no header |
+| | (b) In the body | Seen without a header | Every protocol has a body of its own |
+| Which names | **(a) V where the caller reads V, R where they read V and R (chosen)** | Nobody learns a repository they cannot open | A sentence without names where they read none |
+| | (b) Every pair | One form | Names repositories the caller cannot see |
+
+- The answer names at most 5 pairs, in the order of the exposure set, and says `more` where the caller reads more. How many pairs they do
+  not read is not said. On an endpoint with exposure rules no header is set.
+- The header is a dictionary of RFC 8941: `repository="web/npm-local", claimed, in=("web/npm-all";remote="web/npm-remote"), more`. The
+  note carries the same as `inFront`.
+- `claimed` says that the repository claims the name by itself (R-REPO-023): the virtual repositories then ask no remote member for it,
+  and the sentence reads "no longer from web/npm-remote". Without a claim both are merged and the local versions come first: "before
+  web/npm-remote".
+- The way back is the deletion of the version. An automatic claim stays when its versions are deleted, so the sentence of a claimed name
+  adds the claim's removal through the API (`removeAuto`, R-REPO-023).
+- A version has a list `notes`: what its format says of it and this one stand beside each other.
+
+**Choice:** (a) in each. **Applied in the spec:** R-REPO-048, [storage.md](storage.md) R-STOR-019,
+[api-and-ui.md](api-and-ui.md) R-UI-012, R-UI-013.
 
 ## What this does not cover
 

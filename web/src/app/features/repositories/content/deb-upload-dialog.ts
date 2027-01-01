@@ -12,6 +12,7 @@ import { Loading } from '../../../shared/ui/loading';
 import { versionCommands } from '../../packages/package-links';
 import { fileSize } from '../../../shared/file-size';
 import { FigureText } from '../../../shared/ui/figure';
+import { UploadsInFrontNotice } from '../../../shared/in-front';
 
 /** What the dialog is opened with (R-DEB-006): the repository the package goes into, `<project>/<key>`. */
 export interface DebUploadData {
@@ -58,7 +59,7 @@ export function latestSuite(suites: readonly IndexUnit[]): string {
  */
 @Component({
   selector: 'quader-deb-upload-dialog',
-  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, Loading],
+  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, Loading, UploadsInFrontNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@deb.upload.title">Upload package</h2>
     <div class="dialog-body">
@@ -162,6 +163,7 @@ export function latestSuite(suites: readonly IndexUnit[]): string {
           <quader-error-notice [error]="f" />
         }
       }
+      <quader-uploads-in-front />
       <span class="visually-hidden" role="status">{{ announcement() }}</span>
     </div>
     <div class="dialog-actions">

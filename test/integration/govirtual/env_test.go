@@ -31,6 +31,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/test/gostub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/stubkit"
@@ -218,7 +219,7 @@ func (e *tenv) get(repo, p string) testenv.Answer {
 	return e.do(http.MethodGet, repo, p, e.admin, nil)
 }
 
-// copied is the outcome and the note's code of a copy of a version of a module into the repository to through the version route as the
+// copied is the outcome and the code of the format's note of a copy of a version of a module into the repository to through the version route as the
 // token's holder, or of its dry run: "done go_copied_unverified", "unchanged" without a note.
 func (e *tenv) copied(token, from, module, v, to string, dryRun bool) string {
 	e.t.Helper()
@@ -227,13 +228,19 @@ func (e *tenv) copied(token, from, module, v, to string, dryRun bool) string {
 	var res struct {
 		Versions []struct {
 			Outcome string
-			Note    struct{ Code string }
+			Notes   []struct{ Code string }
 		}
 	}
 	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &res) != nil || len(res.Versions) != 1 {
 		e.t.Fatalf("the copy of %s %s from %s (dry run %t): %d %s", module, v, from, dryRun, a.Status, a.Body)
 	}
-	return strings.TrimSpace(res.Versions[0].Outcome + " " + res.Versions[0].Note.Code)
+	said := []string{res.Versions[0].Outcome}
+	for _, n := range res.Versions[0].Notes {
+		if n.Code != items.NoteShadowsRemote { // of the shadowing check, which every format has
+			said = append(said, n.Code)
+		}
+	}
+	return strings.Join(said, " ")
 }
 
 // copy copies a version of a module into a local repository through the version route, as the administrator (R-STOR-119).

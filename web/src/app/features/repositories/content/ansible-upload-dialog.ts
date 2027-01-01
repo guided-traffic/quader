@@ -12,6 +12,7 @@ import { versionCommands } from '../../packages/package-links';
 import { addSignature } from '../../packages/signature-add-dialog';
 import { fileSize } from '../../../shared/file-size';
 import { FigureText } from '../../../shared/ui/figure';
+import { UploadsInFrontNotice } from '../../../shared/in-front';
 
 /** What the dialog is opened with (R-ANS-061). */
 export interface AnsibleUploadData {
@@ -40,7 +41,7 @@ type Signed = { readonly added: true } | { readonly added: false; readonly failu
  */
 @Component({
   selector: 'quader-ansible-upload-dialog',
-  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, AnsibleImportTaskView],
+  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, AnsibleImportTaskView, UploadsInFrontNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@ansible.upload.title">Upload collection</h2>
     <div class="dialog-body">
@@ -162,6 +163,7 @@ type Signed = { readonly added: true } | { readonly added: false; readonly failu
           <quader-error-notice [error]="f" />
         }
       }
+      <quader-uploads-in-front />
       <span class="visually-hidden" role="status">{{ announcement() }}</span>
     </div>
     <div class="dialog-actions">

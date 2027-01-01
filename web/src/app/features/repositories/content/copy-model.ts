@@ -1,9 +1,10 @@
-import { CopyCode, CopyFetchFailure, CopyMessage, CopyNoteCode, CopyResult, CopyVersionResult } from '../../../api/copy-api';
+import { CopyCode, CopyFetchFailure, CopyMessage, CopyNoteCode, CopyResult, CopyVersionNote, CopyVersionResult } from '../../../api/copy-api';
 import { isFilesAddress } from '../../../api/refs';
 import { FormatDescriptor, RepositorySummary, refOf } from '../../../api/repositories-api';
 import { isSystemRepositoryName } from '../../../core/upstream-project';
 import { pathWords } from '../../../shared/blob-name';
 import { commitTagFact, commitTagName, isCommitTag } from '../../../shared/commit-tag';
+import { inFrontText } from '../../../shared/in-front';
 import { HashFact } from '../../../shared/ui/hash-details';
 import { fetchFailureText } from './copy-fetch-words';
 
@@ -43,6 +44,12 @@ export interface CopyTarget {
   readonly writesTo: string;
 }
 
+/** The repositories a copy may go to, and those of its format that write into a repository the copy reads from: they hold it already. */
+export interface TargetCandidates {
+  readonly targets: readonly CopyTarget[];
+  readonly held: readonly CopyTarget[];
+}
+
 /** A group of the target select: the source's own repository first, then one group per project (Q-UI-515). */
 export interface TargetGroup {
   readonly project: string;
@@ -55,28 +62,30 @@ export interface TargetGroup {
  * of a format served at the files address for a path, or of the source's format where that format has a copier. `sources` are the
  * repositories the copy reads from: a target of whole versions that writes into one of them is left out, the virtual one whose
  * deployment target is the source included (Q-API-550: the list names it), since the server refuses a version copied onto itself; a
- * target of files that writes into the source stays, for a copy to another folder.
+ * target of files that writes into the source stays, for a copy to another folder. Those left out are `held`: where none else is left, the
+ * dialog says that they hold the version already.
  */
 export function targetCandidates(
   all: readonly RepositorySummary[],
   formats: readonly FormatDescriptor[],
   source: CopySource,
-): CopyTarget[] {
+): TargetCandidates {
   const byName = new Map(formats.map((f) => [f.name, f]));
   const own = byName.get(source.format);
   const sources = source.kind === 'path' ? [source.repository] : source.repositories;
-  const out: CopyTarget[] = [];
+  const targets: CopyTarget[] = [];
+  const held: CopyTarget[] = [];
   for (const r of all) {
     if (r.class === 'remote' || r.disabled || r.lifecycle === 'deleting') continue;
     const ref = refOf(r);
     if (isSystemRepositoryName(ref)) continue;
     const files = source.kind === 'path' && isFilesAddress(byName.get(r.format)?.protocolBasePath ?? '');
     const writesTo = r.class === 'virtual' ? (r.deployTarget ?? ref) : ref;
-    const versions = r.format === source.format && !!own?.copies && !sources.includes(writesTo);
+    const versions = r.format === source.format && !!own?.copies;
     if (!files && !versions) continue;
-    out.push({ ref, project: r.project, key: r.key, files, local: r.class === 'local', writesTo });
+    (files || !sources.includes(writesTo) ? targets : held).push({ ref, project: r.project, key: r.key, files, local: r.class === 'local', writesTo });
   }
-  return out;
+  return { targets, held };
 }
 
 /**
@@ -239,7 +248,7 @@ export const REPORT_LINES = 5;
  */
 export function shownResults(versions: readonly CopyVersionResult[]): readonly CopyVersionResult[] {
   if (versions.length <= REPORT_LINES) return versions;
-  const says = (v: CopyVersionResult) => v.outcome === 'refused' || !!v.note;
+  const says = (v: CopyVersionResult) => v.outcome === 'refused' || !!v.notes?.length;
   return [...versions.filter(says), ...versions.filter((v) => !says(v))].slice(0, REPORT_LINES);
 }
 
@@ -337,7 +346,7 @@ export function copyRefusals(): Record<CopyCode, string> {
     deb_index_full: $localize`:@@copy.refusal.deb-index-full:In the target, the index of the package's suite, component and architecture is full: it holds at most 500,000\u00a0packages or 1\u00a0GiB of package data. The limit is Quader's own; no setting raises it. Remove packages from the target for good (a file in the trash still counts), or copy into another repository. The technical details name the index.`,
     deb_version_exists: $localize`:@@copy.refusal.deb-version-exists:The target holds this package version with other content.`,
     go_not_cached: $localize`:@@copy.refusal.go-not-cached:The source's cache holds only part of this module version; download it through the remote first.`,
-    go_not_verified: $localize`:@@copy.refusal.go-not-verified:The source hands out only what the checksum database has verified, and this module version is not; download it through the remote first, which has it checked.`,
+    go_not_verified: $localize`:@@copy.refusal.go-not-verified:The source hands out only what the checksum database has verified, and this module version is not. Download it through the remote first. If the remote names no checksum database, set one in its settings before that.`,
     go_path_confused: $localize`:@@copy.refusal.go-path-confused:The target holds a module whose path differs from this one only by case.`,
     go_version_exists: $localize`:@@copy.refusal.go-version-exists:The target holds this module version with other files, or held it.`,
     helm_name_confused: $localize`:@@copy.refusal.helm-name-confused:The target holds a chart whose name differs from this one only by case.`,
@@ -400,9 +409,10 @@ export function refusalText(code: string | undefined): string {
 
 /**
  * What the target's format says of a version it took, or found there already, in the reader's language (formats/go.md Q-GO-16940): one
- * sentence for every entry of the API's list `CopyNoteCode`, held as `copyRefusals` is. A note is no refusal and counts nowhere.
+ * sentence for every entry of the API's list `CopyNoteCode`, held as `copyRefusals` is, but the shadowing check's, whose sentence names
+ * repositories (`copyNoteText`). A note is no refusal and counts nowhere.
  */
-export function copyNotes(): Record<CopyNoteCode, string> {
+export function copyNotes(): Record<Exclude<CopyNoteCode, 'shadows_remote'>, string> {
   return {
     go_copied_unverified: $localize`:@@copy.note.go-unverified:No checksum database has verified it, so virtual repositories with this target treat its module as private (GONOSUMDB). To change that, download the version with the go command through a remote whose checksum database holds it, then copy it from there.`,
     go_copied_unverified_not_owner: $localize`:@@copy.note.go-unverified-not-owner:No checksum database has verified it here, so virtual repositories with this target treat its module as private (GONOSUMDB). An owner of the module in the target, or someone who manages the target, can change that by copying the version again from this source.`,
@@ -410,7 +420,13 @@ export function copyNotes(): Record<CopyNoteCode, string> {
   };
 }
 
+/** The sentence of a note, in the reader's language. */
+export function copyNoteText(note: CopyVersionNote, locale: string): string {
+  if (note.code === 'shadows_remote') return note.inFront ? inFrontText(note.inFront, locale) : note.text;
+  return copyNotes()[note.code];
+}
+
 /** A result that needs nothing more said than "done": nothing refused, nothing noted, and nothing left behind that the reader may not read. */
 export function clean(result: CopyResult): boolean {
-  return !(result.unreadable > 0) && result.messages.every((m) => m.level !== 'error') && result.versions.every((v) => !v.note);
+  return !(result.unreadable > 0) && result.messages.every((m) => m.level !== 'error') && result.versions.every((v) => !v.notes?.length);
 }

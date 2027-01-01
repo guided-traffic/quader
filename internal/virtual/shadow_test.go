@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -519,6 +520,69 @@ func TestR_REPO_048_TheFurtherSpellingsOfADocumentAreReadAndProbed(t *testing.T)
 		out, err := check(t, w)
 		if err != nil || out.Proceed || out.Code != errs.CodeShadowCheckUnavailable || out.RetryAfter != 7*time.Second || out.Why != virtual.WhyLate {
 			t.Fatalf("out %+v err %v", out, err)
+		}
+	})
+}
+
+// TestR_REPO_048_AWriterWhoManagesIsToldOfWhatTheyRead: a write that passes on manage names the virtual repositories the caller reads and
+// of their remote members those the caller reads, at most repository.MaxInFrontPairs pairs; a virtual repository the caller does not read
+// is neither named nor counted, and the pairs of the audit event stay whole.
+func TestR_REPO_048_AWriterWhoManagesIsToldOfWhatTheyRead(t *testing.T) {
+	ops := vt.VirtualRepo(6, "npm-ops", 7200, nil, local, remote2)
+	world := func(t *testing.T, read ...string) *world {
+		repos := append(specs("read"), vt.RepoSpec{Key: "npm-ops", Class: "virtual", Members: []string{"npm-local", "npm-remote2"}})
+		for i := range repository.MaxInFrontPairs + 1 {
+			repos = append(repos, vt.RepoSpec{Key: "npm-v" + strconv.Itoa(i), Class: "virtual", Members: []string{"npm-local", "npm-remote"}})
+		}
+		w := newWorld(t, func(o *worldOpts) {
+			o.repos, o.grants = repos, []vt.Grant{{Repos: []string{"npm-local"}, Principal: "user-lead", Actions: []string{"read", "deploy", "manage"}}}
+			if len(read) > 0 {
+				o.grants = append(o.grants, vt.Grant{Repos: read, Principal: "user-lead", Actions: []string{"read"}})
+			}
+		})
+		w.router.Exposure = map[string][]repository.Exposure{"npm-local": {{Virtual: w.v, Remote: remote}, {Virtual: ops, Remote: remote2}}}
+		w.remote.SetProbe("npm-remote", virtual.ProbeResult{Outcome: virtual.Served})
+		w.remote.SetProbe("npm-remote2", virtual.ProbeResult{Outcome: virtual.Served})
+		return w
+	}
+	pair := func(v, r string) repository.InFrontPair { return repository.InFrontPair{Virtual: v, Remote: r} }
+	for name, tc := range map[string]struct {
+		read []string
+		want []repository.InFrontPair
+	}{
+		"both pairs":                     {[]string{"npm-all", "npm-remote", "npm-ops", "npm-remote2"}, []repository.InFrontPair{pair("it/npm-all", "it/npm-remote"), pair("it/npm-ops", "it/npm-remote2")}},
+		"a remote member not read":       {[]string{"npm-all", "npm-ops", "npm-remote2"}, []repository.InFrontPair{pair("it/npm-all", ""), pair("it/npm-ops", "it/npm-remote2")}},
+		"a virtual repository not read":  {[]string{"npm-all", "npm-remote", "npm-remote2"}, []repository.InFrontPair{pair("it/npm-all", "it/npm-remote")}},
+		"no virtual repository is read":  {[]string{"npm-remote", "npm-remote2"}, nil},
+		"nothing but the local one read": {nil, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			out, err := world(t, tc.read...).shadow(lead, "lodash")
+			if err != nil || !out.Proceed || len(out.Shadowed) != 2 {
+				t.Fatalf("out %+v err %v", out, err)
+			}
+			if !slices.Equal(out.InFront, tc.want) || out.InFrontMore {
+				t.Errorf("told of %+v (more %v), want %+v", out.InFront, out.InFrontMore, tc.want)
+			}
+		})
+	}
+	t.Run("more pairs than are named", func(t *testing.T) {
+		read := []string{"npm-remote"}
+		set := []repository.Exposure{{Virtual: ops, Remote: remote}}
+		for i := range repository.MaxInFrontPairs + 1 {
+			key := "npm-v" + strconv.Itoa(i)
+			read = append(read, key)
+			set = append(set, repository.Exposure{Virtual: vt.VirtualRepo(int64(20+i), key, 7200, nil, local, remote), Remote: remote})
+		}
+		w := world(t, read...)
+		w.router.Exposure["npm-local"] = set
+		out, err := w.shadow(lead, "lodash")
+		if err != nil || len(out.InFront) != repository.MaxInFrontPairs || !out.InFrontMore || out.InFront[0].Virtual != "it/npm-v0" {
+			t.Fatalf("out %+v err %v", out, err)
+		}
+		w.router.Exposure["npm-local"] = set[:repository.MaxInFrontPairs+1]
+		if out, err = w.shadow(lead, "lodash"); err != nil || len(out.InFront) != repository.MaxInFrontPairs || out.InFrontMore {
+			t.Fatalf("a pair beyond the bound that the caller does not read is counted: %+v err %v", out, err)
 		}
 	})
 }

@@ -11,6 +11,7 @@ import { DIALOG_DATA, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { versionCommands } from '../../packages/package-links';
 import { fileSize } from '../../../shared/file-size';
 import { FigureText } from '../../../shared/ui/figure';
+import { UploadsInFrontNotice } from '../../../shared/in-front';
 
 /** What the dialog is opened with (formats/huggingface.md R-HF-037): the repository the commit goes into, `<project>/<key>`. */
 export interface HuggingFaceUploadData {
@@ -36,7 +37,7 @@ const LISTED = 8;
  */
 @Component({
   selector: 'quader-huggingface-upload-dialog',
-  imports: [FigureText, DialogTitle, FormsModule, RouterLink, Busy, ErrorNotice],
+  imports: [FigureText, DialogTitle, FormsModule, RouterLink, Busy, ErrorNotice, UploadsInFrontNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@hf.upload.title">Upload files</h2>
     <div class="dialog-body">
@@ -205,6 +206,7 @@ const LISTED = 8;
         <!-- The end of what the upload shows: brought into view when its progress or its refusal appears below the files. -->
         <span #answered></span>
       }
+      <quader-uploads-in-front />
       <span class="visually-hidden" role="status">{{ announcement() }}</span>
     </div>
     <div class="dialog-actions">

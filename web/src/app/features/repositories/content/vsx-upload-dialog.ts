@@ -10,6 +10,7 @@ import { DIALOG_DATA, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { versionCommands } from '../../packages/package-links';
 import { fileSize } from '../../../shared/file-size';
 import { FigureText } from '../../../shared/ui/figure';
+import { UploadsInFrontNotice } from '../../../shared/in-front';
 
 /** What the dialog is opened with (formats/vsx.md R-VSX-029): the repository the extension goes into, `<project>/<key>`. */
 export interface VsxUploadData {
@@ -28,7 +29,7 @@ type Phase = 'choose' | 'sending' | 'done' | 'refused';
  */
 @Component({
   selector: 'quader-vsx-upload-dialog',
-  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice],
+  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, UploadsInFrontNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@vsx.upload.title">Upload extension</h2>
     <div class="dialog-body">
@@ -79,6 +80,7 @@ type Phase = 'choose' | 'sending' | 'done' | 'refused';
           <quader-error-notice [error]="f" />
         }
       }
+      <quader-uploads-in-front />
       <span class="visually-hidden" role="status">{{ announcement() }}</span>
     </div>
     <div class="dialog-actions">

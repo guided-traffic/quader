@@ -222,8 +222,9 @@ export async function seedConda(
 }
 
 /**
- * The version as a remote holds it with a file no upstream record named (R-CONDA-014, Q-CONDA-41): the profile's remote fetches nothing, so
- * the walk marks the osx-arm64 file of the local version in the browser, as a remote's answer marks it. Nothing is changed on the server.
+ * The version with a file that was copied from a remote whose upstream named no record of it (R-CONDA-014, R-CONDA-022, Q-CONDA-41): the
+ * profile's remote fetches nothing, so the walk marks the osx-arm64 file of the local version in the browser, as a copy's answer marks it.
+ * Nothing is changed on the server.
  */
 export async function* condaUnverified(page: Page): AsyncGenerator<string> {
   await page.route(

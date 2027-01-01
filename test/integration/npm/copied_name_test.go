@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -19,6 +21,23 @@ func (r *renv) ownedByToo(rep *testenv.Replica, repo, name string) {
 	if a := r.st.Do(rep, http.MethodPost, path, r.tokL, map[string]any{"owner": "user:alice"}); a.Status >= 300 {
 		r.t.Fatalf("alice becomes an owner of %s: %d %s", name, a.Status, a.Body)
 	}
+}
+
+// inFront is what the one version of a copy says of the remote repository's package it stands in front of (Q-REPO-219780): each virtual
+// repository with its remote member, and "claimed" where the target claims the name; "" without the note.
+func inFront(res copyResult) string {
+	if len(res.Versions) != 1 || len(res.Versions[0].Notes) != 1 || res.Versions[0].Notes[0].Code != items.NoteShadowsRemote {
+		return ""
+	}
+	var said []string
+	f := res.Versions[0].Notes[0].InFront
+	for _, p := range f.Pairs {
+		said = append(said, p.Virtual, p.Remote)
+	}
+	if f.Claimed {
+		said = append(said, "claimed")
+	}
+	return strings.Join(said, " ")
 }
 
 // TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish: a name a local repository holds only as copies of versions the remote
@@ -48,7 +67,13 @@ func TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish(t *testing.T)
 			t.Fatalf("the refused publish left %d versions, %d claims and %d tarballs", v, c, i)
 		}
 		shadowed := r.events("repository.remote_package_shadowed", name, "")
-		r.publishTo(rep, rClaims, r.tokL, pkg{Name: name, Version: "1.0.1"})
+		// The one who manages the repository is told where the version stands in front of the remote's package, this once; nobody is told of it
+		// in a refusal (Q-REPO-219780).
+		published := r.publish(rep, rClaims, r.tokL, pkg{Name: name, Version: "1.0.1"})
+		if want := `repository="it/` + rClaims + `", claimed, in=("it/` + rClaimed + `";remote="it/` + rRemote + `")`; published.Status != http.StatusCreated ||
+			published.Header.Get(repository.InFrontHeader) != want || a.Header.Get(repository.InFrontHeader) != "" {
+			t.Errorf("the manage holder's publish: %d, %q, want %q; the refusal: %q", published.Status, published.Header.Get(repository.InFrontHeader), want, a.Header.Get(repository.InFrontHeader))
+		}
 		if n := r.claims(rClaims, name); n != 1 {
 			t.Errorf("%d claims after the manage holder's publish, want 1", n)
 		}
@@ -65,7 +90,9 @@ func TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish(t *testing.T)
 		if tgz := r.tarball(rep, rClaimed, name, "3.0.0", r.tokL); tgz.Status != http.StatusNotFound {
 			t.Errorf("the upstream's other version through the virtual repository: %d %.300s", tgz.Status, tgz.Body)
 		}
-		r.publishTo(rep, rClaims, r.tokA, pkg{Name: name, Version: "1.0.2"})
+		if later := r.publish(rep, rClaims, r.tokA, pkg{Name: name, Version: "1.0.2"}); later.Status != http.StatusCreated || later.Header.Get(repository.InFrontHeader) != "" {
+			t.Errorf("a later version: %d, %q", later.Status, later.Header.Get(repository.InFrontHeader))
+		}
 	})
 
 	t.Run("R_STOR_019 a copy of a version published elsewhere", func(t *testing.T) {
@@ -78,7 +105,14 @@ func TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish(t *testing.T)
 		if codes := errorCodes(res); !slices.Equal(codes, []string{"shadows_remote_package"}) || r.versions(rClaims, name) != 1 || r.claims(rClaims, name) != 0 {
 			t.Fatalf("a deploy holder's copy: %+v, %d versions, %d claims", res, r.versions(rClaims, name), r.claims(rClaims, name))
 		}
+		// The dry run says it as the copy does, which takes a claim with it, and the copy again says nothing more.
+		if _, res = r.copyVersion(rep, r.tokL, rLocal3, name, "1.0.1", rClaims, true); inFront(res) != "it/"+rClaimed+" it/"+rRemote+" claimed" {
+			t.Errorf("a manage holder's dry run: %+v", res.Versions)
+		}
 		_, res = r.copyVersion(rep, r.tokL, rLocal3, name, "1.0.1", rClaims, false)
+		if got := inFront(res); got != "it/"+rClaimed+" it/"+rRemote+" claimed" {
+			t.Errorf("a manage holder's copy says %q", got)
+		}
 		if len(errorCodes(res)) != 0 || r.versions(rClaims, name) != 2 || r.claims(rClaims, name) != 1 {
 			t.Fatalf("a manage holder's copy: %+v, %d versions, %d claims", res, r.versions(rClaims, name), r.claims(rClaims, name))
 		}

@@ -447,3 +447,40 @@ func TestR_EP_018_AVirtualRoutesErrorNamesNoMember(t *testing.T) {
 		}
 	}
 }
+
+// TestR_REPO_048_OnlyASuccessfulAnswerCarriesQuaderShadows: what the host told of a stored write is in the header of the request's 2xx
+// answer, whether the handler writes the status line, a body alone or nothing, and in no refusal, no redirect and no answer on an
+// endpoint with exposure rules; the first thing told stands.
+func TestR_REPO_048_OnlyASuccessfulAnswerCarriesQuaderShadows(t *testing.T) {
+	told := repository.InFront{Repository: "web/local", Pairs: []repository.InFrontPair{{Virtual: "web/all"}}}
+	answers := map[string]struct {
+		h    func(w http.ResponseWriter) error
+		told bool
+	}{
+		"201":     {func(w http.ResponseWriter) error { w.WriteHeader(http.StatusCreated); return nil }, true},
+		"a body":  {func(w http.ResponseWriter) error { _, err := io.WriteString(w, "{}"); return err }, true},
+		"nothing": {func(http.ResponseWriter) error { return nil }, true},
+		"303":     {func(w http.ResponseWriter) error { w.WriteHeader(http.StatusSeeOther); return nil }, false},
+		"409":     {func(http.ResponseWriter) error { return errs.E(errs.Conflict, errs.CodeInvalid, "taken") }, false},
+	}
+	for name, tc := range answers {
+		t.Run(name, func(t *testing.T) {
+			h := func(ctx context.Context, _ *Request, w http.ResponseWriter) error {
+				repository.TellInFront(ctx, told)
+				repository.TellInFront(ctx, repository.InFront{Repository: "web/other"})
+				return tc.h(w)
+			}
+			want := ""
+			if tc.told {
+				want = told.Header()
+			}
+			if got := serveOn(t, EndpointFacts{Name: "default"}, Upload, h, false).Header().Get(repository.InFrontHeader); got != want {
+				t.Errorf("the header is %q, want %q", got, want)
+			}
+			if got := serveOn(t, EndpointFacts{Name: "customers", Rules: true}, Upload, h, false).Header().Get(repository.InFrontHeader); got != "" {
+				t.Errorf("on an endpoint with rules the header is %q", got)
+			}
+		})
+	}
+	repository.TellInFront(t.Context(), told) // outside a route nothing happens
+}

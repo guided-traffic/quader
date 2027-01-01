@@ -965,7 +965,7 @@ export class PackageVersionView {
     const d = this.detail();
     return d ? modelMove(d.metadata, d.format, d.name) : null;
   });
-  /** The remotes that hold the version: a rename is theirs to tell, and the package under the current name is the one they hold. */
+  /** The remotes that hold the version: a rename and an unchecked file are theirs to tell, and the package under the current name is the one they hold. */
   protected readonly remotes = computed(() => (this.detail()?.repositories ?? []).filter((r) => r.class === 'remote').map((r) => r.key), {
     equal: (a, b) => a.join('\n') === b.join('\n'),
   });

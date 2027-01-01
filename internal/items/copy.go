@@ -103,6 +103,8 @@ type ShadowNote struct {
 	Package      string
 	Shadowed     []ShadowPair
 	Undetermined bool
+	// InFront is what the caller is told of the pairs (Q-REPO-219780), nil where the unit shadows nothing.
+	InFront *repository.InFront
 }
 
 // ShadowPair names a virtual repository and its remote member that serves a package, by qualified name.

@@ -3,6 +3,7 @@ import { AnsibleApi, AnsibleImportTask } from '../../../api/ansible-api';
 import { ApiError } from '../../../api/problem';
 import { FakeAnsibleApi, importTask } from '../../../api/testing/fakes-ansible';
 import { TransferOptions } from '../../../api/upload-transfer';
+import { UploadsInFront } from '../../../shared/in-front';
 import { Get, REQUEST_ID, click, expectState, openDialog, stable } from '../../../testing/states';
 import { AnsibleUploadData, AnsibleUploadDialog } from './ansible-upload-dialog';
 
@@ -53,12 +54,12 @@ const refusal = (status: number, code: string, detail: string): ApiError =>
 /** Opens the dialog with the repositories given, the fake's publish set by `answer`, and a file chosen when `file` is set. */
 async function open(
   answer: (api: FakeAnsibleApi) => void = () => undefined,
-  options: { readonly file?: boolean; readonly upload?: boolean; readonly repositories?: readonly string[]; readonly dark?: boolean } = {},
+  options: { readonly file?: boolean; readonly upload?: boolean; readonly repositories?: readonly string[]; readonly inFront?: string; readonly dark?: boolean } = {},
 ): Promise<void> {
   if (options.dark) document.documentElement.setAttribute('data-scheme', 'dark');
   else document.documentElement.removeAttribute('data-scheme');
   const data: AnsibleUploadData = { repositories: options.repositories ?? [REPOSITORY] };
-  const { panel } = await openDialog(AnsibleUploadDialog, {
+  const { panel, get } = await openDialog(AnsibleUploadDialog, {
     data,
     width: '40rem',
     maxWidth: '95vw',
@@ -73,6 +74,10 @@ async function open(
     await stable();
   }
   if (options.upload) await click(panel, 'Upload');
+  if (options.inFront) {
+    get(UploadsInFront).tell(options.inFront);
+    await stable();
+  }
 }
 
 /** A publish whose bytes are `share` of the way, and whose answer never comes. */
@@ -85,13 +90,21 @@ const pending =
     };
   };
 
-const states: Readonly<Record<string, readonly [(api: FakeAnsibleApi) => void, { readonly file?: boolean; readonly upload?: boolean; readonly repositories?: readonly string[] }]>> = {
+const states: Readonly<Record<string, readonly [(api: FakeAnsibleApi) => void, { readonly file?: boolean; readonly upload?: boolean; readonly repositories?: readonly string[]; readonly inFront?: string }]>> = {
   'ansible-upload-empty': [() => undefined, {}],
   'ansible-upload-choice': [() => undefined, { repositories: [REPOSITORY, 'platform-engineering/ansible', 'platform-engineering/ansible-team-b-local'] }],
   'ansible-upload-chosen': [() => undefined, { file: true }],
   'ansible-upload-sending': [pending(0.4), { upload: true }],
   'ansible-upload-importing': [pending(1), { upload: true }],
   'ansible-upload-completed': [(api) => void (api.published = completed), { upload: true }],
+  // The answer's Quader-Shadows, R-REPO-048: the notice every format's dialog holds.
+  'ansible-upload-in-front': [
+    (api) => void (api.published = completed),
+    {
+      upload: true,
+      inFront: `repository="${REPOSITORY}", claimed, in=("platform-engineering/ansible-all";remote="platform-engineering/ansible-galaxy")`,
+    },
+  ],
   'ansible-upload-failed': [(api) => void (api.published = failed), { upload: true }],
   'ansible-upload-refused-permission': [
     (api) => void (api.published = refusal(403, 'forbidden', 'The action deploy is not permitted on platform-engineering/ansible-collections-release-candidates.')),

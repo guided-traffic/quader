@@ -1,10 +1,14 @@
 package formats
 
-import "github.com/guided-traffic/quader/internal/errs"
+import (
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/repository"
+)
 
 // hiddenUnderRules are the headers no answer of a format route carries on an endpoint with exposure rules: what the addressed
-// repository proxies and holds (Q-EP-60), and which member of a virtual repository answered (R-REPO-019, R-EP-018).
-var hiddenUnderRules = []string{"Cache-Status", "Quader-Resolved-From"}
+// repository proxies and holds (Q-EP-60), which member of a virtual repository answered (R-REPO-019, R-EP-018), and which members a
+// written package stands in front of (Q-REPO-219780).
+var hiddenUnderRules = []string{"Cache-Status", "Quader-Resolved-From", repository.InFrontHeader}
 
 // answersForMembers reports whether the errors of the request's route are worded as the addressed repository's: the request came
 // through an endpoint with exposure rules and addresses a virtual repository, whose members' answers name the members.

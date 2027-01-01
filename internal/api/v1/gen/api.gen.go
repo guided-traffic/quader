@@ -2853,6 +2853,7 @@ const (
 	ConanMetadataMissing       CopyNoteCode = "conan_metadata_missing"
 	GoCopiedUnverified         CopyNoteCode = "go_copied_unverified"
 	GoCopiedUnverifiedNotOwner CopyNoteCode = "go_copied_unverified_not_owner"
+	ShadowsRemote              CopyNoteCode = "shadows_remote"
 )
 
 // Valid indicates whether the value is a known member of the CopyNoteCode enum.
@@ -2863,6 +2864,8 @@ func (e CopyNoteCode) Valid() bool {
 	case GoCopiedUnverified:
 		return true
 	case GoCopiedUnverifiedNotOwner:
+		return true
+	case ShadowsRemote:
 		return true
 	default:
 		return false
@@ -20599,7 +20602,9 @@ type CopyMessageLevel string
 // virtual repository that contains the target answers checksum lookups of its module as for a private module (formats/go.md
 // R-GO-009). `go_copied_unverified_not_owner`: the same, and the source holds the verification: an owner of the module in the target,
 // or who manages the target, brings it by copying the version again (Q-GO-23372). `conan_metadata_missing`: the version came out of a remote whose upstream has files below `metadata/` that the copy lacks,
-// or whose list of them could not be read; its recipe and its binaries are whole (formats/conan.md Q-CONAN-10500). The list is closed: `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` holds the copiers to it, and the copy dialog
+// or whose list of them could not be read; its recipe and its binaries are whole (formats/conan.md Q-CONAN-10500). `shadows_remote`: the
+// package's first version in the target stands in front of the one a remote repository serves, and the caller manages the target
+// (repositories-and-proxy.md Q-REPO-219780); `inFront` says where. The list is closed: `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` holds the copiers to it, and the copy dialog
 // has a sentence for each (`copyNotes` of copy-model.ts).
 type CopyNoteCode string
 
@@ -20627,16 +20632,21 @@ type CopyResult struct {
 	Versions []CopyVersionResult `json:"versions"`
 }
 
-// CopyVersionNote What the target's format says of a version that is `done` or `unchanged` and that whoever copies should know; no refusal. A dry
-// run says it as the copy does (formats/go.md Q-GO-16941).
+// CopyVersionNote What is said of a version a copy took; no refusal. A dry run says it as the copy does (formats/go.md Q-GO-16941,
+// repositories-and-proxy.md Q-REPO-219780).
 type CopyVersionNote struct {
 	// Code `go_copied_unverified`: the version is an upstream's, and the target holds it without a checksum database's verification, so a
 	// virtual repository that contains the target answers checksum lookups of its module as for a private module (formats/go.md
 	// R-GO-009). `go_copied_unverified_not_owner`: the same, and the source holds the verification: an owner of the module in the target,
 	// or who manages the target, brings it by copying the version again (Q-GO-23372). `conan_metadata_missing`: the version came out of a remote whose upstream has files below `metadata/` that the copy lacks,
-	// or whose list of them could not be read; its recipe and its binaries are whole (formats/conan.md Q-CONAN-10500). The list is closed: `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` holds the copiers to it, and the copy dialog
+	// or whose list of them could not be read; its recipe and its binaries are whole (formats/conan.md Q-CONAN-10500). `shadows_remote`: the
+	// package's first version in the target stands in front of the one a remote repository serves, and the caller manages the target
+	// (repositories-and-proxy.md Q-REPO-219780); `inFront` says where. The list is closed: `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` holds the copiers to it, and the copy dialog
 	// has a sentence for each (`copyNotes` of copy-model.ts).
 	Code CopyNoteCode `json:"code"`
+
+	// InFront What `shadows_remote` says; absent for any other code.
+	InFront *InFront `json:"inFront,omitempty"`
 
 	// Text The server's sentence, in English, with the names of the repositories.
 	Text string `json:"text"`
@@ -20653,9 +20663,8 @@ type CopyVersionResult struct {
 	// Files The number of the version's files, its closure's where the format names one.
 	Files int `json:"files"`
 
-	// Note What the target's format says of a version that is `done` or `unchanged` and that whoever copies should know; no refusal. A dry
-	// run says it as the copy does (formats/go.md Q-GO-16941).
-	Note *CopyVersionNote `json:"note,omitempty"`
+	// Notes What whoever copies should know of a version that is `done` or `unchanged`; absent for nothing.
+	Notes *[]CopyVersionNote `json:"notes,omitempty"`
 
 	// Outcome `done`: copied (or moved); `unchanged`: a copy whose target held every file with the same bytes already; `refused`: nothing of
 	// the version was taken, `code` and `text` say why (the per-item messages name its files).
@@ -22980,6 +22989,32 @@ type HuggingfaceSettings struct {
 	// ahead: `*` matches within one path segment, `**` across segments, and a pattern without `/` matches a file at the top
 	// level only. Empty downloads nothing ahead for a model's information; a HEAD of one file still downloads that file.
 	DownloadFiles *[]string `json:"downloadFiles,omitempty"`
+}
+
+// InFront Where a package's first version in a local repository stands in front of the one a remote repository serves (repositories-and-proxy.md
+// R-REPO-048, Q-REPO-219780). The answer of an upload says the same in the header `Quader-Shadows`.
+type InFront struct {
+	// Claimed The repository claims the name by itself, so the virtual repositories ask no remote repository for the package any more. Without
+	// a claim they serve the repository's versions first.
+	Claimed bool `json:"claimed"`
+
+	// More The caller reads more pairs than are listed.
+	More bool `json:"more"`
+
+	// Pairs The virtual repositories the caller reads; empty where the caller reads none of them.
+	Pairs []InFrontPair `json:"pairs"`
+
+	// Repository The local repository, `<project>/<key>`.
+	Repository string `json:"repository"`
+}
+
+// InFrontPair defines model for InFrontPair.
+type InFrontPair struct {
+	// Remote Its remote member that serves the package; absent where the caller does not read that repository.
+	Remote *string `json:"remote,omitempty"`
+
+	// Virtual The virtual repository, `<project>/<key>`.
+	Virtual string `json:"virtual"`
 }
 
 // IndexState The state of each unit of a repository's index (R-API-090), in the format's order of its units.

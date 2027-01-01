@@ -213,6 +213,7 @@ func (i ingestor) Link(ctx context.Context, rq *formats.Request, from formats.So
 	if err != nil {
 		return formats.Committed{}, err
 	}
+	st.tellInFront(rq)
 	if from.Mount && res.Created && src.RepoID != rq.Repo.NumericID() {
 		// The source's log says who took the content; it does not say into which repository (R-OCI-012).
 		i.h.o.Items.Served(ctx, items.ServedEvent{
@@ -497,6 +498,7 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 	for _, hb := range held {
 		hb.Done(ctx)
 	}
+	st.tellInFront(rq)
 	out := formats.Committed{
 		Item:    formats.ItemRef{ID: res.Item.ID, Repo: repoRef(*rq.Repo), Path: c.Path.Path},
 		Created: res.Created, Overwritten: res.Overwritten, Identical: !res.Created,

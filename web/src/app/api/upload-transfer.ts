@@ -3,6 +3,7 @@ import { EnvironmentInjector, Injectable, createEnvironmentInjector, inject } fr
 import { Observable, catchError, filter, from, fromEvent, lastValueFrom, map, switchMap, takeUntil, tap, throwError } from 'rxjs';
 import { CallFailures, apiErrorOf, callOf } from '../core/http/failure';
 import { SessionStore } from '../core/session-store';
+import { IN_FRONT_HEADER, UploadsInFront } from '../shared/in-front';
 import { ApiClient } from './client';
 import { CSRF_COOKIE, CSRF_HEADER } from './csrf';
 import { seg } from './query';
@@ -26,7 +27,8 @@ export interface TransferOptions {
  * The one client that sends a file to the server with its progress (R-UI-012, R-ANS-061, R-NUGET-006): the deploy dialog's upload of a
  * file and the upload of an Ansible collection and of a NuGet package. The fetch backend reports no upload progress, so the transfer goes through an XHR-based client. It
  * runs no Quader interceptor of its own: it keeps the XSRF protection (a session route, so the write carries the CSRF token), maps a
- * failure to `ApiError` as the interceptors do (R-UI-216) and ends the session on a 401. An abort through the signal rejects with a
+ * failure to `ApiError` as the interceptors do (R-UI-216) and ends the session on a 401. What an answer says of a package that stands in
+ * front of a remote repository's goes to the dialog's notice, whatever the format (`UploadsInFront`, Q-REPO-219780). An abort through the signal rejects with a
  * `DOMException` named `AbortError`.
  */
 @Injectable({ providedIn: 'root' })
@@ -34,6 +36,7 @@ export class UploadTransfer {
   private readonly session = inject(SessionStore);
   private readonly failures = inject(CallFailures);
   private readonly injector = inject(EnvironmentInjector);
+  private readonly inFront = inject(UploadsInFront);
   private xhr: HttpClient | null = null;
 
   send<T>(method: 'PUT' | 'POST', url: string, body: Blob, headers: Record<string, string>, options: TransferOptions = {}): Promise<T> {
@@ -59,6 +62,7 @@ export class UploadTransfer {
         filter((event) => event.type === HttpEventType.Response),
         map((event) => {
           const r = event as { status: number; headers: HttpHeaders; body: T | null };
+          this.inFront.tell(r.headers.get(IN_FRONT_HEADER));
           return { status: r.status, headers: r.headers, body: r.body };
         }),
         takeUntil(abort$),
@@ -86,6 +90,7 @@ export class UploadTransfer {
       }),
       filter((event) => event.type === HttpEventType.Response),
       map((event) => (event as { headers: HttpHeaders }).headers),
+      tap((headers) => this.inFront.tell(headers.get(IN_FRONT_HEADER))),
       takeUntil(abort$),
       catchError((err: unknown) => from(this.toApiError(method, url, err)).pipe(switchMap((e) => throwError(() => e)))),
     );

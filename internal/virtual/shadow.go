@@ -2,6 +2,7 @@ package virtual
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -39,6 +40,10 @@ type ShadowOutcome struct {
 	// Virtuals are the keys of the virtual repositories the write would shadow in and the caller
 	// holds read on; the error body names them and never a remote member.
 	Virtuals []string
+	// InFront are the pairs of Shadowed the writer of an outcome that proceeds is told (Q-REPO-219780), and InFrontMore that they read
+	// more: a pair whose virtual repository the caller does not read is left out, and a remote member they do not read has no name.
+	InFront     []repository.InFrontPair
+	InFrontMore bool
 	// Outcome is the label of quader_shadow_checks_total; empty when the check did not run.
 	Outcome string
 	// Copies says that the local repository holds the name and only as copies of versions a remote repository fetched, and AutoClaims that
@@ -278,9 +283,11 @@ func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.R
 				out.Shadowed = append(out.Shadowed, x)
 			}
 		}
-		out.Virtuals = r.readableVirtuals(ctx, c, out.Shadowed)
+		read := r.readable(ctx, c, out.Shadowed, manage)
+		out.Virtuals = read.virtuals(out.Shadowed)
 		if manage {
 			out.Proceed, out.Outcome = true, OutcomeShadowingApproved
+			out.InFront, out.InFrontMore = read.pairs(out.Shadowed)
 		} else {
 			out.Code, out.Outcome = errs.CodeShadowsRemotePackage, OutcomeRefused
 		}
@@ -368,24 +375,66 @@ func (r *Resolver) holdsManage(c Caller, local repository.Repository, name strin
 	return err == nil && len(ok) == 1 && ok[0]
 }
 
-// readableVirtuals are the keys of the virtual repositories of the pairs that the caller holds read
-// on (R-REPO-048 "The error body names the package and the virtual repositories").
-func (r *Resolver) readableVirtuals(ctx context.Context, c Caller, pairs []Exposure) []string {
+// readRepos are the repositories of the exposure set's pairs the caller holds read on.
+type readRepos map[qname.Repo]bool
+
+// readable asks once which virtual repositories of the pairs the caller holds read on (R-REPO-048 "The error body names the package and
+// the virtual repositories"), and with remotes which of their remote members. A question that fails names none.
+func (r *Resolver) readable(ctx context.Context, c Caller, pairs []Exposure, remotes bool) readRepos {
 	var keys []qname.Repo
 	seen := map[qname.Repo]bool{}
-	for _, x := range pairs {
-		if !seen[x.Virtual.Name] {
-			seen[x.Virtual.Name] = true
-			keys = append(keys, x.Virtual.Name)
+	ask := func(n qname.Repo) {
+		if !seen[n] {
+			seen[n] = true
+			keys = append(keys, n)
 		}
 	}
-	readable, err := r.o.Decider.ReadableOn(ctx, c.Index, c.Subject, keys)
-	if err != nil {
-		return []string{}
+	for _, x := range pairs {
+		ask(x.Virtual.Name)
+		if remotes {
+			ask(x.Remote.Name)
+		}
 	}
-	out := make([]string, len(readable))
-	for i, n := range readable {
-		out[i] = n.String()
+	names, err := r.o.Decider.ReadableOn(ctx, c.Index, c.Subject, keys)
+	if err != nil {
+		return nil
+	}
+	read := make(readRepos, len(names))
+	for _, n := range names {
+		read[n] = true
+	}
+	return read
+}
+
+// virtuals are the keys of the virtual repositories of the pairs that are read, each once.
+func (read readRepos) virtuals(pairs []Exposure) []string {
+	out := []string{}
+	for _, x := range pairs {
+		if k := x.Virtual.Name.String(); read[x.Virtual.Name] && !slices.Contains(out, k) {
+			out = append(out, k)
+		}
 	}
 	return out
+}
+
+// pairs are the first repository.MaxInFrontPairs pairs whose virtual repository is read, the remote member named where it is read too,
+// and whether there are more of them. What is not read is neither named nor counted.
+func (read readRepos) pairs(pairs []Exposure) (named []repository.InFrontPair, more bool) {
+	for _, x := range pairs {
+		if !read[x.Virtual.Name] {
+			continue
+		}
+		p := repository.InFrontPair{Virtual: x.Virtual.Name.String()}
+		if read[x.Remote.Name] {
+			p.Remote = x.Remote.Name.String()
+		}
+		if slices.Contains(named, p) {
+			continue
+		}
+		if len(named) == repository.MaxInFrontPairs {
+			return named, true
+		}
+		named = append(named, p)
+	}
+	return named, false
 }

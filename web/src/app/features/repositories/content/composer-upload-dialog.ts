@@ -12,6 +12,7 @@ import { DIALOG_DATA, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { versionCommands } from '../../packages/package-links';
 import { fileSize } from '../../../shared/file-size';
 import { FigureText } from '../../../shared/ui/figure';
+import { UploadsInFrontNotice } from '../../../shared/in-front';
 
 /** What the dialog is opened with (formats/composer.md R-COMPOSER-025): the repository the version goes into, `<project>/<key>`. */
 export interface ComposerUploadData {
@@ -34,7 +35,7 @@ const VERSION = /^[^\s/]+$/;
  */
 @Component({
   selector: 'quader-composer-upload-dialog',
-  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, TextField],
+  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, TextField, UploadsInFrontNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@composer.upload.title">Upload package</h2>
     <div class="dialog-body">
@@ -115,6 +116,7 @@ const VERSION = /^[^\s/]+$/;
           <quader-error-notice [error]="f" />
         }
       }
+      <quader-uploads-in-front />
       <span class="visually-hidden" role="status">{{ announcement() }}</span>
     </div>
     <div class="dialog-actions">

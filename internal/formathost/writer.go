@@ -271,7 +271,12 @@ func (w *writer) AutoClaim(ctx context.Context, name string) (formats.AutoClaimR
 	by := repository.Caller{
 		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: w.req.Subject.Endpoint,
 	}
-	return w.d.auto.AutoClaimTx(ctx, w.tx, *w.req.Repo, name, repository.OwnName, by, stateOf(w.req).shadowBasis(*w.req.Repo, name))
+	st := stateOf(w.req)
+	res, err := w.d.auto.AutoClaimTx(ctx, w.tx, *w.req.Repo, name, repository.OwnName, by, st.shadowBasis(*w.req.Repo, name))
+	if err == nil {
+		st.noteClaimed(*w.req.Repo, name, res.Created)
+	}
+	return res, err
 }
 
 // DeleteItems removes the files at the canonical paths of a repository in this

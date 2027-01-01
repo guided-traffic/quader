@@ -65,6 +65,8 @@
 //    (Q-UI-125575, open-has-rule.mjs).
 //  - R-UI-14180: a text written past Angular's renderer (`textContent`, a text node, the tab's title, a hidden message of the CDK) goes
 //    through shownText or says why it needs no sign (shown-text-rule.mjs).
+//  - R-REPO-048: the upload dialog of every format holds <quader-uploads-in-front />, which says when the package stands in front of a
+//    remote repository's (upload-notice-rule.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,6 +99,7 @@ import { untypedAnswers } from './render-answers-rule.mjs';
 import { englishLocators, pageWords } from './walk-words-rule.mjs';
 import { openHas } from './open-has-rule.mjs';
 import { unsignedTexts } from './shown-text-rule.mjs';
+import { uploadWithoutNotice } from './upload-notice-rule.mjs';
 import { componentsOf, failureComponents, narrowFailureDialogs, sharedWidth } from './dialog-width-rule.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -158,6 +161,12 @@ for (const rule of rules) {
       });
   }
 }
+// An upload dialog says when its package stands in front of a remote repository's (R-REPO-048).
+for (const file of sources.filter((p) => uploadWithoutNotice(p, readFileSync(p, 'utf8')))) {
+  failed = true;
+  console.error(`R-REPO-048: ${relative(root, file)}: an upload dialog without <quader-uploads-in-front />`);
+}
+
 // A number field is as wide as its number, never the column (Q-UI-335).
 for (const file of sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('.spec.ts'))) {
   for (const { line, tag } of numberFieldsWithoutWidth(readFileSync(file, 'utf8'))) {

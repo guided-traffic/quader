@@ -49,10 +49,10 @@ func TestR_UI_013_ACopyReportsEachVersionItTook(t *testing.T) {
 
 	// What the format says of a version it took stands at the version; a refused version carries its refusal alone.
 	note := &CopyNote{Code: "go_copied_unverified", Text: "n"}
-	if got, _ := VersionResult(a, CopyResult{Unchanged: 1, Note: note}, false); got.Outcome != VersionUnchanged || got.Note != note {
+	if got, _ := VersionResult(a, CopyResult{Unchanged: 1, Note: note}, false); got.Outcome != VersionUnchanged || len(got.Notes) != 1 || got.Notes[0] != *note {
 		t.Errorf("the format's note of a version: got %+v", got)
 	}
-	if got, _ := VersionResult(a, CopyResult{Note: note, Messages: cases[3].out.Messages}, false); got.Note != nil {
+	if got, _ := VersionResult(a, CopyResult{Note: note, Messages: cases[3].out.Messages}, false); got.Notes != nil {
 		t.Errorf("a refused version carries a note: %+v", got)
 	}
 

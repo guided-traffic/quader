@@ -92,8 +92,8 @@ describe('A report that takes nothing (R-UI-013)', () => {
   });
 
   it('R-UI-013 R-GO-009 a version taken with a note has its sentence, is neither refused nor left out, and the run stays open to say it', () => {
-    const noted = { ...version('done'), note: { code: 'go_copied_unverified', text: 'x' } } as const;
-    expect(copyNotes()[noted.note.code]).toContain('treat its module as private (GONOSUMDB). To change that, download the version');
+    const noted = { ...version('done'), notes: [{ code: 'go_copied_unverified' as const, text: 'x' }] };
+    expect(copyNotes().go_copied_unverified).toContain('treat its module as private (GONOSUMDB). To change that, download the version');
     expect(copyNotes().go_copied_unverified_not_owner).toContain('An owner of the module in the target, or someone who manages the target, can change that by copying the version again');
     expect(copyNotes().conan_metadata_missing).toContain('The package itself is whole.');
     const r = reportOf(copyResult({ versions: [noted] }));
@@ -103,7 +103,7 @@ describe('A report that takes nothing (R-UI-013)', () => {
     expect(clean(copyResult({ versions: [version('unchanged')] }))).toBe(true);
     // Of more versions than the report has lines for, a noted and a refused one are shown before those that are only done.
     const many = [...Array.from({ length: 6 }, () => version('done')), noted, version('refused')];
-    expect(shownResults(many).map((v) => v.note?.code ?? v.outcome)).toEqual(['go_copied_unverified', 'refused', 'done', 'done', 'done']);
+    expect(shownResults(many).map((v) => v.notes?.[0]?.code ?? v.outcome)).toEqual(['go_copied_unverified', 'refused', 'done', 'done', 'done']);
     expect(shownResults([version('done'), noted])).toEqual([version('done'), noted]);
   });
 

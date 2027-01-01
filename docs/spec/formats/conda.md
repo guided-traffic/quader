@@ -1225,7 +1225,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   | Link scripts | under the links; tab **Details** | the scripts conda runs when the package is installed or removed, each with its text, or **Link scripts: none in the package's list of files** (R-CONDA-11570) |
   | Package details | tab **Details** | the subdirs that hold the version, its noarch kind |
   | depends, constrains | tab **Details**, the block of dependencies | each a name with its spec, linked where a repository of the version holds it; a virtual package (`__glibc`) as text; one plain list where every file names the same, else the entries every file shares under `depends · every file`, then per group of files whose other entries are the same only those, named by the files' subdir and build (Q-CONDA-66) |
-  | Not checked | under a file's name | a remote's file no upstream record named (R-CONDA-014, Q-CONDA-65) |
+  | Not checked | under a file's name | a remote's file no upstream record named (R-CONDA-014, Q-CONDA-65); in a local repository the tooltip says that the file was copied from a remote |
 - Package lists, the search and the suggestions find packages by name and by `about.json`'s summary (R-API-062).
 - Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), and the page has one scrollbar (R-UI-215).
 
@@ -2438,12 +2438,12 @@ another `python` show three groups of twelve, the eleven three times.
 
 Status: **Decided by the development agent** on 2026-12-18 (package CONDA-12) — selected from the options below; it stands until the
 owner objects. Built: [conda-unverified-mark.ts](../../../web/src/app/views/packages/conda-unverified-mark.ts), the member `unverified` of a
-file of the view data (CONDA-11). Tests: `conda-facts.spec.ts`; the render `package-version-conda-unverified`, which marks a file of the
+file of the view data (CONDA-11). Tests: `conda-facts.spec.ts`, `conda-unverified-mark.spec.ts`; the render `package-version-conda-unverified`, which marks a file of the
 profile's local version in the browser, since the profile's remote fetches nothing.
 
 | Option | For | Against |
 |---|---|---|
-| (a) **Not checked**, a warning badge under the file's name, its tooltip saying that no upstream record named it and that a client that pinned its checksum checks it (chosen) | The mark stands at the file it is about, in the plain view | — |
+| (a) **Not checked**, a warning badge under the file's name, its tooltip saying that no upstream record named it and that a client that pinned its checksum checks it, in a local repository that nothing confirmed its checksum when it was fetched and that it was copied from a remote (chosen) | The mark stands at the file it is about, in the plain view | — |
 | (b) The property `conda.unverified` in the properties block alone | Nothing to build | Only a reader of a version's properties finds it |
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-022.

@@ -101,12 +101,14 @@ const formatCases: Readonly<Record<string, FormatCase>> = {
     answer: {
       outcome: 'done',
       files: 9,
-      note: {
-        code: 'conan_metadata_missing',
-        text:
-          'Whether the upstream of platform-engineering/conan-internal-release-candidates has files below metadata/ of ' +
-          'customer-portal-crypto/2026.12.0-rc.4@platform/stable could not be learned; a copy made again later asks for them again.',
-      },
+      notes: [
+        {
+          code: 'conan_metadata_missing',
+          text:
+            'Whether the upstream of platform-engineering/conan-internal-release-candidates has files below metadata/ of ' +
+            'customer-portal-crypto/2026.12.0-rc.4@platform/stable could not be learned; a copy made again later asks for them again.',
+        },
+      ],
     },
   },
   'copy-dialog-conda-refused': {
@@ -206,9 +208,75 @@ describe('the copy and move dialog in a browser (R-UI-013, R-UI-173, R-UI-175, R
     });
   });
 
+  it('R-REPO-048 a version whose package comes from the target from now on', async () => {
+    await expectState('copy-dialog-in-front', async () => {
+      const { panel, get } = await openDialog(CopyDialog, { width: '40rem', data: version, setup: (g) => fill(g) });
+      await until(() => panel.querySelector<HTMLButtonElement>('[data-testid="copy-dry-run"]')?.disabled === false, 'the target');
+      const v = version.source.kind === 'version' ? version.source : null;
+      (get(CopyApi) as FakeCopyApi).answer = () => ({
+        done: true,
+        result: copyResult({
+          versions: [
+            {
+              package: v!.name,
+              version: v!.version,
+              targetPackage: v!.name,
+              targetVersion: v!.version,
+              outcome: 'done',
+              files: 1,
+              notes: [
+                {
+                  code: 'shadows_remote',
+                  text: 'not shown',
+                  inFront: {
+                    repository: `${longProject}/npm-internal`,
+                    claimed: false,
+                    pairs: [{ virtual: `${longProject}/npm`, remote: `${longProject}/npm-registry-of-the-customer-portal-vendors` }],
+                    more: false,
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      });
+      await click(panel, 'Dry run');
+      await until(() => !!panel.querySelector('[data-testid="copy-report"]'), 'the report');
+    });
+  });
+
+  it('R-UI-013 a version that every repository the caller may write to holds', async () => {
+    await expectState('copy-dialog-all-held', async () => {
+      const source = { ...version.source, repositories: [`${longProject}/npm-internal-release-candidates`, `${longProject}/npm-internal`] } as CopyDialogData['source'];
+      const { panel } = await openDialog(CopyDialog, {
+        width: '40rem',
+        data: { source },
+        setup: (g) => {
+          fill(g);
+          const repos = g(RepositoriesApi) as FakeRepositoriesApi;
+          repos.repositories = repos.repositories.filter((r) => r.format !== 'npm' || r.project === longProject);
+        },
+      });
+      await until(() => !!panel.querySelector('[data-testid="copy-no-target"]'), 'the sentence');
+    });
+  });
+
   it('R-UI-299 a version whose source could not fetch a file: why, and the cause with its trace ID under Technical details', async () => {
     await expectState('copy-dialog-fetch-failed', async () => {
-      const { panel, get } = await openDialog(CopyDialog, { width: '40rem', data: version, setup: (g) => fill(g) });
+      const remote = { ...version.source, repositories: [`${longProject}/npm-registry-of-the-customer-portal-vendors`] } as CopyDialogData['source'];
+      const { panel, get } = await openDialog(CopyDialog, {
+        width: '40rem',
+        data: { source: remote },
+        setup: (g) => {
+          fill(g);
+          (g(RepositoriesApi) as FakeRepositoriesApi).repositories.push({
+            key: 'npm-registry-of-the-customer-portal-vendors',
+            project: longProject,
+            class: 'remote',
+            format: 'npm',
+          } as never);
+        },
+      });
       await until(() => panel.querySelector<HTMLButtonElement>('[data-testid="copy-dry-run"]')?.disabled === false, 'the target');
       const v = version.source.kind === 'version' ? version.source : null;
       (get(CopyApi) as FakeCopyApi).answer = () => ({

@@ -15335,3 +15335,17 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Dialog states | `ansible-upload-refused-unchecked` in two windows and two languages | 3 s on a loaded machine | the fakes | the job `ui-layout-fixtures` 1 to 3 s |
 
 With 25 formats the same: the rule of paths is every format's.
+
+## 1026. What the words of a copy and of an upload in front of a remote add (SRF-COPYFETCHDETAILS-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository`, `internal/virtual`, `internal/formats`, `internal/formathost`, `internal/files`, `internal/api/v1` | the sentence and the header, the names by read, the header on a `2xx` alone, the note of a copied package | under 0.1 s | literals | none measurable |
+| Unit, `web` | the header's reader and the notice, the transfer's three calls, the link to the downloads, the targets that hold a version, the badge's two tooltips | 0.4 s | literals | none measurable |
+| Lint rule, `web` | `upload-notice-rule.mjs` and its case | under 0.01 s | the sources | none measurable |
+| Integration, `npm`, `conanremote`, `govirtual` | assertions in existing cases; one case more in `npm` | about 1 s | packages of a few hundred bytes | the job `integration` about 1 s |
+| Dialog states | `copy-dialog-all-held`, `copy-dialog-in-front`, `ansible-upload-in-front` in two windows and two languages | 9 s on a loaded machine | the fakes | the job `ui-layout-fixtures` 4 to 9 s |
+
+With 25 formats the same: the notice and the header are every format's, shown once with one dialog; the lint rule reads the others.

@@ -23,6 +23,7 @@ import { Loading } from '../../../shared/ui/loading';
 import { versionCommands } from '../../packages/package-links';
 import { fileSize } from '../../../shared/file-size';
 import { FigureText } from '../../../shared/ui/figure';
+import { UploadsInFrontNotice } from '../../../shared/in-front';
 
 /** What the dialog is opened with (formats/cran.md R-CRAN-013): the repository the package goes into, `<project>/<key>`. */
 export interface CranUploadData {
@@ -49,7 +50,7 @@ interface Uploaded {
  */
 @Component({
   selector: 'quader-cran-upload-dialog',
-  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, Loading],
+  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, Loading, UploadsInFrontNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@cran.upload.title">Upload R package</h2>
     <div class="dialog-body">
@@ -210,6 +211,7 @@ interface Uploaded {
           <quader-error-notice [error]="f" />
         }
       }
+      <quader-uploads-in-front />
       <span class="visually-hidden" role="status">{{ announcement() }}</span>
     </div>
     <div class="dialog-actions">

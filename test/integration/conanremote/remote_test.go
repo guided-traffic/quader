@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/backup/fixup"
 	"github.com/guided-traffic/quader/internal/config"
@@ -133,7 +134,6 @@ func TestR_CONAN_017_To_R_CONAN_020_ARemoteReadsAConanRepository(t *testing.T) {
 			e.want(remote, r.Path("conanfile.py"), http.StatusOK, string(r.File("conanfile.py").Data))
 		}
 		e.want(remote, installed.Path("conaninfo.txt"), http.StatusOK, string(installed.File("conaninfo.txt").Data))
-		e.stub.Drop("hub", part)
 		copied := func(r conantest.Revision) testenv.Answer {
 			dir := r.Ref.String() + "/_/_"
 			return e.st.Do(e.r, http.MethodPost, "/api/v1/content/copy", e.alice, map[string]any{
@@ -176,6 +176,23 @@ func TestR_CONAN_017_To_R_CONAN_020_ARemoteReadsAConanRepository(t *testing.T) {
 			WHERE i.repo_id = $1 AND p.name = 'acme-public' AND i.upstream_url <> ''`, e.repoID(promoted)); got != "false false, true true" {
 			t.Errorf("the copied files, true for the log, with whether their address is public: %q", got)
 		}
+		// R-UI-299: a fetch the upstream fails says whose failure it was, and it is a row of the remote's tab Downloads, where its stages stand.
+		e.stub.Fail("hub", http.StatusServiceUnavailable)
+		if a := copied(part); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"files":0,`) || !strings.Contains(string(a.Body), `"side":"upstream"`) {
+			t.Errorf("the copy while the upstream fails: %d %s", a.Status, a.Body)
+		}
+		rows := "/api/v1/projects/" + project + "/repositories/" + remote + "/downloads?origin=client&name=acme-part"
+		testenv.WaitFor(t, "the copy's failed fetch is a row of the remote's downloads", 10*time.Second, func() bool {
+			items, _ := e.st.Do(e.r, http.MethodGet, rows, e.alice, nil).JSON(t)["items"].([]any)
+			if len(items) != 1 {
+				return false
+			}
+			row, _ := items[0].(map[string]any)
+			return row["state"] == "failed"
+		})
+		e.stub.Fail("hub", 0)
+		e.expire()
+		e.stub.Drop("hub", part)
 		// A refused unit is a message of the copy's answer, each of its files with the code.
 		if a := copied(part); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"files":0,`) ||
 			!strings.Contains(string(a.Body), `"code":"conan_not_cached"`) || !strings.Contains(string(a.Body), "without its conan_sources.tgz") {

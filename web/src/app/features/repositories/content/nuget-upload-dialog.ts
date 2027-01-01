@@ -10,6 +10,7 @@ import { DIALOG_DATA, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { versionCommands } from '../../packages/package-links';
 import { fileSize } from '../../../shared/file-size';
 import { FigureText } from '../../../shared/ui/figure';
+import { UploadsInFrontNotice } from '../../../shared/in-front';
 
 /** What the dialog is opened with (R-NUGET-006): the repository the package goes into, `<project>/<key>`. */
 export interface NuGetUploadData {
@@ -29,7 +30,7 @@ type Phase = 'choose' | 'sending' | 'symbols' | 'done' | 'refused';
  */
 @Component({
   selector: 'quader-nuget-upload-dialog',
-  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice],
+  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, UploadsInFrontNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@nuget.upload.title">Upload package</h2>
     <div class="dialog-body">
@@ -101,6 +102,7 @@ type Phase = 'choose' | 'sending' | 'symbols' | 'done' | 'refused';
           <quader-error-notice [error]="f" />
         }
       }
+      <quader-uploads-in-front />
       <span class="visually-hidden" role="status">{{ announcement() }}</span>
     </div>
     <div class="dialog-actions">

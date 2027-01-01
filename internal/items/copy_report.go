@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The outcome of a copy by version (R-STOR-019, R-STOR-119): what the dialog of R-UI-013 reports, one line per version, where the
@@ -30,9 +31,10 @@ type CopyVersionResult struct {
 	// Fetch is the refusal's failed fetch, as its messages carry it.
 	Fetch *CopyFetchFailure `json:"fetch,omitempty"`
 	Files int               `json:"files"`
-	// Note is what the target's format says of a version that is done or unchanged (Q-GO-16941); nil for none.
-	Note *CopyNote `json:"note,omitempty"`
-	Unit string    `json:"-"`
+	// Notes are what whoever copies should know of a version that is done or unchanged: what the target's format says of it (Q-GO-16941)
+	// and, at the first version of a package, the remote repository's package it stands in front of (Q-REPO-219780).
+	Notes []CopyNote `json:"notes,omitempty"`
+	Unit  string     `json:"-"`
 }
 
 // CopyFetchFailure is why a copy could not fetch a file of a version through its source remote (R-STOR-019, Q-STOR-21860): the members of
@@ -60,10 +62,16 @@ type CopyFetchRetry struct {
 	At       *time.Time                   `json:"at"`
 }
 
-// CopyNote is what the target's copier says of a version it took, which is no refusal (formats.CopyNote).
+// NoteShadowsRemote is the note of a copy that put its package in front of a remote repository's.
+const NoteShadowsRemote = "shadows_remote"
+
+// CopyNote is what is said of a version a copy took, which is no refusal: by the target's copier (formats.CopyNote), or by the shadowing
+// check that let the version pass on manage (NoteShadowsRemote, with InFront).
 type CopyNote struct {
 	Code string `json:"code"`
 	Text string `json:"text"`
+	// InFront is what a note NoteShadowsRemote says; nil for any other.
+	InFront *repository.InFront `json:"inFront,omitempty"`
 }
 
 // VersionResult is the result of a version unit that ran: refused when it was reported refused, else done, or unchanged for a copy that
@@ -79,7 +87,9 @@ func VersionResult(u CopyUnit, out CopyResult, move bool) (CopyVersionResult, bo
 			return r, true
 		}
 	}
-	r.Note = out.Note
+	if out.Note != nil {
+		r.Notes = []CopyNote{*out.Note}
+	}
 	if out.Files == 0 && out.Unchanged > 0 && !move {
 		r.Outcome = VersionUnchanged
 	}

@@ -1,4 +1,4 @@
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { JobsApi } from '../../../api/jobs-api';
 import { TrashApi } from '../../../api/trash-api';
 import { FakeJobsApi, sampleJob } from '../../../api/testing/fakes-catalog';
@@ -58,6 +58,10 @@ describe('the trash can in a browser (R-UI-014, R-UI-173, R-UI-175, R-UI-215)', 
       await until(() => !!page.querySelector('[data-testid="trash-restore"]'), 'the rows');
       page.querySelector<HTMLButtonElement>('[data-testid="trash-restore"]')!.click();
       await until(() => !!page.querySelector('[data-testid="trash-replace"]'), "the job's answer");
+      for (const reason of page.querySelectorAll('.reason')) {
+        const [sentence, files] = [...reason.children].map((c) => c.getBoundingClientRect());
+        expect(files!.top, 'the files stand below their sentence').toBeGreaterThanOrEqual(sentence!.bottom);
+      }
     });
   });
 });

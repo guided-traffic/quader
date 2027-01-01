@@ -148,12 +148,28 @@ func optCopyCode(code string) *gen.CopyCode {
 	return &c
 }
 
-// copyNoteRep is what the format says of a version it took, absent for none.
-func copyNoteRep(n *items.CopyNote) *gen.CopyVersionNote {
-	if n == nil {
+// copyNoteReps are what is said of a version a copy took, absent for nothing.
+func copyNoteReps(notes []items.CopyNote) *[]gen.CopyVersionNote {
+	if len(notes) == 0 {
 		return nil
 	}
-	return &gen.CopyVersionNote{Code: gen.CopyNoteCode(n.Code), Text: n.Text}
+	out := make([]gen.CopyVersionNote, len(notes))
+	for i, n := range notes {
+		out[i] = gen.CopyVersionNote{Code: gen.CopyNoteCode(n.Code), Text: n.Text, InFront: inFrontRep(n.InFront)}
+	}
+	return &out
+}
+
+// inFrontRep is where a package stands in front of a remote repository's, absent for none.
+func inFrontRep(f *repository.InFront) *gen.InFront {
+	if f == nil {
+		return nil
+	}
+	out := &gen.InFront{Repository: f.Repository, Claimed: f.Claimed, More: f.More, Pairs: make([]gen.InFrontPair, len(f.Pairs))}
+	for i, p := range f.Pairs {
+		out.Pairs[i] = gen.InFrontPair{Virtual: p.Virtual, Remote: optString(p.Remote)}
+	}
+	return out
 }
 
 // copyFetchRep is the failed fetch of a refusal, absent for any other; a job's result, which is stored as the items package writes it,
@@ -196,7 +212,7 @@ func copyResultRep(res items.CopyResult) gen.CopyResult {
 		out.Versions = append(out.Versions, gen.CopyVersionResult{
 			Package: v.Package, Version: v.Version, TargetPackage: v.TargetPackage, TargetVersion: v.TargetVersion,
 			Outcome: gen.CopyVersionResultOutcome(v.Outcome), Code: optCopyCode(v.Code), Text: optString(v.Text), Files: v.Files,
-			Note: copyNoteRep(v.Note), Fetch: copyFetchRep(v.Fetch),
+			Notes: copyNoteReps(v.Notes), Fetch: copyFetchRep(v.Fetch),
 		})
 	}
 	return out

@@ -2141,7 +2141,7 @@ the owner objects.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) A field `note` of the version's result (chosen)** | It stands at the version it is about; `done` stays `done` | One field in the API, one line in the dialog |
+| **(a) A note in `notes` of the version's result (chosen)** | It stands at the version it is about; `done` stays `done` | One field in the API, one line in the dialog |
 | (b) A message of level `info` | No new field | `info` names what a copy left out; the copy would read as incomplete |
 | (c) A refusal the caller may override | Forces a look | A second step in a flow of one |
 

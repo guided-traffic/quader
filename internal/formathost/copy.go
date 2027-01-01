@@ -110,7 +110,7 @@ func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, 
 		Source: refOf(e.Source), Target: refOf(e.Target), Actor: e.Actor, TargetConfig: config, Data: h.d.Bindings.Get(f.Descriptor().ID),
 	}
 	if e.Note != nil {
-		ev.Note = func(n formats.CopyNote) { e.Note(items.CopyNote(n)) }
+		ev.Note = func(n formats.CopyNote) { e.Note(items.CopyNote{Code: n.Code, Text: n.Text}) }
 	}
 	if v := e.Version; v != nil {
 		ev.Package, ev.Version, ev.TargetPackage, ev.TargetVersion = v.Package, v.Version, v.TargetPackage, v.TargetVersion
@@ -314,7 +314,11 @@ func (w *copyWriter) AutoClaim(ctx context.Context, name string) (formats.AutoCl
 		w.autoClaimed = map[string]bool{}
 	}
 	w.autoClaimed[norm] = true
-	return w.d.auto.AutoClaimTx(ctx, w.tx, repo, name, origin, by, w.b.Bases[norm])
+	res, err := w.d.auto.AutoClaimTx(ctx, w.tx, repo, name, origin, by, w.b.Bases[norm])
+	if err == nil && w.b.Claimed != nil {
+		w.b.Claimed[norm] = res.Created
+	}
+	return res, err
 }
 
 // CopyShadowCheck implements [files.CopyShadowing]: the shadowing check a publish of the target's format runs (resolver.shadowCheck,
@@ -341,7 +345,7 @@ func (s *FilesSeam) CopyShadowCheck(ctx context.Context, target repository.Repos
 	case out.Unasked:
 		return files.ShadowResult{}, out.Err(name)
 	}
-	res := files.ShadowResult{Proceed: out.Proceed, Refusal: out.Err(name), Undetermined: out.Proceed && out.Undetermined, Basis: out.Basis}
+	res := files.ShadowResult{Proceed: out.Proceed, Refusal: out.Err(name), Undetermined: out.Proceed && out.Undetermined, Basis: out.Basis, InFront: inFrontOf(target, out)}
 	for _, x := range out.Shadowed {
 		res.Shadowed = append(res.Shadowed, items.ShadowPair{Virtual: x.Virtual.Name.String(), Remote: x.Remote.Name.String()})
 	}

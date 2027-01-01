@@ -189,7 +189,6 @@ func (e *fakeEngine) DeployTarget(v repository.Repository) (repository.Repositor
 
 func (e *fakeEngine) ShadowCheck(_ context.Context, c virtual.Caller, local repository.Repository, name, docPath string, origin repository.NameOrigin) (virtual.ShadowOutcome, error) {
 	e.caller, e.local, e.docPath, e.origin = c, local, docPath, origin
-	e.shadowed.Proceed = false
 	return e.shadowed, nil
 }
 
@@ -723,3 +722,50 @@ type fixedScope map[string]authz.ReadShape
 func (f fixedScope) Shape(key qname.Repo) authz.ReadShape         { return f[key.Key] }
 func (f fixedScope) MayRead(_ qname.Repo, pkg, _ string) bool     { return pkg != "secret" }
 func (f fixedScope) MayReadWiki(r qname.Repo, pkg, v string) bool { return f.MayRead(r, pkg, v) }
+
+// TestR_REPO_048_TheAnswerOfAStoredWriteSaysWhatItStandsInFrontOf: a write the shadowing check let pass on manage tells its writer where
+// the package stands in front of a remote repository's, with the claim its transaction created, in the answer of the request and only
+// once the write is committed; a check that refuses or finds nothing tells nothing.
+func TestR_REPO_048_TheAnswerOfAStoredWriteSaysWhatItStandsInFrontOf(t *testing.T) {
+	passed := virtual.ShadowOutcome{
+		Proceed: true, InFront: []repository.InFrontPair{{Virtual: "it/all", Remote: "it/member-remote"}},
+		Shadowed: []virtual.Exposure{{Virtual: vt.VirtualRepo(9, "all", 7200, nil), Remote: vt.RemoteRepo(2, "member-remote")}},
+	}
+	refused := passed
+	refused.Proceed, refused.Code = false, errs.CodeShadowsRemotePackage
+	const pairs = `in=("it/all";remote="it/member-remote")`
+	for name, tc := range map[string]struct {
+		out               virtual.ShadowOutcome
+		claims, committed bool
+		want              string
+	}{
+		"a claimed name":                 {passed, true, true, `repository="it/team-local", claimed, ` + pairs},
+		"an unclaimed name":              {passed, false, true, `repository="it/team-local", ` + pairs},
+		"nothing committed":              {passed, true, false, ""},
+		"a refused check":                {refused, false, true, ""},
+		"a name no remote member serves": {virtual.ShadowOutcome{Proceed: true}, true, true, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newBridge(t)
+			b.eng.target, b.eng.targetOK, b.eng.shadowed = vt.LocalRepo(1, "team-local"), true, tc.out
+			b.rq.Endpoint = formats.EndpointFacts{Name: "default"}
+			b.rq.Route = &formats.Route{Name: "probe.put", Kind: formats.Upload, Handler: func(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+				if _, err := b.r.ShadowCheck(ctx, rq, "lodash"); err != nil {
+					return err
+				}
+				stateOf(rq).noteClaimed(b.eng.target, "lodash", tc.claims)
+				if tc.committed {
+					stateOf(rq).tellInFront(rq)
+				}
+				w.WriteHeader(http.StatusCreated)
+				return nil
+			}}
+			defer (&Host{}).Begin(b.rq)()
+			w := httptest.NewRecorder()
+			formats.ServeRoute(b.format, w, b.rq, false)
+			if got := w.Header().Get(repository.InFrontHeader); w.Code != http.StatusCreated || got != tc.want {
+				t.Errorf("%d with the header\n%s, want\n%s", w.Code, got, tc.want)
+			}
+		})
+	}
+}

@@ -827,7 +827,7 @@
                             >&ngsp;<quader-hash-details [hashes]="fileHashes(f)" [label]="checksumsOf(r.view.file)" />}</span
                         >
                         @if (r.view.unverified) {
-                          <span class="conda-unverified"><quader-conda-unverified-mark /></span>
+                          <span class="conda-unverified"><quader-conda-unverified-mark [remote]="remotes().length > 0" /></span>
                         }
                       </th>
                       <td translate="no">{{ r.view.subdir }}</td>

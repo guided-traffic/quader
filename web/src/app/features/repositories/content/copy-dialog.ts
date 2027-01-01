@@ -1,9 +1,9 @@
 import { Component, ElementRef, Injector, LOCALE_ID, afterNextRender, computed, effect, inject, resource, signal, untracked, viewChild } from '@angular/core';
-import { CopyApi, CopyOutcome, CopyResult } from '../../../api/copy-api';
+import { CopyApi, CopyFetchFailure, CopyOutcome, CopyResult, CopyVersionNote } from '../../../api/copy-api';
 import { FilesApi } from '../../../api/files-api';
 import { Job } from '../../../api/jobs-api';
 import { ApiError } from '../../../api/problem';
-import { RepositoriesApi } from '../../../api/repositories-api';
+import { RepositoriesApi, refOf } from '../../../api/repositories-api';
 import { SessionStore } from '../../../core/session-store';
 import { AgentMark } from '../../../shared/agent-fill';
 import { agentFill } from '../../../shared/agent-fill-map';
@@ -19,7 +19,7 @@ import { HashDetails } from '../../../shared/ui/hash-details';
 import { Loading } from '../../../shared/ui/loading';
 import { TechnicalDetails } from '../../../shared/technical-details';
 import { formatSize } from '../../packages/format-size';
-import { CopyFetchFacts } from './copy-fetch-facts';
+import { CopyFetchFacts, FetchDownload } from './copy-fetch-facts';
 import { nameOf, parentOf } from './file-paths';
 import {
   CopyReport,
@@ -31,7 +31,7 @@ import {
   VersionLine,
   clean,
   cleanFolder,
-  copyNotes,
+  copyNoteText,
   groupTargets,
   joinPath,
   outcomeOf,
@@ -110,7 +110,7 @@ export const BROWSE_FOLDERS = 8;
         } @else if (!targets.hasValue()) {
           <quader-loading i18n="@@copy.targets.loading">Loading the repositories you may copy to.</quader-loading>
         } @else if (groups().length === 0) {
-          <p class="none" data-testid="copy-no-target">{{ noTargetText }}</p>
+          <p class="none" data-testid="copy-no-target">{{ targets.value()?.held ? allHeldText : noTargetText }}</p>
         } @else {
           <select id="copy-target" class="select-input field-w-full" translate="no" [disabled]="running()" (change)="target.set($any($event.target).value)">
             @for (g of groups(); track g.project) {
@@ -249,12 +249,14 @@ export const BROWSE_FOLDERS = 8;
                     <span class="report-why">{{ refusalOf(v.code, v.fetch) }}</span>
                     <quader-technical-details class="report-details" [text]="v.text ?? null" [code]="v.code ?? null">
                       @if (v.fetch; as fetch) {
-                        <quader-copy-fetch-facts [failure]="fetch" />
+                        <quader-copy-fetch-facts [failure]="fetch" [download]="downloadOf(fetch, v.package)" (followed)="ref.close(closing())" />
                       }
                     </quader-technical-details>
-                  } @else if (v.note; as note) {
-                    <span class="report-why" data-testid="copy-note">{{ notes[note.code] }}</span>
-                    <quader-technical-details class="report-details" [text]="note.text" [code]="note.code" />
+                  } @else {
+                    @for (note of v.notes; track note.code) {
+                      <span class="report-why" data-testid="copy-note">{{ noteText(note) }}</span>
+                      <quader-technical-details class="report-details" [text]="note.text" [code]="note.code" />
+                    }
                   }
                 </li>
               }
@@ -458,7 +460,7 @@ export const BROWSE_FOLDERS = 8;
 })
 export class CopyDialog {
   private readonly data = inject<CopyDialogData>(DIALOG_DATA);
-  private readonly ref = inject<DialogRef<CopyDialogResult, CopyDialog>>(DialogRef);
+  protected readonly ref = inject<DialogRef<CopyDialogResult, CopyDialog>>(DialogRef);
   private readonly copies = inject(CopyApi);
   private readonly files = inject(FilesApi);
   private readonly repositories = inject(RepositoriesApi);
@@ -474,7 +476,7 @@ export class CopyDialog {
   protected readonly joinPath = joinPath;
   protected readonly cleanFolder = cleanFolder;
   protected readonly refusalOf = refusalOf;
-  protected readonly notes = copyNotes();
+  protected readonly noteText = (note: CopyVersionNote): string => copyNoteText(note, this.locale);
   protected readonly outcomeOf = outcomeOf;
   protected readonly outcomeText = outcomeText;
   protected readonly commitTagsOf = commitTagsOf;
@@ -486,12 +488,15 @@ export class CopyDialog {
   /**
    * The repositories the copy may go to (Q-UI-515): the candidates of copy-model.ts that the caller may deploy to, by one batched check
    * (R-UI-005). A target of files is asked `deploy` anywhere in it (the check without a path, Q-API-549), since the folder is chosen
-   * later; a target of whole versions at the path or the package the copy takes there. The server decides each item again.
+   * later; a target of whole versions at the path or the package the copy takes there. The server decides each item again. The same check
+   * asks for the repositories that hold the version already: `held` where the caller may write to one of them. `remotes` are the remote
+   * repositories among those the reader sees, whose tab Downloads a failed fetch leads to.
    */
   protected readonly targets = resource({
-    loader: async (): Promise<CopyTarget[]> => {
+    loader: async (): Promise<{ offered: readonly CopyTarget[]; held: boolean; remotes: ReadonlySet<string> }> => {
       const [all, formats] = await Promise.all([this.repositories.listAll(), this.repositories.formats()]);
-      const candidates = targetCandidates(all, formats, this.source);
+      const { targets, held } = targetCandidates(all, formats, this.source);
+      const candidates = [...targets, ...held];
       const s = this.source;
       const allowed = await this.session.check(
         candidates.map((t) =>
@@ -502,12 +507,16 @@ export class CopyDialog {
               : { repository: t.ref, action: 'deploy', path: s.path },
         ),
       );
-      return candidates.filter((_, i) => allowed[i]);
+      return {
+        offered: targets.filter((_, i) => allowed[i]),
+        held: held.some((_, i) => allowed[targets.length + i]),
+        remotes: new Set(all.filter((r) => r.class === 'remote').map(refOf)),
+      };
     },
   });
   protected readonly targetsFailure = failureOf(this.targets);
   protected readonly groups = computed<TargetGroup[]>(() =>
-    groupTargets(valueOf(this.targets) ?? [], this.source.kind === 'path' ? this.source.repository : this.from()),
+    groupTargets(valueOf(this.targets)?.offered ?? [], this.source.kind === 'path' ? this.source.repository : this.from()),
   );
   /**
    * The chosen target (a default is a value in the field, Q-UI-2083): until the caller chooses, the first local repository of the select
@@ -707,6 +716,9 @@ export class CopyDialog {
   protected readonly noTargetText = this.move
     ? $localize`:@@copy.no-target-move:There is no repository you may move this to.`
     : $localize`:@@copy.no-target:There is no repository you may copy this to.`;
+  protected readonly allHeldText = this.move
+    ? $localize`:@@copy.all-held-move:Every repository you may move this to already holds it.`
+    : $localize`:@@copy.all-held:Every repository you may copy this to already holds it.`;
   protected readonly nothingText = this.move
     ? $localize`:@@copy.nothing-move:Nothing can be moved with these choices: the dry run refused all of it.`
     : $localize`:@@copy.nothing:Nothing can be copied with these choices: the dry run refused all of it.`;
@@ -814,6 +826,15 @@ export class CopyDialog {
         ? $localize`:@@copy.job.failed-detail:The operation did not end: ${job.error.detail}:detail:`
         : $localize`:@@copy.job.failed:The operation did not end.`,
     );
+  }
+
+  /**
+   * The download of a version's failed fetch, which the remote's tab Downloads lists with its stages (R-UI-299): where the upstream or the
+   * connection failed, since a refusal of Quader's own may have asked for nothing, and the reader sees the remote.
+   */
+  protected downloadOf(fetch: CopyFetchFailure, name: string): FetchDownload | null {
+    const repository = this.from();
+    return fetch.side !== 'quader' && valueOf(this.targets)?.remotes.has(repository) ? { repository, name } : null;
   }
 
   protected filesText(n: number): string {

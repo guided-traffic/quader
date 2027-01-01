@@ -601,7 +601,10 @@ index of them is asked for ([proxy.md](proxy.md)). The outcome follows the table
 over the read-only view of the role `api` a probe answers `errs.ErrUpstreamElsewhere`, and a check that no stored document settles is `Unasked`:
 no verdict and no count, and `Err` is that error, on which the files layer enqueues the job ([Q-ARCH-33160](../spec/architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job));
 `manage` is `Decider.CheckOn`, which audits nothing. `ShadowOutcome.Err(name)` is the 403 or 503; the formats see it as `formats.ShadowOutcome.Refusal`,
-with the pairs in `Shadowed` for the audit event of the commit transaction. The codes are registered in `errs` (`shadows_remote_package`,
+with the pairs in `Shadowed` for the audit event of the commit transaction. `ShadowOutcome.InFront` holds the pairs a `manage` holder
+reads, at most `repository.MaxInFrontPairs` of them: the host tells them once the write is committed (`tellInFront` of
+[state.go](../../internal/formathost/state.go) over [repository.TellInFront](../../internal/repository/in_front.go)), and the answer's
+writer in [serve.go](../../internal/formats/serve.go) sets `Quader-Shadows` on a `2xx` ([Q-REPO-219780](../spec/repositories-and-proxy.md#q-repo-219780--who-puts-a-version-in-front-of-a-remotes-package-is-told-after-the-act)). The codes are registered in `errs` (`shadows_remote_package`,
 `shadow_check_unavailable`); the 403 says so where the repository held the name as copies alone (`ShadowOutcome.Copies`). A format calls
 `Host.Resolver().ShadowCheck(ctx, rq, name)` for a first own version of a name and answers `Refusal` when
 `Proceed` is false. `Basis` is what the exposure set was read from (`ShadowBasis`); the host keeps it for the commit's `AutoClaim`, whose pre-commit step

@@ -15,6 +15,7 @@ export type CopyMessage = Schema<'CopyMessage'>;
 export type CopyCode = Schema<'CopyCode'>;
 /** What a format says of a version it took, which is no refusal: the API's closed list (formats/go.md Q-GO-16941). */
 export type CopyNoteCode = Schema<'CopyNoteCode'>;
+export type CopyVersionNote = Schema<'CopyVersionNote'>;
 export type CopyVersionResult = Schema<'CopyVersionResult'>;
 /** Why the source remote could not fetch a file of a refused version (storage.md Q-STOR-21860). */
 export type CopyFetchFailure = Schema<'CopyFetchFailure'>;

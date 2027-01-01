@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/virtual"
 )
 
 // requestState is what the host keeps for one request: the decisions that allowed a
@@ -48,6 +49,13 @@ type requestState struct {
 	// checked is the membership each shadowing check of the request read, by repository and normalized name (R-REPO-048):
 	// the commit's auto claim hands it to the pre-commit step that confirms it (resolver.ShadowCheck, writer.AutoClaim).
 	checked map[shadowKey]repository.ShadowBasis
+	// front is the package the request's write puts in front of a remote repository's, by the check that let it pass on manage, and
+	// claimed the names whose automatic claim its transaction creates: what the answer tells the writer (tellInFront).
+	front struct {
+		name shadowKey
+		f    *repository.InFront
+	}
+	claimed map[shadowKey]bool
 }
 
 // shadowKey is a name of a repository the request's shadowing check asked about.
@@ -81,6 +89,56 @@ func (st *requestState) noteShadowCheck(repo repository.Repository, name string,
 		st.checked = map[shadowKey]repository.ShadowBasis{}
 	}
 	st.checked[k] = basis
+}
+
+// noteInFront remembers what the writer is told where the check of the name let the write pass in front of a remote repository's package
+// (Q-REPO-219780); the first name of a request stands.
+func (st *requestState) noteInFront(repo repository.Repository, name string, out virtual.ShadowOutcome) {
+	if st == nil || !out.Proceed || len(out.Shadowed) == 0 {
+		return
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.front.f == nil {
+		st.front.name, st.front.f = keyOf(repo, name), inFrontOf(repo, out)
+	}
+}
+
+// inFrontOf is what an outcome that passed tells the writer, without the claim, which the transaction decides; nil where the write stands
+// in front of nothing.
+func inFrontOf(repo repository.Repository, out virtual.ShadowOutcome) *repository.InFront {
+	if !out.Proceed || len(out.Shadowed) == 0 {
+		return nil
+	}
+	return &repository.InFront{Repository: repo.Name.String(), Pairs: append([]repository.InFrontPair{}, out.InFront...), More: out.InFrontMore}
+}
+
+// noteClaimed remembers whether the transaction creates the automatic claim of a name; the last attempt of the transaction stands.
+func (st *requestState) noteClaimed(repo repository.Repository, name string, created bool) {
+	if st == nil {
+		return
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.claimed == nil {
+		st.claimed = map[shadowKey]bool{}
+	}
+	st.claimed[keyOf(repo, name)] = created
+}
+
+// tellInFront hands what noteInFront remembered to the answer of the request, once a write of it is committed.
+func (st *requestState) tellInFront(rq *formats.Request) {
+	if st == nil {
+		return
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.front.f == nil {
+		return
+	}
+	f := *st.front.f
+	f.Claimed = st.claimed[st.front.name]
+	repository.TellInFront(rq.Context(), f)
 }
 
 // shadowBasis is the membership the request's shadowing check of a name read, the zero one when none ran.

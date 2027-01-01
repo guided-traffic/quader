@@ -3253,9 +3253,12 @@ Content-Type: application/json
   `targetPackage`, `targetVersion`, `outcome` (`done`, `unchanged` for a version the target held with the same content, `refused` with the
   `code`, `text` and, for a failed fetch, `fetch` of its first error) and `files`, the number of the version's files (its closure's). It is empty where the units are
   files (a generic target). A unit `stopOnError` did not run is not named
-  ([Q-STOR-766](#q-stor-766--a-copys-result-names-each-version-it-took-or-refused)). A version that was taken may carry a `note` (`code`,
-  `text`), what the target's format says of it ([formats/go.md](formats/go.md#q-go-16940--a-copy-of-a-version-no-checksum-database-verified-is-done-and-says-so)
-  Q-GO-16940, `go_copied_unverified`, and Q-GO-23372, `go_copied_unverified_not_owner`); it changes no outcome.
+  ([Q-STOR-766](#q-stor-766--a-copys-result-names-each-version-it-took-or-refused)). A version that was taken may carry `notes`, each a `code` and a
+  `text`, which change no outcome: what the target's format says of it ([formats/go.md](formats/go.md#q-go-16940--a-copy-of-a-version-no-checksum-database-verified-is-done-and-says-so)
+  Q-GO-16940, `go_copied_unverified`, and Q-GO-23372, `go_copied_unverified_not_owner`), and `shadows_remote` with `inFront`, where the
+  first version of a name stands in front of a remote repository's package
+  ([repositories-and-proxy.md](repositories-and-proxy.md#q-repo-219780--who-puts-a-version-in-front-of-a-remotes-package-is-told-after-the-act)
+  Q-REPO-219780); it stands at the first version of the package that the copy took.
 
 Acceptance criteria:
 

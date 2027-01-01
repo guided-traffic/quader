@@ -257,7 +257,7 @@ export async function* goUnverifiedCopy(page: Page): AsyncGenerator<string> {
             targetVersion: 'v0.8.0',
             outcome: 'unchanged',
             files: 2,
-            note: { code: 'go_copied_unverified_not_owner', text: `No checksum database has verified ${money} v0.8.0.` },
+            notes: [{ code: 'go_copied_unverified_not_owner', text: `No checksum database has verified ${money} v0.8.0.` }],
           },
         ],
       };

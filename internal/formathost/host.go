@@ -635,7 +635,7 @@ func (h *Host) Write(ctx context.Context, rq *formats.Request, fn func(tx format
 	if err := h.recheck(ctx, rq); err != nil {
 		return err
 	}
-	return h.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+	err := h.o.Runner.InTx(ctx, func(tx meta.Tx) error {
 		w, err := h.o.writerFor(tx, rq, rq.Repo.Format)
 		if err != nil {
 			return err
@@ -650,6 +650,10 @@ func (h *Host) Write(ctx context.Context, rq *formats.Request, fn func(tx format
 		}
 		return stateOf(rq).record(ctx, tx, h.o.Decider, rq.Subject)
 	})
+	if err == nil {
+		stateOf(rq).tellInFront(rq)
+	}
+	return err
 }
 
 // cascadeAllowed is the guard of a removal a request makes: every path a storage hook is about to remove besides the ones the request

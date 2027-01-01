@@ -92,12 +92,15 @@ type ShadowResult struct {
 	Shadowed     []items.ShadowPair
 	Undetermined bool
 	Basis        repository.ShadowBasis
+	// InFront is what the caller of a write that proceeds is told of the pairs of Shadowed, nil for none.
+	InFront *repository.InFront
 }
 
 // CopyBinding binds the writer of a copy's target to the caller (Q-STOR-762): the index and the subject the target's format decides
 // package ownership on (PackageWriter.Claim, R-AUTHZ-018), the actor and source of its auto claim, the target repository, and the
 // membership each name's shadowing check read (Bases, by normalized name; where the name was checked for an own version and for an
-// upstream's, the own one's, which the auto claim confirms). The item store hands it to the formats' seam untouched.
+// upstream's, the own one's, which the auto claim confirms). Claimed takes the names whose automatic claim the copy creates. The item store
+// hands it to the formats' seam untouched.
 type CopyBinding struct {
 	Index   *authz.Index
 	Subject authz.Subject
@@ -105,6 +108,7 @@ type CopyBinding struct {
 	Source  audit.Source
 	Target  repository.Repository
 	Bases   map[string]repository.ShadowBasis
+	Claimed map[string]bool
 }
 
 // CopyStore is the part of the item store a copy uses; *items.Store implements it.
@@ -155,6 +159,8 @@ type copyOp struct {
 	checks *int
 	// refused are the names the shadowing check refused earlier in the attempt of a job (shadowUnits), nil for a request.
 	refused map[nameOf]ShadowResult
+	// told are the packages the copy said to stand in front of a remote repository's (tellInFront).
+	told map[string]bool
 	// limit is the target's storage.maxUploadSize in bytes, 0 for none: a file above it is refused as its deploy is.
 	limit int64
 }
@@ -260,7 +266,7 @@ func (s *Service) prepareCopy(ctx context.Context, c Caller, req CopyRequest) (c
 	if err != nil {
 		return copyOp{}, err
 	}
-	op := copyOp{req: req, source: src, target: tgt, deploy: dec, srcClass: st.class, limit: limit}
+	op := copyOp{req: req, source: src, target: tgt, deploy: dec, srcClass: st.class, limit: limit, told: map[string]bool{}}
 	if !req.DryRun {
 		checks := maxCopyChecks
 		op.checks = &checks
@@ -420,7 +426,7 @@ func (s *Service) tryCopy(ctx context.Context, c Caller, store CopyStore, op cop
 		return items.CopyResult{}, err
 	}
 	msgs = slices.Concat(readMsgs, fetchMsgs, msgs)
-	binding := &CopyBinding{Index: c.Access.Index(), Subject: c.Subject, Actor: c.Actor, Source: c.Source, Target: op.target}
+	binding := &CopyBinding{Index: c.Access.Index(), Subject: c.Subject, Actor: c.Actor, Source: c.Source, Target: op.target, Claimed: map[string]bool{}}
 	if op.claims {
 		var refused []items.CopyMessage
 		allowed, refused, err = s.shadowUnits(ctx, c, op, allowed, binding)
@@ -465,9 +471,31 @@ func (s *Service) tryCopy(ctx context.Context, c Caller, store CopyStore, op cop
 	if err != nil {
 		return items.CopyResult{}, err
 	}
+	tellInFront(op, allowed, binding, out.Versions)
 	res.Add(out)
 	items.OrderVersions(res.Versions, units)
 	return res, nil
+}
+
+// tellInFront notes at the first version of each package that the copy, or its dry run, took in front of a remote repository's package what
+// that means for the virtual repositories the caller reads (Q-REPO-219780); the other versions of the package say nothing again.
+func tellInFront(op copyOp, units []items.CopyUnit, b *CopyBinding, versions []items.CopyVersionResult) {
+	shadow := make(map[string]items.ShadowNote, len(units))
+	for _, u := range units {
+		if u.Shadow.InFront != nil {
+			shadow[u.Key] = u.Shadow
+		}
+	}
+	for i, v := range versions {
+		sh, ok := shadow[v.Unit]
+		if !ok || v.Outcome == items.VersionRefused || op.told[sh.Package] {
+			continue
+		}
+		op.told[sh.Package] = true
+		f := *sh.InFront
+		f.Claimed = b.Claimed[sh.Package]
+		versions[i].Notes = append(versions[i].Notes, items.CopyNote{Code: items.NoteShadowsRemote, Text: f.Sentence(), InFront: &f})
+	}
 }
 
 // refusedVersions reports the version units refused before the transaction: those of units that allowed does not hold.
@@ -532,7 +560,7 @@ func (s *Service) shadowUnits(ctx context.Context, c Caller, op copyOp, units []
 			}
 			continue
 		}
-		u.Shadow = items.ShadowNote{Package: name, Shadowed: res.Shadowed, Undetermined: res.Undetermined}
+		u.Shadow = items.ShadowNote{Package: name, Shadowed: res.Shadowed, Undetermined: res.Undetermined, InFront: res.InFront}
 		allowed = append(allowed, u)
 	}
 	return allowed, msgs, nil

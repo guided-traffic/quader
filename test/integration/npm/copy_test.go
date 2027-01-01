@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -17,7 +18,10 @@ type copyResult struct {
 	Files, Unchanged int
 	Messages         []struct{ Level, Path, Code, Text string }
 	// Versions is the report by version of R-UI-013's dialog.
-	Versions []struct{ Package, Version, Outcome string }
+	Versions []struct {
+		Package, Version, Outcome string
+		Notes                     []items.CopyNote
+	}
 }
 
 // copyVersion copies a version through the version route of R-STOR-119.

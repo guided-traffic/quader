@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -185,6 +186,48 @@ func TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits(t *testin
 	// A seam without the check refuses the copy.
 	if _, _, err := (&Service{formats: &copySeam{}}).shadowUnits(t.Context(), c, copyOp{}, units, &CopyBinding{}); errs.KindOf(err) != errs.Internal {
 		t.Errorf("no check wired: %v", err)
+	}
+}
+
+// TestR_REPO_048_ACopyInFrontOfARemotePackageSaysSoOnce: the first version of a package the copy took, or its dry run, in front of a
+// remote repository's package carries the note, with the claim the transaction created and beside a note of the format; a further version of
+// the package, one of another batch included, a refused version and one in front of nothing carry none.
+func TestR_REPO_048_ACopyInFrontOfARemotePackageSaysSoOnce(t *testing.T) {
+	front := &repository.InFront{Repository: "it/npm-local", Pairs: []repository.InFrontPair{{Virtual: "it/npm-all"}}}
+	unit := func(key, pkg string, f *repository.InFront) items.CopyUnit {
+		return items.CopyUnit{Key: key, Version: &items.CopyVersion{TargetPackage: pkg}, Shadow: items.ShadowNote{Package: pkg, InFront: f}}
+	}
+	units := []items.CopyUnit{unit("v1", "ui", front), unit("v2", "ui", front), unit("v3", "ui", front), unit("v4", "lib", nil), unit("v5", "go", front)}
+	versions := []items.CopyVersionResult{
+		{Unit: "v1", Outcome: items.VersionRefused},
+		{Unit: "v2", Outcome: items.VersionDone},
+		{Unit: "v3", Outcome: items.VersionDone},
+		{Unit: "v4", Outcome: items.VersionDone},
+		{Unit: "v5", Outcome: items.VersionUnchanged, Notes: []items.CopyNote{{Code: "go_copied_unverified"}}},
+	}
+	op := copyOp{told: map[string]bool{}}
+	tellInFront(op, units, &CopyBinding{Claimed: map[string]bool{"ui": true}}, versions)
+	var got []string
+	for _, v := range versions {
+		said := v.Unit
+		for _, n := range v.Notes {
+			said += " " + n.Code
+			if n.InFront != nil {
+				said += " claimed=" + strconv.FormatBool(n.InFront.Claimed)
+			}
+		}
+		got = append(got, said)
+	}
+	want := []string{"v1", "v2 shadows_remote claimed=true", "v3", "v4", "v5 go_copied_unverified shadows_remote claimed=false"}
+	if !slices.Equal(got, want) {
+		t.Errorf("noted %q, want %q", got, want)
+	}
+	if text := versions[1].Notes[0].Text; !strings.Contains(text, "in it/npm-all, no longer from a remote repository") {
+		t.Errorf("the note says %q", text)
+	}
+	next := []items.CopyVersionResult{{Unit: "v2", Outcome: items.VersionDone}}
+	if tellInFront(op, units, &CopyBinding{}, next); next[0].Notes != nil || front.Claimed {
+		t.Errorf("the next batch says it again: %+v", next)
 	}
 }
 

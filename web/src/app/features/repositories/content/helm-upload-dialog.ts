@@ -11,6 +11,7 @@ import { DIALOG_DATA, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { versionCommands } from '../../packages/package-links';
 import { fileSize } from '../../../shared/file-size';
 import { FigureText } from '../../../shared/ui/figure';
+import { UploadsInFrontNotice } from '../../../shared/in-front';
 import { filter, merge, scan } from 'rxjs';
 
 /** What the dialog is opened with (R-HELM-011): the repository the chart goes into, `<project>/<key>`. */
@@ -32,7 +33,7 @@ type Phase = 'choose' | 'sending' | 'done' | 'refused';
  */
 @Component({
   selector: 'quader-helm-upload-dialog',
-  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice],
+  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, UploadsInFrontNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@helm.upload.title">Upload chart</h2>
     <div class="dialog-body">
@@ -145,6 +146,7 @@ type Phase = 'choose' | 'sending' | 'done' | 'refused';
           <quader-error-notice [error]="f" />
         }
       }
+      <quader-uploads-in-front />
       <span class="visually-hidden" role="status">{{ announcement() }}</span>
     </div>
     <div class="dialog-actions">

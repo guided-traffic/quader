@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver/content"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // ServeMode says what a stored item is served for, and so how far ServeCheck may
@@ -56,11 +57,15 @@ const (
 //   - The error of a virtual repository's route on such an endpoint is worded as the
 //     addressed repository's, whichever member, engine or format returned it, so no
 //     answer names a member (R-EP-018, Q-EP-56). A format does nothing for it.
+//   - The 2xx answer of a write that put a package in front of a remote repository's carries Quader-Shadows (Q-REPO-219780), what the host
+//     said of it ([repository.TellInFront]); no other answer does, and none on an endpoint with exposure rules.
 //   - No 404 carries Cache-Status, on any endpoint: a hidden item's 404 is decided before any lookup and carries none, so a missing
 //     item's must not either, or the header would tell the two apart (R-AUTHZ-016, Q-ARCH-1254). The log keeps an error's
 //     Cache-Status ([errs.LogAnswer]).
 func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool) {
-	tw := &trackWriter{ResponseWriter: w}
+	ctx, inFront := repository.WithInFrontNote(rq.Context())
+	rq.Request = rq.WithContext(ctx)
+	tw := &trackWriter{ResponseWriter: w, inFront: inFront}
 	if rq.Endpoint.Rules {
 		tw.hide = hiddenUnderRules
 	}
@@ -193,10 +198,18 @@ type trackWriter struct {
 	http.ResponseWriter
 	wrote bool
 	hide  []string
+	// inFront is the note of the request, which scrub puts into a 2xx answer.
+	inFront *repository.InFrontNote
 }
 
-// scrub removes the hidden headers, and Cache-Status from a 404; the status line with code follows.
+// scrub sets what the host told of a write that passed, removes the hidden headers, and Cache-Status from a 404; the status line with
+// code follows.
 func (w *trackWriter) scrub(code int) {
+	if code >= 200 && code < 300 {
+		if h := w.inFront.Header(); h != "" {
+			w.ResponseWriter.Header().Set(repository.InFrontHeader, h)
+		}
+	}
 	for _, h := range w.hide {
 		w.ResponseWriter.Header().Del(h)
 	}

@@ -12,6 +12,7 @@ import { Loading } from '../../../shared/ui/loading';
 import { versionCommands } from '../../packages/package-links';
 import { fileSize } from '../../../shared/file-size';
 import { FigureText } from '../../../shared/ui/figure';
+import { UploadsInFrontNotice } from '../../../shared/in-front';
 
 /** What the dialog is opened with (formats/alpine.md R-APK-022): the repository the package goes into, `<project>/<key>`. */
 export interface ApkUploadData {
@@ -57,7 +58,7 @@ export function apkProblem(directory: string, arch: string, file: string | null)
  */
 @Component({
   selector: 'quader-apk-upload-dialog',
-  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, Loading],
+  imports: [FigureText, DialogTitle, RouterLink, Busy, ErrorNotice, Loading, UploadsInFrontNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="none" i18n="@@apk.upload.title">Upload package</h2>
     <div class="dialog-body">
@@ -197,6 +198,7 @@ export function apkProblem(directory: string, arch: string, file: string | null)
           <quader-error-notice [error]="f" />
         }
       }
+      <quader-uploads-in-front />
       <span class="visually-hidden" role="status">{{ announcement() }}</span>
     </div>
     <div class="dialog-actions">
