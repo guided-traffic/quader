@@ -6,44 +6,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-**Resume here.** Chains 75 to 84 are released, and chain 85 is on `main` (items 1, 2 and 4). **The security review's four High
+**Resume here.** Chains 75 to 85 are released, and chain 86 is on `main` (items 1, 2 and 4). **The security review's four High
 findings** ([SECURITY_REPORT.md](SECURITY_REPORT.md); the owner, 2026-12-23: "Ja, direkt mit den 4 high beginnen.") landed on
 2026-12-23, SR-002 as signed backups (Ed25519 and ML-DSA-65, both required; the key in the backup pod only), which ends the
 parked hardening #29. His installation keeps the backup lane off, so it needs no signing key yet; when he switches it on, the
 key is a Secret he fills (`backup.signing.existingSecret`, made with `quader backup keygen`), and a backup no trusted key signed
 is refused from then on.
 
-**159 packages of the run are open** (counted at 06:24 on 2027-01-01, with chain 85 on `main`): 67 are in work or built,
-thirty-five of chain 86 and eleven of chain 87 among them, 67 are decided and ready for a builder, 18 are rows no builder takes,
-eleven of which go to the documentation after the run, 6 are measurements and 1 waits for an act of his. Beside the run stand 35
-more.
+**137 packages of the run are open** (counted at 10:54 on 2027-01-01, with chain 86 on `main`): 57 are in work or built,
+thirty-one of chain 87 and two of chain 88 among them, 56 are decided and ready for a builder, 14 are rows no builder takes,
+eleven of which go to the documentation after the run, 3 are rows that are read first, 6 are measurements and 1 waits for an act
+of his. Beside the run stand 34 more.
 
-**Chain 85 landed on 2027-01-01**, with fifty-six commits and five migrations, 00418 to 00422. What the gates of chains 82 to 85
-showed stands in [section 3](#3--findings-of-tests-and-ci). It holds SRF-DEBREMOTEFIELDS-1, SRF-DEBDESCRIBEBOUND-1 with
-SRF-DEBDESCRIBELOST-1, SRF-DEBCONTENTSPAGE-1 with SRF-DEBTEXTCONTROLS-1, SRF-DEBFINDCONTROL-1 and SRF-DEBMIRRORNOTE-1 (what
-Quader reads of a Debian package, and what a mirror's status says); SRF-SIGFETCHLONGPATH-1, SRF-ANCHORMARK-1, SRF-ATTESTHOST-1,
-SRF-BLOCKEDUNKNOWNKEY-1 with SRF-SIGSTOREANCHORNAME-1, SRF-ANCHORSIZEFORM-1 and SRF-DECLAREDTEXT-1 (signatures and trust
-anchors); SRF-KEYFIELDMONO-1, SRF-QUEUETABS-1, SRF-HELMPROVRETRY-1, SRF-FULLWORDS-1, SRF-PERSONFIELDROOM-1 with
-SRF-MEMBERSNOTICE-1, SRF-ADDRESSREADRETRY-1, SRF-VIRTDELETEWORDS-1 and SRF-NPMPLAINTARUI-1 (the forms of a repository and its
-uploads); SRF-CIREADSET-1 with SRF-READSETKEY-1, SRF-ENDEDINTERNAL-1, SRF-EXPOSURELATERULE-1, SRF-IDEMPOTENTCLEANUP-1,
-SRF-ISSUERUSERINFO-1 and SRF-ENDPOINTPAGEADDR-1 (what a pipeline's token reads, exposure rules, and the addresses of issuers and
-endpoints); SRF-AGENTTOKENS-1, SRF-AGENTNULL-1, SRF-AGENTHEAD-1 with SRF-AGENTPANEL-1 and SRF-AGENTTEST-1 (the assistant);
-SRF-RATELIMITCLASSES-1 with SRF-RATELIMIT503-1, and SRF-CHARGENOWSHED-1 (what a refused client is told, and what is counted);
-SRF-BASTIONMEMLIMIT-1, SRF-CACHEBUDGETS-1, SRF-COMPOSEMEM-1, SRF-COMPOSESECRET-1 and SRF-BASTIONREFETCH-1 (the memory of a
-Bastion, of the server and of the Compose setup); SRF-TESTWAITS-2 with SRF-OCISLEEPS-1 and SRF-RPMVIRTNEGATIVE-1,
-SRF-READBOUNDSETUP-1 with SRF-FORMATSCPU-1, SRF-SHOTKEYAGE-1 with SRF-GATESEEDSTALE-1, SRF-SCANSEED-1 and SRF-TESTCLOCK-1 (tests
-and the render seed); SRF-PUBUNREAD-1, SRF-PUBNAMEGONE-1, SRF-PUBYAMLFLOW-1, and SRF-MAVENPROCESSORS-1 with SRF-TFPROVISIONERS-1
-and SRF-PUBHOOKS-1 (pub packages, and which code of a version runs where it is used); SRF-FETCHOFFWARN-1,
-SRF-GENERICHEADREDIRECT-1, SRF-GENERIC502ROW-1, SRF-GOPUBLISHLINE-1 with SRF-GOCOPYOWNERNOTE-1, and SRF-GENERICGUIDEKEEP-1 with
-SRF-FLUTTERLINE-1 (generic remotes and what their guide says, and what a Go publish and a copy answer); SRF-SHADOWINDEXAGE-1
-with SRF-SHADOWSTALEINDEX-1 and SRF-SHADOWCREDEVIDENCE-1, and SRF-FETCHACROSSCHANGE-1 (the shadowing check goes by a current
-index); and SRF-TFNOPACE-1 with SRF-TFSHADOWLATE-1, SRF-CONANREVBADGE-1 with SRF-CONANRATIOWORDS-1, SRF-COLLECTIONROLEDOC-1 with
-SRF-ANSIBLEROLENAME-1, and SRF-STUBLENGTH-1 (the Terraform provider, Conan's revisions, the roles of a remote's collection, and
-the test upstreams).
-
-**Chain 86 stands on that one, in fifty-six commits, with three migrations, 00423 to 00425:** SRF-LOCKWAITREST-1,
-SRF-CREDTIMESREAD-1, SRF-PURGEUNRETIRE-1, SRF-APIBODYVALUES-1, SRF-HANDLERCUTLOG-1, SRF-STREAMDEADLINE-1, SRF-LINKTARGETFORM-1
-and SRF-CIOWNERVERDICT-1 (what a change that waits is told, the size of a request's body, the links of an archive, and what the
+**Chain 86 landed on 2027-01-01**, with fifty-eight commits and three migrations, 00423 to 00425. What the gates of chains 82 to
+86 showed stands in [section 3](#3--findings-of-tests-and-ci). It holds SRF-LOCKWAITREST-1, SRF-CREDTIMESREAD-1,
+SRF-PURGEUNRETIRE-1, SRF-APIBODYVALUES-1, SRF-HANDLERCUTLOG-1, SRF-STREAMDEADLINE-1, SRF-LINKTARGETFORM-1 and
+SRF-CIOWNERVERDICT-1 (what a change that waits is told, the size of a request's body, the links of an archive, and what the
 access page says of a CI mapping); SRF-DEBLOCALSUITESCOPE-1 and SRF-SHADOWSCOPEWIDEN-1 (which suites and paths a virtual Debian
 or RPM repository serves of a remote member); SRF-DRAFTMARKED-1, SRF-GROUPUI-1, SRF-LIMITNOTESLANG-1, SRF-REJECTEDHELP-1,
 SRF-GITLABIF-1 and SRF-RENDERKEYS-1 (what a form keeps over a sign-in, texts of the web, and states no picture showed);
@@ -63,18 +41,38 @@ Debian's pages with SRF-DEBARCHIVECHOICE-1. Of Alpine's rows SRF-APKSTAGE-1, SRF
 SRF-APKMISMATCHWORDS-1 stay open. SRF-GOTOOLCHAINRECORD-1 is closed: the pages say now what the go command asks the checksum
 database for.
 
+**Chain 87 stands on that one and on the mend of Grype's scanner pods that followed it, in fifty-four commits, with one
+migration, 00426:** SRF-TWINNAMES-1 with SRF-NPMREPOURL-1,
+SRF-FORMBOUND-1, SRF-RSAMAX-1 with SRF-RSAANCHORMAX-1, and SRF-READMEAUTH-1 (the names a signature's check reads, the limit of
+an upload, the size of an RSA key, and where a connect starts); SRF-DEBREMOVELOCK-1, SRF-DEBTRASHCOORD-1, SRF-DEBUNREADVER-1,
+SRF-DEBOFFLINEPARSE-1, SRF-TFSTOREDGRANT-1 with SRF-TFBACKGROUNDREASK-1, and SRF-D0ALINES-1 (Debian's removals and suites,
+Terraform's locations, and three sentences of the pages); SRF-ANCHORLINE-1, SRF-ANCHORREPLAYSCOPE-1, SRF-REPLAYNOTIFY-1,
+SRF-REPLAYWORDS-1 and SRF-SHIPPEDOFFREPLAY-1, and SRF-REPLAYVISFLUSH-1 (what the replay after a restore prints and does);
+SRF-CONDAREADCHARGE-1, SRF-CONDASTREAMSTATUS-1 with SRF-CONDALOSTREAD-1, SRF-FILESDOCS-1 and SRF-RPMRAWEPOCH-1 (Conda's indexes,
+and the raw files of an endpoint with exposure rules); SRF-COPYSHADOWPATH-1 with SRF-PUBLISHPATHDOC-1, SRF-RESTORECLAIM-1 and
+SRF-COPYBATCH-1 (copies, moves and restores); SRF-CONFIGKEYREADER-1, SRF-SPECVALUESDRIFT-1, SRF-CONANPINCHECK-1 with
+SRF-PUBPINREMIND-1 and SRF-YAMLDIRECT-1, SRF-FUZZREST-1, SRF-NIGHTLYIMAGES-1, SRF-BUILDRERUNTAGS-1, SRF-JOBBOUNDS-3 and
+SRF-SCALETIMEOUT-1 (the configuration's keys, and the pipeline); SRF-SCRUBTOKEN-1 with SRF-SCRUBMEMBERNAMES-1,
+SRF-AUDITCOLUMNS-1, SRF-AUDITSCHEMATEST-1 with SRF-AUDITPARTSROOM-1, SRF-AUDITTRIGGER-1, SRF-STOREGRACE-1, SRF-ITSHARDSHARE-1
+and SRF-LOGEVENTLINE-1 (the audit trail, and the tests' stack); SRF-VIRTUALDIGESTHELD-1 and SRF-OLDARTIFACTCONFIG-1 (which image
+waits for a scan); SRF-REMOTELEFTOVERKIT-1, SRF-CATALOGUECANON-1 and SRF-RENDITIONKEY-1 (what a remote lists, and when a client
+reads its lists again); SRF-BASTIONCONTACTROWS-1, SRF-BASEVENTID-1, SRF-ROTATEHINT-1, SRF-BASROUTES-1 and
+SRF-BASTIONOUTSIDECARD-1 (the Bastion); SRF-RPMUNLISTEDRULE-1 and SRF-RPMDISTRONAME-1 (the rules and the advisories of an RPM
+repository); and SRF-UPSTREAMKEYSRECHECK-1, SRF-STOREDKEYSRECHECK-1 and SRF-ATTACHKEYSRECHECK-1 (signatures checked again when a
+remote's keys change). Of the package that began with SRF-RPMUNLISTEDRULE-1, SRF-RPMSHADOWLEFTOUT-1 stays open.
+
 **No performance tests until the fixes of the run have landed** (the owner, 2026-12-31,
 [decisions.md](decisions.md#2026-12-31--no-performance-tests-until-the-fixes-of-the-run-have-landed)): the nightly workflow "HA
 and Performance (nightly)" is switched off, and with it the long high-availability sets, the upgrade, the Kubernetes versions
 and every format's client. After the run it is switched on again and runs once in full; the issues #65 to #82 wait for that run.
 
-What the packages of chains 67 to 86 change stands in [section 4](#4--waiting-for-the-owner). After chain 86 come, in this
+What the packages of chains 67 to 87 change stands in [section 4](#4--waiting-for-the-owner). After chain 87 come, in this
 order:
 
-1. built: BF-READERS-1; in work: REPLAYLINES, BF-RPMDECIDE-1, BF-COPYBATCH-1, BF-AUDITSMALL-1, BF-OCIVIRT-1, BF-SMALLREMOTES-1,
-   BF-CONDAFILES-1, BF-BASTIONROWS-1, BF-CICHECKS-1 and BF-KEYRECHECK-1;
-2. the bundles others wait for, since those chains take the longest: REPLAYLINES, then BF-ANCHORFEED-1 and BF-TRUSTRELEASE-1;
-   BF-COPYBATCH-1, then BF-COPYSAYS-1 and BF-PINSHOWN-1; and BF-CONDAFILES-1;
+1. built: BF-SHOWNTEXT-1, BF-ORIGIN-1, BF-NUGETREAD-1, BF-PROXYEVIDENCE-1 and BF-MIRRORCHARGE-1; in work: BF-SIGNWORDS-1,
+   BF-CLAIMSHOWN-1, BF-WAITWORDS-1, BF-ADMINSHOWN-1 and BF-PACKAGEPAGES-1;
+2. the bundles others wait for, since those chains take the longest: BF-ANCHORFEED-1, then BF-TRUSTRELEASE-1; BF-COPYSAYS-1,
+   then BF-PINSHOWN-1; and BF-ATTACHEDIMAGE-1, then BF-IMAGES-1;
 3. the other bundles, [in the order below](#the-bundles-in-the-order-of-their-start). Every row of the queue that gets a package
    has its bundle, but for SRF-CLAMDMEMSLOTS-1, which is a measurement, and SRF-RENOVATEPRS-1, which the development agent does
    beside the run;
@@ -102,7 +100,7 @@ But over the chains 59 to 66 every landed package brought 2.9 new rows, and at t
 the rule of [what becomes a row](rules.md#7--pace-nights-and-plan-upkeep). By the plan's estimate 0.6 to 1.2 new rows for each
 landed package remain with it [I], so the queue may still not empty: the rate is counted again after two days and told to him.
 
-**The owner's installation** runs v0.436.0 (chain 84, on 2027-01-01; no screen of it was looked at): **319 of the 329 findings
+**The owner's installation** runs v0.437.0 (chain 85, on 2027-01-01; no screen of it was looked at): **319 of the 329 findings
 are fixed there.** Setting `image.tag` alone on a released chart changes only the name; the digest still decides what is pulled.
 How the card "Version" looks on his dashboard only he can see. **To check on it, on his word:** whether `user_identity` holds a
 row of the local administrator (SR-001's builder: a hit would mean the flaw was used or tried; the new trigger refuses new rows
@@ -189,21 +187,23 @@ way on 2026-12-31): one migration, 00408, and nothing to set. **Since v0.433.0 t
 and nothing to set. **Since v0.434.0 there** (chain 81, read the same way on 2026-12-31): no migration and nothing to set.
 **Since v0.435.0 there** (chain 82, read the same way on 2026-12-31): one migration, 00411, and nothing to set. **Since v0.435.1
 there** (chain 83, read the same way on 2027-01-01): two migrations, 00412 and 00413, and nothing to set. **Since v0.436.0
-there** (chain 84, on 2027-01-01): four migrations, 00414 to 00417, and nothing to set. **What waits for it:** chain 85, with
-five migrations, 00418 to 00422; its chart refuses the former memory limits of the serving pods, which were raised before; and
-chain 86, with three migrations, 00423 to 00425, and nothing to set.
+there** (chain 84, on 2027-01-01): four migrations, 00414 to 00417, and nothing to set. **Since v0.437.0 there** (chain 85, on
+2027-01-01): five migrations, 00418 to 00422, and nothing to set; its chart refuses the former memory limits of the serving
+pods, which were raised before. **What waits for it:** chain 86, with three migrations, 00423 to 00425, and nothing to set; and
+chain 87, with one migration, 00426, and nothing to set: his values hold none of the seven keys that are gone (read on
+2027-01-01).
 
 **Planned on 2026-12-23** (the owner: "Lass uns gleich die nächsten Finding-fixes planen"):
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49 packages (about 52
 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds. Its queue
 runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at effort
-high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); nine hundred and nine
-packages have landed. **The list is through: every finding that gets a fix is fixed, 319 of the 329.** Of the other ten, 8 are
-written down as gaps (SR-075, SR-082, SR-097, SR-121, SR-134, SR-140, SR-178, SR-256) and 2 do not hold (SR-099, SR-241). What
-is left are the follow-ups the builders reported and what is found on the way. By his words of 2026-12-25 all of it is built,
-before anything else starts
-([decisions.md](decisions.md#2026-12-25--everything-found-on-the-way-is-planned-and-built-the-whole-list-first)): 255 rows, in
-18 bundles and the decided packages beside them, in [one order](plans/security-fixes-plan.md#the-order-of-the-follow-ups). Since
+high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); nine hundred and
+seventy-one packages have landed. **The list is through: every finding that gets a fix is fixed, 319 of the 329.** Of the other
+ten, 8 are written down as gaps (SR-075, SR-082, SR-097, SR-121, SR-134, SR-140, SR-178, SR-256) and 2 do not hold (SR-099,
+SR-241). What is left are the follow-ups the builders reported and what is found on the way. By his words of 2026-12-25 all of
+it is built, before anything else starts
+([decisions.md](decisions.md#2026-12-25--everything-found-on-the-way-is-planned-and-built-the-whole-list-first)): 200 rows, in
+13 bundles and the decided packages beside them, in [one order](plans/security-fixes-plan.md#the-order-of-the-follow-ups). Since
 the same day the packages of [plans/gaps-plan.md](plans/gaps-plan.md) belong to this run as well (item 6 below, "Item 9");
 GAP-49, GAP-23, GAP-50, GAP-39, GAP-90, GAP-13, GAP-14, GAP-18, GAP-21, GAP-98, GAP-99, GAP-37, GAP-7, GAP-10, GAP-36, GAP-41,
 GAP-35, GAP-74, GAP-12, GAP-6, GAP-24, GAP-25, GAP-15, GAP-67, GAP-33, GAP-9, GAP-38, GAP-65, GAP-26, GAP-3, GAP-17, GAP-27,
@@ -294,55 +294,57 @@ worked on and shown to him; the rule holds for the security fixes, not for other
   4300, 5540, 7330, 7331, 10760 to 10763, 10800, 14990, 20740, 26810, 33160, 33440, 33800, 40690, 40700, 41240, 41250, 48830,
   48850, 48930, 56650, 64480, 64490, 72460, 72510, 72520, 80570, 88660, 97070, 105540, 114060, 122640, 122780, 131440, 131450,
   140440, 140600, 140610, 140630, 140640, 140650, 149870, 150030, 150040, 150080, 150140, 159670, 169330, 169340, 179560,
-  180850, 192340, 192350 and 205390 are used), H from 5281 (5028, 5036, 5040, 5043, 5051, 5053, 5056, 5057, 5066, 5067, 5069,
-  5071 to 5080, 5084, 5087, 5088, 5090, 5092, 5093, 5095, 5097, 5106, 5108, 5113, 5115, 5116, 5119, 5122, 5123, 5125, 5127, 5130
-  to 5139, 5141, 5143, 5144, 5146 to 5149, 5151 to 5155, 5157 to 5165, 5167 to 5169, 5171 to 5173, 5178, 5181, 5184, 5189, 5191
-  to 5197, 5199 to 5202, 5205, 5206, 5209, 5211, 5212, 5215, 5216, 5222 to 5227, 5229, 5230, 5233 to 5240, 5242 to 5255, 5257,
-  5258, 5265, 5266, 5268, 5272, 4999, 5003, 5004, 5006, 5008, 5009, 5011 and 5014 are free below it), Q-HA from 592 (1100, 1101,
-  2130, 2131, 3800, 4320, 4960, 8270, 12860, 19320, 27140, 35010, 35020, 43040, 51880, 62140, 63320 and 63450 are used), Q-BAK
-  from 155 (190 to 192, 900, 1970, 1971, 8520 and 17350 are used), Q-NUGET from 269 (268 is free below it, 930, 3840, 8150,
-  13580, 20170, 27240, 27250, 27260, 34920, 42900 and 52770 are used), Q-OLL from 85, Q-UI from 2627 (2720, 3430 to 3433, 3550,
-  7500, 8320 to 8322, 8410, 8411, 13410, 20610, 28100, 28110, 35810 and, in steps of ten, 43610 to 43630, 51470 and 51480, and
-  51530, 51531, 51540, 59600, 59601, 68050, 68060, 76560, 85430, 85440, 94880, 104530, 104680, 114460, 115200, 125460, 125465,
-  125475, 125480, 125485, 125490, 125540, 125575, 128010, 128480, 128490, 128500 and 128540 are used), Q-CUR from 347 (345 and
-  346 are free below it, 440, 1350, 2660, 9860, 18550, 18710, 27530, 27540, 36950, 46470, 46530, 56420, 66930 and 79730 are
-  used), Q-STOR from 875 (871 is free below it, 1220, 1221, 1340 to 1343, 1380, 1381, 1420, 2210, 3800, 8240, 8300, 8750, 8790,
-  9110, 9230, 15180, 15190, 21380, 21500, 21501, 21860, 21870, 21880, 36060, 36070, 43600, 51500, 51501, 60750, 70150, 70210,
-  79970, 79990, 80000, 90170, 90180, 90200, 91480, 104190, 104200 and, in steps of ten, 28720 to 28760 are used), Q-REPO from
-  748 (810, 811, 1400, 1401, 1440, 2270, 2271, 5220, 5380, 8170, 8240, 8300, 8360, 8370, 8380, 8390, 8400, 8410 to 8413, 8570,
-  8610, 13400, 13410, 13420, 18850, 24640, 31350, 31360, 31370, 31380, 38640, 45760, 45790 and, in steps of ten, 38290 to 38330
-  and 53350 to 53370, and 61150 to 61180, and 69030, 69060, 69110, 77070, 77140, 77150, 85320, 85600, 93830, 102370, 102450,
-  111790, 121420, 121430, 131280, 131340, 131350, 131440, 131470, 142090, 142110, 153550, 153590, 153600, 166280, 166360,
-  179180, 192010, 192540, 190590 and 205360 are used), Q-MVN from 65 (850, 5720 and 13650 are used), Q-TF from 123 (160, 790,
-  2420, 8650, 15400, 15410, 15420, 22290, 22300 and 35560 are used), Q-VULN from 405 (500, 3850, 9560, 16500, 16510, 16590,
-  16600, 16610, 24480, 32400, 41130, 41140, 41210, 51170, 64150, 64160, 64170, 64180, 64190 and 64580 are used), Q-MAL from 180
-  (1840, 5150, 8780 to 8782, 11610, 11620, 12610, 12620, 16770, 16780, 21410, 21420, 26850, 26860, 26870, 26930, 26970, 32960,
-  32970, 39080, 39090, 45550, 45600, 45610, 45620, 52450, 52460, 59570, 59580, 68190, 77090, 77100 and, in steps of ten, 88230
-  to 88270 are used), Q-AUTH from 705 (750, 810 to 813, 900, 1290, 1360, 2030, 3980, 8170, 8180, 13850, 20120 to 20124, 27980,
-  36550, 36551 and 45840 are used), Q-CI after 260 (200, 201, 250, 770, 850 and 7080 are used), Q-OPS after 551 (600, 1230,
-  2260, 5530, 9800, 20110 and 21280 are used), Q-IMP after 50 (5040 is used), Q-BAS from 606 (850, 851, 1480, 5950, 5951, 6310,
-  10460, 15530 to 15533, 22810, 22830, 30160, 30161, 37520, 37530, 37540, 44950, 44960, 45060, 52670, 60700, 69350, 69360,
-  69370, 78240 to 78243, 78250, 78260, 78270 and, in steps of ten, 87320 to 87350, and 96560, 96570, 96610, 96630, 106140,
-  106170, 106180, 115890, 115910, 115920, 115930, 126250, 136530, 137430 and 137440 are used), Q-AGENT from 78 (8850, 8860 and
+  180850, 192340, 192350, 205390 and 205420 are used), H from 5284 (5028, 5036, 5040, 5043, 5051, 5053, 5056, 5057, 5066, 5067,
+  5069, 5071 to 5080, 5084, 5087, 5088, 5090, 5092, 5093, 5095, 5097, 5106, 5108, 5113, 5115, 5116, 5119, 5122, 5123, 5125,
+  5127, 5130 to 5139, 5141, 5143, 5144, 5146 to 5149, 5151 to 5155, 5157 to 5165, 5167 to 5169, 5171 to 5173, 5178, 5181, 5184,
+  5189, 5191 to 5197, 5199 to 5202, 5205, 5206, 5209, 5211, 5212, 5215, 5216, 5222 to 5227, 5229, 5230, 5233 to 5240, 5242 to
+  5255, 5257, 5258, 5265, 5266, 5268, 5272, 4999, 5003, 5004, 5006, 5008, 5009, 5011 and 5014 are free below it), Q-HA from 592
+  (1100, 1101, 2130, 2131, 3800, 4320, 4960, 8270, 12860, 19320, 27140, 35010, 35020, 43040, 51880, 62140, 63320, 63450, 77060,
+  77110 and 77310 are used), Q-BAK from 155 (190 to 192, 900, 1970, 1971, 8520 and 17350 are used), Q-NUGET from 269 (268 is
+  free below it, 930, 3840, 8150, 13580, 20170, 27240, 27250, 27260, 34920, 42900 and 52770 are used), Q-OLL from 85, Q-UI from
+  2627 (2720, 3430 to 3433, 3550, 7500, 8320 to 8322, 8410, 8411, 13410, 20610, 28100, 28110, 35810 and, in steps of ten, 43610
+  to 43630, 51470 and 51480, and 51530, 51531, 51540, 59600, 59601, 68050, 68060, 76560, 85430, 85440, 94880, 104530, 104680,
+  114460, 115200, 125460, 125465, 125475, 125480, 125485, 125490, 125540, 125575, 128010, 128480, 128490, 128500 and 128540 are
+  used), Q-CUR from 347 (345 and 346 are free below it, 440, 1350, 2660, 9860, 18550, 18710, 27530, 27540, 36950, 46470, 46530,
+  56420, 66930, 79730 and 92810 are used), Q-STOR from 875 (871 is free below it, 1220, 1221, 1340 to 1343, 1380, 1381, 1420,
+  2210, 3800, 8240, 8300, 8750, 8790, 9110, 9230, 15180, 15190, 21380, 21500, 21501, 21860, 21870, 21880, 36060, 36070, 43600,
+  51500, 51501, 60750, 70150, 70210, 79970, 79990, 80000, 90170, 90180, 90200, 91480, 104190, 104200 and, in steps of ten, 28720
+  to 28760, and 192670 and 192680 are used), Q-REPO from 748 (810, 811, 1400, 1401, 1440, 2270, 2271, 5220, 5380, 8170, 8240,
+  8300, 8360, 8370, 8380, 8390, 8400, 8410 to 8413, 8570, 8610, 13400, 13410, 13420, 18850, 24640, 31350, 31360, 31370, 31380,
+  38640, 45760, 45790 and, in steps of ten, 38290 to 38330 and 53350 to 53370, and 61150 to 61180, and 69030, 69060, 69110,
+  77070, 77140, 77150, 85320, 85600, 93830, 102370, 102450, 111790, 121420, 121430, 131280, 131340, 131350, 131440, 131470,
+  142090, 142110, 153550, 153590, 153600, 166280, 166360, 179180, 192010, 192540, 190590, 205360 and 205630 are used), Q-MVN
+  from 65 (850, 5720 and 13650 are used), Q-TF from 123 (160, 790, 2420, 8650, 15400, 15410, 15420, 22290, 22300, 35560 and
+  36010 are used), Q-VULN from 405 (500, 3850, 9560, 16500, 16510, 16590, 16600, 16610, 24480, 32400, 41130, 41140, 41210,
+  51170, 64150, 64160, 64170, 64180, 64190 and 64580 are used), Q-MAL from 180 (1840, 5150, 8780 to 8782, 11610, 11620, 12610,
+  12620, 16770, 16780, 21410, 21420, 26850, 26860, 26870, 26930, 26970, 32960, 32970, 39080, 39090, 45550, 45600, 45610, 45620,
+  52450, 52460, 59570, 59580, 68190, 77090, 77100 and, in steps of ten, 88230 to 88270 are used), Q-AUTH from 705 (750, 810 to
+  813, 900, 1290, 1360, 2030, 3980, 8170, 8180, 13850, 20120 to 20124, 27980, 36550, 36551, 45840 and 58710 are used), Q-CI
+  after 260 (200, 201, 250, 770, 850 and 7080 are used), Q-OPS after 551 (600, 1230, 2260, 5530, 9800, 20110, 21280, 34420,
+  34430 and 34470 are used), Q-IMP after 50 (5040 is used), Q-BAS from 606 (850, 851, 1480, 5950, 5951, 6310, 10460, 15530 to
+  15533, 22810, 22830, 30160, 30161, 37520, 37530, 37540, 44950, 44960, 45060, 52670, 60700, 69350, 69360, 69370, 78240 to
+  78243, 78250, 78260, 78270 and, in steps of ten, 87320 to 87350, and 96560, 96570, 96610, 96630, 106140, 106170, 106180,
+  115890, 115910, 115920, 115930, 126250, 136530, 137430, 137440, 151980 and 152060 are used), Q-AGENT from 78 (8850, 8860 and
   18430 are used), Q-SIG from 543 (610, 620, 1250 to 1252, 2080, 2200 to 2202, 2240 to 2254, 3440, 4040, 8370, 8420, 8430, 8750,
-  8751, 14380, 20770, 36110 and, in steps of ten, 28240 to 28270, and 45710, 45720, 55600, 66270, 66850, 66870, 66880 and 68640
-  are used), Q-NPM from 143 (140 is free below it, 180, 850, 1830 to 1832, 3460, 7690, 14280, 23700, 33570 and 44605 are used),
-  Q-CARGO from 69 (740, 1650, 2760, 5750 to 5752, 8430, 13020, 13021, 20420 and 28420 are used), Q-VSX from 120 (780, 1690,
-  2800, 4430, 9660 to 9663, 16920 and 16930 are used), Q-PYPI after 112 (380, 7170, 8410 and 17870 are used), Q-HEX after 170
-  (600 and 8120 are used), Q-LIM from 316 (660 to 666, 780, 4170, 4171, 10040, 17250, 17251, 24840, 34980 and 45400 are used),
-  Q-ANS from 181 (180 is free below it, 220, 250, 251, 1360, 5390 to 5394, 9940, 14850, 19880, 20240, 30180, 40730 and 41580 are
-  used), Q-DEB from 308 (304 to 307 are free below it, 380, 1170, 1320, 1321, 2720, 6670 to 6677, 7390, 11860, 12660, 17210,
-  17220, 17230, 23060 to 23062, 30090, 37510, 45090, 53720, 63060 and, in steps of ten, 73920 to 73960, and 76160, 76170, 76180
-  and 76400 are used), Q-OCI from 371 (920, 921, 2590, 5740, 13060, 21020, 29060, 37920, 47190, 47280, 57050 and 57110 are
-  used), Q-RPM from 218 (211 is free below it, 680, 1750, 1870 to 1873, 2900, 4250, 6120, 9710, 9830 and, in steps of ten, 13820
-  to 13860, 20090 to 20110 and 27610 to 27630, and 14500 to 14502, 35380, 35381, 43190 and, in steps of ten, 51690 to 51720, and
-  51830, 60580, 60590, 60600, 70720 and 72130 are used), Q-APK from 86 (85 is free below it, 120, 1590 to 1593, 4660 to 4663,
-  8170, 8190, 8260, 11840, 11880, 16630, 16631, 22660, 22661, 29940, 37450 to 37452, 45340, 45341, 45390, 53340, 61900, 71250
-  and, in steps of ten, 82790 to 82820, and 93760 and 93770 are used), Q-GEMS from 69 (100, 2010, 5800, 8430, 12790, 12791,
-  19940, 19941, 28260, 38490 and, in steps of ten, 38870 to 38940 are used), Q-CONAN from 84 (81 is free below it, 1190, 3180,
-  10490, 10500, 10510 and 20230 are used), Q-CONDA from 88 (78 is free below it, 1590, 1591, 4620, 8170, 8240, 8280, 12060,
-  20050, 20060 and, in steps of ten, 28080 to 28100, and 36150, 36220, 36240, 44240, 52480, 52490, 60750, 60770, 60790, 60830,
-  69390, 78090, 87330 and, in steps of ten, 98880 to 98910, and 109730, 109740, 109750 and 109760 are used), Q-PUB from 65 (100,
+  8751, 14380, 20770, 36110 and, in steps of ten, 28240 to 28270, and 45710, 45720, 55600, 66270, 66850, 66870, 66880, 68640,
+  68440, 68460, 80720, 80730, 80740, 80750 and 81550 are used), Q-NPM from 143 (140 is free below it, 180, 850, 1830 to 1832,
+  3460, 7690, 14280, 23700, 33570, 44605 and 46410 are used), Q-CARGO from 69 (740, 1650, 2760, 5750 to 5752, 8430, 13020,
+  13021, 20420 and 28420 are used), Q-VSX from 120 (780, 1690, 2800, 4430, 9660 to 9663, 16920 and 16930 are used), Q-PYPI after
+  112 (380, 7170, 8410 and 17870 are used), Q-HEX after 170 (600 and 8120 are used), Q-LIM from 316 (660 to 666, 780, 4170,
+  4171, 10040, 17250, 17251, 24840, 34980 and 45400 are used), Q-ANS from 181 (180 is free below it, 220, 250, 251, 1360, 5390
+  to 5394, 9940, 14850, 19880, 20240, 30180, 40730 and 41580 are used), Q-DEB from 308 (304 to 307 are free below it, 380, 1170,
+  1320, 1321, 2720, 6670 to 6677, 7390, 11860, 12660, 17210, 17220, 17230, 23060 to 23062, 30090, 37510, 45090, 53720, 63060
+  and, in steps of ten, 73920 to 73960, and 76160, 76170, 76180, 76400, 76730, 76740 and 76760 are used), Q-OCI from 371 (920,
+  921, 2590, 5740, 13060, 21020, 29060, 37920, 47190, 47280, 57050, 57110 and 70660 are used), Q-RPM from 218 (211 is free below
+  it, 680, 1750, 1870 to 1873, 2900, 4250, 6120, 9710, 9830 and, in steps of ten, 13820 to 13860, 20090 to 20110 and 27610 to
+  27630, and 14500 to 14502, 35380, 35381, 43190 and, in steps of ten, 51690 to 51720, and 51830, 60580, 60590, 60600, 70720,
+  72130, 85330 and 85340 are used), Q-APK from 86 (85 is free below it, 120, 1590 to 1593, 4660 to 4663, 8170, 8190, 8260,
+  11840, 11880, 16630, 16631, 22660, 22661, 29940, 37450 to 37452, 45340, 45341, 45390, 53340, 61900, 71250 and, in steps of
+  ten, 82790 to 82820, and 93760 and 93770 are used), Q-GEMS from 69 (100, 2010, 5800, 8430, 12790, 12791, 19940, 19941, 28260,
+  38490 and, in steps of ten, 38870 to 38940 are used), Q-CONAN from 84 (81 is free below it, 1190, 3180, 10490, 10500, 10510
+  and 20230 are used), Q-CONDA from 88 (78 is free below it, 1590, 1591, 4620, 8170, 8240, 8280, 12060, 20050, 20060 and, in
+  steps of ten, 28080 to 28100, and 36150, 36220, 36240, 44240, 52480, 52490, 60750, 60770, 60790, 60830, 69390, 78090, 87330
+  and, in steps of ten, 98880 to 98910, and 109730, 109740, 109750, 109760, 111830 and 111840 are used), Q-PUB from 65 (100,
   310, 2380, 2420, 2421, 9490, 18940 and, in steps of ten, 29510 to 29530 are used), Q-GO from 47 (350, 780, 781, 860, 1770,
   3600, 5320, 5321, 10790 to 10792, 16940, 16941, 17100, 23370 to 23373 and 34070, and 36600 and 36620 are used), Q-HELM from 47
   (80, 110, 900, 901, 3810, 11660, 20980, 20981 and 31990 are used), Q-GENERIC from 54 (3800, 3801, 11750, 21220, 31150, 41830,
@@ -350,14 +352,14 @@ worked on and shown to him; the rule holds for the security fixes, not for other
   2440, 3640, 7510, 15490, 25990 and 26000 are used), Q-API from 653 (641 to 649 are free below it, 1160, 1240, 1400 to 1402,
   2110, 7100, 7500, 7501, 13410, 13411, 20900, 20901, 20960, 28600, 36300, 44100, 51940, 52000, 60450, 69930 and 94810 are
   used), Q-AUTHZ from 474 (471 is free below it, 540, 541, 550, 1140 to 1142, 1180, 1220, 1300, 9100, 9160, 17000, 25210, 33690,
-  42960, 52950 and 53040 are used), ADR from 955, migrations from 00426. Q-EP-3280, Q-EP-6670, Q-EP-11780, Q-EP-18010,
-  Q-EP-25990, Q-EP-34700, Q-EP-44200, Q-EP-44290, Q-EP-53990, Q-EP-64020, Q-EP-65420, Q-COMPOSER-7450, Q-COMPOSER-7451,
-  Q-COMPOSER-15390 and, in steps of ten, Q-TFP-7780 to Q-TFP-7810, Q-TFP-17370, Q-TFP-27900 and Q-TFP-30630 are used. Builders
-  at work leave a distance of tens above the highest number, so a prefix can have gaps; look before taking one. What the
-  security fixes left unused below those stands in [security-fixes-plan.md](plans/security-fixes-plan.md#in-work). Unused from
-  before: Q-ARCH-1520, 1521, 1525, 1527, 1538, 1540, 1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690
-  to H-4692, H-4703, H-4706, H-4707, H-4712, H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745,
-  H-4746, H-4748, H-4752, Q-OCI-363, Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
+  42960, 52950 and 53040 are used), ADR from 955, migrations from 00427. Q-EP-3280, Q-EP-6670, Q-EP-11780, Q-EP-18010,
+  Q-EP-25990, Q-EP-34700, Q-EP-44200, Q-EP-44290, Q-EP-53990, Q-EP-64020, Q-EP-65420, Q-EP-78360, Q-COMPOSER-7450,
+  Q-COMPOSER-7451, Q-COMPOSER-15390 and, in steps of ten, Q-TFP-7780 to Q-TFP-7810, Q-TFP-17370, Q-TFP-27900 and Q-TFP-30630 are
+  used. Builders at work leave a distance of tens above the highest number, so a prefix can have gaps; look before taking one.
+  What the security fixes left unused below those stands in [security-fixes-plan.md](plans/security-fixes-plan.md#in-work).
+  Unused from before: Q-ARCH-1520, 1521, 1525, 1527, 1538, 1540, 1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676,
+  H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712, H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734,
+  H-4741, H-4745, H-4746, H-4748, H-4752, Q-OCI-363, Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -503,7 +505,7 @@ worked on and shown to him; the rule holds for the security fixes, not for other
    with chain 63, GAP-53, GAP-54, GAP-60, GAP-79 and GAP-95 with chain 64, and beside the packages H-746 and H-3144 (item 8);
    GAP-22 ended with its first part; 2 are left, with the eight the triage of 2026-12-26 added and the three he pulled the same
    day. A planner read them against `main` on 2026-12-25 ([the result](plans/gaps-plan.md#read-against-main-on-2026-12-25)):
-   1,527 open headings that day (1,162 with chain 86), 81 of them without a triage row; 87 packages to build then in 99 builds,
+   1,527 open headings that day (1,162 with chain 87), 81 of them without a triage row; 87 packages to build then in 99 builds,
    in fourteen lanes beside the list of the follow-ups, at most four builders at once. They add about 2.0 to 3.4 days, and the
    whole run ends after about 4.0 to 5.6 days if it goes on through the nights [I]. GAP-49 took one builder about an hour.
    GAP-22a and GAP-51a, which let something real through, and GAP-18b landed with chain 33. With chain 34 landed GAP-51c,
@@ -517,8 +519,7 @@ worked on and shown to him; the rule holds for the security fixes, not for other
    shown to him.
 7. **Follow-ups found tonight:** a changelog shown as Markdown (FOLLOW-1's item 3, its own package); a web resource's first read of a
    `.vsix` fills the whole file under the metadata limits (H-4578, measured with VSX-9 or VSX-10); an upstream's deprecation in the
-   control manifest goes to the owner with VSX-9's screens; the manual's page of remote downloads is at its word limit; Mix behind a
-   Bastion still hears the challenge on a private Hex repository (H-4673: the Bastion's interface carries no constant route);
+   control manifest goes to the owner with VSX-9's screens; the manual's page of remote downloads is at its word limit;
    DebRemoteHoldsName and RpmRemoteHoldsName are tested offline only; the manual's page of upstream registries does not name the two
    figures (at its word limit); from chain 74:
    a streamed fill's cut answer is not checked per real client, nor behind a Bastion; the plan's rest of a suite whose release expired
@@ -1967,65 +1968,55 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 ### The bundles, in the order of their start
 
 Small packages are built together ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)); a bundle that is one package alone
-carries that package's name, but for REPLAYLINES, a bundle of the plan. What each package builds stands in its row of
-[the plan](plans/security-fixes-plan.md#follow-ups-the-builders-reported). The first is built and the next ten are in work. The
-bundles up to 27 can start; 28 to 42 follow another bundle. The packages of the watching of the Bastions stand
+carries that package's name. What each package builds stands in its row of
+[the plan](plans/security-fixes-plan.md#follow-ups-the-builders-reported). The first five are built and the next five are in
+work. The bundles up to 24 can start; 25 to 32 follow another bundle. The packages of the watching of the Bastions stand
 [above](#1--next-in-this-order), not in this table.
 
 - **One after another** are built the bundles that write one of the generated files again: the record of the format contract
   ("contract"), the API file or the interface of the Bastion. Those in work go first. The bundles without such a mark run beside
   them.
-- **Trust, one after another:** REPLAYLINES and BF-KEYRECHECK-1, BF-ANCHORFEED-1, BF-TRUSTRELEASE-1.
+- **Trust, one after another:** BF-ANCHORFEED-1, BF-TRUSTRELEASE-1.
 - **What a remote has stored, one after another:** BF-PROXYEVIDENCE-1, BF-REMOTEREAD-1.
-- **Copies and shadowing, one after another:** BF-COPYBATCH-1, BF-COPYSAYS-1, BF-PINSHOWN-1; BF-OWNFILEBLOCK-1 after the first.
-- **Migrations:** the next one is 00426. The bundles that bring one are marked in the table. One chain may carry two of them
+- **Copies and shadowing, one after another:** BF-COPYSAYS-1, BF-PINSHOWN-1.
+- **Images, one after another:** BF-ATTACHEDIMAGE-1, BF-IMAGES-1.
+- **Migrations:** the next one is 00427. The bundles that bring one are marked in the table. One chain may carry two of them
   where they change different tables and functions.
-- **The readers of archives and the words of a refusal, one after another:** BF-READERS-1 and BF-ARCHIVE-1.
 
 | | Bundle | Packages, in the order they are built | Waits for | Brings |
 |---|---|---|---|---|
-| 1 | BF-READERS-1 | SRF-TWINNAMES-1, SRF-NPMREPOURL-1, SRF-FORMBOUND-1, SRF-RSAMAX-1, SRF-RSAANCHORMAX-1, SRF-READMEAUTH-1 | built | screen (SRF-RSAMAX-1), API file |
-| 2 | REPLAYLINES | SRF-ANCHORLINE-1, SRF-ANCHORREPLAYSCOPE-1, SRF-REPLAYNOTIFY-1, SRF-REPLAYWORDS-1, SRF-SHIPPEDOFFREPLAY-1, SRF-REPLAYVISFLUSH-1 | in work | |
-| 3 | BF-RPMDECIDE-1 | SRF-RPMUNLISTEDRULE-1, SRF-RPMDISTRONAME-1 | in work | screens, contract, API file |
-| 4 | BF-COPYBATCH-1 | SRF-COPYSHADOWPATH-1, SRF-PUBLISHPATHDOC-1, SRF-RESTORECLAIM-1, SRF-COPYBATCH-1 | in work | |
-| 5 | BF-AUDITSMALL-1 | SRF-SCRUBTOKEN-1, SRF-SCRUBMEMBERNAMES-1, SRF-AUDITCOLUMNS-1, SRF-AUDITSCHEMATEST-1, SRF-AUDITPARTSROOM-1, SRF-AUDITTRIGGER-1, SRF-STOREGRACE-1, SRF-ITSHARDSHARE-1, SRF-LOGEVENTLINE-1 | in work | |
-| 6 | BF-OCIVIRT-1 | SRF-VIRTUALDIGESTHELD-1, SRF-OLDARTIFACTCONFIG-1 | in work | |
-| 7 | BF-SMALLREMOTES-1 | SRF-DEBREMOVELOCK-1, SRF-DEBTRASHCOORD-1, SRF-DEBUNREADVER-1, SRF-DEBOFFLINEPARSE-1, SRF-TFSTOREDGRANT-1, SRF-TFBACKGROUNDREASK-1, SRF-D0ALINES-1 | in work | |
-| 8 | BF-CONDAFILES-1 | SRF-CONDAREADCHARGE-1, SRF-CONDASTREAMSTATUS-1, SRF-CONDALOSTREAD-1, SRF-FILESDOCS-1 | in work | |
-| 9 | BF-BASTIONROWS-1 | SRF-BASTIONCONTACTROWS-1, SRF-BASEVENTID-1, SRF-ROTATEHINT-1, SRF-BASROUTES-1 | in work | interface of the Bastion |
-| 10 | BF-CICHECKS-1 | SRF-CONFIGKEYREADER-1, SRF-SPECVALUESDRIFT-1, SRF-CONANPINCHECK-1, SRF-PUBPINREMIND-1, SRF-YAMLDIRECT-1, SRF-FUZZREST-1, SRF-NIGHTLYIMAGES-1, SRF-BUILDRERUNTAGS-1, SRF-JOBBOUNDS-3, SRF-SCALETIMEOUT-1 | in work | |
-| 11 | BF-KEYRECHECK-1 | SRF-UPSTREAMKEYSRECHECK-1, SRF-STOREDKEYSRECHECK-1 | in work | |
-| 12 | BF-KEYTEXT-2 | SRF-PUBLISHERKEY-1, SRF-KEYTEXT-2 | | migration |
-| 13 | BF-ORIGIN-1 | SRF-ADDRSTORED-1, SRF-KEYGENBOUND-1, SRF-GEMHYPHEN-1 | | migration (SRF-ADDRSTORED-1) |
-| 14 | BF-MIRRORCHARGE-1 | SRF-REFRESHCHARGE-1, SRF-COMPOSERLOCAL-1, SRF-NUGETMIRROR-1, SRF-JOBLIBFOREST-1 | |  |
-| 15 | BF-NUGETREAD-1 | SRF-NUPKGSIZE-1, SRF-NUGETOPENLIMITS-1, SRF-NUGETVULNPREPARE-1, SRF-NUGETSYMBOLWHY-1, SRF-V2FEEDPAGES-1 | | screen, API file |
-| 16 | BF-PROXYEVIDENCE-1 | SRF-ABSENTASKTIME-1, SRF-GONEVOIDED-1, SRF-ADDRREVALIDATE-1 | | migration (SRF-ADDRREVALIDATE-1) |
-| 17 | BF-SHOWNTEXT-1 | SRF-SHOWNTEXTMARKS-1, SRF-BASTIONCONTENTSQUERY-1 | | screens (both) |
-| 18 | BF-PACKAGEPAGES-1 | SRF-SIMILARTABS-1, SRF-ANSDOCSEARCHWORDS-1, SRF-ROLESPECSREFUSEDSHOWN-1, SRF-NOFACTS-1, SRF-UNREADPAGE-1 | | migration (SRF-ROLESPECSREFUSEDSHOWN-1), screens |
-| 19 | BF-SIGNWORDS-1 | SRF-SCHEMEWORDS-1, SRF-ORIGINLINE-1, SRF-SIGNERNAME-1, SRF-LINKDELETEDORDER-1, SRF-GEMPATHUI-1, SRF-COMMITWORD-1, SRF-LASTWEEKTWICE-1, SRF-OWNERHINT-1 | | screens |
-| 20 | BF-CLAIMSHOWN-1 | SRF-CLAIMLISTINDEX-1, SRF-PINREADERS-1, SRF-NAMESPACELIST-1, SRF-ENDPOINTNAMES-1, SRF-KEYLENGTH-1 | | screens, API file |
-| 21 | BF-ADMINSHOWN-1 | SRF-STACKTESTS-1, SRF-BAKUI-1, SRF-LONGTITLE-1 | | screens, API file |
-| 22 | BF-NAMEFOLD-1 | SRF-NAMEFOLD-1, SRF-ROUTINGCURRENT-1 | | contract |
-| 23 | BF-REMOTELIST-1 | SRF-REMOTELEFTOVERKIT-1, SRF-CATALOGUECANON-1, SRF-RENDITIONKEY-1 | | contract |
-| 24 | BF-ZIPKINDS-1 | SRF-ZIPMEMBERKINDS-1, SRF-OWNFETCHUNREAD-1 | |  |
-| 25 | BF-WAITWORDS-1 | SRF-BUSYTEXT-1, SRF-CIRCUITREASON-1, SRF-PREEMPTEDWORDS-1, SRF-PACEWAITSHOWN-1, SRF-APKMISMATCHWORDS-1, SRF-SETTINGSWAITS-1 | | screens (SRF-BUSYTEXT-1, SRF-PACEWAITSHOWN-1) |
-| 26 | BF-DEBTFREMOTE-1 | SRF-DEBVIRTFLOOR-1, SRF-PRESETKEYHOOK-1, SRF-DEBKEYCHECK-1, SRF-DEBKEYSORDER-1, SRF-DEBEXPIREDOFF-1, SRF-ANSROLEORIGIN-1 | | screen (SRF-DEBEXPIREDOFF-1) |
-| 27 | BF-APKDIRSETTING-1 | SRF-APKDIRSETTING-1, SRF-APKNAMEDDIRS-1 | | screen, API file |
-| 28 | BF-ARCHIVE-1 | SRF-RATIOSLACK-1, SRF-DECODERCHARGE-1 | BF-CONDAFILES-1, BF-READERS-1, BF-MIRRORCHARGE-1 | |
-| 29 | BF-ANCHORFEED-1 | SRF-ANCHORFEED-1, SRF-SIGHINTSAME-1 | REPLAYLINES, BF-KEYRECHECK-1 | |
-| 30 | BF-TRUSTRELEASE-1 | SRF-TRUSTRELEASEEVENT-1, SRF-TRUSTREFRESHRETRY-1 | BF-ANCHORFEED-1 | screen, API file |
-| 31 | BF-REMOTEREAD-1 | SRF-HELMPROVREQUIRE-1, SRF-HEADREFUSEDFILE-1, SRF-PUBADVISORYRANGE-1, SRF-MAVENENTRIES-1 | BF-PROXYEVIDENCE-1 | migration (SRF-PUBADVISORYRANGE-1), contract |
-| 32 | BF-OWNFILEBLOCK-1 | SRF-OWNFILEBLOCK-1 | BF-COPYBATCH-1 | migration, screen |
-| 33 | BF-IMAGES-1 | SRF-IMAGEWITHHELD-1, SRF-NOPACKAGES-1, SRF-SCANREASON-1 | BF-OCIVIRT-1, BF-CONDAFILES-1 | screens, API file |
-| 34 | BF-READERSTOLD-1 | SRF-LATEACCOUNT-1, SRF-BLOCKREASON-1, SRF-FILEWHY-1 | REPLAYLINES, BF-CONDAFILES-1 | screens, API file |
-| 35 | BF-PASSTHROUGH-1 | SRF-CONDAFIRSTPUBLISH-1, SRF-PASSTHROUGH-1, SRF-PASSTHROUGH-2 | BF-CONDAFILES-1 | screens, contract, API file |
-| 36 | BF-COPYSAYS-1 | SRF-PATHWORDS-1, SRF-SHADOWCHECKWORDS-1, SRF-SHADOWEDWORDS-1, SRF-COPYFETCHDETAILS-1, SRF-COPYALLHELD-1, SRF-COPYREFUSALWORDS-1, SRF-TRASHFILESLINE-1, SRF-CONDACOPYMARK-1, SRF-COPYSHADOWSAY-1, SRF-CONANCOPYTITLE-1 | BF-COPYBATCH-1 | screens, API file |
-| 37 | BF-PINSHOWN-1 | SRF-DETACHHOOKS-1, SRF-SHADOWCHECKAUDIT-1, SRF-SAVEGATETESTS-1, SRF-RESTOREJOBTESTS-1, SRF-COPYDEPLOY-1, SRF-COPYCONFIRM-1 | BF-COPYSAYS-1 | contract |
-| 38 | BF-BASTIONCATALOGUE-1 | SRF-RPMSCRIPTFLAGS-1, SRF-BASTIONSCRIPTLABEL-1, SRF-SCRIPTSREADTESTS-1, SRF-CATALOGUETOTAL-1 | BF-SHOWNTEXT-1, BF-RPMDECIDE-1, BF-BASTIONROWS-1 | migration (SRF-RPMSCRIPTFLAGS-1), screens |
-| 39 | BF-VIRTINDEX-1 | SRF-RPMVIRTRULES-1, SRF-VIRTSHARED-1, SRF-RPMVIRTREMOTE-1, SRF-RPMNOLIST-1, SRF-GEMEMPTYINFO-1 | BF-RPMDECIDE-1 | migration and screen (SRF-VIRTSHARED-1) |
-| 40 | BF-DEBROWS-1 | SRF-DEBFAILNAME-1, SRF-DEBEOLHEADER-1, SRF-REFUSEDBADGE-1, SRF-EXPIREDWALKS-1, SRF-DEBHELDNAMECHECK-1, SRF-DEBARCHIVECHOICE-1, SRF-RPMSHADOWLEFTOUT-1 | BF-DEBTFREMOTE-1, BF-SMALLREMOTES-1 | migration (SRF-RPMSHADOWLEFTOUT-1), screens |
-| 41 | BF-CONNSTAGES-1 | SRF-STAGEBINARY-1, SRF-TESTSUMMARYWRAP-1, SRF-NONEWORD-1, SRF-APKSTAGE-1, SRF-APKSKIPPEDSHOWN-1, SRF-RPMSTAGE-1, SRF-ROWERRORSTAYS-1, SRF-HEADERNAMETEXT-1, SRF-ENABLEOVERLAPSHOWN-1 | BF-APKDIRSETTING-1 | screens |
-| 42 | BF-CHARTTEXT-1 | SRF-CHARTDURATIONKEY-1, SRF-TOKENTYPESEMPTY-1, SRF-BASTIONNOTES-1, SRF-BACKUPCHECKTEXT-1, SRF-ROLLOUTSCANNER-1, SRF-IMAGEGOPROCS-1, SRF-CHARTFETCHDEPTH-1, SRF-HELMSETUPTIMEOUT-1, SRF-SNIPPETPART-1, SRF-TEXTCODE-1 | BF-CICHECKS-1 | screens (SRF-SNIPPETPART-1) |
+| 1 | BF-SHOWNTEXT-1 | SRF-SHOWNTEXTMARKS-1, SRF-BASTIONCONTENTSQUERY-1 | built | screens (both) |
+| 2 | BF-ORIGIN-1 | SRF-ADDRSTORED-1, SRF-KEYGENBOUND-1, SRF-GEMHYPHEN-1 | built | migration (SRF-ADDRSTORED-1) |
+| 3 | BF-NUGETREAD-1 | SRF-NUPKGSIZE-1, SRF-NUGETOPENLIMITS-1, SRF-NUGETVULNPREPARE-1, SRF-NUGETSYMBOLWHY-1, SRF-V2FEEDPAGES-1 | built | screen, API file |
+| 4 | BF-PROXYEVIDENCE-1 | SRF-ABSENTASKTIME-1, SRF-GONEVOIDED-1, SRF-ADDRREVALIDATE-1 | built | migration (SRF-ADDRREVALIDATE-1) |
+| 5 | BF-MIRRORCHARGE-1 | SRF-REFRESHCHARGE-1, SRF-COMPOSERLOCAL-1, SRF-NUGETMIRROR-1, SRF-JOBLIBFOREST-1 | built | |
+| 6 | BF-SIGNWORDS-1 | SRF-SCHEMEWORDS-1, SRF-ORIGINLINE-1, SRF-SIGNERNAME-1, SRF-LINKDELETEDORDER-1, SRF-GEMPATHUI-1, SRF-COMMITWORD-1, SRF-LASTWEEKTWICE-1, SRF-OWNERHINT-1 | in work | screens |
+| 7 | BF-CLAIMSHOWN-1 | SRF-CLAIMLISTINDEX-1, SRF-PINREADERS-1, SRF-NAMESPACELIST-1, SRF-ENDPOINTNAMES-1, SRF-KEYLENGTH-1 | in work | screens, API file |
+| 8 | BF-WAITWORDS-1 | SRF-BUSYTEXT-1, SRF-CIRCUITREASON-1, SRF-PREEMPTEDWORDS-1, SRF-PACEWAITSHOWN-1, SRF-APKMISMATCHWORDS-1, SRF-SETTINGSWAITS-1 | in work | screens (SRF-BUSYTEXT-1, SRF-PACEWAITSHOWN-1) |
+| 9 | BF-ADMINSHOWN-1 | SRF-STACKTESTS-1, SRF-BAKUI-1, SRF-LONGTITLE-1 | in work | screens, API file |
+| 10 | BF-PACKAGEPAGES-1 | SRF-SIMILARTABS-1, SRF-ANSDOCSEARCHWORDS-1, SRF-ROLESPECSREFUSEDSHOWN-1, SRF-NOFACTS-1, SRF-UNREADPAGE-1 | in work | migration (SRF-ROLESPECSREFUSEDSHOWN-1), screens |
+| 11 | BF-KEYTEXT-2 | SRF-PUBLISHERKEY-1, SRF-KEYTEXT-2 | | migration |
+| 12 | BF-ANCHORFEED-1 | SRF-ANCHORFEED-1, SRF-SIGHINTSAME-1 | |  |
+| 13 | BF-TRASHOWNER-1 | SRF-RESTOREOWNER-1, SRF-COMPOSERHASHVER-1 | | screen and API file (SRF-RESTOREOWNER-1) |
+| 14 | BF-ATTACHEDIMAGE-1 | SRF-ATTACHEDIMAGE-1, SRF-SUBJECTIMAGESIG-1 | | migration |
+| 15 | BF-COPYSAYS-1 | SRF-PATHWORDS-1, SRF-SHADOWCHECKWORDS-1, SRF-SHADOWEDWORDS-1, SRF-COPYFETCHDETAILS-1, SRF-COPYALLHELD-1, SRF-COPYREFUSALWORDS-1, SRF-TRASHFILESLINE-1, SRF-CONDACOPYMARK-1, SRF-COPYSHADOWSAY-1, SRF-CONANCOPYTITLE-1 | | screens, API file |
+| 16 | BF-OWNFILEBLOCK-1 | SRF-OWNFILEBLOCK-1 | | migration, screen |
+| 17 | BF-READERSTOLD-1 | SRF-LATEACCOUNT-1, SRF-BLOCKREASON-1, SRF-FILEWHY-1 | | screens, API file |
+| 18 | BF-PASSTHROUGH-1 | SRF-CONDAFIRSTPUBLISH-1, SRF-PASSTHROUGH-1, SRF-PASSTHROUGH-2 | | screens, contract, API file |
+| 19 | BF-NAMEFOLD-1 | SRF-NAMEFOLD-1, SRF-ROUTINGCURRENT-1 | | contract |
+| 20 | BF-ZIPKINDS-1 | SRF-ZIPMEMBERKINDS-1, SRF-OWNFETCHUNREAD-1 | |  |
+| 21 | BF-DEBTFREMOTE-1 | SRF-DEBVIRTFLOOR-1, SRF-PRESETKEYHOOK-1, SRF-DEBKEYCHECK-1, SRF-DEBKEYSORDER-1, SRF-DEBEXPIREDOFF-1, SRF-ANSROLEORIGIN-1 | | screen (SRF-DEBEXPIREDOFF-1) |
+| 22 | BF-APKDIRSETTING-1 | SRF-APKDIRSETTING-1, SRF-APKNAMEDDIRS-1 | | screen, API file |
+| 23 | BF-VIRTINDEX-1 | SRF-RPMVIRTRULES-1, SRF-VIRTSHARED-1, SRF-RPMVIRTREMOTE-1, SRF-RPMNOLIST-1, SRF-GEMEMPTYINFO-1 | | migration and screen (SRF-VIRTSHARED-1) |
+| 24 | BF-CHARTTEXT-1 | SRF-CHARTDURATIONKEY-1, SRF-TOKENTYPESEMPTY-1, SRF-BASTIONNOTES-1, SRF-BACKUPCHECKTEXT-1, SRF-ROLLOUTSCANNER-1, SRF-IMAGEGOPROCS-1, SRF-CHARTFETCHDEPTH-1, SRF-HELMSETUPTIMEOUT-1, SRF-SNIPPETPART-1, SRF-TEXTCODE-1, SRF-MOVINGTAGS-1 | | screens (SRF-SNIPPETPART-1) |
+| 25 | BF-ARCHIVE-1 | SRF-RATIOSLACK-1, SRF-DECODERCHARGE-1 | BF-MIRRORCHARGE-1 | |
+| 26 | BF-TRUSTRELEASE-1 | SRF-TRUSTRELEASEEVENT-1, SRF-TRUSTREFRESHRETRY-1 | BF-ANCHORFEED-1 | screen, API file |
+| 27 | BF-REMOTEREAD-1 | SRF-HELMPROVREQUIRE-1, SRF-HEADREFUSEDFILE-1, SRF-PUBADVISORYRANGE-1, SRF-MAVENENTRIES-1 | BF-PROXYEVIDENCE-1 | migration (SRF-PUBADVISORYRANGE-1), contract |
+| 28 | BF-IMAGES-1 | SRF-IMAGEWITHHELD-1, SRF-NOPACKAGES-1, SRF-SCANREASON-1 | BF-ATTACHEDIMAGE-1 | screens, API file |
+| 29 | BF-PINSHOWN-1 | SRF-DETACHHOOKS-1, SRF-SHADOWCHECKAUDIT-1, SRF-SAVEGATETESTS-1, SRF-RESTOREJOBTESTS-1, SRF-COPYDEPLOY-1, SRF-COPYCONFIRM-1 | BF-COPYSAYS-1 | contract |
+| 30 | BF-BASTIONCATALOGUE-1 | SRF-RPMSCRIPTFLAGS-1, SRF-BASTIONSCRIPTLABEL-1, SRF-SCRIPTSREADTESTS-1, SRF-CATALOGUETOTAL-1 | BF-SHOWNTEXT-1 | migration (SRF-RPMSCRIPTFLAGS-1), screens |
+| 31 | BF-DEBROWS-1 | SRF-DEBFAILNAME-1, SRF-DEBEOLHEADER-1, SRF-REFUSEDBADGE-1, SRF-EXPIREDWALKS-1, SRF-DEBHELDNAMECHECK-1, SRF-DEBARCHIVECHOICE-1, SRF-RPMSHADOWLEFTOUT-1 | BF-DEBTFREMOTE-1 | migration (SRF-RPMSHADOWLEFTOUT-1), screens |
+| 32 | BF-CONNSTAGES-1 | SRF-STAGEBINARY-1, SRF-TESTSUMMARYWRAP-1, SRF-NONEWORD-1, SRF-APKSTAGE-1, SRF-APKSKIPPEDSHOWN-1, SRF-RPMSTAGE-1, SRF-ROWERRORSTAYS-1, SRF-HEADERNAMETEXT-1, SRF-ENABLEOVERLAPSHOWN-1 | BF-APKDIRSETTING-1 | screens |
 
 ## 2 · Open work
 
@@ -2652,15 +2643,26 @@ bundles up to 27 can start; 28 to 42 follow another bundle. The packages of the 
 - **The full run at night keeps no password, no session and no token in what it uploads, with chain 86** (SRF-NIGHTTRACE-1 and
   SRF-ARTIFACTFILES-1), and the requests of a failed journey stand in a file of their own. The release images are scanned by the
   pinned scanner itself (SRF-ACTIONPIN-1), Node.js has one pin (SRF-NODEPINONE-1), and a slow cache ends no build job
-  (SRF-JOBBOUNDS-2; the other steps follow with SRF-JOBBOUNDS-3). The workflows have not run with it yet.
+  (SRF-JOBBOUNDS-2; the other steps have theirs with chain 87). The full run at night has not run with it yet.
+- **A release's tag of an image is set once, with chain 87, also when its run is started again** (SRF-BUILDRERUNTAGS-1; the
+  moving tags follow with SRF-MOVINGTAGS-1). Every step of a job that holds a release has a bound of its own (SRF-JOBBOUNDS-3),
+  every reader with a fuzz target has its turn at night (SRF-FUZZREST-1), and a nightly run started for some sets builds only
+  their images (SRF-NIGHTLYIMAGES-1). The workflows have not run with it yet.
+- **The integration tests hold every audit event to the schema its type publishes, with chain 87** (SRF-AUDITSCHEMATEST-1). The
+  object store of their stack stops within a second (SRF-STOREGRACE-1), two runs of one shard write files of their own
+  (SRF-ITSHARDSHARE-1), and the scale test of the vulnerability searches measures what they read and not how fast the machine is
+  (SRF-SCALETIMEOUT-1). Test code alone.
+- **Chain 86 passed its gate but for one picture of the manual, and it was pushed at 09:57 on 2027-01-01 (58 commits).** The
+  chain had changed a sentence of that page, and the picture was taken again. The screens were looked at. Its push run was open
+  when this was written.
 - **Chain 85 passed its gate but for one test, and it was pushed at 05:39 on 2027-01-01 (57 commits).** The red test searches
   the vulnerability dashboard at scale and got no answer within its five seconds while the machine had no CPU left; the
-  statement itself needs 8 ms, and the product had no part in it (SRF-SCALETIMEOUT-1). The screens were looked at. Its push run
-  was open when this was written.
+  statement itself needs 8 ms, and the product had no part in it (SRF-SCALETIMEOUT-1). The screens were looked at. In its push
+  run one unit test was red, which counted the buffers the spool keeps for the next file; its mend was pushed by itself, and it
+  is released as v0.437.0. The owner's installation runs it.
 - **Chain 84 passed its gate, and it was pushed at 02:09 on 2027-01-01 (41 commits), and released as v0.436.0 with the mend of a
   test behind it.** One job of its push run was red, the unit tests: a test of the Bastion's sign-in raced with itself
-  (SRF-PASSWORDFORMTEST-1). The mend was pushed by itself, and that run ended without a failed job. The owner's installation
-  runs it.
+  (SRF-PASSWORDFORMTEST-1). The mend was pushed by itself, and that run ended without a failed job.
 - **Chain 83 passed its gate, and it was pushed in the late evening of 2026-12-31 (34 commits), and released as v0.435.1.**
   Nothing in its gate was red, and its push run ended without a failed job.
 - **Chain 82 passed its gate, and it was pushed in the evening of 2026-12-31 (32 commits), and released as v0.435.0.** Nothing
@@ -5608,14 +5610,14 @@ reverse:
   (SRF-COMPOSESECRET-1). He can reverse each.
 - **A Bastion fetches a kept file it cannot read any more once for everyone who waits for it** (SRF-BASTIONREFETCH-1, on `main`
   with chain 85; Q-BAS-136530), and serves each on its own permission. No screen. He can reverse it.
-- **Quader warns 30 days before the upstream keys of a Debian or an RPM remote end** (SRF-KEYEXPIRYSOON-1, landing with chain
+- **Quader warns 30 days before the upstream keys of a Debian or an RPM remote end** (SRF-KEYEXPIRYSOON-1, on `main` with chain
   86; Q-DEB-76180): the settings name each key with how long it is valid, and the alert `QuaderUpstreamKeysExpiring` fires until
   a later key is there. The connection test of a Debian remote checks the keys against a release of the archive, **Try a suite**
   asks the one that is named (SRF-DEBTESTWRONGKEY-1; Q-DEB-76160), and the test offers a key Quader ships where it verifies what
   was read (SRF-TESTOFFERKEY-1; Q-DEB-76170). **What he should know:** the settings of an RPM remote that existed before say "No
   key is stored." until they are saved once; its checks go on with the key it has, and the alert reads that key. Rendered and
   looked at. He can reverse each.
-- **An image counts as scanned only by the mark of a finished scan** (SRF-IMAGEDETECTEDMARK-1, landing with chain 86;
+- **An image counts as scanned only by the mark of a finished scan** (SRF-IMAGEDETECTEDMARK-1, on `main` with chain 86;
   Q-VULN-64580). **What he should know:** the images stored before carry no mark, so a repository that refuses unscanned images
   (`onMissingData: block`) refuses them until their next detection, which the next vulnerability database or a rescan of the
   repository brings. A scan that failed several times is tried again once a day (SRF-SCANSPENTWORDS-1; Q-VULN-64160), one
@@ -5624,55 +5626,118 @@ reverse:
   reads it changes (SRF-ANALYSERREVISION-1; Q-VULN-64180), and an evaluation has an hour for each attempt (SRF-EVALTIMEOUT-1;
   Q-VULN-64190). One migration, 00423. Rendered and looked at. He can reverse each.
 - **A virtual Debian repository serves a remote member in the suites its settings name, and in no other**
-  (SRF-DEBLOCALSUITESCOPE-1, landing with chain 86; Q-DEB-76400, Q-UI-128540). **What he should know:** one that has a remote
+  (SRF-DEBLOCALSUITESCOPE-1, on `main` with chain 86; Q-DEB-76400, Q-UI-128540). **What he should know:** one that has a remote
   member and names no suite serves its local packages alone; its page and its settings say so, with the way to name the suites.
   A further suite, component, architecture or path asks first about the local packages whose name a remote member serves there
   (SRF-SHADOWSCOPEWIDEN-1; Q-REPO-205360, ADR-954). Rendered and looked at. He can reverse each.
-- **Every change that waits too long for another one says what is busy** (SRF-LOCKWAITREST-1, landing with chain 86;
+- **Every change that waits too long for another one says what is busy** (SRF-LOCKWAITREST-1, on `main` with chain 86;
   Q-ARCH-48850), and a request its time bound ended is one failure in the log (SRF-HANDLERCUTLOG-1). A JSON body of the
   management API holds at most 100,000 values, a larger one is answered `413 payload_too_large`, and the operations with long
   lists have bounds of their own (SRF-APIBODYVALUES-1). A purge ends when its repository is declared again while it runs
   (SRF-PURGEUNRETIRE-1), and the target of a link in an archive is checked in every form (SRF-LINKTARGETFORM-1). No screen. He
   can reverse each.
-- **The access page says of a CI mapping what a publish of its jobs meets** (SRF-CIOWNERVERDICT-1, landing with chain 86): a
+- **The access page says of a CI mapping what a publish of its jobs meets** (SRF-CIOWNERVERDICT-1, on `main` with chain 86): a
   mapping whose grant binds the project is judged by the name's owners also where the repository does not check ownership, and
   the page names the CI project whose jobs publish the name. Rendered and looked at. He can reverse it.
-- **What was set before a sign-in stands after it** (SRF-DRAFTMARKED-1, landing with chain 86; Q-UI-128480), for the switch of
+- **What was set before a sign-in stands after it** (SRF-DRAFTMARKED-1, on `main` with chain 86; Q-UI-128480), for the switch of
   the project trust anchors, the visibility levels and the mode of the limits; nothing is sent by itself. With it: a group's
   field for a new member leaves the local administrator out (SRF-GROUPUI-1; Q-UI-128490); the notes of the built-in limits read
   in the reader's language (SRF-LIMITNOTESLANG-1; Q-UI-128500); the help of the column **Rejected** says what it counts
   (SRF-REJECTEDHELP-1); and the German texts have one word for the storage quota, for the repositories and for a chart's
   provenance file. Rendered and looked at. He can reverse each.
 - **The connection test of a Conda channel without a shard index counts the records of its list and those Quader leaves out**
-  (SRF-CONDASKIPPEDSHOWN-1, landing with chain 86; Q-CONDA-109750). A record that is uploaded or copied is held to the depth its
-  shard is read at, and its `depends` to the match spec (SRF-CONDADEPTH-1 and SRF-CONDADEPENDSCHECK-1; Q-CONDA-109740). **What
-  he should know:** a subdir of more than 500,000 package names answers `503` with a sentence to a caller who may read only some
-  of them (SRF-CONDANAMESBOUND-1; Q-CONDA-109730). A first publish is compared with five platforms more (SRF-CONDASUBDIRS-1;
-  Q-CONDA-109760). Rendered and looked at. He can reverse each.
-- **A virtual Alpine repository answers with a member's failure for a package no other member lists** (SRF-APKMEMBERFAIL-1,
-  landing with chain 86; Q-APK-93770), so a client tries again. A package is refused when other bytes than zeros follow the end
+  (SRF-CONDASKIPPEDSHOWN-1, on `main` with chain 86; Q-CONDA-109750). A record that is uploaded or copied is held to the depth
+  its shard is read at, and its `depends` to the match spec (SRF-CONDADEPTH-1 and SRF-CONDADEPENDSCHECK-1; Q-CONDA-109740).
+  **What he should know:** a subdir of more than 500,000 package names answers `503` with a sentence to a caller who may read
+  only some of them (SRF-CONDANAMESBOUND-1; Q-CONDA-109730). A first publish is compared with five platforms more
+  (SRF-CONDASUBDIRS-1; Q-CONDA-109760). Rendered and looked at. He can reverse each.
+- **A virtual Alpine repository answers with a member's failure for a package no other member lists** (SRF-APKMEMBERFAIL-1, on
+  `main` with chain 86; Q-APK-93770), so a client tries again. A package is refused when other bytes than zeros follow the end
   of its signature or control part (SRF-APKDRAIN-1), and when its signature names a key by more than 255 bytes
   (SRF-APKV3CHARGE-1; Q-APK-93760). No screen. He can reverse each.
-- **The page of a Go module version names the checksum database that verified it** (SRF-GOSUMPAGE-1, landing with chain 86;
+- **The page of a Go module version names the checksum database that verified it** (SRF-GOSUMPAGE-1, on `main` with chain 86;
   Q-GO-36620), and a Go remote takes a database whose key is a long post-quantum one (SRF-GOSUMLONGKEY-1; Q-GO-36600). Each
   Bastion renders its catalogue once anew. One migration, 00424. Rendered and looked at. He can reverse each.
-- **Terraform sets whether Quader looks for a newer version of itself** (SRF-TFRELEASECHECK-1, landing with chain 86;
+- **Terraform sets whether Quader looks for a newer version of itself** (SRF-TFRELEASECHECK-1, on `main` with chain 86;
   Q-TFP-30630), with the resource `quader_release_check`; destroying it leaves the switch as it is. The setup of a Terraform
   repository shows `terraform login` only where the host offers it (SRF-TFLOGINFOLD-1; Q-TF-35560). Rendered and looked at. He
   can reverse each.
-- **An artifact is stored whatever numbers, names or index lines come with it** (SRF-TEXT-3, landing with chain 86;
+- **An artifact is stored whatever numbers, names or index lines come with it** (SRF-TEXT-3, on `main` with chain 86;
   Q-ARCH-205390, Q-SIG-68640): what the database does not take is stored as null or left out with a line in the log. A version
   whose file paths hold many special characters can be deleted (SRF-JOURNALBYTES-1), and an APT remote lists its packages also
   when one entry has an overlong name (SRF-KEYTEXT-1). No screen. He can reverse each.
-- **A remote in front of another Quader's virtual repository serves its Ansible roles** (SRF-ANSROLEUPSTREAM-1, landing with
+- **A remote in front of another Quader's virtual repository serves its Ansible roles** (SRF-ANSROLEUPSTREAM-1, on `main` with
   chain 86; Q-ANS-41580). One migration, 00425. He can reverse it.
-- **An index build that finds no temporary room waits for it and says so** (SRF-BUILDSPOOLSHARE-1, landing with chain 86;
+- **An index build that finds no temporary room waits for it and says so** (SRF-BUILDSPOOLSHARE-1, on `main` with chain 86;
   Q-REPO-190590): up to 7 min 45 s in each attempt, one build of a replica at a time, and the list **Indexes** says whether
   waiting helps. An RPM build that fails beside a folder to retire is tried again within seconds (SRF-RPMBUILDRETRY-1), and a
   filtered RubyGems index is held only as far as the cache keeps it (SRF-RUBYGEMSKEPT-1). He can reverse each.
+- **An RPM repository's settings name the distribution whose advisories its packages are checked against** (SRF-RPMDISTRONAME-1,
+  landing with chain 87; Q-RPM-85340): Rocky Linux, AlmaLinux or openSUSE, under the advanced settings of a local repository and
+  of a remote of a mirror. A remote of a distribution's own download server shows the one its address names. Taking the
+  distribution away, or naming another, counts as weakening the vulnerability policy. Rendered and looked at. He can reverse it.
+- **An RPM remote's delivery rules and its vulnerability check go by the package's own name and version**
+  (SRF-RPMUNLISTEDRULE-1, landing with chain 87; Q-RPM-85330), with the epoch. **What he should know:** a package the upstream's
+  list does not name, and every package of a remote whose checksum policy compares nothing, is decided by its header before its
+  first byte goes out, so such a download starts once the header is read. The same holds for a Debian remote with delivery
+  rules. Two rests are written down, H-5281 and H-5282. He can reverse it.
+- **A configuration file that sets one of seven keys nothing followed is refused, with the key named** (SRF-CONFIGKEYREADER-1,
+  landing with chain 87; Q-HA-77060): `max_connections`, `tls_handshake_timeout` and `idle_conn_timeout` of
+  `storage.object_store.http`, `server.content_url_ttl`, and a Bastion's `log.override_max_duration`, `log.ring_buffer_records`
+  and `log.ring_buffer_bytes`. **What he should know:** the lines are removed before the upgrade; his values hold none of them.
+  He can reverse it.
+- **Logs and the audit trail hide a token wherever it stands** (SRF-SCRUBTOKEN-1 and SRF-AUDITCOLUMNS-1, landing with chain 87;
+  Q-OPS-34420), in a user agent, a path, a reason or a name too, and a name that only looks like a token stays readable. A long
+  event is written to the log as several whole lines, none longer than the new `audit.log_line_max_bytes`, 64 KiB by default
+  (SRF-LOGEVENTLINE-1; Q-OPS-34470). No screen. He can reverse each.
+- **An account at a CI provider is connected only by the buttons of Quader that offer it** (SRF-READMEAUTH-1, landing with chain
+  87; Q-AUTH-58710). A start at any other address returns to **Connected accounts**, where **Connect** works. Rendered and
+  looked at. He can reverse it.
+- **An RSA key entered to verify signatures or sign-ins has 2048 to 8192 bits in every form** (SRF-RSAMAX-1, landing with chain
+  87; Q-SIG-68460): a trust anchor, a remote's upstream keys and the local administrator's security key. A repository's own
+  signing key keeps the bounds of its import. Rendered and looked at. He can reverse it.
+- **A change of a remote's upstream keys has its signatures checked again** (SRF-UPSTREAMKEYSRECHECK-1, landing with chain 87;
+  Q-SIG-80720), in the background, and so does a registry's key that an npm or a Terraform remote stores for the first time
+  (SRF-STOREDKEYSRECHECK-1; Q-SIG-80730) and a signature that a further remote attaches (SRF-ATTACHKEYSRECHECK-1; Q-SIG-81550).
+  A verified signature stays verified. No screen of its own; a package's page shows the new result. He can reverse each.
+- **The replay after a restore names each trust anchor and says what it does in one short line** (SRF-ANCHORLINE-1, landing with
+  chain 87; Q-SIG-80740, Q-HA-77310). `suspended` is the word of the run that switched an object off, and a later run says
+  `already in effect`. A shipped anchor that was switched off stays off. A visibility the replay lowers drops the cached entries
+  of its repositories alone (SRF-REPLAYVISFLUSH-1). He can reverse each.
+- **An image is called not scanned yet only when the repository or its upstream has it** (SRF-VIRTUALDIGESTHELD-1, landing with
+  chain 87; Q-OCI-70660). **What he should know:** where a remote serves no image before its scan, a digest it does not hold is
+  fetched and stored first, and then judged. An artifact that was pushed with an empty configuration is not scanned as an image
+  (SRF-OLDARTIFACTCONFIG-1). No screen. He can reverse each.
+- **On an endpoint with exposure rules the raw files hold what the package pages hold, and no more** (SRF-FILESDOCS-1, landing
+  with chain 87; Q-EP-78360): an RPM goes by its version with the epoch, a remote's Composer archive by the version it names,
+  and a file that names a package and no version is not there where the rules cut versions. No screen. He can reverse it.
+- **A restore from the trash can claims a name as a publish does** (SRF-RESTORECLAIM-1, landing with chain 87; Q-STOR-192670)
+  where the repository claims names by itself. A copy that runs as a job asks a remote once about a name it refuses
+  (SRF-COPYSHADOWPATH-1), and a copy of a folder asks once per transaction what its files share (SRF-COPYBATCH-1;
+  Q-STOR-192680). No screen. He can reverse each.
+- **Hugging Face, Terraform and Go remotes list a version as long as one of its files is stored** (SRF-REMOTELEFTOVERKIT-1,
+  landing with chain 87; Q-ARCH-205420); the next download brings it back. The tab **Upstream** and the download dialog count a
+  version as stored in whatever spelling the repository holds it (SRF-CATALOGUECANON-1; Q-CUR-92810). **What he should know:** a
+  change of a repository's description no longer makes clients read its package lists again (SRF-RENDITIONKEY-1; Q-REPO-205630),
+  and once after the upgrade each client reads those of Ansible, Conda, CRAN, Helm, npm and NuGet anew. He can reverse each.
+- **A Bastion's card counts the contacts from the networks its registration lists, and shows any other as an unlisted contact**
+  (SRF-BASTIONOUTSIDECARD-1, landing with chain 87; Q-BAS-152060), with its address, its version and its time. A Bastion answers
+  a format's fixed paths as the main installation does (SRF-BASROUTES-1; Q-BAS-151980), a report it sends again is counted once
+  (SRF-BASEVENTID-1), and its log names the token that was refused (SRF-ROTATEHINT-1). **What he should know:** the interface
+  between the main installation and its Bastions is version 42, so both are upgraded together. Rendered and looked at. He can
+  reverse each.
+- **A Debian package that is deleted or restored is in the indexes of exactly its suites** (SRF-DEBREMOVELOCK-1 and
+  SRF-DEBTRASHCOORD-1, landing with chain 87; Q-DEB-76730, Q-DEB-76740). **What he should know:** a suite whose files all lie in
+  the trash can counts to the 64 of a repository until its last file is removed for good. An offline Debian remote answers from
+  what it stores (SRF-DEBOFFLINEPARSE-1; Q-DEB-76760). No screen. He can reverse each.
+- **A Terraform remote of another Quader stores a module's location without its download grant** (SRF-TFSTOREDGRANT-1, landing
+  with chain 87; Q-TF-36010), and a module whose location carries a credential can be downloaded ahead and mirrored. No screen.
+  He can reverse it.
+- **A Conda index that cannot be read says why** (SRF-CONDASTREAMSTATUS-1, landing with chain 87; Q-CONDA-111840), and a storage
+  that fails is not called the upstream's fault. What Quader holds while it reads or writes a shard index counts against the
+  server's memory bound, so a server without room answers `503` with `Retry-After` (SRF-CONDAREADCHARGE-1; Q-CONDA-111830). No
+  screen. He can reverse each.
 - **What the next packages change that he would notice** ([the lanes](plans/gaps-plan.md#read-against-main-on-2026-12-25)).
-  Decided: with SRF-UPSTREAMKEYSRECHECK-1 a change of a remote's signing keys has the signatures checked again that found no key
-  or did not match, which replaces a sentence of Q-SIG-515. He can reverse it before it lands.
 - **GAP-22b, which he released, is not built** (decided by the deciding agent on 2026-12-27;
   [Q-CONDA-12060](../spec/formats/conda.md#q-conda-12060--the-content-of-a-conda-package-beside-info-stays-unread)). It was to
   read a conda `.tar.bz2` to its end instead of stopping after `info/`. The whole walk decodes the whole file inside the
@@ -5744,7 +5809,8 @@ For his information, nothing to decide:
   `matchPublicAdvisories: never` turns it off (R-APK-023).
 - **GAP-21c (landed with chain 34):** where an Alpine upstream's index names no origin for a package, its first download starts
   only when Quader has the whole file, also under `enforcement: report`. The indexes `main` and `community` of Alpine v3.25 name
-  one for every package. An RPM whose file name gives no version is still not checked before its fetch (H-5101).
+  one for every package. An RPM whose file name gives no version is checked before its first byte goes out since chain 87
+  (SRF-RPMUNLISTEDRULE-1).
 - **SRF-GEMLOCAL-1 (landed with chain 35):** a local RubyGems repository takes a build for each Ruby of a gem that was built
   with `gem build --content-addressable`. It is built in this half alone. The other half, a file named by the platform exactly
   as the gem writes it, was left out: with it an install that works today would fail
@@ -7192,6 +7258,34 @@ For his information, nothing to decide:
   is cut at 500 characters. The format contract stays at version 41, with what a hook reads of a stored document
   (`DocumentRead`, `RemoteContext.PassesThrough`), and the interface to a Bastion at version 39.
 - **Seen on the way with chain 76:** no package adds a case with a client.
+- **For the release notes of chain 87:** (SRF-RPMDISTRONAME-1) An RPM repository's settings name the distribution whose
+  advisories its packages are checked against. (SRF-RPMUNLISTEDRULE-1) An RPM remote's delivery rules and its vulnerability
+  check go by the package's own name and version. (SRF-CONFIGKEYREADER-1) A configuration file that sets one of seven keys
+  nothing followed is refused; remove these lines before the upgrade. (SRF-LOGEVENTLINE-1) A long audit event is written to the
+  log as several whole lines; `audit.log_line_max_bytes` sets how long one may be. (SRF-SCRUBTOKEN-1, SRF-AUDITCOLUMNS-1) Logs
+  and the audit trail hide a token wherever it stands. (SRF-READMEAUTH-1) An account at a CI provider is connected only by the
+  buttons of Quader that offer it. (SRF-RSAMAX-1) An RSA key entered to verify signatures or sign-ins has 2048 to 8192 bits.
+  (SRF-FORMBOUND-1) An upload to a pub or RubyGems repository past the upload limit is answered 413. (SRF-UPSTREAMKEYSRECHECK-1,
+  SRF-STOREDKEYSRECHECK-1, SRF-ATTACHKEYSRECHECK-1) A change of a remote's upstream keys has its signatures checked again.
+  (SRF-ANCHORLINE-1, SRF-REPLAYWORDS-1) The replay after a restore names each trust anchor and says what it does in one short
+  line. (SRF-VIRTUALDIGESTHELD-1, SRF-OLDARTIFACTCONFIG-1) An image is called not scanned yet only when the repository or its
+  upstream has it. (SRF-FILESDOCS-1, SRF-RPMRAWEPOCH-1) On an endpoint with exposure rules the raw files hold what the package
+  pages hold. (SRF-RESTORECLAIM-1) A restore from the trash can claims a name as a publish does. (SRF-REMOTELEFTOVERKIT-1)
+  Hugging Face, Terraform and Go remotes no longer list a version after its files have left the cache. (SRF-RENDITIONKEY-1) A
+  change of a repository's description no longer makes clients read its package lists again. (SRF-BASTIONOUTSIDECARD-1) A
+  contact from outside a Bastion's networks is shown as unlisted and counts as no replica. (SRF-BASROUTES-1) A Bastion answers a
+  format's fixed paths as the main installation does. (SRF-DEBREMOVELOCK-1, SRF-DEBTRASHCOORD-1) A Debian package that is
+  deleted or restored is in the indexes of exactly its suites. (SRF-DEBOFFLINEPARSE-1) An offline Debian remote answers from
+  what it stores. (SRF-TFSTOREDGRANT-1, SRF-TFBACKGROUNDREASK-1) A module of another Quader whose location carries a credential
+  can be downloaded ahead and mirrored. (SRF-CONDASTREAMSTATUS-1, SRF-CONDAREADCHARGE-1) A Conda index that cannot be read says
+  why.
+- **To know, with chain 87's release; nothing to decide:** one migration, 00426, which keeps what an RPM remote's list says of a
+  package and makes the function of the live items again. Seven configuration keys are gone, and a file that sets one is
+  refused: `storage.object_store.http.max_connections`, `.tls_handshake_timeout` and `.idle_conn_timeout`,
+  `server.content_url_ttl`, and in a Bastion's file `log.override_max_duration`, `log.ring_buffer_records` and
+  `log.ring_buffer_bytes`. One key is new, `audit.log_line_max_bytes`. The format contract rises to version 46, and the
+  interface of the Bastion to version 42.
+- **Seen on the way with chain 87:** no package adds a case with a client.
 - **For the release notes of chain 86:** (SRF-KEYEXPIRYSOON-1) Quader warns 30 days before the upstream keys of a Debian or an
   RPM remote end. (SRF-DEBTESTWRONGKEY-1, SRF-TESTOFFERKEY-1) The connection test of a Debian remote checks the keys against a
   release, and offers the keys Quader ships. (SRF-IMAGEDETECTEDMARK-1) An image whose scanning is switched on again is held
@@ -7409,7 +7503,7 @@ For his information, nothing to decide:
   Owners and administrators see everything as before; the gate refuses an infected file to everyone.
 - **Chain 14's gate had one red test:** the database ended a test helper of the area `repository` as a deadlock. The chain
   changes neither the test nor what it tests, and the area was green when run again on the same commit, so it is read as a race
-  of the fixture; a follow-up mends the helper (SRF-AUDITTRIGGER-1).
+  of the fixture; the helper is mended with chain 87 (SRF-AUDITTRIGGER-1).
 - **The red shard of chain 14's CI run was a fault of the product, not of the chain:** Quader's registry of caches could end in
   a deadlock while a replica starts, and the replica then stayed unready until it was restarted; chain 15 fixes it. A build with
   a wait put into that place shows the picture CI had, and with the fix it passes; that the run itself hung there is derived,
@@ -7544,8 +7638,8 @@ dürfen sie nicht vergessen und kommen darauf zurück." They come back after the
 - build metadata (spec page `builds.md` to write);
 - notifications (needs SMTP), with the e-mail invitation he set to later ("Option c, aber erst später");
 - a trash can; copy and move of files and packages;
-- curation policies at the remote boundary (spec page to write; Q-VULN-20's severity threshold) and further risk facts for
-  curation (licences, project health);
+- curation policies at the remote boundary (spec page to write; Q-VULN-20's severity threshold; an install script as a
+  condition, which a version's page shows already) and further risk facts for curation (licences, project health);
 - a separate content origin in the browser;
 - repository caps beside the cleanup rules ("vielleicht sprechen wir ein andermal nochmal darüber",
   [Q-STOR-643](../spec/storage.md#q-stor-643--no-repository-caps-a-cleanup-rules-keepnewest-is-the-one-way-to-bound-versions));

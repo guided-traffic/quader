@@ -169,8 +169,9 @@ adds H-5277 and H-5278, which left 1,165; chain 84 removes H-1730, narrows H-413
 H-526, H-2312, H-2927, H-3555, H-4051 and H-5024 and adds H-5279, which left 1,165; chain 85 removes H-2275, H-3022, H-4113 and
 H-5177, adds H-5280, narrows H-10, H-299, H-743, H-3233, H-4238, H-4537, H-4986 and H-5204, which has a new title, and amends
 H-322, H-539, H-4130, H-5214 and H-5241, which left 1,162; chain 86 closes no heading and adds none, narrows or amends H-10,
-H-325, H-625, H-728, H-1039, H-1044, H-4110, H-4238, H-4805, H-4881, H-4955, H-5208, H-5213, H-5231 and H-5232, which leaves
-1,162.
+H-325, H-625, H-728, H-1039, H-1044, H-4110, H-4238, H-4805, H-4881, H-4955, H-5208, H-5213, H-5231 and H-5232, which left
+1,162; chain 87 removes H-4673, H-4983 and H-5101, adds H-5281, H-5282 and H-5283, and narrows or amends H-386, H-814, H-2282,
+H-2480, H-3385, H-3630, H-4003, H-4580, H-4685, H-4852, H-5002, H-5018, H-5065, H-5120, H-5213 and H-5214, which leaves 1,162.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which

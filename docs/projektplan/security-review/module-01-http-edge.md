@@ -180,8 +180,7 @@ upload and processing; headers and content types of raw file serving; the login 
   goes on only when `session.SameOrigin` holds; anything else returns to Connected accounts with `connect=failed` and no flow
   cookie. Run by the builder with Chromium 156, Firefox 157 and WebKit 27.2 (Safari itself was not run): a click on Connect
   works in all three, the address opened directly and a link on another site fail. A new tab by ⌘-click fails in WebKit, which
-  sends `none` there; that is left. What stays is H-4983: a link in a README on Quader itself still starts a connect
-  (SRF-READMEAUTH-1).
+  sends `none` there; that is left. A link in a README on Quader itself starts no connect since chain 87 (SRF-READMEAUTH-1).
 - **Module:** HTTP edge
 - **Location:** `internal/api/login/connect.go:32` (`HandleConnectStart`, the guard at line 39),
   `internal/api/login/login.go:108` (the route), `internal/ci/account/service.go:251` (`Start`), `:304` (`Callback`),

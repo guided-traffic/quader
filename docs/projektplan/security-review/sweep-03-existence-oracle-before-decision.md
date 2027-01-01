@@ -214,8 +214,8 @@ dispatcher's 6 Identity/AnswersAnonymous routes), of which about 170 were read a
   `404` on an endpoint that names no page of the web interface. The builder ran the changed tests against the old code first:
   they failed for the reason the finding names. Not run: a real `cargo`, `terraform` or `tofu`. What stays, as decided: the
   login routes of npm and Conan still tell whether a name is a repository of the format (H-2720, which now names Conan's route
-  and callers with any valid token; SRF-LOGINNAMES-1 decides it for good), and behind a Bastion `me` can still answer `401`
-  while the main installation has no public repository (H-4673).
+  and callers with any valid token; SRF-LOGINNAMES-1 decides it for good), and a Bastion answers `me` as the main installation
+  does since chain 87 (SRF-BASROUTES-1).
 - **Module:** Sweep: A filter, an id or a reference is resolved before the access decision, so the answer tells a
   hidden thing from a missing one
 - **Location:** `internal/api/dispatch/dispatcher.go:509-545` (`serveRoute`: `route.Identity` skips the coarse
