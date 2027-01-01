@@ -40,6 +40,7 @@ func TestR_API_081_ARemoteListsThePackageFileItCachedAndItsRemovalTakesTheVersio
 	}}
 	f := New()
 	h := formattest.NewHost(f, formattest.HostOptions{Class: formats.Remote, Data: port, Resolver: noShadow{}, Remote: &formattest.MemRemote{}})
+	port.host = h
 	ctx := context.Background()
 	fill := func(path string) formats.ItemRef {
 		t.Helper()
@@ -79,7 +80,6 @@ func TestR_API_081_ARemoteListsThePackageFileItCachedAndItsRemovalTakesTheVersio
 	}
 
 	version := vs[0].ID
-	port.packages[int64(version)] = "hello"
 	if err := h.Remove(ctx, nil, "delete", amd); err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,6 @@ func TestR_API_081_ARemoteListsThePackageFileItCachedAndItsRemovalTakesTheVersio
 	if vs, _, _ = h.Packages().Versions(ctx, h.Ref(), "hello"); len(vs) != 1 {
 		t.Fatalf("versions = %+v, want the one fetched again", vs)
 	}
-	port.packages[int64(vs[0].ID)] = "hello"
 	if err := h.Remove(ctx, nil, "delete", amd, arm); err != nil {
 		t.Fatalf("both files in one removal: %v", err)
 	}

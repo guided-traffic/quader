@@ -14188,3 +14188,15 @@ Measured on the development machines (`darwin/arm64`) [V].
 | Integration, area `ocivirtual` | `TestR_OCI_027_AMemberRefusesAsUnscannedOnlyWhatItsUpstreamHas` | 2.0 s | the stub's images of kilobytes, manifests alone | the integration leg 2.0 s |
 
 With 25 formats the same: only OCI has an image gate.
+
+## 924. What the emptied version of a remote adds (SRF-REMOTELEFTOVERKIT-1, 2027-01-01)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Kit check 28, every format with the class remote | the stored plan's files removed one after another, the plan stored again; one defect of `testformat` | 0 to 0.13 s a format for the whole check, 0.3 s over all formats | each Delivery fixture's | none measurable |
+| Unit, `huggingface`, `terraform`, `go` | `TestR_HF_014_ACommitLeavesTheListsWithItsLastCachedFile`, `TestR_TF_016_AProviderVersionLeavesTheListsWithItsLastCachedZip`, `TestR_GO_010_AVersionLeavesTheListsWithItsLastCachedFile` | 0.02 s together | two or three files of a few hundred bytes | none measurable |
+| Integration, `huggingfaceremote` | the commit a rule removed is not listed, and is again after one request, in the existing case | one request | the case's own | none measurable |
+
+With 25 formats the same: a new format's kit does it over the fixture it has.

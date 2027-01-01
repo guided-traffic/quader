@@ -5195,7 +5195,9 @@ Check 28 is specified with the download ahead, the mirror pass and the probes ([
     "R-CUR-034 a tampered file is integrity"). A file `Fixture.Unchecked` names with the `H-<n>` of the documented gap is one no digest
     binds: its other bytes may be stored or refused for what the format reads of them, and a refusal of them as `integrity` fails the
     entry, since the gap is then closed. A later download of the version (the fixture's `Artifact` and
-    `Fixture.Download`, a GET each) answers `200` from what was stored, the upstream's files out of reach. The download ahead and the
+    `Fixture.Download`, a GET each) answers `200` from what was stored, the upstream's files out of reach. Its files are then removed
+    one after another, as the cleanup of a cache does: a remote lists no version without a stored file, the package's revision rises as it
+    goes, and storing the plan again lists it (Q-ARCH-205420). The download ahead and the
     mirror pass store the same; `VersionProbe` of a version the upstream does not have answers not found and no error. The probe hand-off: a GET and a HEAD of
     the version's file and of each `Fixture.Probes` request and a GET of each of the package's documents hand the host one probe of the
     package if the format declares the request's method and route as a probe (`Descriptor.Probes`), and none otherwise; the probe's
@@ -5415,7 +5417,7 @@ Acceptance criteria:
   claims, never publish a new name, fails it, and so does a change that commits past a refusal it met outside a request, and a test
   format that counts copies of an upstream's versions as its own (`TestR_AUTHZ_018_KitCheck27`).
 - A test format whose download ahead names the files of every version, whose plan reads another version's file, whose fill lists no
-  version, or whose GET of a file hands the host a probe fails kit check 28 and no other check; an `UnsentProbes` entry for a request
+  version, whose remote goes on listing a version without a stored file, or whose GET of a file hands the host a probe fails kit check 28 and no other check; an `UnsentProbes` entry for a request
   the format does not declare as a probe, a `Probes` request that matches no route and a `Download` request the plans did not store fail
   it (`TestR_CUR_011_KitCheck28`).
 - An exposure adapter whose `InRange` ignores the range, whose `ValidateRange` accepts every text, or whose range admits what the
@@ -21653,6 +21655,29 @@ flowchart LR
 
 **Applied in the spec:** Q-ARCH-179560, Q-ARCH-1080, [remote-curation.md](remote-curation.md) R-CUR-008 and Q-CUR-64,
 [formats/debian.md](formats/debian.md) Q-DEB-181, [formats/rubygems.md](formats/rubygems.md) Q-GEMS-38490, [formats/rpm.md](formats/rpm.md) H-4137.
+
+### Q-ARCH-205420 · A remote's version leaves the lists with its last cached file
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-REMOTELEFTOVERKIT-1) — selected from the options below; it stands
+until the owner objects. Built: `Settle` of [cachedversions](../../internal/formats/cachedversions/settle.go), called by the hooks of
+Hugging Face, Terraform and Go; `emptiedVersion` of [checks_plan.go](../../internal/formats/formattest/checks_plan.go).
+
+Context: a remote lists what it holds ([R-API-081](api-and-ui.md#r-api-081--a-remote-repository-lists-what-was-fetched-through-it)). The core
+deletes no live version for want of a file, because a version may be more than its files: the format's hook decides. The question is
+where the rule stands, so that every format keeps it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Kit check 28 holds every format to it, and the formats whose version is no more than its files share one function (chosen)** | A new format is held to it for nothing; the function asks `PackageWriter.KeepVersion` under the package's lock, as Debian and RPM do | A format with rows of its own still writes its own hook |
+| (b) The package lists leave out a version without a file | One place | A file asked for per row of every list, search and count; the version row stays, and its findings with it |
+| (c) The core deletes an emptied version of every remote | No hook | It cannot know the rows a format keeps beside it, nor a version listed by a stored document (OCI, Ollama) |
+
+**Choice:** (a). The generic version goes with its last stored file, and a file that is left leads it where its lead went. What a format
+keeps beyond the files stays: `gomod_versions`, whose two hashes the next fetch is held to, and `tf_versions`, the version's passed check,
+which shows nothing without a live file.
+
+**Applied in the spec:** R-ARCH-010 (check 28), R-API-081, [formats/huggingface.md](formats/huggingface.md) R-HF-014,
+[formats/terraform.md](formats/terraform.md) R-TF-016 and R-TF-017, [formats/go.md](formats/go.md) R-GO-010.
 
 ### Q-ARCH-1570 · npm's exchange is recognised at its two places, and the router runs no handler for an unserved family
 

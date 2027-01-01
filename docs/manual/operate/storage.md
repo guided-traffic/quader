@@ -29,7 +29,7 @@ is kept for `storage.history.retention`.
 
 ## Connections
 
-One row per connection in the order of the configuration, which is the order of uploads and of reads. **State** says **Active**,
+One row per connection in the order of the configuration, which is the order of uploads and reads. **State** says **Active**,
 **Filling** (a new connection the reconciliation fills), **Draining**, **Drained**, **Detached** or **Unreachable on *m* of *n*
 replicas**. **Use** shows the stored bytes against the stated `capacity`, as the tile **Stored** does.
 The chevron opens each setting of the connection with its key, never a credential.
@@ -129,12 +129,12 @@ Six tasks free space:
 
 | Task | What it removes | When |
 |---|---|---|
-| `oci-sweep` | Local OCI: an image no tag reaches, 90 days after the later of losing its tag and its last pull by digest, then the layers nothing references | hourly, at most 10,000 images a run |
+| `oci-sweep` | Local OCI: an image no tag reaches, 90 days after the later of losing its tag and its last pull by digest, then unreferenced layers | hourly, at most 10,000 images a run |
 | `ollama-sweep` | Local Ollama: a [layer no model names any more](../formats/ollama.md#delete-a-model) | hourly |
 | `maven-sweep` | Local Maven with `maven.snapshotBuildSweep` on: a superseded snapshot build unread for `maven.snapshotBuildRetentionDays` | hourly |
 | `conan-sweep` | Local Conan: an upload unfinished for seven days, into the trash can | daily, 03:35 UTC |
-| `remote-cache-cleanup` | Remotes with `remote.cache.unusedRetentionHours` above 0: the cached files and documents no client used for that period; what the upstream dropped stays gone | daily, 03:00 UTC |
-| `remote-examination-cleanup` | Remotes: what was fetched for examination and is still not delivered after `remote.delivery.examinedRetentionDays` | daily, 04:00 UTC |
+| `remote-cache-cleanup` | Remotes with `remote.cache.unusedRetentionHours` above 0: cached files and documents unused for that period; a version without cached files leaves the lists; what the upstream dropped stays gone | daily, 03:00 UTC |
+| `remote-examination-cleanup` | Remotes: what was fetched for examination and stays undelivered after `remote.delivery.examinedRetentionDays` | daily, 04:00 UTC |
 
 The 90 days are `PUT /api/v1/settings/oci` (`untaggedManifestRetentionDays`), or `oci.untagged_manifest_retention` in the values, which
 wins; a repository may set its own. **Start with a dry run** (not for remotes):

@@ -304,6 +304,9 @@ func formatAllowed() []string {
 		// The name a document made at the request is dated under, and the port that dates it for every replica, over the contract alone
 		// (formats/alpine.md Q-APK-45390, formats/composer.md Q-COMPOSER-15390).
 		"internal/formats/docstamp",
+		// The versions of a remote's cache whose files left it, over the contract alone: a format whose version is its stored files settles
+		// its rows with one rule (api-and-ui.md R-API-081).
+		"internal/formats/cachedversions",
 		// The search guard's reading of a free text, over the contract alone: every format that forwards one asks about its words with it
 		// (remote-curation.md R-CUR-002).
 		"internal/formats/searchguard",

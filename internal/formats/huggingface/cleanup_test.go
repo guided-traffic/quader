@@ -133,3 +133,38 @@ func TestR_HF_004_ANameTheUpstreamDeletedKeepsNoCommit(t *testing.T) {
 		}
 	})
 }
+
+// TestR_HF_014_ACommitLeavesTheListsWithItsLastCachedFile: a commit a remote stored stays listed while one of its files is cached, led by
+// the first of them, and leaves with the last; the next fetch lists it again. Unit, three files of a few dozen bytes.
+func TestR_HF_014_ACommitLeavesTheListsWithItsLastCachedFile(t *testing.T) {
+	h := formattest.NewHost(New(), formattest.HostOptions{Data: &memStore{}, Class: formats.Remote, RemoteURL: hubURL, Remote: upstream()})
+	fill := fillCommit(testModel, keptCommit)
+	if err := fill(h); err != nil {
+		t.Fatal(err)
+	}
+	remove := func(paths ...string) {
+		t.Helper()
+		for i, p := range paths {
+			paths[i] = FilePath(testModel, keptCommit, p)
+		}
+		if err := h.Remove(t.Context(), nil, "delete", paths...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	remove("config.json")
+	left := h.StoredVersions()
+	if len(left) != 1 || left[0].Version != keptCommit || left[0].LeadPath != FilePath(testModel, keptCommit, "README.md") {
+		t.Fatalf("with two files cached the remote lists %+v, want the commit led by its first file", left)
+	}
+	rev := h.RevSeq(testModel)
+	remove("README.md", "model.gguf")
+	if left := h.StoredVersions(); len(left) != 0 || h.RevSeq(testModel) <= rev {
+		t.Fatalf("without a cached file the remote lists %+v at the revision %d after %d", left, h.RevSeq(testModel), rev)
+	}
+	if err := fill(h); err != nil {
+		t.Fatal(err)
+	}
+	if left := h.StoredVersions(); len(left) != 1 {
+		t.Errorf("fetched again the remote lists %+v, want the commit", left)
+	}
+}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/cachedversions"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
 )
@@ -264,7 +265,13 @@ func sortedKeys(m map[string][]removedVersion) []string {
 // any file of a provider version, is the removal of the version: its generic version goes to the trash with it (or away, unless it is
 // trashed), its number is tombstoned, and the revision of the package is raised so that the version list stops naming it. The format's
 // row stays while the files are in the trash, so that a restore brings the version back as it was.
+//
+// A version a remote stored leaves the lists with its last cached file, and the next fetch brings it back. The format's row stays: it is
+// the version's passed check (R-TF-016), and what the remote holds is read from the live files beside it.
 func (f Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
+	if e.Repo.Class == formats.Remote {
+		return cachedversions.Settle(ctx, e, f.Classify)
+	}
 	if e.Repo.Class != formats.Local {
 		return nil
 	}

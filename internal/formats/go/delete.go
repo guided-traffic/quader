@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/cachedversions"
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
 )
 
@@ -74,7 +75,13 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 // with it, and the list, @latest and .info, computed from the live rows, drop it. The zip takes the version's .mod into the same
 // removal, whatever its reason (ItemsEvent.Cascade, storage.md Q-STOR-744): a trashed zip's .mod is trashed with it and restored with
 // it. A .mod removed while its zip stays is refused: the list would name a version whose .mod answers 404.
+//
+// A version a remote stored leaves the package lists with its last cached file, and the next fetch brings it back (R-GO-010). Its row with
+// the two h1: hashes stays: the next fetch is held to them (R-GO-007).
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
+	if e.Repo.Class == formats.Remote {
+		return cachedversions.Settle(ctx, e, f.Classify)
+	}
 	if e.Repo.Class != formats.Local {
 		return nil
 	}

@@ -489,6 +489,9 @@ sequenceDiagram
   metadata period (Q-GO-27); a version row with the first stored file of a version, the `.mod` or the `.zip`, so that the screens and the
   cleanup rules see a remote's versions as a local's; the facts of R-GO-005 from a stored `.zip` and `.mod`, and the version's `h1:`
   hashes once its zip is stored.
+- A version leaves the package lists with its last cached file; the next fetch brings it back
+  ([Q-ARCH-205420](../architecture.md#q-arch-205420--a-remotes-version-leaves-the-lists-with-its-last-cached-file)). The row with its two
+  hashes stays, so the next fetch is held to them (R-GO-007).
 - **A fill is stored as the upstream sent it or not at all** ([Q-GO-780](#q-go-780--a-remote-checks-a-zip-as-the-go-command-checks-one-it-downloads)):
   a zip the go command would refuse and a `.mod` that is no `go.mod` answer `502` and store nothing. A zip with vendored packages, as the Go
   toolchain's, or with folder entries, and a fork's `.mod` and zip, whose `module` line names another module, are stored as they came.

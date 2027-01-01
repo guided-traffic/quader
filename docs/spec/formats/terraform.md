@@ -933,6 +933,8 @@ Status: **Built** (TF-6; the signature of the role `registry` FC-25).
   ([signatures.md Q-SIG-499](../signatures.md#q-sig-499--terraform-a-remotes-upstream-signature-is-a-registry-signature-of-the-sha256sums-that-covers-its-zips)).
   The remote keeps the newest `SHA256SUMS` of a version. The panel lists it for a zip only while its line for that file is the zip's
   SHA-256 ([Q-TF-15420](#q-tf-15420--a-remotes-zip-is-covered-only-while-the-stored-sha256sums-names-it)).
+- A version leaves the package lists with its last cached file; the next fetch brings it back
+  ([Q-ARCH-205420](../architecture.md#q-arch-205420--a-remotes-version-leaves-the-lists-with-its-last-cached-file)).
 - Upstreams that return no keys (registry.opentofu.org may, for some providers): the zip is checked against `SHA256SUMS` alone, and the
   version shows that it carries no signature.
 - The format's remote declarations: probes (the download answer starts the background download, R-REPO-065), the upstream catalogue and
@@ -991,7 +993,8 @@ GAP-17).
   discovery document names `modules.v1` alone (its providers go through the network mirror, R-TF-015).
 - **Version list:** the upstream's `GET <modules.v1><ns>/<name>/<system>/versions`, stored and revalidated as every document of a remote
   (R-REPO-024), together with the versions whose archive the remote holds, newest first; the versions the delivery rules refuse are left
-  out (R-TF-019). `404` when none is left. The bounds are those of a provider's list (R-TF-016).
+  out (R-TF-019). `404` when none is left. The bounds are those of a provider's list (R-TF-016). A version leaves the package lists with
+  its last cached file; the next fetch brings it back (Q-ARCH-205420).
 - **Download answer:** the upstream's `GET …/<version>/download`, whether `204` with `X-Terraform-Get` (registry.terraform.io) or `200`
   with a JSON `location` (registry.opentofu.org), is stored as `modules/<ns>/<name>/<system>/<version>/location`, the document
   `{"location":"<the upstream's location>"}`; a location starting with `/`, `./` or `../` is resolved against the download URL, as the

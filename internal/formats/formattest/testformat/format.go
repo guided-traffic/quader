@@ -294,6 +294,9 @@ const (
 	// PlanFiltersByOwnRule makes the remote mirror (Mirrors) and its plan, which reads the engine's bounds, leave out a pre-release by a rule
 	// of its own (a version with a hyphen) instead of by the bounds' answer. Check 28 (repositories-and-proxy.md Q-REPO-730).
 	PlanFiltersByOwnRule Defect = "plan-filters-by-own-rule"
+	// KeepsEmptiedVersions leaves a remote's version rows alone when its cache loses their files: the remote goes on listing a version it
+	// holds no file of. Check 28 (api-and-ui.md R-API-081).
+	KeepsEmptiedVersions Defect = "keeps-emptied-versions"
 	// StoresDespiteRefusedClaim lets the tag route set the tag when PackageWriter.Claim refuses it: the write commits what the
 	// ownership rule refused. Check 27 (authorization.md R-AUTHZ-018).
 	StoresDespiteRefusedClaim Defect = "stores-despite-refused-claim"
@@ -1343,6 +1346,9 @@ func (f Format) OnItemsCopied(ctx context.Context, _ formats.Tx, e formats.CopyE
 // OnItemsRemoved implements formats.Format: a removed item takes its version with
 // it, into the trash with a trash and away with any other reason.
 func (f Format) OnItemsRemoved(ctx context.Context, _ formats.Tx, e formats.ItemsEvent) error {
+	if e.Repo.Class == formats.Remote && f.has(string(KeepsEmptiedVersions)) {
+		return nil
+	}
 	for _, it := range e.Items {
 		if pkg, _, ok := splitName(it.Item.Path); ok && f.has(string(RemovalNeedsARequest)) {
 			if err := e.Packages.Claim(ctx, f.documentTarget(f.norm(pkg)), formats.OwnershipWrite{}); err != nil {

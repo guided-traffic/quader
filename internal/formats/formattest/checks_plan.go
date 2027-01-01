@@ -27,7 +27,8 @@ import (
 // the plan filled) stores those files and nothing else, lists the version where a file is the version (VersionFetch), and a later
 // download of the version (its file and the fixture's Download requests) asks the upstream for no file; other bytes of the same size
 // under a planned file's name are refused and nothing is stored, unless the fixture declares the gap that lets them through
-// (checks_tamper.go, R-REPO-041); the download ahead and the mirror pass store the same; a version the
+// (checks_tamper.go, R-REPO-041); once its files left the cache the version is not listed, and storing the plan again lists it
+// (emptiedVersion, R-API-081); the download ahead and the mirror pass store the same; a version the
 // upstream does not have is no plan; and the probe hand-off: every declared probe of the class remote, sent for the version, hands the
 // host one probe of the package whose content is the plan's, as its declaration says (ProbeRoute.File, ADR-552): a probe of the version
 // names a version and the plan's whole content, a probe of one file a part of the plan that is its first file's content and no more;
@@ -452,7 +453,54 @@ func (r *run) storedPlan(fx *DeliveryFixture, v, what string, plan planFunc) (na
 	}
 	r.planVersions(fx, v, what, versionsBefore, w.h.versionSet())
 	r.laterDownload(fx, v, what, w)
+	r.emptiedVersion(ctx, w, fx, v, what, items)
 	return named, stored, true
+}
+
+// emptiedVersion goes on from a stored plan and takes the version's files away one after another, as the cleanup of a remote's cache
+// does: without a request, for good. A remote lists what it holds (R-API-081), so a version no live file is linked to is not listed, and
+// the revision of its package rises as it goes; a format may let it go earlier, with the file that leads it. Storing the plan once more
+// lists the version again. A remote that records no version has nothing to compare.
+func (r *run) emptiedVersion(ctx context.Context, w *planWorld, fx *DeliveryFixture, v, what string, items []discover.Item) {
+	id, listed := r.listedVersion(w.h, fx.Package, v)
+	if !listed {
+		return
+	}
+	for _, p := range w.h.LiveVersionFiles(id) {
+		rev := w.h.RevSeq(fx.Package)
+		if err := w.h.Remove(ctx, nil, "delete", p); err != nil {
+			r.failf("removing %s of %s %s from the cache after %s stored it fails: %v", p, fx.Package, v, what, err)
+			return
+		}
+		if _, listed = r.listedVersion(w.h, fx.Package, v); listed {
+			continue
+		}
+		if w.h.RevSeq(fx.Package) <= rev {
+			r.failf("%s %s left the remote with its cached file %s and the revision of the package did not rise", fx.Package, v, p)
+		}
+		break
+	}
+	if listed {
+		r.failf("%s %s is still a version of the remote after every file %s stored of it left the cache: a remote lists no version without "+
+			"a stored file (R-API-081)", fx.Package, v, what)
+		return
+	}
+	failed := len(r.res.Failures)
+	r.storePlan(ctx, w, fx, v, what, items, func(p string) { r.fillPlanned(ctx, w, what+" again", p) })
+	if _, listed = r.listedVersion(w.h, fx.Package, v); !listed && len(r.res.Failures) == failed {
+		r.failf("%s %s is not a version of the remote after %s stored its plan again: the next fetch brings a version back", fx.Package, v, what)
+	}
+}
+
+// listedVersion is the live version row of the package whose canonical version is v.
+func (r *run) listedVersion(h *Host, pkg, v string) (formats.VersionID, bool) {
+	for _, have := range h.liveVersions(pkg) {
+		if r.canonical(have) == v {
+			_, row, ok := h.VersionRows(pkg, have)
+			return row.ID, ok
+		}
+	}
+	return 0, false
 }
 
 // storePlan stores what a plan read on w as the engine does, in its order: the aliases of the documents the plan filled, then the files

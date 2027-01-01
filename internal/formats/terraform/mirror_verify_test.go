@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
+	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 )
@@ -261,5 +262,40 @@ func TestR_TF_016_TooManySumsAreCountedBeforeTheyAreTakenApart(t *testing.T) {
 	}
 	if sums, err := parseSums([]byte(at.String())); err != nil || len(sums) != maxSumsLines {
 		t.Errorf("a SHA256SUMS of %d lines: %d read, %v", maxSumsLines, len(sums), err)
+	}
+}
+
+// TestR_TF_016_AProviderVersionLeavesTheListsWithItsLastCachedZip: a version a remote cached for two platforms stays listed while one zip is
+// cached and leaves with the last, its verified row staying for the next fetch. Unit, the two zips of testdata/provider, a few hundred
+// bytes each.
+func TestR_TF_016_AProviderVersionLeavesTheListsWithItsLastCachedZip(t *testing.T) {
+	ctx, st := t.Context(), newMem()
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: st, Class: formats.Remote, RemoteURL: upstreamOrigin + "/", Remote: upstream()})
+	if err := cacheZip(upstreamKept)(h); err != nil {
+		t.Fatal(err)
+	}
+	rel := upstreamProviderAddr.Release(upstreamKept)
+	linux := MirrorFilePath(upstreamPkg, upstreamKept, rel.ZipName("linux", "amd64"))
+	darwin := MirrorFilePath(upstreamPkg, upstreamKept, rel.ZipName("darwin", "arm64"))
+	stored, _ := ParseMirrorPath(darwin)
+	if _, err := h.Fill(ctx, formats.Path{Path: darwin}, "application/zip", readFile(t, darwinZip), &formats.Inspection{
+		Package: upstreamPkg, Version: upstreamKept, Payload: &mirrorZip{stored: stored},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Remove(ctx, nil, "delete", linux); err != nil {
+		t.Fatal(err)
+	}
+	if left := h.StoredVersions(); len(left) != 1 || left[0].LeadPath != darwin {
+		t.Fatalf("with one zip cached the remote lists %+v, want the version led by %s", left, darwin)
+	}
+	if err := h.Remove(ctx, nil, "delete", darwin); err != nil {
+		t.Fatal(err)
+	}
+	if left := h.StoredVersions(); len(left) != 0 {
+		t.Errorf("without a cached zip the remote lists %+v", left)
+	}
+	if found, err := st.PutRemoteFile(ctx, nil, h.Ref().ID, upstreamPkg, upstreamKept, rows.File{Name: rel.ZipName("linux", "amd64")}); err != nil || !found {
+		t.Errorf("the version's verified row: %t %v, want it kept", found, err)
 	}
 }

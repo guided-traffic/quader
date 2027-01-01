@@ -10,16 +10,18 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
 )
 
-// TestR_CUR_011_KitCheck28: what a download ahead plans for a version names that version's files alone, storing it stores them and
-// lists the version, a later download of it asks the upstream for no file, and only a declared probe hands the host a probe
-// (remote-curation.md R-CUR-011, repositories-and-proxy.md R-REPO-065), and each file is held to what the gate announces for it, a
-// SHA-256 or stronger where the format admits checksumPolicy require, and other bytes under its name are refused (R-REPO-041) as
-// integrity (R-CUR-034). The test format passes check 28, each of the eight defects fails it and no other check, a gap Fixture.Unchecked
-// declares passes only while no digest binds the file, and a fixture that names a probe request the format does not declare, or exempts a probe it does not have,
-// fails it. A mirror's plan that marks a pre-release by a rule of its own, or that reads the engine's bounds and leaves out by a rule of its
-// own, fails it (architecture.md Q-ARCH-1509, repositories-and-proxy.md Q-REPO-730). A HEAD of a tarball declared a probe of one file and one declared a probe of the version pass it over a version of two files,
-// and each fails it when its hand-off is the other's (ADR-552). That npm, NuGet, OCI, Debian and Ansible Galaxy pass it, and that generic and the ClamAV definitions skip it, is each
-// format's TestR_ARCH_010_Conformance.
+// TestR_CUR_011_KitCheck28: what a download ahead plans for a version names that version's files alone, storing it stores them and lists
+// the version, a later download of it asks the upstream for no file, and only a declared probe hands the host a probe (remote-curation.md
+// R-CUR-011, repositories-and-proxy.md R-REPO-065), and each file is held to what the gate announces for it, a SHA-256 or stronger where
+// the format admits checksumPolicy require, and other bytes under its name are refused (R-REPO-041) as integrity (R-CUR-034). A version
+// whose files leave the cache leaves the remote's list with them and comes back with the next fetch (api-and-ui.md R-API-081). The test
+// format passes check 28, each of the defects fails it and no other check, a gap Fixture.Unchecked declares passes only while no digest
+// binds the file, and a fixture that names a probe request the format does not declare, or exempts a probe it does not have, fails it. A
+// mirror's plan that marks a pre-release by a rule of its own, or that reads the engine's bounds and leaves out by a rule of its own, fails
+// it (architecture.md Q-ARCH-1509, repositories-and-proxy.md Q-REPO-730). A HEAD of a tarball declared a probe of one file and one declared
+// a probe of the version pass it over a version of two files, and each fails it when its hand-off is the other's (ADR-552). That npm,
+// NuGet, OCI, Debian and Ansible Galaxy pass it, and that generic and the ClamAV definitions skip it, is each format's
+// TestR_ARCH_010_Conformance.
 //
 // The shared fixture's seed stores both versions, as the test format's documents are rendered from its rows; the fill of a plan runs
 // only on a fixture whose seed stores the kept version alone, so the defect of the fill runs check 28 on that one and every other check
@@ -60,6 +62,10 @@ func TestR_CUR_011_KitCheck28(t *testing.T) {
 		{
 			"R-REPO-065 a fill that lists no version", testformat.FillListsNoVersion, fresh,
 			`left-pad 2.0.0 is not a version of the remote after the download ahead stored its plan`,
+		},
+		{
+			"R-API-081 a remote that lists a version whose files left its cache", testformat.KeepsEmptiedVersions, base,
+			`left-pad 2.0.0 is still a version of the remote after every file the download ahead stored of it left the cache`,
 		},
 		{
 			"R-REPO-065 a GET of a file that hands over a probe", testformat.GetIsAProbe, base,

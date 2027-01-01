@@ -368,6 +368,10 @@ func deliveryFixture() *formattest.DeliveryFixture {
 			docs[canonDiscovery+"/"+indexFile] = []byte(upstreamIndex)
 			return &formattest.MemRemote{Docs: docs, Artifacts: maps.Clone(packages)}
 		},
+		Seed: func(h *formattest.Host) error {
+			h.FormatData(ID).(*docStore).bind(h)
+			return nil
+		},
 		Package: "acme.widgets", Refused: "2.0.0", Kept: "1.0.0",
 		Documents: []string{
 			"v3/flatcontainer/acme.widgets/index.json", "v3/registration/acme.widgets/index.json",

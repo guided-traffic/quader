@@ -2478,6 +2478,8 @@ a row is true ([Q-API-343](#q-api-343--a-remote-lists-a-version-once-a-client-fe
   | OCI | its tag's manifest was downloaded by a client (R-API-079), a background download stored the whole content of the tag's document (`remote_cache_entries.background_sha256`, migration 00083), or the repository is in mirror mode and holds the tag | a `HEAD` of the tag, which stores its document and downloads nothing until its background download ended |
   | generic | (the files view: every cached file) | |
 
+- A version leaves the list with its last stored file, whatever removed it, and the next fetch brings it back
+  ([Q-ARCH-205420](architecture.md#q-arch-205420--a-remotes-version-leaves-the-lists-with-its-last-cached-file)).
 - The content fill of npm, NuGet, Ansible Galaxy and Debian is a client's download in mode pull-through, so a listed row has one; the
   download is in the statistics within a flush interval (R-STOR-015). A row in mirror mode, or one a background download stored, that no
   client fetched says **Never** and 0 downloads, which is true: Quader fetched it, no client did.

@@ -302,3 +302,36 @@ func TestR_GO_011_AnUpstreamsListHasEachVersionOnce(t *testing.T) {
 		t.Errorf("with the held versions %v, want %v", got, want)
 	}
 }
+
+// TestR_GO_010_AVersionLeavesTheListsWithItsLastCachedFile: a version whose zip left the cache stays listed by its .mod and leaves with it,
+// while the row of its two hashes stays, which the next fetch is held to (R-GO-007). Unit, a go.mod of a line and a zip of a few hundred
+// bytes.
+func TestR_GO_010_AVersionLeavesTheListsWithItsLastCachedFile(t *testing.T) {
+	const v = "v1.0.0"
+	ctx, h := t.Context(), remoteHost(kitRemote())
+	mod, zip := kitPath(kindMod, v), kitPath(kindZip, v)
+	for p, b := range map[string][]byte{mod: []byte("module " + kitModule + "\n\ngo 1.24\n"), zip: moduleZip(kitModule, v, "a", nil)} {
+		ins, err := inspectFill(h, p, b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.Fill(ctx, formats.Path{Path: p}, "", b, ins); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.Remove(ctx, nil, "delete", zip); err != nil {
+		t.Fatal(err)
+	}
+	if left := h.StoredVersions(); len(left) != 1 || left[0].LeadPath != mod {
+		t.Fatalf("with its .mod cached the remote lists %+v, want the version led by %s", left, mod)
+	}
+	if err := h.Remove(ctx, nil, "delete", mod); err != nil {
+		t.Fatal(err)
+	}
+	if left := h.StoredVersions(); len(left) != 0 {
+		t.Errorf("without a cached file the remote lists %+v", left)
+	}
+	if row, found, err := twinOf(h).Version(ctx, nil, h.Ref().ID, kitModule, v); err != nil || !found || row.ZipHash == "" || row.ModHash == "" {
+		t.Errorf("the row of the two hashes: %+v %t %v, want it kept", row, found, err)
+	}
+}

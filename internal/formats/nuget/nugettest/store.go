@@ -71,6 +71,10 @@ type Store struct {
 	// version.
 	Revisions func(repo int64, lowerID string) (rev int64, display string)
 
+	// Holds reports whether a version row exists, bound to the Host's HoldsVersion: nuget_version goes with its package_versions row (ON
+	// DELETE CASCADE), so the number of a version that left a remote's cache is free. Unbound, every row stays.
+	Holds func(versionID int64) bool
+
 	// Now is the clock of the twin; nil is the wall clock.
 	Now func() time.Time
 
@@ -195,7 +199,11 @@ func (s *Store) InsertVersion(_ context.Context, tx formats.Tx, in rows.VersionI
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	k := vkey{in.RepoID, in.LowerID, in.LowerVersion}
-	if _, dup := s.versions[k]; dup {
+	if old, dup := s.versions[k]; dup && s.Holds != nil && !s.Holds(old.in.VersionID) {
+		delete(s.versions, k)
+		delete(s.byID, old.in.VersionID)
+		s.drop(old.in.VersionID)
+	} else if dup {
 		return errs.E(errs.Conflict, errs.CodeNuGetVersionExists, "The version is stored already.")
 	}
 	if len(in.PackageTypes) == 0 {

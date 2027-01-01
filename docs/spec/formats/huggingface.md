@@ -753,6 +753,8 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
   ("1.9 GiB of 5.4 GiB" while a file is not stored, the size alone once every one is), and so does a model opened in a repository's
   content; the model card of the latest commit, headed by
   its name (R-HF-018, [Q-HF-56](#q-hf-56--a-models-page-reads-its-card-from-the-packages-latest-commit)); the setup dialog.
+- **A version leaves the package lists with its last cached file**; the next fetch brings it back
+  ([Q-ARCH-205420](../architecture.md#q-arch-205420--a-remotes-version-leaves-the-lists-with-its-last-cached-file)).
 - **The order of the commits** ([Q-HF-55](#q-hf-55--a-models-commits-are-listed-newest-first-by-their-date-never-by-their-hash)): the
   model page and a model opened in a repository's content list the commits newest first by the upstream's date (`committedAt`), shown in
   the column **Committed**; the column **Commit** sorts nothing, since the server's order of the versions is the hashes'. A Bastion's

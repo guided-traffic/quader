@@ -4,6 +4,7 @@ package huggingfaceremote
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,7 +17,7 @@ import (
 // keepNewest: 1 removes the commit neither the order (the highest hash, the core's latest) nor a name keeps, and keeps A, which the order
 // alone would remove (formats/huggingface.md R-HF-004, Q-HF-82; storage.md R-STOR-038). The second case: a tag the upstream deleted is
 // still answered with its commit and keeps that commit from the rule no longer, once the remote read the tag and then main again
-// (Q-HF-15490). Integration; five files of a few hundred bytes, about 3 s beside the stack's start.
+// (Q-HF-15490). A commit whose files went is not listed until it is fetched again (R-HF-014). Integration; five files of a few hundred bytes, about 3 s beside the stack's start.
 func TestR_HF_004_ACleanupRuleKeepsTheCommitMainNames(t *testing.T) {
 	e := newEnv(t, cacheWith(1))
 	r := e.start("QUADER_JOBS_POLL_INTERVAL=200ms")
@@ -55,6 +56,16 @@ func TestR_HF_004_ACleanupRuleKeepsTheCommitMainNames(t *testing.T) {
 		if got := e.stored(repo, hfstub.ModelTiny, c) > 0; got != want {
 			t.Errorf("the files of %s stored %v, want %v (main %s, highest %s)", c, got, want, main, highest)
 		}
+	}
+	// The commit left the package list with its last cached file, and the next request brings it back (R-HF-014).
+	if listed := e.packagesOf(repo); strings.Contains(listed, removed) || !strings.Contains(listed, main) || !strings.Contains(listed, highest) {
+		t.Errorf("after the run the remote lists %q, want %s and %s without %s", listed, main, highest, removed)
+	}
+	if a := e.get(r, repo, hfstub.ModelTiny+"/resolve/"+removed+"/config.json"); a.Status != http.StatusOK {
+		t.Fatalf("the file of %s again: %d %s", removed, a.Status, a.Body)
+	}
+	if listed := e.packagesOf(repo); !strings.Contains(listed, removed) {
+		t.Errorf("fetched again the remote lists %q, want %s", listed, removed)
 	}
 }
 

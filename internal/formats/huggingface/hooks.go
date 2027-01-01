@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/cachedversions"
 )
 
 // OnCommit records a file a remote stored (R-HF-002), or a file of a local commit (R-HF-020, onLocalCommit): the model is the package,
@@ -84,11 +85,14 @@ type trashedName struct {
 	Message string `json:"message,omitempty"`
 }
 
-// OnItemsRemoved removes the commits of a local repository whose files a removal took (R-HF-036, onLocalItemsRemoved). A remote's file
-// removed by the cache cleanup leaves the commit's version to the core's rows.
-func (Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
-		return nil
+// OnItemsRemoved removes the commits of a local repository whose files a removal took (R-HF-036, onLocalItemsRemoved). A commit a remote
+// stored leaves the lists with its last cached file, and the next fetch of a file of it brings it back (R-HF-014).
+func (f Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
+	switch e.Repo.Class {
+	case formats.Local:
+		return onLocalItemsRemoved(ctx, tx, e)
+	case formats.Remote:
+		return cachedversions.Settle(ctx, e, f.Classify)
 	}
-	return onLocalItemsRemoved(ctx, tx, e)
+	return nil
 }

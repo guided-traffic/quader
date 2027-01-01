@@ -64,8 +64,9 @@ func (s *docStore) readCount() int {
 	return s.reads
 }
 
-// bind lets the twin read the revision of a package from the Host, the way the database reads it.
+// bind lets the twin read the revision of a package and which version rows exist from the Host, the way the database reads them.
 func (s *docStore) bind(h *formattest.Host) {
+	s.Holds = func(id int64) bool { return h.HoldsVersion(formats.VersionID(id)) }
 	s.Revisions = func(_ int64, lowerID string) (int64, string) {
 		s.mu.Lock()
 		defer s.mu.Unlock()

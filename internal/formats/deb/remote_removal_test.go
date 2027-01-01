@@ -28,6 +28,7 @@ func TestR_DEB_037_AVersionLeavesTheListWithItsCachedFileWhateverTheFileIsCalled
 			tw := newTwin()
 			f, p := New(), formats.Path{Path: tc.path}
 			h := formattest.NewHost(f, formattest.HostOptions{Class: formats.Remote, Data: twinPort{twinStore: tw}, Resolver: noShadow{}})
+			tw.host = h
 			ins, err := remoteAdapter{f: f}.InspectFill(ctx, formats.RemoteContext{}, p, formattest.Spool(d.Bytes))
 			if err != nil {
 				t.Fatal(err)
@@ -35,11 +36,9 @@ func TestR_DEB_037_AVersionLeavesTheListWithItsCachedFileWhateverTheFileIsCalled
 			if _, err := h.Fill(ctx, p, MediaType, d.Bytes, ins); err != nil {
 				t.Fatal(err)
 			}
-			_, v, ok := h.VersionRows(tc.pkg, "1:1.0")
-			if !ok {
+			if _, _, ok := h.VersionRows(tc.pkg, "1:1.0"); !ok {
 				t.Fatalf("the remote lists %+v, want %s 1:1.0", h.StoredVersions(), tc.pkg)
 			}
-			tw.packages[int64(v.ID)] = tc.pkg
 			before := h.RevSeq(tc.pkg)
 			if err := h.Remove(ctx, nil, "delete", tc.path); err != nil {
 				t.Fatal(err)

@@ -262,6 +262,7 @@ func conformance(t testing.TB) formattest.Fixture {
 			// the upstream serves (check 28, R-CUR-011, R-DEB-022).
 			Seed: func(h *formattest.Host) error {
 				tw := h.FormatData(ID).(twinPort).twinStore
+				tw.host = h
 				for _, v := range []string{"1.0", "2.0"} {
 					p := "pool/main/h/hello/hello_" + v + "_amd64.deb"
 					tw.listed(rows.Entry{
