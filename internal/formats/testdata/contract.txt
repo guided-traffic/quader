@@ -1223,6 +1223,7 @@ formats.YankChange: field Yank *Yank
 formats.Yanker: method Yank(context.Context, *Request, YankChange) (*Yank, bool, error)
 formats.AnswerOfSets: func([]IndexSet) NameAnswer
 formats.AttestNoneFor: func([]AttestationItem) []AttestationSubject
+formats.AuthorizeMark: func(context.Context, *Request, Target, VersionRow) error
 formats.BindingPackage: func(string) string
 formats.CapabilitiesFor: func(ID) Capabilities
 formats.CapabilitiesOf: func(Format) Capabilities
@@ -1247,6 +1248,7 @@ formats.IsBoundRegistryRoute: func(*Route) bool
 formats.JoinViews: func(ExposureView, ExposureView) ExposureView
 formats.LeavesOut: func(context.Context, MemberDocument, error) bool
 formats.List: func() []Format
+formats.LiveVersion: func([]VersionRow, string) (VersionRow, bool)
 formats.LoadReading: func(context.Context, ReadingCache, ReadingKey, func(context.Context) (V, int64, error)) (V, error)
 formats.Lookup: func(string) (Format, bool)
 formats.MatchRoutes: func([]Route, string, string) (*Route, Params, error)
@@ -1609,6 +1611,7 @@ catalog.Facts: field SystemOnly bool
 catalog.Facts: field Unlistable bool
 catalog.Facts: field UpstreamEvidence []string
 catalog.Facts: field UpstreamPresets []UpstreamPreset
+catalog.Facts: field VersionsFixed bool
 catalog.Facts: field WholeIndex bool
 catalog.Facts: field Wiki bool
 catalog.Facts: method BelowPath(string) bool

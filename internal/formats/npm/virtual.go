@@ -52,9 +52,10 @@ func (a virtualAdapter) ArtifactPrefix(pkg string) string {
 }
 
 // LocalDocument renders the full document of a local member from its rows, with the
-// neutral tarball address, and returns the revision it was rendered at (R-ARCH-015). A
-// member without a live version holds no document; its revision is that of its package
-// row, 0 when it has none, so that a later publish changes it.
+// neutral tarball address and the versions named that are copies of an upstream's, and
+// returns the revision it was rendered at (R-ARCH-015). A member without a live version
+// holds no document; its revision is that of its package row, 0 when it has none, so that
+// a later publish changes it.
 func (a virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, member formats.RepoRef, p formats.Path, _ string) ([]byte, formats.RevSeq, bool, error) {
 	if sn, version, keys, ok := signaturePath(p.Path); ok {
 		// A version's attestations from a local member: the bundle the trust step vouches for (R-SIG-028, Q-SIG-35). The keys of a
@@ -99,7 +100,14 @@ func (a virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, 
 	if err != nil {
 		return nil, 0, false, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
 	}
-	return doc, formats.RevSeq(pkg.RevSeq), true, nil
+	var copied []string
+	for _, v := range pkg.Versions {
+		if v.Copied {
+			copied = append(copied, v.Version)
+		}
+	}
+	doc, err = merge.WithCopied(doc, copied)
+	return doc, formats.RevSeq(pkg.RevSeq), err == nil, err
 }
 
 // Merge applies the per-version source rule (R-REPO-020): the entry of a version comes

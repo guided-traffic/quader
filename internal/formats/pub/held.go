@@ -53,7 +53,7 @@ func remoteListingOf(ctx context.Context, m *workmem.Meter, rq *formats.Request,
 			return Listing{}, err
 		}
 	}
-	pkg, stored, err := storedVersions(ctx, rq.Host, st, rq.RepoRef(), name)
+	pkg, stored, _, err := storedVersions(ctx, rq.Host, st, rq.RepoRef(), name)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -91,15 +91,16 @@ func hasEntry(up *upstreamListing, version string) bool {
 }
 
 // storedVersions reads the rows of the live versions a repository holds of name, with the package's row: a local's published ones, and a
-// remote's whose archive it stored (commitFill). A name the repository holds in another spelling holds none.
-func storedVersions(ctx context.Context, h formats.Host, st Store, repo formats.RepoRef, name string) (rows.Package, []rows.Version, error) {
+// remote's whose archive it stored (commitFill). A name the repository holds in another spelling holds none. own counts the live versions
+// that are no copies of an upstream's.
+func storedVersions(ctx context.Context, h formats.Host, st Store, repo formats.RepoRef, name string) (_ rows.Package, _ []rows.Version, own int, _ error) {
 	pkg, found, err := st.Package(ctx, nil, repo.ID, names.Fold(name))
 	if err != nil || !found || pkg.Name != name {
-		return rows.Package{}, nil, err
+		return rows.Package{}, nil, 0, err
 	}
 	live, _, err := h.Packages().Versions(ctx, repo, name)
 	if err != nil || len(live) == 0 {
-		return pkg, nil, err
+		return pkg, nil, 0, err
 	}
 	want := make(map[string]bool, len(live))
 	for _, v := range live {
@@ -107,7 +108,7 @@ func storedVersions(ctx context.Context, h formats.Host, st Store, repo formats.
 	}
 	rs, err := st.Versions(ctx, nil, repo.ID, pkg.Fold)
 	if err != nil {
-		return rows.Package{}, nil, err
+		return rows.Package{}, nil, 0, err
 	}
 	out := rs[:0]
 	for _, r := range rs {
@@ -115,7 +116,7 @@ func storedVersions(ctx context.Context, h formats.Host, st Store, repo formats.
 			out = append(out, r)
 		}
 	}
-	return pkg, out, nil
+	return pkg, out, formats.OwnVersions(live), nil
 }
 
 // handleRemoteArchive is GET and HEAD of an archive on a remote (R-PUB-014, R-PUB-016): the stored item, or one fetch from the address

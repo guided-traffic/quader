@@ -697,3 +697,42 @@ func TestR_NPM_018_NpmDeprecateSetsAndClearsTheMessage(t *testing.T) {
 		t.Fatalf("clear %d %s, deprecated %v", r.Code, r.Body.String(), deprecated())
 	}
 }
+
+// TestR_NPM_018_ACopiedVersionsDeprecationTakesManage: a document sent back with a changed message of a copy of an upstream's version
+// takes manage, whatever versions of the repository's own it changes beside it (Q-REPO-233980): a caller without it is told so and nothing
+// is written, and the repository's own version stays theirs to deprecate. Unit over the conformance kit's host, milliseconds, two
+// tarballs of a few hundred bytes.
+func TestR_NPM_018_ACopiedVersionsDeprecationTakesManage(t *testing.T) {
+	manages := false
+	rf := newRepo(t, func(o *formattest.HostOptions) {
+		o.Allow = func(tg formats.Target) error {
+			if slices.Contains(tg.Actions, formats.ActionManage) && !manages {
+				return errs.E(errs.Forbidden, errs.CodeForbidden, "The action manage is not permitted on platform/npm.")
+			}
+			return nil
+		}
+	})
+	rf.publish("lodash", "4.17.20")
+	rf.h.MarkUpstream()
+	rf.publish("lodash", "4.17.21")
+	deprecate := func(versions ...string) *formattest.Response {
+		t.Helper()
+		vs := map[string]any{}
+		for _, v := range versions {
+			vs[v] = map[string]any{"deprecated": "use 5"}
+		}
+		b, _ := json.Marshal(map[string]any{"name": "lodash", "versions": vs})
+		return rf.do(http.MethodPut, "lodash", string(b))
+	}
+	if r := deprecate("4.17.20", "4.17.21"); r.Code != http.StatusForbidden || len(rf.st.Deprecations) != 0 ||
+		!strings.Contains(r.Body.String(), "The version 4.17.20 of lodash is a copy of an upstream's version, and changing its marks takes the right to manage.") {
+		t.Errorf("both versions without manage: %d %s, %d store writes", r.Code, r.Body, len(rf.st.Deprecations))
+	}
+	if r := deprecate("4.17.21"); r.Code != http.StatusOK || len(rf.st.Deprecations) != 1 {
+		t.Errorf("the repository's own version without manage: %d %s, %d store writes", r.Code, r.Body, len(rf.st.Deprecations))
+	}
+	manages = true
+	if r := deprecate("4.17.20", "4.17.21"); r.Code != http.StatusOK || len(rf.st.Deprecations) != 2 {
+		t.Errorf("the copy with manage: %d %s, %d store writes", r.Code, r.Body, len(rf.st.Deprecations))
+	}
+}

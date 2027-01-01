@@ -322,3 +322,80 @@ func TestR_PUB_019_APublishWithoutADeployTargetNamesTheRepository(t *testing.T) 
 		}
 	}
 }
+
+// TestR_PUB_018_ACopyTakesNoDiscontinuationAway: a local member that holds the package only as copies says nothing of its discontinuation
+// while a remote member has the package: the listing says what the upstream does, and with the remote member gone what the local one does.
+// A member with a version of its own keeps its word. Unit, parts of a few kilobytes.
+func TestR_PUB_018_ACopyTakesNoDiscontinuationAway(t *testing.T) {
+	path := listingPath(kitPackage)
+	part := func(copies, discontinued bool) formats.MemberDocument {
+		t.Helper()
+		h := formattest.NewHost(New(), hostOptions())
+		if err := holdVersions(h, h.Ref(), []string{"1.0.0"}); err != nil {
+			t.Fatal(err)
+		}
+		if copies {
+			h.MarkUpstream()
+		}
+		rq, err := h.NewRequest(t.Context(), http.MethodGet, path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, _, found, err := New().Virtual().LocalDocument(t.Context(), rq, h.Ref(), formats.Path{Path: path}, "")
+		if err != nil || !found {
+			t.Fatalf("the local part: %v %v", found, err)
+		}
+		x, err := decodeVirtual(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range x.Holders {
+			x.Holders[i].Member, x.Holders[i].Discontinued = vLocal.Name.String(), discontinued
+		}
+		for i := range x.Entries {
+			x.Entries[i].Member = vLocal.Name.String()
+		}
+		if doc, err = x.encode(); err != nil {
+			t.Fatal(err)
+		}
+		return formats.MemberDocument{Member: vLocal, Tier: formats.TierLocal, Doc: doc}
+	}
+	live := kitListing("1.0.0", "1.5.0")
+	gone := []byte(strings.Replace(string(live), `{"name":`, `{"isDiscontinued":true,"replacedBy":"kit_next","name":`, 1))
+	remote := func(doc []byte) *formats.MemberDocument {
+		return &formats.MemberDocument{Member: vRemote, Tier: formats.TierRemote, Position: 1, Doc: doc}
+	}
+	for _, c := range []struct {
+		name   string
+		local  formats.MemberDocument
+		remote *formats.MemberDocument
+		want   string
+	}{
+		{"copies, the upstream discontinued it", part(true, false), remote(gone), "true kit_next"},
+		{"copies marked discontinued, the upstream did not", part(true, true), remote(live), "false "},
+		{"copies alone", part(true, true), nil, "true "},
+		{"an own version, the upstream discontinued it", part(false, false), remote(gone), "false "},
+	} {
+		docs := []formats.MemberDocument{c.local}
+		if c.remote != nil {
+			docs = append(docs, *c.remote)
+		}
+		o := hostOptions()
+		o.Class, o.Members = formats.Virtual, []repository.Repository{vrepo(vLocal), vrepo(vRemote)}
+		o.Resolver = partsResolver{parts: map[string][]formats.MemberDocument{path: docs}}
+		resp, err := send(formattest.NewHost(New(), o), http.MethodGet, path, nil)
+		if err != nil || resp.Code != http.StatusOK {
+			t.Fatalf("%s: %v %d %s", c.name, err, resp.Code, resp.Body)
+		}
+		var l struct {
+			IsDiscontinued bool   `json:"isDiscontinued"`
+			ReplacedBy     string `json:"replacedBy"`
+		}
+		if err := json.Unmarshal(resp.Body.Bytes(), &l); err != nil {
+			t.Fatal(err)
+		}
+		if got := strconv.FormatBool(l.IsDiscontinued) + " " + l.ReplacedBy; got != c.want {
+			t.Errorf("%s: discontinued and replaced by %q, want %q", c.name, got, c.want)
+		}
+	}
+}

@@ -424,6 +424,9 @@ type RepositoryEntry struct {
 	// UpstreamGoneAt is when a remote repository learned that its upstream no longer offers the version (R-REPO-079); nil while it is
 	// offered, and for a repository that is no remote.
 	UpstreamGoneAt *time.Time
+	// UpstreamCopy says that the version a local repository holds is a copy of an upstream's (formats.VersionRow.Upstream); false for a
+	// remote and a virtual repository.
+	UpstreamCopy bool
 	// VersionIDs are the ids of the version's rows the repository holds, whose cleanup marks are its own (storage.md Q-STOR-798); nil
 	// for a virtual repository, which holds no row.
 	VersionIDs []int64

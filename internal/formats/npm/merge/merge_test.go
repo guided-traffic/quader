@@ -207,6 +207,133 @@ func TestR_NPM_031_LatestStrategies(t *testing.T) {
 	})
 }
 
+// copies is a local member's part whose versions named are copies of an upstream's.
+func copies(t *testing.T, m member, pos int, versions ...string) merge.Part {
+	t.Helper()
+	p := local(m, pos)
+	doc, err := merge.WithCopied(p.Doc, versions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Doc = doc
+	return p
+}
+
+// TestR_NPM_031_ACopyMovesNoTagOfItsUpstream: a local member's value of a tag that names a copy of an upstream's version counts only
+// where no remote member has a value the merge holds, whatever the strategy; a version of the local member's own counts as before, and
+// the time of a copy is not the time of the upstream's version. Unit, milliseconds.
+func TestR_NPM_031_ACopyMovesNoTagOfItsUpstream(t *testing.T) {
+	const old, later, now = "2020-01-01T00:00:00.000Z", "2022-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"
+	up := member{
+		name: "up", versions: []string{"1.0.0", "1.9.9", "2.0.0"}, tags: map[string]string{"latest": "1.9.9", "next": "2.0.0"},
+		times: map[string]string{"1.0.0": old, "1.9.9": later, "2.0.0": later},
+	}
+	holding := func(v string) member {
+		return member{name: "own", versions: []string{v}, tags: map[string]string{"latest": v, "next": v}, times: map[string]string{v: now}}
+	}
+	second := member{name: "second", versions: []string{"1.5.0"}, tags: map[string]string{"latest": "1.5.0"}, times: map[string]string{"1.5.0": old}}
+	bare := up
+	bare.tags = nil
+	for _, c := range []struct {
+		name                       string
+		parts                      []merge.Part
+		latest, tags               string
+		wantLatest, wantNext, from string
+	}{
+		{"a copy of the version under another tag", []merge.Part{copies(t, holding("2.0.0"), 0, "2.0.0"), remotePart(up, 1)}, "", "", "1.9.9", "2.0.0", "up"},
+		{"a copy of an older version", []merge.Part{copies(t, holding("1.0.0"), 0, "1.0.0"), remotePart(up, 1)}, "", "", "1.9.9", "2.0.0", "up"},
+		{
+			"a copy made today",
+			[]merge.Part{copies(t, holding("1.0.0"), 0, "1.0.0"), remotePart(up, 1)},
+			merge.NewestPublished, merge.NewestPublished, "1.9.9", "2.0.0", "up",
+		},
+		{
+			"a copy of the version a second remote's latest names",
+			[]merge.Part{copies(t, holding("1.5.0"), 0, "1.5.0"), remotePart(up, 1), remotePart(second, 2)},
+			merge.NewestPublished, "", "1.9.9", "2.0.0", "up",
+		},
+		{"a version of the member's own", []merge.Part{copies(t, holding("2.0.0"), 0), remotePart(up, 1)}, "", "", "2.0.0", "2.0.0", "own"},
+		{"a remote without tags", []merge.Part{copies(t, holding("1.0.0"), 0, "1.0.0"), remotePart(bare, 1)}, "", "", "1.0.0", "1.0.0", "own"},
+		{"no remote beside", []merge.Part{copies(t, holding("1.0.0"), 0, "1.0.0")}, "", "", "1.0.0", "1.0.0", "own"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m, res := run(t, c.parts, merge.Options{LatestStrategy: c.latest, DistTagStrategy: c.tags})
+			if m.Tags["latest"] != c.wantLatest || m.Tags["next"] != c.wantNext || m.Versions[c.wantLatest].Member != c.from {
+				t.Errorf("tags %v, latest from %q; want latest %s from %s, next %s", m.Tags, m.Versions[m.Tags["latest"]].Member, c.wantLatest, c.from, c.wantNext)
+			}
+			if bytes.Contains(res.Doc, []byte(merge.CopiedKey)) {
+				t.Errorf("the merged document names the copies: %s", res.Doc)
+			}
+		})
+	}
+	t.Run("a remote's document does not say what is a copy", func(t *testing.T) {
+		p := remotePart(up, 1)
+		doc, err := merge.WithCopied(p.Doc, []string{"1.9.9"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Doc = doc
+		if m, _ := run(t, []merge.Part{local(holding("1.0.0"), 0), p}, merge.Options{}); m.Tags["latest"] != "1.9.9" {
+			t.Errorf("latest = %q", m.Tags["latest"])
+		}
+	})
+}
+
+// TestR_NPM_030_ACopyDescribesNoPackageOfItsUpstream: where the version latest names is a local member's copy and a remote member lists it,
+// the package's fields, the README's member and the version's time are the first such remote member's; a version of the local member's own,
+// and a copy no remote member lists, keep the local member's. Unit, milliseconds.
+func TestR_NPM_030_ACopyDescribesNoPackageOfItsUpstream(t *testing.T) {
+	const then, now = "2022-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"
+	fields := func(from string) map[string]any {
+		return map[string]any{"description": "from " + from, "readme": "# " + from, "maintainers": []any{map[string]string{"name": from}}}
+	}
+	own := member{
+		name: "own", versions: []string{"0.1.0", "1.9.9"}, tags: map[string]string{"latest": "0.1.0"},
+		times: map[string]string{"0.1.0": now, "1.9.9": now}, top: fields("own"),
+	}
+	up := member{
+		name: "up", versions: []string{"0.1.0", "1.9.9"}, tags: map[string]string{"latest": "1.9.9"},
+		times: map[string]string{"0.1.0": then, "1.9.9": then}, top: fields("up"),
+	}
+	older := member{name: "older", versions: []string{"0.1.0"}, tags: map[string]string{"latest": "0.1.0"}, times: map[string]string{"0.1.0": then}, top: fields("older")}
+	untimed := up
+	untimed.name, untimed.times, untimed.top = "untimed", nil, fields("untimed")
+	newest := own
+	newest.tags = map[string]string{"latest": "1.9.9"}
+	for _, c := range []struct {
+		name               string
+		parts              []merge.Part
+		latest, from, time string // time is that of 1.9.9
+	}{
+		{"copies beside the remote", []merge.Part{copies(t, own, 0, "0.1.0", "1.9.9"), remotePart(up, 1, "1.9.9")}, "1.9.9", "up", then},
+		{"the first remote that lists the version", []merge.Part{copies(t, own, 0, "0.1.0", "1.9.9"), remotePart(older, 1), remotePart(up, 2)}, "1.9.9", "up", then},
+		{"a remote that lists no time", []merge.Part{copies(t, own, 0, "0.1.0", "1.9.9"), remotePart(untimed, 1), remotePart(up, 2)}, "1.9.9", "untimed", then},
+		{"a version of the member's own", []merge.Part{copies(t, newest, 0, "0.1.0"), remotePart(up, 1)}, "1.9.9", "own", now},
+		{"a copy no remote lists", []merge.Part{copies(t, newest, 0, "0.1.0", "1.9.9"), remotePart(member{name: "other", versions: []string{"1.0.0"}}, 1)}, "1.9.9", "own", now},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m, res := run(t, c.parts, merge.Options{LatestStrategy: merge.HighestSemver})
+			var d struct {
+				Readme string           `json:"readme"`
+				Member string           `json:"_quaderReadmeMember"`
+				Names  merge.LocalNames `json:"_quaderLocalNames"`
+			}
+			if err := json.Unmarshal(res.Doc, &d); err != nil {
+				t.Fatal(err)
+			}
+			if m.Tags["latest"] != c.latest || m.Desc != "from "+c.from || d.Readme != "# "+c.from || d.Member != c.from {
+				t.Errorf("latest %q, description %q, readme %q of %q; want %s and the fields of %s", m.Tags["latest"], m.Desc, d.Readme, d.Member, c.latest, c.from)
+			}
+			if d.Names.Maintainers != (c.from == "own") {
+				t.Errorf("the maintainers are named the installation's: %v, and they are %s's", d.Names.Maintainers, c.from)
+			}
+			if m.Time["1.9.9"] != c.time || m.Versions["1.9.9"].Member != "own" {
+				t.Errorf("1.9.9 has the time %q and comes from %q, want %q and own", m.Time["1.9.9"], m.Versions["1.9.9"].Member, c.time)
+			}
+		})
+	}
+}
+
 func TestR_NPM_031_OtherTagStrategies(t *testing.T) {
 	a := member{
 		name: "a", versions: []string{"1.0.0", "1.2.0"}, tags: map[string]string{"latest": "1.2.0", "beta": "1.0.0", "only-a": "1.2.0"},

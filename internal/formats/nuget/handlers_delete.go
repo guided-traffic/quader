@@ -19,7 +19,8 @@ import (
 // handleDelete is DELETE v3/package/{id}/{version}.
 //
 //   - unlist mode (the default): the version is unlisted and stays downloadable; an
-//     unlisted version is unlisted again with 204.
+//     unlisted version is unlisted again with 204. A copy of an upstream's version takes
+//     manage too, as its relisting does (formats.AuthorizeMark); its removal does not.
 //   - delete mode: the files of the version go through the package writer and the hook
 //     (hooks_remove.go) writes the tombstone and removes the rows. The version number is
 //     never accepted again (R-NUGET-006).
@@ -86,6 +87,9 @@ func (f *Format) handleDelete(ctx context.Context, rq *formats.Request, w http.R
 			return f.deleteGone(ctx, tx, st, rq, hard, audit, lowerID, lowerVersion)
 		}
 		if !hard {
+			if err := authorizeMark(ctx, rq, pw, pkg, target); err != nil {
+				return err
+			}
 			changed, err := st.SetListed(ctx, tx, rows.ListingInput{
 				RepoID: repo.ID, VersionID: ref.VersionID, LowerID: lowerID, LowerVersion: lowerVersion, Listed: false, Audit: audit,
 			})
@@ -113,6 +117,20 @@ func (f *Format) handleDelete(ctx context.Context, rq *formats.Request, w http.R
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+// authorizeMark asks manage for a change of the listing or the deprecation of the target's version where it is a copy of an upstream's
+// (formats.AuthorizeMark). The version is a live one of the locked package.
+func authorizeMark(ctx context.Context, rq *formats.Request, pw formats.PackageWriter, pkg formats.PackageRef, target formats.Target) error {
+	live, err := pw.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	v, ok := formats.LiveVersion(live, target.Version)
+	if !ok {
+		return errNoSuchResource()
+	}
+	return formats.AuthorizeMark(ctx, rq, target, v)
 }
 
 // deleteGone answers a delete of a version the repository holds no row for: 404 when
@@ -176,6 +194,9 @@ func (f *Format) handleRelist(ctx context.Context, rq *formats.Request, w http.R
 		}
 		if !found {
 			return errNoSuchResource()
+		}
+		if err := authorizeMark(ctx, rq, pw, pkg, target); err != nil {
+			return err
 		}
 		changed, err := st.SetListed(ctx, tx, rows.ListingInput{
 			RepoID: repo.ID, VersionID: ref.VersionID, LowerID: lowerID, LowerVersion: lowerVersion, Listed: true, Audit: audit,

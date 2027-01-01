@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -388,6 +389,103 @@ func TestR_REPO_048_AVirtualRepositorySwitchedOnIsAskedAsOneCreated(t *testing.T
 	}
 }
 
+// TestR_REPO_048_ANameHeldOnlyAsCopiesIsNoCandidateForARemote: a virtual repository gets a remote member beside a local one that holds
+// left-pad as copies of an upstream's versions alone and acme-ui as its own: the change asks the remote about acme-ui. In a format that
+// declares no fixed versions, for a priority member in front of a remote that is none, and where the local member claims the name, which
+// leaves the remote out, it asks about both; a claim of another member that decided the name stays a finding of its own (Q-REPO-233980). An in-memory snapshot; microseconds, no data.
+func TestR_REPO_048_ANameHeldOnlyAsCopiesIsNoCandidateForARemote(t *testing.T) {
+	entry := scopedEntry("npmlike")
+	entry.VersionsFixed = true
+	fixed := catalog.NewRegistry()
+	fixed.Register(entry)
+	claims := buildClaimIndex([]q.ListNamespaceClaimsRow{{RepoID: rowClaimant, Format: "npmlike", Pattern: "left-pad", Source: SourceManual, Scope: ScopeMembers}}, slog.New(slog.DiscardHandler))
+	none := buildClaimIndex(nil, slog.New(slog.DiscardHandler))
+	own := buildClaimIndex([]q.ListNamespaceClaimsRow{{RepoID: rowLocal, Format: "npmlike", Pattern: "left-pad", Source: SourceManual, Scope: ScopeMembers}}, slog.New(slog.DiscardHandler))
+	both := []string{"acme-ui: upstream", "left-pad: upstream"}
+	for _, c := range []struct {
+		name     string
+		cat      *catalog.Registry
+		priority bool
+		claims   *claimIndex
+		want     []string
+	}{
+		{"a remote member is added", fixed, false, none, []string{"acme-ui: upstream"}},
+		{"a remote member is added in a format that declares nothing", npmCatalog(), false, none, both},
+		{"a remote member is added beside a priority member", fixed, true, none, both},
+		{"a remote member is added that the local member's own claim leaves out", fixed, false, own, both},
+	} {
+		t.Run("R-REPO-048 "+c.name, func(t *testing.T) {
+			if got := heldAsked(t, c.cat, &shadowBase{}, prioritized(shadowRows([]int64{rowOuter}), c.priority), c.claims, rowInner); !slices.Equal(got, c.want) {
+				t.Errorf("asked %q, want %q", got, c.want)
+			}
+		})
+	}
+	t.Run("R-REPO-048 a claim that decided the name ends", func(t *testing.T) {
+		snap := claimantRows()
+		if got, want := heldAsked(t, fixed, &shadowBase{before: snap, claims: claims}, snap, none, rowInner), []string{"left-pad:  after docs-local"}; !slices.Equal(got, want) {
+			t.Errorf("asked %q, want %q", got, want)
+		}
+	})
+}
+
+// rowClaimant is a second local member, which claimantRows adds.
+const rowClaimant int64 = 4
+
+// claimantRows is a snapshot of one virtual repository over two local members and a remote one.
+func claimantRows() *snapshot {
+	sr := snapshotRows{projects: map[string]string{"": "it"}, rels: map[int64]*virtualRel{
+		rowInner: {members: []relRef{{rowLocal, "team-local"}, {rowClaimant, "docs-local"}, {rowRemote, "upstream"}}},
+	}}
+	for _, r := range []struct {
+		id    int64
+		key   string
+		class Class
+	}{{rowLocal, "team-local", Local}, {rowClaimant, "docs-local", Local}, {rowRemote, "upstream", Remote}, {rowInner, "inner", Virtual}} {
+		sr.rows = append(sr.rows, q.Repository{ID: r.id, Key: r.key, Format: "npmlike", Class: string(r.class), Config: []byte("{}"), Lifecycle: string(Active), ConfigVersion: 7})
+	}
+	snap, _ := buildSnapshot(sr, npmCatalog(), slog.New(slog.DiscardHandler))
+	return snap
+}
+
+// prioritized is the snapshot with its local repository as a priority member where on is set.
+func prioritized(snap *snapshot, on bool) *snapshot {
+	for i := range snap.list {
+		if v := snap.list[i].virt; v != nil {
+			for j := range v.members {
+				v.members[j].PriorityMember = on && v.members[j].Class == Local
+			}
+		}
+	}
+	return snap
+}
+
+// heldAsked runs shadowCandidates for a change of the repository changed, where each local repository holds acme-ui as its own and
+// left-pad as copies alone: each name of team-local asked about, with the remote members and the repositories whose claim decided it.
+func heldAsked(t *testing.T, cat *catalog.Registry, base *shadowBase, after *snapshot, idx *claimIndex, changed int64) []string {
+	t.Helper()
+	held := q.New(heldNames{names: []string{"acme-ui", "left-pad"}, copied: []string{"left-pad"}})
+	cands, err := (&Service{cat: cat}).shadowCandidates(t.Context(), held, base, after, idx, shadowScope{changed: []int64{changed}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, cd := range cands {
+		if cd.Local.rid != rowLocal {
+			continue
+		}
+		keys := make([]string, len(cd.Remotes))
+		for i, r := range cd.Remotes {
+			keys[i] = r.Name.Key
+		}
+		said := cd.Name + ": " + strings.Join(keys, " ")
+		for _, c := range cd.ClaimedBy {
+			said += " after " + c.Key
+		}
+		got = append(got, said)
+	}
+	return got
+}
+
 // leftPadAsked runs shadowCandidates for a change of the repository changed, where each local repository holds left-pad: each virtual
 // repository it asks for, with the remote members.
 func leftPadAsked(t *testing.T, base *shadowBase, after *snapshot, claims []q.ListNamespaceClaimsRow, changed int64) []string {
@@ -659,25 +757,26 @@ func TestR_REPO_048_TwoEntriesThatWidenAScopeAskForThemselves(t *testing.T) {
 	}
 }
 
-// heldNames is a database whose one query answers the names a repository holds.
+// heldNames is a database whose one query answers the names a repository holds, those of copied as copies of an upstream's versions alone.
 type (
 	heldNames struct {
 		q.DBTX
-		names []string
+		names, copied []string
 	}
 	heldNameRows struct {
 		pgx.Rows
-		left []string
+		left, copied []string
 	}
 )
 
 func (h heldNames) Query(context.Context, string, ...any) (pgx.Rows, error) {
-	return &heldNameRows{left: h.names}, nil
+	return &heldNameRows{left: h.names, copied: h.copied}, nil
 }
 
 func (r *heldNameRows) Next() bool { return len(r.left) > 0 }
 func (r *heldNameRows) Scan(dest ...any) error {
-	*dest[0].(*string), r.left = r.left[0], r.left[1:]
+	*dest[0].(*string), *dest[1].(*bool) = r.left[0], !slices.Contains(r.copied, r.left[0])
+	r.left = r.left[1:]
 	return nil
 }
 func (*heldNameRows) Err() error { return nil }

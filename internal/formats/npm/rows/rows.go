@@ -220,6 +220,8 @@ type LocalVersion struct {
 	Deprecated  string
 	PublishedAt time.Time
 	Signatures  []byte
+	// Copied marks a copy of an upstream's version (formats.VersionRow.Upstream).
+	Copied bool
 }
 
 // RegistryKey is an entry of the keys document of a local npm repository
@@ -390,8 +392,10 @@ type SearchQuery struct {
 // of matches of the query, the same on every match of a page.
 type SearchMatch struct {
 	Name, Version string
-	Score         float64
-	Total         int
+	// Copied says that Version is a local repository's copy of an upstream's.
+	Copied bool
+	Score  float64
+	Total  int
 }
 
 // SearchHit is what a search's answer shows of a package (R-NPM-037): the version latest names, its description, keywords, time and
@@ -409,6 +413,7 @@ type SearchHit struct {
 // manifest; a remote's version its time alone, its stored document keeping no other text of it.
 type SearchVersion struct {
 	Name, Version, Description string
+	Copied                     bool // as SearchMatch.Copied
 	Keywords                   []string
 	Date                       time.Time
 	Publisher                  string

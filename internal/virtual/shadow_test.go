@@ -20,7 +20,7 @@ var ciBot, lead = subjectFor("user-ci-bot"), subjectFor("user-lead")
 
 // shadowWorld: npm-local is in npm-all (with npm-remote) and in npm-ops (with npm-remote2, which
 // ci-bot cannot read). ci-bot holds deploy but not manage on npm-local, lead holds both.
-func shadowWorld(t *testing.T) *world {
+func shadowWorld(t *testing.T, mods ...func(*worldOpts)) *world {
 	t.Helper()
 	repos := specs("read")
 	repos = append(repos, vt.RepoSpec{Key: "npm-ops", Class: "virtual", Members: []string{"npm-local", "npm-remote2"}})
@@ -30,7 +30,7 @@ func shadowWorld(t *testing.T) *world {
 		{Repos: []string{"npm-all", "npm-ops", "npm-local", "npm-remote", "npm-remote2"}, Principal: "user-lead", Actions: []string{"read"}},
 		{Repos: []string{"npm-local"}, Principal: "user-lead", Actions: []string{"deploy", "manage"}},
 	}
-	w := newWorld(t, func(o *worldOpts) { o.grants, o.repos = gs, repos })
+	w := newWorld(t, append([]func(*worldOpts){func(o *worldOpts) { o.grants, o.repos = gs, repos }}, mods...)...)
 	w.router.Exposure = map[string][]repository.Exposure{
 		"npm-local": {{Virtual: w.v, Remote: remote}},
 	}
@@ -327,6 +327,70 @@ func TestR_REPO_048_Outcomes(t *testing.T) {
 			t.Fatalf("out %+v err %v", out, err)
 		}
 	})
+}
+
+// TestR_REPO_048_ACopyIsNotCheckedAgainstItsSource: an upstream's version copied out of a remote repository is not checked against that
+// remote where the copy hides nothing of it, and every other remote beside the target is asked; out of a local repository, in a format
+// that declares no fixed versions, into a priority member in front of a remote that is none, and for an own version, the source is asked
+// as well (Q-REPO-233980). Unit tier, fakes, microseconds.
+func TestR_REPO_048_ACopyIsNotCheckedAgainstItsSource(t *testing.T) {
+	first := func(r repository.Repository) repository.Repository { r.PriorityMember = true; return r }
+	for _, tc := range []struct {
+		name          string
+		moving        bool
+		local, remote repository.Repository
+		beside        bool // npm-remote2 stands beside the target in npm-ops
+		from          int64
+		origin        repository.NameOrigin
+		asked         []string // the remotes that serve the name as the check found it
+	}{
+		{"out of the remote beside", false, local, remote, false, idRemote, repository.FetchedName, nil},
+		{"out of the remote beside, with another remote", false, local, remote, true, idRemote, repository.FetchedName, []string{"npm-remote2"}},
+		{"out of a remote that stands beside nothing", false, local, remote, false, idRemote2, repository.FetchedName, []string{"npm-remote"}},
+		{"out of a local repository", false, local, remote, false, 0, repository.FetchedName, []string{"npm-remote"}},
+		{"in a format whose versions are not shown fixed", true, local, remote, false, idRemote, repository.FetchedName, []string{"npm-remote"}},
+		{"into a priority member", false, first(local), remote, false, idRemote, repository.FetchedName, []string{"npm-remote"}},
+		{"into a priority member beside a remote that is one", false, first(local), first(remote), false, idRemote, repository.FetchedName, nil},
+		{"an own version", false, local, remote, false, idRemote, repository.OwnName, []string{"npm-remote"}},
+	} {
+		t.Run("R-REPO-048 "+tc.name, func(t *testing.T) {
+			w := shadowWorld(t, func(o *worldOpts) { o.fixed = !tc.moving })
+			set := []repository.Exposure{{Virtual: w.v, Remote: tc.remote}}
+			if tc.beside {
+				set = append(set, repository.Exposure{Virtual: vt.VirtualRepo(6, "npm-ops", 7200, nil, local, remote2), Remote: remote2})
+			}
+			w.router.Exposure = map[string][]repository.Exposure{"npm-local": slices.Clone(set)}
+			for _, r := range []string{"npm-remote", "npm-remote2"} {
+				w.remote.SetProbe(r, virtual.ProbeResult{Outcome: virtual.Served})
+			}
+			check := func(sub authz.Subject) virtual.ShadowOutcome {
+				t.Helper()
+				idx, err := w.authz.Begin(t.Context(), sub, qr("npm-local"), qr("npm-all"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				out, err := w.r.ShadowCheck(t.Context(), virtual.Caller{Subject: sub, Index: idx, CopiedFrom: tc.from}, tc.local, "lodash", "lodash", tc.origin)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return out
+			}
+			out := check(ciBot)
+			var served []string
+			for _, x := range out.Shadowed {
+				served = append(served, x.Remote.Name.Key)
+			}
+			if out.Proceed != (tc.asked == nil) || !slices.Equal(served, tc.asked) || w.remote.Count("probe:") != len(tc.asked) {
+				t.Errorf("a deploy holder: proceeds %v, code %q, served by %q, %v; want the check to ask %q alone", out.Proceed, out.Code, served, w.remote.Calls(), tc.asked)
+			}
+			if out = check(lead); !out.Proceed || len(out.Shadowed) != len(tc.asked) {
+				t.Errorf("a manage holder: proceeds %v in front of %d", out.Proceed, len(out.Shadowed))
+			}
+			if got := w.router.Exposure["npm-local"]; len(got) != len(set) || got[0].Remote.Name != set[0].Remote.Name {
+				t.Errorf("the check changed the exposure set it was handed: %v", got)
+			}
+		})
+	}
 }
 
 func TestR_REPO_048_OneProbePerPublish(t *testing.T) {

@@ -202,8 +202,10 @@ SELECT c.repo_id, c.pattern, c.scope
 
 -- name: ListHeldPackageNames :many
 -- The names of the packages of a repository that hold a live version, in byte order: what a local member would serve once a
--- configuration change puts it in front of a remote member or a claim in a virtual repository (R-REPO-048, Q-REPO-502).
-SELECT p.name
+-- configuration change puts it in front of a remote member or a claim in a virtual repository (R-REPO-048, Q-REPO-502). own says whether
+-- a live version is the repository's own; without one the repository holds the name only as copies of an upstream's versions.
+SELECT p.name,
+       EXISTS (SELECT 1 FROM package_versions ov WHERE ov.package_id = p.id AND ov.trashed_at IS NULL AND NOT ov.upstream) AS own
   FROM packages p
  WHERE p.repo_id = sqlc.arg(repo_id)::bigint
    AND EXISTS (SELECT 1 FROM package_versions pv WHERE pv.package_id = p.id AND pv.trashed_at IS NULL)

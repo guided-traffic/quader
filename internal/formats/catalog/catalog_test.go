@@ -82,6 +82,8 @@ func TestR_REPO_003_RegisterRefusesAMalformedEntry(t *testing.T) {
 		"a default artifact limit of no byte":               {Facts: Facts{ID: "zerolim", Classes: []Class{Remote}, Layout: "x", PatternSubject: SubjectPath, DefaultMaxArtifactBytes: new(int64(0))}},
 		// R-REPO-044: pass-through is a remote's.
 		"pass-through without the class remote": {Facts: Facts{ID: "nopass", Classes: []Class{Local, Virtual}, Layout: "x", PatternSubject: SubjectPath, PassThrough: true}},
+		// R-REPO-048: the shadowing check runs for a format with package names and claims alone.
+		"fixed versions without claims": {Facts: Facts{ID: "nofixed", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectName, PackageNames: true, VersionsFixed: true}, Names: lower{}},
 		// Q-VSX-116: the decision point reads a version's number alone, so a rule without pre-releases would expose a flagged one.
 		"versions exposed and a pre-release flag of the data": {
 			Facts:    Facts{ID: "noflag", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectName, PackageNames: true, PrereleaseFlag: "a flag"},

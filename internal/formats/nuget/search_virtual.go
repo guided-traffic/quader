@@ -298,7 +298,7 @@ func mergeHits(results []memberResult, exact map[string]bool) (out []rows.Search
 	for _, r := range results {
 		for _, h := range r.hits {
 			if i, ok := byID[h.LowerID]; ok {
-				all[i] = unionHit(all[i], h)
+				all[i] = unionHit(all[i], h, r.member.Tier != formats.TierLocal)
 				duplicates++
 				continue
 			}
@@ -323,11 +323,12 @@ func mergeHits(results []memberResult, exact map[string]bool) (out []rows.Search
 // unionHit merges a hit of a later member into the hit of an earlier one: the versions are
 // the union, for equal versions the earlier member's wins (the member tier resolution would
 // pick), and the package-level fields come from the member that holds the highest version
-// (R-NUGET-018 step 4), a forwarded member's owners, verified flag, deprecation,
-// vulnerabilities and total downloads (rows.Forwarded) with them. Each version keeps its
+// (R-NUGET-018 step 4), of a remote member (remote) also where the earlier member holds that version as a copy: what the upstream says of
+// the package is not the copy's to say. A forwarded member's owners, verified flag, deprecation,
+// vulnerabilities and total downloads (rows.Forwarded) come with them. Each version keeps its
 // download count in VersionEntry.Downloads (a local version counts none); search.Render sums
 // them, or shows the forwarded total when the latest version is a forwarded member's.
-func unionHit(a, b rows.SearchHit) rows.SearchHit {
+func unionHit(a, b rows.SearchHit, remote bool) rows.SearchHit {
 	type listed struct {
 		entry rows.VersionEntry
 		types []string
@@ -349,7 +350,7 @@ func unionHit(a, b rows.SearchHit) rows.SearchHit {
 	}
 	slices.SortStableFunc(vs, func(x, y listed) int { return compareVersions(x.entry.LowerVersion, y.entry.LowerVersion) })
 	out := a
-	if compareVersions(b.Latest.LowerVersion, a.Latest.LowerVersion) > 0 {
+	if c := compareVersions(b.Latest.LowerVersion, a.Latest.LowerVersion); c > 0 || c == 0 && remote && a.Latest.Copied {
 		out.DisplayName, out.Latest = b.DisplayName, b.Latest
 	}
 	out.Listed, out.ListedTypes = make([]rows.VersionEntry, len(vs)), make([][]string, len(vs))

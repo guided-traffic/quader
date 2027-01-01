@@ -47,6 +47,8 @@ type RegistrationVersion struct {
 	// Forwarded is what an upstream's search result says of the package beyond the metadata:
 	// nil for a stored version (R-NUGET-016, Q-NUGET-78).
 	Forwarded *Forwarded
+	// Copied marks, in a search hit's latest version, a copy of an upstream's version (formats.VersionRow.Upstream).
+	Copied bool
 }
 
 // RegistrationPackage is the package a registration document renders: its revision

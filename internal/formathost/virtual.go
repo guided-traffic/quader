@@ -799,6 +799,15 @@ func ShadowSpellings(format, docPath string) []string {
 	return out
 }
 
+// FixedVersions is the FixedVersions of the virtual engine (virtual.Options): what the format declares (catalog.Facts.VersionsFixed), false
+// for one that is not registered. cat is nil for the process registry.
+func FixedVersions(cat *catalog.Registry) func(format string) bool {
+	return func(format string) bool {
+		e, ok := catalog.Or(cat).Lookup(format)
+		return ok && e.VersionsFixed
+	}
+}
+
 // ShadowDocuments is the Documents of the virtual engine (virtual.Options) for the shadowing check of a configuration change
 // (R-REPO-048, Q-REPO-502), the same decision ShadowCheck makes for a publish: the format's package document of a name, or "" for a
 // format whose remote members answer by a name server; ok is false for a format with neither. find is nil for formats.Lookup.

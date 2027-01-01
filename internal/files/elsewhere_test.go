@@ -27,6 +27,10 @@ func (s *elsewhereSeam) CopyShadowCheck(_ context.Context, _ repository.Reposito
 	return ShadowResult{Proceed: true}, nil
 }
 
+func (s *elsewhereSeam) CopyOutShadowCheck(ctx context.Context, _, target repository.Repository, idx *authz.Index, sub authz.Subject, name, path string, origin repository.NameOrigin) (ShadowResult, error) {
+	return s.CopyShadowCheck(ctx, target, idx, sub, name, path, origin)
+}
+
 // boundedStore queues only what is handed over: its synchronous bound is above every request of these tests.
 type boundedStore struct{ queueStore }
 

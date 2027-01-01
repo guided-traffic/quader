@@ -252,9 +252,12 @@ SELECT f.name_canon,
        (array_agg(v.name ORDER BY v.seq))[1]::text AS name,
        array_agg(v.version ORDER BY v.seq)::text[] AS versions,
        array_agg(v.yanked ORDER BY v.seq)::boolean[] AS yanked,
+       array_agg(COALESCE(pv.upstream, false) ORDER BY v.seq)::boolean[] AS upstream,
        array_agg(COALESCE(v.facts ->> 'description', '') ORDER BY v.seq)::text[] AS descriptions
 FROM (SELECT name_canon FROM found ORDER BY name_canon <> $1::text, name_canon LIMIT $2::bigint) f
 JOIN cargo_versions v ON v.repo_id = $3::bigint AND v.name_canon = f.name_canon AND v.state = 'live'
+LEFT JOIN packages p ON p.repo_id = v.repo_id AND p.name = v.name_canon
+LEFT JOIN package_versions pv ON pv.package_id = p.id AND split_part(pv.version, '+', 1) = v.version_canon AND pv.trashed_at IS NULL
 GROUP BY f.name_canon
 ORDER BY f.name_canon <> $1::text, f.name_canon
 `
@@ -270,12 +273,13 @@ type CargoSearchRow struct {
 	Name         string
 	Versions     []string
 	Yanked       []bool
+	Upstream     []bool
 	Descriptions []string
 }
 
 // The crates of a local repository whose canonical name contains the canonical query (R-CARGO-014), the exact name first and then by
-// name, at most max_crates of them, each with its live versions in the order of their publishes, whether each is yanked and the
-// description its publish sent.
+// name, at most max_crates of them, each with its live versions in the order of their publishes, whether each is yanked, whether it is a
+// copy of an upstream's and the description its publish sent.
 func (q *Queries) CargoSearch(ctx context.Context, arg CargoSearchParams) ([]CargoSearchRow, error) {
 	rows, err := q.db.Query(ctx, cargoSearch, arg.Query, arg.MaxCrates, arg.RepoID)
 	if err != nil {
@@ -290,6 +294,7 @@ func (q *Queries) CargoSearch(ctx context.Context, arg CargoSearchParams) ([]Car
 			&i.Name,
 			&i.Versions,
 			&i.Yanked,
+			&i.Upstream,
 			&i.Descriptions,
 		); err != nil {
 			return nil, err

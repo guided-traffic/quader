@@ -16,8 +16,8 @@ import (
 // virtualSearch answers a search of a virtual repository (R-CARGO-014, Q-CARGO-14): each member the caller may read is searched as a request
 // made for it, a local member and a remote member that may not ask its upstream or keeps a word of q from it (keptAway) from its rows
 // (rowsSearch), a remote member through its upstream (remoteSearch), the local members first and each tier by position. A crate is named
-// once, by the first member that names it; a name a claim, a pin rule or a pattern of the virtual repository keeps away from a member is not
-// taken from it (R-REPO-023). total counts the same way (Q-CARGO-2760): a member's rows are read whole, so each of its crates counts once and
+// once, by the first member that names it, a copy a local member shows giving way to a remote member's crate (yields); a name a claim, a pin
+// rule or a pattern of the virtual repository keeps away from a member is not taken from it (R-REPO-023). total counts the same way (Q-CARGO-2760): a member's rows are read whole, so each of its crates counts once and
 // only where the answer could list it; an upstream is asked for one page, and what that page shows and the answer leaves out is taken out of
 // the upstream's total (H-4133). The answer is the first page of the union. A remote member whose upstream fails answers from its rows, as one that may not ask its upstream does. The members are planned
 // anywhere in each (the search's PathInfo.NameFiltered, Q-AUTHZ-456): a caller whose grants name crates searches a member as it would
@@ -40,7 +40,7 @@ func virtualSearch(ctx context.Context, rq *formats.Request, q string, perPage i
 	if err != nil {
 		return nil, err
 	}
-	seen := map[string]bool{}
+	seen := map[string]int{} // the crate's place in the union
 	for _, m := range members {
 		shape := scope.Shape(m.Member.Name)
 		if shape == formats.ReadNone {
@@ -75,7 +75,8 @@ func virtualSearch(ctx context.Context, rq *formats.Request, q string, perPage i
 		listed := 0
 		for _, c := range ans.Crates {
 			canonical := names.Canonical(c.Name)
-			if seen[canonical] {
+			at, again := seen[canonical]
+			if again && (m.Tier == formats.TierLocal || at >= len(out.Crates) || !out.Crates[at].yields(c)) {
 				continue
 			}
 			away, err := searchguard.KeepsPackage(ctx, rq, m.Member, canonical)
@@ -85,7 +86,11 @@ func virtualSearch(ctx context.Context, rq *formats.Request, q string, perPage i
 			if away {
 				continue
 			}
-			seen[canonical] = true
+			if again {
+				out.Crates[at] = c
+				continue
+			}
+			seen[canonical] = len(seen)
 			listed++
 			if len(out.Crates) < perPage {
 				out.Crates = append(out.Crates, c)

@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -268,6 +269,26 @@ func TestR_API_029_EachHolderSaysHowTheVersionArrivedThere(t *testing.T) {
 	}
 	if !dates["npm-all"].Equal(at(1).Time) {
 		t.Errorf("the virtual repository's date %v, want its oldest member's", dates["npm-all"])
+	}
+}
+
+// TestR_API_085_OnlyALocalRepositorysEntryIsACopyOfAnUpstreams: a local repository's entry says what its row stores, and a remote's or a
+// virtual repository's never says it. No database; microseconds.
+func TestR_API_085_OnlyALocalRepositorysEntryIsACopyOfAnUpstreams(t *testing.T) {
+	a, b, c := repoOf("npm-a", repository.Local), repoOf("npm-b", repository.Local), repoOf("npm-remote", repository.Remote)
+	all := repository.Assemble(repoOf("npm-all", repository.Virtual), []repository.Repository{a, b, c}, nil, 0)
+	topo := NewTopology([]repository.Repository{a, b, c, all})
+	sc := Scope{topo: topo, virtualReadable: map[int64]bool{idOf(topo, "npm-all"): true}}
+	got := map[string]bool{}
+	for _, e := range entriesOf(t, sc, "left-pad", []q.PackageViewVersionsRow{
+		{RepoID: idOf(topo, "npm-a"), ArrivedBy: "copy", UpstreamCopy: true},
+		{RepoID: idOf(topo, "npm-b"), ArrivedBy: "upload"},
+		{RepoID: idOf(topo, "npm-remote"), ArrivedBy: "fetch", UpstreamCopy: true},
+	}, nil) {
+		got[e.Repo.Key] = e.UpstreamCopy
+	}
+	if want := map[string]bool{"npm-a": true, "npm-b": false, "npm-remote": false, "npm-all": false}; !maps.Equal(got, want) {
+		t.Errorf("copies of an upstream's version %v, want %v", got, want)
 	}
 }
 

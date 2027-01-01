@@ -18,8 +18,8 @@ import (
 var _ formats.Yanker = (*Format)(nil)
 
 // Yank yanks, changes the reason of or unyanks one version of a local repository, decided as an upload is: deploy on the project and
-// the project's ownership (R-AUTHZ-018), the package's lock, a version the repository does not hold answered as missing, the row, the
-// package's revision and package.metadata_changed with the change yank or unyank, in one transaction. A change that changes nothing
+// the project's ownership (R-AUTHZ-018), the package's lock, a version the repository does not hold answered as missing, manage for a copy of an
+// upstream's (formats.AuthorizeMark), the row, the package's revision and package.metadata_changed with the change yank or unyank, in one transaction. A change that changes nothing
 // writes and records nothing.
 func (f *Format) Yank(ctx context.Context, rq *formats.Request, c formats.YankChange) (*formats.Yank, bool, error) {
 	if !names.Valid(c.Package) {
@@ -65,6 +65,9 @@ func (f *Format) Yank(ctx context.Context, rq *formats.Request, c formats.YankCh
 		i := indexOfVersion(live, version)
 		if i < 0 {
 			return errNoVersion()
+		}
+		if err := formats.AuthorizeMark(ctx, rq, target, live[i]); err != nil {
+			return err
 		}
 		change.VersionID = int64(live[i].ID)
 		if changed, err = st.SetYank(ctx, tx, change); err != nil || !changed {

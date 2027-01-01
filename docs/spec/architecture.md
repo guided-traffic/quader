@@ -3325,6 +3325,14 @@ type YankChange struct {
 	Yank    *Yank
 }
 
+// AuthorizeMark decides a change of a mark of the version v (its yank, its retraction, its deprecation, its listing) beside the action the
+// write decided on t: nothing more for a version of the repository's own, manage for a copy of an upstream's (VersionRow.Upstream,
+// repositories-and-proxy.md Q-REPO-233980). A format with catalog.Facts.VersionsFixed asks it in every write of a mark, in the transaction.
+func AuthorizeMark(ctx context.Context, rq *Request, t Target, v VersionRow) error
+
+// LiveVersion is the row of a version, in its normalized form, among a package's live versions.
+func LiveVersion(live []VersionRow, version string) (row VersionRow, ok bool)
+
 // ViewRanker is the optional interface of a Format whose package search ranks what it finds (formats/ansible.md R-ANS-057, Q-ANS-121,
 // ADR-287): FindRanked answers what the view adapter's Find answers, each version with its rank from 0 to 999, higher for a better match.
 // The package list's sort relevance adds it to the rank of the package's name; a format without it ranks every match 0.

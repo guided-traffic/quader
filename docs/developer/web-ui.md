@@ -1654,7 +1654,8 @@ application's bundle holds no session and no write is the import-graph check of 
 
 **Acts.** A view never acts. A version's page ([package-version.ts](../../web/src/app/features/packages/package-version.ts)) projects the
 menu of the deprecation and the yank into the view's head (`<ng-container versionActs>`) and its refusal above the tabs
-(`<ng-container versionNotices>`), reads the permission with `session.check` and the yank's offer from `yanks` of `FormatCatalog`, and
+(`<ng-container versionNotices>`), reads the permission with `session.check` (`deploy`, and `manage` for a
+version's mark where the repository's entry says `upstreamCopy`) and the yank's offer from `yanks` of `FormatCatalog`, and
 calls `changed()` of the view after an act, which reads the version, its switch and its package again. An act two or three components deep is a place: the page lists `providePackageActs()`
 ([package-acts.ts](../../web/src/app/features/packages/package-acts.ts)) in its `providers`, each an `ActSlot` with the act's component
 and an `offered` signal, and the view draws it with `NgComponentOutlet`: the gate's release and withdrawal

@@ -42,3 +42,19 @@ func TestR_API_085_KitCheck9HoldsTheYank(t *testing.T) {
 		}
 	})
 }
+
+// TestR_REPO_048_KitCheck9HoldsTheMarksOfACopy: in a format in which a copy of an upstream's version hides nothing of it
+// (catalog.Facts.VersionsFixed) the mark of such a copy takes manage (Q-REPO-233980), and check 9 fails a format that asks no more for it
+// than for a version of the repository's own. Unit, milliseconds.
+func TestR_REPO_048_KitCheck9HoldsTheMarksOfACopy(t *testing.T) {
+	check9 := func(f formats.Format) formattest.Result {
+		return formattest.EvaluateChecks(f, testformat.Fixture(), formattest.CheckRevision).Result(formattest.CheckRevision)
+	}
+	if res := check9(testformat.With(testformat.FixesVersions)); !res.Passed() {
+		t.Errorf("a yank that asks manage for a copy fails check 9: %s", strings.Join(res.Failures, "\n"))
+	}
+	res := check9(testformat.With(testformat.MarksCopyWithoutManage))
+	if got := strings.Join(res.Failures, "\n"); res.Passed() || !strings.Contains(got, "on a copy of an upstream's version, without manage: manage was asked 0 times") {
+		t.Errorf("a yank of a copy without manage: check 9 says %q", got)
+	}
+}

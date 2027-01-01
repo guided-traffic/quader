@@ -33,7 +33,7 @@ internal/formats/npm/
 ├── handlers_disttags.go  the dist-tag read and writes
 ├── handlers_unpublish.go the three unpublish requests; mayDelete decides every removed file (Q-NPM-83)
 ├── handlers_identity.go  whoami and ping
-├── handlers_deprecate.go the metadata PUT of npm deprecate (R-NPM-018): versions[v].deprecated only, one revision; 400 for a body without versions
+├── handlers_deprecate.go the metadata PUT of npm deprecate (R-NPM-018): versions[v].deprecated only, a copied version's with manage, one revision; 400 for a body without versions
 ├── handlers_audit.go     the security audit: the dispatch by mode, the forwarder, the bounds of the body, the forwarded set, the forward and npm 6's endpoints (R-NPM-038)
 ├── handlers_audit_local.go   the audit in mode local, from Quader's own advisory data: the mode of a repository, the answer and its notice (R-VULN-017)
 ├── handlers_audit_ranges.go  vulnerable_versions as node-semver text, the pre-release completion, the adapter the audit hands to the matcher (R-VULN-017)
@@ -283,7 +283,7 @@ internal/formats/npm/
 ├── handlers_virtual.go the merged document, the tarball through the tiers, ?write=true from the deployment target
 ├── names.go           who published, for the callers who are told: the variant's part and readablePublishers of a merged document
 ├── remote/            the checks of R-NPM-024 (Check, a stream), Parse, Full / Abbreviated / Version, Rewrite, URL; a leaf
-└── merge/             the per-version source rule, the tag strategies, time and top-level fields, conflicts; a leaf
+└── merge/             the per-version source rule, the tag strategies (a copy's tag gives way, WithCopied), time and top-level fields, conflicts; a leaf
 internal/formatdata/npm/remote.go   ApplyFill, TarballFacts
 internal/formatdata/npm/describe.go the job npm-remote-describe: the rows of the versions a remote cached (R-NPM-050)
 internal/meta/postgres/queries/npm_remote.sql
@@ -430,7 +430,7 @@ flowchart TD
   W -- yes --> DB[store pages and counts<br/>OFFSET/LIMIT, count over]
   W -- no --> S[scan each member in resolution order<br/>1,000 a batch, 50,000 at most]
   S --> A[admits: view, delivery rules,<br/>read scope, patterns, KeepsPackage]
-  A -- latest visible --> D[each name from the first member,<br/>order score, member, name;<br/>with rules score, name]
+  A -- latest visible --> D[each name from the first member,<br/>a copy gives way to a remote (keptHits),<br/>order score, member, name;<br/>with rules score, name]
   A -- latest hidden --> N[newestSeen: SearchVersions of the batch,<br/>highestText of the visible, textMatches]
   N --> D
   DB --> H[SearchHits of the page]

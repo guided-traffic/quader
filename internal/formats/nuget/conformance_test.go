@@ -96,12 +96,12 @@ func nugetChanges(f *Format) []formattest.ChangeCase {
 		{Name: "a first push (OnCommit)", Package: id, Do: do(push("1.0.0"))},
 		{Name: "a push through the v2 feed (OnCommit)", Package: id, Seed: push("1.0.0"), Do: do(pushTo("v2/", "1.1.0"))},
 		{Name: "a push through the v2 feed's package address (OnCommit)", Package: id, Do: do(pushTo("v2/package/", "1.0.0"))},
-		{Name: "an unlist through the v2 feed (DELETE in unlist mode)", Package: id, Seed: push("1.0.0"), Do: do(serve(http.MethodDelete, "v2/"+id+"/1.0.0", http.StatusNoContent))},
+		{Name: "an unlist through the v2 feed (DELETE in unlist mode)", Mark: true, Package: id, Seed: push("1.0.0"), Do: do(serve(http.MethodDelete, "v2/"+id+"/1.0.0", http.StatusNoContent))},
 		{Name: "a later version (OnCommit)", Package: id, Seed: push("1.0.0"), Do: do(push("1.1.0"))},
-		{Name: "an unlist (DELETE in unlist mode)", Package: id, Seed: push("1.0.0"), Do: do(serve(http.MethodDelete, "v3/package/"+id+"/1.0.0", http.StatusNoContent))},
+		{Name: "an unlist (DELETE in unlist mode)", Mark: true, Package: id, Seed: push("1.0.0"), Do: do(serve(http.MethodDelete, "v3/package/"+id+"/1.0.0", http.StatusNoContent))},
 		{Name: "a symbol push (OnCommit)", Package: id, Seed: push("1.0.0"), Do: do(symbols("1.0.0"))},
 		{
-			Name: "a relist (POST)", Package: id, Seed: seed(push("1.0.0"), serve(http.MethodDelete, "v3/package/"+id+"/1.0.0", http.StatusNoContent)),
+			Name: "a relist (POST)", Mark: true, Package: id, Seed: seed(push("1.0.0"), serve(http.MethodDelete, "v3/package/"+id+"/1.0.0", http.StatusNoContent)),
 			Do: do(serve(http.MethodPost, "v3/package/"+id+"/1.0.0", http.StatusOK)),
 		},
 		{
@@ -234,6 +234,9 @@ func conformance(f *Format) formattest.Fixture {
 			{Name: "v2 package", Path: "v2/package/acme.widgets/1.2.3", Seed: seedWidgets},
 		},
 		Changes: nugetChanges(f),
+		Deprecation: &formattest.DeprecationFixture{
+			Package: "acme.widgets", Version: "1.0.0", Deprecation: formats.Deprecation{Reasons: []string{"Legacy"}}, Seed: seedVersions("acme.widgets", "1.0.0"),
+		},
 		// Check 31 (R-STOR-019): a version with its .nuspec and its symbol package; the View fixture's versions hold no files.
 		Copy: &formattest.CopyFixture{Package: "acme.widgets", Version: "1.0.0", Seed: seedCopy},
 		// Check 36: a package pushed through its route, which the content cases' seeds are not; a deleted number is taken (R-NUGET-006).

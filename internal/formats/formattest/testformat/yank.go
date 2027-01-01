@@ -2,7 +2,6 @@ package testformat
 
 import (
 	"context"
-	"slices"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -13,6 +12,17 @@ import (
 // YankWithoutRevision lets the yank write the format's row and not raise the package's revision, so a client's cached package document
 // would never learn of it: check 9 (R-API-085, R-ARCH-009).
 const YankWithoutRevision Defect = "yank-without-revision"
+
+// FixesVersions declares that a copy of an upstream's version hides nothing of it (catalog.Facts.VersionsFixed), so that the mark of such
+// a copy takes manage: check 9 runs its cases of copied marks (repositories-and-proxy.md Q-REPO-233980). It implies ChecksShadowing.
+const FixesVersions Option = "fixes-versions"
+
+// MarksCopyWithoutManage yanks a copy of an upstream's version as one of the repository's own: check 9. It implies FixesVersions.
+const MarksCopyWithoutManage Defect = "marks-copy-without-manage"
+
+func (f Format) fixesVersions() bool {
+	return f.has(string(FixesVersions)) || f.has(string(MarksCopyWithoutManage))
+}
 
 var _ formats.Yanker = Format{}
 
@@ -43,8 +53,14 @@ func (f Format) Yank(ctx context.Context, rq *formats.Request, c formats.YankCha
 		if err != nil {
 			return err
 		}
-		if !slices.ContainsFunc(live, func(v formats.VersionRow) bool { return v.Version == c.Version }) {
+		mine, ok := formats.LiveVersion(live, c.Version)
+		if !ok {
 			return errNoVersion()
+		}
+		if f.fixesVersions() && !f.has(string(MarksCopyWithoutManage)) {
+			if err := formats.AuthorizeMark(ctx, rq, f.documentTarget(name, formats.ActionDeploy), mine); err != nil {
+				return err
+			}
 		}
 		held, changed = st.SetYank(name, c.Version, c.Yank)
 		if !changed || f.has(string(YankWithoutRevision)) {

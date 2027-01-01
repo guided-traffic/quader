@@ -1186,7 +1186,9 @@ as `PUT {name}` without a `.tgz` attachment, with `versions[v].deprecated` set
   request changes nothing (R-NPM-009); a merged document's `_rev` sent through a virtual repository answers 400
   `npm_virtual_rev` at once, as pnpm 11 before 11.28.12 and 12 before 12.20.0 send it (R-NPM-009, Q-NPM-68 (d)).
 - Messages are at most 1,024 characters (400 beyond).
-- Permission per R-AUTHZ-007: `deploy` and ownership (Q-NPM-9). Virtual repositories route
+- Permission per R-AUTHZ-007: `deploy` and ownership (Q-NPM-9), and `manage` too for a version that is a copy of an upstream's
+  ([Q-REPO-233980](../repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)):
+  one such version among the changed ones without it refuses the whole request. Virtual repositories route
   to the deployment target; remote repositories answer 405.
 - The message appears in full, abbreviated and single-version documents.
 - The changed versions are written in one transaction with one revision, through the store write of the management operation of
@@ -1972,10 +1974,13 @@ namespace claims of local members (R-REPO-023, decided without regard to the cal
    `time[version]`; `dist.tarball` is rewritten to the virtual's registry URL.
 2. **Dist-tags**: R-NPM-031; tags pointing to a version absent from the merge are dropped.
 3. **time**: `created` = earliest and `modified` = latest of the contributing members' values; one
-   entry per version from its winning member.
+   entry per version from its winning member. A version a local member holds as a copy of an upstream's has the time the remote member
+   lists for it. Unit, with the fields of step 4: `TestR_NPM_030_ACopyDescribesNoPackageOfItsUpstream`.
 4. **Top-level fields** (`description`, `readme`, `keywords`, `license`, `repository`,
    `homepage`, `bugs`, `author`, `maintainers`) come from the member whose version `latest` points
-   to. `_npmUser` of a version a local member supplies, and `maintainers` where it supplies `latest`, are served to internal callers
+   to. Where that version is a local member's copy of an upstream's and a remote member lists it, they are that remote member's
+   ([Q-REPO-233980](../repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
+   `_npmUser` of a version a local member supplies, and `maintainers` where it supplies `latest`, are served to internal callers
    only; the merge is cached once and the answer leaves them out
    ([Q-NPM-1832](#q-npm-1832--the-merged-document-notes-which-of-its-publishers-are-the-installations)). Unit:
    `TestR_NPM_030_AMergedDocumentNamesNoPublisherOfALocalMemberOutside`.
@@ -2032,7 +2037,10 @@ Priority: **MVP** · Covers: PKG-NPM-043, PKG-NPM-031
 - `latest` (`npm.latestStrategy`): `highest-member-latest` takes the highest SemVer among the
   contributing members' own `latest` values, non-pre-release values preferred. A member keeps
   authority over its `latest` (an upstream that moved `latest` back is respected) while a newer
-  `latest` elsewhere wins. `newest-published` takes the member `latest` with the newest `time`.
+  `latest` elsewhere wins. `newest-published` takes the member `latest` with the newest `time`, each by its own member's time.
+- A local member's value of a tag that names a copy of an upstream's version does not count while a remote member has a value of that
+  tag which the merged document holds: the version is the upstream's, and so is the tag
+  ([Q-REPO-233980](../repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
 - Other tags (`npm.distTagStrategy`): `member-order` takes the value of the first contributing
   member in resolution order; `highest-semver` the highest among the members' values;
   `newest-published` the newest by `time`.
@@ -2052,6 +2060,8 @@ Acceptance criteria:
   `2.0.0`; a third member's `latest` of `3.0.0-rc.1` does not win.
 - A `beta` tag present in both members resolves to the first member's value with `member-order`
   and to the higher version with `highest-semver`.
+- A local member with a copy of the upstream's `2.0.0`, which it tags `latest`, beside a remote member with `latest` `1.9.9`: the virtual's
+  `latest` is `1.9.9` with either strategy (`TestR_NPM_031_ACopyMovesNoTagOfItsUpstream`).
 
 ### R-NPM-032 · Virtual metadata cache period
 Priority: **MVP** · Covers: PKG-NPM-044, REPO-037
@@ -2315,7 +2325,8 @@ are [Q-NPM-99](#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-na
   that text matches, a remote's with the version and its time
   ([Q-NPM-114](#q-npm-114--a-search-answers-a-hidden-latest-with-the-newest-visible-version-read-at-search-time)). Searching the upstream is the upstream catalogue's, a surface of the management API for
   a person, never this route ([remote-curation.md](../remote-curation.md) R-CUR-007). Virtual
-  repositories search the members selected as in R-NPM-030, deduplicate by name in member order,
+  repositories search the members selected as in R-NPM-030, deduplicate by name in member order, a remote member's package in place of a
+  local member's that would be shown with a copy of an upstream's version (R-NPM-031), where the caller may fill that remote member,
   and rank by text relevance, returned as score; the order of equal scores is Q-NPM-100's.
 - Permission: `read`, results filtered per name (R-AUTHZ-007), with the endpoint's exposure (R-NPM-048) and the claims, pin rules and
   patterns that keep that very name away from a member (R-NPM-033,

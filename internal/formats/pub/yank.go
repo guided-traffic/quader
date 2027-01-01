@@ -12,7 +12,7 @@ import (
 // A version is retracted through the platform's yank (R-PUB-012, Q-PUB-12): it stays in the listing with retracted: true, so a lockfile
 // that names it still resolves and a new resolution avoids it; latest passes over it; its archive is served. Quader keeps the reason for
 // its screens; the listing has no member for it. pub has no command of its own for it, so the operation of R-API-085 is the one way in,
-// and it writes as a publish does: deploy on the package and its ownership, the package's lock, the row, the package's revision and
+// and it writes as a publish does: deploy on the package and its ownership, the package's lock, manage for a copy of an upstream's version (formats.AuthorizeMark), the row, the package's revision and
 // package.metadata_changed, in one transaction. The column retracted of the version's row is the one truth the listing, a remote's held
 // versions and the screens read: a remote's retraction is its upstream's, which each fill of a listing writes into the same column
 // (Q-PUB-43), and the operation refuses a remote and a virtual repository before it asks the format.
@@ -70,8 +70,12 @@ func (f *Format) Yank(ctx context.Context, rq *formats.Request, c formats.YankCh
 		if err != nil {
 			return err
 		}
-		if !holdsVersion(live, row.Version) {
+		mine, ok := formats.LiveVersion(live, row.Version)
+		if !ok {
 			return notFound("version " + row.Version + " of " + name)
+		}
+		if err := formats.AuthorizeMark(ctx, rq, target, mine); err != nil {
+			return err
 		}
 		if row, err = retractable(ctx, st, tx, repo, name, v); err != nil {
 			return err

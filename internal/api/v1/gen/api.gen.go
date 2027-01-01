@@ -27141,6 +27141,11 @@ type PackageVersionRepository struct {
 	// for another reason.
 	UnavailableReason *PackageVersionRepositoryUnavailableReason `json:"unavailableReason,omitempty"`
 
+	// UpstreamCopy Present and `true` where the version this local repository holds is a copy of an upstream's version, of a format in which
+	// such a copy hides nothing of the upstream (repositories-and-proxy.md Q-REPO-233980): its yank, its deprecation and its
+	// listing are changed with `manage` on the repository. Absent for a version of the repository's own and for every other.
+	UpstreamCopy *bool `json:"upstreamCopy,omitempty"`
+
 	// UpstreamGone Present while this remote repository has learned that its upstream no longer offers the version (R-REPO-079); absent while
 	// it is offered, and for a local or a virtual repository, whose remote members carry their own.
 	UpstreamGone *UpstreamGone `json:"upstreamGone,omitempty"`

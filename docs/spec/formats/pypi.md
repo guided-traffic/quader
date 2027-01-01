@@ -517,7 +517,9 @@ the banner's word is the platform's (Q-UI-2148).
   other, live or trashed ([Q-STOR-857](../storage.md#q-stor-857--the-item-store-tells-a-hook-what-another-file-still-holds)).
 - **Yank** (PEP 592, Q-PYPI-9): a version of a local repository is yanked with an optional reason of at most 512 characters, and
   unyanked, through the platform's operation of yanked versions ([api-and-ui.md](../api-and-ui.md) R-API-085, Q-UI-2016) by a holder of
-  `deploy` on the project. Every file of the version is then served with `data-yanked` and `yanked` (R-PYPI-007); the files stay
+  `deploy` on the project, and of `manage` too where the version is a copy of an upstream's
+  ([Q-REPO-233980](../repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
+  Every file of the version is then served with `data-yanked` and `yanked` (R-PYPI-007); the files stay
   downloadable, and pip and uv install a yanked version only for an exact pin. The audit event is `package.metadata_changed` with the
   change `yank` or `unyank`.
 - **A remote's yank is its upstream's** ([Q-PYPI-63](#q-pypi-63--a-remote-records-its-upstreams-yank-at-each-fill)): each fill of a
@@ -788,6 +790,9 @@ flowchart LR
 
 - **Strategy `Merge`** (R-REPO-019): a project page is the union of the members' files, each file name taken from the first member that
   has it in the resolution order (tier, position) (Q-PYPI-18). Its facts (hash, yank, Requires-Python, core metadata) are that member's.
+  The upload time of a file of a copied version is the one the first remote member lists for it, where one does: uv's `--exclude-newer`
+  chooses by it ([Q-REPO-233980](../repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
+  Unit: `TestR_PYPI_017_ACopyHasTheUploadTimeOfItsUpstream`, `TestR_PYPI_017_TheMembersPartNamesItsCopies`.
   The project list is the union of the members' names.
 - **Claims decide first**: a project a local member holds is claimed (R-REPO-023), so no remote member is consulted for it and a public
   project of the same name cannot add a higher version to the page (dependency confusion). A project that no claim covers is merged over

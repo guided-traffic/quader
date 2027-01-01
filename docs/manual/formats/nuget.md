@@ -57,9 +57,9 @@ dotnet nuget delete <id> <version> --source <service index> --api-key az --non-i
 nuget push <file>.nupkg -Source <service index> -ApiKey %QUADER_TOKEN%     # nuget.exe; delete alike
 ```
 
-With the token as the source's password in `nuget.config`, `dotnet` pushes and deletes with the placeholder key `az`: Quader answers `401` and the client repeats the request with the source's credentials, so the token never stands on a command line. Without credentials in `nuget.config` the token itself is the API key (`--api-key "${QUADER_TOKEN}"`), visible in the process list while it runs; nuget.exe is tested that way only. Visual Studio installs through **Manage NuGet Packages** and does not push. Without a client, **Upload package** on a local or virtual repository's page takes a `.nupkg` and optionally its `.snupkg`, and runs every check of a push.
+With the token as the source's password in `nuget.config`, `dotnet` pushes and deletes with the placeholder key `az`: Quader answers `401` and the client repeats it with the source's credentials, so no command line holds the token. Without credentials in `nuget.config` the token itself is the API key (`--api-key "${QUADER_TOKEN}"`), visible in the process list while it runs; nuget.exe is tested that way only. Visual Studio installs through **Manage NuGet Packages** and does not push. Without a client, **Upload package** on a local or virtual repository's page takes a `.nupkg`, optionally its `.snupkg`, and runs every push check.
 
-Restoring needs read, pushing and relisting deploy, unlisting and deleting delete; through a virtual repository you also need read on the members you restore from.
+Restoring needs read, pushing and relisting deploy, unlisting and deleting delete (the listing of a version copied out of a remote: also manage); through a virtual repository also read on the members you restore from.
 
 | Class | What a client meets |
 |---|---|
@@ -73,7 +73,7 @@ A dependency group whose target framework holds `|`, `:` or a control character 
 
 `packages.lock.json` (switched on with `RestorePackagesWithLockFile`) records each package's content hash and no source, so it moves to another repository that serves the same bytes. A failed push prints the status only; `curl` shows the code in the body, and the guide's troubleshooting table explains each.
 
-Visual Studio and the package page show the icon, licence and, to readers of the [wiki](../administer/repositories.md#visibility), README a package embeds; a remote has them for cached versions. Visual Studio's package manager autocompletes IDs and lists their versions; it finds a word anywhere in an ID, exact and leading matches first. Search and autocomplete forgive a typo in a one-word text of four letters or more (`newtonsfot` finds `Newtonsoft.Json`) and list it last. A virtual repository's result count is an estimate, possibly too high.
+Visual Studio and the package page show the icon, licence and, to readers of the [wiki](../administer/repositories.md#visibility), README a package embeds; a remote has them for cached versions. Visual Studio's package manager autocompletes IDs and lists their versions; it finds words anywhere in an ID, exact and leading matches first. Search and autocomplete forgive a typo in one word of four letters or more (`newtonsfot` finds `Newtonsoft.Json`) and list it last. A virtual repository's result count may be too high.
 
 ## Search the upstream
 

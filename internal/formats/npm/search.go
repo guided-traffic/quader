@@ -116,6 +116,8 @@ type searchMember struct {
 	ref formats.RepoRef
 	// remote searches the stored documents; withGone keeps those of packages the upstream deleted (npm.serveRemovedVersions).
 	remote, withGone bool
+	// mayFill says that the caller may bring a remote member's content into its cache (formats.PlannedMember.MayFill).
+	mayFill bool
 	// admits is the member's include and exclude patterns (R-REPO-005); nil admits every name.
 	admits func(name string, isPath bool) bool
 	// delivers is the delivery rules of a remote (R-NPM-049); nil when it delivers everything.
@@ -140,7 +142,7 @@ func searchMembers(ctx context.Context, rq *formats.Request) ([]searchMember, er
 		withRemoved := false
 		m.admits, withRemoved = memberOf(rq, pm.Member.Name)
 		if m.remote {
-			m.withGone = withRemoved
+			m.withGone, m.mayFill = withRemoved, pm.MayFill
 			if mr := memberWithRules(rq, pm.Member); mr != nil {
 				m.delivers = setView{mr.Set}
 			}
@@ -179,10 +181,34 @@ func memberOf(rq *formats.Request, key qname.Repo) (admits func(name string, isP
 // package shown with its latest.
 type candidate struct {
 	member  int
+	copied  bool // the version shown is a local member's copy of an upstream's
 	name    string
 	version string
 	score   float64
 	moved   *rows.SearchHit
+}
+
+// keptHits are the names a scan keeps, each once, and where each stands.
+type keptHits struct {
+	all []candidate
+	at  map[string]int
+}
+
+// takes reports whether the scan keeps the name from a member: the first that supplies it does, and the hit of a remote member the caller
+// may fill takes the place of a local member's that shows a copy, since what the upstream says of the package is not the copy's to say
+// (R-NPM-031). A caller who may not fill it may not fetch the version it shows, and keeps the copy's.
+func (k *keptHits) takes(name string, m searchMember) bool {
+	i, ok := k.at[name]
+	return !ok || m.remote && m.mayFill && k.all[i].copied
+}
+
+func (k *keptHits) add(c candidate) {
+	if i, ok := k.at[c.name]; ok {
+		k.all[i] = c
+		return
+	}
+	k.at[c.name] = len(k.all)
+	k.all = append(k.all, c)
 }
 
 // searchRun is one request's search over its members.
@@ -273,11 +299,10 @@ func totalOf(ms []rows.SearchMatch) int {
 	return ms[0].Total
 }
 
-// scan reads the matches of every member in resolution order and keeps each name once, from the first member that supplies it to the
-// caller, then orders the kept names (order). At most maxSearchScan matches are read.
+// scan reads the matches of every member in resolution order and keeps each name once (keptHits.takes), then orders the kept names
+// (order). At most maxSearchScan matches are read.
 func (s *searchRun) scan(ctx context.Context, q rows.SearchQuery) ([]candidate, error) {
-	seen := map[string]bool{}
-	var kept []candidate
+	kept := keptHits{at: map[string]int{}}
 	read := 0
 	for i, m := range s.members {
 		if s.scope.Shape(m.ref.Name) == formats.ReadNone {
@@ -295,7 +320,7 @@ func (s *searchRun) scan(ctx context.Context, q rows.SearchQuery) ([]candidate, 
 			}
 			var moved []rows.SearchMatch
 			for _, x := range batch {
-				if seen[x.Name] {
+				if !kept.takes(x.Name, m) {
 					continue
 				}
 				pkg, latest, err := s.admits(ctx, m, x.Name, x.Version)
@@ -304,8 +329,7 @@ func (s *searchRun) scan(ctx context.Context, q rows.SearchQuery) ([]candidate, 
 				}
 				switch {
 				case pkg && latest:
-					seen[x.Name] = true
-					kept = append(kept, candidate{member: i, name: x.Name, version: x.Version, score: x.Score})
+					kept.add(candidate{member: i, name: x.Name, version: x.Version, copied: x.Copied, score: x.Score})
 				case pkg:
 					moved = append(moved, x)
 				}
@@ -315,16 +339,15 @@ func (s *searchRun) scan(ctx context.Context, q rows.SearchQuery) ([]candidate, 
 				return nil, err
 			}
 			for _, c := range found {
-				seen[c.name] = true
-				kept = append(kept, c)
+				kept.add(c)
 			}
 			if len(batch) < searchBatch {
 				break
 			}
 		}
 	}
-	s.order(kept)
-	return kept, nil
+	s.order(kept.all)
+	return kept.all, nil
 }
 
 // order sorts the kept names by score, member and name (Q-NPM-100), on an endpoint with rules by score and name (R-EP-018).
@@ -407,20 +430,21 @@ func (s *searchRun) newestSeen(ctx context.Context, member int, m searchMember, 
 		if !ok {
 			continue
 		}
-		hit := rows.SearchHit{Name: x.Name, Version: newest, Maintainers: []string{}}
+		hit, copied := rows.SearchHit{Name: x.Name, Version: newest, Maintainers: []string{}}, false
 		for _, v := range seen[x.Name] {
 			if v.Publisher != "" && !slices.Contains(hit.Maintainers, v.Publisher) {
 				hit.Maintainers = append(hit.Maintainers, v.Publisher)
 			}
 			if v.Version == newest {
 				hit.Description, hit.Keywords, hit.Date, hit.Publisher = v.Description, v.Keywords, v.Date, v.Publisher
+				copied = v.Copied
 			}
 		}
 		slices.Sort(hit.Maintainers)
 		if !m.remote && !textMatches(q, hit) {
 			continue
 		}
-		out = append(out, candidate{member: member, name: x.Name, version: newest, score: x.Score, moved: &hit})
+		out = append(out, candidate{member: member, name: x.Name, version: newest, copied: copied, score: x.Score, moved: &hit})
 	}
 	return out, nil
 }

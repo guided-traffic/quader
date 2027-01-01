@@ -51,6 +51,8 @@ type vlist struct {
 type vversion struct {
 	Version string `json:"version"`
 	Member  string `json:"member,omitempty"`
+	// Copied marks a local member's version that is a copy of an upstream's, in the merged list one no remote member offers beside it.
+	Copied bool `json:"copied,omitempty"`
 }
 
 // Strategy: a module's list is merged over every member (R-GO-015); every other path is the first member's that has it.
@@ -89,7 +91,7 @@ func (virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, me
 	}
 	l := vlist{Versions: make([]vversion, len(rs))}
 	for i, r := range rs {
-		l.Versions[i] = vversion{Version: r.Version}
+		l.Versions[i] = vversion{Version: r.Version, Copied: r.Upstream}
 	}
 	sortVersions(l.Versions)
 	doc, err := json.Marshal(l)
@@ -114,9 +116,9 @@ func (virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.
 	})
 	var res formats.MergeResult
 	out := vlist{Versions: []vversion{}}
-	seen := map[string]bool{}
+	seen := map[string]int{} // the version's place in out
 	for _, d := range ordered {
-		vs, err := memberVersions(ctx, rq, c.module, d)
+		vs, copied, err := memberVersions(ctx, rq, c.module, d)
 		var cause error
 		if formats.LeavesOut(ctx, d, err) {
 			cause = err
@@ -132,10 +134,12 @@ func (virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.
 			out.Known = true
 		}
 		for _, v := range vs {
-			if !seen[v] {
-				seen[v] = true
-				out.Versions = append(out.Versions, vversion{Version: v, Member: d.Member.Name.String()})
+			if i, ok := seen[v]; ok {
+				out.Versions[i].Copied = out.Versions[i].Copied && copied[v]
+				continue
 			}
+			seen[v] = len(out.Versions)
+			out.Versions = append(out.Versions, vversion{Version: v, Member: d.Member.Name.String(), Copied: copied[v]})
 		}
 	}
 	sortVersions(out.Versions)
@@ -147,30 +151,29 @@ func (virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.
 	return res, nil
 }
 
-// memberVersions reads a member's part: a local member's list as LocalDocument rendered it; a remote member's stored upstream list, read
-// as the go command reads one, with the versions it holds besides. A remote list that is no list of lines (a NUL, bytes that are no
-// UTF-8) fails as the upstream's error, which leaves the member out.
-func memberVersions(ctx context.Context, rq *formats.Request, module string, d formats.MemberDocument) ([]string, error) {
+// memberVersions reads a member's part: a local member's list as LocalDocument rendered it, and which of it are copies of an upstream's; a
+// remote member's stored upstream list, read as the go command reads one, with the versions it holds besides. A remote list that is no
+// list of lines (a NUL, bytes that are no UTF-8) fails as the upstream's error, which leaves the member out.
+func memberVersions(ctx context.Context, rq *formats.Request, module string, d formats.MemberDocument) (vs []string, copied map[string]bool, err error) {
 	if d.Tier == formats.TierLocal {
 		var l vlist
 		if err := json.Unmarshal(d.Doc, &l); err != nil {
-			return nil, errs.E(errs.Internal, errs.CodeInternal, "A local member's list of the Go format does not decode.", errs.WithCause(err))
+			return nil, nil, errs.E(errs.Internal, errs.CodeInternal, "A local member's list of the Go format does not decode.", errs.WithCause(err))
 		}
-		out := make([]string, len(l.Versions))
+		vs, copied = make([]string, len(l.Versions)), map[string]bool{}
 		for i, v := range l.Versions {
-			out[i] = v.Version
+			vs[i], copied[v.Version] = v.Version, v.Copied
 		}
-		return out, nil
+		return vs, copied, nil
 	}
 	if !utf8.Valid(d.Doc) || slices.Contains(d.Doc, 0) {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's list of "+module+" is no list of versions.")
+		return nil, nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's list of "+module+" is no list of versions.")
 	}
-	vs := listed(d.Doc, module)
 	held, err := heldVersions(ctx, rq, d.Member, module)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return withHeld(vs, held), nil
+	return withHeld(listed(d.Doc, module), held), nil, nil
 }
 
 // heldVersions are the versions a remote holds of a module, by their version rows.

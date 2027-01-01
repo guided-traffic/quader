@@ -43,7 +43,7 @@ func (s *Store) Search(_ context.Context, q rows.SearchQuery) ([]rows.SearchMatc
 		if len(words) == 0 || d.hit.Name == q.Exact {
 			score = 1
 		}
-		out = append(out, rows.SearchMatch{Name: d.hit.Name, Version: d.hit.Version, Score: score})
+		out = append(out, rows.SearchMatch{Name: d.hit.Name, Version: d.hit.Version, Copied: !q.Remote && s.Copied[d.hit.Name+"@"+d.hit.Version], Score: score})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Score != out[j].Score {
@@ -109,6 +109,7 @@ func (s *Store) SearchVersions(_ context.Context, repoID int64, remote bool, nam
 			_ = json.Unmarshal(m.Keywords, &keywords) //nolint:errcheck // a list of strings or none
 			out = append(out, rows.SearchVersion{
 				Name: p.name, Version: x.version, Description: m.Description, Keywords: keywords, Date: x.publishedAt, Publisher: publisherOf(x.manifest),
+				Copied: s.Copied[p.name+"@"+x.version],
 			})
 		}
 	}

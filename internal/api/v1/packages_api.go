@@ -928,6 +928,7 @@ func versionOf(bases addressBases, d view.VersionDetail) gen.PackageVersion {
 		out.Repositories = append(out.Repositories, gen.PackageVersionRepository{
 			Key: r.Repo.String(), Class: gen.PackageVersionRepositoryClass(r.Class), PublishedAt: r.PublishedAt,
 			ArrivedBy: gen.VersionArrival(r.ArrivedBy), Marks: holderMarks(r.Marks), UpstreamGone: upstreamGoneRep(r.UpstreamGoneAt),
+			UpstreamCopy: upstreamCopyRep(d.Format, r.UpstreamCopy),
 		})
 	}
 	for _, f := range d.Files {
@@ -963,6 +964,16 @@ func upstreamGoneRep(at *time.Time) *gen.UpstreamGone {
 		return nil
 	}
 	return &gen.UpstreamGone{At: *at}
+}
+
+// upstreamCopyRep says that the marks of a version take manage in a repository (formats.AuthorizeMark): the repository holds a copy of an
+// upstream's version, of a format in which such a copy hides nothing of the upstream. The member is absent otherwise.
+func upstreamCopyRep(format string, copied bool) *bool {
+	f, ok := formats.Lookup(format)
+	if !copied || !ok || !f.Descriptor().VersionsFixed {
+		return nil
+	}
+	return &copied
 }
 
 // holderMarks are the marks of a repository's copy of a version (formats/terraform.md Q-TF-109), nil for none: the member is absent.

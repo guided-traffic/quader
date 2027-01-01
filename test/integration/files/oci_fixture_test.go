@@ -77,6 +77,10 @@ func (ociSeam) CopyShadowCheck(context.Context, repository.Repository, *authz.In
 	return files.ShadowResult{Proceed: true}, nil
 }
 
+func (ociSeam) CopyOutShadowCheck(context.Context, repository.Repository, repository.Repository, *authz.Index, authz.Subject, string, string, repository.NameOrigin) (files.ShadowResult, error) {
+	return files.ShadowResult{Proceed: true}, nil
+}
+
 type ociFixture struct {
 	e     *env
 	r     *replica

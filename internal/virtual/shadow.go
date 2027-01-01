@@ -179,7 +179,8 @@ type shadowResult struct {
 // The check does nothing when the local repository already holds an own version, or any version while an
 // upstream's arrives, or when a claim of its own covers the name. Otherwise it asks each remote repository of the exposure set once, however many
 // virtual repositories contain it: stored state first (a stored document that is not gone serves the
-// name), then the engine's probe. A docPath of "" is a format without a package document: the pair is then asked of Options.Names in
+// name), then the engine's probe. The remote repository a copy takes its version from is not asked where the copy hides nothing of it
+// (besideSource). A docPath of "" is a format without a package document: the pair is then asked of Options.Names in
 // the scope of its virtual repository (Q-REPO-270), once per pair of the exposure set. On a replica that contacts no upstream a name that
 // no stored document answers is Unasked. A negative entry is never read, and nothing is stored: a probe
 // that stored the document would advertise versions on behalf of a publisher who need not hold the
@@ -202,7 +203,7 @@ func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.R
 		return ShadowOutcome{}, err
 	}
 	proceed.Basis = basis
-	if len(set) == 0 {
+	if set = r.besideSource(set, c, local, origin); len(set) == 0 {
 		r.m.checked(local.Name.String(), OutcomeNoExposure)
 		proceed.Outcome = OutcomeNoExposure
 		return proceed, nil
@@ -306,6 +307,18 @@ func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.R
 	}
 	r.m.checked(local.Name.String(), out.Outcome)
 	return out, nil
+}
+
+// besideSource is the exposure set without the pairs of the remote repository the caller copies an upstream's version from, where the copy
+// hides nothing of that remote (repository.CopyHidesNothing, Q-REPO-233980); the set itself for every other write.
+func (r *Resolver) besideSource(set []Exposure, c Caller, local repository.Repository, origin repository.NameOrigin) []Exposure {
+	if origin != repository.FetchedName || c.CopiedFrom == 0 || r.o.FixedVersions == nil {
+		return set
+	}
+	fixed := r.o.FixedVersions(local.Format)
+	return slices.DeleteFunc(slices.Clone(set), func(x Exposure) bool {
+		return x.Remote.NumericID() == c.CopiedFrom && repository.CopyHidesNothing(fixed, local, x.Remote)
+	})
 }
 
 // Exposure is a pair (V, R) of the exposure set.

@@ -8885,7 +8885,8 @@ export interface paths {
          *
          *     Needs `deploy` on the package in the repository, and for npm the ownership of the name (R-AUTHZ-018), decided by the format
          *     as a protocol write of its own is; a caller who may not is refused with `403` whether or not the package exists (R-AUTHZ-016),
-         *     and a version or a package the caller may not read is answered as one that does not exist (`404`).
+         *     and a version or a package the caller may not read is answered as one that does not exist (`404`). A version that is a copy of an
+         *     upstream's takes `manage` too, in a format whose published versions never change (`upstreamCopy` of a version's repository).
          *     A remote repository shows its upstream's deprecation and a virtual one its members': both answer `422 not_applicable`, and so
          *     does a format without deprecation (OCI, Debian, generic files; every format without **Deprecate** in the manual's reference
          *     What works with which format). The change, the package's new revision and the audit event
@@ -8928,7 +8929,8 @@ export interface paths {
          *
          *     Needs `deploy` on the package in the repository, decided by the format as a protocol write of its own is; a caller who may not
          *     is refused with `403` whether or not the package exists (R-AUTHZ-016), and a version the caller may not read is answered as one
-         *     that does not exist (`404`). A remote repository shows its upstream's yank and a virtual one its members': both answer
+         *     that does not exist (`404`). A version that is a copy of an upstream's takes `manage` too, in a format whose published versions
+         *     never change (`upstreamCopy` of a version's repository). A remote repository shows its upstream's yank and a virtual one its members': both answer
          *     `422 not_applicable`, and so does a format whose versions are never yanked. The change, the package's new revision and the
          *     audit event `package.metadata_changed` with the change `yank` commit together. Repeating the request changes nothing and
          *     answers the same.
@@ -22852,6 +22854,12 @@ export interface components {
              *     it is offered, and for a local or a virtual repository, whose remote members carry their own.
              */
             upstreamGone?: components["schemas"]["UpstreamGone"];
+            /**
+             * @description Present and `true` where the version this local repository holds is a copy of an upstream's version, of a format in which
+             *     such a copy hides nothing of the upstream (repositories-and-proxy.md Q-REPO-233980): its yank, its deprecation and its
+             *     listing are changed with `manage` on the repository. Absent for a version of the repository's own and for every other.
+             */
+            upstreamCopy?: boolean;
             /** @description A client gets the version through this repository. False where the repository is disabled, where it is a remote repository whose delivery rules do not deliver the version (remote-curation.md R-CUR-014, Q-CUR-26: stored, listed and not delivered), and where it is a virtual repository whose members that hold and deliver the version are all disabled, since a virtual repository leaves a disabled member out (R-REPO-019): the version page offers no install command and no download through it (Q-UI-965). */
             available: boolean;
             /**

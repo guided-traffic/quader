@@ -3203,7 +3203,8 @@ Content-Type: application/json
     repository contains, where nothing is exposed, and then copy or move the package into a shared
     one.
 - Permissions: copy needs `read` on each source item and `deploy` on each target path; move
-  needs `delete` on each source item besides; replacing an existing
+  needs `delete` on each source item besides. A copy out of the remote beside the target needs no more than that in a format whose versions
+  are fixed ([Q-REPO-233980](repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)). Replacing an existing
   target item needs `overwrite` (the replaced content goes to the trash can, Q-STOR-746). A source item the caller may not read, or
   that the source keeps from them inside a version, is counted in `unreadable` and named by no message
   ([Q-STOR-866](#q-stor-866--a-copy-counts-what-the-caller-may-not-read-and-names-none-of-it),

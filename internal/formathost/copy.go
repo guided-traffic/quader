@@ -329,6 +329,21 @@ func (w *copyWriter) AutoClaim(ctx context.Context, name string) (formats.AutoCl
 // origin says whose version the copy brings. A replica without the virtual engine cannot check and refuses the copy; one that contacts no
 // upstream answers errs.UpstreamElsewhere for a name only an upstream can answer.
 func (s *FilesSeam) CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name, path string, origin repository.NameOrigin) (files.ShadowResult, error) {
+	return s.shadowCheck(ctx, target, virtual.Caller{Subject: sub, Index: idx, Publish: path}, name, origin)
+}
+
+// CopyOutShadowCheck implements [files.CopyShadowing]: CopyShadowCheck for a copy out of source, which a remote repository's own version
+// is not checked against (Q-REPO-233980).
+func (s *FilesSeam) CopyOutShadowCheck(ctx context.Context, source, target repository.Repository, idx *authz.Index, sub authz.Subject, name, path string, origin repository.NameOrigin) (files.ShadowResult, error) {
+	c := virtual.Caller{Subject: sub, Index: idx, Publish: path}
+	if source.Class == repository.Remote {
+		c.CopiedFrom = source.NumericID()
+	}
+	return s.shadowCheck(ctx, target, c, name, origin)
+}
+
+// shadowCheck runs the check of CopyShadowCheck and of CopyOutShadowCheck for the caller c.
+func (s *FilesSeam) shadowCheck(ctx context.Context, target repository.Repository, c virtual.Caller, name string, origin repository.NameOrigin) (files.ShadowResult, error) {
 	unwired := errs.E(errs.Internal, errs.CodeInternal, "The shadowing check of a copy is not wired on this replica; the copy is refused.")
 	h, err := s.host()
 	if err != nil {
@@ -341,7 +356,7 @@ func (s *FilesSeam) CopyShadowCheck(ctx context.Context, target repository.Repos
 	if !ok {
 		return files.ShadowResult{}, unwired
 	}
-	_, out, err := r.shadowCheck(ctx, virtual.Caller{Subject: sub, Index: idx, Publish: path}, target, name, origin)
+	_, out, err := r.shadowCheck(ctx, c, target, name, origin)
 	switch {
 	case err != nil:
 		return files.ShadowResult{}, err

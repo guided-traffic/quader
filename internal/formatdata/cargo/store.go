@@ -223,7 +223,7 @@ func (s *Store) Search(ctx context.Context, repoID int64, query string, limit in
 		for i, r := range rs {
 			c := rows.Crate{Canonical: r.NameCanon, Name: r.Name, Versions: make([]rows.CrateVersion, len(r.Versions))}
 			for j, v := range r.Versions {
-				c.Versions[j] = rows.CrateVersion{Version: v, Yanked: r.Yanked[j], Description: r.Descriptions[j]}
+				c.Versions[j] = rows.CrateVersion{Version: v, Yanked: r.Yanked[j], Copied: r.Upstream[j], Description: r.Descriptions[j]}
 			}
 			out[i] = c
 		}

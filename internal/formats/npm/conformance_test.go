@@ -189,6 +189,9 @@ func conformance(t *testing.T) formattest.Fixture {
 			{Name: "the audit of a local repository", Method: http.MethodPost, Path: "-/npm/v1/security/advisories/bulk", Body: []byte(`{"lodash":["4.17.21"]}`), Status: 501},
 			{Name: "npm 6's quick audit", Method: http.MethodPost, Path: "-/npm/v1/security/audits/quick", Body: []byte(`{}`), Status: 501},
 		},
+		Deprecation: &formattest.DeprecationFixture{
+			Package: "lodash", Version: "4.17.21", Deprecation: formats.Deprecation{Message: "use 5"}, Seed: publish("lodash", "4.17.21"),
+		},
 		Changes: []formattest.ChangeCase{
 			{
 				Name: "a first publish (OnCommit)", Package: "lodash",
@@ -206,7 +209,7 @@ func conformance(t *testing.T) formattest.Fixture {
 			},
 			{
 				// npm deprecate: the PUT of the document without an attachment, which check 13 holds to deploy as a publish.
-				Name: "a deprecation (PUT without an attachment)", Package: "lodash", Seed: publish("lodash", "4.17.21"),
+				Name: "a deprecation (PUT without an attachment)", Mark: true, Package: "lodash", Seed: publish("lodash", "4.17.21"),
 				Do: func(_ context.Context, h *formattest.Host) error {
 					return serveOK(h, http.MethodPut, "lodash", []byte(`{"name":"lodash","versions":{"4.17.21":{"name":"lodash","version":"4.17.21","deprecated":"use 5"}}}`), 200)
 				},

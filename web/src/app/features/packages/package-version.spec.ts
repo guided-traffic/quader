@@ -615,6 +615,29 @@ describe('The page of a version (R-UI-111)', () => {
       );
       expect(r.root.querySelector('[data-testid="version-acts"]')).toBeNull();
     });
+
+    it("R-API-085 a copy of an upstream's version is deprecated and yanked by who may manage the repository, and by nobody else", async () => {
+      const copied = (manages: boolean) =>
+        renderScreen(
+          PackageVersionPage,
+          inProject({
+            inputs: { format: 'npm', name: '@team-a/ui', version: '1.4.0' },
+            setup: (get) => {
+              (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [{ ...PACKAGE_FORMAT, name: 'npm', yanks: true, copies: false }];
+              (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'manage' || manages;
+              for (const v of (get(PackagesApi) as FakePackagesApi).versionList) {
+                v.repositories = v.repositories.map((h) => (h.class === 'local' ? { ...h, arrivedBy: 'copy' as const, upstreamCopy: true } : h));
+              }
+            },
+          }),
+        );
+      expect((await copied(false)).root.querySelector('[data-testid="version-acts"]')).toBeNull();
+      const r = await copied(true);
+      r.root.querySelector<HTMLButtonElement>('[data-testid="version-acts"]')!.click();
+      await settle(r.fixture);
+      expect(menuItems().map((b) => text(b))).toEqual(['Deprecate version', 'Yank version']);
+      expect((r.get(SessionApi) as FakeSessionApi).checkCalls.flat()).toContainEqual({ repository: 'web/npm-local', action: 'manage', package: '@team-a/ui' });
+    });
   });
 
   describe('Yanking (R-API-085)', () => {
@@ -2248,14 +2271,16 @@ describe('The page of a version (R-UI-111)', () => {
     const held = (key: string, cls: 'local' | 'remote' | 'virtual') =>
       ({ key, class: cls, publishedAt: '2026-12-01T00:00:00.000Z', arrivedBy: cls === 'remote' ? 'fetch' : 'upload', available: true, badge: false }) as const;
     /** The Ansible fixture's package and versions as a pub package's, held by `repositories`; `deploy` the repositories the reader may publish to. */
-    const pub = (repositories: PackageVersion['repositories'], deploy: readonly string[] = ['web/dart-local'], metadata: Record<string, unknown> = {}) =>
+    const pub = (
+      repositories: PackageVersion['repositories'], deploy: readonly string[] = ['web/dart-local'], metadata: Record<string, unknown> = {}, manages = true,
+    ) =>
       renderScreen(
         PackageVersionPage,
         inProject({
           inputs: { format: 'pub', name: 'acme_net', version: '1.2.0' },
           setup: (get) => {
             (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [{ ...PACKAGE_FORMAT, name: 'pub', yanks: true, copies: false }];
-            (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'deploy' || deploy.includes(c.repository ?? '');
+            (get(SessionApi) as FakeSessionApi).allow = (c) => (c.action === 'manage' ? manages : c.action !== 'deploy' || deploy.includes(c.repository ?? ''));
             const fake = get(PackagesApi) as FakePackagesApi;
             ansibleFixture(fake);
             for (const p of fake.packages) if (p.name === 'acme.tools') Object.assign(p, { format: 'pub', name: 'acme_net' });
@@ -2285,6 +2310,13 @@ describe('The page of a version (R-UI-111)', () => {
         'Change replacement', 'Undo discontinuation', 'Change reason', 'Undo retraction',
       ]);
       await expectAccessible(r.root);
+    });
+
+    it("R-PUB-026 a copy of an upstream's version is retracted by who may manage the repository; its package is discontinued as before", async () => {
+      const r = await pub([{ ...held('web/dart-local', 'local'), arrivedBy: 'copy', upstreamCopy: true }], ['web/dart-local'], {}, false);
+      r.root.querySelector<HTMLButtonElement>('[data-testid="version-acts"]')!.click();
+      await settle(r.fixture);
+      expect([...document.querySelectorAll('.cdk-overlay-container .menu > *')].map((b) => text(b))).toEqual(['Change replacement', 'Undo discontinuation']);
     });
 
     it('R-PUB-026 a version of a virtual repository offers no act and names the repository it is changed in to one who publishes there', async () => {

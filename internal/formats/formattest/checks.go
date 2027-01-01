@@ -1309,7 +1309,7 @@ func placesPackage(t formats.SetupTemplate) bool {
 }
 
 // revision is check 9: a change leaves the affected package's rev_seq higher, and so does its removal of items without a
-// request (checks_removal.go) and a change of a yank (checks_yank.go); a removal takes the same files for every reason, the
+// request (checks_removal.go) and a change of a yank (checks_yank.go); a mark of a copied version takes manage (checks_marks.go); a removal takes the same files for every reason, the
 // restore of the trash brings them back, and a backup's replay of the journal withholds them and brings them back (checks_removal.go).
 func (r *run) revision() {
 	if len(r.fx.Changes) == 0 && !r.hasWriteRoutes() {
@@ -1391,6 +1391,7 @@ func (r *run) revision() {
 		}
 	}
 	r.yank()
+	r.copiedMarks()
 }
 
 // hooks are the storage hooks check 9 drives: the commit and the removal hook of a format

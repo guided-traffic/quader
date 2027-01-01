@@ -99,8 +99,10 @@ type Crate struct {
 
 // CrateVersion is one live version of a [Crate].
 type CrateVersion struct {
-	Version     string
-	Yanked      bool
+	Version string
+	Yanked  bool
+	// Copied marks a copy of an upstream's version (formats.VersionRow.Upstream).
+	Copied      bool
 	Description string
 }
 

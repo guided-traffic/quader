@@ -16099,3 +16099,20 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration, `condavirtual` | the subtest of a refused subdir: two uploads at a time in place of two in a row | none more | two packages under 1 KB | none measurable |
 
 With 25 formats the same: a well-known repository and the restore's job are every format's.
+
+## 1091. What a copy that is not checked against its source adds (SRF-COPYDEPLOY-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/virtual`, `internal/repository`, `internal/files`, `internal/formathost`, `internal/formats` | which remotes a copy is checked against, the names a change asks about, the source a copy hands over, the formats that declare the fact | under 0.1 s | literals | none measurable |
+| Unit, `internal/formats/npm` and its `merge`, `cargo`, `go`, `nuget`, `pub` | what a virtual repository says of a name is no copy's: npm's tags, Go's `@latest`, pub's discontinuation, the search hits of Cargo, npm and NuGet | under 0.1 s together | documents of a few hundred bytes | none measurable |
+| Kit, `internal/formats/formattest` | check 9 on the marks of a copy, in the formats that declare the fact (Cargo, npm, NuGet, pub, PyPI), and the test format's case `TestR_REPO_048_KitCheck9HoldsTheMarksOfACopy` | under 0.05 s per format | the fixtures' packages | none measurable |
+| Unit, `internal/formats/npm` and its `merge`, `pypi`, `internal/packages/view`, `internal/api/v1` | the deprecation of a copied version, the merged document's package fields and times, the search of a caller who may not fill the remote, an upload time, the member `upstreamCopy` | under 0.1 s together | documents of a few hundred bytes | none measurable |
+| Web unit, `package-version.spec.ts` | the menu's acts on a copied version, for npm and pub | under 0.1 s | none | none measurable |
+| Integration, `npm` | one subtest of `TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish`, which waits for the worker to read a fetched tarball as its neighbours do, with four reads of `latest`, the search, two deprecations and the version's details | 2 s | three tarballs of a few hundred bytes | the `integration` leg 2 s |
+| Integration, `cargovirtual`, `nuget` | one more search in a case of Cargo over a row marked as a copy; one copy out of a remote and two searches in NuGet: the statements hand the mark on | under 0.2 s | one package under 1 KB | none measurable |
+
+With 25 formats the same: a format adds one entry to one list, the field `Mark` at its kit cases, and one unit case where it says something
+of a name as a whole.

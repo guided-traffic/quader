@@ -822,7 +822,7 @@ func (f Format) Descriptor() formats.Descriptor {
 			ID: ID, DisplayName: "Test format", Classes: []formats.Class{formats.Local, formats.Remote, formats.Virtual},
 			Layout: "testfmt", ProtocolBasePath: "/api/testfmt/{project}/{key}/", PatternSubject: formats.SubjectName, PackageNames: true,
 			DefaultMetadataTTLSeconds: &ttl, OwnershipDefault: catalog.OwnershipEnforce, Wiki: f.has(string(WithWiki)),
-			Bastion: bastion, NoPackageDocument: noDocument, PinsAndClaims: f.checksShadowing(),
+			Bastion: bastion, NoPackageDocument: noDocument, PinsAndClaims: f.checksShadowing(), VersionsFixed: f.fixesVersions(),
 			PassThrough: f.has(string(PassesThrough)) || f.has(string(ReadsStoredCopy)),
 			// The test format's documents announce no digest of a tarball, so require would refuse every one.
 			ChecksumRequireUnsupported: !f.has(string(AdmitsRequireUnannounced)),
@@ -1907,7 +1907,7 @@ func (f Format) tarballPut(ctx context.Context, rq *formats.Request, w http.Resp
 func (f Format) checksShadowing() bool {
 	return f.has(string(ChecksShadowing)) || f.has(string(IgnoresShadowRefusal)) || f.has(string(IgnoresShadowCheckError)) ||
 		f.has(string(ShadowWithoutRetryAfter)) || f.has(string(ProceedsWithoutRefusal)) || f.has(string(ClaimsWithoutAutoClaim)) ||
-		f.has(string(IgnoresAutoClaimError)) || f.has(string(CountsCopiesAsOwn))
+		f.has(string(IgnoresAutoClaimError)) || f.has(string(CountsCopiesAsOwn)) || f.fixesVersions()
 }
 
 // own is how many of a package's live versions are the repository's own (formats.OwnVersions).

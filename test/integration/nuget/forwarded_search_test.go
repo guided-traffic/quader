@@ -317,6 +317,26 @@ func TestR_NUGET_018_AVirtualRepositoryForwardsThroughItsRemoteMember(t *testing
 		}
 	})
 
+	t.Run("R-NUGET-018 a copy of the highest version leaves the package's fields to the remote member", func(t *testing.T) {
+		e := e.at(t)
+		if ans := e.get(a, rRemote, nupkgPath(nugetstub.NewtonsoftID, "13.0.3")); ans.Status != http.StatusOK {
+			t.Fatalf("the package through the remote: %d %s", ans.Status, ans.Body)
+		}
+		route := "/api/v1/projects/it/repositories/" + rRemote + "/packages/" + newtonsoft + "/versions/13.0.3/copy"
+		var res copyResult
+		if ans := e.st.Do(a, http.MethodPost, route, e.tokAdmin, map[string]any{"target": "it/" + rLocal}); ans.Status != http.StatusOK ||
+			json.Unmarshal(ans.Body, &res) != nil || res.Files != 1 || len(res.errorCodes()) != 0 {
+			t.Fatalf("the copy: %d %s", ans.Status, ans.Body)
+		}
+		if local := e.search(t, a, rLocal, q("packageid:newtonsoft.json")); !slices.Equal(local.ids(), []string{nugetstub.NewtonsoftID}) {
+			t.Fatalf("the target lists %v, want the copy", local.ids())
+		}
+		r := e.search(t, a, fAll, q("packageid:newtonsoft.json"))
+		if len(r.Data) == 0 || !slices.Equal(r.Data[0].Owners, []string{nugetstub.SearchOwner}) || len(r.Data[0].Versions) != 2 {
+			t.Errorf("the package through the virtual repository: %+v, want both versions and the remote's owners", r.Data)
+		}
+	})
+
 	t.Run("R-NUGET-016 a claim added after a cached answer removes its packages on the next use", func(t *testing.T) {
 		e := e.at(t)
 		for _, rep := range reps {

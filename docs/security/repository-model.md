@@ -245,6 +245,15 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   A Debian virtual repository that serves a further suite, component or architecture of its remote members, and an RPM one that serves a
   further path, asks for the held names a remote member serves there and served nowhere in what was served before
   ([Q-REPO-205360](../spec/repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)).
+- **A copy is not checked against the remote it comes from, where it hides nothing of it.** In a format that declares its versions fixed
+  (Cargo, Go, npm, NuGet, pub, PyPI), a `deploy` holder copies a version a remote fetched into the local repository beside it. Three things
+  bound it: every other remote beside the target is asked, the first version of the repository's own under the name is checked and claimed
+  as a first publish, and a priority member's copy is checked against its source too. A copied version keeps the marks it was copied with (a yank, a deprecation, a
+  retraction, its listing state), and only `manage` changes them. A mark the upstream sets later stands on the remote's version, and advisories are matched against the copy
+  as against the remote's (R-VULN-010). What a virtual repository says of the package as a whole (npm's `latest`, pub's discontinuation)
+  is not taken from a copy while a remote member says it. A format that declares nothing is asked whole. A
+  configuration change asks no remote member about a name held only as such copies, unless a claim of the local member leaves the remote out
+  ([Q-REPO-233980](../spec/repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
 - **A remote nobody has used yet is asked too.** Where a format's indexes stand beside the packages and the remote stored none of a
   directory the format names for the publish, the upstream is asked for it: apk names the upload's directory and the directories the remote
   names, Conda `noarch`, the platforms Quader knows and the upload's subdir. A configuration change asks the same for each name a local

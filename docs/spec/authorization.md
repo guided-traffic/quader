@@ -1013,7 +1013,10 @@ Priority: **MVP** · Covers: IAM-022
 
 Dist-tags, deprecation and relisting need `deploy`, not `annotate`: moving `latest`, deprecating a
 version or relisting one changes what `npm install` or NuGet's version selection picks, which is a
-release decision ([formats/npm.md](formats/npm.md) takes the same position for npm).
+release decision ([formats/npm.md](formats/npm.md) takes the same position for npm). In a format whose published versions are fixed (Cargo, npm,
+NuGet, pub, PyPI) the marks of a version that is a copy of an upstream's (its yank or retraction, its deprecation, its listing) take `manage`
+beside the action the tables below name
+([Q-REPO-233980](repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
 
 Repository configuration (creating, changing and deleting repositories) is not a repository action;
 it needs a system role (R-AUTHZ-010, R-AUTHZ-012) or the role `owner` in the repository's project (R-AUTHZ-026).

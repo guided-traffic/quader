@@ -253,6 +253,15 @@ type Facts struct {
 	// members (R-REPO-022), pin rules and namespace claims (R-REPO-023).
 	PriorityMembers bool
 	PinsAndClaims   bool
+	// VersionsFixed is true for a format in which a copy of an upstream's version under its name and number hides nothing of the upstream
+	// (R-REPO-048, Q-REPO-233980). Three things hold then: the files of a published version never change under its number, a virtual
+	// repository lists the versions of a name from all of its members, so the upstream's other versions stay beside the copy, and what it
+	// says of the name as a whole (a tag, a mark of the package) is not taken from a copy. The shadowing check then leaves
+	// out the remote a version is copied from, and a configuration change the names a local member holds only as such copies. False, the
+	// default, has the remote asked: a format whose tags, branches or snapshots move (OCI, Composer, Maven), one whose virtual repository
+	// takes a name whole from one member (Conda, CRAN, RubyGems), and one of which they are not shown. Register refuses it on a format
+	// without claims, which the check does not run for.
+	VersionsFixed bool
 	// ChecksumSidecars is true for a format whose clients fetch and upload checksum files beside a file at its path plus .sha256,
 	// .sha512, .sha1 or .md5 (storage.md R-STOR-010): the generic format, whose clients are curl and the build tools that deploy
 	// raw files. Its protocol answers such a path, where no item has it, with the digest Quader computed of the file, and checks
@@ -1109,7 +1118,7 @@ func check(e Entry) error {
 	names := func(Facts) error { return checkNames(e) }
 	signature := func(Facts) error { return checkSignatureSuffix(e) }
 	stages := func(Facts) error { return checkStages(e) }
-	for _, checkFacts := range []func(Facts) error{names, checkRemoteFacts, checkPresets, checkBastion, checkBoundPaths, checkRefusedKeys, signature, stages} {
+	for _, checkFacts := range []func(Facts) error{names, checkRemoteFacts, checkPresets, checkBastion, checkBoundPaths, checkRefusedKeys, checkVersionsFixed, signature, stages} {
 		if err := checkFacts(e.Facts); err != nil {
 			return err
 		}
@@ -1133,6 +1142,14 @@ func checkNames(e Entry) error {
 		return fmt.Errorf("%q has a name rule and no package names", e.ID)
 	case e.Fold != nil && (e.Fold.Key == nil || e.Names == nil || !e.Supports(Local)):
 		return fmt.Errorf("%q has a name fold without a key, a name rule or the class local", e.ID)
+	}
+	return nil
+}
+
+// checkVersionsFixed refuses fixed versions of a format without package names and claims, which the shadowing check does not run for.
+func checkVersionsFixed(f Facts) error {
+	if f.VersionsFixed && (!f.PackageNames || !f.PinsAndClaims) {
+		return fmt.Errorf("%q declares fixed versions and has no package names with claims, which the shadowing check needs (R-REPO-048)", f.ID)
 	}
 	return nil
 }

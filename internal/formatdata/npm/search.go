@@ -137,7 +137,7 @@ func (s *Store) Search(ctx context.Context, sq rows.SearchQuery) ([]rows.SearchM
 			RowOffset: int64(sq.Offset), RowLimit: int64(sq.Limit),
 		})
 		for _, r := range rs {
-			out = append(out, rows.SearchMatch{Name: r.Name, Version: r.Version, Score: r.Score, Total: int(r.Total)})
+			out = append(out, rows.SearchMatch{Name: r.Name, Version: r.Version, Copied: r.Upstream, Score: r.Score, Total: int(r.Total)})
 		}
 		return err
 	})
@@ -216,7 +216,7 @@ func (s *Store) SearchVersions(ctx context.Context, repoID int64, remote bool, n
 		for _, r := range rs {
 			out = append(out, rows.SearchVersion{
 				Name: r.Name, Version: r.Version, Description: r.Description, Keywords: manifest.Keywords([]byte(r.Keywords)),
-				Date: parseHitTime(r.PublishedAt), Publisher: r.Publisher,
+				Date: parseHitTime(r.PublishedAt), Publisher: r.Publisher, Copied: r.Upstream,
 			})
 		}
 		return err

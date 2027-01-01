@@ -51,7 +51,7 @@ func (f *Format) handleYank(ctx context.Context, rq *formats.Request, w http.Res
 }
 
 // yank sets the yank of the version v of the crate name: deploy on the crate's document and the crate's ownership (R-AUTHZ-018), the
-// crate's lock, a version the repository does not hold answered as missing, the row with its rewritten line, the crate's revision and
+// crate's lock, a version the repository does not hold answered as missing, manage for a copy of an upstream's (formats.AuthorizeMark), the row with its rewritten line, the crate's revision and
 // the audit event, in one transaction. y nil unyanks. keep says that a yank of a yanked version keeps its reason, as Cargo's protocol,
 // which carries none, does. A change that changes nothing writes and records nothing; one whose line would pass maxLineBytes is refused.
 func (f *Format) yank(ctx context.Context, rq *formats.Request, name, v string, y *formats.Yank, keep bool) (*formats.Yank, bool, error) {
@@ -112,6 +112,17 @@ func (f *Format) yank(ctx context.Context, rq *formats.Request, name, v string, 
 		}
 		if row.Yanked == c.Yanked && row.YankReason == c.Reason {
 			return nil
+		}
+		live, err := pw.Versions(ctx, pkg)
+		if err != nil {
+			return err
+		}
+		held, ok := formats.LiveVersion(live, row.Version)
+		if !ok {
+			return notFound("version " + name + "@" + v)
+		}
+		if err := formats.AuthorizeMark(ctx, rq, target, held); err != nil {
+			return err
 		}
 		if c.Line, err = index.Yanked(row.Line, c.Yanked, maxLineBytes); err != nil {
 			return err

@@ -68,34 +68,34 @@ What a remote repository can do with its upstream: offer packages it has not sto
 
 ## Packages and versions
 
-The actions of a package's page ([Packages](../use/packages.md)), and whether a [cleanup rule](../administer/cleanup-rules.md) can count by major or minor version.
+The actions of a package's page ([Packages](../use/packages.md)), and whether a [cleanup rule](../administer/cleanup-rules.md) can count by major or minor version. Copy out of the remote beside: the right you need on the local repository to copy a version its neighbour in a virtual repository fetched; to manage, where the copied version would stand in front of the remote's own. Where it says to upload, a priority member and a name that another remote beside it holds still take the right to manage.
 
-| Format | Copy and move | Deprecate | Yank | Used by | Cleanup by major or minor |
-|---|---|---|---|---|---|
-| Alpine (apk) | – | – | – | – | – |
-| Ansible Galaxy | yes | the whole package | – | yes | yes |
-| Cargo | yes | – | yes | yes | yes |
-| Composer | yes | the whole package | – | yes | yes |
-| Conan | yes | – | – | yes | yes |
-| Conda | yes | – | – | yes | yes |
-| CRAN | yes | – | – | yes | yes |
-| Dart and Flutter (pub) | yes | the whole package | yes | yes | yes |
-| Debian (APT) | yes | – | – | yes | – |
-| Generic | – | – | – | – | – |
-| Go | yes | – | – | yes | yes |
-| Helm | yes | a version | – | yes | yes |
-| Hex | yes | – | yes | yes | yes |
-| Hugging Face | – | – | – | – | – |
-| Maven | yes | – | – | yes | yes |
-| npm | yes | a version | – | yes | yes |
-| NuGet | yes | a version | – | yes | yes |
-| OCI (Docker) | yes | – | – | yes | yes |
-| Ollama | yes | – | – | – | – |
-| PyPI | yes | – | yes | yes | yes |
-| RPM (YUM/DNF) | – | – | – | – | yes |
-| RubyGems | yes | – | yes | yes | yes |
-| Terraform | yes | – | – | – | yes |
-| VS Code extensions | yes | – | – | – | – |
+| Format | Copy and move | Copy out of the remote beside | Deprecate | Yank | Used by | Cleanup by major or minor |
+|---|---|---|---|---|---|---|
+| Alpine (apk) | – | – | – | – | – | – |
+| Ansible Galaxy | yes | to manage | the whole package | – | yes | yes |
+| Cargo | yes | to upload | – | yes | yes | yes |
+| Composer | yes | to manage | the whole package | – | yes | yes |
+| Conan | yes | to manage | – | – | yes | yes |
+| Conda | yes | to manage | – | – | yes | yes |
+| CRAN | yes | to manage | – | – | yes | yes |
+| Dart and Flutter (pub) | yes | to upload | the whole package | yes | yes | yes |
+| Debian (APT) | yes | to manage | – | – | yes | – |
+| Generic | – | – | – | – | – | – |
+| Go | yes | to upload | – | – | yes | yes |
+| Helm | yes | to manage | a version | – | yes | yes |
+| Hex | yes | to manage | – | yes | yes | yes |
+| Hugging Face | – | – | – | – | – | – |
+| Maven | yes | to manage | – | – | yes | yes |
+| npm | yes | to upload | a version | – | yes | yes |
+| NuGet | yes | to upload | a version | – | yes | yes |
+| OCI (Docker) | yes | to manage | – | – | yes | yes |
+| Ollama | yes | to manage | – | – | – | – |
+| PyPI | yes | to upload | – | yes | yes | yes |
+| RPM (YUM/DNF) | – | – | – | – | – | yes |
+| RubyGems | yes | to manage | – | yes | yes | yes |
+| Terraform | yes | to manage | – | – | – | yes |
+| VS Code extensions | yes | to manage | – | – | – | – |
 
 ## Security and access
 

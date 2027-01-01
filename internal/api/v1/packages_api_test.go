@@ -579,3 +579,22 @@ func TestR_UI_111_AVersionNamesTheRepositoriesThatServeIt(t *testing.T) {
 		t.Fatalf("available = %v, want %v", got, want)
 	}
 }
+
+// TestR_API_085_ACopyOfAnUpstreamsVersionSaysSo: the entry of a repository that holds a copy of an upstream's version carries
+// upstreamCopy in a format whose published versions are fixed, where the copy's marks take manage; another format's entry, and that of a
+// version of the repository's own, carry nothing (Q-REPO-233980). Microseconds.
+func TestR_API_085_ACopyOfAnUpstreamsVersionSaysSo(t *testing.T) {
+	for _, c := range []struct {
+		format string
+		copied bool
+		want   bool
+	}{{"npm", true, true}, {"npm", false, false}, {"helm", true, false}} {
+		out := versionOf(oneBase("https://quader.example.com"), view.VersionDetail{
+			Format: c.format, Name: "left-pad", Version: "1.0.0",
+			Repositories: []view.RepositoryEntry{{Repo: qname.Repo{Project: "it", Key: "local"}, Class: "local", UpstreamCopy: c.copied}},
+		})
+		if got := out.Repositories[0].UpstreamCopy; (got != nil) != c.want || got != nil && !*got {
+			t.Errorf("%s, a copy %t: upstreamCopy %v, want it there: %t", c.format, c.copied, got, c.want)
+		}
+	}
+}

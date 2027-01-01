@@ -62,8 +62,8 @@ func deprecationMessage(d *formats.Deprecation) (string, error) {
 }
 
 // Deprecate sets or clears the deprecation of one live version of a local repository's package (R-NPM-018, R-API-085), as the
-// metadata write of npm deprecate does: deploy on the package and its ownership (Q-NPM-9), the package's lock, the message, the
-// package's revision and modified_at, and npm.deprecate, in one transaction. A version the caller may not read is one that is not
+// metadata write of npm deprecate does: deploy on the package and its ownership (Q-NPM-9), the package's lock, manage for a copy of
+// an upstream's version (formats.AuthorizeMark), the message, the package's revision and modified_at, and npm.deprecate, in one transaction. A version the caller may not read is one that is not
 // published.
 func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.DeprecationChange) (*formats.Deprecation, bool, error) {
 	if c.Version == "" {
@@ -113,6 +113,9 @@ func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.D
 		held = prev
 		if prev == msg {
 			return nil // the version holds this deprecation already: the request changes nothing
+		}
+		if err := authorizeMarks(ctx, rq, pw, pkg, n, live[i:i+1]); err != nil {
+			return err
 		}
 		_, at, err := pw.BumpRevision(ctx, pkg)
 		if err != nil {

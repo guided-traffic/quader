@@ -70,6 +70,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			PackageNames:    true,
 			PriorityMembers: true,
 			PinsAndClaims:   true,
+			// A published version is never replaced, and an index entry is merged version by version (R-REPO-048).
+			VersionsFixed: true,
 			// A local crate keeps remotes away from its name: a publish passes the ownership check with the canonical name as the
 			// package (R-CARGO-019).
 			OwnershipDefault: catalog.OwnershipEnforce,

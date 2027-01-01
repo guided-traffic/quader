@@ -475,8 +475,9 @@ func capabilityReference(all []formatFacts) ([]byte, error) {
 		caps("Dependency ranges", func(f formatFacts) bool { return f.c.DependencyRanges != nil }),
 		caps("Scripts shown", func(f formatFacts) bool { return f.c.Scripts != nil }),
 		caps("Stored files journaled", func(f formatFacts) bool { return f.d.StoredJournal }),
-		caps("Pre-release by its data", func(f formatFacts) bool { return f.d.PrereleaseFlag != "" }))
-	d.para("Version line: major and minor for the cleanup conditions over them. Versions named in lists: `formats.VersionNamer` says what a " +
+		caps("Pre-release by its data", func(f formatFacts) bool { return f.d.PrereleaseFlag != "" }),
+		caps("Versions fixed", func(f formatFacts) bool { return f.d.VersionsFixed }))
+	d.para("Versions fixed: a copy out of a remote is not checked against that remote. Version line: major and minor for the cleanup conditions over them. Versions named in lists: `formats.VersionNamer` says what a " +
 		"person knows a version by that is a hash. Dependency ranges: **Used by** and the dependents. " +
 		"Scripts shown: a version's page shows the scripts its package files carry (`ScriptCarrier`). " +
 		"Stored files journaled: `StoredJournal`, the platform's journal names each published, copied or moved file too. Pre-release by its data: `PrereleaseFlag`, a flag of the version " +
@@ -624,9 +625,20 @@ func overviewPage(facts []formatFacts) ([]byte, error) {
 
 	d.heading("Packages and versions")
 	d.para("The actions of a package's page ([Packages](../use/packages.md)), and whether a [cleanup rule](../administer/cleanup-rules.md) can " +
-		"count by major or minor version.")
+		"count by major or minor version. Copy out of the remote beside: the right you need on the local repository to copy a version " +
+		"its neighbour in a virtual repository fetched; to manage, where the copied version would stand in front of the remote's own. " +
+		"Where it says to upload, a priority member and a name that another remote beside it holds still take the right to manage.")
 	d.formatTable(all, name,
 		has("Copy and move", func(f formatFacts) bool { return f.c.ItemsCopier != nil }),
+		column{"Copy out of the remote beside", func(f formatFacts) string {
+			switch {
+			case f.c.ItemsCopier == nil || !f.d.Supports(formats.Remote):
+				return no
+			case !f.d.PinsAndClaims || f.d.VersionsFixed:
+				return "to upload"
+			}
+			return "to manage"
+		}},
 		column{"Deprecate", func(f formatFacts) string {
 			switch deprecates(f) {
 			case string(formats.DeprecatePackage):

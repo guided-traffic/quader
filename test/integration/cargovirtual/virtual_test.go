@@ -143,6 +143,17 @@ func TestR_CARGO_019_R_CARGO_020_AVirtualRegistryMergesItsMembers(t *testing.T) 
 		if got.names != "hello" || got.max != "1.0.0" || got.total != 1 {
 			t.Errorf("the search for hello: %+v, want hello once with the first member's 1.0.0, counted once though three members hold it", got)
 		}
+		// The first member's version as a copy of an upstream's: the crate is shown as the remote member's upstream names it.
+		mark := func(upstream bool) {
+			e.st.Exec(`UPDATE package_versions v SET upstream = $2 FROM packages p JOIN repositories r ON r.id = p.repo_id
+				WHERE v.package_id = p.id AND r.key = $1 AND p.name = 'hello'`, first, upstream)
+		}
+		mark(true)
+		defer mark(false)
+		got = search(t, e.do(http.MethodGet, all, "api/v1/crates?q=hello", e.admin, nil))
+		if got.names != "hello" || got.max != "3.0.0" || got.total != 1 {
+			t.Errorf("the search for hello, the first member's a copy: %+v, want hello once with the stub's 3.0.0", got)
+		}
 	})
 
 	t.Run("R-CARGO-014 a caller who reads some crates of the members searches them through the virtual repository", func(t *testing.T) {

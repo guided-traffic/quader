@@ -60,6 +60,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			PatternSubject: formats.SubjectName,
 			PackageNames:   true,
 			PinsAndClaims:  true,
+			// A module version's zip and go.mod never change, and the version list is the members' union (R-REPO-048).
+			VersionsFixed: true,
 			// The README kept from a module's zip is wiki content (R-GO-005, R-AUTHZ-034); no route of the module proxy serves it apart
 			// from the zip.
 			Wiki: true,

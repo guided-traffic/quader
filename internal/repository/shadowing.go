@@ -619,14 +619,15 @@ func markedIn(tx meta.Tx, cands []ShadowCandidate, key func(rid int64) any) map[
 // beside it: for each active virtual repository the change can move, each local member and each name it holds, the remote members
 // that resolve the name together with it after the change and did not before, and the claims that decided it before and no longer
 // do. A name the local member served before beside a remote member is no candidate for that member: that shadowing was decided
-// before (by the check of its publish, or by an earlier change).
+// before (by the check of its publish, or by an earlier change). A name the local member holds only as copies of an upstream's versions
+// is no candidate for a remote member the copies hide nothing of (CopyHidesNothing).
 func (s *Service) shadowCandidates(ctx context.Context, qs *q.Queries, base *shadowBase, after *snapshot, idx *claimIndex, sc shadowScope) ([]ShadowCandidate, error) {
 	before, bidx := base.before, idx
 	if base.claims != nil {
 		bidx = base.claims
 	}
 	vs, via := shadowVirtuals(after, sc)
-	held := map[int64][]string{}
+	held := map[int64][]q.ListHeldPackageNamesRow{}
 	var out []ShadowCandidate
 	for _, v := range vs {
 		info, ok := s.cat.Lookup(v.Format)
@@ -648,10 +649,10 @@ func (s *Service) shadowCandidates(ctx context.Context, qs *q.Queries, base *sha
 				held[l.rid] = names
 			}
 			for _, n := range names {
-				if sc.names != nil && !sc.names(n) {
+				if sc.names != nil && !sc.names(n.Name) {
 					continue
 				}
-				if cd, ok := s.candidate(idx, bidx, before, after, v, prev, former, l, n); ok {
+				if cd, ok := s.candidate(idx, bidx, before, after, v, prev, former, l, n, info.VersionsFixed); ok {
 					cd.change, cd.Scope = changeOf(cd, sc.changed, after.nameOf(via[v.rid])), scope.String()
 					out = append(out, cd)
 				}
@@ -749,8 +750,10 @@ func changeOf(cd ShadowCandidate, changed []int64, via qname.Repo) qname.Repo {
 // then, and adds the remote members that serve it beside l now and did not then (a claim that kept them out was removed or
 // narrowed). A name l did not serve before adds the repositories whose claim decided it then and no longer does. Where the change widens the
 // scope of v (former), the remote members displaced then stay, with the scope they were asked in: they may serve the name in what is new.
-func (s *Service) candidate(idx, bidx *claimIndex, before, after *snapshot, v Repository, prev *Repository, former *FormerScope, l Repository, n string,
+// fixed is the format's catalog.Facts.VersionsFixed, for a name l holds only as copies (withoutCopied).
+func (s *Service) candidate(idx, bidx *claimIndex, before, after *snapshot, v Repository, prev *Repository, former *FormerScope, l Repository, held q.ListHeldPackageNamesRow, fixed bool,
 ) (ShadowCandidate, bool) {
+	n := held.Name
 	var formers map[int64]FormerScope
 	now := routeOf(s.cat, idx, false, after.nameOf, v, RouteRequest{Name: n})
 	if !serves(now, l.rid) {
@@ -778,7 +781,32 @@ func (s *Service) candidate(idx, bidx *claimIndex, before, after *snapshot, v Re
 		}
 	}
 	cd := ShadowCandidate{Virtual: v, Local: l, Name: n, Remotes: remotes, Former: formers, ClaimedBy: claimants}
+	if !held.Own {
+		cd = cd.withoutCopied(now, fixed)
+	}
 	return cd, len(cd.Remotes) > 0 || len(cd.ClaimedBy) > 0
+}
+
+// withoutCopied is the candidate of a name its local member holds only as copies of an upstream's versions, without the remote members
+// those copies hide nothing of: a remote member that serves the name beside them in the route now, by CopyHidesNothing. One that the
+// local member's own claim leaves out stays, since its other versions are hidden, and so does a claim that decided the name.
+func (c ShadowCandidate) withoutCopied(now Route, fixed bool) ShadowCandidate {
+	c.Remotes = slices.DeleteFunc(c.Remotes, func(r Repository) bool {
+		if !serves(now, r.rid) || !CopyHidesNothing(fixed, c.Local, r) {
+			return false
+		}
+		delete(c.Former, r.rid)
+		return true
+	})
+	return c
+}
+
+// CopyHidesNothing reports whether the copies of an upstream's versions that local holds under their names and numbers leave the clients
+// of a virtual repository over local and remote everything remote serves (R-REPO-048, Q-REPO-233980). fixed is the format's
+// catalog.Facts.VersionsFixed, false where it declares nothing. Beside a priority member a remote that is none adds no version
+// (R-REPO-022), so copies in such a local repository do hide the remote's others.
+func CopyHidesNothing(fixed bool, local, remote Repository) bool {
+	return fixed && (remote.PriorityMember || !local.PriorityMember)
 }
 
 // joined are the remote members that serve a name beside the local member now and did not before, besides those already listed:

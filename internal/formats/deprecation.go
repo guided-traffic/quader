@@ -54,7 +54,7 @@ type DeprecationFinder interface {
 // Deprecator is the optional interface of a format whose protocol carries a deprecation that Quader sets in a local repository
 // (R-API-085): the management operation hands it a request it built for the repository and the caller, with the format host as Host,
 // and the format decides the rest as a protocol write of its own does: the subject, what its protocol can carry, the permission
-// (deploy on the package, and the format's ownership rule), the lock, the rows, the package's revision and the audit event, in one
+// (deploy on the package, the format's ownership rule, and [AuthorizeMark] for a version), the lock, the rows, the package's revision and the audit event, in one
 // transaction ([Host.Write]). [CapabilitiesOf] finds it.
 type Deprecator interface {
 	// DeprecationSubject is what the format deprecates.

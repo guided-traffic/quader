@@ -77,6 +77,8 @@ type Store struct {
 	// Served are the identities a document's statement reads signatures of, and Snapshot what ServedIdentities answers of the replica's
 	// snapshot of them (signatures.md R-SIG-050); a nil Snapshot answers Served, as a snapshot that has caught up does.
 	Served, Snapshot []int64
+	// Copied are the versions ("<name>@<version>") of local repositories that are copies of an upstream's.
+	Copied map[string]bool
 	// signatures are the dist.signatures of a version a test set (SetSignatures), by repo/name/version.
 	signatures map[string][]byte
 
@@ -338,7 +340,7 @@ func (s *Store) LocalDocument(_ context.Context, repo int64, name string) (rows.
 		}
 		out.Versions = append(out.Versions, rows.LocalVersion{
 			Version: v.version, Manifest: v.manifest, Deprecated: v.deprecated, PublishedAt: v.publishedAt,
-			Signatures: s.signatures[key(repo, name, v.version)],
+			Signatures: s.signatures[key(repo, name, v.version)], Copied: s.Copied[name+"@"+v.version],
 		})
 		if v.version == p.tags["latest"] {
 			out.Readme, out.ReadmeFilename = v.readme, v.readmeFile

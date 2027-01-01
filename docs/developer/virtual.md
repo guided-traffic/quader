@@ -604,7 +604,12 @@ read) and, with nothing stored, `Remotes.Probe` with the call of the publisher w
 document is asked through `NameServers.ServesName`; `Caller.Publish` carries the path the write stores (a publish's, the first file's of a
 restored name, a copy's first target; none for a configuration change), whose directories, as the format names them, a remote that stored no
 index of them is asked for ([proxy.md](proxy.md)). `Caller.AskedBy` goes with that fetch to the event of its fill (reason `shadow-check`, R-AUTHZ-008); `ShadowAnswers` takes it from the
-`repository.Caller` of the change. The outcome follows the table of R-REPO-048;
+`repository.Caller` of the change. A copy names its source in `Caller.CopiedFrom` (`CopyOutShadowCheck` of
+[formathost/copy.go](../../internal/formathost/copy.go), a remote one alone): `besideSource` takes that remote's pairs out of the set for the origin `FetchedName`,
+where `Options.FixedVersions` says so of the format (`catalog.Facts.VersionsFixed`) and `repository.CopyHidesNothing` of the two members. `Basis`
+stays the whole set's, and a set left empty counts as `no-exposure`. `shadowCandidates` drops the same remote members of a name its query
+says is held without an own version ([Q-REPO-233980](../spec/repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
+The outcome follows the table of R-REPO-048;
 over the read-only view of the role `api` a probe answers `errs.ErrUpstreamElsewhere`, and a check that no stored document settles is `Unasked`:
 no verdict and no count, and `Err` is that error, on which the files layer enqueues the job ([Q-ARCH-33160](../spec/architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job));
 `manage` is `Decider.CheckOn`, which audits nothing. `ShadowOutcome.Err(name)` is the 403 or 503; the formats see it as `formats.ShadowOutcome.Refusal`,

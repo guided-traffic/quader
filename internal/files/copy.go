@@ -47,9 +47,12 @@ type Copiers interface {
 // stores, the first file's of the unit, "" for none: a format whose indexes stand beside its packages has the upstream asked for the
 // directories a publish of that path is compared with (Q-STOR-8240). A replica that contacts no upstream answers
 // errs.UpstreamElsewhere for a name only an upstream can answer, and the operation becomes its job (Q-ARCH-33160). A target with claims on
-// a seam without it refuses the copy (fail closed).
+// a seam without it refuses the copy (fail closed). CopyOutShadowCheck is the check of a copy, which names the repository the version is
+// copied from: a remote one is not asked about its own version where the copy hides nothing of it (Q-REPO-233980). CopyShadowCheck is the
+// check of a restore from the trash, which has no source.
 type CopyShadowing interface {
 	CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name, path string, origin repository.NameOrigin) (ShadowResult, error)
+	CopyOutShadowCheck(ctx context.Context, source, target repository.Repository, idx *authz.Index, sub authz.Subject, name, path string, origin repository.NameOrigin) (ShadowResult, error)
 }
 
 // CopyFetching is an optional interface of [Formats]: the files a copy of versions out of a remote repository fetches through the remote
@@ -542,7 +545,7 @@ func (s *Service) shadowUnits(ctx context.Context, c Caller, op copyOp, units []
 		res, ok := checked[key]
 		if !ok {
 			var err error
-			if res, err = seam.CopyShadowCheck(ctx, op.target, c.Access.Index(), c.Subject, name, firstTarget(u), key.origin); err != nil {
+			if res, err = seam.CopyOutShadowCheck(ctx, op.source, op.target, c.Access.Index(), c.Subject, name, firstTarget(u), key.origin); err != nil {
 				return nil, nil, err
 			}
 			checked[key] = res

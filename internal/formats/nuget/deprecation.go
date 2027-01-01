@@ -105,7 +105,7 @@ func deprecationOfRow(d *rows.Deprecation) *formats.Deprecation {
 
 // Deprecate sets or clears the deprecation of one version of a local repository (R-NUGET-036), decided as a relist is: deploy on the
 // version's package path and the ownership of the ID (R-AUTHZ-007), the package's lock, a version the caller may not read answered as
-// a missing one, the row, the package's revision and package.metadata_changed, in one transaction. The registration and the search
+// a missing one, manage for a copy of an upstream's (formats.AuthorizeMark), the row, the package's revision and package.metadata_changed, in one transaction. The registration and the search
 // render it from the row at once.
 func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.DeprecationChange) (*formats.Deprecation, bool, error) {
 	if c.Version == "" {
@@ -154,6 +154,9 @@ func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.D
 		}
 		if !found {
 			return errNoSuchResource()
+		}
+		if err := authorizeMark(ctx, rq, pw, pkg, target); err != nil {
+			return err
 		}
 		if changed, err = st.SetDeprecation(ctx, tx, rows.DeprecationInput{
 			RepoID: repo.ID, VersionID: ref.VersionID, LowerID: lowerID, LowerVersion: lowerVersion, Deprecation: dep, Audit: audit,

@@ -870,6 +870,9 @@ API (both are API-key endpoints, R-NUGET-012):
   publish time; Quader always emits `listed` explicitly instead of nuget.org's year-1900 marker.
   Unlisting is no withdrawal: a holder of `deploy` and the ownership relists, and the version was
   downloadable throughout ([H-333](../../security/nuget-publish.md#h-333--unlisting-is-not-a-withdrawal-a-holder-of-deploy-relists)).
+- Unlisting and relisting a version that is a copy of an upstream's take `manage` too
+  ([Q-REPO-233980](../repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it));
+  a hard delete does not.
 - `deleteMode` decides only what the protocol `DELETE` does (Q-NUGET-1): `unlist` (the default)
   or `delete`. Unlisting an already unlisted version answers 204 again.
 - Hard delete (protocol `DELETE` with `deleteMode: delete`; a delete through the management API or
@@ -1835,7 +1838,8 @@ R-REPO-019's filtering:
 4. Results are deduplicated by `lower_id`. For a package found in several members, `versions` is
    the union (for equal versions the member that tier resolution would pick wins), `version` and
    the package-level fields come from the latest version of that union, `totalDownloads` is the
-   sum.
+   sum. Where a local member holds that latest version as a copy of an upstream's, a remote member that has it too gives the
+   package-level fields ([Q-REPO-233980](../repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
 5. The page `[skip, skip + take)` of the merged list is returned; positions at or beyond
    `virtual_merge_window` return an empty `data`, and a page that crosses the window ends at it
    (Q-NUGET-58).
@@ -3122,7 +3126,7 @@ web site; no client command does. The general rule is [api-and-ui.md](../api-and
 - **Stored** as the member `deprecation` of `nuget_version.metadata`, in the catalog entry's shape
   ([Q-NUGET-140](#q-nuget-140--the-deprecation-is-a-member-of-the-versions-metadata-in-the-catalog-entrys-shape)): it is no member of the
   `.nuspec`. A local version's is set and cleared through the management operation of R-API-085 (deploy on the version's `.nupkg` and the
-  ownership of the ID, decided as a relist is, R-NUGET-007), which raises the package's revision and records `package.metadata_changed`
+  ownership of the ID, decided as a relist is, `manage` for a copy of an upstream's version included, R-NUGET-007), which raises the package's revision and records `package.metadata_changed`
   with the change `deprecate` or `undeprecate` and the reasons, the message and the alternate package. The reasons are written in
   nuget.org's spelling whatever case was sent; an alternate package's range is `*` when none is given, because `dotnet list package`
   and Visual Studio format the range and fail without one (from their source: `VersionRangeFormatter.Format` of a null range).

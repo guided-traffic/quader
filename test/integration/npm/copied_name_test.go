@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -77,8 +78,9 @@ func (r *renv) releases(rep *testenv.Replica, repo, name, virtual, remote string
 // TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish: a name a local repository holds only as copies of versions the remote
 // beside it fetched is not its own yet, so its first version that is none runs the shadowing check and claims the name as a first publish
 // does, a publish as well as the copy of a version published elsewhere, which the target's copier does not see, and the restore of an own one, where the repository claims names by itself;
-// further copies and restores of fetched versions claim nothing and pass as before, and a name with an own version is not checked again (R-REPO-023). The refusal says so. One web and one worker
-// replica, under twenty tarballs of a few hundred bytes, about 4 s past the stack.
+// further copies and restores of fetched versions claim nothing and pass as before, and a name with an own version is not checked again (R-REPO-023). The refusal says so. A deploy
+// holder copies out of the remote beside the target, where no other remote serves the name, and a virtual repository over both asks about
+// own names alone; what the copy tagged latest is not that virtual repository's (Q-REPO-233980). One web and one worker replica, under twenty tarballs of a few hundred bytes, about 6 s past the stack.
 func TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish(t *testing.T) {
 	r := newRemoteEnv(t, remoteOptions{})
 	rep := r.start(1)[0]
@@ -130,6 +132,67 @@ func TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish(t *testing.T)
 		r.releases(rep, rClaims, name, "it/"+rClaimed, "it/"+rRemote)
 		if vs := slices.Sorted(slices.Values(versionsOf(t, r.view(rep, rClaimed, name, r.tokL)))); !slices.Equal(vs, []string{"1.0.0", "1.0.1", "1.0.2", "2.0.0", "3.0.0"}) {
 			t.Errorf("without the claim the virtual repository lists %v, want the remote's other version with them", vs)
+		}
+	})
+
+	t.Run("R_STOR_019 a copy out of the remote beside", func(t *testing.T) {
+		r := r.at(t)
+		const name, ours = "acme-beside", "acme-ours"
+		for _, p := range [][3]string{{name, "2.0.0", "next"}, {name, "1.0.0", "latest"}, {ours, "9.0.0", "latest"}} {
+			if err := r.stub.Publish(p[0], p[1], nil, p[2]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// A deploy holder copies what npm-remote fetched into the repository beside it; its own next number is a first publish.
+		r.copyFetched(rep, r.tokA, name, "2.0.0", rClaims)
+		if v, n := r.versions(rClaims, name), r.events("repository.remote_package_shadowed", name, ""); v != 1 || n != 0 {
+			t.Errorf("a deploy holder's copy left %d versions and %d repository.remote_package_shadowed events", v, n)
+		}
+		if a := r.publish(rep, rClaims, r.tokA, pkg{Name: name, Version: "2.0.1"}); a.Status != http.StatusForbidden || code(t, a) != "shadows_remote_package" {
+			t.Errorf("a deploy holder's own version: %d %s", a.Status, a.Body)
+		}
+		// The copy's marks are the upstream's version's: the deprecation takes manage, which the version's details say of this repository.
+		deprecate := func(tok string) testenv.Answer {
+			return r.st.Do(rep, http.MethodPut, "/api/v1/projects/it/repositories/"+rClaims+"/packages/"+name+"/deprecation", tok,
+				map[string]any{"version": "2.0.0", "message": "use 3"})
+		}
+		if a := deprecate(r.tokA); a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "takes the right to manage") {
+			t.Errorf("a deploy holder's deprecation of the copy: %d %s", a.Status, a.Body)
+		}
+		if a := deprecate(r.tokL); a.Status != http.StatusOK {
+			t.Errorf("a manage holder's deprecation of the copy: %d %s", a.Status, a.Body)
+		}
+		if a := r.st.Do(rep, http.MethodGet, "/api/v1/packages/"+view.ID("npm", name)+"/versions/2.0.0", r.tokL, nil); strings.Count(string(a.Body), `"upstreamCopy":true`) != 1 {
+			t.Errorf("the version's details: %d %s, want one repository with a copy of an upstream's version", a.Status, a.Body)
+		}
+		// The copy is the target's latest; through the virtual repository latest and the search's version stay the upstream's (R-NPM-031).
+		for repo, want := range map[string]string{rClaims: "2.0.0", rClaimed: "1.0.0"} {
+			var doc struct {
+				Tags map[string]string `json:"dist-tags"`
+			}
+			if a := r.view(rep, repo, name, r.tokL); json.Unmarshal(a.Body, &doc) != nil || doc.Tags["latest"] != want {
+				t.Errorf("latest of %s: %d %v, want %s", repo, a.Status, doc.Tags, want)
+			}
+			if a := r.get(rep, repo, "-/v1/search?text="+name, r.tokL); !strings.Contains(string(a.Body), `"version":"`+want+`"`) {
+				t.Errorf("the search of %s: %d %s, want %s", repo, a.Status, a.Body, want)
+			}
+		}
+		// npm-local stands beside npm-gated and npm-fast too, which serve the name.
+		if _, res := r.copyVersion(rep, r.tokA, rRemote, name, "2.0.0", rLocal, false); !slices.Equal(errorCodes(res), []string{"shadows_remote_package"}) || r.versions(rLocal, name) != 0 {
+			t.Errorf("a deploy holder's copy beside other remotes: %+v, %d versions", res, r.versions(rLocal, name))
+		}
+		// A virtual repository over the two asks about the name the local one holds as its own.
+		r.publishTo(rep, rClaims, r.tokL, pkg{Name: ours, Version: "1.0.0"})
+		a := r.st.Do(rep, http.MethodPost, "/api/v1/projects/it/repositories", r.opsPAT, map[string]any{
+			"key": "npm-beside", "class": "virtual", "format": "npm", "virtual": map[string]any{"members": []string{rClaims, rRemote}},
+		})
+		var refusal struct {
+			Code                string
+			Shadowed, Unchecked []string
+		}
+		if err := json.Unmarshal(a.Body, &refusal); err != nil || a.Status != http.StatusConflict || refusal.Code != "shadowing_unconfirmed" ||
+			!slices.Contains(refusal.Shadowed, ours) || slices.Contains(append(refusal.Shadowed, refusal.Unchecked...), name) {
+			t.Errorf("a virtual repository over both: %d %s, %v", a.Status, a.Body, err)
 		}
 	})
 

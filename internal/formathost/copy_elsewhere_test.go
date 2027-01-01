@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
+	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
 )
 
 // fetchingFormat is a format whose copy fetches through its own route; matched counts the routes asked for.
@@ -70,6 +71,17 @@ func TestR_ARCH_001_TheSeamOfAHostWithoutAnEngineSaysThatAnotherReplicaAsks(t *t
 	}
 	if eng.caller.Publish != "a/1" {
 		t.Errorf("the check was handed the path %q, want the one the write stores", eng.caller.Publish)
+	}
+	// A copy names its source to the check where that is a remote repository (Q-REPO-233980); a local one's versions have no known upstream.
+	for class, want := range map[repository.Class]bool{repository.Remote: true, repository.Local: false} {
+		from := vt.RemoteRepo(7, "named-source")
+		from.Class = class
+		if _, err := s.CopyOutShadowCheck(context.Background(), from, target, nil, authz.Subject{}, "a", "a/2", repository.FetchedName); !errs.IsUpstreamElsewhere(err) {
+			t.Errorf("the check of a copy out of a %s repository: %v", class, err)
+		}
+		if c := eng.caller; c.Publish != "a/2" || eng.origin != repository.FetchedName || (c.CopiedFrom != 0) != want || c.CopiedFrom != 0 && c.CopiedFrom != from.NumericID() {
+			t.Errorf("a copy out of a %s repository was handed on as from %d, %q", class, c.CopiedFrom, c.Publish)
+		}
 	}
 	if asks, err := seam(plainEngine{}).AsksUpstream(); !asks || err != nil {
 		t.Errorf("a host with an engine asks: %v, %v", asks, err)

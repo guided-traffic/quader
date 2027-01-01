@@ -41,6 +41,14 @@ type searchCrate struct {
 	Name        string  `json:"name"`
 	MaxVersion  string  `json:"max_version"`
 	Description *string `json:"description"`
+	// copied says that the version shown is a local repository's copy of an upstream's.
+	copied bool
+}
+
+// yields reports whether the crate a local member shows gives way to the same crate of a remote member: what it shows is a copy of an
+// upstream's version, and the remote names one that is no lower. What an upstream says of its crate is not a copy's to say (Q-REPO-233980).
+func (c searchCrate) yields(remote searchCrate) bool {
+	return c.copied && semver.CompareStrings(remote.MaxVersion, c.MaxVersion) >= 0
 }
 
 // handleSearch is GET api/v1/crates?q=<q>&per_page=<n> (R-CARGO-014, Q-CARGO-14): per_page is 10 by default and at most 100, and a value
@@ -143,7 +151,7 @@ func rowsSearch(ctx context.Context, rq *formats.Request, all bool, q string, pe
 		if len(out.Crates) == perPage {
 			continue
 		}
-		sc := searchCrate{Name: c.Name, MaxVersion: c.Versions[best].Version}
+		sc := searchCrate{Name: c.Name, MaxVersion: c.Versions[best].Version, copied: c.Versions[best].Copied}
 		if d := c.Versions[best].Description; d != "" {
 			sc.Description = &d
 		}

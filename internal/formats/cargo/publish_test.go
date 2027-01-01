@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cargo/cargotest"
 	"github.com/guided-traffic/quader/internal/formats/cargo/index"
 	"github.com/guided-traffic/quader/internal/formats/cargo/rows"
@@ -234,6 +235,16 @@ func TestR_CARGO_012_AYankWhoseLineWouldNotReadBackIsRefused(t *testing.T) {
 		tw := twinOf(t, h)
 		if err := tw.PutVersion(t.Context(), nil, rows.Version{
 			RepoID: h.Ref().ID, Canonical: "wide", Name: "wide", VersionCanon: "1.0.0", Version: "1.0.0", Line: []byte(line), Yanked: c.yanked,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.Seed(t.Context(), func(w formats.PackageWriter) error {
+			pkg, _, err := w.EnsureLocked(t.Context(), h.Ref(), "wide", "wide")
+			if err != nil {
+				return err
+			}
+			_, err = w.InsertVersion(t.Context(), pkg, formats.NewVersion{Version: "1.0.0", DisplayVersion: "1.0.0"})
+			return err
 		}); err != nil {
 			t.Fatal(err)
 		}

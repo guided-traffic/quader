@@ -110,9 +110,9 @@ func conformance() formattest.Fixture {
 				Seed: seed(held, func(h *formattest.Host) error { return remove("trash", coreCrate)(context.Background(), h) }),
 				Do:   func(ctx context.Context, h *formattest.Host) error { return h.Restore(ctx, nil, coreCrate) },
 			},
-			{Name: "a yank", Package: "acme_core", Seed: held, Do: request(http.MethodDelete, pathCrates+"/Acme_Core/1.0.0/yank", http.StatusOK)},
+			{Name: "a yank", Mark: true, Package: "acme_core", Seed: held, Do: request(http.MethodDelete, pathCrates+"/Acme_Core/1.0.0/yank", http.StatusOK)},
 			{
-				Name: "an unyank", Package: "acme_core",
+				Name: "an unyank", Mark: true, Package: "acme_core",
 				Seed: seed(held, func(h *formattest.Host) error {
 					return request(http.MethodDelete, pathCrates+"/Acme_Core/1.0.0/yank", http.StatusOK)(context.Background(), h)
 				}),

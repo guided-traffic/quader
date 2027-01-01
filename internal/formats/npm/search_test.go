@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/npm/merge"
 	"github.com/guided-traffic/quader/internal/formats/npm/npmtest"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -210,6 +211,74 @@ func TestR_NPM_037_APackageBesideAProtectedPrefixIsListedAndLookedUp(t *testing.
 			if kept := n == "acme-core" || n == "corp-core"; kept != (errs.KindOf(err) == errs.NotFound) {
 				t.Errorf("the lookup of %s: %v, kept %v", n, err, kept)
 			}
+		}
+	}
+}
+
+// TestR_NPM_037_ACopyShowsNoPackageARemoteMemberHas: the search of a virtual repository shows a package by its first member, a remote
+// member's in place of a local member's whose latest is a copy; an own version and a copy no remote member has stay, and so does
+// the copy for a caller who may not fill the remote member, whose version they could not fetch. The same copies are
+// named in the member's part of the merged document (R-NPM-031). The data port's twin with a handful of records.
+func TestR_NPM_037_ACopyShowsNoPackageARemoteMemberHas(t *testing.T) {
+	t.Run("a caller who may fill the remote", func(t *testing.T) { copiedSearch(t, true, "2.0.0") })
+	t.Run("a caller who may not", func(t *testing.T) { copiedSearch(t, false, "1.0.0") })
+}
+
+func copiedSearch(t *testing.T, mayFill bool, copied string) {
+	t.Helper()
+	local := formats.RepoRef{ID: 2, Name: qr("npm-local"), Class: formats.Local, Format: ID}
+	remote := formats.RepoRef{ID: 1, Name: qr("npm-remote"), Class: formats.Remote, Format: ID}
+	twin := npmtest.New()
+	twin.Copied = map[string]bool{"copied@1.0.0": true, "alone@1.0.0": true}
+	h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Virtual, RepoKey: "npm-all", RepoID: 9, Data: twin, Resolver: formattest.Claimed{
+		Prefix: "acme-", Owner: local.Name, Planned: []formats.PlannedMember{
+			{Member: local, Tier: formats.TierLocal}, {Member: remote, Tier: formats.TierRemote, Position: 1, MayFill: mayFill},
+		},
+	}})
+	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{
+		{ID: "2", Name: local.Name, Class: formats.Local, Format: "npm", Lifecycle: repository.Active, Config: []byte(`{}`)},
+		{ID: "1", Name: remote.Name, Class: formats.Remote, Format: "npm", Lifecycle: repository.Active, Config: []byte(`{}`)},
+	}, nil, 60)
+	for i, n := range []string{"copied", "own", "alone"} {
+		if err := twin.Publish(t.Context(), nil, rows.PublishInput{
+			RepoID: local.ID, PackageID: int64(i + 1), VersionID: int64(i + 1), Name: n, NameFold: n, Version: "1.0.0",
+			Manifest: []byte(`{"name":"` + n + `","version":"1.0.0"}`), Tags: map[string]string{"latest": "1.0.0"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if n == "alone" {
+			continue
+		}
+		if _, err := twin.ApplyFill(t.Context(), nil, rows.RemoteFill{RepoID: remote.ID, Name: n, Search: rows.SearchSource{Latest: "2.0.0"}}); err != nil {
+			t.Fatal(err)
+		}
+		twin.SetStored(n, "2.0.0", storedOf(remote.ID, n, ""))
+	}
+	rq, err := h.NewRequest(t.Context(), http.MethodGet, "-/v1/search?text=", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a struct {
+		Objects []struct {
+			Package struct{ Name, Version string } `json:"package"`
+		} `json:"objects"`
+		Total int `json:"total"`
+	}
+	resp := h.ServeRequest(rq, false)
+	if err := json.Unmarshal(resp.Body.Bytes(), &a); err != nil || resp.Code != http.StatusOK {
+		t.Fatalf("%d %s", resp.Code, resp.Body)
+	}
+	got := map[string]string{}
+	for _, x := range a.Objects {
+		got[x.Package.Name] = x.Package.Version
+	}
+	if want := map[string]string{"copied": copied, "own": "1.0.0", "alone": "1.0.0"}; !reflect.DeepEqual(got, want) || a.Total != len(want) {
+		t.Errorf("the search shows %v of %d, want %v", got, a.Total, want)
+	}
+	for n, want := range map[string]bool{"copied": true, "own": false} {
+		doc, _, found, err := New().Virtual().LocalDocument(t.Context(), rq, local, formats.Path{Path: n}, "")
+		if marked := strings.Contains(string(doc), merge.CopiedKey); err != nil || !found || marked != want {
+			t.Errorf("the member's document of %s names a copy: %v, want %v; %v %s", n, marked, want, err, doc)
 		}
 	}
 }

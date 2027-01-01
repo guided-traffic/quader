@@ -99,6 +99,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Namespaces:      &catalog.NamespaceRule{Kind: catalog.NamespaceScope, Separator: "/", Marker: "@"},
 			PriorityMembers: true,
 			PinsAndClaims:   true,
+			// A published version is never replaced, and a packument lists the versions of every member (R-REPO-048).
+			VersionsFixed: true,
 			// A local repository of npm holds package ownership enforced until its
 			// document says otherwise (R-AUTHZ-018, Q-AUTHZ-2).
 			OwnershipDefault: catalog.OwnershipEnforce,

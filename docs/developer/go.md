@@ -194,7 +194,7 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [virtual.go](../../internal/formats/go/virtual.go) | `Virtual()`: `Merge` for the list and `FirstMatch` for the rest, `LocalDocument` (a local member's versions as the merge reads them), `Merge` (each part read, a remote's restricted to what it stored for a caller who may not fill, the first member's version kept, `Known` where a remote member answered) |
-| [handlers_virtual.go](../../internal/formats/go/handlers_virtual.go) | The answers of a virtual: the list through `readable` per member, `@latest` from the list or the first remote's, `.info` from the first member that has it, the files through `Resolver().Artifact`, a `HEAD` of a zip as a probe |
+| [handlers_virtual.go](../../internal/formats/go/handlers_virtual.go) | The answers of a virtual: the list through `readable` per member, `@latest` from the list (`offered`: less the pseudo-versions only a copy offers) or the first remote's, `.info` from the first member that has it, the files through `Resolver().Artifact`, a `HEAD` of a zip as a probe |
 | [handlers_remote.go](../../internal/formats/go/handlers_remote.go) | `remoteLatest`, `remoteInfoDoc`, `remoteQueryInfo` and `remoteListed`: a remote's answers without the authorization, which a virtual's member request reuses |
 | [relay.go](../../internal/formats/go/relay.go) | `virtualSumDB`, `virtualPrivate`, `relayedBy` (the identities of the databases the remote members relay under a name, Q-GO-23370), `privateLookup` (the hint to `GONOSUMDB` or the one `404` of a missing module); the route serves every class, and a local answers as a repository that relays nothing (`notRelayed`) |
 

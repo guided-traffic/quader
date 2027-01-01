@@ -27,6 +27,8 @@ type twin struct {
 	// in the same commit (pending) the row.
 	ids     map[int64]rowKey
 	pending int64
+	// copied are the versions ("<canonical>@<version>") a search answers as copies of an upstream's.
+	copied map[string]bool
 }
 
 // rowKey names a version row.
@@ -261,7 +263,7 @@ func (t *twin) Search(_ context.Context, repoID int64, query string, limit int) 
 		if i < 0 {
 			out, i = append(out, rows.Crate{Canonical: v.Canonical, Name: v.Name}), len(out)
 		}
-		out[i].Versions = append(out[i].Versions, rows.CrateVersion{Version: v.Version, Yanked: v.Yanked, Description: description(v.Facts)})
+		out[i].Versions = append(out[i].Versions, rows.CrateVersion{Version: v.Version, Yanked: v.Yanked, Copied: t.copied[v.Canonical+"@"+v.Version], Description: description(v.Facts)})
 	}
 	slices.SortFunc(out, func(a, b rows.Crate) int {
 		if (a.Canonical == query) != (b.Canonical == query) {

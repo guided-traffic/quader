@@ -78,6 +78,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			PackageNames:    true,
 			PriorityMembers: true,
 			PinsAndClaims:   true,
+			// A published version is never replaced, and a listing is merged version by version (R-REPO-048).
+			VersionsFixed: true,
 			// A local package keeps remotes away from its name: a publish passes the ownership check with the name as the package
 			// (R-PUB-018).
 			OwnershipDefault: catalog.OwnershipEnforce,

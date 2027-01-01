@@ -495,7 +495,9 @@ CARGO-10: `cargo yank` and a locked build of the yanked version in the e2e set `
 
 - **One operation** (Q-CARGO-12): `cargo yank` and the platform's operation of yanked versions ([api-and-ui.md](../api-and-ui.md)
   R-API-085) both run the format's `Yanker` ([yank.go](../../../internal/formats/yank.go) [V]) on a version of a local repository, by a
-  holder of `deploy` on the crate; the audit event is `package.metadata_changed` with the change `yank` or `unyank`.
+  holder of `deploy` on the crate, and of `manage` too where the version is a copy of an upstream's
+  ([Q-REPO-233980](../repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it));
+  the audit event is `package.metadata_changed` with the change `yank` or `unyank`.
 - **`DELETE <repo>/api/v1/crates/<name>/<version>/yank`** sets the line's `yanked` to `true`, **`PUT …/unyank`** to `false`; both
   answer `200 {"ok":true}`, also when the version already was in that state, which changes nothing; Cargo's yank of a version the
   platform yanked keeps the reason (Q-CARGO-39). An unknown crate or version answers `404`. A yank or an unyank whose line, written again,
@@ -570,7 +572,8 @@ integration `cargovirtual`.
   matching crates (Q-CARGO-37, H-4068). A remote passes the query to its upstream's `api` (R-CARGO-015) as a `Volatile` query, kept per replica for the metadata
   period, for a caller who may fill the remote; a caller who may not gets the remote's stored crates as a local answers them, and so does
   everyone for a query with a word a rule or a claim protects, or of more than 16 words (Q-CARGO-1650). A virtual
-  answers its local members' matches first and then its remote members', each name once and counted once in
+  answers its local members' matches first and then its remote members', each name once, a remote member's crate in place of a local
+  member's whose `max_version` is a copy of an upstream's version and no higher, and counted once in
   `total` ([Q-CARGO-2760](#q-cargo-2760--total-counts-what-the-answer-could-list), H-4133); a name a claim or a pin rule keeps from a member is not taken from it, the stem of a claimed prefix is ([Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)), and a remote member whose upstream fails answers from
   its stored crates (Q-CARGO-57).
   The search reads what the caller may read: a caller whose grant names crates gets the crates it names, counted in `total`, not a

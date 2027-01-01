@@ -46,6 +46,10 @@ type vfile struct {
 	index.File
 	Version string
 	Member  string `json:",omitempty"`
+	// Copied marks a local member's file whose version is a copy of an upstream's (formats.VersionRow.Upstream). The merged page has none.
+	Copied bool `json:",omitempty"`
+	// remote says that a remote member contributed the file, while the parts are merged.
+	remote bool
 }
 
 // vpage is a local member's page and the merged page: the document the merged-metadata cache keeps. It names no caller and no address
@@ -88,14 +92,14 @@ func (virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, me
 	if err != nil || len(files) == 0 {
 		return nil, rev, false, err
 	}
-	yanks, display, err := versionFacts(ctx, rq, member, st, project)
+	facts, err := versionFactsOf(ctx, rq, member, st, project)
 	if err != nil {
 		return nil, 0, false, err
 	}
 	var pg vpage
 	for _, r := range files {
-		e := vfile{File: rowEntry(project, r), Version: cmp.Or(display[r.Version], r.Version)}
-		e.YankReason, e.Yanked = yanks[r.Version]
+		e := vfile{File: rowEntry(project, r), Version: cmp.Or(facts.display[r.Version], r.Version), Copied: facts.copied[r.Version]}
+		e.YankReason, e.Yanked = facts.yanks[r.Version]
 		if r.Provenance != nil {
 			e.Provenance = ProvenancePath(project, r.Filename)
 		}
@@ -218,25 +222,33 @@ func contributed(rq *formats.Request, project string, d formats.MemberDocument, 
 		case d.Tier != formats.TierLocal && d.Restricted && !d.CachedVersions[canon]:
 			continue
 		}
-		f.Member = d.Member.Name.String()
+		f.Member, f.remote = d.Member.Name.String(), d.Tier != formats.TierLocal
 		out = append(out, f)
 	}
 	return out
 }
 
 // mergeFiles is the merge by file name (Q-PYPI-18): the parts in resolution order, each file name taken from the first part that lists
-// it, the result ordered by version and file name as a local repository's page is.
+// it, the result ordered by version and file name as a local repository's page is. The upload time of a local member's copy is that of the
+// first remote member that lists the file with one: the file is the upstream's, and a client that selects by the time (uv's
+// --exclude-newer) is told when the upstream published it.
 func mergeFiles(project string, parts [][]vfile) []vfile {
-	seen := map[string]bool{}
+	at := map[string]int{}
 	var out []vfile
 	for _, part := range parts {
 		for _, f := range part {
-			if seen[f.Filename] {
-				continue
+			i, seen := at[f.Filename]
+			switch {
+			case !seen:
+				at[f.Filename] = len(out)
+				out = append(out, f)
+			case out[i].Copied && f.remote && !f.UploadTime.IsZero():
+				out[i].UploadTime, out[i].Copied = f.UploadTime, false
 			}
-			seen[f.Filename] = true
-			out = append(out, f)
 		}
+	}
+	for i := range out {
+		out[i].Copied = false
 	}
 	slices.SortStableFunc(out, func(x, y vfile) int {
 		if c := pep440.CompareStrings(canonicalOf(project, x.Filename), canonicalOf(project, y.Filename)); c != 0 {

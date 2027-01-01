@@ -573,28 +573,35 @@ func (q *Queries) ListClaimsWithin(ctx context.Context, arg ListClaimsWithinPara
 }
 
 const listHeldPackageNames = `-- name: ListHeldPackageNames :many
-SELECT p.name
+SELECT p.name,
+       EXISTS (SELECT 1 FROM package_versions ov WHERE ov.package_id = p.id AND ov.trashed_at IS NULL AND NOT ov.upstream) AS own
   FROM packages p
  WHERE p.repo_id = $1::bigint
    AND EXISTS (SELECT 1 FROM package_versions pv WHERE pv.package_id = p.id AND pv.trashed_at IS NULL)
  ORDER BY p.name COLLATE "C"
 `
 
+type ListHeldPackageNamesRow struct {
+	Name string
+	Own  bool
+}
+
 // The names of the packages of a repository that hold a live version, in byte order: what a local member would serve once a
-// configuration change puts it in front of a remote member or a claim in a virtual repository (R-REPO-048, Q-REPO-502).
-func (q *Queries) ListHeldPackageNames(ctx context.Context, repoID int64) ([]string, error) {
+// configuration change puts it in front of a remote member or a claim in a virtual repository (R-REPO-048, Q-REPO-502). own says whether
+// a live version is the repository's own; without one the repository holds the name only as copies of an upstream's versions.
+func (q *Queries) ListHeldPackageNames(ctx context.Context, repoID int64) ([]ListHeldPackageNamesRow, error) {
 	rows, err := q.db.Query(ctx, listHeldPackageNames, repoID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []ListHeldPackageNamesRow{}
 	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
+		var i ListHeldPackageNamesRow
+		if err := rows.Scan(&i.Name, &i.Own); err != nil {
 			return nil, err
 		}
-		items = append(items, name)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

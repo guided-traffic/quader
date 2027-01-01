@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The members of the virtual repository of these tests: a local one, and two remotes after it.
@@ -233,5 +234,71 @@ func TestR_REPO_065_WhatAProbeOfGoIsThroughAVirtualRepository(t *testing.T) {
 	}
 	if len(on) != 1 || on[0].Name.Key != "go-all" || on[0].Class != formats.Virtual {
 		t.Errorf("the probe was told on %+v, want the virtual repository", on)
+	}
+}
+
+// planned is the resolver of a virtual repository over a local member and a remote one, whose merge is of the parts given.
+type planned struct {
+	formattest.Claimed
+	parts []formats.MemberDocument
+}
+
+func (p planned) Metadata(ctx context.Context, rq *formats.Request, cp formats.Path, _ formats.PathInfo, _ string) (*formats.Merged, error) {
+	res, err := New().Virtual().Merge(ctx, rq, cp, p.parts)
+	return &formats.Merged{Bytes: res.Doc}, err
+}
+
+func (planned) Resolved(*formats.Request, formats.ResolutionSource) {}
+
+// TestR_GO_015_ACopiedPseudoVersionIsNotTheLatest: @latest of a module without releases is the remote member's answer where only a copy
+// offers the pseudo-version the merged list holds, and the copy's where no remote member answers one; an own pseudo-version and a copied
+// release count as they did. The mark is the version row's. Unit, the kit's host, lists of two lines.
+func TestR_GO_015_ACopiedPseudoVersionIsNotTheLatest(t *testing.T) {
+	older, newer := "v0.0.0-20261101101500-0123456789ab", "v0.0.0-20261213101500-ba9876543210"
+	for _, c := range []struct {
+		name, held string
+		copied     bool
+		latest     string // the upstream's, "" for none
+		want       string
+	}{
+		{"a copied pseudo-version", older, true, newer, newer},
+		{"a copied pseudo-version, the upstream answers none", older, true, "", older},
+		{"an own pseudo-version", older, false, newer, older},
+		{"a copied release", "v1.0.0", true, newer, "v1.0.0"},
+	} {
+		o := hostOptions()
+		o.Class, o.RepoKey, o.Members = formats.Virtual, "go-all", []repository.Repository{
+			{ID: "11", Name: vLocal.Name, Class: formats.Local, Format: string(ID), Lifecycle: repository.Active, Version: 1},
+			{ID: "12", Name: vRemote.Name, Class: formats.Remote, Format: string(ID), Lifecycle: repository.Active, Version: 1},
+		}
+		up := &formattest.MemRemote{Docs: map[string][]byte{}}
+		if c.latest != "" {
+			up.Docs[mergeModule+"/@latest"] = kitInfo(c.latest)
+		}
+		res := &planned{Claimed: formattest.Claimed{Prefix: "-", Planned: []formats.PlannedMember{
+			{Member: vLocal, Tier: formats.TierLocal}, {Member: vRemote, Tier: formats.TierRemote, Position: 1, MayFill: true},
+		}}}
+		o.Remote, o.Resolver = up, res
+		h := formattest.NewHost(New(), o)
+		if err := holdRows(h, c.held); err != nil {
+			t.Fatal(err)
+		}
+		if c.copied {
+			h.MarkUpstream()
+		}
+		list := mergeModule + "/@v/list"
+		rq, err := h.NewRequest(t.Context(), http.MethodGet, list, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, _, found, err := New().Virtual().LocalDocument(t.Context(), rq, vLocal, formats.Path{Path: list}, "")
+		if err != nil || !found {
+			t.Fatalf("%s: the local part: %v %v", c.name, found, err)
+		}
+		res.parts = []formats.MemberDocument{{Member: vLocal, Tier: formats.TierLocal, Doc: doc}}
+		resp, err := h.Serve(t.Context(), http.MethodGet, mergeModule+"/@latest", nil, false)
+		if err != nil || resp.Code != http.StatusOK || !strings.Contains(resp.Body.String(), `"`+c.want+`"`) {
+			t.Errorf("%s: %v %v, want %s", c.name, err, resp, c.want)
+		}
 	}
 }

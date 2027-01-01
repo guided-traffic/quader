@@ -76,6 +76,8 @@ type vholder struct {
 	Discontinued bool     `json:"discontinued,omitempty"`
 	ReplacedBy   string   `json:"replacedBy,omitempty"`
 	Versions     []string `json:"versions"`
+	// Copies says that a local member holds the package only as copies of an upstream's versions.
+	Copies bool `json:"copies,omitempty"`
 }
 
 // vdoc is a local member's part and the merged listing: what the merged-metadata cache keeps. It names no caller, so every caller of one
@@ -167,7 +169,7 @@ func (virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, me
 		return nil, 0, false, err
 	}
 	rev := revs[member.ID]
-	pkg, stored, err := storedVersions(ctx, rq.Host, st, member, name)
+	pkg, stored, own, err := storedVersions(ctx, rq.Host, st, member, name)
 	if err != nil || len(stored) == 0 {
 		return nil, rev, false, err
 	}
@@ -175,7 +177,11 @@ func (virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, me
 	for _, r := range stored {
 		all[r.Version] = true
 	}
-	doc, err := partOf(member.Name.String(), formats.TierLocal, 0, rewriteListing(name, nil, pkg, stored, all, noAddress), nil).encode()
+	part := partOf(member.Name.String(), formats.TierLocal, 0, rewriteListing(name, nil, pkg, stored, all, noAddress), nil)
+	for i := range part.Holders {
+		part.Holders[i].Copies = own == 0
+	}
+	doc, err := part.encode()
 	return doc, rev, err == nil, err
 }
 
@@ -242,7 +248,7 @@ func remotePart(ctx context.Context, m *workmem.Meter, rq *formats.Request, st S
 	case err != nil:
 		return vdoc{}, nil, err
 	}
-	pkg, stored, err := storedVersions(ctx, rq.Host, st, d.Member, name)
+	pkg, stored, _, err := storedVersions(ctx, rq.Host, st, d.Member, name)
 	if err != nil {
 		return vdoc{}, nil, err
 	}
@@ -292,7 +298,8 @@ func firstPerVersion(all []ventry) []ventry {
 // virtualListingOf is a virtual repository's listing of a package for the caller of rq (R-PUB-018): the package's read decided on the
 // virtual, the engine's merge, less the versions the caller may not read in the member each comes from (R-AUTHZ-009) and those the
 // endpoint hides, each archive on the virtual's address. The discontinuation is the first member's in which the caller reads a version
-// of the package. A package no member holds, and one of which the caller reads no version, is 404; a partial merge that lists none for
+// of the package, a local member with copies alone passed over while a later one has it: the package is then the upstream's, and so is
+// the mark. A package no member holds, and one of which the caller reads no version, is 404; a partial merge that lists none for
 // the caller is 502, since a member that could not be asked may hold it (R-REPO-019 step 7).
 func (f *Format) virtualListingOf(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name string) (Listing, error) {
 	p := formats.Path{Path: listingPath(name)}
@@ -309,17 +316,20 @@ func (f *Format) virtualListingOf(ctx context.Context, rq *formats.Request, w ht
 	}
 	l := Listing{Name: name, Partial: m.Partial}
 	reads := make(map[string]map[string]bool, len(x.Holders))
+	copies := true // no member yet but those with copies alone
 	for _, h := range x.Holders {
 		kept, err := memberReadable(ctx, rq, name, h)
 		if err != nil {
 			return Listing{}, err
 		}
-		if len(reads) == 0 && len(kept) > 0 {
+		if len(kept) == 0 {
+			continue
+		}
+		if len(reads) == 0 || copies && !h.Copies {
 			l.Discontinued, l.ReplacedBy = h.Discontinued, h.ReplacedBy
 		}
-		if len(kept) > 0 {
-			reads[h.Member] = kept
-		}
+		copies = copies && h.Copies
+		reads[h.Member] = kept
 	}
 	links := rq.Host.Links(rq)
 	for _, e := range x.Entries {

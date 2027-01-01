@@ -1286,6 +1286,7 @@ func holderEntries(ctx context.Context, sc Scope, name string, rows []q.PackageV
 		if class == repository.Remote {
 			e.UpstreamGoneAt = upstreamGoneOf(sc, rows, []int64{id})
 		}
+		e.UpstreamCopy = class == repository.Local && r.UpstreamCopy
 		out = append(out, e)
 	}
 	return out, nil

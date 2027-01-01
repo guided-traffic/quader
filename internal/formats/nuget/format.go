@@ -95,6 +95,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			PackageNames:    true,
 			PriorityMembers: true,
 			PinsAndClaims:   true,
+			// A pushed version is never replaced, and the version lists are merged version by version (R-REPO-048).
+			VersionsFixed: true,
 			// A local repository of NuGet holds package ownership enforced until its
 			// document says otherwise (R-AUTHZ-018, Q-AUTHZ-2).
 			OwnershipDefault: catalog.OwnershipEnforce,

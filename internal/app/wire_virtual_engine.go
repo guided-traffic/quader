@@ -124,7 +124,7 @@ func (a *App) newVirtualEngine(p virtualEngineParts) (*virtual.Resolver, error) 
 		Router: p.routing, Decider: p.decider, Locals: formathost.NewVirtualLocals(pkgs, p.items),
 		Remotes: remotes, Documents: formathost.ShadowDocuments(nil),
 		Names:     formathost.NewNameServers(p.deps.Bindings, remotes, a.offlineForMaintenance(p.in), p.in.caches, a.log.With("component", "virtual")),
-		Spellings: formathost.ShadowSpellings, Caches: p.in.caches, CacheBytes: p.cacheBytes,
+		Spellings: formathost.ShadowSpellings, FixedVersions: formathost.FixedVersions(nil), Caches: p.in.caches, CacheBytes: p.cacheBytes,
 		Metrics: a.tele.metrics.Registry(), Log: a.log.With("component", "virtual"),
 		FillRefused: fillRefused,
 	}

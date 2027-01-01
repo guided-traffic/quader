@@ -47,6 +47,10 @@ type Options struct {
 	// have two spellings there (formats.DocumentSpeller, ADR-701): the shadowing check reads and probes each besides the canonical
 	// path. Nil, and an answer of none, asks the canonical path alone.
 	Spellings func(format, docPath string) []string
+	// FixedVersions reports whether the format declares that a copy of an upstream's version hides nothing of the upstream
+	// (catalog.Facts.VersionsFixed): the shadowing check of a copy then leaves its source out (Q-REPO-233980). Nil: no format does, and the
+	// source is asked as every other remote.
+	FixedVersions func(format string) bool
 	// Caches registers the merged-metadata cache (CacheMerged); nil keeps none.
 	Caches *cache.Registry
 	// CacheBytes is proxy.merged_metadata_cache_bytes; 0 turns the cache off.

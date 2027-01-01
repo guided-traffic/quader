@@ -51,7 +51,7 @@ const nPMSearchLocal = `-- name: NPMSearchLocal :many
 WITH q AS (
     SELECT (SELECT prefix_tsquery(NULLIF($3::text, ''))) AS tsq
 ), hits AS (
-    SELECT p.name, pv.version,
+    SELECT p.name, pv.version, pv.upstream,
            CASE WHEN q.tsq IS NULL OR p.name = $4::text THEN 1
                 ELSE ts_rank(n.search_vector, q.tsq, 32) END::float8 AS score
       FROM npm_packages n
@@ -64,7 +64,7 @@ WITH q AS (
        AND (cardinality($7::text[]) = 0 OR n.search_keywords && $7::text[])
        AND NOT EXISTS (SELECT 1 FROM npm_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.version = pv.version)
 )
-SELECT h.name, h.version, h.score, count(*) OVER ()::bigint AS total
+SELECT h.name, h.version, h.upstream, h.score, count(*) OVER ()::bigint AS total
   FROM hits h
  ORDER BY h.score DESC, h.name COLLATE "C"
 OFFSET $1::bigint LIMIT $2::bigint
@@ -81,10 +81,11 @@ type NPMSearchLocalParams struct {
 }
 
 type NPMSearchLocalRow struct {
-	Name    string
-	Version string
-	Score   float64
-	Total   int64
+	Name     string
+	Version  string
+	Upstream bool
+	Score    float64
+	Total    int64
 }
 
 // npm's search (internal/formatdata/npm/search.go; formats/npm.md R-NPM-037, Q-NPM-99, ADR-488). The words, the scope and the keywords
@@ -102,7 +103,8 @@ type NPMSearchLocalRow struct {
 // A local package is found by the version its latest tag names, when that version is neither trashed nor tombstoned: the statements read
 // package_versions and never a trashed row of it; they read no item. A remote's package is found by its stored document: the cache
 // entry of variant full, and while the repository refuses removed versions (with_gone false) only an entry the upstream still serves.
-// One page of the matches of a local repository: the name, the version latest names, the score and the number of matches.
+// One page of the matches of a local repository: the name, the version latest names and whether it is a copy of an upstream's, the score
+// and the number of matches.
 func (q *Queries) NPMSearchLocal(ctx context.Context, arg NPMSearchLocalParams) ([]NPMSearchLocalRow, error) {
 	rows, err := q.db.Query(ctx, nPMSearchLocal,
 		arg.RowOffset,
@@ -123,6 +125,7 @@ func (q *Queries) NPMSearchLocal(ctx context.Context, arg NPMSearchLocalParams) 
 		if err := rows.Scan(
 			&i.Name,
 			&i.Version,
+			&i.Upstream,
 			&i.Score,
 			&i.Total,
 		); err != nil {
@@ -204,7 +207,7 @@ func (q *Queries) NPMSearchLocalHits(ctx context.Context, arg NPMSearchLocalHits
 }
 
 const nPMSearchLocalVersions = `-- name: NPMSearchLocalVersions :many
-SELECT p.name, pv.version,
+SELECT p.name, pv.version, pv.upstream,
        COALESCE(nv.manifest ->> 'description', '')::text AS description,
        COALESCE(nv.manifest -> 'keywords', 'null'::jsonb)::text AS keywords,
        to_char(nv.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')::text AS published_at,
@@ -225,6 +228,7 @@ type NPMSearchLocalVersionsParams struct {
 type NPMSearchLocalVersionsRow struct {
 	Name        string
 	Version     string
+	Upstream    bool
 	Description string
 	Keywords    string
 	PublishedAt string
@@ -246,6 +250,7 @@ func (q *Queries) NPMSearchLocalVersions(ctx context.Context, arg NPMSearchLocal
 		if err := rows.Scan(
 			&i.Name,
 			&i.Version,
+			&i.Upstream,
 			&i.Description,
 			&i.Keywords,
 			&i.PublishedAt,

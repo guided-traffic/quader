@@ -1961,7 +1961,8 @@ remain as their owners define them.)
   are all disabled, since resolution leaves a disabled member out ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-019); the
   UI offers no install command and no download through such a repository
   ([Q-UI-965](#q-ui-965--a-disabled-repository-offers-no-download-address-or-command-and-says-why-once)). `badge` says whether the
-  repository's status badges answer the version's state (R-API-087).
+  repository's status badges answer the version's state (R-API-087). `upstreamCopy: true` says that a local repository's version is a copy of
+  an upstream's whose marks take `manage` (R-API-085); it is absent otherwise. Unit `TestR_API_085_ACopyOfAnUpstreamsVersionSaysSo`.
 - `arrivedBy` says how the version came to a repository: `upload` (pushed or published there), `copy` (copied, promoted or moved there
   from another repository) or `fetch` (a remote fetched it from its upstream), as the version's row stores it when it is written
   ([storage.md](storage.md) [Q-STOR-797](storage.md#q-stor-797--how-a-version-arrived-is-stored-on-its-row-when-the-version-is-written),
@@ -3164,7 +3165,7 @@ because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-G
 - `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank` with `{"version": "…", "reason": "…"}` yanks a
   version or changes its reason and answers the state (`{"reason": "…"}`); `DELETE` of the same path with `?version=` unyanks it and answers
   `204`. A missing version and a reason over 512 characters are refused with `422 validation_failed` before the format is asked. The format
-  decides as for a deprecation: `deploy` on the package, its lock, a version the caller may not read answered `404`, the rows, the
+  decides as for a deprecation: `deploy` on the package (and `manage` for a copy, as there), its lock, a version the caller may not read answered `404`, the rows, the
   package's revision and the audit event `package.metadata_changed` with the change `yank` or `unyank` in one transaction. A remote or virtual repository, and a
   format that does not yank, answer `422 not_applicable`. A repeat changes nothing and records nothing.
 - `yanks` of the format list (`GET /api/v1/formats`) says whether a format has `Yanker`
@@ -3173,7 +3174,8 @@ because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-G
   versions, the switch of the version's head, the opened row of a repository's content. A package's row carries no yank, which is a
   version's. The version's page says **Yanked.** and the reason in its banner, **Yanked upstream.** where the repository that holds the
   version longest fetched it, since a remote's yank is its upstream's
-  ([Q-UI-2148](#q-ui-2148--a-remotes-yank-is-said-to-be-its-upstreams-by-the-arrival-of-the-version)); for a format with `yanks` and a reader who may deploy, the
+  ([Q-UI-2148](#q-ui-2148--a-remotes-yank-is-said-to-be-its-upstreams-by-the-arrival-of-the-version)); for a format with `yanks` and a reader who may deploy
+  (and manage, for a copy, as the deprecation's act), the
   menu of the version's head offers **Yank version** with a small dialog for the reason, and on a yanked version **Change reason** and
   **Undo yank** (without a dialog), below the deprecation's acts. pub's word is **Retracted** in the mark, the banner, the menu and the
   dialog ([Q-UI-2424](#q-ui-2424--a-mark-and-its-act-say-the-word-of-the-formats-own-client)), and Go's in the mark and the banner
@@ -3196,7 +3198,9 @@ because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-G
 - `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` sets a deprecation, or changes it, and
   answers the one the subject holds now; `DELETE` of the same path (`?version=` for a format that deprecates versions) clears it
   ([Q-API-442](#q-api-442--one-operation-on-a-repositorys-package-the-format-decides-the-subject)). The format decides as its own
-  protocol write does: deploy on the package, and npm's and NuGet's ownership of the name; the lock of the package; a version or a
+  protocol write does: deploy on the package, `manage` too for a version that is a copy of an upstream's in a format whose published
+  versions are fixed ([Q-REPO-233980](repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)),
+  and npm's and NuGet's ownership of the name; the lock of the package; a version or a
   collection the caller may not read answered as missing (404); what its protocol cannot carry refused with `422 validation_failed`
   and the reason (a version for Ansible Galaxy, reasons for npm, no reason for NuGet, an alternate package's range that is no NuGet range);
   the rows, the package's revision and the audit event in one transaction: `npm.deprecate` for npm, `package.metadata_changed` with the
@@ -3215,7 +3219,8 @@ because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-G
   other list. The mark says the word of the format's banner, so that a list and a page never disagree: Composer's **Abandoned** and pub's **Discontinued** (`deprecatedWord` of
   [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts)), every other format's **Deprecated**.
 - The act ([Q-UI-1301](#q-ui-1301--deprecating-is-an-act-in-the-menu-of-the-versions-head-with-a-small-dialog)): a menu at the end of
-  the version's head, for a reader who may deploy the package in a local repository that holds the version: **Deprecate version**
+  the version's head, for a reader who may deploy the package in a local repository that holds the version, and manage it where the
+  repository's entry says `upstreamCopy` (not for a mark of the whole package, as pub's): **Deprecate version**
   (npm, NuGet) or **Deprecate collection** (Ansible Galaxy), which opens a small dialog of what the format carries; on a deprecated
   version **Change deprecation** and **Undo deprecation**. The page, its switch and its package's row show the new state at once (R-UI-213).
 - The filter **State: Deprecated only** in the drawer of the list **Packages** ([Q-UI-1302](#q-ui-1302--the-filter-deprecated-stands-in-the-drawer-of-the-list-packages)).

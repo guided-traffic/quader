@@ -15,11 +15,12 @@
 -- entry of variant full, and while the repository refuses removed versions (with_gone false) only an entry the upstream still serves.
 
 -- name: NPMSearchLocal :many
--- One page of the matches of a local repository: the name, the version latest names, the score and the number of matches.
+-- One page of the matches of a local repository: the name, the version latest names and whether it is a copy of an upstream's, the score
+-- and the number of matches.
 WITH q AS (
     SELECT (SELECT prefix_tsquery(NULLIF(sqlc.arg(tsq)::text, ''))) AS tsq
 ), hits AS (
-    SELECT p.name, pv.version,
+    SELECT p.name, pv.version, pv.upstream,
            CASE WHEN q.tsq IS NULL OR p.name = sqlc.arg(exact)::text THEN 1
                 ELSE ts_rank(n.search_vector, q.tsq, 32) END::float8 AS score
       FROM npm_packages n
@@ -32,7 +33,7 @@ WITH q AS (
        AND (cardinality(sqlc.arg(keywords)::text[]) = 0 OR n.search_keywords && sqlc.arg(keywords)::text[])
        AND NOT EXISTS (SELECT 1 FROM npm_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.version = pv.version)
 )
-SELECT h.name, h.version, h.score, count(*) OVER ()::bigint AS total
+SELECT h.name, h.version, h.upstream, h.score, count(*) OVER ()::bigint AS total
   FROM hits h
  ORDER BY h.score DESC, h.name COLLATE "C"
 OFFSET sqlc.arg(row_offset)::bigint LIMIT sqlc.arg(row_limit)::bigint;
@@ -138,7 +139,7 @@ UPDATE npm_remote_packages
 -- The versions of local packages whose latest the caller may not see, with what a hit shows of each (R-NPM-037, Q-NPM-114): the search
 -- answers such a package with the newest version the caller may see, which the format picks. Not trashed, not tombstoned; the manifest's
 -- description, keywords, time and publisher, as NPMSearchLocalHits reads them of latest.
-SELECT p.name, pv.version,
+SELECT p.name, pv.version, pv.upstream,
        COALESCE(nv.manifest ->> 'description', '')::text AS description,
        COALESCE(nv.manifest -> 'keywords', 'null'::jsonb)::text AS keywords,
        to_char(nv.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')::text AS published_at,

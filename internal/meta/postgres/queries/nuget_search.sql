@@ -94,7 +94,7 @@ WITH terms AS MATERIALIZED (
 ), latest AS (
     SELECT DISTINCT ON (nv.lower_id)
            nv.version_id, nv.lower_id, nv.declared_id, nv.sort_key, nv.package_types, nv.search_doc, nv.metadata, nv.search_fields,
-           nv.is_prerelease, nv.is_semver2, nv.published_at, pv.version AS lower_version, pv.display_version
+           nv.is_prerelease, nv.is_semver2, nv.published_at, pv.version AS lower_version, pv.display_version, pv.upstream
       FROM nuget_version nv
       JOIN package_versions pv ON pv.id = nv.version_id
      WHERE nv.repository_id = sqlc.arg(repository_id)::bigint
@@ -140,7 +140,7 @@ WITH terms AS MATERIALIZED (
     OFFSET sqlc.arg(row_offset)::bigint LIMIT sqlc.arg(row_limit)::bigint
 )
 SELECT r.lower_id, r.declared_id, r.version_id, r.lower_version, r.display_version, r.is_prerelease, r.is_semver2,
-       to_char(r.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at, r.package_types,
+       to_char(r.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at, r.package_types, r.upstream,
        CASE WHEN sqlc.arg(with_metadata)::boolean THEN r.metadata::text ELSE '' END::text AS metadata,
        (SELECT COALESCE(jsonb_agg(jsonb_build_object(
                    'id', v.version_id, 'lower', p.version, 'full', p.display_version, 'declared', v.declared_id,
@@ -164,7 +164,7 @@ WITH want AS (
       FROM jsonb_array_elements(sqlc.arg(refs)::text::jsonb) AS e
 ), picked AS (
     SELECT nv.version_id, nv.lower_id, nv.declared_id, nv.sort_key, nv.package_types, nv.metadata,
-           nv.is_prerelease, nv.is_semver2, nv.published_at, pv.version AS lower_version, pv.display_version
+           nv.is_prerelease, nv.is_semver2, nv.published_at, pv.version AS lower_version, pv.display_version, pv.upstream
       FROM nuget_version nv
       JOIN package_versions pv ON pv.id = nv.version_id
       JOIN want w ON w.lower_id = nv.lower_id AND w.lower_version = pv.version
@@ -176,7 +176,7 @@ WITH want AS (
      ORDER BY k.lower_id, k.sort_key DESC
 )
 SELECT l.lower_id, l.declared_id, l.version_id, l.lower_version, l.display_version, l.is_prerelease, l.is_semver2,
-       to_char(l.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at, l.package_types, l.metadata::text AS metadata,
+       to_char(l.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at, l.package_types, l.upstream, l.metadata::text AS metadata,
        (SELECT COALESCE(jsonb_agg(jsonb_build_object(
                    'id', k.version_id, 'lower', k.lower_version, 'full', k.display_version, 'declared', k.declared_id,
                    'pre', k.is_prerelease, 'sv2', k.is_semver2, 'at', k.published_at, 'types', k.package_types)

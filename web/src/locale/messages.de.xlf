@@ -35087,7 +35087,7 @@
     </unit>
     <unit id="pkg.copy.pending">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:261</note>
+        <note category="location">src/app/features/packages/package-version.ts:284</note>
       </notes>
       <segment>
         <source>The copy goes on in the background.</source>
@@ -35096,7 +35096,7 @@
     </unit>
     <unit id="pkg.copy.done">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:262</note>
+        <note category="location">src/app/features/packages/package-version.ts:285</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="d.name"/> <ph id="1" equiv="version" disp="versionName"/> copied to <ph id="2" equiv="target" disp="done.target"/>.</source>
@@ -35105,7 +35105,7 @@
     </unit>
     <unit id="pkg.acts.label">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:269</note>
+        <note category="location">src/app/features/packages/package-version.ts:292</note>
       </notes>
       <segment>
         <source>More actions</source>

@@ -257,3 +257,30 @@ func TestR_NUGET_018_APlanThatAdmitsNothingIsAnEmptyResult(t *testing.T) {
 		t.Errorf("a plan without members: %d", r.Code)
 	}
 }
+
+// TestR_NUGET_018_ACopySaysNothingOfThePackageBesideARemoteMember: of a highest version two members hold, the package-level fields are the
+// remote member's where the earlier, local member's is a copy, and the first member's otherwise; the versions stay the union. Unit, a hit
+// a member.
+func TestR_NUGET_018_ACopySaysNothingOfThePackageBesideARemoteMember(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		copied bool
+		tier   formats.Tier
+		want   string
+	}{
+		{"a copy beside a remote member", true, formats.TierRemote, "Second"},
+		{"an own version beside a remote member", false, formats.TierRemote, "First"},
+		{"a copy beside a local member", true, formats.TierLocal, "First"},
+	} {
+		first, second := pkg("Acme.Widgets", "1.0.0", "2.0.0"), pkg("Acme.Widgets", "1.5.0", "2.0.0")
+		first.Latest.Metadata, second.Latest.Metadata = []byte(`{"authors":"First"}`), []byte(`{"authors":"Second"}`)
+		first.Latest.Copied = c.copied
+		got, duplicates := mergeHits([]memberResult{
+			{member: memberAt(11, "first", formats.TierLocal, 0), hits: []rows.SearchHit{first}},
+			{member: memberAt(12, "second", c.tier, 1), hits: []rows.SearchHit{second}},
+		}, nil)
+		if len(got) != 1 || duplicates != 1 || len(got[0].Listed) != 3 || string(got[0].Latest.Metadata) != `{"authors":"`+c.want+`"}` {
+			t.Errorf("%s: %d hits, %d twice, %s; want one with the fields of %s", c.name, len(got), duplicates, got[0].Latest.Metadata, c.want)
+		}
+	}
+}

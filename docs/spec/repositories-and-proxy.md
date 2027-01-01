@@ -204,7 +204,8 @@ Priority: **MVP** · Covers: REPO-006
   each needs, one of them the default (`UpstreamPresets`, R-REPO-062); the probe resource of the upstream test (R-REPO-024;
   npm: `-/ping`, empty for a format whose URL is the service index); default metadata and not-found cache periods; the
   subject of include and exclude patterns (`name` or `path`, R-REPO-005); whether it supports
-  priority members (R-REPO-022), pin rules and namespace claims (R-REPO-023), and checksum files beside a
+  priority members (R-REPO-022), pin rules and namespace claims (R-REPO-023), whether a copy of an upstream's version hides nothing of
+  the upstream (`VersionsFixed`, R-REPO-048), and checksum files beside a
   file ([storage.md](storage.md) R-STOR-010); its package-name normalization; for formats with package names, the
   `packageOwnership` its local repositories hold while their document sets none
   ([authorization.md](authorization.md) R-AUTHZ-018, Q-AUTHZ-2, Q-AUTHZ-155: `enforce` for npm and
@@ -2111,6 +2112,13 @@ checked. A name L holds only as such copies is not L's yet: its first own versio
 refusal then says so: that L holds the name only as copies of fetched versions, that an own version is served in front of the remote
 member's (with `local.autoClaim`, alone), and who decides it.
 
+A copy of a version out of a remote repository under its name and number is not checked against that remote: the version is the remote's
+own, and its other versions stay beside it. Every other remote beside the target is asked, and the commit confirms the whole exposure set.
+This holds in a format that declares its versions fixed (Cargo, Go, npm, NuGet, pub and PyPI). In every other format the remote is asked
+too, since a copied tag or branch stays where it was, or a virtual repository takes the name whole from one member. The remote is asked as
+well where L is a priority member and the remote is not (R-REPO-022), and where the version is copied out of a local repository
+([Q-REPO-233980](#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
+
 **Exposure set.** The pairs (V, R) where V is an active virtual repository of L's format whose effective member
 list contains L (R-REPO-018; a virtual repository that lists L as a member of another format merges no document and routes by no
 name, Q-REPO-543) and R is a remote member of V that R-REPO-019 steps 2 and 3, evaluated
@@ -2340,6 +2348,10 @@ sequenceDiagram
   now and did not before (a claim that kept it out is gone). A virtual repository that was disabled before the change displaced nothing
   then: switching it on is checked as its creation with its members is, also for names that were confirmed before it was switched off
   ([Q-REPO-8390](#q-repo-8390--a-virtual-repository-that-is-switched-on-is-asked-about-as-one-created-with-its-members)).
+- A name the local member holds only as copies of an upstream's versions is no candidate for a remote member that serves it beside them, in
+  the formats and with the exception of a priority member that hold for the copy itself (above). It still is one where the local member's
+  claim leaves the remote member out, and where another repository's claim decided it
+  ([Q-REPO-233980](#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
 - A virtual repository that serves more of its remote members asks about every held name in the scope after the change. A name a
   remote member serves there is not listed where a parsed row lists it in the scope before the change too: the local name stood in
   front of it there already. The scope before is read from the rows Quader has (for Debian also from the files the
@@ -2472,7 +2484,8 @@ plays no part):
 - `npm-local` holds `left-pad` only as a copy of a version `npm-remote` fetched, and `ci-bot` owns the package there: its publish of an
   own version answers 403 `shadows_remote_package` and stores nothing; `lead`'s succeeds, claims the name and records
   `repository.remote_package_shadowed`; `ci-bot`'s next publish succeeds unchecked. The same holds for a copy of an own version and for
-  its restore from the trash can. A further copy of a fetched version by `ci-bot` succeeds: `TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish`
+  its restore from the trash can. A copy of a fetched version by `ci-bot` succeeds, the first and a further one; it is refused where another
+  remote beside the target serves the name, and a new virtual repository over both lists only the names held as own ones: `TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish`
   (npm); a file added to a copied release: `TestR_REPO_048_AFileUploadedIntoACopiedReleaseMakesItTheRepositorysOwn` (PyPI); every format
   with a copier: kit check 27.
 - The circuit of `npm-remote` is open and nothing is stored for `brand-new-2`: `ci-bot`'s publish
@@ -19715,6 +19728,54 @@ member alike, whatever `proxy.claims.remote_refusal` says, as they decide the re
 of any format, whose patterns match paths; a name the format cannot fold), the repository is shown; of two spellings either counts. The
 delivery rules are not part of it: the entry's marks say them.
 **Applied in the spec:** Q-REPO-18850, Q-REPO-588; [api-and-ui.md](api-and-ui.md) R-API-029.
+
+### Q-REPO-233980 · A copy out of a remote is not checked against that remote where it hides nothing of it
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-COPYDEPLOY-1) — it stands until the owner objects. R-REPO-048.
+Built: `besideSource` of [shadow.go](../../internal/virtual/shadow.go), `CopyHidesNothing` and `withoutCopied` of
+[shadowing.go](../../internal/repository/shadowing.go), `CopyOutShadowCheck` of [copy.go](../../internal/formathost/copy.go),
+`catalog.Facts.VersionsFixed` of [catalog.go](../../internal/formats/catalog/catalog.go), `AuthorizeMark` of
+[marks.go](../../internal/formats/marks.go). Tests: `TestR_REPO_048_KitCheck9HoldsTheMarksOfACopy`,
+`TestR_REPO_048_ACopyIsNotCheckedAgainstItsSource`, `TestR_REPO_048_ANameHeldOnlyAsCopiesIsNoCandidateForARemote`,
+`TestR_REPO_048_TheFormatsInWhichACopyHidesNothing`, `TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish` (area `npm`).
+
+Context: promoting a public version into the team's repository is an everyday job of a pipeline that holds `deploy`. The same bytes under
+the same number put nothing in front of the remote they come from, and the first version of the repository's own under the name is checked
+and claimed as a first publish ([Q-REPO-8610](#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish)).
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| Which remotes a copy is checked against | **(a) Every one but its source, in a format whose versions are fixed (chosen)** | A pipeline promotes with `deploy`; another remote's package of that name is still seen | One fact more in the format contract |
+| | (b) Every one but its source, in every format | One rule | A copied tag stays where it was while the remote's moves on |
+| | (c) Every one | No exception | `manage` for each promotion, for a version that replaces nothing |
+| What a format says | **(a) That its versions are fixed; without it the source is asked (chosen)** | A new format is checked whole until somebody shows the fact | Each format decides |
+| | (b) That its versions move | Only the exceptions say something | A format that says nothing would be let pass |
+| Names held only as copies, at a configuration change | **(a) No candidates for a remote member, in the same formats (chosen)** | The confirmation lists the names that are the repository's own | The copy's remote is not stored, so the rule holds for every remote member |
+| | (b) Candidates | Nothing to tell apart | A list of public names nobody reads, in which the own ones drown |
+
+- A format declares `VersionsFixed` where three things hold: the files of a published version never change under its number, a virtual
+  repository lists the versions of a name from all its members, and what it says of the name as a whole (a tag, a mark of the package) is
+  not taken from a copy. Cargo, Go, npm, NuGet, pub and PyPI do.
+- In npm a copied version's tag and in pub a copied package's discontinuation stay the upstream's: the merge takes neither from a copy
+  (R-NPM-031, R-PUB-018). A copied pseudo-version is not Go's `@latest` (R-GO-015), and a search shows the package as the remote member has
+  it, in Cargo, npm and NuGet (R-CARGO-014, R-NPM-037, R-NUGET-018). npm's package fields are the remote member's too (R-NPM-030). A
+  copy's publish time is the upstream's where a client chooses by it, in npm and PyPI (R-NPM-030, R-PYPI-017). Where no remote member
+  says anything, the copy counts.
+- The others do not. Tags move in OCI and Ollama, branches in Composer and Hugging Face, snapshots in Maven, recipe revisions in Conan, and
+  git references in Ansible and Terraform. A Hex release's documentation changes. Conda, CRAN and RubyGems take a name whole from its first
+  member, so one copied version would stand for all of them. For Alpine, Debian, Helm, RPM and VS Code extensions the three are not shown.
+- Beside a priority member a remote that is none adds no version (R-REPO-022), so there the source is asked in every format.
+- A claim of the local member leaves the remote out of the name, its other versions with it, so a configuration change asks about a claimed
+  name whoever's versions the member holds.
+- A copy out of a local repository is asked about as an upstream's version of any remote: the repository does not record which one it was.
+- A copied version keeps the marks it was copied with, and they are changed with `manage` on the repository, beside the action the write
+  takes anyway: a yank, a retraction, a deprecation and a NuGet version's listing say something of the upstream's version to every client.
+  `AuthorizeMark` of [marks.go](../../internal/formats/marks.go) decides it in the write, for a client's request as for the platform's
+  operation, and the kit's check 9 holds it. A version of the repository's own is marked as before. A later yank or deprecation upstream
+  does not reach the copy, as with every copy.
+
+**Choice:** (a) in each. **Applied in the spec:** R-REPO-003, R-REPO-048 (also "Configuration changes"), [storage.md](storage.md)
+R-STOR-019, [authorization.md](authorization.md) R-AUTHZ-007, [api-and-ui.md](api-and-ui.md) R-API-085; [repository-model.md](../security/repository-model.md).
 
 ## What this does not cover
 

@@ -64,6 +64,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			PatternSubject: formats.SubjectName,
 			PackageNames:   true,
 			PinsAndClaims:  true,
+			// A file's name is never used again for other bytes, and a project's page is merged file by file (R-REPO-048).
+			VersionsFixed: true,
 			// A release's long description is wiki content (R-PYPI-021, R-AUTHZ-034); the one inside a file and its .metadata is the
 			// artifact's.
 			Wiki: true,

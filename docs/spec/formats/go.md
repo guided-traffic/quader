@@ -827,7 +827,9 @@ flowchart LR
 - **A canonical `.info`, `.mod` or `.zip`** comes from the first member in the resolution order (tier, position) that has the version;
   a non-canonical `.info` from the first that answers it.
 - **`@latest`** is chosen from the merged list by R-GO-008's order; with nothing listed it is the first remote member's `@latest` answer
-  the caller may fill. A module a remote member knows with no version listed answers `@v/list` `200` with an empty body, so that the go
+  the caller may fill. A pseudo-version that only a local member's copy of an upstream's version offers counts as nothing listed while a
+  remote member answers `@latest`, so a copied commit does not hold the module back
+  ([Q-REPO-233980](../repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)). A module a remote member knows with no version listed answers `@v/list` `200` with an empty body, so that the go
   command asks `@latest`; one no member knows answers `404` (Q-GO-36).
 - **Prefix probes**: for `go get golang.org/x/net/html` the go command asks `golang.org/x/net/html`, `golang.org/x/net`, `golang.org/x`
   and `golang.org` ([features/formats/go.md](../../features/formats/go.md) PKG-GO-016); the absent ones end in `404` at every member and

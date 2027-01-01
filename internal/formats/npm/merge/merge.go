@@ -15,6 +15,7 @@ package merge
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"sort"
 	"time"
 
@@ -93,6 +94,8 @@ type member struct {
 	p     *remote.Parsed
 	tags  map[string]string
 	times map[string]string
+	// copied are the versions of a local member that are an upstream's (CopiedKey).
+	copied map[string]bool
 }
 
 // eligible reports whether the part may supply a version: it holds it, and a part the
@@ -137,8 +140,19 @@ func Do(parts []Part, o Options) (*Result, error) {
 			}
 			return nil, err
 		}
-		ms = append(ms, &member{Part: pt, index: i, p: p, tags: p.Tags(), times: p.Times()})
+		m := &member{Part: pt, index: i, p: p, tags: p.Tags(), times: p.Times()}
+		if pt.Tier == TierLocal {
+			m.copied = copiedOf(p)
+		}
+		ms = append(ms, m)
 	}
+	sort.SliceStable(ms, func(i, j int) bool { // resolution order
+		a, b := ms[i], ms[j]
+		if a.Position != b.Position {
+			return a.Position < b.Position
+		}
+		return a.index < b.index
+	})
 
 	// The per-version source rule.
 	winner := map[string]*member{}
@@ -176,16 +190,9 @@ func Do(parts []Part, o Options) (*Result, error) {
 			}
 		}
 	}
-	sort.SliceStable(contributing, func(i, j int) bool {
-		a, b := contributing[i], contributing[j]
-		if a.Position != b.Position {
-			return a.Position < b.Position
-		}
-		return a.index < b.index
-	})
 
 	tags := mergeTags(contributing, winner, versions, o)
-	timeObj := mergeTime(winner, versions)
+	timeObj := mergeTime(ms, winner, versions)
 
 	var w builder
 	w.str("_id", o.Name)
@@ -203,7 +210,10 @@ func Do(parts []Part, o Options) (*Result, error) {
 	if timeObj != nil {
 		w.raw("time", timeObj)
 	}
+	var described *member // whose word the package's fields are
 	if lw := winner[tags["latest"]]; tags["latest"] != "" && lw != nil {
+		lw = upstreamOf(ms, lw, tags["latest"], func(m *member) bool { _, ok := m.p.Versions[tags["latest"]]; return ok })
+		described = lw
 		for _, k := range topLevel() {
 			if v, ok := lw.p.Top[k]; ok {
 				w.raw(k, v)
@@ -217,7 +227,7 @@ func Do(parts []Part, o Options) (*Result, error) {
 			w.str(ReadmeMemberKey, lw.Member)
 		}
 	}
-	note, _ := json.Marshal(localNames(winner, versions, tags["latest"])) // strings and a boolean cannot fail
+	note, _ := json.Marshal(localNames(winner, versions, described)) // strings and a boolean cannot fail
 	w.raw(LocalNamesKey, note)
 	res.Doc = w.bytes()
 	return &res, nil
@@ -232,28 +242,71 @@ const ReadmeMemberKey = "_quaderReadmeMember"
 // every response, with the names where the caller is not told them (Q-NPM-1832).
 const LocalNamesKey = "_quaderLocalNames"
 
+// CopiedKey is the private member of a local member's document that lists its versions that are an upstream's, brought by a copy
+// ([WithCopied]). A merge reads it of local members alone and takes it into no document.
+const CopiedKey = "_quaderCopied"
+
+// WithCopied is a local member's full document with the versions that are copies of an upstream's named in it.
+func WithCopied(doc []byte, versions []string) ([]byte, error) {
+	if len(versions) == 0 {
+		return doc, nil
+	}
+	note, err := json.Marshal(versions)
+	rest, ok := bytes.CutPrefix(doc, []byte("{"))
+	if err != nil || !ok || len(rest) < 2 {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "npm: a local member's document is no object", errs.WithCause(err))
+	}
+	return slices.Concat([]byte(`{"`+CopiedKey+`":`), note, []byte(","), rest), nil
+}
+
+func copiedOf(p *remote.Parsed) map[string]bool {
+	var vs []string
+	if json.Unmarshal(p.Top[CopiedKey], &vs) != nil {
+		return nil
+	}
+	out := make(map[string]bool, len(vs))
+	for _, v := range vs {
+		out[v] = true
+	}
+	return out
+}
+
 // LocalNames says where a merged document names an account of the installation: in the versions a local member supplied, and in
-// maintainers when a local member supplied the version latest points to.
+// maintainers when the package's fields are a local member's.
 type LocalNames struct {
 	Versions    []string `json:"versions,omitempty"`
 	Maintainers bool     `json:"maintainers,omitempty"`
 }
 
-func localNames(winner map[string]*member, versions []string, latest string) LocalNames {
-	var out LocalNames
+func localNames(winner map[string]*member, versions []string, described *member) LocalNames {
+	out := LocalNames{Maintainers: described != nil && described.Tier == TierLocal}
 	for _, v := range versions {
 		if winner[v].Tier == TierLocal {
 			out.Versions = append(out.Versions, v)
-			out.Maintainers = out.Maintainers || v == latest
 		}
 	}
 	return out
 }
 
 // topLevel are the members that come from the member the version latest points to
-// (R-NPM-030 item 4); readmeFilename belongs to the readme.
+// (R-NPM-030 item 4, upstreamOf); readmeFilename belongs to the readme.
 func topLevel() []string {
 	return []string{"description", "keywords", "license", "homepage", "repository", "bugs", "author", "maintainers", "readme", "readmeFilename"}
+}
+
+// upstreamOf is the member whose word on the version v counts: the winner w that supplies it, and where that is a local member's copy of an
+// upstream's version the first remote member, in resolution order, that tells what is asked: the version and the package are the
+// upstream's, and the copy says nothing of its own about them.
+func upstreamOf(ms []*member, w *member, v string, tells func(*member) bool) *member {
+	if !w.copied[v] {
+		return w
+	}
+	for _, m := range ms {
+		if m.Tier != TierLocal && tells(m) {
+			return m
+		}
+	}
+	return w
 }
 
 // integrityOf is what identifies the bytes of a version entry: its sha512 integrity,
@@ -296,7 +349,9 @@ func conflicts(ms []*member, winner map[string]*member, versions []string) []Con
 // mergeTags applies R-NPM-031. Only tags that point to a version the merge holds can
 // be chosen: a member's value for a version nobody supplies is dropped before the
 // strategy looks at it, so that it cannot take latest away from a member that points
-// to a version that can be installed.
+// to a version that can be installed. Nor is a local member's value a choice that names
+// a copy of an upstream's version while a remote member has one: the version is the
+// upstream's, and so is the tag.
 func mergeTags(contributing []*member, winner map[string]*member, versions []string, o Options) map[string]string {
 	latestStrategy, tagStrategy := o.LatestStrategy, o.DistTagStrategy
 	if latestStrategy == "" {
@@ -304,13 +359,6 @@ func mergeTags(contributing []*member, winner map[string]*member, versions []str
 	}
 	if tagStrategy == "" {
 		tagStrategy = MemberOrder
-	}
-	published := func(v string) time.Time {
-		w := winner[v]
-		if w == nil {
-			return time.Time{}
-		}
-		return remote.ParseTime(w.times[v])
 	}
 	names := map[string]bool{}
 	for _, m := range contributing {
@@ -320,16 +368,13 @@ func mergeTags(contributing []*member, winner map[string]*member, versions []str
 	}
 	out := map[string]string{}
 	for t := range names {
-		var cands []string // in resolution order
-		for _, m := range contributing {
-			if v, ok := m.tags[t]; ok {
-				if _, held := winner[v]; held {
-					cands = append(cands, v)
-				}
-			}
-		}
-		if len(cands) == 0 {
+		chosen := candidates(contributing, winner, t)
+		if len(chosen) == 0 {
 			continue
+		}
+		cands := make([]string, len(chosen))
+		for i, c := range chosen {
+			cands[i] = c.version
 		}
 		strategy := tagStrategy
 		if t == "latest" {
@@ -339,7 +384,7 @@ func mergeTags(contributing []*member, winner map[string]*member, versions []str
 		case HighestSemver, HighestMemberLatest:
 			out[t] = highest(cands, t == "latest")
 		case NewestPublished:
-			out[t] = newest(cands, published)
+			out[t] = newest(chosen)
 		default:
 			out[t] = cands[0]
 		}
@@ -352,6 +397,28 @@ func mergeTags(contributing []*member, winner map[string]*member, versions []str
 		}
 	}
 	return out
+}
+
+// candidate is a member's value of a tag.
+type candidate struct {
+	version string
+	of      *member
+}
+
+// candidates are the members' values of the tag t a strategy chooses from, in resolution order.
+func candidates(contributing []*member, winner map[string]*member, t string) []candidate {
+	var all []candidate
+	upstreams := false
+	for _, m := range contributing {
+		if v, ok := m.tags[t]; ok && winner[v] != nil {
+			all = append(all, candidate{version: v, of: m})
+			upstreams = upstreams || m.Tier != TierLocal
+		}
+	}
+	if !upstreams {
+		return all
+	}
+	return slices.DeleteFunc(all, func(c candidate) bool { return c.of.copied[c.version] })
 }
 
 // highest is the highest of the versions by SemVer precedence; with preferRelease a
@@ -382,13 +449,14 @@ func highest(vs []string, preferRelease bool) string {
 	return best
 }
 
-// newest is the version with the latest publish time; the earlier candidate wins a tie.
-func newest(vs []string, published func(string) time.Time) string {
+// newest is the version with the latest publish time, each by the member whose tag names it: a copy of the version beside it has the
+// time of the copy. The earlier candidate wins a tie.
+func newest(cs []candidate) string {
 	best, bestAt := "", time.Time{}
-	for _, v := range vs {
-		at := published(v)
+	for _, c := range cs {
+		at := remote.ParseTime(c.of.times[c.version])
 		if best == "" || at.After(bestAt) {
-			best, bestAt = v, at
+			best, bestAt = c.version, at
 		}
 	}
 	return best
@@ -396,8 +464,8 @@ func newest(vs []string, published func(string) time.Time) string {
 
 // mergeTime is the time map: created is the earliest and modified the latest of the
 // values of the members that supplied a version, and each version has the time of the
-// member its entry came from (R-NPM-030 item 3).
-func mergeTime(winner map[string]*member, versions []string) json.RawMessage {
+// member its entry came from, a copy of an upstream's version the one a remote member lists for it (R-NPM-030 item 3).
+func mergeTime(ms []*member, winner map[string]*member, versions []string) json.RawMessage {
 	var created, modified string
 	var createdAt, modifiedAt time.Time
 	seen := map[*member]bool{}
@@ -422,7 +490,8 @@ func mergeTime(winner map[string]*member, versions []string) json.RawMessage {
 		b.str("modified", modified)
 	}
 	for _, v := range versions {
-		if t := winner[v].times[v]; t != "" {
+		from := upstreamOf(ms, winner[v], v, func(m *member) bool { return m.times[v] != "" })
+		if t := from.times[v]; t != "" {
 			b.str(v, t)
 		}
 	}

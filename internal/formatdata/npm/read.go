@@ -66,7 +66,7 @@ func (s *Store) LocalDocument(ctx context.Context, repoID int64, name string) (r
 			}
 			out.Versions = append(out.Versions, rows.LocalVersion{
 				Version: r.Version, Manifest: []byte(r.Manifest), Deprecated: r.Deprecated, PublishedAt: r.PublishedAt.Time,
-				Signatures: signaturesOf(r.Signatures),
+				Signatures: signaturesOf(r.Signatures), Copied: r.Upstream,
 			})
 			if r.Readme != "" || r.ReadmeFilename != "" {
 				out.Readme, out.ReadmeFilename = r.Readme, r.ReadmeFilename

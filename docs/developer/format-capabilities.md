@@ -145,35 +145,35 @@ Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope r
 
 ## Packages and versions
 
-| Format | Copy and move | Deprecate marks | Deprecated versions are found | Yank | Version line | Protects versions from cleanup | Versions named in lists | Dependency ranges | Scripts shown | Stored files journaled | Pre-release by its data |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| `apk` | – | – | – | – | – | – | – | – | yes | – | – |
-| `ansible` | yes | package | yes | – | yes | – | – | yes | – | yes | – |
-| `cargo` | yes | – | – | yes | yes | – | – | yes | – | – | – |
-| `clamav` | – | – | – | – | – | – | – | – | – | – | – |
-| `composer` | yes | package | yes | – | yes | – | – | yes | – | – | – |
-| `conan` | yes | – | yes | – | yes | – | – | yes | – | – | – |
-| `conda` | yes | – | – | – | yes | – | – | yes | yes | – | – |
-| `cran` | yes | – | – | – | yes | – | – | yes | – | – | – |
-| `pub` | yes | package | yes | yes | yes | – | – | yes | – | – | – |
-| `deb` | yes | – | – | – | – | yes | – | yes | yes | yes | – |
-| `generic` | – | – | – | – | – | – | – | – | – | – | – |
-| `go` | yes | – | yes | – | yes | – | – | yes | – | – | – |
-| `helm` | yes | version | yes | – | yes | – | – | yes | – | – | – |
-| `hex` | yes | – | – | yes | yes | – | – | yes | – | – | – |
-| `huggingface` | – | – | – | – | – | yes | yes | – | – | – | – |
-| `maven` | yes | – | – | – | yes | – | – | yes | – | – | – |
-| `npm` | yes | version | yes | – | yes | yes | – | yes | – | – | – |
-| `nuget` | yes | version | yes | – | yes | – | – | yes | – | – | – |
-| `oci` | yes, under another name too | – | yes | – | yes | – | – | yes | – | yes | – |
-| `ollama` | yes, under another name too | – | – | – | – | – | – | – | – | yes | – |
-| `pypi` | yes | – | – | yes | yes | – | – | yes | – | – | – |
-| `rpm` | – | – | – | – | yes | – | – | – | yes | – | – |
-| `rubygems` | yes | – | – | yes | yes | – | – | yes | – | – | – |
-| `terraform` | yes | – | – | – | yes | – | – | – | – | – | – |
-| `vsx` | yes | – | – | – | – | – | – | – | – | – | yes |
+| Format | Copy and move | Deprecate marks | Deprecated versions are found | Yank | Version line | Protects versions from cleanup | Versions named in lists | Dependency ranges | Scripts shown | Stored files journaled | Pre-release by its data | Versions fixed |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `apk` | – | – | – | – | – | – | – | – | yes | – | – | – |
+| `ansible` | yes | package | yes | – | yes | – | – | yes | – | yes | – | – |
+| `cargo` | yes | – | – | yes | yes | – | – | yes | – | – | – | yes |
+| `clamav` | – | – | – | – | – | – | – | – | – | – | – | – |
+| `composer` | yes | package | yes | – | yes | – | – | yes | – | – | – | – |
+| `conan` | yes | – | yes | – | yes | – | – | yes | – | – | – | – |
+| `conda` | yes | – | – | – | yes | – | – | yes | yes | – | – | – |
+| `cran` | yes | – | – | – | yes | – | – | yes | – | – | – | – |
+| `pub` | yes | package | yes | yes | yes | – | – | yes | – | – | – | yes |
+| `deb` | yes | – | – | – | – | yes | – | yes | yes | yes | – | – |
+| `generic` | – | – | – | – | – | – | – | – | – | – | – | – |
+| `go` | yes | – | yes | – | yes | – | – | yes | – | – | – | yes |
+| `helm` | yes | version | yes | – | yes | – | – | yes | – | – | – | – |
+| `hex` | yes | – | – | yes | yes | – | – | yes | – | – | – | – |
+| `huggingface` | – | – | – | – | – | yes | yes | – | – | – | – | – |
+| `maven` | yes | – | – | – | yes | – | – | yes | – | – | – | – |
+| `npm` | yes | version | yes | – | yes | yes | – | yes | – | – | – | yes |
+| `nuget` | yes | version | yes | – | yes | – | – | yes | – | – | – | yes |
+| `oci` | yes, under another name too | – | yes | – | yes | – | – | yes | – | yes | – | – |
+| `ollama` | yes, under another name too | – | – | – | – | – | – | – | – | yes | – | – |
+| `pypi` | yes | – | – | yes | yes | – | – | yes | – | – | – | yes |
+| `rpm` | – | – | – | – | yes | – | – | – | yes | – | – | – |
+| `rubygems` | yes | – | – | yes | yes | – | – | yes | – | – | – | – |
+| `terraform` | yes | – | – | – | yes | – | – | – | – | – | – | – |
+| `vsx` | yes | – | – | – | – | – | – | – | – | – | yes | – |
 
-Version line: major and minor for the cleanup conditions over them. Versions named in lists: `formats.VersionNamer` says what a person knows a version by that is a hash. Dependency ranges: **Used by** and the dependents. Scripts shown: a version's page shows the scripts its package files carry (`ScriptCarrier`). Stored files journaled: `StoredJournal`, the platform's journal names each published, copied or moved file too. Pre-release by its data: `PrereleaseFlag`, a flag of the version beside the number's rule, read by the lists, the latest and a download's bounds.
+Versions fixed: a copy out of a remote is not checked against that remote. Version line: major and minor for the cleanup conditions over them. Versions named in lists: `formats.VersionNamer` says what a person knows a version by that is a hash. Dependency ranges: **Used by** and the dependents. Scripts shown: a version's page shows the scripts its package files carry (`ScriptCarrier`). Stored files journaled: `StoredJournal`, the platform's journal names each published, copied or moved file too. Pre-release by its data: `PrereleaseFlag`, a flag of the version beside the number's rule, read by the lists, the latest and a download's bounds.
 
 <details>
 <summary>Why a format takes no copy</summary>

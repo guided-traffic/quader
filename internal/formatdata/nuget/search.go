@@ -372,6 +372,7 @@ type hitRow struct {
 	IsPrerelease, IsSemver2 bool
 	PublishedAt             string
 	PackageTypes            []string
+	Upstream                bool
 	Metadata, Versions      string
 }
 
@@ -410,7 +411,7 @@ func hitOf(r hitRow) (rows.SearchHit, error) {
 			VersionID: r.VersionID, LowerVersion: r.LowerVersion, FullVersion: r.DisplayVersion, DeclaredID: r.DeclaredID,
 			Listed: true, IsPrerelease: r.IsPrerelease, IsSemver2: r.IsSemver2, PublishedAt: at,
 		},
-		PackageTypes: r.PackageTypes,
+		PackageTypes: r.PackageTypes, Copied: r.Upstream,
 	}
 	if r.Metadata != "" {
 		h.Latest.Metadata = []byte(r.Metadata)

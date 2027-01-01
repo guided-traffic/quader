@@ -539,7 +539,8 @@ upstream's listing (Q-PUB-43), and the operations refuse a remote and a virtual 
 - **Retraction** is the `Yanker` (Q-PUB-12): a retracted version stays in the listing with `retracted: true`, so a lockfile that names it
   still resolves and a new resolution avoids it [V-doc]; `latest` skips it; it can be undone. Quader keeps a reason of at most 512
   characters for its screens; the listing carries none, as pub has no field for it. There is no window: pub.dev's seven days are its
-  policy, not the protocol's [V-doc].
+  policy, not the protocol's [V-doc]. A version that is a copy of an upstream's takes `manage` too
+  ([Q-REPO-233980](../repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
 - **Discontinuation** is the `Deprecator` of the package (Q-PUB-13): the listing carries `isDiscontinued: true` and, with an alternate
   package, `replacedBy`; the client warns [V-doc]. A version, a message, reasons and an alternate's range are `422`: the listing has no
   field for them; the alternate is a pub name other than the package's own.
@@ -801,7 +802,9 @@ flowchart LR
 
 - `archive_url` is the virtual's own address of the archive, which the virtual serves from the member that won the version, so the
   SHA-256 in `pubspec.lock` is that member's (H-4382).
-- `isDiscontinued` and `replacedBy` come from the first member that holds the name and of which the caller reads a version; `latest` is
+- `isDiscontinued` and `replacedBy` come from the first member that holds the name and of which the caller reads a version; a local member
+  that holds the name only as copies of an upstream's versions is passed over while a later member holds it
+  ([Q-REPO-233980](../repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)). `latest` is
   computed over the union as R-PUB-003 orders it, a retracted version skipped; `advisoriesUpdated` is the virtual's own (R-PUB-020).
 - A caller reads the versions each member lets them read (R-AUTHZ-009); a caller who may not fill a remote member reads of it what it
   stored (R-AUTHZ-008). A remote member's delivery rules hold for its part of the union (R-CUR-003).

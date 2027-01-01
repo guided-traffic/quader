@@ -19,7 +19,7 @@ import (
 // document it read with ?write=true, `versions[v].deprecated` set on the versions of its range. Only that member of live
 // versions is applied, every other field of the body is ignored; a version the body does not name, the caller may not read
 // or the package does not hold stays as it is. The changed versions are written in one transaction through the store write of
-// the management operation (Format.Deprecate): one revision, an npm.deprecate event per version. A body without versions is
+// the management operation (Format.Deprecate), after manage for each changed one that is a copy of an upstream's: one revision, an npm.deprecate event per version. A body without versions is
 // npm owner's partial update, which Quader does not take (PKG-NPM-022). A body whose _rev is a virtual repository's merged
 // document's is refused before anything is read (Q-NPM-68 (d)).
 func (f *Format) metadataUpdate(ctx context.Context, rq *formats.Request, w http.ResponseWriter, n name.Name, env *publish.Envelope) error {
@@ -64,6 +64,9 @@ func (f *Format) metadataUpdate(ctx context.Context, rq *formats.Request, w http
 				return err
 			}
 		}
+		if err := authorizeMarks(ctx, rq, pw, pkg, n, changes); err != nil {
+			return err
+		}
 		after, at, err := pw.BumpRevision(ctx, pkg)
 		if err != nil {
 			return err
@@ -82,6 +85,29 @@ func (f *Format) metadataUpdate(ctx context.Context, rq *formats.Request, w http
 		return err
 	}
 	return writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": n.String(), "rev": newRev})
+}
+
+// authorizeMarks asks manage for each of the versions, whose deprecation a write changes, that is a copy of an upstream's
+// (formats.AuthorizeMark). Each is a live version of the locked package.
+func authorizeMarks(ctx context.Context, rq *formats.Request, pw formats.PackageWriter, pkg formats.PackageRef, n name.Name, changed []rows.LiveVersion) error {
+	live, err := pw.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	byVersion := make(map[string]formats.VersionRow, len(live))
+	for _, v := range live {
+		byVersion[v.Version] = v
+	}
+	for _, c := range changed {
+		v, ok := byVersion[c.Version]
+		if !ok {
+			return notFound()
+		}
+		if err := formats.AuthorizeMark(ctx, rq, documentTarget(n, c.Version, formats.ActionDeploy), v); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // deprecationChanges are the live versions whose message differs from the one the body asks for.

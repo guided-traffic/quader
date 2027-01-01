@@ -117,7 +117,7 @@ RETURNING integrity;
 -- Quader's registry signatures of the version's tarball whose identity is listed: current
 -- or previous while an identity with a P-256 key is current (signatures.md R-SIG-045,
 -- R-SIG-050, Q-SIG-53); '' for none. served are those identities, as this statement read them: the document's
--- validator names them beside the revision (Q-SIG-28270).
+-- validator names them beside the revision (Q-SIG-28270). upstream marks a version that is a copy of an upstream's (R-NPM-031).
 WITH listed AS (
   SELECT si.id FROM signing_identities si
    WHERE si.state IN ('current', 'previous') AND si.npm_keyid IS NOT NULL
@@ -132,6 +132,7 @@ SELECT p.id AS package_id,
        COALESCE(nv.manifest::text, '')::text AS manifest,
        COALESCE(nv.deprecated, '')::text AS deprecated,
        COALESCE(nv.published_at, p.created_at)::timestamptz AS published_at,
+       COALESCE(pv.upstream, false)::boolean AS upstream,
        CASE WHEN pv.version = n.dist_tags ->> 'latest' THEN COALESCE(nv.readme, '') ELSE '' END::text AS readme,
        CASE WHEN pv.version = n.dist_tags ->> 'latest' THEN COALESCE(nv.readme_filename, '') ELSE '' END::text AS readme_filename,
        COALESCE(sg.entries, '')::text AS signatures,

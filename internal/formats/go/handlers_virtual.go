@@ -30,8 +30,8 @@ func (f *Format) handleVirtualList(ctx context.Context, rq *formats.Request, w h
 	}
 	var b strings.Builder
 	for _, v := range vs {
-		if !version.IsPseudo(v) {
-			b.WriteString(v)
+		if !version.IsPseudo(v.Version) {
+			b.WriteString(v.Version)
 			b.WriteByte('\n')
 		}
 	}
@@ -41,7 +41,8 @@ func (f *Format) handleVirtualList(ctx context.Context, rq *formats.Request, w h
 
 // handleVirtualLatest answers `<emodule>/@latest` of a virtual repository (R-GO-015): the merged list's choice by Q-GO-6, answered as
 // that version's .info from the first member that has it; with nothing listed, the @latest of the first remote member that answers one
-// (a module of pseudo-versions alone, which no list names).
+// (a module of pseudo-versions alone, which no list names). A pseudo-version only a copy offers counts as nothing listed while a remote
+// member answers: the upstream's newest commit is not the one somebody copied.
 func (f *Format) handleVirtualLatest(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	module := rq.Params.Get(paramModule)
 	if err := authorizeModule(ctx, rq, module, rq.Path.Path); err != nil {
@@ -51,7 +52,7 @@ func (f *Format) handleVirtualLatest(ctx context.Context, rq *formats.Request, w
 	if err != nil && errs.KindOf(err) != errs.NotFound {
 		return err
 	}
-	if v, ok := latestOf(vs); ok {
+	if v, ok := latestOf(offered(vs, false)); ok {
 		return f.virtualInfo(ctx, rq, w, module, v)
 	}
 	p, _ := latestPath(module)
@@ -73,9 +74,23 @@ func (f *Format) handleVirtualLatest(ctx context.Context, rq *formats.Request, w
 		return err
 	}
 	if walk.served == nil {
+		if v, ok := latestOf(offered(vs, true)); ok {
+			return f.virtualInfo(ctx, rq, w, module, v)
+		}
 		return walk.unserved(plan, notFound(module, ""))
 	}
 	return writeDoc(w, rq, mediaInfo, body)
+}
+
+// offered are the versions @latest is chosen from, the pseudo-versions only a copy offers with copies alone.
+func offered(vs []vversion, copies bool) []string {
+	out := make([]string, 0, len(vs))
+	for _, v := range vs {
+		if copies || !v.Copied || !version.IsPseudo(v.Version) {
+			out = append(out, v.Version)
+		}
+	}
+	return out
 }
 
 // handleVirtualInfo answers `<emodule>/@v/<version>.info` of a virtual repository (R-GO-015).
@@ -175,7 +190,7 @@ func (f *Format) handleVirtualFile(ctx context.Context, rq *formats.Request, w h
 // virtualVersions are the versions of a module's merged list the caller may read, oldest first, and the merge's Cache-Status. A module
 // no member lists a version of for the caller is 404, unless a remote member knows it (Q-GO-36); a partial merge that lists none for
 // the caller is 502, since a member that could not be asked may hold it (R-GO-011).
-func (f *Format) virtualVersions(ctx context.Context, rq *formats.Request, module string) ([]string, string, error) {
+func (f *Format) virtualVersions(ctx context.Context, rq *formats.Request, module string) ([]vversion, string, error) {
 	p, _ := listPath(module)
 	cp := formats.Path{Path: p}
 	m, err := rq.Host.Resolver().Metadata(ctx, rq, cp, f.Classify(cp), "")
@@ -203,8 +218,9 @@ func (f *Format) virtualVersions(ctx context.Context, rq *formats.Request, modul
 // mergedReadable keeps the merged versions the caller may read in the member each comes from (filter.go readable on the request made
 // for that member: its delivery rules, the endpoint's exposure, a path pattern of a grant on that member), in the order given. A version
 // of a member the repository no longer has is left out.
-func mergedReadable(ctx context.Context, rq *formats.Request, module string, vs []vversion) ([]string, error) {
-	keep := map[vversion]bool{}
+func mergedReadable(ctx context.Context, rq *formats.Request, module string, vs []vversion) ([]vversion, error) {
+	type place struct{ version, member string }
+	keep := map[place]bool{}
 	var order []string
 	byMember := map[string][]formats.VersionRow{}
 	for _, v := range vs {
@@ -226,13 +242,13 @@ func mergedReadable(ctx context.Context, rq *formats.Request, module string, vs 
 			return nil, err
 		}
 		for _, r := range kept {
-			keep[vversion{Version: r.Version, Member: key}] = true
+			keep[place{r.Version, key}] = true
 		}
 	}
-	out := make([]string, 0, len(vs))
+	out := make([]vversion, 0, len(vs))
 	for _, v := range vs {
-		if keep[v] {
-			out = append(out, v.Version)
+		if keep[place{v.Version, v.Member}] {
+			out = append(out, v)
 		}
 	}
 	return out, nil

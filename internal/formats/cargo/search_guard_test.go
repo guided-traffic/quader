@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -213,6 +214,53 @@ func TestR_REPO_005_TheSearchOfAVirtualRepositoryFollowsItsPatterns(t *testing.T
 		}
 		if strings.Join(got, " ") != c.want {
 			t.Errorf("include %q, exclude %q: the search lists %q, want %q", c.include, c.exclude, got, c.want)
+		}
+	}
+}
+
+// TestR_CARGO_014_ACopyShowsNoCrateAnUpstreamNames: where the version a local member's hit would show is a copy, a remote member's crate of
+// the name is shown in its place, counted once; an own version, a copy above what the remote names and a copy no remote names stay. Unit,
+// two rows a case.
+func TestR_CARGO_014_ACopyShowsNoCrateAnUpstreamNames(t *testing.T) {
+	for _, c := range []struct {
+		name, upstream string
+		copied         map[string]bool
+		want           string
+	}{
+		{"a copy below the upstream's newest", "2.0.0", map[string]bool{"http@1.1.0": true}, "2.0.0 upstream"},
+		{"a copy of the upstream's newest", "1.1.0", map[string]bool{"http@1.1.0": true}, "1.1.0 upstream"},
+		{"an own version above a copy", "2.0.0", map[string]bool{"http@1.0.0": true}, "1.1.0 local"},
+		{"a copy above what the upstream names", "1.0.5", map[string]bool{"http@1.1.0": true}, "1.1.0 local"},
+		{"a copy the upstream does not name", "", map[string]bool{"http@1.1.0": true}, "1.1.0 local"},
+	} {
+		crates := ""
+		if c.upstream != "" {
+			crates = `{"name":"http","max_version":"` + c.upstream + `","description":"upstream"}`
+		}
+		o := hostOptions()
+		o.Class, o.Resolver, o.Members = formats.Virtual, union(), []repository.Repository{vrepo(vLocal), vrepo(vSecond), vrepo(vRemote)}
+		o.Remote = &formattest.MemRemote{Queries: func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
+			return &formats.QueryResult{Body: []byte(`{"crates":[` + crates + `],"meta":{"total":` + strconv.Itoa(min(len(crates), 1)) + `}}`)}, nil
+		}}
+		h := formattest.NewHost(New(), o)
+		twinOf(t, h).copied = c.copied
+		for _, v := range []string{"1.0.0", "1.1.0"} {
+			if err := twinOf(t, h).PutVersion(t.Context(), nil, rows.Version{
+				RepoID: vLocal.ID, Canonical: "http", Name: "http", VersionCanon: v, Version: v, Facts: []byte(`{"description":"local"}`), State: rows.StateLive,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		res, err := send(h, http.MethodGet, pathCrates+"?q=http", nil)
+		if err != nil || res.Code != http.StatusOK {
+			t.Fatalf("%s: %v %d %s", c.name, err, res.Code, res.Body)
+		}
+		var a searchAnswer
+		if err := json.Unmarshal(res.Body.Bytes(), &a); err != nil {
+			t.Fatal(err)
+		}
+		if len(a.Crates) != 1 || a.Meta.Total != 1 || a.Crates[0].Description == nil || a.Crates[0].MaxVersion+" "+*a.Crates[0].Description != c.want {
+			t.Errorf("%s: %s, want %s alone", c.name, res.Body, c.want)
 		}
 	}
 }

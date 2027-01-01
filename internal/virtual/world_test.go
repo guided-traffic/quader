@@ -109,6 +109,8 @@ type worldOpts struct {
 	signals    bool
 	grants     []vt.Grant
 	repos      []vt.RepoSpec
+	// fixed declares that a copy hides nothing of the upstream in the test format (Options.FixedVersions).
+	fixed bool
 	// >>> WP2.9 exposure
 	fillRefused func(endpoint string)
 	// <<< WP2.9 exposure
@@ -151,6 +153,7 @@ func newWorld(t *testing.T, mods ...func(*worldOpts)) *world {
 		// >>> WP2.9 exposure
 		FillRefused: o.fillRefused,
 		// <<< WP2.9 exposure
+		FixedVersions: func(format string) bool { return o.fixed && format == vt.Format },
 	}
 	if o.signals {
 		w.sig = &signals{}

@@ -50,7 +50,7 @@ import { Notifier } from '../../core/notifier';
       (packageOpened)="opened($event)"
       (versionShown)="shown($event)"
     >
-      <!-- The version's acts for those who may deploy it (R-API-085, Q-UI-1301, Q-UI-2016): a menu at the end of the head, as a
+      <!-- The version's acts for those who may change it (R-API-085, Q-UI-1301, Q-UI-2016): a menu at the end of the head, as a
            repository's; the deprecation where the format carries one, the yank where the format's versions are yanked. -->
       <ng-container versionActs>
         @if ((mayAct() || mayCopy()) && detail()) {
@@ -65,11 +65,11 @@ import { Notifier } from '../../core/notifier';
                 <button class="menu-item" cdkMenuItem type="button" data-testid="version-copy" (cdkMenuItemTriggered)="openCopy()" i18n="@@pkg.acts.copy-to">
                   Copy to…
                 </button>
-                @if (mayAct() && (deprecates() || yanks())) {
+                @if (mayAct()) {
                   <div class="menu-divider" role="separator"></div>
                 }
               }
-              @if (mayAct() && deprecates()) {
+              @if (mayDeprecate()) {
                 <!-- The act in the format's words (act-words.ts): set, or changed and taken back. -->
                 @if (deprecated()) {
                   <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()">{{ deprecationWords().change }}</button>
@@ -78,8 +78,8 @@ import { Notifier } from '../../core/notifier';
                   <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()">{{ deprecationWords().set }}</button>
                 }
               }
-              @if (mayAct() && yanks()) {
-                @if (deprecates()) {
+              @if (mayYank()) {
+                @if (mayDeprecate()) {
                   <div class="menu-divider" role="separator"></div>
                 }
                 @if (yanked()) {
@@ -182,20 +182,43 @@ export class PackageVersionPage {
     () => {
       const d = this.detail();
       if (!d || !(this.deprecates() || this.yanks())) return undefined;
-      const keys = d.repositories.filter((r) => r.class === 'local').map((r) => r.key);
-      return keys.length > 0 ? { name: d.name, keys } : undefined;
+      const held = d.repositories.filter((r) => r.class === 'local');
+      const copies = held.filter((r) => r.upstreamCopy).map((r) => r.key);
+      return held.length > 0 ? { name: d.name, keys: held.map((r) => r.key), copies } : undefined;
     },
-    { equal: (a, b) => a?.name === b?.name && (a?.keys ?? []).join('\n') === (b?.keys ?? []).join('\n') },
+    {
+      equal: (a, b) =>
+        a?.name === b?.name &&
+        (a?.keys ?? []).join('\n') === (b?.keys ?? []).join('\n') &&
+        (a?.copies ?? []).join('\n') === (b?.copies ?? []).join('\n'),
+    },
   );
-  /** Those of them in which the reader may deploy the package: the acts stand only for them, the server decides again. */
-  protected readonly actRepositories = resource({
+  /**
+   * Those of them in which the reader may change the package (`deploy`), and of these the ones in which they may change the version's own
+   * marks: where it is a copy of an upstream's version, these take `manage` too (Q-REPO-233980). The acts stand only for them, the server
+   * decides again.
+   */
+  private readonly actRepositories = resource({
     params: () => this.actHolders(),
-    loader: async ({ params }) => {
-      const allowed = await this.session.check(params.keys.map((repository) => ({ repository, action: 'deploy', package: params.name })));
-      return params.keys.filter((_, i) => allowed[i]);
+    loader: async ({ params: { name, keys, copies } }) => {
+      const allowed = await this.session.check([
+        ...keys.map((repository) => ({ repository, action: 'deploy' as const, package: name })),
+        ...copies.map((repository) => ({ repository, action: 'manage' as const, package: name })),
+      ]);
+      const ofPackage = keys.filter((_, i) => allowed[i]);
+      const unmanaged = copies.filter((_, i) => !allowed[keys.length + i]);
+      return { ofPackage, ofVersion: ofPackage.filter((k) => !unmanaged.includes(k)) };
     },
   });
-  protected readonly mayAct = computed(() => (valueOf(this.actRepositories) ?? []).length > 0);
+  /** The repositories the version is yanked in, and those the deprecation is set in: the version's, or the package's as a whole. */
+  private readonly yankRepositories = computed(() => (this.yanks() && valueOf(this.actRepositories)?.ofVersion) || []);
+  private readonly deprecationRepositories = computed(() => {
+    const may = valueOf(this.actRepositories);
+    return (this.deprecates() && (this.deprecatesPackage() ? may?.ofPackage : may?.ofVersion)) || [];
+  });
+  protected readonly mayYank = computed(() => this.yankRepositories().length > 0);
+  protected readonly mayDeprecate = computed(() => this.deprecationRepositories().length > 0);
+  protected readonly mayAct = computed(() => this.mayYank() || this.mayDeprecate());
 
   /** Whether the reader may publish the package through a virtual repository that shows this pub version (R-PUB-019). */
   private readonly publishesThrough = resource({
@@ -275,16 +298,17 @@ export class PackageVersionPage {
     const forms = inject(AgentForms);
     const destroyed = inject(DestroyRef);
     const unable =
-      'Only a caller who may deploy in a local repository that holds the version changes it, and only where its format carries it.';
-    forms.registerOpener('setPackageDeprecation', () => (this.mayAct() && this.deprecates() ? void this.openDeprecation() : unable), destroyed);
-    forms.registerOpener('setPackageYank', () => (this.mayAct() && this.yanks() ? void this.openYank() : unable), destroyed);
+      'Only a caller who may deploy in a local repository that holds the version changes it, and only where its format carries it. ' +
+      'Where the version is a copy of an upstream version, its yank and its deprecation take the right to manage the repository.';
+    forms.registerOpener('setPackageDeprecation', () => (this.mayDeprecate() ? void this.openDeprecation() : unable), destroyed);
+    forms.registerOpener('setPackageYank', () => (this.mayYank() ? void this.openYank() : unable), destroyed);
   }
 
   protected async openDeprecation(): Promise<void> {
     const d = this.detail();
     if (!d) return;
     const data: DeprecationDialogData = {
-      format: d.format, name: d.name, version: d.version, repositories: valueOf(this.actRepositories) ?? [], current: this.deprecated(),
+      format: d.format, name: d.name, version: d.version, repositories: this.deprecationRepositories(), current: this.deprecated(),
     };
     const ref = this.dialog.open<DeprecationDialog, DeprecationDialogData, PackageDeprecation>(DeprecationDialog, { data, width: '40rem' });
     if (await firstValueFrom(ref.closed)) this.view().changed();
@@ -292,7 +316,7 @@ export class PackageVersionPage {
 
   /** **Undo deprecation**: the same act, without a dialog; its refusal is shown above the tabs, whole (R-UI-216). */
   protected undoDeprecation(): Promise<void> {
-    return this.act((repository, d) => this.api.clearDeprecation(repository, d.name, this.deprecatesPackage() ? undefined : d.version));
+    return this.act(this.deprecationRepositories(), (repository, d) => this.api.clearDeprecation(repository, d.name, this.deprecatesPackage() ? undefined : d.version));
   }
 
   /** **Yank version** and **Change reason**: the small dialog of the reason (Q-UI-2016). */
@@ -300,7 +324,7 @@ export class PackageVersionPage {
     const d = this.detail();
     if (!d) return;
     const data: YankDialogData = {
-      format: d.format, name: d.name, version: d.version, repositories: valueOf(this.actRepositories) ?? [], current: this.yanked(),
+      format: d.format, name: d.name, version: d.version, repositories: this.yankRepositories(), current: this.yanked(),
     };
     const ref = this.dialog.open<YankDialog, YankDialogData, PackageYank>(YankDialog, { data, width: '40rem' });
     if (await firstValueFrom(ref.closed)) this.view().changed();
@@ -308,13 +332,13 @@ export class PackageVersionPage {
 
   /** **Undo yank**: without a dialog, as Undo deprecation. */
   protected undoYank(): Promise<void> {
-    return this.act((repository, d) => this.api.clearYank(repository, d.name, d.version));
+    return this.act(this.yankRepositories(), (repository, d) => this.api.clearYank(repository, d.name, d.version));
   }
 
-  /** Runs an act without a dialog in the first repository the reader may deploy in; the view shows its result at once (R-UI-213). */
-  private async act(run: (repository: string, d: PackageVersion) => Promise<void>): Promise<void> {
+  /** Runs an act without a dialog in the first repository the reader may do it in; the view shows its result at once (R-UI-213). */
+  private async act(repositories: readonly string[], run: (repository: string, d: PackageVersion) => Promise<void>): Promise<void> {
     const d = this.detail();
-    const repository = (valueOf(this.actRepositories) ?? [])[0];
+    const repository = repositories[0];
     if (!d || !repository || this.actBusy()) return;
     this.actBusy.set(true);
     this.actFailure.set(null);

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -203,6 +204,70 @@ func TestR_PYPI_017_APageTakesEachFileFromTheFirstMemberThatHasIt(t *testing.T) 
 	}
 	if got["six-2.0.tar.gz"].Member != vRemote.Name.String() || got["six-3.0.tar.gz"].Member != vMirror.Name.String() {
 		t.Errorf("2.0 from %q and 3.0 from %q, want the first remote and the second", got["six-2.0.tar.gz"].Member, got["six-3.0.tar.gz"].Member)
+	}
+}
+
+// TestR_PYPI_017_ACopyHasTheUploadTimeOfItsUpstream: a local member's file whose version is a copy of an upstream's keeps its place on the
+// merged page and has the upload time a remote member lists for it; a file of the repository's own, and a copy no remote member lists with
+// a time, keep the local member's (R-PYPI-017). Unit, pages of a few hundred bytes.
+func TestR_PYPI_017_ACopyHasTheUploadTimeOfItsUpstream(t *testing.T) {
+	then, now := time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	file := func(version string, copied bool) vfile {
+		f := localEntry("six", "six-"+version+".tar.gz", version)
+		f.UploadTime, f.Copied = now, copied
+		return f
+	}
+	listed := entries("six-1.0.tar.gz", "six-2.0.tar.gz")
+	for i := range listed {
+		listed[i].UploadTime = then
+	}
+	h := newHost()
+	rq, err := h.NewRequest(t.Context(), http.MethodGet, "simple/six/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := New().Virtual().Merge(t.Context(), rq, formats.Path{Path: "simple/six", Folder: true}, []formats.MemberDocument{
+		{Member: vLocal, Tier: formats.TierLocal, Position: 0, Doc: localDoc(file("1.0", true), file("2.0", false), file("3.0", true), file("4.0", true))},
+		{Member: vRemote, Tier: formats.TierRemote, Position: 1, Doc: upstream(index.HTML, "six", "remote", entries("six-1.0.tar.gz", "six-4.0.tar.gz")...)},
+		{Member: vMirror, Tier: formats.TierRemote, Position: 2, Doc: upstream(index.JSON, "six", "mirror", listed...)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]time.Time{"six-1.0.tar.gz": then, "six-2.0.tar.gz": now, "six-3.0.tar.gz": now, "six-4.0.tar.gz": now}
+	files := mergedFiles(t, res.Doc)
+	for _, f := range files {
+		if !f.UploadTime.Equal(want[f.Filename]) || f.Member != vLocal.Name.String() || f.Copied {
+			t.Errorf("%s of %s has the upload time %v (copied %t), want the local member's file with %v", f.Filename, f.Member, f.UploadTime, f.Copied, want[f.Filename])
+		}
+	}
+	if len(files) != len(want) {
+		t.Errorf("the merged page lists %d files, want %d", len(files), len(want))
+	}
+}
+
+// TestR_PYPI_017_TheMembersPartNamesItsCopies: a local member's part says which files are of a copy of an upstream's version, and no others.
+// Unit, milliseconds, one wheel under a kilobyte.
+func TestR_PYPI_017_TheMembersPartNamesItsCopies(t *testing.T) {
+	for _, copied := range []bool{true, false} {
+		h := newHost()
+		if err := wheel("six", "1.17.0")(h); err != nil {
+			t.Fatal(err)
+		}
+		if copied {
+			h.MarkUpstream()
+		}
+		rq, err := h.NewRequest(t.Context(), http.MethodGet, "simple/six/", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, _, found, err := New().Virtual().LocalDocument(t.Context(), rq, h.Ref(), formats.Path{Path: "simple/six", Folder: true}, "")
+		if err != nil || !found {
+			t.Fatalf("found %t: %v", found, err)
+		}
+		if files := mergedFiles(t, doc); len(files) != 1 || files[0].Copied != copied {
+			t.Errorf("the member's part is %+v, want one file, named a copy: %t", files, copied)
+		}
 	}
 }
 

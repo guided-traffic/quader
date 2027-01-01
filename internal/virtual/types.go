@@ -104,6 +104,9 @@ type Caller struct {
 	Publish string
 	// AskedBy is who the shadowing check is made for, whom the event of an index it has a remote store names.
 	AskedBy authz.AskedBy
+	// CopiedFrom is the numeric ID of the remote repository a copy takes its version from (Q-REPO-233980); 0 for every other write, and for
+	// a copy out of a local repository, whose version's upstream nobody recorded.
+	CopiedFrom int64
 }
 
 // Strategy is how a format asks a path to be resolved (formats.Strategy).

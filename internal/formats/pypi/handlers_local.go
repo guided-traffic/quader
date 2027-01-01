@@ -131,7 +131,7 @@ func projectPage(ctx context.Context, rq *formats.Request, st Store, project str
 	if len(files) == 0 {
 		return index.Page{}, errs.NotFoundBecause("the repository holds no project " + project)
 	}
-	yanks, display, err := versionFacts(ctx, rq, repo, st, project)
+	facts, err := versionFactsOf(ctx, rq, repo, st, project)
 	if err != nil {
 		return index.Page{}, err
 	}
@@ -145,13 +145,13 @@ func projectPage(ctx context.Context, rq *formats.Request, st Store, project str
 	links := rq.Host.Links(rq)
 	for i, r := range files {
 		e := rowEntry(project, r)
-		e.YankReason, e.Yanked = yanks[r.Version]
+		e.YankReason, e.Yanked = facts.yanks[r.Version]
 		if r.Provenance != nil {
 			// Absolute on the address the page was read through, as PEP 740 asks (R-PYPI-028, Q-PYPI-43).
 			e.Provenance = links.Path(ProvenancePath(project, r.Filename))
 		}
 		p.Files[i] = e
-		v := display[r.Version]
+		v := facts.display[r.Version]
 		if v == "" {
 			v = r.Version
 		}
@@ -162,29 +162,35 @@ func projectPage(ctx context.Context, rq *formats.Request, st Store, project str
 	return p, nil
 }
 
-// versionFacts reads, by canonical version, the yanks of a project's versions in a repository and the spelling each version is shown by.
-func versionFacts(ctx context.Context, rq *formats.Request, repo formats.RepoRef, st Store, project string) (yanks, display map[string]string, err error) {
+// versionFacts are, by canonical version, the yanks of a project's versions in a repository, the spelling each is shown by, and those that
+// are copies of an upstream's (formats.VersionRow.Upstream).
+type versionFacts struct {
+	yanks, display map[string]string
+	copied         map[string]bool
+}
+
+// versionFactsOf reads the facts of a project's versions.
+func versionFactsOf(ctx context.Context, rq *formats.Request, repo formats.RepoRef, st Store, project string) (versionFacts, error) {
 	versions, _, err := rq.Host.Packages().Versions(ctx, repo, project)
 	if err != nil {
-		return nil, nil, err
+		return versionFacts{}, err
 	}
 	ids := make([]int64, len(versions))
-	display = make(map[string]string, len(versions))
+	out := versionFacts{yanks: map[string]string{}, display: make(map[string]string, len(versions)), copied: map[string]bool{}}
 	for i, v := range versions {
 		ids[i] = int64(v.ID)
-		display[v.Version] = v.DisplayVersion
+		out.display[v.Version], out.copied[v.Version] = v.DisplayVersion, v.Upstream
 	}
 	byID, err := st.Yanks(ctx, ids)
 	if err != nil {
-		return nil, nil, err
+		return versionFacts{}, err
 	}
-	yanks = map[string]string{}
 	for _, v := range versions {
 		if reason, ok := byID[int64(v.ID)]; ok {
-			yanks[v.Version] = reason
+			out.yanks[v.Version] = reason
 		}
 	}
-	return yanks, display, nil
+	return out, nil
 }
 
 func keep(files []rows.File, allowed []bool) []rows.File {

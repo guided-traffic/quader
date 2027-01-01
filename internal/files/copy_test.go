@@ -112,6 +112,13 @@ type shadowSeam struct {
 	// kinds are the origins asked about, and paths the paths handed over, in order.
 	kinds []repository.NameOrigin
 	paths []string
+	// sources are the repositories the copies named as their source, in order; a restore names none.
+	sources []string
+}
+
+func (s *shadowSeam) CopyOutShadowCheck(ctx context.Context, source, target repository.Repository, idx *authz.Index, sub authz.Subject, name, path string, origin repository.NameOrigin) (ShadowResult, error) {
+	s.sources = append(s.sources, source.Name.Key)
+	return s.CopyShadowCheck(ctx, target, idx, sub, name, path, origin)
 }
 
 func (s *shadowSeam) CopyShadowCheck(_ context.Context, _ repository.Repository, _ *authz.Index, _ authz.Subject, name, path string, origin repository.NameOrigin) (ShadowResult, error) {
@@ -131,7 +138,7 @@ func (s *shadowSeam) CopyShadowCheck(_ context.Context, _ repository.Repository,
 // TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits: a copy into a format with claims asks the shadowing check once
 // per package name of the operation; a name it refuses refuses every unit of the name, per item with the check's code, and a unit that
 // passes carries what the copy records; a file that is no version is not asked about. The check is handed the path the first file of the
-// name's first unit takes in the target (Q-STOR-8240). Microseconds, no data.
+// name's first unit takes in the target (Q-STOR-8240), and the repository the copy takes its versions from. Microseconds, no data.
 func TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits(t *testing.T) {
 	seam := &shadowSeam{asked: map[string]int{}}
 	s := &Service{formats: seam}
@@ -151,9 +158,13 @@ func TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits(t *testin
 	}
 	b := &CopyBinding{}
 	c := Caller{Access: &access{allow: true}}
-	allowed, msgs, err := s.shadowUnits(t.Context(), c, copyOp{}, units, b)
+	from := repository.Repository{Name: qname.Repo{Project: "it", Key: "npm-remote"}, Class: repository.Remote}
+	allowed, msgs, err := s.shadowUnits(t.Context(), c, copyOp{source: from}, units, b)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if want := []string{"npm-remote", "npm-remote"}; !slices.Equal(seam.sources, want) {
+		t.Errorf("the check was handed the sources %q, want %q", seam.sources, want)
 	}
 	if seam.asked["lodash"] != 1 || seam.asked["@acme/ui"] != 1 || len(seam.asked) != 2 {
 		t.Errorf("checks asked: %v", seam.asked)
