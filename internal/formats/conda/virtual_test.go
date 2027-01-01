@@ -55,7 +55,7 @@ func TestR_CONDA_017_ANameFromTheFirstMemberThatHasIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, err := repodata.ReadShardIndex(body, shardLimits())
+	read, err := repodata.ReadShardIndex(t.Context(), body, shardLimits())
 	if err != nil {
 		t.Fatal(err)
 	}

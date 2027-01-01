@@ -2,6 +2,7 @@ package repodata
 
 import (
 	"bytes"
+	"context"
 	"encoding/xml"
 	"errors"
 	"slices"
@@ -34,21 +35,21 @@ type Change struct {
 }
 
 // Summary reads the summary of a package's stored primary frame, what a list of versions shows, and nothing of the entry after it.
-func Summary(primary []byte) (string, error) {
-	d, err := describePrimary(primary, true)
+func Summary(ctx context.Context, primary []byte) (string, error) {
+	d, err := describePrimary(ctx, primary, true)
 	return d.Summary, err
 }
 
 // Describe reads a package's stored primary and other frames (Q-RPM-6) into what the version's page shows, with at most changes of the
 // newest changelog entries. Both are read as streams, primary up to its files, and what is kept of them is held by constants (Q-RPM-60600).
 // other may be nil: the description then has no changelog.
-func Describe(primary, other []byte, changes int) (Description, error) {
-	d, err := describePrimary(primary, false)
+func Describe(ctx context.Context, primary, other []byte, changes int) (Description, error) {
+	d, err := describePrimary(ctx, primary, false)
 	if err != nil || other == nil || changes <= 0 {
 		return d, err
 	}
-	if d.Changelog, err = newestChanges(other, changes); err != nil {
-		return Description{}, invalid("other", "the stored entry does not read: %v", err)
+	if d.Changelog, err = newestChanges(ctx, other, changes); err != nil {
+		return Description{}, unreadable("other", err)
 	}
 	return d, nil
 }
@@ -56,32 +57,42 @@ func Describe(primary, other []byte, changes int) (Description, error) {
 // errRead ends the walk of an entry whose rest nobody needs.
 var errRead = errors.New("read")
 
-func describePrimary(frame []byte, summary bool) (Description, error) {
+func describePrimary(ctx context.Context, frame []byte, summary bool) (Description, error) {
 	var d Description
-	dec, err := openFrame(frame)
+	dec, done, err := openFrame(ctx, frame)
 	if err == nil {
 		err = d.readPrimary(dec, summary)
+		done()
 	}
 	if err != nil && !errors.Is(err, errRead) {
-		return Description{}, invalid("primary", "the stored entry does not read: %v", err)
+		return Description{}, unreadable("primary", err)
 	}
 	return d, nil
 }
 
-// openFrame opens a stored entry, which is within the readers' bound of an element (Limits.EntryBytes), at its package element.
-func openFrame(frame []byte) (*xml.Decoder, error) {
-	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(frame), int64(DefaultLimits().ElementBytes))
+// unreadable is the fault of a stored entry of the kind that ended with err; the memory guard's refusal is none and stays as it is.
+func unreadable(kind string, err error) error {
+	if untrusted.NoRoom(err) {
+		return err
+	}
+	return invalid(kind, "the stored entry does not read: %v", err)
+}
+
+// openFrame opens a stored entry, which is within the readers' bound of an element (Limits.EntryBytes), at its package element. done
+// gives back what its decoder is charged: an entry is rarely read to its end, and a list reads many.
+func openFrame(ctx context.Context, frame []byte) (_ *xml.Decoder, done func(), _ error) {
+	zr, err := untrusted.NewZstdReaderMax(ctx, bytes.NewReader(frame), int64(DefaultLimits().ElementBytes))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	dec := xml.NewDecoder(zr)
 	for {
 		tok, err := dec.Token()
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if _, ok := tok.(xml.StartElement); ok {
-			return dec, nil
+			return dec, func() { untrusted.CloseDecoder(zr) }, nil
 		}
 	}
 }
@@ -210,11 +221,12 @@ func (d *Description) readFormat(dec *xml.Decoder, name string) error {
 }
 
 // newestChanges reads the changelog of an other entry, whose entries Render writes oldest first: at most n of the newest, the newest first.
-func newestChanges(frame []byte, n int) ([]Change, error) {
-	dec, err := openFrame(frame)
+func newestChanges(ctx context.Context, frame []byte, n int) ([]Change, error) {
+	dec, done, err := openFrame(ctx, frame)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	var last []Change
 	err = children(dec, func(e xml.StartElement) error {
 		if e.Name.Local != "changelog" {

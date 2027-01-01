@@ -16,6 +16,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -150,6 +152,31 @@ func TestR_CONDA_016_TheStageCountsTheRecordsOfAClassicIndex(t *testing.T) {
 				t.Errorf("asked %q, want %q", asked, c.asked)
 			}
 		})
+	}
+}
+
+// TestR_CONDA_016_AReplicaWithoutRoomSaysNothingOfAClassicIndex: a memory guard without room for the decoder of the classic index ends the
+// stage with the guard's refusal, and not with a verdict on the channel (architecture.md Q-ARCH-219300). No network; milliseconds, bytes.
+func TestR_CONDA_016_AReplicaWithoutRoomSaysNothingOfAClassicIndex(t *testing.T) {
+	doc, err := repodata.Compress([]byte(`{"packages":{}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	full := formattest.WorkLedger{Refuse: true}
+	v := remoteAdapter{}.ProbeStage(full.In(t.Context()), StageIndex, formats.ProbeRun{
+		Answer: formats.ProbeAnswer{Address: "https://conda.example.com/c/" + noarch + "/" + FileRepodata, Status: http.StatusOK},
+		Fetch: func(_ context.Context, rel string, w io.Writer) (formats.ProbeAnswer, error) {
+			a := formats.ProbeAnswer{Address: "https://conda.example.com/c/" + rel, Status: http.StatusOK}
+			if rel != noarch+"/"+FileRepodataZst {
+				a.Status = http.StatusNotFound
+				return a, nil
+			}
+			_, err := w.Write(doc)
+			return a, err
+		},
+	})
+	if !untrusted.NoRoom(v.Err) || v.Code != "" || v.Message != "" {
+		t.Errorf("%q %q (%v), want the guard's refusal and no verdict on the channel", v.Code, v.Message, v.Err)
 	}
 }
 

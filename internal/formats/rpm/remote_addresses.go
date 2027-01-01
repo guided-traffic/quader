@@ -41,7 +41,7 @@ func inspectMetadata(ctx context.Context, rc formats.RemoteContext, rp rpmPath, 
 // checkAddresses refuses a metadata file that sends its clients to another server, 502 with what it names, and a form of primary that is
 // not the list; named is what the root's snapshot says of the file.
 func checkAddresses(ctx context.Context, p string, named repodata.Named, body io.Reader) error {
-	return passedOn(p, repodata.CheckAddresses(untrusted.WithContext(ctx, body), p, named, repodata.DefaultLimits().Bytes))
+	return passedOn(p, repodata.CheckAddresses(ctx, untrusted.WithContext(ctx, body), p, named, repodata.DefaultLimits().Bytes))
 }
 
 // passedOn is what a client gets where Quader read an upstream's file with err: nil for none, a 502 that names the rule the file breaks,

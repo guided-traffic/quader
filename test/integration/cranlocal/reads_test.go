@@ -142,7 +142,7 @@ func (e *env) archive(r *testenv.Replica, token string) map[string][]string {
 	if a.Status != http.StatusOK {
 		e.t.Fatalf("archive.rds: %d %s", a.Status, a.Body)
 	}
-	v, err := rds.Read(bytes.NewReader(a.Body), rds.DefaultLimits())
+	v, err := rds.Read(e.t.Context(), bytes.NewReader(a.Body), rds.DefaultLimits())
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestR_CRAN_005_R_CRAN_008_R_CRAN_009_TheLocalsReads(t *testing.T) {
 		if p.Status != http.StatusOK || len(p.Body) != 0 || gz.Status != http.StatusOK || len(inflate(t, gz.Body)) != 0 || rd.Status != http.StatusOK {
 			t.Fatalf("the empty index: %d %q, %d, %d", p.Status, p.Body, gz.Status, rd.Status)
 		}
-		v, err := rds.Read(bytes.NewReader(rd.Body), rds.DefaultLimits())
+		v, err := rds.Read(e.t.Context(), bytes.NewReader(rd.Body), rds.DefaultLimits())
 		if err != nil || v.Type != rds.Character || len(v.Strings) != 0 || len(v.Attr("dimnames").Elems[1].Strings) != len(colsBinary) {
 			t.Fatalf("the empty PACKAGES.rds: %v %+v", err, v)
 		}

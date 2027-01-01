@@ -361,7 +361,10 @@ func storedShardName(ctx context.Context, m *vmember, cp condaPath) (string, err
 	if err != nil {
 		return "", err
 	}
-	s, err := repodata.ReadShard(body, shardLimits())
+	s, err := repodata.ReadShard(ctx, body, shardLimits())
+	if untrusted.NoRoom(err) {
+		return "", err
+	}
 	if err != nil {
 		return "", nil // a shard Quader does not read is no chosen name's
 	}

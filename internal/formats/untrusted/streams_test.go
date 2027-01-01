@@ -60,7 +60,8 @@ func TestR_MAL_007_TheFramesAndMembersOfAStreamAreReadOneAfterAnother(t *testing
 	long := strings.Repeat("quader ", 40_000) // more than one block of 64 KiB
 	skip := "\x50\x2a\x4d\x18\x03\x00\x00\x00abc"
 	summed := []lz4.Option{lz4.BlockSizeOption(lz4.Block64Kb), lz4.BlockChecksumOption(true), lz4.SizeOption(uint64(len(long)))}
-	open := map[string]func(*bufio.Reader, int64) io.Reader{"lz4": NewLZ4Reader, "lzip": NewLzipReader}
+	lzip := func(br *bufio.Reader, max int64) io.Reader { return NewLzipReader(t.Context(), br, max) }
+	open := map[string]func(*bufio.Reader, int64) io.Reader{"lz4": NewLZ4Reader, "lzip": lzip}
 	for name, c := range map[string]struct {
 		kind, stream, want, rest string
 	}{
@@ -92,6 +93,7 @@ func TestR_MAL_007_TheFramesAndMembersOfAStreamAreReadOneAfterAnother(t *testing
 // R-MAL-007: a stream that is cut short, or whose content is not what its checksum states, is refused; so is one whose reader would need a
 // dictionary past the bound or one the stream does not hold, each with a mark of its own.
 func TestR_MAL_007_AStreamThatBreaksIsToldFromOneThatIsNotRead(t *testing.T) {
+	lzip := func(br *bufio.Reader, max int64) io.Reader { return NewLzipReader(t.Context(), br, max) }
 	member, frame := lzipOf(t, "text", 16), lz4Of(t, "text")
 	change := func(s string, at int, b byte) string { return s[:at] + string([]byte{b}) + s[at+1:] }
 	many := strings.Repeat(lzipOf(t, "", 26), 2) // 64 MiB each for no content
@@ -100,14 +102,14 @@ func TestR_MAL_007_AStreamThatBreaksIsToldFromOneThatIsNotRead(t *testing.T) {
 		stream string
 		mark   error
 	}{
-		"a member cut short":          {NewLzipReader, member[:len(member)-25], nil},
-		"its trailer cut short":       {NewLzipReader, member[:len(member)-1], nil},
-		"another checksum":            {NewLzipReader, change(member, len(member)-20, 0), nil},
-		"another size":                {NewLzipReader, change(member, len(member)-16, 9), nil},
-		"another length":              {NewLzipReader, change(member, len(member)-8, 9), nil},
-		"a member of another version": {NewLzipReader, member + change(member, 4, 9), nil},
-		"a dictionary past the bound": {NewLzipReader, change(member, 5, 27), ErrWindow},
-		"many of the largest":         {NewLzipReader, many, ErrWindow},
+		"a member cut short":          {lzip, member[:len(member)-25], nil},
+		"its trailer cut short":       {lzip, member[:len(member)-1], nil},
+		"another checksum":            {lzip, change(member, len(member)-20, 0), nil},
+		"another size":                {lzip, change(member, len(member)-16, 9), nil},
+		"another length":              {lzip, change(member, len(member)-8, 9), nil},
+		"a member of another version": {lzip, member + change(member, 4, 9), nil},
+		"a dictionary past the bound": {lzip, change(member, 5, 27), ErrWindow},
+		"many of the largest":         {lzip, many, ErrWindow},
 		"a frame cut short":           {NewLZ4Reader, frame[:len(frame)-1], nil},
 		"a frame's changed content":   {NewLZ4Reader, strings.Replace(frame, "text", "next", 1), nil},
 		"a second frame cut short":    {NewLZ4Reader, frame + frame[:3], nil},
@@ -119,7 +121,7 @@ func TestR_MAL_007_AStreamThatBreaksIsToldFromOneThatIsNotRead(t *testing.T) {
 		}
 	}
 	fail := errors.New("the source fails")
-	for name, open := range map[string]func(*bufio.Reader, int64) io.Reader{member[:20]: NewLzipReader, frame[:9]: NewLZ4Reader} {
+	for name, open := range map[string]func(*bufio.Reader, int64) io.Reader{member[:20]: lzip, frame[:9]: NewLZ4Reader} {
 		if _, err := io.ReadAll(open(bufio.NewReader(io.MultiReader(strings.NewReader(name), failing{fail})), 1<<20)); !errors.Is(err, fail) {
 			t.Errorf("%q: a source that fails: %v", name[:4], err)
 		}

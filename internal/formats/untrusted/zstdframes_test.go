@@ -64,10 +64,10 @@ func farMatch(t testing.TB) (stream []byte, content string) {
 // byNeed reads a stream by need with a window of at most window, and returns the content and what was charged.
 func byNeed(stream []byte, window int64) (string, []int64, error) {
 	var charged []int64
-	frames := newZstdFrames(bytes.NewReader(stream), 1<<30, window, func(n int64) error {
+	frames := newZstdFrames(bytes.NewReader(stream), 1<<30, window, &decoderWork{release: func() {}, charge: func(n int64) error {
 		charged = append(charged, n)
 		return nil
-	})
+	}})
 	r, err := zstdByNeed(frames, frames)
 	if err != nil {
 		return "", nil, err
@@ -155,7 +155,7 @@ func TestR_ARCH_028_AStreamReadByNeedIsRefusedForWhatItNeeds(t *testing.T) {
 		}
 	})
 	t.Run("a match past the content the caller takes is content past it", func(t *testing.T) {
-		r, err := NewZstdReaderByNeed(bytes.NewReader(far), 140<<10, MaxWindow)
+		r, err := NewZstdReaderByNeed(t.Context(), bytes.NewReader(far), 140<<10, MaxWindow)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -164,7 +164,7 @@ func TestR_ARCH_028_AStreamReadByNeedIsRefusedForWhatItNeeds(t *testing.T) {
 		}
 	})
 	t.Run("a size the frame states past the content the caller takes is refused at once", func(t *testing.T) {
-		r, err := NewZstdReaderByNeed(bytes.NewReader(append([]byte("\x28\xb5\x2f\xfd\xa0\x00\x00\x02\x00"), runBlock('x', zstdBlock, true)...)), 100<<10, MaxWindow)
+		r, err := NewZstdReaderByNeed(t.Context(), bytes.NewReader(append([]byte("\x28\xb5\x2f\xfd\xa0\x00\x00\x02\x00"), runBlock('x', zstdBlock, true)...)), 100<<10, MaxWindow)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -182,7 +182,7 @@ func TestR_ARCH_028_AStreamReadByNeedIsRefusedForWhatItNeeds(t *testing.T) {
 	})
 	t.Run("a later frame within the bound is charged what it adds", func(t *testing.T) {
 		got, charged, err := byNeed(append(bytes.Clone(small), fromHex(t, zstd21)...), MaxWindow)
-		if err != nil || got != text+text || len(charged) != 2 || charged[1] < 65<<20 {
+		if err != nil || got != text+text || len(charged) != 2 || charged[0]+charged[1] < 65<<20 {
 			t.Fatalf("%d bytes, charged %d, %v", len(got), charged, err)
 		}
 	})
@@ -221,7 +221,7 @@ func TestR_ARCH_028_AStreamReadByNeedIsRefusedForWhatItNeeds(t *testing.T) {
 	t.Run("the source's failure and a refused charge", func(t *testing.T) {
 		lost, full := errors.New("the store is gone"), errors.New("no room")
 		for _, at := range []int{0, 3, 5, 7, 20, len(small) - 2, len(small)} {
-			r, err := NewZstdReaderByNeed(io.MultiReader(bytes.NewReader(small[:at]), failing{lost}), 1<<20, MaxWindow)
+			r, err := NewZstdReaderByNeed(t.Context(), io.MultiReader(bytes.NewReader(small[:at]), failing{lost}), 1<<20, MaxWindow)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -229,7 +229,7 @@ func TestR_ARCH_028_AStreamReadByNeedIsRefusedForWhatItNeeds(t *testing.T) {
 				t.Errorf("the source fails after %d bytes: %v", at, err)
 			}
 		}
-		frames := newZstdFrames(bytes.NewReader(small), 1<<20, MaxWindow, func(int64) error { return full })
+		frames := newZstdFrames(bytes.NewReader(small), 1<<20, MaxWindow, &decoderWork{release: func() {}, charge: func(int64) error { return full }})
 		r, err := zstdByNeed(frames, frames)
 		if err != nil {
 			t.Fatal(err)
@@ -272,7 +272,7 @@ func FuzzR_ARCH_028_ZstdByNeed(f *testing.F) {
 		if errors.Is(wantErr, zstd.ErrWindowSizeExceeded) || errors.Is(wantErr, zstd.ErrDecoderSizeExceeded) {
 			return // the module's own bound; what it would have read is not known
 		}
-		r, err := NewZstdReaderByNeed(bytes.NewReader(data), limit, zstdBlock)
+		r, err := NewZstdReaderByNeed(t.Context(), bytes.NewReader(data), limit, zstdBlock)
 		if err != nil {
 			t.Fatal(err)
 		}

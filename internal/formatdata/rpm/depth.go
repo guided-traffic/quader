@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // rerootBatch is how many rows one transaction of a move takes to their new root, and how many frames it holds.
@@ -188,7 +189,7 @@ func (s *Store) moveRows(ctx context.Context, repoID int64) error {
 			if err != nil {
 				return err
 			}
-			arg, err := relocated(repoID, int(depth), rs)
+			arg, err := relocated(ctx, repoID, int(depth), rs)
 			if err != nil {
 				return err
 			}
@@ -200,15 +201,19 @@ func (s *Store) moveRows(ctx context.Context, repoID int64) error {
 	}
 }
 
-// relocated is the write that moves rows to their roots at depth, with their primary entries relocated.
-func relocated(repoID int64, depth int, rs []q.RpmRowsToMoveRow) (q.RpmRerootParams, error) {
+// relocated is the write that moves rows to their roots at depth, with their primary entries relocated. It runs in the
+// transaction of the move, which does not wait for memory while it holds locks: a replica without room now refuses it with 503
+// server_busy, and nothing is changed.
+func relocated(ctx context.Context, repoID int64, depth int, rs []q.RpmRowsToMoveRow) (q.RpmRerootParams, error) {
+	ctx = workmem.AtOnce(ctx, errs.E(errs.Unavailable, errs.CodeServerBusy,
+		"The replica's memory has no room to move the packages to their folder now; nothing was changed. Try again.", errs.WithRetryAfter(time.Second)))
 	arg := q.RpmRerootParams{RepoID: repoID}
 	for _, r := range rs {
 		root, href, ok := build.RootOf(r.Path, depth)
 		if !ok {
 			return arg, fmt.Errorf("rpm: %s lies above the folder depth %d", r.Path, depth)
 		}
-		frame, size, err := repodata.RelocatePrimary(r.PrimaryXml, href)
+		frame, size, err := repodata.RelocatePrimary(ctx, r.PrimaryXml, href)
 		if err != nil {
 			return arg, fmt.Errorf("rpm: the entry of %s cannot move to the root %q: %w", r.Path, root, err)
 		}
@@ -236,7 +241,7 @@ func (s *Store) moveTrashed(ctx context.Context, tx meta.Tx, qs *q.Queries, repo
 	if err != nil || len(ms) == 0 {
 		return err
 	}
-	arg, err := relocated(repoID, int(depth), []q.RpmRowsToMoveRow{q.RpmRowsToMoveRow(ms[0])})
+	arg, err := relocated(ctx, repoID, int(depth), []q.RpmRowsToMoveRow{q.RpmRowsToMoveRow(ms[0])})
 	if err != nil {
 		return err
 	}

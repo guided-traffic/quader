@@ -87,7 +87,7 @@ func newViewFixture(t *testing.T, held int) *viewFixture {
 	b := newBuildFixture(t, []condatest.Spec{spec("acme-hello", "1.0"), spec("acme-tool", "1.0"), platform}, nil)
 	c := condatest.NewChannel([]condatest.Spec{spec("acme-hello", "2.0"), spec("acme-other", "1.0"), spec("acme-lib", "1.0")}, condatest.ChannelOptions{})
 	x := &viewFixture{t: t, f: New(), tw: b.t, up: &sourceRemote{MemRemote: &formattest.MemRemote{Docs: maps.Clone(c.Docs), Artifacts: maps.Clone(c.Shards)}}}
-	ix, err := repodata.ReadShardIndex(c.Docs[noarch+"/"+FileShardIndex], shardLimits())
+	ix, err := repodata.ReadShardIndex(t.Context(), c.Docs[noarch+"/"+FileShardIndex], shardLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -774,7 +774,7 @@ func TestR_CONDA_017_AnIndexMadeForOneRequestIsNamedByItsBytes(t *testing.T) {
 		want   int
 	}{{"acme-hidden", http.StatusNotModified}, {"acme-shown", http.StatusOK}} {
 		path := noarch + "/" + FileShardIndex
-		ix, err := repodata.ReadShardIndex(x.up.Docs[path], shardLimits())
+		ix, err := repodata.ReadShardIndex(t.Context(), x.up.Docs[path], shardLimits())
 		if err != nil {
 			t.Fatal(err)
 		}

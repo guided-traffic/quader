@@ -219,10 +219,10 @@ type TarReader struct {
 // its error.
 //
 // What the reader keeps of the entries, their names and what an option notes of them,
-// is charged to the work memory of ctx before it is kept, and given back at the walk's
-// end, at its first error, or by Close for a walk its caller leaves before. A guard
-// without room ends the walk with its own refusal (NoRoom), which says nothing of the
-// archive.
+// and what its decoder allocates (Q-ARCH-219300) is charged to the work memory of ctx
+// before it is kept or allocated, and given back at the walk's end, at its first error,
+// or by Close for a walk its caller leaves before. A guard without room ends the walk
+// with its own refusal (NoRoom), which says nothing of the archive.
 func NewTarGz(ctx context.Context, r io.Reader, l Limits, opts ...TarOption) *TarReader {
 	t := &TarReader{
 		l: loweredBy(ctx, effective(l)), src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}, nameMax: maxNameTotal, targetMax: maxTargetTotal,
@@ -261,6 +261,16 @@ func (t *TarReader) Close() {
 	if t.ended == nil {
 		t.end(errClosed)
 	}
+}
+
+// decoderWork charges what the archive's decoder allocates as what the reader keeps of the entries is charged, until the walk ends.
+func (t *TarReader) decoderWork() *decoderWork {
+	return &decoderWork{release: func() {}, charge: func(n int64) error {
+		if err := t.work.Add(n); err != nil {
+			return t.st.fail(err) // the reader's error whatever the tar reader above makes of it
+		}
+		return nil
+	}}
 }
 
 // errClosed is a Next after Close.

@@ -69,7 +69,7 @@ func TestR_RPM_002_RelocatePrimary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	moved, size, err := repodata.RelocatePrimary(from.Primary, "el10/x86_64/a&b-1.0-1.noarch.rpm")
+	moved, size, err := repodata.RelocatePrimary(t.Context(), from.Primary, "el10/x86_64/a&b-1.0-1.noarch.rpm")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestR_RPM_002_RelocatePrimary(t *testing.T) {
 	}
 	const line = "  <location href=\"x.rpm\"/>\n"
 	for _, entry := range []string{"<package/>", "<package>\n" + line + line + "</package>\n", "<package>\n" + strings.TrimSuffix(line, "/>\n")} {
-		if _, _, err := repodata.RelocatePrimary(repodata.Frame([]byte(entry)), "x.rpm"); !errors.Is(err, repodata.ErrInvalid) {
+		if _, _, err := repodata.RelocatePrimary(t.Context(), repodata.Frame([]byte(entry)), "x.rpm"); !errors.Is(err, repodata.ErrInvalid) {
 			t.Errorf("an entry without one location: %v; want ErrInvalid: %s", err, entry)
 		}
 	}

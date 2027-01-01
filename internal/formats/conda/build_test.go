@@ -83,7 +83,7 @@ func (fx *buildFixture) files(t *testing.T, subdir string) ([]string, []int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, _, err := classicReader(rc, true)
+	r, _, err := classicReader(t.Context(), rc, true)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -59,7 +59,7 @@ func shardIndex(t *testing.T, a testenv.Answer) repodata.ShardIndex {
 	if a.Status != http.StatusOK {
 		t.Fatalf("the shard index: %d %s", a.Status, snippet(a.Body))
 	}
-	ix, err := repodata.ReadShardIndex(a.Body, untrusted.DefaultLimits())
+	ix, err := repodata.ReadShardIndex(t.Context(), a.Body, untrusted.DefaultLimits())
 	if err != nil {
 		t.Fatalf("the shard index does not read: %v", err)
 	}
@@ -69,7 +69,7 @@ func shardIndex(t *testing.T, a testenv.Answer) repodata.ShardIndex {
 // shardFiles are the file names a shard lists.
 func shardFiles(t *testing.T, body []byte) []string {
 	t.Helper()
-	s, err := repodata.ReadShard(body, untrusted.DefaultLimits())
+	s, err := repodata.ReadShard(t.Context(), body, untrusted.DefaultLimits())
 	if err != nil {
 		t.Fatalf("the shard does not read: %v", err)
 	}
@@ -108,7 +108,7 @@ func plainDoc(t *testing.T, name string, body []byte) []byte {
 	if !strings.HasSuffix(name, ".zst") {
 		return body
 	}
-	r, err := untrusted.NewZstdReaderMax(bytes.NewReader(body), 64<<20)
+	r, err := untrusted.NewZstdReaderMax(t.Context(), bytes.NewReader(body), 64<<20)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -104,9 +104,9 @@ const locationStart = `  <location href="`
 // folder depth makes of a stored entry whose root moved (R-RPM-002, Q-RPM-45). The entry is one Render wrote, whose text and attributes
 // are escaped, so its one location element is the only line that starts with locationStart. It is copied line by line into its new frame
 // and never held uncompressed; the room Render left holds the longest location (Limits.EntryBytes).
-func RelocatePrimary(frame []byte, href string) (moved []byte, size int64, err error) {
+func RelocatePrimary(ctx context.Context, frame []byte, href string) (moved []byte, size int64, err error) {
 	lim := DefaultLimits()
-	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(frame), int64(lim.ElementBytes))
+	zr, err := untrusted.NewZstdReaderMax(ctx, bytes.NewReader(frame), int64(lim.ElementBytes))
 	if err != nil {
 		return nil, 0, err
 	}

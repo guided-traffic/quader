@@ -407,7 +407,7 @@ func storedHeld(ctx context.Context, st Store, bodies *workmem.Meter, s stored, 
 			return vheld{}, err
 		}
 		if set != nil {
-			if body, err = filterIndex(work, body, func(name string) bool { return set.Package(name).Delivered }); err != nil {
+			if body, err = filterIndex(ctx, work, body, func(name string) bool { return set.Package(name).Delivered }); err != nil {
 				return vheld{}, err
 			}
 		}

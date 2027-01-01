@@ -47,7 +47,7 @@ func readClassic(t *testing.T, body []byte) classic {
 // shards reads a shard index's names and hashes.
 func shards(t *testing.T, body []byte) map[string]string {
 	t.Helper()
-	ix, err := repodata.ReadShardIndex(body, untrusted.DefaultLimits())
+	ix, err := repodata.ReadShardIndex(t.Context(), body, untrusted.DefaultLimits())
 	if err != nil {
 		t.Fatalf("the shard index does not read: %v", err)
 	}

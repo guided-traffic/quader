@@ -38,7 +38,7 @@ type deliveredIndex struct {
 func (f *Format) renderDelivered(
 	ctx context.Context, rq *formats.Request, work *workmem.Meter, subdir string, stored []byte, set *rules.Set,
 ) (deliveredIndex, error) {
-	ix, err := readIndex(work, stored)
+	ix, err := readIndex(ctx, work, stored)
 	if err != nil {
 		return deliveredIndex{}, err
 	}
@@ -76,7 +76,7 @@ func (f *Format) filterShard(ctx context.Context, rq *formats.Request, subdir, n
 	if err != nil {
 		return nil, [32]byte{}, false, err
 	}
-	s, err := repodata.ReadShard(raw, shardLimits())
+	s, err := repodata.ReadShard(ctx, raw, shardLimits())
 	if err != nil {
 		return nil, [32]byte{}, false, invalidUpstream("shard of "+name, err)
 	}
@@ -217,7 +217,7 @@ func (f *Format) shardReadable(ctx context.Context, rq *formats.Request, cp cond
 	if err != nil || !ok {
 		return true, err
 	}
-	s, err := repodata.ReadShard(body, shardLimits())
+	s, err := repodata.ReadShard(ctx, body, shardLimits())
 	if err != nil {
 		return false, err
 	}

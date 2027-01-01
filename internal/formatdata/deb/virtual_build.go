@@ -712,9 +712,12 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 	if err != nil {
 		return nil, false, unavailable(err)
 	}
-	r, err := decompress(ref.File, rc)
+	r, err := decompress(ctx, ref.File, rc)
 	if err != nil {
 		_ = rc.Close()
+		if untrusted.NoRoom(err) {
+			return nil, false, err // it says nothing of the member: the build tries again
+		}
 		return nil, false, unavailable(err)
 	}
 	return struct {

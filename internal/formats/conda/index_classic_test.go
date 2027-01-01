@@ -44,7 +44,7 @@ func fiveHost(t *testing.T, scoped bool) (*Format, *formattest.Host, *twin) {
 
 func plainOf(t *testing.T, p string, body []byte) []byte {
 	t.Helper()
-	r, _, err := classicReader(io.NopCloser(bytes.NewReader(body)), p != FileRepodata)
+	r, _, err := classicReader(t.Context(), io.NopCloser(bytes.NewReader(body)), p != FileRepodata)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -226,7 +226,7 @@ func reachPrimary(p string, doc []byte, get func(string) (*formattest.Response, 
 	if sum := sha256.Sum256(resp.Body.Bytes()); hex.EncodeToString(sum[:]) != d.Checksum {
 		return "", fmt.Errorf("%s is not the file repomd.xml names", at)
 	}
-	r, err := repodata.Decompress(bytes.NewReader(resp.Body.Bytes()), d.Location, 1<<20)
+	r, err := repodata.Decompress(context.Background(), bytes.NewReader(resp.Body.Bytes()), d.Location, 1<<20)
 	if err != nil {
 		return "", err
 	}

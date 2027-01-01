@@ -128,7 +128,7 @@ func read(ctx context.Context, open Source, k repodata.Kind, fn func(io.Reader) 
 		return err
 	}
 	defer body.Close()
-	r, err := repodata.Decompress(body, location, repodata.DefaultLimits().Bytes)
+	r, err := repodata.Decompress(ctx, body, location, repodata.DefaultLimits().Bytes)
 	if err != nil {
 		return err
 	}

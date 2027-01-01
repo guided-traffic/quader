@@ -59,29 +59,29 @@ func TestR_CONDA_012_AServedShardIndexNamesNoBase(t *testing.T) {
 	based := condatest.NewChannel([]condatest.Spec{spec}, condatest.ChannelOptions{
 		BaseURL: "https://cdn.example.test/pkgs/", ShardsBaseURL: "https://cdn.example.test/shards/",
 	}).Docs["noarch/repodata_shards.msgpack.zst"]
-	out, err := rewriteIndex(workmem.NewMeter(t.Context(), 1), based)
+	out, err := rewriteIndex(t.Context(), workmem.NewMeter(t.Context(), 1), based)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ix, err := repodata.ReadShardIndex(out, shardLimits())
+	ix, err := repodata.ReadShardIndex(t.Context(), out, shardLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ix.Info.BaseURL != "" || ix.Info.ShardsBaseURL != "" {
 		t.Errorf("the rewritten index names %q and %q", ix.Info.BaseURL, ix.Info.ShardsBaseURL)
 	}
-	orig, _ := repodata.ReadShardIndex(based, shardLimits())
+	orig, _ := repodata.ReadShardIndex(t.Context(), based, shardLimits())
 	if ix.Shards[spec.Name] != orig.Shards[spec.Name] {
 		t.Errorf("the rewrite changed a shard's hash")
 	}
 	plain := condatest.NewChannel([]condatest.Spec{spec}, condatest.ChannelOptions{}).Docs["noarch/repodata_shards.msgpack.zst"]
-	if out, err := rewriteIndex(workmem.NewMeter(t.Context(), 1), plain); err != nil || !bytes.Equal(out, plain) {
+	if out, err := rewriteIndex(t.Context(), workmem.NewMeter(t.Context(), 1), plain); err != nil || !bytes.Equal(out, plain) {
 		t.Errorf("an index without bases was not served as stored: %v", err)
 	}
 	related := condatest.NewChannel([]condatest.Spec{spec}, condatest.ChannelOptions{
 		Relations: json.RawMessage(`{"base":"../sib"}`),
 	}).Docs["noarch/repodata_shards.msgpack.zst"]
-	if out, err := rewriteIndex(workmem.NewMeter(t.Context(), 1), related); err != nil || bytes.Equal(related, plain) || !bytes.Equal(out, plain) {
+	if out, err := rewriteIndex(t.Context(), workmem.NewMeter(t.Context(), 1), related); err != nil || bytes.Equal(related, plain) || !bytes.Equal(out, plain) {
 		t.Errorf("an index without bases that names another channel was not served without the name: %v", err)
 	}
 }
@@ -358,5 +358,34 @@ func TestR_CONDA_014_TheGateHandsItsReadToTheFetch(t *testing.T) {
 	none.put("repo-1", "noarch/a.conda", f)
 	if _, ok := none.get("repo-1", "noarch/a.conda"); ok {
 		t.Error("a format without a registry read an entry")
+	}
+}
+
+// R-ARCH-028 (architecture.md Q-ARCH-219300): a memory guard without room for the decoder of an upstream's index or shard is no fault of
+// the upstream: the answer is the guard's 503 and not the 502 of a document that does not read. Milliseconds; a few hundred bytes.
+func TestR_ARCH_028_AGuardWithoutRoomIsNoFaultOfTheUpstream(t *testing.T) {
+	doc, err := repodata.Compress([]byte("\x80"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	full := formattest.WorkLedger{Refuse: true}
+	ctx := full.In(t.Context())
+	room := workmem.NewMeter(t.Context(), 1) // what is read has room, its decoder has none
+	for name, read := range map[string]func() error{
+		"a shard index": func() error { _, err := readStoredIndex(ctx, room, bytes.NewReader(doc), int64(len(doc))); return err },
+		"its rewrite":   func() error { _, err := rewriteIndex(ctx, room, doc); return err },
+		"a classic index": func() error {
+			r, done, err := classicReader(ctx, bytes.NewReader(doc), true)
+			if err != nil {
+				return invalidUpstream("classic index", err)
+			}
+			defer done()
+			_, err = io.ReadAll(r)
+			return invalidUpstream("classic index", err)
+		},
+	} {
+		if err := read(); !untrusted.NoRoom(err) {
+			t.Errorf("%s: %v, want the guard's refusal", name, err)
+		}
 	}
 }

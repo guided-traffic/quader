@@ -67,7 +67,7 @@ func TestR_RPM_026_ACachedFileIsDescribedByItsHeader(t *testing.T) {
 			}
 			continue
 		}
-		d, err := repodata.Describe(row.PrimaryXml, row.OtherXml, 5)
+		d, err := repodata.Describe(t.Context(), row.PrimaryXml, row.OtherXml, 5)
 		if err != nil || row.Arch != "x86_64" || d.Summary != "Says hello" || d.Requires.Total != 1 || len(d.Changelog) != 1 || d.Changelog[0].Text != "- First" {
 			t.Errorf("%s: %q, %+v, %v", label, row.Arch, d, err)
 		}

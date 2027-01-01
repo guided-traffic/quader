@@ -56,7 +56,7 @@ func TestR_CONDA_012_TheCountingStubServesAChannel(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("the shard index: %d", code)
 	}
-	ix, err := repodata.ReadShardIndex(body, untrusted.DefaultLimits())
+	ix, err := repodata.ReadShardIndex(t.Context(), body, untrusted.DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}

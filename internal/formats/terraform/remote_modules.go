@@ -634,7 +634,7 @@ func acceptModuleArchive(p formats.Path, resp *http.Response) error {
 		resp.Body = stripTopDirectory(log, work, resp.Body, Format{}.Descriptor().Limits, p, func(name string) bool { return name == hgArchival })
 		dropLength(resp)
 	case note.packed == packedXz || note.packed == packedBzip2:
-		resp.Body = transcodeArchive(log, resp.Body, note, Format{}.Descriptor().Limits, p)
+		resp.Body = transcodeArchive(log, work, resp.Body, note, Format{}.Descriptor().Limits, p)
 		dropLength(resp)
 	}
 	return nil

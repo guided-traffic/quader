@@ -108,7 +108,7 @@ func forms(t *testing.T, x *index) (plain, gz, rdsBytes []byte) {
 // same order, NA left out.
 func readBack(t *testing.T, plain, rdsBytes []byte, x *index) {
 	t.Helper()
-	v, err := rds.Read(bytes.NewReader(rdsBytes), rds.DefaultLimits())
+	v, err := rds.Read(t.Context(), bytes.NewReader(rdsBytes), rds.DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestR_CRAN_005_ThreeForms(t *testing.T) {
 		if !bytes.Contains(plain, []byte("License: Lizenz für Acme\n")) || bytes.Contains(plain, []byte("Title")) {
 			t.Fatalf("PACKAGES:\n%s", plain)
 		}
-		v, err := rds.Read(bytes.NewReader(rdsBytes), rds.DefaultLimits())
+		v, err := rds.Read(t.Context(), bytes.NewReader(rdsBytes), rds.DefaultLimits())
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -123,7 +123,7 @@ func (e *env) alone() *env {
 func (e *env) changed(pairs ...[2]string) *env {
 	e.t.Helper()
 	old := e.primary()
-	r, err := repodata.Decompress(bytes.NewReader(e.stub.File(old)), old, 1<<20)
+	r, err := repodata.Decompress(e.t.Context(), bytes.NewReader(e.stub.File(old)), old, 1<<20)
 	if err != nil {
 		e.t.Fatal(err)
 	}

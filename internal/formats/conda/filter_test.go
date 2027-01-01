@@ -34,11 +34,11 @@ func TestR_CONDA_015_ACallersFilterOverARemotesIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	mine := func(name string) bool { return name != "other" }
-	body, err := filterIndex(workmem.NewMeter(t.Context(), 1), served, mine)
+	body, err := filterIndex(t.Context(), workmem.NewMeter(t.Context(), 1), served, mine)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ix, err := repodata.ReadShardIndex(body, untrusted.DefaultLimits())
+	ix, err := repodata.ReadShardIndex(t.Context(), body, untrusted.DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestR_CONDA_010_WhatTheCallersFilterHoldsIsCharged(t *testing.T) {
 func TestR_CONDA_017_AShardIsSentWithoutTheCallersFilter(t *testing.T) {
 	x := newViewFixture(t, heldIndexBytes)
 	x.caller = viewCaller{local: among("acme-hello")}
-	ix, err := repodata.ReadShardIndex(x.get(FileShardIndex, "", http.StatusOK).Body.Bytes(), shardLimits())
+	ix, err := repodata.ReadShardIndex(t.Context(), x.get(FileShardIndex, "", http.StatusOK).Body.Bytes(), shardLimits())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -164,7 +164,7 @@ func layerOf(blob []byte) memLayer {
 		}
 	case bytes.HasPrefix(blob, []byte{0x28, 0xb5, 0x2f, 0xfd}):
 		mediaType = ociZstd
-		if zr, err := untrusted.NewZstdReaderMax(r, untrusted.MaxWindow); err == nil {
+		if zr, err := untrusted.NewZstdReaderMax(context.Background(), r, untrusted.MaxWindow); err == nil {
 			r = zr
 		}
 	}

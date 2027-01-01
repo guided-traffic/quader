@@ -229,7 +229,7 @@ func catalogueIndex(ctx context.Context, u discover.Upstream, read *discover.Fol
 	if err != nil || !found {
 		return &remoteIndex{}, false, err
 	}
-	ix, err := readIndex(work, b)
+	ix, err := readIndex(ctx, work, b)
 	if err != nil {
 		return nil, false, err
 	}
@@ -295,10 +295,11 @@ func eachClassicRecord(
 	if !found {
 		return false, refused
 	}
-	rd, _, err := classicReader(bytes.NewReader(b), zst)
+	rd, done, err := classicReader(ctx, bytes.NewReader(b), zst)
 	if err != nil {
 		return true, invalidUpstream("classic index", err)
 	}
+	defer done()
 	r := repodata.NewReader(untrusted.WithContext(ctx, rd), untrusted.DefaultLimits())
 	for {
 		e, err := r.Next()

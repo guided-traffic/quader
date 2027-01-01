@@ -14843,3 +14843,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Architecture | `TestR_ARCH_028_OnlyCondaLeavesOutTheRatioOfAnArchive`: a fixture and the tree, both parsed for the other checks already | under 1 s | none | none measurable |
 
 With 25 formats the same: the rule is the shared reader's and is tested there once.
+
+## 982. What the charge of the decoders adds (SRF-DECODERCHARGE-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_ADecoderChargesWhatItAllocates`: twelve streams of xz, lzip, bzip2 and Zstandard; two cases in `TestR_ARCH_028_ZstdBzip2AndXzCompressedTars` | under 0.1 s | streams under 2 KB, a dictionary of at most 1 MiB | none measurable |
+| Unit, `internal/workmem` | `TestR_ARCH_005_AWorkThatMustNotWaitIsRefusedAtOnce` | microseconds | numbers | none measurable |
+| Unit, the formats and the model check | one case for each place that maps a reader's error to a refusal (`TestR_ARCH_028_AGuardWithoutRoom…`), the classic index of a conda connection test, and a zchunk file refused at its dictionary | milliseconds each | files under 1 KiB | none measurable |
+
+With 25 formats the same: the charge is the shared decoders' and is tested there once.

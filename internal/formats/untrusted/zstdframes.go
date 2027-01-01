@@ -28,9 +28,11 @@ type zstdFrames struct {
 	src lookahead
 	// bound is the largest window handed on, limit the most content the caller takes.
 	bound, limit int64
-	// charge is told what the decoder allocates before it does, held is the largest allocation it was told.
-	charge func(bytes int64) error
-	held   int64
+	// work is charged what the decoder allocates, and what the look holds, before it does.
+	work *decoderWork
+	// declared says that every frame keeps the window it declares, cut to the size it states ([NewZstdReaderWindow]): nothing is looked at
+	// and nothing refused here.
+	declared bool
 
 	out     []byte // a header written here, handed on before anything else
 	left    int64  // the bytes of src to hand on before the next header: a frame's or block's own, a checksum, a skippable frame
@@ -53,11 +55,16 @@ type zstdFrame struct {
 }
 
 // newZstdFrames reads r for a decoder that holds a window of at most window bytes and whose caller takes at most limit bytes of content.
-func newZstdFrames(r io.Reader, limit, window int64, charge func(int64) error) *zstdFrames {
+func newZstdFrames(r io.Reader, limit, window int64, work *decoderWork) *zstdFrames {
 	// The largest window a descriptor can say within the bound, and none past the content the caller takes.
 	bound := zstdWindow(zstdDescriptor(max(window, zstdBlock)+1) - 1)
 	bound = min(bound, zstdWindow(zstdDescriptor(max(limit, zstdBlock))))
-	return &zstdFrames{src: lookahead{r: r}, bound: bound, limit: limit, charge: charge}
+	return &zstdFrames{src: lookahead{r: r}, bound: bound, limit: limit, work: work}
+}
+
+// newDeclaredZstdFrames reads r for a decoder that refuses a frame that declares a window of more than window bytes.
+func newDeclaredZstdFrames(r io.Reader, window int64, work *decoderWork) *zstdFrames {
+	return &zstdFrames{src: lookahead{r: r}, bound: window, work: work, declared: true}
 }
 
 // zstdWindow is the window a descriptor declares (RFC 8878, 3.1.1.1.2): 1 KiB to 3.75 TiB, ascending with the descriptor.
@@ -139,10 +146,13 @@ func (z *zstdFrames) nextFrame() error {
 		z.raw = true
 		return nil
 	}
+	z.inFrame, z.left = true, f.header
+	if z.declared {
+		return z.asDeclared(f)
+	}
 	if f.size > z.limit {
 		return contentTooLarge(z.limit) // or the frame states a wrong size, and is damaged
 	}
-	z.inFrame, z.left = true, f.header
 	window := f.window
 	switch {
 	case !z.later:
@@ -156,6 +166,22 @@ func (z *zstdFrames) nextFrame() error {
 	z.frame = f
 	if f.over {
 		return nil
+	}
+	return z.allocate(window)
+}
+
+// asDeclared hands on a frame with the window it declares, or with that of the size it states where that is smaller. One that declares more
+// than the bound is the module's to refuse.
+func (z *zstdFrames) asDeclared(f zstdFrame) error {
+	if f.window > z.bound {
+		return nil
+	}
+	window := f.window
+	if f.size >= 0 {
+		window = min(window, zstdWindow(zstdDescriptor(max(f.size, zstdBlock))))
+	}
+	if window < f.window {
+		z.declare(f, window)
 	}
 	return z.allocate(window)
 }
@@ -257,12 +283,7 @@ func (z *zstdFrames) declare(f zstdFrame, window int64) {
 // allocate says what the decoder allocates for a window, and what the look holds, before it does. The decoder keeps the allocation of an
 // earlier frame that is large enough.
 func (z *zstdFrames) allocate(window int64) error {
-	n := zstdMemory(window)
-	if n <= z.held {
-		return nil
-	}
-	z.held = n
-	return z.charge(n + int64(cap(z.src.buf)))
+	return z.work.hold(zstdMemory(window) + int64(cap(z.src.buf)))
 }
 
 // refusal is the error the decoder of z ended with after read bytes, as the reader answers it: a bound where a later frame declares more

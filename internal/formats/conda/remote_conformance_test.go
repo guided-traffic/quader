@@ -2,6 +2,7 @@ package conda
 
 import (
 	"bytes"
+	"context"
 	"io"
 
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
@@ -60,7 +61,7 @@ func kitRemote(versions ...string) *formattest.MemRemote {
 
 // indexBases reads the bases a compressed shard index names: what a client would fetch from.
 func indexBases(doc []byte) []string {
-	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(doc), 1<<20)
+	zr, err := untrusted.NewZstdReaderMax(context.Background(), bytes.NewReader(doc), 1<<20)
 	if err != nil {
 		return nil
 	}

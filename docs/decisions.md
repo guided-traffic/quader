@@ -18630,10 +18630,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-554 questions on [spec/architecture.md](spec/architecture.md).
+555 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 554 questions</summary>
+<summary>Q-ARCH: 555 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19190,6 +19190,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-205420](spec/architecture.md#q-arch-205420--a-remotes-version-leaves-the-lists-with-its-last-cached-file) | A remote's version leaves the lists with its last cached file | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-ARCH-207040](spec/architecture.md#q-arch-207040--a-removal-for-good-holds-the-files-then-their-packages-and-then-deletes) | A removal for good holds the files, then their packages, and then deletes | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-ARCH-219290](spec/architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to) | An archive is held to one ratio as a whole, whatever is done with what it unpacks to | Decided by the development agent on 2027-01-01 (package SRF-RATIOSLACK-1) | (b) 64 MiB, a bound of `Limits`; (a) The ratio against the archive's whole length | — |
+| [Q-ARCH-219300](spec/architecture.md#q-arch-219300--a-decoder-charges-what-it-is-about-to-allocate-by-itself) | A decoder charges what it is about to allocate by itself | Decided by the development agent on 2026-12-25 | (a) In the shared decoders, for every format; (a) In the shared decoders, for every format | — |
 | [Q-ARCH-219790](spec/architecture.md#q-arch-219790--a-change-of-a-setting-that-waits-says-which-kind-of-thing-is-being-changed) | A change of a setting that waits says which kind of thing is being changed | Decided by the development agent on 2027-01-01 | (a) The words of Q-ARCH-48850 for each kind of thing | — |
 
 </details>
@@ -20817,7 +20818,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-77](spec/formats/conda.md#q-conda-77--a-record-whose-members-do-not-say-what-its-file-name-says-is-left-out-and-counted) | A record whose members do not say what its file name says is left out and counted | Decided by the development agent on 2026-12-23 (package SRF-CONDA-1) | (a) `name`, `version` and `build`, and `subdir` and `fn` where present, are compared by their exact names; a record that differs is left out and counted | — |
 | [Q-CONDA-79](spec/formats/conda.md#q-conda-79--a-remote-reads-a-changed-classic-index-to-its-end-before-it-stores-it) | A remote reads a changed classic index to its end before it stores it | Decided by the development agent on 2026-12-24 (package SRF-CONDA-2) | (a), by a scan for the names alone. | — |
 | [Q-CONDA-80](spec/formats/conda.md#q-conda-80--base_url-url-and-urls-are-addresses-at-any-depth-of-an-index-or-a-shard) | `base_url`, `url` and `urls` are addresses at any depth of an index or a shard | Decided by the development agent on 2026-12-24 (package SRF-CONDA-2) | (a) The three names, by their exact spelling, at any depth, refuse a classic index and a shard unless empty (`""`, `null`, `[]`, `{}`); an index Quader writes leaves out a record with a `url` or `urls` of its own | — |
-| [Q-CONDA-81](spec/formats/conda.md#q-conda-81--the-decoder-of-a-condas-info-member-is-charged-to-the-replicas-memory) | The decoder of a `.conda`'s info member is charged to the replica's memory | Decided by the development agent on 2026-12-24 | (a) The package reader charges what the decoder allocates, before it does | — |
+| [Q-CONDA-81](spec/formats/conda.md#q-conda-81--the-decoder-of-a-condas-info-member-is-charged-to-the-replicas-memory) | The decoder of a `.conda`'s info member is charged to the replica's memory | Decided by the development agent on 2026-12-24 | (a), then (c). | — |
 | [Q-CONDA-82](spec/formats/conda.md#q-conda-82--a-metadatajson-without-a-byte-is-read-as-format-version-2) | A `metadata.json` without a byte is read as format version 2 | Decided by the development agent on 2026-12-24 | (a) Exactly zero bytes is version 2; anything else is checked as before | — |
 | [Q-CONDA-83](spec/formats/conda.md#q-conda-83--no-index-quader-serves-names-another-channel) | No index Quader serves names another channel | Decided by the development agent on 2026-12-24 (package SRF-CONDARELATIONS-1) | (b) Leave it out of every index | — |
 | [Q-CONDA-84](spec/formats/conda.md#q-conda-84--a-classic-index-loses-its-channel-relations-while-it-is-sent) | A classic index loses its channel relations while it is sent | Decided by the development agent on 2026-12-24 (package SRF-CONDARELATIONS-1) | (a) A copy without the member while it is sent, `.zst` compressed again | — |

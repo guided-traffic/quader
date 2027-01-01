@@ -77,6 +77,35 @@ func TestR_TF_017_ATarXzOrTarBz2IsStoredAsTarGz(t *testing.T) {
 	}
 }
 
+// TestR_ARCH_028_AGuardWithoutRoomIsNoRefusalOfATarXz: a memory guard without room for the decoder of a tar.xz ends the rewrite with its own
+// refusal, which the fetch hands on, and not with a 502 that calls the archive invalid (architecture.md Q-ARCH-219300). Milliseconds; an
+// archive under 1 KiB.
+func TestR_ARCH_028_AGuardWithoutRoomIsNoRefusalOfATarXz(t *testing.T) {
+	var b bytes.Buffer
+	xw, err := xz.NewWriter(&b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := xw.Write(make([]byte, 1024)); err != nil {
+		t.Fatal(err)
+	}
+	if err := xw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	read := func(l *formattest.WorkLedger) error {
+		r := transcodeArchive(nil, l, io.NopCloser(bytes.NewReader(b.Bytes())), packing{packed: packedXz}, Format{}.Descriptor().Limits, transferPath)
+		_, err := io.Copy(io.Discard, r)
+		return err
+	}
+	var room formattest.WorkLedger
+	if err := read(&room); err != nil || room.Charged == 0 || room.Held != 0 {
+		t.Errorf("with room: %d bytes charged, %d held, %v", room.Charged, room.Held, err)
+	}
+	if err := read(&formattest.WorkLedger{Refuse: true}); !untrusted.NoRoom(err) {
+		t.Errorf("without room: %v, want the guard's refusal", err)
+	}
+}
+
 // TestR_TF_017_AnUnencryptedSourceIsMarkedOnTheVersion: a module fetched over HTTP without TLS carries rows.PropertyUnencryptedSource,
 // which the version's details show (Q-TF-109); one fetched over HTTPS does not. Microseconds; the testdata module, 271 bytes.
 func TestR_TF_017_AnUnencryptedSourceIsMarkedOnTheVersion(t *testing.T) {

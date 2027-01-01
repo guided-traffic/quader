@@ -490,17 +490,21 @@ func (vb *virtualBuild) data(ctx context.Context, root string, in memberInput, d
 		}
 		body = b
 	}
-	r, err := repodata.Decompress(bytes.NewReader(body), d.Location, vb.lim.Bytes)
+	r, err := repodata.Decompress(ctx, bytes.NewReader(body), d.Location, vb.lim.Bytes)
 	if err != nil {
-		return nil, bad(err)
+		return nil, readFault(ctx, in.m, err)
 	}
 	return untrusted.WithContext(ctx, r), nil
 }
 
-// readFault is why the read of a member's list ended early: the end of the build, or a fault of the member's file.
+// readFault is why the read of a member's list ended early: the end of the build, the memory guard's refusal, or a fault of the member's
+// file.
 func readFault(ctx context.Context, m VirtualMember, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if untrusted.NoRoom(err) {
+		return err
 	}
 	return &memberError{reason: ReasonMemberInvalid, member: m.Name, err: err}
 }

@@ -94,7 +94,7 @@ func (f *Format) viewedIndex(ctx context.Context, rq *formats.Request, s served,
 	mine := func(ctx context.Context) ([]byte, error) {
 		work := workmem.NewMeter(ctx, classicChargeStep)
 		defer work.Release()
-		return filterIndex(work, whole, v.reads)
+		return filterIndex(ctx, work, whole, v.reads)
 	}
 	if keyed {
 		body, err = rq.Host.Renditions().Load(ctx, key, mine)
@@ -160,7 +160,7 @@ func (f *Format) indexBody(ctx context.Context, rq *formats.Request, s served) (
 	}
 	var body []byte
 	if set := formats.Delivery(rq); set == nil {
-		body, err = rewriteIndex(work, stored)
+		body, err = rewriteIndex(ctx, work, stored)
 	} else {
 		var d deliveredIndex
 		d, err = f.renderDelivered(ctx, rq, work, s.subdir, stored, set)
@@ -183,8 +183,8 @@ func storedBytesOf(ctx context.Context, work *workmem.Meter, doc *formats.Remote
 
 // filterIndex is a shard index with the names filter lets pass, each with the hash it has there: a remote's as a caller whose read depends
 // on the package gets it, so every shard the caller asks for is that index's (R-CONDA-015, Q-CONDA-47).
-func filterIndex(work *workmem.Meter, body []byte, filter nameFilter) ([]byte, error) {
-	ix, err := readIndex(work, body)
+func filterIndex(ctx context.Context, work *workmem.Meter, body []byte, filter nameFilter) ([]byte, error) {
+	ix, err := readIndex(ctx, work, body)
 	if err != nil {
 		return nil, err
 	}

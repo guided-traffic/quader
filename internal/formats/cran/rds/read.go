@@ -4,8 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"cmp"
-	"compress/bzip2"
 	"compress/gzip"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -102,19 +102,21 @@ func sexpName(t int) string {
 // (R-CRAN-018). A type the reader does not take is refused as errs.Unprocessable with a [*TypeError] as its cause; a bound
 // crossed is errs.TooLarge with [ErrBytes], [ErrNodes] or [ErrDepth] as its cause, marked with the bound, its limit and the count
 // (errs.WithBound); any other malformed stream is errs.Unprocessable. Bytes after the value are refused. Read builds the whole value and
-// charges nobody for it: what an upstream sends is read by [ReadArchive].
-func Read(r io.Reader, lim Limits) (*Value, error) {
-	return document(r, lim, nil, func(d *decoder) (*Value, error) { return d.item(1, false) })
+// charges nobody for it: what an upstream sends is read by [ReadArchive]. The decoder of a bzip2 or an xz stream charges what it holds to the work
+// memory of ctx by itself.
+func Read(ctx context.Context, r io.Reader, lim Limits) (*Value, error) {
+	return document(ctx, r, lim, nil, func(d *decoder) (*Value, error) { return d.item(1, false) })
 }
 
 // document reads the one value of the stream r with value.
-func document[T any](r io.Reader, lim Limits, charge func(n int64) error, value func(d *decoder) (T, error)) (T, error) {
+func document[T any](ctx context.Context, r io.Reader, lim Limits, charge func(n int64) error, value func(d *decoder) (T, error)) (T, error) {
 	var none T
 	lim = lim.effective()
-	src, err := decompress(r, lim.Bytes)
+	src, err := decompress(ctx, r, lim.Bytes)
 	if err != nil {
 		return none, err
 	}
+	defer untrusted.CloseDecoder(src)
 	d := &decoder{r: bufio.NewReader(untrusted.Limit(src, lim.Bytes)), lim: lim, charge: charge}
 	if err := d.header(); err != nil {
 		return none, d.wrap(err)
@@ -130,7 +132,7 @@ func document[T any](r io.Reader, lim Limits, charge func(n int64) error, value 
 }
 
 // decompress picks the decompressor by the stream's first bytes, as R's gzfile does.
-func decompress(r io.Reader, max int64) (io.Reader, error) {
+func decompress(ctx context.Context, r io.Reader, max int64) (io.Reader, error) {
 	br := bufio.NewReader(r)
 	magic, _ := br.Peek(6) // a shorter stream is read as it is and fails at its header
 	switch {
@@ -141,9 +143,9 @@ func decompress(r io.Reader, max int64) (io.Reader, error) {
 		}
 		return zr, nil
 	case bytes.HasPrefix(magic, []byte("BZh")):
-		return bzip2.NewReader(br), nil
+		return untrusted.NewBzip2Reader(ctx, br, max)
 	case bytes.HasPrefix(magic, []byte{0xfd, '7', 'z', 'X', 'Z', 0}):
-		return untrusted.NewXZReaderMax(br, max)
+		return untrusted.NewXZReaderMax(ctx, br, max)
 	}
 	return br, nil
 }

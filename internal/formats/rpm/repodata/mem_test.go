@@ -37,7 +37,10 @@ func TestR_RPM_005_AnEntryIsNeverHeldUncompressed(t *testing.T) {
 			e, err = repodata.Render(p, repodata.Facts{PkgID: strings.Repeat("0", 64), Href: "x.rpm"})
 			return err
 		}},
-		{"RelocatePrimary", func() (err error) { moved, _, err = repodata.RelocatePrimary(e.Primary, "a/x.rpm"); return err }},
+		{"RelocatePrimary", func() (err error) {
+			moved, _, err = repodata.RelocatePrimary(t.Context(), e.Primary, "a/x.rpm")
+			return err
+		}},
 	} {
 		var before, after runtime.MemStats
 		runtime.ReadMemStats(&before)

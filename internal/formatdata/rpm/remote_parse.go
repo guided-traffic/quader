@@ -204,7 +204,7 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 	if err != nil {
 		return 0, 0, err
 	}
-	plain, err := repodata.Decompress(bytes.NewReader(body), prim.Location, repodata.DefaultLimits().Bytes)
+	plain, err := repodata.Decompress(ctx, bytes.NewReader(body), prim.Location, repodata.DefaultLimits().Bytes)
 	if err != nil {
 		return 0, 0, err
 	}

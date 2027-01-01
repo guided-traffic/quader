@@ -2,7 +2,6 @@ package deb
 
 import (
 	"bytes"
-	"compress/bzip2"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -548,10 +547,10 @@ func enqueueVulnRescan(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID in
 }
 
 // decompress opens an index by the suffix of its file name, under the bound of 1 GiB decompressed (R-DEB-034).
-func decompress(file string, br io.Reader) (io.Reader, error) {
+func decompress(ctx context.Context, file string, br io.Reader) (io.Reader, error) {
 	switch {
 	case strings.HasSuffix(file, ".xz"):
-		return untrusted.NewXZReaderMax(br, maxIndexUncompressed)
+		return untrusted.NewXZReaderMax(ctx, br, maxIndexUncompressed)
 	case strings.HasSuffix(file, ".gz"):
 		zr, err := gzip.NewReader(br)
 		if err != nil {
@@ -559,9 +558,9 @@ func decompress(file string, br io.Reader) (io.Reader, error) {
 		}
 		return untrusted.Limit(zr, maxIndexUncompressed), nil
 	case strings.HasSuffix(file, ".bz2"):
-		return untrusted.Limit(bzip2.NewReader(br), maxIndexUncompressed), nil
+		return untrusted.NewBzip2Reader(ctx, br, maxIndexUncompressed)
 	case strings.HasSuffix(file, ".zst"):
-		return untrusted.NewZstdReaderMax(br, maxIndexUncompressed)
+		return untrusted.NewZstdReaderMax(ctx, br, maxIndexUncompressed)
 	}
 	return untrusted.Limit(br, maxIndexUncompressed), nil
 }

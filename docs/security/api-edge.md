@@ -48,7 +48,10 @@ therefore refuses instead of being OOM-killed, which would cut every transfer it
 reading are such an overload: before Q-ARCH-500 a thousand of them OOM-killed a 1 GiB replica in a forced reproduction, through the kernel's socket
 buffers, which the heap does not show. What a format reads from an upstream while a remote fills counts too, though the fetch outlives
 the request that started it ([Q-ARCH-1566](../spec/architecture.md#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)):
-one fetch at a time may take more than is free, and the replica refuses new requests while it does. What the guard does not stop: one client's
+one fetch at a time may take more than is free, and the replica refuses new requests while it does. A decoder of a package or an index
+charges the dictionary or the window its stream declares before it allocates it, whichever format opens it
+([Q-ARCH-219300](../spec/architecture.md#q-arch-219300--a-decoder-charges-what-it-is-about-to-allocate-by-itself)): a read without room waits,
+2 s in a request and 30 s in a fetch or a job, and is then `503 server_busy`, never a refusal of the file. What the guard does not stop: one client's
 slow requests holding every slot ([H-322](../spec/architecture.md#h-322--slow-requests-of-one-client-take-the-memory-slots-of-every-client)),
 a cache that grows after a request was admitted ([H-539](../spec/architecture.md#h-539--a-cache-that-grows-after-a-request-was-admitted-is-outside-the-memory-charges)),
 and the kernel's memory of a replica whose cgroup is not its own ([H-988](../spec/architecture.md#h-988--where-the-replicas-cgroup-is-not-its-own-the-kernels-memory-is-outside-the-guard)).

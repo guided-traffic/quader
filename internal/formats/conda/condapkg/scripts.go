@@ -259,12 +259,10 @@ func named(paths []string, kind string) []scripttext.Script {
 // scripts that is a link, an entry of info/ in the payload. An error is the end of ctx, a failure of the source or the memory guard's
 // refusal: another run may read the file.
 func ReadLinkScripts(ctx context.Context, src Source, f FileName, paths []string) ([]scripttext.Script, error) {
-	work := workmem.NewMeter(ctx, 1)
-	defer work.Release()
 	timed, cancel := payloadContext(ctx)
 	defer cancel()
 	p := payload{name: f.Name, one: f.Type == TarBz2, out: named(paths, scripttext.Missing)}
-	if err := p.read(timed, src, f, work); err != nil {
+	if err := p.read(timed, src, f); err != nil {
 		if err = refusal(timed, err); !isInvalid(err) {
 			return nil, err
 		}
@@ -296,12 +294,12 @@ type payload struct {
 	inInfo, infoEnded bool // of the run of info/ entries in such a tar
 }
 
-func (p *payload) read(ctx context.Context, src Source, f FileName, work *workmem.Meter) error {
+func (p *payload) read(ctx context.Context, src Source, f FileName) error {
 	names := make([]string, len(p.out))
 	for i, s := range p.out {
 		names[i] = s.Name
 	}
-	tr, done, err := openPayload(ctx, src, f, work, untrusted.ReservedNames(untrusted.ReserveName(names...)))
+	tr, done, err := openPayload(ctx, src, f, untrusted.ReservedNames(untrusted.ReserveName(names...)))
 	if err != nil {
 		return err
 	}
@@ -371,7 +369,7 @@ func (p *payload) place(name string, link bool) error {
 }
 
 // openPayload opens the tar that holds the package's files, under the rules info/ is walked by; names are the names it reserves.
-func openPayload(ctx context.Context, src Source, f FileName, work *workmem.Meter, names untrusted.TarOption) (*untrusted.TarReader, func(), error) {
+func openPayload(ctx context.Context, src Source, f FileName, names untrusted.TarOption) (*untrusted.TarReader, func(), error) {
 	opts := []untrusted.TarOption{untrusted.PassBounds(payloadEntriesBound, maxPayloadBytes), untrusted.ContainedSymlinks(), untrusted.HardLinks(), names}
 	if f.Type == TarBz2 {
 		rc, err := src.Open()
@@ -391,7 +389,7 @@ func openPayload(ctx context.Context, src Source, f FileName, work *workmem.Mete
 		return nil, nil, err
 	}
 	tr := untrusted.NewTarGz(ctx, bufio.NewReaderSize(rc, payloadBuffer), untrusted.DefaultLimits(),
-		append(opts, untrusted.ZstdCharged(untrusted.MaxNeededWindow, work.Add))...)
+		append(opts, untrusted.ZstdCompressed(untrusted.MaxNeededWindow))...)
 	return tr, func() { tr.Close(); _ = rc.Close(); z.Close() }, nil
 }
 

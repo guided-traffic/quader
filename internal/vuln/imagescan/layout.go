@@ -412,7 +412,7 @@ func layerError(ctx context.Context, err error, at string, disk *diskReader, cou
 // walkLayer decompresses br through counter and checks every entry of the tar. sum takes every byte of the unpacked stream, what follows the
 // tar's end included, and not the holes of a sparse entry: the bytes of the diff ID.
 func walkLayer(ctx context.Context, br *bufio.Reader, at string, sum io.Writer, counter *countingReader, budget *entryBudget, seen *Contents) error {
-	stream, closeStream, err := decompressor(br, at, budget.bytes)
+	stream, closeStream, err := decompressor(ctx, br, at, budget.bytes)
 	if err != nil {
 		return err
 	}
@@ -497,7 +497,7 @@ func traverses(name string) bool {
 // a stream a runtime unpacks and the analyser does not: its tar would hide the files that run (Q-VULN-400). A zstd stream decodes with a
 // window of at most 64 MiB (untrusted.MaxWindow, architecture.md R-ARCH-028); left is what the layers may still decompress to, which the
 // caller counts.
-func decompressor(br *bufio.Reader, at string, left int64) (io.Reader, func(), error) {
+func decompressor(ctx context.Context, br *bufio.Reader, at string, left int64) (io.Reader, func(), error) {
 	peeked, err := br.Peek(10)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, nil, err
@@ -512,7 +512,7 @@ func decompressor(br *bufio.Reader, at string, left int64) (io.Reader, func(), e
 		return zr, func() { _ = zr.Close() }, nil
 	case strings.HasPrefix(magic, "\x28\xb5\x2f\xfd"):
 		// Never less than the window: the decoder holds a frame's window to this bound too, and a small layer may declare one of 8 MiB.
-		zr, err := untrusted.NewZstdReaderMax(br, max(left, untrusted.MaxWindow))
+		zr, err := untrusted.NewZstdReaderMax(ctx, br, max(left, untrusted.MaxWindow))
 		return zr, func() {}, err
 	case len(peeked) >= 4 && binary.LittleEndian.Uint32(peeked)&0xFFFFFFF0 == 0x184D2A50:
 		return nil, nil, &ScanError{Code: CodeLayerFormat, Terminal: true, Detail: at + " begins with a Zstandard skippable frame. A " +

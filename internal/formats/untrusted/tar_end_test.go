@@ -62,8 +62,8 @@ func TestR_ARCH_028_OnlyZerosMayFollowTheGzipStream(t *testing.T) {
 		"a second member":          {data: slices.Concat(good, good), want: gz},
 		"zeros and a member":       {data: slices.Concat(good, zeros(512), good), want: gz},
 		"a plain tar and a byte":   {slices.Concat(plain, []byte("x")), "holds data after its end", []untrusted.TarOption{untrusted.Uncompressed()}},
-		"Zstandard and a byte":     {slices.Concat(zst, []byte("x")), "not a valid Zstandard-compressed tar", []untrusted.TarOption{untrusted.ZstdCompressed()}},
-		"Zstandard and zeros":      {slices.Concat(zst, zeros(512)), "not a valid Zstandard-compressed tar", []untrusted.TarOption{untrusted.ZstdCompressed()}},
+		"Zstandard and a byte":     {slices.Concat(zst, []byte("x")), "not a valid Zstandard-compressed tar", []untrusted.TarOption{untrusted.ZstdCompressed(0)}},
+		"Zstandard and zeros":      {slices.Concat(zst, zeros(512)), "not a valid Zstandard-compressed tar", []untrusted.TarOption{untrusted.ZstdCompressed(0)}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := walkWith(c.data, untrusted.DefaultLimits(), c.opts...)

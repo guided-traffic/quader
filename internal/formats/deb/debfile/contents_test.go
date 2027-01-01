@@ -11,6 +11,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 func readFixture(t *testing.T, name string) []byte {
@@ -234,4 +237,26 @@ func (f failingAt) ReadAt(p []byte, off int64) (int, error) {
 		return 0, f.err
 	}
 	return f.r.ReadAt(p, off)
+}
+
+// R-ARCH-028 (architecture.md Q-ARCH-219300): a memory guard without room for the decoder of a member says nothing of the package. The
+// upload's read and the read of the contents both end with its refusal, which is tried again, and keep none; with room, what was charged is given
+// back. Milliseconds; one package
+// under 1 KiB in two compressions.
+func TestR_ARCH_028_AGuardWithoutRoomIsNoRefusalOfThePackage(t *testing.T) {
+	for _, how := range []string{".xz", ".zst"} {
+		deb := arOf(arMember{"debian-binary", "2.0\n"}, arMember{"control.tar" + how, string(compress(t, how, tarOf(t)))},
+			arMember{"data.tar" + how, string(compress(t, how, tarOf(t)))})
+		var room formattest.WorkLedger
+		if _, err := ReadContents(room.In(t.Context()), bytes.NewReader(deb), int64(len(deb)), "a"); err != nil || room.Charged == 0 || room.Held != 0 {
+			t.Errorf("the contents of a %s package: %d bytes charged, %d held after the read, %v", how, room.Charged, room.Held, err)
+		}
+		full := formattest.WorkLedger{Refuse: true}
+		if _, err := Read(full.In(t.Context()), bytes.NewReader(deb), int64(len(deb)), untrusted.DefaultLimits()); !untrusted.NoRoom(err) {
+			t.Errorf("the upload of a %s package: %v", how, err)
+		}
+		if c, err := ReadContents(full.In(t.Context()), bytes.NewReader(deb), int64(len(deb)), "a"); !untrusted.NoRoom(err) {
+			t.Errorf("the contents of a %s package: %+v, %v", how, c, err)
+		}
+	}
 }

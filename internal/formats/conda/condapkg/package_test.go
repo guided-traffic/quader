@@ -247,8 +247,8 @@ func (g *slowGuard) ChargeWork(ctx context.Context, n int64) (func(), error) {
 
 // R-CONDA-004 (Q-CONDA-81): what the decoder of the info member allocates is charged to the work memory of the read before it does, and
 // given back when the read ends, whatever it ends with; a guard without room ends it with its own 503, also where the read's deadline
-// passed while it waited, and never with a refusal of the file. A .tar.bz2 is charged the names of its entries alone. Milliseconds; files of
-// at most 1,118 bytes.
+// passed while it waited, and never with a refusal of the file. A .tar.bz2 is charged the names of its entries and one
+// block. Milliseconds; files of at most 1,118 bytes.
 func TestR_CONDA_004_TheDecodersMemoryIsCharged(t *testing.T) {
 	const old = "acme-early-1.0.0-cph170_0.conda"
 	src := fixture(t, "old/"+old)
@@ -279,7 +279,7 @@ func TestR_CONDA_004_TheDecodersMemoryIsCharged(t *testing.T) {
 	})
 	const bz2 = "acme-hello-1.0.0-py_0.tar.bz2"
 	l = formattest.WorkLedger{}
-	if _, err := condapkg.Read(l.In(t.Context()), fixture(t, bz2), fileName(t, bz2), "noarch", lim); err != nil || l.Charged != 64<<10 || l.Held != 0 {
+	if _, err := condapkg.Read(l.In(t.Context()), fixture(t, bz2), fileName(t, bz2), "noarch", lim); err != nil || l.Charged != (64+3700)<<10 || l.Held != 0 {
 		t.Errorf("a .tar.bz2: %d bytes charged, %d held, %v", l.Charged, l.Held, err)
 	}
 }

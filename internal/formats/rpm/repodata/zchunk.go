@@ -3,6 +3,7 @@ package repodata
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/sha1" //nolint:gosec // one of the checksums a zchunk file may name, compared, never trusted alone
 	"crypto/sha256"
 	"crypto/sha512"
@@ -122,20 +123,36 @@ type zchunk struct {
 var errZckHeader = errors.New("its header is not one of a zchunk file")
 
 // newZchunk reads the header and the dictionary of a zchunk file and returns a reader of its content, at most max bytes.
-func newZchunk(r io.Reader, max int64) (io.Reader, error) {
+func newZchunk(ctx context.Context, r io.Reader, max int64) (io.Reader, error) {
 	z, err := openZchunk(bufio.NewReader(r), max)
 	if err != nil {
 		return nil, err
 	}
-	if z.pieces, err = untrusted.NewZstdPieces(nil, untrusted.MaxWindow); err != nil {
+	if z.pieces, err = untrusted.NewZstdPieces(ctx, nil, untrusted.MaxWindow); err != nil {
 		return nil, err
 	}
+	dict, err := z.dictionary()
+	if err == nil && dict == nil {
+		return z, nil
+	}
+	z.pieces.Close() // and what it was charged, whether the dictionary read or not
+	if err != nil {
+		return nil, err
+	}
+	if z.pieces, err = untrusted.NewZstdPieces(ctx, dict, untrusted.MaxWindow); err != nil {
+		return nil, err
+	}
+	return z, nil
+}
+
+// dictionary reads the first chunk, the dictionary of the others; nil where the file has none.
+func (z *zchunk) dictionary() ([]byte, error) {
 	if err := z.begin(); err != nil {
 		return nil, err
 	}
 	switch {
 	case z.chunk.size == 0:
-		return z, nil
+		return nil, nil
 	case z.chunk.plainSize > maxZckDict:
 		return nil, untrusted.TooLarge(fmt.Sprintf("its dictionary is larger than %d bytes", maxZckDict),
 			errs.WithBound(errs.BoundReadBytes, maxZckDict, z.chunk.plainSize))
@@ -144,15 +161,10 @@ func newZchunk(r io.Reader, max int64) (io.Reader, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := z.end(); err != nil {
-		return nil, err
-	}
-	z.pieces.Close()
 	if len(dict) == 0 {
 		return nil, errZckHeader
 	}
-	z.pieces, err = untrusted.NewZstdPieces(dict, untrusted.MaxWindow)
-	return z, err
+	return dict, z.end()
 }
 
 // openZchunk reads the lead and the header, and leaves the data to be read.

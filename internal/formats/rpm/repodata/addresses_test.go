@@ -16,7 +16,9 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 const elsewhere = "https://packages.quader.invalid/"
@@ -128,7 +130,7 @@ func TestR_RPM_016_AFileThatNamesAnotherServerIsFound(t *testing.T) {
 			location = "x.xml"
 		}
 		for how, r := range map[string]io.Reader{"whole": strings.NewReader(c.text), "byte by byte": iotest.OneByteReader(strings.NewReader(c.text))} {
-			err := repodata.CheckAddresses(r, location, repodata.Named{List: c.listed}, 200<<10)
+			err := repodata.CheckAddresses(t.Context(), r, location, repodata.Named{List: c.listed}, 200<<10)
 			var foreign *repodata.ForeignAddress
 			switch {
 			case c.want == pass && err != nil, c.want == other && (err == nil || errors.As(err, &foreign)):
@@ -139,7 +141,7 @@ func TestR_RPM_016_AFileThatNamesAnotherServerIsFound(t *testing.T) {
 		}
 	}
 	broken := errors.New("the spool is gone")
-	if err := repodata.CheckAddresses(io.MultiReader(strings.NewReader("<m>"), iotest.ErrReader(broken)), "x.xml", repodata.Named{List: true}, 1<<20); !errors.Is(err, broken) {
+	if err := repodata.CheckAddresses(t.Context(), io.MultiReader(strings.NewReader("<m>"), iotest.ErrReader(broken)), "x.xml", repodata.Named{List: true}, 1<<20); !errors.Is(err, broken) {
 		t.Errorf("a file that cannot be read: %v; want its reader's error", err)
 	}
 }
@@ -152,7 +154,7 @@ func TestR_RPM_016_CreaterepoFilesPassTheScan(t *testing.T) {
 		"primary.xml.zck": true, "primary-dict.xml.zck": true, "primary-baseurl.xml.zck": false,
 	} {
 		for _, listed := range []bool{true, false} {
-			err := repodata.CheckAddresses(bytes.NewReader(testdata(t, "createrepo", name)), name, repodata.Named{List: listed}, 1<<20)
+			err := repodata.CheckAddresses(t.Context(), bytes.NewReader(testdata(t, "createrepo", name)), name, repodata.Named{List: listed}, 1<<20)
 			var foreign *repodata.ForeignAddress
 			if passes != (err == nil) || !passes && (!errors.As(err, &foreign) || foreign.Address != elsewhere+"el10/") {
 				t.Errorf("%s, listed %t: %v", name, listed, err)
@@ -179,19 +181,19 @@ func TestR_RPM_016_AListIsHeldToTheTextItsRepoMDNames(t *testing.T) {
 			"primary.xml.zck":      string(testdata(t, "createrepo", "primary.xml.zck")),
 			"primary-dict.xml.zck": string(testdata(t, "createrepo", "primary-dict.xml.zck")),
 		} {
-			if err := repodata.CheckAddresses(strings.NewReader(body), name, named, 1<<20); err != nil {
+			if err := repodata.CheckAddresses(t.Context(), strings.NewReader(body), name, named, 1<<20); err != nil {
 				t.Errorf("%s, %s: %v", name, typ, err)
 			}
 		}
 		for name, body := range map[string]string{"primary.xml": other, "primary.xml.gz": gz(t, other), "primary.xml.zst": zst(t, other)} {
-			err := repodata.CheckAddresses(strings.NewReader(body), name, named, 1<<20)
+			err := repodata.CheckAddresses(t.Context(), strings.NewReader(body), name, named, 1<<20)
 			if !errors.Is(err, repodata.ErrInvalid) || !strings.Contains(err.Error(), "its text is not the list its repomd.xml names") {
 				t.Errorf("%s of another text, %s: %v", name, typ, err)
 			}
 		}
 		for _, name := range []string{"primary-baseurl.xml", "primary-baseurl.xml.zck"} {
 			var foreign *repodata.ForeignAddress
-			if err := repodata.CheckAddresses(bytes.NewReader(testdata(t, "createrepo", name)), name, named, 1<<20); !errors.As(err, &foreign) {
+			if err := repodata.CheckAddresses(t.Context(), bytes.NewReader(testdata(t, "createrepo", name)), name, named, 1<<20); !errors.As(err, &foreign) {
 				t.Errorf("%s, %s: %v; want the server it names", name, typ, err)
 			}
 		}
@@ -205,7 +207,7 @@ func FuzzR_RPM_016_CheckAddresses(f *testing.F) {
 	f.Add([]byte(primaryOf(strings.Replace(pkg("a", ""), "<location ", `<location xml:base="`+elsewhere+`" `, 1))))
 	f.Add([]byte("<!DOCTYPE a><a b='>'><!-- --><![CDATA[]]><?x ?></a>"))
 	f.Fuzz(func(t *testing.T, doc []byte) {
-		if repodata.CheckAddresses(bytes.NewReader(doc), "x.xml", repodata.Named{}, 1<<20) != nil {
+		if repodata.CheckAddresses(t.Context(), bytes.NewReader(doc), "x.xml", repodata.Named{}, 1<<20) != nil {
 			return
 		}
 		_, err := repodata.ReadPrimary(bytes.NewReader(doc), repodata.DefaultLimits(), nil, func(repodata.PackageRow) error { return nil })
@@ -213,4 +215,35 @@ func FuzzR_RPM_016_CheckAddresses(f *testing.F) {
 			t.Fatalf("the scan passed a file whose package names %s", foreign.Address)
 		}
 	})
+}
+
+// R-ARCH-028 (architecture.md Q-ARCH-219300): a memory guard without room for the decoder of a list, or of a stored entry, says nothing of
+// it: every read ends with the guard's refusal and not with a refusal of the file. Milliseconds; a few hundred bytes.
+func TestR_ARCH_028_AGuardWithoutRoomIsNoRefusalOfAList(t *testing.T) {
+	full, room := formattest.WorkLedger{Refuse: true}, formattest.WorkLedger{}
+	ctx, entry := full.In(t.Context()), frames(t)[0]
+	if _, err := repodata.Describe(room.In(t.Context()), entry.Primary, entry.Other, 1); err != nil || room.Charged == 0 || room.Held != 0 {
+		t.Errorf("a stored entry with room: %d bytes charged, %d held after it, %v", room.Charged, room.Held, err)
+	}
+	list := zst(t, `<metadata packages="0"></metadata>`)
+	for name, read := range map[string]func() error{
+		"the scan of a list": func() error {
+			return repodata.CheckAddresses(ctx, strings.NewReader(list), "repodata/primary.xml.zst", repodata.Named{}, 1<<20)
+		},
+		"the rows of a list": func() error {
+			r, err := repodata.Decompress(ctx, strings.NewReader(list), "repodata/primary.xml.zst", 1<<20)
+			if err != nil {
+				return err
+			}
+			_, err = repodata.ReadPrimary(r, repodata.DefaultLimits(), nil, func(repodata.PackageRow) error { return nil })
+			return err
+		},
+		"a stored entry's summary": func() error { _, err := repodata.Summary(ctx, entry.Primary); return err },
+		"a stored entry":           func() error { _, err := repodata.Describe(ctx, entry.Primary, entry.Other, 1); return err },
+		"a stored entry's move":    func() error { _, _, err := repodata.RelocatePrimary(ctx, entry.Primary, "a/x.rpm"); return err },
+	} {
+		if err := read(); !untrusted.NoRoom(err) {
+			t.Errorf("%s: %v, want the guard's refusal", name, err)
+		}
+	}
 }

@@ -42,7 +42,7 @@ func shardIndex(t *testing.T, h *formattest.Host, subdir string) repodata.ShardI
 	t.Helper()
 	r, err := get(h, subdir+"/"+FileShardIndex)
 	must(t, r, err, http.StatusOK)
-	ix, err := repodata.ReadShardIndex(r.Body.Bytes(), untrusted.DefaultLimits())
+	ix, err := repodata.ReadShardIndex(t.Context(), r.Body.Bytes(), untrusted.DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestR_CONDA_006_R_CONDA_010_TheIndexesOfALocalRepository(t *testing.T) {
 	if got := sha256.Sum256(sr.Body.Bytes()); got != sum {
 		t.Fatalf("the shard's bytes hash to %x, its name is %x", got, sum)
 	}
-	sh, err := repodata.ReadShard(sr.Body.Bytes(), untrusted.DefaultLimits())
+	sh, err := repodata.ReadShard(t.Context(), sr.Body.Bytes(), untrusted.DefaultLimits())
 	if err != nil || len(sh.Packages) != 1 || len(sh.Conda) != 1 || sh.Packages[0].File != "acme-hello-1.0.0-py_0.tar.bz2" {
 		t.Fatalf("the shard: %v %+v", err, sh)
 	}

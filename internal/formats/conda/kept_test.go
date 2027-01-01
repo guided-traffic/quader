@@ -99,7 +99,7 @@ func listed(t *testing.T, name string, body []byte) []string {
 	t.Helper()
 	names := map[string]bool{}
 	if name == FileShardIndex {
-		ix, err := repodata.ReadShardIndex(body, shardLimits())
+		ix, err := repodata.ReadShardIndex(t.Context(), body, shardLimits())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -454,7 +454,7 @@ func TestR_CONDA_015_AShardIsDecidedAsTheIndexListsIt(t *testing.T) {
 	who := formattest.Reader{Reads: only(kitPackage), Set: "kit"}
 	h, _ := viewHost(t, false, heldIndexBytes, &who)
 	r, err := get(h, noarch+"/"+FileShardIndex)
-	mine, rerr := repodata.ReadShardIndex(must(t, r, err, http.StatusOK).Body.Bytes(), shardLimits())
+	mine, rerr := repodata.ReadShardIndex(t.Context(), must(t, r, err, http.StatusOK).Body.Bytes(), shardLimits())
 	if rerr != nil || len(mine.Shards) != 1 {
 		t.Fatalf("%v, %v", mine.Shards, rerr)
 	}

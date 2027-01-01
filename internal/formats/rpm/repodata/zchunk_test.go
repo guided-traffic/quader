@@ -2,6 +2,7 @@ package repodata_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -77,7 +79,7 @@ func zckHeader(magic string, head []byte) []byte {
 }
 
 func readZck(r io.Reader, max int64) (string, error) {
-	zr, err := repodata.Decompress(r, "x.xml.zck", max)
+	zr, err := repodata.Decompress(context.Background(), r, "x.xml.zck", max)
 	if err != nil {
 		return "", err
 	}
@@ -110,7 +112,7 @@ func TestR_RPM_016_AZchunkFileReadsToItsText(t *testing.T) {
 		broken := errors.New("the spool is gone")
 		for _, n := range []int{3, 40, 200, 1600} {
 			r := io.MultiReader(bytes.NewReader(file[:n]), iotest.ErrReader(broken))
-			if err := repodata.CheckAddresses(r, name, repodata.Named{List: true}, zckBound); !errors.Is(err, broken) {
+			if err := repodata.CheckAddresses(t.Context(), r, name, repodata.Named{List: true}, zckBound); !errors.Is(err, broken) {
 				t.Errorf("%s: a source lost at byte %d: %v; want its error", name, n, err)
 			}
 		}
@@ -245,4 +247,26 @@ func FuzzR_RPM_016_Zchunk(f *testing.F) {
 			t.Fatalf("%d bytes, past the bound of %d", len(got), zckBound)
 		}
 	})
+}
+
+// TestR_ARCH_028_AZchunkFileRefusedAtItsDictionaryHoldsNoCharge: a zchunk file whose dictionary does not read is refused, and what its
+// decoder was charged is given back with the refusal and not with the request (architecture.md Q-ARCH-219300). Unit, microseconds, bytes.
+func TestR_ARCH_028_AZchunkFileRefusedAtItsDictionaryHoldsNoCharge(t *testing.T) {
+	enc, err := zstd.NewWriter(nil, zstd.WithSingleSegment(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const text = "<metadata></metadata>"
+	frame := enc.EncodeAll([]byte(text), nil)
+	for name, dict := range map[string]zckPiece{
+		"another checksum": {data: frame, plain: len(text), sum: make([]byte, 16)},
+		"cut":              {data: frame[:len(frame)-4], plain: len(text)},
+		"no dictionary":    {data: frame, plain: len(text)},
+	} {
+		file := zckFile{magic: "\x00ZCK1", sumType: 3, compression: 2, pieces: []zckPiece{dict}, signatures: zckInt(0)}.bytes()
+		var l formattest.WorkLedger
+		if _, err := repodata.Decompress(l.In(t.Context()), bytes.NewReader(file), "x.xml.zck", zckBound); err == nil || l.Charged == 0 || l.Held != 0 {
+			t.Errorf("%s: %v with %d bytes charged and %d held, want a refusal that holds none", name, err, l.Charged, l.Held)
+		}
+	}
 }

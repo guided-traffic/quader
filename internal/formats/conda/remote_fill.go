@@ -89,7 +89,7 @@ func checkShard(ctx context.Context, path string, f fetch, sp formats.Spooled) e
 // holdShard reads a shard the index gives to owner, holds every record to that name (Q-CONDA-42) and refuses a shard that names a place of
 // its own for its files (Q-CONDA-80): its name is the hash of its bytes, so nothing can be taken out of it.
 func holdShard(ctx context.Context, body []byte, owner string) (repodata.Shard, error) {
-	s, err := repodata.ReadShard(body, shardLimits())
+	s, err := repodata.ReadShard(ctx, body, shardLimits())
 	if err != nil {
 		return repodata.Shard{}, invalidUpstream("shard of "+owner, err)
 	}

@@ -65,11 +65,10 @@ type Package struct {
 // Read reads the package file f names from src within l (R-ARCH-028) and checks it against its path's subdir (R-CONDA-004): a .conda's
 // metadata.json and its info member, a .tar.bz2's info/ entries, and index.json against the file name and the subdir. l's Deadline
 // bounds the whole read and its StreamBytes what the walk of info/ decompresses, in a .conda the compressed info member too; its Entries
-// does not reach the walk, which has [MaxInfoEntries]. What the decoder of a .conda allocates is charged to the work memory of ctx until
-// the read ends (Q-CONDA-81). A file it does not read, or not within the Deadline, is 400 conda_invalid_package with the reason; the end of
-// ctx, a failure of the source and the memory guard's refusal pass through.
+// does not reach the walk, which has [MaxInfoEntries]. What the decoder allocates and the lists of files take is charged to the work
+// memory of ctx until the read ends (Q-CONDA-81). A file it does not read, or not within the Deadline, is 400 conda_invalid_package with the
+// reason; the end of ctx, a failure of the source and the memory guard's refusal pass through.
 func Read(ctx context.Context, src Source, f FileName, subdir string, l untrusted.Limits) (Package, error) {
-	// The guard's wait ends with the request, not with the deadline of the read: a read that finds no room is the guard's refusal.
 	work := workmem.NewMeter(ctx, 1) // exact: each charge is known before its work
 	defer work.Release()
 	timed, cancel := l.Context(ctx)
@@ -79,7 +78,7 @@ func Read(ctx context.Context, src Source, f FileName, subdir string, l untruste
 	if f.Type == TarBz2 {
 		err = readTarBz2(timed, src, l, &files)
 	} else {
-		err = readConda(timed, src, f, l, work, &files)
+		err = readConda(timed, src, f, l, &files)
 	}
 	if err != nil {
 		return Package{}, refusal(timed, err)
@@ -154,7 +153,7 @@ func wanted(name string) bool {
 
 // readConda reads a .conda: its metadata.json names the format version 2 or is empty; the info member is a Zstandard-compressed tar of info/
 // alone, walked to its end. The pkg member is not opened.
-func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits, work *workmem.Meter, fs *infoFiles) error {
+func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits, fs *infoFiles) error {
 	maxInfo := l.Tighten(untrusted.DefaultLimits()).StreamBytes
 	z, members, err := openConda(ctx, src, f, maxInfo)
 	if err != nil {
@@ -169,7 +168,7 @@ func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits, 
 		if err != nil {
 			return nil, err
 		}
-		return infoMember(ctx, rc, lim, work), nil
+		return infoMember(ctx, rc, lim), nil
 	})
 }
 
@@ -275,11 +274,9 @@ func (t *infoTar) next() (untrusted.Entry, string, error) {
 // infoMember is a .conda's info member: every entry lies below info/, the info files Quader reads are files read whole, and the tar
 // reader's rules hold for every entry (a name used twice, a second spelling of an info file Quader reads, a link that leaves the archive,
 // a hard link to no earlier file). The walk keeps nothing else, so its bounds are those of a pass: the StreamBytes of lim and
-// [MaxInfoEntries], without the ratio of the archive as a whole (Q-CONDA-86). The decoder's window is the malware walk's (Q-ARCH-7330); what it allocates is charged to work before it
-// does.
-func infoMember(ctx context.Context, rc io.ReadCloser, lim untrusted.Limits, work *workmem.Meter) *infoTar {
-	work.Release() // the decoder of the walk before
-	tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.ZstdCharged(untrusted.MaxNeededWindow, work.Add), untrusted.PassBounds(infoEntries, 0),
+// [MaxInfoEntries], without the ratio of the archive as a whole (Q-CONDA-86). The decoder's window is the malware walk's (Q-ARCH-7330).
+func infoMember(ctx context.Context, rc io.ReadCloser, lim untrusted.Limits) *infoTar {
+	tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.ZstdCompressed(untrusted.MaxNeededWindow), untrusted.PassBounds(infoEntries, 0),
 		untrusted.WithoutArchiveRatio(), untrusted.ContainedSymlinks(), untrusted.HardLinks(), untrusted.ReservedNames(reserved))
 	return &infoTar{TarReader: tr, src: rc, pass: func(name string, e untrusted.Entry) error {
 		if !inInfo(name) && (name != "" || !e.Dir) { // the root ./ of a tar written from inside the package lies above info/

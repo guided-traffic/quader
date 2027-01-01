@@ -120,7 +120,7 @@ func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := repodata.Decompress(body, location, 1<<20)
+	r, err := repodata.Decompress(t.Context(), body, location, 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}

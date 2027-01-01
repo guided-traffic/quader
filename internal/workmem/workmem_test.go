@@ -229,3 +229,25 @@ func TestR_ARCH_005_AnAnswerIsChargedByItsStatedLength(t *testing.T) {
 		}
 	}
 }
+
+// R-ARCH-005 step 4 (architecture.md Q-ARCH-219300): under AtOnce a charge takes room there is now and is refused with the caller's own
+// error where there is none, without a wait; the work it is part of holds it. Microseconds.
+func TestR_ARCH_005_AWorkThatMustNotWaitIsRefusedAtOnce(t *testing.T) {
+	refused := errors.New("no room now")
+	l := &atOnce{ledger: ledger{limit: 100}}
+	ctx := AtOnce(With(t.Context(), l), refused)
+	release, err := Charge(ctx, 60)
+	if err != nil || l.held != 60 {
+		t.Fatalf("%d held, %v", l.held, err)
+	}
+	m := NewMeter(ctx, 1)
+	if err := m.Add(41); !errors.Is(err, refused) || l.refused != 1 || l.held != 60 {
+		t.Errorf("a charge past the room: %v, %d refusals, %d held", err, l.refused, l.held)
+	}
+	if release(); l.held != 0 {
+		t.Errorf("%d held after the release", l.held)
+	}
+	if ctx := AtOnce(t.Context(), refused); ctx != t.Context() || Hold(ctx, 1000) != nil {
+		t.Error("a work without a charger is refused")
+	}
+}

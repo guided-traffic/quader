@@ -211,6 +211,30 @@ func chargeNow(ctx context.Context, c Charger, n int64) (release func(), ok bool
 	return release, err == nil
 }
 
+// AtOnce returns ctx for work that must not wait and charges by itself, such as a decoder a transaction opens: each charge takes its bytes
+// when there is room now ([ChargeNow]) and is answered with refused when there is none. A context without a charger comes back as it is.
+func AtOnce(ctx context.Context, refused error) context.Context {
+	c, _ := ctx.Value(key{}).(carried)
+	if c.charger == nil {
+		return ctx
+	}
+	c.charger = &unwaiting{to: c.charger, refused: refused}
+	return context.WithValue(ctx, key{}, c)
+}
+
+type unwaiting struct {
+	to      Charger
+	refused error
+}
+
+func (a *unwaiting) ChargeWork(ctx context.Context, n int64) (release func(), err error) {
+	release, ok := chargeNow(ctx, a.to, n)
+	if !ok {
+		return nil, a.refused
+	}
+	return release, nil
+}
+
 // ChargeFor is Charge in the name of holder, whose charges hold at most a share of the replica's work memory together: for reads one
 // caller may have many of open. A charger that knows no holders charges as Charge does.
 func ChargeFor(ctx context.Context, holder string, n int64) (release func(), err error) {

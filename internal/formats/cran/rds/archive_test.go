@@ -120,7 +120,7 @@ func TestR_CRAN_018_AnArchiveIsReadFrameByFrame(t *testing.T) {
 
 	t.Run("frames that together hold hundreds of times the kept part are charged for the largest and the kept part", func(t *testing.T) {
 		var m till
-		a, err := ReadArchive(bytes.NewReader(s.bytes()), Limits{}, m.charge)
+		a, err := ReadArchive(t.Context(), bytes.NewReader(s.bytes()), Limits{}, m.charge)
 		if err != nil || len(a) != packages || a[99].Name != "p99" || a[99].Files[0].Path != "p99/p99_1.0.tar.gz" {
 			t.Fatalf("read %d packages: %v", len(a), err)
 		}
@@ -133,7 +133,7 @@ func TestR_CRAN_018_AnArchiveIsReadFrameByFrame(t *testing.T) {
 		one.put(int(List)|flagAttr, 1)
 		one.frame("p/p_1.0.tar.gz", 30<<20) // 240 MiB within the byte bound, in a stream of 400 bytes
 		m := till{limit: 1 << 20}
-		if _, err := ReadArchive(bytes.NewReader(one.bytes()), Limits{}, m.charge); !errors.Is(err, errRoom) || m.paid > 4<<10 {
+		if _, err := ReadArchive(t.Context(), bytes.NewReader(one.bytes()), Limits{}, m.charge); !errors.Is(err, errRoom) || m.paid > 4<<10 {
 			t.Errorf("%v after %d bytes, want the refusal of the sequence's charge", err, m.paid)
 		}
 	})

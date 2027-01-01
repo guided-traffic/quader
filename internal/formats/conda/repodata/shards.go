@@ -9,6 +9,7 @@ package repodata
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -120,8 +121,8 @@ func writeInfo(w *untrusted.MsgpackWriter, info IndexInfo) {
 // ReadShardIndex reads a compressed shard index (an upstream's or Quader's) within l: decompressed at most to l's document bound,
 // then held to its MessagePack bounds. info and shards are required; each name is a string named once whose hash is 32 bytes; every
 // other member (version, a later CEP's) is passed over. A refusal is untrusted's Refused, a bound crossed TooLarge.
-func ReadShardIndex(compressed []byte, l untrusted.Limits) (ShardIndex, error) {
-	r, err := openMsgpack(compressed, l)
+func ReadShardIndex(ctx context.Context, compressed []byte, l untrusted.Limits) (ShardIndex, error) {
+	r, err := openMsgpack(ctx, compressed, l)
 	if err != nil {
 		return ShardIndex{}, err
 	}
@@ -412,8 +413,8 @@ func plainShard(s Shard) ([]byte, error) {
 // ReadShard reads a compressed shard within l, as [ReadShardIndex] reads an index: packages is required (rattler reads no shard
 // without it), packages.conda optional, each a map of file names to maps, a file named once; removed and every other member are
 // kept for Address alone. A record is kept as the shard holds it.
-func ReadShard(compressed []byte, l untrusted.Limits) (Shard, error) {
-	r, err := openMsgpack(compressed, l)
+func ReadShard(ctx context.Context, compressed []byte, l untrusted.Limits) (Shard, error) {
+	r, err := openMsgpack(ctx, compressed, l)
 	if err != nil {
 		return Shard{}, err
 	}
@@ -560,8 +561,8 @@ func sizeHint(n int) int { return min(n, 1<<12) }
 
 // openMsgpack decompresses a document within l's document bound and checks it. The bytes are in memory, so a failure to read them is
 // a stream that is no Zstandard, Refused.
-func openMsgpack(compressed []byte, l untrusted.Limits) (*untrusted.MsgpackReader, error) {
-	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(compressed), untrusted.DefaultLimits().Tighten(l).Bound())
+func openMsgpack(ctx context.Context, compressed []byte, l untrusted.Limits) (*untrusted.MsgpackReader, error) {
+	zr, err := untrusted.NewZstdReaderMax(ctx, bytes.NewReader(compressed), untrusted.DefaultLimits().Tighten(l).Bound())
 	if err != nil {
 		return nil, err
 	}

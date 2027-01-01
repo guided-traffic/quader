@@ -241,8 +241,8 @@ func renderShardIndex(ctx context.Context, st Store, repoID int64, subdir string
 const indexReadFactor = 5
 
 // plainBytes is how long a compressed shard index is decompressed, found by a pass that keeps nothing of it.
-func plainBytes(compressed []byte) (int64, error) {
-	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(compressed), shardLimits().Bound())
+func plainBytes(ctx context.Context, compressed []byte) (int64, error) {
+	zr, err := untrusted.NewZstdReaderMax(ctx, bytes.NewReader(compressed), shardLimits().Bound())
 	if err != nil {
 		return 0, invalidUpstream("shard index", err)
 	}
@@ -254,15 +254,15 @@ func plainBytes(compressed []byte) (int64, error) {
 }
 
 // readIndex reads a compressed shard index within shardLimits, charged to work before it is built: 502 for one conda does not read.
-func readIndex(work *workmem.Meter, compressed []byte) (repodata.ShardIndex, error) {
-	n, err := plainBytes(compressed)
+func readIndex(ctx context.Context, work *workmem.Meter, compressed []byte) (repodata.ShardIndex, error) {
+	n, err := plainBytes(ctx, compressed)
 	if err != nil {
 		return repodata.ShardIndex{}, err
 	}
 	if err := work.Add(indexReadFactor * n); err != nil {
 		return repodata.ShardIndex{}, err
 	}
-	ix, err := repodata.ReadShardIndex(compressed, shardLimits())
+	ix, err := repodata.ReadShardIndex(ctx, compressed, shardLimits())
 	if err != nil {
 		return repodata.ShardIndex{}, invalidUpstream("shard index", err)
 	}

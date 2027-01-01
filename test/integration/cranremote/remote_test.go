@@ -32,7 +32,7 @@ const src = cranstub.Sources
 // archived reads an answer as Meta/archive.rds: the row names of every archived file.
 func archived(t *testing.T, body []byte) []string {
 	t.Helper()
-	a, err := rds.ReadArchive(bytes.NewReader(body), rds.DefaultLimits(), nil)
+	a, err := rds.ReadArchive(t.Context(), bytes.NewReader(body), rds.DefaultLimits(), nil)
 	if err != nil {
 		t.Fatalf("archive.rds does not read: %v", err)
 	}
@@ -101,7 +101,7 @@ func TestR_CRAN_015_ARemoteServesAnUpstreamRepository(t *testing.T) {
 		if b, err := io.ReadAll(zr); err != nil || !bytes.Equal(b, plain.Body) {
 			t.Errorf("PACKAGES.gz is not PACKAGES (%v)", err)
 		}
-		if _, err := rds.Read(bytes.NewReader(rdsForm.Body), rds.DefaultLimits()); err != nil {
+		if _, err := rds.Read(t.Context(), bytes.NewReader(rdsForm.Body), rds.DefaultLimits()); err != nil {
 			t.Errorf("PACKAGES.rds does not read: %v", err)
 		}
 		if n, m, r := e.requests(cranstub.KindIndex, "/cran/"+src+"/PACKAGES.gz"), e.requests(cranstub.KindIndex, "/cran/"+src+"/PACKAGES"),

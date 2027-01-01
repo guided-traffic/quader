@@ -2,6 +2,7 @@ package rpm
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
@@ -93,7 +95,7 @@ func TestR_RPM_002_AMovedRowIsTheOneAnUploadWrites(t *testing.T) {
 		{"", path, 2, "el10/x86_64", name},
 	} {
 		old := render(t, c.href)
-		got, err := relocated(1, c.depth, []q.RpmRowsToMoveRow{{ItemID: 7, Path: path, Root: c.from, KeptBytes: old.Size.Kept, PrimaryXml: old.Primary}})
+		got, err := relocated(t.Context(), 1, c.depth, []q.RpmRowsToMoveRow{{ItemID: 7, Path: path, Root: c.from, KeptBytes: old.Size.Kept, PrimaryXml: old.Primary}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -104,12 +106,18 @@ func TestR_RPM_002_AMovedRowIsTheOneAnUploadWrites(t *testing.T) {
 				c.from, c.depth, got.Roots[0], got.PrimaryBytes[0], got.KeptBytes[0], c.root, want.Size.Primary, want.Size.Kept)
 		}
 	}
-	if _, err := relocated(1, 3, []q.RpmRowsToMoveRow{{Path: path}}); err == nil {
+	if _, err := relocated(t.Context(), 1, 3, []q.RpmRowsToMoveRow{{Path: path}}); err == nil {
 		t.Error("a row above the depth moved")
 	}
 	cut := render(t, name).Primary
-	if _, err := relocated(1, 1, []q.RpmRowsToMoveRow{{Path: path, PrimaryXml: cut[:len(cut)/2]}}); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, err := relocated(t.Context(), 1, 1, []q.RpmRowsToMoveRow{{Path: path, PrimaryXml: cut[:len(cut)/2]}}); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Errorf("a cut frame: %v, want the refusal with its cause", err)
+	}
+	// The move holds the locks of its transaction: a guard without room now refuses it at once (architecture.md Q-ARCH-219300).
+	full := formattest.WorkLedger{Refuse: true, Err: context.DeadlineExceeded}
+	_, err := relocated(full.In(t.Context()), 1, 1, []q.RpmRowsToMoveRow{{Path: path, PrimaryXml: render(t, name).Primary}})
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeServerBusy || e.RetryAfter == 0 {
+		t.Errorf("without room: %v, want the 503 of the move", err)
 	}
 }
 

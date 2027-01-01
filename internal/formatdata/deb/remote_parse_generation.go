@@ -291,7 +291,8 @@ func (s *source) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// fault is the error of a read of the index: the end of the run, the store's failure (the parse was cut), or the file's own (permanent).
+// fault is the error of a read of the index: the end of the run, the store's failure or the memory guard's refusal (the parse was
+// cut), or the file's own (permanent).
 func (s *source) fault(ctx context.Context, err error) error {
 	switch {
 	case ctx.Err() != nil:
@@ -300,6 +301,8 @@ func (s *source) fault(ctx context.Context, err error) error {
 		return fmt.Errorf("%w: %w", errDamagedIndex, s.err)
 	case s.err != nil:
 		return s.err
+	case untrusted.NoRoom(err):
+		return err
 	}
 	return jobs.Permanent(fmt.Errorf("the index does not read: %w", err))
 }
@@ -359,7 +362,7 @@ func (j *RemoteJobs) fillGeneration(ctx context.Context, g generations, a ParseA
 	}
 	defer func() { _ = body.Close() }()
 	src := &source{r: body}
-	r, err := decompress(ref.File, bufio.NewReaderSize(src, 64<<10))
+	r, err := decompress(ctx, ref.File, bufio.NewReaderSize(src, 64<<10))
 	if err != nil {
 		return parseCursor{}, false, src.fault(ctx, err)
 	}

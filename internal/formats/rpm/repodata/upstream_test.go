@@ -192,7 +192,7 @@ func TestR_RPM_016_ReadPrimaryRows(t *testing.T) {
 		_ = w.Add(f.Primary)
 	}
 	d, _ := w.Close()
-	dr, err := repodata.Decompress(&file, d.Location, 1<<20)
+	dr, err := repodata.Decompress(t.Context(), &file, d.Location, 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}

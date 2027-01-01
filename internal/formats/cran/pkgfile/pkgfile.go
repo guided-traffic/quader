@@ -182,7 +182,7 @@ func ReadTar(ctx context.Context, r io.Reader, a Archive, l untrusted.Limits) (*
 	case TarBz2:
 		opts = append(opts, untrusted.Bzip2Compressed())
 	case TarZstd:
-		opts = append(opts, untrusted.ZstdCompressed())
+		opts = append(opts, untrusted.ZstdCompressed(0))
 	default:
 		return nil, &Error{Rule: RuleArchive, Reason: a.String() + " is not a tar archive"}
 	}

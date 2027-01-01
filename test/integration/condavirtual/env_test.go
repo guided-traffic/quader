@@ -233,7 +233,7 @@ func shardIndex(t *testing.T, a testenv.Answer) repodata.ShardIndex {
 	if a.Status != http.StatusOK {
 		t.Fatalf("the shard index: %d %.300s", a.Status, a.Body)
 	}
-	ix, err := repodata.ReadShardIndex(a.Body, untrusted.DefaultLimits())
+	ix, err := repodata.ReadShardIndex(t.Context(), a.Body, untrusted.DefaultLimits())
 	if err != nil {
 		t.Fatalf("the shard index does not read: %v", err)
 	}

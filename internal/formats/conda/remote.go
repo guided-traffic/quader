@@ -327,7 +327,7 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 	case cp.kind == kindShardIndex:
 		work := workmem.NewMeter(ctx, classicChargeStep)
 		defer work.Release()
-		_, err := readStoredIndex(work, io.NewSectionReader(body, 0, size), size)
+		_, err := readStoredIndex(ctx, work, io.NewSectionReader(body, 0, size), size)
 		return formats.Prepared{}, err
 	case cp.kind == kindRepodata || cp.kind == kindRepodataZst:
 		return formats.Prepared{}, checkClassic(ctx, io.NewSectionReader(body, 0, size), cp.kind == kindRepodataZst)
@@ -342,8 +342,12 @@ func shardLimits() untrusted.Limits {
 	return l
 }
 
-// invalidUpstream is the 502 of an upstream's document or shard the remote does not read.
+// invalidUpstream is the 502 of an upstream's document or shard the remote does not read. The memory guard's refusal says nothing of it and
+// stays as it is.
 func invalidUpstream(what string, err error) error {
+	if untrusted.NoRoom(err) {
+		return err
+	}
 	detail := "The upstream's " + what + " is not one conda reads"
 	if e, ok := errs.As(err); ok && e.Detail != "" {
 		detail += ": " + strings.TrimSuffix(e.Detail, ".")
@@ -361,7 +365,7 @@ func unreadIndex(what string, err error) error {
 }
 
 // readStoredIndex is readIndex of the size bytes of r, which are charged as well.
-func readStoredIndex(work *workmem.Meter, r io.Reader, size int64) (repodata.ShardIndex, error) {
+func readStoredIndex(ctx context.Context, work *workmem.Meter, r io.Reader, size int64) (repodata.ShardIndex, error) {
 	if size > MaxDocumentBytes {
 		return repodata.ShardIndex{}, tooLarge("shard index", MaxDocumentBytes, size)
 	}
@@ -369,14 +373,14 @@ func readStoredIndex(work *workmem.Meter, r io.Reader, size int64) (repodata.Sha
 	if err != nil {
 		return repodata.ShardIndex{}, err
 	}
-	return readIndex(work, b)
+	return readIndex(ctx, work, b)
 }
 
 // checkClassic reads a classic index to its end, keeping nothing of it, and refuses one that names a place of its own for its files,
 // wherever it does so (Q-CONDA-79): the stored bytes are what a client is sent, and it would fetch its files from there and not from
 // Quader. A document cut short, or one that names info or a section twice, is refused as well: two clients take different ones [V-run].
 func checkClassic(ctx context.Context, r io.Reader, zst bool) error {
-	rd, closeFn, err := classicReader(r, zst)
+	rd, closeFn, err := classicReader(ctx, r, zst)
 	if err != nil {
 		return invalidUpstream("classic index", err)
 	}
@@ -401,18 +405,18 @@ func checked(ctx context.Context, what string, err error) error {
 }
 
 // classicReader is the decompressed stream of a stored classic index: a .zst within R-ARCH-028's StreamBytes and window. A stream that is
-// not valid Zstandard is refused; an error of r passes through as it is.
-func classicReader(r io.Reader, zst bool) (io.Reader, func(), error) {
+// not valid Zstandard is refused; an error of r passes through as it is. done gives back what the decoder is charged, also where the
+// stream is left before its end.
+func classicReader(ctx context.Context, r io.Reader, zst bool) (_ io.Reader, done func(), _ error) {
 	if !zst {
 		return r, func() {}, nil
 	}
 	src := &storedBytes{r: r}
-	zr, err := untrusted.NewZstdReaderMax(src, untrusted.DefaultLimits().StreamBytes)
+	zr, err := untrusted.NewZstdReaderMax(ctx, src, untrusted.DefaultLimits().StreamBytes)
 	if err != nil {
 		return nil, nil, err
 	}
-	// The decoder runs on the reader's goroutine (concurrency 1): a stream left unread holds nothing that needs a close.
-	return &inflated{zr: zr, src: src}, func() {}, nil
+	return &inflated{zr: zr, src: src}, func() { untrusted.CloseDecoder(zr) }, nil
 }
 
 // inflated reads a .zst through zr and tells what ended it: src, or a stream that is not valid.
@@ -427,7 +431,7 @@ func (i *inflated) Read(p []byte) (int, error) {
 	case err == nil || errors.Is(err, io.EOF):
 	case i.src.err != nil:
 		err = i.src.err
-	case !untrusted.IsRefused(err) && !untrusted.IsTooLarge(err):
+	case !untrusted.IsRefused(err) && !untrusted.IsTooLarge(err) && !untrusted.NoRoom(err):
 		err = untrusted.Refused("the content is not a valid Zstandard stream", errs.WithCause(err))
 	}
 	return n, err
@@ -464,24 +468,25 @@ func (remoteAdapter) Rewrite(ctx context.Context, _ formats.RemoteContext, p for
 	}
 	work := workmem.NewMeter(ctx, classicChargeStep)
 	defer work.Release()
-	return rewriteIndex(work, doc)
+	return rewriteIndex(ctx, work, doc)
 }
 
 // rewriteIndex sets the bases of a compressed shard index to "" and leaves its channel_relations out; the stored bytes for one with neither.
 // What it holds is charged to work first (index.go).
-func rewriteIndex(work *workmem.Meter, doc []byte) ([]byte, error) {
+func rewriteIndex(ctx context.Context, work *workmem.Meter, doc []byte) ([]byte, error) {
 	l := shardLimits()
-	n, err := plainBytes(doc)
+	n, err := plainBytes(ctx, doc)
 	if err != nil {
 		return nil, err
 	}
 	if err := work.Add(2 * n); err != nil {
 		return nil, err
 	}
-	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(doc), l.Bound())
+	zr, err := untrusted.NewZstdReaderMax(ctx, bytes.NewReader(doc), l.Bound())
 	if err != nil {
 		return nil, invalidUpstream("shard index", err)
 	}
+	defer untrusted.CloseDecoder(zr)
 	plain := make([]byte, n)
 	if _, err := io.ReadFull(zr, plain); err != nil {
 		return nil, invalidUpstream("shard index", err)
@@ -622,7 +627,7 @@ func keptIndex(ctx context.Context, c formats.ReadingCache, subdir string, diges
 		if err != nil {
 			return nil, 0, err
 		}
-		read, err := readIndex(work, b)
+		read, err := readIndex(ctx, work, b)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -674,7 +679,7 @@ func (f *Format) shardRecord(ctx context.Context, rq *formats.Request, ix *remot
 	if err != nil {
 		return fileRecord{}, err
 	}
-	s, err := repodata.ReadShard(body, shardLimits())
+	s, err := repodata.ReadShard(ctx, body, shardLimits())
 	if err != nil {
 		return fileRecord{}, invalidUpstream("shard of "+cp.file.Name, err)
 	}
@@ -791,7 +796,7 @@ func openDoc(ctx context.Context, doc *formats.RemoteDocument, zst bool) (io.Rea
 	if err != nil {
 		return nil, err
 	}
-	r, done, err := classicReader(rc, zst)
+	r, done, err := classicReader(ctx, rc, zst)
 	if err != nil {
 		_ = rc.Close()
 		return nil, invalidUpstream("classic index", err)

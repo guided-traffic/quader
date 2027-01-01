@@ -1241,7 +1241,8 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
     What a request's own work holds beside its download is charged to its ticket before the work
     starts and given back when it ends: the parse of an OCI or Ollama manifest by its
     number of values ([formats/oci.md](formats/oci.md) R-OCI-020), the decode of an avatar its estimate from
-    the header, at most 40 MiB ([api-and-ui.md](api-and-ui.md) R-API-055). A charge that does not
+    the header, at most 40 MiB ([api-and-ui.md](api-and-ui.md) R-API-055), and the dictionary or window a decoder of
+    a package or an index allocates ([Q-ARCH-219300](#q-arch-219300--a-decoder-charges-what-it-is-about-to-allocate-by-itself)). A charge that does not
     fit, or meets a closed heap gate, waits up to 2 s for room, then the request is refused as at
     the door and counted with its reason. A request alone always gets its charge. A charge may name its
     holder: the charges of one holder hold at most a quarter of 0.8 × `L` together, and one beyond it
@@ -8462,7 +8463,9 @@ Priority: **MVP** · Covers: quader-only
   scanner's walk are read by need: with the window the content needs, refused only where that is above the bound
   ([Q-ARCH-1598](#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs)), which is 128 MiB for a conda package
   and for the walk (`untrusted.MaxNeededWindow`, [Q-ARCH-7330](#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib)). An image's layer is not among them,
-  since the analyser decodes it again with the window it declares. A decoder is opened in
+  since the analyser decodes it again with the window it declares. A decoder charges its dictionary or window to the request's work memory
+  before it allocates it, and a replica without room answers `503 server_busy`
+  ([Q-ARCH-219300](#q-arch-219300--a-decoder-charges-what-it-is-about-to-allocate-by-itself)). A decoder is opened in
   `untrusted` alone; the architecture test lists the exceptions with their reasons.
 - `internal/formats/untrusted` holds the helpers that enforce these bounds, and formats read
   untrusted bytes through them: `Limit` and `ReadAll` (a byte cap that fails instead of cutting),
@@ -22308,7 +22311,7 @@ R-HEX-005; [formats/helm.md](formats/helm.md) R-HELM-005; [formats/conan.md](for
 Status: **Decided by the development agent on 2026-12-24** (package SRF-CONDAZSTD-1) — selected from the options below; it stands until the
 owner objects. Its bound of 64 MiB is 128 MiB for conda's package reader and the malware walk since Q-ARCH-7330. Built:
 [zstdframes.go](../../internal/formats/untrusted/zstdframes.go), `NewZstdReaderByNeed` of
-[zstd.go](../../internal/formats/untrusted/zstd.go), `ZstdCompressed` and `ZstdCharged` of
+[zstd.go](../../internal/formats/untrusted/zstd.go), `ZstdCompressed` of
 [tar_codec.go](../../internal/formats/untrusted/tar_codec.go). Tests: `TestR_ARCH_028_AFrameReadByNeedGetsTheWindowItsContentNeeds`,
 `TestR_ARCH_028_AStreamReadByNeedIsRefusedForWhatItNeeds`, `FuzzR_ARCH_028_ZstdByNeed` (unit, milliseconds).
 
@@ -22353,9 +22356,8 @@ module holds the window it was given and checks every match against it.
 - The bytes before a refusal are right. The module has no error value for a match past the window; its words are recognised on a frame
   Quader cut, and a test holds them.
 - A later frame of a stream is handed on as it is: one that declares more than the bound is refused. No file seen has one.
-- `ZstdCharged` tells its caller what the decoder is about to allocate: twice the window below 2 MiB, else the window and 1 MiB, and the
-  bytes of the look. Conda's reader charges it ([Q-CONDA-81](formats/conda.md#q-conda-81--the-decoder-of-a-condas-info-member-is-charged-to-the-replicas-memory));
-  CRAN's, Conan's and the readers by the declared window charge nothing, as before.
+- The decoder allocates twice the window below 2 MiB, else the window and 1 MiB, and the look holds the bytes it read. Every decoder
+  charges that by itself ([Q-ARCH-219300](#q-arch-219300--a-decoder-charges-what-it-is-about-to-allocate-by-itself)).
 - The remaining refusal says "the content needs a window of more than" the bound's bytes "to decompress". A remote's fill
   refused for the window names the bound `decoder_window_bytes` ([R-CUR-034](remote-curation.md#r-cur-034--a-failure-says-whose-it-is-and-whether-another-attempt-can-change-it)).
 
@@ -22383,6 +22385,59 @@ guard of 1 GiB:
 
 **Applied in the spec:** R-ARCH-028, [formats/conda.md](formats/conda.md) R-CONDA-004, [malware-scanning.md](malware-scanning.md) R-MAL-007,
 [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-036.
+
+### Q-ARCH-219300 · A decoder charges what it is about to allocate by itself
+
+Status: **Decided by the development agent on 2026-12-25**, built on 2027-01-01 (package SRF-DECODERCHARGE-1) — selected from the options
+below; it stands until the owner objects. It takes option (c) of
+[Q-CONDA-81](formats/conda.md#q-conda-81--the-decoder-of-a-condas-info-member-is-charged-to-the-replicas-memory). Built: `decoderWork` of
+[work.go](../../internal/formats/untrusted/work.go), used by every decoder of the package; `AtOnce` of
+[workmem.go](../../internal/workmem/workmem.go).
+
+Context: the memory guard bounds a burst of work by what each part of it charges before it starts (R-ARCH-005 step 4). What a decoder
+allocates stands in the header of a block or a frame, so the decoder alone knows the amount before the allocation.
+
+*Where the charge lives*
+
+| Option | For | Against |
+|---|---|---|
+| (a) In the shared decoders, for every format (chosen) | One place; a format passes its context and can forget nothing | Every function that opens a decoder takes a context |
+| (b) Each format charges its own | No change of the shared readers | A format would parse the header itself, or charge the bound for a file that needs a fraction of it |
+| (c) The bound, when a decoder opens | Simple | 64 MiB for every `.deb`: a replica would admit a few uploads at once ([Q-ARCH-328](#q-arch-328--admission-charges-the-bytes-a-request-holds-and-the-caches-hold-now-not-a-worst-case-per-request-and-the-caches-budgets)) |
+| (d) Lower bounds of dictionary and window | Nothing to charge | Refuses real packages (Q-ARCH-1598) |
+
+*Which context a wait for room ends with*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The request's or the job's, set once in `Limits.Context` and `PassContext` (chosen) | Right for every reader by the call it already makes | A context that carries the other one |
+| (b) Each reader makes its meter before it sets its own time | No new type | The order of two lines decides the answer |
+
+**Choice:** (a) and (a).
+
+| Decoder | Charged, before it is allocated |
+|---|---|
+| xz, lzip | The dictionary of a block or a member, cut to the size it states |
+| Zstandard by the declared window | The window, cut to the size the frame states: twice it below 2 MiB, else it and 1 MiB |
+| Zstandard by need (Q-ARCH-1598) | The same of the window the content needs, and the bytes looked at ahead |
+| bzip2 | 3.6 MiB, its block of the largest size |
+| gzip | Nothing: it holds 32 KiB |
+
+- A later block or frame is charged what it needs more than the largest before it. A frame that states a smaller size than its window is
+  decoded with a window of that size.
+- The charge is given back at the stream's end, at its first error, or by `CloseDecoder` where a caller leaves the stream before; else with
+  the request or the step of a job.
+- A replica without room answers `503 server_busy`. That is never a refusal of the file, a fault of the upstream or a verdict: an index, a
+  package's contents and a model's check are read again.
+- Work inside a database transaction does not wait for room while it holds locks. Without room now, the job that moves an RPM repository's
+  packages to a new folder depth is tried again, and a restore that moves one is refused with `503`; nothing is changed.
+- A remote's fetch waits up to 30 s for room, as long as most reads may take, so a read that waited can still end at its own time; the
+  answer is the guard's then too, and the fetch is tried again. The scanners' pods and the backup's run have no guard: a scanner's pod is
+  sized by its slots.
+
+**Applied in the spec:** R-ARCH-005, R-ARCH-028. Tests: `TestR_ARCH_028_ADecoderChargesWhatItAllocates`,
+`TestR_ARCH_028_ZstdBzip2AndXzCompressedTars`, `TestR_ARCH_005_AWorkThatMustNotWaitIsRefusedAtOnce`, and one case for each place that maps a
+reader's error (`TestR_ARCH_028_AGuardWithoutRoom…`); all unit, milliseconds.
 
 ### Q-ARCH-10800 · A hard link to an earlier file reads as that file, for a format that asks
 

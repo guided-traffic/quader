@@ -1,6 +1,7 @@
 package rds
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"math"
@@ -22,8 +23,8 @@ import (
 //
 // charge is told what the reader is about to hold before it does: the files kept and the largest frame beside them, not the sum of the
 // frames. Its refusal ends the read. A nil charge charges nobody.
-func ReadArchive(r io.Reader, lim Limits, charge func(n int64) error) (Archive, error) {
-	return document(r, lim, charge, func(d *decoder) (Archive, error) { return d.archive() })
+func ReadArchive(ctx context.Context, r io.Reader, lim Limits, charge func(n int64) error) (Archive, error) {
+	return document(ctx, r, lim, charge, func(d *decoder) (Archive, error) { return d.archive() })
 }
 
 func (d *decoder) archive() (Archive, error) {

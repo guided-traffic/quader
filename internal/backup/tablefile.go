@@ -52,7 +52,7 @@ func OpenTableFile(ctx context.Context, st target.Store, l format.Layout, m *for
 	if err == nil {
 		// The decoder's bound is at least a frame's window, which it refuses otherwise: a small table has a window above its content.
 		// The exact size is counted here.
-		r.plain, err = untrusted.NewZstdReaderWindow(plain, max(t.Bytes, untrusted.MaxWindow), untrusted.MaxWindow)
+		r.plain, err = untrusted.NewZstdReaderWindow(ctx, plain, max(t.Bytes, untrusted.MaxWindow), untrusted.MaxWindow)
 	}
 	if err != nil {
 		_ = raw.Close()

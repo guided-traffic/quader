@@ -3,8 +3,8 @@ package repodata
 import (
 	"bufio"
 	"bytes"
-	"compress/bzip2"
 	"compress/gzip"
+	"context"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -95,19 +95,19 @@ const entryRoom = 2 << 10
 func (l Limits) EntryBytes() int { return l.ElementBytes - entryRoom }
 
 // Decompress returns the decompressed stream of a metadata file by the extension of its location: .zst, .zck, .xz, .gz, .bz2 or
-// none, capped at max bytes.
-func Decompress(r io.Reader, location string, max int64) (io.Reader, error) {
+// none, capped at max bytes. What a decoder holds is charged to the work memory of ctx.
+func Decompress(ctx context.Context, r io.Reader, location string, max int64) (io.Reader, error) {
 	switch {
 	case strings.HasSuffix(location, ".zst"):
-		return untrusted.NewZstdReaderMax(r, max)
+		return untrusted.NewZstdReaderMax(ctx, r, max)
 	case strings.HasSuffix(location, ".zck"):
-		zr, err := newZchunk(r, max)
-		if err != nil && !untrusted.IsTooLarge(err) {
+		zr, err := newZchunk(ctx, r, max)
+		if err != nil && !untrusted.IsTooLarge(err) && !untrusted.NoRoom(err) {
 			return nil, invalid(location, "not a zchunk file Quader reads: %v", err)
 		}
 		return zr, err
 	case strings.HasSuffix(location, ".xz"):
-		return untrusted.NewXZReaderMax(r, max)
+		return untrusted.NewXZReaderMax(ctx, r, max)
 	case strings.HasSuffix(location, ".gz"):
 		zr, err := gzip.NewReader(r)
 		if err != nil {
@@ -115,7 +115,7 @@ func Decompress(r io.Reader, location string, max int64) (io.Reader, error) {
 		}
 		return untrusted.Limit(zr, max), nil
 	case strings.HasSuffix(location, ".bz2"):
-		return untrusted.Limit(bzip2.NewReader(r), max), nil
+		return untrusted.NewBzip2Reader(ctx, r, max)
 	case strings.HasSuffix(location, ".xml"), strings.HasSuffix(location, ".yaml"):
 		return untrusted.Limit(r, max), nil
 	}
@@ -398,7 +398,7 @@ func stream(r io.Reader, spec rootSpec, lim Limits) (int, error) {
 		}
 		if err != nil {
 			var e *Error
-			if errors.As(err, &e) || untrusted.IsTooLarge(err) {
+			if errors.As(err, &e) || untrusted.IsTooLarge(err) || untrusted.NoRoom(err) {
 				return s.count, err
 			}
 			return s.count, invalid(spec.file, "not well-formed XML: %v", err)

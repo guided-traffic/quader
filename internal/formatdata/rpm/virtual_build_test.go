@@ -101,7 +101,7 @@ func mergeWithin(t *testing.T, ctx context.Context, vb *virtualBuild, in []membe
 	}
 	var size int64
 	for k, body := range merged.bodies {
-		r, err := repodata.Decompress(body.Reader(), merged.data[k].Location, 1<<20)
+		r, err := repodata.Decompress(t.Context(), body.Reader(), merged.data[k].Location, 1<<20)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -410,7 +410,7 @@ func TestR_EP_018_TheMergedPrimaryOfAVirtualRepositoryNamesNoMember(t *testing.T
 	}
 	texts := []string{string(assemble(merged, attached, time.Unix(1_700_000_000, 0)).RepoMD)}
 	for k, body := range merged.bodies {
-		r, err := repodata.Decompress(body.Reader(), merged.data[k].Location, 1<<20)
+		r, err := repodata.Decompress(t.Context(), body.Reader(), merged.data[k].Location, 1<<20)
 		if err != nil {
 			t.Fatal(err)
 		}

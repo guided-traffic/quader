@@ -49,7 +49,7 @@ func TestR_CONDA_006_TheRichShardOfCondaForge(t *testing.T) {
 	if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != richShard || len(data) != 4316 {
 		t.Fatalf("the golden is %d bytes, SHA-256 %x", len(data), sum)
 	}
-	s, err := repodata.ReadShard(data, untrusted.Limits{})
+	s, err := repodata.ReadShard(t.Context(), data, untrusted.Limits{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestR_CONDA_006_TheRichShardOfCondaForge(t *testing.T) {
 		if !bytes.Equal(out, out2) || hash != hash2 || hash != sha256.Sum256(out) {
 			t.Fatal("the same records in another order give other bytes")
 		}
-		back, err := repodata.ReadShard(out, untrusted.Limits{})
+		back, err := repodata.ReadShard(t.Context(), out, untrusted.Limits{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -266,7 +266,7 @@ func TestR_CONDA_006_AShardFromQuadersRecords(t *testing.T) {
 	if got := len(keys); got != 13 || members["sha256"][0] != 0xc4 || members["md5"][0] != 0xc4 || members["run_exports"][0] != 0x81 {
 		t.Fatalf("members %v: sha256 %x, run_exports %x", keys, members["sha256"], members["run_exports"])
 	}
-	back, err := repodata.ReadShard(one, untrusted.Limits{})
+	back, err := repodata.ReadShard(t.Context(), one, untrusted.Limits{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +302,7 @@ func TestR_CONDA_006_TheShardIndex(t *testing.T) {
 	if !bytes.Equal(one, two) {
 		t.Fatal("the same index gives other bytes")
 	}
-	back, err := repodata.ReadShardIndex(one, untrusted.Limits{})
+	back, err := repodata.ReadShardIndex(t.Context(), one, untrusted.Limits{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,7 +344,7 @@ func TestR_CONDA_006_TheShardIndex(t *testing.T) {
 		w.Bin(make([]byte, 32))
 		w.String("v3")
 		w.ArrayHeader(0)
-		got, err := repodata.ReadShardIndex(compress(t, w.Bytes()), untrusted.Limits{})
+		got, err := repodata.ReadShardIndex(t.Context(), compress(t, w.Bytes()), untrusted.Limits{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -379,15 +379,15 @@ func TestR_CONDA_006_TheShardIndex(t *testing.T) {
 			"not MessagePack":    compress(t, []byte{0xc1}),
 			"not Zstandard":      []byte("{}"),
 		} {
-			if _, err := repodata.ReadShardIndex(doc, untrusted.Limits{}); !untrusted.IsRefused(err) {
+			if _, err := repodata.ReadShardIndex(t.Context(), doc, untrusted.Limits{}); !untrusted.IsRefused(err) {
 				t.Errorf("%s: %v, want refused", name, err)
 			}
 		}
-		if _, err := repodata.ReadShardIndex(one, untrusted.Limits{DocumentBytes: 64}); !untrusted.IsTooLarge(err) {
+		if _, err := repodata.ReadShardIndex(t.Context(), one, untrusted.Limits{DocumentBytes: 64}); !untrusted.IsTooLarge(err) {
 			t.Errorf("an index past the document bound: %v", err)
 		}
 		bomb := compress(t, append(mustHex(t, "c6000f4240"), make([]byte, 1_000_000)...)) // a bin of 1 MB in about 50 bytes
-		if _, err := repodata.ReadShardIndex(bomb, untrusted.Limits{DocumentBytes: 64 << 10}); !untrusted.IsTooLarge(err) {
+		if _, err := repodata.ReadShardIndex(t.Context(), bomb, untrusted.Limits{DocumentBytes: 64 << 10}); !untrusted.IsTooLarge(err) {
 			t.Errorf("an index that decompresses past the bound: %v", err)
 		}
 	})
@@ -459,7 +459,7 @@ func TestR_CONDA_012_TheUpstreamBasesAreRewritten(t *testing.T) {
 		if err != nil || !info.Relations || !bytes.Equal(got, doc("", "")) {
 			t.Errorf("relations of %s: %+v, %v, rewritten\n%x", r, info, err, got)
 		}
-		ix, err := repodata.ReadShardIndex(compress(t, related), untrusted.Limits{})
+		ix, err := repodata.ReadShardIndex(t.Context(), compress(t, related), untrusted.Limits{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -481,7 +481,7 @@ func TestR_CONDA_012_TheUpstreamBasesAreRewritten(t *testing.T) {
 // value ReadShard takes of it, and refuses the next one with the limit it met. A record of conda-forge's rich weighs far less than either
 // default limit by a factor no real name comes near. Unit tier, the golden's 56 records, milliseconds.
 func TestR_CONDA_008_AShardIsWrittenOnlyAsFarAsItIsRead(t *testing.T) {
-	s, err := repodata.ReadShard(richBytes(t), untrusted.Limits{})
+	s, err := repodata.ReadShard(t.Context(), richBytes(t), untrusted.Limits{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -510,7 +510,7 @@ func TestR_CONDA_008_AShardIsWrittenOnlyAsFarAsItIsRead(t *testing.T) {
 		{"one value less", untrusted.Limits{JSONMembers: values - 1}, &repodata.ShardFull{Limit: int64(values) - 1, Values: true}},
 	} {
 		got, gotSum, err := repodata.WriteShardWithin(s, c.l)
-		_, readErr := repodata.ReadShard(whole, c.l)
+		_, readErr := repodata.ReadShard(t.Context(), whole, c.l)
 		if c.full == nil {
 			if err != nil || readErr != nil || !bytes.Equal(got, whole) || gotSum != sum {
 				t.Errorf("%s: written %v, read %v", c.name, err, readErr)
@@ -535,7 +535,7 @@ func compress(t testing.TB, b []byte) []byte {
 
 func decompress(t testing.TB, b []byte) []byte {
 	t.Helper()
-	r, err := untrusted.NewZstdReaderMax(bytes.NewReader(b), 1<<20)
+	r, err := untrusted.NewZstdReaderMax(t.Context(), bytes.NewReader(b), 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,12 +552,12 @@ func FuzzR_CONDA_006_ReadShard(f *testing.F) {
 	f.Add(mustHex(f, "82a4696e666f80a673686172647380"))
 	f.Fuzz(func(t *testing.T, plain []byte) {
 		doc := compress(t, plain)
-		if s, err := repodata.ReadShard(doc, untrusted.Limits{JSONMembers: 100_000}); err == nil {
+		if s, err := repodata.ReadShard(t.Context(), doc, untrusted.Limits{JSONMembers: 100_000}); err == nil {
 			for _, r := range append(s.Packages, s.Conda...) {
 				_, _ = r.Facts()
 			}
 		}
-		_, _ = repodata.ReadShardIndex(doc, untrusted.Limits{JSONMembers: 100_000})
+		_, _ = repodata.ReadShardIndex(t.Context(), doc, untrusted.Limits{JSONMembers: 100_000})
 		_, _, _ = repodata.RewriteIndexBases(plain, untrusted.Limits{JSONMembers: 100_000})
 	})
 }

@@ -1,6 +1,7 @@
 package untrusted
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -22,12 +23,14 @@ type ZstdPieces struct {
 	src        lookahead
 	dictionary uint32
 	window     int64
+	work       *decoderWork
 }
 
 // NewZstdPieces returns a decoder of frames whose window is at most window bytes, compressed with dict, a dictionary in Zstandard's own
-// format, or without one where dict is empty.
-func NewZstdPieces(dict []byte, window int64) (*ZstdPieces, error) {
-	z := &ZstdPieces{window: window}
+// format, or without one where dict is empty. The windows are charged to the work memory of ctx until Close, as [NewXZReader] charges a
+// dictionary.
+func NewZstdPieces(ctx context.Context, dict []byte, window int64) (*ZstdPieces, error) {
+	z := &ZstdPieces{window: window, work: newDecoderWork(ctx)}
 	var err error
 	if len(dict) == 0 {
 		z.zr, err = openZstd(nil, math.MaxInt64, window) // Piece bounds a frame's content
@@ -57,14 +60,20 @@ func (z *ZstdPieces) Piece(r io.Reader, size int64) (io.Reader, error) {
 	case f.window > z.window:
 		return nil, windowTooLarge(fmt.Sprintf("a frame declares a window of more than %d bytes", z.window), z.window, f.window)
 	}
+	if err := z.work.hold(zstdMemory(f.window)); err != nil {
+		return nil, err
+	}
 	if err := z.zr.Reset(&z.src); err != nil {
 		return nil, err
 	}
 	return &pieceReader{zr: z.zr, left: size}, nil
 }
 
-// Close releases the decoder.
-func (z *ZstdPieces) Close() { z.zr.Close() }
+// Close releases the decoder and gives back what it was charged.
+func (z *ZstdPieces) Close() {
+	z.zr.Close()
+	z.work.release()
+}
 
 // pieceReader reads left bytes and the end of the frame after them. What follows the frame in its piece is decoded too, as the reference
 // decoder does, so only frames without content may follow.

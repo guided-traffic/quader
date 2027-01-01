@@ -67,7 +67,7 @@ func (remoteAdapter) ProbeStage(ctx context.Context, name string, r formats.Prob
 		return formats.ProbeVerdict{Code: ReasonShardIndexUnreadable, Message: a.Address + " answered " + strconv.Itoa(a.Status) +
 			". The remote reads the shard index before every package file, so every download would fail."}
 	}
-	ix, err := readIndex(work, body.b.Bytes())
+	ix, err := readIndex(ctx, work, body.b.Bytes())
 	if err != nil {
 		return unreadableIndex(a.Address, err)
 	}

@@ -383,10 +383,13 @@ func readUpstreamArchive(ctx context.Context, body io.Reader) (*upstreamArchive,
 func readArchiveWithin(ctx context.Context, body io.Reader, lim rds.Limits) (*upstreamArchive, error) {
 	m := workmem.NewMeter(ctx, chargeStep)
 	defer m.Release()
-	a, err := rds.ReadArchive(untrusted.WithContext(ctx, body), lim, m.Add)
+	a, err := rds.ReadArchive(ctx, untrusted.WithContext(ctx, body), lim, m.Add)
 	if err != nil {
 		if stop := notRead(ctx, m); stop != nil {
 			return nil, stop
+		}
+		if untrusted.NoRoom(err) {
+			return nil, err // of the decoder, which charges by itself
 		}
 		return nil, archiveRefused(err)
 	}

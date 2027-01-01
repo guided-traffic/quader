@@ -3,6 +3,7 @@ package untrusted
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
@@ -29,15 +30,15 @@ import (
 // uncompressed size gets a dictionary of at most that size, and the dictionaries of all blocks together stay within the larger of
 // maxDict and [MaxWindow] plus dictPerByte times the bytes decoded so far; past it the stream is TooLarge under [ErrWindow]
 // (Q-ARCH-1561).
-func NewXZBlocksReader(r io.Reader, max, maxDict int64) (io.Reader, error) {
-	return newXZBlocks(r, max, maxDict, false)
+func NewXZBlocksReader(ctx context.Context, r io.Reader, max, maxDict int64) (io.Reader, error) {
+	return openXZ(r, max, &xzBlocks{maxDict: maxDict, work: newDecoderWork(ctx)})
 }
 
 // NewXZStreamsReader is [NewXZBlocksReader] over every stream of r, as `xz -d` reads concatenated streams (malware-scanning.md R-MAL-007):
 // after a stream's index and footer, stream padding is passed over and a stream that follows is read the same way. Anything else after a
 // stream, which `xz -d` refuses too, is refused. The index and the footer are parsed for their length only.
-func NewXZStreamsReader(r io.Reader, max, maxDict int64) (io.Reader, error) {
-	return newXZBlocks(r, max, maxDict, true)
+func NewXZStreamsReader(ctx context.Context, r io.Reader, max, maxDict int64) (io.Reader, error) {
+	return openXZ(r, max, &xzBlocks{maxDict: maxDict, streams: true, work: newDecoderWork(ctx)})
 }
 
 // xzHeadBytes is what [NewXZHeadReader] reads of a stream.
@@ -46,12 +47,13 @@ const xzHeadBytes = 512
 // NewXZHeadReader is [NewXZStreamsReader] of the first 512 decompressed bytes, for a caller that tells content by them: it decodes them in
 // a dictionary of 4 KiB, whatever a block declares, and refuses what that reader refuses, a dictionary past maxDict among it. No match is
 // lost: until the caller has those bytes, the decoder reads ahead no further than the 4 KiB.
-func NewXZHeadReader(r io.Reader, max, maxDict int64) (io.Reader, error) {
-	x, err := openXZ(r, max, &xzBlocks{maxDict: maxDict, streams: true, head: true})
+func NewXZHeadReader(ctx context.Context, r io.Reader, max, maxDict int64) (io.Reader, error) {
+	work := newDecoderWork(ctx)
+	x, err := openXZ(r, max, &xzBlocks{maxDict: maxDict, streams: true, head: true, work: work})
 	if err != nil {
 		return nil, err
 	}
-	return io.LimitReader(x, xzHeadBytes), nil
+	return &decoderStream{r: io.LimitReader(x, xzHeadBytes), work: work}, nil
 }
 
 // newXZVerified is [NewXZStreamsReader] that also verifies what `xz -d` and Python's lzma verify (the xz file format, 2 and 3): the CRC32
@@ -60,12 +62,8 @@ func NewXZHeadReader(r io.Reader, max, maxDict int64) (io.Reader, error) {
 // the block it describes, and the stream footer against the header and the index. The tar reader reads a Conan archive with it
 // ([XzCompressed]): an archive whose check fails is refused at the upload, not at the client's extraction (architecture.md Q-ARCH-1386).
 // [NewXZReader] and [NewXZReaderMax] read with it too.
-func newXZVerified(r io.Reader, max, maxDict int64) (io.Reader, error) {
-	return openXZ(r, max, &xzBlocks{maxDict: maxDict, streams: true, verify: &xzVerify{}})
-}
-
-func newXZBlocks(r io.Reader, max, maxDict int64, streams bool) (io.Reader, error) {
-	return openXZ(r, max, &xzBlocks{maxDict: maxDict, streams: streams})
+func newXZVerified(r io.Reader, max, maxDict int64, work *decoderWork) (io.Reader, error) {
+	return openXZ(r, max, &xzBlocks{maxDict: maxDict, streams: true, verify: &xzVerify{}, work: work})
 }
 
 // openXZ reads the header of r's first stream into x.
@@ -80,7 +78,7 @@ func openXZ(r io.Reader, max int64, x *xzBlocks) (io.Reader, error) {
 	if x.verify != nil {
 		x.verify.flags = head[7]
 	}
-	return Limit(x, max), nil
+	return &decoderStream{r: Limit(x, max), work: x.work}, nil
 }
 
 // dictPerByte is what the dictionaries of a stream's blocks may add up to for each byte decoded (Q-ARCH-1561): blocks of 1 MiB with the
@@ -123,7 +121,8 @@ type xzBlocks struct {
 	dicts   int64 // the sum of the dictionaries allocated so far
 	done    bool
 	err     error
-	verify  *xzVerify // nil where nothing is verified
+	verify  *xzVerify    // nil where nothing is verified
+	work    *decoderWork // charged the dictionary of a block before it is allocated
 }
 
 // failure is the error a read ends with: the source's where a read of it failed, else err.
@@ -248,6 +247,9 @@ func (x *xzBlocks) nextBlock() error {
 	}
 	dict, err := x.dictionary(hdr)
 	if err != nil {
+		return err
+	}
+	if err := x.work.hold(int64(dict)); err != nil {
 		return err
 	}
 	x.counted = &countingReader{r: x.br}

@@ -1,7 +1,6 @@
 package terraform
 
 import (
-	"compress/bzip2"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -16,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/panics"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // packing is what a module archive's request tells its answer's reader (formats.SourceAccess.Note): the decompressor key of an archive
@@ -53,13 +53,14 @@ func parsePackingNote(n string) packing {
 
 // transcodeArchive returns the tar.gz of a tar.xz or tar.bz2 body as a reader (Q-TF-110): the tar stream is decompressed and compressed
 // again as it arrives, bounded by the format's expanded bytes, and the fetched bytes are held to the location's checksum when it gives
-// one. The tar inside passes the fill's inspection as any stored archive does. A refusal is the reader's error.
-func transcodeArchive(log *slog.Logger, body io.ReadCloser, note packing, l untrusted.Limits, p formats.Path) io.ReadCloser {
+// one. The tar inside passes the fill's inspection as any stored archive does. A refusal is the reader's error. What the decoder of a tar.xz
+// holds is charged to work, nil for none.
+func transcodeArchive(log *slog.Logger, work workmem.Charger, body io.ReadCloser, note packing, l untrusted.Limits, p formats.Path) io.ReadCloser {
 	pr, pw := io.Pipe()
 	src := &arriving{ReadCloser: body}
 	var err error
 	panics.Go(log, "the transcoding of a module archive of a Terraform remote", func() {
-		err = transcode(context.Background(), src, pw, note, l)
+		err = transcode(workmem.With(context.Background(), work), src, pw, note, l)
 	}, func(panicked error) {
 		_ = body.Close()
 		switch {
@@ -80,19 +81,26 @@ func transcode(ctx context.Context, r io.Reader, w io.Writer, note packing, l un
 	var plain io.Reader
 	switch note.packed {
 	case packedXz:
-		xr, err := untrusted.NewXZReaderMax(raw, l.UncompressedBytes+1) // the copy below names the format's bound
+		xr, err := untrusted.NewXZReaderMax(ctx, raw, l.UncompressedBytes+1) // the copy below names the format's bound
 		if err != nil {
 			return invalidArchive("The archive is not the tar.xz archive its location names: " + decodeReason(err) + ".")
 		}
 		plain = xr
 	case packedBzip2:
-		plain = bzip2.NewReader(raw)
+		br, err := untrusted.NewBzip2Reader(ctx, raw, l.UncompressedBytes+1)
+		if err != nil {
+			return err // the memory guard's refusal; nothing was read yet
+		}
+		plain = br
 	default:
 		return errs.E(errs.Internal, errs.CodeInternal, "terraform: an unknown packing "+note.packed)
 	}
+	defer untrusted.CloseDecoder(plain)
 	zw := gzip.NewWriter(w)
 	n, err := io.Copy(zw, io.LimitReader(contextReader{ctx, plain}, l.UncompressedBytes+1))
 	switch {
+	case untrusted.NoRoom(err):
+		return err // the memory guard's refusal says nothing of the archive
 	case err != nil:
 		return invalidArchive("The " + note.packed + " archive does not decompress: " + decodeReason(err) + ".")
 	case n > l.UncompressedBytes:

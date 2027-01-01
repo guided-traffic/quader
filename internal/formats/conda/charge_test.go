@@ -263,7 +263,7 @@ func TestR_CONDA_010_WhatAShardIndexHoldsIsCharged(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			ix, err := repodata.ReadShardIndex(body, shardLimits())
+			ix, err := repodata.ReadShardIndex(t.Context(), body, shardLimits())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -376,8 +376,9 @@ func TestR_CONDA_010_AFilteredShardIndexHoldsTheLargerOfItsSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	var room formattest.JobLedger
-	work := workmem.NewMeter(room.In(t.Context()), 1)
-	if _, err := filterIndex(work, doc, func(string) bool { return true }); err != nil {
+	ctx := room.In(t.Context())
+	work := workmem.NewMeter(ctx, 1)
+	if _, err := filterIndex(ctx, work, doc, func(string) bool { return true }); err != nil {
 		t.Fatal(err)
 	}
 	n := ix.PlainBytes()

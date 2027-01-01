@@ -107,7 +107,7 @@ func eachClassicName(ctx context.Context, st Store, d rows.StoredDocument, visit
 	}
 	defer rc.Close()
 	stored := &storedBytes{r: rc}
-	r, done, err := classicReader(stored, strings.HasSuffix(d.Path, ".zst"))
+	r, done, err := classicReader(ctx, stored, strings.HasSuffix(d.Path, ".zst"))
 	if err != nil {
 		return stored.failure(err)
 	}

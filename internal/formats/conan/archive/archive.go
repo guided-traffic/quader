@@ -162,7 +162,7 @@ func Read(ctx context.Context, r io.Reader, f File, l untrusted.Limits) (*Member
 	case Xz:
 		opts = append(opts, untrusted.XzCompressed())
 	case Zstd:
-		opts = append(opts, untrusted.ZstdCompressed())
+		opts = append(opts, untrusted.ZstdCompressed(0))
 	}
 	tr := untrusted.NewTarGz(ctx, r, l, opts...)
 	defer tr.Close()

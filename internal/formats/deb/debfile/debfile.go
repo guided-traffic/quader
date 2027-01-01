@@ -64,7 +64,7 @@ func Read(ctx context.Context, ra io.ReaderAt, size int64, lim untrusted.Limits)
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
 	src := &timedAt{ctx: ctx, ra: ra}
-	p, err := readMembers(src, size, lim)
+	p, err := readMembers(ctx, src, size, lim)
 	if err != nil && src.err != nil {
 		return nil, src.err
 	}
@@ -94,7 +94,7 @@ func (t *timedAt) ReadAt(p []byte, off int64) (int, error) {
 }
 
 // readMembers is Read without the time.
-func readMembers(ra io.ReaderAt, size int64, lim untrusted.Limits) (*Package, error) {
+func readMembers(ctx context.Context, ra io.ReaderAt, size int64, lim untrusted.Limits) (*Package, error) {
 	ar, err := untrusted.NewAr(ra, size, lim)
 	if err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ func readMembers(ra io.ReaderAt, size int64, lim untrusted.Limits) (*Package, er
 	if err != nil {
 		return nil, err
 	}
-	file, err := controlFile(cbody, ext, lim)
+	file, err := controlFile(ctx, cbody, ext, lim)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +204,7 @@ func (r *ratioReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-func decompress(r io.Reader, ext string, lim untrusted.Limits) (io.Reader, error) {
+func decompress(ctx context.Context, r io.Reader, ext string, lim untrusted.Limits) (io.Reader, error) {
 	switch ext {
 	case "":
 		return r, nil
@@ -215,13 +215,13 @@ func decompress(r io.Reader, ext string, lim untrusted.Limits) (io.Reader, error
 		}
 		return zr, nil
 	case ".xz":
-		xr, err := untrusted.NewXZReader(r, lim)
+		xr, err := untrusted.NewXZReader(ctx, r, lim)
 		if err != nil {
 			return nil, invalid("the control archive is not valid xz")
 		}
 		return xr, nil
 	default:
-		zr, err := untrusted.NewZstdReader(r, lim)
+		zr, err := untrusted.NewZstdReader(ctx, r, lim)
 		if err != nil {
 			return nil, invalid("the control archive is not valid Zstandard")
 		}
@@ -232,12 +232,13 @@ func decompress(r io.Reader, ext string, lim untrusted.Limits) (io.Reader, error
 // walkControl hands every entry of the control archive to visit, in the archive's order, the one walk of the upload's reading (the control
 // file) and of the maintainer scripts' (R-DEB-3980): the archive holds at most lim.Entries, decompresses to at most lim.UncompressedBytes
 // and by at most lim.Ratio:1. visit reads what it keeps of the entry's content; the rest is skipped.
-func walkControl(member io.Reader, ext string, lim untrusted.Limits, visit func(h *tar.Header, content io.Reader) error) error {
+func walkControl(ctx context.Context, member io.Reader, ext string, lim untrusted.Limits, visit func(h *tar.Header, content io.Reader) error) error {
 	in := &countReader{r: member}
-	dec, err := decompress(in, ext, lim)
+	dec, err := decompress(ctx, in, ext, lim)
 	if err != nil {
 		return err
 	}
+	defer untrusted.CloseDecoder(dec) // the walk ends with the tar, which may be before the stream's end
 	limited := untrusted.Limit(&ratioReader{out: dec, in: in, ratio: int64(lim.Ratio)}, lim.UncompressedBytes)
 	tr := untrusted.NewGuardedTar(limited)
 	for entries := 1; ; entries++ {
@@ -259,9 +260,9 @@ func walkControl(member io.Reader, ext string, lim untrusted.Limits, visit func(
 }
 
 // controlFile reads the member ./control of the control archive. Every other entry is skipped, and counted (walkControl).
-func controlFile(member io.Reader, ext string, lim untrusted.Limits) ([]byte, error) {
+func controlFile(ctx context.Context, member io.Reader, ext string, lim untrusted.Limits) ([]byte, error) {
 	var file []byte
-	err := walkControl(member, ext, lim, func(h *tar.Header, content io.Reader) (err error) {
+	err := walkControl(ctx, member, ext, lim, func(h *tar.Header, content io.Reader) (err error) {
 		if name := strings.TrimPrefix(path.Clean(h.Name), "./"); name != "control" {
 			return nil
 		}

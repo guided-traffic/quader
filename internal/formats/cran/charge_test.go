@@ -8,9 +8,12 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/ulikunitz/xz"
+
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cran/dcf"
+	"github.com/guided-traffic/quader/internal/formats/cran/rds"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
@@ -127,5 +130,25 @@ func TestR_CRAN_020_AUnionPastTheMatrixsBoundIsRefusedInItsRDSAlone(t *testing.T
 	var room formattest.WorkLedger
 	if _, err := x.form(room.In(t.Context()), FilePackagesRDS); err != nil || room.Charged < cells*cellBytes || room.Held != 0 {
 		t.Errorf("%v: %d bytes charged for %d cells and %d not given back", err, room.Charged, cells, room.Held)
+	}
+}
+
+// TestR_ARCH_028_AGuardWithoutRoomIsNoRefusalOfAnArchiveRDS: a memory guard without room for the decoder of an archive.rds compressed with xz
+// is the guard's 503 and not the 502 of a document that does not read (architecture.md Q-ARCH-219300). Milliseconds; under 1 KB.
+func TestR_ARCH_028_AGuardWithoutRoomIsNoRefusalOfAnArchiveRDS(t *testing.T) {
+	var b bytes.Buffer
+	xw, err := xz.NewWriter(&b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := xw.Write([]byte("X\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := xw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	full := formattest.WorkLedger{Refuse: true}
+	if _, err := readArchiveWithin(full.In(t.Context()), &b, rds.DefaultLimits()); !busy(err) {
+		t.Errorf("without room: %v, want the guard's refusal", err)
 	}
 }

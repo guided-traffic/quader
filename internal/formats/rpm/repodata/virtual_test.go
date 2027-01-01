@@ -29,7 +29,7 @@ func writeChunks(t *testing.T, k repodata.Kind, c *repodata.Chunker) *bytes.Read
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := repodata.Decompress(&file, d.Location, 1<<20)
+	r, err := repodata.Decompress(t.Context(), &file, d.Location, 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2668,20 +2668,22 @@ index. **Applied in the spec:** R-CONDA-012, R-CONDA-013, R-CONDA-018; H-4103.
 ### Q-CONDA-81 · The decoder of a `.conda`'s info member is charged to the replica's memory
 
 Status: **Decided by the development agent on 2026-12-24** (package SRF-CONDAZSTD-1) — selected from the options below; it stands until the
-owner objects. Built: `Read` and `infoMember` of [package.go](../../../internal/formats/conda/condapkg/package.go) over
-`untrusted.ZstdCharged`.
+owner objects. Since 2027-01-01 the shared decoder charges it, option (c)
+([Q-ARCH-219300](../architecture.md#q-arch-219300--a-decoder-charges-what-it-is-about-to-allocate-by-itself)). Built: `ZstdCompressed` of
+[tar_codec.go](../../../internal/formats/untrusted/tar_codec.go).
 
 Context: most old packages cost a read under 1 MiB
 ([Q-ARCH-1598](../architecture.md#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs)); one whose `info/` is
-longer than the look, or a crafted one of 3 kB, costs 65 MiB (129 since Q-ARCH-7330), where the refusal cost nothing.
+longer than the look costs 65 MiB (129 since Q-ARCH-7330); a package whose frame declares a large window costs the read that window, at
+most 128 MiB (Q-ARCH-7330), where the refusal cost nothing.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The package reader charges what the decoder allocates, before it does (chosen) | No number of such reads passes the memory guard unseen | A read may wait, 2 s in a request and 30 s in a fetch, and end `503 server_busy` |
-| (b) No charge | Nothing to build | 32 reads at once held 2.9 GiB [V] |
-| (c) Every reader of the shared decoders charges | Closes the same for CRAN, Conan, `.deb` members and the indexes | A change of every format's read path; a package of its own |
+| (a) The package reader charges what the decoder allocates, before it does (chosen on 2026-12-24) | No number of such reads passes the memory guard unseen | A read may wait, 2 s in a request and 30 s in a fetch, and end `503 server_busy` |
+| (b) No charge | Nothing to build | What the decoders of reads at once allocate passes the memory guard unseen |
+| (c) Every reader of the shared decoders charges (chosen on 2026-12-25) | The same rule for every format and index | A change of every format's read path; a package of its own |
 
-**Choice:** (a). The wait ends with the request, not with the read's own 30 s, so a read that finds no room is the guard's `503` and not a
+**Choice:** (a), then (c). The wait ends with the request, not with the read's own 30 s, so a read that finds no room is the guard's `503` and not a
 refusal of the file. A job is charged under a fetch's rule ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)). **Applied in the spec:** R-CONDA-004.
 
 ### Q-CONDA-82 · A `metadata.json` without a byte is read as format version 2

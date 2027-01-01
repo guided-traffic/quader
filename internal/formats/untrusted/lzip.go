@@ -3,6 +3,7 @@ package untrusted
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -41,8 +42,11 @@ func lzipDictionary(head []byte) (int64, bool) {
 // NewLzipReader reads the lzip members br holds one after another, at most max decompressed bytes, each with a dictionary of at most
 // [MaxWindow] bytes, and ends before the first bytes that do not begin like a member, which it leaves in br. The dictionaries of all
 // members together are bounded as those of an xz stream's blocks are ([NewXZBlocksReader], Q-ARCH-1561). The checksum and the sizes a
-// member ends with are verified.
-func NewLzipReader(br *bufio.Reader, max int64) io.Reader { return Limit(&lzipReader{br: br}, max) }
+// member ends with are verified. The dictionaries are charged to the work memory of ctx as [NewXZReader] charges them.
+func NewLzipReader(ctx context.Context, br *bufio.Reader, max int64) io.Reader {
+	work := newDecoderWork(ctx)
+	return &decoderStream{r: Limit(&lzipReader{br: br, work: work}, max), work: work}
+}
 
 type lzipReader struct {
 	br     *bufio.Reader
@@ -52,6 +56,7 @@ type lzipReader struct {
 	out    int64 // the bytes the current member decoded to
 	// decoded are the bytes all members decoded to so far, dicts the sum of the dictionaries allocated so far.
 	decoded, dicts int64
+	work           *decoderWork
 	begun          bool
 	err            error
 }
@@ -132,6 +137,9 @@ func (l *lzipReader) next() error {
 	if l.dicts += dict; l.dicts > MaxWindow+dictPerByte*l.decoded {
 		return windowTooLarge(fmt.Sprintf("the members of an lzip stream declare dictionaries of %d bytes together for %d bytes of content", l.dicts, l.decoded),
 			MaxWindow+dictPerByte*l.decoded, l.dicts)
+	}
+	if err := l.work.hold(dict); err != nil {
+		return err
 	}
 	_, _ = l.br.Discard(lzipHeaderLen)                                                // it was peeked
 	classic := binary.LittleEndian.AppendUint32([]byte{lzipProperties}, uint32(dict)) //nolint:gosec // G115: at most MaxWindow

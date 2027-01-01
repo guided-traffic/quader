@@ -46,28 +46,28 @@ func TestR_CUR_034_EveryLimitOfADocumentReaderNamesItself(t *testing.T) {
 			_, err := OpenPGPSignatures(bytes.Repeat([]byte{0xC2, 0}, MaxOpenPGPPackets+1))
 			return err
 		}(), errs.BoundSignaturePackets, MaxOpenPGPPackets, MaxOpenPGPPackets + 1},
-		{"the content of a Zstandard stream", read(NewZstdReaderWindow(bytes.NewReader(append([]byte("\x28\xb5\x2f\xfd\xa0\x00\x00\x02\x00"),
+		{"the content of a Zstandard stream", read(NewZstdReaderWindow(t.Context(), bytes.NewReader(append([]byte("\x28\xb5\x2f\xfd\xa0\x00\x00\x02\x00"),
 			runBlock('x', zstdBlock, true)...)), 100<<10, MaxWindow)), errs.BoundReadBytes, 100 << 10, 100<<10 + 1},
-		{"the size a Zstandard frame states", read(NewZstdReaderByNeed(bytes.NewReader(append([]byte("\x28\xb5\x2f\xfd\xa0\x00\x00\x02\x00"),
+		{"the size a Zstandard frame states", read(NewZstdReaderByNeed(t.Context(), bytes.NewReader(append([]byte("\x28\xb5\x2f\xfd\xa0\x00\x00\x02\x00"),
 			runBlock('x', zstdBlock, true)...)), 100<<10, MaxWindow)), errs.BoundReadBytes, 100 << 10, 100<<10 + 1},
-		{"the dictionary of an xz block", read(NewXZReader(bytes.NewReader(xzOfBlocks(29, false, "x")), Limits{})), errs.BoundDecoderWindowBytes, MaxWindow, 96 * mib},
+		{"the dictionary of an xz block", read(NewXZReader(t.Context(), bytes.NewReader(xzOfBlocks(29, false, "x")), Limits{})), errs.BoundDecoderWindowBytes, MaxWindow, 96 * mib},
 		{
-			"the dictionaries of an xz stream", read(NewXZReader(bytes.NewReader(xzOfBlocks(28, false, "x", "x", "x")), Limits{})),
+			"the dictionaries of an xz stream", read(NewXZReader(t.Context(), bytes.NewReader(xzOfBlocks(28, false, "x", "x", "x")), Limits{})),
 			errs.BoundDecoderWindowBytes, MaxWindow + dictPerByte, 128 * mib,
 		},
 		{
-			"the dictionaries of an lzip stream", read(NewLzipReader(bufio.NewReader(strings.NewReader(strings.Repeat(lzipOf(t, "", 26), 2))), mib), nil),
+			"the dictionaries of an lzip stream", read(NewLzipReader(t.Context(), bufio.NewReader(strings.NewReader(strings.Repeat(lzipOf(t, "", 26), 2))), mib), nil),
 			errs.BoundDecoderWindowBytes, MaxWindow, 128 * mib,
 		},
 		{
-			"the dictionary of an lzip member", read(NewLzipReader(bufio.NewReader(strings.NewReader(lzipOf(t, "", 27))), mib), nil),
+			"the dictionary of an lzip member", read(NewLzipReader(t.Context(), bufio.NewReader(strings.NewReader(lzipOf(t, "", 27))), mib), nil),
 			errs.BoundDecoderWindowBytes, MaxWindow, 128 * mib,
 		},
-		{"the window of a Zstandard frame", read(NewZstdReader(bytes.NewReader(fromHex(t, zstd22)), Limits{})), errs.BoundDecoderWindowBytes, MaxWindow, MaxWindow + 1},
+		{"the window of a Zstandard frame", read(NewZstdReader(t.Context(), bytes.NewReader(fromHex(t, zstd22)), Limits{})), errs.BoundDecoderWindowBytes, MaxWindow, MaxWindow + 1},
 		{"the window the content needs", func() error { _, _, err := byNeed(far, zstdBlock); return err }(), errs.BoundDecoderWindowBytes, zstdBlock, 0},
 		{"the window of a later frame", func() error { _, _, err := byNeed(later, MaxWindow); return err }(), errs.BoundDecoderWindowBytes, MaxWindow, 128 * mib},
 		{"the window of a container's piece", func() error {
-			z, err := NewZstdPieces(nil, zstdBlock)
+			z, err := NewZstdPieces(t.Context(), nil, zstdBlock)
 			if err != nil {
 				return err
 			}

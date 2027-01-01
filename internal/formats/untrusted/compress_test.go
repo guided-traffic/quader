@@ -2,6 +2,7 @@ package untrusted
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"strings"
 	"testing"
@@ -47,14 +48,14 @@ func TestBoundedDecompressors(t *testing.T) {
 	readers := []struct {
 		name string
 		pack func(*testing.T, string) []byte
-		open func(io.Reader, Limits) (io.Reader, error)
+		open func(context.Context, io.Reader, Limits) (io.Reader, error)
 	}{
 		{"xz", xzOf, NewXZReader},
 		{"zstd", zstdOf, NewZstdReader},
 	}
 	for _, c := range readers {
 		t.Run(c.name+" within the cap", func(t *testing.T) {
-			r, err := c.open(bytes.NewReader(c.pack(t, text)), Limits{UncompressedBytes: int64(len(text))})
+			r, err := c.open(t.Context(), bytes.NewReader(c.pack(t, text)), Limits{UncompressedBytes: int64(len(text))})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -64,7 +65,7 @@ func TestBoundedDecompressors(t *testing.T) {
 			}
 		})
 		t.Run(c.name+" above the cap fails instead of ending quietly", func(t *testing.T) {
-			r, err := c.open(bytes.NewReader(c.pack(t, text)), Limits{UncompressedBytes: 100})
+			r, err := c.open(t.Context(), bytes.NewReader(c.pack(t, text)), Limits{UncompressedBytes: 100})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -73,7 +74,7 @@ func TestBoundedDecompressors(t *testing.T) {
 			}
 		})
 		t.Run(c.name+" refuses what is no stream", func(t *testing.T) {
-			if r, err := c.open(strings.NewReader("not compressed at all, no magic"), Limits{}); err == nil {
+			if r, err := c.open(t.Context(), strings.NewReader("not compressed at all, no magic"), Limits{}); err == nil {
 				if _, err = io.ReadAll(r); err == nil {
 					t.Fatal("garbage was read")
 				}

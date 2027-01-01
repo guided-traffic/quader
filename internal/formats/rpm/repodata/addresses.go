@@ -3,6 +3,7 @@ package repodata
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -54,7 +55,7 @@ const (
 // and a form of primary beside the other is refused when its text is another one (Q-RPM-216), which the same pass finds. Any other file
 // passes when its content is no XML (modules.yaml, a product's certificate, the SQLite form of a list: Q-RPM-217, H-5022). A file in a
 // compression a client reads and Quader does not is refused, whatever it is named as (Q-RPM-215).
-func CheckAddresses(r io.Reader, location string, named Named, max int64) error {
+func CheckAddresses(ctx context.Context, r io.Reader, location string, named Named, max int64) error {
 	if named.Unstated {
 		return invalid(location, "its repomd.xml names primary beside it and no open-checksum of SHA-1 or SHA-2 for either, so nothing says that the two are one list")
 	}
@@ -63,7 +64,7 @@ func CheckAddresses(r io.Reader, location string, named Named, max int64) error 
 	plain := untrusted.Limit(br, max)
 	if named.List || compressed(br, location) {
 		var err error
-		if plain, err = Decompress(br, location, max); err != nil {
+		if plain, err = Decompress(ctx, br, location, max); err != nil {
 			return src.or(err)
 		}
 	}
@@ -209,7 +210,7 @@ func (s *addressScan) failed(err error) error {
 	if errors.Is(err, io.EOF) {
 		return invalid(s.file, "the document ends inside its markup")
 	}
-	if untrusted.IsTooLarge(err) {
+	if untrusted.IsTooLarge(err) || untrusted.NoRoom(err) {
 		return err
 	}
 	return invalid(s.file, "it does not decompress to its end: %v", err)

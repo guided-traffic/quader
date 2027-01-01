@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 )
 
@@ -115,12 +116,17 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		}
 		data := out[formats.VersionID(id)]
 		if !details {
-			if data.Description, err = repodata.Summary(f.Primary); err == nil {
+			if data.Description, err = repodata.Summary(ctx, f.Primary); err == nil {
 				out[formats.VersionID(id)] = data
+			} else if untrusted.NoRoom(err) {
+				return nil, err
 			}
 			continue
 		}
-		d, err := repodata.Describe(f.Primary, f.Other, viewChanges)
+		d, err := repodata.Describe(ctx, f.Primary, f.Other, viewChanges)
+		if untrusted.NoRoom(err) {
+			return nil, err
+		}
 		if err != nil {
 			continue
 		}

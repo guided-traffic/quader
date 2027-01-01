@@ -64,7 +64,7 @@ func TestR_CUR_034_ATransferThatBreaksOffIsNoRefusalOfTheArchive(t *testing.T) {
 	writePkt(&pack, "\x01PACK\x00\x00")
 	transcoded := func(packed string) func(io.ReadCloser) (io.ReadCloser, error) {
 		return func(body io.ReadCloser) (io.ReadCloser, error) {
-			return transcodeArchive(nil, body, packing{packed: packed}, Format{}.Descriptor().Limits, transferPath), nil
+			return transcodeArchive(nil, nil, body, packing{packed: packed}, Format{}.Descriptor().Limits, transferPath), nil
 		}
 	}
 	for _, tc := range []struct {

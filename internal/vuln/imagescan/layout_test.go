@@ -331,7 +331,7 @@ func wantFiles(t *testing.T, what string, r io.Reader, want int) {
 // zstdStream reads a Zstandard stream, the skippable frames passed over.
 func zstdStream(t *testing.T, b []byte) io.Reader {
 	t.Helper()
-	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(b), untrusted.MaxWindow)
+	zr, err := untrusted.NewZstdReaderMax(t.Context(), bytes.NewReader(b), untrusted.MaxWindow)
 	if err != nil {
 		t.Fatal(err)
 	}

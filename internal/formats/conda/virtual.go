@@ -537,7 +537,7 @@ func (v *vview) part(ctx context.Context, st Store, m *vmember, all *choosing) (
 		case heldShards:
 			work := workmem.NewMeter(ctx, classicChargeStep)
 			defer work.Release()
-			ix, err := readIndex(work, x.index.body)
+			ix, err := readIndex(ctx, work, x.index.body)
 			if err != nil {
 				return err
 			}

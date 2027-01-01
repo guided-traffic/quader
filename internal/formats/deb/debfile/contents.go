@@ -120,10 +120,10 @@ type Contents struct {
 
 // ReadContents reads the control archive's scripts and the data archive of the package file ra of the given size, the binary package pkg.
 // A data archive it refuses is a *Refusal beside the Contents that hold the scripts alone: neither archive decides what is told of the
-// other. An error of ra (the blob store failed) or of ctx is returned as it is, for the caller to try again. The deadline of ReadTimeout
-// is applied here; a read cut by it is the refusal timeout.
+// other. An error of ra (the blob store failed) or of ctx and the memory guard's refusal are returned as they are, for the caller to try
+// again. The deadline of ReadTimeout is applied here; a read cut by it is the refusal timeout.
 func ReadContents(ctx context.Context, ra io.ReaderAt, size int64, pkg string) (*Contents, error) {
-	rctx, cancel := context.WithTimeout(ctx, bounds.timeout)
+	rctx, cancel := untrusted.PassContext(ctx, bounds.timeout)
 	defer cancel()
 	src := &source{ra: ra}
 	c := &Contents{}
@@ -139,6 +139,10 @@ func ReadContents(ctx context.Context, ra io.ReaderAt, size int64, pkg string) (
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
+	case untrusted.NoRoom(err):
+		return nil, err
+	case untrusted.Interrupted(rctx) != nil:
+		return nil, untrusted.Interrupted(rctx)
 	case errors.As(err, &r):
 		return c, r
 	case rctx.Err() != nil:
@@ -180,6 +184,9 @@ func readContents(ctx context.Context, ra io.ReaderAt, size int64, pkg string, c
 				return err
 			}
 			c.Scripts, err = readScripts(ctx, body, m.Size, ext)
+			if untrusted.NoRoom(err) {
+				return err
+			}
 			c.ScriptsRead = err == nil
 			continue
 		}
@@ -191,10 +198,11 @@ func readContents(ctx context.Context, ra io.ReaderAt, size int64, pkg string, c
 		if err != nil {
 			return err
 		}
-		in, err := inflate(bufio.NewReaderSize(body, readBuffer), ext)
+		in, err := inflate(ctx, bufio.NewReaderSize(body, readBuffer), ext)
 		if err != nil {
 			return err
 		}
+		defer untrusted.CloseDecoder(in)
 		return walk(untrusted.WithContext(ctx, in), pkg, c)
 	}
 }
@@ -209,7 +217,7 @@ func message(err error) string {
 
 // inflate returns the decompressed stream of the data archive: none, gzip, xz or Zstandard, each capped at MaxInflated bytes and each
 // with a dictionary of at most MaxDictionary. bzip2 and lzma, which dpkg-deb still reads and no longer writes by default, are not read.
-func inflate(r io.Reader, ext string) (io.Reader, error) {
+func inflate(ctx context.Context, r io.Reader, ext string) (io.Reader, error) {
 	bad := func(what string) error {
 		return refuse(ReasonInvalidArchive, "The data archive is not valid "+what+".")
 	}
@@ -224,7 +232,7 @@ func inflate(r io.Reader, ext string) (io.Reader, error) {
 		zr.Multistream(false)
 		return untrusted.Limit(zr, bounds.inflated), nil
 	case ".xz":
-		xr, err := untrusted.NewXZBlocksReader(r, bounds.inflated, bounds.dictionary)
+		xr, err := untrusted.NewXZBlocksReader(ctx, r, bounds.inflated, bounds.dictionary)
 		if err != nil {
 			if untrusted.IsTooLarge(err) {
 				return nil, refuse(ReasonTooLarge, "The data archive crosses a bound of the reading: "+message(err))
@@ -233,7 +241,7 @@ func inflate(r io.Reader, ext string) (io.Reader, error) {
 		}
 		return xr, nil
 	case ".zst":
-		zr, err := untrusted.NewZstdReaderWindow(r, bounds.inflated, bounds.dictionary)
+		zr, err := untrusted.NewZstdReaderWindow(ctx, r, bounds.inflated, bounds.dictionary)
 		if err != nil {
 			return nil, bad("Zstandard")
 		}

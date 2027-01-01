@@ -26,7 +26,7 @@ func datedAt(t *testing.T, what, name string, h http.Header, body []byte, want t
 	if name != FileShardIndex || len(body) == 0 {
 		return
 	}
-	ix, err := repodata.ReadShardIndex(body, shardLimits())
+	ix, err := repodata.ReadShardIndex(t.Context(), body, shardLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestR_CONDA_010_AnIndexMadeForOneCallerIsNamedByItsBytes(t *testing.T) {
 		current(t, h, path, map[string]func(){
 			"the settings changed": func() { h.SetPatterns(t, nil, nil) },
 			"another name's new version": func() {
-				ix, err := repodata.ReadShardIndex(up.Docs[path], shardLimits())
+				ix, err := repodata.ReadShardIndex(t.Context(), up.Docs[path], shardLimits())
 				if err != nil {
 					t.Fatal(err)
 				}

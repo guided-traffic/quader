@@ -17,7 +17,9 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -93,22 +95,22 @@ func TestDecompressOpensTheFormsOfAnIndexUnderTheBound(t *testing.T) {
 	zw := gzip.NewWriter(&gz)
 	_, _ = zw.Write([]byte("Package: a\n"))
 	_ = zw.Close()
-	r, err := decompress("main/binary-amd64/Packages.gz", &gz)
+	r, err := decompress(t.Context(), "main/binary-amd64/Packages.gz", &gz)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := io.ReadAll(r); string(got) != "Package: a\n" {
 		t.Errorf("gz = %q", got)
 	}
-	if r, err = decompress("Packages", strings.NewReader("plain")); err != nil {
+	if r, err = decompress(t.Context(), "Packages", strings.NewReader("plain")); err != nil {
 		t.Fatal(err)
 	} else if got, _ := io.ReadAll(r); string(got) != "plain" {
 		t.Errorf("plain = %q", got)
 	}
-	if _, err := decompress("Packages.gz", strings.NewReader("not gzip")); err == nil {
+	if _, err := decompress(t.Context(), "Packages.gz", strings.NewReader("not gzip")); err == nil {
 		t.Error("a file that is no gzip stream was opened")
 	}
-	if _, err := decompress("Packages.xz", strings.NewReader("not xz at all, not xz at all")); err == nil {
+	if _, err := decompress(t.Context(), "Packages.xz", strings.NewReader("not xz at all, not xz at all")); err == nil {
 		t.Error("a file that is no xz stream was opened")
 	}
 	// A stream that expands beyond the bound fails with TooLarge and not quietly.
@@ -239,5 +241,22 @@ func TestR_DEB_023_ARemoteThatPassesArtifactsThroughReadsAnIndexAtItsPlainPath(t
 	}
 	if want := []string{"dists/stable/main/binary-amd64/Packages.gz"}; !slices.Equal(up.documents, want) {
 		t.Errorf("documents %q, want %q", up.documents, want)
+	}
+}
+
+// R-ARCH-028 (architecture.md Q-ARCH-219300): a memory guard without room for the decoder of an index leaves the parse to its next run,
+// where an index that does not read ends it for good. Microseconds.
+func TestR_ARCH_028_AGuardWithoutRoomLeavesAnIndexToTheNextRun(t *testing.T) {
+	full := formattest.WorkLedger{Refuse: true}
+	r, err := decompress(full.In(t.Context()), "Packages.zst", strings.NewReader("\x28\xb5\x2f\xfd\x00\x50\x01\x00\x00"))
+	if err == nil {
+		_, err = io.ReadAll(r)
+	}
+	src := &source{}
+	if got := src.fault(t.Context(), err); !untrusted.NoRoom(got) || jobs.IsPermanent(got) {
+		t.Errorf("without room: %v", got)
+	}
+	if got := src.fault(t.Context(), errors.New("damage")); !jobs.IsPermanent(got) {
+		t.Errorf("an index that does not read: %v", got)
 	}
 }

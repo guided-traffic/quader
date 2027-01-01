@@ -2,6 +2,7 @@ package untrusted
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
@@ -71,12 +72,12 @@ type opener struct {
 
 var (
 	xzOpeners = []opener{
-		{"NewXZReader", func(r io.Reader) (io.Reader, error) { return NewXZReader(r, Limits{}) }},
-		{"NewXZReaderMax", func(r io.Reader) (io.Reader, error) { return NewXZReaderMax(r, 4<<30) }},
+		{"NewXZReader", func(r io.Reader) (io.Reader, error) { return NewXZReader(context.Background(), r, Limits{}) }},
+		{"NewXZReaderMax", func(r io.Reader) (io.Reader, error) { return NewXZReaderMax(context.Background(), r, 4<<30) }},
 	}
 	zstdOpeners = []opener{
-		{"NewZstdReader", func(r io.Reader) (io.Reader, error) { return NewZstdReader(r, Limits{}) }},
-		{"NewZstdReaderMax", func(r io.Reader) (io.Reader, error) { return NewZstdReaderMax(r, 4<<30) }},
+		{"NewZstdReader", func(r io.Reader) (io.Reader, error) { return NewZstdReader(context.Background(), r, Limits{}) }},
+		{"NewZstdReaderMax", func(r io.Reader) (io.Reader, error) { return NewZstdReaderMax(context.Background(), r, 4<<30) }},
 	}
 )
 
@@ -155,8 +156,10 @@ func TestR_ARCH_028_TheDictionariesOfAnXZStreamAreBoundedTogether(t *testing.T) 
 		blocks[i] = "x"
 	}
 	for _, o := range append(xzOpeners,
-		opener{"NewXZBlocksReader", func(r io.Reader) (io.Reader, error) { return NewXZBlocksReader(r, 1<<20, 64<<20) }},
-		opener{"NewXZStreamsReader", func(r io.Reader) (io.Reader, error) { return NewXZStreamsReader(r, 1<<20, 64<<20) }},
+		opener{"NewXZBlocksReader", func(r io.Reader) (io.Reader, error) { return NewXZBlocksReader(context.Background(), r, 1<<20, 64<<20) }},
+		opener{"NewXZStreamsReader", func(r io.Reader) (io.Reader, error) {
+			return NewXZStreamsReader(context.Background(), r, 1<<20, 64<<20)
+		}},
 	) {
 		t.Run(o.name, func(t *testing.T) {
 			if got, err := o.read(bytes.NewReader(xzOfBlocks(28, false, blocks...))); !IsTooLarge(err) || !errors.Is(err, ErrWindow) {

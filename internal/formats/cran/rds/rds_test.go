@@ -3,6 +3,7 @@ package rds
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -100,7 +101,7 @@ func gunzip(t *testing.T, b []byte) []byte {
 
 func read(t *testing.T, b []byte) *Value {
 	t.Helper()
-	v, err := Read(bytes.NewReader(b), Limits{})
+	v, err := Read(t.Context(), bytes.NewReader(b), Limits{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,11 +243,11 @@ func wantRefused(t *testing.T, err error) {
 }
 
 func readArchive(b []byte, lim Limits) (Archive, error) {
-	return ReadArchive(bytes.NewReader(b), lim, nil)
+	return ReadArchive(context.Background(), bytes.NewReader(b), lim, nil)
 }
 
 func readBytes(b []byte, lim Limits) error {
-	_, err := Read(bytes.NewReader(b), lim)
+	_, err := Read(context.Background(), bytes.NewReader(b), lim)
 	return err
 }
 
@@ -378,7 +379,7 @@ func FuzzR_CRAN_018_StrictReader(f *testing.F) {
 	f.Fuzz(func(t *testing.T, b []byte) {
 		lim := Limits{Bytes: 1 << 20, Nodes: 10_000}
 		a, archErr := readArchive(b, lim)
-		v, err := Read(bytes.NewReader(b), lim)
+		v, err := Read(t.Context(), bytes.NewReader(b), lim)
 		if err != nil {
 			if archErr == nil {
 				t.Fatalf("an archive was read of a stream Read refuses: %v", err)

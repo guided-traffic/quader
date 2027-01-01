@@ -156,7 +156,7 @@ func TestR_RPM_005_AnEntryLeavesRoomForItsLocation(t *testing.T) {
 		t.Fatalf("an entry of exactly the bound: %v", err)
 	}
 	longest := strings.Repeat("b", repodata.MaxLocationBytes-len(".rpm")) + ".rpm"
-	if e.Primary, _, err = repodata.RelocatePrimary(e.Primary, longest); err != nil {
+	if e.Primary, _, err = repodata.RelocatePrimary(t.Context(), e.Primary, longest); err != nil {
 		t.Fatal(err)
 	}
 	if err := readBack(t, e.Frames, lim); err != nil {

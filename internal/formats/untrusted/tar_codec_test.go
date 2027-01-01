@@ -19,6 +19,7 @@ import (
 	"github.com/ulikunitz/xz"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -110,7 +111,7 @@ func TestR_ARCH_028_ZstdBzip2AndXzCompressedTars(t *testing.T) {
 		opt          untrusted.TarOption
 		small, zeros []byte
 	}{
-		{"Zstandard", untrusted.ZstdCompressed(), small, zeros},
+		{"Zstandard", untrusted.ZstdCompressed(0), small, zeros},
 		{"bzip2", untrusted.Bzip2Compressed(), unhex(t, bz2Small), unhex(t, bz2Zeros)},
 		{
 			"xz", untrusted.XzCompressed(), tarXz(t, func(tw *tar.Writer) { file(t, tw, "a.txt", "hello\n") }),
@@ -174,7 +175,8 @@ func TestR_ARCH_028_ZstdBzip2AndXzCompressedTars(t *testing.T) {
 			fmt.Fprintf(&text, "%x %d\n", i*i*2654435761, i)
 		}
 		big := tarZst(t, []zstd.EOption{zstd.WithWindowSize(8 << 20)}, func(tw *tar.Writer) { file(t, tw, "a.txt", text.String()) })
-		charged, read := int64(0), int64(0)
+		var l formattest.WorkLedger
+		read := int64(0)
 		src := readerFunc(func(p []byte) (int, error) {
 			n := copy(p, big[read:])
 			if read += int64(n); n == 0 {
@@ -182,10 +184,7 @@ func TestR_ARCH_028_ZstdBzip2AndXzCompressedTars(t *testing.T) {
 			}
 			return n, nil
 		})
-		tr := untrusted.NewTarGz(context.Background(), src, untrusted.Limits{UncompressedBytes: 1 << 20}, untrusted.ZstdCharged(0, func(n int64) error {
-			charged += n
-			return nil
-		}))
+		tr := untrusted.NewTarGz(l.In(t.Context()), src, untrusted.Limits{UncompressedBytes: 1 << 20}, untrusted.ZstdCompressed(0))
 		if _, err := tr.Next(); err != nil {
 			t.Fatal(err)
 		}
@@ -195,17 +194,49 @@ func TestR_ARCH_028_ZstdBzip2AndXzCompressedTars(t *testing.T) {
 		if _, err := tr.Next(); !errors.Is(err, io.EOF) {
 			t.Fatal(err)
 		}
-		// Six blocks of 128 KiB decompress to 768 KiB, the decoder holds twice that, and the look what it read.
-		if look := charged - 2*(768<<10); look < int64(len(big))-1<<10 || look > 3*int64(len(big)) {
-			t.Fatalf("%d bytes charged for a stream of %d", charged, len(big))
+		// Six blocks of 128 KiB decompress to 768 KiB, the decoder holds twice that, and the look what it read; the entries are charged in
+		// steps of 64 KiB.
+		if look := l.Charged - 2*(768<<10); look < int64(len(big))-1<<10 || look > 3*int64(len(big))+64<<10 || l.Held != 0 {
+			t.Fatalf("%d bytes charged for a stream of %d, %d held", l.Charged, len(big), l.Held)
 		}
 	})
 	t.Run("a charge that is refused ends the read with its error before the decoder allocates", func(t *testing.T) {
-		full := errors.New("no room")
-		tr := untrusted.NewTarGz(context.Background(), bytes.NewReader(small), untrusted.DefaultLimits(), untrusted.ZstdCharged(0, func(int64) error { return full }))
-		for range 2 {
-			if _, err := tr.Next(); !errors.Is(err, full) {
-				t.Fatal(err)
+		for name, c := range map[string]struct {
+			data []byte
+			opt  untrusted.TarOption
+		}{
+			"Zstandard": {small, untrusted.ZstdCompressed(0)},
+			"bzip2":     {unhex(t, bz2Small), untrusted.Bzip2Compressed()},
+			"xz":        {tarXz(t, func(tw *tar.Writer) { file(t, tw, "a.txt", "hello\n") }), untrusted.XzCompressed()},
+		} {
+			full := formattest.WorkLedger{Refuse: true}
+			tr := untrusted.NewTarGz(full.In(t.Context()), bytes.NewReader(c.data), untrusted.DefaultLimits(), c.opt)
+			for range 2 {
+				if _, err := tr.Next(); !untrusted.NoRoom(err) || full.Asked != 1 {
+					t.Errorf("%s: %v after %d charges", name, err, full.Asked)
+				}
+			}
+		}
+	})
+	t.Run("gzip is charged nothing for its decoder, bzip2 one block of the largest size and xz its dictionary", func(t *testing.T) {
+		hello := func(tw *tar.Writer) { file(t, tw, "a.txt", "hello\n") }
+		for name, c := range map[string]struct {
+			data []byte
+			opts []untrusted.TarOption
+			want int64
+		}{
+			// What the reader keeps of the entry is charged beside it, one step of 64 KiB.
+			"gzip":  {tarGz(t, hello), nil, 0},
+			"bzip2": {unhex(t, bz2Small), []untrusted.TarOption{untrusted.Bzip2Compressed()}, 3700 << 10},
+			"xz":    {tarXz(t, hello), []untrusted.TarOption{untrusted.XzCompressed()}, 64 << 10},
+		} {
+			var l formattest.WorkLedger
+			tr := untrusted.NewTarGz(l.In(t.Context()), bytes.NewReader(c.data), untrusted.DefaultLimits(), c.opts...)
+			if _, err := tr.Next(); err != nil || l.Held <= c.want || l.Held > c.want+64<<10 {
+				t.Errorf("%s: %d bytes held at the first entry, want %d, %v", name, l.Held, c.want, err)
+			}
+			if _, err := tr.Next(); !errors.Is(err, io.EOF) || l.Held != 0 {
+				t.Errorf("%s: %d bytes held at the end, %v", name, l.Held, err)
 			}
 		}
 	})
@@ -293,7 +324,7 @@ func TestR_ARCH_028_ATarReadEndsWithItsContextInEveryCompression(t *testing.T) {
 	}{
 		{"none", plain.Bytes(), []untrusted.TarOption{untrusted.Uncompressed()}},
 		{"gzip", tarGz(t, small), nil},
-		{"Zstandard", tarZst(t, nil, small), []untrusted.TarOption{untrusted.ZstdCompressed()}},
+		{"Zstandard", tarZst(t, nil, small), []untrusted.TarOption{untrusted.ZstdCompressed(0)}},
 		{"bzip2", unhex(t, bz2Small), []untrusted.TarOption{untrusted.Bzip2Compressed()}},
 		{"xz", tarXz(t, small), []untrusted.TarOption{untrusted.XzCompressed()}},
 	} {
@@ -385,7 +416,7 @@ func TestR_ARCH_028_TheRatioOfAnArchiveHoldsWhateverIsDoneWithIt(t *testing.T) {
 		write func(w io.Writer) (io.WriteCloser, error)
 	}{
 		"gzip": {nil, func(w io.Writer) (io.WriteCloser, error) { return gzip.NewWriter(w), nil }},
-		"Zstandard": {[]untrusted.TarOption{untrusted.ZstdCompressed()}, func(w io.Writer) (io.WriteCloser, error) {
+		"Zstandard": {[]untrusted.TarOption{untrusted.ZstdCompressed(0)}, func(w io.Writer) (io.WriteCloser, error) {
 			return zstd.NewWriter(w, zstd.WithEncoderConcurrency(1))
 		}},
 		"xz": {[]untrusted.TarOption{untrusted.XzCompressed()}, func(w io.Writer) (io.WriteCloser, error) {

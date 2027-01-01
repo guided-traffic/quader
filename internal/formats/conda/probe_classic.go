@@ -72,6 +72,9 @@ func probeClassic(ctx context.Context, r formats.ProbeRun, v formats.ProbeVerdic
 	case err != nil:
 		v.Err = err
 		return v
+	case untrusted.NoRoom(n.err): // says nothing of the index
+		v.Err = n.err
+		return v
 	case n.err != nil:
 		v.Code, v.Message = ReasonClassicIndexUnreadable, a.Address+": "+detailOf(invalidUpstream("classic index", n.err))
 		return v
@@ -112,7 +115,7 @@ func countClassic(ctx context.Context, r formats.ProbeRun, file string) (formats
 
 // countRecords reads the classic index r as a remote does, to its end or to what ends the reading, the end of ctx among it.
 func countRecords(ctx context.Context, r io.Reader, zst bool) classicCount {
-	plain, closeFn, err := classicReader(r, zst)
+	plain, closeFn, err := classicReader(ctx, r, zst)
 	if err != nil {
 		return classicCount{err: err}
 	}

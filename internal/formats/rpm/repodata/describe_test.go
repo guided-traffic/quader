@@ -19,7 +19,7 @@ import (
 // milliseconds.
 func TestR_RPM_026_AVersionIsDescribedFromItsStoredEntries(t *testing.T) {
 	fs := frames(t)
-	d, err := repodata.Describe(fs[0].Primary, fs[0].Other, 2)
+	d, err := repodata.Describe(t.Context(), fs[0].Primary, fs[0].Other, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,10 +41,10 @@ func TestR_RPM_026_AVersionIsDescribedFromItsStoredEntries(t *testing.T) {
 		t.Errorf("the changelog reads %+v", d.Changelog)
 	}
 	// Without other, or without entries asked for, no changelog is read.
-	if d, err := repodata.Describe(fs[0].Primary, nil, 5); err != nil || d.Changelog != nil {
+	if d, err := repodata.Describe(t.Context(), fs[0].Primary, nil, 5); err != nil || d.Changelog != nil {
 		t.Errorf("Describe without other = %+v, %v", d.Changelog, err)
 	}
-	if _, err := repodata.Describe([]byte("no frame"), nil, 0); err == nil {
+	if _, err := repodata.Describe(t.Context(), []byte("no frame"), nil, 0); err == nil {
 		t.Error("a frame that does not read is described")
 	}
 }
@@ -115,11 +115,11 @@ func readWhole(t *testing.T, primary, other []byte) repodata.Description {
 func TestR_RPM_026_AnEntryReadsAsAStreamAsItReadsWhole(t *testing.T) {
 	for i, f := range frames(t) {
 		want := readWhole(t, f.Primary, f.Other)
-		got, err := repodata.Describe(f.Primary, f.Other, 1000)
+		got, err := repodata.Describe(t.Context(), f.Primary, f.Other, 1000)
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("fixture %d reads %+v, %v; want %+v", i, got, err, want)
 		}
-		if s, err := repodata.Summary(f.Primary); err != nil || s != want.Summary || s == "" {
+		if s, err := repodata.Summary(t.Context(), f.Primary); err != nil || s != want.Summary || s == "" {
 			t.Errorf("fixture %d has the summary %q, %v; want %q", i, s, err, want.Summary)
 		}
 	}
@@ -141,10 +141,10 @@ func stored(t *testing.T, p *rpmfile.Package) repodata.Frames {
 // file names, milliseconds.
 func TestR_RPM_026_AListReadsNothingBehindTheSummary(t *testing.T) {
 	cut := repodata.Frame([]byte(`<package type="rpm"><name>a</name><summary>Does it</summary><description>Lo`))
-	if s, err := repodata.Summary(cut); err != nil || s != "Does it" {
+	if s, err := repodata.Summary(t.Context(), cut); err != nil || s != "Does it" {
 		t.Errorf("the summary of an entry lost behind it is %q, %v", s, err)
 	}
-	if d, err := repodata.Describe(cut, nil, 0); err == nil {
+	if d, err := repodata.Describe(t.Context(), cut, nil, 0); err == nil {
 		t.Errorf("an entry lost in its description is described as %+v", d)
 	}
 	rng := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // names that do not compress, no secret
@@ -154,7 +154,7 @@ func TestR_RPM_026_AListReadsNothingBehindTheSummary(t *testing.T) {
 	}
 	frame := stored(t, p).Primary
 	frame = frame[:len(frame)-8]
-	if d, err := repodata.Describe(frame, nil, 0); err != nil || d.Summary != "Does it" || d.Requires.Total != 1 {
+	if d, err := repodata.Describe(t.Context(), frame, nil, 0); err != nil || d.Summary != "Does it" || d.Requires.Total != 1 {
 		t.Errorf("an entry lost in its files is described as %+v, %v", d, err)
 	}
 }
@@ -199,11 +199,11 @@ func TestR_RPM_026_ALongListIsShownByItsKinds(t *testing.T) {
 		for _, n := range c.names {
 			deps = append(deps, rpmfile.Dependency{Name: n})
 		}
-		provides, err := repodata.Describe(stored(t, &rpmfile.Package{Name: "kern", Provides: deps}).Primary, nil, 0)
+		provides, err := repodata.Describe(t.Context(), stored(t, &rpmfile.Package{Name: "kern", Provides: deps}).Primary, nil, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
-		requires, err := repodata.Describe(stored(t, &rpmfile.Package{Name: "kern", Requires: deps}).Primary, nil, 0)
+		requires, err := repodata.Describe(t.Context(), stored(t, &rpmfile.Package{Name: "kern", Requires: deps}).Primary, nil, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -228,7 +228,7 @@ func TestR_RPM_026_ALongChangelogKeepsItsNewestEntries(t *testing.T) {
 		fmt.Fprintf(&b, `<changelog author="a" date="%d">- %d</changelog>`, i, i)
 	}
 	b.WriteString(`</package>`)
-	d, err := repodata.Describe(stored(t, &rpmfile.Package{Name: "a"}).Primary, repodata.Frame([]byte(b.String())), 5)
+	d, err := repodata.Describe(t.Context(), stored(t, &rpmfile.Package{Name: "a"}).Primary, repodata.Frame([]byte(b.String())), 5)
 	if err != nil || len(d.Changelog) != 5 || d.Changelog[0].Text != "- 999" || d.Changelog[4].Date != 995 {
 		t.Errorf("the changelog is %+v, %v", d.Changelog, err)
 	}
@@ -255,8 +255,8 @@ func TestR_RPM_026_ALargeEntryIsDescribedInBoundedMemory(t *testing.T) {
 		runtime.ReadMemStats(&after)
 		return after.TotalAlloc - before.TotalAlloc
 	}
-	details := allocated(func() error { _, err := repodata.Describe(frame, nil, 5); return err })
-	summary := allocated(func() error { _, err := repodata.Summary(frame); return err })
+	details := allocated(func() error { _, err := repodata.Describe(t.Context(), frame, nil, 5); return err })
+	summary := allocated(func() error { _, err := repodata.Summary(t.Context(), frame); return err })
 	if details > bound || summary > bound {
 		t.Errorf("the details allocate %d bytes and the summary %d, want at most %d", details, summary, bound)
 	}

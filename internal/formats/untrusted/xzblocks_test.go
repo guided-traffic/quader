@@ -2,6 +2,7 @@ package untrusted
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -32,7 +33,7 @@ func xzBlocksOf(t *testing.T, data []byte, blockSize int64) []byte {
 func TestR_DEB_039_TheXZBlockReaderBoundsTheDictionary(t *testing.T) {
 	data := []byte(strings.Repeat("quader reads the data archive as a stream. ", 2000))
 	for _, bs := range []int64{0, 4096} {
-		r, err := NewXZBlocksReader(bytes.NewReader(xzBlocksOf(t, data, bs)), 1<<20, 8<<20)
+		r, err := NewXZBlocksReader(t.Context(), bytes.NewReader(xzBlocksOf(t, data, bs)), 1<<20, 8<<20)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -46,7 +47,7 @@ func TestR_DEB_039_TheXZBlockReaderBoundsTheDictionary(t *testing.T) {
 	at := bytes.Index(stream[12:], []byte{0x21, 0x01}) + 12 + 2
 	big := append([]byte(nil), stream...)
 	big[at] = 40 // 4 GiB
-	r, err := NewXZBlocksReader(bytes.NewReader(big), 1<<20, 8<<20)
+	r, err := NewXZBlocksReader(t.Context(), bytes.NewReader(big), 1<<20, 8<<20)
 	if err == nil {
 		_, err = io.ReadAll(r)
 	}
@@ -56,20 +57,20 @@ func TestR_DEB_039_TheXZBlockReaderBoundsTheDictionary(t *testing.T) {
 
 	bcj := append([]byte(nil), stream...)
 	bcj[13] |= 0x01 // two filters
-	if r, err := NewXZBlocksReader(bytes.NewReader(bcj), 1<<20, 8<<20); err == nil {
+	if r, err := NewXZBlocksReader(t.Context(), bytes.NewReader(bcj), 1<<20, 8<<20); err == nil {
 		if _, err = io.ReadAll(r); err == nil || IsTooLarge(err) || !errors.Is(err, ErrFilter) {
 			t.Fatalf("a filter chain: %v", err)
 		}
 	}
 
-	r, err = NewXZBlocksReader(bytes.NewReader(stream), 1000, 8<<20)
+	r, err = NewXZBlocksReader(t.Context(), bytes.NewReader(stream), 1000, 8<<20)
 	if err == nil {
 		_, err = io.ReadAll(r)
 	}
 	if !IsTooLarge(err) {
 		t.Fatalf("the decompressed cap: %v", err)
 	}
-	if _, err := NewXZBlocksReader(strings.NewReader("not xz at all"), 1<<20, 8<<20); err == nil {
+	if _, err := NewXZBlocksReader(t.Context(), strings.NewReader("not xz at all"), 1<<20, 8<<20); err == nil {
 		t.Fatal("a stream that is no xz was read")
 	}
 }
@@ -81,8 +82,8 @@ func TestR_MAL_007_TheXZStreamsReaderReadsEveryStream(t *testing.T) {
 	first := []byte(strings.Repeat("the first stream ", 600))
 	second := []byte("MALWARE")
 	two := append(append(xzBlocksOf(t, first, 1024), 0, 0, 0, 0, 0, 0, 0, 0), xzBlocksOf(t, second, 0)...)
-	read := func(open func(io.Reader, int64, int64) (io.Reader, error), b []byte) ([]byte, error) {
-		r, err := open(bytes.NewReader(b), 1<<20, 8<<20)
+	read := func(open func(context.Context, io.Reader, int64, int64) (io.Reader, error), b []byte) ([]byte, error) {
+		r, err := open(t.Context(), bytes.NewReader(b), 1<<20, 8<<20)
 		if err != nil {
 			return nil, err
 		}
@@ -127,8 +128,8 @@ func TestR_MAL_047_TheXZHeadReaderReadsTheFirstBytesInTheSmallestDictionary(t *t
 		"a dictionary past the bound":           {xzOfBlocks(29, false, "x"), true},
 		"more dictionaries than the stream may": {xzOfBlocks(28, false, ones...), true},
 	} {
-		read := func(open func(io.Reader, int64, int64) (io.Reader, error)) ([]byte, error) {
-			r, err := open(bytes.NewReader(c.stream), 1<<20, 64<<20)
+		read := func(open func(context.Context, io.Reader, int64, int64) (io.Reader, error)) ([]byte, error) {
+			r, err := open(t.Context(), bytes.NewReader(c.stream), 1<<20, 64<<20)
 			if err != nil {
 				return nil, err
 			}

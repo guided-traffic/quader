@@ -142,7 +142,7 @@ func relateShards(doc []byte, relations json.RawMessage) []byte {
 	if relations == nil {
 		return doc
 	}
-	r, err := untrusted.NewZstdReaderMax(bytes.NewReader(doc), untrusted.DefaultLimits().Bound())
+	r, err := untrusted.NewZstdReaderMax(context.Background(), bytes.NewReader(doc), untrusted.DefaultLimits().Bound())
 	must(err)
 	plain, err := io.ReadAll(r)
 	must(err)

@@ -231,7 +231,7 @@ func TestR_RPM_016_AHeaderAndARowSpellOneVersion(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r, err := repodata.Decompress(bytes.NewReader(tree.Files[tree.Primary]), tree.Primary, 1<<20)
+		r, err := repodata.Decompress(t.Context(), bytes.NewReader(tree.Files[tree.Primary]), tree.Primary, 1<<20)
 		if err != nil {
 			t.Fatal(err)
 		}

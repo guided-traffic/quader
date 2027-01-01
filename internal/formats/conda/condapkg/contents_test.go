@@ -132,7 +132,7 @@ func TestR_CONDA_005_ARecordIsNestedAsDeepAsAShardHoldsIt(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if s, err := repodata.ReadShard(body, untrusted.Limits{}); err != nil || len(s.Conda) != 1 {
+		if s, err := repodata.ReadShard(t.Context(), body, untrusted.Limits{}); err != nil || len(s.Conda) != 1 {
 			t.Errorf("the shard of %s of %d levels lists %d files: %v", c.name, c.bound, len(s.Conda), err)
 		}
 		wantRefused(t, condapkg.CheckStored(c.written(c.bound+1).JSON()), "nested deeper than 62 levels")

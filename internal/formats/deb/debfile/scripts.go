@@ -30,7 +30,7 @@ func readScripts(ctx context.Context, member io.Reader, size int64, ext string) 
 	}
 	in := bufio.NewReaderSize(untrusted.WithContext(ctx, member), int(min(size, readBuffer)))
 	found := map[string]scripttext.Script{}
-	err := walkControl(in, ext, controlLimits(), func(h *tar.Header, content io.Reader) error {
+	err := walkControl(ctx, in, ext, controlLimits(), func(h *tar.Header, content io.Reader) error {
 		// The name below the archive's root, however the entry spells it.
 		name := strings.TrimPrefix(path.Clean("/"+h.Name), "/")
 		if !slices.Contains(ScriptNames[:], name) {
