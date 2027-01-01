@@ -1729,11 +1729,15 @@ flowchart LR
   `other` are cut from the root's published generation at the request, and a `repomd.xml` naming them is signed with the repository's key
   (Q-RPM-93). Each generation the retention keeps (R-RPM-012) is cut the same way, so a client in the middle of an update finds its files.
   The attached documents (`comps`, `updateinfo`, `modules`) and any other file of a tree answer `404` there. A virtual's member path is
-  decided on the member row's `<EVR>`, its epoch included. So is a package file under `/files/`, in a listing, a search and the items
+  decided on the member row's `<EVR>`, its epoch included, and where several roots name the path, on each row's.
+  So is a package file under `/files/`, in a listing, a search and the items
   operations: its file name carries no epoch, so the format answers for its stored paths by the row's `<EVR>`. The platform has decided
   the path by the version its name gives before that, so the file is there only where the rules expose both: a rule of `>=1:0` alone
-  exposes `1:1.5-1` to the package manager and not under `/files/`. A package file without a row is not there. The cut reads what Quader
-  published: an element larger than a member's by its location written anew (Q-RPM-2900), and up to 2,000,000 packages, of which it keeps the checksums alone (Q-RPM-209).
+  exposes `1:1.5-1` to the package manager and not under `/files/`. A package a remote member stores and its lists name no longer
+  is decided on every route by the version it was stored with
+  ([Q-RPM-114800](#q-rpm-114800--a-package-a-remote-stores-and-its-lists-name-no-longer-is-decided-by-the-version-it-was-stored-with)); a
+  package file with neither is not under `/files/`. A package file whose row or stored package has another name than its file name is
+  served by an endpoint that exposes both. The cut reads what Quader published: an element larger than a member's by its location written anew (Q-RPM-2900), and up to 2,000,000 packages, of which it keeps the checksums alone (Q-RPM-209).
 - **A member the caller may not fill**, every remote member on an endpoint that does not fill (`cache_fill: false`, the default of a
   further endpoint, R-EP-019). A virtual's cut lists such a member's package only where the member caches the file at its member path,
   with the SHA-256 the package element names, so every package it lists can be downloaded there (R-EP-018, Q-RPM-96, Q-RPM-98); a local
@@ -5433,6 +5437,30 @@ Context: the merge writes `members/<member tag>/`, 25 bytes and two folders, bef
 **Choice:** (a) in each.
 
 **Applied in the spec:** R-RPM-019, R-RPM-021, R-RPM-029, Q-RPM-209.
+
+### Q-RPM-114800 · A package a remote stores and its lists name no longer is decided by the version it was stored with
+
+Status: **Decided by the development agent on 2027-01-01** (package BF-VIRTINDEX-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: on an endpoint with exposure rules the version of a package file decides, and its file name carries no epoch. A package of a
+virtual repository's remote member stays stored when the upstream's lists leave it out.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The member path, the package's own path, `/files/`, its listings and the items operations read the version the package was stored with (chosen)** | Every route answers alike, with the epoch; one statement for a page and for a single file | The package routes read a statement of three arms |
+| (b) The version of the file name | No read | A package of epoch 1 is decided as one of epoch 0 |
+| (c) Such a package is not there | One rule for a file without a row | A client in the middle of an update, and a lock file, lose a file the repository holds |
+
+**Choice:** (a). The stored version is that of the row the package was fetched by, else of its header; a package whose header Quader does not
+read (`rpm.unread`) has the version of the row of its bytes, else of its file name, which states no epoch
+([Q-RPM-20090](#q-rpm-20090--a-cached-package-no-row-names-is-identified-by-its-header)). While a list names the path, its rows decide, each
+of them where several roots name it. A row or a stored package of another name than the file name's is decided beside the file name's.
+
+**Applied in the spec:** R-RPM-029. Code: `RpmPathVersions` of [rpm.sql](../../../internal/meta/postgres/queries/rpm.sql), `memberVersions` and
+`authorizeHeld` of [handlers_virtual.go](../../../internal/formats/rpm/handlers_virtual.go). Tests: unit
+`TestR_RPM_029_AMemberPathIsDecidedOnTheMembersVersionWithItsEpoch`, `TestR_RPM_029_AStoredPackageFileIsExposedByTheVersionOfItsRow`;
+integration `rpmvirtual`, "an endpoint that does not fill lists a remote member's package once its cache holds it".
 
 ## What this does not cover
 

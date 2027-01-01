@@ -396,13 +396,13 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [exposure.go](../../internal/formats/rpm/exposure.go) | The adapter: `Dimensions` (packages, versions, the remote whole, `Documents`), the range of rpm's comparisons (Q-RPM-91) |
-| [exposed_files.go](../../internal/formats/rpm/exposed_files.go) | `Unexposed` (`formats.PathExposer`): the raw files and the items operations decide a package file by the `<EVR>` of its row, its epoch included; `Store.PathVersions` reads a page's rows in one statement, a local repository's and a remote's |
+| [exposed_files.go](../../internal/formats/rpm/exposed_files.go) | `Unexposed` (`formats.PathExposer`): the raw files and the items operations decide a package file by the `<EVR>` of its row, its epoch included; `Store.PathVersions` reads a page's rows in one statement, a local repository's, a remote's and the versions of the files a remote stores and its lists name no longer (Q-RPM-114800) |
 | [exposed.go](../../internal/formats/rpm/exposed.go) | `serveCut`: the cut's `repomd.xml` and `.asc` of the current generation, a metadata file of any retained generation, the cache keys (Q-RPM-93); `newExposer`: the members not filled (Q-RPM-98); `holds`, `observe`, `cacheState`, `readHeld`: what they cache, its state once per period (Q-RPM-96, Q-RPM-99); `attached` |
 | [handlers.go](../../internal/formats/rpm/handlers.go) `serveGenerated`, `handleFile` | Which request is cut; the other files of a tree answer `404` on an endpoint with rules |
 | [build/expose.go](../../internal/formats/rpm/build/expose.go) | `Expose` (a generation's three files cut by a `Keep`, written in memory by `inMemory`, so the same input gives the same bytes) and `ExposedRepoMD` |
 | [store.go](../../internal/formats/rpm/store.go) `ExposedStore`, [formatdata/rpm/exposed.go](../../internal/formatdata/rpm/exposed.go) | The published generations of a root, newest first; the signature of a `repomd.xml` by the repository's keys, which the format never holds; `CacheState` and `CachedPackages`, one statement each for every remote member of the root ([rpm_virtual.sql](../../internal/meta/postgres/queries/rpm_virtual.sql)) |
 | [documents.go](../../internal/formats/rpm/documents.go) | The attached documents answer `404` on an endpoint with rules |
-| [handlers_virtual.go](../../internal/formats/rpm/handlers_virtual.go) `memberVersion`, `membersVersions` | A member path decided on the member row's `<EVR>` with its epoch |
+| [handlers_virtual.go](../../internal/formats/rpm/handlers_virtual.go) `memberVersion`, `membersVersions` | A member path decided on the member row's `<EVR>` with its epoch, and on the version a remote stored the package with where its lists name it no longer (`storedVersion`, Q-RPM-114800) |
 
 **The ceiling.** A root's metadata name no package; `Documents` makes the decision point decide such a path as the repository's (an
 enabled rule of it exposes it), while the grants still decide the path itself ([endpoints.md](endpoints.md#exposure-r-ep-012-to-r-ep-014),

@@ -93,6 +93,12 @@ func (t *twin) PathVersions(_ context.Context, repoID int64, paths []string) ([]
 			out = append(out, rows.PathVersion{Path: p.Path, Name: p.Name, EVR: p.EVR})
 		}
 	}
+	for _, v := range t.remote.storedVersions {
+		named := func(r rows.PathVersion) bool { return r.Path == v.Path }
+		if slices.Contains(paths, v.Path) && !slices.ContainsFunc(out, named) {
+			out = append(out, v)
+		}
+	}
 	return out, nil
 }
 

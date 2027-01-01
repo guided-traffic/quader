@@ -43,7 +43,8 @@ func (s *Store) Generations(ctx context.Context, repoID int64, root string) ([]m
 	return out, nil
 }
 
-// PathVersions implements the port: one statement over the packages of a local repository and the parsed rows of a remote.
+// PathVersions implements the port: one statement over the packages of a local repository, the parsed rows of a remote and the versions of
+// the stored files without a row.
 func (s *Store) PathVersions(ctx context.Context, repoID int64, paths []string) ([]rows.PathVersion, error) {
 	var out []rows.PathVersion
 	err := s.run(ctx, nil, func(qs *q.Queries) error {

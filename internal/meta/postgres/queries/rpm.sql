@@ -10,15 +10,24 @@ FROM rpm_packages
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text;
 
 -- name: RpmPathVersions :many
--- The names and the <EVR>s the rows of a page of paths give (R-RPM-029): of a local repository's packages, in any state, and of what the
--- parsed lists of a remote name, where a path can have a row per root.
+-- The names and the <EVR>s the rows of a page of paths give (R-RPM-029): of a local repository's packages, in any state, of what the
+-- parsed lists of a remote name, where a path can have a row per root, and of a live file without either, a package a remote stores and its
+-- lists name no longer, the version it was stored with (Q-RPM-114800).
 SELECT path, name, evr
   FROM rpm_packages
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY(sqlc.arg(paths)::text[])
 UNION ALL
 SELECT path, name, evr
   FROM rpm_remote_packages
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY(sqlc.arg(paths)::text[]);
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY(sqlc.arg(paths)::text[])
+UNION ALL
+SELECT i.path, k.name, v.version AS evr
+  FROM items i
+  JOIN package_versions v ON v.id = i.version_id
+  JOIN packages k ON k.id = v.package_id
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = ANY(sqlc.arg(paths)::text[]) AND i.trashed_at IS NULL AND i.kind = 'file'
+   AND NOT EXISTS (SELECT 1 FROM rpm_packages p WHERE p.repo_id = i.repo_id AND p.path = i.path)
+   AND NOT EXISTS (SELECT 1 FROM rpm_remote_packages r WHERE r.repo_id = i.repo_id AND r.path = i.path);
 
 -- name: RpmTrashedPackage :many
 -- The row of an item in the trash, without its frames.

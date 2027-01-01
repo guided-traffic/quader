@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -669,33 +670,59 @@ func storedBody(t *testing.T, h *formattest.Host, p string) []byte {
 
 // TestR_RPM_029_AMemberPathIsDecidedOnTheMembersVersionWithItsEpoch: a virtual repository's member path and its own path of a package
 // are decided on the version the member's row gives, with its epoch, which the file's name does not carry, so that an endpoint whose
-// rule hides epoch 1 hides the file its metadata do not list; an endpoint that exposes it serves it. Milliseconds; one package of a few
-// hundred bytes.
+// rule hides epoch 1 hides the file its metadata do not list; an endpoint that exposes it serves it. A package the member stores and its
+// lists name no longer is decided on the version it was stored with. A file whose row or stored package has another name than its file
+// name needs both exposed, and a path two roots name needs each row exposed. Milliseconds; one package of a few hundred bytes.
 func TestR_RPM_029_AMemberPathIsDecidedOnTheMembersVersionWithItsEpoch(t *testing.T) {
 	a := newRemotePkg("libfoo", "1.0", "1.el10", "x86_64")
 	row := a.row()
 	row.EVR = "1:" + row.EVR
 	member := repository.Repository{ID: "2", Name: qname.Repo{Project: "it", Key: "rpm-remote"}, Class: repository.Remote, Format: string(ID), Lifecycle: repository.Active}
 	viaMember := remoteRoot + "/members/" + formats.MemberTag(2) + "/" + a.href
+	renamed, elsewhere := row, a.row()
+	renamed.Name = "other"
+	elsewhere.Root = "another"
+	stored := func(r rows.RemotePackage) []rows.PathVersion {
+		return []rows.PathVersion{{Path: a.path(), Name: r.Name, EVR: r.EVR}}
+	}
+	inRange := func(expr string) []authz.ExposureRuleInput { return rangeRules("libfoo", expr) }
+	onlyLibfoo := inRange(">=0")[:1]
 	for _, c := range []struct {
-		expr string
-		want int
-	}{{"<1:0", http.StatusNotFound}, {">=1:0", http.StatusOK}} {
+		name   string
+		rules  []authz.ExposureRuleInput
+		listed []rows.RemotePackage
+		stored []rows.PathVersion
+		want   int
+	}{
+		{"listed, its epoch hidden", inRange("<1:0"), []rows.RemotePackage{row}, nil, http.StatusNotFound},
+		{"listed, its epoch exposed", inRange(">=1:0"), []rows.RemotePackage{row}, nil, http.StatusOK},
+		{"stored, its epoch hidden", inRange("<1:0"), nil, stored(row), http.StatusNotFound},
+		{"stored, its epoch exposed", inRange(">=1:0"), nil, stored(row), http.StatusOK},
+		{"listed under another name that is hidden", onlyLibfoo, []rows.RemotePackage{renamed}, nil, http.StatusNotFound},
+		{"listed under another name, both exposed", inRange(">=0"), []rows.RemotePackage{renamed}, nil, http.StatusOK},
+		{"stored under another name that is hidden", onlyLibfoo, nil, stored(renamed), http.StatusNotFound},
+		{"stored under another name, both exposed", inRange(">=0"), nil, stored(renamed), http.StatusOK},
+		{"two roots, the second one's epoch hidden", inRange("<1:0"), []rows.RemotePackage{elsewhere, row}, nil, http.StatusNotFound},
+		{"two roots, both exposed", inRange(">=0"), []rows.RemotePackage{elsewhere, row}, nil, http.StatusOK},
+	} {
 		o := hostOptions()
 		o.Class, o.RepoKey, o.Resolver = formats.Virtual, "all", packageResolver{member: formats.RepoRef{ID: 2, Name: member.Name, Class: formats.Remote, Format: ID}}
 		o.Remote = &formattest.MemRemote{Artifacts: map[string][]byte{a.path(): a.body}}
 		o.Endpoint = formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp"}
-		o.ExposureRules = rangeRules("libfoo", c.expr)
+		o.ExposureRules = c.rules
 		h := formattest.NewHost(New(), o)
 		*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{member}, nil, 60)
-		twinOf(h).parsed(2, remoteRoot, row)
+		for _, r := range c.listed {
+			twinOf(h).parsed(2, r.Root, r)
+		}
+		twinOf(h).remote.storedVersions = c.stored
 		for _, p := range []string{viaMember, a.path()} {
 			resp, err := h.Serve(context.Background(), http.MethodGet, p, nil, false)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if resp.Code != c.want {
-				t.Errorf("GET %s under the range %s: %d, want %d", p, c.expr, resp.Code, c.want)
+				t.Errorf("%s: GET %s: %d, want %d", c.name, p, resp.Code, c.want)
 			}
 		}
 	}

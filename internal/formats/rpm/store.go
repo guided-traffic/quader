@@ -23,7 +23,8 @@ type Store interface {
 	// Package reads the row of a path in any state, without its frames; found is false for a path that holds no package.
 	Package(ctx context.Context, tx formats.Tx, repoID int64, path string) (p rows.Package, found bool, err error)
 	// PathVersions reads what the rows of a page of paths say of their packages in one statement: of a local repository's files, in any
-	// state, and of a remote's as its parsed lists name them, a row per root. A path without a row is not among them (R-RPM-029).
+	// state, and of a remote's as its parsed lists name them, a row per root; of a stored file without a row, a package the lists of a
+	// remote name no longer, its version as stored. Any other path is not among them (R-RPM-029).
 	PathVersions(ctx context.Context, repoID int64, paths []string) ([]rows.PathVersion, error)
 	// NEVRAPath names the path of the live package of a root with a <NEVRA> (R-RPM-010), one that still moves there after a change of the
 	// folder depth included; found is false when the root holds none.

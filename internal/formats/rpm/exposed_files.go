@@ -10,8 +10,8 @@ var _ formats.PathExposer = (*Format)(nil)
 
 // Unexposed implements [formats.PathExposer] for the raw files and the items operations (R-RPM-029, R-EP-014, Q-EP-78360): the name of a
 // package file carries no epoch, so the file is exposed by the name and the `<EVR>` its row gives, as the metadata and the package route
-// decide it. A path a remote names in several roots is exposed when each of its rows is. A package file without a row, and every file
-// that is none, is not exposed: a root's metadata name every version, and the protocol serves them cut. A remote addressed itself is
+// decide it. A path a remote names in several roots is exposed when each of its rows is, and a package it stores and its lists name no
+// longer by the version it was stored with (Q-RPM-114800). A package file without either, and every file that is none, is not exposed: a root's metadata name every version, and the protocol serves them cut. A remote addressed itself is
 // exposed whole (Q-RPM-92). One statement answers the page.
 func (f *Format) Unexposed(ctx context.Context, h formats.Host, q formats.ExposureQuery, paths []string) ([]bool, error) {
 	class := q.Repo.Class

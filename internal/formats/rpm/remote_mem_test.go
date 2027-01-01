@@ -15,7 +15,9 @@ import (
 // remoteTwin is the remote class's part of the twin: the snapshots of the roots by repository and root, the rows of their packages,
 // and the parses the port was asked to enqueue (the roots to fetch of each, nil for none).
 type remoteTwin struct {
-	roots map[string]rows.RemoteRoot
+	// storedVersions are the versions of the packages the remote stores, as their items have them.
+	storedVersions []rows.PathVersion
+	roots          map[string]rows.RemoteRoot
 	// made is what the snapshots say of their upstream's going back, by root as roots is.
 	made map[string]rows.WentBack
 	// rollbacks counts the roots that went back, as the replica's counter does.

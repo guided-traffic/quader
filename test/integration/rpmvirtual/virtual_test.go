@@ -238,6 +238,18 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 		if a := e.st.DoAt(e.r.Addr("customers"), customersHost, http.MethodGet, raw, tok, nil, "Quader-Authz-Min-Epoch", epoch); a.Status != http.StatusOK {
 			t.Errorf("tool under /files/ on the endpoint: %d %s", a.Status, a.Body)
 		}
+		// A package the remote member's lists name no longer stays stored: both routes still serve it, by the version of the stored package.
+		unlist := func(from, to string) {
+			e.st.Exec(`UPDATE rpm_remote_packages p SET path = $2 FROM repositories r WHERE r.id = p.repo_id AND r.key = $3 AND p.path = $1`, from, to, rRemote)
+		}
+		unlist(tool.File(), tool.File()+".gone")
+		defer unlist(tool.File()+".gone", tool.File())
+		if a := customers(shared + "/" + e.viaRemote(tool)); a.Status != http.StatusOK {
+			t.Errorf("the unlisted tool by its member path on the endpoint: %d %s", a.Status, a.Body)
+		}
+		if a := e.st.DoAt(e.r.Addr("customers"), customersHost, http.MethodGet, raw, tok, nil, "Quader-Authz-Min-Epoch", epoch); a.Status != http.StatusOK {
+			t.Errorf("the unlisted tool under /files/ on the endpoint: %d %s", a.Status, a.Body)
+		}
 	})
 
 	t.Run("R-RPM-019 a claim of the local member hides the remote member's name", func(t *testing.T) {

@@ -24425,10 +24425,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-159 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+160 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 159 questions</summary>
+<summary>Q-RPM: 160 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24591,6 +24591,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-114540](spec/formats/rpm.md#q-rpm-114540--a-virtual-repository-lists-no-path-a-client-cannot-ask-for-and-names-a-member-without-a-package-list) | A virtual repository lists no path a client cannot ask for, and names a member without a package list | Decided by the development agent on 2027-01-01 | (a) in each. | — |
 | [Q-RPM-114560](spec/formats/rpm.md#q-rpm-114560--a-script-rpm-changes-before-it-runs-it-says-so-as-one-fact) | A script rpm changes before it runs it says so, as one fact | Decided by the development agent on 2027-01-01 (package SRF-RPMSCRIPTFLAGS-1) | (a). | — |
 | [Q-RPM-114730](spec/formats/rpm.md#q-rpm-114730--a-remote-members-delivery-rules-are-an-input-of-a-virtual-repositorys-build) | A remote member's delivery rules are an input of a virtual repository's build | Decided by the development agent on 2027-01-01 | (a) in each. | — |
+| [Q-RPM-114800](spec/formats/rpm.md#q-rpm-114800--a-package-a-remote-stores-and-its-lists-name-no-longer-is-decided-by-the-version-it-was-stored-with) | A package a remote stores and its lists name no longer is decided by the version it was stored with | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 

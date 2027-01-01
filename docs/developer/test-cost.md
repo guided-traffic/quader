@@ -15998,3 +15998,14 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | End to end, `e2e (rubygems)` | a reindex less | one build's wait less | none | nothing |
 
 With 25 formats the same: the compact index is RubyGems'.
+
+## 1082. What a stored RPM that no list names adds on an endpoint with rules (BF-VIRTINDEX-1, 2027-01-01)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm` | eight cases more over a member path and a package's path; three paths more in a page | under 0.01 s | one package of a few hundred bytes | none measurable |
+| Integration, `rpmvirtual` | two requests in a subtest that is there | under 0.1 s | none | none measurable |
+
+With 25 formats the same: the version of a path without a list is RPM's.

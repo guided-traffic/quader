@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 )
 
 // What a client sees of a virtual repository besides its generated metadata (R-RPM-014, R-RPM-019): the package files by the member
@@ -50,26 +51,20 @@ func (f *Format) virtualGate(ctx context.Context, rq *formats.Request) error {
 // it, and the artifact tiers of R-REPO-019 step 6 resolve it among the members: the local ones in order, the caches of the remote ones,
 // then their upstreams for a caller who may fill them.
 //
-// On an endpoint with exposure rules the read is decided on the version with its epoch of every active member that holds the path, as
-// the endpoint's metadata decide it (R-RPM-029): the epoch is no part of a file name.
+// On an endpoint with exposure rules the read is decided on the name and the version with its epoch of every active member that holds the
+// path, as the endpoint's metadata decide it (R-RPM-029): the epoch is no part of a file name.
 func (f *Format) handleVirtualPackage(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	info := f.Classify(rq.Path)
 	target := formats.Target{Package: info.Package, Version: info.Version, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
-	versions := []string{info.Version}
+	var held []rows.PathVersion
 	if rq.Endpoint.Exposure != nil && info.Package != "" {
-		held, err := membersVersions(ctx, rq, rq.Path.Path, info.Package)
-		if err != nil {
+		var err error
+		if held, err = membersVersions(ctx, rq, rq.Path.Path); err != nil {
 			return err
-		}
-		if len(held) > 0 {
-			versions = held
 		}
 	}
-	for _, v := range versions {
-		target.Version = v
-		if err := rq.Host.Authorize(ctx, rq, target); err != nil {
-			return err
-		}
+	if err := authorizeHeld(ctx, rq, target, held); err != nil {
+		return err
 	}
 	if err := rq.Host.Resolver().Artifact(ctx, rq, rq.Path, info, immutableWriter{ResponseWriter: w}); err != nil {
 		return err
@@ -107,14 +102,13 @@ func (f *Format) handleMember(ctx context.Context, rq *formats.Request, w http.R
 	mp := formats.Path{Path: rp.rest}
 	info := f.Classify(mp)
 	target := formats.Target{Package: info.Package, Version: info.Version, Path: rp.rest, Actions: []formats.Action{formats.ActionRead}}
-	// The member's row gives the version with its epoch, which the virtual repository's metadata name and an endpoint's rules decide on
-	// (R-RPM-029); a path the member holds no row of keeps the version of its name.
-	if v, found, err := memberVersion(ctx, mrq, rp.rest, info.Package); err != nil {
-		return err
-	} else if found {
-		target.Version = v
+	var held []rows.PathVersion
+	if info.Package != "" {
+		if held, err = memberVersions(ctx, mrq, rp.rest); err != nil {
+			return err
+		}
 	}
-	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+	if err := authorizeHeld(ctx, rq, target, held); err != nil {
 		return err
 	}
 	pm, err := plannedMember(ctx, rq, mp, info, mrq.RepoRef().ID)
@@ -157,44 +151,43 @@ func (f *Format) handleMember(ctx context.Context, rq *formats.Request, w http.R
 	return rq.Host.Items().Serve(ctx, mrq, out, it, formats.ServeStored)
 }
 
-// memberVersion is the <EVR> a member's row gives the package file at a path, with its epoch (R-RPM-004): a local member's live package
-// row, a remote member's parsed row (R-RPM-016). found is false when the member holds no row of the path, or one of another name.
-func memberVersion(ctx context.Context, mrq *formats.Request, p, name string) (string, bool, error) {
-	if name == "" {
-		return "", false, nil
+// authorizeHeld decides the read of a package file on the version with its epoch that a row of its file name's package gives
+// (R-RPM-029); without such a row, on the version of the file name. On an endpoint with exposure rules every other row of the path is
+// decided as well, one of another name included: the file is served when the endpoint exposes each, as [Format.Unexposed] decides it.
+func authorizeHeld(ctx context.Context, rq *formats.Request, target formats.Target, held []rows.PathVersion) error {
+	own := slices.IndexFunc(held, func(v rows.PathVersion) bool { return v.Name == target.Package })
+	if own >= 0 {
+		target.Version = held[own].EVR
 	}
-	switch mrq.Repo.Class {
-	case formats.Local:
-		st, err := hostPort(mrq.Host)
-		if err != nil {
-			return "", false, err
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil || rq.Endpoint.Exposure == nil {
+		return err
+	}
+	for i, v := range held {
+		if i == own {
+			continue
 		}
-		row, found, err := st.Package(ctx, nil, mrq.RepoRef().ID, p)
-		if err != nil || !found || row.Name != name {
-			return "", false, err
-		}
-		return row.EVR, true, nil
-	case formats.Remote:
-		st, err := remotePortOf(mrq.Host.FormatData(ID))
-		if err != nil {
-			return "", false, err
-		}
-		rs, err := st.RemotePackageAt(ctx, nil, mrq.RepoRef().ID, p)
-		if err != nil {
-			return "", false, err
-		}
-		for _, r := range rs {
-			if r.Path == p && r.Name == name {
-				return r.EVR, true, nil
-			}
+		target.Package, target.Version = v.Name, v.EVR
+		if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+			return err
 		}
 	}
-	return "", false, nil
+	return nil
 }
 
-// membersVersions are the versions the active members' rows give the package file at a path, each once, in the members' order.
-func membersVersions(ctx context.Context, rq *formats.Request, p, name string) ([]string, error) {
-	var out []string
+// memberVersions are the names and the <EVR>s, with their epochs, a member's rows give the package file at a path: a local member's package
+// row, a remote member's parsed rows, one per root that names the path (R-RPM-016), or the version of the package the remote stores there
+// while its lists name the path no longer (Q-RPM-114800). None when the member holds neither.
+func memberVersions(ctx context.Context, mrq *formats.Request, p string) ([]rows.PathVersion, error) {
+	st, err := hostPort(mrq.Host)
+	if err != nil {
+		return nil, err
+	}
+	return st.PathVersions(ctx, mrq.RepoRef().ID, []string{p})
+}
+
+// membersVersions are what the active members' rows give the package file at a path, each once, in the members' order.
+func membersVersions(ctx context.Context, rq *formats.Request, p string) ([]rows.PathVersion, error) {
+	var out []rows.PathVersion
 	for _, m := range rq.Repo.Members() {
 		if !memberActive(m.Disabled, string(m.Lifecycle)) {
 			continue
@@ -203,12 +196,14 @@ func membersVersions(ctx context.Context, rq *formats.Request, p, name string) (
 		if err != nil {
 			return nil, err
 		}
-		v, found, err := memberVersion(ctx, mrq, p, name)
+		vs, err := memberVersions(ctx, mrq, p)
 		if err != nil {
 			return nil, err
 		}
-		if found && !slices.Contains(out, v) {
-			out = append(out, v)
+		for _, v := range vs {
+			if !slices.Contains(out, v) {
+				out = append(out, v)
+			}
 		}
 	}
 	return out, nil

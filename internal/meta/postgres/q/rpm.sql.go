@@ -240,6 +240,14 @@ UNION ALL
 SELECT path, name, evr
   FROM rpm_remote_packages
  WHERE repo_id = $1::bigint AND path = ANY($2::text[])
+UNION ALL
+SELECT i.path, k.name, v.version AS evr
+  FROM items i
+  JOIN package_versions v ON v.id = i.version_id
+  JOIN packages k ON k.id = v.package_id
+ WHERE i.repo_id = $1::bigint AND i.path = ANY($2::text[]) AND i.trashed_at IS NULL AND i.kind = 'file'
+   AND NOT EXISTS (SELECT 1 FROM rpm_packages p WHERE p.repo_id = i.repo_id AND p.path = i.path)
+   AND NOT EXISTS (SELECT 1 FROM rpm_remote_packages r WHERE r.repo_id = i.repo_id AND r.path = i.path)
 `
 
 type RpmPathVersionsParams struct {
@@ -253,8 +261,9 @@ type RpmPathVersionsRow struct {
 	Evr  string
 }
 
-// The names and the <EVR>s the rows of a page of paths give (R-RPM-029): of a local repository's packages, in any state, and of what the
-// parsed lists of a remote name, where a path can have a row per root.
+// The names and the <EVR>s the rows of a page of paths give (R-RPM-029): of a local repository's packages, in any state, of what the
+// parsed lists of a remote name, where a path can have a row per root, and of a live file without either, a package a remote stores and its
+// lists name no longer, the version it was stored with (Q-RPM-114800).
 func (q *Queries) RpmPathVersions(ctx context.Context, arg RpmPathVersionsParams) ([]RpmPathVersionsRow, error) {
 	rows, err := q.db.Query(ctx, rpmPathVersions, arg.RepoID, arg.Paths)
 	if err != nil {
