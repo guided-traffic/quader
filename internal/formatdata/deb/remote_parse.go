@@ -492,12 +492,6 @@ func byHashPath(rel rows.Release, dir string, ref rows.IndexRef) (string, bool) 
 	return join(dir, "by-hash/SHA256/"+hex.EncodeToString(ref.SHA256[:])), true
 }
 
-var (
-	packageRE = regexp.MustCompile(`^[a-z0-9][a-z0-9+.-]+$`)
-	versionRE = regexp.MustCompile(`^[0-9A-Za-z][A-Za-z0-9.+~:-]*$`)
-	archRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
-)
-
 // errTooMany is the failure of an index with more paragraphs than the bound; the live generation's rows stay.
 var errTooMany = jobs.Permanent(errors.New("too_many_entries: the index has more than 1,000,000 paragraphs"))
 
@@ -598,7 +592,7 @@ func binaryEntryWith(p control.Paragraph, b *batch, d *descriptions) int {
 	size, serr := strconv.ParseInt(strings.TrimSpace(p.Value("Size")), 10, 64)
 	sum, derr := hex.DecodeString(strings.TrimSpace(p.Value("SHA256")))
 	if !ok || serr != nil || size < 0 || derr != nil || len(sum) != 32 ||
-		!packageRE.MatchString(pkg) || !versionRE.MatchString(version) || !archRE.MatchString(arch) {
+		!rows.ValidEntry(pkg, version, arch) {
 		return 0
 	}
 	f := factsOf(p)
@@ -631,7 +625,7 @@ func factsOf(p control.Paragraph) entryFacts {
 	}
 	// The source package and its version ("openssl (3.0.11-1)"): a name outside the grammar, or a field longer than a name and a version
 	// can be, is not kept, and the package then stands for itself.
-	if s := strings.TrimSpace(p.Value("Source")); len(s) <= 300 && packageRE.MatchString(strings.SplitN(s, " ", 2)[0]) {
+	if s := strings.TrimSpace(p.Value("Source")); len(s) <= 300 && rows.ValidEntryName(strings.SplitN(s, " ", 2)[0]) {
 		f.source = s
 	}
 	return f
@@ -647,10 +641,13 @@ func cutRunes(s string, n int) string {
 	return string(r)
 }
 
+// sourceArch is the architecture of a source entry's rows.
+const sourceArch = "source"
+
 // sourceEntries reads a paragraph of a Sources index: one entry for each file of Checksums-Sha256, below its Directory.
 func sourceEntries(p control.Paragraph, b *batch) int {
 	pkg, version, dir := p.Value("Package"), p.Value("Version"), strings.Trim(p.Value("Directory"), "/")
-	if !packageRE.MatchString(pkg) || !versionRE.MatchString(version) {
+	if !rows.ValidEntry(pkg, version, sourceArch) {
 		return 0
 	}
 	n := 0
@@ -669,7 +666,7 @@ func sourceEntries(p control.Paragraph, b *batch) int {
 		if err != nil || len(sum) != 32 || serr != nil || size < 0 || !ok {
 			continue
 		}
-		b.add(pkg, version, "source", file, sum32(sum), size)
+		b.add(pkg, version, sourceArch, file, sum32(sum), size)
 		n++
 	}
 	return n

@@ -122,7 +122,7 @@ func MergeRecorded(w ParagraphSink, seen *Seen, member string, files []rows.Reco
 		filename, ok := MemberFilename(member, f.Path)
 		sum := strings.ToLower(f.SHA256)
 		if !ok || filename != "members/"+member+"/"+f.Path || len(sum) != 64 || strings.Trim(sum, "0123456789abcdef") != "" ||
-			!packageRE.MatchString(name) || !versionRE.MatchString(version) || !archRE.MatchString(arch) {
+			!rows.ValidEntry(name, version, arch) {
 			continue
 		}
 		b, err := p.Listed(filename, f.Size, f.MD5, sum).Bytes()
@@ -168,8 +168,7 @@ func (m *mergedReader) next() (HeldCandidate, bool, error) {
 		return HeldCandidate{}, false, nil
 	}
 	sum := p.Value("SHA256")
-	if len(sum) != 64 || strings.Trim(sum, "0123456789abcdefABCDEF") != "" || !packageRE.MatchString(name) ||
-		!versionRE.MatchString(version) || !archRE.MatchString(arch) {
+	if len(sum) != 64 || strings.Trim(sum, "0123456789abcdefABCDEF") != "" || !rows.ValidEntry(name, version, arch) {
 		return HeldCandidate{}, false, nil
 	}
 	b, err := p.Bytes()

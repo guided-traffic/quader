@@ -57,6 +57,28 @@ func TestBinaryEntryReadsOneRowAndSkipsAParagraphThatBreaksTheRules(t *testing.T
 	}
 }
 
+// TestR_DEB_023_AParagraphWithANameOrAVersionOverItsBoundIsSkipped: a name and a version have at most 128 characters
+// (R-DEB-002); a paragraph over either adds no row, and the paragraphs around it keep theirs.
+func TestR_DEB_023_AParagraphWithANameOrAVersionOverItsBoundIsSkipped(t *testing.T) {
+	binary := func(name, version string) control.Paragraph {
+		return paragraph(t, "Package: "+name+"\nVersion: "+version+"\nArchitecture: amd64\nFilename: pool/p_amd64.deb\nSize: 1\nSHA256: "+sha+"\n")
+	}
+	source := func(name, version string) control.Paragraph {
+		return paragraph(t, "Package: "+name+"\nVersion: "+version+"\nDirectory: pool\nChecksums-Sha256:\n "+sha+" 1 p.dsc\n")
+	}
+	longest, highest := strings.Repeat("n", 128), strings.Repeat("1", 128)
+	for kind, read := range map[string]func(name, version string, b *batch) int{
+		"binary": func(name, version string, b *batch) int { return binaryEntry(binary(name, version), b) },
+		"source": func(name, version string, b *batch) int { return sourceEntries(source(name, version), b) },
+	} {
+		var b batch
+		read := []int{read("first", "1", &b), read(longest+"n", "1", &b), read("over", highest+"1", &b), read(longest, highest, &b)}
+		if !slices.Equal(read, []int{1, 0, 0, 1}) || !slices.Equal(b.arg.Packages, []string{"first", longest}) {
+			t.Errorf("%s: entries %v of %d rows, want the first and the last paragraph alone", kind, read, b.n)
+		}
+	}
+}
+
 func TestSourceEntriesReadEveryFileOfAPackageBelowItsDirectory(t *testing.T) {
 	doc := "Package: hello\nVersion: 2.10-3\nDirectory: pool/main/h/hello\nChecksums-Sha256:\n " + sha + " 10 hello_2.10-3.dsc\n " +
 		sha + " 20 hello_2.10.orig.tar.gz\n " + sha + " 30 ../evil\n"

@@ -92,6 +92,10 @@ func TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed(t *testing.T) {
 	if a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"version":"`+version+`"`) {
 		t.Fatalf("the lookup of %s: %d %s", pkg, a.Status, a.Body)
 	}
+	t.Run("R-DEB-023 a paragraph with an overlong name is skipped and the others are listed", func(t *testing.T) {
+		e := e.at(t)
+		e.longNameSkipped()
+	})
 	t.Run("R-DEB-036 a package file of any name is decided by its package", func(t *testing.T) {
 		e := e.at(t)
 		namesDecided(t, e)

@@ -12,7 +12,6 @@ import (
 	"hash"
 	"io"
 	"path"
-	"regexp"
 	"strings"
 
 	"github.com/ulikunitz/xz"
@@ -145,12 +144,6 @@ func seenKey(pkg, version, arch string) [16]byte {
 // Len is the number of hashes held.
 func (s *Seen) Len() int { return len(s.m) }
 
-var (
-	packageRE = regexp.MustCompile(`^[a-z0-9][a-z0-9+.-]+$`)
-	versionRE = regexp.MustCompile(`^[0-9A-Za-z][A-Za-z0-9.+~:-]*$`)
-	archRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
-)
-
 // MemberFilename is the Filename of a merged paragraph: members/<member tag>/<the member's Filename> (R-DEB-025, formats.MemberTag). ok is
 // false for a member that is no tag and for a Filename that is empty, absolute, holds a backslash or a dot segment, so a member never points
 // outside its own paths (R-DEB-034).
@@ -229,7 +222,7 @@ func MergeMember(ctx context.Context, w ParagraphSink, seen *Seen, member string
 		}
 		name, version, arch := p.Value("Package"), p.Value("Version"), p.Value("Architecture")
 		filename, ok := MemberFilename(member, p.Value("Filename"))
-		if !ok || !packageRE.MatchString(name) || !versionRE.MatchString(version) || !archRE.MatchString(arch) {
+		if !ok || !rows.ValidEntry(name, version, arch) {
 			res.Skipped++
 			continue
 		}

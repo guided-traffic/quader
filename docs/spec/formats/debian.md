@@ -1445,8 +1445,10 @@ CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, su
 ```
 
 - **Bounds** (R-DEB-034): 1 GiB decompressed, 1,000,000 paragraphs, 1 MiB per field; a paragraph without `Package`, `Version`,
-  `Architecture`, `Filename`, `Size` and `SHA256`, or with a name or version outside R-DEB-002, is skipped and counted; a crossed
-  bound fails the run with the reason and keeps the earlier rows.
+  `Architecture`, `Filename`, `Size` and `SHA256`, or with a name, version or architecture outside R-DEB-002, is skipped and counted:
+  a name and a version have at most 128 characters, an architecture 32. The parse and a virtual repository's merge ask one rule
+  (`rows.ValidEntry`), so what the merge lists has its rows. A crossed bound of the index fails the run with the reason and keeps the
+  earlier rows.
 - **Uses.** The digests of R-DEB-022; the shadowing check; mirror discovery ([Mirror discovery](#mirror-discovery)); the package
   screens and the `deb.*` properties of cached files (R-DEB-030), which replaces a manual calculation of coordinates for a cache.
 - **The shadowing check in the scope of the virtual repository** (Q-DEB-37, Q-REPO-270). For each pair of a virtual repository V
@@ -6592,7 +6594,8 @@ every client's `apt update` fail once re-signing stalls past it, an internal bui
 Under `checksumPolicy: verify-if-available`, a remote stores a package file without a digest to compare when no parsed index names
 its path yet (R-DEB-022): between the storing of a new release and the end of the parse it enqueues (Q-DEB-36), or before the
 first parse of an index. Rows follow the release, not the clients, so pdiffs do not keep them stale, and the gate waits up to 10 seconds
-for the parse of the file's indexes (Q-DEB-160); the window is a parse longer than that, or a file no index of a stored release lists. The client verifies the file against the index it read, so a wrong file fails at the client, and stays in the cache until
+for the parse of the file's indexes (Q-DEB-160); the window is a parse longer than that, a file no index of a stored release lists, or a file whose paragraph the parse skipped
+(R-DEB-023). The client verifies the file against the index it read, so a wrong file fails at the client, and stays in the cache until
 an operator deletes it; the delivery rules hold it to the version its own control data declares (R-DEB-036). `require` closes the gap at the cost of 502 answers in that window. Live once the remote class is built;
 real for upstreams that serve wrong pool files.
 

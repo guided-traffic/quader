@@ -454,7 +454,7 @@ stores one of the address in force, and `unsettled` counts a record only at the 
 `index`, coalesced per repository, directory and index path) reads the hash the stored release names, fetches the index through
 `Host.BackgroundUpstream` (by hash when the release has `Acquire-By-Hash`, below `dists/` and in a flat directory, without a `.` segment:
 `byHashPath`, Q-DEB-162), and writes its rows as a new generation (below; bounds 1 GiB and 1,000,000
-paragraphs, `too_many_entries`); an empty path fetches the release of a directory (recording an absent suite) and enqueues the parses of its scope.
+paragraphs, `too_many_entries`; a paragraph `rows.ValidEntry` refuses is skipped and counted, in the parse as in a virtual merge); an empty path fetches the release of a directory (recording an absent suite) and enqueues the parses of its scope.
 Each run is counted in `quader_deb_remote_parse_total{outcome}` through `RemoteJobs.CountParse`, which `startDebRemote`
 ([wire_deb_remote.go](../../internal/app/wire_deb_remote.go)) registers; each index a parse takes on, also in a pass and in a person's
 read, in `quader_deb_remote_index_parses_total{result}` through `Store.CountIndexes`, bound in `wireFormatPorts`. The rows keep each paragraph's `Source:` field

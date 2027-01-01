@@ -84,6 +84,8 @@ func TestMergeMemberSkipsWhatDoesNotValidateAndWhatIsNotKept(t *testing.T) {
 		para("evil3", "1.0", "amd64", "pool/a/../b.deb"),
 		para("evil4", "1.0", "amd64", `pool\x.deb`),
 		para("badver", "bad version", "amd64", "pool/b/x.deb"),
+		para(strings.Repeat("n", 129), "1.0", "amd64", "pool/n/x.deb"),
+		para("longver", strings.Repeat("1", 129), "amd64", "pool/l/x.deb"),
 		para("other", "1.0", "amd64", "pool/o/other/other_1.0_amd64.deb"),
 	}, "\n")
 	var out Plain
@@ -91,7 +93,7 @@ func TestMergeMemberSkipsWhatDoesNotValidateAndWhatIsNotKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Kept != 1 || res.Skipped != 6 || res.Others != 1 {
+	if res.Kept != 1 || res.Skipped != 8 || res.Others != 1 {
 		t.Errorf("%+v", res)
 	}
 }

@@ -13686,3 +13686,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/items` | `TestR_STOR_023_AnEntryIsBoundedByTheBytesItIsWrittenWith` | 0.02 s | 400 paths of 1,000 bytes, in memory | none measurable |
 
 With 25 formats the same: the journal knows no format.
+
+## 877. What the lengths of an upstream's Debian entry add (SRF-KEYTEXT-1, 2027-01-01)
+
+Measured on the development machines (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb`, `internal/formats/deb/index` | `TestR_DEB_023_AParagraphWithANameOrAVersionOverItsBoundIsSkipped`, two more paragraphs of `TestMergeMemberSkipsWhatDoesNotValidateAndWhatIsNotKept` | under 0.1 s | bytes | none measurable |
+| Integration, `debremote` | one more step of `TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed` | 0.2 s | one remote, three files of a kilobyte | 0.2 s |
+
+With 25 formats the same: the rule is this format's alone.

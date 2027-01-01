@@ -4,6 +4,7 @@ package debremote
 
 import (
 	"bytes"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -117,6 +118,29 @@ func (e *denv) tinyRemote(key string, a *tinyArchive, mode string, rule testenv.
 	}
 	id := e.repoID(key)
 	eventually(e.t, 10*time.Second, "the rows of "+key, func() bool { return e.liveRows(id, "") > 0 })
+}
+
+// longNameSkipped: an index whose second paragraph names a package in 3,000 characters is parsed: the packages around it get their rows, and
+// the paragraph is counted as skipped (R-DEB-023). The letters are random, so the key does not shrink. One remote, three files of a kilobyte.
+func (e *denv) longNameSkipped() {
+	t := e.t
+	t.Helper()
+	r, long := rand.New(rand.NewPCG(1, 2)), make([]byte, 3000) //nolint:gosec // G404: a test's letters
+	for i := range long {
+		long[i] = "abcdefghijklmnopqrstuvwxyz0123456789"[r.IntN(36)]
+	}
+	of := func(name string) debgen.Spec {
+		return debgen.Spec{Package: name, Version: "1.0", Architecture: "amd64"}
+	}
+	a := newTinyArchive(t, map[string]debgen.Spec{"pool/1.deb": of("first"), "pool/2.deb": of(string(long)), "pool/3.deb": of("last")}, nil)
+	e.tinyRemote("deb-longname", a, "allExceptBlocked", testenv.PackageRule("none", "block"))
+	id := e.repoID("deb-longname")
+	if got := e.st.Text(`SELECT string_agg(package, ' ' ORDER BY package) FROM deb_remote_entries WHERE repo_id = $1`, id); got != "first last" {
+		t.Errorf("the rows are of %.60q, want the packages first and last", got)
+	}
+	if n := e.st.Number(`SELECT skipped FROM deb_remote_indexes WHERE repo_id = $1`, id); n != 1 {
+		t.Errorf("%d paragraphs skipped, want 1", n)
+	}
 }
 
 // namesDecided: a package file whose name does not say its package is decided by the package its index row names before the upstream is
