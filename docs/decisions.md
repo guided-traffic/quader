@@ -19843,10 +19843,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-569 questions on [spec/bastion.md](spec/bastion.md).
+570 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 569 questions</summary>
+<summary>Q-BAS: 570 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20418,6 +20418,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-166521](spec/bastion.md#q-bas-166521--what-the-builder-loses-is-counted-per-registration) | What the builder loses is counted per registration | Decided by the development agent on 2027-01-01 (package SRF-CATALOGUETOTAL-1) | (a) Two counters by registration at the worker, failed units and lists left out; an alert for units that fail run after run | — |
 | [Q-BAS-167100](spec/bastion.md#q-bas-167100--a-packages-fingerprint-reads-the-delivery-rules-that-name-it) | A package's fingerprint reads the delivery rules that name it | Decided by the development agent on 2027-01-01 (package SRF-BASTIONRULELATE-1) | (a) The remote's mode, its rules of sections, the rules of the package's own name, and whether a request holds its versions back | — |
 | [Q-BAS-167130](spec/bastion.md#q-bas-167130--the-limits-of-a-bastion-are-watched-at-the-main-installation-and-not-enforced-there) | The limits of a Bastion are watched at the main installation and not enforced there | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-BAS-167140](spec/bastion.md#q-bas-167140--a-request-the-bastion-answers-with-its-own-challenge-counts-in-a-class-of-its-own-and-in-no-budget) | A request the Bastion answers with its own challenge counts in a class of its own and in no budget | Decided by the development agent on 2027-01-01 (package SRF-SIGNEDINBURST-1) | (a) A class `challenge` with a bucket of its own and the figures of `limits.flood.authenticated`, and no request of a budget | — |
 | [Q-BAS-167280](spec/bastion.md#q-bas-167280--what-the-public-set-lost-is-stored-at-the-start-of-a-run-what-it-gained-at-its-end) | What the public set lost is stored at the start of a run, what it gained at its end | Decided by the development agent on 2027-01-02 (package SRF-PUBLICSETFIRST-1) | (a) The start stores what the old and the new set share, the end stores the new one | — |
 
 </details>

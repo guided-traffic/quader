@@ -23,7 +23,7 @@ type command struct {
 
 // TestR_BAS_092_TheDefaultsHoldOneNormalCommandOfEveryClient: at the built-in figures, one normal command of each client of the
 // measurement passes a cold Bastion from one address without a refusal, its requests and its misses alike, and so do two
-// installs at once from one address; an address that floods is still refused and blocked within seconds (R-BAS-035, R-BAS-037).
+// installs at once from one address and two signed-in restores in a row; an address that floods is still refused and blocked within seconds (R-BAS-035, R-BAS-037).
 func TestR_BAS_092_TheDefaultsHoldOneNormalCommandOfEveryClient(t *testing.T) {
 	for _, c := range []command{
 		{"docker pull of an image of 40 layers, anonymous", 48, 280 * time.Millisecond, false},
@@ -52,6 +52,21 @@ func TestR_BAS_092_TheDefaultsHoldOneNormalCommandOfEveryClient(t *testing.T) {
 			}
 		})
 	}
+	t.Run("two signed-in dotnet restores of 1,000 packages, 14 s apart", func(t *testing.T) {
+		// Each request goes out without the credential first, which the Bastion answers with its challenge, and then with it.
+		r := newRig(t, 1, builtIn)
+		for range 2 {
+			for i := range 2001 {
+				if v := r.g.Challenge(ctx, "203.0.113.7"); !v.Allowed {
+					t.Fatalf("challenge %d refused: %+v", i+1, v)
+				}
+				if v := r.g.Request(ctx, "203.0.113.7", true); !v.Allowed {
+					t.Fatalf("request %d with the credential refused: %+v", i+1, v)
+				}
+			}
+			r.clk.advance(14 * time.Second)
+		}
+	})
 	t.Run("an address that sends 1,000 anonymous requests a second is refused and blocked within ten seconds", func(t *testing.T) {
 		r := newRig(t, 1, builtIn)
 		admitted := 0

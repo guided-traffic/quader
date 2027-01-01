@@ -59,8 +59,14 @@ func (s *statusWriter) Flush() {
 
 // stepBudget charges the request to its subject once the credential is decided: an anonymous caller by its address, a caller
 // with a token by the answer the Bastion holds. A caller whose answer the main installation still has to give is charged when it
-// arrives ([engine.learnSubject]).
+// arrives ([engine.learnSubject]). A read the Bastion answers with its own challenge is no request of a budget (R-BAS-096, as
+// usage-and-limits.md R-LIM-005 at the main installation): attempt answers it, or charges it late (chargeLate). A core route comes here
+// only once the main installation began to admit anonymous requests after the limit, and is charged here.
 func (e *engine) stepBudget(q *rq) bool {
+	if q.challenge && q.core == "" {
+		return true
+	}
+	q.challenge = false
 	if e.d.Budgets == nil {
 		return true
 	}
@@ -79,6 +85,16 @@ func (e *engine) stepBudget(q *rq) bool {
 		return false
 	}
 	return true
+}
+
+// chargeLate charges a request that was taken for a challenge (challenged) and is answered otherwise: what the replica held changed
+// between the limit and the read. It reports false when the budget refused it.
+func (e *engine) chargeLate(q *rq) bool {
+	if !q.challenge {
+		return true
+	}
+	q.challenge = false
+	return e.stepBudget(q)
 }
 
 func (e *engine) startCharge(q *rq, sub iface.Subject, anonymous bool) {

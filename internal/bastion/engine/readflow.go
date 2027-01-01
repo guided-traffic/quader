@@ -88,13 +88,16 @@ func (e *engine) refetch(q *rq, m iface.Marking, sent time.Time, ent cache.Entry
 // attempt decides once; it reports true when what the request waited for ended and the decision is to be made again.
 func (e *engine) attempt(q *rq) (again bool) {
 	ctx := q.ctx()
-	e.computeKey(q) // a fetch the request waited for may have taught the Vary of the target
-	e.learnVaryFromCache(ctx, q)
 	shape := e.shapeFor(ctx, q)
+	if !shape.challenges() && !e.chargeLate(q) {
+		return false
+	}
 	if shape != nil && shape.Read == iface.ReadNone {
 		e.refuseNone(q, shape)
 		return false
 	}
+	e.computeKey(q) // a fetch the request waited for may have taught the Vary of the target
+	e.learnVaryFromCache(ctx, q)
 	url := e.answers.url(ctx, q.cred.key, q.cacheKey)
 	if url.refuses(q) {
 		q.finish(metrics.ClassPass, metrics.ResultHit)

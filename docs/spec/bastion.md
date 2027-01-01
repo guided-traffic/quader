@@ -1475,7 +1475,8 @@ Q-BAS-17). Each request passes these steps in order; the first that answers ends
 4. **Per-address limits** (R-BAS-035) and **credentials** (R-BAS-019), including the failed-authentication timeout (R-BAS-036). The
    request limit is asked for every request that passed steps 1 and 2, before the refusal of step 3, the disable (R-BAS-133) and the
    method of step 5: a path that is not served, a method the Bastion refuses and a disabled replica's `503` take a token of the
-   address like a read. The web interface's addresses (R-BAS-116) ask the block list and then the class `gui` for a page, a file of its
+   address like a read. A request the Bastion answers with its own challenge takes the class `challenge`, told from what the replica
+   holds in memory (R-BAS-035, [Q-BAS-167140](#q-bas-167140--a-request-the-bastion-answers-with-its-own-challenge-counts-in-a-class-of-its-own-and-in-no-budget)). The web interface's addresses (R-BAS-116) ask the block list and then the class `gui` for a page, a file of its
    bundle and its data, and the anonymous request class for `robots.txt`, the sitemap and any method but `GET` and `HEAD` (Q-BAS-525,
    [Q-BAS-526](#q-bas-526--the-web-interfaces-files-and-data-count-as-pages)). A request for a foreign host (step 1) takes no token
    ([Q-BAS-527](#q-bas-527--a-request-for-a-foreign-host-takes-no-token)).
@@ -2772,13 +2773,14 @@ of R-BAS-096 apply on top. *Built by E9a (2026-11-26):* the guard reads its figu
 Blocking runs in two stages (owner, [Q-BAS-16](#q-bas-16--blocking-in-two-stages)); this is the Bastion's own stage, with
 Quader's knowledge of credentials and misses:
 
-- **Requests** per client address, in three classes: requests with a credential (`limits.flood.authenticated`), requests
-  without (`limits.flood.anonymous`, stricter), and pages of the web interface (`limits.flood.gui`). Limiters of R-ARCH-034, scope
+- **Requests** per client address, in four classes, each with a bucket of its own: requests with a credential
+  (`limits.flood.authenticated`), requests without (`limits.flood.anonymous`, stricter), requests the Bastion answers with its own
+  challenge (the figures of `limits.flood.authenticated`), and pages of the web interface (`limits.flood.gui`). Limiters of R-ARCH-034, scope
   `cluster` with Valkey; refusals answer `429 rate_limited`. A figure that changes while the replicas run replaces the limiter under its
   name ([Q-BAS-449](#q-bas-449--a-limiter-whose-figures-change-is-replaced-under-its-name)).
 - **What counts where** (*revised on 2026-11-27*, H-2448, [Q-BAS-525](#q-bas-525--every-request-past-the-host-and-the-block-list-takes-one-token-of-its-addresss-request-limit)).
   Every request the client listener answers after the host and the block list (R-BAS-018 steps 1 and 2) takes one token of exactly
-  one of the three, before anything else answers it: a `GET` or `HEAD` of `/`, `/ui` or below `/ui/` (a page, a file of the bundle,
+  one of the four, before anything else answers it: a `GET` or `HEAD` of `/`, `/ui` or below `/ui/` (a page, a file of the bundle,
   the data) the class `gui` ([Q-BAS-526](#q-bas-526--the-web-interfaces-files-and-data-count-as-pages)); `robots.txt`, the sitemap
   and any other method on those paths the anonymous class; every other request the class its credential chooses, whether its path is
   an address or not (`404 not_found`, `405`, `403 read_only`, `413`, a disabled replica's `503`, the registry root and its token
@@ -2793,6 +2795,20 @@ Quader's knowledge of credentials and misses:
   already did (Q-BAS-168). A well-formed credential the main installation then refuses stays in the authenticated class until it is
   refused, and R-BAS-036 counts it. Before, any non-empty header bought the authenticated figures: about 12,000 junk Basic
   credentials at about 100 a second in the attack of 2026-11-27 were never limited.
+- **The class `challenge`** ([Q-BAS-167140](#q-bas-167140--a-request-the-bastion-answers-with-its-own-challenge-counts-in-a-class-of-its-own-and-in-no-budget)):
+  a client that sends each request first without its credential and again with it after the `401`, as NuGet does, sends as many of the one as
+  of the other, so both halves have the same figures. A `GET` or `HEAD` of a served path without a credential (an anonymous registry token is
+  none) is in this class when the replica can tell from its memory, before the limit and without a round trip, that the Bastion answers it
+  with its challenge:
+
+  | Case | Who answers `401` |
+  |---|---|
+  | The version check `/v2/` | the registry root, to everybody without a credential (R-BAS-051) |
+  | The handshake says `anonymousReads: false` | the Bastion, on every path but a constant route (R-BAS-019) |
+  | The replica holds the refusal `401` of the named repository for the client's address, and no answer the anonymous callers share on it | the Bastion, from that refusal (Q-BAS-560) |
+
+  Every other request without a credential counts in the anonymous class: a path that is not served, a constant route, a write, a
+  repository whose kept refusal is `404`. The Bastion answers a challenge without a request, a read of its cache or a byte of content.
 - **Misses** per client address: requests that need the main installation (forwards, checks, conditional requests, probes),
   `missesPerMinute` of the two classes of callers; a page is never a miss. A refused miss answers `429 rate_limited`; hits of the same
   address keep being served.
@@ -3050,7 +3066,7 @@ On a cold Bastion every one of these requests is a miss as well.
 | Figure | Before | Now | Why | One address, a minute, now (before) | A thousand addresses, a minute |
 |---|---|---|---|---|---|
 | `limits.anonymous` | 10/s, burst 40 | 50/s, burst 2,500 | a cold anonymous `dotnet restore` of 1,000 packages, 2,001 requests within a second (measured on 2026-12-04; 1,000 from 2026-11-26, the main installation's profile Anonymous, refused one of 500, H-2276) | 5,500 in the first minute, 3,000 in each further (640, 600) | 3,000,000 (600,000) at the Bastion's own stage; hits are served from the cache, everything else is bounded by the replicas' `server.max_in_flight` (1,024 each) and the network (H-382) |
-| `limits.authenticated` | 50/s, burst 200 | 200/s, burst 4,000 | the main installation's profile Standard: an install of up to 4,000 packages at once | 16,000 in the first minute, 12,000 in each further (3,200, 3,000) | as above; a credential the Bastion holds no answer for costs a check, an invalid one the failed-authentication timeout (R-BAS-036, unchanged) |
+| `limits.authenticated` | 50/s, burst 200 | 200/s, burst 4,000 | the main installation's profile Standard: an install of up to 4,000 packages at once | 16,000 in the first minute, 12,000 in each further (3,200, 3,000), and as many challenges | as above; a credential the Bastion holds no answer for costs a check, an invalid one the failed-authentication timeout (R-BAS-036, unchanged) |
 | `limits.misses.anonymous_per_minute` | 30 | 2,500 | on a cold Bastion every request is a miss: a minute holds what the anonymous burst holds at once | 2,500 requests to the main installation (30) | 2,500,000 by count (30,000), but the main installation is reached through the 16 anonymous slots of a Bastion of two replicas (R-BAS-025, unchanged): the 17th waits 2 s and is answered `503 busy`, and each forward is charged to its caller's own budget at the main installation (R-BAS-017) |
 | `limits.misses.authenticated_per_minute` | 300 | 4,000 | as above, the burst with a credential | 4,000 (300) | bounded by the 64 slots of the budget (`bastion.main.max_concurrent`), as above |
 | `blocking.threshold` | 300 | 3,000 | the anonymous class's minute: an address is blocked only once it was refused as many requests in a minute as the class admits in one | blocked when it sends, after its burst, 6,000 anonymous (900) or 15,000 with a credential (3,300) requests a minute; within about 6 s at 1,000 a second | each address on its own, as before; a flood spread thin enough stays below every per-address figure (H-382, H-455) |
@@ -3061,6 +3077,8 @@ On a cold Bastion every one of these requests is a miss as well.
   24 hours) are unchanged: a normal command does not fail its sign-in, and a flood is blocked as long as before.
 - Without Valkey each replica holds the rate and the burst divided by `bastion.replicas` (R-ARCH-034); with two replicas an anonymous burst
   is 1,250 per replica, which still holds a restore of 1,000 packages spread over both replicas.
+- A signed-in `dotnet restore` of 1,000 packages sends 2,001 requests without its credential and 2,001 with it. Each half has a bucket of
+  4,000 that fills at 200 a second, so two restores 14 s apart pass.
 - What the figures leave refused: many clients with credentials behind one address beyond the burst of 4,000, twenty CI jobs of one
   address at once for example (H-2277); an exempt network of the configuration (`limits.flood.exemptNetworks`) exempts such an address.
 - *Revised on 2026-11-26 by E9a (R-BAS-093):* the figures of the second table are no chart values any more but the configuration's
@@ -3076,8 +3094,8 @@ Acceptance criteria:
 
 - Unit (`internal/bastion/guard`, milliseconds, no data): at the built-in figures, read from the built-in configuration, every
   command of the first table passes a cold Bastion from one address without a refusal of a request or a miss, two installs of 475 packages
-  at once, ten pulls in a row and a `dotnet restore` of 1,000 packages (2,001 requests within a second) anonymously included, and an
-  address that sends 1,000 anonymous requests a second is blocked within ten seconds (`TestR_BAS_092_TheDefaultsHoldOneNormalCommandOfEveryClient`).
+  at once, ten pulls in a row, a `dotnet restore` of 1,000 packages (2,001 requests within a second) anonymously and two signed-in ones
+  14 s apart included, and an address that sends 1,000 anonymous requests a second is blocked within ten seconds (`TestR_BAS_092_TheDefaultsHoldOneNormalCommandOfEveryClient`).
 - Unit (`internal/bastion/settings`) and the chart test (`test/chart`): the defaults of the built-in configuration and of the chart's
   edge values are the ones of the second table, and the chart renders `limit-rps: "2500"` and `limit-connections: "1024"`
   (`TestR_BAS_038_TheEdgeLimitIsRenderedAndReported`).
@@ -6675,9 +6693,13 @@ The owner's choices (c) of [Q-LIM-305](usage-and-limits.md#q-lim-305--a-bastion-
 - **No read is exempt.** A read route that takes a body (R-BAS-095) is a request and an upstream request of its caller, since the main
   installation answers each one ([Q-BAS-598](#q-bas-598--a-read-with-a-body-takes-the-steps-of-a-get)). A request that names no repository
   (`/v2/`, the token service) counts in the budgets and makes no row in the usage, which is kept per repository.
+- **A challenge is no request of a budget**, as at the main installation (R-LIM-005): a request of the class `challenge` (R-BAS-035) is
+  charged to nobody. One that is answered otherwise, because what the replica held changed between the limit and the read, is charged to its
+  address once, before it is answered ([Q-BAS-167140](#q-bas-167140--a-request-the-bastion-answers-with-its-own-challenge-counts-in-a-class-of-its-own-and-in-no-budget); unit
+  `TestR_BAS_096_ARequestTakenForAChallengeIsChargedOnceWhenItIsAnsweredOtherwise`).
 - **Flood protection stays per address**, an IPv6 address counted per `/64` (R-LIM-002's rule): the request and miss figures, the
-  failed-authentication timeout and the blocks of R-BAS-035 to R-BAS-037, with their figures from the configuration (R-BAS-093). A third
-  request class, `gui`, holds the web interface's pages per address
+  failed-authentication timeout and the blocks of R-BAS-035 to R-BAS-037, with their figures from the configuration (R-BAS-093). A
+  request class of its own, `gui`, holds the web interface's pages per address
   ([Q-LIM-307](usage-and-limits.md#q-lim-307--pages-of-the-web-interface-are-a-request-class-of-their-own-per-address)).
 - **Download budgets apply per subject**, to everything the Bastion serves: hits, misses, the web interface's pages and the documentation.
   The eleven figures of R-LIM-004, read at a Bastion place:
@@ -18570,7 +18592,9 @@ interface reads no credential, so its non-page requests are anonymous whatever `
 R-BAS-035, R-BAS-037, R-BAS-117, R-BAS-133; code: `readPath`, `readTokenForm`, `stepRefusal`, `stepLimits` of the engine, `admit` and
 `pageRequest` of [gui.go](../../internal/bastion/gui/gui.go). *Amended on 2026-11-28:* the one-line change is made, a malformed
 credential counts in the anonymous class
-([Q-BAS-529](#q-bas-529--a-credential-the-bastion-refuses-itself-counts-in-the-anonymous-request-class)).
+([Q-BAS-529](#q-bas-529--a-credential-the-bastion-refuses-itself-counts-in-the-anonymous-request-class)). *Amended on 2027-01-01:* a
+request the Bastion answers with its own challenge takes the class `challenge`
+([Q-BAS-167140](#q-bas-167140--a-request-the-bastion-answers-with-its-own-challenge-counts-in-a-class-of-its-own-and-in-no-budget)).
 
 ### Q-BAS-526 · The web interface's files and data count as pages
 
@@ -18650,6 +18674,9 @@ what it is answered during the timeout is [Q-BAS-530](#q-bas-530--a-malformed-cr
 It was a failed authentication too until 2026-12-24 ([Q-BAS-603](#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication)).
 **Applied in the spec:** R-BAS-019, R-BAS-035; code: `limitClass`, `readPath` and `policyOf` of
 [request.go](../../internal/bastion/engine/request.go); test: `TestR_BAS_035_R_BAS_036_AMalformedCredentialCountsInTheAnonymousRequestClass`.
+*Amended on 2027-01-01:* a request without any credential that the Bastion answers with its own challenge takes the class `challenge`
+([Q-BAS-167140](#q-bas-167140--a-request-the-bastion-answers-with-its-own-challenge-counts-in-a-class-of-its-own-and-in-no-budget)); a malformed credential stays in the
+anonymous class.
 
 ### Q-BAS-530 · A malformed credential during the failed-authentication timeout stays 401
 
@@ -22430,18 +22457,12 @@ but on a loaded host, which kept the busiest second at 2,009 and 1,677. One repl
 
 What stays, each a refusal of a legitimate command:
 
-- A restore of more than about 1,000 packages.
+- A restore of more than about 1,000 packages. Where the Bastion refuses part of it, it can end in a block: each refused request is sent
+  again at once, each refusal counts toward R-BAS-037's threshold of 3,000 a minute, and a blocked address is answered `429
+  address_blocked` for every request, with or without a credential (measured on 2027-01-01 for refusals of the anonymous burst: 3,002
+  within 7 s, then a block set for 15 minutes; the reach of the block read in the code, `stepBlocked` in
+  [request.go](../../internal/bastion/engine/request.go)).
 - Several such commands of one NAT at once.
-- A second signed-in restore of 1,000 packages from the same address too soon after the first, and it ends in a block. The half without
-  the credential takes 2,001 of the address's anonymous burst of 2,500, which fills again at 50 a second, so the next one needs a pause of
-  about 30 s (derived, not measured). One 14 s after the first was answered `429 rate_limited` 3,002 times within 7 s and failed after
-  13 s, and both replicas blocked the address for 15 minutes (measured on 2027-01-01: the log line `bastion address blocked`, `duration`
-  15m0s, `refusals` 3002). The client sends each refused request again at once, each refusal counts toward R-BAS-037's threshold of 3,000
-  a minute, and a blocked address is answered `429 address_blocked` for every request, with or without a credential (read in the code:
-  `refused` in [instance.go](../../internal/bastion/guard/instance.go), `stepBlocked` in
-  [request.go](../../internal/bastion/engine/request.go)). So one person's command blocks everybody behind the address, which Q-BAS-314
-  rules out for normal use. The end of the block was not measured: the replicas were restarted before the next run. A warm restore 60 s
-  after a cold one passed (measured, on the restarted replicas).
 
 `edgeLimit` and the registration's flood figures can be raised per installation, or the address exempted
 (`limits.flood.exemptNetworks`).
@@ -22632,3 +22653,29 @@ its wiki counts as public only where it was before too. The start keeps the salt
 ended early still renders it whole. The set-ups of the repositories and the indexes of what left the set are deleted with the units that
 are gone. **Applied in the spec:** R-BAS-105. Code: `narrowed` and `leftTheSet` of
 [builder.go](../../internal/bastionmain/catalogue/builder.go), `drop` of [pieces.go](../../internal/bastionmain/catalogue/pieces.go).
+
+### Q-BAS-167140 · A request the Bastion answers with its own challenge counts in a class of its own and in no budget
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-SIGNEDINBURST-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-BAS-035, R-BAS-092, R-BAS-096, Q-BAS-314, R-LIM-005. NuGet sends each request first without its credential and again with it after
+the `401`, so a signed-in restore of 1,000 packages is 2,001 requests of each kind. The main installation counts the first kind as no
+request. At the Bastion each request takes a token before anything answers it, and a refusal counts toward the block of the address.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A class `challenge` with a bucket of its own and the figures of `limits.flood.authenticated`, and no request of a budget (chosen) | The class follows from what the replica holds in memory before the limit | The challenges of a client are as many as its requests with the credential, so one figure holds both halves; R-LIM-005 holds at both places; no new figure on the card | One address may be answered so many challenges beside its two other classes |
+| (b) A larger burst for every request without a credential | 5,000 instead of 2,500 | One number | Every anonymous read and miss gets the room, and the next larger solution meets the number again |
+| (c) The tokens of the first half given back when the credential arrives | The bucket is corrected afterwards | No class | A client sends its first halves before any credential arrives |
+| (d) One bucket for both halves | The challenge counts in the authenticated class | No class | 4,002 requests of one restore against a burst of 4,000 |
+
+**Choice:** (a). The class changes no answer: it is decided before the limit, and the request then takes the steps it takes anyway. The
+budget changes one: a read the address's budget refused with `429` is answered with the `401` the address holds. A challenge
+costs the Bastion what the refusal of one costs: no request to the main installation, no read of the cache, no content. Above the figure it is
+refused, and the refusals block the address. The class tells a caller nothing it is not answered anyway, since the kept refusal is its own
+address's. Where a marked request is not answered with the challenge, `attempt` charges it to the address first (`chargeLate`); a core route,
+which `attempt` does not see, is charged in `stepBudget`. The kept refusal is read before the cache key, whose `Vary` may have to be read from the
+cache. **Applied in the spec:** R-BAS-018, R-BAS-035, R-BAS-092, R-BAS-096, [usage-and-limits.md](usage-and-limits.md) R-LIM-005. Code: `Challenge` of
+[instance.go](../../internal/bastion/guard/instance.go), `challenged` of [request.go](../../internal/bastion/engine/request.go), `stepBudget`
+and `chargeLate` of [budget.go](../../internal/bastion/engine/budget.go).

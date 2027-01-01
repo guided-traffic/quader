@@ -389,7 +389,7 @@ figures are no keys of the configuration file but the configuration the main ins
 | Step | Call | A refusal |
 |---|---|---|
 | 2, block list | `Blocked(addr)` | `429 address_blocked`, `Quiet`, `Retry-After` |
-| 4, limits | `Request(addr, credentialed)` for every request past step 2, whatever its path (Q-BAS-525); `internal/bastion/gui` asks after `Blocked` `Page(addr)` for a `GET` or `HEAD` of its application and `Request(addr, false)` for `robots.txt`, the sitemap and any other method (`pageRequest`, R-BAS-117) | `429 rate_limited` |
+| 4, limits | `Challenge(addr)` for a request the engine answers with its own challenge (`challenged`, Q-BAS-167140), `Request(addr, credentialed)` for every other one past step 2, whatever its path (Q-BAS-525); `internal/bastion/gui` asks after `Blocked` `Page(addr)` for a `GET` or `HEAD` of its application and `Request(addr, false)` for `robots.txt`, the sitemap and any other method (`pageRequest`, R-BAS-117) | `429 rate_limited` |
 | before a check or a forward for a credential with no usable answer | `AuthTimeout(addr)` | `429 auth_timeout`; nothing is sent to the main installation |
 | before every request to the main installation (forward, check, conditional) | `Miss(addr, credentialed)` | `429 rate_limited` while hits keep being served |
 | the main installation called the credential invalid | `FailedAuth(addr)` | none |
@@ -406,7 +406,7 @@ admits the request (Q-BAS-94). The exempt networks are the configuration's canon
   a flood of several times the limit still reaches it. This is the other reading of R-ARCH-034's window: its `Take` charges refused requests
   (right for the main installation's logins), the Bastion's `TakeUncharged` does not.
 - Request limits: a token bucket without Valkey, the sliding window of the admitted requests with it (limiters `bastion.requests_authenticated`,
-  `bastion.requests_anonymous`, `bastion.requests_gui`); the local rate and burst are divided by `bastion.replicas`. A figure that changes
+  `bastion.requests_anonymous`, `bastion.requests_challenge`, `bastion.requests_gui`); the local rate and burst are divided by `bastion.replicas`. A figure that changes
   while the replica runs replaces the Valkey limiter under its name (`kv.LimiterSet.SetLimiter`, Q-BAS-449).
 - Miss limits: the count of the admitted misses of the sliding minute (limiters `bastion.misses_authenticated`, `bastion.misses_anonymous`);
   the retry delay is 15 s. The sliding estimate can admit more than the limit around a window boundary
@@ -1434,28 +1434,15 @@ without its credential and once more with it after the `401`.
 | warm, one replica of the edge, host load 18 | 4,002 | 1,677 | 676 | 7.1 | passes |
 | warm, 14 s after a cold one ended, two replicas | 6,334: 3,002 `429` | 3,234 | 11 | 13.3 | **fails**, and the address is blocked for 15 minutes |
 
+The half without the credential took the address's anonymous burst of 2,500 in these runs. It counts in the class `challenge` now, which
+holds 4,000 and fills at 200 a second
+([Q-BAS-167140](../spec/bastion.md#q-bas-167140--a-request-the-bastion-answers-with-its-own-challenge-counts-in-a-class-of-its-own-and-in-no-budget)); a run with that class is not measured.
+
 The busiest second lies above the edge's default of 2,500 a second. Two replicas of the edge share the requests and count them apart. A
 single replica on a quiet machine may refuse some of them: its two runs here had a loaded host. That case was not measured.
 
-### Two open questions
+### An open question
 
-- **A second signed-in restore soon after the first is refused**
-  ([H-2276](../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-1000-packages-from-one-address-meets-the-edges-defaults)).
-  - *What the client sees:* `error NU1301: … 429 (Too Many Requests)` for many packages, exit code 1 after 13 s.
-  - *Which limit answers:* the anonymous rate of one address, 50 requests a second with a burst of 2,500 (`rate_limited`). The half of the
-    restore without a credential takes 2,001 of the burst, although the client has a credential.
-  - *How it ends:* with a block of the address. The restore 14 s after the first was refused 3,002 times within 7 s, 1,501 times by each
-    replica, and each replica then blocked the address for 15 minutes (measured: the log line `bastion address blocked`, `duration` 15m0s,
-    `refusals` 3002). NuGet sends a refused request again at once, and every refusal counts toward the block (read in the code:
-    `refused` in `internal/bastion/guard/instance.go`; 3,000 refusals in a minute, 15 minutes, doubled for each earlier block within
-    24 h).
-  - *What the block means:* every request from the address is answered `429 address_blocked` until it ends, with or without a
-    credential, for everybody behind the address (read in the code: `stepBlocked` in `internal/bastion/engine/request.go`). These
-    requests are in no request record, so the 3,002 are the refusals before the block.
-  - *What avoids it:* a pause between the two restores, about 30 s, until the burst holds 2,001 again (derived, not measured). A warm
-    restore 60 s after a cold one passed (measured, on replicas started anew).
-  - *Not measured:* the end of the block. The next run restarted the replicas, and without a Valkey a replica's blocks are in its
-    memory (read in the code: `NewLocal` in `internal/bastion/shared/shared.go`).
 - **A loop of builds uses up the hourly figures, and then hardly a build passes**
   ([R-BAS-096](../spec/bastion.md#r-bas-096--limits-at-a-bastion)).
   - *One address, anonymous, 20,000 requests an hour:* each of five clients that had not run before passed 37 `npm ci` of 475 packages in

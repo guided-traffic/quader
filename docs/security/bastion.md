@@ -253,7 +253,8 @@ Without Valkey every counter and block holds per replica at the configured value
   After the host and the block list, every request the client listener answers takes one token of one bucket of its address before
   anything else answers it: the web interface's pages, the files of its bundle and its data the class `gui` (a browser's first load is 17
   to 29 requests against a burst of 100, [Q-BAS-526](../spec/bastion.md#q-bas-526--the-web-interfaces-files-and-data-count-as-pages));
-  `robots.txt`, the sitemap and a method the web interface refuses the anonymous class; every other request the class of its credential,
+  `robots.txt`, the sitemap and a method the web interface refuses the anonymous class; a request the Bastion answers with its own
+  challenge the class `challenge`; every other request the class of its credential,
   a path that is no address (`404`), a refused method, an oversized token form and a disabled replica's `503` included. So a content
   discovery or template scanner is refused `429 rate_limited` after its burst and blocked once its refusals pass the threshold, like any
   other flood, whether it asks a page or not; before, such a path was answered before the limit and a scanner that asked no page was
@@ -269,6 +270,14 @@ Without Valkey every counter and block holds per replica at the configured value
   well-formed token stays in the authenticated class until the main installation refuses it, and the failed-authentication timeout
   bounds how many such refusals an address collects. Before, any non-empty header bought the authenticated figures (four times the
   anonymous rate): about 12,000 junk Basic credentials at about 100 a second in the attack of 2026-11-27 were never limited.
+- **The class `challenge`** ([Q-BAS-167140](../spec/bastion.md#q-bas-167140--a-request-the-bastion-answers-with-its-own-challenge-counts-in-a-class-of-its-own-and-in-no-budget)).
+  A `GET` or `HEAD` without a credential that the Bastion itself answers with `401` has a bucket of its own per address, with the figures
+  of the authenticated class, and is charged to no budget. The replica decides the class from its memory before the limit: the version
+  check `/v2/`, every read while the main installation admits no anonymous request, a repository whose refusal `401` it holds for that
+  address. A challenge costs no request to the main installation, no read of the cache and no byte of content; with Valkey a kept
+  refusal costs one look-up in the shared answers. A marked request that is
+  answered otherwise is charged to its address before it is answered, and its request to the main installation is a miss of the
+  anonymous class like any other (`challenged`, `chargeLate`).
 - Each refusal of a request limit, a miss limit or a timeout counts toward one threshold. Above it the address is blocked, for 15 minutes
   and twice as long for each further block within 24 h, up to `max_duration`. A blocked address costs the Bastion one comparison in memory
   and is answered `429 address_blocked`; its requests are not logged one by one, the block is, once.
@@ -292,10 +301,12 @@ Without Valkey every counter and block holds per replica at the configured value
   times the limit still reaches the threshold.
 - **The defaults and what a flood can still do** (R-BAS-092, set from the measurement of real clients so that one normal command, and two
   at once from one address, never meet them; a `dotnet restore` of 1,000 packages included since 2026-12-04). Anonymous: 50 requests a
-  second with a burst of 2,500 and 2,500 misses a minute; with a credential: 200 a second with a burst of 4,000 and 4,000 misses a minute; a
+  second with a burst of 2,500 and 2,500 misses a minute; with a credential: 200 a second with a burst of 4,000 and 4,000 misses a minute;
+  challenges: 200 a second with a burst of 4,000; a
   block after 3,000 refusals a minute; at the ingress 2,500 HTTP requests a second and 1,024 in flight, one replica's `server.max_in_flight`,
   so one address that asks for one path can fill the replica the routing by path pins it to (R-BAS-033). One address is admitted at most
-  5,500 anonymous requests in its first minute and 3,000 in each further, sends at most 2,500 anonymous misses a minute toward the main
+  5,500 anonymous requests in its first minute and 3,000 in each further, is answered at most 16,000 challenges in its first and 12,000 in
+  each further, sends at most 2,500 anonymous misses a minute toward the main
   installation, and is blocked within about six seconds when it floods at 1,000 a second, about two at the ingress's 2,500. A thousand
   addresses are not bounded by these figures, which are per address: by count they could send 3,000,000 anonymous requests and 2,500,000
   misses a minute (600,000 and 30,000 before R-BAS-092). What bounds them is the Bastion's capacity
@@ -901,9 +912,8 @@ marked [derived] are calculated from the defaults, not measured.
   size asks for costs a listing of the area, at most one a second per replica (live under a sustained churn; a load on the bucket);
 - [H-2276](../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-1000-packages-from-one-address-meets-the-edges-defaults):
   a `dotnet restore` holds one request in flight per package and resends a refusal at once; the defaults hold one of 1,000 packages
-  (measured), not more, and a second signed-in one of 1,000 from the same address 14 s later is refused and its address blocked for
-  15 minutes, for every caller behind it, signed in or not (the refusals and the block measured, the reach of the block read in the code;
-  live, a refusal of legitimate clients that one of them causes, not a weakness against a flood);
+  (measured), not more, and a restore the Bastion refuses in part can have its address blocked for everybody behind it (live, a refusal
+  of legitimate clients, not a weakness against a flood);
 - [H-2277](../spec/bastion.md#h-2277--many-clients-with-credentials-behind-one-address-are-held-to-one-persons-figures):
   many clients with credentials behind one address are held to one person's figures, and the remedy, `exempt_cidrs`, takes every limit off
   that address.

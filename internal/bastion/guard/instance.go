@@ -20,6 +20,7 @@ import (
 const (
 	limiterRequestsAuthenticated = "bastion.requests_authenticated"
 	limiterRequestsAnonymous     = "bastion.requests_anonymous"
+	limiterRequestsChallenge     = "bastion.requests_challenge"
 	limiterRequestsGUI           = "bastion.requests_gui"
 	limiterMissesAuthenticated   = "bastion.misses_authenticated"
 	limiterMissesAnonymous       = "bastion.misses_anonymous"
@@ -165,6 +166,15 @@ func (g *Instance) Request(ctx context.Context, addr string, c Credentialed) Ver
 		name, rate = limiterRequestsAuthenticated, f.Authenticated.Rate
 	}
 	return g.request(ctx, f, addr, name, rate)
+}
+
+// Challenge implements [Guard].
+func (g *Instance) Challenge(ctx context.Context, addr string) Verdict {
+	f, exempt := g.flood(ctx, addr)
+	if exempt {
+		return Allow()
+	}
+	return g.request(ctx, f, addr, limiterRequestsChallenge, f.Authenticated.Rate)
 }
 
 // Page implements [Guard]: the class gui of the web interface's pages (Q-LIM-307).

@@ -10,13 +10,14 @@ Set what a Bastion lets each client address do and draw from the main installati
 **Where:** main installation, **Admin area › Bastions**, the section **Limits** of a card; the chart `quader-bastion` for the edge
 
 A request passes the coarse limit of HAProxy Ingress (`edgeLimit` of the chart), then the Bastion's own limits per client address. The
-Bastion's figures belong to its registration, not to its chart, and reach every replica within seconds, without a restart. A replica
+Bastion's figures belong to its registration and reach every replica within seconds, without a restart. A replica
 that starts without reaching the main installation uses the figures it stored last, or strict defaults.
 
 | Figure | A new registration | What a normal command needs |
 |---|---|---|
 | Requests without a credential | 50 a second, burst 2,500 | An anonymous `dotnet restore` of 1,000 packages: 2,001 requests within a second |
 | Requests with a credential | 200 a second, burst 4,000 | An install of up to 4,000 packages at once |
+| Requests that are only asked to sign in | As requests with a credential | NuGet and Docker send a request first without their credential |
 | Pages of the web interface | 20 a second, burst 100 | A browser's first visit: 17 to 29 requests |
 | Misses (requests that need the main installation) | 2,500 a minute without, 4,000 with a credential | On an empty cache every request is one |
 | Blocking | 3,000 refusals in a minute block the address for 15 minutes, doubling up to 24 hours | Only a flood: twice the anonymous rate, or 1.25 times the rate with a credential |
@@ -34,7 +35,7 @@ one, each still holds its part of the slots. Change the number of replicas in th
 
 All anonymous clients together may send the main installation 100 requests a second, a burst of 2,000 and 36,000 an hour by default.
 What the Bastion serves from its cache does not count. Above it an anonymous client gets `503` with a time to retry; signed-in
-clients are served. The hour holds about 75 cold `npm ci` of 475 packages. Where a repository needs a credential, the
+clients are served. Where a repository needs a credential, the
 first request without one from each address to that repository counts as two, once in five minutes.
 
 ## Anonymous clients and remote repositories
@@ -85,8 +86,8 @@ listed on the card, only deployments from them count: list all. `quader_bastion_
 ## What a client is told
 
 A refusal of the Bastion's own limits, a block or the timeout after failed sign-ins answers `429` with `Retry-After` and the whole
-wait in words. On the ClamAV definitions it is `503`. NuGet, Ansible and Conan clients are told at most 30 seconds
-at a time; the sentence names the whole wait.
+wait in words, on the ClamAV definitions `503`. NuGet, Ansible and Conan clients are told at most 30 seconds
+at a time.
 
 A token the installation rejected is refused by the Bastion itself for five minutes by default (`bastion.answers.period`), at
 `docker login` too, also after you enable its owner again. Meanwhile it counts as one failed

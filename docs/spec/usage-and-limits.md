@@ -303,6 +303,7 @@ Priority: **MVP** · Covers: BEYOND-030
   whose artifacts are not `public`; and a write without a credential on the registry's paths at any repository the index holds,
   public or not, [formats/oci.md](formats/oci.md#q-oci-225--a-push-without-a-credential-into-public-artifacts-is-answered-with-the-challenge-and-is-no-request)
   Q-OCI-225);
+  at a Bastion, a request it answers with its own challenge ([bastion.md](bastion.md) R-BAS-035, R-BAS-096);
   a `OPTIONS` preflight; a request refused before stage 7 (`421`, `503 server_busy`, the endpoint's class of R-EP-015, a token request
   that class refuses at the token service included), except a failed credential, which R-LIM-003 records.
 - **The management API** (`/api/v1/…`), `/auth/…`, `/ui/…` and the host-root exchange routes are not protocol paths. They keep the

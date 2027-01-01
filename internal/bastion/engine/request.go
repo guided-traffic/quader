@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/guided-traffic/quader/internal/bastion/answers"
 	"github.com/guided-traffic/quader/internal/bastion/budget"
 	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/guard"
@@ -53,6 +54,9 @@ type rq struct {
 	// otherCaller says that the answer in hand names another caller than the request's credential (credential.names): nothing of it
 	// is kept for the caller.
 	otherCaller bool
+	// challenge marks a request without a credential that the Bastion answers with its own challenge (challenged): it takes a token of
+	// the challenge class and is no request of a budget. attempt clears it for one that is answered otherwise (chargeLate).
+	challenge bool
 	// form is the body of POST /v2/_token, read before the limits: its password is the credential (R-BAS-051).
 	form []byte
 	// refusal is what reading the path or the token form refused, with its reason; it is answered after the request limit, so
@@ -512,16 +516,43 @@ func (e *engine) factsOf(q *rq) iface.HandshakeFormat {
 }
 
 // stepLimits is step 4, first half: the per-address request limit of the class (R-BAS-035), asked for every request that passed
-// the host and the block list, a path that is not served included (Q-BAS-525).
+// the host and the block list, a path that is not served included (Q-BAS-525). A request the Bastion answers with its own challenge
+// takes the class challenge.
 func (e *engine) stepLimits(q *rq) bool {
+	if q.challenge = e.challenged(q); q.challenge {
+		return e.admit(q, e.d.Guard.Challenge(q.ctx(), q.addr))
+	}
 	return e.admit(q, e.d.Guard.Request(q.ctx(), q.addr, q.limitClass()))
 }
 
-// limitClass is the class of the request limit (R-BAS-035, Q-BAS-529): authenticated for a request that carries a credential of a
-// form the Bastion reads, the form's password of a token request included; anonymous for one without, and for one whose header or
-// password the Bastion refuses itself (no scheme it reads, an unreadable Basic, an unknown prefix, a failed checksum, an empty
-// token, a Bastion token, a password where the main installation accepts none). The syntax and the checksum are read before the limit (readPath, readTokenForm); a well-formed
-// credential stays in the authenticated class until the main installation refuses it, which R-BAS-036 counts.
+// challenged reports whether the Bastion answers the request with its own challenge (R-BAS-035), decided before the limit from what the
+// replica holds in memory, without a round trip: a GET or HEAD of a served path without a credential, which is the version check of the
+// registry root, or any read while the main installation admits no anonymous request, or a read of a repository whose refusal 401 this
+// replica holds for the address. A constant route is answered to everybody and is none of them.
+func (e *engine) challenged(q *rq) bool {
+	if q.hasAuth || q.refusal != nil || q.fam == forwardable.FamilyLink || (q.r.Method != http.MethodGet && q.r.Method != http.MethodHead) {
+		return false
+	}
+	if q.core == forwardable.CoreVersion {
+		return true
+	}
+	st := e.d.Link.State()
+	if _, constant := e.constantRoute(q); constant || !st.Handshaken {
+		return false
+	}
+	if !st.AnonymousReads {
+		return true
+	}
+	return q.core == "" && q.repo != "" && e.answers.held(answers.Shape, shapeKey(anonymousKey, q.repo)) == nil &&
+		e.answers.held(answers.Shape, shapeKey(anonymousAt(q.addr), q.repo)).challenges()
+}
+
+// limitClass is the class of the request limit of a request that is not challenged (R-BAS-035, Q-BAS-529): authenticated for a request
+// that carries a credential of a form the Bastion reads, the form's password of a token request included; anonymous for one without, and
+// for one whose header or password the Bastion refuses itself (no scheme it reads, an unreadable Basic, an unknown prefix, a failed
+// checksum, an empty token, a Bastion token, a password where the main installation accepts none). The syntax and the checksum are read
+// before the limit (readPath, readTokenForm); a well-formed credential stays in the authenticated class until the main installation
+// refuses it, which R-BAS-036 counts.
 func (q *rq) limitClass() guard.Credentialed { return guard.Credentialed(q.hasAuth && q.credOK) }
 
 // stepCredentials is step 4, second half (R-BAS-019, R-BAS-036): the credential of a read, refused before any
@@ -603,7 +634,7 @@ func (e *engine) refuseVerdict(q *rq, v guard.Verdict) {
 	if facts.RateLimitedStatus == http.StatusServiceUnavailable {
 		kind = errs.Unavailable
 	}
-	name, quota, window := e.policyOf(q, v.Reason, !bool(q.limitClass()))
+	name, quota, window := e.policyOf(q, v.Reason, !q.challenge && !bool(q.limitClass()))
 	wait := oneWait(v.RetryAfter)
 	told := facts.CapRetryAfter(wait)
 	q.limiter = name

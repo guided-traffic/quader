@@ -442,6 +442,10 @@ type fakeGuard struct {
 	failed  []string
 	misses  int
 	reqs    int
+	// challenges counts the requests asked for in the class challenge.
+	challenges int
+	// challengeHook, when set, is called once a request took the class challenge, outside the lock.
+	challengeHook func()
 	// class is the class of the last request asked for.
 	class guard.Credentialed
 	// missLimit, when positive, refuses every miss from the missLimit+1st.
@@ -467,6 +471,17 @@ func (g *fakeGuard) Request(_ context.Context, _ string, class guard.Credentiale
 	g.reqs++
 	g.class = class
 	return g.request
+}
+
+func (g *fakeGuard) Challenge(context.Context, string) guard.Verdict {
+	g.mu.Lock()
+	g.challenges++
+	hook, v := g.challengeHook, g.request
+	g.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	return v
 }
 
 func (g *fakeGuard) Page(context.Context, string) guard.Verdict { return guard.Allow() }

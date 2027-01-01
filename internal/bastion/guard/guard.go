@@ -51,6 +51,10 @@ type Guard interface {
 	// Request is step 4: the per-address request limit of the class (R-BAS-035). A refusal counts toward the
 	// block threshold. Addresses in the configuration's exempt networks are never limited.
 	Request(ctx context.Context, addr string, c Credentialed) Verdict
+	// Challenge is step 4 for a request without a credential that the engine answers with its own challenge (R-BAS-035): its own
+	// bucket per address with the authenticated figures, since a client that is challenged sends the request again with its
+	// credential. A refusal counts toward the block threshold.
+	Challenge(ctx context.Context, addr string) Verdict
 	// Page is step 4 for a page of the web interface: the per-address request limit of the class gui (Q-LIM-307), which
 	// is never a miss and takes nothing from the anonymous class's budget. A refusal counts toward the block threshold.
 	Page(ctx context.Context, addr string) Verdict

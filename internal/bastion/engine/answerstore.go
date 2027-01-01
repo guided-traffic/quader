@@ -64,6 +64,11 @@ func (v *answerVal) refuses(q *rq) bool {
 	return v != nil && v.Refusal != nil && keptFor(q, v.Repository)
 }
 
+// challenges reports whether a shape answer (nil for none) refuses its caller with the challenge.
+func (v *answerVal) challenges() bool {
+	return v != nil && v.Read == iface.ReadNone && v.Status == http.StatusUnauthorized
+}
+
 // answerStore keeps the answers: in the replica's memory, least recently used first (R-BAS-020), and with
 // Valkey also as signed records in the shared answer store (R-BAS-034).
 type answerStore struct {
@@ -141,6 +146,15 @@ func (s *answerStore) get(ctx context.Context, kind answers.Kind, key string) *a
 		m.WithLabelValues(string(kind), metrics.AnswerDropped).Inc()
 	default:
 		m.WithLabelValues(string(kind), metrics.AnswerExpired).Inc()
+	}
+	return nil
+}
+
+// held returns the usable answer of a kind and key that this replica's memory holds, or nil: the shared store is not asked and nothing
+// is counted.
+func (s *answerStore) held(kind answers.Kind, key string) *answerVal {
+	if v, ok := s.mem.get(memKey(kind, key)); ok && s.e.state().Usable(v.Answer) {
+		return v
 	}
 	return nil
 }

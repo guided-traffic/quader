@@ -16020,3 +16020,14 @@ Measured on the first development machine (`darwin/arm64`) [V].
 | Integration, `nuget` | six requests more in `TestR_NUGET_045_ARemoteOfAV2Upstream` | below 0.1 s | one tiny entry | none measurable |
 
 With 25 formats the same: the feed is NuGet's.
+
+## 1084. What the class of a Bastion's own challenges adds (SRF-SIGNEDINBURST-1, 2027-01-01)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | `TestR_BAS_092_ASignedInRestoreOfAThousandPackagesPassesTwiceInARow`: 12,006 requests in process; `TestR_BAS_035_TheClassOfARequestTheBastionChallenges`: 19 cases; `TestR_BAS_096_ARequestTakenForAChallengeIsChargedOnceWhenItIsAnsweredOtherwise`: four | 0.7 s, 0.04 s, 0.01 s | documents of 12 bytes | about 2 s of the unit leg, with the race detector |
+| Unit, `internal/bastion/guard` | `TestR_BAS_035_TheChallengesOfAnAddressHaveABucketOfTheirOwn`; one subtest of `TestR_BAS_092_TheDefaultsHoldOneNormalCommandOfEveryClient` | 0.01 s | none | none measurable |
+
+With 25 formats the same: the class is the engine's, whatever the format.

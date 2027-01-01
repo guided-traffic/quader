@@ -430,9 +430,49 @@ func TestR_BAS_037_TheGaugeFollowsTheBlocks(t *testing.T) {
 }
 
 func TestR_BAS_035_TheNamesOfTheLimitersAreBastionScoped(t *testing.T) {
-	for _, n := range []string{limiterRequestsAuthenticated, limiterRequestsAnonymous, limiterMissesAuthenticated, limiterMissesAnonymous, limiterFailedAuth, limiterRefusals} {
+	for _, n := range []string{limiterRequestsAuthenticated, limiterRequestsAnonymous, limiterRequestsChallenge, limiterRequestsGUI, limiterMissesAuthenticated, limiterMissesAnonymous, limiterFailedAuth, limiterRefusals} {
 		if len(n) < 9 || n[:8] != "bastion." {
 			t.Errorf("limiter %q is not named bastion.<name> (R-BAS-034)", n)
 		}
+	}
+}
+
+// TestR_BAS_035_TheChallengesOfAnAddressHaveABucketOfTheirOwn: an address is answered as many challenges as the authenticated burst
+// holds and takes nothing from its anonymous and its authenticated bucket with them; the refusals above it block the address as every
+// refusal does, and another address is not touched. Unit tier, milliseconds.
+func TestR_BAS_035_TheChallengesOfAnAddressHaveABucketOfTheirOwn(t *testing.T) {
+	const addr = "203.0.113.7"
+	r := newRig(t, 1, nil)
+	admitted := func(ask func() Verdict) (n int) {
+		for ask().Allowed {
+			n++
+		}
+		return n
+	}
+	challenge := func() Verdict { return r.g.Challenge(ctx, addr) }
+	if n := admitted(challenge); n != r.flood.Authenticated.Burst {
+		t.Fatalf("%d challenges answered at once, want the authenticated burst %d", n, r.flood.Authenticated.Burst)
+	}
+	if n := admitted(func() Verdict { return r.g.Request(ctx, addr, false) }); n != r.flood.Anonymous.Burst {
+		t.Errorf("%d anonymous requests after the challenges, want the whole burst %d", n, r.flood.Anonymous.Burst)
+	}
+	if n := admitted(func() Verdict { return r.g.Request(ctx, addr, true) }); n != r.flood.Authenticated.Burst {
+		t.Errorf("%d requests with a credential after the challenges, want the whole burst %d", n, r.flood.Authenticated.Burst)
+	}
+	// The three refusals above count: the threshold holds 297 more.
+	for i := range r.flood.Blocking.Threshold - 3 {
+		if v := challenge(); v.Allowed || v.Code != CodeRateLimited || v.RetryAfter <= 0 {
+			t.Fatalf("challenge %d above the burst: %+v", i+1, v)
+		}
+	}
+	if v := r.g.Blocked(ctx, addr); !v.Allowed {
+		t.Fatalf("blocked at the threshold: %+v", v)
+	}
+	challenge()
+	if v := r.g.Blocked(ctx, addr); v.Allowed {
+		t.Error("the address is not blocked above the threshold")
+	}
+	if !r.g.Blocked(ctx, "203.0.113.8").Allowed || !r.g.Challenge(ctx, "203.0.113.8").Allowed {
+		t.Error("another address is refused")
 	}
 }
