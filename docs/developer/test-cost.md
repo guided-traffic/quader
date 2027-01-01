@@ -14338,3 +14338,13 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `signatures` | `TestR_SIG_006_AFirstAttachmentInARemoteWithUpstreamKeysHasTheSignatureCheckedAgain` | 4 to 8 s on a loaded machine, most of it the start of the stack | the committed fixtures, 16 KB, rows of bytes | the `integration` leg 3 to 8 s |
 
 With 25 formats the same: the statement is every format's, and the table of formats holds one row per kind of repository.
+
+## 937. What the templates built afresh per language add (2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | `R-UI-047 a dialog another test opened in another language is built afresh …` (`templates.spec.ts`) | under 0.1 s | two words | the job `web`: none measurable |
+
+With 25 formats the same: the setup of the unit tests is shared.

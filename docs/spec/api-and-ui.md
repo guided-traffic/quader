@@ -8492,7 +8492,8 @@ Priority: **MVP** · Covers: quader-only
   German for a text among the translations a test loaded, or other placeholders in it than in its source; when jsdom meets what it does
   not implement, such as a page load; and when a rule of the accessibility check fails with an error ([Q-UI-2242](#q-ui-2242--a-unit-test-fails-on-angulars-warnings-of-a-fault-kept-in-one-guard)).
   On jsdom the setup gives a rendered element a box and a canvas a 2D context, which the CDK's focus trap and axe-core need. A test in
-  German loads the whole of `messages.de.xlf` as the German build reads it (`germanTranslations()` of `testing/german.ts`).
+  German loads the whole of `messages.de.xlf` as the German build reads it (`germanTranslations()` of `testing/german.ts`), and what it
+  drew in German no later test of the worker sees, nor the other way round (`testing/templates.ts`).
 
 Acceptance criteria:
 

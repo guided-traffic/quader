@@ -1,5 +1,6 @@
 import { afterAll, vi } from 'vitest';
 import { failOnAngularWarnings } from './app/testing/angular-warnings';
+import { freshTemplatesPerLanguage } from './app/testing/templates';
 
 // The accessibility check renders and audits a whole screen in jsdom (R-UI-044). For the large
 // editors that takes several seconds on a shared CI runner, above vitest's default of 5 s, which is
@@ -132,6 +133,9 @@ function renderedBoxesOnJsdom(): void {
 }
 
 renderedBoxesOnJsdom();
+
+// A component keeps no text of a language another test loaded.
+freshTemplatesPerLanguage();
 
 // A warning of Angular's development mode that marks a fault fails the test it came in (Q-UI-2242).
 failOnAngularWarnings();

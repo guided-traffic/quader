@@ -8,7 +8,6 @@ import { LimitRules } from './limit-rules';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
 
-// A file of its own: a dialog that was opened in German keeps its German template for the tests after it.
 describe('The rules of the download limits in German (R-UI-179)', () => {
   it('R-UI-179 the note of a built-in rule reads in the reader\'s language until somebody changes it, and a save that leaves it stores what was stored', async () => {
     const shipped: Record<string, string> = {
