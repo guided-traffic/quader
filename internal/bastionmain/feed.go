@@ -65,7 +65,7 @@ func feedActions() []string {
 		audit.EventOllamaManifestDeleted,
 		audit.EventVulnFindingStatusChanged, audit.EventVulnFindingReopened,
 		audit.EventMalwareFound, audit.EventMalwareReleaseWithdrawn,
-		audit.EventSignatureReleaseWithdrawn, audit.EventSignatureAnchorRemoved, audit.EventSignatureAnchorUpdated,
+		audit.EventSignatureReleaseWithdrawn, audit.EventSignatureAnchorRemoved, audit.EventSignatureAnchorCreated, audit.EventSignatureAnchorUpdated,
 		audit.EventSignatureSettingsChanged, audit.EventSignatureSignerBlocked, audit.EventSignatureTrustRootUpdated,
 		audit.EventBastionConfigurationChanged, audit.EventBastionDisabled, audit.EventBastionEnabled, audit.EventTimeFormatChanged,
 		audit.EventThemeChanged, audit.EventBastionDeploymentsChanged,
@@ -283,8 +283,9 @@ var mappers = sync.OnceValue(func() map[string]mapper {
 		audit.EventSignatureReleaseWithdrawn: mapWithdrawal,
 		audit.EventSignatureAnchorRemoved:    mapGated,
 		audit.EventSignatureSignerBlocked:    mapGated,
-		audit.EventSignatureAnchorUpdated:    mapAnchorUpdated,
-		audit.EventSignatureSettingsChanged:  mapProjectAnchorsOff,
+		audit.EventSignatureAnchorCreated:    mapAnchorChanged,
+		audit.EventSignatureAnchorUpdated:    mapAnchorChanged,
+		audit.EventSignatureSettingsChanged:  mapGated,
 		audit.EventSignatureTrustRootUpdated: mapTrustRootUpdated,
 		// What a Bastion may distribute (R-BAS-134, Q-BAS-521). An allowed project distributes no repository yet: the handshake alone. A
 		// repository that joins or leaves the distribution changes the read shapes too (mapDistributionChanged).
@@ -571,15 +572,16 @@ func mapBlob(_ FeedEvent, d *detailsDoc, _ string) []rawEntry {
 	return []rawEntry{{kind: iface.FeedContent, digest: d.SHA256}}
 }
 
-// mapGated: a removed anchor and a block narrow what the gate of every repository whose gate is on passes (R-SIG-066): the entry is the
-// content of those repositories when the feed is read and of the virtual ones above them (R-SIG-075, Q-SIG-94).
+// mapGated: a removed anchor and a block narrow what the gate of every repository whose gate is on passes (R-SIG-066), and so can the
+// switch of project anchors: off takes them away (R-SIG-019), on brings their timestamping authorities into force (Q-SIG-95510). The entry is
+// the content of those repositories when the feed is read and of the virtual ones above them (R-SIG-075, Q-SIG-94).
 func mapGated(FeedEvent, *detailsDoc, string) []rawEntry {
 	return []rawEntry{{kind: iface.FeedContent, gated: true}}
 }
 
-// mapAnchorUpdated: a change narrows the gates when its event says so (narrows, signatures.md R-SIG-039). Details that do not read or do
-// not say it are read as a narrowing.
-func mapAnchorUpdated(ev FeedEvent, d *detailsDoc, endpoint string) []rawEntry {
+// mapAnchorChanged: a new anchor or a change of one narrows the gates when its event says so (narrows, signatures.md R-SIG-039). Details
+// that do not read or do not say it are read as a narrowing.
+func mapAnchorChanged(ev FeedEvent, d *detailsDoc, endpoint string) []rawEntry {
 	var doc struct {
 		Narrows *bool `json:"narrows"`
 	}
@@ -607,21 +609,6 @@ func mapTrustRootUpdated(ev FeedEvent, d *detailsDoc, endpoint string) []rawEntr
 		return nil
 	}
 	return mapGated(ev, d, endpoint)
-}
-
-// mapProjectAnchorsOff: switching project anchors off narrows the gates (R-SIG-019); switching them on widens. A pair that does not read
-// is read as a narrowing.
-func mapProjectAnchorsOff(ev FeedEvent, d *detailsDoc, endpoint string) []rawEntry {
-	var before, after struct {
-		ProjectAnchors *bool `json:"projectAnchors"`
-	}
-	if json.Unmarshal(d.Before, &before) != nil || json.Unmarshal(d.After, &after) != nil || before.ProjectAnchors == nil || after.ProjectAnchors == nil {
-		return mapGated(ev, d, endpoint)
-	}
-	if *before.ProjectAnchors && !*after.ProjectAnchors {
-		return mapGated(ev, d, endpoint)
-	}
-	return nil
 }
 
 // mapEvent maps one audit event to the entries it yields (the table of R-BAS-015): none for an event that

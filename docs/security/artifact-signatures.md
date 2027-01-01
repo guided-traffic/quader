@@ -490,6 +490,18 @@ the job reaches a row, the screens show the trust computed under the previous an
 that can be minutes. The badge's reason comes from the same rows. Stage 1 refuses nothing, so the lag misleads a reader and lets nothing through; a gate of stage 3 has to decide on stale
 rows itself (R-SIG-043). What makes it real: a block of a stolen key, read by someone in the minutes after.
 
+### H-5290 · A timestamping authority that comes into force ends a trust row only with the recomputation
+
+Component: the gate's subtraction (R-SIG-066) and the trust job (R-SIG-012). Subject: a gated repository after a timestamping anchor was added
+or switched on, or got a further certificate. Live from stage 3. Such an authority can prove a time of a signature at which its signer's
+certificate was not valid; the signature then reads as not trusted. The authority is none of the row's anchors, so the gate subtracts nothing
+for it: the row of before passes until the trust job, which the change queues, wrote it again. That is seconds on an idle queue, minutes with a
+million signatures or behind a run of `signature-verify`. A Bastion that asks in that time keeps the answer for
+`bastion.cache.artifact_revalidate_after` ([H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period)).
+What bounds it: it concerns a signature whose timestamp under the new authority lies outside its certificate's validity, and that signature
+passed before the authority came. What makes it real: a gate expected to refuse such a signature from the moment the authority is trusted. What
+ends it: the recomputation; a block of the signer refuses at once (R-SIG-020).
+
 ### H-5214 · A trust anchor the replay suspended still stores what it held at the restore point
 
 Component: the replay of an anchor's change ([R-SIG-041](../spec/signatures.md#r-sig-041--backups-restores-and-replicas),

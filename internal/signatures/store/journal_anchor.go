@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
@@ -29,6 +30,21 @@ func onlyAdds(kind string, before, after AnchorState) bool {
 		return true
 	}
 	return (after.Enabled || !before.Enabled) && readAnchor(kind, before.Material).within(readAnchor(kind, after.Material))
+}
+
+// addsAuthority reports whether a change, or the creation of an anchor from the zero row, brings a timestamping authority into force: the
+// anchor is on after it and holds one it did not have in use before. Such an authority can prove an earlier time of a signature, at which
+// its signer's certificate was not valid, and so end a trust row (R-SIG-007, Q-SIG-95510).
+func addsAuthority(before, after anchorRow) bool {
+	authorities := func(a anchorRow) []*x509.Certificate {
+		c := readAnchor(a.Kind, a.Material)
+		if !a.Enabled || c == nil || c.parsed.CA == nil || c.parsed.CA.Use != anchors.UseTimestamping {
+			return nil
+		}
+		return c.parsed.CA.Certificates
+	}
+	had := authorities(before)
+	return slices.ContainsFunc(authorities(after), func(c *x509.Certificate) bool { return !slices.ContainsFunc(had, c.Equal) })
 }
 
 // maxProjectKey is the length of the longest project key (qname.ValidProjectKey).

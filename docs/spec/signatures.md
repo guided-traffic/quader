@@ -2216,7 +2216,7 @@ Priority: **P1** · Covers: quader-only
 | Event | Mode | Journal | Recorded when | Key fields in `details` |
 |---|---|---|---|---|
 | `signature.invalid` | T | — | a check made a signature `invalid` | `object`, `subject`, `scheme`, `role`, `reason`, `signer`, `repositories` (up to 100) and their count |
-| `signature.anchor.created` | T | — | an anchor of any scope was created | `id`, `scope`, `project`, `kind`, `title`, `fingerprints` |
+| `signature.anchor.created` | T | — | an anchor of any scope was created | `id`, `scope`, `project`, `kind`, `title`, `fingerprints`, `narrows` |
 | `signature.anchor.updated` | T | unless it only adds (below) | an anchor changed | `id`, `narrows`, `before`, `after` (each with `suspendedAt` while a restore's mark stands, [Q-SIG-66850](#q-sig-66850--an-anchor-a-restore-suspended-is-marked-until-somebody-decides-about-it)) |
 | `signature.anchor.removed` | T | yes; not for a shipped anchor a release dropped | an anchor was removed | `id`, `scope`, `project`, `fingerprints` |
 | `signature.settings.changed` | T | when switched off | the switch changed | `before`, `after` |
@@ -2236,7 +2236,9 @@ either side. The entry holds the anchor's `id`, `scope`, `key` and `kind`, and o
 removal's, with the fingerprints in place of the kind and the state. What an upgrade does to a shipped anchor carries no entry
 ([Q-SIG-109500](#q-sig-109500--an-upgrades-change-of-the-shipped-trust-is-recorded-and-journaled-only-for-the-public-root-and-npms-keys)).
 
-**`narrows`** is true when the anchor was on and the change did not only add ([Q-SIG-95510](#q-sig-95510--the-event-of-an-anchors-change-says-whether-it-narrows)). The
+**`narrows`** is true when the anchor was on and the change did not only add, and when a new anchor or a change brings a timestamping authority
+into force: signers are then judged at the time it proves (R-SIG-007)
+([Q-SIG-95510](#q-sig-95510--the-event-of-an-anchors-change-says-whether-it-narrows)). The
 states show the fingerprints and what the material restricts: a CA anchor's `use`, `subject` and `subjectAltNames`, an OpenPGP anchor's
 `keyIds`, its subkeys' among them, up to 256. Where a certificate changed in another way under the same fingerprint, or holds more key IDs, the
 two states can read equal and `narrows` tells.
@@ -4094,6 +4096,12 @@ away or adds a block, which needs no cryptography, so the gate applies it itself
   | anchor removed, switched off, block added | refuses at once (`untrusted`, `blocked`) |
   | material changed (an edit, a release, a refresh that took an entry away) | pending, unless another anchor of the row passes |
   | anchor added or switched on, block lifted, a refresh that only adds | the old row decides (a widening waits) |
+
+  A timestamping authority that comes into force (a new anchor, a certificate added, an anchor switched on) is such an addition: it is none of a
+  row's anchors, so no anchor is marked for it and the old row decides. Where it proves a time of a signature at which the signer's certificate
+  was not valid, that row passes until the trust job wrote it again
+  ([H-5290](../security/artifact-signatures.md#h-5290--a-timestamping-authority-that-comes-into-force-ends-a-trust-row-only-with-the-recomputation)).
+  A mark on the anchors of the certificate authorities would hold every download that passes by one of them until the recomputation.
 - **A widening waits for the recomputation:** an anchor added or switched on, a block lifted, the switch turned on reach the gate when the
   trust job has written the rows (R-SIG-012).
 - The gate's statement reads of each trust row `state`, `anchor_ids` and `anchor_epoch`, and of its signature `key_ids`, the issuer and the identity
@@ -4746,8 +4754,8 @@ must alarm is that clients get `503` because the checks do not keep up:
 
 **The Bastion's feed** ([bastion.md](bastion.md) R-BAS-015;
 [Q-SIG-94](#q-sig-94--the-bastion-learns-a-narrowing-as-content-entries-for-the-gated-repositories)): `signature.release.withdrawn` yields
-`content` for its repository and its virtual repositories; stage 1's `signature.anchor.removed`, `signature.anchor.updated` with
-`narrows`, `signature.settings.changed` with the journal flag, `signature.signer.blocked`, and
+`content` for its repository and its virtual repositories; stage 1's `signature.anchor.removed`, `signature.anchor.created` and `signature.anchor.updated` with
+`narrows`, `signature.settings.changed`, `signature.signer.blocked`, and
 `signature.trust_root.updated` whose `narrowed` names a document (Q-SIG-8430), yield `content` for every repository whose gate is on when the feed is read, and their virtual repositories; a gate switched on is a `repository.narrowed`, which yields `content` already.
 
 Built (package 1): `signature.download_refused` (asynchronous, deduplicated a minute per repository, path and client address; a pending
@@ -4756,10 +4764,10 @@ answer is recorded with the reason `pending` as the malware gate records its own
 gate, the alert `QuaderSignatureGatePending` with its `promtool` test. Built (package 2): the two release events (`signature.release.granted`
 in the grant's transaction, `signature.release.withdrawn` with its journal entry `{"repoId", "repository", "sha256"}`), and the Bastion's feed
 ([feed.go](../../internal/bastionmain/feed.go)): a withdrawal is `content` of its repository; `signature.anchor.removed` and
-`signature.signer.blocked`, `signature.anchor.updated` with `narrows`, and
-`signature.settings.changed` that switched project anchors off are `content` of every repository whose member `signatures.onlyVerified` is
+`signature.signer.blocked`, `signature.anchor.created` and `signature.anchor.updated` with `narrows`, and
+`signature.settings.changed` are `content` of every repository whose member `signatures.onlyVerified` is
 true when the feed is read (`BastionGatedRepositories`), and of the virtual repositories above them; with no gated repository the entry is
-dropped. The feed reads the audit event; details that do not read or do not say whether an update narrowed are read as a narrowing.
+dropped. The feed reads the audit event; details that do not read or do not say whether the anchor's event narrows are read as a narrowing.
 Built (the owner's trace of 2026-11-22, Q-SIG-211): `signature.download_by_writer` and `quader_signatures_downloads_by_writer_total`, written
 by `Gate.WriterRead` ([gate.go](../../internal/signatures/gate/gate.go)) through the same asynchronous buffer as the refusal's event.
 
@@ -6447,7 +6455,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A removed or narrowed anchor, a block and project anchors switched off yield `content` for every repository whose gate is on; a withdrawn release for its repository (chosen) | The feed of R-BAS-015 | A Bastion stops serving its copy of what the main installation now refuses at its next feed read; only gated repositories are emptied | A block empties the caches of every gated repository, also of artifacts the block does not touch |
+| (a) A removed or narrowed anchor, a block and a change of the switch of project anchors yield `content` for every repository whose gate is on; a withdrawn release for its repository (chosen) | The feed of R-BAS-015 | A Bastion stops serving its copy of what the main installation now refuses at its next feed read; only gated repositories are emptied | A block empties the caches of every gated repository, also of artifacts the block does not touch |
 | (b) None; the Bastion learns at its revalidation | As for the malware switch (H-1102) | No cache emptied | A stolen key's artifacts are served by Bastions for up to ten minutes after the block |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-075; [bastion.md](bastion.md) R-BAS-015.
@@ -10728,9 +10736,14 @@ What an anchor restricts is more than its fingerprints.
 
 **Choice:** (a). The comparison is that of
 [Q-SIG-8420](#q-sig-8420--an-anchors-change-is-journaled-unless-it-only-adds-and-the-replay-cuts-the-anchor): what is journaled of an anchor
-that was on narrows. An anchor that was off decides nothing, so its change narrows nothing. A state with more than 256 key IDs would show
+that was on narrows. An anchor that was off decides nothing, so its change narrows nothing, with one
+exception. A timestamping authority that comes into force, by a new anchor, a certificate added or an anchor switched on, can prove an earlier
+time of a signature, at which its signer's certificate was not valid (R-SIG-007): its event says `narrows`, and carries no journal entry, since
+the replay must take nothing away for it. For the same reason the feed reads the switch of project anchors either way as a narrowing.
+After a restore of an older backup the authority is gone with its anchor until it is added again; the restore's report has no line for it. A state with more than 256 key IDs would show
 a part of them, so then neither state shows any. **Applied in the spec:** R-SIG-039, R-SIG-041, R-SIG-075; R-BAS-015
-([bastion.md](bastion.md)). Code: `updatedEvent` of [anchors.go](../../internal/signatures/store/anchors.go), `mapAnchorUpdated` of
+([bastion.md](bastion.md)). Code: `createdEvent` and `updatedEvent` of [anchors.go](../../internal/signatures/store/anchors.go), `addsAuthority` of
+[journal_anchor.go](../../internal/signatures/store/journal_anchor.go), `mapAnchorChanged` of
 [feed.go](../../internal/bastionmain/feed.go).
 
 ### Q-SIG-95520 · A hint orders the keys and never decides alone

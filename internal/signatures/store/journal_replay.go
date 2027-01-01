@@ -31,7 +31,8 @@ import (
 //   - signature.trust_root.updated puts the public Sigstore root or npm's keys out of use where the restored ones are older than what the
 //     refresh or the upgrade stored, and queues a refresh ([decideRoots], Q-SIG-8430).
 //
-// An anchor added after t is lost, which narrows, and so is a release granted after t. The trust rows are transient: the trust job recomputes every one after the restore
+// An anchor added after t is lost, which narrows (a timestamping authority apart: without it a signer is judged at the time of receipt
+// again), and so is a release granted after t. The trust rows are transient: the trust job recomputes every one after the restore
 // (R-SIG-041). A platform restore keeps them, so an anchor the replay wrote and a block it added carry the epoch of that write, by which
 // the gate leaves older rows out (R-SIG-066), and the invalid verdicts that what an anchor lost may have decided are due ([replayedFrom]).
 // The replay writes no audit event (Q-AUTHZ-232).

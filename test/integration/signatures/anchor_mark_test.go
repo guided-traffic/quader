@@ -110,7 +110,7 @@ func TestR_SIG_018_TheChangesOfADeclaredAnchorAreRecorded(t *testing.T) {
 		list []sigstore.Declaration
 		adds string // the event of the step, its narrows, and the journal entries of its type
 	}{
-		{"declared", declared(), "signature.anchor.created - 0\n"},
+		{"declared", declared(), "signature.anchor.created false 0\n"},
 		{"the same again", declared(), ""},
 		{"tightened", declared("build.example.com"), "signature.anchor.updated true 1\n"},
 		{"no longer declared", nil, "signature.anchor.removed - 1\n"},

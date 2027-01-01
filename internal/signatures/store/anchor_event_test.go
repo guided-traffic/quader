@@ -12,13 +12,19 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/audit/audittest"
+	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 )
 
 // updateDetails are the details of the event of an anchor's change, held to the event's schema.
 func updateDetails(t *testing.T, before, after anchorRow) json.RawMessage {
 	t.Helper()
-	ev := updatedEvent(audit.Actor{}, before, after, "")
+	return checkedDetails(t, updatedEvent(audit.Actor{}, before, after, ""))
+}
+
+// checkedDetails are the details of an event, held to its schema.
+func checkedDetails(t *testing.T, ev audit.Event) json.RawMessage {
+	t.Helper()
 	et, ok := audit.Lookup(ev.Type)
 	if !ok {
 		t.Fatalf("no event type %s", ev.Type)
@@ -80,6 +86,10 @@ func TestR_SIG_039_TheEventShowsWhatAnAnchorRestricts(t *testing.T) {
 	const pub, ca, gpg = anchors.KindPublicKey, anchors.KindCA, anchors.KindOpenPGP
 	org := subject("O", "Example")
 	restricted := s.ca(s.c1, org, names("a", "b"), use(anchors.UseCodeSigning))
+	stamps := func(certs string, change ...func(*anchors.CAMaterial)) json.RawMessage {
+		return s.ca(certs, append(change, use(anchors.UseTimestamping))...)
+	}
+	const authority = `{"use":"timestamping"}`
 	const shown = `{"use":"codeSigning","subject":{"O":"Example"},"subjectAltNames":["a","b"]}`
 	type state struct {
 		kind  string
@@ -97,6 +107,16 @@ func TestR_SIG_039_TheEventShowsWhatAnAnchorRestricts(t *testing.T) {
 		{"another use", state{ca, true, s.ca(s.c1), `{}`}, state{ca, true, s.ca(s.c1, use(anchors.UseTimestamping)), `{"use":"timestamping"}`}, true},
 		{"a certificate added", state{ca, true, s.ca(s.c1), `{}`}, state{ca, true, s.ca(s.c1 + s.c2), `{}`}, false},
 		{"a certificate removed", state{ca, true, s.ca(s.c1 + s.c2), `{}`}, state{ca, true, s.ca(s.c1), `{}`}, true},
+		{"a timestamping authority added", state{ca, true, stamps(s.c1), authority}, state{ca, true, stamps(s.c1 + s.c2), authority}, true},
+		{"a timestamping authority added while off", state{ca, false, stamps(s.c1), authority}, state{ca, false, stamps(s.c1 + s.c2), authority}, false},
+		{"a timestamping authority switched on", state{ca, false, stamps(s.c1), authority}, state{ca, true, stamps(s.c1), authority}, true},
+		{"a signer's authority switched on", state{ca, false, s.ca(s.c1), `{}`}, state{ca, true, s.ca(s.c1), `{}`}, false},
+		{
+			"a timestamping authority's restriction loosened",
+			state{ca, true, stamps(s.c1, org), `{"use":"timestamping","subject":{"O":"Example"}}`},
+			state{ca, true, stamps(s.c1), authority},
+			false,
+		},
 		{"a subkey gone", state{gpg, true, s.gpg(more), `{"keyIds":` + ids(more) + `}`}, state{gpg, true, s.gpg(made), `{"keyIds":` + ids(made) + `}`}, true},
 		{"another kind under the same key", state{gpg, true, s.gpg(made), `{"keyIds":` + ids(made) + `}`}, state{ca, true, restricted, shown}, true},
 		{"material that does not read", state{pub, true, s.unread, `{}`}, state{pub, true, s.keys(s.k1), `{}`}, true},
@@ -135,5 +155,31 @@ func TestR_SIG_039_TheEventShowsWhatAnAnchorRestricts(t *testing.T) {
 	after.KeyIDs = append(after.KeyIDs, "B")
 	if boundKeyIDs(&before, &after); before.KeyIDs != nil || after.KeyIDs != nil {
 		t.Errorf("%d key IDs: the states show %d and %d, want none", maxEventKeyIDs+1, len(before.KeyIDs), len(after.KeyIDs))
+	}
+}
+
+// TestR_SIG_039_TheEventOfANewAnchorSaysWhetherItNarrows: a new timestamping authority moves the time signers are judged at, so its event says
+// that it narrows; any other new anchor, and one that is off, only adds. Unit, milliseconds, one certificate.
+func TestR_SIG_039_TheEventOfANewAnchorSaysWhetherItNarrows(t *testing.T) {
+	s := newSamples(t)
+	for _, c := range []struct {
+		name, kind string
+		on         bool
+		material   json.RawMessage
+		want       bool
+	}{
+		{"a timestamping authority", anchors.KindCA, true, s.ca(s.c1, use(anchors.UseTimestamping)), true},
+		{"a timestamping authority that is off", anchors.KindCA, false, s.ca(s.c1, use(anchors.UseTimestamping)), false},
+		{"a signer's authority", anchors.KindCA, true, s.ca(s.c1), false},
+		{"a public key", anchors.KindPublicKey, true, s.keys(s.k1), false},
+	} {
+		ev := createdEvent(audit.Actor{}, signatures.AnchorRecord{
+			ID: 7, Scope: anchors.ScopeInstallation, Key: "release", Title: "Release", Kind: c.kind, Enabled: c.on, Material: c.material,
+			Fingerprints: fingerprintsOf(c.kind, storedMaterial(c.material)),
+		})
+		var doc struct{ Narrows *bool }
+		if err := json.Unmarshal(checkedDetails(t, ev), &doc); err != nil || doc.Narrows == nil || *doc.Narrows != c.want {
+			t.Errorf("%s: the details read %s, %v, want narrows %v", c.name, ev.Details, err, c.want)
+		}
 	}
 }

@@ -14812,6 +14812,7 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Unit, `internal/signatures/anchors`, `internal/bastionmain` | an own trust root in another spelling; the rows of an anchor's change in the feed's table | under 0.01 s | literals | none measurable |
 | Integration, `backup` | `TestR_SIG_041_WhatTheReplayTakesFromAnAnchorAsksAgainForInvalidVerdicts` | 0.3 s after the stack | five anchors and one signature as rows | the `integration` leg under 1 s |
 | Integration, `signatures` | `TestR_SIG_018_TheChangesOfADeclaredAnchorAreRecorded` | 0.3 s after the stack | one anchor, one certificate | the `integration` leg under 1 s |
+| Unit, `internal/signatures/trust`, `internal/signatures/store`, `internal/bastionmain` | `TestR_SIG_007_ATimestampingAuthorityMovesTheTimeTheSignerIsJudgedAt`, `TestR_SIG_039_TheEventOfANewAnchorSaysWhetherItNarrows`, rows of `TestR_SIG_039_TheEventShowsWhatAnAnchorRestricts` and of the feed's table | 0.01 s | two chains made in process, one envelope of 5 KB | none measurable |
 
 With 25 formats the same: no test names a format.
 

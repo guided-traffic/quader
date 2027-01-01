@@ -203,7 +203,10 @@ func (s *Store) CreateAnchor(ctx context.Context, actor audit.Actor, in signatur
 }
 
 func createdEvent(actor audit.Actor, a signatures.AnchorRecord) audit.Event {
-	det := map[string]any{"id": a.ID, "scope": a.Scope, "kind": a.Kind, "title": a.Title, "fingerprints": a.Fingerprints}
+	det := map[string]any{
+		"id": a.ID, "scope": a.Scope, "kind": a.Kind, "title": a.Title, "fingerprints": a.Fingerprints,
+		"narrows": addsAuthority(anchorRow{}, anchorRow{Kind: a.Kind, Enabled: a.Enabled, Material: a.Material}),
+	}
 	if a.ProjectKey != "" {
 		det["project"] = a.ProjectKey
 	}
@@ -492,8 +495,8 @@ func boundKeyIDs(before, after *eventState) {
 	}
 }
 
-// updatedEvent is the event of a change of an anchor. One comparison, [onlyAdds], decides whether the change is journaled and whether it
-// narrows, which the Bastion's feed reads.
+// updatedEvent is the event of a change of an anchor. One comparison, [onlyAdds], decides whether the change is journaled and, of an anchor
+// that was on, whether it narrows, which the Bastion's feed reads. A change that brings a timestamping authority into force narrows too.
 func updatedEvent(actor audit.Actor, cur, next anchorRow, projectKey string) audit.Event {
 	before, after := eventStateOf(cur), eventStateOf(next)
 	boundKeyIDs(&before, &after)
@@ -502,7 +505,7 @@ func updatedEvent(actor audit.Actor, cur, next anchorRow, projectKey string) aud
 	ev := audit.Event{
 		Type: audit.EventSignatureAnchorUpdated, Actor: actor, Outcome: audit.Success, Project: projectKey,
 		Subject: audit.Subject{Kind: "signature_anchor", ID: idText(cur.ID), Name: cur.Key},
-		Details: details(map[string]any{"id": cur.ID, "before": before, "after": after, "narrows": cur.Enabled && !adds}),
+		Details: details(map[string]any{"id": cur.ID, "before": before, "after": after, "narrows": cur.Enabled && !adds || addsAuthority(cur, next)}),
 	}
 	if !adds {
 		ev.Journal = details(AnchorUpdatedEntry{

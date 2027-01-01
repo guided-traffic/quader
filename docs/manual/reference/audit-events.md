@@ -391,7 +391,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `settings.auth.changed` | with the change | `after`, `before` |
 | `settings.registry_presets.changed` | with the change | `after`, `before` |
 | `settings.visibility.changed` | with the change | `after`, `before` |
-| `signature.anchor.created` | with the change | `fingerprints`, `id`, `kind`, `project`, `scope`, `title` |
+| `signature.anchor.created` | with the change | `fingerprints`, `id`, `kind`, `narrows`, `project`, `scope`, `title` |
 | `signature.anchor.removed` | with the change | `fingerprints`, `id`, `project`, `scope` |
 | `signature.anchor.updated` | with the change | `after`, `before`, `id`, `narrows` |
 | `signature.settings.changed` | with the change | `after`, `before` |

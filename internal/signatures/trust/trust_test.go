@@ -232,6 +232,20 @@ func TestR_SIG_007_ATimestampUnderATimestampingAnchorProvesTheTimeAfterTheCertif
 	}
 }
 
+// TestR_SIG_007_ATimestampingAuthorityMovesTheTimeTheSignerIsJudgedAt: a signature is judged at the time a timestamp proves as soon as an
+// anchor of the scope knows its authority, and the signer's certificate must be valid then: the anchor can end a trust row, so adding one is
+// a narrowing (R-SIG-039). Unit, milliseconds.
+func TestR_SIG_007_ATimestampingAuthorityMovesTheTimeTheSignerIsJudgedAt(t *testing.T) {
+	ca, tsa := pkitest.NewCA(t, "Example GmbH"), pkitest.NewTSA(t)
+	leaf, key := ca.Issue(t, pkitest.Leaf{})
+	sig := signature(t, notationEvidence(t, ca.Chain(leaf), key, time.Now().Add(-time.Minute), tsa), time.Now())
+	sig.Evidence.Timestamps[0].Time = leaf.NotBefore.Add(-time.Hour)
+	code := caAnchor(1, anchors.ScopeInstallation, anchors.UseCodeSigning, nil, ca.Root)
+	stamps := caAnchor(2, anchors.ScopeProject, anchors.UseTimestamping, nil, tsa.Root)
+	wantVerdict(t, Judge(sig, &Scope{Anchors: []anchors.Anchor{code}}, nil), StateInternal, 1)
+	wantVerdict(t, Judge(sig, &Scope{Anchors: []anchors.Anchor{code, stamps}}, nil), StateUntrusted)
+}
+
 func TestR_SIG_008_AnOpenPGPSignatureOfTheReleaseKeyIsInternalUnderItsAnchor(t *testing.T) {
 	k, cert := pkitest.ReleaseKey(t, "Example Release", time.Now().Add(-time.Hour))
 	_, other := pkitest.ReleaseKey(t, "Other Release", time.Now().Add(-time.Hour))

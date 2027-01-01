@@ -61,7 +61,8 @@ This page lists what a user meets; the open gaps with their causes end each page
 ### Trust anchors after a restore
 
 A restore takes from a [trust anchor](../security/signatures.md#trust-anchors) what was removed or tightened since the backup, and adds
-nothing to it. Three lines of the [replay's output](backup-and-restore.md#access-removed-after-the-restore-point) ask for a look:
+nothing to it. An anchor added since the backup is gone, and no line names it: add it again. Until a timestamping authority is back, a signature
+is judged at the time Quader received it. Three lines of the [replay's output](backup-and-restore.md#access-removed-after-the-restore-point) ask for a look:
 
 | Line | The anchor | Do |
 |---|---|---|

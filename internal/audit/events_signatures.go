@@ -3,18 +3,20 @@ package audit
 // The event types of signatures on artifacts (signatures.md R-SIG-039; the journal flags are Q-SIG-42's). What narrows trust after a
 // restore point is journaled, so that a restore re-applies it (R-SIG-041): an anchor removed, a change of an anchor that does more than
 // add, a block, the switch for project Owners turned off, and a refresh or an upgrade that took something from the public trust roots. An
-// anchor added after the restore point is lost, which narrows. What an upgrade does to a shipped anchor is not journaled: the release is
-// applied after every restore (Q-SIG-109500).
+// anchor added after the restore point is lost, which narrows, save for a timestamping authority: signers are then judged at the time of
+// receipt again until it is added again. What an upgrade does to a shipped anchor is not journaled: the release is applied after every
+// restore (Q-SIG-109500).
 //
 // The actor of the job's, the task's and the upgrade's events is system:signatures; of the anchors of the Helm values system:configuration.
 const (
 	// EventSignatureInvalid: a check made a signature invalid (R-SIG-006), once per signature.
 	EventSignatureInvalid = "signature.invalid"
-	// EventSignatureAnchorCreated: an anchor of any scope was created (R-SIG-015, R-SIG-018).
+	// EventSignatureAnchorCreated: an anchor of any scope was created (R-SIG-015, R-SIG-018). narrows is true for a timestamping authority
+	// that is on: the Bastion's feed reads it.
 	EventSignatureAnchorCreated = "signature.anchor.created"
 	// EventSignatureAnchorUpdated: an anchor changed. Journaled unless the change only adds (switched on, material added, a restriction
 	// loosened, a title or a note): the replay cuts the anchor to what it and the state after the change both hold. narrows is true when the
-	// anchor was on and the change did not only add: the Bastion's feed reads it.
+	// anchor was on and the change did not only add, or brought a timestamping authority into force: the Bastion's feed reads it.
 	EventSignatureAnchorUpdated = "signature.anchor.updated"
 	// EventSignatureAnchorRemoved: an anchor was removed. Journaled, save for a shipped anchor a release dropped: the replay removes it
 	// again.
@@ -69,8 +71,8 @@ func init() {
 	Register(EventType{
 		Name: EventSignatureAnchorCreated, Category: CategoryConfig, Mode: Transactional,
 		Schema: `{"type":"object","properties":{"id":{"type":"integer"},` + scope + `,"project":{"type":"string"},` +
-			`"kind":{"type":"string","enum":["ca","openpgp","public-key","sigstore"]},"title":{"type":"string"},` + fingerprints + `},` +
-			`"required":["id","scope","kind","title","fingerprints"],"additionalProperties":false}`,
+			`"kind":{"type":"string","enum":["ca","openpgp","public-key","sigstore"]},"title":{"type":"string"},` + fingerprints + `,` +
+			`"narrows":{"type":"boolean"}},"required":["id","scope","kind","title","fingerprints","narrows"],"additionalProperties":false}`,
 	})
 	Register(EventType{
 		Name: EventSignatureAnchorUpdated, Category: CategoryConfig, Mode: Transactional, Journal: JournalRevocation, Entry: EntryOptional,

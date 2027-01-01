@@ -13,9 +13,9 @@ import (
 const tightenedAnchor = `{"after":{"title":"Build CA","enabled":true,"note":"","fingerprints":[{"kind":"sha256","value":"ab12","subject":"CN=Test CA","notAfter":"2031-06-01T12:00:00Z"}],"subjectAltNames":["build.example.com"]},"before":{"title":"Build CA","enabled":true,"note":"","fingerprints":[{"kind":"sha256","value":"ab12","subject":"CN=Test CA","notAfter":"2031-06-01T12:00:00Z"}]},"id":7,"narrows":true}`
 
 // TestR_SIG_075_TheGatesNarrowingsAreContentEntries: a withdrawn release is the content of its repository (and the virtual ones above it);
-// a removed anchor, a block, a change of an anchor that narrows, project anchors switched off and a refresh of the public trust roots that
-// took something away, or whose details do not read, are the content of every repository whose gate is on when the feed is read; a change of
-// an anchor that says it does not narrow and switching project anchors on yield none; with no gated repository the entry is dropped
+// a removed anchor, a block, a new anchor or a change of one that narrows, the switch of project anchors either way and a refresh of the public trust roots that
+// took something away, or whose details do not read, are the content of every repository whose gate is on when the feed is read; an
+// anchor's event that says it does not narrow yields none; with no gated repository the entry is dropped
 // (R-SIG-075, Q-SIG-94). Unit, milliseconds.
 func TestR_SIG_075_TheGatesNarrowingsAreContentEntries(t *testing.T) {
 	gated := []rawEntry{{kind: iface.FeedContent, gated: true}}
@@ -39,8 +39,11 @@ func TestR_SIG_075_TheGatesNarrowingsAreContentEntries(t *testing.T) {
 		{"an anchor's change that says it in another way", audit.EventSignatureAnchorUpdated, `{"narrows":"false"}`, gated},
 		{"an anchor's change that does not read", audit.EventSignatureAnchorUpdated, `{"narrows":false`, gated},
 		{"an anchor's change without details", audit.EventSignatureAnchorUpdated, ``, gated},
+		{"a new anchor that narrows", audit.EventSignatureAnchorCreated, `{"id":7,"kind":"ca","narrows":true}`, gated},
+		{"a new anchor that does not narrow", audit.EventSignatureAnchorCreated, `{"id":7,"kind":"ca","narrows":false}`, nil},
+		{"a new anchor that does not say it", audit.EventSignatureAnchorCreated, `{"id":7,"kind":"ca"}`, gated},
 		{"project anchors off", audit.EventSignatureSettingsChanged, `{"before":{"projectAnchors":true},"after":{"projectAnchors":false}}`, gated},
-		{"project anchors on", audit.EventSignatureSettingsChanged, `{"before":{"projectAnchors":false},"after":{"projectAnchors":true}}`, nil},
+		{"project anchors on", audit.EventSignatureSettingsChanged, `{"before":{"projectAnchors":false},"after":{"projectAnchors":true}}`, gated},
 		{"a refresh that took a log from the public root", audit.EventSignatureTrustRootUpdated, `{"source":"refreshed","tufVersion":13,"targets":["trusted_root.json"],"narrowed":["trusted_root.json"]}`, gated},
 		{"a refresh that only added", audit.EventSignatureTrustRootUpdated, `{"source":"refreshed","tufVersion":13,"targets":["trusted_root.json"]}`, nil},
 		{"a refresh whose narrowed is no list", audit.EventSignatureTrustRootUpdated, `{"narrowed":"trusted_root.json"}`, gated},
