@@ -67,7 +67,7 @@ quotas are P1 (all built).
 | [httpserver/content.go](../../internal/httpserver/content.go) | `ContentWriter`, `ContentWriterFor`: the content headers of R-ARCH-007, `same-origin` for a request the session cookie authenticated (Q-ARCH-86) |
 | [httpserver/router.go](../../internal/httpserver/router.go) | `Router.HandleUncleaned`: paths `ServeMux` would redirect reach the handler; `Router.HideMethods`: the fallback's 404 instead of a 405 for a caller a route hides itself from |
 | [api/v1/items_api.go](../../internal/api/v1/items_api.go) | `GetItem`, `DeleteItem` (strict for every caller without `content:bypass`, Q-AUTHZ-162), `ListChildren`, `GetItemStats`; `filesCaller`, `filesAccess` |
-| [formathost/hooks.go](../../internal/formathost/hooks.go) | `FilesSeam`, the `Formats` of the composition root: `Classify` over the registry, `ServeCheck`, `RawDeploy` (`/files/` deploys only into a format whose protocol is `/files/`, Q-ARCH-223), `CheckRemoval` (the ownership of the packages a delete removes, Q-AUTHZ-161), `Unexposed` (a format's `PathExposer`, Q-EP-119; for any other format `hiddenPaths`, the files whose path names no version, Q-EP-78360) |
+| [formathost/hooks.go](../../internal/formathost/hooks.go) | `FilesSeam`, the `Formats` of the composition root: `Classify` over the registry, `ServeCheck`, `RawDeploy` (`/files/` deploys only into a format whose protocol is `/files/`, Q-ARCH-223), `CheckRemoval` (the ownership of the packages a delete removes, Q-AUTHZ-161), `Unexposed` (a format's `PathExposer`, OCI's and RPM's, Q-EP-119; for any other format `hiddenPaths`, the files whose path names no version, Q-EP-78360) |
 | [app/wire_files.go](../../internal/app/wire_files.go) | `wireFiles` (the store, then the service, then the delete job's guard over `auth.JobStanding`), `filesComponent` (flush loops, `Flusher`; its `Stop` logs what no flush could write), `registerFiles`, `registerFilesJobs`, `filesDecider`, `repositoryAPI` |
 | [audit/events_copy.go](../../internal/audit/events_copy.go) | `artifact.copied`, `artifact.moved` (transactional) |
 | [audit/events_files.go](../../internal/audit/events_files.go) | `artifact.deployed`, `artifact.deleted`, `artifact.restored`, `artifact.purged` (transactional), `artifact.downloaded` (with `delivery` for a link, a handover and a mount) and `artifact.delete_stopped` (asynchronous; a delete job its guard stopped, Q-STOR-193) |
@@ -81,7 +81,7 @@ question; every read of the package takes its item through it (`look`, `live`) a
 |---|---|---|
 | what a request's examination stored in a remote (R-CUR-015) | `remotecuration.Withheld` | who does not decide the requests (`manage`); a system subject reads it |
 | the files of a name a global claim keeps from a remote (R-REPO-023, Q-REPO-739), a file of no package by its `RoutingName` (Q-NUGET-266) | `Router.RemoteRefused` | everyone; a holder of `manage` is shown them by the item API on the remote itself |
-| content whose digest, or a document whose versions, the endpoint's rules do not expose (R-EP-014, Q-EP-119, Q-EP-78360) | `Formats.Unexposed`, then the format's `PathExposer` or `hiddenPaths` | everyone on that endpoint |
+| content whose digest, a document whose versions, or an RPM whose row's version the endpoint's rules do not expose (R-EP-014, Q-EP-119, Q-EP-78360, R-RPM-029) | `Formats.Unexposed`, then the format's `PathExposer` or `hiddenPaths` | everyone on that endpoint |
 
 ```mermaid
 flowchart LR
@@ -95,7 +95,7 @@ flowchart LR
 - **Folders.** A folder of no package above kept files is probed (`emptied`): at most `folderProbe` (200) files, stopping at the first
   shown one, and only while a claim of the format or a withheld file above it can hide something.
 - **Cost.** Nothing is read where nothing can be kept: the three parts load once per request and repository; the exposure asks one
-  statement per image name of a page, and nothing for a format that names versions in its paths.
+  statement per image name of a page, one per page of RPM packages, and nothing for a format that names whole versions in its paths.
 - `Delete` does not ask, so what a manager is shown can be deleted. `TestR_EP_014_EveryReadAsksWhatIsKept` holds the callers of
   `items.Live` to the list it names: a new read goes through `look`.
 

@@ -663,7 +663,7 @@ type Capabilities struct {
 	// ADR-707); nil for a format whose snippets depend on the address alone.
 	SetupFacter SetupFacter
 	// PathExposer says which stored paths an endpoint with rules does not expose (R-EP-014, Q-EP-119); nil for a format whose paths name
-	// the version the rules decide.
+	// the whole version the rules decide.
 	PathExposer PathExposer
 }
 

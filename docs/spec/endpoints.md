@@ -3965,7 +3965,8 @@ guard of a format or a hook that stores one as a file.
 | names no version | no |
 | names no version, and the endpoint exposes the addressed repository's class whole ([Q-EP-115](#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts)) | yes |
 | names nothing the repository holds (Go's checksum database, [Q-EP-118](#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository)) | yes |
-| of a format that decides its stored paths itself (OCI, Q-EP-119) or whose rules cut no versions | as before |
+| of a format that decides its stored paths itself (OCI, Q-EP-119; RPM, whose file names carry no epoch, [formats/rpm.md](formats/rpm.md) R-RPM-029) | as the format answers |
+| of a format whose rules cut no versions | by the decision point |
 
 The addressed repository's class decides: a virtual repository cuts its documents, so its member's are not exposed through it, a member of a
 class that is exposed whole on its own included. A format's `Classify` therefore names the version of every file that is of one, whole and

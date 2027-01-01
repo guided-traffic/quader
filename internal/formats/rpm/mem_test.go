@@ -78,6 +78,24 @@ func (t *twin) Package(_ context.Context, _ formats.Tx, repoID int64, path strin
 	return rows.Package{}, false, nil
 }
 
+func (t *twin) PathVersions(_ context.Context, repoID int64, paths []string) ([]rows.PathVersion, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.exposed.pages = append(t.exposed.pages, len(paths))
+	var out []rows.PathVersion
+	for _, p := range t.rows {
+		if p.RepoID == repoID && slices.Contains(paths, p.Path) {
+			out = append(out, rows.PathVersion{Path: p.Path, Name: p.Name, EVR: p.EVR})
+		}
+	}
+	for _, p := range t.remote.pkgs {
+		if slices.Contains(paths, p.Path) {
+			out = append(out, rows.PathVersion{Path: p.Path, Name: p.Name, EVR: p.EVR})
+		}
+	}
+	return out, nil
+}
+
 func (t *twin) NEVRAPath(_ context.Context, _ formats.Tx, repoID int64, root, nevra string) (string, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

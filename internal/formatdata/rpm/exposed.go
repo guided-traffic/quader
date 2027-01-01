@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
@@ -40,6 +41,20 @@ func (s *Store) Generations(ctx context.Context, repoID int64, root string) ([]m
 		out = append(out, files)
 	}
 	return out, nil
+}
+
+// PathVersions implements the port: one statement over the packages of a local repository and the parsed rows of a remote.
+func (s *Store) PathVersions(ctx context.Context, repoID int64, paths []string) ([]rows.PathVersion, error) {
+	var out []rows.PathVersion
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.RpmPathVersions(ctx, q.RpmPathVersionsParams{RepoID: repoID, Paths: orEmpty(paths)})
+		out = make([]rows.PathVersion, len(rs))
+		for i, r := range rs {
+			out[i] = rows.PathVersion{Path: r.Path, Name: r.Name, EVR: r.Evr}
+		}
+		return err
+	})
+	return out, err
 }
 
 // SignRepoMD signs the repomd.xml of an endpoint's generation with the keys a build of the repository signs with, the primary alone

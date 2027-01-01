@@ -20,7 +20,8 @@ import (
 //   - a request's examination stored it in a remote and no allow delivers it (remote-curation.md R-CUR-015, Q-CUR-283),
 //   - a global claim covers its package name in a remote, or the routing name of a file of no package (repositories-and-proxy.md
 //     R-REPO-023, Q-REPO-739, formats/nuget.md Q-NUGET-266),
-//   - the endpoint's rules do not expose the content its digest names (endpoints.md R-EP-014, Q-EP-119).
+//   - the endpoint's rules do not expose what its path names: a digest (endpoints.md R-EP-014, Q-EP-119), a document of many versions, or a
+//     package file by the version of its row (Q-EP-78360).
 //
 // A kept item answers as a path that holds nothing: a read is the 404 of a missing path, a listing and a search leave it out. [kept.look]
 // is the one lookup of a read; a test holds the package to it (TestR_EP_014_EveryReadAsksWhatIsKept).

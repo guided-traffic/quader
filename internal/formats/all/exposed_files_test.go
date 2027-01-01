@@ -98,11 +98,6 @@ func TestR_EP_014_AStoredDocumentWithoutAVersionIsNotExposed(t *testing.T) {
 			{remote, "src/contrib/PACKAGES.gz", "", true},
 			{remote, "src/contrib/acme_1.0-1.tar.gz", "1.0-1", false},
 		},
-		"rpm": {
-			{remote, "repodata/repomd.xml", "", false},
-			{local, "repodata/repomd.xml", "", true},
-			{local, "acme-1.0-1.x86_64.rpm", "1.0-1", false},
-		},
 		"apk": {
 			{remote, "v3.20/main/x86_64/APKINDEX.tar.gz", "", false},
 			{local, "v3.20/main/x86_64/APKINDEX.tar.gz", "", true},
@@ -137,7 +132,10 @@ func TestR_EP_014_AStoredDocumentWithoutAVersionIsNotExposed(t *testing.T) {
 			continue
 		}
 		if formats.CapabilitiesOf(f).PathExposer != nil {
-			continue // it decides its stored paths itself, by its own tests
+			if _, listed := rows[id]; listed {
+				t.Errorf("%s decides its stored paths itself: take it out of this table, its own tests hold them", id)
+			}
+			continue
 		}
 		if len(rows[id]) == 0 {
 			t.Errorf("%s cuts versions and has no row: name its stored documents and one file of a version", id)

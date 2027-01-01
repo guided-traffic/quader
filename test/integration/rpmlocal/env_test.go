@@ -75,7 +75,7 @@ func newEnv(t *testing.T) *env {
 // (R-EP-010).
 const (
 	customersHost     = "rpm.acme.test"
-	customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
+	customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages","files","api"]}}`
 )
 
 // customers reads a path below the repository through the endpoint customers, as dnf with the token as the password, with the headers

@@ -2798,8 +2798,8 @@ type ExposureQuery struct {
 }
 
 // PathExposer is a format whose layout holds content under a name the exposure rules cannot decide: a digest, exposed when an exposed
-// version reaches it. The raw view of the files and the items operations ask it after the decision point admitted the paths of files
-// (endpoints.md Q-EP-119, Q-ARCH-1577).
+// version reaches it, or a file name without a part of the version (an RPM's epoch), exposed by its row's. The raw view of the files and
+// the items operations ask it after the decision point admitted the paths of files (endpoints.md Q-EP-119, Q-EP-78360, Q-ARCH-1577).
 type PathExposer interface {
 	Unexposed(ctx context.Context, h Host, q ExposureQuery, paths []string) ([]bool, error)
 }
@@ -3011,7 +3011,7 @@ type Capabilities struct {
 	ReferenceReader  ReferenceReader   // nil for a format no other format's document names an artifact of (formats/helm.md R-HELM-022, ADR-938)
 	PackagePrefixer  PackagePrefixer   // nil for a format whose setup names no prefixes of the local members' packages (api-and-ui.md R-API-030, ADR-473)
 	SetupFacter      SetupFacter       // nil for a format whose setup reads nothing of a repository but its address (formats/rpm.md R-RPM-025, ADR-707)
-	PathExposer      PathExposer       // nil for a format that stores no content under a digest (endpoints.md R-EP-014, Q-ARCH-1577)
+	PathExposer      PathExposer       // nil for a format whose stored paths name the whole version, and no digest (endpoints.md R-EP-014, Q-ARCH-1577)
 }
 
 // ReferenceReader is the optional interface of a Format whose artifacts other formats' documents name by a text of its own grammar (a Helm
@@ -4327,7 +4327,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ReferenceReader` | `ReferenceReader` | the text by which another format's document names an artifact of the format, and the name it has in a remote of its registry (a Helm chart's images) | R-HELM-022, [ADR-938](../decisions.md#adr-938--a-format-reads-the-texts-other-formats-documents-name-its-artifacts-by) |
 | `PackagePrefixer` | `PackagePrefixer` | a package name cut to the prefix a client's setup takes, for `SetupData.LocalPrefixes` (Go's `GONOSUMDB`) | R-API-030, [ADR-473](../decisions.md#adr-473--a-formats-setup-can-name-the-prefixes-of-the-packages-a-repositorys-local-members-hold) |
 | `SetupFacter` | `SetupFacter` | the folders a client may read a repository at and the facts of the one a setup request names, for `SetupData.Facts` (an RPM repository's roots and keys) | R-RPM-025, [ADR-707](../decisions.md#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
-| `PathExposer` | `PathExposer` | the stored files an endpoint with exposure rules does not expose where their path names a digest, for the raw files and the items operations (OCI) | R-EP-014, [Q-ARCH-1577](#q-arch-1577--the-format-contract-gains-the-question-which-stored-paths-an-endpoint-does-not-expose) |
+| `PathExposer` | `PathExposer` | the stored files an endpoint with exposure rules does not expose where their path names a digest (OCI) or leaves a part of the version out (RPM), for the raw files and the items operations | R-EP-014, [Q-ARCH-1577](#q-arch-1577--the-format-contract-gains-the-question-which-stored-paths-an-endpoint-does-not-expose) |
 
 | On the remote adapter | Field of `RemoteCaps` | For | Source |
 |---|---|---|---|

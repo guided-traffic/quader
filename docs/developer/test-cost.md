@@ -13965,3 +13965,15 @@ Measured on the development machine (`darwin/arm64`) [V] unless marked [I].
 | Integration, area `composerremote` | one case more there: one delivery rule and the discard of a version the case before stored | 0.1 s | none of its own | `integration`: about 0.1 s [I] |
 
 With 25 formats the unit test has a few paths more per format and the two integration cases stay two: the rule is the core's and no other format has one.
+
+## 903. What the raw view of an RPM repository on an endpoint with rules adds (R-RPM-029, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm` | `TestR_RPM_029_AStoredPackageFileIsExposedByTheVersionOfItsRow`, four pages of at most six paths | below 0.01 s | two packages of a few hundred bytes | none measurable |
+| Integration, area `rpmlocal` | in the case `R-RPM-029` of `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`: one package more and four requests, no build of its own | below 0.1 s [I] | one package of a few hundred bytes | `integration`: below 0.1 s [I] |
+| Integration, area `rpmvirtual` | one request more in its case `R-RPM-029`: a remote member's cached package under `/files/` | below 0.1 s [I] | none of its own | none measurable |
+
+With 25 formats the same: only RPM's file names leave out a part of the version.

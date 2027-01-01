@@ -393,6 +393,9 @@ func TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot(t *test
 			body := rpmtest.Build(rpmtest.Spec{Name: "quader-hello", Version: v, Release: "1", Arch: "noarch", Summary: "hello"})
 			status(t, e.put(e.tokA, other+"/quader-hello-"+v+"-1.noarch.rpm", body), http.StatusCreated, "")
 		}
+		// 1:1.5-1, above 2.0 in rpm's order, under a file name that carries no epoch.
+		later := rpmtest.Build(rpmtest.Spec{Name: "quader-hello", Version: "1.5", Release: "1", Arch: "noarch", Summary: "hello", Epoch: 1, HasEpoch: true})
+		status(t, e.put(e.tokA, other+"/quader-hello-1.5-1.noarch.rpm", later), http.StatusCreated, "")
 		e.waitRoot(other)
 		sa := e.st.ServiceAccount("customer-acme")
 		e.st.Policy("rpm-customer", []string{"read"}, []string{repo}, sa)
@@ -450,14 +453,28 @@ func TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot(t *test
 		if !slices.Equal(listed, []string{"quader-hello-1.0-1.noarch.rpm"}) {
 			t.Fatalf("the endpoint's primary lists %v, want quader-hello 1.0 alone", listed)
 		}
-		if got := e.listed(other); len(got) != 2 {
-			t.Fatalf("the default endpoint's primary lists %v, want both versions", got)
+		if got := e.listed(other); len(got) != 3 {
+			t.Fatalf("the default endpoint's primary lists %v, want every version", got)
 		}
 		status(t, customers(other+"/quader-hello-1.0-1.noarch.rpm"), http.StatusOK, "")
-		for _, p := range []string{other + "/quader-hello-2.0-1.noarch.rpm", root + "/comps.xml"} {
+		for _, p := range []string{other + "/quader-hello-2.0-1.noarch.rpm", other + "/quader-hello-1.5-1.noarch.rpm", root + "/comps.xml"} {
 			if a := customers(p); a.Status != http.StatusNotFound {
 				t.Errorf("%s on customers: %d, want 404", p, a.Status)
 			}
+		}
+		// The raw files and their listing hold the same packages (R-EP-014).
+		raw := func(p string) testenv.Answer {
+			t.Helper()
+			return e.st.DoAt(e.r.Addr("customers"), customersHost, http.MethodGet, p, tok, nil, "Quader-Authz-Min-Epoch", epoch)
+		}
+		status(t, raw(files+other+"/quader-hello-1.0-1.noarch.rpm"), http.StatusOK, "")
+		if a := raw(files + other + "/quader-hello-1.5-1.noarch.rpm"); a.Status != http.StatusNotFound {
+			t.Errorf("1:1.5-1 under /files/: %d, want the 404 of a missing file", a.Status)
+		}
+		list := raw("/api/v1/projects/" + project + "/repositories/" + repo + "/children?recursive=true&folders=false")
+		if list.Status != http.StatusOK || !bytes.Contains(list.Body, []byte("quader-hello-1.0-1.noarch.rpm")) ||
+			bytes.Contains(list.Body, []byte("quader-hello-1.5-1")) || bytes.Contains(list.Body, []byte("quader-hello-2.0-1")) {
+			t.Errorf("the listing on customers: %d %s, want quader-hello 1.0 alone", list.Status, list.Body)
 		}
 	})
 }

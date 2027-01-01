@@ -122,7 +122,7 @@ func newEnv(t *testing.T, settings ...string) *env {
 // (R-EP-010) and fills no cache (R-EP-019, the default of a further endpoint).
 const (
 	customersHost     = "rpm.acme.test"
-	customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
+	customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages","files"]}}`
 )
 
 // customers reads a path below a repository through the endpoint customers, as dnf with the token as the password, with the headers of

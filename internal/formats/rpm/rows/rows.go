@@ -19,6 +19,9 @@ type ScriptFile struct {
 	Source, NoScripts bool
 }
 
+// PathVersion is the name and the <EVR>, its epoch included, a row gives the package file at a path, whose own name carries no epoch.
+type PathVersion struct{ Path, Name, EVR string }
+
 // Package is a row of rpm_packages: one package file of a local repository (R-RPM-009). What a root's metadata list of the package come
 // from here and never from the file (R-RPM-005, R-RPM-012): the three entries are rendered once, at the upload, and stored as one zstd
 // frame each.

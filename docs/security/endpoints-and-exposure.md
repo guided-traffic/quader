@@ -75,6 +75,8 @@ choose another endpoint's ceiling and a decision on a detached context keeps it 
 
   The same holds for the documents of every other format: a stored document that names no version is a missing file under `/files/` on an
   endpoint with rules (`FilesSeam.Unexposed`, [Q-EP-78360](../spec/endpoints.md#q-ep-78360--a-stored-file-whose-path-names-no-version-is-not-exposed)).
+  An RPM's file name carries no epoch, so the format is asked too, and a package file is decided by the version of its row, its epoch
+  included ([exposed_files.go](../../internal/formats/rpm/exposed_files.go), [formats/rpm.md](../spec/formats/rpm.md) R-RPM-029).
 
   An endpoint whose rules cannot be read exposes nothing, and a process without the ceiling does not start.
 - A rule of a format without the versions dimension (the ClamAV definitions) admits every version of what its packages and paths

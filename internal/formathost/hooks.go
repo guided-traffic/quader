@@ -618,8 +618,8 @@ func (s *FilesSeam) ImageManifest(repo repository.Repository, path string) (stri
 	return i.ImageManifest(formats.Path{Path: path})
 }
 
-// Unexposed implements [files.Formats]: what the format's layout holds under a digest and no exposed version reaches (formats.PathExposer,
-// Q-EP-119), and for any other format a stored file whose path names no version ([hiddenPaths], Q-EP-78360).
+// Unexposed implements [files.Formats]: what the format itself answers for its stored paths (formats.PathExposer: content under a digest no
+// exposed version reaches, Q-EP-119, an RPM by its row's version, R-RPM-029), and for any other format a stored file whose path names no version ([hiddenPaths], Q-EP-78360).
 func (s *FilesSeam) Unexposed(ctx context.Context, repo repository.Repository, x files.Exposure, paths []string) ([]bool, error) {
 	f, ok := s.d.lookup(repo.Format)
 	if !ok || x.View == nil {

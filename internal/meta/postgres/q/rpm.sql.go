@@ -232,6 +232,49 @@ func (q *Queries) RpmPackage(ctx context.Context, arg RpmPackageParams) ([]RpmPa
 	return items, nil
 }
 
+const rpmPathVersions = `-- name: RpmPathVersions :many
+SELECT path, name, evr
+  FROM rpm_packages
+ WHERE repo_id = $1::bigint AND path = ANY($2::text[])
+UNION ALL
+SELECT path, name, evr
+  FROM rpm_remote_packages
+ WHERE repo_id = $1::bigint AND path = ANY($2::text[])
+`
+
+type RpmPathVersionsParams struct {
+	RepoID int64
+	Paths  []string
+}
+
+type RpmPathVersionsRow struct {
+	Path string
+	Name string
+	Evr  string
+}
+
+// The names and the <EVR>s the rows of a page of paths give (R-RPM-029): of a local repository's packages, in any state, and of what the
+// parsed lists of a remote name, where a path can have a row per root.
+func (q *Queries) RpmPathVersions(ctx context.Context, arg RpmPathVersionsParams) ([]RpmPathVersionsRow, error) {
+	rows, err := q.db.Query(ctx, rpmPathVersions, arg.RepoID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmPathVersionsRow{}
+	for rows.Next() {
+		var i RpmPathVersionsRow
+		if err := rows.Scan(&i.Path, &i.Name, &i.Evr); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rpmPutPackage = `-- name: RpmPutPackage :exec
 INSERT INTO rpm_packages (item_id, repo_id, version_id, path, root, name, evr, arch, nevra, source, source_rpm, sha256, size,
                           primary_xml, filelists_xml, other_xml, primary_bytes, filelists_bytes, other_bytes, kept_bytes)

@@ -222,6 +222,11 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 		if a := customers(shared + "/" + e.viaRemote(tool)); a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(tool.File())) {
 			t.Fatalf("tool by its member path on the endpoint: %d", a.Status)
 		}
+		// The raw files hold it too, by the version the remote member's lists give the path.
+		raw := "/files/" + project + "/" + rVirtual + "/" + tool.File()
+		if a := e.st.DoAt(e.r.Addr("customers"), customersHost, http.MethodGet, raw, tok, nil, "Quader-Authz-Min-Epoch", epoch); a.Status != http.StatusOK {
+			t.Errorf("tool under /files/ on the endpoint: %d %s", a.Status, a.Body)
+		}
 	})
 
 	t.Run("R-RPM-019 a claim of the local member hides the remote member's name", func(t *testing.T) {

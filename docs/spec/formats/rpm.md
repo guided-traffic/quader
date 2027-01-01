@@ -1602,7 +1602,9 @@ the members' caches once per period (Q-RPM-99), and each entry is rendered once 
 further one waits ([Q-RPM-35381](#q-rpm-35381--a-replica-runs-at-most-three-cuts-at-a-time)); unit
 `TestR_RPM_029_AReplicaRunsABoundedNumberOfCutsAtOnce`. Built (2026-12-29, package SRF-READINGWAITER-1): a cut file is kept under
 its name and the remote members its caller may not fill (Q-RPM-98, Q-RPM-99); unit
-`TestR_RPM_029_ACutFileIsKeptForCallersOfOneFillRight`, `TestR_RPM_019_TheFillRightOfARootIsDecidedOnItsRepomd`. A client cannot tell an endpoint's cut from the whole tree by its signature
+`TestR_RPM_029_ACutFileIsKeptForCallersOfOneFillRight`, `TestR_RPM_019_TheFillRightOfARootIsDecidedOnItsRepomd`. Built (2027-01-01): `Unexposed` of
+[exposed_files.go](../../../internal/formats/rpm/exposed_files.go), the stored package files by their rows' `<EVR>`; unit
+`TestR_RPM_029_AStoredPackageFileIsExposedByTheVersionOfItsRow`. A client cannot tell an endpoint's cut from the whole tree by its signature
 (H-4178); a cut file above the cache's bound is cut again (Q-RPM-35381).
 
 ```mermaid
@@ -1625,9 +1627,12 @@ flowchart LR
   `other` are cut from the root's published generation at the request, and a `repomd.xml` naming them is signed with the repository's key
   (Q-RPM-93). Each generation the retention keeps (R-RPM-012) is cut the same way, so a client in the middle of an update finds its files.
   The attached documents (`comps`, `updateinfo`, `modules`) and any other file of a tree answer `404` there. A virtual's member path is
-  decided on the member row's `<EVR>`, its epoch included. The cut reads what Quader published: a location of up to 1,049 bytes, a member's
-  1,024 below `members/<member tag>/`, an element larger than a member's by that location written anew (Q-RPM-2900), and up to 2,000,000
-  packages, of which it keeps the checksums alone (Q-RPM-209).
+  decided on the member row's `<EVR>`, its epoch included. So is a package file under `/files/`, in a listing, a search and the items
+  operations: its file name carries no epoch, so the format answers for its stored paths by the row's `<EVR>`. The platform has decided
+  the path by the version its name gives before that, so the file is there only where the rules expose both: a rule of `>=1:0` alone
+  exposes `1:1.5-1` to the package manager and not under `/files/`. A package file without a row is not there. The cut reads what Quader
+  published: a location of up to 1,049 bytes, a member's 1,024 below `members/<member tag>/`, an element larger than a member's by that
+  location written anew (Q-RPM-2900), and up to 2,000,000 packages, of which it keeps the checksums alone (Q-RPM-209).
 - **A member the caller may not fill**, every remote member on an endpoint that does not fill (`cache_fill: false`, the default of a
   further endpoint, R-EP-019). A virtual's cut lists such a member's package only where the member caches the file at its member path,
   with the SHA-256 the package element names, so every package it lists can be downloaded there (R-EP-018, Q-RPM-96, Q-RPM-98); a local
@@ -1644,7 +1649,8 @@ flowchart LR
 Acceptance criteria:
 
 - Integration `rpmlocal`: an endpoint that exposes `quader-hello < 2.0` serves metadata with `1.0` and without `2.0`, whose `repomd.xml`
-  verifies with the repository's key; the `2.0` package and the root's `comps.xml` answer `404` there.
+  verifies with the repository's key; the `2.0` package, `1:1.5-1` and the root's `comps.xml` answer `404` there, and `1:1.5-1` is neither
+  under `/files/` nor in a listing.
 - Integration `endpoints`: a rule that narrows an RPM remote answers `422` with the reason `not_for_kind` at `/packages` and `/versions`; a
   rule that exposes it whole is taken.
 - Integration `rpmvirtual`: on an endpoint that does not fill, a virtual's metadata list the local member's package and the remote

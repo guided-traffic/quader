@@ -25,13 +25,14 @@ import (
 
 // exposedTwin is the twin's part an endpoint with exposure rules reads: the generations the twin's builds published by root, the newest
 // first, the repomd.xml it signed, and the package files remote members cache by member id, each path with its SHA-256 in hex; asked
-// counts the reads of the cached files, states the reads of their state.
+// counts the reads of the cached files, states the reads of their state, pages the paths of each read of PathVersions.
 type exposedTwin struct {
 	gens   map[string][]map[string]string
 	signed [][]byte
 	cached map[int64]map[string]string
 	asked  int
 	states int
+	pages  []int
 }
 
 // cache records a package file a remote member caches.

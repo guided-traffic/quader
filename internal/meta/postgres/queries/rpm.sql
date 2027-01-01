@@ -9,6 +9,17 @@ SELECT item_id, repo_id, version_id, path, root, name, evr, arch, nevra, source,
 FROM rpm_packages
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text;
 
+-- name: RpmPathVersions :many
+-- The names and the <EVR>s the rows of a page of paths give (R-RPM-029): of a local repository's packages, in any state, and of what the
+-- parsed lists of a remote name, where a path can have a row per root.
+SELECT path, name, evr
+  FROM rpm_packages
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY(sqlc.arg(paths)::text[])
+UNION ALL
+SELECT path, name, evr
+  FROM rpm_remote_packages
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY(sqlc.arg(paths)::text[]);
+
 -- name: RpmTrashedPackage :many
 -- The row of an item in the trash, without its frames.
 SELECT item_id, repo_id, version_id, path, root, name, evr, arch, nevra, source, source_rpm, sha256, size, state

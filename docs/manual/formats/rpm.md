@@ -107,15 +107,14 @@ property `rpm.unread`.
 
 ## On a customer endpoint
 
-An endpoint with exposure rules ([Endpoints](../operate/endpoints.md#exposure-rules)) serves a folder's metadata with only the packages and
-versions it exposes, signed with the repository's key, so `.repo` and key file stay.
+An endpoint with exposure rules ([Endpoints](../operate/endpoints.md#exposure-rules)) serves a folder's metadata cut to what it exposes,
+signed with the repository's key: `.repo` and key file stay. Under `/files/` a version without its epoch must pass too.
 
 - Versions compare as in rpm: `<2.0` hides every release of 2.0, `>=1:0` keeps epoch 1 and above.
 - A hidden package answers `404`. Groups, advisories and modules are not served there: `dnf group list` and `dnf updateinfo` find none.
 - A remote is exposed whole; to offer part of a distribution, narrow a virtual repository over it.
-- Without cache fill (the default of a further endpoint) a virtual repository lists only cached remote packages.
-  One fetched through the default endpoint shows up within `virtual.mergedMetadataTtlSeconds`, at most an
-  hour, at dnf's next refresh.
+- Without cache fill (a further endpoint's default) a virtual repository lists only cached remote packages.
+  One fetched elsewhere appears within `virtual.mergedMetadataTtlSeconds`, at most an hour, at dnf's next refresh.
 
 On any endpoint, a reader who may not fill a remote member (`remote.cacheFillAction: deploy` without Deploy on it) sees
 the member's cached packages only. Groups, advisories and modules stay where the endpoint has no rules.

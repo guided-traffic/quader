@@ -393,6 +393,7 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [exposure.go](../../internal/formats/rpm/exposure.go) | The adapter: `Dimensions` (packages, versions, the remote whole, `Documents`), the range of rpm's comparisons (Q-RPM-91) |
+| [exposed_files.go](../../internal/formats/rpm/exposed_files.go) | `Unexposed` (`formats.PathExposer`): the raw files and the items operations decide a package file by the `<EVR>` of its row, its epoch included; `Store.PathVersions` reads a page's rows in one statement, a local repository's and a remote's |
 | [exposed.go](../../internal/formats/rpm/exposed.go) | `serveCut`: the cut's `repomd.xml` and `.asc` of the current generation, a metadata file of any retained generation, the cache keys (Q-RPM-93); `newExposer`: the members not filled (Q-RPM-98); `holds`, `observe`, `cacheState`, `readHeld`: what they cache, its state once per period (Q-RPM-96, Q-RPM-99); `attached` |
 | [handlers.go](../../internal/formats/rpm/handlers.go) `serveGenerated`, `handleFile` | Which request is cut; the other files of a tree answer `404` on an endpoint with rules |
 | [build/expose.go](../../internal/formats/rpm/build/expose.go) | `Expose` (a generation's three files cut by a `Keep`, written in memory by `inMemory`, so the same input gives the same bytes) and `ExposedRepoMD` |
