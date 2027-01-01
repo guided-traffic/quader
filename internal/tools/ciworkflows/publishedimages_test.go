@@ -83,6 +83,23 @@ func TestEveryPublishedImageIsScannedBeforeTheRelease(t *testing.T) {
 	}
 }
 
+// R-VULN-057: before a release, the scanner's start and a whole scan run with the quader-grype of the built image, not with a build of its
+// own that may link other libraries (one with cgo does); and that build, which cmd/quader-grype's test of its readers stands for, has no
+// cgo. Milliseconds, the files only.
+func TestR_VULN_057_TheShippedGrypeAnalyserIsTestedBeforeTheRelease(t *testing.T) {
+	t.Parallel()
+	gate := loadWorkflows(t)["release.yml"].Jobs["container-scan"].Steps
+	built := slices.IndexFunc(gate, func(s step) bool { return strings.TrimSpace(s.Run) == publishedImageScans["quader"].build })
+	tested := slices.IndexFunc(gate, func(s step) bool { return strings.TrimSpace(s.Run) == "make test-analysers GRYPE_IMAGE=quader:scan" })
+	if built < 0 || tested < built {
+		t.Errorf("container-scan builds quader:scan in step %d and runs the analyser of that image in step %d", built, tested)
+	}
+	build := strings.Join(stageLines(t, readRepoFile(t, "Containerfile"), "grype-build"), "\n")
+	if !strings.Contains(build, "RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build ") {
+		t.Error("the Containerfile's stage grype-build does not build without cgo")
+	}
+}
+
 // The docs search's released image is the scanned one, docs-search-program, and data: the model's files and their SPDX document.
 func TestTheDocsSearchImageAddsDataAloneToTheScannedOne(t *testing.T) {
 	t.Parallel()

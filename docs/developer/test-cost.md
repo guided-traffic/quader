@@ -13801,3 +13801,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web unit | one case of `repository-index-state.spec.ts` | milliseconds | none | none measurable |
 
 With 25 formats the same: the wait is the shared frame's and is tested there once.
+
+## 887. What the test of the shipped Grype analyser adds (MEND-GRYPEREADERS, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `cmd/quader-grype` | `TestR_VULN_057_EveryListedReaderIsLinked` lists the modules of two builds, and compiles nothing | 0.5 s | none | `container-scan` 0.5 s |
+| Unit, `internal/tools/ciworkflows` | `TestR_VULN_057_TheShippedGrypeAnalyserIsTestedBeforeTheRelease` | milliseconds | none | none measurable |
+| Unit with the real analysers | `make test-analysers` copies `quader-grype` out of the scanned image | not measured on a runner | none | `container-scan` loses a build of `quader-grype` |
+
+With 25 formats the same: only images are scanned.

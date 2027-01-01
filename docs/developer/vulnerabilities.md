@@ -1222,7 +1222,8 @@ loader (container database, kind grype-db)
 [Q-VULN-16600](../spec/vulnerability-scanning.md#q-vuln-16600--the-analysers-version-of-grype-names-the-libraries-that-read-an-image-and-the-revision-of-quaders-settings),
 [Q-VULN-64180](../spec/vulnerability-scanning.md#q-vuln-64180--the-analysers-version-carries-a-fingerprint-of-every-library-that-reads-an-image-and-trivys-the-revision-of-its-settings)).
 `quader-grype version` reads the libraries from its own build information; `NewGrype` joins them once, at the scanner's start. `readers` is
-the fingerprint of the list `readers` of [main.go](../../cmd/quader-grype/main.go). Trivy's version is `0.77.0+settings.1`, its binary's with
+the fingerprint of the list `readers` of [main.go](../../cmd/quader-grype/main.go); the image's program is built without cgo, so a module
+that needs cgo is not linked and cannot stand in the list. Trivy's version is `0.77.0+settings.1`, its binary's with
 `trivyAnalysisRevision` of [analyser.go](../../internal/vuln/imagescan/analyser.go).
 
 | A release brings | Stored analyses | Findings |
@@ -1232,8 +1233,9 @@ the fingerprint of the list `readers` of [main.go](../../cmd/quader-grype/main.g
 | a version that does not fit (a part missing, over 192 characters) | — | the scanner stays not ready, reason `analyser`; `make test-analysers` fails first |
 
 A change of `analyse.go` fails `TestR_VULN_057_AnotherAnalysisHasAnotherRevision`, one of Trivy's arguments
-`TestR_VULN_043_AnotherAnalysisOfTrivyHasAnotherRevision`; each says when to raise the revision. When a new Syft drops a listed library,
-`TestR_VULN_057_EveryListedReaderIsLinked` names it.
+`TestR_VULN_043_AnotherAnalysisOfTrivyHasAnotherRevision`; each says when to raise the revision.
+`TestR_VULN_057_EveryListedReaderIsLinked` names a listed library that the program of the image (linux/amd64 and linux/arm64, without cgo)
+does not link.
 
 The value stands as one in `Quader-Analyser-Version`, `vuln_image_sbom.analyser`, `vuln_image_scan.tool_version`, the scanner's report
 (`toolVersion`) and the grade (`scannerVersion`); the screens show two of its parts
@@ -1242,7 +1244,8 @@ The value stands as one in `Quader-Analyser-Version`, `vuln_image_sbom.analyser`
 Tests: [grype_test.go](../../internal/vuln/imagescan/grype_test.go) reads the analysis and the report the real tools wrote of the Alpine
 fixture image, and what the version is made of; [grypedb_test.go](../../internal/vuln/sync/grypedb_test.go) the listing and the fetch against a test server;
 [real_test.go](../../internal/vuln/imagescan/real_test.go) the pinned `quader-grype` and the pinned Trivy each analyse the Alpine image the
-test builds and detect its two vulnerabilities (`make test-analysers`, a few seconds; the container scan job runs it);
+test builds and detect its two vulnerabilities (`make test-analysers`, a few seconds; the container scan job runs it before a release, with
+the `quader-grype` of the image it scans);
 [analyse_test.go](../../cmd/quader-grype/analyse_test.go) that Syft's archive reader refuses a `.deb` with a negative member size and that
 an image holding one is analysed as without it (the same target);
 [TestR_VULN_057_AGrypeScannersDatabaseIsInUseByTheSourceGrype](../../test/integration/coordination/scanner_grype_test.go) the scanner row's

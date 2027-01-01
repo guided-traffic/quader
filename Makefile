@@ -1027,14 +1027,24 @@ scan-image: $(TRIVY_BIN) ## Scan an image with the pinned Trivy: IMAGE=<referenc
 	$(if $(IGNORE),,$(error scan-image: IGNORE=<ignore file> is required, .trivyignore.yaml for an image Quader builds))$(TRIVY_BIN) image --pkg-types os,library $(if $(filter sarif,$(FORMAT)),,--ignore-unfixed --severity CRITICAL,HIGH) --scanners $(SCANNERS) --format $(FORMAT) --exit-code $(EXIT_CODE) $(if $(OUTPUT),--output $(OUTPUT)) --ignorefile $(IGNORE) $(IMAGE)
 
 # The command lines of both pinned analysers on the Alpine fixture image (R-VULN-041, R-VULN-057; internal/vuln/imagescan/real_test.go):
-# quader-grype built from its module against the fixture archive of Grype's database, and make trivy's binary against Trivy's fixture
-# database. The unit tier skips both tests without their binaries; this target names them, so a skip cannot pass for a run. Linux only,
+# quader-grype against the fixture archive of Grype's database, and make trivy's binary against Trivy's fixture database. quader-grype is
+# the file of the image GRYPE_IMAGE names, which is in the local Docker already (CI: the image the job scans), or without it a build with
+# the flags of the Containerfile's stage grype-build: never one with cgo, which links other libraries than the shipped program
+# (R-VULN-057). The unit tier skips both tests without their binaries; this target names them, so a skip cannot pass for a run. Linux only,
 # as make trivy is (CI: container-scan, which takes the pinned Trivy out anyway). The unit tests of cmd/quader-grype, a module of its own
 # that the unit tier's ./cmd/... does not reach, run here too.
 .PHONY: test-analysers
-test-analysers: $(TRIVY_BIN) ## The unit tests of cmd/quader-grype; the pinned quader-grype and Trivy analyse and detect the Alpine fixture image (Linux; CI: container-scan)
-	go test -C cmd/quader-grype -count=1 ./...
-	go build -C cmd/quader-grype -trimpath -o $(abspath .bin/quader-grype) .
+test-analysers: $(TRIVY_BIN) ## The unit tests of cmd/quader-grype; quader-grype, built or out of the image GRYPE_IMAGE=<reference>, and the pinned Trivy analyse and detect the Alpine fixture image (Linux; CI: container-scan)
+	CGO_ENABLED=0 go test -C cmd/quader-grype -count=1 ./...
+ifeq ($(GRYPE_IMAGE),)
+	CGO_ENABLED=0 go build -C cmd/quader-grype -trimpath -buildvcs=false -ldflags "-s -w" -o $(abspath .bin/quader-grype) .
+else
+	@set -euo pipefail; \
+	  id="$$(docker create --pull never $(GRYPE_IMAGE))"; \
+	  trap 'docker rm -f "$$id" >/dev/null 2>&1 || true' EXIT; \
+	  docker cp "$$id:/usr/local/bin/quader-grype" .bin/quader-grype; \
+	  echo "quader-grype: the file of $(GRYPE_IMAGE)"
+endif
 	QUADER_TEST_GRYPE_BIN=$(abspath .bin/quader-grype) QUADER_TEST_TRIVY_BIN=$(abspath $(TRIVY_BIN)) \
 	  go test -count=1 -v -run 'TestR_VULN_057_ThePinnedGrype|TestR_VULN_041_ThePinnedTrivy' ./internal/vuln/imagescan/
 

@@ -1364,12 +1364,13 @@ jobs:
         run: make scan-image IMAGE=quader-docs-search:scan IGNORE=.trivyignore.yaml FORMAT=sarif OUTPUT=trivy-results-docs-search.sarif EXIT_CODE=0
 
       # Both analysers the image scanning can run, each on the fixture image against its fixture database (R-VULN-041, R-VULN-057): the
-      # one test of each real binary below the end-to-end tier, which runs only the default tool. The pinned Trivy is already here; the
-      # step runs after a failed scan too, so one run names both.
+      # one test of each real binary below the end-to-end tier, which runs only the default tool. Each is the file a scanner pod runs:
+      # quader-grype out of the image built above, Trivy out of its pinned image. The step runs after a failed scan too, so one run names
+      # both.
       - name: Test the image scanning's analysers on the fixture image
         if: always() && steps.trivy_install.outcome == 'success'
         timeout-minutes: 10
-        run: make test-analysers
+        run: make test-analysers GRYPE_IMAGE=quader:scan
 
       - name: Upload Trivy scan results
         if: always()

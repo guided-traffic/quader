@@ -71,11 +71,11 @@ type Versions struct {
 // readers are the modules, beside those [Versions] names, to which Syft's cataloguers and its archive reader hand an image's files: archives,
 // compressions, file systems, binaries, package databases and package files. The Syft of go.mod decides them. golang.org/x, which nearly
 // every release raises and of which Syft reads go.mod files with x/mod alone, is left out: a change of it that matters raises
-// [analysisRevision].
+// [analysisRevision]. So is a module that needs cgo: the image's program is built without it, so such a module is not linked and reads
+// nothing (github.com/DataDog/zstd, for which go-rpmutils then takes klauspost/compress), and one named here leaves the fingerprint empty.
 var readers = []string{
 	"github.com/BurntSushi/toml",
 	"github.com/CycloneDX/cyclonedx-go",
-	"github.com/DataDog/zstd",
 	"github.com/STARRY-S/zip",
 	"github.com/acobaugh/osrelease",
 	"github.com/anchore/ar",

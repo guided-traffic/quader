@@ -1,13 +1,19 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"go/scanner"
 	"go/token"
+	"io"
 	"os"
+	"os/exec"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -97,24 +103,59 @@ func TestR_VULN_057_AnotherReaderOfAnImageHasAnotherVersion(t *testing.T) {
 	}
 }
 
-// R-VULN-057, Q-VULN-64180: every listed reader is linked, so the list names none that Syft left behind. Unit tier, the test's own build
-// information.
+// R-VULN-057, Q-VULN-64180: every listed reader is linked into the program as the release image ships it (the Containerfile's stage
+// grype-build: linux/amd64 and linux/arm64, CGO_ENABLED=0), so that the list names none that Syft left behind and none that needs cgo. The
+// test's own build would not show the second: it links with cgo where a C compiler is. Unit tier, about half a second for each
+// architecture: `go list` reads the modules this test was built of and compiles nothing.
 func TestR_VULN_057_EveryListedReaderIsLinked(t *testing.T) {
-	if v := versions(); v.Readers == "" {
-		bi, _ := debug.ReadBuildInfo()
-		linked := map[string]bool{}
-		for _, d := range bi.Deps {
-			linked[d.Path] = d.Version != ""
-		}
-		for _, p := range readers {
-			if !linked[p] {
-				t.Errorf("the list of readers names %s, which is not linked: take it out, or put its successor in", p)
+	for _, arch := range []string{"amd64", "arm64"} {
+		t.Run(arch, func(t *testing.T) {
+			deps := shippedModules(t, arch)
+			linked := map[string]bool{}
+			for _, d := range deps {
+				linked[d.Path] = true
 			}
-		}
-		t.Fatalf("no fingerprint of the readers among %d linked modules", len(linked))
+			for _, p := range readers {
+				if !linked[p] {
+					t.Errorf("the list of readers names %s, which the shipped program does not link: take it out, or put its successor in", p)
+				}
+			}
+			var v Versions
+			v.libraries(deps)
+			if v.Grype == "" || v.Syft == "" || v.Stereoscope == "" || v.RPMDB == "" || v.Readers == "" {
+				t.Errorf("the shipped program answers %+v, and a scanner refuses an answer without each library's version", v)
+			}
+		})
 	}
 	if !slices.IsSorted(readers) || len(slices.Compact(slices.Clone(readers))) != len(readers) {
 		t.Errorf("the readers are not sorted, or one stands twice: %v", readers)
+	}
+}
+
+// shippedModules are the modules the program links for linux/arch without cgo, as its build information names them.
+func shippedModules(t *testing.T, arch string) []*debug.Module {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "go", "list", "-deps", "-json=Module", ".")
+	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+arch)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("go list: %v\n%s", err, stderr.String())
+	}
+	var mods []*debug.Module
+	seen := map[string]bool{}
+	for dec := json.NewDecoder(bytes.NewReader(out)); ; {
+		var pkg struct{ Module *debug.Module }
+		switch err := dec.Decode(&pkg); {
+		case errors.Is(err, io.EOF):
+			return mods
+		case err != nil:
+			t.Fatal(err)
+		case pkg.Module != nil && !seen[pkg.Module.Path]: // none: a package of the standard library
+			seen[pkg.Module.Path] = true
+			mods = append(mods, pkg.Module)
+		}
 	}
 }
 
