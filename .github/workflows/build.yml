@@ -582,13 +582,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Load the tool pins
         uses: ./.github/actions/load-pins
 
       - name: Install Helm
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}

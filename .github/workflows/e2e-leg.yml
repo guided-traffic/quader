@@ -138,6 +138,7 @@ jobs:
 
       - name: Install the pinned helm
         if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}

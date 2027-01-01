@@ -376,6 +376,7 @@ jobs:
       # dependencies with the pinned Helm 4 on PATH, which the step after it puts first.
       - name: Install Helm 3 for the chart of this leg
         if: steps.leg.outputs.run == 'true' && matrix.helm == '3'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM3_VERSION }}
@@ -390,6 +391,7 @@ jobs:
 
       - name: Install the pinned helm (the dependencies, and the chart of a Helm 4 leg)
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}
@@ -1080,6 +1082,7 @@ jobs:
 
       - name: Install the pinned helm
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}
@@ -1276,6 +1279,7 @@ jobs:
 
       - name: Install the pinned helm
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}
@@ -1594,6 +1598,7 @@ jobs:
 
       - name: Install the pinned helm
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}
@@ -1796,6 +1801,7 @@ jobs:
 
       - name: Install the pinned helm
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}
@@ -2717,6 +2723,7 @@ jobs:
 
       - name: Install the pinned helm
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}
@@ -2944,6 +2951,7 @@ jobs:
 
       - name: Install the pinned helm
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}
@@ -3196,6 +3204,7 @@ jobs:
 
       - name: Install the pinned helm
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}
@@ -3404,6 +3413,7 @@ jobs:
 
       - name: Install the pinned helm
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}
@@ -3605,6 +3615,7 @@ jobs:
 
       - name: Install the pinned helm
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}
@@ -3814,6 +3825,7 @@ jobs:
 
       - name: Install the pinned helm
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}
@@ -4040,6 +4052,7 @@ jobs:
 
       - name: Install the pinned helm
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: azure/setup-helm@v5
         with:
           version: ${{ env.HELM_VERSION }}

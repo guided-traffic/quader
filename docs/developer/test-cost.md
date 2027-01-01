@@ -14885,3 +14885,11 @@ No test and no time: the rule test that holds the alert's text holds one word mo
 | Chart, `test/chart` | one render more in `TestR_ARCH_016_WorkerSlots` (the strategy `Recreate`), its other figures and the two of `TestR_HA_050_SizingProfiles` follow | 0.1 s | values of two lines | none measurable |
 
 With 25 formats the same: the sum counts model checks, not formats.
+
+## 987. What the bounds of the image build and of the chart job add (SRF-IMAGEGOPROCS-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestEveryGoStageOfTheImageBoundsItsWorkers`, `TestTheChartJobFetchesOneCommit`, `TestEveryHelmInstallHasABound` | under 0.1 s | the Containerfile and the workflows | none measurable |
+
+With 25 formats the same: a new leg's Helm step is held by the same test.

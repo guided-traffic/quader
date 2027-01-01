@@ -310,6 +310,9 @@ docs-shots: ## Take the documentation's screenshots from the render seed into do
 # no other image of the machine, and none a container still uses. A prune that fails is reported and does not fail the build.
 IMAGE_BUILD_LABEL := quader.build=make-image
 
+# The Go workers of an image build follow the cap of a local gate (LOCAL_CORES); without a cap the Containerfile's default holds.
+IMAGE_GO_WORKERS := $(if $(strip $(LOCAL_CORES)),--build-arg GO_BUILD_WORKERS=$(strip $(LOCAL_CORES)))
+
 # GO_TAGS are the build tags of the binary make image builds (the Containerfile's GO_TAGS), carried as the image's label quader.go-tags:
 # none by default, as in the release image. make image-e2e builds the image of the end-to-end legs with e2etestkeys, whose database task
 # trusts the tests' keys in place of ClamAV's (internal/malware/database/keys_e2etestkeys.go, docs/developer/e2e.md). build.yml and
@@ -320,7 +323,7 @@ GO_TAGS ?=
 image: ## Build the release image (IMAGE, VERSION, IMAGE_ARCH) for linux/IMAGE_ARCH with the Containerfile, loaded into the local Docker; removes the untagged images earlier builds of this target left
 	docker buildx build --load --platform linux/$(IMAGE_ARCH) \
 		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
-		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) $(IMAGE_GO_WORKERS) \
 		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
 		--build-arg VERSION=$(VERSION) \
 		--build-arg COMMIT=$(COMMIT) \
@@ -336,7 +339,7 @@ image: ## Build the release image (IMAGE, VERSION, IMAGE_ARCH) for linux/IMAGE_A
 image-docs: ## Build the public documentation's image (IMAGE_DOCS, VERSION, IMAGE_ARCH) with the Containerfile's target docs, loaded into the local Docker (R-ARCH-039)
 	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target docs \
 		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
-		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) $(IMAGE_GO_WORKERS) \
 		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
 		--build-arg VERSION=$(VERSION) \
 		--build-arg COMMIT=$(COMMIT) \
@@ -349,7 +352,7 @@ image-docs: ## Build the public documentation's image (IMAGE_DOCS, VERSION, IMAG
 image-bastion: ## Build the Bastion's image (IMAGE_BASTION, VERSION, IMAGE_ARCH) with the Containerfile's target bastion, loaded into the local Docker (R-BAS-001); the e2e Bastions of deploy/dev/bastion.sh run it
 	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target bastion \
 		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
-		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) $(IMAGE_GO_WORKERS) \
 		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
 		--build-arg VERSION=$(VERSION) \
 		--build-arg COMMIT=$(COMMIT) \
@@ -362,7 +365,7 @@ image-bastion: ## Build the Bastion's image (IMAGE_BASTION, VERSION, IMAGE_ARCH)
 image-docs-search: ## Build the docs search's image (IMAGE_DOCS_SEARCH, VERSION, IMAGE_ARCH) with the Containerfile's target docs-search: quader-docs-search and the pinned model's files, downloaded and checked once (R-AGENT-017)
 	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target docs-search \
 		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
-		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) $(IMAGE_GO_WORKERS) \
 		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
 		--build-arg VERSION=$(VERSION) \
 		--build-arg COMMIT=$(COMMIT) \
@@ -375,7 +378,7 @@ image-docs-search: ## Build the docs search's image (IMAGE_DOCS_SEARCH, VERSION,
 image-docs-search-program: ## Build the docs search's image without its model as the release's gate scans it (IMAGE_DOCS_SEARCH, VERSION, IMAGE_ARCH) with the Containerfile's target docs-search-program: nothing is downloaded but the bases and the Go modules
 	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target docs-search-program \
 		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
-		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) $(IMAGE_GO_WORKERS) \
 		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
 		--build-arg VERSION=$(VERSION) \
 		--build-arg COMMIT=$(COMMIT) \
@@ -388,7 +391,7 @@ image-docs-search-program: ## Build the docs search's image without its model as
 docs-search-check: ## The nightly's check of the index build on this machine's platform (the job docs-search-index of the nightly, R-AGENT-016): the Containerfile's target docs-search-eval builds the index as docs-search-index does, checks the model's card and fails when the product's ranking of the measurement's questions falls below the hit@5 floors (Q-AGENT-26); nothing is kept but the build cache
 	docker buildx build --platform linux/$(IMAGE_ARCH) --target docs-search-eval --progress=plain --output type=cacheonly \
 		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
-		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) $(IMAGE_GO_WORKERS) \
 		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
 		--build-arg DOCS_SEARCH_POSTGRES_IMAGE=$(DOCS_SEARCH_POSTGRES_IMAGE) \
 		--build-arg VERSION=$(VERSION) \
@@ -400,7 +403,7 @@ docs-search-check: ## The nightly's check of the index build on this machine's p
 docs-search-index: ## Build the index of the manual as the release does: the Containerfile's target docs-search-postgres (IMAGE_DOCS_SEARCH_POSTGRES, VERSION, IMAGE_ARCH) embeds the whole manual with the real model on this machine (about 45 CPU-minutes in Docker on an M1 Ultra) after the model card's check, and loads PostgreSQL with the index (R-AGENT-016)
 	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target docs-search-postgres --progress=plain \
 		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
-		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) $(IMAGE_GO_WORKERS) \
 		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
 		--build-arg DOCS_SEARCH_POSTGRES_IMAGE=$(DOCS_SEARCH_POSTGRES_IMAGE) \
 		--build-arg VERSION=$(VERSION) \

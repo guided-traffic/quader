@@ -78,7 +78,11 @@ RUN for n in 1 2 3; do \
     done; exit 1
 RUN QUADER_UI_BUNDLE_MARK="$UI_BUNDLE_MARK" npm run build:embed
 
+# The go command starts as many workers as it sees cores, and a build's container sees all of the node's, not the settings of the job
+# that started it. So the stages that compile Go, or the stage they are built from, set the number (make image passes LOCAL_CORES).
 FROM --platform=$BUILDPLATFORM ${GO_BUILD_IMAGE} AS source
+ARG GO_BUILD_WORKERS=8
+ENV GOMAXPROCS=${GO_BUILD_WORKERS}
 WORKDIR /src
 COPY go.mod go.sum ./
 # A module proxy that closes one connection (release v0.305.0, run 49448979550: proxy.golang.org sent GOAWAY while go-rpmdb was
@@ -106,6 +110,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs
 # The module of quader-grype is its own (cmd/quader-grype/go.mod): its dependencies never reach Quader's binary, and its download is a
 # layer of its own that a change of Quader's sources does not invalidate.
 FROM --platform=$BUILDPLATFORM ${GO_BUILD_IMAGE} AS grype-build
+ARG GO_BUILD_WORKERS=8
+ENV GOMAXPROCS=${GO_BUILD_WORKERS}
 ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /src/cmd/quader-grype
@@ -159,6 +165,8 @@ ENTRYPOINT ["/usr/local/bin/quader-bastion"]
 # hack/docs-search-eval), the manual among them: a change anywhere else keeps the cached index. ciworkflows'
 # TestR_AGENT_016_TheIndexSourceCopiesEveryPackageItBuilds fails when a package joins the closure and is not copied here.
 FROM --platform=$BUILDPLATFORM ${GO_BUILD_IMAGE} AS docs-search-source
+ARG GO_BUILD_WORKERS=8
+ENV GOMAXPROCS=${GO_BUILD_WORKERS}
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN for _ in 1 2 3; do go mod download && exit 0; sleep 10; done; exit 1

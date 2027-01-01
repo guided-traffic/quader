@@ -288,6 +288,10 @@ one per core of the node; `TestEveryJobThatRunsACappedTargetLiftsTheCap` ([local
 job that runs `make` or the integration runner without it, and `TestTheMakefileCapsTheCoresUnlessLifted` holds what `make cores`
 prints (milliseconds and about a second).
 
+The image build has a cap of its own, the build argument `GO_BUILD_WORKERS` (8; `make image` and its siblings pass `LOCAL_CORES`), since
+a container does not see the job's settings; `TestEveryGoStageOfTheImageBoundsItsWorkers`
+([imageworkers_test.go](../../internal/tools/ciworkflows/imageworkers_test.go)) fails on a stage that compiles Go without it.
+
 ### The web tests' memory
 
 `make web-test` (and `npm test`) and `make ui-states` start as many Vitest workers as three quarters of the memory the run may use
