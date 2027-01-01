@@ -25444,10 +25444,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1343 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1344 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1343 questions</summary>
+<summary>Q-UI: 1344 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26791,6 +26791,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-142700](spec/api-and-ui.md#q-ui-142700--a-conan-folder-is-copied-under-its-recipes-name) | A Conan folder is copied under its recipe's name | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-UI-142850](spec/api-and-ui.md#q-ui-142850--an-answer-that-is-no-text-is-named-as-binary) | An answer that is no text is named as binary | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-UI-142860](spec/api-and-ui.md#q-ui-142860--none-of-a-connection-tests-fact-is-bent-to-its-label) | "None" of a connection test's fact is bent to its label | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-UI-142890](spec/api-and-ui.md#q-ui-142890--the-refusal-of-a-row-goes-with-the-row) | The refusal of a row goes with the row | Decided by the development agent on 2027-01-01 | (a), for the further hosts and the custom headers of a remote and the hosts of a well-known registry. | — |
 | [Q-UI-143050](spec/api-and-ui.md#q-ui-143050--a-snippet-that-is-a-part-of-a-file-is-copied-not-downloaded) | A snippet that is a part of a file is copied, not downloaded | Decided by the development agent on 2027-01-01 (package SRF-SNIPPETPART-1) | (a) The format says per template whether the text is the whole file or a part; a part has **Copy snippet** alone | — |
 | [Q-UI-143390](spec/api-and-ui.md#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings) | The files of a Conan repository name a revision by its time and a package by its settings | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-UI-143400](spec/api-and-ui.md#q-ui-143400--the-names-a-first-publish-claimed-are-listed-and-removed-in-the-section-names) | The names a first publish claimed are listed and removed in the section Names | Decided by the development agent on 2027-01-01 | (a) in each. | — |

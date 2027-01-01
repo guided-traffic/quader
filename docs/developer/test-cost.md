@@ -15421,3 +15421,8 @@ CI leg gains time. With 25 formats the same: the code and the facts are apk's ow
 | Renders, `new-rpm-remote-test` | one state more: the list names another server | about 2 s | fakes | 2 s in the renders' leg of a change under `web/` |
 
 With 25 formats the same: the stage is RPM's own, and the tests that run stages in general have one format's.
+
+## 1034. What the refusal that goes with its row adds (SRF-ROWERRORSTAYS-1, 2027-01-01)
+
+Web unit: one case of `problem.spec.ts`, milliseconds, and one of `upstream-settings.spec.ts`, under 0.5 s. Go: a test of
+`internal/repository` expects another reason. No CI leg gains time. With 25 formats the same: every remote has the one form.

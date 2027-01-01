@@ -91,7 +91,7 @@ func (r *remoteResolver) headerName(at, name string, sensitive bool, authMode st
 	reason := errs.ReasonNeedsOther
 	switch {
 	case name == "" || len(name) > maxHeaderName || !headerToken.MatchString(name):
-		why, reason = "is an RFC 9110 field name: 1 to "+strconv.Itoa(maxHeaderName)+" letters, digits and !#$%&'*+-.^_`|~", errs.ReasonSyntax
+		why, reason = "is an RFC 9110 field name: 1 to "+strconv.Itoa(maxHeaderName)+" letters, digits and !#$%&'*+-.^_`|~", errs.ReasonHeaderName
 	case refusedHeader(lower):
 		why, reason = "the header "+name+" belongs to the connection or the proxy and is never sent from a repository's settings", errs.ReasonReserved
 	case twice:

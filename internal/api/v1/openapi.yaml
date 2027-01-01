@@ -36526,6 +36526,7 @@ components:
         - key
         - plain_text
         - header_value
+        - header_name
         - regexp
         - public_key
         - certificate

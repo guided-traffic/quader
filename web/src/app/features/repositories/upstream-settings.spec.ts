@@ -267,7 +267,8 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(upstreamTarget('/remote/password/value')).toBe('f-remote-password');
       expect(upstreamTarget('/remote/cache/metadataTtlSeconds')).toBe('f-remote-cache-metadataTtlSeconds');
       expect(upstreamTarget('/remote/availability/mode')).toBe('f-remote-availability-mode');
-      expect(upstreamTarget('/remote/extraHosts/0/pattern')).toBe('f-remote-extraHosts');
+      expect(upstreamTarget('/remote/extraHosts')).toBe('f-remote-extraHosts');
+      expect(upstreamTarget('/remote/extraHosts/0/pattern')).toBe('f-remote-extraHosts-0-row');
       expect(upstreamTarget('/remote/limits/maxUpstreamRequestsPerMinute')).toBe('f-remote-limits-maxUpstreamRequestsPerMinute');
       expect(upstreamPointerLabel('/remote/limits/maxUpstreamRequestsPerMinute')).toBe('Requests to the upstream per minute, at most');
       expect(upstreamTarget('/remote/limits/maxConcurrentFetches')).toBe('f-remote-upstream');
@@ -499,6 +500,46 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(summary.textContent?.trim()).toBe('Upstream URL');
       summary.click();
       expect(document.activeElement).toBe(control(r.root, 'f-remote-url'));
+    });
+
+    it('R-UI-044 a removed host or header takes its refusal with it, and the refusal of the row below moves up, in the summary too', async () => {
+      const r = await remoteStep([GENERIC_FORMAT, NPM], 'npm');
+      const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
+      const refuse = async (...pointers: string[]) => {
+        fake.create = async () => {
+          throw new ApiError(422, { code: 'validation_failed', errors: pointers.map((pointer) => ({ pointer, code: 'invalid_value', reason: 'host' })) }, null);
+        };
+        button(r.root, 'Create repository').click();
+        await settle(r.fixture);
+      };
+      const rows = (selector: string) => [...r.root.querySelectorAll<HTMLInputElement>(selector)].map((i) => `${i.value} ${i.getAttribute('aria-invalid')}`);
+      const hosts = () => rows('.host-row input[type="text"]');
+      const headers = () => rows('.header-row input[id$="-name"]');
+      const errors = () => r.root.querySelectorAll('quader-upstream-settings .field-error').length;
+      for (const [i, host] of ['a_b', 'cdn.example.com'].entries()) {
+        button(r.root, 'Add host').click();
+        await settle(r.fixture);
+        type(control(r.root, `f-remote-extraHosts-${i}`), host);
+      }
+      for (const [i, name] of ['X-Org', 'X Bad'].entries()) {
+        button(r.root, 'Add header').click();
+        await settle(r.fixture);
+        type(control(r.root, `f-remote-headers-${i}-name`), name);
+      }
+      await settle(r.fixture);
+      await refuse('/remote/extraHosts/0/pattern', '/remote/headers/0/name', '/remote/headers/1/name');
+      expect([hosts(), headers(), errors()]).toEqual([['a_b true', 'cdn.example.com null'], ['X-Org true', 'X Bad true'], 3]);
+      // A change in one row leaves the other rows' refusals.
+      type(control(r.root, 'f-remote-headers-0-name'), 'X-Team');
+      await settle(r.fixture);
+      expect([headers(), errors()]).toEqual([['X-Team null', 'X Bad true'], 2]);
+      r.root.querySelectorAll<HTMLButtonElement>('.host-row button')[0]!.click();
+      r.root.querySelectorAll<HTMLButtonElement>('.header-row button')[0]!.click();
+      await settle(r.fixture);
+      expect([hosts(), headers(), errors()]).toEqual([['cdn.example.com null'], ['X Bad true'], 1]);
+      expect(r.root.querySelectorAll('quader-error-summary li')).toHaveLength(1);
+      r.root.querySelector<HTMLButtonElement>('quader-error-summary button')!.click();
+      expect(document.activeElement).toBe(control(r.root, 'f-remote-headers-0-name'));
     });
 
     it('R-UI-080 another class starts the upstream settings afresh with the preset', async () => {

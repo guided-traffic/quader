@@ -94,7 +94,7 @@ const UPSTREAM_KEY_LIST = 'upstreamKeyList';
 /** The settings beside the keys that need them. */
 const NEED_KEYS = ['acceptExpiredKeys', 'acceptExpiredReleases'] as const;
 import { presetDefaultsOf, upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
-import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
+import { RemovedRow, UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { MemberChange, VirtualMembers } from './virtual-members';
 import { MemberScopeOffer } from './member-scope';
 import { FORMAT_FRAGMENT, RemoteScope, scopeEmptyText, scopeNames, scopeSettingOf, scopeWayText } from './remote-scope';
@@ -934,6 +934,11 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected errorsOf(section: SettingsSection): ReadonlyMap<string, FieldProblem> {
     const f = this.failure();
     return f && f.section === section ? f.error.fieldErrors : new Map();
+  }
+  /** A row of the upstream's lists was removed: a refusal of the section follows (Q-UI-142890). */
+  protected upstreamRowRemoved(row: RemovedRow): void {
+    const f = this.failure();
+    if (f?.section === 'upstream') f.error.removeRow(row.list, row.index);
   }
   /** The words of a field's refusal in a section, for a control the page draws itself (R-UI-044). */
   protected errorTextOf(section: SettingsSection, pointer: string): string | null {

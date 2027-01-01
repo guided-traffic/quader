@@ -131,7 +131,7 @@ const DETAIL_POINTERS = [
 ];
 
 /**
- * The control a field error of the upstream settings belongs to (`/remote/url`, `/remote/password/value`),
+ * The control a field error of the upstream settings belongs to (`/remote/url`, `/remote/password/value`), the row for an entry of a list,
  * or null for a pointer that is not theirs (the mode and the mirror members are the Mirror section's).
  */
 export function upstreamTarget(pointer: string): string | null {
@@ -139,6 +139,8 @@ export function upstreamTarget(pointer: string): string | null {
     return null;
   }
   if (!pointer.startsWith('/remote/')) return null;
+  const row = /^\/remote\/(?:extraHosts|headers)\/\d+(?=\/|$)/.exec(pointer);
+  if (row) return `${controlIdOf(row[0])}-row`;
   const known = MEMBER_POINTERS.find((m) => pointer === m || pointer.startsWith(`${m}/`));
   return known ? controlIdOf(known) : UPSTREAM_SECTION_ID;
 }
@@ -198,6 +200,12 @@ export function upstreamAuthLabel(mode: string): string {
     default:
       return $localize`:@@upstream.auth.none:None`;
   }
+}
+
+/** A row taken out of a list of the section: the list's pointer and the row's place in it. */
+export interface RemovedRow {
+  readonly list: '/remote/extraHosts' | '/remote/headers';
+  readonly index: number;
 }
 
 /**
@@ -626,7 +634,7 @@ export function upstreamAuthLabel(mode: string): string {
               Hosts the upstream's documents and its token service may lead to. Only a host that receives the credential gets it.
             </p>
             @for (h of hosts(); track $index; let i = $index) {
-              <div class="host-row">
+              <div class="host-row" [id]="'f-remote-extraHosts-' + i + '-row'">
                 <label class="visually-hidden" [for]="'f-remote-extraHosts-' + i" i18n="@@upstream.hosts.pattern">Host pattern</label>
                 <input
                   class="text-input field-w-name"
@@ -969,7 +977,7 @@ export function upstreamAuthLabel(mode: string): string {
               <span id="upstream-headers-label" class="field-label" i18n="@@upstream.headers">Custom headers</span>
               <p class="hint" i18n="@@upstream.headers.hint">Sent with every request to the upstream and to the hosts that receive the credential.</p>
               @for (h of upstream().headers; track $index; let i = $index) {
-                <div class="header-row">
+                <div class="header-row" [id]="'f-remote-headers-' + i + '-row'">
                   <label class="visually-hidden" [for]="'f-remote-headers-' + i + '-name'" i18n="@@upstream.headers.name">Header name</label>
                   <input
                     class="text-input field-w-bytes"
@@ -1265,6 +1273,8 @@ export class UpstreamSettings {
   readonly formatFields = input(false);
   /** A field of the format's settings is to be shown: the place opens the closed region that holds the control of this id. */
   readonly reveal = output<string>();
+  /** A row of a list was removed, as the form showed it: its refusal leaves and those below move up (`ApiError.removeRow`, Q-UI-142890). */
+  readonly rowRemoved = output<RemovedRow>();
   /**
    * What the saved remote stored of its upstream's signatures that no key checks (api-and-ui.md Q-UI-2379): the settings page passes the
    * answer of `GET …/upstream-signatures`, the creation form none.
@@ -1563,6 +1573,7 @@ export class UpstreamSettings {
 
   protected removeHeader(i: number): void {
     this.set({ headers: this.upstream().headers.filter((_, j) => j !== i) });
+    this.rowRemoved.emit({ list: '/remote/headers', index: i });
   }
 
   protected addHeader(): void {
@@ -1633,6 +1644,7 @@ export class UpstreamSettings {
 
   protected removeHost(i: number): void {
     this.setHosts(this.hosts().filter((_, j) => j !== i));
+    this.rowRemoved.emit({ list: '/remote/extraHosts', index: i });
   }
 
   protected addHost(): void {
@@ -1645,8 +1657,10 @@ export class UpstreamSettings {
    * the upstream named (H-610).
    */
   protected async allow(host: string): Promise<void> {
-    const rest = this.hosts().filter((h) => h.pattern.trim().toLowerCase() !== host);
-    this.setHosts([...rest, { pattern: host, sendCredentials: this.upstream().authMode !== 'none' }]);
+    for (let i = this.hosts().length - 1; i >= 0; i--) {
+      if (this.hosts()[i]!.pattern.trim().toLowerCase() === host) this.removeHost(i);
+    }
+    this.setHosts([...this.hosts(), { pattern: host, sendCredentials: this.upstream().authMode !== 'none' }]);
     await this.test();
   }
 

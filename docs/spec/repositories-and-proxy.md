@@ -502,7 +502,7 @@ leaves the operator believing it is in effect.
 | `remote.sourceNetwork` not a CIDR prefix (R-REPO-024) | reason `network` |
 | Referenced client certificate or outbound proxy missing, or a key of `npm.externalDependencies` that names no generic remote of the project ([Q-NPM-112](formats/npm.md#q-npm-112--a-key-is-checked-when-it-is-written-and-again-when-a-document-is-served)) | reason `unknown` |
 | Secret field with both `value` and `secretRef`, or a `secretRef` outside the rules of R-OPS-029 | reason `secret` |
-| Custom header name or value invalid (R-REPO-036) | reasons `syntax`, `header_value`, `reserved`; `duplicate` |
+| Custom header name or value invalid (R-REPO-036) | reasons `header_name`, `header_value`, `reserved`; `duplicate` |
 | Member not applicable to class or format | reason `not_for_kind` |
 
 **A setting of a format has one stored form.** JSON Schema takes `7.0` and `7e0` for the integer 7, so before the check a whole number
@@ -5188,7 +5188,7 @@ Built: the member `headers`, its validation and sealing, and the client that sen
 lower case ([Q-REPO-584](#q-repo-584--a-sensitive-headers-value-is-kept-under-the-headers-name)).
 
 - `headers` is a list of `{"name", "value", "sensitive"}` sent on every request to the upstream
-  origin. Names MUST be RFC 9110 tokens; values MUST NOT contain CR, LF or NUL; at most 32 headers of
+  origin. Names MUST be RFC 9110 tokens (the reason is `header_name`); values MUST NOT contain CR, LF or NUL; at most 32 headers of
   at most 8 KiB each.
 - Refused names: `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade`, `TE`,
   `Trailer`, `Keep-Alive`, `Proxy-Authorization`, `Proxy-Connection`, `Cookie`. `Authorization` is

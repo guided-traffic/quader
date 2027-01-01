@@ -131,8 +131,8 @@ export class ApiError extends Error {
    * and no single value of the body (Q-UI-1186).
    */
   sentLists: ReadonlyMap<string, readonly string[]> = new Map();
-  /** The pointers whose refusal the person corrected since this answer (`settle`). */
-  private readonly settledPointers = signal<readonly string[]>([]);
+  /** What the person did since this answer, in order: a value changed (`settle`), a row of a list removed (`removeRow`). */
+  private readonly corrections = signal<readonly Correction[]>([]);
 
   constructor(
     readonly status: number,
@@ -176,13 +176,15 @@ export class ApiError extends Error {
   /**
    * The field problems that still stand, by JSON pointer; the first problem of a pointer wins. A problem the person corrected the
    * field of since the answer (`settle`) is gone from it, so every error at a control and every line of the summary built from it
-   * leaves at once (R-UI-044, Q-UI-2558). It reads a signal: a computed or a template that reads it follows the corrections.
+   * leaves at once (R-UI-044, Q-UI-2558). The problem of a row below a removed one stands at the row's new place (`removeRow`,
+   * Q-UI-142890). It reads a signal: a computed or a template that reads it follows the corrections.
    */
   get fieldErrors(): ReadonlyMap<string, FieldProblem> {
-    const settled = this.settledPointers();
+    const corrections = this.corrections();
     const map = new Map<string, FieldProblem>();
     for (const [pointer, e] of this.refusedFields) {
-      if (!settled.some((s) => under(pointer, s))) map.set(pointer, e);
+      const now = corrections.reduce<string | null>((at, c) => at && corrected(at, c), pointer);
+      if (now !== null) map.set(now, now === pointer ? e : { ...e, pointer: now });
     }
     return map;
   }
@@ -201,13 +203,49 @@ export class ApiError extends Error {
 
   /** The person changed the value at `pointer`: its problem and every problem below it leave (Q-UI-2558). */
   settle(pointer: string): void {
-    if (!this.settled(pointer)) this.settledPointers.update((list) => [...list, pointer]);
+    if (!this.settled(pointer)) this.corrections.update((list) => [...list, { settled: pointer }]);
   }
 
-  /** Whether the problem at `pointer` was corrected: it or a member above it was settled. */
-  settled(pointer: string): boolean {
-    return this.settledPointers().some((s) => under(pointer, s));
+  /**
+   * The person removed the row `index` of the list at `list` (`/remote/extraHosts`), as the form shows it now: its problems leave, as
+   * does one of the list as a whole (too many entries), and those of the rows below move up with their rows (Q-UI-142890).
+   */
+  removeRow(list: string, index: number): void {
+    this.corrections.update((c) => [...c, { list, index }]);
   }
+
+  /** Whether the problem at `pointer`, the place the form shows now, was corrected: it or a member above it was settled. */
+  settled(pointer: string): boolean {
+    let at = pointer;
+    for (const c of [...this.corrections()].reverse()) {
+      if ('settled' in c) {
+        if (under(at, c.settled)) return true;
+      } else {
+        if (at === c.list) return true;
+        const row = rowOf(at, c.list);
+        if (row && row.index >= c.index) at = `${c.list}/${row.index + 1}${row.rest}`;
+      }
+    }
+    return false;
+  }
+}
+
+/** One act of the person on a refused form: the value at a pointer changed, or a row of a list removed. */
+type Correction = { readonly settled: string } | { readonly list: string; readonly index: number };
+
+/** Where the problem at `pointer` stands after the correction; null where it is gone. */
+function corrected(pointer: string, c: Correction): string | null {
+  if ('settled' in c) return under(pointer, c.settled) ? null : pointer;
+  if (pointer === c.list) return null;
+  const row = rowOf(pointer, c.list);
+  if (!row || row.index < c.index) return pointer;
+  return row.index === c.index ? null : `${c.list}/${row.index - 1}${row.rest}`;
+}
+
+/** The row of `list` that `pointer` names or lies below (`/remote/headers/2/name`: 2 and `/name`); null for any other pointer. */
+function rowOf(pointer: string, list: string): { readonly index: number; readonly rest: string } | null {
+  const m = pointer.startsWith(`${list}/`) ? /^(\d+)(\/.*)?$/.exec(pointer.slice(list.length + 1)) : null;
+  return m ? { index: Number(m[1]), rest: m[2] ?? '' } : null;
 }
 
 /** Whether `pointer` is `parent` or a member below it (`/includePatterns/3` is below `/includePatterns`). */

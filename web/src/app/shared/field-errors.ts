@@ -283,7 +283,12 @@ export class ErrorSummary {
 
   protected focus(id: string): void {
     this.reveal.emit(id);
-    document.getElementById(id)?.focus();
-    afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
+    // A target that groups controls (a row of a list) takes no focus itself: its first refused control does.
+    const move = (): void => {
+      const target = document.getElementById(id);
+      (target?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? target)?.focus();
+    };
+    move();
+    afterNextRender(move, { injector: this.injector });
   }
 }

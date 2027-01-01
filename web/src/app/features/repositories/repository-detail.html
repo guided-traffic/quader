@@ -392,6 +392,7 @@
               [termsConfirmation]="repo.termsConfirmation ?? null"
               [formats]="formatList()"
               (reveal)="formatFold()?.movedByViewer(); formatOpen.set(true)"
+              (rowRemoved)="upstreamRowRemoved($event)"
             />
             <quader-agent-mark [on]="marks.any('remote.url', 'remote.username')" [fields]="markedLabels('remote.url', 'remote.username')" />
           </fieldset>

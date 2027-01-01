@@ -18,7 +18,7 @@ func TestR_REPO_036_CustomHeaders(t *testing.T) {
 		} {
 			want := errs.ReasonReserved.String()
 			if name == "X Bad" || name == "" || name == "X-Ä" {
-				want = errs.ReasonSyntax.String()
+				want = errs.ReasonHeaderName.String()
 			}
 			_, v := validateRemoteDoc(t, `{"headers":[{"name":`+quoteJSON(name)+`,"value":"v"}]}`)
 			if got := fieldsOf(v.err())["/remote/headers/0/name"]; got != want {

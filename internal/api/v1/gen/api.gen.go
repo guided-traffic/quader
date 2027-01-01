@@ -4176,6 +4176,7 @@ const (
 	FieldReasonExpired                  FieldReason = "expired"
 	FieldReasonFixedValue               FieldReason = "fixed_value"
 	FieldReasonFuture                   FieldReason = "future"
+	FieldReasonHeaderName               FieldReason = "header_name"
 	FieldReasonHeaderValue              FieldReason = "header_value"
 	FieldReasonHost                     FieldReason = "host"
 	FieldReasonHostBits                 FieldReason = "host_bits"
@@ -4315,6 +4316,8 @@ func (e FieldReason) Valid() bool {
 	case FieldReasonFixedValue:
 		return true
 	case FieldReasonFuture:
+		return true
+	case FieldReasonHeaderName:
 		return true
 	case FieldReasonHeaderValue:
 		return true

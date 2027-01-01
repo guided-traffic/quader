@@ -134,6 +134,7 @@ var (
 	ReasonKey           = Reason{"key"}             // a key of lower-case letters and digits in groups joined by hyphens
 	ReasonPlainText     = Reason{"plain_text"}      // a text without control or bidirectional control characters
 	ReasonHeaderValue   = Reason{"header_value"}    // a user name or value that travels in an HTTP header: no colon, line break or NUL
+	ReasonHeaderName    = Reason{"header_name"}     // a header's name: an RFC 9110 token
 	ReasonRegexp        = Reason{"regexp"}          // a regular expression that compiles
 	ReasonPublicKey     = Reason{"public_key"}      // a public key or a key ring in PEM that reads
 	ReasonCertificate   = Reason{"certificate"}     // an X.509 certificate or key material in PEM that reads
@@ -242,7 +243,7 @@ var (
 func Reasons() []Reason {
 	return []Reason{
 		ReasonURL, ReasonURLNoUserinfo, ReasonProxyURL, ReasonHTTPS, ReasonDuration, ReasonTime, ReasonUUID, ReasonName, ReasonKey, ReasonPlainText,
-		ReasonHeaderValue, ReasonRegexp, ReasonPublicKey, ReasonCertificate, ReasonJSONObject, ReasonCron, ReasonHost, ReasonPattern,
+		ReasonHeaderValue, ReasonHeaderName, ReasonRegexp, ReasonPublicKey, ReasonCertificate, ReasonJSONObject, ReasonCron, ReasonHost, ReasonPattern,
 		ReasonPrincipal, ReasonMediaType, ReasonNumber, ReasonPath, ReasonSyntax,
 		ReasonUnknown, ReasonNotForKind, ReasonNeedsOther, ReasonOneOfTwo, ReasonWeakKey, ReasonOwnProject, ReasonFixedValue,
 		ReasonWellKnown, ReasonCredentialHost, ReasonCredentialPattern, ReasonUnreadable, ReasonNoVersionInRange, ReasonCountry, ReasonURI, ReasonEmail,

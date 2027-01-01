@@ -26,6 +26,7 @@ const reasonWordsTable = (): Readonly<Record<FieldReason, string>> => ({
   key: $localize`:@@field.reason.key:Use lower-case letters and digits, in groups joined by single hyphens.`,
   plain_text: $localize`:@@field.reason.plain-text:Remove control characters and direction marks from the text.`,
   header_value: $localize`:@@field.reason.header-value:Remove colons, line breaks and NUL characters: the value is sent in an HTTP header.`,
+  header_name: $localize`:@@field.reason.header-name:Use letters, digits and !#$%&'*+-.^_\`|~ only, without spaces, such as X-Api-Key.`,
   regexp: $localize`:@@field.reason.regexp:Correct the regular expression: it is not valid.`,
   public_key: $localize`:@@field.reason.public-key:Paste a public key in PEM form.`,
   certificate: $localize`:@@field.reason.certificate:Paste a valid certificate in PEM form.`,

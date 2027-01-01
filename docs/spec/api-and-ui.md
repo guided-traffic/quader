@@ -8353,7 +8353,7 @@ specific criteria:
 | 2.4.11 Focus not obscured | A list's head scrolls with the page and sticks over no row (R-UI-215); a side column that sticks stands beside the page's content; an editor's save bar sticks at the panel's lower edge |
 | 2.5.7 Dragging movements | Every drag interaction has a button alternative (R-UI-022) |
 | 2.5.8 Target size | Interactive targets at least 24 × 24 CSS px |
-| 3.3.1 and 3.3.3 Errors | Field errors as text next to the field plus a summary at the top, in the page's language: the screen words a refused field from its code and figures and says what to do; the server's English `detail` stands under the technical details only ([Q-UI-2557](#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do)). An error leaves once the person changes its field, by typing or by a click that adds or removes ([Q-UI-2578](#q-ui-2578--a-pickers-click-is-an-edit-and-a-grant-refused-as-a-whole-leaves-on-an-edit-of-either-part), [Q-UI-2588](#q-ui-2588--a-click-that-changes-a-mappings-grants-or-condition-settles-what-the-server-refused-of-them)), its line in the summary with it, and the summary with its last line; nothing comes back before the next refused save ([Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes)); a check of the screen shows at once and as it stands, apart from the refusal, which reaches a field only with its member's pointer ([Q-UI-2562](#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer), [Q-UI-2564](#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer)). A control is read with its error (`aria-invalid`, `aria-describedby`); a group's error with the group's own control, the mapping editor's **Match** ([Q-UI-2580](#q-ui-2580--the-mapping-editor-says-a-refusal-of-the-whole-condition-once)). A refused save brings the first refused field into view and gives its control the focus, in a form with a summary the summary ([Q-UI-2593](#q-ui-2593--a-refused-save-brings-the-first-refused-field-into-view-and-gives-it-the-focus)) |
+| 3.3.1 and 3.3.3 Errors | Field errors as text next to the field plus a summary at the top, in the page's language: the screen words a refused field from its code and figures and says what to do; the server's English `detail` stands under the technical details only ([Q-UI-2557](#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do)). An error leaves once the person changes its field, by typing or by a click that adds or removes ([Q-UI-2578](#q-ui-2578--a-pickers-click-is-an-edit-and-a-grant-refused-as-a-whole-leaves-on-an-edit-of-either-part), [Q-UI-2588](#q-ui-2588--a-click-that-changes-a-mappings-grants-or-condition-settles-what-the-server-refused-of-them)), its line in the summary with it, and the summary with its last line; nothing comes back before the next refused save ([Q-UI-2558](#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes)). Removing a row of a list takes its refusal with it, and the refusals of the rows below move up with them ([Q-UI-142890](#q-ui-142890--the-refusal-of-a-row-goes-with-the-row)); a check of the screen shows at once and as it stands, apart from the refusal, which reaches a field only with its member's pointer ([Q-UI-2562](#q-ui-2562--a-shared-field-is-given-the-answer-and-its-pointer), [Q-UI-2564](#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer)). A control is read with its error (`aria-invalid`, `aria-describedby`); a group's error with the group's own control, the mapping editor's **Match** ([Q-UI-2580](#q-ui-2580--the-mapping-editor-says-a-refusal-of-the-whole-condition-once)). A refused save brings the first refused field into view and gives its control the focus, in a form with a summary the summary ([Q-UI-2593](#q-ui-2593--a-refused-save-brings-the-first-refused-field-into-view-and-gives-it-the-focus)) |
 | 3.3.7 Redundant entry | The wizard never asks twice for what was entered in an earlier step |
 | 3.3.8 Accessible authentication | No cognitive tests; pasting allowed in every token field; login happens at the identity provider |
 | 4.1.2 Name, role, value; 4.1.3 Status messages | Custom widgets built on `@angular/aria` or the CDK accessibility patterns ([Angular Aria](https://angular.dev/guide/aria/overview)); status messages through live regions |
@@ -51245,3 +51245,25 @@ Context: the server answers `none` for facts of every gender: no proxy, no addre
 
 **Applied in the spec:** R-UI-288. Code: `factValue` of [connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts).
 Tests: a case R-UI-288 of `connection-test.spec.ts`.
+
+### Q-UI-142890 · The refusal of a row goes with the row
+
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the owner objects.
+R-UI-044, R-REPO-036.
+
+Context: the server names a refused entry of a list by its place (`/remote/extraHosts/1/pattern`), and the person may remove a row above it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The refused answer keeps the corrections in order, a changed value or a removed row, and replays them over its refusals (chosen)** | The error stands at its row and the summary's line leads there, after any number of removals | – |
+| (b) A removal settles every refusal of the list | One line | The other refused rows lose their error before they are corrected |
+| (c) Every row has an identity the refusal is tied to | Also holds for rows that move | The server knows no identity; each form would keep a table of its own |
+
+**Choice:** (a), for the further hosts and the custom headers of a remote and the hosts of a well-known registry. A refusal of the list as a
+whole, such as too many entries, leaves with the first removal. A line of the summary belongs to its row: it leads to the row's refused
+field, and a change in another row leaves it standing. A header's name has a reason of its own, `header_name`, whose words say what
+a name may hold.
+
+**Applied in the spec:** R-UI-044, R-REPO-036. Code: `removeRow` of [problem.ts](../../web/src/app/api/problem.ts), `rowRemoved` of
+[upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts). Tests: `problem.spec.ts`, a case R-UI-044 of
+`upstream-settings.spec.ts`, `TestR_REPO_036_CustomHeaders`.

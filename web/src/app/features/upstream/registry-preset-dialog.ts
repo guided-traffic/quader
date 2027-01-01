@@ -261,9 +261,9 @@ export class RegistryPresetDialog {
     this.hosts.update((rows) => rows.map((h, j) => (j === i ? { ...h, ...change } : h)));
   }
 
-  /** A removed host takes the list's refusals with it: the refused positions no longer name the rows that stand there. */
+  /** A removed host takes its refusal with it; those of the hosts below move up with their rows (Q-UI-142890). */
   protected removeHost(i: number): void {
-    this.failure()?.settle(`${this.prefix}/extraHosts`);
+    this.failure()?.removeRow(`${this.prefix}/extraHosts`, i);
     this.hosts.update((rows) => rows.filter((_, j) => j !== i));
   }
 

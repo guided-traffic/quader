@@ -148,6 +148,7 @@
           [virtualQuery]="newVirtualQuery"
           [formatFields]="formatNodes().length > 0"
           (reveal)="advanced.movedByViewer(); reveal($event)"
+          (rowRemoved)="failure()?.removeRow($event.list, $event.index)"
         />
         <quader-agent-mark [on]="marks.any('remote.url', 'remote.username')" [fields]="markedLabels('remote.url', 'remote.username')" />
       </div>
