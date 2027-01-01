@@ -109,8 +109,7 @@ func (e *venv) suitesOfTheLocalMember() {
 		e.t.Errorf("the upstream was asked %d times below dists/testing/, want never", n)
 	}
 	gen, _ := e.suite(plain, "stable")
-	if a := e.st.Do(e.r, "PATCH", repo+"/"+plain, e.admin, map[string]any{"deb": map[string]any{"suites": []string{"stable"}}},
-		"Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != 200 {
+	if a := e.nameSuites(repo+"/"+plain, "stable"); a.Status != 200 {
 		e.t.Fatalf("name stable in %s: %d %s", plain, a.Status, a.Body)
 	}
 	e.published(plain, "stable", hung, func(s suiteState) bool { return s.Generation > gen.Generation })
@@ -134,25 +133,36 @@ func (e *venv) asksForAWiderScope(path string) {
 			e.t.Fatalf("upload %s = %d %s", name, a.Status, a.Body)
 		}
 	}
-	suites := func(query string, suites ...string) testenv.Answer {
-		return e.st.Do(e.r, "PATCH", path+query, e.admin, map[string]any{"deb": map[string]any{"suites": suites}},
-			"Content-Type", "application/merge-patch+json", "If-Match", "*")
-	}
 	var got struct {
 		Code                string
 		Shadowed, Unchecked []string
 		Confirmation        string
 	}
-	a := suites("", "stable", "testing")
+	a := e.nameSuites(path, "stable", "testing")
 	if err := json.Unmarshal(a.Body, &got); err != nil || a.Status != 409 || got.Code != "shadowing_unconfirmed" ||
 		!slices.Equal(got.Shadowed, []string{"quader-newpkg"}) || len(got.Unchecked) != 0 {
 		e.t.Fatalf("name testing: %d %s, want 409 shadowing_unconfirmed for quader-newpkg alone", a.Status, a.Body)
 	}
-	if a := suites("?confirmShadowing="+url.QueryEscape(got.Confirmation), "stable", "testing"); a.Status != 200 {
+	if a := e.nameSuites(path+"?confirmShadowing="+url.QueryEscape(got.Confirmation), "stable", "testing"); a.Status != 200 {
 		e.t.Fatalf("name testing, confirmed: %d %s", a.Status, a.Body)
 	}
-	if a := suites("", "stable"); a.Status != 200 {
+	if a := e.nameSuites(path, "stable"); a.Status != 200 {
 		e.t.Errorf("name stable alone again: %d %s", a.Status, a.Body)
+	}
+}
+
+// nameSuites names the suites of the virtual repository at path. The check of the change waits a bounded time for the index of the remote
+// member, whose parse waits in the queue the builds run in: while the answer counts a name whose check had not ended, the change is sent
+// again, as its caller would, for at most hung.
+func (e *venv) nameSuites(path string, suites ...string) testenv.Answer {
+	e.t.Helper()
+	for deadline := time.Now().Add(hung); ; time.Sleep(200 * time.Millisecond) {
+		a := e.st.Do(e.r, "PATCH", path, e.admin, map[string]any{"deb": map[string]any{"suites": suites}},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+		var got struct{ UncheckedUnsettled int }
+		if a.Status != 409 || json.Unmarshal(a.Body, &got) != nil || got.UncheckedUnsettled == 0 || time.Now().After(deadline) {
+			return a
+		}
 	}
 }
 
