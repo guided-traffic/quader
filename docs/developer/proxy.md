@@ -511,7 +511,7 @@ flowchart TD
 | [engine.go](../../internal/proxy/engine.go) | `Options`, `New`, `Drain`/`Quiesce`, the cheap steps (offline, fill check), the gone-package gate, `EntryState`, `CachedArtifacts` |
 | [metadata.go](../../internal/proxy/metadata.go) | `Metadata`, `EnsureCurrent`, freshness, the document answer, the metadata fill transaction and the URL map |
 | [artifact.go](../../internal/proxy/artifact.go) | `Artifact`, `Cached`, `HEAD`, the artifact fetch, the entry written in the item commit (`entryWriter`), the immutability checks |
-| [recommit.go](../../internal/proxy/recommit.go) | `commitInspected`: a commit given up with `errs.DocumentChanged` is repeated after another inspection of the same body, `errs.DocumentTries` in all, for a spooled and a staged fill; the upstream is asked nothing ([Q-ARCH-150040](../spec/architecture.md#q-arch-150040--what-a-hook-needs-of-a-stored-document-is-read-before-its-transaction-and-the-documents-digest-compared-in-it)) |
+| [recommit.go](../../internal/proxy/recommit.go) | `commitInspected`: a commit given up with `errs.DocumentChanged` is repeated after another inspection of the same body, `errs.DocumentTries` in all, for a spooled and a staged fill; the upstream is asked nothing. A staged body whose hook reads bytes (`UnlistedFill`) is not inspected again: the retryable 503 stands ([Q-ARCH-150040](../spec/architecture.md#q-arch-150040--what-a-hook-needs-of-a-stored-document-is-read-before-its-transaction-and-the-documents-digest-compared-in-it)) |
 | [passthrough.go](../../internal/proxy/passthrough.go) | pass-through (R-REPO-044): `passesThrough` (a client's artifact on a remote with `cache.storeArtifacts: false`), `passArtifact` (the fetch outside every flight, under the client's context), `passStreamed` (through `blob.Hasher`, no spool) and `passSpooled` (held, inspected, small or of unknown length); a hook that reads the digests alone is not asked about a body an announced digest binds (`hookNeedless`), and one that is asked reads no stored document (`RemoteContext.PassesThrough`), `passRefusal` (`Request.BodyGate`), `errPassThrough` (`Fill`'s refusal); nothing commits, `flightResult.passed`; `uncounted` tells the host before the status line that the body is not stored (`Request.Uncounted`, also before the replay of a held fill the object store refused), so a Bastion's marking does not say counted (Q-BAS-576) |
 | [shared.go](../../internal/proxy/shared.go) | `linkShared`: the link of content the repository holds under another path, before a fetch sends anything; `linkOrRefuse`: the same link for a miss while the remote is offline or its circuit is open (`SharedContent`, Q-OCI-280) |
 | [flight.go](../../internal/proxy/flight.go) | the in-process flight, `lead` (Acquire, Wait, re-check, bypass), `recheck` |
@@ -944,10 +944,11 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   stored ([artifact.go](../../internal/proxy/artifact.go)). A stored artifact is decided at the serve point, the fourth check of
   `gate.Serve` (`rulesRefusal` in [signature_gate.go](../../internal/formathost/signature_gate.go)). The documents the format's gate reads
   for an artifact are not refused (`artifactFlow`): the artifact decides. A background request and a system read are not refused.
-  A file whose facts key's kind carries the version the rules compare (`servefacts.Kind.VersionInFacts`: a Debian pool file, whose name
-  has no epoch) is decided by `UndeliveredFile` ([delivery.go](../../internal/formats/delivery.go)): by its package before
+  A file whose facts key's kind carries the version the rules compare (`servefacts.Kind.VersionInFacts`: a Debian pool file and an RPM
+  package file, whose names have no epoch) is decided by `UndeliveredFile` ([delivery.go](../../internal/formats/delivery.go)): by its package before
   the fill, by the version the gate's facts name after the gate and before the upstream is asked (`fileUndelivered` of [delivery_file.go](../../internal/formathost/delivery_file.go)), and at the serve
-  point by the version the item lookup's facts name: the stored file's version row, which its fill took from its control data (R-DEB-036).
+  point by the version the item lookup's facts name: the stored file's version row, which its fill took from its control data (R-DEB-036) or from its row or header (R-RPM-016). What neither
+  names is held (`holdUndecided`) and decided there; where the request stores nothing (`reads`) it is a 404 at once.
 
 ### Wiring
 

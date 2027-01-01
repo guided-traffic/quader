@@ -1,11 +1,13 @@
 package rpm
 
 import (
+	"bytes"
 	"context"
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -44,12 +46,12 @@ func isPackagePath(p formats.Path) bool {
 // refusal, which only a metadata file meets, cuts that answer short, and every later request is told why (Q-REPO-726).
 func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 
-// InspectFill implements [formats.FillInspector]: the scan of a metadata file, the identity of a package no row names.
+// InspectFill implements [formats.FillInspector]: the scan of a metadata file, the identity of a package.
 func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	rp, ok := parsePath(p.Path)
 	switch {
 	case ok && rp.isPackage():
-		return a.f.inspectPackage(ctx, rc, p, sp)
+		return a.f.inspectPackage(ctx, sp)
 	case ok && isMetadataFile(rp):
 		return nil, inspectMetadata(ctx, rc, rp, sp)
 	}
@@ -63,14 +65,9 @@ const propUnread = "rpm." + formats.PropertyUnread
 // unreadPackage is the payload of the fill of such a package.
 type unreadPackage struct{ code string }
 
-// inspectPackage reads the name and the <EVR> a package's header states, within the time of the limits, nothing where a row names the path.
-// A header the reader refuses refuses no fill: the checksum of the metadata is the rule for a package (R-RPM-016).
-func (f *Format) inspectPackage(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
-	if st, ok := rc.Data.(RemoteStore); ok && st != nil && rc.Repo != nil {
-		if _, found, err := remotePackageRow(ctx, st, nil, rc.Repo.NumericID(), p.Path); err != nil || found {
-			return nil, err
-		}
-	}
+// inspectPackage reads the name and the <EVR> a package's header states, within the time of the limits. A header the reader refuses refuses
+// no fill: the checksum of the metadata is the rule for a package (R-RPM-016).
+func (f *Format) inspectPackage(ctx context.Context, sp formats.Spooled) (*formats.Inspection, error) {
 	body, err := sp.Open()
 	if err != nil {
 		return nil, err
@@ -120,7 +117,10 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if !ok || !rp.isPackage() {
 		return nil
 	}
-	name, version, unread := f.fillIdentity(ctx, tx, c)
+	name, version, unread, err := f.fillIdentity(ctx, tx, c)
+	if err != nil {
+		return err
+	}
 	if name != "" {
 		if err := linkCached(ctx, c, name, version); err != nil {
 			return err
@@ -176,25 +176,42 @@ func markUnread(ctx context.Context, c formats.CommitEvent, code string) error {
 	return c.Packages.SetProperties(ctx, c.Item, props)
 }
 
+// digestOfRow is the digest of d of the type of the row's checksum, nil where d has none.
+func digestOfRow(r rows.RemotePackage, d formats.Digests) []byte {
+	switch r.ChecksumType {
+	case "sha256":
+		return d.SHA256
+	case "sha512":
+		return d.SHA512
+	case "sha1":
+		return d.SHA1
+	}
+	return nil
+}
+
 // fillIdentity is the package and version of a cached file, "" for none: those of the parsed row of its path at the commit, which may have
-// come since the hook ran, else those of its header, else those of its name. unread is the code the header was refused with, "" where a row
-// names the file.
-func (f *Format) fillIdentity(ctx context.Context, tx formats.Tx, c formats.CommitEvent) (name, version, unread string) {
+// come since the hook ran, else those of its header, else those of its name. A file held to a checksum is named by the row with that
+// checksum alone. unread is the code the header was refused with, "" where a row names the file. Where the row the file was held to is
+// gone, the file is to be inspected: [errs.DocumentChanged].
+func (f *Format) fillIdentity(ctx context.Context, tx formats.Tx, c formats.CommitEvent) (name, version, unread string, err error) {
 	if st, ok := c.Data.(RemoteStore); ok && st != nil {
-		if r, found, err := remotePackageRow(ctx, st, tx, c.Repo.ID, c.Path.Path); err == nil && found {
-			return r.Name, r.EVR, ""
+		held := len(c.Verified.SHA256)+len(c.Verified.SHA512)+len(c.Verified.SHA1)+len(c.Verified.MD5) > 0
+		if r, found, err := remotePackageRow(ctx, st, tx, c.Repo.ID, c.Path.Path); err == nil && found &&
+			(!held || bytes.Equal(digestOfRow(r, c.Verified), r.Checksum)) {
+			return r.Name, r.EVR, "", nil
 		}
 	}
-	if c.Inspection != nil {
-		if c.Inspection.Package != "" {
-			return c.Inspection.Package, c.Inspection.Version, ""
-		}
-		if u, ok := c.Inspection.Payload.(*unreadPackage); ok {
-			unread = u.code
-		}
+	if c.Inspection == nil {
+		return "", "", "", errs.DocumentChanged()
+	}
+	if c.Inspection.Package != "" {
+		return c.Inspection.Package, c.Inspection.Version, "", nil
+	}
+	if u, ok := c.Inspection.Payload.(*unreadPackage); ok {
+		unread = u.code
 	}
 	info := f.Classify(c.Path)
-	return info.Package, info.Version, unread
+	return info.Package, info.Version, unread, nil
 }
 
 // removeCached takes the version of a cached package file out with its last file (R-API-081): a remote lists what it holds. While another

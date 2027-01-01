@@ -1,6 +1,9 @@
 package formats
 
 import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/errs"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -50,8 +53,8 @@ func Undelivered(rq *Request, name, version string, kind rules.RefusalKind) erro
 
 // UndeliveredFile is the refusal of the request's repository's rules for a file of it (R-CUR-003 points 1 and 2), nil when they deliver
 // it. info is what the repository's format classifies the path as. The file is decided by its subject (servefacts.FileSubject): the
-// package and version of info, or for a file whose facts' kind carries what the rules compare (a Debian package file, whose name has no
-// epoch and need not name the package, R-DEB-036) those the facts name. final says that the facts are all the caller will read: a file
+// package and version of info, or for a file whose facts' kind carries what the rules compare (a Debian or an RPM package file, whose name
+// has no epoch and need not name the package, R-DEB-036, R-RPM-016) those the facts name. final says that the facts are all the caller will read: a file
 // they leave undecided is then refused with rules.FileUnknown. A format without package names decides the path by its sections
 // (R-CUR-001, Q-REPO-545). The core asks it before a fill and at the serve point; a format asks it before it answers with something of a
 // stored file that is not the file, its digest (Q-CUR-440).
@@ -74,11 +77,30 @@ func UndeliveredFile(rq *Request, p Path, info PathInfo, facts ServeFacts, final
 	version, d, unknown := set.DecideFile(f, final)
 	switch {
 	case unknown:
-		return rules.FileUnknown(rq.Repo.Name, f.Package, p.Path)
+		return rules.FileUnknown(rq.Repo.Name, f, p.Path)
 	case d.Delivered:
 		return nil
 	}
 	return RefusalOf(rq, set, f.Package, version, d.Reason, kind)
+}
+
+// UndeliveredUnstored is the refusal of a remote's delivery rules for a file it does not hold and the caller may not fill, by what the
+// remote's rows name where the file's name does not carry what the rules compare (servefacts.Kind.VersionInFacts): what the file answers
+// when it is stored (R-CUR-004, Q-REPO-2271). nil for every other file, decided before its store is asked, for one the rows do not refuse,
+// and for a caller who may fill, whom the fill answers.
+func UndeliveredUnstored(ctx context.Context, rq *Request, p Path, info PathInfo) error {
+	k := CapabilitiesFor(rq.RepoRef().Format).ServeFacts
+	if Delivery(rq) == nil || k == nil || !k.ServeFactsKey(rq.RepoRef(), p).Kind.VersionInFacts() || rq.Host.Remote().MayAsk(ctx, rq, p) {
+		return nil
+	}
+	facts, err := rq.Host.Remote().GateWith(ctx, rq, p, ServeFacts{})
+	if err != nil {
+		return err
+	}
+	if err := UndeliveredFile(rq, p, info, facts, true, rules.KindArtifact); errs.IsRuleRefusal(err) {
+		return err
+	}
+	return nil
 }
 
 // RefusalOf builds the refusal of a decision that did not deliver (R-CUR-004). A refusal of a file of a format without package names

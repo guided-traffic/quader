@@ -118,10 +118,8 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 	}
 	// The remote miss of the vulnerability scanning (R-VULN-015): the version the path maps to is evaluated before anything
 	// is fetched; a blocked version is not fetched, not stored and not served, and no upstream is contacted for it.
-	miss := enforce.Miss{
-		Repo: rem.Repo, Addressed: rq.Addressed, Package: rq.Package, Version: rq.Version, Path: rq.Path,
-		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint, Unstored: pass,
-	}
+	miss := missOf(rq)
+	miss.Head = r.Method == http.MethodHead
 	provisional, err := e.o.Enforce.GateMiss(ctx, miss)
 	if err != nil {
 		return err
@@ -145,6 +143,16 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 		return e.head(ctx, rq, w)
 	}
 	return e.fetchArtifact(ctx, rq, w, r, pass)
+}
+
+// missOf is the request's file as the gate of the remote miss reads it (R-VULN-015): with the repository's rows for its path where they, and
+// not the file's name, say its version. One the remote passes through is never stored, and a background request has no client.
+func missOf(rq Request) enforce.Miss {
+	return enforce.Miss{
+		Repo: rq.Remote.Repo, Addressed: rq.Addressed, Package: rq.Package, Version: rq.Version, Path: rq.Path,
+		AtPath: rq.Facts.Kind.VersionAtPath(), Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
+		NoClient: rq.background(), Unstored: passesThrough(rq),
+	}
 }
 
 // unstoredMiss is the gate of the body of a miss whose verdict waits for the stored file: when the object store cannot take the body, no

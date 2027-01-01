@@ -94,3 +94,17 @@ func TestR_RPM_012_TheMetadataOfARootAreItsUnit(t *testing.T) {
 		}
 	}
 }
+
+// TestR_RPM_016_AFileOfAVersionWithAnEpochIsSpelledWithoutIt: a remote's package file asks the lookup for its row, and the files of a version
+// are found by its spelling in their names (R-CUR-016). Unit, microseconds.
+func TestR_RPM_016_AFileOfAVersionWithAnEpochIsSpelledWithoutIt(t *testing.T) {
+	kind := New().ServeFactsKey(formats.RepoRef{ID: 1, Class: formats.Remote}, formats.Path{Path: "el10/quader-hello-1.0-1.noarch.rpm"}).Kind
+	if kind != formats.ServeRPMRemote {
+		t.Fatalf("a remote's package file has the kind %q, want %q", kind, formats.ServeRPMRemote)
+	}
+	for version, want := range map[string]string{"2:1.0-1": "1.0-1", "1.0-1": "1.0-1"} {
+		if got := kind.NameVersion(version); got != want {
+			t.Errorf("%s is spelled %q, want %q", version, got, want)
+		}
+	}
+}

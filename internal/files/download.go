@@ -391,7 +391,7 @@ func (s *Service) rulesRefusal(c Caller, repo repository.Repository, it items.It
 	version, d, unknown := set.DecideFile(file, true)
 	switch {
 	case unknown:
-		return rules.FileUnknown(repo.Name, file.Package, it.Path)
+		return rules.FileUnknown(repo.Name, file, it.Path)
 	case d.Delivered:
 		return nil
 	}

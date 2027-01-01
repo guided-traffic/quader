@@ -338,7 +338,14 @@ func (s *Set) VersionDecides(name string) bool {
 // reports a file no rule can be held against, which the caller refuses with [FileUnknown] (R-DEB-036): one of a package decided by its
 // version, or one nothing names the package of while the mode delivers what no rule blocks. Where the mode delivers only what is allowed,
 // such a file is not. version is the version decided, "" for the package's decision; a file of no package is decided by no rule.
+//
+// Of a file nothing names but its name (Subject.ByName) only the last caller decides: refused with the package its name says where the
+// rules refuse that package whole, else unknown, whatever the mode (R-RPM-016).
 func (s *Set) DecideFile(f servefacts.Subject, final bool) (version string, d rc.Decision, unknown bool) {
+	if s != nil && f.ByName {
+		d, unknown = s.byName(f.Package, final)
+		return "", d, unknown
+	}
 	final = final && f.Read
 	switch {
 	case s == nil || f.Package == "" && (!f.Unnamed || !final):
@@ -352,6 +359,19 @@ func (s *Set) DecideFile(f servefacts.Subject, final bool) (version string, d rc
 		return "", s.Package(f.Package), false
 	}
 	return f.Version, s.Decide(f.Package, f.Version), false
+}
+
+// byName is DecideFile of a file nothing names but its name, which says the package pkg ("" for none).
+func (s *Set) byName(pkg string, final bool) (d rc.Decision, unknown bool) {
+	if !final {
+		return rc.Delivered(), false
+	}
+	if pkg != "" {
+		if d = s.Package(pkg); !d.Delivered {
+			return d, false
+		}
+	}
+	return rc.Decision{}, true
 }
 
 // Counts is the number of the set's package and version rules that allow and that block, and of its sections (R-CUR-025's summary).

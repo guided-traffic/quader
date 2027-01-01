@@ -49,86 +49,91 @@ type GetLiveItemParams struct {
 
 // GetLiveItemRow is a row of live_item.
 type GetLiveItemRow struct {
-	ID                     int64
-	RepoID                 int64
-	Path                   string
-	ParentPath             string
-	Kind                   string
-	BlobSha256             []byte
-	Size                   pgtype.Int8
-	MediaType              pgtype.Text
-	DeclaredSha256         []byte
-	DeclaredSha512         []byte
-	DeclaredSha1           []byte
-	DeclaredMd5            []byte
-	ExplicitFolder         bool
-	Generated              bool
-	UpstreamUrl            pgtype.Text
-	CreatedAt              pgtype.Timestamptz
-	ModifiedAt             pgtype.Timestamptz
-	UpdatedAt              pgtype.Timestamptz
-	CreatedByName          string
-	ModifiedByName         string
-	BlobSha1               []byte
-	BlobMd5                []byte
-	BlobSha512             []byte
-	ContentStatus          pgtype.Text
-	VersionID              int64
-	BlockFindingID         string
-	BlockAdvisoryID        string
-	BlockKind              string
-	BlockStatus            string
-	FactKind               string
-	FactTombstoned         bool
-	FactOciManifest        bool
-	FactDebRemoteKnown     bool
-	FactDebRemoteSha256    []byte
-	FactDebRemoteSize      int64
-	FactDebRemotePackage   string
-	FactDebRemoteVersion   string
-	FactNugetStored        bool
-	FactNugetListed        bool
-	FactNpmKnown           bool
-	FactNpmListed          bool
-	FactNpmIntegrity       string
-	FactNpmShasum          string
-	FactNpmDocStored       bool
-	FactNpmDocCurrent      bool
-	FactNpmGoneUs          int64
-	FactNpmRefuseRemoved   bool
-	EntryStored            bool
-	MalwareKnown           bool
-	MalwareState           string
-	MalwareReason          string
-	MalwareSignature       string
-	MalwarePart            string
-	MalwareExceededLimit   string
-	MalwareLimits          string
-	MalwareDbVersion       string
-	MalwareDbBuiltAt       pgtype.Timestamptz
-	MalwareScannedAt       pgtype.Timestamptz
-	MalwareFirstFoundAt    pgtype.Timestamptz
-	MalwareDue             bool
-	MalwareCreatedAt       pgtype.Timestamptz
-	MalwareScanner         string
-	MalwareEngineVersion   string
-	MalwareScannerInstance string
-	MalwareModelCheck      string
-	MalwareModelFormat     string
-	MalwareModelFinding    string
-	MalwareModelImports    []string
-	MalwareModelByName     string
-	MalwareRankBase        pgtype.Timestamptz
-	MalwareDownloadsSince  int64
-	MalwareRequested       string
-	MalwareEngineBehind    bool
-	MalwareReleased        bool
-	MalwareReleaseReason   string
-	MalwareReleaseState    string
-	MalwareReleasedBy      string
-	MalwareReleasedByName  string
-	MalwareReleasedAt      pgtype.Timestamptz
-	BlobCopies             string
+	ID                        int64
+	RepoID                    int64
+	Path                      string
+	ParentPath                string
+	Kind                      string
+	BlobSha256                []byte
+	Size                      pgtype.Int8
+	MediaType                 pgtype.Text
+	DeclaredSha256            []byte
+	DeclaredSha512            []byte
+	DeclaredSha1              []byte
+	DeclaredMd5               []byte
+	ExplicitFolder            bool
+	Generated                 bool
+	UpstreamUrl               pgtype.Text
+	CreatedAt                 pgtype.Timestamptz
+	ModifiedAt                pgtype.Timestamptz
+	UpdatedAt                 pgtype.Timestamptz
+	CreatedByName             string
+	ModifiedByName            string
+	BlobSha1                  []byte
+	BlobMd5                   []byte
+	BlobSha512                []byte
+	ContentStatus             pgtype.Text
+	VersionID                 int64
+	BlockFindingID            string
+	BlockAdvisoryID           string
+	BlockKind                 string
+	BlockStatus               string
+	FactKind                  string
+	FactTombstoned            bool
+	FactOciManifest           bool
+	FactDebRemoteKnown        bool
+	FactDebRemoteSha256       []byte
+	FactDebRemoteSize         int64
+	FactDebRemotePackage      string
+	FactDebRemoteVersion      string
+	FactRpmRemoteListed       bool
+	FactRpmRemoteChecksumType string
+	FactRpmRemoteChecksum     []byte
+	FactRpmRemotePackage      string
+	FactRpmRemoteVersion      string
+	FactNugetStored           bool
+	FactNugetListed           bool
+	FactNpmKnown              bool
+	FactNpmListed             bool
+	FactNpmIntegrity          string
+	FactNpmShasum             string
+	FactNpmDocStored          bool
+	FactNpmDocCurrent         bool
+	FactNpmGoneUs             int64
+	FactNpmRefuseRemoved      bool
+	EntryStored               bool
+	MalwareKnown              bool
+	MalwareState              string
+	MalwareReason             string
+	MalwareSignature          string
+	MalwarePart               string
+	MalwareExceededLimit      string
+	MalwareLimits             string
+	MalwareDbVersion          string
+	MalwareDbBuiltAt          pgtype.Timestamptz
+	MalwareScannedAt          pgtype.Timestamptz
+	MalwareFirstFoundAt       pgtype.Timestamptz
+	MalwareDue                bool
+	MalwareCreatedAt          pgtype.Timestamptz
+	MalwareScanner            string
+	MalwareEngineVersion      string
+	MalwareScannerInstance    string
+	MalwareModelCheck         string
+	MalwareModelFormat        string
+	MalwareModelFinding       string
+	MalwareModelImports       []string
+	MalwareModelByName        string
+	MalwareRankBase           pgtype.Timestamptz
+	MalwareDownloadsSince     int64
+	MalwareRequested          string
+	MalwareEngineBehind       bool
+	MalwareReleased           bool
+	MalwareReleaseReason      string
+	MalwareReleaseState       string
+	MalwareReleasedBy         string
+	MalwareReleasedByName     string
+	MalwareReleasedAt         pgtype.Timestamptz
+	BlobCopies                string
 }
 
 // GetLiveItem is the item lookup of every download route (live_item).
@@ -213,6 +218,11 @@ func liveItemRows(rows pgx.Rows) ([]GetLiveItemRow, error) {
 			&i.FactDebRemoteSize,
 			&i.FactDebRemotePackage,
 			&i.FactDebRemoteVersion,
+			&i.FactRpmRemoteListed,
+			&i.FactRpmRemoteChecksumType,
+			&i.FactRpmRemoteChecksum,
+			&i.FactRpmRemotePackage,
+			&i.FactRpmRemoteVersion,
 			&i.FactNugetStored,
 			&i.FactNugetListed,
 			&i.FactNpmKnown,

@@ -14276,3 +14276,15 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Renders | `admin-bastions-sharing`: twelve Bastions instead of eleven | 29 s for the twelve at three widths in two schemes | answered in the browser | the leg of `ui-layout` that holds the screen about 2 s [derived] |
 
 With 25 formats the same: a contact knows no format.
+
+## 932. What the rules by a package's row and header add (SRF-RPMUNLISTEDRULE-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `formats/rpm`, `vuln/evaluate`, `vuln/enforce` | `TestR_RPM_016_AListedPackageIsDecidedByItsRowBeforeTheFetch`, `TestR_RPM_016_AnUnlistedPackageIsDecidedByWhatItsFileSays`, `TestR_CUR_004_ARefusedRPMPackageAnswersTheSameStoredOrNot`, `TestR_VULN_015_AMissOfAFileItsRowNamesIsGatedByTheRow`, `TestR_RPM_016_APackageWhoseRowWentDuringItsFetchIsNamedByItsHeader`, `TestR_RPM_016_APackageHeldToAnotherRowsChecksumIsNamedByItsHeader`, `TestR_ARCH_019_AStagedBodyItsHookWouldReadIsFetchedAgain`, two cases of `evaluate`'s misses | under 0.1 s | fixture packages of a few KB, in memory | none measurable |
+| Integration, `rpmremote` | the subtest "R-RPM-016 the delivery rules decide …" | 0.26 s | the stub's tree and two packages of a few KB; two remotes | 0.26 s on the area's shard |
+| Integration, `vulnfindings`, `postgres` | two more packages in the RPM miss that is held; the facts of an RPM remote in the item lookup's plan | 0.08 s in `vulnfindings`; the plan is read in the test that read it before | two packages of a few KB; 20 rows | the same |
+
+With 25 formats the same: the other formats' files are decided as before.

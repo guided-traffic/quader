@@ -135,3 +135,21 @@ func TestR_ARCH_019_AStagedFillIsInspectedAgainOnItsStage(t *testing.T) {
 		}
 	}
 }
+
+// unreadStagedHook is a hook that reads a body's bytes, and only of a file nothing was announced for.
+type unreadStagedHook struct{ countingHook }
+
+func (unreadStagedHook) InspectsUnlistedFill(string) bool { return true }
+
+// TestR_ARCH_019_AStagedBodyItsHookWouldReadIsFetchedAgain: a file with announced digests is staged without its hook; where the commit asks
+// for the hook then, the staged body cannot be read, so the fill ends in the retryable answer and the hook does not run.
+func TestR_ARCH_019_AStagedBodyItsHookWouldReadIsFetchedAgain(t *testing.T) {
+	its := &changingItems{spoolingItems: &spoolingItems{}, changes: 1}
+	inspected := 0
+	staged := blob.Hashed(blob.Digests{Size: 5})
+	_, err := commitStaged(t.Context(), its, &onceStaged{blob: staged}, Request{Path: "a", Adapter: unreadStagedHook{countingHook{inspected: &inspected}}},
+		items.CommitSpec{Spooled: staged})
+	if !errs.IsDocumentChanged(err) || inspected != 0 || len(its.payloads) != 1 {
+		t.Errorf("%v after %d inspections and %d commits, want the retryable answer after none and one", err, inspected, len(its.payloads))
+	}
+}

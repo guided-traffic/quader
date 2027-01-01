@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/servefacts"
 )
 
 // RefusalKind says what a refusal refused (R-CUR-004, the event's member kind).
@@ -136,12 +137,13 @@ var errPackageUnknown = errors.New("rules: nothing read names the package of the
 // IsPackageUnknown reports whether err is a [FileUnknown] of a file whose package is not known.
 func IsPackageUnknown(err error) bool { return errors.Is(err, errPackageUnknown) }
 
-// FileUnknown is the answer for a file of a remote no rule can be held against (R-DEB-036): no index the repository read names its
-// version, or for a file whose name does not say its package (name "") its package. It is a 404 with Cache-Control: no-store, so the
+// FileUnknown is the answer for a file of a remote no rule can be held against (R-DEB-036, R-RPM-016), by its subject: no index the
+// repository read names its version, or for a file whose name does not say its package, or alone says it, its package. It is a 404 with Cache-Control: no-store, so the
 // client asks again once the repository has read the index that lists the file. It is no refusal of the rules and is not recorded as one.
-func FileUnknown(repo qname.Repo, name, path string) error {
+func FileUnknown(repo qname.Repo, f servefacts.Subject, path string) error {
 	noStore := errs.WithHeader("Cache-Control", "no-store")
-	if name == "" {
+	name := f.Package
+	if name == "" || f.ByName {
 		return errs.E(errs.NotFound, errs.CodeNotFound,
 			"The package of "+path+" is not known: no index "+repo.String()+" has read lists the file, and its delivery rules decide by the "+
 				"package. Read the repository's index first.", noStore, errs.WithCause(errPackageUnknown))

@@ -1,6 +1,7 @@
 package items
 
 import (
+	"encoding/hex"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
@@ -103,6 +104,10 @@ func itemFrom(repoKey qname.Repo, key servefacts.Key, r q.GetLiveItemRow) Item {
 				DocStored: r.FactNpmDocStored, DocCurrent: r.FactNpmDocCurrent, DocGoneUs: r.FactNpmGoneUs, RefuseRemoved: r.FactNpmRefuseRemoved,
 			},
 			DebRemote: debRemoteFacts(r),
+			RPMRemote: servefacts.RPMRemoteFacts{
+				Listed: r.FactRpmRemoteListed, ChecksumType: r.FactRpmRemoteChecksumType, Checksum: hex.EncodeToString(r.FactRpmRemoteChecksum),
+				Package: r.FactRpmRemotePackage, Version: r.FactRpmRemoteVersion,
+			},
 		}
 	}
 	if r.BlockFindingID != "" {

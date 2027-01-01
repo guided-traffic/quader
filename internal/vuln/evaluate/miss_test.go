@@ -10,9 +10,11 @@ import (
 
 // R-VULN-015 (formats/rpm.md R-RPM-027, Q-RPM-9830): the miss of an RPM file is matched as the package its fill stores: the parsed row's of
 // its path, with the epoch, else the one its file name says; one of openSUSE in the release its path names, without the epoch (Q-RPM-13840,
-// Q-RPM-13850). A version only the file's name says is assumed. Unit, microseconds, strings.
+// Q-RPM-13850). A version only the file's name says is assumed, and a file that neither says one of is compared once it is stored
+// (Q-RPM-85330). Unit, microseconds, strings.
 func TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt(t *testing.T) {
 	m := vuln.Miss{Name: "quader-test-rpm", Version: "1.0-1.el9", Path: "Packages/q/quader-test-rpm-1.0-1.el9.x86_64.rpm"}
+	unnamed := vuln.Miss{Path: "Packages/q/quader-test-rpm.rpm"}
 	const opensuse = "https://downloadcontentcdn.opensuse.org/"
 	suse := vuln.Miss{Name: "quader-test-rpm", Version: "1.0-1.1", Path: "update/leap/15.6/oss/x86_64/quader-test-rpm-1.0-1.1.x86_64.rpm"}
 	for _, c := range []struct {
@@ -28,12 +30,22 @@ func TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt(t *testing.T) {
 		{
 			"the row's epoch", m,
 			[]store.RPMPackage{{Name: m.Name, EVR: "1:1.0-1.el9"}},
-			MissKeys{Name: m.Name, Stored: []string{"1.0-1.el9", "1:1.0-1.el9"}, Keys: []Key{{"9/quader-test-rpm", "1:1.0-1.el9"}}},
+			MissKeys{Name: m.Name, Stored: []string{"1.0-1.el9", "1:1.0-1.el9"}, Keys: []Key{{"9/quader-test-rpm", "1:1.0-1.el9"}}, Version: "1:1.0-1.el9"},
+		},
+		{
+			"the row of a file whose name says no version", unnamed,
+			[]store.RPMPackage{{Name: m.Name, EVR: "1:1.0-1.el9", Path: unnamed.Path}},
+			MissKeys{Name: m.Name, Stored: []string{"1:1.0-1.el9"}, Keys: []Key{{"9/quader-test-rpm", "1:1.0-1.el9"}}, Version: "1:1.0-1.el9"},
+		},
+		{
+			"no row and no version in the name", unnamed,
+			[]store.RPMPackage{{Path: unnamed.Path}},
+			MissKeys{Provisional: true},
 		},
 		{
 			"the row's name", m,
 			[]store.RPMPackage{{Name: "quader-test-other", EVR: "1.0-1.el9"}},
-			MissKeys{Name: "quader-test-other", Stored: []string{"1.0-1.el9"}, Keys: []Key{{"9/quader-test-other", "1.0-1.el9"}}},
+			MissKeys{Name: "quader-test-other", Stored: []string{"1.0-1.el9"}, Keys: []Key{{"9/quader-test-other", "1.0-1.el9"}}, Version: "1.0-1.el9"},
 		},
 		{
 			"a release that names no major release",
@@ -49,7 +61,7 @@ func TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt(t *testing.T) {
 		{
 			"openSUSE: the row's epoch is stored and not compared", suse,
 			[]store.RPMPackage{{Name: suse.Name, EVR: "1:1.0-1.1", Path: suse.Path, Upstream: opensuse}},
-			MissKeys{Name: suse.Name, Stored: []string{"1.0-1.1", "1:1.0-1.1"}, Keys: []Key{{"Leap 15.6/quader-test-rpm", "1.0-1.1"}}},
+			MissKeys{Name: suse.Name, Stored: []string{"1.0-1.1", "1:1.0-1.1"}, Keys: []Key{{"Leap 15.6/quader-test-rpm", "1.0-1.1"}}, Version: "1:1.0-1.1"},
 		},
 		{
 			"openSUSE: a project's own packages stand in no release", suse,
@@ -137,5 +149,5 @@ func TestR_VULN_015_AnApkMissWithoutAnOriginIsProvisional(t *testing.T) {
 }
 
 func sameMiss(a, b MissKeys) bool {
-	return a.Name == b.Name && a.Provisional == b.Provisional && a.Assumed == b.Assumed && slices.Equal(a.Stored, b.Stored) && slices.Equal(a.Keys, b.Keys)
+	return a.Name == b.Name && a.Version == b.Version && a.Provisional == b.Provisional && a.Assumed == b.Assumed && slices.Equal(a.Stored, b.Stored) && slices.Equal(a.Keys, b.Keys)
 }

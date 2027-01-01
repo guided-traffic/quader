@@ -32,6 +32,9 @@ const (
 	// DebRemote is the SHA-256 and the size that the newest parsed index of a remote Debian repository lists for the item's path
 	// (deb_remote_entries, R-DEB-022, Q-ARCH-381).
 	DebRemote Kind = "deb_remote"
+	// RPMRemote is what a remote RPM repository knows of the package file at the item's path: the checksum its parsed row names, and the
+	// package and version, with its epoch, the file is decided by (R-RPM-016). The item's own path is the key.
+	RPMRemote Kind = "rpm_remote"
 )
 
 // Key names the rows to read: a kind and the package and version, in the spelling the format's own queries use.
@@ -72,6 +75,16 @@ type DebRemoteFacts struct {
 	Version string
 }
 
+// RPMRemoteFacts are the columns of the RPM remote kind (R-RPM-016): whether a parsed row names the path and, when it does, its checksum,
+// the type as the metadata write it and the digest in hex. Package and Version, with its epoch, are for a stored file those of its version
+// row, which the fill took from the parsed row or the file's own header, else those of the parsed row, "" when nothing names them: a file
+// nothing lists that is not stored, or whose header does not read.
+type RPMRemoteFacts struct {
+	Listed                 bool
+	ChecksumType, Checksum string
+	Package, Version       string
+}
+
 // Facts are the rows read for a key. Key is zero when nothing was read.
 type Facts struct {
 	Key Key
@@ -84,6 +97,8 @@ type Facts struct {
 	NPMRemote      NPMRemoteFacts
 	// DebRemote is what the newest parsed index of a remote Debian repository lists for the path (DebRemote).
 	DebRemote DebRemoteFacts
+	// RPMRemote is what a remote RPM repository knows of the package file at the path (RPMRemote).
+	RPMRemote RPMRemoteFacts
 	// Refreshed is set by an artifact gate that asked the upstream after the item was looked up (a revalidation of the package
 	// document): everything read with the item, the item, its cache entry and the scanning's verdict, is older than the answer
 	// and the caller reads it again before it serves.
@@ -95,12 +110,18 @@ func (f Facts) For(k Key) bool { return !k.Zero() && f.Key == k }
 
 // VersionInFacts reports whether the delivery rules decide a file of the kind by the package and the version its facts name, never by the
 // version its path classifies as: a Debian pool file's name has no epoch (`hello_2.0_amd64.deb` is the file of `1:2.0`), while the rules,
-// the catalogue and the index rows hold the version with it, and it need not name the package at all (R-DEB-036).
-func (k Kind) VersionInFacts() bool { return k == DebRemote }
+// the catalogue and the index rows hold the version with it, and it need not name the package at all (R-DEB-036). An RPM package file is
+// decided the same way (R-RPM-016).
+func (k Kind) VersionInFacts() bool { return k == DebRemote || k == RPMRemote }
 
-// NameVersion spells a version as the file names of the kind spell it: without its epoch for a Debian pool file, as it is otherwise.
+// VersionAtPath reports whether the repository's rows name the version of a file of the kind by its path, so that the file is compared with
+// the advisory data before its fetch also where its name says no version (R-VULN-015, R-RPM-027).
+func (k Kind) VersionAtPath() bool { return k == RPMRemote }
+
+// NameVersion spells a version as the file names of the kind spell it: without its epoch for a Debian or an RPM package file, as it is
+// otherwise.
 func (k Kind) NameVersion(version string) string {
-	if k != DebRemote {
+	if !k.VersionInFacts() {
 		return version
 	}
 	for i := 0; i < len(version); i++ {
@@ -120,12 +141,21 @@ type Subject struct {
 	Read bool
 	// Unnamed marks a package's file of which neither the path nor the facts name the package.
 	Unnamed bool
+	// ByName marks a file nothing read names yet, whose Package is what its name says, "" where it says none: that may refuse the file with
+	// the package whole, and delivers nothing (an RPM package file, R-RPM-016).
+	ByName bool
 }
 
 // FileSubject is the subject of a file: the package and the version its path classifies as, or for a file whose key's kind is
 // VersionInFacts what the facts name. unnamed says that the path is a package's file whose name does not say whose
 // (formats.PathInfo.Unnamed).
 func FileSubject(key Key, pkg, version string, unnamed bool, f Facts) Subject {
+	if key.Kind == RPMRemote {
+		if r := f.RPMRemote; f.For(key) && r.Package != "" && r.Version != "" {
+			return Subject{Package: r.Package, Version: r.Version, Known: true, Read: true}
+		}
+		return Subject{Package: pkg, Read: f.For(key), ByName: true}
+	}
 	if !key.Kind.VersionInFacts() || version == "" && !unnamed {
 		return Subject{Package: pkg, Version: version, Known: true, Read: true}
 	}

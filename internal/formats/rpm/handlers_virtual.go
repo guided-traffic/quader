@@ -149,7 +149,7 @@ func (f *Format) handleMember(ctx context.Context, rq *formats.Request, w http.R
 	}
 	if !ok {
 		w.Header().Del(resolvedFromHeader)
-		return errNoSuchFile()
+		return cmpErr(formats.UndeliveredUnstored(ctx, mrq, mp, info), errNoSuchFile())
 	}
 	if err := rq.Host.Remote().Gate(ctx, mrq, mp); err != nil {
 		return err

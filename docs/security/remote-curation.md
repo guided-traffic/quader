@@ -227,8 +227,8 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 - What the rules refuse gives no digest either: the checksum file of a stored file asks the rules for that file, on a remote and for each
   member of a virtual repository ([Q-CUR-440](../spec/remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file)).
 - Through a virtual repository a remote member's rules answer before its cache is read, so neither a download nor the explanation of a
-  path tells whether a refused file is stored ([Q-REPO-2271](../spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)); a file whose name does not carry its version is the exception
-  ([H-5065](#h-5065--a-file-whose-name-does-not-carry-its-version-still-tells-a-reader-who-may-not-fill-whether-it-is-stored)).
+  path tells whether a refused file is stored ([Q-REPO-2271](../spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)); a package file no index lists is the exception, and the explanation of one
+  whose name does not carry its version ([H-5065](#h-5065--a-file-whose-name-does-not-carry-its-version-still-tells-a-reader-who-may-not-fill-whether-it-is-stored)).
 - At the serve point it is the fourth check of the one decision, after what was found in the content; through a virtual repository the
   walk goes on to the next member; through a Bastion the main installation decides, and a narrowing reaches a Bastion's cache as a
   `content` entry of `repository.narrowed` (R-CUR-004).
@@ -240,6 +240,9 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   whose name has another form is decided by the package its index row or, once stored, its control data names; one that nothing names is
   refused in `onlyAllowed`, and with any other rule no byte of it leaves before its control data was read
   ([Q-DEB-17210](../spec/formats/debian.md#q-deb-17210--a-package-file-of-another-name-is-decided-by-the-package-its-index-or-its-control-data-names)).
+  An RPM package file is decided the same way, by its row in the parsed `primary` or by its header. One no row lists is held until its header
+  was read, in both modes, and refused at once only where the rules refuse the package its name says whole
+  ([Q-RPM-85330](../spec/formats/rpm.md#q-rpm-85330--the-rules-and-the-check-of-a-remotes-package-go-by-its-row-else-by-its-header)).
 - A remote of a format without package names is decided on the file's path (R-CUR-001): its `section` rules are path patterns whose `*`
   stays within one segment, matched on the cleaned path the dispatcher hands the format (`Request.Path`); `repository.CleanPath`
   answers `400` for a `.`, `..` or empty segment and decodes escapes once, so no spelling of a path goes around a block. Nothing else names such a file: a rule, request, bulk or sync that names a package answers `422`.
@@ -254,6 +257,7 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   vulnerability block and the signature gate judge a delivered version as before, and an allow lifts none of them (R-CUR-014).
 - What a rule does not reach: content by digest of an image whose tags are partly allowed ([H-1724](#h-1724--a-blob-of-a-refused-tag-can-be-fetched-by-its-digest-when-the-image-is-partly-allowed));
   the indexes of a Debian remote addressed directly, which list what its rules refuse ([H-1726](#h-1726--a-debian-remote-addressed-directly-lists-what-its-rules-refuse));
+  the metadata of an RPM remote addressed directly ([H-5281](#h-5281--an-rpm-remote-addressed-directly-lists-what-its-rules-refuse));
   a replica that has not rebuilt its snapshot ([H-132](repository-model.md#h-132--a-replica-enforces-the-previous-repository-settings-until-its-snapshot-is-rebuilt)).
 - A narrowing (a block added, an allow removed, a range of versions set on a package's allow, the mode set to `onlyAllowed`) is
   journaled, so a restore keeps it; a widening is not. The replay of a range keeps the narrower of the restored and the journaled one and
@@ -453,6 +457,14 @@ were meant to keep out of view. Under a range of a package's allow (R-CUR-026) A
 outside the range when the upstream moved past it, and the install fails. What makes it real: a client set up against the remote while
 it has rules that refuse a version (the mode `onlyAllowed`, a block, a range); the remote's guide names the virtual repository instead
 (Q-CUR-227).
+
+### H-5281 · An RPM remote addressed directly lists what its rules refuse
+
+Component: the delivery rules for RPM (R-RPM-016, R-CUR-003). Subject: a client that uses an RPM remote directly instead of a virtual
+repository over it. Live. The upstream's metadata and its signature, where it has one, pass unchanged, so `dnf` and `zypper` list every
+package and are refused the file; the refused content is not served. What makes it real: a client set up against a remote with rules that
+refuse a version. A virtual repository over the remote lists only what the rules deliver. The virtual repository's index follows a changed
+rule at its next merge: when the member's metadata or a setting changes, or after a reindex.
 
 ### H-1727 · Content fetched for examination lies in the object store until it is discarded
 
@@ -672,14 +684,14 @@ that must stay unknown to another project, or to the readers of a remote that is
 
 Component: `undelivered` of [delivery_file.go](../../internal/formathost/delivery_file.go) and `memberUndelivered` of
 [virtual_remotes.go](../../internal/formathost/virtual_remotes.go)
-([Q-REPO-2271](../spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)). Subject: a Debian package file whose package has a rule on versions or a range, or whose name does not say its package. The version with epoch,
-or the package, is known only from the stored file or a parsed index (R-DEB-036), so before the cache is read the rules decide the package
-alone, which they deliver, or nothing.
+([Q-REPO-2271](../spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)). Subject: a Debian or RPM package file whose package has a rule on versions or a range, or whose name does not say its package. The version with
+epoch, or the package, is known only from the stored file or a parsed index (R-DEB-036, R-RPM-016), so before the cache is read the rules
+decide the package alone, which they deliver, or nothing. A file an index lists is refused by that index when it is not stored.
 
 | Who asks through a virtual repository | Refused and stored | Refused and not stored |
 |---|---|---|
-| A reader who may not fill the member's cache | `403` | `404` |
+| A reader who may not fill the member's cache, for a file no index lists | `403` | `404` |
 | The explanation | `hit` | `miss` or `no-cache-fill` |
 
-What it tells is one bit per name asked, and no digest. What makes it real: a Debian remote with such a file and a rule for it behind a virtual
+What it tells is one bit per name asked, and no digest. What makes it real: a Debian or RPM remote with such a file and a rule for it behind a virtual
 repository, and an examined version whose existence there must stay unknown.

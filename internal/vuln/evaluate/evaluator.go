@@ -274,14 +274,17 @@ func (s *Service) EvaluateMiss(ctx context.Context, m vuln.Miss) (vuln.Block, er
 	}
 	b.Provisional = in.provisional
 	b.Assumed = in.assumed && b.AdvisoryID != "" // a finding's block; missing data refuse whatever the version is
+	b.Package, b.Version = in.pkg, in.version
 	return b, nil
 }
 
 // missInput is what the evaluation of a miss reads: the advisories that affect the version, the findings of the version in the
 // repository, where the advisories of findings that are no canonical identifier any more went, and whether the fill may be matched under
-// another name (MissKeys.Provisional) or version (MissKeys.Assumed).
+// another name (MissKeys.Provisional) or version (MissKeys.Assumed). pkg and version are those of the row that names the file
+// (MissKeys.Version), "" without one.
 type missInput struct {
 	provisional, assumed bool
+	pkg, version         string
 
 	found    map[string]*matched
 	existing []store.Finding
@@ -305,6 +308,9 @@ func (s *Service) readMiss(ctx context.Context, eco Ecosystem, repoID int64, m v
 				return err
 			}
 			in.provisional, in.assumed = of.Provisional, of.Assumed
+			if in.version = of.Version; in.version != "" {
+				in.pkg = of.Name
+			}
 			names := make([]string, 0, len(of.Keys))
 			for _, k := range of.Keys {
 				names = append(names, k.Name)

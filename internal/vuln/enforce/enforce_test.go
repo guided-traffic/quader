@@ -311,6 +311,8 @@ func TestR_VULN_015_ABlockOnAnAssumedVersionWaitsForTheStoredFile(t *testing.T) 
 	m.Repo.Name = qr("rpm-remote")
 	unstored := m
 	unstored.Unstored = true
+	head, headUnstored := m, unstored
+	head.Head, headUnstored.Head = true, true
 	report, missing := scanned, scanned
 	report.Enforcement, missing.OnMissingData = vuln.EnforceReport, vuln.MissingBlock
 	complete := states{"npm": {Complete: true}}
@@ -326,6 +328,9 @@ func TestR_VULN_015_ABlockOnAnAssumedVersionWaitsForTheStoredFile(t *testing.T) 
 		{"stored", complete, scanned, m, true, "", 0},
 		{"stored, report mode", complete, report, m, true, "", 0},
 		{"not stored", complete, scanned, unstored, false, errs.CodeVulnerabilityBlocked, 1},
+		{"a HEAD", complete, scanned, head, true, errs.CodeNotFound, 0},
+		{"a HEAD, report mode", complete, report, head, true, "", 0},
+		{"a HEAD, not stored", complete, scanned, headUnstored, false, errs.CodeVulnerabilityBlocked, 1},
 		{"no data", states{}, missing, m, true, errs.CodeVulnerabilityDataMissing, 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -340,6 +345,55 @@ func TestR_VULN_015_ABlockOnAnAssumedVersionWaitsForTheStoredFile(t *testing.T) 
 				t.Errorf("provisional %v, %v, %d events; want %v, %q, %d", provisional, err, len(f.rec.evs), c.provisional, c.code, c.events)
 			}
 		})
+	}
+}
+
+// R-VULN-015, R-RPM-027: a file whose version the repository's row of its path names is refused before its fetch, in the row's name and
+// version, whatever its own name says; one nothing names the version of is fetched and held, and refused with a 404 where its body is not
+// stored, since nothing would judge it, except in the mode report. Unit, microseconds, strings.
+func TestR_VULN_015_AMissOfAFileItsRowNamesIsGatedByTheRow(t *testing.T) {
+	m := Miss{AtPath: true, Path: "Packages/quader-test-rpm.rpm"}
+	m.Repo.Name = qr("rpm-remote")
+	unstored := m
+	unstored.Unstored = true
+	head := m
+	head.Head = true
+	report := scanned
+	report.Enforcement = vuln.EnforceReport
+	blocked := vuln.Block{Reason: vuln.BlockMalicious, AdvisoryID: "MAL-2026-1234", Package: "quader-test-rpm", Version: "1:1.0-1.el9"}
+	for _, c := range []struct {
+		name        string
+		block       vuln.Block
+		policy      vuln.Policy
+		miss        Miss
+		provisional bool
+		code, text  string
+	}{
+		{"its row is blocked", blocked, scanned, m, false, errs.CodeVulnerabilityBlocked, "quader-test-rpm@1:1.0-1.el9"},
+		{"its row is not", vuln.Block{Package: "quader-test-rpm", Version: "1:1.0-1.el9"}, scanned, m, false, "", ""},
+		{"no row", vuln.Block{Provisional: true}, scanned, m, true, "", ""},
+		{"no row, not stored", vuln.Block{Provisional: true}, scanned, unstored, true, errs.CodeNotFound, m.Path},
+		{"no row, a HEAD", vuln.Block{Provisional: true}, scanned, head, true, errs.CodeNotFound, m.Path},
+		{"no row, a HEAD, report mode", vuln.Block{Provisional: true}, report, head, true, "", ""},
+		{"its row is not, a HEAD", vuln.Block{Package: "quader-test-rpm", Version: "1:1.0-1.el9", Provisional: true}, scanned, head, true, "", ""},
+		{"no row, not stored, report mode", vuln.Block{Provisional: true}, report, unstored, true, "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t, states{"npm": {Complete: true}}, vuln.EnforceBlocks)
+			f.ev.block = c.block
+			provisional, err := f.e.gate(context.Background(), c.policy, c.miss)
+			var code, text string
+			if e, ok := errs.As(err); ok {
+				code, text = e.Code, e.Detail
+			}
+			if provisional != c.provisional || code != c.code || !strings.Contains(text, c.text) || err != nil && code == "" {
+				t.Errorf("provisional %v, %v; want %v, %q of %s", provisional, err, c.provisional, c.code, c.text)
+			}
+		})
+	}
+	f := newFixture(t, states{}, vuln.EnforceBlocks)
+	if _, err := f.e.GateMiss(context.Background(), m); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -146,6 +146,9 @@ type Block struct {
 	// Assumed is a remote miss's alone: a finding of the version its file name says blocks, and the file may state a later one
 	// (formats/rpm.md Q-RPM-9830). Nothing is refused on it before the fetch; the stored file is judged.
 	Assumed bool
+	// Package and Version are a remote miss's alone: what the repository's row of the path names, "" where none was read: the version the
+	// block is of, where the file's name says another or none.
+	Package, Version string
 }
 
 // Active reports whether a blocking condition holds, enforced or not. The metrics and the audit event count it.

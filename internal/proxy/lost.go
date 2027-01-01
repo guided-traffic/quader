@@ -14,7 +14,6 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/remotecuration"
-	"github.com/guided-traffic/quader/internal/vuln/enforce"
 )
 
 // A cached item whose object is missing from the object store, or failed verification, is a cache miss of its remote
@@ -248,10 +247,7 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 	if !e.mayFill(ctx, rq) {
 		return lostContent(ctx, damage, "the caller may not fill the cache of "+rem.Repo.Name.String(), nil)
 	}
-	if _, err := e.o.Enforce.GateMiss(ctx, enforce.Miss{
-		Repo: rem.Repo, Addressed: rq.Addressed, Package: rq.Package, Version: rq.Version, Path: rq.Path,
-		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
-	}); err != nil {
+	if _, err := e.o.Enforce.GateMiss(ctx, missOf(rq)); err != nil {
 		return err // the block of the vulnerability scanning answers as for any miss (R-VULN-015)
 	}
 	if left, ok := e.backedOff(rq); ok {

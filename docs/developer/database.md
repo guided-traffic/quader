@@ -2741,3 +2741,16 @@ counts as not detected until its next detection.
 ([Q-GO-36600](../spec/formats/go.md#q-go-36600--the-setting-of-a-checksum-database-holds-2600-characters)); the second is a primary key, whose
 entries hold at most 2,704 bytes. It also drops `helm_versions_files_unread` (00286), which no statement reads. Expand phase only, no row
 changes.
+
+## The package of an RPM remote's file in the item lookup (00426)
+
+[00426_rpm_remote_facts](../../internal/meta/postgres/migrations/00426_rpm_remote_facts.sql) creates `live_item` anew, the function of 00413
+with the kind `rpm_remote` and its columns
+([Q-RPM-85330](../spec/formats/rpm.md#q-rpm-85330--the-rules-and-the-check-of-a-remotes-package-go-by-its-row-else-by-its-header)):
+
+| Column `fact_rpm_remote_…` | From |
+|---|---|
+| `listed`, `checksum_type`, `checksum` | the parsed row of the path in `rpm_remote_packages` |
+| `package`, `version` | the version row of a stored file, unless the file is marked `rpm.unread`; else the parsed row; else `''` |
+
+The scan side is [q/live_item.go](../../internal/meta/postgres/q/live_item.go). Expand phase only, no table changes.

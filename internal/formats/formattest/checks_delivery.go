@@ -185,7 +185,7 @@ func (r rulesRemote) decide(rq *formats.Request, p formats.Path, facts formats.S
 	version, d, unknown := set.DecideFile(f, final)
 	switch {
 	case unknown:
-		return rules.FileUnknown(rq.Repo.Name, f.Package, p.Path)
+		return rules.FileUnknown(rq.Repo.Name, f, p.Path)
 	case d.Delivered:
 		return nil
 	}
@@ -207,6 +207,15 @@ func (r rulesRemote) fileRefusal(ctx context.Context, rq *formats.Request, p for
 		return err
 	}
 	return nil // formathost stores the file first and decides it at the serve point by its own control data, which the kit does not keep
+}
+
+// GateWith asks the format's gate for the facts of a file whose name does not carry what its rules compare, as formathost does.
+func (r rulesRemote) GateWith(ctx context.Context, rq *formats.Request, p formats.Path, have formats.ServeFacts) (formats.ServeFacts, error) {
+	if g := formats.CapabilitiesOf(r.f).Remote.Gate; g != nil && r.key(rq, p).Kind.VersionInFacts() {
+		_, facts, err := g.BeforeArtifactWith(ctx, rq.Host, rq, p, have)
+		return facts, err
+	}
+	return r.RemoteFetcher.GateWith(ctx, rq, p, have)
 }
 
 func (r rulesRemote) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {

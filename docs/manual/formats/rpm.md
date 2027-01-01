@@ -69,16 +69,15 @@ A shipped key is offered first, also where yours have expired.
 
 A remote's **Indexes** list its folders with **Revision** and **Last change**. RPM metadata never expire: an old revision may mean a stale
 mirror. **Update refused** says why; clients keep the stored state. Compare a vendor's new key by fingerprint, then add it to the
-**Upstream keys** before the end shown there. **Older than before**: a mirror is behind, or the vendor took a
-release back.
+**Upstream keys** before the end shown there. **Older than before**: a stale mirror, or a withdrawn release.
 
 A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`), a package list whose zchunk form
 differs from the plain one, and a `comps.xml`, `updateinfo.xml` or `modules.yaml` that is not one.
 
 A package whose metadata Quader cannot read is left out; the log says why. Yum of Enterprise Linux 7 and older is unsupported.
 
-Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`. Fetch others (boot images) through
-a [generic](files-remote-and-virtual.md) remote.
+Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`; boot images need a
+[generic](files-remote-and-virtual.md) remote.
 
 A saved remote without **Upstream keys** whose upstream signs says so under **Upstream**. Paste the vendor's key
 file: one valid key suffices; RSA outside 2048-8192 bits, DSA below 2048 are refused.
@@ -99,7 +98,7 @@ index](../operate/runbook.md#without-an-alert).
 | Tab | What it shows |
 |---|---|
 | **Files** | each `.rpm` with its folder; source packages too |
-| **Details** | the description; **Dependencies**, the requirements and provides of one architecture (over 200: some of each kind, counted; the index has all); the five newest changes; **Package details**; each scriptlet rpm runs as root, when, and its text up to 128 KiB |
+| **Details** | the description; **Dependencies**, the requirements and provides of one architecture (over 200: some of each kind, counted); the five newest changes; **Package details**; each scriptlet rpm runs as root, when, and its text up to 128 KiB |
 | **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10, CentOS Stream, openSUSE Tumbleweed and Leap; a remote's own **Upstream keys** match a signature and trust no signer |
 
 A remote's version shows the same seconds after its first download. A package Quader cannot read shows only its file name and the
@@ -117,13 +116,13 @@ signed with the repository's key: `.repo` and key file stay. Under `/files/` a v
   One fetched elsewhere appears within `virtual.mergedMetadataTtlSeconds`, at most an hour, at dnf's next refresh.
 
 On any endpoint, a reader who may not fill a remote member (`remote.cacheFillAction: deploy` without Deploy on it) sees
-the member's cached packages only. Groups, advisories and modules stay where the endpoint has no rules.
+only its cached packages.
 
 ### Size the cache for large roots
 
 Such metadata are cut at the request. A replica keeps a cut file only up to an eighth of
 `config.cache.rendition_bytes`; above it every request cuts again, for seconds of CPU. Set it to eight times the largest cut
-file (2026-12-18, every package kept):
+file (every package kept):
 
 | Root | Packages | Largest cut file | Budget that keeps it |
 |---|---|---|---|
@@ -149,14 +148,15 @@ A package of no release with advisories reads **No release**, as below openSUSE'
 read **Not scanned**. AlmaLinux's and openSUSE's advisories state no severity: it reads **Unknown**. See
 [Vulnerabilities](../security/vulnerabilities.md).
 
-Until Quader has read a folder's metadata, a blocked download waits until the stored package's version decides.
+Until Quader has read a folder's metadata, a package is stored first, then its own name and version decide: every package of a remote with
+[delivery rules](../security/remote-curation.md), else one a vulnerability blocks or whose file name says no version.
+A remote that stores no packages answers such a package `404` until then.
 
-A cleanup rule by release line reads a version's epoch as its line and its version's first three numbers: `1:2.4.1-3.el9` is 2.4.1
-in line 1.
+To a cleanup rule by release line the epoch is the line: `1:2.4.1-3.el9` is 2.4.1 in line 1.
 
 [`503` after a restore](../operate/troubleshooting.md#requests-answered-503): retry.
 
-Quader answers a refusal with one line `<code>: <message>`, which `curl` prints; dnf and zypper print only the status.
+`curl` prints a refusal's line `<code>: <message>`; dnf and zypper print only the status.
 
 | Code | Means |
 |---|---|

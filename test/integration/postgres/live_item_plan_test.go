@@ -3,6 +3,7 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
 	"regexp"
 	"strings"
@@ -95,7 +96,7 @@ func TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps(t *testing.T) {
 	// Every table that only one part of the lookup reads; the call of a kind runs its own and no other.
 	parts := []string{
 		"npm_tombstones", "index_holds", "nuget_tombstone", "nuget_version", "oci_manifests",
-		"oci_references", "deb_remote_entries", "npm_remote_versions", "remote_cache_entries", "vuln_finding",
+		"oci_references", "deb_remote_entries", "rpm_remote_packages", "npm_remote_versions", "remote_cache_entries", "vuln_finding",
 	}
 	for kind, c := range map[string]struct{ own, all string }{"npm_local": {"npm_tombstones", npmAll}, "index_unit": {"index_holds", debAll}} {
 		for _, table := range parts {
@@ -104,4 +105,52 @@ func TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps(t *testing.T) {
 			}
 		}
 	}
+	t.Run("R-RPM-016 the kind rpm_remote names a package file by its version row, else by the parsed row of its path", func(t *testing.T) {
+		f := f.at(t)
+		rpmRemoteFacts(t, admin, f, qs)
+	})
+}
+
+// rpmRemoteFacts: the facts of a remote's RPM package file (servefacts.RPMRemote) are the checksum the parsed row of its first root names, and
+// the package and version of its version row, else those of the parsed row; the version row of a file marked rpm.unread, which its file name
+// gave it, names nothing. One item and three rows.
+func rpmRemoteFacts(t *testing.T, admin *pgx.Conn, f *m2Fixture, qs *q.Queries) {
+	t.Helper()
+	repo, path := f.repo("rpm-facts-remote", "rpm", "remote"), "Packages/tool.rpm"
+	item := f.item(repo, path, f.blob())
+	hash := func(b byte) []byte { return bytes.Repeat([]byte{b}, 32) }
+	want := func(what string, listed bool, pkg, version string) {
+		t.Helper()
+		rows, err := qs.GetLiveItem(context.Background(), q.GetLiveItemParams{RepoID: repo, Path: path, FactsKind: "rpm_remote"})
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("%s: %d rows, %v", what, len(rows), err)
+		}
+		r := rows[0]
+		sum := []byte(nil)
+		if listed {
+			sum = hash(1)
+		}
+		if r.FactKind != "rpm_remote" || r.FactRpmRemoteListed != listed || string(r.FactRpmRemoteChecksum) != string(sum) ||
+			r.FactRpmRemotePackage != pkg || r.FactRpmRemoteVersion != version {
+			t.Errorf("%s: kind %q, listed %v, checksum %x, %q %q; want %v %q %q", what, r.FactKind, r.FactRpmRemoteListed, r.FactRpmRemoteChecksum,
+				r.FactRpmRemotePackage, r.FactRpmRemoteVersion, listed, pkg, version)
+		}
+	}
+	want("nothing names it", false, "", "")
+	mustExec(t, admin, `WITH p AS (INSERT INTO quader.packages (repo_id, name, display_name) VALUES ($1, 'tool', 'tool') RETURNING id),
+		v AS (INSERT INTO quader.package_versions (package_id, version, display_version, lead_item_id, sort_key, prerelease)
+		        SELECT id, '1:1.0-1', '1:1.0-1', $2, '\x00', false FROM p RETURNING id)
+		UPDATE quader.items SET version_id = (SELECT id FROM v) WHERE id = $2`, repo, item)
+	want("its version row", false, "tool", "1:1.0-1")
+	mustExec(t, admin, `INSERT INTO quader.item_properties (item_id, key, value) VALUES ($1, 'rpm.unread', 'rpm_malformed')`, item)
+	want("a version row of its file name", false, "", "")
+	for i, root := range []string{"a", "b"} {
+		mustExec(t, admin, `INSERT INTO quader.rpm_remote_roots (repo_id, root, repomd, repomd_sha256, keys_sha256, fetched_at) VALUES ($1, $2, '\x00', $3, $3, now())`,
+			repo, root, hash(9))
+		mustExec(t, admin, `INSERT INTO quader.rpm_remote_packages (repo_id, root, path, name, evr, arch, size, checksum_type, checksum)
+			VALUES ($1, $2, $3, 'listed', $4, 'noarch', 1, 'sha256', $5)`, repo, root, path, []string{"2:1.0-1", "3:1.0-1"}[i], hash(byte(1+i)))
+	}
+	want("the row of the first root", true, "listed", "2:1.0-1")
+	mustExec(t, admin, `DELETE FROM quader.item_properties WHERE item_id = $1`, item)
+	want("its version row beside the parsed rows", true, "tool", "1:1.0-1")
 }

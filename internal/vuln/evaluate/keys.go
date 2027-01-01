@@ -38,7 +38,10 @@ type MissKeys struct {
 	// path does, which may differ. A finding of one of them is a finding of the miss.
 	Name   string
 	Stored []string
-	// Provisional says that a key rests on a name the file itself may replace (vuln.Block.Provisional).
+	// Version is the version of Name the row of the miss's path names, "" without such a row.
+	Version string
+	// Provisional says that a key rests on a name the file itself may replace, or that nothing names the file's version yet
+	// (vuln.Block.Provisional).
 	Provisional bool
 	// Assumed says that the version is the one the path's file name says, which the file itself may replace by one with an epoch
 	// (vuln.Block.Assumed).

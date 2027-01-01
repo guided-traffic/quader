@@ -11,7 +11,6 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/repository"
-	"github.com/guided-traffic/quader/internal/vuln/enforce"
 )
 
 // linkShared is the first act of the fetch of an artifact (Q-OCI-280): when the adapter names another path of the repository whose
@@ -81,11 +80,7 @@ func (e *Engine) linkOrRefuse(ctx context.Context, rq Request, w http.ResponseWr
 	if _, hit := e.neg.lookup(ctx, rq.Remote, rq.Path, rq.Variant); hit || !e.mayFill(ctx, rq) {
 		return refusal
 	}
-	rem := rq.Remote
-	if _, err := e.o.Enforce.GateMiss(ctx, enforce.Miss{
-		Repo: rem.Repo, Addressed: rq.Addressed, Package: rq.Package, Version: rq.Version, Path: rq.Path,
-		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
-	}); err != nil {
+	if _, err := e.o.Enforce.GateMiss(ctx, missOf(rq)); err != nil {
 		return err
 	}
 	f := &fetcher{e: e, rq: rq, st: &reqState{role: roleLeader}}

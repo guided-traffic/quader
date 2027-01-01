@@ -189,6 +189,10 @@ func namesDecided(t *testing.T, e *denv) {
 	e.tinyRemote("deb-blocked", blocked, "allExceptBlocked", testenv.PackageRule("tool", "block"))
 	check("deb-blocked", blocked, listed, http.StatusForbidden, 0)
 	check("deb-blocked", blocked, other, http.StatusOK, 1)
+	// A HEAD stores nothing, so nothing would decide the file.
+	if r := e.do(http.MethodHead, "deb-blocked", old); r.Status != http.StatusNotFound || blocked.requests(old) != 0 {
+		t.Errorf("HEAD of %s: %d after %d requests, want 404 after none", old, r.Status, blocked.requests(old))
+	}
 	check("deb-blocked", blocked, old, http.StatusForbidden, 1)
 	check("deb-blocked", blocked, old, http.StatusForbidden, 1) // the stored file
 	check("deb-blocked", blocked, unread, http.StatusNotFound, 1)

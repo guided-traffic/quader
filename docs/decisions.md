@@ -24260,10 +24260,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-148 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+149 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 148 questions</summary>
+<summary>Q-RPM: 149 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24415,6 +24415,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-60600](spec/formats/rpm.md#q-rpm-60600--a-long-list-of-requirements-or-provides-is-shown-by-its-kinds) | A long list of requirements or provides is shown by its kinds | Decided by the development agent on 2026-12-30 (package SRF-RPMDESCRIBE-1) | (a) with the third rule, for requirements and provides alike. | — |
 | [Q-RPM-70720](spec/formats/rpm.md#q-rpm-70720--a-cached-version-stays-while-one-of-its-files-is-stored) | A cached version stays while one of its files is stored | Decided by the development agent on 2026-12-31 (package SRF-LEADREMOVED-1) | (a), for both formats; the other formats' cached versions have one file or a rule of their own. | — |
 | [Q-RPM-72130](spec/formats/rpm.md#q-rpm-72130--the-roots-row-is-raised-in-the-commit-step) | The root's row is raised in the commit step | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-RPM-85330](spec/formats/rpm.md#q-rpm-85330--the-rules-and-the-check-of-a-remotes-package-go-by-its-row-else-by-its-header) | The rules and the check of a remote's package go by its row, else by its header | Decided by the development agent on 2027-01-01 | (a) and (c). | — |
 
 </details>
 

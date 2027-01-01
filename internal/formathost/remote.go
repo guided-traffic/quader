@@ -154,7 +154,7 @@ func (r *remote) artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 		} else {
 			var facts formats.ServeFacts
 			if expected, facts, err = r.gateWith(ctx, rq, p, formats.ServeFacts{}); err == nil {
-				if err = r.fileUndelivered(ctx, rq, p, facts); rules.IsPackageUnknown(err) {
+				if err = r.fileUndelivered(ctx, rq, p, facts); rules.IsPackageUnknown(err) && reads(&preq, rq) {
 					undecided, err = true, nil
 				}
 			}

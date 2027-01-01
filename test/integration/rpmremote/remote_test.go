@@ -9,7 +9,8 @@
 // changed repomd.xml served after its period and parsed once; a pair another key signs refused, the stored pair served instead and the refusal in the index
 // state with the signing key, and the same pair served by a remote without keys; a pair a key signed before it expired, served only by a remote told
 // to accept expired keys; an upstream that serves its earlier repomd.xml again, named in the index state and counted once until the newest
-// is served again; a package fetched before the parse stored under its header's version (epoch_test.go); the connection test's stage Signature (conntest_test.go); a first
+// is served again; a package fetched before the parse stored under its header's version (epoch_test.go); the delivery rules on
+// a listed package and on one no row lists (rules_test.go); the connection test's stage Signature (conntest_test.go); a first
 // lookup that names the root a read of the index takes, and the read that parses its primary in its run (R-CUR-007); another upstream
 // address, which drops the roots (R-RPM-018). The
 // adapter's grammar, digests and refusals, the kit's checks and the shadowing lookup are the unit tests' (internal/formats/rpm). The
@@ -174,10 +175,21 @@ func (e *env) create(key string, ttl int, keys ...string) {
 		}
 		text = b.String()
 	}
+	e.created(key, map[string]any{"metadataTtlSeconds": ttl}, text)
+}
+
+// createWith makes an RPM remote of the upstream with these settings of its cache.
+func (e *env) createWith(key string, cache map[string]any) {
+	e.t.Helper()
+	e.created(key, cache, nil)
+}
+
+func (e *env) created(key string, cache map[string]any, keys any) {
+	e.t.Helper()
 	a := e.api(http.MethodPost, reposPath, map[string]any{
 		"key": key, "class": "remote", "format": "rpm",
-		"remote": map[string]any{"url": e.srv.URL + "/", "cache": map[string]any{"metadataTtlSeconds": ttl}},
-		"rpm":    map[string]any{"upstreamKeys": text},
+		"remote": map[string]any{"url": e.srv.URL + "/", "cache": cache},
+		"rpm":    map[string]any{"upstreamKeys": keys},
 	})
 	if a.Status != http.StatusCreated {
 		e.t.Fatalf("create %s: %d %s", key, a.Status, a.Body)
@@ -454,6 +466,11 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 	t.Run("R-RPM-016 a package has one version, its epoch included, whether it was fetched before or after the parse", func(t *testing.T) {
 		e := e.at(t)
 		e.headerVersions()
+	})
+
+	t.Run("R-RPM-016 the delivery rules decide a package by its row, and one no row lists by its header before its first byte", func(t *testing.T) {
+		e := e.at(t)
+		e.rulesByRow()
 	})
 
 	t.Run("R-RPM-017 a pair a key signed before it expired is served by a remote told to accept expired keys", func(t *testing.T) {

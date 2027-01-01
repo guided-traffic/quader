@@ -3,6 +3,7 @@ package rpm
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"slices"
 	"testing"
@@ -18,7 +19,7 @@ import (
 )
 
 // R-RPM-016 (Q-RPM-59): a cached package is the version the row of its path names, also where the file's name gives none; the name alone
-// says nothing then, which is what the check before the fetch has (H-5101). Unit, microseconds, one row.
+// says nothing then. Unit, microseconds, one row.
 func TestR_RPM_016_ACachedPackageIsTheVersionItsRowNames(t *testing.T) {
 	const file = "Packages/quader-test-rpm.rpm"
 	f, tw, p := New(), newTwin(), formats.Path{Path: file}
@@ -26,7 +27,10 @@ func TestR_RPM_016_ACachedPackageIsTheVersionItsRowNames(t *testing.T) {
 		t.Errorf("the path says %+v; want a package file of no version", info)
 	}
 	identity := func() [2]string {
-		name, version, _ := f.fillIdentity(context.Background(), nil, formats.CommitEvent{Path: p, Data: tw})
+		name, version, _, err := f.fillIdentity(context.Background(), nil, formats.CommitEvent{Path: p, Data: tw, Inspection: &formats.Inspection{}})
+		if err != nil {
+			t.Fatal(err)
+		}
 		return [2]string{name, version}
 	}
 	if got := identity(); got != [2]string{} {
@@ -107,6 +111,47 @@ func TestR_RPM_016_ACachedPackageIsNamedByItsRowElseItsHeaderElseItsFileName(t *
 				t.Errorf("the file is gone and %+v stays", vs)
 			}
 		})
+	}
+}
+
+// R-RPM-016 (Q-RPM-20090): a package whose row was there when its fetch began and is gone at the commit is stored under its header's version:
+// the commit that neither a row nor the header names asks for the header. Unit, milliseconds, one package of a few hundred bytes.
+func TestR_RPM_016_APackageWhoseRowWentDuringItsFetchIsNamedByItsHeader(t *testing.T) {
+	const file = "Packages/quader-tiny-1.0-1.noarch.rpm"
+	o := hostOptions()
+	o.Class = formats.Remote
+	h := formattest.NewHost(New(), o)
+	body := rpmtest.Build(rpmtest.Spec{Epoch: 2, HasEpoch: true})
+	if _, err := h.Fill(context.Background(), formats.Path{Path: file}, MediaType, body, nil); err != nil {
+		t.Fatal(err)
+	}
+	if vs := h.StoredVersions(); len(vs) != 1 || vs[0].Version != "2:1.0-1" {
+		t.Errorf("stored as %+v, want the header's 2:1.0-1", vs)
+	}
+}
+
+// digestsOf is what a row with a SHA-256 announces of body.
+func digestsOf(body []byte) formats.Digests {
+	sum := sha256.Sum256(body)
+	return formats.Digests{SHA256: sum[:]}
+}
+
+// R-RPM-016 (Q-RPM-20090): a package held to a checksum is the version of the row with that checksum alone: where the row of its path names
+// other bytes at the commit, its header names it. Unit, milliseconds, one package of a few hundred bytes.
+func TestR_RPM_016_APackageHeldToAnotherRowsChecksumIsNamedByItsHeader(t *testing.T) {
+	const file = "Packages/quader-tiny-1.0-1.noarch.rpm"
+	o := hostOptions()
+	o.Class = formats.Remote
+	h := formattest.NewHost(New(), o)
+	body := rpmtest.Build(rpmtest.Spec{Epoch: 2, HasEpoch: true})
+	twinOf(h).parsed(h.Ref().ID, "", rows.RemotePackage{
+		Path: file, Name: "extra", EVR: "3:1.0-1", ChecksumType: "sha256", Checksum: digestsOf([]byte("other bytes")).SHA256,
+	})
+	if _, err := h.FillHeld(context.Background(), formats.Path{Path: file}, MediaType, body, nil, digestsOf(body)); err != nil {
+		t.Fatal(err)
+	}
+	if vs := h.StoredVersions(); len(vs) != 1 || vs[0].Package != "quader-tiny" || vs[0].Version != "2:1.0-1" {
+		t.Errorf("stored as %+v, want the header's quader-tiny 2:1.0-1", vs)
 	}
 }
 

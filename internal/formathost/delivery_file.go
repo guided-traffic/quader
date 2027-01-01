@@ -2,10 +2,12 @@ package formathost
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/servefacts"
 )
 
 // Step 5a, the delivery rules before a fill (R-REPO-025): what a request of a client is asked before its upstream is. The decision of one
@@ -15,7 +17,8 @@ import (
 // descriptor the format's classification gives the path, from the replica's snapshot. A path of no package (a search, a service
 // index) is decided by none; a document or an artifact of no version is decided by the package's decision (an OCI blob, R-OCI-038).
 // A file whose name does not carry the version its rules compare (a Debian pool file) is decided here by its package alone, one whose name
-// does not say its package not at all, and both once the format's gate has read the facts that name them (fileUndelivered).
+// does not say its package and an RPM package file not at all, and each once the format's gate has read the facts that name it
+// (fileUndelivered).
 func undelivered(rq *formats.Request, p formats.Path, info formats.PathInfo, kind proxy.Kind) error {
 	rk := rules.KindDocument
 	if kind == proxy.Artifact {
@@ -26,7 +29,7 @@ func undelivered(rq *formats.Request, p formats.Path, info formats.PathInfo, kin
 
 // fileUndelivered is step 5a for a file whose name does not carry what its rules compare (servefacts.Kind.VersionInFacts): decided by the
 // package and the version the facts of the format's gate name, which it read from the format's rows and not from the upstream, before the
-// upstream is asked for the file; nil for every other file, decided by undelivered alone (R-CUR-003, R-DEB-036). The requests of a
+// upstream is asked for the file; nil for every other file, decided by undelivered alone (R-CUR-003, R-DEB-036, R-RPM-016). The requests of a
 // background pass and of the upstream catalogue are not refused by the rules (R-CUR-014, R-CUR-008).
 func (r *remote) fileUndelivered(ctx context.Context, rq *formats.Request, p formats.Path, facts formats.ServeFacts) error {
 	if !serveKeyOf(rq.RepoRef(), p).Kind.VersionInFacts() || ctx.Value(catalogueFlow{}) != nil {
@@ -42,11 +45,17 @@ func (r *remote) fileUndelivered(ctx context.Context, rq *formats.Request, p for
 	return formats.UndeliveredFile(rq, p, f.Classify(p), facts, true, rules.KindArtifact)
 }
 
+// reads says that the request stores the file, so that its control data or its header is read and decides it: not a HEAD, nor a request of a
+// remote that stores no packages, whose answer is then that nothing names the file, without a request upstream.
+func reads(preq *proxy.Request, rq *formats.Request) bool {
+	return rq.Method != http.MethodHead && preq.Remote.Settings.Cache.StoreArtifacts
+}
+
 // holdUndecided makes the fill of a file nothing read before it names the package of wait for what the file itself says (R-DEB-036,
-// Q-DEB-17210): no byte leaves while it arrives, the commit links it to the package its control data declares, and the serve point decides
-// the stored file by it. A body the engine does not store never gets there, and is refused.
+// Q-DEB-17210, R-RPM-016): no byte leaves while it arrives, the commit links it to the package its control data or its header declares, and
+// the serve point decides the stored file by it. A body the engine does not store never gets there, and is refused.
 func holdUndecided(preq *proxy.Request, rq *formats.Request, path string) {
 	repo := rq.Repo.Name
 	preq.HoldFill = true
-	preq.BodyGate = func(context.Context, [32]byte) error { return rules.FileUnknown(repo, "", path) }
+	preq.BodyGate = func(context.Context, [32]byte) error { return rules.FileUnknown(repo, servefacts.Subject{}, path) }
 }

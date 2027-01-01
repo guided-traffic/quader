@@ -3445,8 +3445,9 @@ func (v RangeVerdict) String() string
 // npm version), ServeNPMRemote (the facts of a remote npm tarball, ServeNPMRemoteFacts), ServeNuGetLocal (the version row
 // and the tombstone of a local NuGet version), ServeOCILocal (the manifest row of a local OCI manifest,
 // Q-OCI-33), ServeIndexUnit (whether an index a job
-// builds waits for a build after a restore, Q-ARCH-1534) and ServeDebRemote (the SHA-256 and size the newest parsed index of a remote Debian
-// repository lists for a path, ServeDebRemoteFacts, Q-ARCH-381); ServeKind is the type of a kind. Every kind is the rows of one
+// builds waits for a build after a restore, Q-ARCH-1534), ServeDebRemote (the SHA-256 and size the newest parsed index of a remote Debian
+// repository lists for a path, ServeDebRemoteFacts, Q-ARCH-381) and ServeRPMRemote (the checksum, the package and the version a remote RPM
+// repository knows of a package file, ServeRPMRemoteFacts, Q-RPM-85330); ServeKind is the type of a kind. Every kind is the rows of one
 // statement the check ran before (NPMTombstoned, NPMRemoteTarballFacts, NuGetServeState).
 type ServeFactsKeyer interface {
 	ServeFactsKey(repo RepoRef, p Path) ServeKey
@@ -4229,7 +4230,9 @@ R-CUR-003, ADR-277): `Delivery` returns the compiled rule set of the request's r
 format pays nothing without rules; `Undelivered` is the refusal of a package's or a version's decision (`RefusalOf` builds it, 403
 `not_allowed_in_repository` with `Cache-Control: no-store`, the `rules.Refusal` its cause), and `UndeliveredFile` the refusal of one file,
 which the core asks before a fill and at the serve point, and a format before it answers with a stored file's digest
-([remote-curation.md](remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file) Q-CUR-440); `DeliveryView` is the rules as an
+([remote-curation.md](remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file) Q-CUR-440), and
+`UndeliveredUnstored` that refusal for a file a remote does not hold and the caller may not fill, by what the remote's rows name
+([Q-REPO-2271](repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)); `DeliveryView` is the rules as an
 `ExposureView`, `JoinViews` joins two views and `DocumentView` the endpoint's exposure with the rules (an endpoint with rules whose
 view is missing exposes nothing), and `DocumentFingerprint` names both in a rendition's key and validator. `MemberDelivery` returns
 the rules of a remote member of the request's virtual repository (`MemberRules`); the reason of a package refused whole whose own

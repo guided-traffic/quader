@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/vuln/enforce"
 )
 
 // FillOutcome is the outcome of a [Engine.Fill] that did not fail.
@@ -65,10 +64,7 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 	if !e.mayFill(ctx, rq) {
 		return FillOutcome{}, e.denyFill(ctx, rq)
 	}
-	if _, err := e.o.Enforce.GateMiss(ctx, enforce.Miss{
-		Repo: rem.Repo, Addressed: rq.Addressed, Package: rq.Package, Version: rq.Version, Path: rq.Path,
-		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint, NoClient: true,
-	}); err != nil {
+	if _, err := e.o.Enforce.GateMiss(ctx, missOf(rq)); err != nil {
 		return FillOutcome{}, err
 	}
 	if left, ok := e.backedOff(rq); lost && ok {

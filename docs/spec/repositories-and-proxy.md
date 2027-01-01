@@ -3888,7 +3888,9 @@ execute these steps in order:
   entry stands (step 8) its stored copy answers without an upstream request, and afterwards the
   upstream is asked again and its 404 or 410 answers with the stored copy too.
 - `HEAD` is answered from the cache when an entry exists, and from a remembered refusal (step 9) with its status; otherwise the
-  upstream is asked with `HEAD` under steps 1 to 10, and nothing is stored.
+  upstream is asked with `HEAD` under steps 1 to 10, and nothing is stored. A file that only its stored copy can decide, by the delivery rules
+  or the vulnerability check, answers 404 with `Cache-Control: no-store` ([formats/rpm.md](formats/rpm.md) R-RPM-016,
+  [formats/debian.md](formats/debian.md) R-DEB-036).
 - `Range` requests are served from a stored artifact ([storage.md](storage.md)). For an uncached
   artifact the whole artifact is fetched (one flight), never the range alone; the range is read from it while it arrives, or once it
   is stored (R-REPO-026).
@@ -17292,7 +17294,7 @@ Both told whether Quader has the file.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The member's rules are asked first, in the explanation and in the cache tier (chosen)** | The rules are in the replica's memory, no statement more; the explanation is right for every refused file | A file whose name does not carry its version is decided by its package alone ([H-5065](../security/remote-curation.md#h-5065--a-file-whose-name-does-not-carry-its-version-still-tells-a-reader-who-may-not-fill-whether-it-is-stored)) |
+| **(a) The member's rules are asked first, in the explanation and in the cache tier (chosen)** | The rules are in the replica's memory, no statement more; the explanation is right for every refused file | A file whose name does not carry its version is decided by its package alone, and where it is not stored by the index that lists it ([H-5065](../security/remote-curation.md#h-5065--a-file-whose-name-does-not-carry-its-version-still-tells-a-reader-who-may-not-fill-whether-it-is-stored)) |
 | (b) The versions under examination are left out, as in the files view (R-CUR-015) | One question for both | A read more for each request; still `hit` for every other refused file |
 | (c) A documented gap | Nothing to build | The explanation stays wrong |
 

@@ -918,6 +918,7 @@ formats.ServeKey: alias servefacts.Key
 formats.ServeKind: alias servefacts.Kind
 formats.ServeMode: type uint8
 formats.ServeNPMRemoteFacts: alias servefacts.NPMRemoteFacts
+formats.ServeRPMRemoteFacts: alias servefacts.RPMRemoteFacts
 formats.SessionRef: field Binding string
 formats.SessionRef: field ID uuid.UUID
 formats.SetupData: field Anonymous bool
@@ -1284,6 +1285,7 @@ formats.SystemRead: func(*Request) bool
 formats.Template: func(string) (func(string) (Params, bool))
 formats.Undelivered: func(*Request, string, string, rules.RefusalKind) error
 formats.UndeliveredFile: func(*Request, Path, PathInfo, ServeFacts, bool, rules.RefusalKind) error
+formats.UndeliveredUnstored: func(context.Context, *Request, Path, PathInfo) error
 formats.UnreachedHost: func(error, *url.URL) (string, bool)
 formats.Validate: func(Format) error
 formats.WalkNamed: func([]NamedFile, func([]NamedFile) ([]NamedFile, error)) ([]NamedFile, error)
@@ -1421,6 +1423,7 @@ formats.ServeNPMLocal: value = servefacts.NPMLocal
 formats.ServeNPMRemote: value = servefacts.NPMRemote
 formats.ServeNuGetLocal: value = servefacts.NuGetLocal
 formats.ServeOCILocal: value = servefacts.OCILocal
+formats.ServeRPMRemote: value = servefacts.RPMRemote
 formats.ServeStored: value ServeMode = iota + 1 (place 0 of its group)
 formats.SetupFileNameRef: value = "<name>"
 formats.SetupFileRef: value = "<file>"

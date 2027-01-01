@@ -42,6 +42,8 @@ type (
 	ServeNPMRemoteFacts = servefacts.NPMRemoteFacts
 	// ServeDebRemoteFacts are the columns of the Debian remote kind (R-DEB-022).
 	ServeDebRemoteFacts = servefacts.DebRemoteFacts
+	// ServeRPMRemoteFacts are the columns of the RPM remote kind (R-RPM-016).
+	ServeRPMRemoteFacts = servefacts.RPMRemoteFacts
 )
 
 // The kinds of rows the item lookup reads for a [ServeKey].
@@ -51,9 +53,11 @@ const (
 	ServeNuGetLocal = servefacts.NuGetLocal
 	ServeOCILocal   = servefacts.OCILocal
 	// ServeIndexUnit is whether an index a job builds waits for a build after a restore (internal/formats/indexhold); ServeDebRemote the digest and
-	// size a parsed index announces for a remote path (R-DEB-022).
+	// size a parsed index announces for a remote path (R-DEB-022); ServeRPMRemote the checksum, the package and the version a remote knows of a
+	// package file (R-RPM-016).
 	ServeIndexUnit = servefacts.IndexUnit
 	ServeDebRemote = servefacts.DebRemote
+	ServeRPMRemote = servefacts.RPMRemote
 )
 
 // ServeFactsKeyer is an optional interface of a [Format] whose ServeCheck reads rows besides the item: ServeFactsKey names,

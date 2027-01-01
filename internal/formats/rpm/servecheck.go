@@ -31,8 +31,12 @@ func (f *Format) ServeCheck(ctx context.Context, h formats.Host, repo formats.Re
 }
 
 // ServeFactsKey implements [formats.ServeFactsKeyer]: the lookup of a metadata file reads whether its root is withheld in its own
-// statement.
+// statement, and that of a remote's package file what the repository knows of it (servefacts.RPMRemote), which the remote adapter's gate
+// announces and the delivery rules decide by (R-RPM-016).
 func (f *Format) ServeFactsKey(repo formats.RepoRef, p formats.Path) formats.ServeKey {
+	if repo.Class == formats.Remote && isPackagePath(p) {
+		return formats.ServeKey{Kind: formats.ServeRPMRemote}
+	}
 	root, ok := indexUnit(repo, p.Path)
 	if !ok {
 		return formats.ServeKey{}

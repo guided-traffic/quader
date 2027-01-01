@@ -599,8 +599,11 @@ func (t tiers) RemoteCached(ctx context.Context, m virtual.Member, d virtual.Des
 		return nil, false, err
 	}
 	it, ok, err := t.rq.Host.Remote().Cached(ctx, member, t.p)
-	if err != nil || !ok {
+	if err != nil {
 		return nil, false, err
+	}
+	if !ok {
+		return nil, false, formats.UndeliveredUnstored(ctx, member, t.p, f.Classify(t.p))
 	}
 	// The format's gate applies to a cached artifact as well, on the rows read with the item: what the cache holds is served
 	// whatever the upstream deleted since (R-REPO-029, Q-REPO-494), unless a format's switch refuses it (npm's

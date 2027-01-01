@@ -456,16 +456,21 @@ type Miss struct {
 	// itself.
 	Addressed string
 	// Package and Version are the normalized names of the format's classification; a miss without a version is no
-	// download of a version and is not gated.
+	// download of a version and is not gated, unless AtPath.
 	Package, Version string
 	Path             string
-	Actor            audit.Actor
-	Source           audit.Source
-	Endpoint         string
+	// AtPath marks a file whose version the repository's rows name by its path (servefacts.Kind.VersionAtPath): it is gated whatever its
+	// name says.
+	AtPath   bool
+	Actor    audit.Actor
+	Source   audit.Source
+	Endpoint string
 	// NoClient marks a fill without a client: Download.NoClient (Q-CUR-22).
 	NoClient bool
 	// Unstored marks a body that is not stored: no stored file will be judged, so a block on an assumed version (vuln.Block.Assumed) holds.
 	Unstored bool
+	// Head marks a request for the header fields alone, which stores nothing: where the verdict waits for the stored file, none comes.
+	Head bool
 }
 
 // GateMiss is the gate of the remote miss (R-VULN-015 "Remote miss"): the version a path maps to is evaluated before anything
@@ -473,8 +478,10 @@ type Miss struct {
 // mode report, after counting the would-be block). A blocked version is not fetched, stored or served. provisional says that the stored
 // file may be judged otherwise (vuln.Block.Provisional): a caller that streams the fetched file to its client holds it until then. A block
 // on an assumed version (vuln.Block.Assumed) is provisional too and refuses nothing here: the stored file's own version decides, and counts.
+// So is a file neither its row nor its name gives a version; a body of it that is not stored is refused while the rule is enforced, and so is
+// a HEAD wherever the stored file would decide.
 func (e *Enforcer) GateMiss(ctx context.Context, m Miss) (provisional bool, refused error) {
-	if e == nil || e.o.States == nil || m.Version == "" {
+	if e == nil || e.o.States == nil || m.Version == "" && !m.AtPath {
 		return false, nil
 	}
 	return e.gate(ctx, e.PolicyOf(m.Repo), m)
@@ -486,12 +493,17 @@ func (e *Enforcer) gate(ctx context.Context, p vuln.Policy, m Miss) (provisional
 		return false, nil
 	}
 	var block vuln.Block
+	unnamed := false // nothing but the stored file can settle the version, and none will be
 	if e.o.Evaluator != nil {
 		b, err := e.o.Evaluator.EvaluateMiss(ctx, vuln.Miss{Repo: m.Repo.Name, Format: m.Repo.Format, Name: m.Package, Version: m.Version, Path: m.Path})
 		if err != nil {
 			return false, err
 		}
 		provisional = b.Provisional
+		if b.Version != "" {
+			m.Package, m.Version = b.Package, b.Version // the row's: what the refusal and its record name
+		}
+		unnamed = b.Provisional && m.Version == "" && (m.Unstored || m.Head) || b.Assumed && !m.Unstored && m.Head
 		switch {
 		case b.Assumed && !m.Unstored:
 			provisional = true
@@ -503,6 +515,9 @@ func (e *Enforcer) gate(ctx context.Context, p vuln.Policy, m Miss) (provisional
 	if !block.Active() {
 		block = e.verdict(p, vuln.BlockRow{})
 	}
+	if !block.Active() && unnamed && p.Enforcement != vuln.EnforceReport {
+		return true, versionUnknown(m)
+	}
 	addressed := m.Addressed
 	if addressed == "" {
 		addressed = m.Repo.Name.String()
@@ -512,6 +527,15 @@ func (e *Enforcer) gate(ctx context.Context, p vuln.Policy, m Miss) (provisional
 		Package: m.Package, Version: m.Version, Ecosystem: p.Ecosystem, Stored: false, Block: block,
 		Actor: m.Actor, Source: m.Source, Endpoint: m.Endpoint, NoClient: m.NoClient,
 	})
+}
+
+// versionUnknown is the answer for a file nothing read names the version of and that is not stored, so nothing ever judges it (R-RPM-027): a 404
+// with Cache-Control: no-store, as the delivery rules answer such a file (rules.FileUnknown), so that the client asks again once the
+// repository has read the index that lists it. It is no block and is not recorded as one.
+func versionUnknown(m Miss) error {
+	return errs.E(errs.NotFound, errs.CodeNotFound,
+		"The version of "+m.Path+" is not known: no index "+m.Repo.Name.String()+" has read lists the file, and its vulnerability check decides "+
+			"by the version. Read the repository's index first.", errs.WithHeader("Cache-Control", "no-store"))
 }
 
 // refusal builds the 403 of R-VULN-016: the code, a text that names the package, version, repository, reason and where to

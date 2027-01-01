@@ -56,6 +56,7 @@ type portBox struct{ st RemoteStore }
 var (
 	_ formats.RemoteAdapter       = remoteAdapter{}
 	_ formats.DigestAddressed     = remoteAdapter{}
+	_ formats.FactsGate           = remoteAdapter{}
 	_ formats.DocumentRowsDropper = remoteAdapter{}
 )
 
@@ -234,41 +235,74 @@ func (remoteAdapter) AddressedByDigest(p formats.Path) bool {
 // its root's snapshot names for it; a package the checksum of the parsed rows that name its path. A package no row names yet is fetched
 // without one: its header is read for its version (InspectsUnlistedFill), and the parse that names it checks it. Nothing is refused here:
 // the engine refuses what does not match (502 upstream_integrity_mismatch).
-func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
+func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
+	d, _, err := a.BeforeArtifactWith(ctx, h, rq, p, formats.ServeFacts{})
+	return d, err
+}
+
+// BeforeArtifactWith implements [formats.FactsGate]: BeforeArtifact for a caller that holds what the item lookup of the cached file read
+// (have), on which a package file is decided without another statement (R-ARCH-027). The facts returned name the package and the version,
+// with its epoch, the core holds the delivery rules against (R-RPM-016).
+func (a remoteAdapter) BeforeArtifactWith(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path, have formats.ServeFacts) (formats.Digests, formats.ServeFacts, error) {
 	rp, ok := parsePath(p.Path)
 	if !ok {
+		return formats.Digests{}, have, nil
+	}
+	if !rp.isPackage() {
+		d, err := metadataDigests(ctx, h, rq.RepoRef().ID, rp)
+		return d, have, err
+	}
+	key := a.f.ServeFactsKey(rq.RepoRef(), p)
+	if !have.For(key) {
+		facts, err := packageFacts(ctx, h, rq.RepoRef().ID, p.Path)
+		if err != nil {
+			return formats.Digests{}, have, err
+		}
+		have = formats.ServeFacts{Key: key, RPMRemote: facts}
+	}
+	var d formats.Digests
+	checksum{typ: have.RPMRemote.ChecksumType, sum: have.RPMRemote.Checksum}.into(&d)
+	return d, have, nil
+}
+
+// packageFacts is what the parsed row of a package file's path says of it.
+func packageFacts(ctx context.Context, h formats.Host, repoID int64, p string) (formats.ServeRPMRemoteFacts, error) {
+	st, ok := h.FormatData(ID).(RemoteStore)
+	if !ok || st == nil {
+		return formats.ServeRPMRemoteFacts{}, nil
+	}
+	r, found, err := remotePackageRow(ctx, st, nil, repoID, p)
+	if err != nil || !found {
+		return formats.ServeRPMRemoteFacts{}, err
+	}
+	return formats.ServeRPMRemoteFacts{
+		Listed: true, ChecksumType: r.ChecksumType, Checksum: hex.EncodeToString(r.Checksum), Package: r.Name, Version: r.EVR,
+	}, nil
+}
+
+// metadataDigests are the digests a metadata file is held to: none for one whose name carries no digest.
+func metadataDigests(ctx context.Context, h formats.Host, repoID int64, rp rpmPath) (formats.Digests, error) {
+	if !isMetadataFile(rp) || !hashedName(rp.file) {
 		return formats.Digests{}, nil
 	}
 	st, ok := h.FormatData(ID).(RemoteStore)
 	if !ok || st == nil {
 		return formats.Digests{}, nil
 	}
-	repoID := rq.RepoRef().ID
 	var d formats.Digests
-	switch {
-	case isMetadataFile(rp) && hashedName(rp.file):
-		n := nameDigestLen(rp.file)
-		sum, _ := hex.DecodeString(rp.file[:n]) //nolint:errcheck // hashedName checked the hex digits
-		if n == sha512.Size*2 {
-			d.SHA512 = sum
-		} else {
-			d.SHA256 = sum
-		}
-		md, err := storedRepoMD(ctx, st, repoID, rp.root)
-		if err != nil {
-			return formats.Digests{}, err
-		}
-		if entries := md.At(rp.location()); len(entries) > 0 {
-			checksumOf(entries[0]).into(&d)
-		}
-	case rp.isPackage():
-		rs, err := st.RemotePackageAt(ctx, nil, repoID, p.Path)
-		if err != nil {
-			return formats.Digests{}, err
-		}
-		if len(rs) > 0 {
-			checksum{typ: rs[0].ChecksumType, sum: hex.EncodeToString(rs[0].Checksum)}.into(&d)
-		}
+	n := nameDigestLen(rp.file)
+	sum, _ := hex.DecodeString(rp.file[:n]) //nolint:errcheck // hashedName checked the hex digits
+	if n == sha512.Size*2 {
+		d.SHA512 = sum
+	} else {
+		d.SHA256 = sum
+	}
+	md, err := storedRepoMD(ctx, st, repoID, rp.root)
+	if err != nil {
+		return formats.Digests{}, err
+	}
+	if entries := md.At(rp.location()); len(entries) > 0 {
+		checksumOf(entries[0]).into(&d)
 	}
 	return d, nil
 }

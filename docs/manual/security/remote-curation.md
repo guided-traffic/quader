@@ -57,10 +57,11 @@ refused package counts as not found in that member.
 > until an auditor releases it; the tab says which of them holds it back.
 
 > [!WARNING]
-> A Debian remote passes its upstream's signed indexes unchanged: APT lists every package and is refused only the download. A
-> virtual repository over the remote shows a filtered index ([Debian packages with APT](../formats/apt-packages.md)).
+> A Debian or an RPM remote passes its upstream's metadata unchanged: APT, dnf and zypper list every package and are refused only the
+> download. A virtual repository over the remote lists only what the rules deliver. Its index follows a changed rule at its next merge:
+> when the member's metadata or a setting changes, or after a reindex.
 
-Before **Only what is allowed** is saved, Quader offers, ticked, to allow every stored package no rule allows, so it stays delivered.
+Before **Only what is allowed** is saved, Quader offers, ticked, to allow every stored package no rule allows.
 Back to **Everything except what is blocked**, the allow rules stay.
 
 ## The tab Upstream
@@ -75,9 +76,7 @@ Back to **Everything except what is blocked**, the allow rules stay.
 | Levels | A Debian remote's suites and components; type an npm scope or a Docker Hub namespace to open it |
 | A package's row | Newest version, state (**Delivered**, **Allowed**, **Blocked**, **Not allowed**, **Requested**) and **Stored** |
 | An opened package | Its versions, newest first, 100 a page: published, size, state, deciding rule, cache state, verdicts, download button |
-| What the registry tells | For npm, NuGet, Ansible Galaxy and Hugging Face before a version is stored: deprecation, licence, links, **README** (a model's card) and **Dependencies**, read live and not kept; NuGet and Galaxy switch to an older version's README with the button beside its heading |
-
-When the registry cannot be asked, the tab says why and until when.
+| What the registry tells | For npm, NuGet, Ansible Galaxy and Hugging Face before a version is stored: deprecation, licence, links, **README** and **Dependencies**, read live and not kept; NuGet and Galaxy switch to an older version's README with the button beside its heading |
 
 Where only allowed packages are delivered, other readers see those and a count; one they look up that is not allowed offers only
 **Request every version**. A search, level, lookup, request or client's query naming what a block protects (`acme` of `acme/*`)
@@ -101,7 +100,7 @@ Terraform, Go, Maven, PyPI, Ollama, ghcr.io and GitLab answer no search, so the 
 ### npm tags
 
 An npm tag such as `latest` names one version and stands as a badge on its row, and **Filter versions and npm
-tags** finds a version by it. An image's tags are its versions.
+tags** finds a version by it.
 
 ## Ask for a package
 

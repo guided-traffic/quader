@@ -2564,7 +2564,8 @@ answers what `apt search` answers.
   | `allExceptBlocked` with a rule | It is fetched and no byte leaves; stored, it is decided by its own control data. One Quader cannot read, or that is not stored, answers 404 with `Cache-Control: no-store` |
   | no rule | It is delivered |
 
-  ([Q-DEB-17210](#q-deb-17210--a-package-file-of-another-name-is-decided-by-the-package-its-index-or-its-control-data-names)).
+  A `HEAD` of such a file stores nothing, and neither does a remote with `cache.storeArtifacts: false`: both answer that 404 without a request
+  upstream ([Q-DEB-17210](#q-deb-17210--a-package-file-of-another-name-is-decided-by-the-package-its-index-or-its-control-data-names)).
 - **A pool file is decided by its version with the epoch.** Its name has none (`hello_2.0_amd64.deb` is the file of `1:2.0`).
   A stored file is held to the version its own control data declares, the one dpkg installs: the fill reads it from the spooled file
   (the remote adapter's `FillInspector`, which streams, `FillStreamer`) and the commit writes it as the file's version row, so it is
