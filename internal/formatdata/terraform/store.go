@@ -58,7 +58,11 @@ type Options struct {
 }
 
 // Store implements the data port of the format.
-type Store struct{ o Options }
+type Store struct {
+	o Options
+	// locations are the module locations held for a fetch without a client's request (locations.go).
+	locations locations
+}
 
 // New creates the store.
 func New(o Options) (*Store, error) {

@@ -24,16 +24,13 @@ func withHeldLocations(ctx context.Context) context.Context {
 	return context.WithValue(ctx, heldLocationsKey{}, &heldLocations{loc: map[string]string{}, stored: map[string]string{}})
 }
 
-// holdLocation keeps a version's full location for the rest of the request; false when the request has no place for it.
-func holdLocation(ctx context.Context, pkg, ver, loc string) bool {
-	h, ok := ctx.Value(heldLocationsKey{}).(*heldLocations)
-	if !ok {
-		return false
+// holdLocation keeps a version's full location for the rest of the request; nothing when the request has no place for it.
+func holdLocation(ctx context.Context, pkg, ver, loc string) {
+	if h, ok := ctx.Value(heldLocationsKey{}).(*heldLocations); ok {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		h.loc[pkg+"\x00"+ver] = loc
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.loc[pkg+"\x00"+ver] = loc
-	return true
 }
 
 // heldLocation is the full location the request read again for a version.
@@ -55,6 +52,13 @@ func noteStoredLocation(ctx context.Context, pkg, ver, loc string) {
 		defer h.mu.Unlock()
 		h.stored[pkg+"\x00"+ver] = loc
 	}
+}
+
+// hasPlace reports whether the request has a place for the locations it reads again: a client's archive request has, a fill no such request
+// makes (the download queue, a mirror, a sync) has none, and its locations are held by the data port for a moment (RemoteStore.HoldLocation).
+func hasPlace(ctx context.Context) bool {
+	_, ok := ctx.Value(heldLocationsKey{}).(*heldLocations)
+	return ok
 }
 
 // notedLocation is the stored location the request's gate read for a version; ok is false when it read none, or one whose credential it

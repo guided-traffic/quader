@@ -28,6 +28,12 @@ type RemoteStore interface {
 	// subdirectory names the module's root in the stored archive (Q-TF-89). found is false when none is stored or it is larger than
 	// limit bytes.
 	StoredDocument(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
+	// HoldLocation keeps the location of a module version, its credential included, in the replica's memory until ctx ends, at most a
+	// minute and never stored: a fill without a client's archive request has no other place for it (Q-TF-108). It reports false, and keeps
+	// nothing, when the replica holds as many as it may.
+	HoldLocation(ctx context.Context, repoID int64, name, ver, location string) bool
+	// HeldLocation is the location HoldLocation keeps of a module version.
+	HeldLocation(repoID int64, name, ver string) (location string, ok bool)
 	// ModuleSubdirectory reads the subdirectory a remote's fill recorded on a module archive, the item itemID
 	// (rows.PropertySubdirectory, Q-TF-99): "" for the repository's root. found is false when the archive carries none.
 	ModuleSubdirectory(ctx context.Context, itemID int64) (dir string, found bool, err error)

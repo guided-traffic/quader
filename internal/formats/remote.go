@@ -55,7 +55,8 @@ type Prepared struct {
 	Data any
 }
 
-// URLMapping maps a repository path to the upstream URL it came from.
+// URLMapping maps a repository path to the upstream URL it came from. Without one, the path is requested as UpstreamRequest builds it, and
+// the address an earlier document gave it is dropped.
 type URLMapping struct {
 	Path     Path
 	Upstream string
@@ -175,7 +176,8 @@ type RemoteAdapter interface {
 	// deleted since (R-REPO-029, Q-REPO-494); npm's serveRemovedVersions false does (R-NPM-026,
 	// Q-NPM-13). An errs.NotFound refuses the artifact. The digests
 	// are those the engine verifies a download against; none known is the zero value, which is
-	// what [RemoteBase] answers. They were optional interfaces found by type assertion; they are
+	// what [RemoteBase] answers. ctx ends with the request, and for a fill without a client with the
+	// fill of the artifact. They were optional interfaces found by type assertion; they are
 	// methods of the contract so that a format cannot forget them unnoticed (Q-ARCH-254).
 	BeforeArtifact(ctx context.Context, h Host, rq *Request, p Path) (Digests, error)
 	// UpstreamQuery maps a pass-through [Query] to the upstream request (R-ARCH-013 step 6): a GET

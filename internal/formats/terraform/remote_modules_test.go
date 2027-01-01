@@ -362,6 +362,18 @@ func TestR_TF_017_TheUpstreamsDownloadAnswer(t *testing.T) {
 		}
 	}
 
+	// Another Quader's answer: what is stored, and what the URL map records, holds no part of the grant (Q-TF-108).
+	resp := answer(http.StatusNoContent, "https://quader.example.org/net.tar.gz?qdr_exp=1&qdr_tid=t&qdr_sig=s", "")
+	if err := acceptLocation(resp); err != nil {
+		t.Fatal(err)
+	}
+	doc, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if p, err := prepareModule(t.Context(), formats.Path{Path: LocationPath(moduleUpstreamPkg, moduleGitHub)}, doc); err != nil ||
+		slices.ContainsFunc(p.Mappings, func(m formats.URLMapping) bool { return m.Upstream != "" }) || bytes.Contains(doc, []byte("qdr_")) || !bytes.Contains(doc, []byte(`"credentials":true`)) {
+		t.Errorf("a location with a grant: stored %s, mapped %+v, %v; want neither with the grant", doc, p.Mappings, err)
+	}
+
 	modules, _ := url.Parse("https://registry.upstream.test/v1/modules/")
 	ctx := formats.RemoteContext{Upstream: modules, Discovery: &upstreamDiscovery{modules: modules}}
 	for path, want := range map[string]string{

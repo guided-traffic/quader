@@ -25195,10 +25195,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-100 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+101 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 100 questions</summary>
+<summary>Q-TF: 101 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25302,6 +25302,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-22290](spec/formats/terraform.md#q-tf-22290--a-source-key-reads-only-what-its-allow-list-names) | A source key reads only what its allow-list names | Decided by the development agent on 2026-12-27 | (a) and (a). | — |
 | [Q-TF-22300](spec/formats/terraform.md#q-tf-22300--a-wider-allow-list-asks-for-its-key-again) | A wider allow-list asks for its key again | Decided by the development agent on 2026-12-27 | (a), for that key alone. | — |
 | [Q-TF-35560](spec/formats/terraform.md#q-tf-35560--the-setup-and-the-guide-name-the-clients-login-where-the-hosts-endpoint-offers-it) | The setup and the guide name the client's login where the host's endpoint offers it | Decided by the development agent on 2027-01-01 | (a) The endpoint the shown address lies on decides, for the snippet and for the guide; a class's guide, which names no host, names the login | — |
+| [Q-TF-36010](spec/formats/terraform.md#q-tf-36010--a-download-without-a-client-holds-a-locations-credential-in-memory-until-it-ends) | A download without a client holds a location's credential in memory until it ends | Decided by the development agent on 2027-01-01 (SRF-TFSTOREDGRANT-1, SRF-TFBACKGROUNDREASK-1) | (a) The replica that read the location again keeps it in its memory until the download ends, at most a minute and at most 1,024 of them | — |
 
 </details>
 

@@ -62,6 +62,63 @@ func TestR_ARCH_005_APlanOfManyDocumentsHoldsOnesCharge(t *testing.T) {
 	}
 }
 
+// gated is a format whose gate keeps the context it ran under.
+type gated struct {
+	formats.Format
+	ctx *context.Context
+}
+
+func (g gated) Remote() formats.RemoteAdapter { return gatedAdapter{g.Format.Remote(), g.ctx} }
+
+type gatedAdapter struct {
+	formats.RemoteAdapter
+	ctx *context.Context
+}
+
+func (g gatedAdapter) BeforeArtifact(ctx context.Context, _ formats.Host, _ *formats.Request, _ formats.Path) (formats.Digests, error) {
+	*g.ctx = ctx
+	return formats.Digests{}, nil
+}
+
+// gateEngine holds nothing and runs during its fill.
+type gateEngine struct {
+	refreshEngine
+	during func()
+}
+
+func (*gateEngine) Cached(context.Context, proxy.Request) (items.Item, bool, error) {
+	return items.Item{}, false, nil
+}
+
+func (e *gateEngine) Fill(context.Context, proxy.Request) (proxy.FillOutcome, error) {
+	e.during()
+	return proxy.FillOutcome{Bytes: 1}, nil
+}
+
+// TestR_TF_017_TheContextOfAGateEndsWithTheFill: what a format's gate keeps for the fill of an item, as a module's location with a
+// credential, ends with that fill and not with the pass (formats.RemoteAdapter.BeforeArtifact). Unit tier, microseconds, no data.
+func TestR_TF_017_TheContextOfAGateEndsWithTheFill(t *testing.T) {
+	var gate context.Context
+	e := &gateEngine{during: func() {
+		if gate == nil || gate.Err() != nil {
+			t.Error("the gate did not run before the fill, or its context ended before it")
+		}
+	}}
+	repo := backgroundTestRepo(t, "16", "4")
+	h := backgroundTestHost(t, e, byIDReader{repo: repo})
+	h.o.Formats = func(string) (formats.Format, bool) { return gated{testformat.New(), &gate}, true }
+	m, err := NewMirrorHost(h, e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Fill(t.Context(), repo, mirror.Pass{}, discover.Item{Path: "a"}); err != nil {
+		t.Fatal(err)
+	}
+	if gate.Err() == nil {
+		t.Error("the context of the gate lives on after the fill")
+	}
+}
+
 // addressed is a format whose fetched document names two addresses.
 type addressed struct{ formats.RemoteAdapter }
 

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/auth/downloadgrant"
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -204,6 +206,8 @@ func TestR_TF_017_ALocationsCredentialIsNeverStored(t *testing.T) {
 		"https://cdn.example.com/net.zip?Token=t&checksum=sha256:00":                                 "https://cdn.example.com/net.zip?checksum=sha256:00",
 		"s3::https://s3.amazonaws.com/b/n.zip?aws_access_key_id=a&aws_access_key_secret=b&version=2": "s3::https://s3.amazonaws.com/b/n.zip?version=2",
 		"https://cdn.example.com/net.zip?X-Amz-Signature=s&X-Amz-Date=1":                             "https://cdn.example.com/net.zip?X-Amz-Date=1",
+		"https://quader.example.org/net.zip?qdr_exp=1&qdr_tid=t&qdr_sig=s":                           "https://quader.example.org/net.zip",
+		"https://quader.example.org/net.zip?foo=1&qdr_sig=s&bar=2":                                   "https://quader.example.org/net.zip?foo=1&bar=2",
 	} {
 		got, had := stripLocationSecrets(loc)
 		if got != want || !had {
@@ -213,6 +217,61 @@ func TestR_TF_017_ALocationsCredentialIsNeverStored(t *testing.T) {
 	for _, loc := range []string{"git@github.com:acme/net.git?ref=v1", "git::ssh://git@git.example.com/net.git", moduleGitHubLoc} {
 		if got, had := stripLocationSecrets(loc); got != loc || had {
 			t.Errorf("%s stored as %s (%v), want it as it is", loc, got, had)
+		}
+	}
+}
+
+// TestR_TF_017_ACredentialOverHTTPGoesToTheUpstreamsOwnOriginAlone: a location with a credential in its query is fetched over HTTP only from
+// the scheme, host and port of the remote's own upstream, the fetch is marked unencrypted, and every other location with a credential over
+// HTTP is refused (Q-TF-109). Microseconds.
+func TestR_TF_017_ACredentialOverHTTPGoesToTheUpstreamsOwnOriginAlone(t *testing.T) {
+	o := hostOptions()
+	o.Class, o.RemoteURL = formats.Remote, "http://quader.test/"
+	rc := fillContext(formattest.NewHost(Format{}, o))
+	path := ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveZip)
+	s, _ := ParsePath(path)
+	for _, tc := range []struct {
+		name, upstream, loc string
+		fetched             bool
+	}{
+		{"the upstream's own origin", "http://quader.test/api/terraform/it/mods/", "http://quader.test/net.zip?qdr_sig=s", true},
+		{"the same origin with its port written out", "http://quader.test/", "http://Quader.test:80/net.zip?qdr_sig=s", true},
+		{"another host", "http://quader.test/", "http://cdn.example.com/net.zip?qdr_sig=s", false},
+		{"another port", "http://quader.test/", "http://quader.test:8080/net.zip?qdr_sig=s", false},
+		{"an upstream over HTTPS", "https://quader.test/", "http://quader.test/net.zip?qdr_sig=s", false},
+		{"user information", "http://quader.test/", "http://u:p@quader.test/net.zip", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o.Data.(*memStore).documents = map[string][]byte{LocationPath(moduleUpstreamPkg, "1.0.0"): storedLocation(tc.loc)}
+			rc.Upstream, _ = url.Parse(tc.upstream)
+			ctx := withHeldLocations(context.Background())
+			holdLocation(ctx, moduleUpstreamPkg, "1.0.0", tc.loc)
+			req, err := moduleSourceRequest(ctx, rc, s)
+			if !tc.fetched {
+				if e, ok := errs.As(err); !ok || e.Code != errs.CodeTerraformModuleSourceRefused {
+					t.Errorf("%v, want %s", err, errs.CodeTerraformModuleSourceRefused)
+				}
+				return
+			}
+			if err != nil || req.URL.String() != tc.loc {
+				t.Fatalf("%v %v, want a request of %s", req, err, tc.loc)
+			}
+			if a, _ := formats.SourceAccessOf(req.Context()); !a.Cleartext {
+				t.Error("the request is not marked as one over HTTP")
+			}
+			if _, _, clear, err := remoteModuleRoot(ctx, rc, moduleUpstreamPkg, "1.0.0"); err != nil || !clear {
+				t.Errorf("the stored archive is marked unencrypted: %v %v, want it marked", clear, err)
+			}
+		})
+	}
+}
+
+// TestR_TF_017_EveryParameterOfADownloadGrantIsACredential: the parameters by which Quader knows a download grant in an address are ones the
+// stored location leaves out (R-EP-021, Q-TF-108). Microseconds.
+func TestR_TF_017_EveryParameterOfADownloadGrantIsACredential(t *testing.T) {
+	for _, name := range []string{downloadgrant.ParamExpires, downloadgrant.ParamToken, downloadgrant.ParamSignature} {
+		if !iface.DownloadGrantPresent(name+"=x") || !isSecretParam(name) {
+			t.Errorf("%s: a grant's %v, a credential %v; want both", name, iface.DownloadGrantPresent(name+"=x"), isSecretParam(name))
 		}
 	}
 }
@@ -270,7 +329,8 @@ func TestR_TF_017_TheRequestsOfAModulesSource(t *testing.T) {
 		{path: ArchivePath(moduleUpstreamPkg, "2.0.0", ArchiveTarGz), method: http.MethodPost, url: pack, body: "want " + commit},
 		{path: ArchivePath(moduleUpstreamPkg, "3.0.0", ArchiveTarGz), code: "terraform_module_source_refused"},
 		{path: ArchivePath(moduleUpstreamPkg, "4.0.0", ArchiveTarGz), code: "upstream_error"},
-		{path: ArchivePath(moduleUpstreamPkg, "5.0.0", ArchiveTarGz), code: "upstream_error"},
+		// The replica holds no location for it any more: Quader's own refusal, never the upstream's failure (Q-TF-36010).
+		{path: ArchivePath(moduleUpstreamPkg, "5.0.0", ArchiveTarGz), code: "server_busy"},
 		{
 			path: ArchivePath(moduleUpstreamPkg, "5.0.0", ArchiveTarGz), held: true, method: http.MethodGet, url: "https://cdn.example.com/net.tar.gz",
 			access: formats.SourceAccess{Basic: url.UserPassword("u", "p")},
@@ -316,12 +376,17 @@ func TestR_TF_017_TheRequestsOfAModulesSource(t *testing.T) {
 		}
 	}
 
+	// A mapping without an address drops the one an earlier location gave the path.
+	own := func(archive string) []formats.URLMapping {
+		return []formats.URLMapping{{Path: formats.Path{Path: ArchivePath(moduleUpstreamPkg, "1.0.0", archive)}}, {Path: formats.Path{Path: RefsPath(moduleUpstreamPkg, "1.0.0")}}}
+	}
 	for loc, want := range map[string][]formats.URLMapping{
-		"https://cdn.example.com/net.zip//vpc?token=t":       nil,
+		moduleRefusedLoc: nil,
+		"https://cdn.example.com/net.zip//vpc?token=t":       own(ArchiveZip),
 		"https://cdn.example.com/net.zip//vpc":               {{Path: formats.Path{Path: ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveZip)}, Upstream: "https://cdn.example.com/net.zip"}},
 		"s3::https://s3.amazonaws.com/modules/net.zip":       {{Path: formats.Path{Path: ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveZip)}, Upstream: "https://modules.s3.us-east-1.amazonaws.com/net.zip"}},
 		"hg::https://hg.example.com/net?rev=v1":              {{Path: formats.Path{Path: ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveTarGz)}, Upstream: "https://hg.example.com/net/archive/v1.tar.gz"}},
-		"git::ssh://git@git.example.com/acme/net.git?ref=v1": nil,
+		"git::ssh://git@git.example.com/acme/net.git?ref=v1": own(ArchiveTarGz),
 		gitLoc: {
 			{Path: formats.Path{Path: ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveTarGz)}, Upstream: pack},
 			{Path: formats.Path{Path: RefsPath(moduleUpstreamPkg, "1.0.0")}, Upstream: pack},

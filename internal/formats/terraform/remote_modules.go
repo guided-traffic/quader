@@ -240,12 +240,12 @@ func prepareModule(ctx context.Context, p formats.Path, doc []byte) (formats.Pre
 		return formats.Prepared{}, err
 	}
 	src := parseModuleSource(loc)
-	if secret || src.Secret.Query {
-		// The address that is fetched carries the location's credential, which the URL map never records: the request is built from the
-		// location read again (moduleSourceRequest).
-		return formats.Prepared{}, nil
+	archive, refs := formats.Path{Path: ArchivePath(s.Package, s.Version, src.Archive)}, formats.Path{Path: RefsPath(s.Package, s.Version)}
+	if src.Kind != sourceRefused && (secret || src.Secret.Query || src.Kind == sourceSSH) {
+		// The address that is fetched carries the location's credential, which the URL map never records, or is an SSH address, which is no
+		// URL of the map: the request is built from the location (moduleSourceRequest), and no address of an earlier one replaces its.
+		return formats.Prepared{Mappings: []formats.URLMapping{{Path: archive}, {Path: refs}}}, nil
 	}
-	archive := formats.Path{Path: ArchivePath(s.Package, s.Version, src.Archive)}
 	switch src.Kind {
 	case sourceGitHub:
 		return formats.Prepared{Mappings: []formats.URLMapping{{Path: archive, Upstream: src.GitHub.CodeloadURL()}}}, nil
@@ -254,11 +254,10 @@ func prepareModule(ctx context.Context, p formats.Path, doc []byte) (formats.Pre
 	case sourceGit:
 		pack := gitUploadPack(src.URL)
 		return formats.Prepared{Mappings: []formats.URLMapping{
-			{Path: archive, Upstream: pack}, {Path: formats.Path{Path: RefsPath(s.Package, s.Version)}, Upstream: pack},
+			{Path: archive, Upstream: pack}, {Path: refs, Upstream: pack},
 		}}, nil
 	}
-	// An SSH address is no URL of the map (http or https); its request is built from the stored location.
-	return formats.Prepared{}, nil
+	return formats.Prepared{}, nil // a location Quader does not fetch
 }
 
 // gitUploadPack is the address of a Git repository's upload-pack service over smart HTTP.
@@ -273,15 +272,33 @@ func sourceRefusedError(m Module, ver string, src moduleSource) error {
 		"Quader cannot serve "+m.Display()+" "+ver+": "+src.Reason+" A client installs a module of a remote only from an archive Quader stores.")
 }
 
-// moduleSourceOf reads a version's stored download answer through the engine and what its location names. A location that carried a
-// credential of its own is read again from the upstream, outside the cache, and handed to the fetch that follows on this replica
-// (Q-TF-108): the credential is never stored.
-func moduleSourceOf(ctx context.Context, h formats.Host, rq *formats.Request, pkg, ver string) (moduleSource, error) {
+// backgroundLocationAge is how old a stored location may be from which a fill without a client's archive request begins (Q-TF-15410).
+const backgroundLocationAge = time.Minute
+
+// storedLocationOf reads a version's stored download answer through the engine. A fill without a client's archive request cannot ask again
+// after the location refused it (movedLocation), so it takes one the upstream gave or confirmed within the last minute.
+func storedLocationOf(ctx context.Context, h formats.Host, rq *formats.Request, pkg, ver string) (loc string, secret bool, err error) {
 	raw, err := remoteDocument(ctx, h, rq, LocationPath(pkg, ver))
 	if err != nil {
-		return moduleSource{}, err
+		return "", false, err
 	}
-	loc, secret, err := parseLocation(raw)
+	loc, secret, err = parseLocation(raw)
+	if err != nil || secret || rq.CacheView || hasPlace(ctx) {
+		return loc, secret, err
+	}
+	doc, err := h.Remote().MetadataSince(ctx, rq, formats.Path{Path: LocationPath(pkg, ver)}, "", time.Now().Add(-backgroundLocationAge))
+	if raw, err = documentBytes(ctx, doc, err); err != nil {
+		return "", false, err
+	}
+	return parseLocation(raw)
+}
+
+// moduleSourceOf reads a version's stored download answer through the engine and what its location names. A location that carried a
+// credential of its own is read again from the upstream, outside the cache, and handed to the fetch that follows on this replica
+// (Q-TF-108), on the request's context or, for a fill without a client's archive request, in the data port until the fill ends: the
+// credential is never stored. A replica without room for it does not start the fill.
+func moduleSourceOf(ctx context.Context, h formats.Host, rq *formats.Request, pkg, ver string) (moduleSource, error) {
+	loc, secret, err := storedLocationOf(ctx, h, rq, pkg, ver)
 	if err != nil {
 		return moduleSource{}, err
 	}
@@ -290,14 +307,44 @@ func moduleSourceOf(ctx context.Context, h formats.Host, rq *formats.Request, pk
 		return parseModuleSource(loc), nil
 	}
 	if full, ok := heldLocation(ctx, pkg, ver); ok {
-		return parseModuleSource(full), nil
+		return parseUpstreamSource(full, upstreamOf(rq)), nil
 	}
 	full, err := freshLocation(ctx, h, rq, pkg, ver)
 	if err != nil {
 		return moduleSource{}, err
 	}
-	holdLocation(ctx, pkg, ver, full)
-	return parseModuleSource(full), nil
+	if hasPlace(ctx) {
+		holdLocation(ctx, pkg, ver, full)
+		return parseUpstreamSource(full, upstreamOf(rq)), nil
+	}
+	st, err := hostPort(h)
+	if err != nil {
+		return moduleSource{}, err
+	}
+	if !st.HoldLocation(ctx, rq.RepoRef().ID, pkg, ver, full) {
+		return moduleSource{}, locationRoomless("This replica holds as many locations of modules with a credential as it may; the download of " +
+			pkg + " " + ver + " waits for room.")
+	}
+	return parseUpstreamSource(full, upstreamOf(rq)), nil
+}
+
+// locationRoomless is the refusal of a download whose location with a credential this replica does not hold: Quader's own, never the
+// upstream's. A download without a client waits after it and begins with its gate (formathost, internal/proxy).
+func locationRoomless(detail string) error {
+	return errs.E(errs.Unavailable, errs.CodeServerBusy, detail, errs.WithRetryAfter(time.Second))
+}
+
+// upstreamOf is the address of the request's remote, nil for none.
+func upstreamOf(rq *formats.Request) *url.URL {
+	s, ok := rq.Repo.Remote()
+	if !ok {
+		return nil
+	}
+	u, err := url.Parse(s.URL)
+	if err != nil {
+		return nil
+	}
+	return u
 }
 
 // freshLocation asks the upstream for a version's download answer again, outside the cache: the location with the credential the
@@ -307,11 +354,9 @@ func freshLocation(ctx context.Context, h formats.Host, rq *formats.Request, pkg
 	if err != nil {
 		return "", err
 	}
-	up := &url.URL{Scheme: "https", Host: "upstream.invalid"}
-	if s, ok := rq.Repo.Remote(); ok {
-		if u, err := url.Parse(s.URL); err == nil {
-			up = u
-		}
+	up := upstreamOf(rq)
+	if up == nil {
+		up = &url.URL{Scheme: "https", Host: "upstream.invalid"}
 	}
 	d, err := parseUpstreamDiscovery(doc, up)
 	if err != nil {
@@ -449,13 +494,16 @@ func moduleSourceRequest(ctx context.Context, rc formats.RemoteContext, s Stored
 	}
 	if secret {
 		full, ok := heldLocation(ctx, s.Package, s.Version)
+		if !ok && !hasPlace(ctx) {
+			full, ok = st.HeldLocation(rc.Repo.NumericID(), s.Package, s.Version)
+		}
 		if !ok {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The location of "+s.Package+" "+s.Version+
-				" carries a credential, which Quader keeps only for the request that read it; ask for the archive again.", errs.WithRetryAfter(time.Second))
+			return nil, locationRoomless("The location of " + s.Package + " " + s.Version +
+				" carries a credential, which Quader keeps only for the download that read it and holds no more; a new request reads it again.")
 		}
 		loc = full
 	}
-	src := parseModuleSource(loc)
+	src := parseUpstreamSource(loc, rc.Upstream)
 	m, _ := SplitPackage(s.Package)
 	switch {
 	case src.Kind == sourceRefused:

@@ -295,6 +295,11 @@ func verifyPlatform(ctx context.Context, h formats.Host, rq *formats.Request, s 
 // the upstream does not have is the 404 of a missing resource.
 func remoteDocument(ctx context.Context, h formats.Host, rq *formats.Request, path string) ([]byte, error) {
 	doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: path}, "")
+	return documentBytes(ctx, doc, err)
+}
+
+// documentBytes is the body of a document the engine answered, and not_found for one the upstream does not have.
+func documentBytes(ctx context.Context, doc *formats.RemoteDocument, err error) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}

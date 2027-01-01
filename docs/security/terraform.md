@@ -385,7 +385,7 @@ upstream's host alone, and to an extra host only where the operator set `sendCre
 | Git over SSH on any other host | a host whose key `remote.sources.ssh.knownHosts` pins | never; the remote's SSH key or the location's `sshkey`, only after the host showed the pinned key; an RSA key signs with SHA-2 only, the host's as Quader's, and Quader's has 2048 bits or more ([Q-TF-790](../spec/formats/terraform.md#q-tf-790--git-over-ssh-signs-with-sha-2-only-and-an-rsa-sign-in-key-has-2048-bits-or-more)) |
 | `s3::` | the object's host, which must be the upstream's or an extra host | never; the S3 key of `remote.sources.s3` for an S3 host of AWS or an extra host with `sendCredentials`, over HTTPS; the location's own key; else anonymous |
 | `gcs::` | `www.googleapis.com`, which must be an extra host | never; a token of `remote.sources.gcs`, minted at `oauth2.googleapis.com` and sent to Google's storage hosts alone; else anonymous |
-| credentials in the location (`https://user:pass@…`, `token=`, `sshkey=`, `aws_access_key_*`) | the location's host | in place of the remote's: the location's own, on the first hop to its host over HTTPS; over HTTP refused |
+| credentials in the location (`https://user:pass@…`, `token=`, `sshkey=`, `aws_access_key_*`, another Quader's `qdr_exp`, `qdr_tid`, `qdr_sig`) | the location's host | in place of the remote's: the location's own, on the first hop to its host over HTTPS. No credential goes over HTTP to a host the operator did not choose for it: the remote's is sent only to its own upstream where that is `http://`, and a location's own only where the location lies on that same origin; on every other `http://` host a location with a credential is refused |
 
 **Where the source credentials live.** The remote's own source access is `remote.sources`, three secret fields and the pinned host keys,
 behind the advanced settings of the remote. Each secret is a value only (a `secretRef` is refused), sealed with the installation's key
@@ -402,7 +402,7 @@ new pinned SSH host asks for the SSH key, a new extra host the S3 key or the Goo
 ```mermaid
 flowchart LR
   U[upstream download answer] -->|credential taken off, credentials: true| D[stored download answer]
-  U -->|read again for the archive's request| H[held for that request alone]
+  U -->|read again for the archive's request| H[held for that request alone, without a client's request in the replica's memory until the download ends, at most a minute]
   H --> F[fetch of the source, the credential on its first hop]
   F --> A[stored archive]
   A --> C[client: Quader's archive address]
@@ -435,7 +435,10 @@ Terraform). A location can stop working sooner. When its host answers Quader's f
 upstream for the download answer once more and fetches from the location it names now, once
 ([Q-TF-15410](../spec/formats/terraform.md#q-tf-15410--a-location-that-refuses-the-fetch-is-asked-for-once-more)). The new location passes
 every check of the first: its form, the egress, the archive. If the upstream still names the same one, or the new one refuses too, the
-client gets the refusal.
+client gets the refusal. A download without a client (the queue, a mirror, a sync) asks the upstream for the
+location again when the stored one is older than a minute, before it waits for its turn. A location's credential is dropped from the
+replica's memory when its download ends
+([Q-TF-36010](../spec/formats/terraform.md#q-tf-36010--a-download-without-a-client-holds-a-locations-credential-in-memory-until-it-ends)).
 
 **What a location can make Quader do.** It is the upstream's word. A hostile upstream can name any repository or archive on a host the
 remote's egress reaches, as it could for a client without Quader; it cannot name a host outside the upstream, the extra hosts and the

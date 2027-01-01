@@ -99,13 +99,13 @@ func isServerBusy(err error) bool {
 	return ok && ee.Code == errs.CodeServerBusy
 }
 
-// roomless logs a fetch that ended because its format's read found no room in the replica's memory, and tells a background request to
+// roomless logs a fetch that ended because its format found no room in the replica's memory, and tells a background request to
 // wait and ask again, as when the spool is full; a client's request keeps the 503.
 func (f *fetcher) roomless(res flightResult) flightResult {
 	if !isServerBusy(res.err) {
 		return res
 	}
-	f.e.log.Warn("the replica's memory has no room to read what a remote fetched; it is not stored", "repo", f.rq.Remote.Repo.Name, "path", f.rq.Path)
+	f.e.log.Warn("the replica has no room now for what a remote fetches; it is not stored", "repo", f.rq.Remote.Repo.Name, "path", f.rq.Path)
 	if f.rq.background() {
 		return flightResult{own: &BackgroundWait{Reason: WaitServerBusy, After: spoolBusyWait}}
 	}

@@ -408,7 +408,8 @@ type Prepared struct {
 	Data any
 }
 
-// URLMapping maps a repository path to the upstream URL it came from.
+// URLMapping maps a repository path to the upstream URL it came from. Without one, the path is requested as the format builds its request,
+// and the address an earlier document gave it is dropped.
 type URLMapping struct {
 	Path     string
 	Upstream string

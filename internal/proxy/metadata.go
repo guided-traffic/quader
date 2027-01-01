@@ -1098,7 +1098,8 @@ func (f *fetcher) recordMappings(ctx context.Context, qs *q.Queries, prepared Pr
 // mappingBatch is how many mappings of a document one statement writes.
 const mappingBatch = 1000
 
-// mappingRows are the URL-map rows a document's mappings ask for: the address of each path to record, and the paths whose row is dropped.
+// mappingRows are the URL-map rows a document's mappings ask for: the address of each path to record, and the paths whose row is dropped,
+// one whose mapping names no address (URLMapping) among them.
 // Where a path comes twice, the later mapping holds.
 func (f *fetcher) mappingRows(ctx context.Context, ms []URLMapping) (put map[string]string, drop []string) {
 	rq := f.rq
@@ -1108,6 +1109,11 @@ func (f *fetcher) mappingRows(ctx context.Context, ms []URLMapping) (put map[str
 		if !take {
 			f.e.log.Debug("a document names an artifact of another package or document; the entry is ignored",
 				"repo", rq.Remote.Repo.Name, "document", rq.Path, "package", rq.Package)
+			continue
+		}
+		if m.Upstream == "" && !named {
+			delete(put, m.Path)
+			drop = append(drop, m.Path)
 			continue
 		}
 		u, err := url.Parse(m.Upstream)

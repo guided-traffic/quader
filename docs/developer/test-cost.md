@@ -13881,3 +13881,14 @@ With 25 formats the same: only Debian lists a file in suites.
 | Unit, `internal/formats/deb` | five cases of `TestR_DEB_022_ARequestThatMayNotAskTheUpstreamQueuesNoParse` | about 0.1 s | none | `unit`: about 0.1 s |
 
 With 25 formats the same: only Debian's gate waits for a parse.
+
+## 895. What the location of a remote's module adds (SRF-TFSTOREDGRANT-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/terraform` | `TestR_TF_017_ADownloadWithoutAClientStartsFromTheUpstreamsLocation` (three cases), `TestR_TF_017_EveryParameterOfADownloadGrantIsACredential`, one case of `TestR_TF_017_TheUpstreamsDownloadAnswer`, two of `TestR_TF_017_ALocationsCredentialIsNeverStored`, `TestR_TF_017_ADownloadWithoutRoomForItsLocationWaits`, `TestR_TF_017_ACredentialOverHTTPGoesToTheUpstreamsOwnOriginAlone` (six cases), three mappings of `TestR_TF_017_TheRequestsOfAModulesSource` | milliseconds | none | nothing to notice |
+| Unit, `internal/formatdata/terraform` | `TestR_TF_017_ALocationIsHeldForItsFetchAlone` | milliseconds, on a fake clock | none | nothing to notice |
+| Unit, `internal/formathost` | `TestR_TF_017_TheContextOfAGateEndsWithTheFill` | microseconds | none | nothing to notice |
+| Integration, `terraformremote` | one subtest of `TestR_TF_017_ARemoteFetchesModulesFromEverySource`: one remote, two requests | 0.3 s | one archive of a few hundred bytes | 0.3 s in `integration` |
+
+With 25 formats the same: only Terraform fetches from a location its upstream names.

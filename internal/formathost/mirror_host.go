@@ -276,6 +276,9 @@ func (m *MirrorHost) fillPath(ctx context.Context, repo repository.Repository, p
 		return filled{}, mapBackground(err)
 	}
 	out := filled{ctx: ctx, rq: rq, preq: preq}
+	// What the gate keeps for the fill ends with the item too (formats.RemoteAdapter.BeforeArtifact).
+	ctx, done := context.WithCancel(ctx)
+	defer done()
 	ctx, end := workmem.Scope(ctx)
 	defer end()
 	// A stored artifact costs no upstream request, and no gate: the gate may revalidate the format's document.

@@ -45,11 +45,13 @@ func (s sourceSecret) empty() bool {
 }
 
 // secretParams are the parameters of a location that carry a credential, compared in lower case: an upstream's token, go-getter's SSH key
-// and AWS key, and the signatures of a signed address of S3, Google Cloud Storage and Azure.
+// and AWS key, the signatures of a signed address of S3, Google Cloud Storage and Azure, and the download grant of another Quader, which
+// opens the archive for whoever holds the address (R-EP-021).
 func secretParams() []string {
 	return []string{
 		"token", "access_token", "private_token", "sshkey", "aws_access_key_id", "aws_access_key_secret", "aws_access_token",
 		"sig", "signature", "x-amz-signature", "x-amz-credential", "x-amz-security-token", "x-goog-signature", "x-goog-credential",
+		"qdr_exp", "qdr_tid", "qdr_sig",
 	}
 }
 

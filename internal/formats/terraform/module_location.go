@@ -1,6 +1,7 @@
 package terraform
 
 import (
+	"cmp"
 	"net/url"
 	"slices"
 	"strconv"
@@ -259,9 +260,25 @@ const (
 // maxGitPath bounds the path of a Git repository's address.
 const maxGitPath = 1024
 
-// parseModuleSource reads a location of an upstream's download answer (Q-TF-100): the forms both clients' detection makes of a
+// parseModuleSource is parseUpstreamSource for a location that is not fetched here, as a stored one without its credential.
+func parseModuleSource(loc string) moduleSource { return parseUpstreamSource(loc, nil) }
+
+// sentInCleartext reports whether the credential of a source reached over HTTP is sent (Q-TF-109): only one in the address's query, and
+// only on the origin of the remote's own upstream up where that is reached over HTTP, where the remote's own credential goes too.
+func sentInCleartext(src moduleSource, up *url.URL) bool {
+	s := src.Secret
+	s.Query = false
+	u, err := url.Parse(src.URL)
+	return err == nil && s.empty() && up != nil && strings.EqualFold(up.Scheme, "http") && strings.EqualFold(u.Scheme, "http") &&
+		strings.EqualFold(u.Hostname(), up.Hostname()) && httpPort(u) == httpPort(up)
+}
+
+// httpPort is the port of an http:// address.
+func httpPort(u *url.URL) string { return cmp.Or(u.Port(), "80") }
+
+// parseUpstreamSource reads a location of the download answer of the upstream up (Q-TF-100): the forms both clients' detection makes of a
 // shorthand, then the getter a forced prefix or the scheme names.
-func parseModuleSource(loc string) moduleSource {
+func parseUpstreamSource(loc string, up *url.URL) moduleSource {
 	if g, ok := parseGitHubLocation(loc); ok {
 		return moduleSource{Kind: sourceGitHub, GitHub: g, Archive: ArchiveTarGz, Dir: g.Dir}
 	}
@@ -316,9 +333,9 @@ func parseModuleSource(loc string) moduleSource {
 	if src.Kind == sourceRefused {
 		return src
 	}
-	if src.Cleartext && !src.Secret.empty() {
-		return refusedSource("The location " + quoteLocation(loc) + " carries a credential over HTTP without TLS, which Quader never sends " +
-			"in cleartext.")
+	if src.Cleartext && !src.Secret.empty() && !sentInCleartext(src, up) {
+		return refusedSource("The location " + quoteLocation(loc) + " carries a credential over HTTP without TLS, which Quader sends only as a " +
+			"parameter of the address, and only to the remote's own upstream where that is reached over HTTP.")
 	}
 	src.Dir = joinDir(src.Dir, dir)
 	return src

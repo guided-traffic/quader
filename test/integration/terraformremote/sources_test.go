@@ -315,6 +315,31 @@ func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 			t.Fatalf("archive %d %v %.300s, want it from the new location", a.Status, names, a.Body)
 		}
 	})
+	t.Run("a location that carries a credential now is fetched from its own address", func(t *testing.T) {
+		e := e.at(t)
+		e.create("tf-signed", []any{map[string]any{"pattern": sourcestub.Host, "sendCredentials": false}}, nil)
+		module := "/api/terraform/" + modProject + "/tf-signed/v1/modules/" + terraformstub.ArchiveModule + "/3.0.0/"
+		get := func(path string) testenv.Answer { return e.st.Do(e.r, http.MethodGet, module+path, e.admin, nil) }
+		// The download answer keeps the address of before, which refuses the fetch without a credential.
+		e.reg.SetModuleLocation(terraformstub.ArchiveModule, "3.0.0", "https://"+tlsHost+"/basic/before.tar.gz")
+		if a := get("download"); a.Status != http.StatusNoContent {
+			t.Fatalf("download answer %d %.300s", a.Status, a.Body)
+		}
+		addresses := func() int64 {
+			return e.st.Number(`SELECT count(*) FROM remote_url_map m JOIN repositories r ON r.id = m.repo_id WHERE r.key = 'tf-signed' AND m.path LIKE '%/archive.%'`)
+		}
+		if n := addresses(); n != 1 {
+			t.Fatalf("%d addresses of the archive are kept, want the first one's", n)
+		}
+		e.reg.SetModuleLocation(terraformstub.ArchiveModule, "3.0.0", "https://rita:"+e.basicPwd+"@"+tlsHost+"/basic/net.tar.gz")
+		a := get("archive.tar.gz")
+		if names := gzipTarNames(a.Body); a.Status != http.StatusOK || !slices.Contains(names, "main.tf") {
+			t.Fatalf("archive %d %v %.300s, want it from the address that carries the credential", a.Status, names, a.Body)
+		}
+		if n := addresses(); n != 0 {
+			t.Errorf("%d addresses of the archive are kept beside a location with a credential, want none", n)
+		}
+	})
 	t.Run("a key reads only what its allow-list names", func(t *testing.T) {
 		e := e.at(t)
 		sources := func(repository, bucket string, s3Key map[string]any) map[string]any {

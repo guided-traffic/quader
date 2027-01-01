@@ -44,6 +44,9 @@ type memStore struct {
 	documents   map[string][]byte
 	remoteDocs  func(path string) ([]byte, bool)
 	documentErr error
+	// locations are the locations held for a fetch (HoldLocation); noLocations is a memory without room for one.
+	locations   sync.Map
+	noLocations bool
 	// itemProps reads the properties a storage hook set on an item (ModuleSubdirectory); nil reads none.
 	itemProps func(id int64) map[string]string
 	// noRing is the port of a backup's replay, which holds no key ring: Sign is not called, and the restore queues the reindex (Q-HA-587).
@@ -211,6 +214,20 @@ func (m *memStore) QueueProviderDocs(_ context.Context, _ formats.Tx, _ int64, n
 	defer m.mu.Unlock()
 	m.docsQueued = append(m.docsQueued, name+" "+ver)
 	return nil
+}
+
+func (m *memStore) HoldLocation(_ context.Context, repoID int64, name, ver, location string) bool {
+	if m.noLocations {
+		return false
+	}
+	m.locations.Store(rows.VersionKey{RepoID: repoID, Name: name, Version: ver}, location)
+	return true
+}
+
+func (m *memStore) HeldLocation(repoID int64, name, ver string) (string, bool) {
+	loc, ok := m.locations.Load(rows.VersionKey{RepoID: repoID, Name: name, Version: ver})
+	s, _ := loc.(string)
+	return s, ok
 }
 
 func (m *memStore) StoredDocument(_ context.Context, _ int64, path string, limit int64) ([]byte, bool, error) {

@@ -1046,12 +1046,15 @@ GAP-17).
   any other host without it; a host that demands one answers the fetch `401` or `403`, `502 terraform_module_source_refused` to the client
   naming the access a private source needs. A location may have ended before the metadata period did, so a `401` or `403` makes the
   archive's request ask the upstream for the download answer once more; when it names another location, the archive is fetched from
-  there, once ([Q-TF-15410](#q-tf-15410--a-location-that-refuses-the-fetch-is-asked-for-once-more)). Both presets of R-TF-018 carry `codeload.github.com` and `github.com`. A source of S3, GCS,
+  there, once ([Q-TF-15410](#q-tf-15410--a-location-that-refuses-the-fetch-is-asked-for-once-more)). A download that runs without a
+  client's request asks the upstream for the location again when the stored one is older than a minute, before it waits for its turn, so it
+  needs no second request. Both presets of R-TF-018 carry `codeload.github.com` and `github.com`. A source of S3, GCS,
   Mercurial or HTTP is on a host that must be the upstream's or an extra host as well; an SSH host needs no extra host, only its key in
   `remote.sources.ssh.knownHosts`, which is the list of the SSH hosts the remote fetches from. The remote's own source access is
   `remote.sources` ([Q-TF-105](#q-tf-105--git-over-ssh-with-the-remotes-key-and-a-pinned-host-key) to
   [Q-TF-107](#q-tf-107--a-gcs-object-is-fetched-over-the-json-api-with-a-token-quader-mints)), a detail setting of the remote; a credential
-  the location itself carries is used for that one fetch and never stored
+  the location itself carries, the download grant of another Quader (`qdr_exp`, `qdr_tid`, `qdr_sig`) included, is used for that one
+  fetch and never stored
   ([Q-TF-108](#q-tf-108--a-credential-in-the-location-is-used-for-its-one-fetch-and-never-stored)):
 
   | Credential | Goes to | Never to |
@@ -3199,10 +3202,12 @@ the details **decided by the development agent** building LO-112 — they stand 
 | (b) Seal the location as a secret of the repository | A secret row per version | A migration | No second request | A credential the upstream hands every anonymous client kept as if it were the operator's |
 
 **Choice:** (a). Taken off are the user information of an HTTP address and the parameters `token`, `access_token`, `private_token`,
-`sshkey`, `aws_access_key_id`, `aws_access_key_secret`, `aws_access_token` and the signatures of S3, GCS and Azure. The user
-information goes as Basic credentials to the location's own host on the first hop, over HTTPS; a credential over `http://` is refused.
-A held version is served from the store without the location and without its credential; a version not yet held asks the upstream
-again, and while it cannot the answer is `502 upstream_error` with `Retry-After`.
+`sshkey`, `aws_access_key_id`, `aws_access_key_secret`, `aws_access_token`, the signatures of S3, GCS and Azure, and the download grant of
+another Quader (`qdr_exp`, `qdr_tid`, `qdr_sig`). The user information goes as Basic credentials to the location's own host on the first
+hop, over HTTPS. A credential over `http://` is refused, but for one in the query on the remote's own upstream
+([Q-TF-109](#q-tf-109--an-http-source-is-fetched-and-the-version-says-it-came-unencrypted)). A held version is served from the store without
+the location and without its credential; a version not yet held asks the upstream again, and while it cannot the answer is
+`502 upstream_error` with `Retry-After`.
 
 **Applied in the spec:** R-TF-017. Code: `stripLocationSecrets` of
 [module_sources.go](../../../internal/formats/terraform/module_sources.go), [location_hold.go](../../../internal/formats/terraform/location_hold.go),
@@ -3218,15 +3223,18 @@ unencrypted); the details **decided by the development agent** building LO-112 �
 | (a) Fetch an `http://` archive (and `hg::http://`, an S3 endpoint over HTTP) on the upstream's host or an extra host, mark the version `terraform.unencryptedSource` (chosen) | The clients fetch it the same way | LO-112 | An internal server without TLS installs through Quader | Without `checksum=` anyone on the path can change the bytes once, and Quader keeps them (H-3739) |
 | (b) Refuse it | As before LO-112 | None | No cleartext source | Such a module does not install through a remote |
 
-**Choice:** (a), the owner's. No credential goes over HTTP: the remote's is never sent there, a location's own is refused. With
-`checksum=sha256:` the fetched bytes are checked before anything is stored. The version's page shows the mark as a warning pill with its
-sentence under the facts, not only the property, and names the repositories whose copy came that way: the mark is a copy's, read for
-every repository that holds the version, never only for the row the details describe (LO-128, Q-UI-2184). The mark shows also when
-`checksum=sha256:` verified the bytes, decided by the development agent: the sentence stays true, since it says how the bytes came and what
-a checksum in the address would have bound, not that they were changed.
+**Choice:** (a), the owner's. No credential goes over HTTP to a host the operator did not choose for it: the remote's is sent only to its
+own upstream where that is `http://`, and a location's own only where the location lies on that same origin (scheme, host and port) and
+carries it in the query, as the download grant of another Quader; on every other `http://` host a location with a credential is refused, and
+user information is refused over HTTP everywhere. With `checksum=sha256:` the fetched bytes are checked before anything is stored. The
+version's page shows the mark as a warning pill with its sentence under the facts, not only the property, and names the repositories whose
+copy came that way: the mark is a copy's, read for every repository that holds the version, never only for the row the details describe
+(LO-128, Q-UI-2184). The mark shows also when `checksum=sha256:` verified the bytes, decided by the development agent: the sentence stays
+true, since it says how the bytes came and what a checksum in the address would have bound, not that they were changed.
 
-**Applied in the spec:** R-TF-017. Code: `AllowedSource` of [source.go](../../../internal/proxy/upstream/source.go),
-`inspectRemoteModule` of [remote_modules.go](../../../internal/formats/terraform/remote_modules.go), `ViewHolderMarks` of
+**Applied in the spec:** R-TF-017. Code: `AllowedSource` of [source.go](../../../internal/proxy/upstream/source.go), `sentInCleartext` of
+[module_location.go](../../../internal/formats/terraform/module_location.go), `inspectRemoteModule` of
+[remote_modules.go](../../../internal/formats/terraform/remote_modules.go), `ViewHolderMarks` of
 [view.go](../../../internal/formats/terraform/view.go), `holderEntries` of [service.go](../../../internal/packages/view/service.go).
 
 ### Q-TF-110 · Mercurial through hgweb's archive; tar.xz and tar.bz2 transcoded
@@ -3567,8 +3575,8 @@ before the content undoes the collision (checked with the four files of the modu
 Status: **Decided by the development agent on 2026-12-27** (package GAP-17) — selected from the options below; it stands until the owner
 objects.
 
-Context: the stored download answer is asked for again after the metadata period, 600 s by default. A location can end sooner, as the
-download grant of another Quader does after 300 s. A location whose credential Quader recognises is asked for at every fetch anyway
+Context: the stored download answer is asked for again after the metadata period, 600 s by default. A location can end sooner, as a
+signed address of a file server may. A location whose credential Quader recognises is asked for at every fetch anyway
 (Q-TF-108); any other one failed until the period ended.
 
 | Option | For | Against |
@@ -3593,11 +3601,14 @@ flowchart TD
 ```
 
 An answer the upstream gave since the request began is not asked for again. The new location is read, checked and stored as any other.
-A download that runs without a client's request does not ask again; the next client's request does.
+A download that runs without a client's request asks the upstream for the location again when the stored one is older than a minute, before
+it waits for its turn, so it needs no second request.
+A location that carries a credential removes the address kept for its archive, so the next download starts from the location and not from
+an address of before.
 
 **Applied in the spec:** R-TF-017. Code: `remoteArchive` of
-[remote_module_handlers.go](../../../internal/formats/terraform/remote_module_handlers.go), `movedLocation` of
-[remote_modules.go](../../../internal/formats/terraform/remote_modules.go).
+[remote_module_handlers.go](../../../internal/formats/terraform/remote_module_handlers.go), `movedLocation` and
+`prepareModule` of [remote_modules.go](../../../internal/formats/terraform/remote_modules.go).
 
 ### Q-TF-15420 · A remote's zip is covered only while the stored SHA256SUMS names it
 
@@ -3670,6 +3681,32 @@ Q-TF-120). An allow-list is one more thing that decides it.
 
 **Applied in the spec:** R-TF-017, [R-REPO-033](../repositories-and-proxy.md). Code: `widerLists` of
 [delegated.go](../../../internal/repository/delegated.go).
+
+### Q-TF-36010 · A download without a client holds a location's credential in memory until it ends
+
+Status: **Decided by the development agent** on 2027-01-01 (SRF-TFSTOREDGRANT-1, SRF-TFBACKGROUNDREASK-1) — selected from the options
+below; it stands until the owner objects. **Built.** R-TF-017, Q-TF-108, Q-TF-15410.
+
+Context: a location's credential is read again for the fetch that needs it and held on the client's archive request (Q-TF-108). The
+download queue, a mirror and a sync fetch an archive without such a request, and a module of another Quader carries a grant at every
+download.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The replica that read the location again keeps it in its memory until the download ends, at most a minute and at most 1,024 of them (chosen) | Every module downloads ahead as it does for a client; nothing is stored | The credential lies in the process while the download runs |
+| (b) Such a module is fetched for a client only | No place beside the request | No download ahead, mirror or sync of it |
+| (c) A new hook of the format contract around a background fill | The credential ends with the fill | A contract for one format's case |
+
+**Choice:** (a). A later answer for the version replaces the held one. A location is dropped from the memory when its download ends. A
+replica whose memory is full does not start a further such download and says that it has no room; it never reports that as a failure of the
+upstream. A full memory keeps no further location: that download waits as one the replica has no room for and starts again from a fresh
+location. So does one whose minute ended before its turn came. A replica that stops forgets them. A location without a credential is read
+again when the stored answer is older than a minute, one small request for each archive.
+
+**Applied:** `storedLocationOf` and `moduleSourceOf` of [remote_modules.go](../../../internal/formats/terraform/remote_modules.go),
+[locations.go](../../../internal/formatdata/terraform/locations.go). Tests: `TestR_TF_017_ADownloadWithoutAClientStartsFromTheUpstreamsLocation`,
+`TestR_TF_017_ADownloadWithoutRoomForItsLocationWaits`, `TestR_TF_017_ALocationIsHeldForItsFetchAlone`,
+`TestR_TF_017_TheContextOfAGateEndsWithTheFill`, `TestR_TF_017_EveryParameterOfADownloadGrantIsACredential` (unit).
 
 ## What this does not cover
 
