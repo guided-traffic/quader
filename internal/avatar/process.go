@@ -56,8 +56,9 @@ const (
 	// end-of-block runs is a few bytes. It is 48 scans of a full component of MaxPixels.
 	MaxBlockVisits = 3 << 18
 	// DecodeTimeout is how long one decode may take; the decoders read their input as they go, through reads of at most
-	// readChunk bytes, so a decode that exceeds it stops at its next read. What the decoder does after its last read (the
-	// reconstruction of a JPEG) is not stopped (H-640).
+	// readChunk bytes, so a decode that exceeds it stops at its first read after the runtime has ended the context, which a replica
+	// without CPU to spare does some milliseconds late. What the decoder does after its last read (the reconstruction of a JPEG) is
+	// not stopped (H-640).
 	DecodeTimeout = 5 * time.Second
 	// BusyWait is how long a request waits for a decoding slot before it is told to try again.
 	BusyWait = 2 * time.Second
@@ -383,7 +384,8 @@ func decodeStopped(parent context.Context, err error) error {
 	return fmt.Errorf("%w: %w", ErrBusy, err)
 }
 
-// ctxReader fails a read once its context is done, so a decoder that works through the input stops at its next read.
+// ctxReader fails a read once its context is done, so a decoder that works through the input stops at its first read after the runtime
+// has ended the context. It asks the context, not the clock.
 type ctxReader struct {
 	ctx context.Context
 	r   io.Reader

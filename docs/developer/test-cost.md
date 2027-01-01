@@ -13746,3 +13746,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `ociremote` | the second probe awaits the outcome `stored` in place of a wait of 2 s | 2 s less | none more | 2 s less in the leg of `ociremote` |
 
 With 25 formats the same: the read knows no format.
+
+## 882. What the avatar's deadline without a clock costs (SRF-AVATARDEADLINE-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`, 20 cores) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/avatar` | `TestR_API_055_StopsAScanHeavyDecodeAtItsDeadline`: the deadline falls at a read and not at a time | 0.09 s | 2.5 KB, built in the test | none measurable |
+
+Green 1,000 times at a load of 26 (92.8 s) and 1,000 times with `GOMAXPROCS=1` (91.1 s). A wall clock in its place, 20 ms, failed 6 of 300
+runs on the loaded machine and 9 of 100 with `GOMAXPROCS=1`. No format is involved.

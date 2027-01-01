@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"math"
 	"testing"
 	"time"
 )
@@ -94,23 +95,40 @@ func TestR_API_055_RefusesAJPEGWhoseScansAddUpToTooMuchWork(t *testing.T) {
 	})
 }
 
-// TestR_API_055_StopsAScanHeavyDecodeAtItsDeadline: a JPEG that carries its scans in a few bytes is read in a handful of reads
-// of a decoder that fills 4 KiB at a time, and the deadline would never be looked at while the scans run. The reads of the
-// decoder's input are short, so it is.
+// endingContext is over after n questions: a deadline that falls at a read and not at a time. It counts the questions.
+type endingContext struct {
+	context.Context
+	n, asked int
+}
+
+func (c *endingContext) Err() error {
+	if c.asked++; c.asked > c.n {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
+// TestR_API_055_StopsAScanHeavyDecodeAtItsDeadline: a JPEG that carries its scans in a few bytes fits one fill of the decoder's 4 KiB
+// buffer. The reads of the decoder's input are short, so the decode asks its deadline all along the scans, and one whose deadline has
+// passed ends with ErrBusy and reads no more. The deadline is a count of questions: how far a decode comes in a time depends on the load.
 func TestR_API_055_StopsAScanHeavyDecodeAtItsDeadline(t *testing.T) {
 	data := eobJPEG(t, 1024, 1, eobPlan(1024, 1, true))
-	if len(data) > 16<<10 {
-		t.Fatalf("%d bytes: the input is meant to be small", len(data))
-	}
-	for _, deadline := range []time.Duration{5 * time.Millisecond, 20 * time.Millisecond} {
+	decode := func(n int) (int, error) {
+		ctx := &endingContext{Context: context.Background(), n: n}
 		p := proc()
-		p.bound = func(ctx context.Context) (context.Context, context.CancelFunc) {
-			return context.WithTimeout(ctx, deadline)
-		}
-		start := time.Now()
+		p.bound = func(context.Context) (context.Context, context.CancelFunc) { return ctx, func() {} }
 		_, err := p.Process(context.Background(), "image/jpeg", data, CentreCut())
-		if !errors.Is(err, ErrBusy) || errors.Is(err, ErrComplex) {
-			t.Fatalf("deadline %s: err = %v after %s, want ErrBusy", deadline, err, time.Since(start))
+		return ctx.asked, err
+	}
+	reads, err := decode(math.MaxInt)
+	if err != nil || len(data) > 4<<10 || reads < 128 {
+		t.Fatalf("%d bytes in %d reads, err %v, want at most 4 KiB in 128 reads or more", len(data), reads, err)
+	}
+	for _, n := range []int{2, 8, reads / 2, reads - 8} {
+		// The read that met the end and the decode's own question after it; one more means that the decode read on.
+		asked, err := decode(n - 1)
+		if !errors.Is(err, ErrBusy) || errors.Is(err, ErrComplex) || asked != n+1 {
+			t.Errorf("the end at read %d of %d: err = %v after %d questions, want ErrBusy after %d", n, reads, err, asked, n+1)
 		}
 	}
 }
