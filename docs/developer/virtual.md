@@ -34,7 +34,7 @@ The member editor of the UI (R-UI-022, a tab of the repository screen) patches `
 | [claims_record.go](../../internal/repository/claims_record.go) | The record of a change of claims: `recordClaims`, the data of `repository.claims_changed` and its journal entry, and `cutClaims`, which cuts a change between two claims (`claimUnit`) into as many events as the bounds of one ask for (Q-REPO-5220) |
 | [reservations.go](../../internal/repository/reservations.go) | A claim's reservation (R-AUTHZ-018 rule 1): its owners (`ClaimOwner`, `namespace_claim_owners`), their resolution through the caller's `OwnerResolver` (authz's `ResolveReservationOwner`) with each 422 at its owner's pointer, the difference of a replace (`diffReservations`), and the warnings `reservation_names_owned` (`namesOwned`, by the key of a name's spellings, `catalog.NameFold`) and `reservations_inert`. The claim index does not hold reservations: the ownership check reads them in the writer's transaction |
 | [journal_replay_reservations.go](../../internal/repository/journal_replay_reservations.go) | The replay of a reservation created and an owner removed (R-AUTHZ-031): only onto a claim that is no reservation in the restored database, only owners it holds |
-| [routing.go](../../internal/repository/routing.go) | `Routing`: `Route` (`routeAnyFormat` where `AnyFormatMembers`), `RemoteRefused`, `CoveredByOwnClaim`, `ClaimsFor`, `ExposureSet`, `AutoClaim` |
+| [routing.go](../../internal/repository/routing.go) | `Routing`: `Route` (`routeAnyFormat` where `AnyFormatMembers`), `RemoteRefused`, `RoutedMembers`, `CoveredByOwnClaim`, `ClaimsFor`, `ExposureSet`, `AutoClaim`. One member is decided in one place, `decideMember` (`decideAnyFormat`), for the route and for `RoutedMembers` |
 | [ruling.go](../../internal/repository/ruling.go) | which pin rule or claims decide a name for one member: `ruleFor`, and `pinFor` of a nested repository's rules; a member in which the name has two spellings is decided by a rule on either (Q-OCI-37920). Every reader of a pin rule or a claim goes through them |
 | [claims_api.go](../../internal/api/v1/claims_api.go) | `GET` and `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` |
 | [app/wire_virtual.go](../../internal/app/wire_virtual.go) | `wireVirtual`, the step after `wireRepository`: builds `Routing` on the repository area's snapshot reader; the result is `virtualArea.routing` |
@@ -157,6 +157,7 @@ type Route struct {
 func (rt *Routing) Route(ctx context.Context, virtual Repository, req RouteRequest) (Route, error)
 func (rt *Routing) RemoteRefused(ctx context.Context, remote Repository, name string, via *Repository) (bool, error)
 func (rt *Routing) RemoteRefusals(ctx context.Context, remote Repository, via *Repository) (func(name string) bool, error) // for many names: the claims read first, then in memory
+func (rt *Routing) RoutedMembers(ctx context.Context) (func(virtual, member Repository, name string) bool, error) // is a request for the name put to the member: what the package and finding pages name (Q-REPO-234560)
 func (rt *Routing) RefusesSome(ctx context.Context, remote Repository) (bool, error) // can RemoteRefused refuse any name of it now
 func (rt *Routing) CoveredByOwnClaim(ctx context.Context, local Repository, name string) (bool, error)
 func (rt *Routing) ClaimsFor(ctx context.Context, format, name string) ([]ClaimMatch, error) // most specific first
@@ -170,10 +171,15 @@ func (r Repository) DeployTarget() (Repository, bool)   // R-REPO-021
 ```
 
 `RefusedNames` ([refused_names.go](../../internal/repository/refused_names.go)) states what `RemoteRefused` answers for every name of a remote
-as factors of a row decision (`internal/rowfilter`), for the statements of the package view (Q-REPO-18850).
+as factors of a row decision (`internal/rowfilter`), for the statements of the package view (Q-REPO-18850). A virtual repository that
+reaches the remote through nested ones gives each expression two factors, its own rule hands the name down and a rule on the way names the
+remote (`liftsThrough`, Q-REPO-588); past three such repositories a further one gives the second alone, which shows a name more and hides
+none that is served.
 
-`DropRefusedClaimed` is a remote member of a virtual repository of any format whose own package name a global claim covers
-(`routeAnyFormat`, Q-REPO-738).
+`DropRefusedClaimed` is a remote member that `remoteRefused` refuses the name through the virtual repository, with
+`proxy.claims.remote_refusal` on: of a virtual repository of any format by the member's own package name (`decideAnyFormat`, Q-REPO-738), else
+below a nested one that a pin rule hands the name to while no rule names the remote (`decideMember`, Q-REPO-588). So no route holds a remote
+that refuses the name.
 
 `Route` implements R-REPO-019 steps 2, 3 and 5. A member is dropped as `disabled` when it is disabled or being deleted,
 as `not_admitted` when its include and exclude lists do not admit the request (name patterns match the normalized name, path

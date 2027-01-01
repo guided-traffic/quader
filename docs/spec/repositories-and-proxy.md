@@ -1869,7 +1869,8 @@ patterns.
 - **Remote refusal.** With `proxy.claims.remote_refusal: true`, every remote repository of the format,
   also when addressed directly, answers 404 for a name covered by a `global` claim and does not
   serve cached copies of it, unless the request comes through a virtual repository whose pin rule
-  names that remote repository for n, in either spelling n has there. The name of a file that belongs to no package is its routing name (R-REPO-003; NuGet's symbol
+  names that remote repository for n, in either spelling n has there (through nested ones:
+  [Q-REPO-588](#q-repo-588--a-request-passes-every-virtual-repository-on-its-members-chain)). The name of a file that belongs to no package is its routing name (R-REPO-003; NuGet's symbol
   files, a Debian pool file of an unusual name;
   [formats/nuget.md](formats/nuget.md#q-nuget-266--a-remotes-symbol-file-is-decided-before-it-is-asked-for-and-a-global-claim-covers-its-routing-name) Q-NUGET-266).
   A name the format's name rule cannot fold is refused by every
@@ -14818,7 +14819,11 @@ nested virtual repositories has a chain of them (the first occurrence's), and th
 the requested repository has for the name admits it when the rule lists the first nested repository on the chain or the member
 itself, and a nested repository's rule when it lists the next repository on the chain or the member; pins only restrict. The claims
 are those in effect in the requested repository over its effective members. A remote reached through a nested repository is
-refused a globally claimed name unless a pin rule on the way names the remote itself. A nested virtual repository that is disabled
+refused a globally claimed name unless the requested repository's own rule for the name lists the nested repository or the remote, and a
+rule on the way names the remote itself: a nested repository's rule lifts nothing through a repository above it, whose claims keep the
+name. With `proxy.claims.remote_refusal` on the routing drops such a remote as `refused-claimed`, before its cache is asked, and the claims it is
+refused by stand in the basis of a first publish ([Q-REPO-589](#q-repo-589--the-exposure-check-of-a-first-publish-and-its-confirmation-follow-the-effective-members);
+`TestR_REPO_023_ARemoteThatRefusesTheNameIsNotAskedThroughANestedRepository`). A nested virtual repository that is disabled
 or being deleted is not expanded at all, so a repository below it that the list reaches elsewhere is resolved there;
 `virtual.effectiveMembers` still lists the stored expansion, as it lists a disabled direct member that step 2 of R-REPO-019 drops,
 so such a repository shows at its first place there and resolves at its later one. The grant index
@@ -16910,12 +16915,13 @@ still named the package to every reader of the remote.
 | Caller | Shown |
 |---|---|
 | holds `manage` on the remote | yes, to delete it |
-| reads a virtual repository whose pin rule names the remote for the name | yes: that repository serves it |
+| reads a virtual repository whose pin rule names the remote for the name (through nested repositories: [Q-REPO-588](#q-repo-588--a-request-passes-every-virtual-repository-on-its-members-chain)) | yes: that repository serves it |
 | everybody else | as not stored: in no list, count or suggestion, its pages `404` |
 
-A package another repository holds as well stays, without the remote's versions. Of such a name, a virtual repository is shown with the
-remote's package only where its pin rule leaves the name to the remote, unless another member of it holds the package (`Through`). One
-statement by index asks first whether the remote stores any such name, so a remote that stores none, the usual case, is read as before.
+A package another repository holds as well stays, without the remote's versions. The virtual repositories shown with a package are those a
+client gets it through ([Q-REPO-234560](#q-repo-234560--a-page-names-a-virtual-repository-where-its-route-asks-a-member-that-holds-the-package), `Through`).
+One statement by index asks first whether the remote stores any such name, so a remote that stores none, the usual case, is read as
+before.
 **Applied in the spec:** R-REPO-023; [api-and-ui.md](api-and-ui.md) R-API-029, R-API-061.
 
 ### Q-REPO-742 · The smallest document limit applies, and an artifact's stays the repository's
@@ -19634,6 +19640,35 @@ local repository. The security event `repository.remote_package_shadowed` record
 
 **Choice:** (a) in each. **Applied in the spec:** R-REPO-048, [storage.md](storage.md) R-STOR-019,
 R-STOR-023, [api-and-ui.md](api-and-ui.md) R-UI-012, R-UI-013, R-UI-014.
+
+### Q-REPO-234560 · A page names a virtual repository where its route asks a member that holds the package
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-SERVEDTHROUGH-1) — selected from the options below; it stands until
+the owner objects. R-REPO-019, R-REPO-023. Built: `RoutedMembers`, `decideMember` and `decideAnyFormat` of
+[routing.go](../../internal/repository/routing.go), `Through` of [claimed.go](../../internal/packages/view/claimed.go), `liftsThrough` of
+[refused_names.go](../../internal/repository/refused_names.go). Tests: `TestR_REPO_019_AMemberIsAskedWhereTheRouteKeepsIt`,
+`TestR_REPO_019_AMemberIsAskedForANameThatDecidesNoRoute`,
+`TestR_REPO_023_AClaimedNameIsShownInTheVirtualRepositoriesThatServeIt`,
+`TestR_REPO_018_ARemoteReachedThroughANestedRepositoryIsRefusedUnlessAPinNamesIt` (unit),
+`TestR_REPO_023_ThePackageScreensLeaveOutAClaimedNameOfARemote` (integration, area `search`).
+
+Context: the package list, the list of versions, a version's page and the page of a vulnerability finding show the virtual repositories
+beside the repository that holds a package. A reader takes them for the places a client gets this copy from. A claim, a pin rule or a
+pattern takes a name from a member, a local one as well as a remote one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The decision the routing makes of the one member, for the package's name (chosen) | One function decides the request and the page; no statement more; the claims are read once for a page | The page follows the name alone |
+| (b) Whether the repository withholds the package (`KeepsPackage`) | Exists | Adds the delivery rules, which the entry's marks say already; up to two routes for each question |
+| (c) The whole route for each repository and name | The same answer as (a) | Every member is decided to read one of them |
+| (d) Other words: "contains" in place of "serves" | Nothing to build | The reader is not told where the copy comes from |
+
+**Choice:** (a). A virtual repository is shown with a package where its route puts a request for the package's name to a member that holds
+it and whose rows the caller reads: the patterns on the way, the pin rule and the claims in effect decide it for a local and a remote
+member alike, whatever `proxy.claims.remote_refusal` says, as they decide the request. Where a name does not decide the route (a repository
+of any format, whose patterns match paths; a name the format cannot fold), the repository is shown; of two spellings either counts. The
+delivery rules are not part of it: the entry's marks say them.
+**Applied in the spec:** Q-REPO-18850, Q-REPO-588; [api-and-ui.md](api-and-ui.md) R-API-029.
 
 ## What this does not cover
 

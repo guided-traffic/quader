@@ -85,7 +85,7 @@ func (r Repository) spelled(name string) (spelledName, bool) {
 // compared by id.
 func (d ruling) leavesOut(v, m Repository, next qname.Repo) string {
 	switch {
-	case d.pinned && !d.pin.names(MemberRef(v.Name.Project, next)) && !d.pin.names(MemberRef(v.Name.Project, m.Name)):
+	case d.pinned && !d.pin.handsTo(v, m, next):
 		return DropPinnedOut
 	case !d.pinned && len(d.claims) > 0 && !claimedBy(d.claims, m.rid):
 		return DropClaimedElsewhere
@@ -136,10 +136,14 @@ func (out *Route) decideFor(m Repository, d ruling, nameOf func(int64) qname.Rep
 		out.MemberDecisions[m.Name] = rd
 		out.decided = append(out.decided, m.Name)
 	}
-	if m.Class != Remote {
-		return
+	if m.Class == Remote {
+		out.basedOn(d.claims)
 	}
-	for _, h := range d.claims {
+}
+
+// basedOn notes claims that decided a remote member, each once, for the basis of a first publish.
+func (out *Route) basedOn(claims []claimHit) {
+	for _, h := range claims {
 		if !slices.Contains(out.claims, h) {
 			out.claims = append(out.claims, h)
 		}

@@ -31,8 +31,9 @@ const (
 	DropNotAdmitted      = "not_admitted"
 	DropPinnedOut        = "pinned-out"
 	DropClaimedElsewhere = "claimed-elsewhere"
-	// DropRefusedClaimed is a remote member of a virtual repository of any format whose own package name a global claim covers
-	// (R-REPO-023 "Remote refusal", Q-REPO-738).
+	// DropRefusedClaimed is a remote member that refuses the name because a global claim covers it (R-REPO-023 "Remote refusal"): of a
+	// virtual repository of any format by the package name the member's own format gives the request (Q-REPO-738), of any other one a
+	// member reached through a nested repository that no pin rule on the way names (Q-REPO-588).
 	DropRefusedClaimed = "refused-claimed"
 )
 
@@ -173,8 +174,8 @@ type Route struct {
 	// Dropped maps the name of a member that takes no part to the reason
 	// (the Drop* constants).
 	Dropped map[qname.Repo]string
-	// keptOut maps the name of a member that a pin rule or the claims that decide the name leave out (step 3) to DropPinnedOut or
-	// DropClaimedElsewhere, whatever a pattern says of the name and whether or not the member takes part; nil when neither leaves one out.
+	// keptOut maps the name of a member that a pin rule or the claims that decide the name leave out (step 3) to DropPinnedOut,
+	// DropClaimedElsewhere or DropRefusedClaimed, whatever a pattern says of the name and whether or not the member takes part; nil when neither leaves one out.
 	// The search guard reads it (keptFromMember). It does not read Dropped, which holds the one reason the explanation shows of a member,
 	// the first in the order of the steps.
 	keptOut map[qname.Repo]string
@@ -213,8 +214,9 @@ func (rt *Routing) Route(ctx context.Context, virtual Repository, req RouteReque
 	return routeOf(rt.cat, idx, rt.refusal(), snap.nameOf, virtual, req), nil
 }
 
-// routeOf is Route on explicit inputs. refusal is proxy.claims.remote_refusal, which acts on the members of a virtual repository of any
-// format (routeAnyFormat); one of a format with a protocol of its own drops a remote by its claims and pin rules, whatever the switch says.
+// routeOf is Route on explicit inputs. refusal is proxy.claims.remote_refusal: with it on, no route holds a remote member that refuses the
+// name through the virtual repository (remoteRefused). The claims in effect and the pin rules of a format with a protocol of its own drop a
+// remote whatever the switch says.
 func routeOf(cat *catalog.Registry, idx *claimIndex, refusal bool, nameOf func(int64) qname.Repo, virtual Repository, req RouteRequest) Route {
 	out := Route{Dropped: map[qname.Repo]string{}}
 	info, known := cat.Lookup(virtual.Format)
@@ -238,35 +240,28 @@ func routeOf(cat *catalog.Registry, idx *claimIndex, refusal bool, nameOf func(i
 	}
 	out.Admitted = !unfoldable && admits(virtual, info, req)
 
-	var typed ruling
+	var typed typedName
 	if name != "" && !unfoldable {
-		typed = ruleOf(idx, virtual, name)
+		typed = typedName{name, ruleOf(idx, virtual, name)}
 		out.Decision = typed.decision(nameOf)
 		out.claims = slices.Clone(typed.claims)
 	}
 	for _, m := range virtual.virt.members {
 		// A placeholder is dropped as disabled (R-REPO-072); the reason it would have had besides says whether it would have
 		// been asked for the request had it been active.
-		chain := virtual.virt.chainOf(m.Name)
-		why := ""
-		if name != "" && !unfoldable {
-			rule := ruleFor(idx, virtual, m, name, typed)
-			out.decideFor(m, rule, nameOf)
-			if why = rule.leavesOut(virtual, m, nextOnChain(chain, m)); why != DropPinnedOut && chainPinsOut(chain, m, name) {
-				why = DropPinnedOut
-			}
-		}
-		if why != "" {
+		d := decideMember(cat, idx, refusal, info, virtual, m, req, typed)
+		out.decideFor(m, d.rule, nameOf)
+		out.basedOn(d.refusedBy)
+		if d.keptOut != "" {
 			if out.keptOut == nil {
 				out.keptOut = map[qname.Repo]string{}
 			}
-			out.keptOut[m.Name] = why
+			out.keptOut[m.Name] = d.keptOut
 		}
-		// The patterns are the step before (R-REPO-019), so their refusal is the reason shown.
-		if !admits(m, info, req) || unfoldable && m.Class == Remote || !admitsFor(virtual, m, info, req) || !chainAdmits(chain, m, info, req) {
-			why = DropNotAdmitted
+		if unfoldable && m.Class == Remote {
+			d.why = DropNotAdmitted
 		}
-		out.place(m, why)
+		out.place(m, d.why)
 	}
 	if info.PriorityMembers {
 		// Stable: within the priority members and within the others the list order
@@ -274,6 +269,46 @@ func routeOf(cat *catalog.Registry, idx *claimIndex, refusal bool, nameOf func(i
 		sort.SliceStable(out.Members, func(i, j int) bool { return out.Members[i].PriorityMember && !out.Members[j].PriorityMember })
 	}
 	return out
+}
+
+// memberOutcome is what steps 2 and 3 of R-REPO-019 say of one member for one request.
+type memberOutcome struct {
+	// rule is the ruling that decides the name for the member.
+	rule ruling
+	// keptOut is why a pin rule or the claims leave the member out, whatever a pattern says of the name; "" when neither does.
+	keptOut string
+	// refusedBy are the global claims for which a remote member is left out that the rule alone would keep (DropRefusedClaimed).
+	refusedBy []claimHit
+	// why is the reason the member is not asked, the first in the order of the steps; "" when it is asked.
+	why string
+}
+
+// decideMember decides one member of a virtual repository of a format with a protocol of its own, for routeOf and for the question of
+// RoutedMembers. req holds the folded name, typed is its ruling (ruleOf); a name the format cannot fold has an empty one.
+func decideMember(cat *catalog.Registry, idx *claimIndex, refusal bool, info catalog.Entry, virtual, m Repository, req RouteRequest, typed typedName) memberOutcome {
+	chain := virtual.virt.chainOf(m.Name)
+	var out memberOutcome
+	if typed.name != "" {
+		out.rule = ruleFor(idx, virtual, m, typed.name, typed.ruling)
+		if out.keptOut = out.rule.leavesOut(virtual, m, nextOnChain(chain, m)); out.keptOut != DropPinnedOut && chainPinsOut(chain, m, typed.name) {
+			out.keptOut = DropPinnedOut
+		}
+		if out.keptOut == "" && refusal && m.Class == Remote && remoteRefused(cat, idx, m, typed.name, &virtual) {
+			out.keptOut, out.refusedBy = DropRefusedClaimed, globalClaims(idx, m, typed.name)
+		}
+	}
+	out.why = out.keptOut
+	// The patterns are the step before (R-REPO-019), so their refusal is the reason shown.
+	if !admits(m, info, req) || !admitsFor(virtual, m, info, req) || !chainAdmits(chain, m, info, req) {
+		out.why = DropNotAdmitted
+	}
+	return out
+}
+
+// typedName is a folded name as typed with its ruling; the zero value is a request that no pin rule and no claim decides.
+type typedName struct {
+	name string
+	ruling
 }
 
 // A member reached through nested virtual repositories (R-REPO-018) takes part only if each of them does (Q-REPO-588): a nested one
@@ -312,7 +347,7 @@ func chainPinsOut(chain []Repository, m Repository, name string) bool {
 		if !ok {
 			continue
 		}
-		if !pin.names(MemberRef(c.Name.Project, nextOnChain(chain[i+1:], m))) && !pin.names(MemberRef(c.Name.Project, m.Name)) {
+		if !pin.handsTo(c, m, nextOnChain(chain[i+1:], m)) {
 			return true
 		}
 	}
@@ -342,19 +377,22 @@ func (out *Route) place(m Repository, why string) {
 func routeAnyFormat(cat *catalog.Registry, idx *claimIndex, refusal bool, info catalog.Entry, virtual Repository, req RouteRequest) Route {
 	out := Route{Dropped: map[qname.Repo]string{}, Admitted: admits(virtual, info, req)}
 	for _, m := range virtual.virt.members {
-		// A nested virtual repository is of the requested one's format (R-REPO-018), so its patterns decide the request as the
-		// requested one's do.
-		chain := virtual.virt.chainOf(m.Name)
-		why := ""
-		switch name := req.Members[m.Format].Name; {
-		case !memberAdmits(cat, m, req) || !chainAdmits(chain, m, info, req):
-			why = DropNotAdmitted
-		case refusal && m.Class == Remote && name != "" && remoteRefused(cat, idx, m, name, &virtual):
-			why = DropRefusedClaimed
-		}
-		out.place(m, why)
+		out.place(m, decideAnyFormat(cat, idx, refusal, info, virtual, m, req))
 	}
 	return out
+}
+
+// decideAnyFormat is decideMember for a virtual repository that takes members of every format: why the member is not asked, "" when it is.
+func decideAnyFormat(cat *catalog.Registry, idx *claimIndex, refusal bool, info catalog.Entry, virtual, m Repository, req RouteRequest) string {
+	switch name := req.Members[m.Format].Name; {
+	// A nested virtual repository is of the requested one's format (R-REPO-018), so its patterns decide the request as the
+	// requested one's do.
+	case !memberAdmits(cat, m, req) || !chainAdmits(virtual.virt.chainOf(m.Name), m, info, req):
+		return DropNotAdmitted
+	case refusal && m.Class == Remote && name != "" && remoteRefused(cat, idx, m, name, &virtual):
+		return DropRefusedClaimed
+	}
+	return ""
 }
 
 // memberAdmits applies a member's patterns to the request as the member's format describes it. A member of a format the catalog
@@ -377,6 +415,50 @@ func memberAdmits(cat *catalog.Registry, m Repository, req RouteRequest) bool {
 		mreq.Name = n
 	}
 	return admits(m, info, mreq)
+}
+
+// RoutedMembers says whether a request for the package of a name through a virtual repository is put to one of its members (Q-REPO-234560):
+// the decision Route makes of the member, for many questions under one state of the claims. The claim index is read before it returns, and
+// the function it returns decides in memory. A name that decides no route, which the member's format cannot fold, leaves no member out; one
+// with two spellings in the member is put to it if either is.
+func (rt *Routing) RoutedMembers(ctx context.Context) (func(virtual, member Repository, name string) bool, error) {
+	idx, err := rt.index(ctx)
+	if err != nil {
+		return nil, err
+	}
+	refusal := rt.refusal()
+	return func(virtual, member Repository, name string) bool {
+		return routed(rt.cat, idx, refusal, virtual, member, name)
+	}, nil
+}
+
+// routed is RoutedMembers on explicit inputs, as routeOf is Route.
+func routed(cat *catalog.Registry, idx *claimIndex, refusal bool, virtual, member Repository, name string) bool {
+	info, known := cat.Lookup(virtual.Format)
+	if !known || virtual.virt == nil {
+		return false
+	}
+	at := slices.IndexFunc(virtual.virt.members, func(m Repository) bool { return m.rid == member.rid })
+	if at < 0 || virtual.virt.members[at].takesNoPart() {
+		return false
+	}
+	m := virtual.virt.members[at]
+	n, ok := cat.NormalizeName(m.Format, name)
+	if !ok {
+		return true
+	}
+	asked := func(name string) bool {
+		if AnyFormatMembers(info.Facts) {
+			return decideAnyFormat(cat, idx, refusal, info, virtual, m, RouteRequest{Members: map[string]RouteRequest{m.Format: {Name: name}}}) == ""
+		}
+		req := RouteRequest{Name: name}
+		return admits(virtual, info, req) && decideMember(cat, idx, refusal, info, virtual, m, req, typedName{name, ruleOf(idx, virtual, name)}).why == ""
+	}
+	if asked(n) {
+		return true
+	}
+	s, two := m.spelled(n)
+	return two && asked(s.second)
 }
 
 // inEffect keeps the claims that are in effect in a virtual repository: a
@@ -422,8 +504,8 @@ func admitsFor(v, m Repository, info catalog.Entry, req RouteRequest) bool {
 // RemoteRefused reports whether a remote repository must answer 404 for a name
 // without asking its upstream or serving a cached copy: a global claim covers the
 // name and proxy.claims.remote_refusal is on, unless the request comes through a
-// virtual repository (via) whose pin rule for the name, in the remote's names, lists the
-// remote repository (R-REPO-023 "Remote refusal").
+// virtual repository (via) whose pin rules for the name, in the remote's names, lead it to the
+// remote repository (R-REPO-023 "Remote refusal", Q-REPO-588).
 func (rt *Routing) RemoteRefused(ctx context.Context, remote Repository, name string, via *Repository) (bool, error) {
 	if remote.Class != Remote || name == "" {
 		return false, nil
@@ -486,16 +568,18 @@ func remoteRefused(cat *catalog.Registry, idx *claimIndex, remote Repository, na
 		return true
 	}
 	name = n
-	// A name with two spellings in the remote (an official image of Docker Hub, formats/oci.md Q-OCI-279) is one package: a claim on
-	// either refuses it, and a pin rule on either decides whether the remote is asked all the same.
-	canonical, other := remote.Spellings(name)
-	if !globallyClaimed(idx, remote.Format, canonical) && (other == "" || !globallyClaimed(idx, remote.Format, other)) {
+	if len(globalClaims(idx, remote, name)) == 0 {
 		return false
 	}
 	if via != nil && via.virt != nil {
-		// A pin rule that lists the remote repository itself, of the requested virtual repository or of a nested one on the remote's
-		// chain (R-REPO-018), lifts the refusal; one that lists a nested virtual repository does not name the remote.
-		for _, w := range slices.Concat([]Repository{*via}, via.virt.chainOf(remote.Name)) {
+		// The refusal is lifted where the requested virtual repository's own pin rule hands the name down, to the next repository on the
+		// remote's chain (R-REPO-018) or to the remote, and a rule on the way lists the remote itself (Q-REPO-588). For a direct member
+		// both are one condition.
+		chain := via.virt.chainOf(remote.Name)
+		if pin, ok := pinFor(*via, remote, name); !ok || !pin.handsTo(*via, remote, nextOnChain(chain, remote)) {
+			return true
+		}
+		for _, w := range slices.Concat([]Repository{*via}, chain) {
 			if pin, ok := pinFor(w, remote, name); ok && pin.names(MemberRef(w.Name.Project, remote.Name)) {
 				return false
 			}
@@ -504,14 +588,16 @@ func remoteRefused(cat *catalog.Registry, idx *claimIndex, remote Repository, na
 	return true
 }
 
-// globallyClaimed reports whether a global claim covers the folded name.
-func globallyClaimed(idx *claimIndex, format, name string) bool {
-	for _, h := range idx.lookup(format, name) {
-		if h.scope == ScopeGlobal {
-			return true
-		}
+// globalClaims are the global claims that cover the folded name in the remote. A name with two spellings there (an official image of Docker
+// Hub, formats/oci.md Q-OCI-279) is one package: a claim on either refuses it, and a pin rule on either decides whether the remote is asked
+// all the same.
+func globalClaims(idx *claimIndex, remote Repository, name string) []claimHit {
+	canonical, other := remote.Spellings(name)
+	hits := idx.lookup(remote.Format, canonical)
+	if other != "" {
+		hits = slices.Concat(hits, idx.lookup(remote.Format, other))
 	}
-	return false
+	return slices.DeleteFunc(hits, func(h claimHit) bool { return h.scope != ScopeGlobal })
 }
 
 // CoveredByOwnClaim reports whether a claim of the local repository itself, of

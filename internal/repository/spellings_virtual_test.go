@@ -247,7 +247,7 @@ func TestR_OCI_027_TheMostSpecificRuleOfEitherNameDecidesTheDockerHubMember(t *t
 }
 
 // TestR_REPO_018_ANestedPinRuleOnEitherNameDecidesTheDockerHubMember: a pin rule of a nested virtual repository is read in the member's
-// names too, and a pin rule on either name that lists the remote lifts its refusal of a globally claimed image (R-REPO-023). The
+// names too, and pin rules on either name that lead a globally claimed image to the remote lift its refusal (R-REPO-023). The
 // fixture's in-memory snapshot; microseconds, no data.
 func TestR_REPO_018_ANestedPinRuleOnEitherNameDecidesTheDockerHubMember(t *testing.T) {
 	f := hubFixture(t)
@@ -264,10 +264,14 @@ func TestR_REPO_018_ANestedPinRuleOnEitherNameDecidesTheDockerHubMember(t *testi
 	for _, claimed := range []string{"nginx", "library/redis"} {
 		f.claim("other", claimed, ScopeGlobal)
 	}
+	handing := f.virtual("handing", "img", []string{"inner", "ghcr"}, []PinRule{{Packages: []string{"redis", "nginx"}, Members: []string{"inner"}}})
 	idx := buildClaimIndex(f.rows, slog.New(slog.DiscardHandler))
 	for typed, want := range map[string]bool{"nginx": true, "library/nginx": true, "redis": false, "library/redis": false} {
-		if got := remoteRefused(f.cat, idx, f.repos["hub"], typed, &outer); got != want {
-			t.Errorf("%s through the virtual repository is refused at the remote: %v, want %v", typed, got, want)
+		if got := remoteRefused(f.cat, idx, f.repos["hub"], typed, &handing); got != want {
+			t.Errorf("%s through the repository that hands it down is refused at the remote: %v, want %v", typed, got, want)
+		}
+		if !remoteRefused(f.cat, idx, f.repos["hub"], typed, &outer) {
+			t.Errorf("%s through a repository without a rule is not refused at the remote", typed)
 		}
 		if !remoteRefused(f.cat, idx, f.repos["hub"], typed, nil) {
 			t.Errorf("%s addressed at the remote itself is not refused", typed)

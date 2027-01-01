@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
@@ -151,7 +152,16 @@ func (c *acmeClaimed) RefusedNames(_ context.Context, remote repository.Reposito
 	if slices.ContainsFunc(through, func(v repository.Repository) bool { return v.Name == qr("npm-pins") }) {
 		factor = append(factor, rowfilter.Set{NameInclude: "^@acme/pinned$"})
 	}
-	return repository.RefusedNames{Factors: [][]rowfilter.Set{factor}, Prefixes: []repository.NameRange{{Low: "@acme/", High: "@acme0"}}}, c.err
+	return repository.RefusedNames{Factors: [][]rowfilter.Set{factor}}, c.err
+}
+
+// RoutedMembers puts a request for a claimed name to a member that is no remote, and one for @acme/routed, and in npm-pins for @acme/pinned,
+// to the remote alone.
+func (c *acmeClaimed) RoutedMembers(context.Context) (func(virtual, member repository.Repository, name string) bool, error) {
+	return func(virtual, member repository.Repository, name string) bool {
+		toRemote := name == "@acme/routed" || virtual.Name == qr("npm-pins") && name == "@acme/pinned"
+		return !strings.HasPrefix(name, "@acme/") || (member.Class == repository.Remote) == toRemote
+	}, c.err
 }
 
 // TestR_VULN_019_AClaimedNameOfARemoteIsWithheld: of a name a global claim covers, the scope of a findings list, count, grade and export
@@ -232,6 +242,7 @@ func TestR_VULN_019_AClaimedNameOfARemoteIsWithheld(t *testing.T) {
 			{21, "@acme/pinned", []qname.Repo{qr("npm-pins")}},
 			{21, "free", []qname.Repo{qr("npm-pins"), qr("npm-plain")}},
 			{22, "@acme/x", []qname.Repo{qr("npm-plain")}},
+			{22, "@acme/routed", nil},
 		} {
 			if got, err := s.virtualsOf(context.Background(), sc, c.repo, c.name); err != nil || !slices.Equal(got, c.want) {
 				t.Errorf("%s of %d is shown in %v, %v, want %v", c.name, c.repo, got, err, c.want)

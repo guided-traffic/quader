@@ -1915,9 +1915,9 @@ remain as their owners define them.)
   who may read the version but not the wiki of the repository that holds it, [authorization.md](authorization.md) R-AUTHZ-034),
   `metadata` (a
   format-specific object whose schema the format page owns), `repositories`
-  (`[{"key", "class", "publishedAt", "arrivedBy"}]`, `key` as `<project>/<repository>`; for a globally claimed name a remote stored, a
-  virtual repository without a pin rule that leaves the name to the remote is not among them,
-  [Q-REPO-18850](repositories-and-proxy.md#q-repo-18850--the-package-screens-show-a-claimed-name-of-a-remote-to-who-manages-it-and-where-a-pin-rule-serves-it)), `arrivedBy` and `files` (`[{"path", "sizeBytes", "storedAt", "sha256", "sha1", "downloadUrl", "unread"}]`;
+  (`[{"key", "class", "publishedAt", "arrivedBy"}]`, `key` as `<project>/<repository>`; the virtual repositories among them are those
+  whose route asks a member that holds the version for the package's name,
+  [Q-REPO-234560](repositories-and-proxy.md#q-repo-234560--a-page-names-a-virtual-repository-where-its-route-asks-a-member-that-holds-the-package)), `arrivedBy` and `files` (`[{"path", "sizeBytes", "storedAt", "sha256", "sha1", "downloadUrl", "unread"}]`;
   `unread` is the code of a file a remote stored and Quader could not read, [storage.md](storage.md) Q-STOR-2210, absent for every other;
   `storedAt` is when the file was stored in its repository, a PyPI file's upload time, [pypi.md](formats/pypi.md) R-PYPI-021; `sha1` is
   the blob's, computed at ingest for every file of every format, [storage.md](storage.md) R-STOR-002).

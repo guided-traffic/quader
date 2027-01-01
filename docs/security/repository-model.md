@@ -109,7 +109,7 @@ therefore which source a client's `npm install` trusts. It has four properties t
   `proxy.claims.remote_refusal`, at every remote repository: also for the files a remote stored before the claim, which `/files/`, a
   deploy by checksum and a generic virtual repository serve to nobody, an administrator included; the item API shows them on the remote
   to a holder of `manage`, so that `delete` can remove them (Q-REPO-738, Q-REPO-739), and so do the package screens and the suggestions,
-  which also show a name to the reader of a virtual repository whose pin rule serves it (Q-REPO-18850). The vulnerability
+  which also show a name to the reader of a virtual repository whose pin rules lead the name to the remote (Q-REPO-18850). The vulnerability
   findings follow the package screens (Q-VULN-51170), the malware finds and the lists of the signatures the item API (Q-MAL-26850).
   A file of no package is covered by its routing name,
   in the routing of a virtual repository as well (Q-NUGET-266, Q-NUGET-13580). Writing one needs `repositories:write-config`; `manage` on the
@@ -407,6 +407,14 @@ remote member then offers a public package of that name beside the private one, 
 
 What closes it: a manual claim of the names' prefix, or a pin rule in the virtual repository. Names without a common prefix need a claim
 each, up to 1,000.
+
+### H-5300 · A claimed package of a remote stays listed where a nested repository's pin rule takes the name from the remote
+
+Component: the package list and the suggestions of the search ([refused_names.go](../../internal/repository/refused_names.go)
+`liftsThrough`, Q-REPO-18850). Both show what a remote stored of a globally claimed name to the reader of a virtual repository whose own pin
+rule names the remote, also where a nested repository on the way pins the name to another member: `liftsThrough` states two of the three
+conditions. The route drops the remote there, no page names the virtual repository with the package, and nothing is served. Dormant: it
+takes pin rules for one name at two levels.
 
 ### H-3555 · A batch holds the locks of its entries until its last entry
 

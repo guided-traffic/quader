@@ -159,9 +159,9 @@ may ask about (npm's dist-tags) is read only when it asks. `ReadmeOf` asks for d
 read, oldest first, in one `Describe`, and take the first of the same content that gives what is lacking (`lenderCopy`, `firstLender`); the details fill
 from it what the primary lacks (`fillFromCopy`), the README answer links that copy's files (Q-UI-2411, Q-UI-2413). Every version handed to an adapter is
 built by `Topology.Version` with its repository's ID and class, which a format reads its rows by (Cargo's yank, a local model's `main`). The repositories of a version are the physical
-repositories that hold it plus the virtual repositories that contain one of them, that the caller may read and that do not refuse the name
-(`Through` of [claimed.go](../../internal/packages/view/claimed.go), which the finding's page of the vulnerability report asks too), local
-first. Each entry
+repositories that hold it plus the virtual repositories that contain one of them, that the caller may read and whose route asks that member for the name
+(`Through` of [claimed.go](../../internal/packages/view/claimed.go) over the routing's `RoutedMembers`, which the finding's page of the
+vulnerability report asks too), local first. Each entry
 carries the marks of its own copy (`holderEntries`): a format with the hook `ViewHolderMarks` (`formats.ViewHolderMarker`) is asked once
 with every visible row, not only the primary one, and a virtual repository's entry carries its members' marks (Terraform's
 `unencryptedSource`, Q-UI-2184).

@@ -167,7 +167,7 @@ type Scope struct {
 	// packageRead says whether the caller may read every version of a package of a repository the statements decide with a compiled
 	// filter without a version expression: the repository's patterns admit the name and the decision point allows the package.
 	packageRead func(repoID int64, name string) bool
-	// through says which virtual repositories refuse what a remote stored of a claimed name (claimed.go); nil refuses none.
+	// through says which virtual repositories put a request for a name to a member (claimed.go); nil leaves none out.
 	through *Through
 	// hold is the question of the serve point of stored content whether a download of the file would be served to the caller now
 	// (WithHold); nil asks nothing.
@@ -214,8 +214,8 @@ func (sc Scope) Topology() Topology { return sc.topo }
 
 // holders returns the repositories that show a version of the package held by the physical
 // repositories: those, and the virtual repositories of the same format that contain them
-// and that the caller may read, without one that refuses the name of every such member
-// (repositories-and-proxy.md Q-REPO-18850). A generic virtual repository whose member is of another
+// and that the caller may read, without one whose route puts a request for the name to none of them
+// (repositories-and-proxy.md Q-REPO-234560). A generic virtual repository whose member is of another
 // format serves that member's stored files by path, never its packages to the format's
 // clients (formats/generic.md R-GENERIC-027), so it holds no version. Local repositories
 // come first, then remote, then virtual; each group is sorted.
@@ -332,13 +332,7 @@ func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, 
 		return Scope{}, err
 	}
 	sc.refuse(refused)
-	if sc.through = NewThrough(s.claims, topo); sc.through != nil {
-		// Of a remote the caller does not manage it is known whether it stores a refused name.
-		sc.through.asks = func(id int64) bool {
-			_, stores := refused[id]
-			return stores || r.Decides != nil && r.Decides(id)
-		}
-	}
+	sc.through = NewThrough(s.claims, topo)
 	sc.readableJSON = sc.readable.JSON()
 	if len(rowIDs) == 0 {
 		return sc, nil
@@ -1245,8 +1239,9 @@ func upstreamGoneOf(sc Scope, rows []q.PackageViewVersionsRow, only []int64) *ti
 
 // holderEntries are the repositories that show a version, from its rows: each physical repository with its oldest row's date and how
 // the version arrived there, and each virtual repository that contains one with the oldest of its members' (a virtual repository holds
-// nothing of its own), those it refuses the name left out. marks are the marks of the rows' copies by row id (HolderMarker): a physical repository carries those of its own
-// rows, a virtual one those of its members' rows, whose copies it serves (formats/terraform.md Q-TF-109).
+// nothing of its own), without the members its route does not ask for the name. marks are the marks of the rows' copies by row id
+// (HolderMarker): a physical repository carries those of its own rows, a virtual one those of its members' rows, whose copies it serves
+// (formats/terraform.md Q-TF-109).
 func holderEntries(ctx context.Context, sc Scope, name string, rows []q.PackageViewVersionsRow, marks map[int64][]string) ([]RepositoryEntry, error) {
 	oldest := map[int64]q.PackageViewVersionsRow{}
 	ids := map[int64][]int64{}

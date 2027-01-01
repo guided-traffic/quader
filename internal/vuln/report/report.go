@@ -388,7 +388,7 @@ func (sc Scope) forCaller(f store.Filter) store.Filter {
 }
 
 // virtualsOf returns the readable virtual repositories whose effective member list contains the repository, sorted by name, without
-// those that refuse the repository's packages of the name (view.Through, repositories-and-proxy.md Q-REPO-18850).
+// those whose route does not ask the repository for the name (view.Through, repositories-and-proxy.md Q-REPO-234560).
 func (s *Service) virtualsOf(ctx context.Context, sc Scope, repo int64, name string) ([]qname.Repo, error) {
 	through := view.NewThrough(s.claims, sc.snap.Topo)
 	var out []int64

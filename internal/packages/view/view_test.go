@@ -14,7 +14,6 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
-	"github.com/guided-traffic/quader/internal/rowfilter"
 )
 
 func TestR_API_029_PackageIDRoundTrips(t *testing.T) {
@@ -162,32 +161,37 @@ func entriesOf(t *testing.T, sc Scope, name string, rows []q.PackageViewVersions
 	return got
 }
 
-// acmeClaimed is a global claim of @acme/* that a pin rule of npm-pins leaves to the remote. asked counts the questions.
-type acmeClaimed struct {
-	asked int
+// acmeRouted is the routing of a claim of @acme/* by npm-a: a request for such a name is put to npm-a, in npm-pins by a pin rule to
+// npm-remote. asked counts the questions by what they ask, read how often the claims were.
+type acmeRouted struct {
+	asked map[string]int
+	read  int
 	err   error
 }
 
-func (c *acmeClaimed) RefusedNames(_ context.Context, _ repository.Repository, through []repository.Repository) (repository.RefusedNames, error) {
-	c.asked++
-	factor := []rowfilter.Set{{NameExclude: "^@acme/"}}
-	if slices.ContainsFunc(through, func(v repository.Repository) bool { return v.Name == qr("npm-pins") }) {
-		factor = append(factor, rowfilter.Set{NameInclude: "^@acme/"})
-	}
-	return repository.RefusedNames{Factors: [][]rowfilter.Set{factor}, Prefixes: []repository.NameRange{{Low: "@acme/", High: "@acme0"}}}, c.err
+func (c *acmeRouted) RefusedNames(context.Context, repository.Repository, []repository.Repository) (repository.RefusedNames, error) {
+	return repository.RefusedNames{}, nil
 }
 
-// TestR_REPO_023_AClaimedNameOfARemoteIsShownWhereAPinRuleLeavesItToTheRemote: what a remote stored of a claimed name is shown in the virtual
-// repository whose pin rule leaves the name to the remote, not in one without (Q-REPO-18850); where a local member holds the name too, both
-// show it, the one without the rule with the local copy's date. The claims are read once per remote and virtual repository, and for a remote
-// that stores no such name not at all.
-func TestR_REPO_023_AClaimedNameOfARemoteIsShownWhereAPinRuleLeavesItToTheRemote(t *testing.T) {
+func (c *acmeRouted) RoutedMembers(context.Context) (func(virtual, member repository.Repository, name string) bool, error) {
+	c.read++
+	return func(virtual, member repository.Repository, name string) bool {
+		c.asked[virtual.Name.Key+" "+member.Name.Key+" "+name]++
+		return !strings.HasPrefix(name, "@acme/") || (member.Name == qr("npm-remote")) == (virtual.Name == qr("npm-pins"))
+	}, c.err
+}
+
+// TestR_REPO_023_AClaimedNameIsShownInTheVirtualRepositoriesThatServeIt: a package is shown in the virtual repositories whose route puts a
+// request for its name to a member that holds it, and not in one that takes the name from that member, a local one too (Q-REPO-234560). The
+// date and the marks shown for a virtual repository come from the members it asks. The claims are read once and each question asked once for
+// a request; a question that fails fails the page. Unit, no database; microseconds.
+func TestR_REPO_023_AClaimedNameIsShownInTheVirtualRepositoriesThatServeIt(t *testing.T) {
 	local, remote := repoOf("npm-a", repository.Local), repoOf("npm-remote", repository.Remote)
 	members := []repository.Repository{local, remote}
 	pins := repository.Assemble(repoOf("npm-pins", repository.Virtual), members, nil, 0)
 	plain := repository.Assemble(repoOf("npm-plain", repository.Virtual), members, nil, 0)
 	topo := NewTopology([]repository.Repository{local, remote, pins, plain})
-	claims := &acmeClaimed{}
+	claims := &acmeRouted{asked: map[string]int{}}
 	sc := Scope{topo: topo, virtualReadable: map[int64]bool{idOf(topo, "npm-pins"): true, idOf(topo, "npm-plain"): true}, through: NewThrough(claims, topo)}
 	for range 2 {
 		for _, c := range []struct {
@@ -195,6 +199,7 @@ func TestR_REPO_023_AClaimedNameOfARemoteIsShownWhereAPinRuleLeavesItToTheRemote
 			held, want []string
 		}{
 			{"@acme/x", []string{"npm-remote"}, []string{"npm-remote", "npm-pins"}},
+			{"@acme/x", []string{"npm-a"}, []string{"npm-a", "npm-plain"}},
 			{"@acme/x", []string{"npm-remote", "npm-a"}, []string{"npm-a", "npm-remote", "npm-pins", "npm-plain"}},
 			{"free", []string{"npm-remote"}, []string{"npm-remote", "npm-pins", "npm-plain"}},
 		} {
@@ -203,9 +208,6 @@ func TestR_REPO_023_AClaimedNameOfARemoteIsShownWhereAPinRuleLeavesItToTheRemote
 			}
 		}
 	}
-	if claims.asked != 3 {
-		t.Errorf("the claims were read %d times, want once for the remote and once for each virtual repository", claims.asked)
-	}
 
 	day := func(d int) pgtype.Timestamptz {
 		return pgtype.Timestamptz{Time: time.Date(2026, 5, d, 0, 0, 0, 0, time.UTC), Valid: true}
@@ -213,21 +215,27 @@ func TestR_REPO_023_AClaimedNameOfARemoteIsShownWhereAPinRuleLeavesItToTheRemote
 	rows := []q.PackageViewVersionsRow{
 		{VersionID: 1, RepoID: idOf(topo, "npm-remote"), CreatedAt: day(1)}, {VersionID: 2, RepoID: idOf(topo, "npm-a"), CreatedAt: day(2)},
 	}
-	for _, e := range entriesOf(t, sc, "@acme/x", rows, nil) {
-		if want := map[string]int{"npm-a": 2, "npm-remote": 1, "npm-pins": 1, "npm-plain": 2}[e.Repo.Key]; e.PublishedAt.Day() != want {
-			t.Errorf("%s shows the version of day %d, want %d", e.Repo.Key, e.PublishedAt.Day(), want)
+	for _, e := range entriesOf(t, sc, "@acme/x", rows, map[int64][]string{1: {"fetched"}, 2: {"own"}}) {
+		day, mark := 2, "own"
+		if k := e.Repo.Key; k == "npm-remote" || k == "npm-pins" {
+			day, mark = 1, "fetched"
+		}
+		if e.PublishedAt.Day() != day || !slices.Equal(e.Marks, []string{mark}) {
+			t.Errorf("%s shows the version of day %d with the marks %v, want day %d and %s", e.Repo.Key, e.PublishedAt.Day(), e.Marks, day, mark)
 		}
 	}
-
-	claims = &acmeClaimed{}
-	sc.through = NewThrough(claims, topo)
-	sc.through.asks = func(int64) bool { return false }
-	if heldBy(t, sc, "free", idsOf(topo, "npm-remote")); claims.asked != 0 {
-		t.Errorf("the claims were read %d times for a remote that stores no claimed name", claims.asked)
+	for question, n := range claims.asked {
+		if n != 1 {
+			t.Errorf("%q was asked %d times, want once", question, n)
+		}
 	}
-	sc.through = NewThrough(&acmeClaimed{err: errors.New("down")}, topo)
+	if claims.read != 1 {
+		t.Errorf("the claims were read %d times, want once", claims.read)
+	}
+
+	sc.through = NewThrough(&acmeRouted{err: errors.New("down")}, topo)
 	if _, err := sc.holders(context.Background(), "@acme/x", idsOf(topo, "npm-remote")); err == nil {
-		t.Error("the error was swallowed: the page would name a repository that refuses the package")
+		t.Error("the error was swallowed: the page would name a repository that does not serve the package")
 	}
 }
 

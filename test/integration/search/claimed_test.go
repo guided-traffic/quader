@@ -12,13 +12,13 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// TestR_REPO_023_ThePackageScreensLeaveOutAClaimedNameOfARemote: web/mirror stored three packages before web/own claimed @acme/* for the
-// whole format. Of the claimed ones the package list, the lookup, the package's page and the suggestions show a reader of the remote
+// TestR_REPO_023_ThePackageScreensLeaveOutAClaimedNameOfARemote: web/mirror stored four packages before web/own claimed @acme/* for the
+// whole format and walrus-ours for its members. Of the claimed ones the package list, the lookup, the package's page and the suggestions show a reader of the remote
 // nothing (Q-REPO-18850), one who reads it only in part included; the reader of the virtual repository whose pin rule names the remote for
-// a name sees that package, which the repository serves; who manages the remote sees all three, to delete them. The repositories shown with a
-// package are the remote and the virtual repositories that do not refuse its name: web/plain, which has no pin rule, refuses both claimed
-// names.
-// Integration, area search, three package rows without a file; about 5 s, the start of its stack included.
+// a name sees that package, which the repository serves; who manages the remote sees all, to delete them. The repositories shown with a
+// package are the remote and the virtual repositories that serve it: web/plain, which has no pin rule, serves no name
+// claimed for the format, and web/all, whose route gives walrus-ours to web/own, not that one (Q-REPO-234560).
+// Integration, area search, four package rows without a file; about 5 s, the start of its stack included.
 func TestR_REPO_023_ThePackageScreensLeaveOutAClaimedNameOfARemote(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "searchclaims"})
 	f := &fixture{t: t, st: st}
@@ -33,8 +33,9 @@ func TestR_REPO_023_ThePackageScreensLeaveOutAClaimedNameOfARemote(t *testing.T)
 	st.Exec(`INSERT INTO virtual_pin_rules (virtual_id, position, package_patterns) SELECT id, 0, ARRAY['@acme/walrus-pinned'] FROM repositories WHERE key = 'all'`)
 	st.Exec(`INSERT INTO virtual_pin_members (virtual_id, position, member_id) SELECT v.id, 0, m.id FROM repositories v, repositories m WHERE v.key = 'all' AND m.key = 'mirror'`)
 	st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, '@acme/*', 'manual', 'global' FROM repositories WHERE key = 'own'`)
-	const claimed, pinned, free = "@acme/walrus", "@acme/walrus-pinned", "walrus-free"
-	for _, n := range []string{claimed, pinned, free} {
+	st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'walrus-ours', 'auto', 'members' FROM repositories WHERE key = 'own'`)
+	const claimed, pinned, free, ours = "@acme/walrus", "@acme/walrus-pinned", "walrus-free", "walrus-ours"
+	for _, n := range []string{claimed, pinned, free, ours} {
 		f.pkg("web/mirror", n)
 	}
 
@@ -45,16 +46,16 @@ func TestR_REPO_023_ThePackageScreensLeaveOutAClaimedNameOfARemote(t *testing.T)
 	f.narrowed("partly-acme", "mirror", partly, "@acme/*")
 	f.r = st.Start(t, testenv.ReplicaOptions{Name: "web1"})
 
-	shownIn := map[string][]string{claimed: {"web/mirror"}, pinned: {"web/mirror", "web/all"}, free: {"web/mirror", "web/all", "web/plain"}}
+	shownIn := map[string][]string{claimed: {"web/mirror"}, pinned: {"web/mirror", "web/all"}, free: {"web/mirror", "web/all", "web/plain"}, ours: {"web/mirror", "web/plain"}}
 	callers := []struct {
 		who  testenv.Person
 		name string
 		want []string
 	}{
-		{manager, "who manages the remote", []string{claimed, pinned, free}},
-		{reader, "a reader of the remote", []string{free}},
+		{manager, "who manages the remote", []string{claimed, pinned, free, ours}},
+		{reader, "a reader of the remote", []string{free, ours}},
 		{partly, "a reader of a part of the remote", nil},
-		{through, "a reader of both virtual repositories, one of which pins a name to the remote", []string{pinned, free}},
+		{through, "a reader of both virtual repositories, one of which pins a name to the remote", []string{pinned, free, ours}},
 	}
 	for _, c := range callers {
 		t.Run("R-REPO-023 "+c.name, func(t *testing.T) {
@@ -80,7 +81,7 @@ func TestR_REPO_023_ThePackageScreensLeaveOutAClaimedNameOfARemote(t *testing.T)
 			if !slices.Equal(listed, c.want) {
 				t.Errorf("the package list: %v, want %v", listed, c.want)
 			}
-			for _, n := range []string{claimed, pinned, free} {
+			for _, n := range []string{claimed, pinned, free, ours} {
 				want := 404
 				if slices.Contains(c.want, n) {
 					want = 200

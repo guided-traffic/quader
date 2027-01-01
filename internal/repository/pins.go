@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 type patEntry[T any] struct {
@@ -115,3 +116,13 @@ func (p *pinIndex) best(name string) (pinMatch, bool) {
 
 // names reports whether the rule lists the member.
 func (m pinMatch) names(memberKey string) bool { return slices.Contains(m.rule.Members, memberKey) }
+
+// handsTo reports whether the rule, of the virtual repository v, lists the member or the repository v reaches it through (nextOnChain).
+func (m pinMatch) handsTo(v, member Repository, next qname.Repo) bool {
+	return slices.ContainsFunc(handedRefs(v, member, next), m.names)
+}
+
+// handedRefs are the references of which a pin rule of v lists one where it leaves a name to the member reached through next.
+func handedRefs(v, member Repository, next qname.Repo) []string {
+	return []string{MemberRef(v.Name.Project, next), MemberRef(v.Name.Project, member.Name)}
+}

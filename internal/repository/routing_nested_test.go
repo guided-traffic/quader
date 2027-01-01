@@ -1,8 +1,11 @@
 package repository
 
 import (
+	"log/slog"
 	"slices"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The routing through a nested virtual repository (R-REPO-018, Q-REPO-588): npm-all lists npm-team, a virtual repository over
@@ -91,8 +94,8 @@ func TestR_REPO_018_ANestedVirtualRepositoryKeepsItsRulesForItsSubtree(t *testin
 }
 
 // TestR_REPO_018_ARemoteReachedThroughANestedRepositoryIsRefusedUnlessAPinNamesIt: remote refusal (R-REPO-023) through a nested
-// virtual repository is lifted by a pin rule that lists the remote itself, of the requested repository or of the nested one; a
-// rule that lists the nested repository does not name the remote.
+// virtual repository is lifted where the requested repository's own pin rule lists the nested repository or the remote and a rule on the way
+// lists the remote itself. A nested repository's rule lifts nothing through a repository above it that has none (Q-REPO-588).
 func TestR_REPO_018_ARemoteReachedThroughANestedRepositoryIsRefusedUnlessAPinNamesIt(t *testing.T) {
 	setup := func(teamRules, allRules []PinRule) (*routeFixture, Repository, Repository) {
 		f := newRouteFixture(t)
@@ -106,14 +109,58 @@ func TestR_REPO_018_ARemoteReachedThroughANestedRepositoryIsRefusedUnlessAPinNam
 	refused := func(f *routeFixture, remote, via Repository) bool {
 		return remoteRefused(f.cat, buildClaimIndex(f.rows, nil), remote, "@acme/ui", &via)
 	}
-	if f, remote, all := setup(nil, nil); !refused(f, remote, all) {
-		t.Fatal("a globally claimed name was not refused at the remote")
+	toTeam, toRemote := []PinRule{{Packages: []string{"@acme/*"}, Members: []string{"team"}}}, []PinRule{{Packages: []string{"@acme/*"}, Members: []string{"npmjs"}}}
+	for _, c := range []struct {
+		name      string
+		team, all []PinRule
+		want      bool
+	}{
+		{"without a rule", nil, nil, true},
+		{"by a rule that lists the nested repository alone", nil, toTeam, true},
+		{"by the nested repository's rule alone, which lifts nothing through a repository above it that has none", toRemote, nil, true},
+		{"by a rule that lists the remote", nil, toRemote, false},
+		{"by rules that lead the name to the remote through the nested repository", toRemote, toTeam, false},
+	} {
+		t.Run("R-REPO-018 "+c.name, func(t *testing.T) {
+			if f, remote, all := setup(c.team, c.all); refused(f, remote, all) != c.want {
+				t.Errorf("refused %v, want %v", !c.want, c.want)
+			}
+		})
 	}
-	if f, remote, all := setup(nil, []PinRule{{Packages: []string{"@acme/*"}, Members: []string{"team"}}}); !refused(f, remote, all) {
-		t.Fatal("a pin rule that lists the nested repository lifted the refusal")
+	f, remote, _ := setup(toRemote, nil)
+	team := f.repos["team"]
+	if refused(f, remote, team) {
+		t.Error("the repository whose own rule lists the remote refuses the name")
 	}
-	if f, remote, all := setup([]PinRule{{Packages: []string{"@acme/*"}, Members: []string{"npmjs"}}}, nil); refused(f, remote, all) {
-		t.Fatal("the nested repository's pin rule that lists the remote did not lift the refusal")
+}
+
+// TestR_REPO_023_ARemoteThatRefusesTheNameIsNotAskedThroughANestedRepository: a pin rule that hands a globally claimed name to a nested
+// virtual repository leaves the remote below it out where no rule names the remote, and the claimant beside it in; the claim stands in the
+// basis of a first publish, and a search keeps the name from the upstream. With proxy.claims.remote_refusal off the rule alone decides.
+// Unit, microseconds.
+func TestR_REPO_023_ARemoteThatRefusesTheNameIsNotAskedThroughANestedRepository(t *testing.T) {
+	f := newRouteFixture(t)
+	f.repo("owner", Local, "npmlike")
+	remote := f.repo("npmjs", Remote, "npmlike")
+	f.virtual("team", "npmlike", []string{"owner", "npmjs"}, nil)
+	all := f.virtual("all", "npmlike", []string{"team"}, []PinRule{{Packages: []string{"@acme/*"}, Members: []string{"team"}}})
+	f.claim("owner", "@acme/*", ScopeGlobal)
+	r := f.route(all, "@acme/ui")
+	if !slices.Equal(memberKeys(r), []string{"owner"}) || r.Dropped[rn("npmjs")] != DropRefusedClaimed || r.Decision.Kind != DecidedByPin {
+		t.Errorf("route = %+v, want the claimant alone and the remote dropped as refused", r)
+	}
+	if len(r.claims) != 1 || r.claims[0].scope != ScopeGlobal {
+		t.Errorf("the basis of a first publish holds the claims %+v, want the global one", r.claims)
+	}
+	if !f.keeps(&all, remote, "@acme/ui", true) {
+		t.Error("a search sends the claimed name to the upstream")
+	}
+	off := routeOf(f.cat, buildClaimIndex(f.rows, slog.New(slog.DiscardHandler)), false, func(id int64) qname.Repo { return rn(f.keys[id]) }, all, RouteRequest{Name: "@acme/ui"})
+	if !slices.Equal(memberKeys(off), []string{"owner", "npmjs"}) {
+		t.Errorf("with the refusal off the route asks %v, want both", memberKeys(off))
+	}
+	if r := f.route(all, "left-pad"); !slices.Equal(memberKeys(r), []string{"owner", "npmjs"}) {
+		t.Errorf("a name no claim covers is put to %v, want both", memberKeys(r))
 	}
 }
 

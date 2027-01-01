@@ -30,12 +30,6 @@ type NameRange struct{ Low, High string }
 // Empty reports whether no name is refused.
 func (r RefusedNames) Empty() bool { return len(r.Factors) == 0 }
 
-// MayRefuse reports whether the name is one of Exact or starts with one of Prefixes, as every refused name is: a name it denies needs no
-// question to the factors.
-func (r RefusedNames) MayRefuse(name string) bool {
-	return slices.Contains(r.Exact, name) || slices.ContainsFunc(r.Prefixes, func(p NameRange) bool { return p.Low <= name && name < p.High })
-}
-
 // Restrict adds the factors to a row decision of the repository.
 func (r RefusedNames) Restrict(f rowfilter.Repo) rowfilter.Repo {
 	for _, factor := range r.Factors {
@@ -51,8 +45,8 @@ func (r RefusedNames) Restrict(f rowfilter.Repo) rowfilter.Repo {
 // MaxClaims global claims per repository.
 const patternsPerFactor = 200
 
-// RefusedNames states what RemoteRefused refuses of the remote's names addressed directly, except the names a pin rule of a virtual
-// repository in through leaves to the remote: through that repository the caller is served them.
+// RefusedNames states what RemoteRefused refuses of the remote's names addressed directly, except the names the pin rules of a virtual
+// repository in through lead to the remote: through that repository the caller is served them.
 func (rt *Routing) RefusedNames(ctx context.Context, remote Repository, through []Repository) (RefusedNames, error) {
 	if remote.Class != Remote || !rt.refusal() {
 		return RefusedNames{}, nil
@@ -75,17 +69,11 @@ func refusedNames(rt *Routing, idx *claimIndex, remote Repository, through []Rep
 		out.Spelling = info.SpellingRewrite(remote.remote.URL)
 	}
 	spelled := len(out.Spelling) > 0
-	var pinned []rowfilter.Set
-	for _, v := range through {
-		if v.virt == nil {
-			continue
-		}
-		for _, w := range slices.Concat([]Repository{v}, v.virt.chainOf(remote.Name)) {
-			pinned = append(pinned, pinnedTo(w, remote, spelled)...)
-		}
-	}
+	lifts := liftsThrough(remote, through, spelled)
 	for some := range slices.Chunk(claims, patternsPerFactor) {
-		out.Factors = append(out.Factors, append([]rowfilter.Set{{NameExclude: claimRegexp(some), Spelled: spelled}}, pinned...))
+		for _, lifted := range lifts {
+			out.Factors = append(out.Factors, append([]rowfilter.Set{{NameExclude: claimRegexp(some), Spelled: spelled}}, lifted...))
+		}
 	}
 	for _, c := range claims {
 		literals := []string{c.literal}
@@ -107,21 +95,63 @@ func refusedNames(rt *Routing, idx *claimIndex, remote Repository, through []Rep
 	return out
 }
 
-// pinnedTo are the sets that hold for a name the virtual repository's pin rules leave to the remote: one per pattern of a rule that names
-// it, without the names a more specific pattern of a rule that does not name it takes (R-REPO-023 "most specific wins"). In a remote whose
+// nestedFactors bounds the repositories of a caller's way that reach the remote through nested ones and are stated in full: each doubles the
+// factors. The rule of a further one that hands the name down is left out, which shows a name more and hides none that is served.
+const nestedFactors = 3
+
+// liftsThrough are the sets that hold for a name the refusal is lifted for through one of the virtual repositories (remoteRefused), as the
+// factors that all have to hold: at least one factor, empty when no rule lifts anything. A direct member's rule names the remote, and its
+// sets stand in every factor. One reached through nested repositories takes two conditions, the requested repository's own rule hands the
+// name down and a rule on the way names the remote, so each such repository gives one factor with the one and one with the other.
+func liftsThrough(remote Repository, through []Repository, spelled bool) [][]rowfilter.Set {
+	lifts := [][]rowfilter.Set{nil}
+	with := func(sets []rowfilter.Set) [][]rowfilter.Set {
+		out := make([][]rowfilter.Set, 0, len(lifts))
+		for _, l := range lifts {
+			out = append(out, slices.Concat(l, sets))
+		}
+		return out
+	}
+	nested := 0
+	for _, v := range through {
+		if v.virt == nil {
+			continue
+		}
+		chain := v.virt.chainOf(remote.Name)
+		handed := pinnedTo(v, remote, handedRefs(v, remote, nextOnChain(chain, remote)), spelled)
+		if len(handed) == 0 {
+			continue
+		}
+		var named []rowfilter.Set
+		for _, w := range slices.Concat([]Repository{v}, chain) {
+			named = append(named, pinnedTo(w, remote, []string{MemberRef(w.Name.Project, remote.Name)}, spelled)...)
+		}
+		switch {
+		case len(named) == 0:
+		case len(chain) == 0 || nested == nestedFactors:
+			lifts = with(named)
+		default:
+			nested++
+			lifts = append(with(handed), with(named)...)
+		}
+	}
+	return lifts
+}
+
+// pinnedTo are the sets that hold for a name the virtual repository's pin rules leave to one of refs, by the remote's names: one per pattern
+// of a rule that lists one, without the names a more specific pattern of a rule that lists none takes (R-REPO-023 "most specific wins"). In a remote whose
 // names have two spellings the patterns are compared on the canonical name, as pinFor does; two that tie leave the name to the remote, since
 // the name as typed decides and either may be typed. A pattern as written is matched against either spelling of a row, so its set also
 // leaves out what outranks its long form.
-func pinnedTo(v, remote Repository, spelled bool) []rowfilter.Set {
+func pinnedTo(v, remote Repository, refs []string, spelled bool) []rowfilter.Set {
 	if v.virt == nil || v.virt.pins == nil {
 		return nil
 	}
-	ref := MemberRef(v.Name.Project, remote.Name)
 	var to []ClaimPattern
 	var away []rankedPattern
 	for _, es := range v.virt.pins.pats.byLiteral {
 		for _, e := range es {
-			if slices.Contains(v.virt.pins.rules[e.val].Members, ref) {
+			if slices.ContainsFunc(v.virt.pins.rules[e.val].Members, func(m string) bool { return slices.Contains(refs, m) }) {
 				to = append(to, e.pat)
 			} else {
 				away = append(away, remote.ranked(e.pat)...)

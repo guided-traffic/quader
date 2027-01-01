@@ -12,7 +12,8 @@ import (
 
 // TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses: the names stated for a listing's statement are those RemoteRefused refuses, name by
 // name: of claims of every form and more than one expression holds, of members claims, of both spellings of an official image, and
-// through a virtual repository whose pin rules, the most specific of either spelling first, leave names to the remote. The names and beginnings a statement
+// through a virtual repository whose pin rules, the most specific of either spelling first, lead names to the remote, through a nested one
+// where its own rule hands the name down. The names and beginnings a statement
 // looks for cover every refused name. Unit, milliseconds.
 func TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses(t *testing.T) {
 	f := newRouteFixture(t)
@@ -20,6 +21,10 @@ func TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses(t *testing.T) {
 	remote := f.repo("remote", Remote, "npm")
 	inner := f.virtual("inner", "npm", []string{"remote"}, []PinRule{{Packages: []string{"nested"}, Members: []string{"remote"}}})
 	outer := f.virtual("outer", "npm", []string{"team", "inner"}, nil)
+	handing := f.virtual("handing", "npm", []string{"team", "inner"}, []PinRule{{Packages: []string{"nested", "a.b"}, Members: []string{"inner"}}})
+	// The outer rule names the remote, the nested one takes the name from it: the routing leaves the remote out, and neither form refuses.
+	f.virtual("shut", "npm", []string{"team", "remote"}, []PinRule{{Packages: []string{"corp-**"}, Members: []string{"team"}}})
+	apart := f.virtual("apart", "npm", []string{"shut"}, []PinRule{{Packages: []string{"corp-**"}, Members: []string{"remote"}}})
 	pins := f.virtual("pins", "npm", []string{"team", "remote"}, []PinRule{
 		{Packages: []string{"@acme/*", "@acme/secret-shown"}, Members: []string{"remote"}},
 		{Packages: []string{"@acme/secret-*", "@acme/closed"}, Members: []string{"team"}},
@@ -46,20 +51,32 @@ func TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses(t *testing.T) {
 		name    string
 		remote  Repository
 		through []Repository
+		// expressions per expression of claims; served are names of the case that are not refused.
+		factors int
+		served  []string
 	}{
-		{"addressed directly", remote, nil},
-		{"through pin rules", remote, []Repository{pins}},
-		{"through a nested repository's pin rule", remote, []Repository{outer}},
-		{"through two repositories", remote, []Repository{inner, pins}},
-		{"with two spellings", hub, nil},
-		{"with two spellings, through pin rules on either", hub, []Repository{hubPins}},
+		{"addressed directly", remote, nil, 1, nil},
+		{"through pin rules", remote, []Repository{pins}, 1, []string{"@acme/x"}},
+		{"through a nested repository's pin rule, which the repository above it does not follow", remote, []Repository{outer}, 1, nil},
+		{"through a rule that hands a name to the nested repository, whose rule names the remote", remote, []Repository{handing}, 2, []string{"nested"}},
+		{"through a rule that names the remote, which the nested repository's rule takes the name from", remote, []Repository{apart}, 2, []string{"corp-a"}},
+		{"through nested repositories and a direct one", remote, []Repository{handing, pins, apart}, 4, []string{"nested", "corp-a", "@acme/x"}},
+		{"through more nested repositories than are stated in full", remote, []Repository{handing, handing, handing, handing}, 1 << nestedFactors, []string{"nested"}},
+		{"through two repositories", remote, []Repository{inner, pins}, 1, []string{"nested", "@acme/x"}},
+		{"with two spellings", hub, nil, 1, nil},
+		{"with two spellings, through pin rules on either", hub, []Repository{hubPins}, 1, nil},
 	} {
 		t.Run("R-REPO-023 "+c.name, func(t *testing.T) {
 			got := refusedNames(rt, idx, c.remote, c.through)
-			if len(got.Factors) != 2 {
-				t.Errorf("%d expressions for %d claims, want 2", len(got.Factors), len(f.rows))
+			if want := 2 * c.factors; len(got.Factors) != want {
+				t.Errorf("%d expressions for %d claims, want %d", len(got.Factors), len(f.rows), want)
 			}
 			rows := got.Restrict(rowfilter.All()).Evaluator()
+			for _, n := range c.served {
+				if !rows.Allows(n, "") {
+					t.Errorf("%s is refused", n)
+				}
+			}
 			for _, n := range names {
 				want := remoteRefused(f.cat, idx, c.remote, n, nil)
 				for i := range c.through {
@@ -72,7 +89,7 @@ func TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses(t *testing.T) {
 				if refused := !rows.Allows(n, ""); refused != want {
 					t.Errorf("%s: refused %v, want %v", n, refused, want)
 				}
-				if canonical, _ := c.remote.Spellings(n); want && !got.MayRefuse(canonical) {
+				if canonical, _ := c.remote.Spellings(n); want && !covered(got, canonical) {
 					t.Errorf("%s is refused and no statement looks for %s", n, canonical)
 				}
 			}
@@ -143,4 +160,18 @@ func TestR_REPO_023_TheRefusedNamesAgreeWithTheRemoteForEveryPairOfPinRules(t *t
 			}
 		}
 	}
+}
+
+func covered(r RefusedNames, name string) bool {
+	for _, n := range r.Exact {
+		if n == name {
+			return true
+		}
+	}
+	for _, p := range r.Prefixes {
+		if name >= p.Low && name < p.High {
+			return true
+		}
+	}
+	return false
 }

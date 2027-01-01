@@ -15699,3 +15699,16 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Renders | two steps more of `trash-repository`, English and German; the nightly's | about 4 s of its 13 s a language | the walk answers them | no leg of a push |
 
 With 25 formats the same: the host asks for every format.
+
+## 1058. What the virtual repositories a page names add (SRF-SERVEDTHROUGH-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_019_AMemberIsAskedWhereTheRouteKeepsIt`, `TestR_REPO_019_AMemberIsAskedForANameThatDecidesNoRoute`, and cases more of the nested refusal and the refused names | 0.02 s | literals | none measurable |
+| Unit, `internal/packages/view`, `internal/vuln/report` | existing cases, asked of the route | milliseconds | literals | none measurable |
+| Unit, `internal/repository` | `TestR_REPO_023_ARemoteThatRefusesTheNameIsNotAskedThroughANestedRepository` | under 0.01 s | literals | none measurable |
+| Integration, `search` | one name more in the existing case: the list, the versions and a version's page | 12 requests, about 0.5 s | one claim row, one package row | about 0.5 s in `integration` |
+
+With 25 formats the same: one function decides for every format.
