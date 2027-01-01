@@ -2688,7 +2688,7 @@ Priority: **P1** · Covers: ART-029
   revision's manifest, a `.vsix` of which one file is asked, a manifest by digest that is judged before it is served), is no download: nobody received it. It is decided, checked and limited as every
   fetch, and it writes no `artifact.downloaded` (`RemoteFetcher.FetchOwn`,
   [Q-STOR-79970](#q-stor-79970--a-file-a-format-fetches-for-itself-is-fetched-by-a-call-that-takes-no-writer)). Where the format keeps none
-  of its bytes, the file is stored and not read: a stored file passes its checks and the limits, and its object is not opened.
+  of its bytes, the file is only stored: a stored file passes its checks and the limits, and its object is not opened.
 - Each `web` replica aggregates counts in memory and flushes them every
   `storage.stats.flush_interval` with one upsert per item (`downloads = downloads + n`,
   `last_download_at = greatest(…)`, `last_downloader` of the latest download), in one transaction

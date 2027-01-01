@@ -100,9 +100,9 @@ type refillKey struct{}
 // copy damaged; anything else: none there), and whose it is.
 func damageWords(damage string) string {
 	if damage == "corrupt" {
-		return "Every stored copy of this file is damaged in Quader's storage"
+		return errs.CopiesDamaged
 	}
-	return "No stored copy of this file is in Quader's storage just now"
+	return errs.CopiesMissing
 }
 
 // damageOf is the content state a read's refusal of a stored copy says: corrupt for blob_unreadable, missing for any other.

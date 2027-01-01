@@ -695,21 +695,14 @@ func (f *Format) shardRecord(ctx context.Context, rq *formats.Request, ix *remot
 }
 
 // shardBytes reads a name's shard: the stored item, or the item the engine fetches for it now, held to its hash and its name (Q-CONDA-42).
+// A stored shard whose object is lost is fetched as one that is not stored (Q-REPO-202).
 func (f *Format) shardBytes(ctx context.Context, rq *formats.Request, subdir string, sum [32]byte, name string) ([]byte, error) {
 	p := formats.Path{Path: shardPath(subdir, sum)}
-	it, found, err := rq.Host.Remote().Cached(ctx, rq, p)
-	if err != nil {
-		return nil, err
+	body, found, err := heldShard(ctx, rq, p)
+	if found || err != nil && !errs.ContentLost(err) {
+		return body, err
 	}
-	if found {
-		rc, err := rq.Host.Items().Open(ctx, it)
-		if err != nil {
-			return nil, err
-		}
-		defer rc.Close()
-		return readBounded(rc, maxShardBytes, "shard")
-	}
-	body, err := rq.Host.Remote().FetchOwn(ctx, rq, p, formats.Digests{}, maxShardBytes)
+	body, err = rq.Host.Remote().FetchOwn(ctx, rq, p, formats.Digests{}, maxShardBytes)
 	switch {
 	case errors.Is(err, formats.ErrOwnFetchTooLong):
 		return nil, tooLarge("shard of "+name, maxShardBytes, maxShardBytes+1)
@@ -717,6 +710,21 @@ func (f *Format) shardBytes(ctx context.Context, rq *formats.Request, subdir str
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The shard of "+name+" could not be read.", errs.WithCause(err))
 	}
 	return body, err
+}
+
+// heldShard reads the shard the remote stores at p; found is false where it stores none or its object cannot be opened.
+func heldShard(ctx context.Context, rq *formats.Request, p formats.Path) (body []byte, found bool, err error) {
+	it, found, err := rq.Host.Remote().Cached(ctx, rq, p)
+	if err != nil || !found {
+		return nil, false, err
+	}
+	rc, err := rq.Host.Items().Open(ctx, it)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rc.Close()
+	body, err = readBounded(rc, maxShardBytes, "shard")
+	return body, true, err
 }
 
 // readBounded reads r whole, at most max bytes.

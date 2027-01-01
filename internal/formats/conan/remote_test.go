@@ -284,27 +284,46 @@ func TestR_CONAN_018_AnArchivePastTheBoundsIsMarked(t *testing.T) {
 	}
 }
 
+// lostManifest is a host whose cache holds the manifests without their objects.
+type lostManifest struct{ formats.Host }
+
+func (h lostManifest) Remote() formats.RemoteFetcher { return lostManifestRemote{h.Host.Remote()} }
+
+type lostManifestRemote struct{ formats.RemoteFetcher }
+
+func (r lostManifestRemote) Cached(ctx context.Context, rq *formats.Request, p formats.Path) (formats.Item, bool, error) {
+	if strings.HasSuffix(p.Path, "/"+manifest.FileName) {
+		return formats.Item{}, false, errs.ContentMissing("", nil)
+	}
+	return r.RemoteFetcher.Cached(ctx, rq, p)
+}
+
 // TestR_CONAN_018_TheManifestIsFetchedFirst: the gate of a file has the manifest fetched before it, once the upstream names the revision;
-// a revision it does not name is 404 without a request for a file (Q-CONAN-48).
+// a revision it does not name is 404 without a request for a file (Q-CONAN-48). A stored manifest whose object is lost is fetched as one that
+// is not stored (repositories-and-proxy.md R-REPO-025).
 func TestR_CONAN_018_TheManifestIsFetchedFirst(t *testing.T) {
 	up := kitRemote(kitKept)
-	h, _ := remoteHost(t, up)
-	gate := func(r conantest.Revision, name string) error {
-		rq, err := h.NewRequest(t.Context(), http.MethodGet, r.Path(name), nil)
+	kit, _ := remoteHost(t, up)
+	gate := func(h formats.Host, r conantest.Revision, name string) error {
+		rq, err := kit.NewRequest(t.Context(), http.MethodGet, r.Path(name), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = h.Format().Remote().BeforeArtifact(t.Context(), h, rq, formats.Path{Path: r.Stored(name)})
+		_, err = kit.Format().Remote().BeforeArtifact(t.Context(), h, rq, formats.Path{Path: r.Stored(name)})
 		return err
 	}
 	recipe := kitRecipe(kitKept)
-	if err := gate(recipe, "conan_sources.tgz"); err != nil || !slices.Equal(up.Asked(), []string{"own " + recipe.Stored("conanmanifest.txt")}) {
+	if err := gate(kit, recipe, "conan_sources.tgz"); err != nil || !slices.Equal(up.Asked(), []string{"own " + recipe.Stored("conanmanifest.txt")}) {
 		t.Errorf("the gate of an archive: %v, asked %q", err, up.Asked())
 	}
-	if err := gate(recipe, "conanmanifest.txt"); err != nil {
+	before := len(up.Asked())
+	if err := gate(lostManifest{kit}, recipe, "conan_sources.tgz"); err != nil || !slices.Equal(up.Asked()[before:], []string{"own " + recipe.Stored("conanmanifest.txt")}) {
+		t.Errorf("the gate of an archive whose manifest is lost: %v, asked %q", err, up.Asked()[before:])
+	}
+	if err := gate(kit, recipe, "conanmanifest.txt"); err != nil {
 		t.Errorf("the gate of the manifest: %v", err)
 	}
-	if e, ok := errs.As(gate(conantest.Recipe(kitPackage+"/"+kitKept, "unknown"), "conanmanifest.txt")); !ok || e.Kind != errs.NotFound {
+	if e, ok := errs.As(gate(kit, conantest.Recipe(kitPackage+"/"+kitKept, "unknown"), "conanmanifest.txt")); !ok || e.Kind != errs.NotFound {
 		t.Errorf("a revision the upstream does not name: %v", e)
 	}
 }

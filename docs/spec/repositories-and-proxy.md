@@ -3964,7 +3964,9 @@ sequenceDiagram
   validators. An artifact keeps its recorded digest (R-REPO-041): an upstream that serves other bytes now repairs nothing. A
   client's request that cannot fill it (the cache view, `only-if-cached`, offline, an open circuit, a negative entry, the
   populate check, an upstream failure) is answered `503 content_unavailable` with `Retry-After`, never the `404` of an uncached
-  item and never `500`; a refusal of the caller's download limit is the `429` it is for any fetch (step 9a). The sentence of the `503`
+  item and never `500`; a refusal of the caller's download limit is the `429` it is for any fetch (step 9a). The format prepares the fetch of
+  a lost artifact as that of one that is not stored: it reads the documents that list it and name its digest, and where they no longer do,
+  the answer is the `503`, which says so. The sentence of the `503`
   names the damage (every stored copy damaged, or none there just now), why the remote did not fetch it, for a failed fetch whose
   failure it was (the upstream's, the connection's or Quader's), and the request ID; the download queue's client failure names the damaged or missing copy as the cause of the fetch ([Q-REPO-701](#q-repo-701--a-lost-items-answer-names-the-damage-and-whose-the-failed-fetch-was),
   [storage.md](storage.md) Q-STOR-847). A mirror's pass and a row of the download queue that fill it again name that cause in their
@@ -10970,7 +10972,8 @@ requests against a quota, if refills after a large loss are seen to exhaust it.
 **Applied in the spec:** R-REPO-025 ("Lost content"); [storage.md](storage.md) R-STOR-012 and R-STOR-027; [ha-and-helm.md](ha-and-helm.md)
 R-HA-024. Code: `internal/proxy/lost.go`, `internal/proxy/artifact.go` (`Artifact`, `lookupHit`), `internal/proxy/metadata.go`,
 `internal/proxy/fill.go`, `internal/proxy/flight.go` (`recheck`), `internal/proxy/fetch.go` (`request`), `internal/api/edge/content.go`
-(`ServeItem`). Tests: `TestR_STOR_027_*` in `test/integration/npm/remote_lost_test.go` and `test/integration/nuget/remote_lost_test.go`,
+(`ServeItem`), `internal/formathost/remote.go` (`lostGate`). Tests: `TestR_REPO_025_AFormatsGatePreparesALostArtifactAsOneNotStored`
+(unit), `TestR_STOR_027_*` in `test/integration/npm/remote_lost_test.go` and `test/integration/nuget/remote_lost_test.go`,
 `internal/proxy/lost_test.go`.
 
 ### Q-REPO-203 · A document found lost when its bytes are read is filled again once and served only with the digest the request read

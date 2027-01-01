@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -98,6 +99,20 @@ func (r *remote) since(ctx context.Context, rq *formats.Request, p formats.Path,
 // stored infected file of a refused version answers malware_found and the refusal names the version.
 type artifactFlow struct{}
 
+// lostGate is in the context of the format's gate for an artifact the engine is about to fetch: to the gate the cache tier answers that
+// artifact, of that repository, as not stored where its object is lost, so that the format prepares its fetch as any other's (Q-REPO-202),
+// and notes it in met.
+type lostGate struct {
+	repo, path string
+	met        atomic.Bool
+}
+
+type lostGateKey struct{}
+
+func (g *lostGate) in(ctx context.Context) context.Context {
+	return context.WithValue(ctx, lostGateKey{}, g)
+}
+
 // Artifact implements [formats.RemoteFetcher].
 func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, expected formats.Digests, w http.ResponseWriter) error {
 	return r.artifact(ctx, rq, p, expected, w, toClient)
@@ -123,7 +138,7 @@ func (r *remote) artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 		// statement with the rows the gate decides on, so that the hit costs no second one (R-ARCH-027): the gate works on
 		// those rows and the engine serves the item it read.
 		hit, cached, herr := r.e.Cached(ctx, preq)
-		if herr != nil && !proxy.IsLost(herr) { // a lost item is a miss here: the engine fills it again (Q-REPO-202)
+		if herr != nil && !errs.ContentLost(herr) { // a lost item is a miss here: the engine fills it again (Q-REPO-202)
 			noteRemote(rq, herr)
 			return herr
 		}
@@ -154,10 +169,13 @@ func (r *remote) artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 			return preq.Undelivered
 		} else {
 			var facts formats.ServeFacts
-			if expected, facts, err = r.gateWith(ctx, rq, p, formats.ServeFacts{}); err == nil {
+			gate := &lostGate{repo: rq.Repo.ID, path: p.Path}
+			if expected, facts, err = r.gateWith(gate.in(ctx), rq, p, formats.ServeFacts{}); err == nil {
 				if err = r.fileUndelivered(ctx, rq, p, facts); rules.IsPackageUnknown(err) && reads(&preq, rq) {
 					undecided, err = true, nil
 				}
+			} else if gate.met.Load() {
+				err = errs.LostUnfilled(herr, err, preq.Mode == proxy.Normal)
 			}
 			if err != nil {
 				noteRemote(rq, err)
@@ -310,6 +328,10 @@ func (r *remote) Cached(ctx context.Context, rq *formats.Request, p formats.Path
 		return formats.Item{}, false, err
 	}
 	it, ok, err := r.e.Cached(ctx, preq)
+	if g, gated := ctx.Value(lostGateKey{}).(*lostGate); gated && g.repo == rq.Repo.ID && g.path == p.Path && errs.ContentLost(err) {
+		g.met.Store(true)
+		return formats.Item{}, false, nil
+	}
 	if err != nil || !ok {
 		return formats.Item{}, false, err
 	}

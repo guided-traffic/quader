@@ -341,7 +341,8 @@ Code's form of `latest`, unit `TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAs
 `TestR_VSX_001_Conformance` with a content case of each metadata route; VSX-11: a local's answers out of its stored `.vsix`, `serveHeld*` of
 [local.go](../../../internal/formats/vsx/local.go), and the wiki level at every route that hands out a readme, unit
 `TestR_VSX_008_TheReadmeIsReadByWhoReadsTheWiki`, integration `vsxlocal` (`reads_test.go`) and `vsxremote` (`gallery_test.go`); GAP-62: the
-kept zip directory, [stored.go](../../../internal/formats/vsx/vsix/stored.go), unit `TestR_VSX_008_AStoredVSIXsDirectoryIsReadOnce`). The
+kept zip directory, [stored.go](../../../internal/formats/vsx/vsix/stored.go), unit `TestR_VSX_008_AStoredVSIXsDirectoryIsReadOnce`; a lost
+`.vsix`, unit `TestR_VSX_008_ALostVSIXIsFetchedAgain`, integration `vsxremote` (`gallery_test.go`)). The
 malware gate and the vulnerability block of the `.vsix` asset
 and of a web resource are the file route's (VSX-6, integration `vsxremote`, `advisory_test.go` and `malware_test.go`).
 
@@ -383,7 +384,9 @@ and of a web resource are the file route's (VSX-6, integration `vsxremote`, `adv
   document only at an address the upstream's version lists. Both answer only for a version the delivery rules deliver and, until it is
   stored, the release age lets through. A member's first read of a remote's version fills the `.vsix` as the file's own download does: the
   fill is an artifact's `GET`, so step 9a decides it with the parallel lease (R-LIM-022), whatever the kind of the route. A request that
-  waits for that fill reads nothing of the file but its member.
+  waits for that fill reads nothing of the file but its member. A remote's stored `.vsix` whose object is lost is fetched again the same way,
+  once, by a request for one of its members as by its own download
+  ([R-REPO-025](../repositories-and-proxy.md#r-repo-025--remote-request-path)).
 
 Acceptance criteria:
 

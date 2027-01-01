@@ -644,7 +644,8 @@ Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-008
 Status: **Built** (COMPOSER-4: `BeforeArtifact` and `NamingDocument` of [remote.go](../../../internal/formats/composer/remote.go),
 [hooks_remote.go](../../../internal/formats/composer/hooks_remote.go); HELD-FOLLOW: `namesHeld` on `CommitEvent.Verified`;
 COMPOSER-SAMEADDR: an address per version, `archive` of [remote.go](../../../internal/formats/composer/remote.go); GAP-75: what the fill
-reads of an archive, [remote_fill.go](../../../internal/formats/composer/remote_fill.go); unit
+reads of an archive, [remote_fill.go](../../../internal/formats/composer/remote_fill.go); a lost archive, `distVersion` of
+[handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), unit `TestR_REPO_025_ALostArchiveIsFetchedAgain`; unit
 `TestR_COMPOSER_016_*`, the kit's checks 28 and 39, integration `composerremote` with the stub's archives behind a `302` to a second host).
 
 - **The address is the entry's** (Q-COMPOSER-20): the remote fetches the upstream `dist.url` the URL map row holds, following redirects by
@@ -661,7 +662,9 @@ reads of an archive, [remote_fill.go](../../../internal/formats/composer/remote_
   (H-4210). Once stored, the entry states the stored archive's SHA-1. `require`, which asks for a SHA-256 or stronger, is not applicable:
   the format declares `ChecksumRequireUnsupported` and a remote with it answers 422 with the reason `not_for_kind`, as Maven's (Q-MVN-32); `ignore` and
   `pass-through` act as R-REPO-041 says.
-- **Immutables**: a stored archive never changes and is never fetched again (R-REPO-041). A dev branch that moved has a new `reference` and
+- **Immutables**: a stored archive never changes and is never fetched again (R-REPO-041), unless its object is lost: then the version is
+  read from the package's document and the archive fetched as one that is not stored; where no document names it, the answer is the `503`
+  of a lost file ([R-REPO-025](../repositories-and-proxy.md#r-repo-025--remote-request-path)). A dev branch that moved has a new `reference` and
   so a new address; the earlier archive stays stored and answers its own address, which older locks name (H-4216).
 - **What a remote reads of an archive** (Q-COMPOSER-7450, Q-COMPOSER-7451): once, at the fill, a zip's README, within the bounds of an
   upload, while the zip streams to its client. Nothing in it refuses the fill.

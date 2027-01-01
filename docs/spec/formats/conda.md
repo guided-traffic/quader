@@ -630,7 +630,8 @@ the rewrite of the bases CONDA-5's `RewriteIndexBases` ([shards.go](../../../int
 [test/condastub](../../../test/condastub/stub.go) over the channel of [condatest](../../../internal/formats/conda/condatest/channel.go);
 integration `condaremote`, unit `TestR_CONDA_012_*`, the kit's remote checks. A refused form (SRF-INDEXFORMREFUSED-1): `shardIndexDoc` and
 `classicDoc` of [remote.go](../../../internal/formats/conda/remote.go) over
-[refused_forms.go](../../../internal/formats/refused_forms.go).
+[refused_forms.go](../../../internal/formats/refused_forms.go). A lost shard: `shardBytes` of
+[remote.go](../../../internal/formats/conda/remote.go), unit `TestR_REPO_025_ALostShardIsFetchedAgain`.
 
 A remote's upstream URL is a channel (`https://conda.anaconda.org/conda-forge/`). The remote asks it:
 
@@ -653,7 +654,9 @@ A remote's upstream URL is a channel (`https://conda.anaconda.org/conda-forge/`)
 - **Shards are content-addressed**: a stored shard is never asked again, also after the upstream's index stopped naming it, so a client
   with an older index keeps working (CEP-16's week). A shard is held to its hash and to the one name the index gives it: a record of
   another name answers `502 upstream_package_mismatch` and nothing is stored (Q-CONDA-42), and so does, as `upstream_error`, a shard that
-  names an address for a file (Q-CONDA-80): its bytes cannot be changed.
+  names an address for a file (Q-CONDA-80): its bytes cannot be changed. A stored shard whose object is lost is fetched again, also where
+  Quader reads it for itself, for a package file's record or an index it filters
+  ([R-REPO-025](../repositories-and-proxy.md#r-repo-025--remote-request-path)).
 - **One read of the index per replica**: the gate reads the stored shard index once per change and hands the file's base, its shard's
   name and its record to the fetch it lets through (Q-CONDA-40).
 - **A refused form of the index**: where the upstream answers `403` without `Retry-After` for one of a subdir's indexes

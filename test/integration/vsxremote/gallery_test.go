@@ -4,6 +4,7 @@ package vsxremote
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -256,6 +257,25 @@ func TestR_VSX_007_And_R_VSX_008_TheGalleryAnswersAsCodeServerAsks(t *testing.T)
 		status, loc := e.st.Redirect(e.r, "/api/vsx/"+project+"/"+remote+"/vscode/item?itemName=Acme.Hello", e.alice)
 		if status != http.StatusFound || !strings.HasSuffix(loc, "/ui/projects/"+project+"/packages/vsx/acme.hello") {
 			t.Errorf("item: %d %q", status, loc)
+		}
+	})
+
+	t.Run("R_REPO_025 a stored .vsix whose object is lost is fetched again for a member and for its own download", func(t *testing.T) {
+		e := e.at(t)
+		file := vsxtest.VSIX(newest)
+		sum := sha256.Sum256(file)
+		member, whole := "vscode/unpkg/Acme/Hello/1.1.0/extension/package.json", "vscode/asset/Acme/Hello/1.1.0/Microsoft.VisualStudio.Services.VSIXPackage"
+		e.st.DeleteObject(t, sum[:])
+		if a := e.get(remote, member, e.alice); a.Status != http.StatusOK || !bytes.Equal(a.Body, vsxtest.PackageJSON(newest)) || !e.st.ObjectExists(t, sum[:]) {
+			t.Errorf("a member of the lost .vsix: %d %.300s", a.Status, a.Body)
+		}
+		e.st.DeleteObject(t, sum[:])
+		e.stub.Fail("hub", http.StatusServiceUnavailable)
+		e.refused(e.get(remote, member, e.alice), "a member while the upstream fails", http.StatusServiceUnavailable, "content_unavailable")
+		e.stub.Fail("hub", 0)
+		// The failed read left the object marked lost, so the download meets the mark and not the store's answer.
+		if a := e.get(remote, whole, e.alice); a.Status != http.StatusOK || !bytes.Equal(a.Body, file) {
+			t.Errorf("the lost .vsix: %d %.300s", a.Status, a.Body)
 		}
 	})
 }

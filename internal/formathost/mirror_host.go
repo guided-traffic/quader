@@ -282,13 +282,13 @@ func (m *MirrorHost) fillPath(ctx context.Context, repo repository.Repository, p
 	ctx, end := workmem.Scope(ctx)
 	defer end()
 	// A stored artifact costs no upstream request, and no gate: the gate may revalidate the format's document.
-	if _, cached, err := m.e.Cached(ctx, preq); err != nil && !proxy.IsLost(err) { // a lost item is filled again (Q-REPO-202)
+	if _, cached, err := m.e.Cached(ctx, preq); err != nil && !errs.ContentLost(err) { // a lost item is filled again (Q-REPO-202)
 		return filled{}, mapBackground(err)
 	} else if cached {
 		out.res = mirror.FillResult{Present: true}
 		return out, nil
 	}
-	expected, err := fetch.gate(ctx, rq, p)
+	expected, err := fetch.gate((&lostGate{repo: repo.ID, path: p.Path}).in(ctx), rq, p)
 	if err != nil {
 		return filled{}, mapGate(err)
 	}

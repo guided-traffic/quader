@@ -80,6 +80,27 @@ func ContentLost(err error) bool {
 	return ok && (e.Code == CodeContentUnavailable || e.Code == CodeBlobUnreadable)
 }
 
+// LostUnfilled is the answer of a stored file that is lost, whose fetch could not be prepared for err: lost, the file's own, so that it is
+// never answered as a file that does not exist, and err where that is the caller's limit (repositories-and-proxy.md R-REPO-025,
+// usage-and-limits.md R-LIM-022). Where the upstream's documents do not name the file, the answer says so; asked is false for a request that
+// reads the cache alone, whose 404 says nothing of the upstream.
+func LostUnfilled(lost, err error, asked bool) error {
+	if KindOf(err) == RateLimited {
+		return err
+	}
+	e, ok := As(lost)
+	if !ok || !asked || !IsUpstreamNotFound(err) {
+		return lost
+	}
+	for _, damage := range []string{CopiesMissing, CopiesDamaged} {
+		if strings.HasPrefix(e.Detail, damage) {
+			return E(Unavailable, CodeContentUnavailable, damage+" and the upstream no longer lists it; retry later.",
+				WithRequestRef(e.Ref), WithRetryAfter(ContentMissingRetryAfter), WithCause(lost))
+		}
+	}
+	return lost
+}
+
 // AsAddressed words a member's refusal or failure as the answer of repo, the virtual repository the caller addressed, for an endpoint
 // with exposure rules, where no answer names a member (endpoints.md R-EP-018, Q-EP-56). The kind, the code, Retry-After and the headers
 // stay, and so do the extension members that name nothing of the installation (the advisory of a blocked download), so a client acts on it

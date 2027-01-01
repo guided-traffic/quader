@@ -14787,3 +14787,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formathost` | four rows of `TestR_STOR_015_AnOwnFetchOfAStoredFileMeetsEveryCheckAndRecordsNothing`, one subtest of `TestR_STOR_015_AFileTheFormatFetchesForItselfIsNobodysDownload` | under 0.01 s | a file of a few bytes in memory | none measurable |
 
 With 25 formats the same: the fetch knows no format.
+
+## 978. What the new fetch of a lost file adds (SRF-OWNFETCHUNREAD-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_REPO_025_AFormatsGatePreparesALostArtifactAsOneNotStored`: a client's request and a mirror's pass | under 0.01 s | a body of ten bytes | none measurable |
+| Unit, `internal/errs` | `TestR_REPO_025_ALostFileThatCannotBeFetchedKeepsItsAnswer` | microseconds | none | none |
+| Unit, `internal/formats/vsx`, `internal/formats/conan` | `TestR_VSX_008_ALostVSIXIsFetchedAgain`, one case of `TestR_CONAN_018_TheManifestIsFetchedFirst` | under 0.1 s | archives of a few kilobytes in memory | none measurable |
+| Unit, `internal/formats/composer`, `internal/formats/conda` | `TestR_REPO_025_ALostArchiveIsFetchedAgain`, `TestR_REPO_025_ALostShardIsFetchedAgain`: a lost archive and a lost shard are fetched as files that are not stored | under 0.1 s | an archive and a channel of one package in memory | none measurable |
+| Integration, `vsxremote` | one case of `TestR_VSX_007_And_R_VSX_008_TheGalleryAnswersAsCodeServerAsks` | 0.2 s beside the stack | one archive of a few kilobytes | its own area |
+
+With 25 formats the same: the gate is the host's and is tested there once, with no format's client.

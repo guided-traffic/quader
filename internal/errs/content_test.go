@@ -46,6 +46,38 @@ func TestR_STOR_055_TheAnswersOfAFileWithoutAReadableCopyAreBuiltOnce(t *testing
 	}
 }
 
+// TestR_REPO_025_ALostFileThatCannotBeFetchedKeepsItsAnswer: what ends the preparation of a lost file's fetch is not the file's answer, but for
+// the caller's own limit; where the upstream no longer lists the file, the answer says so after what is damaged, and a request that reads
+// the cache alone, or an offline remote's, says nothing of the upstream. Unit tier, microseconds.
+func TestR_REPO_025_ALostFileThatCannotBeFetchedKeepsItsAnswer(t *testing.T) {
+	lost, limited := ContentMissing("", nil), E(RateLimited, CodeDownloadLimitReached, "The limit is reached.")
+	for _, err := range []error{E(NotFound, CodeNotFound, "No such version."), E(UpstreamFailed, CodeUpstreamError, "No answer."), errors.New("a fault")} {
+		if got := LostUnfilled(lost, err, true); !errors.Is(got, lost) {
+			t.Errorf("%v: %v, want the lost file's", err, got)
+		}
+	}
+	if got := LostUnfilled(lost, limited, true); !errors.Is(got, limited) {
+		t.Errorf("the caller's limit: %v", got)
+	}
+	gone, offline := E(NotFound, CodeNotFound, "No such version."), E(NotFound, CodeNotCachedOffline, "Offline.")
+	for _, c := range []struct {
+		lost  *Error
+		err   error
+		asked bool
+		want  string
+	}{
+		{ContentMissing("", nil), gone, true, CopiesMissing + " and the upstream no longer lists it; retry later."},
+		{BlobUnreadable("7f", nil), gone, true, CopiesDamaged + " and the upstream no longer lists it; retry later (request ID 7f)."},
+		{ContentMissing("", nil), gone, false, ContentMissing("", nil).Detail},
+		{ContentMissing("", nil), offline, true, ContentMissing("", nil).Detail},
+	} {
+		got, ok := As(LostUnfilled(c.lost, c.err, c.asked))
+		if !ok || got.Detail != c.want || got.Status() != 503 || got.RetryAfter != ContentMissingRetryAfter || !ContentLost(got) {
+			t.Errorf("%v, asked %t: %v, want %q", c.err, c.asked, got, c.want)
+		}
+	}
+}
+
 // TestR_STOR_012_AnErrorThatIsSharedNamesTheRequestThatAnswersIt: an error another request met is answered with the ID of the request that
 // answers it, wherever the error is wrapped, and with nothing else changed, also where who met it had no ID; the shared error, which others
 // read, stays as it was. An error whose sentence has no place for a request's ID is the same value.

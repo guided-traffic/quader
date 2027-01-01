@@ -212,13 +212,15 @@ func (f *Format) handleRemoteDist(ctx context.Context, rq *formats.Request, w ht
 // distVersion reads the version of a remote's archive, as written and normalized: the version of the stored item, else of the entry the
 // stored document names at the address, else of the entry its document names there once the engine read it. The address names the
 // version (Q-COMPOSER-55): an entry of another version at the same upstream archive is never the one read. An archive no document names
-// is 404.
+// is 404. A stored archive whose object is lost is read as one that is not stored, for the engine to fetch it again (Q-REPO-202); where
+// its version cannot be read, the answer stays its own.
 func (f *Format) distVersion(ctx context.Context, rq *formats.Request, p formats.Path, addr distAddr) (string, string, error) {
-	name := addr.name
-	if it, found, err := rq.Host.Remote().Cached(ctx, rq, p); err != nil {
-		return "", "", err
-	} else if found && it.Version != 0 {
-		vs, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), name)
+	it, found, lost := rq.Host.Remote().Cached(ctx, rq, p)
+	if lost != nil && !errs.ContentLost(lost) {
+		return "", "", lost
+	}
+	if found && it.Version != 0 {
+		vs, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), addr.name)
 		if err != nil {
 			return "", "", err
 		}
@@ -228,6 +230,16 @@ func (f *Format) distVersion(ctx context.Context, rq *formats.Request, p formats
 			}
 		}
 	}
+	version, normalized, err := f.listedVersion(ctx, rq, p, addr)
+	if err != nil && lost != nil {
+		err = errs.LostUnfilled(lost, err, !rq.CacheView)
+	}
+	return version, normalized, err
+}
+
+// listedVersion reads the version of a remote's archive from the package's document: the stored one, else the one the engine reads now.
+func (f *Format) listedVersion(ctx context.Context, rq *formats.Request, p formats.Path, addr distAddr) (string, string, error) {
+	name := addr.name
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return "", "", err

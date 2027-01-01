@@ -91,10 +91,11 @@ func (a docAnswer) timeOf(rev string) (time.Time, bool) {
 	return a.revisions[i].RevisedAt, true
 }
 
-// fetchManifest has the engine store the revision's manifest, unless the remote holds it.
+// fetchManifest has the engine store the revision's manifest, unless the remote holds it. One whose object is lost is fetched again
+// (Q-REPO-202).
 func fetchManifest(ctx context.Context, h formats.Host, rq *formats.Request, l location) error {
 	p := formats.Path{Path: l.stored(manifest.FileName)}
-	if _, found, err := h.Remote().Cached(ctx, rq, p); err != nil || found {
+	if _, found, err := h.Remote().Cached(ctx, rq, p); found || err != nil && !errs.ContentLost(err) {
 		return err
 	}
 	_, err := h.Remote().FetchOwn(ctx, rq, p, formats.Digests{}, 0)

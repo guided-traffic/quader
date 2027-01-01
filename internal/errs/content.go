@@ -14,12 +14,19 @@ import (
 // whose read looks.
 const ContentMissingRetryAfter = 30 * time.Second
 
+// How the answer for a file without a readable stored copy begins: what went wrong, which an answer of a remote's lost file completes with
+// why it was not fetched again (repositories-and-proxy.md Q-REPO-701).
+const (
+	CopiesMissing = "No stored copy of this file is in Quader's storage just now"
+	CopiesDamaged = "Every stored copy of this file is damaged in Quader's storage"
+)
+
 // ContentMissing is the answer for a file none of whose stored copies is there (R-STOR-012, R-STOR-055): 503 content_unavailable with
 // [ContentMissingRetryAfter], in one sentence that says what went wrong, whose it is and what helps, ending with the request ID
 // ([WithRequestRef] of requestID, Q-STOR-847). cause is logged, never answered.
 func ContentMissing(requestID string, cause error) *Error {
 	return E(Unavailable, CodeContentUnavailable,
-		"No stored copy of this file is in Quader's storage just now, through no fault of the client or of an upstream; retry later, "+
+		CopiesMissing+", through no fault of the client or of an upstream; retry later, "+
 			"a restore or a repair can bring it back.",
 		WithRequestRef(requestID), WithRetryAfter(ContentMissingRetryAfter), WithCause(cause))
 }
@@ -30,7 +37,7 @@ func ContentMissing(requestID string, cause error) *Error {
 // bucket, key or path. cause is logged, never answered.
 func BlobUnreadable(requestID string, cause error) *Error {
 	return E(Internal, CodeBlobUnreadable,
-		"Every stored copy of this file is damaged in Quader's storage, through no fault of the client or of an upstream; "+
+		CopiesDamaged+", through no fault of the client or of an upstream; "+
 			"an administrator of the installation restores it, or it is uploaded again.",
 		WithRequestRef(requestID), WithShownDetail(), WithCause(cause))
 }

@@ -98,12 +98,19 @@ func (f *Format) serveVSIX(ctx context.Context, rq *formats.Request, w http.Resp
 	case formats.Virtual:
 		return f.serveVirtualVSIX(ctx, rq, w, l)
 	}
-	var d formats.Digests
-	if _, cached, err := rq.Host.Remote().Cached(ctx, rq, p); err != nil {
+	_, cached, err := rq.Host.Remote().Cached(ctx, rq, p)
+	lost := errs.ContentLost(err) && !rq.CacheView // the engine fetches it again (Q-REPO-202)
+	if err != nil && !lost {
 		return err
-	} else if !cached && !rq.CacheView {
-		if d, err = prepareVSIX(ctx, rq.Host, rq, l); err != nil {
-			return err
+	}
+	var d formats.Digests
+	if !cached && !rq.CacheView {
+		var unprepared error
+		if d, unprepared = prepareVSIX(ctx, rq.Host, rq, l); unprepared != nil {
+			if lost {
+				return errs.LostUnfilled(err, unprepared, true)
+			}
+			return unprepared
 		}
 	}
 	if err := rq.Host.Remote().Artifact(ctx, rq, p, d, immutableWriter{w}); err != nil {
@@ -231,13 +238,31 @@ func memberName(l location, member string) string {
 	return "file " + short(member) + " in " + l.fileName()
 }
 
-// answerMember is serveMember once the read is decided, on the .vsix or on the document the member is.
+// answerMember is serveMember once the read is decided, on the .vsix or on the document the member is. A stored .vsix of a remote whose
+// object the read finds lost, which marks its blob, is fetched again once; a second loss is the answer (Q-REPO-202).
 func (f *Format) answerMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location, member string) error {
-	what := memberName(l, member)
 	it, err := storedVSIX(ctx, rq, l)
 	if err != nil {
 		return err
 	}
+	lost := f.answerMemberOf(ctx, rq, w, l, it, member)
+	if !errs.ContentLost(lost) || rq.RepoRef().Class != formats.Remote || rq.CacheView {
+		return lost
+	}
+	d, err := prepareVSIX(ctx, rq.Host, rq, l)
+	if err != nil {
+		return errs.LostUnfilled(lost, err, true)
+	}
+	if it, err = fetchVSIX(ctx, rq, l, d); err != nil {
+		return err
+	}
+	return f.answerMemberOf(ctx, rq, w, l, it, member)
+}
+
+// answerMemberOf answers a member of a stored .vsix after the checks of the .vsix's download. An error is returned before anything is
+// written.
+func (f *Format) answerMemberOf(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location, it formats.Item, member string) error {
+	what := memberName(l, member)
 	if err := rq.Host.Items().Check(ctx, rq, it); err != nil {
 		return err
 	}
@@ -314,13 +339,19 @@ func storedVSIX(ctx context.Context, rq *formats.Request, l location) (formats.I
 	if err != nil {
 		return formats.Item{}, err
 	}
+	return fetchVSIX(ctx, rq, l, d)
+}
+
+// fetchVSIX has the engine store the .vsix, held to the digest, and reads the stored item.
+func fetchVSIX(ctx context.Context, rq *formats.Request, l location, d formats.Digests) (formats.Item, error) {
+	p := formats.Path{Path: l.stored()}
 	if _, err := rq.Host.Remote().FetchOwn(ctx, rq, p, d, 0); err != nil {
 		if errors.Is(err, formats.ErrOwnFetchCut) {
 			return formats.Item{}, notStoredVSIX(l, err)
 		}
 		return formats.Item{}, err
 	}
-	it, found, err = rq.Host.Items().Stat(ctx, rq.RepoRef(), p)
+	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), p)
 	if err == nil && (!found || it.Folder) {
 		err = notStoredVSIX(l, nil)
 	}
