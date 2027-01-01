@@ -97,6 +97,78 @@ func TestR_RPM_8530_TheScriptsOfAPackage(t *testing.T) {
 	}
 }
 
+// TestR_RPM_8530_AScriptRpmChangesBeforeItRunsSaysSo: a script whose flags ask rpm to expand macros in it or to format it with the package's
+// fields is rewritten, whichever kind of script it is; another flag, a script without one and a script the list of a trigger's flags does
+// not reach are not, and flags of another type than rpm's leave the scripts unread. Unit, milliseconds, packages of a kilobyte built in
+// memory.
+func TestR_RPM_8530_AScriptRpmChangesBeforeItRunsSaysSo(t *testing.T) {
+	const expand, format, critical = 1, 2, 4
+	watches := []rpmtest.Dependency{{Name: "bash"}}
+	every := rpmtest.Spec{Scriptlets: sh("%pretrans", "%pre", "%post", "%posttrans", "%preuntrans", "%preun", "%postun", "%postuntrans", "%verifyscript")}
+	for i := range every.Scriptlets {
+		every.Scriptlets[i].Flags = expand
+	}
+	for _, c := range []struct {
+		what string
+		spec rpmtest.Spec
+		want []string
+	}{
+		{"every scriptlet", every, []string{"%pretrans", "%pre", "%post", "%posttrans", "%preuntrans", "%preun", "%postun", "%postuntrans", "%verifyscript"}},
+		{"one scriptlet and the second of two triggers", rpmtest.Spec{
+			Scriptlets: append(sh("%pre"), rpmtest.Scriptlet{Name: "%post", Body: "x\n", Flags: format}),
+			Triggers: []rpmtest.Trigger{
+				{Name: "%triggerin", Body: "a\n", Watches: watches}, {Name: "%triggerun", Body: "b\n", Watches: watches, Flags: expand | critical},
+			},
+		}, []string{"%post", "%triggerun -- bash"}},
+		{"the triggers for files", rpmtest.Spec{Triggers: []rpmtest.Trigger{
+			{Name: "%filetriggerin", Body: "a\n", Watches: watches, Flags: format},
+			{Name: "%filetriggerun", Body: "b\n", Watches: watches},
+			{Name: "%transfiletriggerin", Body: "c\n", Watches: watches},
+			{Name: "%transfiletriggerun", Body: "d\n", Watches: watches, Flags: expand},
+		}}, []string{"%filetriggerin -- bash", "%transfiletriggerun -- bash"}},
+		{"another flag", rpmtest.Spec{Scriptlets: []rpmtest.Scriptlet{{Name: "%post", Body: "x\n", Flags: critical}}}, nil},
+	} {
+		if got, read := rewritten(t, rpmtest.Build(c.spec)); !read || !slices.Equal(got, c.want) {
+			t.Errorf("%s: rewritten are %q, read %t; want %q", c.what, got, read, c.want)
+		}
+	}
+	two := []rpmtest.Entry{
+		rpmtest.Strings(1065, "a", "b"), rpmtest.Strings(1066, "x", "y"), rpmtest.Int32(1068, 1<<16, 1<<16), rpmtest.Int32(1069, 0, 1),
+	}
+	for _, c := range []struct {
+		what  string
+		flags rpmtest.Entry
+		want  []string
+		read  bool
+	}{
+		{"flags for the first of two triggers alone", rpmtest.Int32(5027, expand), []string{"%triggerin -- x"}, true},
+		{"flags of another type", rpmtest.Strings(5027, "1", "1"), nil, false},
+	} {
+		hdr := rpmtest.Header(63, append([]rpmtest.Entry{
+			rpmtest.String(1000, "x"), rpmtest.String(1001, "1"), rpmtest.String(1002, "1"), rpmtest.String(1022, "noarch"), rpmtest.String(1044, "x.src.rpm"),
+			c.flags,
+		}, two...))
+		if got, read := rewritten(t, rpmtest.FileOf(rpmtest.Lead("x", false), rpmtest.Signature(hdr, nil), hdr, nil)); read != c.read || !slices.Equal(got, c.want) {
+			t.Errorf("%s: rewritten are %q, read %t; want %q, %t", c.what, got, read, c.want, c.read)
+		}
+	}
+}
+
+// rewritten are the names of a package's scripts that rpm changes before it runs them, and whether its scripts are known.
+func rewritten(t *testing.T, file []byte) (names []string, read bool) {
+	t.Helper()
+	p, err := Read(t.Context(), bytes.NewReader(file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range p.Scripts {
+		if s.Rewritten {
+			names = append(names, s.Name)
+		}
+	}
+	return names, p.ScriptsRead
+}
+
 // TestR_RPM_8530_TheScriptsOfAPackageRpmbuildMade: the package of the image fixture has the two scriptlets its spec file writes, and the
 // source package of the same build holds none. Unit, milliseconds, packages of 9 KiB.
 func TestR_RPM_8530_TheScriptsOfAPackageRpmbuildMade(t *testing.T) {

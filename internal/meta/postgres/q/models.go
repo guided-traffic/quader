@@ -1637,6 +1637,7 @@ type ItemScript struct {
 	Bidi        int32
 	Controls    int32
 	Body        pgtype.Text
+	Rewritten   bool
 }
 
 type ItemScriptRead struct {

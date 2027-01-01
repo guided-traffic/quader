@@ -1944,10 +1944,11 @@ remain as their owners define them.)
     repository is chosen as the documentation's (`repository=`, else local before remote).
   - `state` is `pending` (not read yet), `read` or `unread` (the package file could not be read to the end of its scripts). Only `read`
     with no item says that there is none.
-  - An item is `{"name", "interpreter", "kind", "size", "lines", "bidi", "controls", "text"}`: `interpreter` the program the package names
+  - An item is `{"name", "interpreter", "kind", "size", "lines", "bidi", "controls", "text", "rewritten"}`: `interpreter` the program the package names
     beside the script, `""` for none; `kind` one of `text`, `too_large` (over 128 KiB), `binary`, `not_file`, and of a script the package names
     apart from its text `pending` (not read yet), `unread` (its text could not be read) and `missing` (the package does not hold it); `bidi` and
-    `controls` the counts of the characters left out of the name, the interpreter and the text; `text`, with `lines`, for the kind `text` alone.
+    `controls` the counts of the characters left out of the name, the interpreter and the text; `text`, with `lines`, for the kind `text` alone; `rewritten` only where
+    the package has its installer change the text before it runs it ([formats/rpm.md](formats/rpm.md) R-RPM-8530).
   - Who reads the version reads its scripts: they are a fact of the artifact, not wiki content. A version without a package file here, and
     every other format, answers `404` ([Q-API-60450](#q-api-60450--the-scripts-of-a-package-file-have-an-operation-of-their-own)).
 - `sizeBytes` of a version, in the list and in the details, is the sum of the sizes of the version's files unless the format

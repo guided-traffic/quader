@@ -98,7 +98,7 @@ func (q *Queries) ItemScriptNames(ctx context.Context, versionIds []int64) ([]It
 const itemScripts = `-- name: ItemScripts :many
 SELECT sr.state, COALESCE(s.name, '')::text AS name, COALESCE(s.interpreter, '')::text AS interpreter, COALESCE(s.kind, '')::text AS kind,
        COALESCE(s.size, 0)::bigint AS size, COALESCE(s.lines, 0)::int AS lines, COALESCE(s.bidi, 0)::int AS bidi,
-       COALESCE(s.controls, 0)::int AS controls, COALESCE(s.body, '')::text AS body
+       COALESCE(s.controls, 0)::int AS controls, COALESCE(s.rewritten, false)::boolean AS rewritten, COALESCE(s.body, '')::text AS body
   FROM items i
   JOIN item_script_reads sr ON sr.item_id = i.id AND sr.sha256 IS NOT DISTINCT FROM i.blob_sha256
   LEFT JOIN item_scripts s ON s.item_id = i.id
@@ -115,6 +115,7 @@ type ItemScriptsRow struct {
 	Lines       int32
 	Bidi        int32
 	Controls    int32
+	Rewritten   bool
 	Body        string
 }
 
@@ -138,6 +139,7 @@ func (q *Queries) ItemScripts(ctx context.Context, itemID int64) ([]ItemScriptsR
 			&i.Lines,
 			&i.Bidi,
 			&i.Controls,
+			&i.Rewritten,
 			&i.Body,
 		); err != nil {
 			return nil, err
@@ -218,14 +220,14 @@ func (q *Queries) ItemScriptsMark(ctx context.Context, arg ItemScriptsMarkParams
 }
 
 const itemScriptsPut = `-- name: ItemScriptsPut :exec
-INSERT INTO item_scripts (item_id, position, name, interpreter, kind, size, lines, bidi, controls, body)
-SELECT $1::bigint, s.position, s.name, s.interpreter, s.kind, s.size, s.lines, s.bidi, s.controls,
+INSERT INTO item_scripts (item_id, position, name, interpreter, kind, size, lines, bidi, controls, rewritten, body)
+SELECT $1::bigint, s.position, s.name, s.interpreter, s.kind, s.size, s.lines, s.bidi, s.controls, s.rewritten,
        CASE WHEN s.kind = 'text' THEN s.body END
   FROM (SELECT generate_series(1, cardinality($2::text[])) AS position, unnest($2::text[]) AS name,
                unnest($3::text[]) AS interpreter, unnest($4::text[]) AS kind,
                unnest($5::bigint[]) AS size, unnest($6::int[]) AS lines,
                unnest($7::int[]) AS bidi, unnest($8::int[]) AS controls,
-               unnest($9::text[]) AS body) AS s
+               unnest($9::boolean[]) AS rewritten, unnest($10::text[]) AS body) AS s
 `
 
 type ItemScriptsPutParams struct {
@@ -237,6 +239,7 @@ type ItemScriptsPutParams struct {
 	LineCounts    []int32
 	Bidis         []int32
 	ControlCounts []int32
+	Rewrites      []bool
 	Bodies        []string
 }
 
@@ -252,6 +255,7 @@ func (q *Queries) ItemScriptsPut(ctx context.Context, arg ItemScriptsPutParams) 
 		arg.LineCounts,
 		arg.Bidis,
 		arg.ControlCounts,
+		arg.Rewrites,
 		arg.Bodies,
 	)
 	return err

@@ -70,6 +70,9 @@ type Script struct {
 	// the other control characters that were left out of it, of the name and of the interpreter.
 	Text                  string
 	Lines, Bidi, Controls int
+	// Rewritten says that the package asks the program that installs it to change the text before it runs it: what runs is then not yet
+	// what Text says.
+	Rewritten bool
 }
 
 // Of reads one script: regular says that the entry is a regular file, size is what the package file declares, and content is read only

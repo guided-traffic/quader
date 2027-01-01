@@ -35,6 +35,9 @@
                 <p class="note" i18n="@@pkg.scripts.empty"><code translate="no">{{ r.script.name }}</code> is empty.</p>
                 <ng-container [ngTemplateOutlet]="leftOut" [ngTemplateOutletContext]="{ r }" />
               } @else {
+                @if (r.script.rewritten && words().rewritten; as rewritten) {
+                  <p class="note">{{ rewritten }}</p>
+                }
                 <div class="head">
                   <span><ng-container i18n="@@pkg.scripts.lines">{r.script.lines, plural, =1 {1&nbsp;line} other {{{ r.script.lines | number }}&nbsp;lines}}</ng-container>, {{ size(r.script.size) }}</span>
                   <quader-copy-button [value]="r.text" [label]="r.copy" />

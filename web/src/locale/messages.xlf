@@ -107455,7 +107455,7 @@
     </unit>
     <unit id="pkg.scripts.lines">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:39</note>
+        <note category="location">src/app/views/packages/package-scripts.html:42</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 line} other {<ph id="0" equiv="INTERPOLATION"/> lines}}</source>
@@ -107463,7 +107463,7 @@
     </unit>
     <unit id="pkg.scripts.less">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:48,49</note>
+        <note category="location">src/app/views/packages/package-scripts.html:51,52</note>
       </notes>
       <segment>
         <source>Show less</source>
@@ -107471,7 +107471,7 @@
     </unit>
     <unit id="pkg.scripts.whole">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:50</note>
+        <note category="location">src/app/views/packages/package-scripts.html:53</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Show the whole script (1 line)} other {Show the whole script (<ph id="0" equiv="INTERPOLATION"/> lines)}}</source>
@@ -107479,7 +107479,7 @@
     </unit>
     <unit id="pkg.scripts.too-large">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:58,59</note>
+        <note category="location">src/app/views/packages/package-scripts.html:61,62</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.script.name }}"/></pc> has <ph id="2" equiv="INTERPOLATION_1" disp="{{ size(r.script.size) }}"/>. Quader shows a script up to 128 KiB; download the package to read it.</source>
@@ -107487,7 +107487,7 @@
     </unit>
     <unit id="pkg.scripts.binary">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:62,63</note>
+        <note category="location">src/app/views/packages/package-scripts.html:65,66</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.script.name }}"/></pc> is not a text (<ph id="2" equiv="INTERPOLATION_1" disp="{{ size(r.script.size) }}"/>).</source>
@@ -107495,7 +107495,7 @@
     </unit>
     <unit id="pkg.scripts.text-pending">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:70,72</note>
+        <note category="location">src/app/views/packages/package-scripts.html:73,75</note>
       </notes>
       <segment>
         <source>The text of this script is being read.</source>
@@ -107503,7 +107503,7 @@
     </unit>
     <unit id="pkg.scripts.text-unread">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:73,74</note>
+        <note category="location">src/app/views/packages/package-scripts.html:76,77</note>
       </notes>
       <segment>
         <source>The text of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.script.name }}"/></pc> could not be read.</source>
@@ -107511,7 +107511,7 @@
     </unit>
     <unit id="pkg.scripts.missing">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:76,77</note>
+        <note category="location">src/app/views/packages/package-scripts.html:79,80</note>
       </notes>
       <segment>
         <source>The package&apos;s list of files names <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.script.name }}"/></pc> but the package does not hold it.</source>
@@ -107519,7 +107519,7 @@
     </unit>
     <unit id="pkg.scripts.controls">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:95,97</note>
+        <note category="location">src/app/views/packages/package-scripts.html:98,100</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 control character was left out.} other {<ph id="0" equiv="INTERPOLATION"/> control characters were left out.}}</source>
@@ -109956,7 +109956,7 @@
     </unit>
     <unit id="deb.scripts.when.config">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:24</note>
+        <note category="location">src/app/views/packages/script-words.ts:26</note>
       </notes>
       <segment>
         <source>before the installation, to ask questions</source>
@@ -109964,7 +109964,7 @@
     </unit>
     <unit id="deb.scripts.when.preinst">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:26</note>
+        <note category="location">src/app/views/packages/script-words.ts:28</note>
       </notes>
       <segment>
         <source>before the files are unpacked</source>
@@ -109972,7 +109972,7 @@
     </unit>
     <unit id="deb.scripts.when.postinst">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:28</note>
+        <note category="location">src/app/views/packages/script-words.ts:30</note>
       </notes>
       <segment>
         <source>after the files are unpacked</source>
@@ -109980,7 +109980,7 @@
     </unit>
     <unit id="deb.scripts.when.prerm">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:30</note>
+        <note category="location">src/app/views/packages/script-words.ts:32</note>
       </notes>
       <segment>
         <source>before the package is removed</source>
@@ -109988,7 +109988,7 @@
     </unit>
     <unit id="deb.scripts.when.postrm">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:32</note>
+        <note category="location">src/app/views/packages/script-words.ts:34</note>
       </notes>
       <segment>
         <source>after the package is removed</source>
@@ -109996,7 +109996,7 @@
     </unit>
     <unit id="rpm.scripts.when.pretrans">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:41</note>
+        <note category="location">src/app/views/packages/script-words.ts:43</note>
       </notes>
       <segment>
         <source>before the transaction that installs the package</source>
@@ -110004,7 +110004,7 @@
     </unit>
     <unit id="rpm.scripts.when.pre">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:43</note>
+        <note category="location">src/app/views/packages/script-words.ts:45</note>
       </notes>
       <segment>
         <source>before the package&apos;s files are installed</source>
@@ -110012,7 +110012,7 @@
     </unit>
     <unit id="rpm.scripts.when.post">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:45</note>
+        <note category="location">src/app/views/packages/script-words.ts:47</note>
       </notes>
       <segment>
         <source>after the package&apos;s files are installed</source>
@@ -110020,7 +110020,7 @@
     </unit>
     <unit id="rpm.scripts.when.posttrans">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:47</note>
+        <note category="location">src/app/views/packages/script-words.ts:49</note>
       </notes>
       <segment>
         <source>after the transaction that installs the package</source>
@@ -110028,7 +110028,7 @@
     </unit>
     <unit id="rpm.scripts.when.preuntrans">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:49</note>
+        <note category="location">src/app/views/packages/script-words.ts:51</note>
       </notes>
       <segment>
         <source>before the transaction that removes the package</source>
@@ -110036,7 +110036,7 @@
     </unit>
     <unit id="rpm.scripts.when.preun">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:51</note>
+        <note category="location">src/app/views/packages/script-words.ts:53</note>
       </notes>
       <segment>
         <source>before the package is removed</source>
@@ -110044,7 +110044,7 @@
     </unit>
     <unit id="rpm.scripts.when.postun">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:53</note>
+        <note category="location">src/app/views/packages/script-words.ts:55</note>
       </notes>
       <segment>
         <source>after the package is removed</source>
@@ -110052,7 +110052,7 @@
     </unit>
     <unit id="rpm.scripts.when.postuntrans">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:55</note>
+        <note category="location">src/app/views/packages/script-words.ts:57</note>
       </notes>
       <segment>
         <source>after the transaction that removes the package</source>
@@ -110060,7 +110060,7 @@
     </unit>
     <unit id="rpm.scripts.when.verifyscript">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:57</note>
+        <note category="location">src/app/views/packages/script-words.ts:59</note>
       </notes>
       <segment>
         <source>when rpm verifies the package</source>
@@ -110068,7 +110068,7 @@
     </unit>
     <unit id="rpm.scripts.when.triggerprein">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:59</note>
+        <note category="location">src/app/views/packages/script-words.ts:61</note>
       </notes>
       <segment>
         <source>before a named package is installed</source>
@@ -110076,7 +110076,7 @@
     </unit>
     <unit id="rpm.scripts.when.triggerin">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:61</note>
+        <note category="location">src/app/views/packages/script-words.ts:63</note>
       </notes>
       <segment>
         <source>after a named package is installed</source>
@@ -110084,7 +110084,7 @@
     </unit>
     <unit id="rpm.scripts.when.triggerun">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:63</note>
+        <note category="location">src/app/views/packages/script-words.ts:65</note>
       </notes>
       <segment>
         <source>before a named package is removed</source>
@@ -110092,7 +110092,7 @@
     </unit>
     <unit id="rpm.scripts.when.triggerpostun">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:65</note>
+        <note category="location">src/app/views/packages/script-words.ts:67</note>
       </notes>
       <segment>
         <source>after a named package is removed</source>
@@ -110100,7 +110100,7 @@
     </unit>
     <unit id="rpm.scripts.when.filetriggerin">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:67</note>
+        <note category="location">src/app/views/packages/script-words.ts:69</note>
       </notes>
       <segment>
         <source>after a package installs files below a named folder</source>
@@ -110108,7 +110108,7 @@
     </unit>
     <unit id="rpm.scripts.when.filetriggerun">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:69</note>
+        <note category="location">src/app/views/packages/script-words.ts:71</note>
       </notes>
       <segment>
         <source>before a package&apos;s files below a named folder are removed</source>
@@ -110116,7 +110116,7 @@
     </unit>
     <unit id="rpm.scripts.when.filetriggerpostun">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:71</note>
+        <note category="location">src/app/views/packages/script-words.ts:73</note>
       </notes>
       <segment>
         <source>after a package&apos;s files below a named folder are removed</source>
@@ -110124,7 +110124,7 @@
     </unit>
     <unit id="rpm.scripts.when.transfiletriggerin">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:73</note>
+        <note category="location">src/app/views/packages/script-words.ts:75</note>
       </notes>
       <segment>
         <source>after a transaction that installs files below a named folder</source>
@@ -110132,7 +110132,7 @@
     </unit>
     <unit id="rpm.scripts.when.transfiletriggerun">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:75</note>
+        <note category="location">src/app/views/packages/script-words.ts:77</note>
       </notes>
       <segment>
         <source>before a transaction that removes files below a named folder</source>
@@ -110140,7 +110140,7 @@
     </unit>
     <unit id="rpm.scripts.when.transfiletriggerpostun">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:77</note>
+        <note category="location">src/app/views/packages/script-words.ts:79</note>
       </notes>
       <segment>
         <source>after a transaction that removes files below a named folder</source>
@@ -110148,7 +110148,7 @@
     </unit>
     <unit id="apk.scripts.when.pre-install">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:86</note>
+        <note category="location">src/app/views/packages/script-words.ts:88</note>
       </notes>
       <segment>
         <source>before the package&apos;s files are installed</source>
@@ -110156,7 +110156,7 @@
     </unit>
     <unit id="apk.scripts.when.post-install">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:88</note>
+        <note category="location">src/app/views/packages/script-words.ts:90</note>
       </notes>
       <segment>
         <source>after the package&apos;s files are installed</source>
@@ -110164,7 +110164,7 @@
     </unit>
     <unit id="apk.scripts.when.pre-upgrade">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:90</note>
+        <note category="location">src/app/views/packages/script-words.ts:92</note>
       </notes>
       <segment>
         <source>before the package is upgraded</source>
@@ -110172,7 +110172,7 @@
     </unit>
     <unit id="apk.scripts.when.post-upgrade">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:92</note>
+        <note category="location">src/app/views/packages/script-words.ts:94</note>
       </notes>
       <segment>
         <source>after the package is upgraded</source>
@@ -110180,7 +110180,7 @@
     </unit>
     <unit id="apk.scripts.when.pre-deinstall">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:94</note>
+        <note category="location">src/app/views/packages/script-words.ts:96</note>
       </notes>
       <segment>
         <source>before the package is removed</source>
@@ -110188,7 +110188,7 @@
     </unit>
     <unit id="apk.scripts.when.post-deinstall">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:96</note>
+        <note category="location">src/app/views/packages/script-words.ts:98</note>
       </notes>
       <segment>
         <source>after the package is removed</source>
@@ -110196,7 +110196,7 @@
     </unit>
     <unit id="apk.scripts.when.trigger">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:98</note>
+        <note category="location">src/app/views/packages/script-words.ts:100</note>
       </notes>
       <segment>
         <source>after a package changes a named folder</source>
@@ -110204,7 +110204,7 @@
     </unit>
     <unit id="conda.scripts.when.pre-link">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:113</note>
+        <note category="location">src/app/views/packages/script-words.ts:115</note>
       </notes>
       <segment>
         <source>before the package&apos;s files are linked (an old form)</source>
@@ -110212,7 +110212,7 @@
     </unit>
     <unit id="conda.scripts.when.pre-link-windows">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:115</note>
+        <note category="location">src/app/views/packages/script-words.ts:117</note>
       </notes>
       <segment>
         <source>on Windows, before the package&apos;s files are linked (an old form)</source>
@@ -110220,7 +110220,7 @@
     </unit>
     <unit id="conda.scripts.when.post-link">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:117</note>
+        <note category="location">src/app/views/packages/script-words.ts:119</note>
       </notes>
       <segment>
         <source>after the package&apos;s files are linked into the environment</source>
@@ -110228,7 +110228,7 @@
     </unit>
     <unit id="conda.scripts.when.post-link-windows">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:119</note>
+        <note category="location">src/app/views/packages/script-words.ts:121</note>
       </notes>
       <segment>
         <source>on Windows, after the package&apos;s files are linked into the environment</source>
@@ -110236,7 +110236,7 @@
     </unit>
     <unit id="conda.scripts.when.pre-unlink">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:121</note>
+        <note category="location">src/app/views/packages/script-words.ts:123</note>
       </notes>
       <segment>
         <source>before the package&apos;s files are removed from the environment</source>
@@ -110244,7 +110244,7 @@
     </unit>
     <unit id="conda.scripts.when.pre-unlink-windows">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:123</note>
+        <note category="location">src/app/views/packages/script-words.ts:125</note>
       </notes>
       <segment>
         <source>on Windows, before the package&apos;s files are removed from the environment</source>
@@ -110252,7 +110252,7 @@
     </unit>
     <unit id="conda.scripts.when.other-post-link">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:131</note>
+        <note category="location">src/app/views/packages/script-words.ts:133</note>
       </notes>
       <segment>
         <source>after the files of <ph id="0" equiv="package" disp="s.package"/> are linked into an environment that holds this package</source>
@@ -110260,7 +110260,7 @@
     </unit>
     <unit id="conda.scripts.when.other-post-link-windows">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:133</note>
+        <note category="location">src/app/views/packages/script-words.ts:135</note>
       </notes>
       <segment>
         <source>on Windows, after the files of <ph id="0" equiv="package" disp="s.package"/> are linked into an environment that holds this package</source>
@@ -110268,7 +110268,7 @@
     </unit>
     <unit id="conda.scripts.when.other-pre-unlink">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:135</note>
+        <note category="location">src/app/views/packages/script-words.ts:137</note>
       </notes>
       <segment>
         <source>before the files of <ph id="0" equiv="package" disp="s.package"/> are removed from an environment that holds this package</source>
@@ -110276,7 +110276,7 @@
     </unit>
     <unit id="conda.scripts.when.other-pre-unlink-windows">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:137</note>
+        <note category="location">src/app/views/packages/script-words.ts:139</note>
       </notes>
       <segment>
         <source>on Windows, before the files of <ph id="0" equiv="package" disp="s.package"/> are removed from an environment that holds this package</source>
@@ -110284,7 +110284,7 @@
     </unit>
     <unit id="conda.scripts.when.other-post-unlink">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:139</note>
+        <note category="location">src/app/views/packages/script-words.ts:141</note>
       </notes>
       <segment>
         <source>after the files of <ph id="0" equiv="package" disp="s.package"/> are removed from an environment that holds this package</source>
@@ -110292,7 +110292,7 @@
     </unit>
     <unit id="conda.scripts.when.other-post-unlink-windows">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:141</note>
+        <note category="location">src/app/views/packages/script-words.ts:143</note>
       </notes>
       <segment>
         <source>on Windows, after the files of <ph id="0" equiv="package" disp="s.package"/> are removed from an environment that holds this package</source>
@@ -110300,7 +110300,7 @@
     </unit>
     <unit id="deb.scripts.heading">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:151</note>
+        <note category="location">src/app/views/packages/script-words.ts:153</note>
       </notes>
       <segment>
         <source>Maintainer script</source>
@@ -110308,7 +110308,7 @@
     </unit>
     <unit id="deb.scripts.architecture">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:153</note>
+        <note category="location">src/app/views/packages/script-words.ts:155</note>
       </notes>
       <segment>
         <source>Maintainer scripts for the architecture</source>
@@ -110316,7 +110316,7 @@
     </unit>
     <unit id="deb.scripts.not-file">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:154</note>
+        <note category="location">src/app/views/packages/script-words.ts:156</note>
       </notes>
       <segment>
         <source>is not a regular file in the package&apos;s control archive.</source>
@@ -110324,7 +110324,7 @@
     </unit>
     <unit id="deb.scripts.none">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:155</note>
+        <note category="location">src/app/views/packages/script-words.ts:157</note>
       </notes>
       <segment>
         <source>The file for <ph id="0" equiv="label" disp="label"/> has no maintainer script.</source>
@@ -110332,7 +110332,7 @@
     </unit>
     <unit id="deb.scripts.loading">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:156</note>
+        <note category="location">src/app/views/packages/script-words.ts:158</note>
       </notes>
       <segment>
         <source>Loading the maintainer scripts.</source>
@@ -110340,7 +110340,7 @@
     </unit>
     <unit id="rpm.scripts.heading">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:161</note>
+        <note category="location">src/app/views/packages/script-words.ts:163</note>
       </notes>
       <segment>
         <source>Scriptlet</source>
@@ -110348,7 +110348,7 @@
     </unit>
     <unit id="rpm.scripts.architecture">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:163</note>
+        <note category="location">src/app/views/packages/script-words.ts:165</note>
       </notes>
       <segment>
         <source>Scriptlets for the architecture</source>
@@ -110356,15 +110356,23 @@
     </unit>
     <unit id="rpm.scripts.none">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:165</note>
+        <note category="location">src/app/views/packages/script-words.ts:167</note>
       </notes>
       <segment>
         <source>The file for <ph id="0" equiv="label" disp="label"/> has no scriptlet.</source>
       </segment>
     </unit>
+    <unit id="rpm.scripts.rewritten">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:168</note>
+      </notes>
+      <segment>
+        <source>rpm replaces macros or fields in this text before it runs it.</source>
+      </segment>
+    </unit>
     <unit id="rpm.scripts.loading">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:166</note>
+        <note category="location">src/app/views/packages/script-words.ts:169</note>
       </notes>
       <segment>
         <source>Loading the scriptlets.</source>
@@ -110372,7 +110380,7 @@
     </unit>
     <unit id="apk.scripts.heading">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:171</note>
+        <note category="location">src/app/views/packages/script-words.ts:174</note>
       </notes>
       <segment>
         <source>Install script</source>
@@ -110380,7 +110388,7 @@
     </unit>
     <unit id="apk.scripts.architecture">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:173</note>
+        <note category="location">src/app/views/packages/script-words.ts:176</note>
       </notes>
       <segment>
         <source>Install scripts for the architecture</source>
@@ -110388,7 +110396,7 @@
     </unit>
     <unit id="apk.scripts.not-file">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:174</note>
+        <note category="location">src/app/views/packages/script-words.ts:177</note>
       </notes>
       <segment>
         <source>is not a regular file in the package.</source>
@@ -110396,7 +110404,7 @@
     </unit>
     <unit id="apk.scripts.none">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:175</note>
+        <note category="location">src/app/views/packages/script-words.ts:178</note>
       </notes>
       <segment>
         <source>The file for <ph id="0" equiv="label" disp="label"/> has no install script.</source>
@@ -110404,7 +110412,7 @@
     </unit>
     <unit id="apk.scripts.loading">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:176</note>
+        <note category="location">src/app/views/packages/script-words.ts:179</note>
       </notes>
       <segment>
         <source>Loading the install scripts.</source>
@@ -110412,7 +110420,7 @@
     </unit>
     <unit id="conda.scripts.heading">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:181</note>
+        <note category="location">src/app/views/packages/script-words.ts:184</note>
       </notes>
       <segment>
         <source>Link script</source>
@@ -110420,7 +110428,7 @@
     </unit>
     <unit id="conda.scripts.files">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:183</note>
+        <note category="location">src/app/views/packages/script-words.ts:186</note>
       </notes>
       <segment>
         <source>Link scripts for the build</source>
@@ -110428,7 +110436,7 @@
     </unit>
     <unit id="conda.scripts.not-file">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:184</note>
+        <note category="location">src/app/views/packages/script-words.ts:187</note>
       </notes>
       <segment>
         <source>is not a regular file in the package.</source>
@@ -110436,7 +110444,7 @@
     </unit>
     <unit id="conda.scripts.none">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:185</note>
+        <note category="location">src/app/views/packages/script-words.ts:188</note>
       </notes>
       <segment>
         <source>No link script is in the list of files of <ph id="0" equiv="label" disp="label"/>.</source>
@@ -110444,7 +110452,7 @@
     </unit>
     <unit id="conda.scripts.loading">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:186</note>
+        <note category="location">src/app/views/packages/script-words.ts:189</note>
       </notes>
       <segment>
         <source>Loading the link scripts.</source>

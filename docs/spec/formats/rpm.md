@@ -1512,8 +1512,9 @@ members.
 - **What is read**: each script's text and the program that runs it (`/bin/sh`, `<lua>`, any other with its arguments). A script that is a
   program alone, as `%post -p /sbin/ldconfig` writes it, has no text. A trigger is named with what it watches, `%triggerin -- systemd >= 250`
   (Q-RPM-51710). A trigger's entry names one moment of its kind; an entry with none, with several or with another does not fit together. Of
-  the host's kinds an RPM script has `text`, or `too_large` for a text above 128 KiB. A script's flags are not read: the row shows the text as the header holds it and does not say whether rpm
-  expands macros or query formats in it before it runs it.
+  the host's kinds an RPM script has `text`, or `too_large` for a text above 128 KiB. A script whose flags ask
+  rpm to expand macros or header fields has `rewritten`; the page says that the text shown is not yet the text that runs
+  ([Q-RPM-114560](#q-rpm-114560--a-script-rpm-changes-before-it-runs-it-says-so-as-one-fact)).
 - **The state** of a file's scripts is `read`, `unread` (the header could not be read, its script entries do not fit together, or they
   pass the host's bounds, Q-RPM-51700) or `pending` (not read yet). A header whose scripts are unread is no reason to refuse the package.
   What is said of a file's scripts comes from the script entries of its header alone, whatever kind of package the header says it is: "none"
@@ -1531,7 +1532,8 @@ members.
   file name.
 - **The page.** The note under the links reads "Runs scripts of the package as root when it is installed, upgraded or removed:", for a
   package with triggers alone "… when other packages are installed or removed:". Details has a closed row per script with when it runs, the
-  program unless it is `/bin/sh`, and the text; a version without one has the fact "Scriptlets: none".
+  program unless it is `/bin/sh`, and the text, above one with `rewritten` the line "rpm replaces macros or fields in this text before it runs
+  it."; a version without one has the fact "Scriptlets: none".
 
 Acceptance criteria (unit unless another tier is named):
 
@@ -1539,7 +1541,8 @@ Acceptance criteria (unit unless another tier is named):
   `TestR_RPM_8530_TheScriptsOfAPackage`, which also reads a header marked as a source package); entries that do not fit together, a trigger
   of several moments or of one its kind has not, and texts past the sum as they are kept (`TestR_RPM_8530_ScriptsThatDoNotFitTogether`); a
   long list of watched names (`TestR_RPM_8530_ATriggersNameFitsTheFacility`); a script of any length
-  (`TestR_RPM_8530_AScriptOfAnyLengthIsNamed`), one that is not kept not copied (`TestR_RPM_8530_ALongScriptIsNotCopied`).
+  (`TestR_RPM_8530_AScriptOfAnyLengthIsNamed`), one that is not kept not copied (`TestR_RPM_8530_ALongScriptIsNotCopied`); a script rpm
+  changes before it runs it, of every kind (`TestR_RPM_8530_AScriptRpmChangesBeforeItRunsSaysSo`).
 - "None" is said only of a header without scripts (`TestR_RPM_8530_NoneIsSaidOnlyOfAHeaderWithoutScripts`), the labels and which source
   package is left out (`TestR_RPM_8530_AFilesLabel`), a source package never the first file
   (`TestR_RPM_8530_ASourcePackageIsNeverTheFirstFile`), `runs` with up to 32 names and with more
@@ -4926,6 +4929,25 @@ until the owner objects.
 
 **Choice:** (a). A restore needs no second read: a backup carries the scripts
 ([Q-UI-68060](../api-and-ui.md#q-ui-68060--a-backup-carries-the-scripts-of-the-package-files)). **Applied in the spec:** R-RPM-8530.
+
+### Q-RPM-114560 · A script rpm changes before it runs it says so, as one fact
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-RPMSCRIPTFLAGS-1) — selected from the options below; it stands
+until the owner objects. **Built:** `rewritten` of [rpmfile/scripts.go](../../../internal/formats/rpm/rpmfile/scripts.go), migration
+[00437](../../../internal/meta/postgres/migrations/00437_item_scripts_rewritten.sql).
+
+Context: a header has flags for each script. Two of them have rpm change the text before it runs it: it expands the macros in it, or formats
+it with the package's own fields.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One fact, `rewritten`, for both flags, and a line above the text (chosen)** | It says what a reader needs: the text shown is not final | Which of the two it is stays in the package |
+| (b) The list of a script's flags | Everything the header says | Words of rpm's own that a reader has to look up, and a list one format fills |
+| (c) The text as rpm would run it | The text that runs | The macros are those of the machine that installs the package, which Quader does not know |
+
+**Choice:** (a). The line is no warning: a package's author asked for it. rpm takes a trigger's flag at the trigger's place in the list, and so
+does the reader; a trigger the list does not reach has none. `DescribeReader` rises to 4, so the task `describe` reads every cached file
+again; a local package has the fact once it is uploaded again (Q-RPM-51720). **Applied in the spec:** R-RPM-8530.
 
 ### Q-RPM-51830 · A build reads its packages in pages and writes its lists to the spool
 

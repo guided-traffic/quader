@@ -46,18 +46,20 @@ type Change struct {
 }
 
 // Scriptlet is a script the package runs by itself: its name in a spec file (%post), the program that runs it with the program's
-// arguments, and its text. A scriptlet without a text names its program alone, as "%post -p /sbin/ldconfig" does.
+// arguments, its text and its flags (rpmscript.h). A scriptlet without a text names its program alone, as "%post -p /sbin/ldconfig" does.
 type Scriptlet struct {
 	Name    string
 	Program []string
 	Body    string
+	Flags   uint32
 }
 
-// Trigger is a script the package runs for others: its name in a spec file (%triggerin, %filetriggerin), its program, its text and the
-// packages (with their versions) or the folders it watches.
+// Trigger is a script the package runs for others: its name in a spec file (%triggerin, %filetriggerin), its program, its text, the
+// packages (with their versions) or the folders it watches, and its flags (rpmscript.h).
 type Trigger struct {
 	Name, Program, Body string
 	Watches             []Dependency
+	Flags               uint32
 }
 
 // Spec is the package to write. Zero fields are left out of the header; Name, Version, Release and Arch default to a noarch
@@ -295,16 +297,18 @@ func (s Spec) entries() []Entry {
 	return append(e, scripts(s.Scriptlets, s.Triggers)...)
 }
 
-// scriptletTags are the tags of a scriptlet's text and program.
-func scriptletTags(name string) [2]uint32 {
-	return map[string][2]uint32{
-		"%pre": {1023, 1085}, "%post": {1024, 1086}, "%preun": {1025, 1087}, "%postun": {1026, 1088}, "%verifyscript": {1079, 1091},
-		"%pretrans": {1151, 1153}, "%posttrans": {1152, 1154}, "%preuntrans": {5103, 5105}, "%postuntrans": {5104, 5106},
+// scriptletTags are the tags of a scriptlet's text, program and flags.
+func scriptletTags(name string) [3]uint32 {
+	return map[string][3]uint32{
+		"%pre": {1023, 1085, 5020}, "%post": {1024, 1086, 5021}, "%preun": {1025, 1087, 5022}, "%postun": {1026, 1088, 5023},
+		"%verifyscript": {1079, 1091, 5026}, "%pretrans": {1151, 1153, 5024}, "%posttrans": {1152, 1154, 5025},
+		"%preuntrans": {5103, 5105, 5107}, "%postuntrans": {5104, 5106, 5108},
 	}[name]
 }
 
 // scripts are the entries of the scriptlets and the triggers. A program with arguments is a list, one without a string, as rpmbuild
-// writes them; the triggers of one kind are one list each of texts, programs and what they watch, an entry of which names its script.
+// writes them; the triggers of one kind are one list each of texts, programs and what they watch, an entry of which names its script, and
+// of flags where one has any.
 func scripts(ss []Scriptlet, ts []Trigger) []Entry {
 	var e []Entry
 	for _, s := range ss {
@@ -319,17 +323,20 @@ func scripts(ss []Scriptlet, ts []Trigger) []Entry {
 		default:
 			e = append(e, Strings(tags[1], s.Program...))
 		}
+		if s.Flags != 0 {
+			e = append(e, Int32(tags[2], s.Flags))
+		}
 	}
 	for _, kind := range []struct {
-		prefix                                   string
-		body, prog, name, index, version, moment uint32
+		prefix                                                string
+		body, prog, name, index, version, moment, scriptFlags uint32
 	}{
-		{"%trigger", 1065, 1092, 1066, 1069, 1067, 1068},
-		{"%filetrigger", 5066, 5067, 5069, 5070, 5071, 5072},
-		{"%transfiletrigger", 5076, 5077, 5079, 5080, 5081, 5082},
+		{"%trigger", 1065, 1092, 1066, 1069, 1067, 1068, 5027},
+		{"%filetrigger", 5066, 5067, 5069, 5070, 5071, 5072, 5068},
+		{"%transfiletrigger", 5076, 5077, 5079, 5080, 5081, 5082, 5078},
 	} {
 		var bodies, progs, names, versions []string
-		var index, flags []uint32
+		var index, flags, scriptFlags []uint32
 		for _, t := range ts {
 			moment := map[string]uint32{"prein": 1 << 25, "in": 1 << 16, "un": 1 << 17, "postun": 1 << 18}[strings.TrimPrefix(t.Name, kind.prefix)]
 			if moment == 0 {
@@ -339,11 +346,14 @@ func scripts(ss []Scriptlet, ts []Trigger) []Entry {
 				names, versions = append(names, w.Name), append(versions, w.Version)
 				flags, index = append(flags, w.Flags|moment), append(index, uint32(len(bodies))) //nolint:gosec // G115: test data
 			}
-			bodies, progs = append(bodies, t.Body), append(progs, t.Program)
+			bodies, progs, scriptFlags = append(bodies, t.Body), append(progs, t.Program), append(scriptFlags, t.Flags)
 		}
 		if len(bodies) > 0 {
 			e = append(e, Strings(kind.body, bodies...), Strings(kind.prog, progs...), Strings(kind.name, names...), Int32(kind.index, index...),
 				Strings(kind.version, versions...), Int32(kind.moment, flags...))
+		}
+		if slices.ContainsFunc(scriptFlags, func(f uint32) bool { return f != 0 }) {
+			e = append(e, Int32(kind.scriptFlags, scriptFlags...))
 		}
 	}
 	return e

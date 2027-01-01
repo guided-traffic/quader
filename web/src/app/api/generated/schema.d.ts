@@ -23303,6 +23303,11 @@ export interface components {
              */
             text?: string;
             /**
+             * @description `true` for a script its package asks the installer to change before it runs it: what runs is not yet `text`. RPM alone, for a
+             *     script whose flags ask rpm to expand macros or header fields (formats/rpm.md R-RPM-8530); absent for any other.
+             */
+            rewritten?: boolean;
+            /**
              * Format: int32
              * @description How many addresses of the main installation were replaced by `[internal address]` in the texts of this object. Set in a
              *     Bastion's catalogue alone.

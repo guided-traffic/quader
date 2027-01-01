@@ -147,7 +147,8 @@ const TRIGGER_UN = 1 << 17;
 
 /**
  * The scripts of the collector (R-RPM-8530), as a service's package has them: a Lua script before the transaction, the user and the unit in
- * shell, a program that runs alone, a trigger on two other packages and one on the files below two folders.
+ * shell, a program that runs alone, a trigger on two other packages and one on the files below two folders, in which rpm expands a macro
+ * before it runs it (RPMSCRIPT_FLAG_EXPAND).
  */
 function collectorScripts(): Entry[] {
   return [
@@ -169,8 +170,9 @@ function collectorScripts(): Entry[] {
     strs(1067, ['250', '', '']),
     int32(1068, [TRIGGER_IN | GREATER | EQUAL, TRIGGER_IN, TRIGGER_UN]),
     int32(1069, [0, 0, 1]),
-    strs(5076, ['/usr/bin/acme-collector plugins --refresh']),
+    strs(5076, ['%{_bindir}/acme-collector plugins --refresh']),
     strs(5077, ['/bin/sh']),
+    int32(5078, [1]),
     strs(5079, ['/usr/share/acme-collector/plugins', '/usr/local/share/acme-collector/plugins']),
     strs(5081, ['', '']),
     int32(5082, [TRIGGER_IN, TRIGGER_IN]),

@@ -15892,3 +15892,15 @@ Measured on the first development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/nuget` | `TestR_NUGET_041_OneVersionHasTheLatestFlagsTheListGivesIt`: two ways to narrow, two ways to ask | 0.02 s | the feed of three pages of section 1070 | none measurable |
 
 With 25 formats the same: the flags are NuGet v2's.
+
+## 1073. What a script rpm changes before it runs it adds (SRF-RPMSCRIPTFLAGS-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm/rpmfile` | `TestR_RPM_8530_AScriptRpmChangesBeforeItRunsSaysSo` | below 0.01 s | six headers of a kilobyte, built in memory | none measurable |
+| Web unit | one case of `package-scripts.spec.ts` | milliseconds | bytes | none measurable |
+| Integration, `rpmlocal` | one flag of a trigger the case has, and its member in the answer | none added | none added | none |
+
+With 25 formats the same: RPM's scripts alone have such flags.

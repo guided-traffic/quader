@@ -145,6 +145,17 @@ describe('The scripts of a package file', () => {
     expect(rows.map((d) => text(d.querySelector('.body')!).startsWith('Run by /usr/bin/lua.'))).toEqual([true, false]);
   });
 
+  it('R-RPM-8530 a scriptlet rpm changes before it runs it says so above its text, and no other does', async () => {
+    const r = await open(answer([script('%pre', 'true\n'), script('%post', 'echo %{_arch}\n', { rewritten: true }), script('%preun', '', { rewritten: true })]), {
+      words: scriptWords('rpm', 'my-tool')!,
+    });
+    const note = 'rpm replaces macros or fields in this text before it runs it.';
+    const bodies = [...r.root.querySelectorAll('quader-disclosure .body')].map((b) => text(b));
+    expect(bodies.map((b) => b.startsWith(note))).toEqual([false, true, false]);
+    expect(bodies.filter((b) => b.includes(note))).toHaveLength(1);
+    await expectAccessible(r.root);
+  });
+
   it('R-APK-11560 an Alpine script says when it runs, the trigger with the folders it watches in its name', async () => {
     const names = ['pre-install', 'post-install', 'pre-upgrade', 'post-upgrade', 'pre-deinstall', 'post-deinstall', 'trigger -- /bin, /usr/bin', 'other'];
     const r = await open(answer(names.map((name) => script(name, 'true\n'))), { words: scriptWords('apk', 'my-tool')! });

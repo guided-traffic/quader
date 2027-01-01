@@ -44,7 +44,7 @@ func Put(ctx context.Context, qs *q.Queries, itemID int64, sha256 []byte, read b
 	p := q.ItemScriptsPutParams{ItemID: itemID}
 	for _, x := range list {
 		p.Names, p.Interpreters, p.Kinds = append(p.Names, x.Name), append(p.Interpreters, x.Interpreter), append(p.Kinds, x.Kind)
-		p.Sizes, p.Bodies = append(p.Sizes, x.Size), append(p.Bodies, x.Text)
+		p.Sizes, p.Rewrites, p.Bodies = append(p.Sizes, x.Size), append(p.Rewrites, x.Rewritten), append(p.Bodies, x.Text)
 		//nolint:gosec // each counts characters of a text of at most scripttext.Max bytes
 		p.LineCounts, p.Bidis, p.ControlCounts = append(p.LineCounts, int32(x.Lines)), append(p.Bidis, int32(x.Bidi)), append(p.ControlCounts, int32(x.Controls))
 	}
@@ -96,6 +96,7 @@ func Of(ctx context.Context, qs *q.Queries, itemID int64) (state string, list []
 		}
 		list = append(list, scripttext.Script{
 			Name: r.Name, Interpreter: r.Interpreter, Kind: r.Kind, Size: r.Size, Text: r.Body, Lines: int(r.Lines), Bidi: int(r.Bidi), Controls: int(r.Controls),
+			Rewritten: r.Rewritten,
 		})
 	}
 	return state, list, err

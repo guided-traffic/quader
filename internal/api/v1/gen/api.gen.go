@@ -26585,6 +26585,10 @@ type PackageScript struct {
 	// path of the link script in the package (`bin/.foo-post-link.sh`; formats/conda.md R-CONDA-11570). Without the characters `bidi` and `controls` count, as the interpreter is.
 	Name string `json:"name"`
 
+	// Rewritten `true` for a script its package asks the installer to change before it runs it: what runs is not yet `text`. RPM alone, for a
+	// script whose flags ask rpm to expand macros or header fields (formats/rpm.md R-RPM-8530); absent for any other.
+	Rewritten *bool `json:"rewritten,omitempty"`
+
 	// Size The size in bytes the package file declares.
 	Size int64 `json:"size"`
 

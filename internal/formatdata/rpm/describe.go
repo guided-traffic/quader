@@ -32,7 +32,7 @@ const DescribeJobKind = "rpm-remote-describe"
 
 // DescribeReader is the version of the reader a row was written by: raise it when rpmfile takes a header it refused, or a description
 // shows more of one, and the task describe has every cached file read again.
-const DescribeReader = 3
+const DescribeReader = 4
 
 const (
 	describeAttempts = 5

@@ -26,6 +26,7 @@ func TestR_RPM_025_R_RPM_026_TheSetupsFoldersAndAVersionsFacts(t *testing.T) {
 			Scriptlets: []rpmtest.Scriptlet{{Name: "%post", Program: []string{"/sbin/ldconfig"}}},
 			Triggers: []rpmtest.Trigger{{
 				Name: "%triggerin", Program: "/bin/sh", Body: "echo\u202e zlib\n", Watches: []rpmtest.Dependency{{Name: "zlib", Flags: 0x02, Version: "1.3"}},
+				Flags: 1, // rpm expands the macros in it
 			}},
 		}
 		if arch == "src" {
@@ -90,7 +91,7 @@ func TestR_RPM_025_R_RPM_026_TheSetupsFoldersAndAVersionsFacts(t *testing.T) {
 		if got := string(b); got != `{"file":"el10/aarch64/facts-2.0-1.el10.aarch64.rpm","files":[`+
 			`{"label":"aarch64","path":"el10/aarch64/facts-2.0-1.el10.aarch64.rpm"},{"label":"x86_64","path":"el10/x86_64/facts-2.0-1.el10.x86_64.rpm"}],"items":[`+
 			`{"bidi":0,"controls":0,"interpreter":"/sbin/ldconfig","kind":"text","lines":0,"name":"%post","size":0,"text":""},`+
-			`{"bidi":1,"controls":0,"interpreter":"/bin/sh","kind":"text","lines":1,"name":"%triggerin -- zlib \u003c 1.3","size":13,"text":"echo zlib\n"}],"state":"read"}` {
+			`{"bidi":1,"controls":0,"interpreter":"/bin/sh","kind":"text","lines":1,"name":"%triggerin -- zlib \u003c 1.3","rewritten":true,"size":13,"text":"echo zlib\n"}],"state":"read"}` {
 			t.Errorf("the scripts are %s", got)
 		}
 	})

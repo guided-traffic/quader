@@ -9,44 +9,57 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/scripttext"
 )
 
-// The tags of the scripts a package runs (rpmtag.h of rpm 4.19, asked of the library with rpmTagGetValue).
+// The tags of the scripts a package runs (rpmtag.h of rpm 4.19, asked of the library with rpmTagGetValue). Those that end in Change hold
+// the flags that say how rpm changes a script before it runs it.
 const (
-	tagPreIn           = 1023 // PREIN
-	tagPostIn          = 1024 // POSTIN
-	tagPreUn           = 1025 // PREUN
-	tagPostUn          = 1026 // POSTUN
-	tagTriggerScripts  = 1065 // TRIGGERSCRIPTS
-	tagTriggerName     = 1066 // TRIGGERNAME
-	tagTriggerVersion  = 1067 // TRIGGERVERSION
-	tagTriggerFlags    = 1068 // TRIGGERFLAGS
-	tagTriggerIndex    = 1069 // TRIGGERINDEX
-	tagVerifyScript    = 1079 // VERIFYSCRIPT
-	tagPreInProg       = 1085 // PREINPROG
-	tagPostInProg      = 1086 // POSTINPROG
-	tagPreUnProg       = 1087 // PREUNPROG
-	tagPostUnProg      = 1088 // POSTUNPROG
-	tagVerifyProg      = 1091 // VERIFYSCRIPTPROG
-	tagTriggerProg     = 1092 // TRIGGERSCRIPTPROG
-	tagPreTrans        = 1151 // PRETRANS
-	tagPostTrans       = 1152 // POSTTRANS
-	tagPreTransProg    = 1153 // PRETRANSPROG
-	tagPostTransProg   = 1154 // POSTTRANSPROG
-	tagFileTrigger     = 5066 // FILETRIGGERSCRIPTS
-	tagFileTrigProg    = 5067 // FILETRIGGERSCRIPTPROG
-	tagFileTrigName    = 5069 // FILETRIGGERNAME
-	tagFileTrigIndex   = 5070 // FILETRIGGERINDEX
-	tagFileTrigVersion = 5071 // FILETRIGGERVERSION
-	tagFileTrigFlags   = 5072 // FILETRIGGERFLAGS
-	tagTransTrigger    = 5076 // TRANSFILETRIGGERSCRIPTS
-	tagTransTrigProg   = 5077 // TRANSFILETRIGGERSCRIPTPROG
-	tagTransTrigName   = 5079 // TRANSFILETRIGGERNAME
-	tagTransTrigIndex  = 5080 // TRANSFILETRIGGERINDEX
-	tagTransTrigVer    = 5081 // TRANSFILETRIGGERVERSION
-	tagTransTrigFlags  = 5082 // TRANSFILETRIGGERFLAGS
-	tagPreUnTrans      = 5103 // PREUNTRANS
-	tagPostUnTrans     = 5104 // POSTUNTRANS
-	tagPreUnTransProg  = 5105 // PREUNTRANSPROG
-	tagPostUnTransProg = 5106 // POSTUNTRANSPROG
+	tagPreIn             = 1023 // PREIN
+	tagPostIn            = 1024 // POSTIN
+	tagPreUn             = 1025 // PREUN
+	tagPostUn            = 1026 // POSTUN
+	tagTriggerScripts    = 1065 // TRIGGERSCRIPTS
+	tagTriggerName       = 1066 // TRIGGERNAME
+	tagTriggerVersion    = 1067 // TRIGGERVERSION
+	tagTriggerFlags      = 1068 // TRIGGERFLAGS
+	tagTriggerIndex      = 1069 // TRIGGERINDEX
+	tagVerifyScript      = 1079 // VERIFYSCRIPT
+	tagPreInProg         = 1085 // PREINPROG
+	tagPostInProg        = 1086 // POSTINPROG
+	tagPreUnProg         = 1087 // PREUNPROG
+	tagPostUnProg        = 1088 // POSTUNPROG
+	tagVerifyProg        = 1091 // VERIFYSCRIPTPROG
+	tagTriggerProg       = 1092 // TRIGGERSCRIPTPROG
+	tagPreTrans          = 1151 // PRETRANS
+	tagPostTrans         = 1152 // POSTTRANS
+	tagPreTransProg      = 1153 // PRETRANSPROG
+	tagPostTransProg     = 1154 // POSTTRANSPROG
+	tagPreInChange       = 5020 // PREINFLAGS
+	tagPostInChange      = 5021 // POSTINFLAGS
+	tagPreUnChange       = 5022 // PREUNFLAGS
+	tagPostUnChange      = 5023 // POSTUNFLAGS
+	tagPreTransChange    = 5024 // PRETRANSFLAGS
+	tagPostTransChange   = 5025 // POSTTRANSFLAGS
+	tagVerifyChange      = 5026 // VERIFYSCRIPTFLAGS
+	tagTriggerChange     = 5027 // TRIGGERSCRIPTFLAGS
+	tagFileTrigger       = 5066 // FILETRIGGERSCRIPTS
+	tagFileTrigProg      = 5067 // FILETRIGGERSCRIPTPROG
+	tagFileTrigChange    = 5068 // FILETRIGGERSCRIPTFLAGS
+	tagFileTrigName      = 5069 // FILETRIGGERNAME
+	tagFileTrigIndex     = 5070 // FILETRIGGERINDEX
+	tagFileTrigVersion   = 5071 // FILETRIGGERVERSION
+	tagFileTrigFlags     = 5072 // FILETRIGGERFLAGS
+	tagTransTrigger      = 5076 // TRANSFILETRIGGERSCRIPTS
+	tagTransTrigProg     = 5077 // TRANSFILETRIGGERSCRIPTPROG
+	tagTransTrigChange   = 5078 // TRANSFILETRIGGERSCRIPTFLAGS
+	tagTransTrigName     = 5079 // TRANSFILETRIGGERNAME
+	tagTransTrigIndex    = 5080 // TRANSFILETRIGGERINDEX
+	tagTransTrigVer      = 5081 // TRANSFILETRIGGERVERSION
+	tagTransTrigFlags    = 5082 // TRANSFILETRIGGERFLAGS
+	tagPreUnTrans        = 5103 // PREUNTRANS
+	tagPostUnTrans       = 5104 // POSTUNTRANS
+	tagPreUnTransProg    = 5105 // PREUNTRANSPROG
+	tagPostUnTransProg   = 5106 // POSTUNTRANSPROG
+	tagPreUnTransChange  = 5107 // PREUNTRANSFLAGS
+	tagPostUnTransChange = 5108 // POSTUNTRANSFLAGS
 )
 
 // The flags that say when a trigger runs (rpmds.h).
@@ -57,36 +70,40 @@ const (
 	senseTriggerPreIn  = 1 << 25
 )
 
+// changesText are the flags of a script whose text rpm changes before it runs it (rpmscript.h of rpm 4.19): it expands the macros in it
+// (RPMSCRIPT_FLAG_EXPAND), or formats it with the package's own fields (RPMSCRIPT_FLAG_QFORMAT).
+const changesText = 1<<0 | 1<<1
+
 // scriptlets are the scripts of a package that run by themselves, in the order they are shown: the name of the spec file, the tag of the
-// text and the tag of the program that runs it.
+// text, the tag of the program that runs it and the tag of its flags.
 var scriptlets = [...]struct {
-	name       string
-	body, prog uint32
+	name               string
+	body, prog, change uint32
 }{
-	{"%pretrans", tagPreTrans, tagPreTransProg},
-	{"%pre", tagPreIn, tagPreInProg},
-	{"%post", tagPostIn, tagPostInProg},
-	{"%posttrans", tagPostTrans, tagPostTransProg},
-	{"%preuntrans", tagPreUnTrans, tagPreUnTransProg},
-	{"%preun", tagPreUn, tagPreUnProg},
-	{"%postun", tagPostUn, tagPostUnProg},
-	{"%postuntrans", tagPostUnTrans, tagPostUnTransProg},
-	{"%verifyscript", tagVerifyScript, tagVerifyProg},
+	{"%pretrans", tagPreTrans, tagPreTransProg, tagPreTransChange},
+	{"%pre", tagPreIn, tagPreInProg, tagPreInChange},
+	{"%post", tagPostIn, tagPostInProg, tagPostInChange},
+	{"%posttrans", tagPostTrans, tagPostTransProg, tagPostTransChange},
+	{"%preuntrans", tagPreUnTrans, tagPreUnTransProg, tagPreUnTransChange},
+	{"%preun", tagPreUn, tagPreUnProg, tagPreUnChange},
+	{"%postun", tagPostUn, tagPostUnProg, tagPostUnChange},
+	{"%postuntrans", tagPostUnTrans, tagPostUnTransProg, tagPostUnTransChange},
+	{"%verifyscript", tagVerifyScript, tagVerifyProg, tagVerifyChange},
 }
 
 // triggers are the scripts that run for another package or for the files below a folder: the start of their names and the tags of the texts,
-// of the programs and of the list of what they watch, whose entries name their script by its index. first is the first of the moments a
-// trigger of the kind has: rpm runs none for files before they are installed.
+// of the programs, of their flags and of the list of what they watch, whose entries name their script by its index. first is the first of
+// the moments a trigger of the kind has: rpm runs none for files before they are installed.
 var triggers = [...]trigger{
-	{"%trigger", tagTriggerScripts, tagTriggerProg, tagTriggerName, tagTriggerIndex, tagTriggerVersion, tagTriggerFlags, 0},
-	{"%filetrigger", tagFileTrigger, tagFileTrigProg, tagFileTrigName, tagFileTrigIndex, tagFileTrigVersion, tagFileTrigFlags, 1},
-	{"%transfiletrigger", tagTransTrigger, tagTransTrigProg, tagTransTrigName, tagTransTrigIndex, tagTransTrigVer, tagTransTrigFlags, 1},
+	{"%trigger", tagTriggerScripts, tagTriggerProg, tagTriggerChange, tagTriggerName, tagTriggerIndex, tagTriggerVersion, tagTriggerFlags, 0},
+	{"%filetrigger", tagFileTrigger, tagFileTrigProg, tagFileTrigChange, tagFileTrigName, tagFileTrigIndex, tagFileTrigVersion, tagFileTrigFlags, 1},
+	{"%transfiletrigger", tagTransTrigger, tagTransTrigProg, tagTransTrigChange, tagTransTrigName, tagTransTrigIndex, tagTransTrigVer, tagTransTrigFlags, 1},
 }
 
 type trigger struct {
-	prefix                                  string
-	body, prog, name, index, version, flags uint32
-	first                                   int
+	prefix                                          string
+	body, prog, change, name, index, version, flags uint32
+	first                                           int
 }
 
 // moment is when a trigger runs: the flag that says so and the end of the trigger's name.
@@ -184,15 +201,23 @@ func (r *scriptReader) scriptlets() bool {
 		if held {
 			body = r.h.store[text.offset : text.end-1]
 		}
-		if !r.add(s.name, interpreter, body) {
+		rewritten, ok := r.rewritten(s.change)
+		if !ok || !r.add(s.name, interpreter, body, rewritten(0)) {
 			return false
 		}
 	}
 	return true
 }
 
+// rewritten reports of the script at an index whether rpm changes its text before it runs it, by the flags of the tag: rpm takes the flag at
+// the script's index and none past the list's end. ok is false for flags of another type than rpm's.
+func (r *scriptReader) rewritten(tag uint32) (at func(script int) bool, ok bool) {
+	flags, err := r.h.ints(tag, typeInt32)
+	return func(script int) bool { return script < len(flags) && flags[script]&changesText != 0 }, err == nil
+}
+
 // add keeps one script by the rules every format's scripts have.
-func (r *scriptReader) add(name, interpreter string, body []byte) bool {
+func (r *scriptReader) add(name, interpreter string, body []byte, rewritten bool) bool {
 	if len(r.out) == scripttext.MaxScripts {
 		return false
 	}
@@ -200,7 +225,7 @@ func (r *scriptReader) add(name, interpreter string, body []byte) bool {
 	if r.texts += len(s.Text); err != nil || r.texts > scripttext.MaxTexts {
 		return false
 	}
-	s.Interpreter = interpreter
+	s.Interpreter, s.Rewritten = interpreter, rewritten
 	r.out = append(r.out, s)
 	return true
 }
@@ -219,6 +244,10 @@ func (r *scriptReader) triggers() bool {
 		if err != nil || (progs != nil && len(progs) != len(bodies)) {
 			return false
 		}
+		rewritten, ok := r.rewritten(t.change)
+		if !ok {
+			return false
+		}
 		list, ok := r.watched(t, len(bodies))
 		if !ok {
 			return false
@@ -228,7 +257,7 @@ func (r *scriptReader) triggers() bool {
 			if progs != nil {
 				interpreter = progs[w.script]
 			}
-			if !r.add(t.prefix+moments[w.moment].name+scripttext.Watches+w.names, interpreter, bodies[w.script]) {
+			if !r.add(t.prefix+moments[w.moment].name+scripttext.Watches+w.names, interpreter, bodies[w.script], rewritten(w.script)) {
 				return false
 			}
 		}

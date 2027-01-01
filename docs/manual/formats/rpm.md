@@ -96,7 +96,7 @@ index](../operate/runbook.md#without-an-alert).
 | Tab | What it shows |
 |---|---|
 | **Files** | each `.rpm` with its folder; source packages too |
-| **Details** | the description; **Dependencies**, the requirements and provides of one architecture (over 200: some of each kind, counted); the five newest changes; **Package details**; each scriptlet rpm runs as root, when, and its text up to 128 KiB |
+| **Details** | the description; **Dependencies**, requirements and provides of one architecture (over 200: some per kind, counted); the five newest changes; **Package details**; each scriptlet rpm runs as root, when, its text up to 128 KiB, whether rpm changes it |
 | **Signatures** | the header signature and its key: **Verified · public** for Rocky Linux, AlmaLinux 9 and 10, CentOS Stream and openSUSE; a remote's own **Upstream keys** match a signature and trust no signer |
 
 A remote's version shows the same seconds after its first download. One Quader cannot read shows only its file name and `rpm.unread`.

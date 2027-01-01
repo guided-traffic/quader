@@ -49241,6 +49241,11 @@ components:
             The whole script as plain text, in the order of its bytes; the client shows it as text and never as markup. A line that is not
             UTF-8 is read as ISO-8859-1, and CR LF is a line feed. Set for the kind `text`. At a Bastion without the main
             installation's addresses (`masked`).
+        rewritten:
+          type: boolean
+          description: |
+            `true` for a script its package asks the installer to change before it runs it: what runs is not yet `text`. RPM alone, for a
+            script whose flags ask rpm to expand macros or header fields (formats/rpm.md R-RPM-8530); absent for any other.
         masked:
           type: integer
           format: int32

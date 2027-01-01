@@ -15,6 +15,8 @@ export interface ScriptWords {
   readonly notFile: string;
   /** One package file of several, by its label, without a script. */
   readonly none: (label: string) => string;
+  /** What is said above a text the package has its installer change before it runs it (`rewritten`); absent where no script has that. */
+  readonly rewritten?: string;
   readonly loading: string;
 }
 
@@ -163,6 +165,7 @@ const WORDS: Readonly<Record<string, (own: string) => ScriptWords>> = {
     files: $localize`:@@rpm.scripts.architecture:Scriptlets for the architecture`,
     notFile: '',
     none: (label) => $localize`:@@rpm.scripts.none:The file for ${label}:label: has no scriptlet.`,
+    rewritten: $localize`:@@rpm.scripts.rewritten:rpm replaces macros or fields in this text before it runs it.`,
     loading: $localize`:@@rpm.scripts.loading:Loading the scriptlets.`,
   }),
   // formats/alpine.md R-APK-11560

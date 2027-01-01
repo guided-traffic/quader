@@ -67,7 +67,7 @@ func TestR_UI_221_AFilesScriptsAreReplacedWhole(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	post := scripttext.Script{Name: "post", Interpreter: "/bin/sh", Kind: scripttext.Text, Size: 9, Text: "echo é\n", Lines: 1, Bidi: 2, Controls: 1}
+	post := scripttext.Script{Name: "post", Interpreter: "/bin/sh", Kind: scripttext.Text, Size: 9, Text: "echo é\n", Lines: 1, Bidi: 2, Controls: 1, Rewritten: true}
 	long := scripttext.Script{Name: "pre", Kind: scripttext.TooLarge, Size: scripttext.Max + 1}
 
 	want("before the reader", scripttext.Pending)

@@ -113,6 +113,9 @@ func scriptsOf(repo string, file formats.ScriptFile, files []formats.ScriptFile,
 		if x.Kind == scripttext.Text {
 			e.Text, e.Lines = &x.Text, &lines
 		}
+		if x.Rewritten {
+			e.Rewritten = &x.Rewritten
+		}
 		out.Items = append(out.Items, e)
 	}
 	return out

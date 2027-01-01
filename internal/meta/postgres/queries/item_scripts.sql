@@ -33,21 +33,21 @@ DELETE FROM item_scripts WHERE item_id = sqlc.arg(item_id)::bigint;
 -- name: ItemScriptsPut :exec
 -- Writes the scripts of a file in the order given, one element of each array per script; the body is kept for a script of the kind text
 -- only.
-INSERT INTO item_scripts (item_id, position, name, interpreter, kind, size, lines, bidi, controls, body)
-SELECT sqlc.arg(item_id)::bigint, s.position, s.name, s.interpreter, s.kind, s.size, s.lines, s.bidi, s.controls,
+INSERT INTO item_scripts (item_id, position, name, interpreter, kind, size, lines, bidi, controls, rewritten, body)
+SELECT sqlc.arg(item_id)::bigint, s.position, s.name, s.interpreter, s.kind, s.size, s.lines, s.bidi, s.controls, s.rewritten,
        CASE WHEN s.kind = 'text' THEN s.body END
   FROM (SELECT generate_series(1, cardinality(sqlc.arg(names)::text[])) AS position, unnest(sqlc.arg(names)::text[]) AS name,
                unnest(sqlc.arg(interpreters)::text[]) AS interpreter, unnest(sqlc.arg(kinds)::text[]) AS kind,
                unnest(sqlc.arg(sizes)::bigint[]) AS size, unnest(sqlc.arg(line_counts)::int[]) AS lines,
                unnest(sqlc.arg(bidis)::int[]) AS bidi, unnest(sqlc.arg(control_counts)::int[]) AS controls,
-               unnest(sqlc.arg(bodies)::text[]) AS body) AS s;
+               unnest(sqlc.arg(rewrites)::boolean[]) AS rewritten, unnest(sqlc.arg(bodies)::text[]) AS body) AS s;
 
 -- name: ItemScripts :many
 -- The scripts of a live file in the format's order with the state of their reading, in one statement, so that neither is of another
 -- reading: no row for a file not read yet, and one row without a name for a file without a script or with unread ones.
 SELECT sr.state, COALESCE(s.name, '')::text AS name, COALESCE(s.interpreter, '')::text AS interpreter, COALESCE(s.kind, '')::text AS kind,
        COALESCE(s.size, 0)::bigint AS size, COALESCE(s.lines, 0)::int AS lines, COALESCE(s.bidi, 0)::int AS bidi,
-       COALESCE(s.controls, 0)::int AS controls, COALESCE(s.body, '')::text AS body
+       COALESCE(s.controls, 0)::int AS controls, COALESCE(s.rewritten, false)::boolean AS rewritten, COALESCE(s.body, '')::text AS body
   FROM items i
   JOIN item_script_reads sr ON sr.item_id = i.id AND sr.sha256 IS NOT DISTINCT FROM i.blob_sha256
   LEFT JOIN item_scripts s ON s.item_id = i.id
