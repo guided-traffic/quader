@@ -38,6 +38,7 @@ func (r *run) view() {
 	}
 	r.viewCompare(a, v.Versions)
 	r.viewSortKey(a, v.Versions)
+	r.viewKeyLength(a, v)
 	r.viewPrerelease(a, v)
 	r.viewLines(a, v)
 	r.viewRanges(v)
@@ -115,6 +116,39 @@ func (r *run) viewSortKey(a formats.ViewAdapter, vs []string) {
 			}
 			if c := sign(a.Compare(x, y)); c != 0 && sign(bytes.Compare(kx, ky)) != c {
 				r.failf("SortKey(%q) and SortKey(%q) do not order as Compare = %d: bytes.Compare of the keys has the sign of Compare", x, y, c)
+			}
+		}
+	}
+}
+
+// viewKeyLength checks that the sort key of every version the format stores fits the column and its indexes (Q-API-109820): the key of
+// the fixture's LongestVersion, else of each version of up to 1,024 bytes the format ranks that begins with a sample version or with
+// nothing and goes on with one of tokens. A string the format does not rank has its own bytes as its key.
+func (r *run) viewKeyLength(a formats.ViewAdapter, v *ViewFixture) {
+	check := func(x string) bool {
+		k := a.SortKey(x)
+		if len(k) == 0 || k[0] != versionkey.Version || len(k) <= versionkey.MaxBytes {
+			return true
+		}
+		r.failf("the sort key of a version of %d bytes (%.20q…) has %d bytes, more than versionkey.MaxBytes = %d: bound the length of a version, or name the longest one the format's checks take in the View fixture (LongestVersion)",
+			len(x), x, len(k), versionkey.MaxBytes)
+		return false
+	}
+	if x := v.LongestVersion; x != "" {
+		if k := a.SortKey(x); len(k) == 0 || k[0] != versionkey.Version {
+			r.failf("the View fixture's LongestVersion (%.20q…) is no version the format ranks", x)
+		}
+		check(x)
+		return
+	}
+	// The densest tokens of the formats' grammars: their keys take the most bytes for each byte of the version.
+	tokens := []string{"1", "a", ".1", ".a", "-a", "-1", "1a", "a1", "-1a", ".1a", ".a1", "+1", "+a", "_1", "_p", "~a", "^1", "~1a", "1.a-"}
+	for _, start := range append([]string{""}, v.Versions...) {
+		for _, token := range tokens {
+			for _, n := range []int{64, 128, 255, 256, 512, 1024} {
+				if len(start) < n && !check(start+strings.Repeat(token, (n-len(start))/len(token))) {
+					return
+				}
 			}
 		}
 	}

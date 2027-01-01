@@ -25,6 +25,10 @@ const (
 	Version byte = 0x01
 )
 
+// MaxBytes is the longest key a version row stores (package_versions.sort_key). A format refuses a version whose key is longer, by the
+// length of the version or by its grammar; the contract's kit holds every format to it (formattest, check 11; Q-API-109820).
+const MaxBytes = 2600
+
 // Of returns the key of raw: [NotVersion] and raw's bytes when ok is false, else [Version], the format's encoding and raw's bytes.
 func Of(encoding []byte, ok bool, raw string) []byte {
 	if !ok {

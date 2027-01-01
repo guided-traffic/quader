@@ -129,6 +129,9 @@ func conformance() formattest.Fixture {
 		Inspect: formattest.InspectTarGz(TarballPath("acme_tiny", "0.1.0"), "metadata.config"),
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acme_tiny", Prereleases: []string{"0.2.0-rc.1", "0.2.0-rc.10"},
+			// The order takes a pre-release of any length, as Elixir does; a remote's registry holds a version to 128 bytes, a publish to
+			// hexver.CheckRelease.
+			LongestVersion: "0.0.0-" + strings.Repeat("1.", 60) + "1a",
 			// The three numbers, a pre-release in its release's line (R-HEX-024).
 			Lines: map[string]formattest.Line{
 				"0.1.0": {Major: "0", Minor: "1", Patch: "0"}, "0.2.0-rc.1": {Major: "0", Minor: "2", Patch: "0"},

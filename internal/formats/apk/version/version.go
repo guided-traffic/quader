@@ -10,7 +10,10 @@ import (
 	"strings"
 )
 
-// ErrInvalid is the error of a version outside the grammar.
+// MaxBytes bounds a version: a package's, an index entry's and the one a dependency names.
+const MaxBytes = 128
+
+// ErrInvalid is the error of a version outside the grammar or longer than [MaxBytes].
 var ErrInvalid = errors.New("not an apk version")
 
 // class is what a token of a version is. At the same position two tokens of different classes order by their class, in the order
@@ -52,6 +55,9 @@ func (v Version) String() string { return v.s }
 
 // Parse reads s by the grammar of R-APK-005. Every number fits 64 bits, as apk-tools requires.
 func Parse(s string) (Version, error) {
+	if len(s) > MaxBytes {
+		return Version{}, ErrInvalid
+	}
 	p := parser{s: s}
 	toks, ok := p.parse()
 	if !ok {

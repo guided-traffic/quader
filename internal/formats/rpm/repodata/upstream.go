@@ -436,7 +436,7 @@ func (p *primaryRow) done(raw []byte) error {
 		max        int
 	}{
 		{"arch", r.Arch, MaxArchBytes},
-		{"epoch", r.EVR.Epoch, MaxVersionBytes},
+		{"epoch", r.EVR.Epoch, MaxEpochBytes},
 		{"version", r.EVR.Version, MaxVersionBytes},
 		{"release", r.EVR.Release, MaxVersionBytes},
 		{"location", r.Location, p.lim.LocationBytes},

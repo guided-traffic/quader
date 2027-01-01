@@ -64,7 +64,9 @@ type Limits struct {
 // writes read back.
 const (
 	MaxArchBytes = 64
-	// MaxVersionBytes bounds the epoch, the version and the release, each.
+	// MaxEpochBytes bounds the epoch: rpm keeps it as a number of 32 bits, ten digits.
+	MaxEpochBytes = 10
+	// MaxVersionBytes bounds the version and the release, each.
 	MaxVersionBytes  = 256
 	MaxLocationBytes = 1024
 )

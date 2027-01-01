@@ -2492,10 +2492,11 @@ An index row holds 2,704 bytes, and what does not compress counts in full.
 - **`items_live_path` stays the newest index that begins with `repo_id`** among the live rows' indexes. Without statistics the planner breaks a
   tie by the newest, and every lookup of one path would run on another index until the first `ANALYZE`
   (`TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps` holds it). A migration that adds such an index builds this one again.
-- **A new `text` or `jsonb` column in a key** needs a length in its `CHECK` or a line in `keyTexts`
-  ([keytexts_test.go](../../test/integration/conventions/keytexts_test.go)) with its longest value in bytes and what bounds it
-  ([Q-STOR-207270](../spec/storage.md#q-stor-207270--a-text-in-a-key-has-a-bound-at-its-door-not-a-digest-in-the-index)). The test reads a list,
-  a length and a regular expression out of the `CHECK`. About 630 bytes are left beside a path.
+- **A new `text`, `jsonb` or `bytea` column in a btree key, or a new `text[]` or `bytea[]` column under a GIN index,** needs a length in its
+  `CHECK` or a line in `keyTexts` ([keytexts_test.go](../../test/integration/conventions/keytexts_test.go)) with its longest value in bytes and
+  what bounds it ([Q-STOR-207270](../spec/storage.md#q-stor-207270--a-text-in-a-key-has-a-bound-at-its-door-not-a-digest-in-the-index)). The test
+  reads a list, a length and a regular expression out of the `CHECK`. It fails for what it does not know: a column of another type without a
+  fixed length, an array an expression builds, an index of another kind. About 630 bytes are left beside a path.
 
 ## The config a build cache waits for (00367)
 
@@ -2882,3 +2883,10 @@ the figures with its next handshake. Expand phase only.
 `namespace_claim_owners` hold a CI repository of 1,024 bytes, the longest claim the exchange takes
 ([Q-CI-22090](../spec/ci-federation.md#q-ci-22090--the-repository-of-a-ci-identity-has-one-bound-wherever-it-is-named)). Expand phase only,
 nothing is filled.
+
+## The longest sort key of a version (00442)
+
+[00442_version_sort_key_bytes](../../internal/meta/postgres/migrations/00442_version_sort_key_bytes.sql) bounds `package_versions.sort_key` at
+2,600 bytes, `versionkey.MaxBytes`
+([Q-API-109820](../spec/api-and-ui.md#q-api-109820--a-versions-sort-key-has-one-bound-held-once-for-every-format)). A row with a longer key goes
+first. Kit check 11 holds every format's versions to it.

@@ -66,6 +66,9 @@ func (m *memView) SortKey(v string) []byte {
 	case m.flags["key-reversed"]:
 		return versionkey.Of([]byte{byte(255 - num(v))}, true, v) //nolint:gosec // the sample's numbers are below 256
 	}
+	if m.flags["key-long"] && len(v) > 8 && strings.Trim(v, "0123456789.") == "" {
+		return versionkey.Of(make([]byte, versionkey.MaxBytes), true, v)
+	}
 	_, err := strconv.Atoi(strings.ReplaceAll(v, ".", ""))
 	return versionkey.Of([]byte{byte(num(v))}, err == nil, v) //nolint:gosec // the sample's numbers are below 256
 }
@@ -192,6 +195,7 @@ func TestR_ARCH_010_Check11ViewAdapter(t *testing.T) {
 		{"a Compare that sorts a string that is no version last", "junk-last", "sorts before every version"},
 		{"a SortKey that orders the versions against Compare", "key-reversed", "the sign of Compare"},
 		{"a SortKey that gives two versions one key", "key-one", "one key"},
+		{"a SortKey whose key of a long version passes the column's bound", "key-long", "more than versionkey.MaxBytes"},
 		{"a Stored that sorts by version and not by arrival", "by-version", "newest arrival first"},
 		{"a Stored that ignores its limit", "ignores-limit", "limit of 2"},
 		{"a Stored that returns tags nobody asked for", "tags-unasked", "did not ask for them"},
@@ -239,6 +243,23 @@ func TestR_ARCH_010_Check11ViewAdapter(t *testing.T) {
 		}
 		if got := check([]string{"9"}, ""); !strings.Contains(got, "not one of the sample's versions") {
 			t.Fatalf("a pre-release outside the sample: %q", got)
+		}
+	})
+	t.Run("R-ARCH-010 check 11 takes the longest version a format names", func(t *testing.T) {
+		check := func(longest string) string {
+			a := &memView{flags: map[string]bool{"key-long": true}}
+			fx := viewFixture(a, versions...)
+			fx.View.LongestVersion = longest
+			return checkMessages(viewFormat{Format: testformat.New(), a: a}, fx, formattest.CheckView)
+		}
+		if got := check("12345678"); got != "" {
+			t.Fatalf("a key within the bound: %q", got)
+		}
+		if got := check("123456789"); !strings.Contains(got, "more than versionkey.MaxBytes") {
+			t.Fatalf("a key past the bound: %q", got)
+		}
+		if got := check("no version"); !strings.Contains(got, "no version the format ranks") {
+			t.Fatalf("a string that is no version: %q", got)
 		}
 	})
 	t.Run("R-ARCH-010 check 11 needs a sample and a seed", func(t *testing.T) {

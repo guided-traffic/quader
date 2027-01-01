@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
@@ -215,7 +216,9 @@ func conformance() formattest.Fixture {
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,
-			NoPrereleases: "dnf installs the highest version a root lists, a ~rc1 one included (formats/rpm.md R-RPM-004)",
+			// Every string has a place in rpm's order; an upload and the reader of a primary hold the parts to their lengths.
+			LongestVersion: "4294967295:" + strings.Repeat("a1", repodata.MaxVersionBytes/2) + "-" + strings.Repeat("a1", repodata.MaxVersionBytes/2),
+			NoPrereleases:  "dnf installs the highest version a root lists, a ~rc1 one included (formats/rpm.md R-RPM-004)",
 			Lines: map[string]formattest.Line{
 				"0.9-1": {Major: "0", Minor: "9", Patch: "0"}, "1.0~rc1-1": {Major: "1", Minor: "0", Patch: "0"},
 				"1.0-1": {Major: "1", Minor: "0", Patch: "0"}, "1.0-2": {Major: "1", Minor: "0", Patch: "0"},

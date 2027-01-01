@@ -159,7 +159,7 @@ func TestR_RPM_020_ModulesAreMergedByTheirWrittenIdentity(t *testing.T) {
 }
 
 // R-RPM-016 and R-RPM-009 (Q-RPM-209): a package has the values a package has. A location of 1,024 bytes, an architecture of 64 and
-// parts of a version of 256 read, one byte more refuses the file, as does the package with which the rows pass their sum and a package
+// an epoch of 10 digits and a version and a release of 256 read, one byte more refuses the file, as does the package with which the rows pass their sum and a package
 // that names an element twice, of which a client might take the other. Kilobytes, microseconds.
 func TestR_RPM_016_APackageOfPrimaryHasThePlainValuesOfAPackage(t *testing.T) {
 	lim := repodata.DefaultLimits()
@@ -171,7 +171,7 @@ func TestR_RPM_016_APackageOfPrimaryHasThePlainValuesOfAPackage(t *testing.T) {
 	}{
 		"location": {1024, func(v string) string { return with("a/a.rpm", v) }},
 		"arch":     {64, func(v string) string { return with("noarch", v) }},
-		"epoch":    {256, func(v string) string { return with(`epoch="0"`, `epoch="`+v+`"`) }},
+		"epoch":    {10, func(v string) string { return with(`epoch="0"`, `epoch="`+v+`"`) }},
 		"version":  {256, func(v string) string { return with(`ver="1"`, `ver="`+v+`"`) }},
 		"release":  {256, func(v string) string { return with(`rel="1"`, `rel="`+v+`"`) }},
 	} {

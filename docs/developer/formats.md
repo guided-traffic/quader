@@ -145,7 +145,7 @@ format, add the statements to the format's data package and the matching methods
 remote one, otherwise `Compare` descending), and its tags only when the query asks (the catalog says the format has tags). "Serves" means answerable by a request for
 the exact version, so unlisted and deprecated versions count and withheld ones do not (Q-EP-67). The dry run of an endpoint's exposure rules calls it when a check
 names no versions (R-EP-016, Q-EP-61); the bridge is `formathost.ViewAdapters.Stored`, which is the `authz.StoredPackages` of the rule service, and it asks neither a
-virtual repository nor a format without an adapter. Kit check 11 holds the adapter (`Compare` a total order over the fixture's sample versions, `SortKey` ordering them and a string that is no version as `Compare` does with one key per string, `Prerelease` answering exactly the
+virtual repository nor a format without an adapter. Kit check 11 holds the adapter (`Compare` a total order over the fixture's sample versions, `SortKey` ordering them and a string that is no version as `Compare` does with one key per string, no key of a version longer than `versionkey.MaxBytes`, `Prerelease` answering exactly the
 fixture's `Prereleases` over the sample, each a version the format ranks, and false for a string that is no version, or the fixture's
 `NoPrereleases` saying why the format has none, the fixture's `Lines` read exactly by the format's `formats.VersionLiner` or the
 fixture's `NoVersionLine` saying why it has none, the fixture's `Ranges` answered exactly by the format's `formats.DependencyRanges`, with
@@ -153,6 +153,10 @@ at least one case of each verdict and one of the range `""`, or the fixture's `N
 the fixture's `Runs` answered exactly by `Describe`, or its `RunsNothing` saying why the format's packages run nothing where they are installed,
 `Withheld` and `Stored` over an empty repository and over a seeded package, on a local repository, or on a remote one for a format
 without the class local).
+
+**The longest sort key** ([Q-API-109820](../spec/api-and-ui.md#q-api-109820--a-versions-sort-key-has-one-bound-held-once-for-every-format)).
+The check builds versions of up to 1,024 bytes from the sample. A format whose order ranks strings its upload refuses (RPM, Hex) names the
+longest version it stores as the fixture's `LongestVersion`.
 
 **A pre-release of the data** ([architecture.md](../spec/architecture.md) Q-ARCH-1507). `Prerelease(version)` is the number's rule, and the
 only one a format writes. A format whose data flags a pre-release its number does not (Open VSX's `preRelease`) declares it once:

@@ -56,18 +56,18 @@ func TestR_APK_005_TheSpecsChain(t *testing.T) {
 }
 
 // TestR_APK_005_VersionsOutsideTheGrammarAreRefused: strings `apk version -c` of apk-tools 3.0.12 calls invalid, among them a number
-// beyond 64 bits.
+// beyond 64 bits, and a version longer than MaxBytes.
 func TestR_APK_005_VersionsOutsideTheGrammarAreRefused(t *testing.T) {
 	for _, s := range []string{
 		"", "1.0.", "a1", "1.0-r", "1.0_foo", "1.0~ABC", "1..0", "1.0-r1a", "1.0a1", "1.0ab", "1.0~", "1.0_p1-r1-r2",
 		"1.0-r1_p1", "1.0~a_p1", "1_", "1.0_", ".1", "1.0A", "1-1", "1.0-R1", "1.0~abc~def", "1.0_rc1a", "1.0_P1", "v1.0",
-		"18446744073709551616", "1.0-r18446744073709551616", "1.0_p18446744073709551616",
+		"18446744073709551616", "1.0-r18446744073709551616", "1.0_p18446744073709551616", "1" + strings.Repeat(".1", MaxBytes/2),
 	} {
 		if Valid(s) {
 			t.Errorf("%q is taken", s)
 		}
 	}
-	for _, s := range []string{"0", "9f-r0", "1.37.0-r30", "2.0_rc1~deadbeef-r2", "18446744073709551615", "1.0_alpha1_beta2_p"} {
+	for _, s := range []string{"0", "9f-r0", "1.37.0-r30", "2.0_rc1~deadbeef-r2", "18446744073709551615", "1.0_alpha1_beta2_p", "11" + strings.Repeat(".1", MaxBytes/2-1)} {
 		if !Valid(s) {
 			t.Errorf("%q is refused", s)
 		}

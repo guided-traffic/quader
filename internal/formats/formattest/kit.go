@@ -520,6 +520,10 @@ type ViewFixture struct {
 	// Compare must order them totally. Seed stores them in this order, so the last one is
 	// the newest arrival.
 	Versions []string
+	// LongestVersion is the version with the longest sort key a client or an upstream can store, for a format whose order also ranks
+	// strings its checks refuse. The kit holds its key to versionkey.MaxBytes; without one it holds the keys of long versions it builds
+	// from Versions.
+	LongestVersion string
 	// Package is the normalized name of the package Seed stores.
 	Package string
 	// Seed stores Package at every one of Versions, in that order, in the Host's repository

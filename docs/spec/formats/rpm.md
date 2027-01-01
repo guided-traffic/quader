@@ -3714,7 +3714,8 @@ a megabyte reaches [I].
 |---|---|---|
 | A location | 1,024 bytes | 121 at most |
 | An architecture | 64 bytes | 6 at most |
-| The epoch, the version, the release, each | 256 bytes | 61 at most |
+| The epoch | 10 bytes, the digits of a number of 32 bits | 61 at most, with the two below |
+| The version, the release, each | 256 bytes | |
 | The sum of the rows | 256 MiB, some 640,000 such packages | 32.6 MB, 163 bytes of text a package; the merge's own maps take 47 MB |
 
 - **The members of a virtual's root share the sum**, counted over the packages the merge takes, each with its member path (Q-RPM-114530).

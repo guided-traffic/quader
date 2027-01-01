@@ -16159,5 +16159,7 @@ With 25 formats: a format whose copy may move a version adds a case of its own, 
 | Unit, `internal/repository` | `TestR_REPO_023_TheLargestClaimFitsAnEvent` at the longest ID of a CI repository, in two alphabets | 0.02 s | four documents of at most 450 KB in memory | none measurable |
 | Integration, `ci` | one step in `TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt`: a project with the longest ID owns a name and is added to another | under 0.1 s | one package of a few hundred bytes | 0.1 s in the shard of `ci` |
 | Unit, `internal/ci` | `TestR_CI_023_ADelegationNamesEveryRepositoryTheExchangeTakes` | microseconds | four IDs of 1 KB in memory | none measurable |
+| Unit, every format's conformance test | the longest sort key in check 11 of the kit, and its two defects in `TestR_ARCH_010_Check11ViewAdapter` | under 10 ms a format | about 700 strings of at most 1 KB in memory | none measurable |
+| Integration, `conventions` | `TestR_STOR_003_EveryKeyHoldsItsLongestTexts` reads the `bytea` keys and the arrays under a GIN index too | under 0.1 s more | four rows of at most 2 KB more | none measurable |
 
-With 25 formats the same: the bound is the identity's.
+With 25 formats the same, but for the kit's milliseconds for each.

@@ -282,8 +282,8 @@ Built (2026-12-17, package APK-1): [version.go](../../../internal/formats/apk/ve
 - **A name** is what `apk-package(5)` allows: 1 to 128 characters of `[A-Za-z0-9._+-]`, not starting with `-` or `.`. Names are compared as
   written; apk's names are case-sensitive.
 - **A version** is apk's grammar: `<digits>{.<digits>}[<letter>]{_<suffix>[<digits>]}[~<hash>][-r<digits>]`, the suffixes `alpha`,
-  `beta`, `pre`, `rc` (before the release) and `cvs`, `svn`, `git`, `hg`, `p` (after it). A version outside it is refused
-  (`apk_package_invalid`).
+  `beta`, `pre`, `rc` (before the release) and `cvs`, `svn`, `git`, `hg`, `p` (after it). A version outside it, or longer than 128 bytes, is refused
+  (`apk_package_invalid`); an entry of an index with one is left out, alone.
 - **The order** of two versions is apk's, written from `apk-package(5)` and `apk-version(8)` (Q-APK-13) and held to apk's own answers by a
   table test: `apk version -t` of apk-tools 3.0.12 over 200 pairs, run once in the official image and committed as the table.
 - **No version is a prerelease** on the screens or for the cleanup: apk installs the highest version an index lists, a suffix before the

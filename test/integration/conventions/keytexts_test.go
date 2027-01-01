@@ -4,6 +4,7 @@ package conventions
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"math/rand/v2"
 	"strings"
@@ -29,13 +30,14 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	rpm "github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	gems "github.com/guided-traffic/quader/internal/formats/rubygems/names"
+	"github.com/guided-traffic/quader/internal/formats/versionkey"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/signatures"
 )
 
-// keyText is the longest value in bytes of a text, jsonb or bytea column of an index and what bounds it: the code that writes it, or a check
-// the schema cannot be read for.
+// keyText is the longest value in bytes of a text, jsonb or bytea column of an index, or of one element of an array, and what bounds it: the
+// code that writes it, or a check the schema cannot be read for.
 type keyText struct {
 	bytes int
 	why   string
@@ -102,6 +104,9 @@ var keyTexts = map[string]keyText{
 	"bastion_catalogue_unit.unit":     {len("tfdocs/") + uuidText + 1 + 128, "the Bastion's catalogue/builder.go"},
 	"blob_copies.object_key":          {256 + 96, "config.checkKeyPrefix and the name of a blob"},
 	"blob_released_copies.object_key": {256 + 96, "config.checkKeyPrefix and the name of a blob"},
+	"blob_gc_queue.sha256":            {sha256.Size, "the key of a blob"},
+
+	"break_glass_key_counter.credential_id": {1023, "config.maxSecurityCredentialID"},
 
 	"ci_issuers.issuer":                {ci.MaxIssuerBytes, "the issuer's check"},
 	"ci_token_issuances.job_id":        {claims.MaxIDBytes, "ci.checkRecorded"},
@@ -209,6 +214,8 @@ var keyTexts = map[string]keyText{
 	"signature_attachments.location":  {signatures.MaxLocation, "signatures.MaxLocation"},
 	"signature_blocks.issuer":         {512, "store.maxIssuer, of an issuer in ASCII"},
 	"signature_blocks.value":          {1024, "store.maxBlockValue, of a value in ASCII"},
+	"signatures.key_ids":              {signatures.MaxKeyID, "signatures.MaxKeyID"},
+	"signing_attestations.scanned":    {sha256.Size, "the digest of a scanned image"},
 	"storage_counts.connection_id":    {32, "the check of storage_connections"},
 	"storage_events.connection_id":    {32, "the check of storage_connections"},
 	"storage_events.replica":          {264, "a pod's name, or a host's with a process ID"},
@@ -236,6 +243,8 @@ var keyTexts = map[string]keyText{
 	"vuln_advisory.canonical_id":          {advisoryID, "osv.ValidID"},
 	"vuln_advisory.ecosystem":             {ecosystem, "the formats' ecosystems"},
 	"vuln_advisory.id":                    {advisoryID, "osv.ValidID"},
+	"vuln_advisory.aliases":               {advisoryID, "osv.ValidID"},
+	"vuln_advisory.upstream":              {len("CVE-2026-") + 19, "osv's pattern of a CVE ID"},
 	"vuln_affected.name":                  {storedName, "the formats' AdvisoryName"},
 	"vuln_claimed_match.advisory_id":      {advisoryID, "osv.ValidID"},
 	"vuln_claimed_match.ecosystem":        {ecosystem, "the formats' ecosystems"},
@@ -343,11 +352,12 @@ func (b *keyBounds) of(at string) (int, bool) {
 }
 
 // TestR_STOR_003_EveryKeyHoldsItsLongestTexts: a btree index row holds at most 2,704 bytes, and PostgreSQL refuses a longer one only when
-// text that does not compress arrives, as an internal error. So every text and jsonb column a btree index of the schema reads has a
+// text that does not compress arrives, as an internal error. So every text, jsonb and bytea column a btree index of the schema reads has a
 // longest value in bytes: the schema states it (a list of values, a length, a regular expression, a column it references), or keyTexts
 // does, with what bounds it. An index whose longest values pass 2,000 bytes together, or that holds an expression, takes one row of them
-// in a twin of its table without rows, checks and conditions; of the others the sum is enough. Partitions are their table's. About 70
-// inserts, 180 KB, half a second.
+// in a twin of its table without rows, checks and conditions; of the others the sum is enough. Partitions are their table's. A GIN index
+// over an array holds each element as a key: keyTexts says the longest element, and a twin takes it. A column of another type without a fixed
+// length, and an index of another kind or operator class, fail until the test knows them. About 75 inserts, 190 KB, half a second.
 func TestR_STOR_003_EveryKeyHoldsItsLongestTexts(t *testing.T) {
 	conn := schema(t)
 	ctx := context.Background()
@@ -397,13 +407,13 @@ WITH keys AS (
     JOIN pg_am am ON am.oid = ic.relam AND am.amname = 'btree'
     JOIN pg_namespace n ON n.oid = ic.relnamespace AND n.nspname = 'quader'
 ), columns AS (
-  SELECT k.indexrelid, a.attnum, quote_ident(a.attname) AS name, format_type(a.atttypid, NULL) AS type
+  SELECT k.indexrelid, a.attnum, quote_ident(a.attname) AS name, a.attlen
     FROM keys k JOIN pg_attribute a ON a.attrelid = k.indrelid AND a.attnum > 0 AND NOT a.attisdropped
    WHERE array_to_string(k.keys, ' ') ~ ('\m' || a.attname || '\M')
 )
 SELECT k.table_name, k.index_name, k.keys, ARRAY(SELECT c.name FROM columns c WHERE c.indexrelid = k.indexrelid ORDER BY c.attnum), k.has_expression
   FROM keys k
- WHERE EXISTS (SELECT 1 FROM columns c WHERE c.indexrelid = k.indexrelid AND c.type IN ('text', 'jsonb'))
+ WHERE EXISTS (SELECT 1 FROM columns c WHERE c.indexrelid = k.indexrelid AND c.attlen < 0)
  ORDER BY 1, 2`)
 	if err != nil {
 		t.Fatal(err)
@@ -460,7 +470,7 @@ SELECT k.table_name, k.index_name, k.keys, ARRAY(SELECT c.name FROM columns c WH
 			case "double precision", "numeric":
 				value = "0.123456789"
 			default:
-				t.Errorf("%s: no value for %s of type %s", x.Name, at, c.Type)
+				t.Errorf("%s reads %s of the type %s, whose longest value this test does not know: give the type a case here", x.Name, at, c.Type)
 				continue
 			}
 			if c.Type != "text" && c.Type != "jsonb" && c.Type != "bytea" {
@@ -481,6 +491,51 @@ SELECT k.table_name, k.index_name, k.keys, ARRAY(SELECT c.name FROM columns c WH
 			t.Errorf("%s (%s) does not take its longest values, %d bytes: %v", x.Name, strings.Join(x.Keys, ", "), sum, err)
 		}
 	}
+	rows, err = conn.Query(ctx, `
+SELECT ic.relname::text, am.amname::text, oc.opcname::text, ka.attlen > 0, tc.relname::text, COALESCE(quote_ident(a.attname), ''), format_type(a.atttypid, NULL)
+  FROM pg_index i
+  JOIN pg_class ic ON ic.oid = i.indexrelid
+  JOIN pg_class tc ON tc.oid = i.indrelid AND NOT tc.relispartition
+  JOIN pg_am am ON am.oid = ic.relam AND am.amname <> 'btree'
+  JOIN pg_namespace n ON n.oid = ic.relnamespace AND n.nspname = 'quader'
+  CROSS JOIN LATERAL generate_series(1, i.indnkeyatts) k
+  JOIN pg_attribute ka ON ka.attrelid = i.indexrelid AND ka.attnum = k
+  JOIN pg_opclass oc ON oc.oid = i.indclass[k - 1]
+  LEFT JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[k - 1] AND a.attnum > 0
+ ORDER BY 1, k`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	others, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct {
+		Index, Kind, Class string
+		FixedKey           bool // the index holds numbers or UUIDs, as the one of trigrams and the one of the paths of a jsonb
+		Table, Name        string
+		Type               *string
+	}])
+	if err != nil || len(others) == 0 {
+		t.Fatalf("the indexes that are no btree: %v, %v", others, err)
+	}
+	for _, c := range others {
+		switch {
+		case c.Kind == "gin" && (c.FixedKey || c.Class == "tsvector_ops"): // PostgreSQL bounds a lexeme at 2 KB
+			continue
+		case c.Kind != "gin" || c.Class != "array_ops" || c.Name == "" || *c.Type != "text[]" && *c.Type != "bytea[]":
+			t.Errorf("%s (%s, %s) is an index whose keys this test does not know: say here how long one is", c.Index, c.Kind, c.Class)
+			continue
+		}
+		at := c.Table + "." + c.Name
+		line, ok := keyTexts[at]
+		if !ok {
+			t.Errorf("a GIN index holds the elements of %s: say in keyTexts what the longest one is the code writes, and what bounds it", at)
+			continue
+		}
+		bounds.used[at] = true
+		inserted, data = inserted+1, data+line.bytes
+		if _, err := conn.Exec(ctx, "CREATE TEMP TABLE twin (v "+*c.Type+"); CREATE INDEX ON twin USING gin (v);"+
+			" INSERT INTO twin VALUES (ARRAY['"+randomText(r, line.bytes)+"']::"+*c.Type+"); DROP TABLE twin"); err != nil {
+			t.Errorf("a GIN index does not take the longest element of %s, %d bytes: %v", at, line.bytes, err)
+		}
+	}
 	for _, name := range []string{
 		"items_live_path", "items_trash", "items_children", "items_child_folders", "file_link_repository", "remote_cache_entries_pkey",
 		"signatures_object_part_subject_publisher", "audit_event_row_idx",
@@ -488,6 +543,9 @@ SELECT k.table_name, k.index_name, k.keys, ARRAY(SELECT c.name FROM columns c WH
 		if !found[name] {
 			t.Errorf("the query did not find %s among %d indexes", name, len(indexes))
 		}
+	}
+	if n := bounds.stated("package_versions.sort_key", 0); n != versionkey.MaxBytes {
+		t.Errorf("the schema bounds package_versions.sort_key at %d bytes, versionkey.MaxBytes is %d", n, versionkey.MaxBytes)
 	}
 	for at, v := range keyTexts {
 		if !bounds.used[at] {

@@ -47502,6 +47502,32 @@ breadcrumb stands above it on every page of the package.
   that is cut.
 - Assistive technology reads the whole name in the title and in the breadcrumb. The Bastion's pages do the same.
 
+### Q-API-109820 · A version's sort key has one bound, held once for every format
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-KEYTEXT-3) — selected from the options below; it stands until the
+owner objects.
+
+Context: every index that orders a package's versions holds the sort key
+([Q-API-429](#q-api-429--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row)), and a key of an index has a longest
+size. How long a key is follows from the version's length and its format's encoding.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One bound, `versionkey.MaxBytes` of 2,600 bytes, in the schema, and the contract's kit holds every format's keys to it (chosen)** | A new format is checked by the kit it runs anyway, without a case of its own | A format whose order ranks strings its checks refuse names its longest version in the fixture |
+| (b) A line for each format in the test of the schema's keys | No change of the kit | A number somebody computes by hand, for each of 25 formats |
+| (c) A digest in place of a long key | No bound | A digest has no order |
+
+**Choice:** (a). Kit check 11 takes the key of the fixture's `LongestVersion`, else the keys of long versions it builds from the sample
+versions. Debian, npm and the others bound a version in their grammar; an apk version has at most 128 bytes
+([R-APK-005](formats/alpine.md#r-apk-005--names-versions-and-architectures)) and the epoch of an RPM package ten digits, the number of 32
+bits rpm keeps ([Q-RPM-209](formats/rpm.md#q-rpm-209--what-the-rows-of-a-primary-keep-is-bounded-by-their-sum)).
+
+**Applied in the spec:** R-API-029, R-APK-005, Q-RPM-209, [storage.md](storage.md) R-STOR-003. Code: `MaxBytes` of
+[versionkey.go](../../internal/formats/versionkey/versionkey.go), `viewKeyLength` of
+[checks_view.go](../../internal/formats/formattest/checks_view.go), migration
+[00442](../../internal/meta/postgres/migrations/00442_version_sort_key_bytes.sql). Tests: `TestR_ARCH_010_Check11ViewAdapter`, every format's
+conformance test, `TestR_STOR_003_EveryKeyHoldsItsLongestTexts`.
+
 ## What this does not cover
 
 ### H-4189 · Why a call a walk routes went unanswered and reached the server is not known
