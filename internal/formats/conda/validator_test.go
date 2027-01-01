@@ -1,6 +1,7 @@
 package conda
 
 import (
+	"bytes"
 	"net/http"
 	"slices"
 	"testing"
@@ -179,4 +180,73 @@ func TestR_CONDA_015_AFilteredIndexWithoutAReadSetStatesNoTime(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestR_CONDA_010_AnIndexMadeForOneCallerIsNamedByItsBytes: the index of a local and of a remote repository for a caller who reads one of two
+// names has one validator for one set of bytes: a change of the repository's settings and a new version of the other name leave it, and it is
+// answered 304. Unit tier, packages of a few hundred bytes, milliseconds.
+func TestR_CONDA_010_AnIndexMadeForOneCallerIsNamedByItsBytes(t *testing.T) {
+	current := func(t *testing.T, h *formattest.Host, path string, changes map[string]func()) {
+		t.Helper()
+		r, err := get(h, path)
+		first := must(t, r, err, http.StatusOK)
+		etag := first.Header().Get("ETag")
+		for what, change := range changes {
+			change()
+			r, err := get(h, path)
+			if again := must(t, r, err, http.StatusOK); !bytes.Equal(again.Body.Bytes(), first.Body.Bytes()) || again.Header().Get("ETag") != etag {
+				t.Errorf("%s, %s: the validator %q became %q, the same bytes: %v", path, what, etag, again.Header().Get("ETag"),
+					bytes.Equal(again.Body.Bytes(), first.Body.Bytes()))
+			}
+			if r, err := get(h, path, revalidate(etag)); err != nil || r.Code != http.StatusNotModified {
+				t.Errorf("%s, %s: the revalidation: %d, %v, want 304", path, what, r.Code, err)
+			}
+		}
+	}
+	spec := func(pkg, version string) condatest.Spec {
+		return condatest.Spec{Name: pkg, Version: version, Build: "h0_0", Subdir: "linux-64"}
+	}
+	for _, name := range indexNames {
+		t.Run("local "+name, func(t *testing.T) {
+			o := hostOptions()
+			o.Allow = func(g formats.Target) error {
+				if cp, ok := parsePath(g.Path); ok && cp.kind == kindFile && cp.file.Name == "acme-other" && slices.Contains(g.Actions, formats.ActionRead) {
+					return notFound(g.Path)
+				}
+				return nil
+			}
+			h := formattest.NewHost(New(), o)
+			for _, s := range []condatest.Spec{spec("acme-shown", "1.0"), spec("acme-other", "1.0")} {
+				if err := uploaded(s)(h); err != nil {
+					t.Fatal(err)
+				}
+			}
+			current(t, h, "linux-64/"+name, map[string]func(){
+				"the settings changed": func() { h.SetPatterns(t, nil, nil) },
+				"another name's new version": func() {
+					if err := uploaded(spec("acme-other", "2.0"))(h); err != nil {
+						t.Fatal(err)
+					}
+				},
+			})
+		})
+	}
+	t.Run("remote", func(t *testing.T) {
+		who := formattest.Reader{Reads: only(kitPackage)}
+		h, up := viewHost(t, false, heldIndexBytes, &who)
+		path := noarch + "/" + FileShardIndex
+		current(t, h, path, map[string]func(){
+			"the settings changed": func() { h.SetPatterns(t, nil, nil) },
+			"another name's new version": func() {
+				ix, err := repodata.ReadShardIndex(up.Docs[path], shardLimits())
+				if err != nil {
+					t.Fatal(err)
+				}
+				ix.Shards["acme-other"] = [32]byte{1}
+				if up.Docs[path], err = repodata.WriteShardIndex(ix); err != nil {
+					t.Fatal(err)
+				}
+			},
+		})
+	})
 }

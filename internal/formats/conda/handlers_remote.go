@@ -3,7 +3,6 @@ package conda
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"io"
 	"net/http"
@@ -61,7 +60,7 @@ func (f *Format) handleRemoteShardIndex(ctx context.Context, rq *formats.Request
 	var body []byte
 	if view != nil {
 		body, etag, err = f.viewedIndex(ctx, rq, s, view, ifNone)
-	} else if etag = keyETag(s.key, nil); !ifNoneMatch(ifNone, etag) {
+	} else if etag = keyETag(s.key); !ifNoneMatch(ifNone, etag) {
 		body, err = f.indexBody(ctx, rq, s)
 	}
 	switch {
@@ -80,7 +79,7 @@ func (f *Format) handleRemoteShardIndex(ctx context.Context, rq *formats.Request
 func (f *Format) viewedIndex(ctx context.Context, rq *formats.Request, s served, v *callerView, ifNone string) (body []byte, etag string, err error) {
 	key, keyed := v.key(rq, s.key)
 	if keyed {
-		if etag = keyETag(key, nil); ifNoneMatch(ifNone, etag) {
+		if etag = keyETag(key); ifNoneMatch(ifNone, etag) {
 			return nil, etag, nil
 		}
 		if body, ok := rq.Host.Renditions().Get(key); ok {
@@ -98,8 +97,7 @@ func (f *Format) viewedIndex(ctx context.Context, rq *formats.Request, s served,
 	if body, err = filterIndex(whole, v.reads); err != nil {
 		return nil, "", err
 	}
-	sum := sha256.Sum256(body)
-	if etag = keyETag(s.key, sum[:]); ifNoneMatch(ifNone, etag) {
+	if etag = contentETag(body); ifNoneMatch(ifNone, etag) {
 		return nil, etag, nil
 	}
 	return body, etag, nil

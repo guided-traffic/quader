@@ -100,7 +100,7 @@ func (v *vview) shardIndex(ctx context.Context, rq *formats.Request, cp condaPat
 			Repo: rq.RepoRef(), Variant: cp.path() + "@" + hex.EncodeToString(source[:]), Encoding: "identity", RenderVersion: RenderVersion,
 		}, v.readSet(rq, reads))
 		if kept {
-			if etag = keyETag(key, nil); ifNoneMatch(ifNone, etag) {
+			if etag = keyETag(key); ifNoneMatch(ifNone, etag) {
 				return nil, etag, changed, nil
 			}
 			body, err = rq.Host.Renditions().Load(ctx, key, func(context.Context) ([]byte, error) { return v.c.index(cp.subdir, show, changed) })
@@ -122,12 +122,6 @@ func (v *vview) shardIndex(ctx context.Context, rq *formats.Request, cp condaPat
 	return body, etag, changed, nil
 }
 
-// contentETag is the strong validator of an answer made for one request: a hash of its bytes alone.
-func contentETag(body []byte) string {
-	sum := sha256.Sum256(body)
-	return `"` + hex.EncodeToString(sum[:16]) + `"`
-}
-
 // choiceETag is the strong validator of an answer of a choice that is not kept: a hash of its source and of what distinguishes the answer.
 func choiceETag(source [32]byte, what []byte) string {
 	h := sha256.New()
@@ -142,6 +136,8 @@ type memberRead struct {
 	// files are the files of a local member the caller's filter decided and lets pass, for an index that lists files; nil for a member read
 	// whole and for a remote one, whose names decide.
 	files *namesRead
+	// none says that the caller reads no name of the member: no index of it is read for a merge.
+	none bool
 	// mark is the read in a key: "*" for the member read whole, "-" for nothing of it, a remote member's read set as the host names it, a
 	// local one's names the caller reads; nil where the caller's read scope states no read set. It is asked for a keyed answer alone.
 	mark func() string
@@ -180,7 +176,7 @@ func (v *vview) reads(ctx context.Context, rq *formats.Request) (_ vreads, err e
 		case shape == formats.ReadAll:
 			out[i].mark = is("*")
 		case shape != formats.ReadRows:
-			out[i] = memberRead{names: func(string) bool { return false }, mark: is("-")}
+			out[i] = memberRead{names: func(string) bool { return false }, none: true, mark: is("-")}
 		case m.local():
 			st, err := hostPort(rq.Host)
 			if err != nil {
@@ -201,6 +197,9 @@ func (v *vview) reads(ctx context.Context, rq *formats.Request) (_ vreads, err e
 	}
 	return vreads{members: out, seal: scope.Seal}, nil
 }
+
+// none reports whether the caller reads no name of the member.
+func (r vreads) none(member int) bool { return member < len(r.members) && r.members[member].none }
 
 // release gives back what the filters of the local members hold.
 func (r vreads) release() {
@@ -543,12 +542,15 @@ func (f *Format) classicMembers(ctx context.Context, rq *formats.Request, v *vvi
 
 // mergeMembers are the members of the merge of the view's subdir, the request's and the build's: each member's records of it (a local's
 // from its rows, a remote's from the classic index remote opens) and what it keeps, the records of the names chosen from it that reads
-// shows and, of a remote, that its rules deliver.
+// shows and, of a remote, that its rules deliver. A member the caller reads nothing of is not read.
 func (v *vview) mergeMembers(st Store, reads vreads,
 	remote func(m *vmember) (func(context.Context) (io.ReadCloser, error), error),
 ) ([]repodata.Member, error) {
 	out := make([]repodata.Member, len(v.ms))
 	for i, m := range v.ms {
+		if reads.none(i) {
+			continue
+		}
 		page := func(r rows.Revision) error {
 			v.moved = v.moved || r.Revision != m.rev.Revision
 			return nil

@@ -5,7 +5,9 @@ package condavirtual
 import (
 	"bytes"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -72,6 +74,8 @@ func path(s condatest.Spec) string {
 //     noarch build in the local member keeps the remote's linux-64 build out (Q-CONDA-14).
 //   - acme-hello's shard and file come from the local member, and the stub is not asked; the remote's acme-hello 1.1.0 and its shard
 //     are 404; acme-other's shard and file come from the remote.
+//   - The resolution explanation of acme-hello's file, for loner, who reads nothing of the remote member, names the local member as the one
+//     that has it and counts the other (R-REPO-019).
 //   - The classic index lists the files of the same choice.
 //   - dave, who may deploy and holds no manage: his first publish of acme-other through the virtual repository is refused, the remote
 //     serves the name (R-REPO-048, R-CONDA-016); his first publish of a name no member serves is taken and listed by the next index.
@@ -211,6 +215,24 @@ func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) 
 		}
 		if n := e.requests(condastub.KindFile, "/pkgs/"+path(upOther)); n != 1 {
 			t.Errorf("acme-other's file was asked %d times, want once", n)
+		}
+	})
+
+	t.Run("R-REPO-019 the resolution explanation names the member a file comes from and counts the one the caller may not read", func(t *testing.T) {
+		e := e.at(t)
+		a := e.st.Do(e.r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+all+"/resolution?path="+url.QueryEscape(path(hello)), e.loner, nil)
+		var res struct {
+			Members []struct {
+				Key      string `json:"key"`
+				Decision string `json:"decision"`
+			} `json:"members"`
+			Unreadable int `json:"unreadableMembers"`
+		}
+		if err := json.Unmarshal(a.Body, &res); a.Status != http.StatusOK || err != nil {
+			t.Fatalf("loner's resolution of %s: %d %.300s", path(hello), a.Status, a.Body)
+		}
+		if len(res.Members) != 1 || res.Members[0].Key != local || res.Members[0].Decision != "hit" || res.Unreadable != 1 {
+			t.Errorf("loner's resolution of %s: %s, want the hit of %s and one unreadable member", path(hello), a.Body, local)
 		}
 	})
 

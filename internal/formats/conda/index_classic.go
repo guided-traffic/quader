@@ -99,7 +99,7 @@ func streamRoom(ctx context.Context, method string, zst bool) (release func(), e
 func (x *indexAnswer) stream() (io.Writer, error) {
 	etag := ""
 	if x.all {
-		etag = keyETag(x.key, nil)
+		etag = keyETag(x.key)
 	}
 	indexHeaders(x.w, etag, x.changed)
 	x.w.Header().Set("Content-Type", x.media)
@@ -124,7 +124,7 @@ func (x *indexAnswer) writeClassic(ctx context.Context, w io.Writer) (found, one
 		}
 		begun = true
 		x.at(rev)
-		if etag := keyETag(x.key, nil); x.all && x.unchanged(etag) { // a commit came after openIndex read the revision
+		if etag := keyETag(x.key); x.all && x.unchanged(etag) { // a commit came after openIndex read the revision
 			return errors.Join(x.notModified(etag), errAnswered)
 		}
 		return nil

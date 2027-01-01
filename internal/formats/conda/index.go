@@ -90,8 +90,8 @@ type indexAnswer struct {
 	st    Store
 	cp    condaPath
 	media string
-	// key names the rendering of a caller who reads the whole repository (all), and read what any other caller reads, whose key names no
-	// revision. changed is the time the index states: when the rows of the key's revision changed, else the newest of what read shows.
+	// key names the rendering of a caller who reads the whole repository (all); read is what any other caller reads, whose index is named by
+	// its bytes. changed is the time the index states: when the rows of the key's revision changed, else the newest of what read shows.
 	key     formats.RenditionKey
 	all     bool
 	read    *namesRead
@@ -111,12 +111,11 @@ func (x *indexAnswer) release() {
 // (R-CONDA-010):
 //
 //	reads all? ─▶ revision (one indexed query) ─▶ key ─▶ If-None-Match? 304 ─▶ rendition cache? ─▶ else render
-//	└ reads by package ─▶ the caller's filter (the subdir's live files, PathsAllowed) ─▶ render, ETag of key and body
+//	└ reads by package ─▶ the caller's filter (the subdir's live files, PathsAllowed) ─▶ render, ETag of the bytes
 //
 // A caller who reads the whole repository gets the rendition every such caller gets: its ETag is a hash of the key, so a 304 costs the
-// revision's query alone. A caller whose read depends on the package renders on every request (Q-CONDA-37), and its ETag is the key's
-// without the revision and with the body's digest, its dates those of the newest shard shown: both move with what that caller sees alone
-// (R-EP-018).
+// revision's query alone. A caller whose read depends on the package renders on every request (Q-CONDA-37): its ETag is that of its bytes
+// (contentETag), its dates those of the newest shard shown, and both move with what that caller sees alone (R-EP-018).
 func (f *Format) openIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter, media string) (*indexAnswer, error) {
 	cp, ok := parsePath(rq.Path.Path)
 	if !ok {
@@ -146,11 +145,11 @@ func (f *Format) openIndex(ctx context.Context, rq *formats.Request, w http.Resp
 		return nil, err
 	}
 	x.at(rev)
-	if x.unchanged(keyETag(x.key, nil)) {
-		return nil, x.notModified(keyETag(x.key, nil))
+	if x.unchanged(keyETag(x.key)) {
+		return nil, x.notModified(keyETag(x.key))
 	}
 	if body, ok := rq.Host.Renditions().Get(x.key); ok {
-		return nil, writeIndex(w, rq.Method, media, body, keyETag(x.key, nil), x.changed)
+		return nil, writeIndex(w, rq.Method, media, body, keyETag(x.key), x.changed)
 	}
 	return x, nil
 }
@@ -171,15 +170,15 @@ func (x *indexAnswer) notModified(etag string) error { return notModified(x.w, e
 
 // whole answers with an index held whole, and keeps it as the rendition of its key when keep and the caller reads the whole repository.
 func (x *indexAnswer) whole(body []byte, keep bool) error {
-	var sum []byte
-	switch {
-	case !x.all:
-		s := sha256.Sum256(body)
-		sum = s[:]
-	case keep:
-		x.rq.Host.Renditions().Put(x.key, body)
+	etag := ""
+	if x.all {
+		etag = keyETag(x.key)
+		if keep {
+			x.rq.Host.Renditions().Put(x.key, body)
+		}
+	} else {
+		etag = contentETag(body)
 	}
-	etag := keyETag(x.key, sum)
 	if x.unchanged(etag) {
 		return x.notModified(etag)
 	}
@@ -224,9 +223,8 @@ func renderShardIndex(ctx context.Context, st Store, repoID int64, subdir string
 // noarch is the subdir every channel has, empty or not (R-CONDA-006, R-CONDA-007).
 const noarch = "noarch"
 
-// keyETag is the strong validator of an index: a hash of its rendition's key, and of its body when the caller's read decided its rows and
-// no read set in the key names it.
-func keyETag(k formats.RenditionKey, body []byte) string {
+// keyETag is the strong validator of an index that is the same for every caller of its rendition's key: a hash of that key.
+func keyETag(k formats.RenditionKey) string {
 	h := sha256.New()
 	for _, s := range []string{
 		strconv.FormatInt(k.Repo.ID, 10), strconv.FormatInt(int64(k.RevSeq), 10), k.Variant, k.Encoding, k.BaseURL, k.Endpoint, k.Exposure,
@@ -235,8 +233,14 @@ func keyETag(k formats.RenditionKey, body []byte) string {
 		_, _ = io.WriteString(h, s)
 		_, _ = h.Write([]byte{0})
 	}
-	_, _ = h.Write(body)
 	return `"` + hex.EncodeToString(h.Sum(nil)[:16]) + `"`
+}
+
+// contentETag is the strong validator of an index made for one caller, in every class of repository: a hash of its bytes alone, so that it
+// stays while they do and tells of nothing else (Q-CONDA-60750).
+func contentETag(body []byte) string {
+	sum := sha256.Sum256(body)
+	return `"` + hex.EncodeToString(sum[:16]) + `"`
 }
 
 // ifNoneMatch reports whether an If-None-Match header names etag, by the weak comparison RFC 9110 asks of it.

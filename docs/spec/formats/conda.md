@@ -546,7 +546,8 @@ Status: **Built** (CONDA-6): [hooks.go](../../../internal/formats/conda/hooks.go
 [index_classic.go](../../../internal/formats/conda/index_classic.go), unit `TestR_CONDA_010_*`, integration
 `TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds`. SRF-CONDAMERGEPACE-1: the files a caller's filter decided, unit
 `TestR_CONDA_010_AClassicIndexListsTheFilesItsFilterDecided`, `TestR_CONDA_010_WhatTheCallersFilterHoldsIsCharged`. SRF-VALIDATORRULE-1:
-unit `TestR_CONDA_010_AnIndexIsNamedAndDatedByWhatItShows`, integration `condalocal`. SRF-CONDACOPYSHARDS-1: the last step of a copy, a
+unit `TestR_CONDA_010_AnIndexIsNamedAndDatedByWhatItShows`, integration `condalocal`. SRF-CONDAREQUESTETAG-1: unit
+`TestR_CONDA_010_AnIndexMadeForOneCallerIsNamedByItsBytes`. SRF-CONDACOPYSHARDS-1: the last step of a copy, a
 move, a deletion and a restore, [pending.go](../../../internal/formats/conda/pending.go), unit `TestR_CONDA_010_ACopyWritesEachShardOnce`,
 `TestR_CONDA_010_AMoveRaisesItsRepositoriesInOneOrder`, integration `condalocal`.
 
@@ -582,8 +583,9 @@ A local repository's indexes come from its rows at the request, as Helm's (Q-HEL
   caller gets a rendering of its own, as Helm's (Q-HELM-30). A name passes when the caller may read every live file of it in the subdir
   (Q-CONDA-37). The classic index lists only files this filter decided: a file stored while the index is made is in the next one. A caller
   whose grant by path covers some files of a name reads those by their paths alone, while a grant by name covers every file of the name
-  alike. What the filter holds is charged to the replica's memory. The `ETag` of such a caller's index is of what it lists, and its dates are
-  those of the newest shard shown: neither moves with a name the caller may not read ([Q-EP-34700](../endpoints.md#q-ep-34700--a-validator-follows-what-the-caller-is-shown-or-the-state-of-its-source-by-where-the-document-is-made)).
+  alike. What the filter holds is charged to the replica's memory. An index made for one caller is named by its bytes
+  alone, in every class of repository, and a local one is dated by the newest shard shown: neither moves with a name the caller may not read or
+  with the repository's settings ([Q-EP-34700](../endpoints.md#q-ep-34700--a-validator-follows-what-the-caller-is-shown-or-the-state-of-its-source-by-where-the-document-is-made)).
 
 Acceptance criteria:
 
@@ -914,7 +916,9 @@ classic index of a caller who reads by name is the request's merge; unit
 unit `TestR_CONDA_017_AMemberKeepsItsPackagesWhenAnIndexIsRefused`, `TestR_CONDA_017_AMemberStaysWithoutARefusedSubdir`.
 SRF-CONDAMERGEPACE-1: a platform subdir by what the caller is shown, unit
 `TestR_CONDA_017_APlatformSubdirIsEmptyWhereTheCallerIsShownNothing`, `TestR_CONDA_017_AShardIsSentWithoutTheCallersFilter`.
-SRF-VALIDATORRULE-1: unit `TestR_CONDA_017_AnIndexMadeForOneRequestStatesNoTime`.
+SRF-VALIDATORRULE-1: unit `TestR_CONDA_017_AnIndexMadeForOneRequestStatesNoTime`. SRF-CONDAMERGETESTS-1:
+unit `TestR_CONDA_018_AMergeThatFailsIsAnsweredWithItsRefusal`, `TestR_CONDA_017_AMemberTheCallerReadsNothingOfAddsNothing`, integration
+`condavirtual`, the resolution explanation of a file.
 
 A virtual repository takes each package name whole from one member (Q-CONDA-14): after the claims (R-REPO-023, a member's claim of a name
 keeps every other member away from it, a claimed prefix not the name beside it, [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)), the first member in the resolution order (R-REPO-019) that has the name. A member has a name in a
@@ -3559,7 +3563,9 @@ whose refusal is its own (Q-CONDA-44240).
 An index has no key, and is made for its request, where a member was left out of the view, for a read of Quader's own, and where the
 host has no key to make read sets and seal the marks with. A caller whose read depends on the
 name then gets a shard index with the `ETag` of its bytes and a classic index without one, neither with a `created_at` or a
-`Last-Modified` (Q-EP-34700); a caller who reads every member whole gets both with an `ETag` made from the choice. A merge that a commit to
+`Last-Modified` (Q-EP-34700); a caller who reads every member whole gets both with an `ETag` made from the choice. The rule holds for the
+three classes: an index made for one caller, of a local, a remote or a virtual repository, is named by its bytes alone (`contentETag` of
+[index.go](../../../internal/formats/conda/index.go)). A merge that a commit to
 a local member came into is not kept either; it is sent with the `ETag` of its
 key.
 

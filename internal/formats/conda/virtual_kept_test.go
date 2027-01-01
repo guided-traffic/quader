@@ -35,6 +35,8 @@ type viewCaller struct {
 	set           string
 	// lacks says that it may not read the third member, whose build the stored one then is not the caller's.
 	lacks bool
+	// nothing says that it reads no name of the remote member, which the plan names all the same.
+	nothing bool
 	// system says that the read is Quader's own.
 	system bool
 	// unsealed says that the host has no key to seal its marks with.
@@ -232,6 +234,9 @@ func (s viewScope) of(repo qname.Repo) func(string) bool {
 }
 
 func (s viewScope) Shape(repo qname.Repo) formats.ReadShape {
+	if s.caller.nothing && repo == viewRemote {
+		return formats.ReadNone
+	}
 	if s.of(repo) == nil {
 		return formats.ReadAll
 	}
@@ -969,6 +974,43 @@ func TestR_CONDA_017_APlatformSubdirIsEmptyWhereTheCallerIsShownNothing(t *testi
 					}
 				}
 			}
+		}
+	}
+}
+
+// TestR_CONDA_018_AMergeThatFailsIsAnsweredWithItsRefusal: a build of the subdir is stored, and the merge of a caller who reads some names
+// fails where the remote member's stored index does not open: the caller gets that refusal and no byte, not the build, which holds the names
+// of every caller. Unit tier, milliseconds.
+func TestR_CONDA_018_AMergeThatFailsIsAnsweredWithItsRefusal(t *testing.T) {
+	for _, name := range indexNames[1:] {
+		x := newViewFixture(t, heldIndexBytes)
+		if built := x.get(name, "", http.StatusOK); !slices.Contains(listed(t, name, built.Body.Bytes()), "acme-lib") {
+			t.Fatalf("%s: no build is stored", name)
+		}
+		x.caller = viewCaller{remote: among("acme-other"), set: "other"}
+		refusal := errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "the stored index is gone")
+		x.opened = func(string) error { return refusal }
+		if w, err := x.ask("", noarch+"/"+name, ""); !errors.Is(err, refusal) || w.Body.Len() != 0 || len(w.Header()) != 0 {
+			t.Errorf("%s: %v with %d bytes and the headers %v, want the member's refusal alone", name, err, w.Body.Len(), w.Header())
+		}
+	}
+}
+
+// TestR_CONDA_017_AMemberTheCallerReadsNothingOfAddsNothing: a remote member the plan names and the caller reads no name of: no index lists a
+// name of it, and its classic index is neither looked up nor opened for the caller's merge. Unit tier, milliseconds.
+func TestR_CONDA_017_AMemberTheCallerReadsNothingOfAddsNothing(t *testing.T) {
+	x := newViewFixture(t, heldIndexBytes)
+	x.caller = viewCaller{nothing: true}
+	x.opened = func(string) error { t.Error("a document of the member was opened"); return nil }
+	x.refuse = func(_, path string) error {
+		if strings.HasPrefix(path, noarch+"/"+FileRepodata) {
+			t.Errorf("the member was asked for %s", path)
+		}
+		return nil
+	}
+	for _, name := range indexNames {
+		if got := listed(t, name, x.get(name, "", http.StatusOK).Body.Bytes()); !slices.Equal(got, []string{"acme-hello", "acme-tool"}) {
+			t.Errorf("%s lists %v, want the local member's names", name, got)
 		}
 	}
 }

@@ -13409,3 +13409,14 @@ host at a load of 60.
 | `make web-i18n-check` | two entries of the glossary | none measurable | none | none |
 
 It does not grow with the number of formats: no state is one per format.
+
+## 851. What the validator of a Conda index made for one caller adds (SRF-CONDAREQUESTETAG-1, SRF-CONDAMERGETESTS-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | `TestR_CONDA_010_AnIndexMadeForOneCallerIsNamedByItsBytes`, `TestR_CONDA_018_AMergeThatFailsIsAnsweredWithItsRefusal`, `TestR_CONDA_017_AMemberTheCallerReadsNothingOfAddsNothing` | 0.6 s | packages of a few hundred bytes | none measurable |
+| Integration, `condavirtual` | one subtest, the resolution explanation of a file | under 0.1 s | one request, no new data | none measurable |
+
+With 25 formats the same: the tests are Conda's alone.

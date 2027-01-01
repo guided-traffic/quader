@@ -99,7 +99,7 @@ func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.Re
 	if !ok {
 		return x.undated().stream(ctx, rq.Method, w, "")
 	}
-	etag := keyETag(key, nil)
+	etag := keyETag(key)
 	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
 		return notModified(w, etag, x.changed)
 	}
