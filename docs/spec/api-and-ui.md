@@ -11801,7 +11801,8 @@ action that switches all on and one that sets the visibility of all
   ([Q-UI-2551](#q-ui-2551--upstream-registries-shows-the-formats-and-the-central-registries-each-with-its-word)); the sentence "The public
   registries this installation offers to every project. Each is off until you switch it on." The primary action **Switch all on**
   (`btn btn-confirm`), the second **Set visibility of all** (`btn btn-default`); both only for `repositories:write-config`, and
-  **Switch all on** disabled with the reason "Every registry is on." when nothing is off.
+  **Switch all on** disabled with the reason "Every registry is on." when nothing is off, and with "The registries that are off carry
+  their provider's terms or hold old releases: each is switched on in its row." while only such are.
 - **The list**: the head of every list with **Filter registries** (by display name and key, R-UI-100); one table whose rows are grouped
   by format in catalog order, each group headed by a row with the format's icon and display name (`<quader-format-icon>`, R-UI-145).
   **Registry** takes the room the others leave (`prefer`); every other column stands at the row's end (`TableColumn.end`, `num`), on
@@ -11887,10 +11888,13 @@ action that switches all on and one that sets the visibility of all
   line "Docker Hub is on." Switching off a repository that virtual repositories list asks first: "Switch off Docker Hub? 3 virtual
   repositories in 2 projects list it. They skip it until it is on again; nothing of theirs changes." with **Switch off** (`listedBy`
   and `listedByProjects` of the list's item, [Q-API-363](#q-api-363--the-item-counts-the-listing-virtual-repositories-and-their-projects-and-an-answer-about-one-repository-names-them)).
+  Switching on the archive of old releases (`oldReleases`) asks first too: "Switch on Debian archive (old releases)? Releases that no longer
+  get security updates." with **Switch on**.
 - **Switch all on** opens a dialog: "Switch on 11 registries? Each is Internal once it is on: everyone signed in who is not marked external,
   people, service accounts and the pipelines of your organization's own CI, can pull through it, directly and through every virtual
   repository that lists it.
-  Quader contacts each registry when a client asks for something it has not stored." with the names of the registries it switches on, and **Switch all on**. It never offers Public (owner).
+  Quader contacts each registry when a client asks for something it has not stored." with the names of the registries it switches on, and **Switch all on**.
+  It never offers Public (owner). It leaves off a registry whose provider attaches terms and the archives of old releases (R-REPO-068).
 - **Set visibility of all** opens a dialog with the radio group of the levels (`<quader-visibility-level>`, Q-UI-228) and **Set
   visibility**. **Public** in either place, the dialog or a row's select, asks first with the sentence the owner asked for:
   "Public: anyone on the internet can pull through this installation, on its bandwidth and on its upstream allowance (Docker Hub's pull
@@ -11905,7 +11909,8 @@ column **Status**):
   Quader**; an auditor sees no switch, no select, no header actions.
 - Switching Docker Hub on sends `PUT …/upstream-repositories/docker-hub/state` with `{"state": "on"}`; switching off `npmjs`, which one
   virtual repository lists, asks first.
-- **Switch all on** names the registries that are off and sends `switch-on-all`; choosing Public in a row asks with the sentence above.
+- **Switch all on** names the registries that are off but those with terms and the archives of old releases, and sends `switch-on-all`;
+  the switch of such an archive asks with its sentence, and Cancel sends nothing; choosing Public in a row asks with the sentence above.
 - A switched-off registry's row holds the switch alone, no badge; every column but **Registry** stands at the end. The column
   **Status** shows the tower for a registry a Bastion distributes, `link_off` only for one that is off and listed (with the first three
   names and "and 2 more"), `inventory_2` only for one that is off and holds a cache (with its files and size), nothing for one that is
@@ -15287,7 +15292,7 @@ Set up client "Docker CLI (with Buildx)" ([Q-UI-1638](#q-ui-1638--the-products-o
   | Text | Stored as | Worded by | Where |
   |---|---|---|---|
   | The project Upstream's description | the project's `description` (R-REPO-066) | the key `upstream` (`projectDescription`, Q-UI-895) | every place a project's description stands |
-  | The name of a repository the product declares in `upstream`: every format's presets and the system repositories (`docker-hub`, `quay`, `ghcr`, `gitlab`, `npmjs`, `nuget-org`, `debian`, `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports`, `galaxy`, `scanner-trivy`, `clamav`) | the repository's `description`, the preset's and the admin item's `displayName` (R-REPO-066) | the key (`repositoryDescription`, `wellKnownName` of [upstream-project.ts](../../web/src/app/core/upstream-project.ts)) | the repository lists and the system section, a repository's head and its settings, the search's repositories, the buttons of a new remote and a failure that names the registry, the member picker's upstream registries, the admin area's upstream registries, their dialogs and notices; at the Bastion the crawler text's project and repository pages |
+  | The name of a repository the product declares in `upstream`: every format's presets and the system repositories (`docker-hub`, `quay`, `ghcr`, `gitlab`, `npmjs`, `nuget-org`, `debian`, `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports`, `debian-archive`, `ubuntu-old-releases`, `galaxy`, `scanner-trivy`, `clamav`) | the repository's `description`, the preset's and the admin item's `displayName` (R-REPO-066) | the key (`repositoryDescription`, `wellKnownName` of [upstream-project.ts](../../web/src/app/core/upstream-project.ts)) | the repository lists and the system section, a repository's head and its settings, the search's repositories, the buttons of a new remote and a failure that names the registry, the member picker's upstream registries, the admin area's upstream registries, their dialogs and notices; at the Bastion the crawler text's project and repository pages |
   | The format names "Generic", "ClamAV definitions", "VS Code extensions" and "Dart and Flutter (pub)" | the format descriptor's `displayName` | the format's key (`formatDisplayName` of [format-names.ts](../../web/src/app/core/format-names.ts)) | every place a format is named, applied where the formats are read (`HttpRepositoriesApi.formats`, the Bastion's `BastionFormatCatalog`) |
   | A client's name ("Docker CLI (with Buildx)", "Yarn Berry (2 and later)") | the format descriptor's `clients[].displayName` | the client's id in `FORMAT_CLIENTS` of [clients.ts](../../web/src/app/features/setup/clients.ts) (`clientLabel`) | Set up client's select at the main installation and at the Bastion, as a version's commands name them already |
 

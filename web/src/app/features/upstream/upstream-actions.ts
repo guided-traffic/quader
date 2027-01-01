@@ -13,6 +13,7 @@ import { servesNoPackages } from '../../views/setup/clients-elsewhere';
 import { repositoryWarningText } from '../repositories/repository-warnings';
 import { ShadowingConfirm } from '../repositories/shadowing-dialog';
 import { TermsConfirm } from '../repositories/terms-dialog';
+import { oldReleasesText } from '../repositories/upstream/upstream-words';
 import { clientsLoweredWarning, clientsSwitchedText, levelSetText, publicSentence, switchedText } from './upstream-words';
 import { valueText } from '../../shared/value-list';
 import { AgentMark } from '../../shared/agent-fill';
@@ -24,6 +25,14 @@ import { agentFill } from '../../shared/agent-fill-map';
  */
 function withWarnings(text: string, saved: Pick<UpstreamRepository, 'warnings'>): string {
   return [text, ...(saved.warnings ?? []).map((w) => repositoryWarningText(w))].join(' ');
+}
+
+/**
+ * A registry that says something when it is switched on, its provider's terms (R-REPO-062) or that its releases get no security updates
+ * any more (formats/debian.md Q-DEB-105280): it is switched on in its row, and **Switch all on** leaves it off, as the server does.
+ */
+export function switchedOnAlone(r: Pick<UpstreamRepository, 'terms' | 'oldReleases'>): boolean {
+  return !!r.terms || !!r.oldReleases;
 }
 
 interface SetAllData {
@@ -108,8 +117,9 @@ export class UpstreamActions {
   }
 
   /**
-   * Switches one repository on or off; switching off one that virtual repositories list asks first, and switching on one whose
-   * names local packages carry there asks after the server's refusal, with those names.
+   * Switches one repository on or off; switching off one that virtual repositories list asks first, switching on an archive of old
+   * releases says first that they get no security updates, and switching on one whose names local packages carry there asks after the
+   * server's refusal, with those names.
    */
   async toggle(r: UpstreamRepository, on: boolean): Promise<UpstreamRepository | null> {
     if (!on && r.listedBy > 0) {
@@ -126,6 +136,15 @@ export class UpstreamActions {
               : $localize`:@@wellknown.off.many:${n}:count:\u00a0virtual repositories in ${projects}:projects:\u00a0projects list it. They skip it until it is on again; nothing of theirs changes.`,
         ],
         confirmLabel: $localize`:@@wellknown.off.confirm:Switch off`,
+      });
+      if (answer === null) return null;
+    }
+    if (on && r.oldReleases) {
+      const answer = await this.confirm.ask({
+        agentForm: 'setUpstreamRepositoryState',
+        title: $localize`:@@wellknown.on.title:Switch on ${r.displayName}:name:?`,
+        lines: [oldReleasesText()],
+        confirmLabel: $localize`:@@wellknown.on.confirm:Switch on`,
       });
       if (answer === null) return null;
     }

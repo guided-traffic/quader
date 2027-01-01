@@ -8469,7 +8469,8 @@ export interface paths {
          *     shadowing check of `setUpstreamRepositoryState` runs once over every repository it switches on: `409
          *     shadowing_unconfirmed` with all their names until confirmed in `confirmShadowing` (R-REPO-048, Q-REPO-502). The
          *     confirmed request has another query, so it carries an `Idempotency-Key` of its own (`422 idempotency_key_reused` otherwise). A repository whose preset carries
-         *     `terms` stays off: its provider's terms are confirmed one repository at a time (R-REPO-062).
+         *     `terms` stays off: its provider's terms are confirmed one repository at a time (R-REPO-062). One of `oldReleases` stays off
+         *     too and is switched on alone.
          */
         post: operations["switchOnAllUpstreamRepositories"];
         delete?: never;
@@ -20702,6 +20703,11 @@ export interface components {
             };
             terms?: components["schemas"]["UpstreamPresetTerms"];
             /**
+             * @description True for the archive of a distribution's old releases, which get no security updates any more (Q-DEB-105280): the creation
+             *     form says so while the preset is chosen, and Switch all on leaves its repository off. Absent for every other preset.
+             */
+            oldReleases?: boolean;
+            /**
              * @description The `remote.limits.maxUpstreamRequestsPerMinute` a repository on this preset's host starts with, stored with a create or a
              *     replace that omits it (R-REPO-3270); absent for a preset without one.
              */
@@ -20978,6 +20984,11 @@ export interface components {
              */
             asksContact: boolean;
             terms?: components["schemas"]["UpstreamPresetTerms"];
+            /**
+             * @description True for the archive of a distribution's old releases, which get no security updates any more: switchOnAllUpstreamRepositories
+             *     leaves it off, and the switch of its row says so first. Absent for every other repository.
+             */
+            oldReleases?: boolean;
             /**
              * @description The qualified names (`<project>/<key>`) of those virtual repositories in byte order, at most 100, and at most the first three
              *     on the answer of `listUpstreamRepositories`, whose status column names a few (R-UI-187); `listedBy` minus their number is

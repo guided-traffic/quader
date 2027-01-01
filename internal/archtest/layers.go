@@ -182,8 +182,8 @@ func layerTable() []layerRule {
 		// The reader of a Release document of an APT archive (Date, names, checksum section): control and rows only, shared by the
 		// remote's format, its jobs and the builds that merge remote members (R-DEB-019, R-DEB-021).
 		{"internal/formats/deb/release", layerLeaf},
-		// The archive keyrings of the Debian and Ubuntu presets (Q-REPO-379): two embedded files and nothing else, a leaf so that the
-		// format (edge) gives them to its presets and the signatures (domain) ship them as anchors (R-SIG-017).
+		// The archive keyrings of the Debian and Ubuntu presets (Q-REPO-379): three embedded files and nothing else, a leaf so that the
+		// format (edge) gives them to its presets and the signatures (domain) ship two of them as anchors (R-SIG-017).
 		{"internal/formats/deb/archivekeys", layerLeaf},
 		// The keys a Debian package is matched by against Debian's advisories (Q-DEB-149): the release table and the source rule, standard
 		// library only, a leaf so that the format's adapter (edge) maps the advisory side and the scanning's store the stored side with one

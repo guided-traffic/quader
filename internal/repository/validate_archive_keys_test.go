@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/deb/archivekeys"
 	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
@@ -243,5 +244,35 @@ func TestR_DEB_019_ARemoteIsToldToAcceptReleasesPastTheirValidUntil(t *testing.T
 		if reason != c.reason || warned != c.warned {
 			t.Errorf("%s: %+v, warnings %+v", name, v.fields, v.warnings)
 		}
+	}
+}
+
+// TestR_REPO_062_ARemoteOfDebiansOldReleasesIsSavedWithItsTwoWarnings: the settings the preset of Debian's archive carries are saved as they
+// are, all thirteen keys listed, and the repository says what it accepts (formats/debian.md Q-DEB-105280). Unit, milliseconds, the ring.
+func TestR_REPO_062_ARemoteOfDebiansOldReleasesIsSavedWithItsTwoWarnings(t *testing.T) {
+	member, err := json.Marshal(map[string]any{
+		"upstreamKeys": string(archivekeys.DebianRemoved()), "acceptExpiredKeys": true, "acceptExpiredReleases": true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := DecodeDocument([]byte(`{"key":"old","class":"remote","format":"deb","remote":{"url":"https://archive.debian.org/debian/"},"deb":` + string(member) + `}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, v := validate(archiveCatalog(t, debFormat), &d, true)
+	if len(v.fields) != 0 {
+		t.Fatalf("refused: %+v", v.fields)
+	}
+	for _, code := range []string{"deb_expired_keys_accepted", "deb_expired_releases_accepted"} {
+		if !slices.ContainsFunc(v.warnings, func(w Warning) bool { return w.Code == code }) {
+			t.Errorf("no warning %s: %+v", code, v.warnings)
+		}
+	}
+	var saved struct {
+		Keys []json.RawMessage `json:"upstreamKeyList"`
+	}
+	if err := json.Unmarshal(d.Deb, &saved); err != nil || len(saved.Keys) != 13 {
+		t.Errorf("%d keys listed, %v", len(saved.Keys), err)
 	}
 }

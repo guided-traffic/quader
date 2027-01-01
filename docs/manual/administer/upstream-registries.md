@@ -16,7 +16,7 @@ in it; it has no members, policies or service accounts.
 | NuGet | `nuget-org`, `powershell-gallery`, `chocolatey` |
 | OCI | `docker-hub`, `quay`, `ghcr` (ghcr.io), `gitlab` |
 | Alpine | `alpine`, `openwrt` |
-| Debian | `debian`, `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports`, each with its archive keys |
+| Debian | `debian`, `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports`, `debian-archive`, `ubuntu-old-releases` (old releases), with archive keys |
 | Ansible Galaxy | `galaxy` |
 | Go | `golang`, its modules checked against sum.golang.org |
 | Maven | `maven-central`, `google`, `gradle-plugins` |
@@ -56,10 +56,9 @@ Every registry starts **switched off** and **Internal**: nothing reaches it unti
   skip it while off.
 - Switching on a registry that virtual repositories list beside local ones first lists every name it would answer for beside their
   packages; **Switch on** confirms, and the audit log records each name.
-- **Switch all on** switches on every registry that is off, each at **Internal**, a Private one too; it never makes one public. It asks
-  the same way, once.
-- `anaconda-*`, `chocolatey` and `ollama` carry provider terms, a red **!** shows them on hover; confirmed when switched on, skipped by
-  **Switch all on**.
+- `anaconda-*`, `chocolatey` and `ollama` carry provider terms, a red **!** shows them on hover; confirmed when switched on.
+- **Switch all on** leaves those and the archives of old releases off: switch each on in its row. The others go on at
+  **Internal**, a Private one too, never public; it asks once.
 - A switched-off registry answers `404 repository_disabled` and is listed only here.
 
 **Size** is the gross size of the registry's cache, also while off.

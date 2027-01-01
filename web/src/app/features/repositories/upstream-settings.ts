@@ -18,7 +18,7 @@ import { formatTime } from '../../shared/time-format';
 import { CopyButton } from '../../shared/copy-button';
 import { RouterLink } from '@angular/router';
 import { upstreamName } from '../../core/upstream-project';
-import { presetTermsText, upstreamTokenWords } from './upstream/upstream-words';
+import { oldReleasesText, presetTermsText, upstreamTokenWords } from './upstream/upstream-words';
 import { ProviderTermsNote } from './upstream/provider-terms';
 import { TermsConfirmation, TermsConfirmationLine } from './upstream/terms-confirmation';
 import { ApiError, FieldProblem } from '../../api/problem';
@@ -257,6 +257,9 @@ export interface RemovedRow {
             <!-- The registry is offered to every project already (R-UI-191, Q-UI-836): one line, and nothing stops the create. -->
             @if (termsOf(); as terms) {
               <p class="hint" data-testid="upstream-terms">{{ terms }}</p>
+            }
+            @if (endedOf(); as ended) {
+              <p class="hint" data-testid="upstream-ended">{{ ended }}</p>
             }
             @if (centralOf(); as c) {
               <p class="hint central" data-testid="upstream-central">
@@ -1335,6 +1338,9 @@ export class UpstreamSettings {
     const chosen = this.presets().find((p) => this.pressed(p));
     return chosen ? presetTermsText(chosen.id) : null;
   });
+
+  /** That the chosen preset's releases get no security updates any more (Q-DEB-105280). */
+  protected readonly endedOf = computed(() => (this.presets().find((p) => this.pressed(p))?.oldReleases ? oldReleasesText() : null));
 
   /** The terms the chosen preset's provider attaches to its use through a proxy (R-REPO-062), null for a preset without. */
   protected readonly providerTerms = computed(() => this.presets().find((p) => this.pressed(p))?.terms ?? null);

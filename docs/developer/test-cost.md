@@ -15558,3 +15558,18 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `debremote` | `TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed` asks for the name of both flat files, twice each | under 0.1 s | none of its own | none measurable |
 
 With 25 formats the same: the scope and the files are Debian's.
+
+## 1046. What the presets of old Debian and Ubuntu releases add (SRF-DEBARCHIVECHOICE-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/deb` | `TestR_REPO_062_TheKeysOfDebiansOldReleases`; two presets and two first suites more in tests in place | 0.02 s | the ring, 84 KB armored | none measurable |
+| Unit, `internal/repository` | `TestR_REPO_062_ARemoteOfDebiansOldReleasesIsSavedWithItsTwoWarnings` | 0.02 s | the ring | none measurable |
+| Unit, `web` | the sentence under the chosen preset; the question before an archive's registry is switched on | 0.2 s | literals | none measurable |
+| Render, `new-deb-remote-test` | two states more: the archive chosen, its settings | 4 s | none of its own | none: renders run at a landing |
+| Render, `admin-upstream-old-releases` | a walk of three states: both questions, **Switch all on** disabled | 5 s | none of its own | none |
+| Integration, `upstream` | two declared repositories more; one subtest: Debian's archive switched on in its row | 0.1 s | the two documents | the area's shard as much |
+
+With 25 formats the same: both presets are Debian's. No client asks the two hosts in CI.

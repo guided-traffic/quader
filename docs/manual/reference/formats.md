@@ -49,7 +49,7 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | Conda | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | yes | yes | – | – |
 | CRAN | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | yes | yes | yes | – |
 | Dart and Flutter (pub) | pub.dev | yes | yes | yes | – |
-| Debian (APT) | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | yes | yes | yes | yes |
+| Debian (APT) | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports, Debian archive (old releases), Ubuntu old releases | yes | yes | yes | yes |
 | Generic | GitHub releases, Flutter SDK | – | – | – | yes |
 | Go | Go module mirror | yes | – | yes | yes |
 | Helm | Prometheus Community | yes | yes | yes | yes |

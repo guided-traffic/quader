@@ -56,8 +56,8 @@ func (remoteAdapter) IndexLevel(path []string) (string, bool) {
 }
 
 // firstSuite is the suite a first lookup reads of a preset's archive (remote-curation.md Q-CUR-298): Debian's current stable release
-// by its alias, which follows each release without a change here, and Ubuntu's current LTS release, the one its probes name; empty
-// for a preset of no such suite.
+// by its alias, which follows each release without a change here, and Ubuntu's current LTS release, the one its probes name; of an
+// archive of old releases one of them; empty for a preset of no such suite.
 func firstSuite(preset string) string {
 	switch preset {
 	case "debian":
@@ -68,6 +68,10 @@ func firstSuite(preset string) string {
 		return ubuntuSuite
 	case "ubuntu-security":
 		return ubuntuSuite + "-security"
+	case "debian-archive":
+		return debianOldSuite
+	case "ubuntu-old-releases":
+		return ubuntuOldSuite
 	}
 	return ""
 }

@@ -23,8 +23,9 @@ func TestDescriptor(t *testing.T) {
 	if d.ProtocolBasePath != "/api/deb/{project}/{key}/" || d.ProbePath != "" {
 		t.Errorf("addresses = %q %q", d.ProtocolBasePath, d.ProbePath)
 	}
-	// R-REPO-062: Debian (the default), Debian's security updates and Ubuntu's archive, security updates and ports, without hosts
-	// and with the archive keys of their distribution (Q-REPO-379); each asks a release document in its test (Q-REPO-630, Q-DEB-76160).
+	// R-REPO-062: Debian (the default), Debian's security updates and Ubuntu's archive, security updates and ports, then the archives of
+	// both distributions' old releases (Q-DEB-105280), without hosts and with the archive keys of their distribution (Q-REPO-379); each asks
+	// a release document in its test (Q-REPO-630, Q-DEB-76160). Debian's archive alone accepts expired keys and releases past their date.
 	debian, ubuntu := archiveKeySettings(debianArchiveKeyring), archiveKeySettings(ubuntuArchiveKeyring)
 	wantPresets := []catalog.UpstreamPreset{
 		{ID: "debian", DisplayName: "Debian", URL: "https://deb.debian.org/debian/", Default: true, Settings: debian, ProbePath: "dists/stable/Release"},
@@ -38,9 +39,23 @@ func TestDescriptor(t *testing.T) {
 			ProbePath: "dists/noble-security/Release",
 		},
 		{ID: "ubuntu-ports", DisplayName: "Ubuntu ports", URL: "https://ports.ubuntu.com/ubuntu-ports/", Settings: ubuntu, ProbePath: "dists/noble/Release"},
+		{
+			ID: "debian-archive", DisplayName: "Debian archive (old releases)", URL: "https://archive.debian.org/debian/",
+			Settings:  endedArchiveSettings(debianRemovedKeyring),
+			ProbePath: "dists/buster/Release",
+		},
+		{
+			ID: "ubuntu-old-releases", DisplayName: "Ubuntu old releases", URL: "https://old-releases.ubuntu.com/ubuntu/", Settings: ubuntu,
+			ProbePath: "dists/eoan/Release",
+		},
 	}
 	if !reflect.DeepEqual(d.UpstreamPresets, wantPresets) {
 		t.Errorf("R-REPO-062 presets = %+v", d.UpstreamPresets)
+	}
+	for _, p := range d.UpstreamPresets {
+		if s := SettingsOf(p.Settings); s.AcceptExpiredKeys != (p.ID == "debian-archive") || s.AcceptExpiredReleases != (p.ID == "debian-archive") {
+			t.Errorf("R-DEB-020 %s accepts expired keys %v, releases past their date %v", p.ID, s.AcceptExpiredKeys, s.AcceptExpiredReleases)
+		}
 	}
 	if d.DefaultMetadataTTLSeconds == nil || *d.DefaultMetadataTTLSeconds != 600 || d.DefaultNotFoundTTLSeconds == nil || *d.DefaultNotFoundTTLSeconds != 300 {
 		t.Errorf("cache periods = %v %v", d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds)

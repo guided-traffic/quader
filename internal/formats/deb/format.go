@@ -40,7 +40,13 @@ const Layout = "deb"
 // ubuntuSuite is Ubuntu's current LTS release. A release leaves Ubuntu's archives at its end of life; this then names a newer one.
 const ubuntuSuite = "noble"
 
-// presetProbe is the probe of a preset (Q-REPO-630, Q-DEB-76160): the release document of the archive's current release (firstSuite), which
+// debianOldSuite and ubuntuOldSuite are releases the archives of old releases hold (Q-DEB-105280). Nothing leaves these archives.
+const (
+	debianOldSuite = "buster"
+	ubuntuOldSuite = "eoan"
+)
+
+// presetProbe is the probe of a preset (Q-REPO-630, Q-DEB-76160): the release document of one release of the archive (firstSuite), which
 // Release.gpg signs, so that the connection test checks the preset's keys.
 func presetProbe(preset string) string { return SuitePath(firstSuite(preset), FileRelease) }
 
@@ -48,6 +54,10 @@ func presetProbe(preset string) string { return SuitePath(firstSuite(preset), Fi
 // default. Ubuntu's arm64 and other ports are on ports.ubuntu.com, not on the archive. Each carries the archive keys its distribution's
 // keyring package ships as deb.upstreamKeys (Q-REPO-379, which supersedes Q-REPO-326): the well-known repositories of the project
 // upstream are the product's, and a remote created from a preset's URL takes them as it takes the preset's hosts.
+//
+// The archives of both distributions' old releases stand after the live ones (Q-DEB-105280). Debian's alone carries the keys of its old
+// releases and both settings of an archive that no longer changes. Ubuntu's old releases have no Valid-Until and are signed by keys of its
+// one ring, all but the oldest.
 func upstreamPresets() []catalog.UpstreamPreset {
 	debian, ubuntu := archiveKeySettings(debianArchiveKeyring), archiveKeySettings(ubuntuArchiveKeyring)
 	return []catalog.UpstreamPreset{
@@ -62,21 +72,41 @@ func upstreamPresets() []catalog.UpstreamPreset {
 			ProbePath: presetProbe("ubuntu-security"),
 		},
 		{ID: "ubuntu-ports", DisplayName: "Ubuntu ports", URL: "https://ports.ubuntu.com/ubuntu-ports/", Settings: ubuntu, ProbePath: presetProbe("ubuntu-ports")},
+		{
+			ID: "debian-archive", DisplayName: "Debian archive (old releases)", URL: "https://archive.debian.org/debian/",
+			Settings: endedArchiveSettings(debianRemovedKeyring), ProbePath: presetProbe("debian-archive"),
+		},
+		{
+			ID: "ubuntu-old-releases", DisplayName: "Ubuntu old releases", URL: "https://old-releases.ubuntu.com/ubuntu/", Settings: ubuntu,
+			ProbePath: presetProbe("ubuntu-old-releases"),
+		},
 	}
 }
 
 // The archive keys of the presets (Q-REPO-379): the keyring files of the leaf internal/formats/deb/archivekeys, which says what each is
 // and where it comes from; the signatures ship the same files as the anchors debian-archive and ubuntu-archive (R-SIG-017).
 // TestR_REPO_062_TheArchiveKeys pins every fingerprint and fails 90 days before a key expires. A key change of either keyring is a
-// release of Quader.
+// release of Quader. The keys of Debian's old releases are the preset debian-archive's alone: no live preset's, no offer of the
+// connection test and no anchor (Q-DEB-105280).
 var (
 	debianArchiveKeyring = string(archivekeys.Debian())
 	ubuntuArchiveKeyring = string(archivekeys.Ubuntu())
+	debianRemovedKeyring = string(archivekeys.DebianRemoved())
 )
 
 // archiveKeySettings is the deb member a preset carries: its keys as deb.upstreamKeys.
 func archiveKeySettings(armored string) json.RawMessage {
-	raw, err := json.Marshal(map[string]string{"upstreamKeys": armored})
+	return presetSettings(map[string]any{"upstreamKeys": armored})
+}
+
+// endedArchiveSettings is the deb member of the preset of an archive that no longer changes: its keys, which may have expired, and both
+// settings that take what such an archive serves.
+func endedArchiveSettings(armored string) json.RawMessage {
+	return presetSettings(map[string]any{"upstreamKeys": armored, "acceptExpiredKeys": true, "acceptExpiredReleases": true})
+}
+
+func presetSettings(member map[string]any) json.RawMessage {
+	raw, err := json.Marshal(member)
 	if err != nil {
 		panic("deb: the archive keys do not marshal: " + err.Error())
 	}

@@ -191,6 +191,10 @@ function wellKnownWords(key: string): string | null {
       return $localize`:@@wellknown.repository.ubuntu-security:Ubuntu security updates`;
     case 'ubuntu-ports':
       return $localize`:@@wellknown.repository.ubuntu-ports:Ubuntu ports`;
+    case 'debian-archive':
+      return $localize`:@@wellknown.repository.debian-archive:Debian archive (old releases)`;
+    case 'ubuntu-old-releases':
+      return $localize`:@@wellknown.repository.ubuntu-old-releases:Ubuntu old releases`;
     case 'github':
       return $localize`:@@wellknown.repository.github:GitHub releases`;
     case 'npmjs':

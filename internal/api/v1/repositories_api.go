@@ -28,6 +28,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/textfold"
+	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
 // The repository operations of R-REPO-003 and R-REPO-009 to R-REPO-013. The
@@ -706,7 +707,7 @@ func presetsOf(in []catalog.UpstreamPreset) []gen.UpstreamPreset {
 		}
 		preset := gen.UpstreamPreset{
 			Id: p.ID, DisplayName: p.DisplayName, Url: p.URL, ExtraHosts: hosts, Default: p.Default, Terms: genTerms(p.Terms),
-			MaxUpstreamRequestsPerMinute: genPace(p.UpstreamRequestsPerMinute),
+			MaxUpstreamRequestsPerMinute: genPace(p.UpstreamRequestsPerMinute), OldReleases: oldReleasesRep(wellknown.OldReleases(p.ID)),
 		}
 		// Register validated both against the format's schema, so they are objects (catalog.checkPresetSettings).
 		for _, m := range []struct {
@@ -725,6 +726,14 @@ func presetsOf(in []catalog.UpstreamPreset) []gen.UpstreamPreset {
 		out = append(out, preset)
 	}
 	return out
+}
+
+// oldReleasesRep is the member oldReleases: true, or absent.
+func oldReleasesRep(old bool) *bool {
+	if !old {
+		return nil
+	}
+	return &old
 }
 
 // genTerms are the terms of a preset's provider (R-REPO-062), nil for a preset without.

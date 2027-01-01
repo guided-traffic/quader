@@ -2525,8 +2525,8 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today fifty-one: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org`, `powershell-gallery`, `chocolatey` (NuGet), `debian`,
-    `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
+    (Q-REPO-379); today fifty-three: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org`, `powershell-gallery`, `chocolatey` (NuGet), `debian`,
+    `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports`, `debian-archive`, `ubuntu-old-releases` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
     `prometheus-community` (Helm), `golang` (Go), `maven-central`, `google`, `gradle-plugins` (Maven),
     `alpine`, `openwrt` (apk), `crates-io` (Cargo), `packagist`, `drupal` (Composer), `conda-forge`, `bioconda`, `anaconda-main`, `anaconda-r`, `anaconda-msys2` (Conda), `rocky`,
@@ -2719,7 +2719,9 @@ repository of another project) holds `wellknown.Kind` and `wellknown.State`, der
 - **Switch all on** (`switchOnAllUpstreamRepositories`): in one transaction, every preset repository that is neither `active` nor
   `retired` is switched on as above and both its levels are set to `internal`; an `active` one keeps its levels; a system repository
   is never touched ([Q-REPO-384](#q-repo-384--switch-all-on-switches-on-what-is-off-and-makes-those-internal)), nor is one whose preset
-  carries terms, which is switched on alone after their confirmation (R-REPO-062). It never sets `public` (owner). Each repository it changes records its events with one bulk ID. On a fresh installation every preset repository
+  carries terms (R-REPO-062), nor the archive of old releases
+  ([Q-DEB-105280](formats/debian.md#q-deb-105280--the-archives-of-old-debian-and-ubuntu-releases-are-presets)): each is switched on in its
+  row, which says what it is. It never sets `public` (owner). Each repository it changes records its events with one bulk ID. On a fresh installation every preset repository
   is `internal` already (Q-REPO-388), so there it only switches them on; it sets a level only where an administrator changed one
   before. **Switch all on** and the level of all choose their repositories again once they hold them: one that was switched on or retired
   meanwhile is left as it is.
@@ -2738,7 +2740,8 @@ Acceptance criteria (integration area `upstream`, about 5 s, the stub npm upstre
   same command succeeds on every replica within 2 s, also with Valkey stopped (the change log carries it).
 - Switching `npmjs` off records `repository.disabled` with `listedBy: ["web/npm-all"]` while `web/npm-all` lists it; the document of
   `web/npm-all` keeps its `config_version`.
-- After **Switch all on**, every preset repository that was off reads `internal/internal` and `active`; `npmjs`, which was `active`
+- After **Switch all on**, every preset repository that was off reads `internal/internal` and `active`, but those with terms and the
+  archives of old releases, which stay off; `npmjs`, which was `active`
   and `private` before, stays `private`; `scanner-trivy` and `clamav` are unchanged.
 - A Quader backup taken while `npmjs` is `active`, then `npmjs` switched off: after the restore (`journal.Replay` in process)
   `npmjs` is `switched-off`.
@@ -3064,7 +3067,7 @@ in the OpenAPI document under the tag `upstream`, listed in [api-and-ui.md](api-
 | `listUpstreamRepositories` | `GET /api/v1/upstream-repositories` | — | 200 `{"items": [...]}`, every well-known repository: the presets in catalog order (the formats by ID, the presets in the format's order), a retired one after them by key, then the system repositories; not paged | 401, 403 |
 | `getUpstreamRepository` | `GET /api/v1/upstream-repositories/{key}` | — | 200 one item, `ETag: "<config_version>"` | 404 |
 | `setUpstreamRepositoryState` | `PUT /api/v1/upstream-repositories/{key}/state` | `{"state": "on" \| "off"}`; `?termsAccepted=<version>` | 200 the item | 404; 409 `upstream_retired`; 409 `managed_by_product` (a system repository); 422 `upstream_terms_required` (R-REPO-062) |
-| `switchOnAllUpstreamRepositories` | `POST /api/v1/upstream-repositories/switch-on-all` | — | 200 `{"items": [the repositories it switched on], "bulkId"}`; a repository whose preset carries terms stays off (R-REPO-062) | — |
+| `switchOnAllUpstreamRepositories` | `POST /api/v1/upstream-repositories/switch-on-all` | — | 200 `{"items": [the repositories it switched on], "bulkId"}`; a repository whose preset carries terms stays off (R-REPO-062), and so does the archive of old releases | — |
 | `setUpstreamRepositoryVisibility` | `PUT /api/v1/upstream-repositories/{key}/visibility` | `{"level": "private" \| "internal" \| "public"}` | 200 the item, with `warnings` (`public_populates_remote`, R-AUTHZ-008) | 404; 409 `managed_by_product`; the refusals of R-AUTHZ-038 in its order |
 | `setAllUpstreamRepositoriesVisibility` | `POST /api/v1/upstream-repositories/set-visibility` | `{"level": …}` | 200 `{"items": [...], "bulkId"}`: of the preset repositories that are not retired, the ones whose level it changed (Q-API-361) | the refusals of R-AUTHZ-038 |
 | `setUpstreamRepositoryAddress` | `PUT /api/v1/upstream-repositories/{key}/address` | `{"url", "extraHosts", "upstreamKeys", "maxUpstreamRequestsPerMinute", "account"}`, `If-Match`; `?termsAccepted=<version>` | 200 the item | 404; 409 `managed_by_config` (a declared account: a body with `account`, or an address that moves its hosts, R-REPO-077); 412; 422 (R-REPO-008, `secret_value_required`, `not_applicable` for `upstreamKeys` of another format, `upstream_terms_required` for a switched-on repository moved onto a host with terms, R-REPO-062); 428 |
@@ -3486,7 +3489,8 @@ Priority: **MVP** · Covers: RMT-004
   address (R-REPO-069). The Debian and Ubuntu presets carry `deb.upstreamKeys`: the archive signing keys of their archive, as the
   distributions' keyring packages ship them at the time of the release
   ([Q-REPO-379](#q-repo-379--the-debian-and-ubuntu-well-known-repositories-carry-their-archive-keys), which supersedes
-  [Q-REPO-326](#q-repo-326--the-debian-and-ubuntu-presets-carry-no-archive-keys)). The Alpine and OpenWrt presets carry `apk.upstreamKeys`
+  [Q-REPO-326](#q-repo-326--the-debian-and-ubuntu-presets-carry-no-archive-keys)). The preset of Debian's old releases carries their keys,
+  and `deb.acceptExpiredKeys` and `deb.acceptExpiredReleases` on ([formats/debian.md](formats/debian.md) Q-DEB-105280). The Alpine and OpenWrt presets carry `apk.upstreamKeys`
   the same way, which a remote of the format requires ([formats/alpine.md](formats/alpine.md) Q-APK-8). An addition to the
   catalog, the contract keeps its version (R-ARCH-025).
 - **Settings in effect at a preset.** A preset may name the value a format member has while a remote of its URL sets none
@@ -3545,13 +3549,14 @@ Priority: **MVP** · Covers: RMT-004
     and when. It is replaced by the next one, goes with the repository and outlives the audit log's retention. The server writes it; a
     write that carries the member changes nothing. Nothing of it is sent to the upstream
     ([Q-REPO-121420](#q-repo-121420--the-latest-confirmation-of-a-providers-terms-is-kept-with-the-remote)).
-  - **Switch all on** (R-REPO-073) leaves a repository whose preset carries terms off; it is switched on alone, with the dialog. The
-    screen's question names only the registries it switches on, and while only such registries are off the button is disabled with
-    "The registries that are off carry their provider's terms: switch each on in its row." (`offRows` of
-    [upstream-registries.ts](../../web/src/app/features/upstream/upstream-registries.ts)).
+  - **Switch all on** (R-REPO-073) leaves off a registry whose provider attaches terms and the archives of old releases: each is
+    switched on in its row, which says what it is. The screen's question names only the registries it switches on, and while only such
+    registries are off the button is disabled with "The registries that are off carry their provider's terms or hold old releases: each
+    is switched on in its row." (`switchedOnAlone` of
+    [upstream-actions.ts](../../web/src/app/features/upstream/upstream-actions.ts)).
   - Built (CONDA-8): the rule `checkTerms` of [terms.go](../../internal/repository/terms.go) in every create and update of a repository
     (Q-REPO-651, Q-REPO-652), `termsAccepted` on the writes of R-REPO-073 and on a repository's create, replace and patch, by key in a
-    batch (Q-REPO-653), `withoutTerms` of Switch all on; `TermsConfirm` of
+    batch (Q-REPO-653), `inBulk` of Switch all on; `TermsConfirm` of
     [terms-dialog.ts](../../web/src/app/features/repositories/terms-dialog.ts) around every such write of the UI (Q-UI-2321). Tests:
     `TestR_REPO_062_AWriteThatLetsARemoteUseTermsAsksForThem` (unit), the case of R-REPO-062 in integration `upstream`, the spec of the
     dialog (`web-test`).
@@ -3579,6 +3584,8 @@ Priority: **MVP** · Covers: RMT-004
 | `deb` | `ubuntu` | Ubuntu | `https://archive.ubuntu.com/ubuntu/` | none | |
 | `deb` | `ubuntu-security` | Ubuntu security updates | `https://security.ubuntu.com/ubuntu/` | none | |
 | `deb` | `ubuntu-ports` | Ubuntu ports | `https://ports.ubuntu.com/ubuntu-ports/` | none | |
+| `deb` | `debian-archive` | Debian archive (old releases) | `https://archive.debian.org/debian/` | none (carries the keys of Debian's old releases and both settings of an archive that no longer changes, [formats/debian.md](formats/debian.md) Q-DEB-105280) | |
+| `deb` | `ubuntu-old-releases` | Ubuntu old releases | `https://old-releases.ubuntu.com/ubuntu/` | none (Q-DEB-105280) | |
 | `generic` | `github` | GitHub releases | `https://github.com/` | none (a release asset redirects to `release-assets.githubusercontent.com`, followed without the credential; [formats/generic.md](formats/generic.md) Q-GENERIC-41) | yes |
 | `generic` | `flutter-sdk` | Flutter SDK | `https://storage.googleapis.com/` | none (the files are on the same host; its probe is `flutter_infra_release/releases/releases_linux.json`; it carries the two folders it delivers, `DeliverOnly`; [formats/generic.md](formats/generic.md) R-GENERIC-026, Q-GENERIC-11750) | |
 | `ansible` | `galaxy` | Ansible Galaxy | `https://galaxy.ansible.com/api/` | `github.com`, `codeload.github.com`, no credential | yes |
@@ -16060,7 +16067,7 @@ moment may pass the bound by their number, as the accounts. A project that holds
 ### Q-REPO-653 · Switch all on leaves a repository with terms off; a batch confirms by key
 
 Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
-objects. Built: `withoutTerms` of [terms.go](../../internal/repository/terms.go) in `SwitchOnAllUpstreamTx`; `BatchConfirm` of
+objects. Built: `inBulk` of [terms.go](../../internal/repository/terms.go) in `SwitchOnAllUpstreamTx`; `BatchConfirm` of
 [batch.go](../../internal/repository/batch.go). Tests: the case of R-REPO-068 in integration `upstream`.
 
 Context: R-REPO-062 has Switch all on leave such repositories off. A batch-create or batch-update of R-REPO-014 runs each entry as its

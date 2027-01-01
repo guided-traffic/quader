@@ -156,6 +156,14 @@ export function presetTermsText(presetId: string): string | null {
   }
 }
 
+/**
+ * The sentence of the archive of a distribution's old releases (formats/debian.md Q-DEB-105280): nothing published there is mended any
+ * more. It stands under the well-known registries while the archive is chosen and in the question before its registry is switched on.
+ */
+export function oldReleasesText(): string {
+  return $localize`:@@upstream.preset.old-releases:Releases that no longer get security updates.`;
+}
+
 /** The code of the hint under the search field (R-CUR-007, Q-CUR-166). */
 export type SearchHint = NonNullable<UpstreamCatalogue['searchHint']>;
 

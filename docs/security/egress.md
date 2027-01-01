@@ -228,7 +228,8 @@ lies in `scanner-grype`, a generic local repository that connects nowhere: the t
   above and the redirect rules; an administrator's address override is validated as a remote's URL and passes the same policy at dial
   time ([H-1023](#h-1023--an-address-override-of-a-well-known-repository-moves-every-projects-traffic-to-a-host-of-the-administrators-choice)).
 - **Who opens the door.** Only a holder of `repositories:write-config` switches one on; **Switch all on** opens every registry of the
-  catalog at once, at `internal`, never `public`. Which teams then cause traffic is their virtual repositories' choice, and the volume is
+  catalog at once, at `internal`, never `public`, but those whose provider attaches terms and the archives of old releases: each is
+  switched on in its row, which says what it is. Which teams then cause traffic is their virtual repositories' choice, and the volume is
   bounded by the remote's ceilings, not by the switch ([usage-and-limits.md](../spec/usage-and-limits.md) R-LIM-015).
 
 ## The check for newer versions

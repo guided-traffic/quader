@@ -108,7 +108,7 @@ Format registration (R-REPO-003):
 | ID, display name, layout | `deb`, `Debian (APT)`, `deb` |
 | Classes | `local`, `remote`, `virtual` |
 | Protocol base path | `/api/deb/{project}/{key}/` |
-| Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Debian (`debian`, `https://deb.debian.org/debian/`, the default), Debian security updates (`debian-security`, `https://deb.debian.org/debian-security/`), Ubuntu (`ubuntu`, `https://archive.ubuntu.com/ubuntu/`), Ubuntu security updates (`ubuntu-security`, `https://security.ubuntu.com/ubuntu/`) and Ubuntu ports (`ubuntu-ports`, `https://ports.ubuntu.com/ubuntu-ports/`, where arm64 and the other ports live); no extra hosts and no archive keys (Q-REPO-326); each asks a release document in its connection test: Debian's `dists/stable/Release` and `dists/stable-security/Release` ([Q-DEB-76160](#q-deb-76160--the-connection-test-asks-a-release-so-that-a-key-that-is-not-the-archives-fails-it)), Ubuntu's that of the LTS release, `dists/noble/Release` (`dists/noble-security/Release` on the security archive, [Q-REPO-630](#q-repo-630--ubuntus-presets-test-asks-the-release-document-of-the-lts-release)); the format has no probe path |
+| Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Debian (`debian`, `https://deb.debian.org/debian/`, the default), Debian security updates (`debian-security`, `https://deb.debian.org/debian-security/`), Ubuntu (`ubuntu`, `https://archive.ubuntu.com/ubuntu/`), Ubuntu security updates (`ubuntu-security`, `https://security.ubuntu.com/ubuntu/`) and Ubuntu ports (`ubuntu-ports`, `https://ports.ubuntu.com/ubuntu-ports/`, where arm64 and the other ports live), then two archives of old releases ([Q-DEB-105280](#q-deb-105280--the-archives-of-old-debian-and-ubuntu-releases-are-presets)): Debian archive (old releases) (`debian-archive`, `https://archive.debian.org/debian/`): releases Debian no longer updates; keys that have expired and releases past their `Valid-Until` are accepted, since nothing there changes any more; Ubuntu old releases (`ubuntu-old-releases`, `https://old-releases.ubuntu.com/ubuntu/`): releases Ubuntu no longer updates; no extra hosts, each with its archive's keys (Q-REPO-379); each asks a release document in its connection test: Debian's `dists/stable/Release` and `dists/stable-security/Release` ([Q-DEB-76160](#q-deb-76160--the-connection-test-asks-a-release-so-that-a-key-that-is-not-the-archives-fails-it)), Ubuntu's that of the LTS release, `dists/noble/Release` (`dists/noble-security/Release` on the security archive, [Q-REPO-630](#q-repo-630--ubuntus-presets-test-asks-the-release-document-of-the-lts-release)), the old archives' `dists/buster/Release` and `dists/eoan/Release`; the format has no probe path |
 | Cache periods of a remote | metadata 600 s, not-found 300 s (Q-DEB-29) |
 | Pattern subject | `name`: the binary package name |
 | Package names | yes; normalization is the identity after the grammar of R-DEB-002 (upper case is refused, never folded) |
@@ -5768,6 +5768,48 @@ on. **Applied:** `ServesName` of
 subtest of `TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTheUpstreamDroppedIt` (integration, `debvirtual`),
 `TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed` (integration, `debremote`).
 
+### Q-DEB-105280 · The archives of old Debian and Ubuntu releases are presets
+
+Status: **Decided by the development agent** on 2027-01-01 (SRF-DEBARCHIVECHOICE-1) — selected from the options below; it stands
+until the owner objects. **Built.** R-DEB-001, R-REPO-062.
+
+Context: an old image or build needs a release its distribution has moved to an archive of its own. Debian's archive is signed by keys that
+have expired since, and one of its suites carries a `Valid-Until`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Ubuntu's archive is a preset, Debian's a page of the manual | No ring of ended keys in Quader | Debian's remote is set up by hand, with a key from somewhere and two settings found by trial |
+| (b) Both are presets; Debian's carries the keys of its old releases and both settings of an archive that no longer changes (chosen) | One click, with keys that are pinned | A ring to ship whose keys are not renewed |
+| (c) Neither | Nothing to ship | The official archives are the only well-known ones without a button |
+| (d) A kind of preset of its own for ended archives | The list could group them | A second mechanism for two rows |
+
+**Choice:** (b).
+
+| | `debian-archive` | `ubuntu-old-releases` |
+|---|---|---|
+| Keys | the 4,096-bit keys of 6.0/squeeze to 10/buster from Debian's file of removed keys (thirteen) | Ubuntu's shipped ring |
+| `deb.acceptExpiredKeys`, `deb.acceptExpiredReleases` | on | off |
+| The connection test asks | `dists/buster/Release` | `dists/eoan/Release` |
+
+- **They follow the live archives** in the list; Debian stays the default. Under the buttons stands, while one of the two is chosen:
+  "Releases that no longer get security updates." Their repositories of the project `upstream` say it in the question before they are
+  switched on, and **Switch all on** leaves them off (R-REPO-068).
+- **The ring is that preset's alone**: no live preset carries it, the connection test offers it to no remote (Q-DEB-76170), and the
+  signatures' anchor `debian-archive` is the live ring (R-SIG-017). A key below 4,096 bits is not in it: a suite that only such a key
+  signs, or whose signatures are SHA-1 alone (5.0/lenny and older, Ubuntu's oldest), needs a remote set up by hand.
+- **The signature is checked as everywhere** (R-DEB-020): an unsigned release and one of another key are refused here too.
+- **The expiry test of the shipped keys** does not read this ring; its own pins each fingerprint, the size, and that each key verifies for
+  a remote that accepts expired keys.
+
+**Applied:** [format.go](../../../internal/formats/deb/format.go), [archivekeys.go](../../../internal/formats/deb/archivekeys/archivekeys.go),
+`OldReleases` of [wellknown.go](../../../internal/wellknown/wellknown.go), `inBulk` of
+[terms.go](../../../internal/repository/terms.go), `oldReleasesText` of
+[upstream-words.ts](../../../web/src/app/features/repositories/upstream/upstream-words.ts). Tests: the cases of R-REPO-068 in integration
+`upstream`, `TestDescriptor`,
+`TestR_REPO_062_TheKeysOfDebiansOldReleases`, `TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemRepositories`. Both
+hosts were read once on 2026-12-31: they answer over `https`; squeeze, wheezy, jessie, stretch and buster each carry a signature that
+`gpgv` verifies with a key of the ring.
+
 ### Q-REPO-630 · Ubuntu's presets' test asks the release document of the LTS release
 
 Status: **Decided by the development agent on 2026-12-17** (package CT-2), applying the owner's rule that a one-click preset failing its
@@ -6645,6 +6687,7 @@ Context: only a suite's `Release` is signed, and APT's protocol lists no suites.
 | the same | the first suite of `deb.mirror.suites` |
 | `dists/stable/Release`, `dists/stable-security/Release` | the presets `debian` and `debian-security`; the archive keeps `stable` for every release, so the path does not age |
 | `dists/noble/Release`, `dists/noble-security/Release` | Ubuntu's presets (Q-REPO-630) |
+| `dists/buster/Release`, `dists/eoan/Release` | the presets of old releases (Q-DEB-105280); nothing leaves these archives |
 | the address itself | none of them: the stage Signature is skipped |
 
 A suite below `dists/` and an RPM root in a folder (Q-RPM-27630) are one mechanism: `catalog.Facts.ProbeBelow` is the template of the file,

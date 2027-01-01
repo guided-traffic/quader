@@ -180,6 +180,8 @@ type Declaration struct {
 	// UnusedRetentionHours is remote.cache.unusedRetentionHours fixed by the product, 0 for none: scanner-trivy keeps a layer 48
 	// hours after its last use (R-REPO-070, Q-VULN-175). The cleanup that applies it is R-REPO-046's.
 	UnusedRetentionHours int
+	// OldReleases is true for the archive of a distribution's old releases (Q-DEB-105280): Switch all on leaves it off.
+	OldReleases bool
 	// Clients is true for the one system repository an administrator may open to clients (clamav, R-REPO-075, Q-REPO-413): its
 	// switch "ClamAV definition updates" (upstream_repository.clients_enabled) and its level while the switch is on are the
 	// administrator's; while it is off, the level is private and fixed. No other declaration has it.
@@ -212,7 +214,7 @@ func Declared(cat *catalog.Registry) []Declaration {
 			out = append(out, Declaration{
 				Key: p.ID, Format: e.ID, Class: catalog.Remote, Kind: KindPreset, DisplayName: p.DisplayName, Default: p.Default,
 				URL: p.URL, ExtraHosts: slices.Clone(p.ExtraHosts), Settings: cloneRaw(p.Settings), Level: PresetLevel,
-				RequestsPerMinute: p.UpstreamRequestsPerMinute, DeliverOnly: slices.Clone(p.DeliverOnly),
+				RequestsPerMinute: p.UpstreamRequestsPerMinute, DeliverOnly: slices.Clone(p.DeliverOnly), OldReleases: OldReleases(p.ID),
 			})
 		}
 	}
@@ -226,6 +228,13 @@ func Declared(cat *catalog.Registry) []Declaration {
 		out = append(out, clamav())
 	}
 	return out
+}
+
+// OldReleases reports whether an upstream preset is the archive of a distribution's old releases, which get no security updates any more
+// (formats/debian.md Q-DEB-105280): the UI says so where the preset is chosen or its repository is switched on, and Switch all on leaves it
+// off. It is the one list of them; the API passes the answer on.
+func OldReleases(presetID string) bool {
+	return presetID == "debian-archive" || presetID == "ubuntu-old-releases"
 }
 
 // scannerTrivyFormat is the format of scanner-trivy: the database is an OCI artifact.

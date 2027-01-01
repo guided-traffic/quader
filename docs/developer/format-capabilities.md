@@ -49,7 +49,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `conda` | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | `noarch/repodata.json` | – | yes | – | index | yes | yes | – | – |
 | `cran` | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | `src/contrib/PACKAGES.gz`, else `src/contrib/PACKAGES` | – | yes | – | index, file | yes | yes | – | – |
 | `pub` | pub.dev | `api/packages/meta` | – | yes | – | – | yes | yes | – | – |
-| `deb` | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | –, or `dists/<suite>/Release` | – | – | yes | – | yes | yes | suite, component, architecture | – |
+| `deb` | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports, Debian archive (old releases), Ubuntu old releases | –, or `dists/<suite>/Release` | – | – | yes | – | yes | yes | suite, component, architecture | – |
 | `generic` | GitHub releases, Flutter SDK | – | – | – | – | – | – | – | – | – |
 | `go` | Go module mirror | `golang.org/x/mod/@v/list` | – | yes | – | – | yes | – | – | – |
 | `helm` | Prometheus Community | `index.yaml` | – | yes | – | – | yes | yes | – | – |
@@ -379,6 +379,8 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `deb` | `ubuntu` | Ubuntu | `https://archive.ubuntu.com/ubuntu/` | – | – | – | – |
 | `deb` | `ubuntu-security` | Ubuntu security updates | `https://security.ubuntu.com/ubuntu/` | – | – | – | – |
 | `deb` | `ubuntu-ports` | Ubuntu ports | `https://ports.ubuntu.com/ubuntu-ports/` | – | – | – | – |
+| `deb` | `debian-archive` | Debian archive (old releases) | `https://archive.debian.org/debian/` | – | – | – | – |
+| `deb` | `ubuntu-old-releases` | Ubuntu old releases | `https://old-releases.ubuntu.com/ubuntu/` | – | – | – | – |
 | `generic` | `github` | GitHub releases | `https://github.com/` | – | – | yes | – |
 | `generic` | `flutter-sdk` | Flutter SDK | `https://storage.googleapis.com/` | – | `flutter_infra_release/**`, `download.flutter.io/**` | – | – |
 | `go` | `golang` | Go module mirror | `https://proxy.golang.org/` | `sum.golang.org` | – | yes | – |

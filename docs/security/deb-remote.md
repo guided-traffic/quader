@@ -124,6 +124,9 @@ Until that first release, an older signed release of the new address is taken, a
   Switching it off queues the remote's job, which judges the dates of the stored releases; once it has run, a directory whose release is past
   its date, or whose stored release cannot be read, answers `502` until a release verifies. A virtual repository that merged such a release
   keeps its last index and fails its builds until then, with `member_expired` where the date has passed ([Q-DEB-91000](../spec/formats/debian.md#q-deb-91000--switching-acceptexpiredreleases-off-leaves-the-mark-to-the-stored-releases-within-their-date)).
+  The preset of Debian's archive has both on. A release held back or replayed on the way is not noticed there; the signature is still
+  checked, by keys no other preset carries
+  ([Q-DEB-105280](../spec/formats/debian.md#q-deb-105280--the-archives-of-old-debian-and-ubuntu-releases-are-presets)).
 - **Adding a key** (the upstream rotates, [H-626](../spec/formats/debian.md#h-626--a-verified-remote-fails-closed-when-its-upstream-signs-with-a-new-key)):
   the operator adds the certificate; nothing else changes.
 - **Removing a key.** The update clears `verified_by` of every release the removed key verified, in its own transaction, and enqueues
@@ -243,15 +246,17 @@ member; real for an installation that runs only the web role.
 ### H-5110 · A remote that accepts expired keys has no expiry to bound a lost key
 
 A Debian or RPM remote with `deb.acceptExpiredKeys` or `rpm.acceptExpiredKeys`: whoever holds the private half of an expired key and can
-answer for the upstream can date a signature back into the key's lifetime. Dormant until an administrator switches the setting on. What
-bounds it: the setting is per remote, off by default and shown as a warning, and such a remote is still checked more strictly than one
+answer for the upstream can date a signature back into the key's lifetime. Dormant until an administrator switches the setting on or a
+remote of the preset of Debian's archive is in use. What bounds it: the setting is per remote, off by default outside that preset and shown
+as a warning, and such a remote is still checked more strictly than one
 without keys.
 
 ### H-5126 · A remote that takes releases past their Valid-Until does not notice one held back or replayed
 
 A Debian remote with `deb.acceptExpiredReleases`: a release that something between the upstream and Quader holds back, or answers again, is
 served, mirrored and merged past its date, and a virtual repository over the remote carries no date of it. Dormant until an administrator of
-the repository switches the setting on. What bounds it: the setting is per remote, off by default and shown as a warning; the signature is
+the repository switches the setting on or a remote of the preset of Debian's archive is in use. What bounds it: the setting is per remote,
+off by default outside that preset and shown as a warning; the signature is
 still checked, and a release older than the newest one verified is still refused (R-DEB-019).
 
 ### H-5283 · A cached package that nothing names has no version

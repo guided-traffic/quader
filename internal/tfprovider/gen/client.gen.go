@@ -4533,6 +4533,10 @@ type UpstreamPreset struct {
 	// replace that omits it (R-REPO-3270); absent for a preset without one.
 	MaxUpstreamRequestsPerMinute *int `json:"maxUpstreamRequestsPerMinute,omitempty"`
 
+	// OldReleases True for the archive of a distribution's old releases, which get no security updates any more (Q-DEB-105280): the creation
+	// form says so while the preset is chosen, and Switch all on leaves its repository off. Absent for every other preset.
+	OldReleases *bool `json:"oldReleases,omitempty"`
+
 	// SettingDefaults The members of the format's settings member in effect for a remote of this upstream while it sets none of its own, in place of the
 	// defaults of the format's `settingsSchema`; nothing stores them: OpenWrt's `directories` (formats/alpine.md Q-APK-108070). Absent
 	// for a preset without any.

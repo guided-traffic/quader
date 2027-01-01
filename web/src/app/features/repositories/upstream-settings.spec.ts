@@ -722,7 +722,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(pressed(r.root)).toEqual(['Quay']);
     });
 
-    it('R-UI-082 Debian offers its five archives, npm its one, a format without presets none and an empty, required URL', async () => {
+    it('R-UI-082 Debian offers its seven archives, npm its one, a format without presets none and an empty, required URL', async () => {
       let r = await section(DEB_FORMAT);
       expect(presetButtons(r.root).map((b) => text(b))).toEqual([
         'Debian',
@@ -730,6 +730,8 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         'Ubuntu',
         'Ubuntu security updates',
         'Ubuntu ports',
+        'Debian archive (old releases)',
+        'Ubuntu old releases',
       ]);
       r = await section(NPM);
       expect(presetButtons(r.root).map((b) => text(b))).toEqual(['npm public registry']);
@@ -741,6 +743,22 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       control(r.root, 'f-remote-url').dispatchEvent(new Event('blur'));
       await settle(r.fixture);
       expect(text(r.root.querySelector('.field-error')!)).toContain('Enter the address of the registry');
+    });
+
+    it('R-REPO-062 the archives of old releases say under the buttons that nothing there is mended any more, a live archive does not', async () => {
+      const r = await section(DEB_FORMAT);
+      const sentence = () => r.root.querySelector('[data-testid="upstream-ended"]');
+      expect(pressed(r.root)).toEqual(['Debian']);
+      expect(sentence()).toBeNull();
+      for (const name of ['Debian archive (old releases)', 'Ubuntu old releases']) {
+        presetButtons(r.root).find((b) => text(b) === name)!.click();
+        await settle(r.fixture);
+        expect(text(sentence()!)).toBe('Releases that no longer get security updates.');
+      }
+      await expectAccessible(r.root);
+      presetButtons(r.root).find((b) => text(b) === 'Ubuntu')!.click();
+      await settle(r.fixture);
+      expect(sentence()).toBeNull();
     });
 
     it('R-UI-082 under the password a line names every host the credential goes to', async () => {

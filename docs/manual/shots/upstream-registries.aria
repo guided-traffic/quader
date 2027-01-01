@@ -1,5 +1,5 @@
 - heading "Upstream registries" [level=1]
-- paragraph: 24 formats 52 central registries
+- paragraph: 24 formats 54 central registries
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"
@@ -204,8 +204,8 @@
       - option "Internal" [selected]
       - option "Public"
     - text: <size>
-- heading "Debian (APT) 2 of 5 on" [level=2]
-- list "Debian (APT) 2 of 5 on":
+- heading "Debian (APT) 2 of 7 on" [level=2]
+- list "Debian (APT) 2 of 7 on":
   - listitem:
     - link "Debian":
       - /url: /ui/admin/upstream/debian
@@ -258,6 +258,28 @@
     - switch "Switch on Ubuntu ports"
     - img "Internal": shield
     - combobox "Visibility of Ubuntu ports":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: <size>
+  - listitem:
+    - link "Debian archive (old releases)":
+      - /url: /ui/admin/upstream/debian-archive
+    - text: upstream/debian-archive
+    - switch "Switch on Debian archive (old releases)"
+    - img "Internal": shield
+    - combobox "Visibility of Debian archive (old releases)":
+      - option "Private"
+      - option "Internal" [selected]
+      - option "Public"
+    - text: <size>
+  - listitem:
+    - link "Ubuntu old releases":
+      - /url: /ui/admin/upstream/ubuntu-old-releases
+    - text: upstream/ubuntu-old-releases
+    - switch "Switch on Ubuntu old releases"
+    - img "Internal": shield
+    - combobox "Visibility of Ubuntu old releases":
       - option "Private"
       - option "Internal" [selected]
       - option "Public"

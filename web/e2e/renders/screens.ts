@@ -198,8 +198,9 @@ import { downloadsRenamedWalk, modelRenamed } from './downloads-renamed';
 import { downloadsRunningWalk } from './downloads-running';
 import { downloadPreviewFailedExpected, downloadPreviewFailedWalk, mirrorFailureItems, upstreamUnknownHostWalk, upstreamVersionFailedWalk } from './downloads-why';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
-import { debExpiredKeysAccepted, debExpiredReleaseTest, debExpiredReleasesAccepted, debKeysRefused } from './deb-expired-releases';
+import { debArchiveChosen, debExpiredKeysAccepted, debExpiredReleasesAccepted, debKeysRefused } from './deb-expired-releases';
 import { debSuiteTest } from './deb-suite-test';
+import { upstreamOldReleases } from './upstream-old-releases';
 import { upstreamKeysEnding } from './upstream-keys-end';
 import { debMemberDates, debMemberUnnamed } from './deb-member-dates';
 import { debSetForm, debUnnamedPage, debUnnamedSettings, debVirtualForm } from './deb-virtual-scope';
@@ -3968,7 +3969,7 @@ const createStates: Screen[] = [
   { id: 'new-npm-set', path: `/ui/projects/${mainProject}/repositories/new/npm/set`, kinds: ['power'], walk: setForm, de: true },
   { id: 'new-oci-set', path: `/ui/projects/${mainProject}/repositories/new/oci/set`, kinds: ['power'], walk: setForm },
   { id: 'new-deb-class-hints', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debClassHints, de: true },
-  { id: 'new-deb-remote-test', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debExpiredReleaseTest, de: true },
+  { id: 'new-deb-remote-test', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debArchiveChosen, de: true },
   { id: 'new-deb-remote-suite', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debSuiteTest, de: true },
   { id: 'new-npm-errors', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: createErrors, expected: refused },
   { id: 'new-npm-eight-members', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: eightMembers },
@@ -9234,9 +9235,9 @@ export const screens: readonly Screen[] = [
   // The consumer view of a holder of manage who may not read the configuration (R-UI-087): the keys and indexes of a local Debian repository
   // and the tombstones of a local Ansible one under its facts, closed and open; the permission check answered in the browser (manage-panels.ts).
   { id: 'repository-consumer-deb-manage', path: `${O}/repositories/${longDebKey}/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/${longDebKey}`), de: true },
-  { id: 'repository-consumer-ansible-manage', path: `${O}/repositories/collections/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/collections`), de: true },
   // The indexes of a virtual Debian repository in the same view: each suite that stops at a member says why without the member (R-API-090).
   { id: 'repository-consumer-deb-virtual-manage', path: `${O}/repositories/apt/settings`, kinds: ['plain'], walk: debMemberUnnamed, de: true, only: narrowAndWide },
+  { id: 'repository-consumer-ansible-manage', path: `${O}/repositories/collections/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/collections`), de: true },
   // The reindex of a local NuGet repository (R-NUGET-025, Q-NUGET-182, Q-NUGET-183): its section closed and open, the question, the job's
   // progress in place, its outcome, and a reindex another administrator started; for a holder of manage in the consumer view, closed and
   // open.
@@ -9279,6 +9280,9 @@ export const screens: readonly Screen[] = [
   // The column Status (R-UI-187, the owner of 2026-12-03): every case of its symbols, answered in the browser, and one hint open on hover;
   // where the table would stack, the same cases as cards and one card hovered (Q-UI-2271).
   { id: 'admin-upstream-status', path: '/ui/admin/upstream', kinds: ['admin'], walk: upstreamStatusWalk, de: true },
+  // The archives of old releases (formats/debian.md Q-DEB-105280): what Switch all on asks, what an archive's own switch says first, and
+  // Switch all on disabled while only registries are off that are switched on in their row.
+  { id: 'admin-upstream-old-releases', path: '/ui/admin/upstream', kinds: ['admin'], walk: upstreamOldReleases, de: true, only: narrowAndWide },
   // The row of clamav in System repositories with its switch ClamAV definition updates (R-UI-187, Q-UI-903): on as the seed left it,
   // the question before switching off, and off; in German too, for what each row says in its cell of Clients (Q-UI-1500).
   { id: 'admin-upstream-clamav-row', path: '/ui/admin/upstream', kinds: admins, walk: clamavRow, de: true },

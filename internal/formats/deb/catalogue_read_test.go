@@ -90,6 +90,8 @@ func TestR_CUR_007_ADebianLookupBeforeAnyIndexIsReadNamesTheSuiteAFirstReadTakes
 		{"https://archive.ubuntu.com/ubuntu/", "", []string{"noble"}},
 		{"https://security.ubuntu.com/ubuntu/", "", []string{"noble-security"}},
 		{"https://ports.ubuntu.com/ubuntu-ports/", "", []string{"noble"}},
+		{"https://archive.debian.org/debian/", "", []string{"buster"}},
+		{"https://old-releases.ubuntu.com/ubuntu/", "", []string{"eoan"}},
 		{"https://deb.debian.org/debian/", `{"mirror":{"suites":["bookworm","trixie"]}}`, []string{"bookworm"}},
 		{"https://download.docker.com/linux/debian/", `{"mirror":{"suites":["trixie"]}}`, []string{"trixie"}},
 		{"https://download.docker.com/linux/debian/", "", nil},

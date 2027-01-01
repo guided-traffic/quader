@@ -129,12 +129,12 @@ In **Debian (APT) settings**:
 | Local, virtual | **Compression**, **Origin**, **Label** | none, `quader`, the key | `xz` beside gzip; the `Origin` and `Label` of every `Release` |
 | Virtual | **Suites**, **Components** | none, `main` | The remote members' suites to serve; the components merged |
 | Remote | **Upstream keys** | the archive's, for a preset | Store only verified releases, never older per address (RSA 2048-8192, DSA 2048+) |
-| Remote | **Accept signatures of expired keys**, **Accept releases past their Valid-Until** | off | Only for an unchanging archive: an expired key verifies what it signed while valid; a release past its date is served until switched off, its signature checked; one held back goes unnoticed |
+| Remote | **Accept signatures of expired keys**, **Accept releases past their Valid-Until** | off; Debian's archive: on | Only for an unchanging archive: an expired key verifies what it signed while valid; a release past its date is served until switched off, its signature checked; one held back goes unnoticed |
 | Remote | **Suites**, **Components**, **Architectures**, **Translations**, **Source packages** | none, `main`, `amd64`, `en`, off | What a mirror copies; **Suites** is required |
 
 The form fills a virtual repository's **Suites** with its members'. None serves nothing remote; a suite only a local member has holds local packages.
 
-A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu**, **Ubuntu security updates** and **Ubuntu ports**; each brings its archive keys. A remote of another archive verifies nothing until **Replace the keys** gets its `PGP PUBLIC KEY BLOCK`, and cannot be a mirror or a virtual member without them:
+A remote offers Debian (the default), Ubuntu, their security updates and their old releases, which get none; each brings its keys. Another archive's verifies nothing until **Replace the keys** gets its `PGP PUBLIC KEY BLOCK`, and cannot be a mirror or virtual member without:
 
 ```shell
 gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.gpg --export --armor > archive.asc   # example: the archive's keyring

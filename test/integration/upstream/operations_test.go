@@ -178,7 +178,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 				keys = append(keys, fmt.Sprint(it["key"]))
 			}
 		}
-		if strings.Join(keys, ",") != "docker-hub,quay,ghcr,gitlab,debian,debian-security,ubuntu,ubuntu-security" {
+		if strings.Join(keys, ",") != "docker-hub,quay,ghcr,gitlab,debian,debian-security,ubuntu,ubuntu-security,debian-archive,ubuntu-old-releases" {
 			t.Errorf("R-REPO-070 neither scanner-trivy nor the retired ubuntu-ports is a member to choose: %v", keys)
 		}
 	})
@@ -191,13 +191,18 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		wantStatus(t, r, 200, "")
 		body := r.JSON(t)
 		presets, _ := declared()
-		want := presets - 2 - len(withTerms())
+		want := presets - 2 - len(withTerms()) - len(oldReleases())
 		if n := len(body["items"].([]any)); n != want {
-			t.Fatalf("switched on %d, want %d (every preset but quay, active, ubuntu-ports, retired, and those with terms)", n, want)
+			t.Fatalf("switched on %d, want %d (every preset but quay, active, ubuntu-ports, retired, those with terms and those of old releases)", n, want)
 		}
 		for _, k := range withTerms() {
 			if r := f.do(f.admin, "GET", items+"/"+k, nil).JSON(t); r["state"] == "active" {
 				t.Errorf("R-REPO-062 Switch all on switched on %s, whose provider attaches terms", k)
+			}
+		}
+		for _, k := range oldReleases() {
+			if r := f.do(f.admin, "GET", items+"/"+k, nil).JSON(t); r["state"] == "active" || r["oldReleases"] != true {
+				t.Errorf("Q-DEB-105280 %s after Switch all on: state %v, oldReleases %v, want it off and named as an archive of old releases", k, r["state"], r["oldReleases"])
 			}
 		}
 		bulk := body["bulkId"].(string)
@@ -214,6 +219,21 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		if again.Header.Get("Idempotency-Replayed") != "true" {
 			t.Error("R-API-014 a retried bulk ran again")
 		}
+	})
+	t.Run("R-REPO-068 the archive of Debian's old releases is switched on in its row, with both its settings", func(t *testing.T) {
+		f := f.at(t)
+		const key = "debian-archive"
+		r := f.do(f.admin, "PUT", items+"/"+key+"/state", map[string]any{"state": "on"})
+		wantStatus(t, r, 200, "")
+		if s := r.JSON(t)["state"]; s != "active" {
+			t.Errorf("%s is %v, want active", key, s)
+		}
+		repo := f.do(f.admin, "GET", "/api/v1/projects/upstream/repositories/"+key, nil)
+		wantStatus(t, repo, 200, "")
+		if deb, _ := repo.JSON(t)["deb"].(map[string]any); deb["acceptExpiredKeys"] != true || deb["acceptExpiredReleases"] != true {
+			t.Errorf("%s has the settings %v %v, want both on", key, deb["acceptExpiredKeys"], deb["acceptExpiredReleases"])
+		}
+		wantStatus(t, f.do(f.admin, "PUT", items+"/"+key+"/state", map[string]any{"state": "off"}), 200, "")
 	})
 	t.Run("R-REPO-062 a remote uses an upstream whose provider attaches terms only once they are confirmed, and the confirmation is audited", func(t *testing.T) {
 		f := f.at(t)

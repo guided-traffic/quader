@@ -102,6 +102,7 @@ export function presetRepository(format: string, p: UpstreamPreset, over: Partia
     asksContact: false,
     // The item carries the terms of its address, as the server's does (Q-API-597).
     ...(p.terms ? { terms: p.terms } : {}),
+    ...(p.oldReleases ? { oldReleases: true } : {}),
     ...over,
   };
 }
@@ -286,7 +287,7 @@ export class FakeUpstreamApi extends UpstreamApi {
     this.askShadowing(confirmShadowing);
     const changed: UpstreamRepository[] = [];
     this.items = this.items.map((r) => {
-      if (r.kind !== 'preset' || r.state === 'active' || r.state === 'retired' || r.terms) return r;
+      if (r.kind !== 'preset' || r.state === 'active' || r.state === 'retired' || r.terms || r.oldReleases) return r;
       const next = { ...r, state: 'active' as const, visibility: 'internal' as const, configVersion: r.configVersion + 1 };
       changed.push(next);
       return next;

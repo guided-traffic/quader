@@ -22,6 +22,7 @@ func TestR_REPO_062_AWriteThatLetsARemoteUseTermsAsksForThem(t *testing.T) {
 			{ID: "free", DisplayName: "Free", URL: "https://free.example/a/", Default: true},
 			{ID: "paid-main", DisplayName: "Paid main", URL: "https://paid.example/pkgs/main/", Terms: terms},
 			{ID: "paid-r", DisplayName: "Paid R", URL: "https://paid.example/pkgs/r/", Terms: terms},
+			{ID: "debian-archive", DisplayName: "Old releases", URL: "https://old.example/a/"},
 		},
 	}})
 	s := &Service{cat: r}
@@ -72,7 +73,7 @@ func TestR_REPO_062_AWriteThatLetsARemoteUseTermsAsksForThem(t *testing.T) {
 	if err != nil || u == nil || u.preset.ID != "paid-r" || u.url != "https://paid.example/pkgs/r/" {
 		t.Fatalf("confirmed: %+v, %v", u, err)
 	}
-	if got := s.withoutTerms([]string{"free", "paid-main", "paid-r"}); len(got) != 1 || got[0] != "free" {
+	if got := s.inBulk([]string{"free", "paid-main", "paid-r", "debian-archive"}); len(got) != 1 || got[0] != "free" {
 		t.Fatalf("Switch all on keeps %v, want [free]", got)
 	}
 }

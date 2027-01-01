@@ -108,7 +108,7 @@ func (s *Server) toUpstream(bases addressBases, it repository.UpstreamItem) gen.
 			},
 		},
 		Account: genAccount(it.Account), AccountRaisesLimit: it.AccountRaisesLimit, Bastions: s.genBastions(it.Bastions),
-		Terms: genTerms(it.Terms), AsksContact: it.AsksContact,
+		Terms: genTerms(it.Terms), OldReleases: oldReleasesRep(it.OldReleases), AsksContact: it.AsksContact,
 	}
 	for _, f := range it.Fixed {
 		out.Fixed = append(out.Fixed, gen.UpstreamRepositoryFixed(f))

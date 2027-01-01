@@ -35,11 +35,33 @@ function expiredTest(accepted: boolean): TestResult {
 }
 
 /**
+ * A new Debian remote with Debian's archive of old releases chosen (R-REPO-062): the sentence under the buttons, then Advanced settings
+ * with both settings of an archive that no longer changes on, as the preset fills them in. After it, debExpiredReleaseTest.
+ */
+export async function* debArchiveChosen(page: Page): AsyncGenerator<string> {
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
+  await upstream.getByRole('button', { name: ui('wellknown.repository.debian-archive', locale), exact: true }).click();
+  await expect(upstream.getByTestId('upstream-ended')).toBeVisible();
+  await settled(page);
+  yield 'archive';
+  const accepts = page.locator('#f-deb-acceptExpiredReleases');
+  await page.locator('main quader-disclosure').filter({ has: accepts }).locator('button').first().click();
+  await settleAct(page);
+  await expect(accepts).toBeChecked();
+  await expect(page.locator('#f-deb-acceptExpiredKeys')).toBeChecked();
+  await accepts.scrollIntoViewIfNeeded();
+  yield 'archive-advanced';
+  await page.reload();
+  yield* debExpiredReleaseTest(page);
+}
+
+/**
  * The connection test of a new Debian remote whose release is past its Valid-Until (R-DEB-020, R-UI-288), answered in the browser: the
  * stage Signature fails with the setting for an archive, Show the setting opens Advanced settings at it, and with it on the test passes.
  * Nothing is created.
  */
-export async function* debExpiredReleaseTest(page: Page): AsyncGenerator<string> {
+async function* debExpiredReleaseTest(page: Page): AsyncGenerator<string> {
   await page.locator('main input[name="class"][value="remote"]').check();
   const upstream = page.locator('quader-upstream-settings');
   await upstream.getByRole('button', { name: 'Ubuntu', exact: true }).click();

@@ -62,6 +62,9 @@ type UpstreamItem struct {
 	// Terms are those of the provider of the upstream the repository's address is on (R-REPO-062), nil for one without: the list and
 	// the registry's page show their note and link.
 	Terms *catalog.PresetTerms
+	// OldReleases is whether the product declares the repository as the archive of a distribution's old releases (Q-DEB-105280): the
+	// switch of its row says so first.
+	OldReleases bool
 	// AsksContact is whether the provider of the registry at the repository's address asks every client for a contact address: Quader
 	// sends it the installation's (R-REPO-11280).
 	AsksContact bool
@@ -390,7 +393,7 @@ func (s *Service) upstreamItem(row q.Repository, facts map[int64]q.UpstreamRepos
 	product := stored
 	if declared {
 		product = decl.Address()
-		it.DisplayName = decl.DisplayName
+		it.DisplayName, it.OldReleases = decl.DisplayName, decl.OldReleases
 	}
 	deb := row.Format == debFormat
 	it.Address = UpstreamAddress{
@@ -600,8 +603,8 @@ func (s *Service) setUpstreamStateTx(ctx context.Context, tx meta.Tx, c Caller, 
 }
 
 // SwitchOnAllUpstreamTx switches on every preset repository that is neither active nor retired and makes both its levels internal,
-// in the caller's transaction (R-REPO-068, Q-REPO-384, Q-API-361), except those whose provider attaches terms (withoutTerms). It answers the repositories it switched on and the bulk ID their
-// events carry; a system repository is never touched. The shadowing check covers every repository it switches on at once
+// in the caller's transaction (R-REPO-068, Q-REPO-384, Q-API-361), except those that are switched on in their row alone (inBulk). It answers
+// the repositories it switched on and the bulk ID their events carry; a system repository is never touched. The shadowing check covers every repository it switches on at once
 // (shadowSwitchOn): the caller runs it under WithShadowing.
 func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Caller) ([]UpstreamItem, string, error) {
 	if err := lockSerial(ctx, tx, c); err != nil {
@@ -613,7 +616,7 @@ func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Calle
 	if err != nil {
 		return nil, "", err
 	}
-	keys = s.withoutTerms(keys)
+	keys = s.inBulk(keys)
 	c.product.bulkID = newBulkID()
 	out := make([]UpstreamItem, 0, len(keys))
 	err = s.shadowSwitchOn(ctx, tx, c, keys, func() error {

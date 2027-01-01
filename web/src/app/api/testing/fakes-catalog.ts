@@ -155,6 +155,16 @@ export const DEB_PRESETS: readonly UpstreamPreset[] = [
     default: false,
   },
   { id: 'ubuntu-ports', displayName: 'Ubuntu ports', url: 'https://ports.ubuntu.com/ubuntu-ports/', extraHosts: [], default: false },
+  {
+    id: 'debian-archive',
+    displayName: 'Debian archive (old releases)',
+    url: 'https://archive.debian.org/debian/',
+    extraHosts: [],
+    default: false,
+    settings: { acceptExpiredKeys: true, acceptExpiredReleases: true },
+    oldReleases: true,
+  },
+  { id: 'ubuntu-old-releases', displayName: 'Ubuntu old releases', url: 'https://old-releases.ubuntu.com/ubuntu/', extraHosts: [], default: false, oldReleases: true },
 ];
 export const ANSIBLE_PRESETS: readonly UpstreamPreset[] = [
   {

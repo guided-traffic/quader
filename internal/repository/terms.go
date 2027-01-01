@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	neturl "net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -97,20 +98,19 @@ func urlHost(raw string) string {
 	return strings.ToLower(u.Hostname())
 }
 
-// withoutTerms drops the keys of the preset repositories whose product address carries terms: Switch all on leaves them off, since
-// one act cannot confirm terms the caller has not seen (R-REPO-062, R-REPO-073).
-func (s *Service) withoutTerms(keys []string) []string {
+// inBulk keeps the preset repositories **Switch all on** may switch on. One whose provider attaches terms, which a caller confirms after
+// reading them (R-REPO-062), and the archive of old releases (Q-DEB-105280) say something when they are switched on: each is switched on
+// in its row, and the bulk leaves it off (R-REPO-073).
+func (s *Service) inBulk(keys []string) []string {
 	decls := wellknown.Declared(s.cat)
-	out := keys[:0]
-	for _, k := range keys {
-		if d, ok := wellknown.Lookup(decls, k); ok {
-			if _, terms := s.termsOf(d.URL); terms {
-				continue
-			}
+	return slices.DeleteFunc(keys, func(k string) bool {
+		d, ok := wellknown.Lookup(decls, k)
+		if !ok {
+			return false
 		}
-		out = append(out, k)
-	}
-	return out
+		_, terms := s.termsOf(d.URL)
+		return terms || d.OldReleases
+	})
 }
 
 // checkTerms decides a write of the document nd over cur (nil for a create): the terms it asks the caller to confirm, or none. A write

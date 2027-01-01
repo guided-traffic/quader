@@ -55,6 +55,19 @@ func withTerms() []string {
 	return out
 }
 
+// oldReleases are the keys of the presets of a distribution's old releases (Q-DEB-105280), which Switch all on leaves off.
+func oldReleases() []string {
+	var out []string
+	for _, e := range catalog.Or(nil).List() {
+		for _, p := range e.UpstreamPresets {
+			if wellknown.OldReleases(p.ID) {
+				out = append(out, p.ID)
+			}
+		}
+	}
+	return out
+}
+
 // fixture is a migrated database whose project upstream the reconcile filled with the catalog of the binary, two web replicas on
 // it, an administrator, an auditor and two plain users.
 type fixture struct {
