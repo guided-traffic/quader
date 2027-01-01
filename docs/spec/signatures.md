@@ -811,18 +811,18 @@ artifact is read again.
   it takes the settings row; the job's transaction takes the settings row only with its hold, its last statement. So no cycle of waits
   closes ([signatures.md of the developer pages](../developer/signatures.md#the-flow)). A trust row's block is read `FOR KEY SHARE`: a
   removal of the block that has deleted it and not committed yet is waited for, the row then names no block, and the hold rolls the
-  transaction back because the removal raised the epoch; until 2026-12-10 the foreign key's own check failed the transaction instead, and
-  the job ran again. The signature and the project of a row are read `FOR KEY SHARE` too: the orphan removal (R-SIG-011) and a project's
-  deletion run beside a batch and raise no epoch, so a row of what they deleted is not written and the batch commits the rest. The orphan
-  removal skips a signature a batch holds and takes it in a later run.
+  transaction back because the removal raised the epoch. A batch holds its signatures before it writes, and reads the project of a row
+  `FOR KEY SHARE`: the orphan removal (R-SIG-011) and a project's deletion run beside a batch and raise no epoch, so a row of what they
+  deleted is not written and the batch commits the rest. The orphan removal skips a signature a batch holds and takes it in a later run.
 - **Until a run reaches a row** the screens show the row computed under the older epoch, and an answer of the API says
   `"stale": true` for it ([H-1175](../security/artifact-signatures.md#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)).
 - **Cost:** measured once on the development machine, a CA anchor's judgement with a chain of three certificates takes about 0.19 ms, an
   OpenPGP anchor's with the certificate's parse about 0.10 ms; a million signatures take a few minutes of one worker's CPU.
 - **What reaches a project** is computed when the trust job runs. A batch that attaches a checked signature (`valid`, `no_key`) in a
   repository that held no attachment of it deletes the signature's installation row in its transaction and wakes the trust job, which
-  computes it again with the projects that reach it now (`SignatureTrustForgetAttached`); until it has run, a reader reads the signature
-  as signed by a signer not trusted, never as more. An attachment that lets a project reach a signature of the scheme `sigstore-bundle`
+  computes it again with the projects that reach it now (`SignatureTrustForgetAttached`, a copy's `CopyForgetTrust`); until it has run, a
+  reader reads the signature as signed by a signer not trusted, never as more. What attaches a signature, a check and a batch of the trust
+  job hold it one after the other (`SignatureTrustHold`), so whichever is later reads what the earlier wrote. An attachment that lets a project reach a signature of the scheme `sigstore-bundle`
   that is `invalid` with `signature_mismatch` makes it due for its check (`SignatureRecheckMismatchAttached`, a copy's
   `CopyRecheckMismatch`), which asks the keys of the projects that reach it now. Recording an attachment again changes nothing.
 
@@ -832,7 +832,8 @@ Acceptance criteria:
   milliseconds, bytes): the tables of Q-SIG-14380, with a hint in each form and without one.
 - Unit (`internal/signatures/job`, `TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten`, milliseconds): a check whose epoch moved
   while it ran is rolled back and stays due, the next run writes it; a trust batch decided under an older epoch is rolled back and continued.
-- Integration (area `signatures`, `TestR_SIG_012_…`, about 3 s): with ten signatures stored, adding a CA anchor makes the private CA's
+- Integration in process (area `signatures`, `TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject`, about 1 s, six rows of bytes):
+  a signature attached by a detector's batch or a copy while a trust batch or a check judges it has the row of the project that now reaches it.
 - Integration in process (area `signatures`, `TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock`, about 2 s, five rows of bytes):
   in six rounds a block's removal, an installation anchor created, switched off and removed, the switch turned on and off and a refresh of
   the public root start inside a transaction of the verify job or the trust job that wrote rows naming the round's block; no statement

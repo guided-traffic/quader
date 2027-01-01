@@ -1923,7 +1923,7 @@ func (q *Queries) SignatureTrustBacklog(ctx context.Context) (bool, error) {
 
 const signatureTrustBatch = `-- name: SignatureTrustBatch :many
 SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg, s.evidence, s.signer,
-       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof
+       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof, s.checked_at
   FROM signatures s
   JOIN signature_objects o ON o.sha256 = s.object_sha256
  WHERE s.id > $1::bigint AND s.state IN ('valid', 'no_key') AND s.identity_id IS NULL
@@ -1951,6 +1951,7 @@ type SignatureTrustBatchRow struct {
 	ReceivedAt   pgtype.Timestamptz
 	ProvenAt     pgtype.Timestamptz
 	TimeProof    string
+	CheckedAt    pgtype.Timestamptz
 }
 
 // The next signatures in id order after after_id whose state the trust step judges (valid, no_key) and whose installation row is
@@ -1977,6 +1978,7 @@ func (q *Queries) SignatureTrustBatch(ctx context.Context, arg SignatureTrustBat
 			&i.ReceivedAt,
 			&i.ProvenAt,
 			&i.TimeProof,
+			&i.CheckedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -2041,9 +2043,44 @@ func (q *Queries) SignatureTrustForgetAttached(ctx context.Context, arg Signatur
 	return result.RowsAffected(), nil
 }
 
+const signatureTrustHold = `-- name: SignatureTrustHold :many
+SELECT s.id, s.checked_at FROM signatures s
+ WHERE s.id = ANY($1::bigint[]) AND s.state IN ('valid', 'no_key')
+ ORDER BY s.id
+   FOR NO KEY UPDATE OF s
+`
+
+type SignatureTrustHoldRow struct {
+	ID        int64
+	CheckedAt pgtype.Timestamptz
+}
+
+// Holds the signatures of a batch the trust step still judges (valid, no_key), in id order, before it writes their rows (R-SIG-012), and
+// answers when each was checked last. A detector's batch, a copy and a check hold the signatures they attach or judge the same way: the
+// later of the two reads what the earlier wrote.
+func (q *Queries) SignatureTrustHold(ctx context.Context, ids []int64) ([]SignatureTrustHoldRow, error) {
+	rows, err := q.db.Query(ctx, signatureTrustHold, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SignatureTrustHoldRow{}
+	for rows.Next() {
+		var i SignatureTrustHoldRow
+		if err := rows.Scan(&i.ID, &i.CheckedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const signatureTrustOf = `-- name: SignatureTrustOf :many
 SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg, s.evidence, s.signer,
-       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof
+       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof, s.checked_at
   FROM signatures s
   JOIN signature_objects o ON o.sha256 = s.object_sha256
  WHERE s.id = ANY($1::bigint[])
@@ -2062,6 +2099,7 @@ type SignatureTrustOfRow struct {
 	ReceivedAt   pgtype.Timestamptz
 	ProvenAt     pgtype.Timestamptz
 	TimeProof    string
+	CheckedAt    pgtype.Timestamptz
 }
 
 // The stored fields the judgement reads of the signatures named.
@@ -2086,6 +2124,7 @@ func (q *Queries) SignatureTrustOf(ctx context.Context, ids []int64) ([]Signatur
 			&i.ReceivedAt,
 			&i.ProvenAt,
 			&i.TimeProof,
+			&i.CheckedAt,
 		); err != nil {
 			return nil, err
 		}

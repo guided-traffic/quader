@@ -104,6 +104,7 @@ type Store interface {
 	HoldEpoch(ctx context.Context, tx meta.Tx) (int64, error)
 	TrustBatch(ctx context.Context, tx meta.Tx, afterID, epoch int64, limit int) ([]trust.Signature, error)
 	TrustOf(ctx context.Context, tx meta.Tx, ids []int64) ([]trust.Signature, error)
+	HoldTrust(ctx context.Context, tx meta.Tx, ids []int64) (map[int64]time.Time, error)
 	ReachingProjects(ctx context.Context, tx meta.Tx, signatureIDs []int64, projects []string) (map[int64][]string, error)
 	WriteTrust(ctx context.Context, tx meta.Tx, epoch int64, signatureIDs []int64, rows []store.TrustRow) error
 	DeleteTrust(ctx context.Context, tx meta.Tx, signatureIDs []int64) error
@@ -669,7 +670,7 @@ func (w *work) write(ctx context.Context, tx meta.Tx, c store.Check, source stor
 		}
 	}
 	if r.State == signatures.StateValid || r.State == signatures.StateNoKey {
-		invalid, err := applyTrust(ctx, tx, j.o.Store, w.sc, before, []int64{id}, nil)
+		invalid, err := applyTrust(ctx, tx, j.o.Store, w.sc, before, []int64{id})
 		return len(invalid) > 0, err
 	}
 	if err := j.o.Store.DeleteTrust(ctx, tx, []int64{id}); err != nil {

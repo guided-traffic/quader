@@ -191,6 +191,16 @@ func (f *fakeStore) TrustOf(_ context.Context, _ meta.Tx, ids []int64) ([]trust.
 	return out, nil
 }
 
+func (f *fakeStore) HoldTrust(_ context.Context, _ meta.Tx, ids []int64) (map[int64]time.Time, error) {
+	out := map[int64]time.Time{}
+	for _, id := range ids {
+		if s, ok := f.sigs[id]; ok {
+			out[id] = s.CheckedAt
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeStore) ReachingProjects(_ context.Context, _ meta.Tx, ids []int64, projects []string) (map[int64][]string, error) {
 	out := map[int64][]string{}
 	for _, id := range ids {
@@ -765,7 +775,7 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 		sc := buildScopes(material(true), scheme.Limits{}, log)
 		f.sigs[2] = noKey(t, 2, key, "signed something else")
 		f.reach[2] = []string{"p-web"}
-		if _, err := applyTrust(context.Background(), nil, f, sc, "", []int64{2}, nil); err != nil {
+		if _, err := applyTrust(context.Background(), nil, f, sc, "", []int64{2}); err != nil {
 			t.Fatal(err)
 		}
 		if _, ok := f.integrity[2]; ok || len(f.invalids) != 0 || len(f.deleted) != 0 || len(f.trustRows) != 2 ||
@@ -779,7 +789,7 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 		sc := buildScopes(store.TrustMaterial{Epoch: 4, Anchors: []store.ScopedAnchor{{Anchor: instAnchor}}}, scheme.Limits{}, log)
 		f.sigs[2] = noKey(t, 2, instKey, "signed something else")
 		f.reach[2] = []string{"p-web"}
-		if _, err := applyTrust(context.Background(), nil, f, sc, "", []int64{2}, nil); err != nil {
+		if _, err := applyTrust(context.Background(), nil, f, sc, "", []int64{2}); err != nil {
 			t.Fatal(err)
 		}
 		if f.integrity[2] != signatures.StateInvalid || !slices.Equal(f.invalids, []int64{2}) || !slices.Equal(f.deleted, []int64{2}) ||
@@ -809,7 +819,7 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 			}
 			f := newFake()
 			f.sigs[5] = sig
-			if _, err := applyTrust(context.Background(), nil, f, sc, "", []int64{5}, nil); err != nil {
+			if _, err := applyTrust(context.Background(), nil, f, sc, "", []int64{5}); err != nil {
 				t.Fatal(err)
 			}
 			if f.integrity[5] != signatures.StateInvalid || !slices.Equal(f.invalids, []int64{5}) || len(f.trustRows) != 0 {
@@ -912,7 +922,7 @@ func TestR_SIG_066_AKeyTheTrustStepLearntIsBlockedAtOnce(t *testing.T) {
 	sig.Evidence.Key.KeyID = ""
 	f := newFake()
 	f.sigs[7] = sig
-	if _, err := applyTrust(context.Background(), nil, f, sc, "", []int64{7}, nil); err != nil {
+	if _, err := applyTrust(context.Background(), nil, f, sc, "", []int64{7}); err != nil {
 		t.Fatal(err)
 	}
 	keySHA := anchor.Parsed.Public[0].SHA256

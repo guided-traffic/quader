@@ -424,7 +424,7 @@ SELECT (SELECT count(*) FROM signatures WHERE due AND priority = 0)::bigint AS d
 -- missing or was computed under an older epoch than epoch, with the stored fields the judgement reads. A signature Quader made itself
 -- (identity_id set) gets no trust row (R-SIG-054).
 SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg, s.evidence, s.signer,
-       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof
+       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof, s.checked_at
   FROM signatures s
   JOIN signature_objects o ON o.sha256 = s.object_sha256
  WHERE s.id > sqlc.arg(after_id)::bigint AND s.state IN ('valid', 'no_key') AND s.identity_id IS NULL
@@ -436,11 +436,20 @@ SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_al
 -- name: SignatureTrustOf :many
 -- The stored fields the judgement reads of the signatures named.
 SELECT s.id, o.scheme, s.state, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg, s.evidence, s.signer,
-       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof
+       s.received_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof, s.checked_at
   FROM signatures s
   JOIN signature_objects o ON o.sha256 = s.object_sha256
  WHERE s.id = ANY(sqlc.arg(ids)::bigint[])
  ORDER BY s.id;
+
+-- name: SignatureTrustHold :many
+-- Holds the signatures of a batch the trust step still judges (valid, no_key), in id order, before it writes their rows (R-SIG-012), and
+-- answers when each was checked last. A detector's batch, a copy and a check hold the signatures they attach or judge the same way: the
+-- later of the two reads what the earlier wrote.
+SELECT s.id, s.checked_at FROM signatures s
+ WHERE s.id = ANY(sqlc.arg(ids)::bigint[]) AND s.state IN ('valid', 'no_key')
+ ORDER BY s.id
+   FOR NO KEY UPDATE OF s;
 
 -- name: SignatureReachingProjects :many
 -- The projects among project_ids that reach the signatures (R-SIG-008): an attachment in one of their repositories, or in a

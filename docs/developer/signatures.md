@@ -198,14 +198,18 @@ before it takes the settings row, and a job takes the settings row only as its l
 |---|---|---|---|
 | A write of an anchor or a block, the journal's replay of one among them | the anchor (`FOR UPDATE`, a new one inserted) or the block (inserted; or deleted, which sets `block_id` to NULL in the trust rows that name it) | raised (`SignatureRaiseEpoch`) | only rows no job holds: `recheckInvalid` and `recheckRefuted` (`invalid` rows that are not due), `narrowed_epoch`, the new block's `anchor_epoch` |
 | The switch, a project anchor's creation, a refresh of the public root and the journal's replay of one | nothing | locked first (`SignatureLockSettings`, `SignatureRootsHeldLock`), then raised | the switch, the new anchor, the stored documents, `recheckInvalid` and `recheckRefuted` |
-| A batch of `signature-trust`, a check's write of `signature-verify` | the check's write alone: the package rows of the publisher's provenance (`Follow`), then the settings' locks of the remotes that attach the signature, shared, and the key share of their rows (`KeysInForce`); both: the signature, its trust rows, a block and a project a row names (`FOR KEY SHARE`, `SignatureTrustUpsert`) | held `FOR SHARE`, the last statement | — |
+| A batch of `signature-trust`, a check's write of `signature-verify` | the check's write alone: the package rows of the publisher's provenance (`Follow`), then the settings' locks of the remotes that attach the signature, shared, and the key share of their rows (`KeysInForce`); both: the signature (a batch's in ID order, `SignatureTrustHold`), its trust rows, a block and a project a row names (`FOR KEY SHARE`, `SignatureTrustUpsert`) | held `FOR SHARE`, the last statement | — |
 | A save that lists further repositories of `upstream` in a virtual one (`RecheckAddedMembers`), as its last step | the rows of the repositories and what else the save writes | held `FOR SHARE` (`SignatureHoldProjectAnchors`), which a job's own share does not wait for | the signatures of the new members that are due or refuted |
 | The orphan removal of `signature-verify`, a project's deletion (`deleteEmpty` of [crud.go](../../internal/project/crud.go), the journal's replay) | the signature (`FOR UPDATE SKIP LOCKED`, `SignatureRemoveOrphans`) or the project (`FOR UPDATE`), then their trust rows by the cascade | not taken | — |
 
-A copy of artifacts takes no settings row. It locks the sources' signatures that are due or refuted first (`CopyRecheckMismatch`), after
-the package rows, and deletes trust rows after that (`CopyForgetTrust`): the order of a check's write, the signature before its trust rows
-(`ReopenVerdicts` of [copy.go](../../internal/items/copy.go)). So it waits for a check that writes the verdict of one and holds nothing that
-check needs.
+A batch of `signature-trust` judges first and holds its signatures after that, so an upload waits for its writes alone. What was checked, or
+reached by another project, between the two is judged again under the hold (`applyBatch`); a signature that went or lost its state meanwhile
+ends the transaction, and the next read leaves it out (`errReadAgain`).
+
+What attaches a checked signature holds it from before it deletes the installation's trust row until it commits: a detector's batch by its
+insert (`SignatureInsertRows`), a copy of artifacts by `CopyRecheckMismatch`, after the package rows (`ReopenVerdicts` of
+[copy.go](../../internal/items/copy.go)). A job that judges the signature therefore reads the new attachment, or has written the row that is
+then deleted. Neither takes the settings row, and a copy holds nothing a check needs while it waits for one.
 
 A save of a virtual repository's members shares the settings row first, so a project's new key and a new member are ordered: the later of the
 two reads what the earlier wrote and asks again. It then waits for a check that writes the verdict of a signature it lists. That check has
@@ -214,7 +218,7 @@ its package rows already and only shares the settings row, so it waits for nothi
 So a job may wait for a writer, a writer waits for a job only before it holds the settings row, and no cycle closes between the two. Raising
 first and deleting the block after would close one with a batch that holds the block. A block whose removal has deleted it and not committed is
 waited for by the batch's read of it, which then finds none and writes no reference; the removal raised the epoch, so the batch is rolled
-back and continued (until 2026-12-10 the foreign key's own check failed the batch, and the job ran again). A signature the orphan removal,
+back and continued. A signature the orphan removal,
 or a project a deletion, has deleted and not committed is waited for the same way and its row is not written; neither raises the epoch,
 so the batch commits the rest. The orphan removal skips a signature a batch holds, so it never waits for a batch, and a later run takes
 it. One cycle stays, between a project's deletion and a batch that deletes trust rows of that project too (an `invalid` verdict's, before
@@ -222,7 +226,7 @@ its write locks the project; or the prune's, in another order than the deletion'
 `meta.InTx` runs the loser's transaction again, so no run and no deletion fails; it needs a project deleted in the moment a batch judges a
 signature it reached, and no test provokes it. Another takes three, and ends the same way: an anchor's write holds the settings row and waits
 in its recheck for a refuted signature that a copy or a detector's batch holds, which waits for a signature a check wrote, which waits to
-hold the epoch.
+hold the epoch. So does one between a trust batch and a copy or a detector's batch that takes several of its signatures in another order.
 [epoch_test.go](../../test/integration/signatures/epoch_test.go) holds the cases, `TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock`,
 `TestR_SIG_012_ASignatureOrAProjectDeletedUnderATrustBatchFailsNoRun` and `TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun`.
 

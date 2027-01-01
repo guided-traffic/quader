@@ -15272,3 +15272,13 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Renders | two states more in `failure-signature-root` | the whole screen 1.7 min, its five states in every width and scheme | answers of the walk | none: the renders run by hand |
 
 With 25 formats the same: no test names a format.
+
+## 1020. What an attachment beside a job that judges the signature adds (BF-MEMBERTRUST-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `signatures` | `TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject` | 0.5 s with its stack, no replica | six signature rows of bytes | the `integration` leg under 1 s |
+
+With 25 formats the same: no test names a format.

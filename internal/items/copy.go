@@ -1026,8 +1026,8 @@ func copySignatures(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpe
 }
 
 // ReopenVerdicts has the signatures of the source items judged again with the projects of the target, before a copy attaches them there, and
-// answers how many trust rows it removed. It locks the signatures that are due or refuted before it deletes a trust row, the order of a
-// check's write, and so waits for a check while it holds nothing that check needs.
+// answers how many trust rows it removed. It holds the signatures the target attaches none of yet before it deletes a trust row, the order
+// of a check and of the trust step, and so waits for a job that judges one while it holds nothing that job needs.
 func ReopenVerdicts(ctx context.Context, qs *q.Queries, source int64, items []int64, target int64) (forgot int64, err error) {
 	if _, err = qs.CopyRecheckMismatch(ctx, q.CopyRecheckMismatchParams{SourceRepoID: source, SourceItems: items, TargetRepoID: target}); err != nil {
 		return 0, err

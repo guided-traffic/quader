@@ -104,6 +104,8 @@ type Signature struct {
 	ReceivedAt   time.Time
 	ProvenAt     time.Time
 	TimeProof    string
+	// CheckedAt is when the check wrote these fields; the judgement does not read it.
+	CheckedAt time.Time
 }
 
 // Verdict is the trust row of one signature in one scope.

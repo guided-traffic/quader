@@ -973,8 +973,8 @@ DELETE FROM signatures s
                  ORDER BY x.id LIMIT $1::int FOR UPDATE SKIP LOCKED)
 `
 
-// The signatures without an attachment, at most row_limit of them (R-SIG-011). One a trust batch holds (its write reads the signature
-// FOR KEY SHARE, R-SIG-012) is skipped and removed by a later run, so that the removal never waits for a batch that may wait for it.
+// The signatures without an attachment, at most row_limit of them (R-SIG-011). One a trust batch holds (SignatureTrustHold,
+// R-SIG-012) is skipped and removed by a later run, so that the removal never waits for a batch that may wait for it.
 func (q *Queries) SignatureRemoveOrphans(ctx context.Context, rowLimit int32) (int64, error) {
 	result, err := q.db.Exec(ctx, signatureRemoveOrphans, rowLimit)
 	if err != nil {

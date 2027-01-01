@@ -184,6 +184,7 @@ func trustSignature(r q.SignatureTrustOfRow) trust.Signature {
 	sig := trust.Signature{
 		ID: r.ID, Scheme: r.Scheme, State: signatures.State(r.State), KeyIDs: r.KeyIds, SignedDigest: r.SignedDigest, DigestAlg: r.DigestAlg,
 		ReceivedAt: timeOf(r.ReceivedAt.Valid, r.ReceivedAt.Time), ProvenAt: timeOf(r.ProvenAt.Valid, r.ProvenAt.Time), TimeProof: r.TimeProof,
+		CheckedAt: timeOf(r.CheckedAt.Valid, r.CheckedAt.Time),
 	}
 	if len(r.Evidence) > 0 {
 		var ev scheme.Evidence
@@ -198,6 +199,25 @@ func trustSignature(r q.SignatureTrustOfRow) trust.Signature {
 		}
 	}
 	return sig
+}
+
+// HoldTrust holds, in tx, the signatures named that the trust step still judges (valid, no_key), and answers when each was checked last
+// (R-SIG-012): what attaches one of them, or checks it, committed before and is read by tx from here on, or waits for tx. One that is not
+// answered went, or has a state without a trust step by now.
+func (s *Store) HoldTrust(ctx context.Context, tx meta.Tx, ids []int64) (map[int64]time.Time, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := qs.SignatureTrustHold(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("hold the signatures of a batch: %w", err)
+	}
+	out := make(map[int64]time.Time, len(rows))
+	for _, r := range rows {
+		out[r.ID] = timeOf(r.CheckedAt.Valid, r.CheckedAt.Time)
+	}
+	return out, nil
 }
 
 // ReachingProjects answers, in tx, which of the projects reach each signature (R-SIG-008, Q-SIG-26): an attachment in one of their

@@ -68,6 +68,7 @@ func unwordedWaits() map[string][]unwordedWait {
 		"SignatureHoldEpoch":               {{waitNoRequest, "store.Store.HoldEpoch"}},
 		"SignatureLockState":               {{waitNoRequest, "store.Store.KeysInForce, store.Store.WriteCheck"}},
 		"SignatureRootsHeldLock":           {{waitNoRequest, "store.lockHold"}},
+		"SignatureTrustHold":               {{waitNoRequest, "store.Store.HoldTrust"}},
 		"SigningLockIdentities":            {{waitNoRequest, "store.replayWithdrawal"}},
 		"SigningNPMLockPackage":            {{waitNoRequest, "npmsign.Signer.Sign"}},
 		"SigningNPMProvenancePackages":     {{waitNoRequest, "npmsign.Provenance.Follow"}},
