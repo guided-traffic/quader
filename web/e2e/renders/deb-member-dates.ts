@@ -26,15 +26,19 @@ export async function changeReal<K extends keyof Schemas = never>(route: Route, 
 /**
  * The member list of the virtual Debian repository apt (R-DEB-030, H-727): its local member without a release date, the remote debian
  * whose last merged releases are three hours and two days old, and debian-security, frozen on a release two weeks old. The members, the
- * candidate debian-security and the index state are answered in the browser, since the profile's remotes reach no archive; whether the
- * caller may read the configuration stays the server's. Then its index with a suite that waits for the local member's after a restore
+ * candidate debian-security, its settings and its stored suite, which the page reads for the suites it offers (Q-UI-128540), and the index
+ * state are answered in the browser, since the profile's remotes reach no archive; whether the caller may read the configuration stays the
+ * server's. Then its index with a suite that waits for the local member's after a restore
  * (member_withheld, Q-ARCH-1534) and one that waits for a newer release of the remote's upstream (member_rollback, Q-DEB-37510).
  */
 export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   const now = Date.now();
-  const base = `/api/v1/projects/${otherProject}/repositories/apt`;
+  const repositories = `/api/v1/projects/${otherProject}/repositories`;
+  const base = `${repositories}/apt`;
   const repo = (url: URL): boolean => url.pathname === base;
   const index = (url: URL): boolean => url.pathname === `${base}/index`;
+  const frozen = (url: URL): boolean => url.pathname === `${repositories}/${frozenKey}`;
+  const frozenIndex = (url: URL): boolean => url.pathname === `${repositories}/${frozenKey}/index`;
   const list = (url: URL): boolean => url.pathname === '/api/v1/repositories';
   const members = [longDebKey, 'debian', frozenKey];
   await page.route(repo, (route) =>
@@ -55,6 +59,14 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
       return debian ? { ...body, items: [...items, { ...debian, key: frozenKey, description: 'security.debian.org, cached.' }] } : body;
     }),
   );
+  // The remote debian's own settings under the frozen one's key.
+  await page.route(frozen, async (route) => {
+    const headers = { ...route.request().headers() };
+    delete headers['if-none-match'];
+    const res = await route.fetch({ url: route.request().url().replace(`/${frozenKey}`, '/debian'), headers });
+    await answer<'Repository'>(route, { ...(await read<'Repository'>(res)), key: frozenKey }, { response: res, headers: { etag: '' } });
+  });
+  await page.route(frozenIndex, (route) => answer<'IndexState'>(route, { units: [], upstream: [{ unit: 'stable', storedAt: before(now, 14 * 24) }] }));
   const suite = (unit: string, generation: number, members: readonly [string, number][]): Schema<'IndexUnit'> => ({
     unit,
     changeSeq: 2 * generation,
@@ -89,5 +101,7 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   yield 'index';
   await page.unroute(repo);
   await page.unroute(list);
+  await page.unroute(frozen);
+  await page.unroute(frozenIndex);
   await page.unroute(index);
 }
