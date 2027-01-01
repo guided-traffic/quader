@@ -224,7 +224,8 @@ jobs:
       # The lint's cache (LINT_CACHE, under .out/) is new in every job: cold, golangci-lint took 15 minutes and more on the small runners
       # of 2026-12-13 and ran past the job's limit once. A run restores the newest cache of its golangci-lint and Go, so it analyses
       # what changed since; the key moves once a day, so a day saves once (Q-ARCH-1271). golangci-lint keys every entry by the files'
-      # content and the configuration, so an older cache costs misses, never a stale finding.
+      # content and the configuration, so an older cache costs misses, never a stale finding. Neither the restore nor the save can end the
+      # job (Q-ARCH-72460).
       - name: The key of the lint's cache
         timeout-minutes: 2
         id: lint_cache_key
@@ -235,6 +236,7 @@ jobs:
       - name: Restore the lint's cache
         id: lint_cache
         timeout-minutes: 5
+        continue-on-error: true
         uses: actions/cache/restore@v6
         env:
           SEGMENT_DOWNLOAD_TIMEOUT_MINS: '3'
@@ -242,6 +244,11 @@ jobs:
           path: .out/golangci-lint-cache
           key: ${{ steps.lint_cache_key.outputs.prefix }}${{ steps.lint_cache_key.outputs.day }}
           restore-keys: ${{ steps.lint_cache_key.outputs.prefix }}
+
+      - name: Remove a lint cache that was not restored whole
+        if: steps.lint_cache.outputs.cache-hit == ''
+        timeout-minutes: 2
+        run: rm -rf .out/golangci-lint-cache
 
       # Above LINT_TIMEOUT of the Makefile, so a hung linter ends with its own message.
       - name: make lint
@@ -251,6 +258,7 @@ jobs:
       - name: Save the lint's cache of the day
         if: steps.lint_cache.outputs.cache-hit != 'true'
         timeout-minutes: 5
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: .out/golangci-lint-cache
@@ -261,6 +269,7 @@ jobs:
       - name: Save the Go build cache of the day
         if: always() && steps.go_build_cache.outcome == 'success' && steps.go_build_cache.outputs.cache-hit != 'true'
         timeout-minutes: 8
+        continue-on-error: true
         uses: ./.github/actions/go-build-cache
         with:
           save: 'true'
@@ -995,7 +1004,7 @@ jobs:
 
       # The product's ClamAV (CLAMAV_IMAGE) runs freshclam and clamscan (R-MAL-031). Its database lives in a cache whose key changes
       # once a day: a run restores the newest one and fetches the day's differences, ClamAV's network sees one whole download per
-      # cache eviction and no more.
+      # cache eviction and no more. Neither the restore nor the save can end the job (Q-ARCH-72460).
       - name: The day of the ClamAV database
         id: day
         run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
@@ -1003,6 +1012,7 @@ jobs:
       - name: Restore the ClamAV database
         id: clamav_db
         timeout-minutes: 5
+        continue-on-error: true
         uses: actions/cache/restore@v6
         env:
           SEGMENT_DOWNLOAD_TIMEOUT_MINS: '3'
@@ -1011,12 +1021,19 @@ jobs:
           key: clamav-db-${{ steps.day.outputs.day }}
           restore-keys: clamav-db-
 
+      - name: Remove a ClamAV database that was not restored whole
+        if: steps.clamav_db.outputs.cache-hit == ''
+        timeout-minutes: 2
+        run: rm -rf .out/clamav-db
+
       - name: Update the ClamAV database
         timeout-minutes: 5
         run: make malware-scan-db
 
       - name: Save the ClamAV database of the day
         if: steps.clamav_db.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: .out/clamav-db

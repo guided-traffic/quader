@@ -13618,3 +13618,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formathost` | the addressed repository itself in `TestR_AUTHZ_013_AMemberRequestIsRefusedForARepositoryThatIsNoMember` | under 0.01 s | none | none measurable |
 
 With 25 formats the same: the tests use one format of their own with two spellings of a name.
+
+## 871. What the check of the cache steps adds (SRF-JOBBOUNDS-2, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestAStepThatOnlyRestoresOrSavesACacheCannotEndItsJob`, in place of the test of the restores alone | 0.1 s | the workflow files | none measurable |
+
+With 25 formats the same: the caches are the jobs', not a format's.

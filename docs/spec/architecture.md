@@ -23521,17 +23521,16 @@ the limit of a stalled download in one file. The job `web` alone saves, after it
 `release-tooling`: it installs as Semantic Release does, which has no cache, and it asks the registry for the signatures in any case.
 
 **Rationale:** what a job can do without must not be able to end it. The rule holds for every step that only restores a cache. Left as they
-are:
+are the Go modules, the Go tools, the clients images and Docker Buildx: their restore is part of an action that also does what the job
+needs, so the calling step must be able to fail.
 
-| What | Why |
-|---|---|
-| The restores of the lint's own cache and of the ClamAV database | They have a bound and can still end their job: it is not shown that golangci-lint, `freshclam` and `clamscan` take files unpacked in part for a miss |
-| The Go modules, the Go tools, the clients images, Docker Buildx | Their restore is part of an action that also does what the job needs, so the calling step must be able to fail |
+The lint's own cache and the ClamAV database follow the rule too. A step right after each restore removes the folder unless the
+restore names a cache it restored, so `golangci-lint`, `freshclam` and `clamscan` never read files unpacked in part. A step that only
+saves a cache is held the same way: it has a bound and cannot end its job.
 
 **Applied:** [npm-cache](../../.github/actions/npm-cache/action.yml), [release.yml](../../.github/workflows/release.yml),
 [performance.yml](../../.github/workflows/performance.yml), [e2e-leg.yml](../../.github/workflows/e2e-leg.yml); the tests of
-[npmcache_test.go](../../internal/tools/ciworkflows/npmcache_test.go), whose `restoreCanEndItsJob` names the two restores that are left;
-[releasing.md](../developer/releasing.md#the-caches).
+[npmcache_test.go](../../internal/tools/ciworkflows/npmcache_test.go); [releasing.md](../developer/releasing.md#the-caches).
 
 ### Q-ARCH-72510 · What a format keeps parsed of a stored document lives in one cache of the core
 

@@ -114,51 +114,53 @@ func TestEveryJobThatInstallsTheWebPackagesRestoresTheNpmCacheInItsOwnStep(t *te
 	}
 }
 
-// restoreCanEndItsJob are the steps that only restore a cache and can still end their job, as file/job/step id, with the reason. A step
-// leaves the list with the change that makes it conform; none joins it.
-var restoreCanEndItsJob = map[string]string{
-	"release.yml/lint/lint_cache":        "not shown that golangci-lint reads a cache unpacked in part as a miss",
-	"release.yml/malware-scan/clamav_db": "not shown that freshclam and clamscan are safe with a database file unpacked in part",
-}
-
 // onlyRestoresACache: the step does nothing but restore a cache, so its job can go on without it.
 func onlyRestoresACache(s step) bool {
 	return strings.HasPrefix(s.Uses, "actions/cache/restore@") || (isNpmCache(s) || isGoBuildCache(s)) && s.With["save"] != "true"
 }
 
-// A step that only restores a cache has a bound and cannot fail its job: a restore that does not finish is a miss. The save of the npm
-// cache is held the same way. No workflow uses actions/cache itself, which restores and saves in one step. Milliseconds.
-func TestAStepThatOnlyRestoresACacheCannotEndItsJob(t *testing.T) {
+// savesACache: the step does nothing but save a cache.
+func savesACache(s step) bool {
+	return strings.HasPrefix(s.Uses, "actions/cache/save@") || (isNpmCache(s) || isGoBuildCache(s)) && s.With["save"] == "true"
+}
+
+// A step that only restores or only saves a cache has a bound and cannot fail its job: a restore that does not finish is a miss, and a
+// save that does not finish leaves the next run a miss. No workflow uses actions/cache itself, which does both in one step. A cache
+// other than npm's and the Go build's is removed by the next step unless its restore names a cache it restored (cache-hit is empty after a miss, a failed download and a step
+// that was ended), so nothing reads a part of one.
+// Milliseconds.
+func TestAStepThatOnlyRestoresOrSavesACacheCannotEndItsJob(t *testing.T) {
 	t.Parallel()
-	listed := map[string]bool{}
+	removed := 0
 	for file, w := range loadWorkflows(t) {
 		for name, j := range w.Jobs {
-			for _, s := range j.Steps {
+			for i, s := range j.Steps {
 				where := file + " job " + name + " step " + s.Name
 				if strings.HasPrefix(s.Uses, "actions/cache@") {
 					t.Errorf("%s uses actions/cache; restore with actions/cache/restore in a step of its own", where)
 				}
-				if !onlyRestoresACache(s) && !isNpmCache(s) {
+				if !onlyRestoresACache(s) && !savesACache(s) {
 					continue
 				}
-				_, bounded := minutes(s.TimeoutMinutes)
-				conforms := bounded && s.ContinueOnError == "true"
-				key := file + "/" + name + "/" + s.ID
-				reason, left := restoreCanEndItsJob[key]
-				listed[key] = listed[key] || left
-				switch {
-				case left && conforms:
-					t.Errorf("%s cannot end its job now: take %s out of restoreCanEndItsJob (%s)", where, key, reason)
-				case !left && !conforms:
+				if _, bounded := minutes(s.TimeoutMinutes); !bounded || s.ContinueOnError != "true" {
 					t.Errorf("%s can end its job: timeout-minutes %q, continue-on-error %q; it needs a bound and true", where, s.TimeoutMinutes.Value, s.ContinueOnError)
+				}
+				if !strings.HasPrefix(s.Uses, "actions/cache/restore@") {
+					continue
+				}
+				removed++
+				var next step
+				if i+1 < len(j.Steps) {
+					next = j.Steps[i+1]
+				}
+				if s.ID == "" || next.If != "steps."+s.ID+".outputs.cache-hit == ''" || strings.TrimSpace(next.Run) != "rm -rf "+s.With["path"] {
+					t.Errorf("%s: the next step, %q, runs %q if %q; it removes %s when the restore names no cache", where, next.Name, next.Run, next.If, s.With["path"])
 				}
 			}
 		}
 	}
-	for key := range restoreCanEndItsJob {
-		if !listed[key] {
-			t.Errorf("restoreCanEndItsJob names %s, which is no step that only restores a cache", key)
-		}
+	if removed < 2 {
+		t.Fatalf("%d steps restore a cache with actions/cache/restore, want 2 or more: the test reads the workflows wrongly", removed)
 	}
 }
 

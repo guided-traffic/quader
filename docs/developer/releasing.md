@@ -629,10 +629,9 @@ images a leg then builds the set, unless the job `client-images` left the reason
 tar that does not load (a partial entry) fails the leg; delete the entry and run the job again. A restored tool binary whose build information
 does not name the pin is built again.
 
-The npm cache and the lint's build cache are restored by steps that do nothing else, so such a step has a bound and `continue-on-error`: a
-restore that does not finish is a miss and never fails the job ([Q-ARCH-72460](../spec/architecture.md#q-arch-72460--a-set-up-step-restores-no-cache-and-a-step-that-only-restores-a-cache-cannot-end-its-job)).
-`TestAStepThatOnlyRestoresACacheCannotEndItsJob` holds this ([npmcache_test.go](../../internal/tools/ciworkflows/npmcache_test.go)); its
-list `restoreCanEndItsJob` names the two steps that can still end theirs, the restores of the lint's own cache and of the ClamAV database.
+A step that only restores or saves a cache cannot end its job: it has a bound and `continue-on-error`. A restore that did not finish is a
+miss, and the lint's cache and the ClamAV database are then removed before anything reads them ([Q-ARCH-72460](../spec/architecture.md#q-arch-72460--a-set-up-step-restores-no-cache-and-a-step-that-only-restores-a-cache-cannot-end-its-job)).
+`TestAStepThatOnlyRestoresOrSavesACacheCannotEndItsJob` holds this ([npmcache_test.go](../../internal/tools/ciworkflows/npmcache_test.go)).
 
 Invalidate an entry by changing an input: `go.sum` for the modules, `web/package-lock.json` for the npm packages, the pin or the Go version for a tool, any file of a set's directory,
 one of its pins or the forwarder for a clients image. To drop one by hand: `gh cache list --key e2e-clients-nuget` and `gh cache delete
