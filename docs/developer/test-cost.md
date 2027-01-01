@@ -13931,3 +13931,13 @@ With 25 formats the same: the replay of accounts, mappings, rules and trust anch
 | Integration, `test/integration/backup` | three queries and one reading more in `TestR_AUTHZ_036_ProjectVisibilityReplay` | not measured apart: the test takes 1.4 to 3.2 s as the first of its run [V] | one change-log row | none measurable |
 
 With 25 formats the same: a change of a repository's configuration has one form.
+
+## 900. What the charge of a Conda shard index adds (SRF-CONDAREADCHARGE-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | `TestR_CONDA_010_WhatAShardIndexHoldsIsCharged`, nine roads three times each; `TestR_CONDA_010_AFilteredShardIndexHoldsTheLargerOfItsSteps` | 0.2 s together | indexes of at most three names; one of 2,000 names, 0.5 MB in memory | none measurable |
+
+With 25 formats the same: only Conda has a shard index.

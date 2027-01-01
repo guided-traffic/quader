@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -335,6 +336,9 @@ func (t MsgpackType) String() string {
 type MsgpackWriter struct {
 	buf []byte
 }
+
+// Grow makes room for n more bytes, so that a document whose length is known is written without a second buffer.
+func (w *MsgpackWriter) Grow(n int) { w.buf = slices.Grow(w.buf, n) }
 
 // Bytes returns the document written so far.
 func (w *MsgpackWriter) Bytes() []byte { return w.buf }

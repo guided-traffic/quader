@@ -1,6 +1,7 @@
 package conda
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -13,6 +14,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // RenderVersion is the version of the indexes' rendering: it is part of a rendition's key and its ETag, and rises when the bytes of an
@@ -190,6 +193,8 @@ func (x *indexAnswer) whole(body []byte, keep bool) error {
 // not found.
 func renderShardIndex(ctx context.Context, st Store, repoID int64, subdir string, read *namesRead) (rendering, error) {
 	var r rendering
+	work := workmem.NewMeter(ctx, classicChargeStep)
+	defer work.Release()
 	shards := map[string][32]byte{}
 	begin := func(rev rows.Revision) error {
 		r.rev = rev
@@ -197,9 +202,13 @@ func renderShardIndex(ctx context.Context, st Store, repoID int64, subdir string
 		return nil
 	}
 	entry := func(e rows.ShardEntry) error {
-		if read == nil || read.reads(e.Name) {
-			shards[e.Name] = e.SHA256
+		if read != nil && !read.reads(e.Name) {
+			return nil
 		}
+		if err := work.Add(indexNameBytes + int64(len(e.Name))); err != nil {
+			return err
+		}
+		shards[e.Name] = e.SHA256
 		return nil
 	}
 	if err := st.ShardIndex(ctx, repoID, subdir, begin, entry); err != nil {
@@ -212,12 +221,77 @@ func renderShardIndex(ctx context.Context, st Store, repoID int64, subdir string
 	if read != nil {
 		created = read.newest
 	}
-	body, err := repodata.WriteShardIndex(repodata.ShardIndex{Info: repodata.IndexInfo{Subdir: subdir, CreatedAt: created}, Shards: shards})
+	body, err := packIndex(work, repodata.ShardIndex{Info: repodata.IndexInfo{Subdir: subdir, CreatedAt: created}, Shards: shards})
 	if err != nil {
 		return rendering{}, err
 	}
 	r.body, r.found = body, true
 	return r, nil
+}
+
+// What is held while a shard index is read and while it is written is charged to the replica's memory guard before it is made
+// (Q-CONDA-111830). Every shard index the format decodes or makes goes through these functions; the caller opens the meter, charges the
+// stored bytes before it reads them, and releases it once the rendition is made.
+//
+//	readIndex    its decompressed bytes five times: the document and its map of names
+//	packIndex    twice what it takes decompressed, for the document and its compressed form, and the compressor
+//	rewriteIndex its decompressed bytes twice, for the document and its copy, and the compressor (remote.go)
+
+// indexReadFactor is what reading a shard index holds, as a multiple of its decompressed bytes.
+const indexReadFactor = 5
+
+// plainBytes is how long a compressed shard index is decompressed, found by a pass that keeps nothing of it.
+func plainBytes(compressed []byte) (int64, error) {
+	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(compressed), shardLimits().Bound())
+	if err != nil {
+		return 0, invalidUpstream("shard index", err)
+	}
+	n, err := io.Copy(io.Discard, zr)
+	if err != nil {
+		return 0, invalidUpstream("shard index", err)
+	}
+	return n, nil
+}
+
+// readIndex reads a compressed shard index within shardLimits, charged to work before it is built: 502 for one conda does not read.
+func readIndex(work *workmem.Meter, compressed []byte) (repodata.ShardIndex, error) {
+	n, err := plainBytes(compressed)
+	if err != nil {
+		return repodata.ShardIndex{}, err
+	}
+	if err := work.Add(indexReadFactor * n); err != nil {
+		return repodata.ShardIndex{}, err
+	}
+	ix, err := repodata.ReadShardIndex(compressed, shardLimits())
+	if err != nil {
+		return repodata.ShardIndex{}, invalidUpstream("shard index", err)
+	}
+	return ix, nil
+}
+
+// keepNames gives back what work charged for reading ix, except its names, which are held until it is written again: the work holds the
+// larger of the two steps and not their sum.
+func keepNames(work *workmem.Meter, ix repodata.ShardIndex) error {
+	work.Release()
+	return work.Add(shardNames(ix.Shards))
+}
+
+// shardNames is what the names of a shard index and their hashes hold.
+func shardNames(shards map[string][32]byte) int64 {
+	var n int64
+	for name := range shards {
+		n += indexNameBytes + int64(len(name))
+	}
+	return n
+}
+
+// packIndex writes ix compressed. Its names are charged by who made them.
+func packIndex(work *workmem.Meter, ix repodata.ShardIndex) ([]byte, error) {
+	n := ix.PlainBytes()
+	if err := work.Add(2*n + repodata.CompressorBytes(n)); err != nil {
+		return nil, err
+	}
+	return repodata.WriteShardIndex(ix)
 }
 
 // noarch is the subdir every channel has, empty or not (R-CONDA-006, R-CONDA-007).

@@ -25,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // What the remote decides without a stack: where a shard index sends a client and the remote, what a classic index and a shard are held
@@ -58,7 +59,7 @@ func TestR_CONDA_012_AServedShardIndexNamesNoBase(t *testing.T) {
 	based := condatest.NewChannel([]condatest.Spec{spec}, condatest.ChannelOptions{
 		BaseURL: "https://cdn.example.test/pkgs/", ShardsBaseURL: "https://cdn.example.test/shards/",
 	}).Docs["noarch/repodata_shards.msgpack.zst"]
-	out, err := rewriteIndex(based)
+	out, err := rewriteIndex(workmem.NewMeter(t.Context(), 1), based)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,13 +75,13 @@ func TestR_CONDA_012_AServedShardIndexNamesNoBase(t *testing.T) {
 		t.Errorf("the rewrite changed a shard's hash")
 	}
 	plain := condatest.NewChannel([]condatest.Spec{spec}, condatest.ChannelOptions{}).Docs["noarch/repodata_shards.msgpack.zst"]
-	if out, err := rewriteIndex(plain); err != nil || !bytes.Equal(out, plain) {
+	if out, err := rewriteIndex(workmem.NewMeter(t.Context(), 1), plain); err != nil || !bytes.Equal(out, plain) {
 		t.Errorf("an index without bases was not served as stored: %v", err)
 	}
 	related := condatest.NewChannel([]condatest.Spec{spec}, condatest.ChannelOptions{
 		Relations: json.RawMessage(`{"base":"../sib"}`),
 	}).Docs["noarch/repodata_shards.msgpack.zst"]
-	if out, err := rewriteIndex(related); err != nil || bytes.Equal(related, plain) || !bytes.Equal(out, plain) {
+	if out, err := rewriteIndex(workmem.NewMeter(t.Context(), 1), related); err != nil || bytes.Equal(related, plain) || !bytes.Equal(out, plain) {
 		t.Errorf("an index without bases that names another channel was not served without the name: %v", err)
 	}
 }

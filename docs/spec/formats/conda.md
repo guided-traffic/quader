@@ -578,7 +578,7 @@ A local repository's indexes come from its rows at the request, as Helm's (Q-HEL
   | reads some of its names | none; `Last-Modified` as below the bound | none |
 
   What the compressor of a `.zst` holds is charged as well, before the status line, here and wherever a remote or a virtual compresses an
-  index while it is sent (Q-CONDA-20050).
+  index while it is sent; so is what a shard index takes while it is read, filtered and written (Q-CONDA-20050, Q-CONDA-111830).
 - **After a publish has returned**, the next request on any replica sees the file (R-ARCH-012): there is no asynchronous index, no delay and
   nothing to recalculate. The catalogue's index workers, their pool and the recalculation of a local channel are not needed; R-REPO-016's
   reindex of a local repository writes every name's shard again from its records, a subdir per transaction under one raise of the
@@ -2987,6 +2987,7 @@ shard's form and compresses the shard, all inside its transaction.
 | A commit's shard | 3 bytes per byte of the name's records, 512 per record, and the compressor |
 | The compressor of up to 64 KiB | 2 MiB |
 | The compressor of more, or of a stream | 19 MiB |
+| A shard index, read or written (Q-CONDA-111830) | five times its decompressed bytes while it is read, twice its own size and the compressor while it is written, for a local, a remote and a virtual repository |
 
 Each charge lies above what a run on a development machine held.
 
@@ -3801,6 +3802,37 @@ bytes, so the index's size says which hold packages; none was counted.
 none of them. A configuration change keeps one end for everything it asks.
 
 **Applied in the spec:** R-CONDA-016, R-REPO-048; H-4110, H-5208.
+
+### Q-CONDA-111830 · A shard index is charged wherever it is read and wherever it is written
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-CONDAREADCHARGE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `readIndex`, `keepNames` and `packIndex` of [index.go](../../../internal/formats/conda/index.go),
+`rewriteIndex` and `readStoredIndex` of [remote.go](../../../internal/formats/conda/remote.go). Tests:
+`TestR_CONDA_010_WhatAShardIndexHoldsIsCharged`, `TestR_CONDA_010_AFilteredShardIndexHoldsTheLargerOfItsSteps`.
+
+Context: one shard index is bounded, 64 MiB decompressed; how many a replica reads and writes at once is a matter of its memory.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One reader and one writer that charge, for every road (chosen)** | A road that reads or writes an index cannot forget the charge; a replica without room says so before it reads the stored bytes | One pass more over the compressed bytes, which finds their length |
+| (b) A bound of renderings at a time, as Q-CONDA-78090 | Nothing to compute | A count says nothing of the size; a second queue beside the guard's |
+| (c) The bound of one index alone | Nothing to build | The sum is not bounded |
+
+**Choice:** (a).
+
+| Step | Charge | Until |
+|---|---|---|
+| The stored bytes | their length, before they are read | the index is read |
+| Read | five times the decompressed bytes | the index is read; its names stay charged, 128 bytes and the text of each |
+| Written | twice its own size, and the compressor | the answer, or the kept rendition, is made |
+| Its bases set to `""` (Q-CONDA-8) | twice the decompressed bytes, and the compressor | the same |
+
+The steps run one after the other, so a filtering holds the larger of them and not their sum. The fetch of an index, the build of a
+virtual repository's classic index and the catalogue charge alike. Without room the answer is `503 server_busy` with `Retry-After`; in a
+rendering several requests wait for it is the answer of each, since it is the replica's state
+([Q-ARCH-1360](../architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth)).
+
+**Applied in the spec:** R-CONDA-010, Q-CONDA-20050.
 
 ## What this does not cover
 

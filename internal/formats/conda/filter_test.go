@@ -34,7 +34,7 @@ func TestR_CONDA_015_ACallersFilterOverARemotesIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	mine := func(name string) bool { return name != "other" }
-	body, err := filterIndex(served, mine)
+	body, err := filterIndex(workmem.NewMeter(t.Context(), 1), served, mine)
 	if err != nil {
 		t.Fatal(err)
 	}

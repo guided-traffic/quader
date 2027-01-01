@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
-	"io"
 	"maps"
 	"net/http"
 	"net/url"
@@ -15,7 +14,6 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -36,10 +34,6 @@ const (
 
 // StageIndex is the format's own stage of the test: the channel's shard index and where it keeps what it lists.
 const StageIndex = "index"
-
-// indexReadFactor is what reading a shard index holds, as a multiple of its decompressed bytes: the document and its map of
-// names.
-const indexReadFactor = 5
 
 var _ formats.ProbeStager = remoteAdapter{}
 
@@ -73,7 +67,7 @@ func (remoteAdapter) ProbeStage(ctx context.Context, name string, r formats.Prob
 		return formats.ProbeVerdict{Code: ReasonShardIndexUnreadable, Message: a.Address + " answered " + strconv.Itoa(a.Status) +
 			". The remote reads the shard index before every package file, so every download would fail."}
 	}
-	ix, err := chargedIndex(work, body.b.Bytes())
+	ix, err := readIndex(work, body.b.Bytes())
 	if err != nil {
 		return unreadableIndex(a.Address, err)
 	}
@@ -145,23 +139,6 @@ func unreadableIndex(address string, err error) formats.ProbeVerdict {
 		return formats.ProbeVerdict{Err: err}
 	}
 	return formats.ProbeVerdict{Code: ReasonShardIndexUnreadable, Message: address + ": " + e.Detail}
-}
-
-// chargedIndex reads a fetched shard index as a fill does (readStoredIndex), charged to work before it is built: a pass that keeps
-// nothing finds how long the document is.
-func chargedIndex(work *workmem.Meter, compressed []byte) (repodata.ShardIndex, error) {
-	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(compressed), maxShardBytes)
-	if err != nil {
-		return repodata.ShardIndex{}, invalidUpstream("shard index", err)
-	}
-	plain, err := io.Copy(io.Discard, zr)
-	if err != nil {
-		return repodata.ShardIndex{}, invalidUpstream("shard index", err)
-	}
-	if err := work.Add(indexReadFactor * plain); err != nil {
-		return repodata.ShardIndex{}, err
-	}
-	return readStoredIndex(bytes.NewReader(compressed), int64(len(compressed)))
 }
 
 // chargedBuffer keeps a fetched document of at most MaxDocumentBytes, charged before it grows: a buffer that doubles holds twice its

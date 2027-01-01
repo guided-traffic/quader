@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The delivery rules of a remote (R-CONDA-015, Q-CONDA-11). The rules decide by name, and by version only for the names a rule of a
@@ -33,34 +34,39 @@ type deliveredIndex struct {
 
 // renderDelivered renders the shard index of the stored document doc under set. A name all of whose records the rules refuse is dropped
 // as one refused whole is. The filtered shards are kept in the rendition cache beside the index, so that a client's request for one finds
-// it (filteredShard).
-func (f *Format) renderDelivered(ctx context.Context, rq *formats.Request, subdir string, stored []byte, set *rules.Set) (deliveredIndex, error) {
-	ix, err := repodata.ReadShardIndex(stored, shardLimits())
+// it (filteredShard). What it holds of the index is charged to work, its names alone while the shards are fetched.
+func (f *Format) renderDelivered(
+	ctx context.Context, rq *formats.Request, work *workmem.Meter, subdir string, stored []byte, set *rules.Set,
+) (deliveredIndex, error) {
+	ix, err := readIndex(work, stored)
 	if err != nil {
-		return deliveredIndex{}, invalidUpstream("shard index", err)
+		return deliveredIndex{}, err
+	}
+	if err := keepNames(work, ix); err != nil {
+		return deliveredIndex{}, err
 	}
 	out := deliveredIndex{shards: map[[32]byte][]byte{}}
-	kept := make(map[string][32]byte, len(ix.Shards))
 	for name, sum := range ix.Shards {
 		switch {
 		case !set.Package(name).Delivered:
+			delete(ix.Shards, name)
 		case !set.VersionDecides(name):
-			kept[name] = sum
 		default:
 			body, filtered, any, err := f.filterShard(ctx, rq, subdir, name, sum, set)
 			if err != nil {
 				return deliveredIndex{}, err
 			}
-			if any {
-				kept[name] = filtered
-				out.shards[filtered] = body
-				rq.Host.Renditions().Put(filteredShardKey(rq, subdir, filtered, set), body)
+			if !any {
+				delete(ix.Shards, name)
+				continue
 			}
+			ix.Shards[name] = filtered
+			out.shards[filtered] = body
+			rq.Host.Renditions().Put(filteredShardKey(rq, subdir, filtered, set), body)
 		}
 	}
-	ix.Shards = kept
 	ix.Info.BaseURL, ix.Info.ShardsBaseURL = "", ""
-	out.body, err = repodata.WriteShardIndex(ix)
+	out.body, err = packIndex(work, ix)
 	return out, err
 }
 
@@ -159,11 +165,13 @@ func (f *Format) filteredShard(ctx context.Context, rq *formats.Request, cp cond
 	if doc.Status.Negative || doc.Bytes == nil {
 		return nil, false, nil
 	}
-	stored, err := doc.Bytes(ctx)
+	work := workmem.NewMeter(ctx, classicChargeStep)
+	defer work.Release()
+	stored, err := storedBytesOf(ctx, work, doc)
 	if err != nil {
 		return nil, false, err
 	}
-	d, err := f.renderDelivered(ctx, rq, cp.subdir, stored, set)
+	d, err := f.renderDelivered(ctx, rq, work, cp.subdir, stored, set)
 	if err != nil {
 		return nil, false, err
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/conda.md R-CONDA-016): a remote's names are the names of its
@@ -142,8 +143,10 @@ type catalogueFile struct {
 func catalogueNames(ctx context.Context, u discover.Upstream) ([]string, error) {
 	set := map[string]bool{}
 	var read discover.Folders
+	work := workmem.NewMeter(ctx, classicChargeStep)
+	defer work.Release()
 	for _, sub := range catalogueSubdirs() {
-		ix, found, err := catalogueIndex(ctx, u, &read, sub)
+		ix, found, err := catalogueIndex(ctx, u, &read, work, sub)
 		if err != nil && !errs.IsUpstreamForbidden(err) {
 			return nil, err
 		}
@@ -178,8 +181,10 @@ type shardReader func(ctx context.Context, u discover.Upstream, ix *remoteIndex,
 func catalogueFiles(ctx context.Context, u discover.Upstream, name string, shard shardReader) (files []catalogueFile, refusal, err error) {
 	var out []catalogueFile
 	var read discover.Folders
+	work := workmem.NewMeter(ctx, classicChargeStep)
+	defer work.Release()
 	for _, sub := range catalogueSubdirs() {
-		ix, found, err := catalogueIndex(ctx, u, &read, sub)
+		ix, found, err := catalogueIndex(ctx, u, &read, work, sub)
 		if err != nil && !errs.IsUpstreamForbidden(err) {
 			return nil, nil, err
 		}
@@ -216,13 +221,15 @@ func catalogueFiles(ctx context.Context, u discover.Upstream, name string, shard
 	return out, read.Refusal(), nil
 }
 
-// catalogueIndex reads a subdir's shard index through u; found is false when the upstream has none.
-func catalogueIndex(ctx context.Context, u discover.Upstream, read *discover.Folders, subdir string) (*remoteIndex, bool, error) {
+// catalogueIndex reads a subdir's shard index through u, charged to work in place of the subdir's before; found is false when the
+// upstream has none.
+func catalogueIndex(ctx context.Context, u discover.Upstream, read *discover.Folders, work *workmem.Meter, subdir string) (*remoteIndex, bool, error) {
+	work.Release()
 	b, found, err := read.Document(ctx, u, subdir+"/"+FileShardIndex)
 	if err != nil || !found {
 		return &remoteIndex{}, false, err
 	}
-	ix, err := readStoredIndex(bytes.NewReader(b), int64(len(b)))
+	ix, err := readIndex(work, b)
 	if err != nil {
 		return nil, false, err
 	}

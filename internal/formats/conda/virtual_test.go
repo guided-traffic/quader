@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // TestR_CONDA_017_ANameFromTheFirstMemberThatHasIt: the choice of a virtual repository's linux-64 over two members (Q-CONDA-14). A name
@@ -50,7 +51,7 @@ func TestR_CONDA_017_ANameFromTheFirstMemberThatHasIt(t *testing.T) {
 	}
 
 	c := &vchoice{picks: got}
-	body, err := c.index("linux-64", func(member int, name string) bool { return name != "second" }, c.changed)
+	body, err := c.index(workmem.NewMeter(t.Context(), 1), "linux-64", func(member int, name string) bool { return name != "second" }, c.changed)
 	if err != nil {
 		t.Fatal(err)
 	}

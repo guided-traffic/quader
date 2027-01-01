@@ -59,12 +59,26 @@ type ShardIndex struct {
 	Shards map[string][32]byte
 }
 
+// PlainBytes is at least what ix takes as [WriteShardIndex] writes it, before its compression.
+func (ix ShardIndex) PlainBytes() int64 {
+	const (
+		rest  = 128 // the members' names, the version, created_at and the headers
+		entry = 40  // a name's header, its hash and the hash's header
+	)
+	n := rest + int64(len(ix.Info.Subdir)+len(ix.Info.BaseURL)+len(ix.Info.ShardsBaseURL))
+	for name := range ix.Shards {
+		n += entry + int64(len(name))
+	}
+	return n
+}
+
 // WriteShardIndex writes ix as Quader serves it (R-CONDA-006, Q-CONDA-31): a MessagePack map {"info", "shards", "version"} with its
 // keys and info's keys sorted, the names in byte order, base_url and shards_base_url as ix names them, created_at as RFC 3339 in UTC
 // to the second, compressed by [Compress]. The same index gives the same bytes on every replica, so the caller passes a created_at
 // that is a fact of the index (its revision's time), not the time of the request.
 func WriteShardIndex(ix ShardIndex) ([]byte, error) {
 	var w untrusted.MsgpackWriter
+	w.Grow(int(ix.PlainBytes()))
 	w.MapHeader(3)
 	w.String(keyInfo)
 	writeInfo(&w, ix.Info)
@@ -207,6 +221,7 @@ func RewriteIndexBases(plain []byte, l untrusted.Limits) ([]byte, IndexInfo, err
 		return nil, IndexInfo{}, err
 	}
 	var w untrusted.MsgpackWriter
+	w.Grow(len(plain)) // no member gets longer
 	var info IndexInfo
 	n, err := r.ReadMapHeader()
 	if err != nil {

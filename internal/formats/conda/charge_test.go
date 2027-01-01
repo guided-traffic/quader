@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,6 +20,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -181,3 +185,194 @@ func TestR_CONDA_010_TheCompressorOfAStreamedIndexIsCharged(t *testing.T) {
 		})
 	}
 }
+
+// openedStore counts the stored documents it opens.
+type openedStore struct {
+	*twin
+	opened int
+}
+
+func (s *openedStore) OpenDocument(ctx context.Context, d rows.StoredDocument) (io.ReadCloser, error) {
+	s.opened++
+	return s.twin.OpenDocument(ctx, d)
+}
+
+// TestR_CONDA_010_WhatAShardIndexHoldsIsCharged: every road that reads or writes a shard index charges what it holds before it reads the
+// stored bytes, gives all back once the index is made, and gives the bytes it gives without a guard; a replica without room answers 503
+// server_busy. Unit tier, indexes of at most three names, milliseconds.
+func TestR_CONDA_010_WhatAShardIndexHoldsIsCharged(t *testing.T) {
+	path := noarch + "/" + FileShardIndex
+	writes := repodata.CompressorBytes(0)
+	blocked := []rules.Rule{{Kind: rc.KindPackage, Name: "acme-blocked", Effect: rc.Block}}
+	// A road is made anew for every run, with what it does not read or write itself in the caches; reads counts how often it read stored bytes.
+	type road func(ctx context.Context) (body []byte, err error)
+	served := func(h *formattest.Host) road {
+		return func(ctx context.Context) ([]byte, error) {
+			rq, err := h.NewRequest(ctx, http.MethodGet, path, nil)
+			if err != nil {
+				return nil, err
+			}
+			w := httptest.NewRecorder()
+			err = New().handleShardIndex(ctx, rq, w)
+			return w.Body.Bytes(), err
+		}
+	}
+	for _, c := range []struct {
+		name string
+		most int64
+		road func(t *testing.T, reads *int) road
+	}{
+		{"a remote's index", writes, func(t *testing.T, reads *int) road {
+			h, remote := viewHost(t, false, heldIndexBytes, &formattest.Reader{})
+			remote.read = func() error { *reads++; return nil }
+			return served(h)
+		}},
+		{"a remote's index under rules", writes, func(t *testing.T, reads *int) road {
+			h, remote := viewHost(t, true, heldIndexBytes, &formattest.Reader{})
+			remote.read = func() error { *reads++; return nil }
+			return served(h)
+		}},
+		{"a shard the rules filter", writes, func(t *testing.T, reads *int) road {
+			remote := &sourceRemote{MemRemote: kitRemote(kitKept, kitRefused)}
+			o := hostOptions()
+			o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, remote
+			o.Delivery = &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{
+				{Kind: rc.KindVersion, Name: kitPackage, Version: kitRefused, Effect: rc.Block},
+			}}
+			h := formattest.NewHost(New(), o)
+			rq, err := h.NewRequest(t.Context(), http.MethodGet, path, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, err := served(h)(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			ix, err := repodata.ReadShardIndex(body, shardLimits())
+			if err != nil {
+				t.Fatal(err)
+			}
+			cold := formattest.NewHost(New(), o)
+			rq.Host = cold
+			remote.read = func() error { *reads++; return nil }
+			return func(ctx context.Context) ([]byte, error) {
+				shard, ok, err := New().filteredShard(ctx, rq, condaPath{subdir: noarch, kind: kindShard, hash: ix.Shards[kitPackage]}, formats.Delivery(rq))
+				if err == nil && !ok {
+					t.Error("the rules filter no shard")
+				}
+				return shard, err
+			}
+		}},
+		{"a remote's index for a caller who reads a part", writes, func(t *testing.T, _ *int) road {
+			who := formattest.Reader{}
+			h, _ := viewHost(t, false, heldIndexBytes, &who)
+			if _, err := served(h)(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			who = formattest.Reader{Reads: only(kitPackage), Set: "kit"}
+			return served(h)
+		}},
+		{"a local index", writes, func(t *testing.T, _ *int) road {
+			h := formattest.NewHost(New(), hostOptions())
+			if err := uploaded(condatest.Spec{Name: "acme-a", Version: "1.0", Build: "py_0", Noarch: "python"})(h); err != nil {
+				t.Fatal(err)
+			}
+			return served(h)
+		}},
+		{"a virtual's index for a caller who reads a part", writes, func(t *testing.T, _ *int) road {
+			x := newViewFixture(t, heldIndexBytes)
+			x.get(FileShardIndex, "", http.StatusOK) // the choice is kept
+			x.caller = viewCaller{remote: among("acme-other"), set: "other"}
+			return func(ctx context.Context) ([]byte, error) {
+				w, err := x.sendIn(ctx, http.MethodGet, "", path, "")
+				if err != nil {
+					return nil, err
+				}
+				return w.Body.Bytes(), nil
+			}
+		}},
+		{"a member's index under rules in a virtual's build", writes, func(t *testing.T, reads *int) road {
+			fx := newBuildFixture(t, nil, nil)
+			st := &openedStore{twin: fx.t}
+			fx.t.docs = nil
+			fx.t.storeDocument(20, path, kitChannel(kitKept).Docs[path])
+			r := fx.src.repos[30]
+			var err error
+			if r.Members[0].Rules, err = rules.Compile(rc.AllExceptBlocked, 1, blocked, nil, rules.Canon{}); err != nil {
+				t.Fatal(err)
+			}
+			return func(ctx context.Context) ([]byte, error) {
+				defer func() { *reads = st.opened }()
+				return nil, RunIndex(ctx, st, fx.src, 30, []string{noarch}, true, time.Minute)
+			}
+		}},
+		{"a fetched index before it is stored", classicChargeStep, func(_ *testing.T, reads *int) road {
+			doc := kitChannel(kitKept).Docs[path]
+			return func(ctx context.Context) ([]byte, error) {
+				body := readerAt(func(p []byte, off int64) (int, error) { *reads++; return bytes.NewReader(doc).ReadAt(p, off) })
+				_, err := remoteAdapter{}.PrepareFill(ctx, formats.RemoteContext{}, formats.Path{Path: path}, "", body, int64(len(doc)))
+				return nil, err
+			}
+		}},
+		{"the catalogue's search", classicChargeStep, func(t *testing.T, _ *int) road {
+			u, _, err := formattest.CatalogueUpstream(formattest.CatalogueCase{Base: kitUpstream, Documents: kitChannel(kitKept).Docs})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return func(ctx context.Context) ([]byte, error) {
+				names, err := catalogueNames(ctx, u)
+				return []byte(strings.Join(names, " ")), err
+			}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var reads int
+			want, err := c.road(t, &reads)(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			var room formattest.JobLedger
+			got, err := c.road(t, &reads)(room.In(t.Context()))
+			if err != nil || !bytes.Equal(got, want) || room.Most < c.most || room.Held != 0 {
+				t.Errorf("%v, %d bytes of %d, at most %d charged of at least %d, %d not given back", err, len(got), len(want), room.Most, c.most, room.Held)
+			}
+			full := c.road(t, &reads)
+			reads = 0
+			ledger := formattest.WorkLedger{Refuse: true}
+			_, err = full(ledger.In(t.Context()))
+			if e, ok := errs.As(err); !ok || e.Code != errs.CodeServerBusy || reads != 0 || ledger.Held != 0 {
+				t.Errorf("without room: %v after %d reads of the stored bytes, %d held", err, reads, ledger.Held)
+			}
+		})
+	}
+}
+
+// TestR_CONDA_010_AFilteredShardIndexHoldsTheLargerOfItsSteps: an index read and written again charges, while it is written, its names
+// and the writing, and no more what it took to read it. Unit tier, an index of 2,000 names, milliseconds.
+func TestR_CONDA_010_AFilteredShardIndexHoldsTheLargerOfItsSteps(t *testing.T) {
+	ix := repodata.ShardIndex{Info: repodata.IndexInfo{Subdir: noarch}, Shards: map[string][32]byte{}}
+	for i := range 2_000 {
+		ix.Shards[fmt.Sprintf("%0200d", i)] = [32]byte{byte(i), byte(i >> 8)}
+	}
+	doc, err := repodata.WriteShardIndex(ix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var room formattest.JobLedger
+	work := workmem.NewMeter(room.In(t.Context()), 1)
+	if _, err := filterIndex(work, doc, func(string) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+	n := ix.PlainBytes()
+	if want := shardNames(ix.Shards) + 2*n + repodata.CompressorBytes(n); room.Most != want || room.Held != want {
+		t.Errorf("at most %d charged, %d at the end, want %d", room.Most, room.Held, want)
+	}
+	if work.Release(); room.Held != 0 {
+		t.Errorf("%d not given back", room.Held)
+	}
+}
+
+// readerAt is a function as an [io.ReaderAt].
+type readerAt func(p []byte, off int64) (int, error)
+
+func (r readerAt) ReadAt(p []byte, off int64) (int, error) { return r(p, off) }

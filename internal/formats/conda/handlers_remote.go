@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The answers of a remote repository (R-CONDA-012 to R-CONDA-014): the upstream's documents as the engine keeps them (fresh 1,200 s,
@@ -90,11 +91,16 @@ func (f *Format) viewedIndex(ctx context.Context, rq *formats.Request, s served,
 	if err != nil {
 		return nil, "", err
 	}
+	mine := func(ctx context.Context) ([]byte, error) {
+		work := workmem.NewMeter(ctx, classicChargeStep)
+		defer work.Release()
+		return filterIndex(work, whole, v.reads)
+	}
 	if keyed {
-		body, err = rq.Host.Renditions().Load(ctx, key, func(context.Context) ([]byte, error) { return filterIndex(whole, v.reads) })
+		body, err = rq.Host.Renditions().Load(ctx, key, mine)
 		return body, etag, err
 	}
-	if body, err = filterIndex(whole, v.reads); err != nil {
+	if body, err = mine(ctx); err != nil {
 		return nil, "", err
 	}
 	if etag = contentETag(body); ifNoneMatch(ifNone, etag) {
@@ -146,16 +152,18 @@ func (f *Format) indexBody(ctx context.Context, rq *formats.Request, s served) (
 	if body, ok := rq.Host.Renditions().Get(s.key); ok {
 		return body, nil
 	}
-	stored, err := s.doc.Bytes(ctx)
+	work := workmem.NewMeter(ctx, classicChargeStep)
+	defer work.Release()
+	stored, err := storedBytesOf(ctx, work, s.doc)
 	if err != nil {
 		return nil, err
 	}
 	var body []byte
 	if set := formats.Delivery(rq); set == nil {
-		body, err = rewriteIndex(stored)
+		body, err = rewriteIndex(work, stored)
 	} else {
 		var d deliveredIndex
-		d, err = f.renderDelivered(ctx, rq, s.subdir, stored, set)
+		d, err = f.renderDelivered(ctx, rq, work, s.subdir, stored, set)
 		body = d.body
 	}
 	if err != nil {
@@ -165,19 +173,30 @@ func (f *Format) indexBody(ctx context.Context, rq *formats.Request, s served) (
 	return body, nil
 }
 
-// filterIndex is a remote's shard index as a caller whose read depends on the package gets it (R-CONDA-015, Q-CONDA-47): the names the
-// filter lets pass, each with the hash the index the remote serves names, so every shard the caller asks for is that index's.
-func filterIndex(body []byte, filter nameFilter) ([]byte, error) {
-	ix, err := repodata.ReadShardIndex(body, shardLimits())
+// storedBytesOf reads a stored document whole, charged to work before it is read.
+func storedBytesOf(ctx context.Context, work *workmem.Meter, doc *formats.RemoteDocument) ([]byte, error) {
+	if err := work.Add(doc.Size); err != nil {
+		return nil, err
+	}
+	return doc.Bytes(ctx)
+}
+
+// filterIndex is a shard index with the names filter lets pass, each with the hash it has there: a remote's as a caller whose read depends
+// on the package gets it, so every shard the caller asks for is that index's (R-CONDA-015, Q-CONDA-47).
+func filterIndex(work *workmem.Meter, body []byte, filter nameFilter) ([]byte, error) {
+	ix, err := readIndex(work, body)
 	if err != nil {
-		return nil, invalidUpstream("shard index", err)
+		return nil, err
+	}
+	if err := keepNames(work, ix); err != nil {
+		return nil, err
 	}
 	for name := range ix.Shards {
 		if !filter(name) {
 			delete(ix.Shards, name)
 		}
 	}
-	return repodata.WriteShardIndex(ix)
+	return packIndex(work, ix)
 }
 
 // handleRemoteRepodata is GET and HEAD of `<subdir>/repodata.json` and `.json.zst` of a remote (R-CONDA-013, Q-CONDA-9): the upstream's

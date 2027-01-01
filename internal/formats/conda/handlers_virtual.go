@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // What a client reads of a virtual repository (R-CONDA-017): the shard index of the names the choice takes from each member, a shard and a
@@ -95,6 +96,11 @@ func (v *vview) shardIndex(ctx context.Context, rq *formats.Request, cp condaPat
 	show, ifNone := reads.show(), rq.Header.Get("If-None-Match")
 	changed = v.c.changed
 	source := v.source("shard index", v.c.seen(show))
+	shown := func(ctx context.Context) ([]byte, error) {
+		work := workmem.NewMeter(ctx, classicChargeStep)
+		defer work.Release()
+		return v.c.index(work, cp.subdir, show, changed)
+	}
 	if show != nil {
 		key, kept := filteredKey(rq, formats.RenditionKey{
 			Repo: rq.RepoRef(), Variant: cp.path() + "@" + hex.EncodeToString(source[:]), Encoding: "identity", RenderVersion: RenderVersion,
@@ -103,7 +109,7 @@ func (v *vview) shardIndex(ctx context.Context, rq *formats.Request, cp condaPat
 			if etag = keyETag(key); ifNoneMatch(ifNone, etag) {
 				return nil, etag, changed, nil
 			}
-			body, err = rq.Host.Renditions().Load(ctx, key, func(context.Context) ([]byte, error) { return v.c.index(cp.subdir, show, changed) })
+			body, err = rq.Host.Renditions().Load(ctx, key, shown)
 			return body, etag, changed, err
 		}
 		changed = time.Time{}
@@ -111,7 +117,7 @@ func (v *vview) shardIndex(ctx context.Context, rq *formats.Request, cp condaPat
 	if show == nil {
 		body, etag = v.c.body, choiceETag(source, v.c.sum[:])
 	} else {
-		if body, err = v.c.index(cp.subdir, show, changed); err != nil {
+		if body, err = shown(ctx); err != nil {
 			return nil, "", changed, err
 		}
 		etag = contentETag(body)

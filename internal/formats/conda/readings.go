@@ -43,11 +43,7 @@ const (
 
 // bytes is what a kept shard index holds.
 func (ix *remoteIndex) bytes() int64 {
-	n := readingBytes + int64(len(ix.base)+len(ix.shardsBase))
-	for name := range ix.shards {
-		n += indexNameBytes + int64(len(name))
-	}
-	return n
+	return readingBytes + int64(len(ix.base)+len(ix.shardsBase)) + shardNames(ix.shards)
 }
 
 // bytes is what the kept files of a classic index hold: a file is all in its place of the list.

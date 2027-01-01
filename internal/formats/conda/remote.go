@@ -325,7 +325,9 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 	case !ok:
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "conda: a remote stores a channel's documents only")
 	case cp.kind == kindShardIndex:
-		_, err := readStoredIndex(io.NewSectionReader(body, 0, size), size)
+		work := workmem.NewMeter(ctx, classicChargeStep)
+		defer work.Release()
+		_, err := readStoredIndex(work, io.NewSectionReader(body, 0, size), size)
 		return formats.Prepared{}, err
 	case cp.kind == kindRepodata || cp.kind == kindRepodataZst:
 		return formats.Prepared{}, checkClassic(ctx, io.NewSectionReader(body, 0, size), cp.kind == kindRepodataZst)
@@ -349,20 +351,16 @@ func invalidUpstream(what string, err error) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, detail+".", errs.WithCause(err))
 }
 
-// readStoredIndex reads a shard index as the upstream sent it, within shardLimits: 502 for one conda does not read.
-func readStoredIndex(r io.Reader, size int64) (repodata.ShardIndex, error) {
+// readStoredIndex is readIndex of the size bytes of r, which are charged as well.
+func readStoredIndex(work *workmem.Meter, r io.Reader, size int64) (repodata.ShardIndex, error) {
 	if size > MaxDocumentBytes {
 		return repodata.ShardIndex{}, tooLarge("shard index", MaxDocumentBytes, size)
 	}
-	b, err := io.ReadAll(io.LimitReader(r, size))
+	b, err := work.ReadAll(io.LimitReader(r, size), size)
 	if err != nil {
 		return repodata.ShardIndex{}, err
 	}
-	ix, err := repodata.ReadShardIndex(b, shardLimits())
-	if err != nil {
-		return repodata.ShardIndex{}, invalidUpstream("shard index", err)
-	}
-	return ix, nil
+	return readIndex(work, b)
 }
 
 // checkClassic reads a classic index to its end, keeping nothing of it, and refuses one that names a place of its own for its files,
@@ -431,22 +429,32 @@ func (remoteAdapter) OnFill(context.Context, formats.Tx, formats.FillEvent) (for
 // Quader for every shard and file (Q-CONDA-8), and without channel_relations, so that it tells no client to read another repository as well
 // (Q-CONDA-83), every other member as the upstream wrote it; an index with neither, and every other document, unchanged. A classic index is
 // served as a stream (serveClassic).
-func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p formats.Path, doc []byte, _ formats.LinkBuilder) ([]byte, error) {
+func (remoteAdapter) Rewrite(ctx context.Context, _ formats.RemoteContext, p formats.Path, doc []byte, _ formats.LinkBuilder) ([]byte, error) {
 	if cp, ok := parsePath(p.Path); !ok || cp.kind != kindShardIndex {
 		return doc, nil
 	}
-	return rewriteIndex(doc)
+	work := workmem.NewMeter(ctx, classicChargeStep)
+	defer work.Release()
+	return rewriteIndex(work, doc)
 }
 
 // rewriteIndex sets the bases of a compressed shard index to "" and leaves its channel_relations out; the stored bytes for one with neither.
-func rewriteIndex(doc []byte) ([]byte, error) {
+// What it holds is charged to work first (index.go).
+func rewriteIndex(work *workmem.Meter, doc []byte) ([]byte, error) {
 	l := shardLimits()
+	n, err := plainBytes(doc)
+	if err != nil {
+		return nil, err
+	}
+	if err := work.Add(2 * n); err != nil {
+		return nil, err
+	}
 	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(doc), l.Bound())
 	if err != nil {
 		return nil, invalidUpstream("shard index", err)
 	}
-	plain, err := io.ReadAll(zr)
-	if err != nil {
+	plain := make([]byte, n)
+	if _, err := io.ReadFull(zr, plain); err != nil {
 		return nil, invalidUpstream("shard index", err)
 	}
 	out, info, err := repodata.RewriteIndexBases(plain, l)
@@ -455,6 +463,9 @@ func rewriteIndex(doc []byte) ([]byte, error) {
 	}
 	if info.BaseURL == "" && info.ShardsBaseURL == "" && !info.Relations {
 		return doc, nil
+	}
+	if err := work.Add(repodata.CompressorBytes(n)); err != nil {
+		return nil, err
 	}
 	return repodata.Compress(out)
 }
@@ -582,7 +593,7 @@ func keptIndex(ctx context.Context, c formats.ReadingCache, subdir string, diges
 		if err != nil {
 			return nil, 0, err
 		}
-		read, err := chargedIndex(work, b)
+		read, err := readIndex(work, b)
 		if err != nil {
 			return nil, 0, err
 		}

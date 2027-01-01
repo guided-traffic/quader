@@ -20723,10 +20723,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-115 questions on [spec/formats/conda.md](spec/formats/conda.md).
+116 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 115 questions</summary>
+<summary>Q-CONDA: 116 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20845,6 +20845,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-109740](spec/formats/conda.md#q-conda-109740--a-record-of-a-local-repository-is-as-deep-as-its-shard-is-read-and-its-depends-are-match-specs) | A record of a local repository is as deep as its shard is read, and its `depends` are match specs | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-CONDA-109750](spec/formats/conda.md#q-conda-109750--the-connection-test-counts-the-records-of-a-channels-classic-index) | The connection test counts the records of a channel's classic index | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-CONDA-109760](spec/formats/conda.md#q-conda-109760--the-shadowing-check-compares-a-name-with-noarch-and-eleven-platforms) | The shadowing check compares a name with `noarch` and eleven platforms | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-CONDA-111830](spec/formats/conda.md#q-conda-111830--a-shard-index-is-charged-wherever-it-is-read-and-wherever-it-is-written) | A shard index is charged wherever it is read and wherever it is written | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 

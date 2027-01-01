@@ -449,7 +449,7 @@ func choice(ctx context.Context, st Store, v *vview, key [32]byte, most int, kee
 		}
 	}
 	if c.shards {
-		if c.body, err = c.index(v.subdir, nil, c.changed); err != nil {
+		if c.body, err = c.index(work, v.subdir, nil, c.changed); err != nil {
 			return nil, err
 		}
 		c.sum = sha256.Sum256(c.body)
@@ -537,7 +537,7 @@ func (v *vview) part(ctx context.Context, st Store, m *vmember, all *choosing) (
 		case heldShards:
 			work := workmem.NewMeter(ctx, classicChargeStep)
 			defer work.Release()
-			ix, err := chargedIndex(work, x.index.body)
+			ix, err := readIndex(work, x.index.body)
 			if err != nil {
 				return err
 			}
@@ -643,15 +643,19 @@ func hashText(h io.Writer, s string) {
 
 // index writes the subdir's shard index of the names a caller sees (R-CONDA-006, R-CONDA-017): each name its member lists in the subdir,
 // with that member's shard's hash; show decides a member's names for a caller whose read depends on the package (nil: every name). created
-// is its created_at, the zero time for none.
-func (c *vchoice) index(subdir string, show func(member int, name string) bool, created time.Time) ([]byte, error) {
+// is its created_at, the zero time for none. What it holds is charged to work first.
+func (c *vchoice) index(work *workmem.Meter, subdir string, show func(member int, name string) bool, created time.Time) ([]byte, error) {
 	shards := map[string][32]byte{}
 	for name, p := range c.picks {
-		if p.inSub && (show == nil || show(p.member, name)) {
-			shards[name] = p.hash
+		if !p.inSub || show != nil && !show(p.member, name) {
+			continue
 		}
+		if err := work.Add(indexNameBytes); err != nil { // the name is the choice's
+			return nil, err
+		}
+		shards[name] = p.hash
 	}
-	return repodata.WriteShardIndex(repodata.ShardIndex{Info: repodata.IndexInfo{Subdir: subdir, CreatedAt: created}, Shards: shards})
+	return packIndex(work, repodata.ShardIndex{Info: repodata.IndexInfo{Subdir: subdir, CreatedAt: created}, Shards: shards})
 }
 
 // listed reports whether the choice lists a name in the subdir that show lets pass (nil: every name): a platform subdir without one has no

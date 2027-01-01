@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The built classic index (formats/conda.md R-CONDA-018, Q-CONDA-54 to Q-CONDA-56). A virtual repository's repodata.json of a subdir, and
@@ -334,6 +335,8 @@ func storedDocument(st Store, d rows.StoredDocument) *formats.RemoteDocument {
 // repository model, and returns the writer of the merge it keeps: the code of the request's choice (choice, part, pick) and of its merge
 // (mergeMembers), with the members' stored indexes in place of the engine's.
 func virtualBuild(ctx context.Context, st Store, r BuildRepo, subdir string, states []mstate) (buildWriter, error) {
+	bodies := workmem.NewMeter(ctx, classicChargeStep) // the members' shard indexes, until the choice is made
+	defer bodies.Release()
 	v := &vview{subdir: subdir, ms: make([]*vmember, len(states))}
 	for i, s := range states {
 		m := &vmember{
@@ -344,11 +347,11 @@ func virtualBuild(ctx context.Context, st Store, r BuildRepo, subdir string, sta
 			m.pm.Tier = formats.TierLocal
 		} else {
 			var err error
-			if m.sub, err = storedHeld(ctx, st, s.sub, s.m.Rules); err != nil {
+			if m.sub, err = storedHeld(ctx, st, bodies, s.sub, s.m.Rules); err != nil {
 				return nil, err
 			}
 			if subdir != noarch {
-				if m.arch, err = storedHeld(ctx, st, s.arch, s.m.Rules); err != nil {
+				if m.arch, err = storedHeld(ctx, st, bodies, s.arch, s.m.Rules); err != nil {
 					return nil, err
 				}
 			}
@@ -385,10 +388,15 @@ func virtualBuild(ctx context.Context, st Store, r BuildRepo, subdir string, sta
 
 // storedHeld is what a remote member holds of a subdir as the build reads it (Q-CONDA-56): without rules its stored shard index, else its
 // classic index; under rules the names of its stored classic index that the rules deliver a version of (classicNames), and where it
-// stored none, the names of its shard index the rules do not refuse whole.
-func storedHeld(ctx context.Context, st Store, s stored, set *rules.Set) (vheld, error) {
+// stored none, the names of its shard index the rules do not refuse whole. The shard index it returns is charged to bodies.
+func storedHeld(ctx context.Context, st Store, bodies *workmem.Meter, s stored, set *rules.Set) (vheld, error) {
 	switch {
 	case s.has(s.shards) && (set == nil || !s.has(s.classic)):
+		work := workmem.NewMeter(ctx, classicChargeStep)
+		defer work.Release()
+		if err := work.Add(s.shards.Size); err != nil {
+			return vheld{}, err
+		}
 		rc, err := st.OpenDocument(ctx, s.shards)
 		if err != nil {
 			return vheld{}, err
@@ -399,29 +407,18 @@ func storedHeld(ctx context.Context, st Store, s stored, set *rules.Set) (vheld,
 			return vheld{}, err
 		}
 		if set != nil {
-			if body, err = deliveredNames(body, set); err != nil {
+			if body, err = filterIndex(work, body, func(name string) bool { return set.Package(name).Delivered }); err != nil {
 				return vheld{}, err
 			}
+		}
+		if err := bodies.Add(int64(len(body))); err != nil {
+			return vheld{}, err
 		}
 		return vheld{how: heldShards, index: served{body: body}}, nil
 	case s.has(s.classic):
 		return vheld{how: heldClassic, classic: storedDocument(st, s.classic), zst: s.zst}, nil
 	}
 	return vheld{how: heldNone}, nil
-}
-
-// deliveredNames is a stored shard index without the names the rules refuse whole.
-func deliveredNames(body []byte, set *rules.Set) ([]byte, error) {
-	ix, err := repodata.ReadShardIndex(body, shardLimits())
-	if err != nil {
-		return nil, invalidUpstream("shard index", err)
-	}
-	for n := range ix.Shards {
-		if !set.Package(n).Delivered {
-			delete(ix.Shards, n)
-		}
-	}
-	return repodata.WriteShardIndex(ix)
 }
 
 // reindexLocal writes every name's shard of a local repository again from its live records, a subdir per transaction under one raise of

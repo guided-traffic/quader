@@ -310,6 +310,9 @@ func TestR_CONDA_006_TheShardIndex(t *testing.T) {
 		t.Fatalf("read back %+v", back)
 	}
 	plain := decompress(t, one)
+	if n := ix.PlainBytes(); n < int64(len(plain)) || n > int64(len(plain))+128 {
+		t.Errorf("PlainBytes says %d of an index of %d bytes", n, len(plain))
+	}
 	if want := "83a4696e666f84a8626173655f75726ca0aa637265617465645f6174b4323032362d31322d31375431313a30363a31385a"; hex.EncodeToString(plain[:len(want)/2]) != want {
 		t.Fatalf("the index begins %x, want {info: {base_url: \"\", created_at: \"2026-12-17T11:06:18Z\", …", plain[:48])
 	}
