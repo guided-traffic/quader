@@ -253,6 +253,8 @@ services:
   seaweedfs:
     image: ${SEAWEEDFS_IMAGE:?set by test/integration/up.sh}
     container_name: ${IT_PROJECT:?set by test/integration/up.sh}-seaweedfs
+    # It does not end on Docker's signal, so every stop waits the grace out and kills it: one second of it, as the data is the tests'.
+    stop_grace_period: 1s
     command:
       - server
       - -dir=/data

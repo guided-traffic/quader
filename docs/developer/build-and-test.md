@@ -1525,7 +1525,8 @@ check them.
 
 `make integration-down` removes the containers, volumes and `.dev/integration/env` (`INSTANCE=<n>`: those of instance
 `n` and `.dev/integration-<n>/env`); the certificates stay. A stack created before the per-service certificates existed is recreated by `make integration-up`
-(`certs.sh` sees the missing files and issues a new set).
+(`certs.sh` sees the missing files and issues a new set). SeaweedFS does not end on Docker's signal and is killed after the one second
+`stop_grace_period` gives it; a stop of the stack takes two to three seconds. The UI profile keeps its data and Docker's ten seconds.
 
 ### Instances and their ports
 

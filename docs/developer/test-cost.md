@@ -14134,3 +14134,13 @@ With 25 formats the same for each area: no format gets a test of its own.
 No test is added and no CI leg gains time: `failAudit` of `test/integration/repository` runs the same two statements, and a third at its
 end replaces a function instead of a trigger. Measured once on the development machine (`darwin/arm64`) [V]: 1,868 rounds of refusing and
 lifting beside six writers, without a deadlock. With 25 formats the same: the helper knows no format.
+
+## 919. What the object store's short end saves (SRF-STOREGRACE-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`), one stop each [V]; the gain of a CI leg is derived.
+
+| What | Before | After | Every CI leg gains |
+|---|---|---|---|
+| `make integration-down` | 12.1 s | 2.3 s | about 10 s less in each job that stops the stack |
+
+No test is added. With 25 formats the same: a stack has one object store.
