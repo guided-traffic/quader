@@ -620,6 +620,14 @@ Rules that hold for them:
   confirms under them what its shadowing check read (`confirmExposure`): the settings of the remote
   members and of the repositories whose claims it read shared, then their rows `FOR KEY SHARE`, each in one statement in id order
   (`readRemotes`), which an update or a delete of one of them waits for.
+- **Files, packages, versions.** A publish and a fill hold their file, take the package's row and then write the version. A removal for
+  good, of live files or from the trash can, in every class and format, holds the files, then the package rows of their versions by name,
+  and then deletes the files (`lockDeleted` of [lock_packages.go](../../internal/items/lock_packages.go),
+  [Q-ARCH-207040](../spec/architecture.md#q-arch-207040--a-removal-for-good-holds-the-files-then-their-packages-and-then-deletes)):
+  the delete of a version's lead file writes the version's row (`lead_item_id … ON DELETE SET NULL`). The locks of the format's
+  `LockRemoval` come before. A restore takes the package rows of its versions before it makes the versions live again
+  (`untrashVersions` of [restore.go](../../internal/items/restore.go)). A job or a request that writes rows of stored versions again takes
+  the package rows first, several by `LockPackagesOfNames`.
 - **Several repository rows, id order.** A transaction that writes one or several repositories of the project `upstream` by a list (**Switch all on**,
   the level of all, the reconcile and the accounts of `quader migrate`; the last two decide again from what they read under the locks,
   [Q-REPO-93830](../spec/repositories-and-proxy.md#q-repo-93830--the-reconcile-plans-again-under-the-locks-of-the-rows-it-writes)) takes the locks of their settings exclusively and then their rows

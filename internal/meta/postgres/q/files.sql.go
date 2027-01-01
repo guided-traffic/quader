@@ -1126,6 +1126,42 @@ func (q *Queries) LockLiveItem(ctx context.Context, arg LockLiveItemParams) ([]L
 	return items, nil
 }
 
+const lockRemovedItems = `-- name: LockRemovedItems :many
+SELECT COALESCE(version_id, 0)::bigint AS version_id
+  FROM items
+ WHERE id = ANY($1::bigint[]) AND repo_id = $2::bigint
+ ORDER BY id
+   FOR NO KEY UPDATE
+`
+
+type LockRemovedItemsParams struct {
+	Ids    []int64
+	RepoID int64
+}
+
+// Holds the files a removal deletes for good, live or in the trash can, and answers their versions (Q-ARCH-207040). FOR NO KEY UPDATE keeps
+// out the write that replaces such a file (LockLiveItem) and lets another removal name one as the lead of its version (SetLeadItem).
+// trash: reads the trashed rows.
+func (q *Queries) LockRemovedItems(ctx context.Context, arg LockRemovedItemsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, lockRemovedItems, arg.Ids, arg.RepoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var version_id int64
+		if err := rows.Scan(&version_id); err != nil {
+			return nil, err
+		}
+		items = append(items, version_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markFolderExplicit = `-- name: MarkFolderExplicit :execrows
 UPDATE items SET explicit_folder = true, updated_at = now()
  WHERE id = $1::bigint AND NOT explicit_folder AND trashed_at IS NULL

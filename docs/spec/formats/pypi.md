@@ -1907,7 +1907,7 @@ code on 2026-12-14, PyPI's order after M8-1's cascade:
 | A remote's fill (`commitFill`) | the cached file's row, replaced in place on a refresh, then the package row |
 | A copy into the target (`OnItemsCopied`) | the target's rows, files before companions, an existing one kept or replaced, then the package row |
 | A restore (`OnItemsRestored`) | a removed occupant (a removal), the restored rows, then the package row |
-| A removal (`OnItemsRemoved`) | the rows it deletes, the package row, then the companions of its files (the cascade, local only) |
+| A removal (`OnItemsRemoved`) | the rows it deletes, the package row, then the companions of its files (the cascade, local only); one for good holds the rows, takes the package row and then deletes ([Q-ARCH-207040](../architecture.md#q-arch-207040--a-removal-for-good-holds-the-files-then-their-packages-and-then-deletes)) |
 | A yank | the package row alone |
 
 | Option | For | Against |

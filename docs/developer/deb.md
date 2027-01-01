@@ -185,10 +185,12 @@ What the request read of the repository before its transaction (the disabled mar
 in every format. `PUT …/deb/coordinates` ([deb_coordinates.go](../../internal/api/v1/deb_coordinates.go)) resolves the repository
 and the caller; `debCoordinates` in the composition root ([wire_deb_api.go](../../internal/app/wire_deb_api.go)) decides deploy and
 delete per side, enforces ownership and writes in one transaction, because the API layer imports no format (Q-DEB-48). A change of a
-file's coordinates takes the repository's row `FOR KEY SHARE` before the ownership check (`repository.HoldForWrite`): the removal of
-the repository waits for it, and the change answers 404 `repository_not_found` when the row has gone. Every change (this one, a
-second upload's, a copy's onto the stored bytes) writes `deb.coordinates.changed` with the coordinates the file has after it as the
-journal entry (Q-DEB-302).
+file's coordinates takes the repository's row `FOR KEY SHARE` before the ownership check (`repository.HoldForWrite`), then the
+package's row, as an upload and a delete do
+([Q-ARCH-207040](../spec/architecture.md#q-arch-207040--a-removal-for-good-holds-the-files-then-their-packages-and-then-deletes)):
+the removal of the repository waits for it, and the change answers 404 `repository_not_found` when the row has gone. Every change
+(this one, a second upload's, a copy's onto the stored bytes) writes `deb.coordinates.changed` with the coordinates the file has
+after it as the journal entry (Q-DEB-302).
 
 An upload that stores a new package file writes `package.published` in its commit (`commitFile` in [hooks.go](../../internal/formats/deb/hooks.go),
 `RecordPublished` in [published.go](../../internal/formatdata/deb/published.go)); the name's first version carries the auto claim's outcome and an

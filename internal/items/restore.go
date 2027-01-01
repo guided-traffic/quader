@@ -398,10 +398,8 @@ func (s *Store) restoreUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 		paths[i] = f.Path
 	}
 	// The format's locks first, in the order its writers take them (a package row), as a removal takes them.
-	if l, ok := s.hooks.(RemovalLocker); ok {
-		if err := l.LockRemoval(ctx, tx, u.Repo, paths); err != nil {
-			return 0, nil, err
-		}
+	if err := s.lockOfFormat(ctx, tx, u.Repo, paths); err != nil {
+		return 0, nil, err
 	}
 	u, held, err := withoutRepublished(ctx, qs, u)
 	if err != nil || len(u.Files) == 0 {
@@ -537,10 +535,14 @@ func (s *Store) clearPath(ctx context.Context, tx meta.Tx, qs *q.Queries, spec R
 	return s.removeRows(ctx, tx, qs, w, repo, occupant, scopeOf(occupant))
 }
 
-// untrashVersions makes the version rows of restored files live again and raises their packages' revisions.
+// untrashVersions makes the version rows of restored files live again and raises their packages' revisions. It takes the package rows
+// before the versions, as a removal for good does (Q-ARCH-207040).
 func (s *Store) untrashVersions(ctx context.Context, qs *q.Queries, versions []int64) error {
 	if len(versions) == 0 {
 		return nil
+	}
+	if _, err := qs.LockPackagesOfVersions(ctx, versions); err != nil {
+		return err
 	}
 	pkgs, err := qs.UntrashVersions(ctx, versions)
 	if err != nil {

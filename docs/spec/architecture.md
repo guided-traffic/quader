@@ -21687,10 +21687,56 @@ where the rule stands, so that every format keeps it.
 
 **Choice:** (a). The generic version goes with its last stored file, and a file that is left leads it where its lead went. What a format
 keeps beyond the files stays: `gomod_versions`, whose two hashes the next fetch is held to, and `tf_versions`, the version's passed check,
-which shows nothing without a live file.
+which shows nothing without a live file. The removal holds the package's row before the files go
+([Q-ARCH-207040](#q-arch-207040--a-removal-for-good-holds-the-files-then-their-packages-and-then-deletes)).
 
 **Applied in the spec:** R-ARCH-010 (check 28), R-API-081, [formats/huggingface.md](formats/huggingface.md) R-HF-014,
 [formats/terraform.md](formats/terraform.md) R-TF-016 and R-TF-017, [formats/go.md](formats/go.md) R-GO-010.
+
+### Q-ARCH-207040 · A removal for good holds the files, then their packages, and then deletes
+
+Status: **Decided by the development agent on 2027-01-01** (package BF-REMOTELIST-1) — selected from the options below; it stands until
+the owner objects. Built: `lockDeleted` and `lockPurged` of [lock_packages.go](../../internal/items/lock_packages.go), called by `removeRows`
+of [delete.go](../../internal/items/delete.go) and `purgeRows` of [trash.go](../../internal/items/trash.go), and `untrashVersions` of
+[restore.go](../../internal/items/restore.go); `LockRemovedItems` of [files.sql](../../internal/meta/postgres/queries/files.sql),
+`LockPackagesOfVersions` and `LockPackagesOfNames` of [packages.sql](../../internal/meta/postgres/queries/packages.sql). Tests: unit
+`TestR_STOR_018_APermanentRemovalHoldsThePackageBeforeItsFilesGo`, `TestR_STOR_023_ARestoreHoldsThePackageBeforeItWritesTheVersion`,
+`TestR_ANS_012_AReindexHoldsThePackageBeforeItWritesTheVersion`, `TestR_NUGET_025_AReindexHoldsThePackagesBeforeItWritesTheirVersions` and
+`TestR_TF_011_AReindexHoldsThePackagesBeforeItWritesTheirVersions`; integration `mavenlocal` (the case "R-STOR-018 a removal for good holds
+the package before the version") and `deblocal` (the case "R-DEB-009 a change of the coordinates takes the package's row before the name's
+and the file's").
+
+Context: the delete of a version's lead file writes the version's row (`lead_item_id … ON DELETE SET NULL`). A publish and a fill hold
+their file, ask for the package's row and then write the version: in a remote Go's `.zip` beside a `.mod`, a Terraform module's second
+archive and a Maven JAR's facts beside a POM; in a local repository the same JAR and the first own file of a version copied from an
+upstream. In which order does a removal from a cache, by a sweep, of a move's sources or from the trash can take the three rows?
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The item store holds the files, then the package rows of their versions by name, and then deletes, in every class (chosen)** | The order of a publish and a fill, in one place; a new format has it for nothing | Two statements more per 5,000 files removed for good, three from the trash can |
+| (b) Each such format takes the package row first, in `LockRemoval` | No statement more in the other formats | A write that replaces a file holds it while it asks for the package row: the other circle ([Q-PYPI-60](formats/pypi.md#q-pypi-60--a-removal-takes-no-package-row-before-its-items)); one function per format |
+| (c) The database ends one of the two, and it runs again (R-ARCH-019) | Nothing to build | Both wait for `deadlock_timeout` first |
+
+**Choice:** (a). The files are held `FOR NO KEY UPDATE`: a write that replaces one waits, and another removal of the same version may still
+name one as the lead. A format's own `LockRemoval` runs before it, as its writers need it (Conan links files it stored before under the
+package's row). A removal from the trash can holds the live files at its paths before the packages, because a hook asks for them
+(`ItemsEvent.Held`). A move to the trash can writes no version and keeps the format's order.
+A restore holds its files, then the packages of their versions, and then makes the versions live again.
+
+What writes the rows of stored versions or files again, rows that go with a file or its version, takes the packages before them: the reindex
+of Ansible, of NuGet and of Terraform, and a change of a Debian file's coordinates.
+
+Some removals hold the package rows before the item store is asked: a person's delete in a local repository, in the check of ownership
+(R-AUTHZ-018), a cleanup rule's run, Maven's sweep of superseded builds, a format's own delete, and a person's purge of the trash can in
+the formats with `LockPackages`
+([Q-STOR-60750](storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit)). Two of them
+wait in line. Beside a transaction that holds one of their files and then asks for the package (a deploy or a refresh that replaces the
+file, a copy onto it, a removal that begins in the item store) the database ends one of the two, and it runs again. So it does for a
+replace and a removal for good of the same bytes in one package: each queues the content for collection, the replace before the package
+row and the removal after it. And so it does for a removal for good of an npm version while the version is signed: the signing holds its
+row of work, which goes with the file, before the package's.
+
+**Applied in the spec:** [storage.md](storage.md) R-STOR-018, [formats/pypi.md](formats/pypi.md) Q-PYPI-60.
 
 ### Q-ARCH-1570 · npm's exchange is recognised at its two places, and the router runs no handler for an unserved family
 

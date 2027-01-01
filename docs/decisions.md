@@ -18630,10 +18630,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-551 questions on [spec/architecture.md](spec/architecture.md).
+552 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 551 questions</summary>
+<summary>Q-ARCH: 552 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19188,6 +19188,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-192350](spec/architecture.md#q-arch-192350--what-a-job-is-handed-is-charged-until-it-asks-for-the-next) | What a job is handed is charged until it asks for the next | Decided by the development agent on 2026-12-31 | (b). | — |
 | [Q-ARCH-205390](spec/architecture.md#q-arch-205390--a-number-the-database-does-not-take-is-stored-as-null) | A number the database does not take is stored as null | Decided by the development agent on 2027-01-01 | (a) `null` | — |
 | [Q-ARCH-205420](spec/architecture.md#q-arch-205420--a-remotes-version-leaves-the-lists-with-its-last-cached-file) | A remote's version leaves the lists with its last cached file | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-ARCH-207040](spec/architecture.md#q-arch-207040--a-removal-for-good-holds-the-files-then-their-packages-and-then-deletes) | A removal for good holds the files, then their packages, and then deletes | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 

@@ -2864,6 +2864,9 @@ Priority: **MVP** · Covers: ART-034, STOR-002
   or deleted; blobs stay until garbage collection (R-STOR-024).
 - The format plug-in's `OnItemsRemoved` hook runs in the same transaction, so format indexes
   never list removed content.
+- A removal for good, from the trash can too, holds the files, then the packages of their versions, and then deletes: the order of a
+  publish and of a fill
+  ([Q-ARCH-207040](architecture.md#q-arch-207040--a-removal-for-good-holds-the-files-then-their-packages-and-then-deletes)).
 - Permission: `delete` on every item of the subtree, each on the coordinate its format gives it
   (package name and version for npm, [endpoints.md](endpoints.md) R-EP-014). The check completes
   before anything is removed; if any item is not deletable the answer is `403` and nothing changes.

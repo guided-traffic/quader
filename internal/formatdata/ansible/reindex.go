@@ -163,51 +163,60 @@ func archivePath(ns, name, version string) string {
 
 func (s localStore) rebuildOne(ctx context.Context, repoID int64, a q.AnsibleArchivesAfterRow, name string, facts rows.ArchiveFacts, sv version.Semver) (created, rewritten, skipped bool, err error) {
 	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		created, rewritten, skipped = false, false, false
 		qs, err := txQueries(tx)
 		if err != nil {
 			return err
 		}
-		if t, err := qs.AnsibleGetTombstone(ctx, q.AnsibleGetTombstoneParams{RepoID: repoID, Name: name, Version: version.Number(facts.Version)}); err != nil {
-			return err
-		} else if len(t) > 0 {
-			skipped = true // a deleted number stays withheld, whatever archive is left behind (R-ANS-029)
-			return nil
-		}
-		deps, err := jsonOf(facts.Dependencies)
-		if err != nil {
-			return err
-		}
-		info := facts.Info
-		if len(info) == 0 {
-			info = []byte(`{}`)
-		}
-		sa, sb, sc := CollectionSearch(name, info)
-		if a.HasRow {
-			n, err := qs.AnsibleRewriteVersion(ctx, q.AnsibleRewriteVersionParams{
-				SortKey: version.SortKey(sv), RequiresAnsible: facts.RequiresAnsible, Dependencies: deps, CollectionInfo: info, ItemID: a.ItemID,
-				SearchA: sa, SearchB: sb, SearchC: sc,
-			})
-			if err != nil || n == 0 {
-				return err
-			}
-			rewritten = true
-		} else {
-			if err := qs.AnsibleInsertVersionFromItem(ctx, q.AnsibleInsertVersionFromItemParams{
-				Name: name, Version: facts.Version, SortKey: version.SortKey(sv), RequiresAnsible: facts.RequiresAnsible, Dependencies: deps,
-				CollectionInfo: info, ItemID: a.ItemID, SearchA: sa, SearchB: sb, SearchC: sc,
-			}); err != nil {
-				return err
-			}
-			created = true
-		}
-		// Who depends on what (R-API-086) and the runtime it declares (R-VULN-038): the archive's manifest, as the reindex read it again.
-		if err := putFacts(ctx, qs, a.ItemID, Dependencies(facts.Dependencies), facts.RequiresAnsible); err != nil {
-			return err
-		}
-		_, err = qs.AnsibleBumpPackage(ctx, q.AnsibleBumpPackageParams{RepoID: repoID, Name: name})
+		created, rewritten, skipped, err = writeArchive(ctx, qs, repoID, a, name, facts, sv)
 		return err
 	})
+	return created, rewritten, skipped, err
+}
+
+// writeArchive writes the row of one archive and raises the revision of its package. It takes the package's row first, as a publish and a
+// removal do (Q-ARCH-207040).
+func writeArchive(ctx context.Context, qs *q.Queries, repoID int64, a q.AnsibleArchivesAfterRow, name string, facts rows.ArchiveFacts, sv version.Semver) (created, rewritten, skipped bool, err error) {
+	if _, err := qs.LockPackage(ctx, q.LockPackageParams{RepoID: repoID, Name: name}); err != nil {
+		return false, false, false, err
+	}
+	if t, err := qs.AnsibleGetTombstone(ctx, q.AnsibleGetTombstoneParams{RepoID: repoID, Name: name, Version: version.Number(facts.Version)}); err != nil {
+		return created, rewritten, skipped, err
+	} else if len(t) > 0 {
+		skipped = true // a deleted number stays withheld, whatever archive is left behind (R-ANS-029)
+		return created, rewritten, skipped, nil
+	}
+	deps, err := jsonOf(facts.Dependencies)
+	if err != nil {
+		return created, rewritten, skipped, err
+	}
+	info := facts.Info
+	if len(info) == 0 {
+		info = []byte(`{}`)
+	}
+	sa, sb, sc := CollectionSearch(name, info)
+	if a.HasRow {
+		n, err := qs.AnsibleRewriteVersion(ctx, q.AnsibleRewriteVersionParams{
+			SortKey: version.SortKey(sv), RequiresAnsible: facts.RequiresAnsible, Dependencies: deps, CollectionInfo: info, ItemID: a.ItemID,
+			SearchA: sa, SearchB: sb, SearchC: sc,
+		})
+		if err != nil || n == 0 {
+			return created, rewritten, skipped, err
+		}
+		rewritten = true
+	} else {
+		if err := qs.AnsibleInsertVersionFromItem(ctx, q.AnsibleInsertVersionFromItemParams{
+			Name: name, Version: facts.Version, SortKey: version.SortKey(sv), RequiresAnsible: facts.RequiresAnsible, Dependencies: deps,
+			CollectionInfo: info, ItemID: a.ItemID, SearchA: sa, SearchB: sb, SearchC: sc,
+		}); err != nil {
+			return created, rewritten, skipped, err
+		}
+		created = true
+	}
+	// Who depends on what (R-API-086) and the runtime it declares (R-VULN-038): the archive's manifest, as the reindex read it again.
+	if err := putFacts(ctx, qs, a.ItemID, Dependencies(facts.Dependencies), facts.RequiresAnsible); err != nil {
+		return created, rewritten, skipped, err
+	}
+	_, err = qs.AnsibleBumpPackage(ctx, q.AnsibleBumpPackageParams{RepoID: repoID, Name: name})
 	return created, rewritten, skipped, err
 }
 

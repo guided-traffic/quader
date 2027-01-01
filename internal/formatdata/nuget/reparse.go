@@ -77,12 +77,7 @@ func (s *Store) Reparse(ctx context.Context, repoID, after int64, limit int, rea
 		return ReparseStep{}, err
 	}
 	out := ReparseStep{Next: after, Done: len(list) < limit}
-	type rewrite struct {
-		versionID int64
-		lowerID   string
-		rows.Rewrite
-	}
-	var rewrites []rewrite
+	var rewrites []versionRewrite
 	for _, r := range list {
 		out.Next = r.VersionID
 		out.Read++
@@ -93,34 +88,19 @@ func (s *Store) Reparse(ctx context.Context, repoID, after int64, limit int, rea
 		case err != nil:
 			return out, err
 		case changed:
-			rewrites = append(rewrites, rewrite{versionID: r.VersionID, lowerID: r.LowerID, Rewrite: w})
+			rewrites = append(rewrites, versionRewrite{versionID: r.VersionID, lowerID: r.LowerID, Rewrite: w})
 		}
 	}
 	if len(rewrites) == 0 {
 		return out, nil
 	}
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		out.Rewritten = 0
 		qs, err := queries(tx)
 		if err != nil {
 			return err
 		}
-		var names []string
-		for _, w := range rewrites {
-			n, err := s.writeReparsed(ctx, qs, repoID, w.versionID, w.Facts)
-			if err != nil {
-				return err
-			}
-			if n > 0 {
-				out.Rewritten++
-				names = append(names, w.lowerID)
-			}
-		}
-		if len(names) == 0 {
-			return nil
-		}
-		bumped, err := qs.NuGetReparseBump(ctx, q.NuGetReparseBumpParams{RepositoryID: repoID, Names: names})
-		if err != nil {
+		var bumped []string
+		if out.Rewritten, bumped, err = s.writeRewrites(ctx, qs, repoID, rewrites); err != nil {
 			return err
 		}
 		if raised != nil {
@@ -151,6 +131,40 @@ func reparseOne(ctx context.Context, reader rows.PackageReader, blobs BlobReader
 		LowerID: r.LowerID, LowerVersion: r.LowerVersion, DeclaredID: r.DeclaredID, OriginalVersion: r.OriginalVersion,
 		SortKey: r.SortKey, IsPrerelease: r.IsPrerelease, IsSemver2: r.IsSemver2, PackageTypes: r.PackageTypes, Metadata: []byte(r.Metadata),
 	}, facts)
+}
+
+// versionRewrite is what a step writes of one version.
+type versionRewrite struct {
+	versionID int64
+	lowerID   string
+	rows.Rewrite
+}
+
+// writeRewrites writes the rewrites of a step and raises the revisions of their packages, whose names it returns with the number of rows
+// written. It takes the package rows first, as a publish and a removal do (Q-ARCH-207040).
+func (s *Store) writeRewrites(ctx context.Context, qs *q.Queries, repoID int64, rewrites []versionRewrite) (int, []string, error) {
+	all := make([]string, len(rewrites))
+	for i, w := range rewrites {
+		all[i] = w.lowerID
+	}
+	if _, err := qs.LockPackagesOfNames(ctx, q.LockPackagesOfNamesParams{RepoID: repoID, Names: all}); err != nil {
+		return 0, nil, err
+	}
+	var names []string
+	for _, w := range rewrites {
+		n, err := s.writeReparsed(ctx, qs, repoID, w.versionID, w.Facts)
+		if err != nil {
+			return 0, nil, err
+		}
+		if n > 0 {
+			names = append(names, w.lowerID)
+		}
+	}
+	if len(names) == 0 {
+		return 0, nil, nil
+	}
+	bumped, err := qs.NuGetReparseBump(ctx, q.NuGetReparseBumpParams{RepositoryID: repoID, Names: names})
+	return len(names), bumped, err
 }
 
 // writeReparsed writes the facts of a version's package to its row, and the rows its metadata gives: who depends on what (R-API-086)

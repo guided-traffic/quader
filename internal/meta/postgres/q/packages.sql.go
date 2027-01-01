@@ -720,6 +720,70 @@ func (q *Queries) LockPackageOfVersion(ctx context.Context, versionID int64) ([]
 	return items, nil
 }
 
+const lockPackagesOfNames = `-- name: LockPackagesOfNames :many
+SELECT id
+  FROM packages
+ WHERE repo_id = $1::bigint AND name = ANY($2::text[])
+ ORDER BY name COLLATE "C"
+   FOR UPDATE
+`
+
+type LockPackagesOfNamesParams struct {
+	RepoID int64
+	Names  []string
+}
+
+// Locks the package rows of a repository by their names, as LockPackage does, in the order of LockPackagesOfVersions: a job that writes the
+// rows of several packages again takes them before those rows (Q-ARCH-207040).
+func (q *Queries) LockPackagesOfNames(ctx context.Context, arg LockPackagesOfNamesParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, lockPackagesOfNames, arg.RepoID, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockPackagesOfVersions = `-- name: LockPackagesOfVersions :many
+SELECT id
+  FROM packages
+ WHERE id IN (SELECT v.package_id FROM package_versions v WHERE v.id = ANY($1::bigint[]))
+ ORDER BY name COLLATE "C"
+   FOR UPDATE
+`
+
+// Locks the package rows of the versions, as LockPackage does, in the order of their names, which the formats' hooks lock them in.
+func (q *Queries) LockPackagesOfVersions(ctx context.Context, ids []int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, lockPackagesOfVersions, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const packageFoldsPending = `-- name: PackageFoldsPending :many
 SELECT id, name, display_name FROM packages WHERE name_fold IS NULL OR (name_fold = '' AND name <> '') ORDER BY id LIMIT $1::int
 `

@@ -14447,3 +14447,16 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Renders | the screen `bastion-version-deb-files` | 12 s, all pictures of one language | none: the package is the seed's | one of the `ui-layout` legs the screen |
 
 With 25 formats the same: the list of files is Debian's alone, and the name and the kind of a set-up are one function for every format.
+
+## 947. What the lock order of a removal for good adds (BF-REMOTELIST-1, 2027-01-01)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/items` | `TestR_STOR_018_APermanentRemovalHoldsThePackageBeforeItsFilesGo`, five cases over the order of the statements, and `TestR_STOR_023_ARestoreHoldsThePackageBeforeItWritesTheVersion`, one case | under 0.01 s | none | none measurable |
+| Unit, `internal/formatdata/ansible`, `nuget`, `terraform` | one test each (`…HoldsThePackage…BeforeItWrites…`) over the order of the reindex's statements | under 0.01 s | none | none measurable |
+| Integration, `mavenlocal` | in the existing installation: a removal by the system and one from the trash can beside a transaction that holds the package's row; what the unit tier cannot show, the locks themselves | 0.2 s | four files of a few hundred bytes | 0.2 s on the integration leg |
+| Integration, `deblocal` | in the existing installation: a change of a file's coordinates beside a transaction that holds the package's row | 0.3 s | no further file | 0.3 s on the integration leg |
+
+With 25 formats the same: the item store takes the locks for every format.

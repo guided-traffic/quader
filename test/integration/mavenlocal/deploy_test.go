@@ -70,6 +70,10 @@ func TestR_MVN_002_ALocalRepositoryOnOneInstallation(t *testing.T) {
 		e := e.at(t)
 		longNames(t, e)
 	})
+	t.Run("R-STOR-018 a removal for good holds the package before the version", func(t *testing.T) {
+		e := e.at(t)
+		aPermanentRemovalHoldsThePackageFirst(t, e)
+	})
 }
 
 // deployByOnePUTPerFile: an anonymous read of a private repository is challenged with Basic and a reader's deploy refused; a release's

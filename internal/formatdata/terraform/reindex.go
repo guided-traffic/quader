@@ -137,35 +137,67 @@ func (s *Store) RebuildStep(ctx context.Context, repoID int64, checkpoint string
 		if err != nil {
 			return err
 		}
-		res.Done = len(list) < reindexBatch
-		touched := map[string]bool{}
-		for _, a := range list {
-			name, outcome, err := s.rebuildOne(ctx, qs, repoID, a, docs)
-			if err != nil {
-				return err
-			}
-			if outcome == unread {
-				res.Done = false
-				break
-			}
-			res.Next = a.Path
-			res.Read++
-			switch outcome {
-			case skipped:
-				res.Skipped++
-			case written:
-				res.Written++
-				touched[name] = true
-			}
-		}
-		for name := range touched {
-			if _, err := qs.TerraformBumpPackage(ctx, q.TerraformBumpPackageParams{RepoID: repoID, Name: name}); err != nil {
-				return err
-			}
-		}
-		return nil
+		res, err = s.writeArchives(ctx, qs, repoID, list, docs, checkpoint)
+		return err
 	})
 	return res, err
+}
+
+// writeArchives writes the rows of a step's archives and raises the revision of every package whose rows changed.
+func (s *Store) writeArchives(ctx context.Context, qs *q.Queries, repoID int64, list []q.TerraformArchivesAfterRow, docs readOf[moduledoc.Module],
+	checkpoint string,
+) (RebuildResult, error) {
+	res := RebuildResult{Next: checkpoint, Done: len(list) < reindexBatch}
+	var names []string
+	for _, a := range list {
+		if name, _, _, ok := archiveAt(a.Path); ok {
+			names = append(names, name)
+		}
+	}
+	if err := lockPackages(ctx, qs, repoID, names); err != nil {
+		return res, err
+	}
+	touched := map[string]bool{}
+	for _, a := range list {
+		name, outcome, err := s.rebuildOne(ctx, qs, repoID, a, docs)
+		if err != nil {
+			return res, err
+		}
+		if outcome == unread {
+			res.Done = false
+			break
+		}
+		res.count(a.Path, name, outcome, touched)
+	}
+	return res, bumpPackages(ctx, qs, repoID, touched)
+}
+
+// count counts what was done with the archive or the provider version that ends at the path.
+func (r *RebuildResult) count(path, name string, outcome int, touched map[string]bool) {
+	r.Next = path
+	r.Read++
+	switch outcome {
+	case skipped:
+		r.Skipped++
+	case written:
+		r.Written++
+		touched[name] = true
+	}
+}
+
+// lockPackages takes the package rows of a step before it writes the rows of their versions, as a publish and a removal do (Q-ARCH-207040).
+func lockPackages(ctx context.Context, qs *q.Queries, repoID int64, names []string) error {
+	_, err := qs.LockPackagesOfNames(ctx, q.LockPackagesOfNamesParams{RepoID: repoID, Names: names})
+	return err
+}
+
+func bumpPackages(ctx context.Context, qs *q.Queries, repoID int64, touched map[string]bool) error {
+	for name := range touched {
+		if _, err := qs.TerraformBumpPackage(ctx, q.TerraformBumpPackageParams{RepoID: repoID, Name: name}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // What rebuildOne did with an archive.

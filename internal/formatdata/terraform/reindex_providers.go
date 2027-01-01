@@ -102,38 +102,40 @@ func (s *Store) ProviderRebuildStep(ctx context.Context, repoID int64, checkpoin
 		if !res.Done && len(groups) > 1 {
 			groups = groups[:len(groups)-1]
 		}
-		keys, err := s.reindexKeys(ctx, qs, repoID)
+		return s.writeProviders(ctx, qs, repoID, groups, files, &res)
+	})
+	return res, err
+}
+
+// writeProviders writes the rows of a step's version folders and raises the revision of every package whose rows changed. The package rows
+// come before the keys, as in a publish and a restore.
+func (s *Store) writeProviders(ctx context.Context, qs *q.Queries, repoID int64, groups []providerGroup, files providerFiles, res *RebuildResult) error {
+	var names []string
+	for _, g := range groups {
+		if !g.foreign {
+			names = append(names, g.name)
+		}
+	}
+	if err := lockPackages(ctx, qs, repoID, names); err != nil {
+		return err
+	}
+	keys, err := s.reindexKeys(ctx, qs, repoID)
+	if err != nil {
+		return err
+	}
+	touched := map[string]bool{}
+	for _, g := range groups {
+		outcome, err := s.rebuildProvider(ctx, qs, repoID, g, keys, files)
 		if err != nil {
 			return err
 		}
-		touched := map[string]bool{}
-		for _, g := range groups {
-			outcome, err := s.rebuildProvider(ctx, qs, repoID, g, keys, files)
-			if err != nil {
-				return err
-			}
-			if outcome == unread {
-				res.Done = false
-				break
-			}
-			res.Next = g.items[len(g.items)-1].Path
-			res.Read++
-			switch outcome {
-			case skipped:
-				res.Skipped++
-			case written:
-				res.Written++
-				touched[g.name] = true
-			}
+		if outcome == unread {
+			res.Done = false
+			break
 		}
-		for name := range touched {
-			if _, err := qs.TerraformBumpPackage(ctx, q.TerraformBumpPackageParams{RepoID: repoID, Name: name}); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	return res, err
+		res.count(g.items[len(g.items)-1].Path, g.name, outcome, touched)
+	}
+	return bumpPackages(ctx, qs, repoID, touched)
 }
 
 // providerGroup is the files of one version folder, or the files of a path that is no version's.

@@ -7,7 +7,8 @@
 // their file (R-MVN-012), the documents computed from the rows of two snapshot builds with their checksum files (R-MVN-008, R-MVN-010),
 // a removal through /files/ with its cascade and its tombstone (R-MVN-011, R-MVN-013), the rows and the page of a version's facts over
 // the store's SQL (R-MVN-021, R-MVN-023), the sweep of superseded snapshot builds where a repository turns it on (R-MVN-009), and sbt 1's
-// base-version publishes stamped as builds by two principals and at once (R-MVN-028). The layout, the POM check, the documents' bytes,
+// base-version publishes stamped as builds by two principals and at once (R-MVN-028), and the locks of a removal for good beside a deploy
+// of the same version (R-STOR-018). The layout, the POM check, the documents' bytes,
 // the policy and the restore are the unit tests' and the kit's. Files of a few dozen bytes to about 1 KiB are built in the test.
 package mavenlocal
 

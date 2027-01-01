@@ -185,6 +185,16 @@ SELECT EXISTS (
      AND (NOT sqlc.arg(bounded)::bool OR id <= sqlc.arg(max_id)::bigint)
 )::boolean AS in_scope;
 
+-- name: LockRemovedItems :many
+-- Holds the files a removal deletes for good, live or in the trash can, and answers their versions (Q-ARCH-207040). FOR NO KEY UPDATE keeps
+-- out the write that replaces such a file (LockLiveItem) and lets another removal name one as the lead of its version (SetLeadItem).
+-- trash: reads the trashed rows.
+SELECT COALESCE(version_id, 0)::bigint AS version_id
+  FROM items
+ WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND repo_id = sqlc.arg(repo_id)::bigint
+ ORDER BY id
+   FOR NO KEY UPDATE;
+
 -- name: DeleteItemsByID :many
 -- Removes live items for good and returns what was removed, so that the event of a file carries its digest and size. The statement
 -- trigger of 00002 queues the released blobs for collection.

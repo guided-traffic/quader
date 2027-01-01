@@ -233,8 +233,9 @@ func (d debCoordinates) Replace(ctx context.Context, in v1.DebCoordinateChange) 
 		}
 	}
 	var res *rows.CoordinatesChanged
-	// The repository's row first: the ownership check locks the name's row, and a new suite's row names the repository; the removal of
-	// the repository takes them in this order. Then the package's row, as every writer of its files' coordinates takes it (Q-DEB-76730).
+	// The repository's row first, as the removal of the repository takes it, since a new suite's row names the repository; then the
+	// package's row, as every writer of its files' coordinates takes it (Q-DEB-76730), the claim's and the file's rows, in the order of a
+	// publish and a removal (Q-ARCH-207040).
 	err = d.run.InTx(ctx, func(tx meta.Tx) error {
 		if err := repository.HoldForWrite(ctx, tx, in.RepoID, in.Repo); err != nil {
 			return err

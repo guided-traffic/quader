@@ -35,6 +35,23 @@ SELECT p.id, p.repo_id, p.name, p.rev_seq
  WHERE v.id = sqlc.arg(version_id)::bigint
    FOR UPDATE OF p;
 
+-- name: LockPackagesOfVersions :many
+-- Locks the package rows of the versions, as LockPackage does, in the order of their names, which the formats' hooks lock them in.
+SELECT id
+  FROM packages
+ WHERE id IN (SELECT v.package_id FROM package_versions v WHERE v.id = ANY(sqlc.arg(ids)::bigint[]))
+ ORDER BY name COLLATE "C"
+   FOR UPDATE;
+
+-- name: LockPackagesOfNames :many
+-- Locks the package rows of a repository by their names, as LockPackage does, in the order of LockPackagesOfVersions: a job that writes the
+-- rows of several packages again takes them before those rows (Q-ARCH-207040).
+SELECT id
+  FROM packages
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = ANY(sqlc.arg(names)::text[])
+ ORDER BY name COLLATE "C"
+   FOR UPDATE;
+
 -- name: GetPackage :many
 SELECT id, repo_id, name, display_name, attributes, rev_seq
   FROM packages

@@ -47,7 +47,7 @@ func sortedModules(m map[string][]removedFile) []string {
 // LockRemoval takes the package rows of the modules whose files a removal takes, in path order, before the item store deletes the rows
 // of the files: a publish writes its zip, then takes the module's package row in OnCommit and writes the .mod below the same folder
 // after it, so a removal that deleted the folder's rows first and locked the package in its hook could wait for a publish that waits for
-// it.
+// it. In a remote the item store takes them once it holds the files (Q-ARCH-207040).
 func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
 	if repo.Class != formats.Local {
 		return nil

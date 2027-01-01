@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // actPaths are the paths an act of several units changes, by repository.
@@ -79,4 +80,44 @@ func (s *Store) inPackageOrder(ctx context.Context, tx meta.Tx, act actPaths, un
 		}
 	}
 	return nil
+}
+
+// lockOfFormat takes the locks the format's writers take before they change rows of files (RemovalLocker).
+func (s *Store) lockOfFormat(ctx context.Context, tx meta.Tx, repo RepoRef, paths []string) error {
+	if l, ok := s.hooks.(RemovalLocker); ok {
+		return l.LockRemoval(ctx, tx, repo, paths)
+	}
+	return nil
+}
+
+// lockDeleted holds the files a removal deletes for good and then the package rows of their versions, before the delete (Q-ARCH-207040).
+// The delete of a version's lead file writes the version's row, and a publish and a fill write it under the package's row, which they ask for
+// while they hold their own file: files, packages, versions is the one order of all three, for every format. A move to the trash can
+// keeps the file's row and writes no version.
+func lockDeleted(ctx context.Context, qs *q.Queries, repo RepoRef, ids []int64) error {
+	held, err := qs.LockRemovedItems(ctx, q.LockRemovedItemsParams{Ids: ids, RepoID: repo.ID})
+	if err != nil {
+		return err
+	}
+	slices.Sort(held)
+	versions := slices.DeleteFunc(slices.Compact(held), func(v int64) bool { return v == 0 })
+	if len(versions) == 0 {
+		return nil
+	}
+	_, err = qs.LockPackagesOfVersions(ctx, versions)
+	return err
+}
+
+// lockPurged takes the locks of a removal from the trash can in the order of a live file's: the format's own, the live files that hold
+// the paths again, which a hook asks for (RemovedEvent.Held), and then lockDeleted's.
+func (s *Store) lockPurged(ctx context.Context, tx meta.Tx, qs *q.Queries, repo RepoRef, ids []int64, files []string) error {
+	if len(files) > 0 {
+		if err := s.lockOfFormat(ctx, tx, repo, files); err != nil {
+			return err
+		}
+		if _, err := qs.LockLivePaths(ctx, q.LockLivePathsParams{RepoID: repo.ID, Paths: files}); err != nil {
+			return err
+		}
+	}
+	return lockDeleted(ctx, qs, repo, ids)
 }

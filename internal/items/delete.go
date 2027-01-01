@@ -319,12 +319,15 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 		}
 	}
 	for _, ids := range versionChunks(rows, fileIDs, removeChunk) {
-		if l, ok := s.hooks.(RemovalLocker); ok {
-			chunk := make([]string, 0, len(ids))
-			for _, id := range ids {
-				chunk = append(chunk, paths[id])
-			}
-			if err := l.LockRemoval(ctx, tx, repo, chunk); err != nil {
+		chunk := make([]string, 0, len(ids))
+		for _, id := range ids {
+			chunk = append(chunk, paths[id])
+		}
+		if err := s.lockOfFormat(ctx, tx, repo, chunk); err != nil {
+			return err
+		}
+		if !w.trash.on() {
+			if err := lockDeleted(ctx, qs, repo, ids); err != nil {
 				return err
 			}
 		}

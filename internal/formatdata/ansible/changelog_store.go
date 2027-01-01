@@ -20,20 +20,22 @@ import (
 // PutArchiveTexts implements ansible.DocsStore: what the generator or the fill's reader read, in the transaction that writes the version
 // row.
 func (s docsStore) PutArchiveTexts(ctx context.Context, tx meta.Tx, repoID int64, name, version string, t rows.ArchiveTexts) error {
+	return s.read(ctx, tx, func(qs *q.Queries) error { return putArchiveTexts(ctx, qs, repoID, name, version, t) })
+}
+
+func putArchiveTexts(ctx context.Context, qs *q.Queries, repoID int64, name, version string, t rows.ArchiveTexts) error {
 	c := t.Changelog
 	p := q.AnsibleChangelogUpsertParams{RepoID: repoID, Name: name, Version: version, Generator: docgen.Version, Format: "none"}
 	if c != nil {
 		p.Format, p.Source, p.Body, p.Truncated = c.Format, c.Source, c.Body, c.Truncated
 	}
-	return s.read(ctx, tx, func(qs *q.Queries) error {
-		if err := qs.AnsibleChangelogUpsert(ctx, p); err != nil {
-			return err
-		}
-		if err := putFragments(ctx, qs, repoID, name, version, t.Fragments); err != nil {
-			return err
-		}
-		return putRoleSpecs(ctx, qs, repoID, name, version, t.Roles)
-	})
+	if err := qs.AnsibleChangelogUpsert(ctx, p); err != nil {
+		return err
+	}
+	if err := putFragments(ctx, qs, repoID, name, version, t.Fragments); err != nil {
+		return err
+	}
+	return putRoleSpecs(ctx, qs, repoID, name, version, t.Roles)
 }
 
 // ChangelogHead is the changelog of a version without its body; found is false when it has none or was not read. The tree and the

@@ -37,61 +37,63 @@ type docWarning struct {
 // PutDocs implements ansible.DocsStore: the rows of the version are deleted and written again, and its fetch row goes (the documentation
 // that exists is the answer; the fetch row only explains the lack of it).
 func (s docsStore) PutDocs(ctx context.Context, tx meta.Tx, repoID int64, name, version string, d rows.DocSet) error {
-	return s.read(ctx, tx, func(qs *q.Queries) error {
-		if _, err := qs.AnsibleDocsDeleteVersion(ctx, q.AnsibleDocsDeleteVersionParams{RepoID: repoID, Name: name, Version: version}); err != nil {
-			return err
-		}
-		if err := qs.AnsibleDocsDeleteFetch(ctx, q.AnsibleDocsDeleteFetchParams{RepoID: repoID, Name: name, Version: version}); err != nil {
-			return err
-		}
-		warns := make([]docWarning, 0, len(d.Warnings))
-		for _, w := range d.Warnings[:min(len(d.Warnings), rows.MaxDocWarnings)] {
-			warns = append(warns, docWarning(w))
-		}
-		wj, err := json.Marshal(warns)
-		if err != nil {
-			return err
-		}
-		var total int64
-		files := docFiles(d)
-		for _, f := range files {
-			total += int64(len(f.Body))
-		}
-		for _, e := range d.Entries {
-			total += int64(len(e.Doc) + len(e.ReadmeMD) + len(e.ReadmeHTML) + len(e.SearchText))
-		}
-		if err := qs.AnsibleDocsInsertVersion(ctx, q.AnsibleDocsInsertVersionParams{
-			RepoID: repoID, Name: name, Version: version, Source: d.Source, Generator: int32(d.Generator), //nolint:gosec // a small constant
-			EntryCount: int32(len(d.Entries)), TotalBytes: total, Truncated: d.Truncated, Warnings: wj, //nolint:gosec // at most 5,000
+	return s.read(ctx, tx, func(qs *q.Queries) error { return putDocs(ctx, qs, repoID, name, version, d) })
+}
+
+func putDocs(ctx context.Context, qs *q.Queries, repoID int64, name, version string, d rows.DocSet) error {
+	if _, err := qs.AnsibleDocsDeleteVersion(ctx, q.AnsibleDocsDeleteVersionParams{RepoID: repoID, Name: name, Version: version}); err != nil {
+		return err
+	}
+	if err := qs.AnsibleDocsDeleteFetch(ctx, q.AnsibleDocsDeleteFetchParams{RepoID: repoID, Name: name, Version: version}); err != nil {
+		return err
+	}
+	warns := make([]docWarning, 0, len(d.Warnings))
+	for _, w := range d.Warnings[:min(len(d.Warnings), rows.MaxDocWarnings)] {
+		warns = append(warns, docWarning(w))
+	}
+	wj, err := json.Marshal(warns)
+	if err != nil {
+		return err
+	}
+	var total int64
+	files := docFiles(d)
+	for _, f := range files {
+		total += int64(len(f.Body))
+	}
+	for _, e := range d.Entries {
+		total += int64(len(e.Doc) + len(e.ReadmeMD) + len(e.ReadmeHTML) + len(e.SearchText))
+	}
+	if err := qs.AnsibleDocsInsertVersion(ctx, q.AnsibleDocsInsertVersionParams{
+		RepoID: repoID, Name: name, Version: version, Source: d.Source, Generator: int32(d.Generator), //nolint:gosec // a small constant
+		EntryCount: int32(len(d.Entries)), TotalBytes: total, Truncated: d.Truncated, Warnings: wj, //nolint:gosec // at most 5,000
+	}); err != nil {
+		return err
+	}
+	for _, e := range d.Entries {
+		if err := qs.AnsibleDocsInsertEntry(ctx, q.AnsibleDocsInsertEntryParams{
+			RepoID: repoID, Name: name, Version: version, ContentType: e.Type, ContentName: e.Name, ShortDescription: e.ShortDescription,
+			HasDocs: e.HasDocs, Doc: string(e.Doc), ReadmeMd: e.ReadmeMD, ReadmeHtml: e.ReadmeHTML, SearchText: textfold.WordText(e.SearchText),
 		}); err != nil {
 			return err
 		}
-		for _, e := range d.Entries {
-			if err := qs.AnsibleDocsInsertEntry(ctx, q.AnsibleDocsInsertEntryParams{
-				RepoID: repoID, Name: name, Version: version, ContentType: e.Type, ContentName: e.Name, ShortDescription: e.ShortDescription,
-				HasDocs: e.HasDocs, Doc: string(e.Doc), ReadmeMd: e.ReadmeMD, ReadmeHtml: e.ReadmeHTML, SearchText: textfold.WordText(e.SearchText),
-			}); err != nil {
-				return err
-			}
+	}
+	if len(d.Entries) > 0 {
+		names := make([]string, len(d.Entries))
+		for i, e := range d.Entries {
+			names[i] = textfold.Fold(e.Name)
 		}
-		if len(d.Entries) > 0 {
-			names := make([]string, len(d.Entries))
-			for i, e := range d.Entries {
-				names[i] = textfold.Fold(e.Name)
-			}
-			if err := qs.AnsibleDocsAddWords(ctx, names); err != nil {
-				return err
-			}
+		if err := qs.AnsibleDocsAddWords(ctx, names); err != nil {
+			return err
 		}
-		for _, f := range files {
-			if err := qs.AnsibleDocsInsertFile(ctx, q.AnsibleDocsInsertFileParams{
-				RepoID: repoID, Name: name, Version: version, FileName: f.Name, Format: f.Format, Body: f.Body,
-			}); err != nil {
-				return err
-			}
+	}
+	for _, f := range files {
+		if err := qs.AnsibleDocsInsertFile(ctx, q.AnsibleDocsInsertFileParams{
+			RepoID: repoID, Name: name, Version: version, FileName: f.Name, Format: f.Format, Body: f.Body,
+		}); err != nil {
+			return err
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // docFiles is the README, named README.md, and the files of docs/.
@@ -418,23 +420,32 @@ func (s docsStore) rebuildVersionDocs(ctx context.Context, repoID int64, dr rows
 		return nil //nolint:nilerr // an archive the reader refuses or cannot read is left as it is: the reindex of the rows reports it
 	}
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		// The changelog is recorded whether the archive holds one or not, so the next reindex does not read it again (R-ANS-053).
-		if err := s.PutArchiveTexts(ctx, tx, repoID, v.Name, v.Version, set.ArchiveTexts()); err != nil {
-			return err
-		}
-		// A set without documentation is stored too, with the generator's version, so the next reindex does not read the archive again
-		// (Q-ANS-167); it is read as no documentation and changes no document.
-		if err := s.PutDocs(ctx, tx, repoID, v.Name, v.Version, set); err != nil || set.Empty() {
-			return err
-		}
-		// The documentation is part of what a virtual repository's cached documents are built from.
 		qs, err := txQueries(tx)
 		if err != nil {
 			return err
 		}
-		_, err = qs.AnsibleBumpPackage(ctx, q.AnsibleBumpPackageParams{RepoID: repoID, Name: v.Name})
-		return err
+		return writeVersionDocs(ctx, qs, repoID, v.Name, v.Version, set)
 	})
+}
+
+// writeVersionDocs writes what the archive of one version documents. It takes the package's row first, as a publish and a removal do
+// (Q-ARCH-207040).
+func writeVersionDocs(ctx context.Context, qs *q.Queries, repoID int64, name, version string, set rows.DocSet) error {
+	if _, err := qs.LockPackage(ctx, q.LockPackageParams{RepoID: repoID, Name: name}); err != nil {
+		return err
+	}
+	// The changelog is recorded whether the archive holds one or not, so the next reindex does not read it again (R-ANS-053).
+	if err := putArchiveTexts(ctx, qs, repoID, name, version, set.ArchiveTexts()); err != nil {
+		return err
+	}
+	// A set without documentation is stored too, with the generator's version, so the next reindex does not read the archive again
+	// (Q-ANS-167); it is read as no documentation and changes no document.
+	if err := putDocs(ctx, qs, repoID, name, version, set); err != nil || set.Empty() {
+		return err
+	}
+	// The documentation is part of what a virtual repository's cached documents are built from.
+	_, err := qs.AnsibleBumpPackage(ctx, q.AnsibleBumpPackageParams{RepoID: repoID, Name: name})
+	return err
 }
 
 // RebuildRemoteDocs implements ansible.DocsStore: the step of the reindex of a remote. The documentation of a remote is derived from the

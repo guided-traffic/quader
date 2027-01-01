@@ -153,6 +153,7 @@ func CascadeGuardFrom(ctx context.Context) CascadeGuard {
 // first (a package row) and the act waits in the order a commit does. Without it a removal that deletes item rows first and takes the
 // package lock in the hook can meet a commit that holds the package lock and waits for those rows (R-ARCH-019 retries the one the database
 // ends, but the order is the cheaper answer).
+// The item store itself takes the package rows of the versions of the files it deletes for good, after this hook and before the delete.
 type RemovalLocker interface {
 	LockRemoval(ctx context.Context, tx meta.Tx, repo RepoRef, paths []string) error
 }

@@ -290,10 +290,34 @@ func TestR_AUTHZ_018_OwnershipHoldsForUploadAndCoordinates(t *testing.T) {
 	if got := e.coordinates(poolHello); got != "stable/main" {
 		t.Errorf("coordinates = %q", got)
 	}
+	t.Run("R-DEB-009 a change of the coordinates takes the package's row before the name's and the file's", func(t *testing.T) {
+		e := e.at(t)
+		e.coordinatesTakeThePackageFirst()
+	})
 	t.Run("R-DEB-009 a change of the coordinates takes the repository's row before the name's", func(t *testing.T) {
 		e := e.at(t)
 		e.coordinatesTakeTheRepositoryFirst()
 	})
+}
+
+// coordinatesTakeThePackageFirst changes the coordinates while another transaction holds the package's row, as a publish and a removal do:
+// the change waits with the ownership row of its name and the file's coordinates free, and is made once the package's row is (Q-ARCH-207040).
+func (e *env) coordinatesTakeThePackageFirst() {
+	e.t.Helper()
+	tx, _, answer := e.coordinatesWaitAt(`SELECT r.id FROM quader.packages p JOIN quader.repositories r ON r.id = p.repo_id
+		WHERE r.key = $1 AND p.name = 'hello' FOR UPDATE OF p`, [2]string{"testing", "main"})
+	var free int64
+	if err := tx.QueryRow(e.t.Context(), `WITH name AS (SELECT 1 FROM quader.package_ownership WHERE package_name = 'hello' FOR UPDATE SKIP LOCKED),
+			listed AS (SELECT 1 FROM quader.deb_coordinates FOR UPDATE SKIP LOCKED)
+		SELECT (SELECT count(*) FROM name) + (SELECT count(*) FROM listed)`).Scan(&free); err != nil || free != 2 {
+		e.t.Errorf("%d free rows of the name and the file's one coordinate, %v, want 2", free, err)
+	}
+	if err := tx.Rollback(e.t.Context()); err != nil {
+		e.t.Fatal(err)
+	}
+	if a := <-answer; a.Status != 200 || e.coordinates(poolHello) != "testing/main" {
+		e.t.Errorf("the change = %d %s, coordinates %q", a.Status, a.Body, e.coordinates(poolHello))
+	}
 }
 
 // coordinatesTakeTheRepositoryFirst changes the coordinates into a suite the repository does not have while another transaction holds the
@@ -302,32 +326,7 @@ func TestR_AUTHZ_018_OwnershipHoldsForUploadAndCoordinates(t *testing.T) {
 func (e *env) coordinatesTakeTheRepositoryFirst() {
 	e.t.Helper()
 	ctx := e.t.Context()
-	conn, err := pgx.Connect(ctx, testenv.PgDSN(e.t, e.st.Database()))
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	e.t.Cleanup(func() { _ = conn.Close(context.Background()) })
-	tx, err := conn.Begin(ctx)
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	var id int64
-	if err := tx.QueryRow(ctx, `SELECT id FROM quader.repositories WHERE key = $1 FOR UPDATE`, repo).Scan(&id); err != nil {
-		e.t.Fatal(err)
-	}
-	answer := make(chan testenv.Answer, 1)
-	go func() {
-		answer <- e.setCoordinates(e.tokA, poolHello, [2]string{"stable", "main"}, [2]string{"fresh", "main"})
-	}()
-	// The statement tells the change from a job of the repository that waits for the same row.
-	testenv.WaitFor(e.t, "the change of the coordinates waiting for the repository's row", 20*time.Second, func() bool {
-		return len(answer) > 0 || e.st.Number(`SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a USING (pid)
-			WHERE NOT l.granted AND $1::int = ANY(pg_blocking_pids(l.pid)) AND a.query ~ 'RepositoryKeyShare|DebEnsureSuite'`, conn.PgConn().PID()) > 0
-	})
-	if len(answer) > 0 {
-		a := <-answer
-		e.t.Fatalf("the change did not wait for the repository's row: %d %s", a.Status, a.Body)
-	}
+	tx, id, answer := e.coordinatesWaitAt(`SELECT id FROM quader.repositories WHERE key = $1 FOR UPDATE`, [2]string{"fresh", "main"})
 	if n := e.st.Number(`WITH name AS (SELECT 1 FROM package_ownership WHERE domain = 'repo:' || $1::bigint AND package_name = 'hello' FOR UPDATE NOWAIT)
 		SELECT count(*) FROM name`, id); n != 1 {
 		e.t.Fatalf("%d ownership rows of the package, want 1", n)
@@ -341,6 +340,39 @@ func (e *env) coordinatesTakeTheRepositoryFirst() {
 	if a := <-answer; a.Status != 404 || codeOf(e.t, a.Body) != "repository_not_found" {
 		e.t.Errorf("a change whose repository has gone = %d %s", a.Status, a.Body)
 	}
+}
+
+// coordinatesWaitAt holds the row hold names, which answers the repository's id, in a transaction of its own and returns it once a change of
+// the file's coordinates to the one given waits for it, with the channel of the change's answer.
+func (e *env) coordinatesWaitAt(hold string, to [2]string) (pgx.Tx, int64, <-chan testenv.Answer) {
+	e.t.Helper()
+	ctx := e.t.Context()
+	conn, err := pgx.Connect(ctx, testenv.PgDSN(e.t, e.st.Database()))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	var id int64
+	if err := tx.QueryRow(ctx, hold, repo).Scan(&id); err != nil {
+		e.t.Fatal(err)
+	}
+	answer := make(chan testenv.Answer, 1)
+	go func() { answer <- e.setCoordinates(e.tokA, poolHello, to) }()
+	// The statement tells the change from a job of the repository that waits for the same row.
+	testenv.WaitFor(e.t, "the change of the coordinates waiting for the row", 20*time.Second, func() bool {
+		return len(answer) > 0 || e.st.Number(`SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+			WHERE NOT l.granted AND $1::int = ANY(pg_blocking_pids(l.pid)) AND a.query ~ 'RepositoryKeyShare|DebEnsureSuite|LockPackage|BumpPackageRevision'`,
+			conn.PgConn().PID()) > 0
+	})
+	if len(answer) > 0 {
+		a := <-answer
+		e.t.Fatalf("the change did not wait for the row: %d %s", a.Status, a.Body)
+	}
+	return tx, id, answer
 }
 
 // R-DEB-009: the architectures of a suite are the configured ones and those of its files, at most 32. An upload of one more answers 422
