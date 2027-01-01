@@ -304,7 +304,7 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 	}
 	cfg := a.cfg
 	rec := a.auditRecorder()
-	contacts := bastionmain.NewContacts(bastionmain.ContactOptions{DB: in.db, Audit: rec, Signals: contactSignals(in.signals)})
+	contacts := bastionmain.NewContacts(bastionmain.ContactOptions{DB: in.db, Audit: rec, Signals: contactSignals(in.signals), Log: a.log})
 	return v1.BastionServices{
 		Config: cfg.Bastions, Release: buildVersion(), BaseURL: cfg.Server.BaseURL,
 		AnonymousReads: func(_ context.Context, bastionID string) bool {

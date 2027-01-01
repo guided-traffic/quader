@@ -18,29 +18,36 @@
 -- contact: after counts this replica's base URL in place of its old row. after above before is a deployment that joined, a base URL
 -- without a contact within the window (R-BAS-138, Q-BAS-540); it is equal for a repeat, a new replica of a live deployment and a
 -- replica that moved to another base URL alone. first_contact_at is set by the insert alone, so it stays the replica's first contact; the
--- goodbye and the confirmation of a disable are the status statement's and never touched here (R-BAS-133). While the registration lists the networks its Bastion connects from (egress), a contact
--- from any other address is written and shown but counts as no deployment, before or after (Q-BAS-15531).
-WITH old AS (
-    SELECT client_address, release, interface_version, base_url, edge_limit, catalogue_kept
-      FROM bastion_contact
-     WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid AND replica = sqlc.arg(replica)::text
+-- goodbye and the confirmation of a disable are the status statement's and never touched here (R-BAS-133). While the registration lists
+-- the networks its Bastion connects from (egress), a contact from any other address is written and shown but counts as no deployment,
+-- before or after, and brings no base URL (Q-BAS-15531). It does not replace the row of a replica heard from a listed network within the
+-- window: nothing is written then, and held says so.
+WITH place AS (
+    SELECT b.egress, (cardinality(b.egress) = 0
+                      OR coalesce(NULLIF(sqlc.arg(client_address)::text, '')::inet <<= ANY (b.egress), false)) AS listed
+      FROM bastion b
+     WHERE b.principal_id = sqlc.arg(bastion_id)::text::uuid
+), old AS (
+    SELECT c.client_address, c.release, c.interface_version, c.base_url, c.edge_limit, c.catalogue_kept,
+           (NOT p.listed AND c.contact_at > now() - make_interval(secs => sqlc.arg(window_secs)::float8)
+            AND coalesce(c.client_address <<= ANY (p.egress), false)) AS held
+      FROM bastion_contact c, place p
+     WHERE c.bastion_id = sqlc.arg(bastion_id)::text::uuid AND c.replica = sqlc.arg(replica)::text
 ), heard AS (
-    SELECT DISTINCT base_url
-      FROM bastion_contact
-     WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid AND base_url <> '' AND contact_at > now() - interval '24 hours'
+    SELECT DISTINCT c.base_url
+      FROM bastion_contact c, place p
+     WHERE c.bastion_id = sqlc.arg(bastion_id)::text::uuid AND c.base_url <> '' AND c.contact_at > now() - interval '24 hours'
+       AND (cardinality(p.egress) = 0 OR c.client_address <<= ANY (p.egress))
 ), live AS (
     SELECT c.replica, c.base_url
-      FROM bastion_contact c JOIN bastion b ON b.principal_id = c.bastion_id
+      FROM bastion_contact c, place p
      WHERE c.bastion_id = sqlc.arg(bastion_id)::text::uuid AND c.base_url <> ''
        AND c.contact_at > now() - make_interval(secs => sqlc.arg(window_secs)::float8)
-       AND (cardinality(b.egress) = 0 OR c.client_address <<= ANY (b.egress))
+       AND (cardinality(p.egress) = 0 OR c.client_address <<= ANY (p.egress))
 ), live_after AS (
-    SELECT base_url FROM live WHERE replica <> sqlc.arg(replica)::text
+    SELECT base_url FROM live WHERE replica <> sqlc.arg(replica)::text OR EXISTS (SELECT 1 FROM old WHERE held)
     UNION
-    SELECT sqlc.arg(base_url)::text
-      FROM bastion b
-     WHERE b.principal_id = sqlc.arg(bastion_id)::text::uuid AND sqlc.arg(base_url)::text <> ''
-       AND (cardinality(b.egress) = 0 OR NULLIF(sqlc.arg(client_address)::text, '')::inet <<= ANY (b.egress))
+    SELECT sqlc.arg(base_url)::text FROM place p WHERE p.listed AND sqlc.arg(base_url)::text <> ''
 ), up AS (
     INSERT INTO bastion_contact AS c (bastion_id, replica, contact_at, client_address, release, interface_version, base_url, token_id,
                                       edge_limit, catalogue_kept, first_contact_at)
@@ -52,11 +59,14 @@ WITH old AS (
        SET contact_at = excluded.contact_at, client_address = excluded.client_address, release = excluded.release,
            interface_version = excluded.interface_version, base_url = excluded.base_url, token_id = excluded.token_id,
            edge_limit = excluded.edge_limit, catalogue_kept = excluded.catalogue_kept
-     WHERE c.contact_at <= excluded.contact_at - interval '1 minute'
-        OR c.client_address IS DISTINCT FROM excluded.client_address OR c.release <> excluded.release
-        OR c.interface_version <> excluded.interface_version OR c.base_url <> excluded.base_url
-        OR c.edge_limit <> excluded.edge_limit OR c.catalogue_kept IS DISTINCT FROM excluded.catalogue_kept
-        OR c.token_id IS DISTINCT FROM excluded.token_id
+     WHERE (c.contact_at <= excluded.contact_at - interval '1 minute'
+            OR c.client_address IS DISTINCT FROM excluded.client_address OR c.release <> excluded.release
+            OR c.interface_version <> excluded.interface_version OR c.base_url <> excluded.base_url
+            OR c.edge_limit <> excluded.edge_limit OR c.catalogue_kept IS DISTINCT FROM excluded.catalogue_kept
+            OR c.token_id IS DISTINCT FROM excluded.token_id)
+       AND NOT EXISTS (SELECT 1 FROM place p
+                        WHERE NOT p.listed AND c.contact_at > now() - make_interval(secs => sqlc.arg(window_secs)::float8)
+                          AND c.client_address <<= ANY (p.egress))
     RETURNING 1
 )
 SELECT (SELECT count(*) FROM up)::bigint AS written,
@@ -66,10 +76,11 @@ SELECT (SELECT count(*) FROM up)::bigint AS written,
                        OR o.release <> sqlc.arg(release)::text OR o.interface_version <> sqlc.arg(interface_version)::int
                        OR o.base_url <> sqlc.arg(base_url)::text OR o.edge_limit <> sqlc.arg(edge_limit)::text
                        OR o.catalogue_kept IS DISTINCT FROM NULLIF(sqlc.arg(catalogue_kept)::text, '')::boolean))::boolean AS changed,
-       (sqlc.arg(base_url)::text <> ''
+       (sqlc.arg(base_url)::text <> '' AND EXISTS (SELECT 1 FROM place p WHERE p.listed)
         AND NOT EXISTS (SELECT 1 FROM heard h WHERE h.base_url = sqlc.arg(base_url)::text))::boolean AS base_url_moved,
        (SELECT count(DISTINCT base_url) FROM live)::bigint AS deployments_before,
-       (SELECT count(*) FROM live_after)::bigint AS deployments_after;
+       (SELECT count(*) FROM live_after)::bigint AS deployments_after,
+       EXISTS (SELECT 1 FROM old WHERE held)::boolean AS held;
 
 -- name: BastionLiveDeployments :one
 -- The deployments of a registration the main installation heard within the last window_secs seconds (3 minutes): the distinct base
@@ -103,10 +114,12 @@ SELECT bastion_id::text AS bastion_id, replica, contact_at, coalesce(host(client
 -- name: BastionRecentBaseURLs :many
 -- The distinct base URLs a registration's replicas reported within the last 24 hours, one per deployment, in lexical order: what
 -- client-setup with bastion=<name> and the builder of the public catalogue hold to server.additional_base_urls (R-BAS-007, R-BAS-135).
--- No row before the first contact or after a day without one.
+-- While the registration lists networks, only those of contacts from them (Q-BAS-15531). No row before the first such contact or after a
+-- day without one.
 SELECT DISTINCT c.base_url
-  FROM bastion_contact c JOIN principal p ON p.id = c.bastion_id
+  FROM bastion_contact c JOIN principal p ON p.id = c.bastion_id JOIN bastion b ON b.principal_id = c.bastion_id
  WHERE p.kind = 'bastion' AND p.name = sqlc.arg(name)::text AND c.base_url <> '' AND c.contact_at > now() - interval '24 hours'
+   AND (cardinality(b.egress) = 0 OR c.client_address <<= ANY (b.egress))
  ORDER BY c.base_url;
 
 -- name: BastionContactPrune :execrows
@@ -126,16 +139,23 @@ DELETE FROM bastion_contact c USING bastion b
 -- says of the replica's end and of a disable, and writes that row only when one of the two changes (R-BAS-133): left_at is the time of
 -- the goodbye (leaving) and NULL again with the next ordinary status; disable_confirmed_at is the first status after disabled_at that
 -- names the way in force (disabled, '' for none), and NULL again with a status that does not name it. While the registration works the
--- confirmation stays as it is: a later disable has a later disabled_at.
-WITH told AS (
-    SELECT c.bastion_id, c.replica,
-           CASE WHEN sqlc.arg(leaving)::boolean THEN coalesce(c.left_at, now()) END AS left_at,
-           CASE WHEN b.disabled IS NULL THEN c.disable_confirmed_at
-                WHEN b.disabled <> sqlc.arg(disabled)::text THEN NULL
-                WHEN c.disable_confirmed_at > b.disabled_at THEN c.disable_confirmed_at
-                ELSE now() END AS confirmed_at
+-- confirmation stays as it is: a later disable has a later disabled_at. While the registration lists networks, a status from any other
+-- address (client_address) is stored for a row whose own address lies outside them, and for no other (Q-BAS-15531).
+WITH taken AS (
+    SELECT c.bastion_id, c.replica, c.left_at, c.disable_confirmed_at, b.disabled, b.disabled_at
       FROM bastion_contact c JOIN bastion b ON b.principal_id = c.bastion_id
      WHERE c.bastion_id = sqlc.arg(bastion_id)::text::uuid AND c.replica = sqlc.arg(replica)::text
+       AND (cardinality(b.egress) = 0
+            OR coalesce(NULLIF(sqlc.arg(client_address)::text, '')::inet <<= ANY (b.egress), false)
+            OR NOT coalesce(c.client_address <<= ANY (b.egress), false))
+), told AS (
+    SELECT o.bastion_id, o.replica,
+           CASE WHEN sqlc.arg(leaving)::boolean THEN coalesce(o.left_at, now()) END AS left_at,
+           CASE WHEN o.disabled IS NULL THEN o.disable_confirmed_at
+                WHEN o.disabled <> sqlc.arg(disabled)::text THEN NULL
+                WHEN o.disable_confirmed_at > o.disabled_at THEN o.disable_confirmed_at
+                ELSE now() END AS confirmed_at
+      FROM taken o
 ), kept AS (
     UPDATE bastion_contact c SET left_at = t.left_at, disable_confirmed_at = t.confirmed_at
       FROM told t
@@ -143,9 +163,7 @@ WITH told AS (
        AND (c.left_at IS DISTINCT FROM t.left_at OR c.disable_confirmed_at IS DISTINCT FROM t.confirmed_at)
 )
 INSERT INTO bastion_status AS s (bastion_id, replica, reported_at, status)
-SELECT c.bastion_id, c.replica, now(), sqlc.arg(status)::text::jsonb
-  FROM bastion_contact c
- WHERE c.bastion_id = sqlc.arg(bastion_id)::text::uuid AND c.replica = sqlc.arg(replica)::text
+SELECT o.bastion_id, o.replica, now(), sqlc.arg(status)::text::jsonb FROM taken o
 ON CONFLICT (bastion_id, replica) DO UPDATE SET reported_at = excluded.reported_at, status = excluded.status;
 
 -- name: BastionStatusList :many

@@ -14222,3 +14222,13 @@ Measured [V].
 | Unit, `npm`, `nuget`, `conda`, `cran`, `helm`, `ansible` | the validator after each counter rose, in the existing validator cases; `TestR_ANS_017_TheValidatorFollowsTheServingVersion` | under 0.01 s each | the cases' own | none measurable |
 
 With 25 formats the same: a new format is held by the rule and the kit without a line of its own.
+
+## 927. What a contact from outside a Bastion's networks adds (SRF-BASTIONCONTACTROWS-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, area `bastioniface` | `TestR_BAS_010_AContactFromOutsideTheNetworksTakesNothingOfAReplicaInside`, one environment | 0.3 s | 260 rows, 256 of them by one statement | `integration` 0.3 s |
+
+With 25 formats the same: a contact knows no format.

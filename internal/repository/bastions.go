@@ -23,8 +23,8 @@ import (
 // level: a repository is distributed through a Bastion only while it is named here, whatever its level.
 
 // BastionRef is an entry of the member bastions. A write names a Bastion by its name, as a string or as the object a read returned;
-// a read gives the name, the base URLs of the Bastion's deployments (the API keeps those that are entries of
-// server.additional_base_urls), whether the registration is disabled and whether its web interface is on (its switch gui), which a
+// a read gives the name, the base URLs of the Bastion's deployments, from the networks its registration lists
+// once it lists any (the API keeps those that are entries of server.additional_base_urls), whether the registration is disabled and whether its web interface is on (its switch gui), which a
 // write ignores.
 type BastionRef struct {
 	Name         string   `json:"name"`

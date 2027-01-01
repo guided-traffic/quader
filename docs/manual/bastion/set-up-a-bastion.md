@@ -269,7 +269,8 @@ Bastions may share one Valkey: each writes under its base URL's host.
 Deployments in several clusters may share one registration and token, each with its own `config.server.base_url`, cache, Valkey and
 Ingress. List every base URL in `additional_base_urls` and every network they connect from on the card. Those heard from there within
 three minutes share the anonymous ceiling, slots and throughput equally
-([Limits and blocking](limits-and-blocking.md#several-deployments)).
+([Limits and blocking](limits-and-blocking.md#several-deployments)). Of two pods with one name the card shows the one
+from a listed network.
 
 ## A Docker Engine mirror through a Bastion
 

@@ -237,7 +237,8 @@ func eventsOf(m map[string]int64, mode limits.Mode) []limits.EventDelta {
 
 // acceptStatus replaces the state of the replica that sent the batch (R-LIM-045), with only the blocks that have not ended, and now
 // and then deletes the states no replica reported within statusRetention (Q-BAS-443). The statement keeps the replica's
-// goodbye and its confirmation of a disable on its contact (R-BAS-133). A batch without a replica's state, one whose
+// goodbye and its confirmation of a disable on its contact (R-BAS-133). While the registration lists networks, a batch from any other
+// address writes the state of a row whose own address lies outside them, and of no other (Q-BAS-15531). A batch without a replica's state, one whose
 // replica name differs from the recognition's, and a replica without a contact row write nothing.
 func (in *Intake) acceptStatus(ctx context.Context, rec Recognition, st iface.ReplicaStatus, now time.Time) error {
 	w := in.o.Usage.Writer
@@ -246,6 +247,10 @@ func (in *Intake) acceptStatus(ctx context.Context, rec Recognition, st iface.Re
 	}
 	st.Blocks = activeBlocks(st.Blocks, now)
 	raw := mustJSON(st)
+	from := ""
+	if rec.From.IsValid() {
+		from = rec.From.Unmap().WithZone("").String()
+	}
 	mode := ""
 	if d := st.Operation.Disabled; d != nil {
 		mode = string(*d)
@@ -264,6 +269,7 @@ func (in *Intake) acceptStatus(ctx context.Context, rec Recognition, st iface.Re
 		qs := q.New(ptx)
 		if _, err := qs.BastionStatusUpsert(ctx, q.BastionStatusUpsertParams{
 			BastionID: rec.BastionID, Replica: st.Replica, Status: string(raw), Leaving: st.Leaving, Disabled: mode,
+			ClientAddress: from,
 		}); err != nil {
 			return err
 		}

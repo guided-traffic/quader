@@ -2,6 +2,7 @@ package bastionmain
 
 import (
 	"context"
+	"log/slog"
 	"net/netip"
 	"strconv"
 	"strings"
@@ -30,9 +31,11 @@ const (
 	// maxReplicasPerBastion bounds the contact rows of one registration: the names of the replicas are what
 	// the Bastion reports.
 	maxReplicasPerBastion = 256
-	maxReleaseLen         = 64
-	maxBaseURLLen         = 2048
-	unknownReplica        = "unknown"
+	// outsideLogEvery is how often the log names one replica a contact from outside the registration's networks named too.
+	outsideLogEvery = time.Hour
+	maxReleaseLen   = 64
+	maxBaseURLLen   = 2048
+	unknownReplica  = "unknown"
 )
 
 // Report is what a handshake tells the main installation about the replica that called.
@@ -62,7 +65,10 @@ type ContactOptions struct {
 	// Signals carries the signal bastion_base_url of a contact that reports a base URL the builder of the registration's public
 	// catalogue does not read yet (R-BAS-105); nil raises none, and the hourly run takes it.
 	Signals Signaler
-	Now     func() time.Time
+	// Log names the contacts that were not recorded because their replica is heard from inside the registration's networks; nil logs
+	// none.
+	Log *slog.Logger
+	Now func() time.Time
 }
 
 // Contacts records the last contact of a Bastion replica (R-BAS-010).
@@ -72,6 +78,8 @@ type Contacts struct {
 	mu       sync.Mutex
 	last     map[string]contactMark
 	prunedAt time.Time
+	// outside is when the log last named a replica a contact from outside the registration's networks named too.
+	outside map[string]time.Time
 }
 
 type contactMark struct {
@@ -87,7 +95,10 @@ func NewContacts(o ContactOptions) *Contacts {
 	if o.Audit == nil {
 		o.Audit = audit.Nop{}
 	}
-	return &Contacts{o: o, last: map[string]contactMark{}}
+	if o.Log == nil {
+		o.Log = slog.New(slog.DiscardHandler)
+	}
+	return &Contacts{o: o, last: map[string]contactMark{}, outside: map[string]time.Time{}}
 }
 
 // Release extracts the release from the User-Agent of a Bastion ("quader-bastion/<release> …"), "" for any other.
@@ -107,7 +118,9 @@ func Release(userAgent string) string {
 // brings the registration a base URL its catalogue's builder does not read yet (R-BAS-105). A written row that raises the
 // registration's live deployments records bastion.deployments.changed in its transaction (R-BAS-138); a repeat the memory or the
 // statement skips writes no row, and its deployment is live already. Once the registration lists the networks its Bastion connects
-// from, a contact from any other address is stored and shown but is no deployment (Q-BAS-15531).
+// from, a contact from any other address is stored and shown but is no deployment and brings no base URL, its row is the first the bound
+// removes, and it changes nothing of a replica heard from inside the networks within iface.DeploymentWindow (Q-BAS-15531): the log
+// names that replica, once an hour. The statement judges the caller and the row by one list, the registration's at that moment.
 func (c *Contacts) Record(ctx context.Context, rec Recognition, rep Report) error {
 	replica := rec.Replica
 	if replica == "" {
@@ -173,6 +186,10 @@ func (c *Contacts) Record(ctx context.Context, rec Recognition, rep Report) erro
 	if err != nil {
 		return err
 	}
+	if row.Held {
+		c.logOutside(key, rec, replica, addr, now)
+		return nil
+	}
 	c.mu.Lock()
 	if row.Written > 0 {
 		// Only this replica's own write is remembered: a statement that wrote nothing found a row another
@@ -210,6 +227,26 @@ func (c *Contacts) Record(ctx context.Context, rec Recognition, rep Report) erro
 		})
 	}
 	return nil
+}
+
+// logOutside names a replica that a contact from outside the registration's networks named too, once every outsideLogEvery: another
+// deployment whose pods have the same names and whose network nobody listed reads like this. Only a replica with a row is named here, so
+// the map holds no more names than the registrations have rows.
+func (c *Contacts) logOutside(key string, rec Recognition, replica, addr string, now time.Time) {
+	c.mu.Lock()
+	at, named := c.outside[key]
+	due := !named || now.Sub(at) >= outsideLogEvery
+	if due {
+		if len(c.outside) >= maxTrackedReplicas {
+			clear(c.outside)
+		}
+		c.outside[key] = now
+	}
+	c.mu.Unlock()
+	if due {
+		c.o.Log.Warn("a contact from outside the registration's networks names a replica that is heard from inside them; it is not recorded",
+			"bastion", rec.Bastion, "replica", replica, "clientAddress", addr)
+	}
 }
 
 // deploymentJoined reports whether a contact's row raised its registration's live deployments to more than one (R-BAS-138,

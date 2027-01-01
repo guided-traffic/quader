@@ -372,7 +372,7 @@ func TestBastionMigration(t *testing.T) {
 			row, err := qs.BastionContactUpsert(ctx, q.BastionContactUpsertParams{
 				BastionID: bastionPrincipal, Replica: replica, InterfaceVersion: 1, BaseUrl: baseURL, ClientAddress: addr, WindowSecs: window,
 			})
-			if err != nil || row.Written != 1 {
+			if err != nil || row.Held != (row.Written == 0) {
 				t.Fatalf("the contact of %s: %+v %v", replica, row, err)
 			}
 			n, err := qs.BastionLiveDeployments(ctx, q.BastionLiveDeploymentsParams{BastionID: bastionPrincipal, WindowSecs: window})
@@ -391,7 +391,7 @@ func TestBastionMigration(t *testing.T) {
 			{"x-1", "https://x.packages.example.com", "203.0.113.9", 1, 1},   // outside: recorded, never counted
 			{"x-2", "https://y.packages.example.com", "", 1, 1},              // no address at all
 			{"b-1", "https://b.packages.example.com", "2001:db8:4::7", 1, 2}, // inside the IPv6 network
-			{"b-1", "https://b.packages.example.com", "2001:db8:5::7", 2, 1}, // the same replica from outside no longer counts
+			{"b-1", "https://b.packages.example.com", "2001:db8:5::7", 2, 2}, // the same name from outside takes nothing of that replica
 		} {
 			if before, after, live := contact(c.replica, c.baseURL, c.addr); before != c.before || after != c.after || live != c.after {
 				t.Fatalf("the contact of %s from %q: %d before, %d after, %d live; want %d and %d", c.replica, c.addr, before, after, live, c.before, c.after)

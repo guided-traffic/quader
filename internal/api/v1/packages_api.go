@@ -1531,7 +1531,7 @@ func setupRegistry(ctx context.Context, ps PackageServices, p gen.GetClientSetup
 }
 
 // bastionBase is the base URL the snippets for a Bastion are rendered on (R-BAS-007, Q-BAS-97, R-BAS-135): one of the base URLs
-// its deployments reported within the last 24 hours that is an entry of server.additional_base_urls, the one address names, or
+// its deployments reported within the last 24 hours, from the networks its registration lists once it lists any (Q-BAS-15531), that is an entry of server.additional_base_urls, the one address names, or
 // without it the lexically first, which stays the same whichever deployment made contact last. A name that is no registration
 // answers 404; a registration that does not distribute the repository (its ID) 409 repository_not_distributed, since it would refuse
 // every read of it (R-AUTHZ-043); a registration without such an address, or an address that is not one of them, 409
@@ -1572,7 +1572,8 @@ func bastionBase(ctx context.Context, ps PackageServices, name string, address *
 	case len(listed) > 0:
 		return listed[0], nil
 	case len(reported) == 0:
-		return "", errs.E(errs.Conflict, errs.CodeBastionBaseURLUnknown, "The Bastion has not reported a base URL yet.")
+		return "", errs.E(errs.Conflict, errs.CodeBastionBaseURLUnknown,
+			"The Bastion reported no base URL within the last 24 hours. While its registration lists networks, only a contact from one of them counts.")
 	}
 	return "", errs.E(errs.Conflict, errs.CodeBastionBaseURLUnknown,
 		"The base URL the Bastion reported is not an entry of server.additional_base_urls; add it there.")

@@ -61,11 +61,13 @@ SELECT (SELECT count(*) FROM bastion_project WHERE bastion_id = sqlc.arg(bastion
 -- name: ProjectBastionsOffered :many
 -- The Bastions that allow a project, by name: what its Owner may choose for its repositories. disabled says the registration is disabled, soft or hard (R-BAS-133);
 -- gui its web interface's switch; base_urls the distinct base URLs its replicas reported within the last 24 hours (one per
--- deployment), which the API holds to server.additional_base_urls.
+-- deployment), from the networks the registration lists once it lists any (Q-BAS-15531), which the API holds to
+-- server.additional_base_urls.
 SELECT p.name, (b.disabled IS NOT NULL)::boolean AS disabled, b.gui,
        COALESCE((SELECT array_agg(DISTINCT c.base_url ORDER BY c.base_url) FROM bastion_contact c
                   WHERE c.bastion_id = b.principal_id AND c.base_url <> ''
-                    AND c.contact_at > now() - interval '24 hours'), '{}')::text[] AS base_urls
+                    AND c.contact_at > now() - interval '24 hours'
+                    AND (cardinality(b.egress) = 0 OR c.client_address <<= ANY (b.egress))), '{}')::text[] AS base_urls
   FROM bastion_project bp JOIN bastion b ON b.principal_id = bp.bastion_id JOIN principal p ON p.id = b.principal_id
  WHERE bp.project_id = (SELECT id FROM project WHERE key = sqlc.arg(project)::text)
  ORDER BY p.name;
@@ -77,7 +79,8 @@ SELECT p.name, (b.disabled IS NOT NULL)::boolean AS disabled, b.gui,
 SELECT rb.repository_id, p.name, (b.disabled IS NOT NULL)::boolean AS disabled, b.gui,
        COALESCE((SELECT array_agg(DISTINCT c.base_url ORDER BY c.base_url) FROM bastion_contact c
                   WHERE c.bastion_id = rb.bastion_id AND c.base_url <> ''
-                    AND c.contact_at > now() - interval '24 hours'), '{}')::text[] AS base_urls
+                    AND c.contact_at > now() - interval '24 hours'
+                    AND (cardinality(b.egress) = 0 OR c.client_address <<= ANY (b.egress))), '{}')::text[] AS base_urls
   FROM repository_bastion rb JOIN principal p ON p.id = rb.bastion_id JOIN bastion b ON b.principal_id = rb.bastion_id
  WHERE rb.repository_id = ANY(sqlc.arg(ids)::bigint[])
  ORDER BY rb.repository_id, p.name;
@@ -87,7 +90,8 @@ SELECT rb.repository_id, p.name, (b.disabled IS NOT NULL)::boolean AS disabled, 
 SELECT rb.repository_id, p.name, (b.disabled IS NOT NULL)::boolean AS disabled, b.gui,
        COALESCE((SELECT array_agg(DISTINCT c.base_url ORDER BY c.base_url) FROM bastion_contact c
                   WHERE c.bastion_id = rb.bastion_id AND c.base_url <> ''
-                    AND c.contact_at > now() - interval '24 hours'), '{}')::text[] AS base_urls
+                    AND c.contact_at > now() - interval '24 hours'
+                    AND (cardinality(b.egress) = 0 OR c.client_address <<= ANY (b.egress))), '{}')::text[] AS base_urls
   FROM repository_bastion rb JOIN principal p ON p.id = rb.bastion_id JOIN bastion b ON b.principal_id = rb.bastion_id
  ORDER BY rb.repository_id, p.name;
 

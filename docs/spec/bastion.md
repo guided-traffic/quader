@@ -821,6 +821,10 @@ E9a (the chart's `bastion.edge_limit`), and the catalogue's since W-35's P7 (202
   alone writes no event, since the token's own events tell it (R-BAS-006).
   The contact is bounded: a registration keeps at most 256 replica rows, the newest, and a failure to record it does not fail the
   handshake ([Q-BAS-69](#q-bas-69--the-last-contact-is-remembered-per-replica-bounded-per-registration-and-its-event-is-asynchronous)).
+  While the registration lists networks, a contact from outside them does not replace the row of a replica heard from inside them within
+  the last three minutes, its base URL is not the catalogue's, and its row is the first the bound removes. A state from outside them, the
+  goodbye and the confirmation of a disable included, is stored only for a row whose own address lies outside them, whatever its age
+  (`TestR_BAS_010_AContactFromOutsideTheNetworksTakesNothingOfAReplicaInside`, area `bastioniface`).
   A row goes 7 days after its last contact. Two kinds stay longer: the newest row of each registration, and, while the registration is
   disabled, the row of a replica that owes the confirmation ([Q-BAS-78241](#q-bas-78241--an-unconfirmed-disable-does-not-end-by-age)).
 - **A stored replica is not a running one.** Every rollout brings new pod names, so the rows hold the names of old pods too. Each
@@ -20508,10 +20512,15 @@ held the token could shrink the share of the real deployments.
 | (c) Count nothing while no network is listed | One rule | A new registration lists none, so a pair would never share |
 
 **Choice:** (b). The list is read when the deployments are counted, so a network added or removed holds from the next handshake on. The card
-counts by the same rule ([R-UI-240](api-and-ui.md)).
+counts by the same rule ([R-UI-240](api-and-ui.md)). The same list decides whose row, state and base URL count (R-BAS-010), also in
+`addresses` of a repository's `bastions` (R-BAS-134). The statements compare both addresses, the caller's and the row's, with the
+registration's list, so the two are judged by one list. Two deployments with the same pod names, one on a network nobody listed, show the
+listed one alone while it is heard; the main installation's log names the replica once an hour.
 
-**Applied in the spec:** R-BAS-138; code: `BastionLiveDeployments` and `BastionContactUpsert` of
-[bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql), `contactHealth` of
+**Applied in the spec:** R-BAS-010, R-BAS-138; code: `BastionLiveDeployments`, `BastionContactUpsert`, `BastionStatusUpsert` and
+`BastionRecentBaseURLs` of [bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql), the lists of
+[bastion_distribution.sql](../../internal/meta/postgres/queries/bastion_distribution.sql), `BastionContactTrim` of
+[bastion_contact_cap.sql](../../internal/meta/postgres/queries/bastion_contact_cap.sql), `contactHealth` of
 [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts).
 
 ### Q-BAS-15532 · The feed's empty answer carries the main installation's time
@@ -21700,7 +21709,7 @@ write content or issue a token. Since interface version 8 it also reads the regi
 configuration the handshake delivers
 ([H-2307](../security/bastion.md#h-2307--a-bastions-configuration-tells-its-holder-the-rules-and-networks-of-its-place)). What makes it
 real: a compromised Bastion pod or a leaked Secret; revoking the token ends it, and the last contact on the screen of R-BAS-007 shows
-unknown addresses; a use that no Bastion makes opens a sign (R-BAS-9350).
+unknown addresses (of a registration's 256 rows, the rows of listed networks go last, R-BAS-010); a use that no Bastion makes opens a sign (R-BAS-9350).
 
 ### H-387 · The signing key and write access to the Bastion's Valkey or bucket together forge answers and entries
 
