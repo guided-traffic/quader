@@ -935,6 +935,8 @@ Status: **Built** (TF-6; the signature of the role `registry` FC-25).
   SHA-256 ([Q-TF-15420](#q-tf-15420--a-remotes-zip-is-covered-only-while-the-stored-sha256sums-names-it)).
 - A version leaves the package lists with its last cached file; the next fetch brings it back
   ([Q-ARCH-205420](../architecture.md#q-arch-205420--a-remotes-version-leaves-the-lists-with-its-last-cached-file)).
+- The version's details name the key that verified the `SHA256SUMS` in the newest check that passed
+  ([Q-TF-14790](#q-tf-14790--the-key-a-remote-version-names-is-the-newest-checks)).
 - Upstreams that return no keys (registry.opentofu.org may, for some providers): the zip is checked against `SHA256SUMS` alone, and the
   version shows that it carries no signature.
 - The format's remote declarations: probes (the download answer starts the background download, R-REPO-065), the upstream catalogue and
@@ -3545,6 +3547,28 @@ An extra host is a host a document of the upstream may send the remote to (R-REP
 **Choice:** (a) Leave both out.
 
 **Applied in the spec:** R-TF-018.
+
+### Q-TF-14790 · The key a remote version names is the newest check's
+
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the owner objects.
+
+Context: a remote keeps the newest `SHA256SUMS` of a version and checks it each time it fetches a zip of the version or answers its version
+document. Between two checks the upstream can sign with another key, begin to return keys, or return none any more. The version's details
+name one key, `signedBy` with its `keyId`.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each check that passes records its key, none included (chosen)** | The details name the key of the `SHA256SUMS` the remote keeps; no column and no read more | The key a zip stored earlier was held to is not named any more |
+| (b) The key of the first check stays | One write per version | It names a key that did not sign the stored `SHA256SUMS`, or none where there is one |
+| (c) Name the key only where the digest it verified is the stored document's | Exact also while a newer `SHA256SUMS` does not verify | A column and a join for the time in which the version's document answers `502` anyway |
+
+**Choice:** (a). A check that fails records nothing: the version answers `502` and names the key of the last check that passed. The check of
+a version document writes only where the remote holds the version under another key. The other facts of the row stay those of the first
+check. The signature panel and the gate read the signatures of the stored `SHA256SUMS`, not this key.
+
+**Applied in the spec:** R-TF-016. Code: `RecordVerified` of [remote.go](../../../internal/formatdata/terraform/remote.go), `renewSigner` of
+[mirror_handlers.go](../../../internal/formats/terraform/mirror_handlers.go). Test: `TestR_TF_016_TheKeyOfAVersionFollowsTheNewestCheck`
+(integration area `terraformremote`).
 
 ### Q-TF-15400 · An object made for a SHA-1 collision refuses the commit
 

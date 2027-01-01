@@ -21,8 +21,8 @@ import (
 //go:embed testdata/upstream.asc testdata/upstream.pub.asc testdata/stray.asc testdata/stray.pub.asc
 var keyFiles embed.FS
 
-// The fingerprints of the stub's two keys: the upstream key every download answer returns and that signs every SHA256SUMS, and the
-// stray key that signs in Mode.UnknownKey and is never returned.
+// The fingerprints of the stub's two keys: the upstream key the download answers return and that signs every SHA256SUMS, and the stray
+// key that signs in Mode.UnknownKey, where no answer returns it, and in Mode.OtherKey, where it takes the upstream key's place.
 const (
 	UpstreamFingerprint = "29C79237FD443EA7530FC035F3EB354268F2991A"
 	StrayFingerprint    = "6738BC9473130A84B8FCC6B897F30C056A9A39CE"

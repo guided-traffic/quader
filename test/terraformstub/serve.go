@@ -206,9 +206,13 @@ func (s *Server) serveProviderDownload(w http.ResponseWriter, r *http.Request, n
 		ShasumsURL: base + SumsName(p.typ, v.version), ShasumsSignatureURL: base + SumsSigName(p.typ, v.version), Shasum: rel.SHA256[zip],
 	}
 	d.SigningKeys.GPGPublicKeys = []gpgKey{}
-	if !listed(s.Mode().NoKeys, p.name()) {
+	if m := s.Mode(); !listed(m.NoKeys, p.name()) {
+		fingerprint, key := UpstreamFingerprint, s.upstream
+		if listed(m.OtherKey, p.name()) {
+			fingerprint, key = StrayFingerprint, s.stray
+		}
 		d.SigningKeys.GPGPublicKeys = append(d.SigningKeys.GPGPublicKeys, gpgKey{
-			KeyID: KeyID(UpstreamFingerprint), ASCIIArmor: s.upstream.publicArm, Source: "Quader test upstream",
+			KeyID: KeyID(fingerprint), ASCIIArmor: key.publicArm, Source: "Quader test upstream",
 		})
 	}
 	writeJSON(w, d)
@@ -240,7 +244,7 @@ func (s *Server) serveRelease(w http.ResponseWriter, r *http.Request, seg []stri
 		}
 	case file == SumsSigName(p.typ, v.version):
 		body = rel.SumsSig
-		if listed(m.UnknownKey, p.name()) {
+		if listed(m.UnknownKey, p.name()) || listed(m.OtherKey, p.name()) {
 			if body, err = s.stray.sign(rel.Sums); err != nil {
 				writeText(w, http.StatusInternalServerError, err.Error())
 				return

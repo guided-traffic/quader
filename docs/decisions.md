@@ -25237,10 +25237,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-101 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+102 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 101 questions</summary>
+<summary>Q-TF: 102 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25338,6 +25338,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-790](spec/formats/terraform.md#q-tf-790--git-over-ssh-signs-with-sha-2-only-and-an-rsa-sign-in-key-has-2048-bits-or-more) | Git over SSH signs with SHA-2 only, and an RSA sign-in key has 2048 bits or more | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-TF-2420](spec/formats/terraform.md#q-tf-2420--a-providers-zip-may-hold-10000-entries) | A provider's zip may hold 10,000 entries | Decided by the development agent on 2026-12-25 | (a) 10,000, the default of every format (R-ARCH-028) | — |
 | [Q-TF-8650](spec/formats/terraform.md#q-tf-8650--a-preset-lists-the-hosts-an-answer-names-not-those-a-redirect-reaches) | A preset lists the hosts an answer names, not those a redirect reaches | Decided by the development agent on 2026-12-27 | (a) Leave both out. | — |
+| [Q-TF-14790](spec/formats/terraform.md#q-tf-14790--the-key-a-remote-version-names-is-the-newest-checks) | The key a remote version names is the newest check's | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-TF-15400](spec/formats/terraform.md#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit) | An object made for a SHA-1 collision refuses the commit | Decided by the development agent on 2026-12-27 | (a), version 0.7.0. | [ADR-623](#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary) |
 | [Q-TF-15410](spec/formats/terraform.md#q-tf-15410--a-location-that-refuses-the-fetch-is-asked-for-once-more) | A location that refuses the fetch is asked for once more | Decided by the development agent on 2026-12-27 | (a), bounded so that no loop is possible: | — |
 | [Q-TF-15420](spec/formats/terraform.md#q-tf-15420--a-remotes-zip-is-covered-only-while-the-stored-sha256sums-names-it) | A remote's zip is covered only while the stored SHA256SUMS names it | Decided by the development agent on 2026-12-27 | (a). | — |

@@ -162,7 +162,8 @@ const terraformRecordVerified = `-- name: TerraformRecordVerified :exec
 INSERT INTO tf_versions (repo_id, name, version, kind, sort_key, published_by, published_at, protocols, signed_by)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::bytea,
         $6::text, $7, $8::text[], NULLIF($9::text, ''))
-ON CONFLICT (repo_id, name, version) DO NOTHING
+ON CONFLICT (repo_id, name, version) DO UPDATE SET signed_by = EXCLUDED.signed_by
+ WHERE tf_versions.signed_by IS DISTINCT FROM EXCLUDED.signed_by
 `
 
 type TerraformRecordVerifiedParams struct {
@@ -178,7 +179,8 @@ type TerraformRecordVerifiedParams struct {
 }
 
 // The row of a remote's version whose check passed (R-TF-016): its kind, the protocols of a provider and the key whose signature
-// verified its SHA256SUMS, NULL for an upstream that returned no keys and for a module. A row that exists stays as it is.
+// verified its SHA256SUMS, NULL for an upstream that returned no keys and for a module. A row that exists takes the key of this check
+// (Q-TF-14790) and stays as it is otherwise.
 func (q *Queries) TerraformRecordVerified(ctx context.Context, arg TerraformRecordVerifiedParams) error {
 	_, err := q.db.Exec(ctx, terraformRecordVerified,
 		arg.RepoID,

@@ -234,7 +234,7 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ forma
 
 // BeforeArtifact is the gate of a zip (R-TF-016, Q-TF-14): a stored zip was verified when it was fetched and is served as it is, with
 // the digest of its item and no request to the upstream; for any other the platform's download answer, SHA256SUMS and its signature are
-// read through the engine and verified, the version's row records the key that signed it, and the zip's SHA-256 from the verified
+// read through the engine and verified, the version's row records the key that signed it (the newest check's, Q-TF-14790), and the zip's SHA-256 from the verified
 // SHA256SUMS is the digest the engine holds the download to. A failed check answers 502 and the zip is not fetched.
 func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
 	if m, ok := ParsePath(p.Path); ok && m.Archive != "" {

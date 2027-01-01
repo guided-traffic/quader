@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -271,6 +272,9 @@ func versionPlatforms(ctx context.Context, rq *formats.Request, mp MirrorProvide
 		if err != nil {
 			return nil, err
 		}
+		if err := renewSigner(ctx, rq, held, ver, v.SignedBy); err != nil {
+			return nil, err
+		}
 		rel := mp.Release(ver)
 		for _, p := range uv.Platforms {
 			file := rel.ZipName(p.OS, p.Arch)
@@ -286,6 +290,22 @@ func versionPlatforms(ctx context.Context, rq *formats.Request, mp MirrorProvide
 		out = append(out, p)
 	}
 	return sortedMirrorPlatforms(out), nil
+}
+
+// renewSigner records the key a check of a version named where the remote holds the version under another one (Q-TF-14790): the check of a
+// version document stores the upstream's newest SHA256SUMS as the fetch of a zip does, and a held version's zips may all be stored.
+func renewSigner(ctx context.Context, rq *formats.Request, held []rows.Version, ver, signer string) error {
+	i := slices.IndexFunc(held, func(v rows.Version) bool { return v.Version == ver })
+	if i < 0 || held[i].SignedBy == signer {
+		return nil
+	}
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return err
+	}
+	v := held[i]
+	v.SignedBy = signer
+	return st.RecordVerified(ctx, v)
 }
 
 // relativeGrantURL is the URL of a zip relative to the version document, "<version>/<file>", with the grant of the request's token in

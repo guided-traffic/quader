@@ -600,10 +600,13 @@ func (m *memStore) RecordVerified(_ context.Context, v rows.Version) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	k := memKey(v.RepoID, v.Name, v.Version)
-	if _, ok := m.versions[k]; !ok {
+	if old, ok := m.versions[k]; ok {
+		old.SignedBy = v.SignedBy
+		v = old
+	} else {
 		v.Files = nil
-		m.versions[k] = v
 	}
+	m.versions[k] = v
 	return nil
 }
 

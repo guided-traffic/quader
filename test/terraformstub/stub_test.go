@@ -107,7 +107,7 @@ func (h *harness) verified(d downloadDoc) (sigOK, zipOK bool) {
 			h.t.Fatal(err)
 		}
 		signer, err := openpgp.VerifyDetached(sums, sig, certs, time.Now(), openpgp.Limits{})
-		sigOK = err == nil && signer == UpstreamFingerprint
+		sigOK = err == nil && KeyID(signer) == d.SigningKeys.GPGPublicKeys[0].KeyID
 	}
 	_, _, zip := h.get(d.DownloadURL)
 	sum := sha256.Sum256(zip)
@@ -150,6 +150,7 @@ func TestR_TF_016_TheStubServesAProviderReleaseARemoteCanVerify(t *testing.T) {
 		{"an altered zip", Mode{AlteredZip: []string{"hashicorp/null"}}, true, false, 1},
 		{"an altered SHA256SUMS", Mode{AlteredSums: []string{"hashicorp/null"}}, false, true, 1},
 		{"a signature by an unreturned key", Mode{UnknownKey: []string{"hashicorp/null"}}, false, true, 1},
+		{"another key", Mode{OtherKey: []string{"hashicorp/null"}}, true, true, 1},
 		{"no keys", Mode{NoKeys: []string{"hashicorp/null"}}, false, true, 0},
 		{"a switch for another provider", Mode{AlteredZip: []string{"acme/tiny"}}, true, true, 1},
 	}

@@ -336,8 +336,9 @@ download answer ──keys──▶ signature over SHA256SUMS ──▶ line of 
 - A stored zip is checked as an uploaded one ([provider_zip.go](../../internal/formats/terraform/provider_zip.go)) and is served with the
   `h1:` and `zh:` hashes the client writes into its lock file. Once stored, Quader's members and visibility decide who reads it; the
   upstream's terms bound only what the remote fetches.
-- The version's row names the fingerprint of the key that verified its `SHA256SUMS` (`tf_versions.signed_by`), none for an upstream that
-  returned no keys.
+- The version's row names the fingerprint of the key that verified its `SHA256SUMS` in the newest check that passed
+  (`tf_versions.signed_by`, [Q-TF-14790](../spec/formats/terraform.md#q-tf-14790--the-key-a-remote-version-names-is-the-newest-checks)),
+  none for an upstream that returned no keys.
 - The stored signature is also a signature of the role `registry` whose subject is the stored `SHA256SUMS`
   ([Q-SIG-499](../spec/signatures.md#q-sig-499--terraform-a-remotes-upstream-signature-is-a-registry-signature-of-the-sha256sums-that-covers-its-zips)):
   the signature checks verify it with the keys of the stored download answer, which make it `valid` and never trusted; an anchor that

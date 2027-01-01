@@ -87,6 +87,8 @@ type Mode struct {
 	AlteredSums []string `json:"alteredSums,omitempty"`
 	// UnknownKey signs SHA256SUMS with the stray key, which no download answer returns.
 	UnknownKey []string `json:"unknownKey,omitempty"`
+	// OtherKey signs SHA256SUMS with the stray key and returns that key alone, as an upstream that changed its key does.
+	OtherKey []string `json:"otherKey,omitempty"`
 	// NoKeys returns no key in the download answers, as an upstream that signs nothing does (registry.opentofu.org for some
 	// providers); SHA256SUMS and its signature are still served.
 	NoKeys []string `json:"noKeys,omitempty"`
@@ -105,7 +107,7 @@ type Mode struct {
 func (m Mode) clone() Mode {
 	return Mode{
 		AlteredZip: slices.Clone(m.AlteredZip), AlteredSums: slices.Clone(m.AlteredSums), UnknownKey: slices.Clone(m.UnknownKey),
-		NoKeys: slices.Clone(m.NoKeys), LooseArchive: slices.Clone(m.LooseArchive), DocsFail: slices.Clone(m.DocsFail),
+		OtherKey: slices.Clone(m.OtherKey), NoKeys: slices.Clone(m.NoKeys), LooseArchive: slices.Clone(m.LooseArchive), DocsFail: slices.Clone(m.DocsFail),
 		DocsRefuse: slices.Clone(m.DocsRefuse), DocsWithheld: slices.Clone(m.DocsWithheld), Down: m.Down,
 	}
 }

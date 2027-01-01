@@ -1,10 +1,12 @@
 -- name: TerraformRecordVerified :exec
 -- The row of a remote's version whose check passed (R-TF-016): its kind, the protocols of a provider and the key whose signature
--- verified its SHA256SUMS, NULL for an upstream that returned no keys and for a module. A row that exists stays as it is.
+-- verified its SHA256SUMS, NULL for an upstream that returned no keys and for a module. A row that exists takes the key of this check
+-- (Q-TF-14790) and stays as it is otherwise.
 INSERT INTO tf_versions (repo_id, name, version, kind, sort_key, published_by, published_at, protocols, signed_by)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(kind)::text, sqlc.arg(sort_key)::bytea,
         sqlc.arg(published_by)::text, sqlc.arg(published_at), sqlc.arg(protocols)::text[], NULLIF(sqlc.arg(signed_by)::text, ''))
-ON CONFLICT (repo_id, name, version) DO NOTHING;
+ON CONFLICT (repo_id, name, version) DO UPDATE SET signed_by = EXCLUDED.signed_by
+ WHERE tf_versions.signed_by IS DISTINCT FROM EXCLUDED.signed_by;
 
 -- name: TerraformPutRemoteFile :execrows
 -- The row of a file a remote stored, beside the row of its checked version (R-TF-016); a version without a row gets none, which the

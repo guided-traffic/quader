@@ -14591,3 +14591,14 @@ Measured on the second development machine (`darwin/arm64`) [V].
 
 With 25 formats the same: the rule is the engine's, and the host's for every format with a discovery document. Only npm orders documents by
 the upstream's clock.
+
+## 958. What the key of a remote Terraform version adds (Q-TF-14790, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) beside two other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/terraformstub` | one row more in the table of the stub's signatures: a download answer signed with another key | milliseconds | none | none measurable |
+| Integration, `terraformremote` | `TestR_TF_016_TheKeyOfAVersionFollowsTheNewestCheck`: seven checks of one version, by a zip and by the version's document | 4.4 s | three zips of a few hundred bytes | 4.4 s in the shard of `terraformremote` |
+
+With 25 formats the same: only Terraform's remote names the key a version's checksums were verified with.
